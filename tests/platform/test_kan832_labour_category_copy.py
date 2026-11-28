@@ -95,7 +95,7 @@ def _priced(engine, dealership, category_id):
 
 
 def _aftersales_pair(client, engine):
-    source, target, user, in_target, in_source = _pair(client, engine)
+    source, target, _user, in_target, _in_source = _pair(client, engine)
     _entitle(engine, source, target, modules=(ModuleCode.AFTERSALES,))
     return source, target, in_target
 

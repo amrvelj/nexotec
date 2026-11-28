@@ -118,10 +118,10 @@ from app.labour_rate_agreement_merge import (
 )
 from app.message_type_registry import register_message_types
 from app.ownership_registry import register_ownership_providers
-from app.planning.consumers import STARTING_SETS_CONSUMER_NAME as PLANNING_STARTING_SETS_CONSUMER
-from app.planning.consumers import STARTING_SETS_EVENT_TYPE as PLANNING_STARTING_SETS_EVENT
 from app.planning.consumers import SAMPLE_NAMES_CONSUMER_NAME as PLANNING_SAMPLE_NAMES_CONSUMER
 from app.planning.consumers import SAMPLE_NAMES_EVENT_TYPE as PLANNING_SAMPLE_NAMES_EVENT
+from app.planning.consumers import STARTING_SETS_CONSUMER_NAME as PLANNING_STARTING_SETS_CONSUMER
+from app.planning.consumers import STARTING_SETS_EVENT_TYPE as PLANNING_STARTING_SETS_EVENT
 from app.planning.consumers import (
     handle_dealership_updated_message as rename_planner_samples_on_dealership_updated,
 )

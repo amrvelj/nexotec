@@ -301,9 +301,9 @@ def register_setting(declaration: SettingDeclaration) -> None:
 
 
 __all__ = [
+    "DEALERSHIP_UPDATED_EVENT",
     "LABOUR_RATE_SETTINGS",
     "MODULE_ENTITLEMENT_GRANTED_EVENT",
-    "DEALERSHIP_UPDATED_EVENT",
     "PLACEHOLDER_UNRESOLVED",
     "ActingUser",
     "Addressee",
