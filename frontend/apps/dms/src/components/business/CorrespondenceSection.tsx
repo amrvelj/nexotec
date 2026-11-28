@@ -4,13 +4,12 @@ import { Languages } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { DealershipRead, DealershipUpdate } from '../../api/types'
 import { useFieldHint } from '../../hooks/useFieldHint'
+import { LANGUAGE_OPTIONS } from '../../i18n/languageEndonyms'
 import { SectionCard } from './SectionCard'
 import { useDealershipPatch } from './useDealershipPatch'
 import { useRecordForm } from './useRecordForm'
 
 type Language = DealershipRead['defaultCorrespondenceLanguage']
-
-const LANGUAGES: Language[] = ['de', 'fr', 'it', 'en']
 
 interface Form {
   language: Language
@@ -45,7 +44,8 @@ export function CorrespondenceSection({ dealership }: { dealership: DealershipRe
     >
       <Select
         {...hint(t('business.correspondence.language'), t('business.correspondence.languageHint'))}
-        data={LANGUAGES.map((code) => ({ value: code, label: t(`account.languages.${code}`) }))}
+        // A correspondence language names itself, as a contact's does (KAN-343).
+        data={LANGUAGE_OPTIONS}
         value={form.language}
         onChange={(value) => value && set('language', value as Language)}
         allowDeselect={false}

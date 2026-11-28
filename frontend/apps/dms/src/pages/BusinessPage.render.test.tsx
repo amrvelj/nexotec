@@ -210,7 +210,7 @@ describe('BusinessPage (KAN-203)', () => {
     expect(select).toHaveValue('Deutsch')
     expect(section.getByRole('button', { name: 'Speichern' })).toBeDisabled()
     await user.click(select)
-    await user.click(await screen.findByRole('option', { name: 'Französisch' }))
+    await user.click(await screen.findByRole('option', { name: 'Français' }))
     await user.click(section.getByRole('button', { name: 'Speichern' }))
 
     await waitFor(() => expect(backend.callsTo(/\/dealerships\/dealership-1$/, 'PATCH')).toHaveLength(1))
