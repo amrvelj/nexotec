@@ -16,14 +16,11 @@ service catalogue's nightly label refresh (`refresh_package_labels`, the
 daily job `aftersales.package_labels`) and its gauge
 (`oldest_package_label_age_seconds`), and the catalogue's part in «copy
 configuration from a sister Betrieb» (`ServiceCatalogueCopier`, registered at
-the composition root). KAN-812: the daily repair of a release in the
-planner that did not go through (`run_daily_booking_release_repair`, the job
-`aftersales.booking_releases`, after `reconciliation.run_all`; ADR-047
-addendum).
+the composition root). The daily jobs' wrappers are `app/aftersales/daily_jobs.py`
+(KAN-812), which the worker imports as a composition root.
 """
 
 from app.aftersales.models.service_order import ServiceOrderState
-from app.aftersales.services.booking_releases import run_daily_repair as run_daily_booking_release_repair
 from app.aftersales.services.data_export import AftersalesExporter
 from app.aftersales.services.order_grid import service_order_grid_schema
 from app.aftersales.services.order_references import oldest_order_label_age_seconds, refresh_order_labels
@@ -45,6 +42,5 @@ __all__ = [
     "oldest_package_label_age_seconds",
     "refresh_order_labels",
     "refresh_package_labels",
-    "run_daily_booking_release_repair",
     "service_order_grid_schema",
 ]

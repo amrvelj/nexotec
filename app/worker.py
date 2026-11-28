@@ -26,12 +26,14 @@ from app.aftersales.consumers import VEHICLE_MERGED_CONSUMER as AFTERSALES_VEHIC
 from app.aftersales.consumers import handle_booking_fact_message as project_order_bookings
 from app.aftersales.consumers import handle_contact_merged_message as move_workshop_orders_on_contact_merged
 from app.aftersales.consumers import handle_vehicle_merged_message as move_workshop_orders_on_vehicle_merged
+from app.aftersales.daily_jobs import (
+    run_daily_booking_release_repair,
+    run_daily_order_labels,
+    run_daily_package_labels,
+)
 from app.aftersales.public import (
     oldest_order_label_age_seconds,
     oldest_package_label_age_seconds,
-    refresh_order_labels,
-    refresh_package_labels,
-    run_daily_booking_release_repair,
 )
 from app.contact.consumers import (
     handle_stock_item_booking_purchased_message,
@@ -659,28 +661,6 @@ def _refresh_location_labels(db: Session) -> None:
     logger.info("integration.location_labels: %d connection(s) relabelled", changed)
 
 
-def _refresh_order_labels(db: Session) -> None:
-    report = refresh_order_labels(db)
-    logger.info(
-        "aftersales.order_labels: %d workshop order label(s) changed, %d left alone (no such record, or a merged one);"
-        " %d position category name(s) changed, %d kept on a frozen order, %d left alone (no such category)",
-        len(report.changed),
-        len(report.unresolved),
-        len(report.positions_changed),
-        len(report.positions_kept),
-        len(report.positions_unresolved),
-    )
-
-
-def _refresh_package_labels(db: Session) -> None:
-    report = refresh_package_labels(db)
-    logger.info(
-        "aftersales.package_labels: %d service-package label(s) changed, %d left alone (no such category)",
-        len(report.changed),
-        len(report.unresolved),
-    )
-
-
 def _refresh_planning_person_labels(db: Session) -> None:
     report = refresh_person_labels(db)
     logger.info(
@@ -897,8 +877,8 @@ def register_daily_jobs() -> None:
     register_daily_job("integration.location_labels", _refresh_location_labels)
     register_daily_job("planning.person_labels", _refresh_planning_person_labels)
     register_daily_job("planning.location_labels", _refresh_planning_location_labels)
-    register_daily_job("aftersales.order_labels", _refresh_order_labels)
-    register_daily_job("aftersales.package_labels", _refresh_package_labels)
+    register_daily_job("aftersales.order_labels", run_daily_order_labels)
+    register_daily_job("aftersales.package_labels", run_daily_package_labels)
     register_daily_job("platform.labour_rate_agreement_labels", refresh_agreement_contact_labels_daily)
     register_daily_job("reconciliation.run_all", run_all_daily)
     register_daily_job("inventory.orphaned_reservations.release", run_daily_reservation_sweep)
