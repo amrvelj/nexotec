@@ -43,7 +43,8 @@
     "positions": "Posizioni",
     "overview": "Panoramica",
     "history": "Cronologia",
-    "reception": "Accettazione"
+    "reception": "Accettazione",
+    "planning": "Pianificazione"
   },
   "actions": {
     "open": "Apri",
@@ -54,7 +55,8 @@
       "cancelled": "L'ordine è già annullato.",
       "ready_for_billing": "Un ordine pronto per la fatturazione non può essere annullato."
     },
-    "recordAnswer": "Registrare la risposta"
+    "recordAnswer": "Registrare la risposta",
+    "plan": "Pianificare"
   },
   "jobs": {
     "empty": "Ancora nessun gruppo. Create il primo con «Aggiungi gruppo».",
@@ -281,5 +283,73 @@
     },
     "belowPrevious": "inferiore all'ultima lettura ({{km}} km)",
     "orders": "Ordini di questo soggiorno"
+  },
+  "planning": {
+    "dropOff": "Accettazione",
+    "pickUp": "Ritiro",
+    "finish": "Pronto secondo piano",
+    "setDropOff": "Fissare l’accettazione",
+    "changeDropOff": "Modificare l’accettazione",
+    "setPickUp": "Fissare il ritiro",
+    "changePickUp": "Modificare il ritiro",
+    "openPlanner": "Aprire tutto il planner",
+    "slotReserved": "Slot nel planner: {{resources}}",
+    "slotMissing": "Nessuno slot riservato nel planner",
+    "replanBanner_one": "{{count, number}} voce del planner va ripianificata.",
+    "replanBanner_other": "{{count, number}} voci del planner vanno ripianificate.",
+    "noJobs": "L’ordine non ha ancora nessun gruppo.",
+    "figures_one": "Venduto {{sold}} · pianificato {{planned}} · {{count, number}} persona",
+    "figures_other": "Venduto {{sold}} · pianificato {{planned}} · {{count, number}} persone",
+    "notBookable": "Il gruppo è rifiutato o fermato e non viene più pianificato.",
+    "book": "Pianificare",
+    "nothingPlanned": "Non ancora pianificato.",
+    "columns": {
+      "time": "Orario",
+      "resources": "Persone e postazione",
+      "state": "Stato"
+    },
+    "booked": "Pianificato",
+    "started": "Iniziato",
+    "released": "Liberato",
+    "replan": "Da ripianificare",
+    "late": "In ritardo",
+    "pickUpAtRisk": "Ritiro a rischio",
+    "pickUpOverdue": "Ritiro scaduto",
+    "releasedTitle": "Planner aggiornato",
+    "releasedCount_one": "{{count, number}} voce del planner è stata liberata.",
+    "releasedCount_other": "{{count, number}} voci del planner sono state liberate.",
+    "keptCount_one": "{{count, number}} è già iniziata e resta pianificata.",
+    "keptCount_other": "{{count, number}} sono già iniziate e restano pianificate.",
+    "dropOffTitle": "Accettazione",
+    "pickUpTitle": "Ritiro",
+    "save": "Salvare",
+    "timeRequired": "Indicate data e ora.",
+    "slotNeedsResource": "Scegliete almeno una persona o una postazione per lo slot.",
+    "slotResources": "Slot nel planner per",
+    "slotNote": "Lo slot nel planner ha la stessa ora e dura quanto l’azienda ha impostato per uno slot.",
+    "bookTitle": "Pianificare: {{job}}"
+  },
+  "noShow": {
+    "action": "Non presentato",
+    "title": "Non presentato?",
+    "submit": "Non presentato",
+    "body": "Nessuno si è presentato all’appuntamento di accettazione. L’ordine resta. Le voci del planner vengono liberate; l’ordine attende un nuovo appuntamento.",
+    "badge": "Non presentato",
+    "bannerTitle": "Non presentato",
+    "bannerBody": "L’appuntamento del {{missed}} è stato mancato – registrato da {{who}} il {{when}}. L’ordine attende un nuovo appuntamento.",
+    "historyTitle": "Appuntamenti mancati",
+    "historyLine": "{{missed}} – registrato da {{who}}; terminato da {{ended}}",
+    "endedReason": {
+      "new_date": "un nuovo appuntamento",
+      "reception": "l’accettazione",
+      "cancellation": "l’annullamento"
+    },
+    "refusal": {
+      "service_order_no_show_no_appointment": "L’ordine non ha un appuntamento di accettazione.",
+      "service_order_no_show_too_early": "Possibile appena passata l’ora di accettazione.",
+      "service_order_no_show_car_here": "Il veicolo è qui.",
+      "service_order_no_show_already_marked": "L’ordine è già registrato come non presentato.",
+      "service_order_frozen": "Questo ordine è chiuso e non può più essere modificato."
+    }
   }
 }

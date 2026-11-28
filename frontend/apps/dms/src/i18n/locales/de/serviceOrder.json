@@ -43,7 +43,8 @@
     "positions": "Positionen",
     "overview": "Übersicht",
     "history": "Verlauf",
-    "reception": "Annahme"
+    "reception": "Annahme",
+    "planning": "Planung"
   },
   "actions": {
     "open": "Öffnen",
@@ -54,7 +55,8 @@
       "cancelled": "Der Auftrag ist schon storniert.",
       "ready_for_billing": "Ein rechnungsbereiter Auftrag kann nicht storniert werden."
     },
-    "recordAnswer": "Antwort erfassen"
+    "recordAnswer": "Antwort erfassen",
+    "plan": "Einplanen"
   },
   "jobs": {
     "empty": "Noch keine Gruppe. Legen Sie mit «Gruppe hinzufügen» die erste an.",
@@ -281,5 +283,73 @@
     },
     "belowPrevious": "tiefer als der letzte Stand ({{km}} km)",
     "orders": "Aufträge dieses Aufenthalts"
+  },
+  "planning": {
+    "dropOff": "Annahme",
+    "pickUp": "Abholung",
+    "finish": "Fertig laut Plan",
+    "setDropOff": "Annahme festlegen",
+    "changeDropOff": "Annahme ändern",
+    "setPickUp": "Abholung festlegen",
+    "changePickUp": "Abholung ändern",
+    "openPlanner": "Ganzen Planer öffnen",
+    "slotReserved": "Slot im Planer: {{resources}}",
+    "slotMissing": "Kein Slot im Planer reserviert",
+    "replanBanner_one": "{{count, number}} Planeintrag muss neu eingeplant werden.",
+    "replanBanner_other": "{{count, number}} Planeinträge müssen neu eingeplant werden.",
+    "noJobs": "Der Auftrag hat noch keine Gruppe.",
+    "figures_one": "Verkauft {{sold}} · geplant {{planned}} · {{count, number}} Person",
+    "figures_other": "Verkauft {{sold}} · geplant {{planned}} · {{count, number}} Personen",
+    "notBookable": "Die Gruppe ist abgelehnt oder gestoppt und wird nicht mehr eingeplant.",
+    "book": "Einplanen",
+    "nothingPlanned": "Noch nicht eingeplant.",
+    "columns": {
+      "time": "Zeit",
+      "resources": "Personen und Arbeitsplatz",
+      "state": "Stand"
+    },
+    "booked": "Geplant",
+    "started": "Begonnen",
+    "released": "Freigegeben",
+    "replan": "Neu einplanen",
+    "late": "Verspätet",
+    "pickUpAtRisk": "Abholung gefährdet",
+    "pickUpOverdue": "Abholung überfällig",
+    "releasedTitle": "Planer angepasst",
+    "releasedCount_one": "{{count, number}} Planeintrag wurde freigegeben.",
+    "releasedCount_other": "{{count, number}} Planeinträge wurden freigegeben.",
+    "keptCount_one": "{{count, number}} hat schon begonnen und bleibt eingeplant.",
+    "keptCount_other": "{{count, number}} haben schon begonnen und bleiben eingeplant.",
+    "dropOffTitle": "Annahme",
+    "pickUpTitle": "Abholung",
+    "save": "Speichern",
+    "timeRequired": "Geben Sie Datum und Zeit an.",
+    "slotNeedsResource": "Wählen Sie mindestens eine Person oder einen Arbeitsplatz für den Slot.",
+    "slotResources": "Slot im Planer für",
+    "slotNote": "Der Slot im Planer trägt dieselbe Zeit und dauert so lange, wie der Betrieb einen Slot eingestellt hat.",
+    "bookTitle": "Einplanen: {{job}}"
+  },
+  "noShow": {
+    "action": "Nicht erschienen",
+    "title": "Nicht erschienen?",
+    "submit": "Nicht erschienen",
+    "body": "Niemand ist zum Annahmetermin erschienen. Der Auftrag bleibt. Planeinträge werden freigegeben; der Auftrag wartet auf einen neuen Termin.",
+    "badge": "Nicht erschienen",
+    "bannerTitle": "Nicht erschienen",
+    "bannerBody": "Der Termin vom {{missed}} wurde verpasst – erfasst von {{who}} am {{when}}. Der Auftrag wartet auf einen neuen Termin.",
+    "historyTitle": "Verpasste Termine",
+    "historyLine": "{{missed}} – erfasst von {{who}}; beendet durch {{ended}}",
+    "endedReason": {
+      "new_date": "einen neuen Termin",
+      "reception": "die Annahme",
+      "cancellation": "die Stornierung"
+    },
+    "refusal": {
+      "service_order_no_show_no_appointment": "Der Auftrag hat keinen Annahmetermin.",
+      "service_order_no_show_too_early": "Möglich, sobald die Annahmezeit vorbei ist.",
+      "service_order_no_show_car_here": "Das Fahrzeug ist da.",
+      "service_order_no_show_already_marked": "Der Auftrag ist schon als nicht erschienen erfasst.",
+      "service_order_frozen": "Dieser Auftrag ist abgeschlossen und kann nicht mehr geändert werden."
+    }
   }
 }

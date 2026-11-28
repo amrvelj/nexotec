@@ -2,11 +2,11 @@ import { useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Alert, Loader, Stack } from '@mantine/core'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, Ban, Car, UserCheck, Wrench } from 'lucide-react'
+import { AlertTriangle, Ban, CalendarCheck, Car, UserCheck, Wrench } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { DetailHeader, DetailTabs, useSetBreadcrumb } from '@nexotec/ui-kit'
+import { Badge, DetailHeader, DetailTabs, useSetBreadcrumb } from '@nexotec/ui-kit'
 import { api } from '../../../api/client'
-import type { ServiceOrderJobCreate, ServiceOrderRead } from '../../../api/types'
+import type { ServiceOrderJobCreate, ServiceOrderJobRead, ServiceOrderRead } from '../../../api/types'
 import { useCanWrite } from '../../../auth/useCanWrite'
 import { useIdempotencyKey } from '../../../hooks/useIdempotencyKey'
 import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
@@ -14,10 +14,14 @@ import { apiRefusalText } from '../../../utils/apiRefusal'
 import { formatDateTime } from '../../../utils/format'
 import { CancelServiceOrderDialog } from '../components/CancelServiceOrderDialog'
 import { AnswerDialog } from '../components/order-detail/AnswerDialog'
+import { AppointmentDialog, type AppointmentKind } from '../components/order-detail/AppointmentDialog'
 import { ArrivalDialog } from '../components/order-detail/ArrivalDialog'
+import { BookWorkDialog } from '../components/order-detail/BookWorkDialog'
 import { HistoryTab } from '../components/order-detail/HistoryTab'
+import { NoShowDialog } from '../components/order-detail/NoShowDialog'
 import { JobNameDialog } from '../components/order-detail/OrderDialogs'
 import { OverviewTab } from '../components/order-detail/OverviewTab'
+import { PlanningTab } from '../components/order-detail/PlanningTab'
 import { PositionsTab } from '../components/order-detail/PositionsTab'
 import { ReceptionTab } from '../components/order-detail/ReceptionTab'
 import { OrderStateBadge } from '../components/OrderStateBadge'
@@ -25,8 +29,27 @@ import { WorkshopStatusBadge } from '../components/WorkshopStatusBadge'
 import { buildServiceOrderRowMenu } from '../components/serviceOrderRowMenu'
 import { OPEN_STATES } from '../serviceOrderOptions'
 
-type Tab = 'positions' | 'overview' | 'reception' | 'history'
-const TABS: Tab[] = ['positions', 'overview', 'reception', 'history']
+type Tab = 'positions' | 'overview' | 'planning' | 'reception' | 'history'
+const TABS: Tab[] = ['positions', 'overview', 'planning', 'reception', 'history']
+
+/**
+ * KAN-812 (criterion 3, check 20; «the advisor is told»): what a change of the order released
+ * in the planner and what it kept because it had begun — read from the order before and after,
+ * both the server's.
+ */
+function releasedByChange(before: ServiceOrderRead, after: ServiceOrderRead): { released: number; kept: number } | null {
+  const statusAfter = new Map(after.planning.jobs.flatMap((j) => j.bookings).map((b) => [b.bookingId, b.status]))
+  const bookedBefore = before.planning.jobs.flatMap((j) => j.bookings).filter((b) => b.status === 'booked')
+  const released = bookedBefore.filter((b) => statusAfter.get(b.bookingId) !== 'booked').length
+  // A job declined or deleted by this change whose work stays booked: it had begun.
+  const jobsAfter = new Map(after.jobs.map((j) => [j.id, j]))
+  const ended = before.jobs.filter((j) => {
+    const now = jobsAfter.get(j.id)
+    return !now || (now.answerState === 'declined' && j.answerState !== 'declined') || (now.stopped && !j.stopped)
+  })
+  const kept = bookedBefore.filter((b) => b.jobId && ended.some((j) => j.id === b.jobId) && statusAfter.get(b.bookingId) === 'booked').length
+  return released + kept > 0 ? { released, kept } : null
+}
 
 /**
  * D3 — the workshop order (KAN-810 criterion 6): the kit's DetailHeader
@@ -37,7 +60,10 @@ const TABS: Tab[] = ['positions', 'overview', 'reception', 'history']
  * «Fahrzeug ist da», «Auftrag stornieren»). «Gruppe hinzufügen» sits on the
  * positions tab, as the design draws it; «Position» on each job.
  * `?dialog=answer` opens D8 and `?dialog=arrival` D14 (the list's row menu).
- * Tabs: Positionen, Übersicht, Annahme, Verlauf (the tab is in the URL).
+ * Tabs: Positionen, Übersicht, Planung (PL3, KAN-812), Annahme, Verlauf (the tab is in the URL).
+ * KAN-812: the header carries «Nicht erschienen», «Verspätet», «Abholung gefährdet» and «Abholung
+ * überfällig» as the server works them out; the overflow «Einplanen» and «Nicht erschienen»; a
+ * change that released bookings in the planner says so (check 20).
  * «Arbeit ohne Antwort» is the server's, worked out (section 3.9). Every change is sent with the order's version (If-Match) and
  * answers the order as it is now; a stale version offers «Neu laden». An
  * action the role may not write is hidden (ADR-104); one the order's state
@@ -56,6 +82,10 @@ export function ServiceOrderDetailPage() {
   const tab: Tab = tabParam && TABS.includes(tabParam) ? tabParam : 'positions'
   const [addJobOpen, setAddJobOpen] = useState(false)
   const [cancelOpen, setCancelOpen] = useState(false)
+  const [appointmentKind, setAppointmentKind] = useState<AppointmentKind | null>(null)
+  const [bookJob, setBookJob] = useState<ServiceOrderJobRead | null>(null)
+  const [noShowOpen, setNoShowOpen] = useState(false)
+  const [releaseNotice, setReleaseNotice] = useState<{ released: number; kept: number } | null>(null)
   const dialog = searchParams.get('dialog')
   const setDialog = (name: 'answer' | 'arrival' | null) =>
     setSearchParams(
@@ -82,9 +112,23 @@ export function ServiceOrderDetailPage() {
   useSetBreadcrumb([{ label: t('shell.nav.orders'), href: '/aftersales' }, order?.orderNumber ?? id])
 
   const setOrder = (updated: ServiceOrderRead) => {
+    const before = queryClient.getQueryData<ServiceOrderRead>(['service-order', id])
+    if (before) setReleaseNotice(releasedByChange(before, updated))
     queryClient.setQueryData(['service-order', id], updated)
     void queryClient.invalidateQueries({ queryKey: ['service-orders'] })
+    // A booking made or released from the order is the planner page's too.
+    void queryClient.invalidateQueries({ queryKey: ['planner'] })
   }
+  const showTab = (next: Tab) =>
+    setSearchParams(
+      (prev) => {
+        const params = new URLSearchParams(prev)
+        if (next === 'positions') params.delete('tab')
+        else params.set('tab', next)
+        return params
+      },
+      { replace: true },
+    )
   const reload = () => void orderQuery.refetch()
 
   if (orderQuery.isLoading) return <Loader />
@@ -100,6 +144,8 @@ export function ServiceOrderDetailPage() {
   const menu = buildServiceOrderRowMenu(t, order, {
     onRecordAnswer: canWrite ? () => setAnswerOpen(true) : undefined,
     onArrive: canWrite ? () => setArrivalOpen(true) : undefined,
+    onPlan: canWrite ? () => showTab('planning') : undefined,
+    onNoShow: canWrite ? () => setNoShowOpen(true) : undefined,
     onCancel: canWrite ? () => setCancelOpen(true) : undefined,
   })
   const frozenReason = frozen ? t('serviceOrder.actions.frozen') : undefined
@@ -119,6 +165,11 @@ export function ServiceOrderDetailPage() {
           <>
             <OrderStateBadge state={order.state} />
             <WorkshopStatusBadge status={order.workshopStatus ?? 'planned'} />
+            {/* KAN-812, criterion 5: worked out by the server from the bookings, the times and the stay. */}
+            {order.planning.noShow && <Badge tone="destructive">{t('serviceOrder.noShow.badge')}</Badge>}
+            {order.planning.late && <Badge tone="destructive">{t('serviceOrder.planning.late')}</Badge>}
+            {order.planning.pickUpAtRisk && <Badge tone="warning">{t('serviceOrder.planning.pickUpAtRisk')}</Badge>}
+            {order.planning.pickUpOverdue && <Badge tone="destructive">{t('serviceOrder.planning.pickUpOverdue')}</Badge>}
           </>
         }
         primaryAction={
@@ -156,6 +207,25 @@ export function ServiceOrderDetailPage() {
         </Alert>
       )}
 
+      {releaseNotice && (
+        <Alert
+          color="blue"
+          icon={<CalendarCheck size={18} />}
+          title={t('serviceOrder.planning.releasedTitle')}
+          withCloseButton
+          closeButtonLabel={t('common.dismiss')}
+          onClose={() => setReleaseNotice(null)}
+          data-testid="release-notice"
+        >
+          {[
+            releaseNotice.released > 0 ? t('serviceOrder.planning.releasedCount', { count: releaseNotice.released }) : null,
+            releaseNotice.kept > 0 ? t('serviceOrder.planning.keptCount', { count: releaseNotice.kept }) : null,
+          ]
+            .filter(Boolean)
+            .join(' ')}
+        </Alert>
+      )}
+
       {order.workWithoutAnswer && (
         <Alert color="orange" icon={<AlertTriangle size={18} />} title={t('serviceOrder.answer.workWithoutAnswerTitle')} data-testid="work-without-answer">
           {t('serviceOrder.answer.workWithoutAnswerBody', {
@@ -168,27 +238,25 @@ export function ServiceOrderDetailPage() {
         tabs={[
           { id: 'positions', label: t('serviceOrder.tabs.positions'), count: order.jobs.reduce((n, job) => n + job.positions.length, 0) },
           { id: 'overview', label: t('serviceOrder.tabs.overview') },
+          {
+            id: 'planning',
+            label: t('serviceOrder.tabs.planning'),
+            count: order.planning.jobs.reduce((n, job) => n + job.bookings.filter((b) => b.status === 'booked').length, 0),
+          },
           { id: 'reception', label: t('serviceOrder.tabs.reception') },
           { id: 'history', label: t('serviceOrder.tabs.history') },
         ]}
         activeTab={tab}
-        onTabChange={(next) =>
-          setSearchParams(
-            (prev) => {
-              const params = new URLSearchParams(prev)
-              if (next === 'positions') params.delete('tab')
-              else params.set('tab', next)
-              return params
-            },
-            { replace: true },
-          )
-        }
+        onTabChange={(next) => showTab(next as Tab)}
       />
 
       {tab === 'positions' && (
         <PositionsTab order={order} canWrite={canWrite} frozen={frozen} onOrder={setOrder} onReload={reload} onAddJob={() => setAddJobOpen(true)} />
       )}
       {tab === 'overview' && <OverviewTab order={order} canWrite={canWrite} frozen={frozen} onOrder={setOrder} onReload={reload} />}
+      {tab === 'planning' && (
+        <PlanningTab order={order} canWrite={canWrite} frozen={frozen} onAppointment={setAppointmentKind} onBook={setBookJob} />
+      )}
       {tab === 'reception' && (
         <ReceptionTab order={order} onArrive={canWrite && arrivalReason === undefined ? () => setArrivalOpen(true) : undefined} />
       )}
@@ -235,6 +303,43 @@ export function ServiceOrderDetailPage() {
           onSaved={(updated) => {
             setOrder(updated)
             setAnswerOpen(false)
+          }}
+          onReload={reload}
+        />
+      )}
+      {canWrite && (
+        <AppointmentDialog
+          opened={appointmentKind !== null && !frozen}
+          kind={appointmentKind ?? 'drop_off'}
+          order={order}
+          onClose={() => setAppointmentKind(null)}
+          onSaved={(updated) => {
+            setOrder(updated)
+            setAppointmentKind(null)
+          }}
+          onReload={reload}
+        />
+      )}
+      {canWrite && (
+        <BookWorkDialog
+          job={frozen ? null : bookJob}
+          order={order}
+          onClose={() => setBookJob(null)}
+          onSaved={(updated) => {
+            setOrder(updated)
+            setBookJob(null)
+          }}
+          onReload={reload}
+        />
+      )}
+      {canWrite && (
+        <NoShowDialog
+          opened={noShowOpen}
+          order={order}
+          onClose={() => setNoShowOpen(false)}
+          onSaved={(updated) => {
+            setOrder(updated)
+            setNoShowOpen(false)
           }}
           onReload={reload}
         />

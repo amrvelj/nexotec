@@ -56,11 +56,16 @@ function parseFiltersParam(raw: string): FilterPredicate[] {
   }
 }
 
+// KAN-812: the chips whose facts this slice has built so far; the server works each out.
+const CHIPS = ['arriving_today', 'pick_up_today'] as const
+type Chip = (typeof CHIPS)[number]
+
 /**
  * D1 — the workshop orders (KAN-810 criterion 6). Server-side search and
  * cursor paging over `GET /v1/service-orders`; one filter, the order's state
  * (Anto, 2026-11-26: the chips of the slice page come each with the ticket
- * that builds its fact, so this list has none yet). Search, filter and sort
+ * that builds its fact — KAN-812 brings «Heute erwartet» and «Abholung heute»,
+ * sent as `chip`, in the URL). Search, filter and sort
  * live in the URL (ADR-056). KAN-848: the list is on the list-query layer
  * (ADR-179) — every column sorts server-side, the sortable headers and the
  * default visibility are the served schema's (`…/service-orders/grid-schema`),
@@ -99,6 +104,9 @@ export function ServiceOrdersListPage() {
     sortableFields.has(s.field),
   )
   const urlPredicates = searchParams.get('filters') ? parseFiltersParam(searchParams.get('filters')!) : []
+  // KAN-812: D1's chips «Heute erwartet» and «Abholung heute» ask the appointment (decision 323).
+  const chipParam = searchParams.get('chip')
+  const chip = chipParam && (CHIPS as readonly string[]).includes(chipParam) ? (chipParam as Chip) : null
 
   const updateUrl = (patch: Record<string, string | null>) => {
     setSearchParams(
@@ -205,9 +213,10 @@ export function ServiceOrdersListPage() {
 
   const sortParam = sortSpecToQueryParam(sort)
   const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading, isError, refetch, isRefetching } = useInfiniteQuery({
-    queryKey: ['service-orders', GRID_KEY, debouncedQuery, sortParam, predicates],
+    queryKey: ['service-orders', GRID_KEY, debouncedQuery, sortParam, predicates, chip],
     queryFn: async ({ pageParam }: { pageParam: string | null }) => {
       const params = new URLSearchParams()
+      if (chip) params.set('chip', chip)
       if (debouncedQuery) params.set('q', debouncedQuery)
       if (sortParam) params.set('sort', sortParam)
       applyServiceOrderFilters(params, predicates, filterFields)
@@ -223,7 +232,7 @@ export function ServiceOrdersListPage() {
   const rows = useMemo(() => data?.pages.flatMap((page) => page.items) ?? [], [data])
   const total = data?.pages[0]?.total ?? null
   const totalIsEstimate = data?.pages[0]?.totalIsEstimate ?? false
-  const isFiltered = debouncedQuery.length > 0 || predicates.length > 0
+  const isFiltered = debouncedQuery.length > 0 || predicates.length > 0 || chip !== null
   const currentViewName = (appliedViewId && savedViews.views.find((v) => v.id === appliedViewId)?.name) || t('serviceOrders.allView')
 
   const applyView = (view: SavedView) => {
@@ -244,6 +253,22 @@ export function ServiceOrdersListPage() {
       <Group justify="space-between">
         <Title order={2}>{t('serviceOrders.title')}</Title>
         {newOrderButton}
+      </Group>
+
+      <Group gap="xs" data-testid="order-chips">
+        <Button variant={chip === null ? 'filled' : 'default'} size="xs" onClick={() => updateUrl({ chip: null })}>
+          {t('serviceOrders.chips.all')}
+        </Button>
+        {CHIPS.map((name) => (
+          <Button
+            key={name}
+            variant={chip === name ? 'filled' : 'default'}
+            size="xs"
+            onClick={() => updateUrl({ chip: chip === name ? null : name })}
+          >
+            {t(`serviceOrders.chips.${name}`)}
+          </Button>
+        ))}
       </Group>
 
       <OverviewShellRegion
@@ -328,6 +353,7 @@ export function ServiceOrdersListPage() {
                 onClick={() => {
                   setQuery('')
                   setPredicates([])
+                  updateUrl({ chip: null })
                 }}
               >
                 {t('serviceOrders.emptyFilteredState.action')}

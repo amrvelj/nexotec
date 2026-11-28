@@ -5959,6 +5959,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/service-orders/{order_id}/appointment/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Appointment
+         * @description Criterion 2 (decision 12): sets or moves the drop-off or the pick-up time; the slot
+         *     in the planner moves with it, in the same step. Planning's refusal (409) and warnings
+         *     (422 `planning_warnings_unconfirmed`, overruled by sending them back in
+         *     `confirmedWarnings`) come back unchanged, and the order is untouched by them.
+         */
+        put: operations["set_appointment_v1_service_orders__order_id__appointment__kind__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/service-orders/{order_id}/arrival": {
         parameters: {
             query?: never;
@@ -6048,6 +6071,27 @@ export interface paths {
         patch: operations["rename_job_v1_service_orders__order_id__jobs__job_id__patch"];
         trace?: never;
     };
+    "/v1/service-orders/{order_id}/jobs/{job_id}/bookings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Book Work
+         * @description Criterion 1, PL3 «Einplanen»: work on the job, one workplace and the people picked,
+         *     with the order's car as part of the booking (decision 17).
+         */
+        post: operations["book_work_v1_service_orders__order_id__jobs__job_id__bookings_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/service-orders/{order_id}/jobs/{job_id}/positions": {
         parameters: {
             query?: never;
@@ -6100,6 +6144,27 @@ export interface paths {
         get: operations["get_labour_rate_proposal_v1_service_orders__order_id__labour_rate_proposal_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/service-orders/{order_id}/no-show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark No Show
+         * @description Criterion 4, D16 «Nicht erschienen» (decision 323, check 21): once the drop-off time
+         *     has passed, only then; the order's bookings are released.
+         */
+        post: operations["mark_no_show_v1_service_orders__order_id__no_show_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6977,6 +7042,36 @@ export interface components {
          * @enum {string}
          */
         AnswerResult: "accepted" | "declined";
+        /**
+         * AppointmentSet
+         * @description Sets or moves the drop-off or the pick-up time; its slot in the planner
+         *     moves with it (decision 12). `at` is the slot's start, on the planner's grid.
+         */
+        AppointmentSet: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Confirmedwarnings */
+            confirmedWarnings?: components["schemas"]["PlannerWarningConfirmation"][];
+            /** Resourceids */
+            resourceIds: string[];
+        };
+        /**
+         * AppointmentSlotRead
+         * @description The drop-off or the pick-up: the order's time and the slot carrying it.
+         */
+        AppointmentSlotRead: {
+            /** At */
+            at: string | null;
+            /** Bookingid */
+            bookingId: string | null;
+            /** Reserved */
+            reserved: boolean;
+            /** Resources */
+            resources: components["schemas"]["OrderBookingResourceRead"][];
+        };
         /**
          * ArchiveExportRequest
          * @description Q2 B: staff produce an archive export for a former manager who asked
@@ -11323,6 +11418,27 @@ export interface components {
              */
             servicePackageId: string;
         };
+        /**
+         * JobPlanningRead
+         * @description Criterion 1: a job's bookings, hours sold, hours planned and the number of people.
+         */
+        JobPlanningRead: {
+            /** Bookable */
+            bookable: boolean;
+            /** Bookings */
+            bookings: components["schemas"]["OrderBookingRead"][];
+            /** Hoursplanned */
+            hoursPlanned: string;
+            /** Hourssold */
+            hoursSold: string | null;
+            /**
+             * Jobid
+             * Format: uuid
+             */
+            jobId: string;
+            /** People */
+            people: number;
+        };
         /** JobRead */
         JobRead: {
             acceptedBefore?: components["schemas"]["AmountRead"] | null;
@@ -12924,6 +13040,40 @@ export interface components {
          */
         NewPriceSource: "catalogue" | "document" | "customer";
         /**
+         * NoShowEnd
+         * @description What ended a no-show (decision 323).
+         * @enum {string}
+         */
+        NoShowEnd: "new_date" | "reception" | "cancellation";
+        /**
+         * NoShowRead
+         * @description «Nicht erschienen» (decision 323): kept with who and when, and what ended it.
+         */
+        NoShowRead: {
+            /** Endedat */
+            endedAt: string | null;
+            endedReason: components["schemas"]["NoShowEnd"] | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Markedat
+             * Format: date-time
+             */
+            markedAt: string;
+            /** Markedby */
+            markedBy: string | null;
+            /** Markedbylabel */
+            markedByLabel: string | null;
+            /**
+             * Misseddropoffat
+             * Format: date-time
+             */
+            missedDropOffAt: string;
+        };
+        /**
          * NotificationFamily
          * @enum {string}
          */
@@ -13558,6 +13708,91 @@ export interface components {
             price: string;
         };
         /**
+         * OrderBookingKind
+         * @description The kinds of planning booking an order holds (section 3.8).
+         * @enum {string}
+         */
+        OrderBookingKind: "work" | "drop_off" | "pick_up";
+        /**
+         * OrderBookingRead
+         * @description A booking of the order as Aftersales' projection holds it (criterion 6).
+         */
+        OrderBookingRead: {
+            /**
+             * Bookingid
+             * Format: uuid
+             */
+            bookingId: string;
+            /**
+             * Endsat
+             * Format: date-time
+             */
+            endsAt: string;
+            /** Jobid */
+            jobId: string | null;
+            kind: components["schemas"]["OrderBookingKind"];
+            /** Personcount */
+            personCount: number;
+            /** Replancause */
+            replanCause: string | null;
+            /** Replansince */
+            replanSince: string | null;
+            /** Resources */
+            resources: components["schemas"]["OrderBookingResourceRead"][];
+            /** Started */
+            started: boolean;
+            /**
+             * Startsat
+             * Format: date-time
+             */
+            startsAt: string;
+            status: components["schemas"]["OrderBookingStatus"];
+        };
+        /** OrderBookingResourceRead */
+        OrderBookingResourceRead: {
+            /** Kind */
+            kind: string;
+            /** Label */
+            label: string;
+            /**
+             * Resourceid
+             * Format: uuid
+             */
+            resourceId: string;
+        };
+        /**
+         * OrderBookingStatus
+         * @enum {string}
+         */
+        OrderBookingStatus: "booked" | "released";
+        /**
+         * OrderPlanningRead
+         * @description PL3, the planning tab, and the marks of section 3.9 — worked out on read.
+         */
+        OrderPlanningRead: {
+            dropOff: components["schemas"]["AppointmentSlotRead"];
+            /** Jobs */
+            jobs: components["schemas"]["JobPlanningRead"][];
+            /** Late */
+            late: boolean;
+            noShow: components["schemas"]["NoShowRead"] | null;
+            /** Noshowhistory */
+            noShowHistory: components["schemas"]["NoShowRead"][];
+            /** Noshowpossible */
+            noShowPossible: boolean;
+            /** Noshowrefusal */
+            noShowRefusal: string | null;
+            pickUp: components["schemas"]["AppointmentSlotRead"];
+            /** Pickupatrisk */
+            pickUpAtRisk: boolean;
+            /** Pickupoverdue */
+            pickUpOverdue: boolean;
+            /** Plannedfinishat */
+            plannedFinishAt: string | null;
+            /** Replancount */
+            replanCount: number;
+        };
+        /**
          * OrderTotalsRead
          * @description Exit criterion 4: accepted, and still open (draft or waiting for the answer).
          */
@@ -13975,6 +14210,18 @@ export interface components {
              * Format: date-time
              */
             startsAt: string;
+        };
+        /**
+         * PlannerWarningConfirmation
+         * @description A warning of the planner shown to the advisor and booked against, sent back
+         *     exactly as the refusal listed it (per warning, never per code; ADR-221 (2)).
+         */
+        PlannerWarningConfirmation: {
+            /** Againstbookingid */
+            againstBookingId?: string | null;
+            code: components["schemas"]["WarningCode"];
+            /** Resourceid */
+            resourceId?: string | null;
         };
         /**
          * PlateMoveAnswer
@@ -15432,6 +15679,8 @@ export interface components {
              */
             createdAt: string;
             driver: components["schemas"]["PartyRead"] | null;
+            /** Dropoffat */
+            dropOffAt?: string | null;
             /**
              * Id
              * Format: uuid
@@ -15454,6 +15703,9 @@ export interface components {
             orderDate: string;
             /** Ordernumber */
             orderNumber: string;
+            /** Pickupat */
+            pickUpAt?: string | null;
+            planning: components["schemas"]["OrderPlanningRead"];
             state: components["schemas"]["ServiceOrderState"];
             stay?: components["schemas"]["StayRead"] | null;
             totals: components["schemas"]["OrderTotalsRead"];
@@ -15501,6 +15753,8 @@ export interface components {
              * Format: date-time
              */
             createdAt: string;
+            /** Dropoffat */
+            dropOffAt?: string | null;
             /**
              * Id
              * Format: uuid
@@ -15520,6 +15774,8 @@ export interface components {
             orderDate: string;
             /** Ordernumber */
             orderNumber: string;
+            /** Pickupat */
+            pickUpAt?: string | null;
             state: components["schemas"]["ServiceOrderState"];
             /**
              * Vehicleid
@@ -15871,6 +16127,11 @@ export interface components {
             /** Vin */
             vin: string;
         };
+        /**
+         * SlotKind
+         * @enum {string}
+         */
+        SlotKind: "drop_off" | "pick_up";
         /**
          * StandardTextAppliesTo
          * @description The document and message types a text may be used on (PRD
@@ -18300,6 +18561,32 @@ export interface components {
             unlistedAt: string | null;
             /** Version */
             version: number;
+        };
+        /**
+         * WorkBookingCreate
+         * @description PL3 «Einplanen»: work on a job, on one workplace, with the people picked.
+         *     The car is the order's (decision 17).
+         */
+        WorkBookingCreate: {
+            /** Confirmedwarnings */
+            confirmedWarnings?: components["schemas"]["PlannerWarningConfirmation"][];
+            /**
+             * Endsat
+             * Format: date-time
+             */
+            endsAt: string;
+            /** Personids */
+            personIds?: string[];
+            /**
+             * Startsat
+             * Format: date-time
+             */
+            startsAt: string;
+            /**
+             * Workplaceid
+             * Format: uuid
+             */
+            workplaceId: string;
         };
         /**
          * WorkingDay
@@ -33337,7 +33624,7 @@ export interface operations {
     list_service_orders_v1_service_orders_get: {
         parameters: {
             query?: {
-                /** @description waiting_for_answer|ready_for_billing */
+                /** @description waiting_for_answer|ready_for_billing|arriving_today|pick_up_today */
                 chip?: string | null;
                 /** @description KAN-848: one predicate per parameter, `field:operator[:value]`, repeatable (ANDed). Fields, operators and enum values come from `GET /v1/service-orders/grid-schema`; anything else is 422 (`details.reason`: unknown_field, operator_not_allowed, filter_malformed, invalid_filter_value). */
                 filter?: string[] | null;
@@ -33550,6 +33837,48 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceOrderRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_appointment_v1_service_orders__order_id__appointment__kind__put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+            };
+            path: {
+                order_id: string;
+                /** @description drop_off | pick_up */
+                kind: components["schemas"]["SlotKind"];
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppointmentSet"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -33807,6 +34136,49 @@ export interface operations {
             };
         };
     };
+    book_work_v1_service_orders__order_id__jobs__job_id__bookings_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                order_id: string;
+                job_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkBookingCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceOrderRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     add_position_v1_service_orders__order_id__jobs__job_id__positions_post: {
         parameters: {
             query?: never;
@@ -33917,6 +34289,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LabourRateProposalRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mark_no_show_v1_service_orders__order_id__no_show_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                order_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceOrderRead"];
                 };
             };
             /** @description Validation Error */
