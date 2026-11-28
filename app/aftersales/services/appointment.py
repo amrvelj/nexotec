@@ -305,28 +305,37 @@ def _car_here(db: Session, order: ServiceOrder) -> bool:
     return any(stay.departed_at is None for stay in workshop_status.stays_of(db, order.id))
 
 
-def no_show_refusal(db: Session, order: ServiceOrder, *, now: dt.datetime | None = None) -> str | None:
+class NoShowRefusal(str, enum.Enum):
+    """Why «Nicht erschienen» cannot be marked now (check 21)."""
+
+    NO_APPOINTMENT = "service_order_no_show_no_appointment"
+    TOO_EARLY = "service_order_no_show_too_early"
+    CAR_HERE = "service_order_no_show_car_here"
+    ALREADY_MARKED = "service_order_no_show_already_marked"
+
+
+_NO_SHOW_MESSAGES = {
+    NoShowRefusal.NO_APPOINTMENT: "The order has no drop-off time, so nobody can have missed it.",
+    NoShowRefusal.TOO_EARLY: "The drop-off time has not passed yet.",
+    NoShowRefusal.CAR_HERE: "The car is here.",
+    NoShowRefusal.ALREADY_MARKED: "The order is already marked «Nicht erschienen».",
+}
+
+
+def no_show_refusal(db: Session, order: ServiceOrder, *, now: dt.datetime | None = None) -> NoShowRefusal | None:
     """Why «Nicht erschienen» cannot be marked now, or None (check 21: not
     offered before the appointment time)."""
 
     now = now or utcnow()
     if order.drop_off_at is None:
-        return "service_order_no_show_no_appointment"
+        return NoShowRefusal.NO_APPOINTMENT
     if now < order.drop_off_at:
-        return "service_order_no_show_too_early"
+        return NoShowRefusal.TOO_EARLY
     if _car_here(db, order):
-        return "service_order_no_show_car_here"
+        return NoShowRefusal.CAR_HERE
     if no_shows.open_no_show(db, order.id) is not None:
-        return "service_order_no_show_already_marked"
+        return NoShowRefusal.ALREADY_MARKED
     return None
-
-
-_NO_SHOW_MESSAGES = {
-    "service_order_no_show_no_appointment": "The order has no drop-off time, so nobody can have missed it.",
-    "service_order_no_show_too_early": "The drop-off time has not passed yet.",
-    "service_order_no_show_car_here": "The car is here.",
-    "service_order_no_show_already_marked": "The order is already marked «Nicht erschienen».",
-}
 
 
 def mark_no_show(db: Session, *, order: ServiceOrder, actor_id: uuid.UUID, session_factory: SessionFactory) -> None:
@@ -336,7 +345,7 @@ def mark_no_show(db: Session, *, order: ServiceOrder, actor_id: uuid.UUID, sessi
     refuse_frozen(order)
     reason = no_show_refusal(db, order)
     if reason is not None:
-        raise ConflictError(_NO_SHOW_MESSAGES[reason], details={"reason": reason})
+        raise ConflictError(_NO_SHOW_MESSAGES[reason], details={"reason": reason.value})
     assert order.drop_off_at is not None
     now = utcnow()
     record = ServiceOrderNoShow(

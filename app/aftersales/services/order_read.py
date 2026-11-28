@@ -346,7 +346,8 @@ def planning_read(
     worked_out = appointment.marks(
         order=order, bookings=rows, car_here=car_here, car_left=car_left, no_show_open=open_no_show is not None, now=now
     )
-    refusal = appointment.no_show_refusal(db, order, now=now) if order.state in OPEN_STATES else "service_order_frozen"
+    refused = appointment.no_show_refusal(db, order, now=now)
+    refusal = ("service_order_frozen" if order.state not in OPEN_STATES else refused.value if refused else None)
 
     def job_planning(job: ServiceOrderJob) -> JobPlanningRead:
         work = [row for row in rows if row.kind is OrderBookingKind.WORK and row.job_id == job.id]
