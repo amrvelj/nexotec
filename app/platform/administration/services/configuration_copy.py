@@ -9,8 +9,8 @@ on any copied row. The only trace of the source is the one summary audit row
 on the target (`configuration_copied`), which is history, not a link.
 
 What the first version copies (option 1 — what exists today; each later
-entity joins in its own ticket: labour rate categories with KAN-224, contact
-groups since KAN-466; FR-A-01's "role presets" has nothing behind it, D-A-03):
+entity joins in its own ticket: contact groups since KAN-466, labour-rate
+categories since KAN-832; FR-A-01's "role presets" has nothing behind it, D-A-03):
 
 - **standard texts** — the source's own texts and its adaptations of seeds,
   at Betrieb scope. An adaptation is copied as the target's own adaptation of
@@ -37,6 +37,15 @@ groups since KAN-466; FR-A-01's "role presets" has nothing behind it, D-A-03):
   switched on in the target; one the target has on already is unchanged,
   and none is ever switched off (absent = kept, as for texts). A group
   platform staff have deactivated is skipped (`contact_group_inactive`).
+- **labour-rate categories** (KAN-832; D-A-19, the Aftersales PRD's 8.1) —
+  each active category of the source, its name and translations, through
+  `labour_rates.create_category`. Matched by name, case ignored: a category
+  the target already has of that name (active or not) is left as it is
+  (`unchanged`); an inactive one of the source is not copied. Never a rate
+  (sites differ per Betrieb), an agreement (a contact's price) or an
+  allocation (people) — ruling 178. Like the API, the subset needs
+  Aftersales in both Betriebe; one without it is one skipped item
+  (`module_not_held`).
 - **a context's own configuration** through `app.core.configuration_copy`
   (KAN-818): a context above platform registers a copier for its subset at
   the composition root, and platform runs it without importing it — first
@@ -96,6 +105,7 @@ from app.platform.organisation.models.dealership import Dealership
 from app.platform.organisation.models.number_range import NumberRange, NumberRangeDocumentType
 from app.platform.organisation.models.setting_value import SettingChangeOrigin
 from app.platform.organisation.services import contact_group as contact_group_service
+from app.platform.organisation.services import labour_rates as labour_rate_service
 from app.platform.organisation.services import number_range as number_range_service
 from app.platform.organisation.services import setting_store
 from app.platform.organisation.services.dealer_dealerships import dealer_dealerships_only
@@ -121,6 +131,8 @@ class CopySubset(str, enum.Enum):
     NUMBER_RANGES = "number_ranges"
     CONTACT_GROUPS = "contact_groups"
     SETTINGS = "settings"
+    # KAN-832: the Betrieb's labour-rate categories (names only).
+    LABOUR_RATE_CATEGORIES = "labour_rate_categories"
     # KAN-818: Aftersales' service catalogue, copied by the copier Aftersales registers.
     SERVICE_CATALOGUE = "service_catalogue"
 
@@ -224,7 +236,9 @@ def list_sources(db: Session, principal: Principal, *, target: Dealership) -> li
     )
     candidates.discard(target.id)
     options: list[SourceOption] = []
-    for dealership in db.scalars(select(Dealership).where(Dealership.id.in_(candidates), dealer_dealerships_only())).all():
+    for dealership in db.scalars(
+        select(Dealership).where(Dealership.id.in_(candidates), dealer_dealerships_only())
+    ).all():
         if not is_dealer_manager_in(db, user=user, dealership_id=dealership.id):
             continue
         options.append(SourceOption(id=dealership.id, legal_name=dealership.legal_name))
@@ -504,6 +518,44 @@ def _copy_contact_groups(
         report.items.append(item)
 
 
+# --- labour-rate categories ------------------------------------------------------------
+
+
+def _copy_labour_rate_categories(
+    db: Session, *, source: Dealership, target: Dealership, actor_id: uuid.UUID, report: CopyReport
+) -> None:
+    subset = CopySubset.LABOUR_RATE_CATEGORIES
+    if ModuleCode.AFTERSALES not in _target_modules(db, target) or ModuleCode.AFTERSALES not in _target_modules(
+        db, source
+    ):
+        report.items.append(
+            CopyItem(subset=subset, key=subset.value, outcome=CopyOutcome.SKIPPED, reason="module_not_held")
+        )
+        return
+    taken = {
+        category.name.casefold()
+        for category in labour_rate_service.list_categories(db, dealership_id=target.id, include_inactive=True)
+    }
+    for category in labour_rate_service.list_categories(db, dealership_id=source.id, include_inactive=False):
+        item = CopyItem(subset=subset, key=category.name, label=category.name, outcome=CopyOutcome.UNCHANGED)
+        if category.name.casefold() not in taken:
+            try:
+                labour_rate_service.create_category(
+                    db,
+                    dealership_id=target.id,
+                    name=category.name,
+                    name_translations=dict(category.name_translations or {}) or None,
+                    actor_id=actor_id,
+                )
+                taken.add(category.name.casefold())
+                item.outcome = CopyOutcome.CREATED
+            except AppError as refused:
+                # Refused before any write (the name check of the target's own path).
+                item.outcome = CopyOutcome.SKIPPED
+                item.reason = str((refused.details or {}).get("reason") or "refused")
+        report.items.append(item)
+
+
 # --- settings ---------------------------------------------------------------------------
 
 
@@ -550,7 +602,10 @@ def _copy_settings(
                 if not wanted.fits_declaration:
                     items.append(
                         CopyItem(
-                            subset=CopySubset.SETTINGS, key=key, outcome=CopyOutcome.SKIPPED, reason="setting_value_stale"
+                            subset=CopySubset.SETTINGS,
+                            key=key,
+                            outcome=CopyOutcome.SKIPPED,
+                            reason="setting_value_stale",
                         )
                     )
                 # «Not set» in the source: the target's value is kept.
@@ -660,6 +715,7 @@ _COPIERS = {
     CopySubset.NUMBER_RANGES: _copy_number_ranges,
     CopySubset.CONTACT_GROUPS: _copy_contact_groups,
     CopySubset.SETTINGS: _copy_settings,
+    CopySubset.LABOUR_RATE_CATEGORIES: _copy_labour_rate_categories,
 }
 
 
@@ -682,7 +738,12 @@ def copy_configuration(
     for subset in CopySubset:
         if subset in subsets and subset in _REGISTERED_SUBSETS:
             _copy_registered(
-                db, subset=subset, source=source, target=target, actor_id=principal.user_id, dry_run=dry_run,
+                db,
+                subset=subset,
+                source=source,
+                target=target,
+                actor_id=principal.user_id,
+                dry_run=dry_run,
                 report=report,
             )
     try:

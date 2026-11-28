@@ -10085,7 +10085,7 @@ export interface components {
          * CopySubset
          * @enum {string}
          */
-        CopySubset: "standard_texts" | "document_template" | "number_ranges" | "contact_groups" | "settings" | "service_catalogue";
+        CopySubset: "standard_texts" | "document_template" | "number_ranges" | "contact_groups" | "settings" | "labour_rate_categories" | "service_catalogue";
         /** CurrentLegalDocuments */
         CurrentLegalDocuments: {
             /** Items */

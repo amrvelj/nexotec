@@ -196,6 +196,7 @@
       "number_ranges": "Modelli degli intervalli di numerazione",
       "contact_groups": "Gruppi di contatti",
       "settings": "Impostazioni",
+      "labour_rate_categories": "Categorie di manodopera",
       "service_catalogue": "Catalogo dei servizi"
     },
     "subsetHint": {
@@ -204,6 +205,7 @@
       "number_ranges": "Modello, valore iniziale e ripartenza annuale dei moduli che questa azienda usa. I contatori non vengono mai ripresi; un intervallo che ha già assegnato un numero resta invariato.",
       "contact_groups": "I gruppi di contatti che l’altra azienda usa vengono attivati qui. Nessun gruppo viene disattivato.",
       "settings": "I valori che l'altra azienda ha definito per sé, per i moduli che questa azienda utilizza e per le impostazioni che non appartengono ad alcun modulo. I valori delle singole sedi non vengono mai ripresi; un'impostazione che lì non è definita resta invariata qui.",
+      "labour_rate_categories": "Le categorie di manodopera attive con le loro traduzioni. Una categoria con lo stesso nome rimane qui com'è. Le tariffe orarie, le tariffe concordate e le persone delle categorie non vengono mai riprese. Se riprende anche il catalogo dei servizi, lo riprenda poi una seconda volta.",
       "service_catalogue": "I pacchetti attivi. Un pacchetto con lo stesso nome viene sovrascritto, uno inattivo qui resta com'è. Le categorie di lavoro sono associate per nome: un pacchetto la cui categoria manca qui o la cui unità di tempo qui non vale viene saltato. Riprendendo anche le impostazioni, riprendete poi il catalogo una seconda volta."
     },
     "preview": "Mostra anteprima",

@@ -196,6 +196,7 @@
       "number_ranges": "Modèles des plages de numéros",
       "contact_groups": "Groupes de contacts",
       "settings": "Réglages",
+      "labour_rate_categories": "Catégories de main-d'œuvre",
       "service_catalogue": "Catalogue de services"
     },
     "subsetHint": {
@@ -204,6 +205,7 @@
       "number_ranges": "Modèle, valeur de départ et redémarrage annuel des modules que cette entreprise utilise. Les compteurs ne sont jamais repris ; une plage qui a déjà attribué un numéro reste inchangée.",
       "contact_groups": "Les groupes de contacts que l’autre entreprise utilise sont activés ici. Aucun groupe n’est désactivé.",
       "settings": "Les valeurs que l'autre entreprise a définies pour elle-même, pour les modules que cette entreprise utilise et pour les réglages qui ne relèvent d'aucun module. Les valeurs des sites ne sont jamais reprises ; un réglage qui n'y est pas défini reste inchangé ici.",
+      "labour_rate_categories": "Les catégories de main-d'œuvre actives avec leurs traductions. Une catégorie du même nom reste ici telle quelle. Les taux horaires, les taux convenus et les personnes des catégories ne sont jamais repris. Si vous reprenez aussi le catalogue de services, reprenez-le ensuite une seconde fois.",
       "service_catalogue": "Les forfaits actifs. Un forfait du même nom est remplacé, un forfait inactif ici reste tel quel. Les catégories de travail sont associées par leur nom : un forfait dont la catégorie manque ici ou dont l'unité de temps ne s'applique pas ici est sauté. En reprenant aussi les paramètres, reprenez ensuite le catalogue une seconde fois."
     },
     "preview": "Afficher l'aperçu",
