@@ -45,6 +45,25 @@ Last verified against main@32ad509 (2026-11-25). -->
   area, not settings.
 - **Planning (ADR-211).** Bookings, blocks and the overlap rule are `planning`'s (`planning.md`);
   Aftersales calls `planning.public` and keeps «neu einplanen» from planning's events.
+- **The order in the planner (KAN-812; section 3.8, 3.9; decisions 12, 17, 18, 323).** `service_order`
+  holds `drop_off_at`/`pick_up_at` and its slots' planning ids — **one fact** (decision 12): `PUT
+  /service-orders/{id}/appointment/{drop_off|pick_up}` (`services/appointment.py`) books or moves the slot
+  **planning first** on a session of its own under the order's row lock, then the order; the compensation
+  releases a booked slot or moves a moved one back. Work: `POST …/jobs/{jobId}/bookings`
+  (`services/order_work.py`), the order's car always (decision 17); a declined or stopped job refuses
+  (`service_order_job_not_bookable`). Planner refusals and warnings come back unchanged. **The projection**
+  `service_order_booking` (`services/order_bookings.py`, one writer, a newer `version` wins) is fed by the
+  order's own calls and by the consumers `aftersales.order_bookings_on_{booked,moved,released,
+  marked_for_replanning}` (`services/planner_follow.py`): a slot moved on the planner page moves the
+  order's time (history `service_order_slot_followed`, no actor). **Releases** (`services/booking_releases.py`):
+  decline, delete or stop of a job releases its work not started (check 20), cancel and no-show every
+  booking (check 10); decided as `service_order_booking_release` rows in the order's transaction,
+  carried out after its commit each on its own session, the rest by the daily
+  `aftersales.booking_releases`. **«Nicht erschienen»** is `service_order_no_show` (decision 323; `POST
+  …/no-show`, 409 `service_order_no_show_too_early` before the drop-off time, `…_car_here`, `…_already_marked`,
+  `…_no_appointment`), ended by a new drop-off date, the reception or the cancellation (`no_shows.end_open`).
+  «Verspätet», «Abholung gefährdet», «Abholung überfällig» and «fertig laut Plan» are worked out on read
+  (`appointment.marks`), never stored; D1's chips `arriving_today` and `pick_up_today` ask the times.
 - **States and refusals** are the slice page's section 3 tables (order, job and answer, position,
   stay, clock, check, «Rechnungsbereit», booking); a refusal says why in one sentence. Its 49 checks
   (section 7) are the acceptance tests: a ticket cites its checks by number.

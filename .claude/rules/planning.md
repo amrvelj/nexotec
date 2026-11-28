@@ -73,9 +73,12 @@ Last verified against KAN-808 PR-2, cut from main@131a8f7 (2026-11-26). -->
   pattern B, and takes an idempotency key; a replay returns the booking as it now stands),
   `bookings_of_reference` (a read), `register_settings`, the frozen records (`BookingRecord`,
   `BookingOutcome` …) and enums. Events (`services/booking_facts.py`, one payload shape):
-  `planning.booking.booked` (a block too), `.moved`, `.released`, `.marked_for_replanning`. The page's
-  HTTP routes call the services inside planning (KAN-809); no other context calls `book`… yet, so
-  none of them is in the ADR-047 lists.
+  `planning.booking.booked` (a block too), `.moved`, `.released`, `.marked_for_replanning`; each
+  resource in the payload carries its label (KAN-812). The page's HTTP routes call the services inside
+  planning (KAN-809). **Aftersales calls `book`, `move` and `release`** (KAN-812), each on a session of
+  its own, classified own-commit in the ADR-047 test (home `bookings._finish`); its reconciliation checks
+  the booking ids it holds through `booking_reference_check` and `booking_starts_elsewhere` (builders,
+  ADR-221 T6, `services/reconciliation_targets.py`). Planning still never reads or calls Aftersales.
 - **Built (KAN-808 PR-1d; ADR-222): the starting sets.** Consumer
   `planning.starting_sets_on_module_granted` (`consumers.py`) of platform's
   `platform.module_entitlement.granted`: for `aftersales` only, `services/starting_sets.py` copies
