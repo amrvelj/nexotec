@@ -829,10 +829,10 @@ def _workshop_job_stopped(db_session, engine, monkeypatch):
     clocked technician: platform tells them once."""
 
     from app.platform.identity.models.notification import Notification
-    from tests.platform.test_kan861_workshop_job_stopped_notification import _technician, make_stopped_fact
+    from tests.workshop_job_stopped_support import make_stopped_fact, technician
 
     dealership = _dealership(db_session)
-    tom = _technician(db_session, dealership.id)
+    tom = technician(db_session, dealership.id)
     message = make_stopped_fact(db_session, dealership.id, [tom.id])
 
     def told(db: Session) -> int:

@@ -125,8 +125,8 @@
       "body": "Die Verbindung von Nexotec zu Google Business Profile ist unterbrochen – wir kümmern uns darum. Für Sie gibt es nichts zu tun."
     },
     "workshopJobStopped": {
-      "title": "Ein Auftrag wurde gestoppt",
-      "body": "«{{jobName}}» auf dem Auftrag {{orderNumber}} wurde gestoppt. Ihre Uhr wurde angehalten – arbeiten Sie nicht weiter daran."
+      "title": "Eine Gruppe wurde gestoppt",
+      "body": "Die Gruppe «{{jobName}}» auf dem Auftrag {{orderNumber}} wurde gestoppt. Sie sind nicht mehr darauf gestempelt – arbeiten Sie nicht weiter an dieser Gruppe."
     }
   },
   "recoveryActions": {

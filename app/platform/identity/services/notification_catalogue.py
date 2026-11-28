@@ -292,10 +292,12 @@ CATALOGUE: tuple[NotificationEventSpec, ...] = (
         NotificationEventCode.WORKSHOP_JOB_STOPPED,
         "workshopJobStopped",
         {
-            "de": "Ein Auftrag wurde gestoppt",
-            "fr": "Un travail a été arrêté",
-            "it": "Un lavoro è stato fermato",
-            "en": "A job was stopped",
+            # An order's job is «Gruppe» on every screen (KAN-850); the bundle's
+            # `jobIsGruppe.test.ts` guards the title, and this copy must equal it.
+            "de": "Eine Gruppe wurde gestoppt",
+            "fr": "Un groupe a été arrêté",
+            "it": "Un gruppo è stato fermato",
+            "en": "A group was stopped",
         },
     ),
 )

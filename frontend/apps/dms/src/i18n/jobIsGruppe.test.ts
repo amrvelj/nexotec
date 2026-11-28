@@ -18,6 +18,8 @@ const NAMES_A_JOB: Array<[bundle: string, key: string]> = [
   ['apiRefusal.reasons.aftersales', 'service_order_job_time_clocked'],
   ['apiRefusal.reasons.planning', 'planning_person_twice_on_job'],
   ['apiRefusal.reasons.planning', 'planning_work_needs_job_and_vehicle'],
+  ['notifications', 'events.workshopJobStopped.title'],
+  ['notifications', 'events.workshopJobStopped.body'],
   ['planner', 'booking.job'],
   ['plannerResources', 'entryDialog.mandatoryHint'],
   ['serviceCatalogue', 'subtitle'],

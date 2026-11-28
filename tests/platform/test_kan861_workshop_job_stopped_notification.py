@@ -13,11 +13,7 @@ import uuid
 
 from sqlalchemy import select
 
-from app.aftersales.models.service_order import ServiceOrderJob
 from app.aftersales.services import answers
-from app.aftersales.services.work_guard import ClockedPerson
-from app.core.base import utcnow
-from app.core.outbox_model import OutboxMessage
 from app.platform.consumers import handle_service_order_job_stopped_message
 from app.platform.identity.models.notification import (
     Notification,
@@ -25,58 +21,11 @@ from app.platform.identity.models.notification import (
     NotificationTiming,
     UserNotificationPreference,
 )
-from app.platform.identity.models.user import User, UserRole, UserStatus
+from app.platform.identity.models.user import UserStatus
 from app.platform.identity.services import notification_catalogue
 from app.platform.identity.services.notification_catalogue import NotificationEventCode
-from tests.aftersales.service_order_support import insert_order
 from tests.inventory.test_inventory_invoicing_gate import _make_dealership
-
-
-def _technician(db_session, dealership_id, *, status=UserStatus.ACTIVE, name="Tom") -> User:
-    user = User(
-        tenant_id=dealership_id,
-        first_name=name,
-        last_name="Technik",
-        email=f"t-{uuid.uuid4().hex[:8]}@example.ch",
-        role=UserRole.SALES,
-        access_roles=["technician"],
-        is_dealer_manager=False,
-        status=status,
-        auth_identity_id=str(uuid.uuid4()),
-    )
-    db_session.add(user)
-    db_session.commit()
-    return user
-
-
-def make_stopped_fact(db_session, dealership_id, people: list[uuid.UUID], *, job_name="Bremsen vorne") -> OutboxMessage:
-    """The real producer's fact for a job stopped with clocks of `people` on it."""
-
-    order_id = insert_order(db_session, tenant_id=dealership_id, contact_id=uuid.uuid4(), vehicle_id=uuid.uuid4())
-    from app.aftersales.models.service_order import ServiceOrder
-
-    order = db_session.get(ServiceOrder, order_id)
-    now = utcnow()
-    job = ServiceOrderJob(
-        tenant_id=dealership_id,
-        service_order_id=order.id,
-        sort_index=0,
-        name=job_name,
-        stopped_at=now,
-        stopped_by=uuid.uuid4(),
-        hours_billed=False,
-    )
-    db_session.add(job)
-    db_session.flush()
-    answers._publish_stopped(
-        db_session, order=order, job=job, people=[ClockedPerson(user_id=p, label="x") for p in people]
-    )
-    db_session.commit()
-    return db_session.scalars(
-        select(OutboxMessage).where(
-            OutboxMessage.event_type == answers.JOB_STOPPED_EVENT, OutboxMessage.aggregate_id == job.id
-        )
-    ).one()
+from tests.workshop_job_stopped_support import make_stopped_fact, technician
 
 
 def _rows(db_session, order_id) -> list[Notification]:
@@ -85,8 +34,8 @@ def _rows(db_session, order_id) -> list[Notification]:
 
 def test_each_person_whose_clock_stopped_is_told_once_with_a_link_to_the_order(db_session):
     dealership = _make_dealership(db_session)
-    tom, ana = _technician(db_session, dealership.id), _technician(db_session, dealership.id, name="Ana")
-    _technician(db_session, dealership.id, name="Not clocked")
+    tom, ana = technician(db_session, dealership.id), technician(db_session, dealership.id, name="Ana")
+    technician(db_session, dealership.id, name="Not clocked")
     message = make_stopped_fact(db_session, dealership.id, [tom.id, ana.id, tom.id])
     order_id = uuid.UUID(message.payload["serviceOrderId"])
 
@@ -106,7 +55,7 @@ def test_each_person_whose_clock_stopped_is_told_once_with_a_link_to_the_order(d
 
 def test_an_empty_people_list_tells_nobody(db_session):
     dealership = _make_dealership(db_session)
-    _technician(db_session, dealership.id)
+    technician(db_session, dealership.id)
     message = make_stopped_fact(db_session, dealership.id, [])
 
     handle_service_order_job_stopped_message(db_session, message)
@@ -121,7 +70,7 @@ def test_a_redelivered_fact_tells_nobody_twice(db_session, engine):
     from app.core.outbox_transport import InProcessTransport
 
     dealership = _make_dealership(db_session)
-    tom = _technician(db_session, dealership.id)
+    tom = technician(db_session, dealership.id)
     message = make_stopped_fact(db_session, dealership.id, [tom.id])
     factory = sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
     transport = InProcessTransport(factory)
@@ -140,9 +89,9 @@ def test_a_redelivered_fact_tells_nobody_twice(db_session, engine):
 
 def test_nobody_outside_the_betrieb_and_no_deactivated_user_is_told(db_session):
     dealership, other = _make_dealership(db_session), _make_dealership(db_session)
-    tom = _technician(db_session, dealership.id)
-    gone = _technician(db_session, dealership.id, status=UserStatus.DEACTIVATED, name="Gone")
-    stranger = _technician(db_session, other.id, name="Stranger")
+    tom = technician(db_session, dealership.id)
+    gone = technician(db_session, dealership.id, status=UserStatus.DEACTIVATED, name="Gone")
+    stranger = technician(db_session, other.id, name="Stranger")
     message = make_stopped_fact(db_session, dealership.id, [tom.id, gone.id, stranger.id])
 
     handle_service_order_job_stopped_message(db_session, message)
@@ -153,7 +102,7 @@ def test_nobody_outside_the_betrieb_and_no_deactivated_user_is_told(db_session):
 
 def test_a_person_who_switched_the_assignment_family_off_gets_nothing(db_session):
     dealership = _make_dealership(db_session)
-    tom = _technician(db_session, dealership.id)
+    tom = technician(db_session, dealership.id)
     db_session.add(
         UserNotificationPreference(
             user_id=tom.id,
@@ -174,7 +123,7 @@ def test_a_person_who_switched_the_assignment_family_off_gets_nothing(db_session
 
 def test_a_long_job_name_is_cut_to_the_parameter_bound(db_session):
     dealership = _make_dealership(db_session)
-    tom = _technician(db_session, dealership.id)
+    tom = technician(db_session, dealership.id)
     message = make_stopped_fact(db_session, dealership.id, [tom.id], job_name="Ö" * 200)
 
     handle_service_order_job_stopped_message(db_session, message)
