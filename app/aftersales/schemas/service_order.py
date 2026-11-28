@@ -9,6 +9,7 @@ from decimal import Decimal
 
 from pydantic import Field
 
+from app.aftersales.models.order_planning import NoShowEnd, OrderBookingKind, OrderBookingStatus
 from app.aftersales.models.service_order import (
     AnswerChannel,
     AnswerResult,
@@ -24,6 +25,7 @@ from app.aftersales.models.service_stay import ArrivalChannel, WorkshopStatus
 from app.core.money import PriceEntry
 from app.core.schemas import CamelModel
 from app.core.validators import DecimalStr
+from app.planning.public import WarningCode
 
 # --- requests ---------------------------------------------------------------------------
 
@@ -273,6 +275,9 @@ class ServiceOrderSummary(CamelModel):
     created_at: dt.datetime
     # KAN-813, criterion 5: worked out, read from its projection; no endpoint sets it.
     workshop_status: WorkshopStatus = WorkshopStatus.PLANNED
+    # KAN-812 (decision 12): the appointment, the order's own times.
+    drop_off_at: dt.datetime | None = None
+    pick_up_at: dt.datetime | None = None
 
 
 class StayOrderRead(CamelModel):
@@ -301,6 +306,123 @@ class StayRead(CamelModel):
     orders: list[StayOrderRead]
 
 
+# --- the order in the planner (KAN-812) ------------------------------------------------------
+
+
+class PlannerWarningConfirmation(CamelModel):
+    """A warning of the planner shown to the advisor and booked against, sent back
+    exactly as the refusal listed it (per warning, never per code; ADR-221 (2))."""
+
+    code: WarningCode
+    resource_id: uuid.UUID | None = None
+    against_booking_id: uuid.UUID | None = None
+
+
+class AppointmentSet(CamelModel):
+    """Sets or moves the drop-off or the pick-up time; its slot in the planner
+    moves with it (decision 12). `at` is the slot's start, on the planner's grid."""
+
+    at: dt.datetime
+    # The resources the slot holds (planning: at least one, at one location).
+    resource_ids: list[uuid.UUID] = Field(min_length=1)
+    confirmed_warnings: list[PlannerWarningConfirmation] = Field(default_factory=list)
+
+
+class WorkBookingCreate(CamelModel):
+    """PL3 «Einplanen»: work on a job, on one workplace, with the people picked.
+    The car is the order's (decision 17)."""
+
+    workplace_id: uuid.UUID
+    person_ids: list[uuid.UUID] = Field(default_factory=list)
+    starts_at: dt.datetime
+    ends_at: dt.datetime
+    confirmed_warnings: list[PlannerWarningConfirmation] = Field(default_factory=list)
+
+
+class OrderBookingResourceRead(CamelModel):
+    resource_id: uuid.UUID
+    # `person` or `workplace` (planning's resource kind).
+    kind: str
+    label: str
+
+
+class OrderBookingRead(CamelModel):
+    """A booking of the order as Aftersales' projection holds it (criterion 6)."""
+
+    booking_id: uuid.UUID
+    job_id: uuid.UUID | None
+    kind: OrderBookingKind
+    status: OrderBookingStatus
+    starts_at: dt.datetime
+    ends_at: dt.datetime
+    resources: list[OrderBookingResourceRead]
+    person_count: int
+    # «Neu einplanen»: planning's cause (`blocked`, `outside_drop_off_pick_up`,
+    # `resource_deactivated`, `resource_moved`) and since when; None when it is in place.
+    replan_cause: str | None
+    replan_since: dt.datetime | None
+    started: bool
+
+
+class JobPlanningRead(CamelModel):
+    """Criterion 1: a job's bookings, hours sold, hours planned and the number of people."""
+
+    job_id: uuid.UUID
+    # The labour time of the job's positions, in hours (null: no labour time on it).
+    hours_sold: Decimal | None
+    # Each booked work's length times its people (person-hours).
+    hours_planned: Decimal
+    # The different people booked on the job.
+    people: int
+    bookable: bool
+    bookings: list[OrderBookingRead]
+
+
+class AppointmentSlotRead(CamelModel):
+    """The drop-off or the pick-up: the order's time and the slot carrying it."""
+
+    at: dt.datetime | None
+    booking_id: uuid.UUID | None
+    # The slot holds its time in the planner (false: none reserved, or released there).
+    reserved: bool
+    resources: list[OrderBookingResourceRead]
+
+
+class NoShowRead(CamelModel):
+    """«Nicht erschienen» (decision 323): kept with who and when, and what ended it."""
+
+    id: uuid.UUID
+    missed_drop_off_at: dt.datetime
+    marked_at: dt.datetime
+    marked_by: uuid.UUID | None
+    marked_by_label: str | None
+    ended_at: dt.datetime | None
+    ended_reason: NoShowEnd | None
+
+
+class OrderPlanningRead(CamelModel):
+    """PL3, the planning tab, and the marks of section 3.9 — worked out on read."""
+
+    drop_off: AppointmentSlotRead
+    pick_up: AppointmentSlotRead
+    # «Fertig laut Plan»: the latest end of the order's booked work.
+    planned_finish_at: dt.datetime | None
+    # «Verspätet»: the drop-off time passed, the car is not here, no no-show marked.
+    late: bool
+    # «Abholung gefährdet»: the pick-up is ahead and the plan does not hold it.
+    pick_up_at_risk: bool
+    # «Abholung überfällig»: the pick-up time passed and the car is still here.
+    pick_up_overdue: bool
+    # «Neu einplanen»: the order's booked work marked by the planner.
+    replan_count: int
+    no_show: NoShowRead | None
+    no_show_history: list[NoShowRead]
+    # Check 21: «Nicht erschienen» is offered only once the drop-off time has passed.
+    no_show_possible: bool
+    no_show_refusal: str | None
+    jobs: list[JobPlanningRead]
+
+
 class ServiceOrderRead(ServiceOrderSummary):
     invoice_recipient: PartyRead
     driver: PartyRead | None
@@ -312,6 +434,8 @@ class ServiceOrderRead(ServiceOrderSummary):
     # KAN-813: the car's stay (running, else the last), and the car's mileage now (vehicle's).
     stay: StayRead | None = None
     vehicle_mileage: int | None = None
+    # KAN-812: the order in the planner (PL3), worked out on read.
+    planning: OrderPlanningRead
     updated_at: dt.datetime
 
 

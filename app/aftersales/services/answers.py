@@ -34,12 +34,14 @@ end to end with KAN-814.
 from __future__ import annotations
 
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.aftersales.models.order_planning import ReleaseCause, ServiceOrderBookingRelease
 from app.aftersales.models.service_order import (
     AnswerChannel,
     AnswerResult,
@@ -49,7 +51,7 @@ from app.aftersales.models.service_order import (
     ServiceOrderJobAnswer,
     ServiceOrderPosition,
 )
-from app.aftersales.services import order_money, work_guard
+from app.aftersales.services import booking_releases, order_money, work_guard
 from app.aftersales.services.service_order import (
     PRODUCER,
     order_follows_accepted_job,
@@ -238,13 +240,16 @@ def _note(value: str | None) -> str | None:
 def _answer(
     db: Session, *, order: ServiceOrder, job: ServiceOrderJob, data: JobAnswerInput, channel: AnswerChannel,
     actor_id: uuid.UUID, now: Any,
-) -> None:
+) -> list[ServiceOrderBookingRelease]:
     refuse_stopped(job)
     note = _note(data.note)
     before = _snapshot(job)
     amount = None
     hours_billed = None
     told: list[work_guard.ClockedPerson] = []
+    decided: list[ServiceOrderBookingRelease] = []
+    released: list[str] = []
+    kept: list[str] = []
     if data.result is AnswerResult.ACCEPTED:
         if job.answer_state not in _ANSWERABLE:
             raise ConflictError(
@@ -282,8 +287,14 @@ def _answer(
             _publish_stopped(db, order=order, job=job, people=told)
         else:
             job.answer_state = JobAnswerState.DECLINED
-        # Its bookings that have not started are released, and the advisor told, with
-        # the planner (KAN-812, decision 18).
+        # KAN-812 (decision 18, check 20): its work that has not started is released, what
+        # has started is kept; carried out after the commit (`booking_releases`).
+        decided = booking_releases.decide(
+            db, order=order, actor_id=actor_id, job_id=job.id, not_started_only=True,
+            cause=ReleaseCause.JOB_STOPPED if job.stopped_at is not None else ReleaseCause.JOB_DECLINED,
+        )
+        released = [str(row.booking_id) for row in decided]
+        kept = [str(record.id) for record in booking_releases.kept_started(db, order=order, job_id=job.id)]
     job.answered_at, job.answered_by, job.updated_by = now, actor_id, actor_id
     db.add(
         ServiceOrderJobAnswer(
@@ -313,16 +324,23 @@ def _answer(
             "amountGross": str(amount.gross) if amount else None,
             "orderState": order.state.value,
             "peopleTold": [person.label for person in told],
+            # KAN-812: the job's bookings released and kept (started), named in the history.
+            "bookingsReleased": released,
+            "bookingsKept": kept,
         },
         reason=note,
     )
+    return decided
 
 
 def record_answers(
-    db: Session, *, order: ServiceOrder, actor_id: uuid.UUID, channel: AnswerChannel, answers: list[JobAnswerInput]
+    db: Session, *, order: ServiceOrder, actor_id: uuid.UUID, channel: AnswerChannel, answers: list[JobAnswerInput],
+    session_factory: Callable[[], Session],
 ) -> None:
     """D8 «Antwort erfassen»: the customer's answers to one or more jobs of the order, as
-    they came (desk, phone, message). Whole or not at all. Commits."""
+    they came (desk, phone, message). Whole or not at all. Commits; then the work of a
+    declined or stopped job that has not started is released in the planner, each on a
+    session of its own (KAN-812, ADR-047)."""
 
     refuse_frozen(order)
     if not answers:
@@ -341,9 +359,11 @@ def record_answers(
         )
     }
     now = utcnow()
+    decided: list[ServiceOrderBookingRelease] = []
     for data in answers:
         job = jobs.get(data.job_id)
         if job is None:
             raise NotFoundError(f"Job {data.job_id} was not found.")
-        _answer(db, order=order, job=job, data=data, channel=channel, actor_id=actor_id, now=now)
+        decided += _answer(db, order=order, job=job, data=data, channel=channel, actor_id=actor_id, now=now)
     db.commit()
+    booking_releases.carry_out(session_factory, [row.id for row in decided])

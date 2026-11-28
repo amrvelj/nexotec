@@ -31,6 +31,12 @@ Every change raises an outbox event: `planning.booking.booked`, `.moved`,
 (`services/booking_facts.py`). `bookings_of_reference` is a read.
 `register_settings` declares O6 and O7 with platform's settings store; the
 composition root `app/setting_registry.py` calls it.
+
+KAN-812: the first caller of `book`, `move` and `release` from another
+context is Aftersales (the order's slots and work, and its releases), each
+on a session of its own; its nightly reconciliation checks the booking ids
+it holds through `booking_reference_check` and `booking_starts_elsewhere`
+(builders, ADR-221 T6). Each fact's `resources` carry their label.
 """
 
 from __future__ import annotations
@@ -68,6 +74,7 @@ from app.planning.services.labels import (
     refresh_person_labels,
 )
 from app.planning.services.planner_settings import register_settings as _register_settings
+from app.planning.services.reconciliation_targets import booking_reference_check, booking_starts_elsewhere
 
 
 def book(
@@ -222,6 +229,8 @@ __all__ = [
     "WarningCode",
     "block",
     "book",
+    "booking_reference_check",
+    "booking_starts_elsewhere",
     "bookings_of_reference",
     "move",
     "oldest_location_label_age_seconds",

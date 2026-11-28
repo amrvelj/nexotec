@@ -20,8 +20,10 @@ import time
 
 from sqlalchemy.orm import Session
 
+from app.aftersales.consumers import BOOKING_PROJECTION_CONSUMERS as AFTERSALES_BOOKING_PROJECTION_CONSUMERS
 from app.aftersales.consumers import CONTACT_MERGED_CONSUMER as AFTERSALES_CONTACT_MERGED_CONSUMER
 from app.aftersales.consumers import VEHICLE_MERGED_CONSUMER as AFTERSALES_VEHICLE_MERGED_CONSUMER
+from app.aftersales.consumers import handle_booking_fact_message as project_order_bookings
 from app.aftersales.consumers import handle_contact_merged_message as move_workshop_orders_on_contact_merged
 from app.aftersales.consumers import handle_vehicle_merged_message as move_workshop_orders_on_vehicle_merged
 from app.aftersales.public import (
@@ -29,6 +31,7 @@ from app.aftersales.public import (
     oldest_package_label_age_seconds,
     refresh_order_labels,
     refresh_package_labels,
+    run_daily_booking_release_repair,
 )
 from app.contact.consumers import (
     handle_stock_item_booking_purchased_message,
@@ -269,6 +272,11 @@ def register_handlers(transport: InProcessTransport) -> None:
         consumer_name=AFTERSALES_CONTACT_MERGED_CONSUMER,
         handler=move_workshop_orders_on_contact_merged,
     )
+    # KAN-812 (criterion 6) — Aftersales' projection of an order's planner bookings: «neu
+    # einplanen», hours planned, the people, and the order's time following its slot moved on
+    # the planner page (decision 12). Planning never calls Aftersales (ADR-211).
+    for event_type, consumer_name in AFTERSALES_BOOKING_PROJECTION_CONSUMERS.items():
+        transport.register(event_type, consumer_name=consumer_name, handler=project_order_bookings)
     # KAN-831 (ADR-232) — and the duplicate's labour-rate agreements, in platform's own
     # transaction, composed in app/labour_rate_agreement_merge.py (contact is above platform).
     transport.register(
@@ -794,6 +802,11 @@ def register_daily_jobs() -> None:
        KAN-535) is moved onto the live record once nothing blocks it, with the
        consumer's audit row and VIN take-over. A repair, so after
        reconciliation: the night's report names the item first.
+    9c. ``aftersales.booking_releases`` — KAN-812: a release in the planner a
+       workshop order decided (a job declined, deleted or stopped, the order
+       cancelled, a no-show) that did not go through after the order's
+       commit is carried out, each on a session of its own; the decision is
+       the row `service_order_booking_release` (ADR-047 addendum).
     10. ``vehicle.plate_lookup_cache.purge`` — deletes plate-lookup cache rows
        past their 30-day TTL (KAN-42, FR-C-02; revDSG data minimisation).
     11. ``core.idempotency_records.purge`` — deletes the Idempotency-Key
@@ -879,6 +892,9 @@ def register_daily_jobs() -> None:
     register_daily_job("inventory.orphaned_reservations.release", run_daily_reservation_sweep)
     # 9b. KAN-724: a stock item a vehicle merge had to leave on the duplicate follows once nothing blocks it.
     register_daily_job("inventory.merged_record_items.repair", run_daily_merged_record_repair)
+    # 9c. KAN-812: a release in the planner an order decided (decline, delete, cancel, no-show) and
+    #    that did not go through is carried out (ADR-047 addendum).
+    register_daily_job("aftersales.booking_releases", run_daily_booking_release_repair)
     register_daily_job("vehicle.plate_lookup_cache.purge", run_daily_plate_lookup_purge)
     register_daily_job("core.idempotency_records.purge", run_daily_idempotency_record_purge)
     # 12. KAN-200 (FR-A-12): a user whose `valid_to` has passed is deactivated

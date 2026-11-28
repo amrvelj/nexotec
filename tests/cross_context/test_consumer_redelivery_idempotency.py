@@ -1199,6 +1199,56 @@ def _starting_sets_on_module_granted(db_session, engine, monkeypatch):
     return _message(db_session, entitlement_facts.MODULE_ENTITLEMENT_GRANTED_EVENT, row.id), markers
 
 
+def _order_booking_fact(event_type: str, status: str, version: int) -> Fixture:
+    """KAN-812 (criterion 6) — a planning booking fact of an order's work, from
+    planning's own producer (`booking_facts.publish_booking_fact`): Aftersales'
+    projection holds the booking at that version once (the measure counts rows
+    at the fact's version)."""
+
+    def fixture(db_session, engine, monkeypatch):
+        from app.aftersales.models.order_planning import ServiceOrderBooking
+        from app.core.base import utcnow
+        from app.planning.public import (
+            BookedResource,
+            BookingKind,
+            BookingRecord,
+            BookingStatus,
+            LabelledId,
+            Reference,
+            ResourceKind,
+        )
+        from app.planning.services.booking_facts import publish_booking_fact
+        from tests.aftersales.service_order_support import insert_order
+
+        tenant_id = uuid.uuid4()
+        order_id = insert_order(db_session, tenant_id=tenant_id, contact_id=uuid.uuid4(), vehicle_id=uuid.uuid4())
+        booking_id = uuid.uuid4()
+        starts = utcnow().replace(microsecond=0) + dt.timedelta(days=1)
+        record = BookingRecord(
+            id=booking_id, dealership_id=tenant_id, kind=BookingKind.WORK, status=BookingStatus(status),
+            starts_at=starts, ends_at=starts + dt.timedelta(hours=2),
+            resources=(BookedResource(resource_id=uuid.uuid4(), kind=ResourceKind.WORKPLACE, label="Bühne 1"),),
+            reference=Reference(type="aftersales.order", id=order_id, label="W-1"),
+            job=LabelledId(id=uuid.uuid4(), label="Service"), vehicle=LabelledId(id=uuid.uuid4(), label="VW Golf"),
+            note=None, replan=None, overruled_warnings=(),
+            released_at=utcnow() if status == "released" else None, version=version,
+        )
+        publish_booking_fact(db_session, event_type=event_type, record=record)
+        db_session.commit()
+        message = _message(db_session, event_type, booking_id)
+
+        def at_version(db: Session) -> int:
+            return db.scalar(
+                select(func.count()).select_from(ServiceOrderBooking).where(
+                    ServiceOrderBooking.booking_id == booking_id, ServiceOrderBooking.booking_version == version
+                )
+            )
+
+        return message, at_version
+
+    return fixture
+
+
 _FIXTURES: dict[str, Fixture] = {
     "integration.business_profile_push_on_dealership_updated": _business_profile_push_on_dealership_updated,
     "integration.business_profile_push_on_location_updated": _business_profile_push_on("platform.location.updated"),
@@ -1246,6 +1296,12 @@ _FIXTURES: dict[str, Fixture] = {
     "inventory.contact_merged": _stock_suppliers_on_contact_merged,
     "aftersales.contact_merged": _workshop_orders_on_contact_merged,
     "aftersales.vehicle_merged": _workshop_orders_on_vehicle_merged,
+    "aftersales.order_bookings_on_booked": _order_booking_fact("planning.booking.booked", "booked", 1),
+    "aftersales.order_bookings_on_moved": _order_booking_fact("planning.booking.moved", "booked", 2),
+    "aftersales.order_bookings_on_released": _order_booking_fact("planning.booking.released", "released", 3),
+    "aftersales.order_bookings_on_marked_for_replanning": _order_booking_fact(
+        "planning.booking.marked_for_replanning", "booked", 2
+    ),
     "vehicle.odometer_from_service_visit": _odometer_from_service_visit,
     "platform.labour_rate_agreements_on_contact_merged": _labour_rate_agreements_on_contact_merged,
     "sales.stock_item_reassigned": _stock_item_reassigned,

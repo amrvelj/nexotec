@@ -12,7 +12,9 @@ the Betrieb:
   wrong place («neu einplanen»; `replan` says why).
 
 Payload: `bookingId`, `dealershipId`, `kind`, `status`, `startsAt`, `endsAt`,
-`resources` (`[{resourceId, kind}]`), `reference` (`{type, id, label}` or
+`resources` (`[{resourceId, kind, label}]`; the label is a workplace's
+name or a person's user name as it stood then — KAN-812, the order's
+planning tab), `reference` (`{type, id, label}` or
 null), `jobId`, `vehicleId`, `note`, `replan` (`{cause, since,
 causedByBookingId, causedByResourceId}` or null), `overruledWarnings` (the
 codes this change was made against; empty for every other change) and the
@@ -58,7 +60,9 @@ def payload_of(record: BookingRecord, *, overruled: Collection[WarningCode] = ()
         "status": record.status.value,
         "startsAt": record.starts_at.isoformat(),
         "endsAt": record.ends_at.isoformat(),
-        "resources": [{"resourceId": str(r.resource_id), "kind": r.kind.value} for r in record.resources],
+        "resources": [
+            {"resourceId": str(r.resource_id), "kind": r.kind.value, "label": r.label} for r in record.resources
+        ],
         "reference": (
             {"type": record.reference.type, "id": str(record.reference.id), "label": record.reference.label}
             if record.reference is not None

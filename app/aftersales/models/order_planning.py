@@ -1,0 +1,162 @@
+"""The order in the planner (KAN-812, AS1-09; build slice 1, sections 3.8 and
+3.9; decisions 12, 17, 18, 323).
+
+Planning owns the bookings (ADR-211); Aftersales owns the order. Three tables
+of Aftersales' own say how the two meet:
+
+- `service_order_booking` — Aftersales' projection of planning's bookings for
+  an order (criterion 6): one row per planning booking whose reference is the
+  order, kept from planning's facts (`planning.booking.booked`, `.moved`,
+  `.released`, `.marked_for_replanning`) by `services/order_bookings.apply`, its
+  one writer, and from the outcome of the order's own calls. A fact applies
+  only when its `version` is newer than the row's (`booking_version`), so a
+  redelivery or a late fact changes nothing. «Neu einplanen», hours planned,
+  the people and the worked-out marks of section 3.9 are read here — never
+  asked of planning on a list.
+- `service_order_no_show` — «Nicht erschienen», a state of the appointment
+  (decision 323): who marked it and when, for which drop-off time; ended by a
+  new date, the reception or the cancellation. One open per order (a partial
+  unique index); the ended ones are the history.
+- `service_order_booking_release` — a release Aftersales decided (a job
+  declined, deleted or stopped; the order cancelled; a no-show): written in
+  the decision's own transaction, carried out after its commit on a session of
+  its own (ADR-047), stamped when planning released the booking. A release that
+  failed is retried by the daily repair job `aftersales.booking_releases`
+  (ADR-047 addendum). One pending row per booking (a partial unique index).
+
+Planning's ids here are plain GUIDs with their owner named (rule 2).
+"""
+
+import datetime as dt
+import enum
+import uuid
+from typing import Any
+
+from sqlalchemy import JSON, ForeignKey, Index, Integer, String, text
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.core.base import PrimaryKeyMixin, TenantScopedMixin, TimestampMixin
+from app.core.enum_type import StoredEnum
+from app.core.types import GUID, UTCDateTime
+from app.db import Base
+
+
+class OrderBookingKind(str, enum.Enum):
+    """The kinds of planning booking an order holds (section 3.8)."""
+
+    WORK = "work"
+    DROP_OFF = "drop_off"
+    PICK_UP = "pick_up"
+
+
+class OrderBookingStatus(str, enum.Enum):
+    BOOKED = "booked"
+    RELEASED = "released"
+
+
+class NoShowEnd(str, enum.Enum):
+    """What ended a no-show (decision 323)."""
+
+    NEW_DATE = "new_date"
+    RECEPTION = "reception"
+    CANCELLATION = "cancellation"
+
+
+class ReleaseCause(str, enum.Enum):
+    """Why Aftersales released a booking (section 3.8; decisions 18, 51, 54, 323)."""
+
+    JOB_DECLINED = "job_declined"
+    JOB_DELETED = "job_deleted"
+    JOB_STOPPED = "job_stopped"
+    ORDER_CANCELLED = "order_cancelled"
+    NO_SHOW = "no_show"
+
+
+class ReleaseOutcome(str, enum.Enum):
+    RELEASED = "released"
+    # Somebody released it in the planner before Aftersales got to it.
+    ALREADY_RELEASED = "already_released"
+
+
+class ServiceOrderBooking(PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, Base):
+    __tablename__ = "service_order_booking"
+    __table_args__ = (Index("uq_service_order_booking_booking_id", "booking_id", unique=True),)
+
+    booking_id: Mapped[uuid.UUID] = mapped_column(
+        GUID(), nullable=False, comment="Owned by the planning context (Booking.id). No DB-level FK."
+    )
+    service_order_id: Mapped[uuid.UUID] = mapped_column(
+        GUID(), ForeignKey("service_order.id"), nullable=False, index=True
+    )
+    # The job a work booking is for. No FK: a deleted job leaves its released bookings.
+    job_id: Mapped[uuid.UUID | None] = mapped_column(GUID(), nullable=True, index=True)
+    kind: Mapped[OrderBookingKind] = mapped_column(StoredEnum(OrderBookingKind, length=16), nullable=False)
+    status: Mapped[OrderBookingStatus] = mapped_column(StoredEnum(OrderBookingStatus, length=16), nullable=False)
+    starts_at: Mapped[dt.datetime] = mapped_column(UTCDateTime(), nullable=False)
+    ends_at: Mapped[dt.datetime] = mapped_column(UTCDateTime(), nullable=False)
+    # `[{resourceId, kind, label}]` as planning stated them with this version.
+    resources: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False)
+    person_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    # «Neu einplanen» as planning marked it (planning's `ReplanCause` value), or none.
+    replan_cause: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    replan_since: Mapped[dt.datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    # Planning's version of the booking this row shows: an older fact never overwrites it.
+    booking_version: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
+class ServiceOrderNoShow(PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, Base):
+    __tablename__ = "service_order_no_show"
+    __table_args__ = (
+        Index(
+            "uq_service_order_no_show_open",
+            "service_order_id",
+            unique=True,
+            postgresql_where=text("ended_at IS NULL"),
+            sqlite_where=text("ended_at IS NULL"),
+        ),
+    )
+
+    service_order_id: Mapped[uuid.UUID] = mapped_column(
+        GUID(), ForeignKey("service_order.id"), nullable=False, index=True
+    )
+    # The drop-off time the customer did not come to.
+    missed_drop_off_at: Mapped[dt.datetime] = mapped_column(UTCDateTime(), nullable=False)
+    marked_at: Mapped[dt.datetime] = mapped_column(UTCDateTime(), nullable=False)
+    marked_by: Mapped[uuid.UUID | None] = mapped_column(
+        GUID(), nullable=True, comment="Owned by the platform context (User.id). No DB-level FK."
+    )
+    ended_at: Mapped[dt.datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    ended_by: Mapped[uuid.UUID | None] = mapped_column(
+        GUID(), nullable=True, comment="Owned by the platform context (User.id). No DB-level FK."
+    )
+    ended_reason: Mapped[NoShowEnd | None] = mapped_column(StoredEnum(NoShowEnd, length=16), nullable=True)
+
+
+class ServiceOrderBookingRelease(PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, Base):
+    __tablename__ = "service_order_booking_release"
+    __table_args__ = (
+        Index(
+            "uq_service_order_booking_release_pending",
+            "booking_id",
+            unique=True,
+            postgresql_where=text("released_at IS NULL"),
+            sqlite_where=text("released_at IS NULL"),
+        ),
+    )
+
+    service_order_id: Mapped[uuid.UUID] = mapped_column(
+        GUID(), ForeignKey("service_order.id"), nullable=False, index=True
+    )
+    job_id: Mapped[uuid.UUID | None] = mapped_column(GUID(), nullable=True)
+    booking_id: Mapped[uuid.UUID] = mapped_column(
+        GUID(), nullable=False, comment="Owned by the planning context (Booking.id). No DB-level FK."
+    )
+    cause: Mapped[ReleaseCause] = mapped_column(StoredEnum(ReleaseCause, length=24), nullable=False)
+    requested_at: Mapped[dt.datetime] = mapped_column(UTCDateTime(), nullable=False)
+    requested_by: Mapped[uuid.UUID | None] = mapped_column(
+        GUID(), nullable=True, comment="Owned by the platform context (User.id). No DB-level FK."
+    )
+    released_at: Mapped[dt.datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    outcome: Mapped[ReleaseOutcome | None] = mapped_column(StoredEnum(ReleaseOutcome, length=24), nullable=True)
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    last_error: Mapped[str | None] = mapped_column(String(200), nullable=True)

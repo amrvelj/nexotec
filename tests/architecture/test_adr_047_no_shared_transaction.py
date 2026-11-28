@@ -296,6 +296,24 @@ _OWN_COMMIT_WRITES = {
         "app.platform.identity.services.connected_account.revoke_connected_account",
         "integration: the mail link's compensation and «Postfach trennen» (KAN-215)",
     ),
+    # KAN-812 (ADR-047 pattern B): the order in the planner. Aftersales books and moves the
+    # order's slots and books its work on a session of its own, planning first, then the
+    # order, compensating by a release or a move back; it releases what a decline, a delete,
+    # a cancellation or a no-show decided, after the order's commit, each on its own session
+    # (services/booking_releases.py, with the daily repair). Planning's one write path
+    # commits in `_finish`.
+    "app.planning.public.book": (
+        "app.planning.services.bookings._finish",
+        "aftersales: the order's drop-off/pick-up slot and its work (appointment.py, order_work.py)",
+    ),
+    "app.planning.public.move": (
+        "app.planning.services.bookings._finish",
+        "aftersales: moving the order's slot, and moving it back as the compensation (appointment.py)",
+    ),
+    "app.planning.public.release": (
+        "app.planning.services.bookings._finish",
+        "aftersales: releases decided by the order (booking_releases.py) and the compensations",
+    ),
 }
 
 # ADR-047's forbidden shape, known and tracked as debt. The one entry Anto
@@ -502,6 +520,11 @@ _READS = {
     "app.vehicle.public.vehicle_reference_check",
     "app.vehicle.public.vehicle_vin_differs",
     "app.vehicle.public.vehicle_vin_distinct_from",
+    # KAN-812: the order's bookings as planning holds them now (a SELECT), and what Aftersales'
+    # reconciliation checks against `planning_booking`, built by planning (ADR-221 T6).
+    "app.planning.public.bookings_of_reference",
+    "app.planning.public.booking_reference_check",
+    "app.planning.public.booking_starts_elsewhere",
     # KAN-123 step 7: what reconciliation checks against `dealer_group`,
     # `dealership`, `location` and `user`, built by platform so its mapped
     # classes never leave it — a ReferenceCheck, an EXISTS or a scalar

@@ -65,8 +65,9 @@ def test_the_four_booking_events_share_one_payload_shape(client, db_session):
         "startsAt": "2027-03-01T08:00:00+00:00",
         "endsAt": "2027-03-01T09:00:00+00:00",
         "resources": [
-            {"resourceId": str(shop.lift_1), "kind": "workplace"},
-            {"resourceId": str(shop.max), "kind": "person"},
+            # KAN-812: each resource with its label, for the order's planning tab.
+            {"resourceId": str(shop.lift_1), "kind": "workplace", "label": "Bühne 1"},
+            {"resourceId": str(shop.max), "kind": "person", "label": "Max Muster"},
         ],
         "reference": {"type": "aftersales.order", "id": str(order.id), "label": "Auftrag 1001"},
         "jobId": str(service.id),

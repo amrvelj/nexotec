@@ -33,6 +33,7 @@ gross (check 12). A fixed price is always typed.
 from __future__ import annotations
 
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any
@@ -40,6 +41,7 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.aftersales.models.order_planning import ReleaseCause
 from app.aftersales.models.service_order import (
     BillingCategory,
     JobAnswerState,
@@ -51,7 +53,7 @@ from app.aftersales.models.service_order import (
     ServiceOrderJobAnswer,
     ServiceOrderPosition,
 )
-from app.aftersales.services import answers, work_guard
+from app.aftersales.services import answers, booking_releases, work_guard
 from app.aftersales.services.service_order import record_order_change, refuse_frozen
 from app.core.base import utcnow
 from app.core.errors import ConflictError, NotFoundError, UnprocessableEntityError
@@ -137,8 +139,13 @@ def rename_job(db: Session, *, order: ServiceOrder, job: ServiceOrderJob, actor_
     db.commit()
 
 
-def delete_job(db: Session, *, order: ServiceOrder, job: ServiceOrderJob, actor_id: uuid.UUID) -> None:
-    """Table 3.2: gone while draft, waiting or declined; never with clocked time (decision 64)."""
+def delete_job(
+    db: Session, *, order: ServiceOrder, job: ServiceOrderJob, actor_id: uuid.UUID,
+    session_factory: Callable[[], Session],
+) -> None:
+    """Table 3.2: gone while draft, waiting or declined; never with clocked time (decision 64).
+    KAN-812 (decision 18, check 20): its work that has not started is released in the planner
+    after the commit, each on a session of its own; what has started is kept."""
 
     refuse_frozen(order)
     if job.answer_state not in _DELETABLE_JOB_STATES:
@@ -152,6 +159,10 @@ def delete_job(db: Session, *, order: ServiceOrder, job: ServiceOrderJob, actor_
             details={"reason": "service_order_job_time_clocked"},
         )
     before = _job_snapshot(job)
+    decided = booking_releases.decide(
+        db, order=order, cause=ReleaseCause.JOB_DELETED, actor_id=actor_id, job_id=job.id, not_started_only=True
+    )
+    kept = booking_releases.kept_started(db, order=order, job_id=job.id)
     for position in db.scalars(select(ServiceOrderPosition).where(ServiceOrderPosition.job_id == job.id)):
         db.delete(position)
     # Its answers go with it; the history keeps them (the audit rows of the order).
@@ -159,8 +170,13 @@ def delete_job(db: Session, *, order: ServiceOrder, job: ServiceOrderJob, actor_
         db.delete(answer)
     db.flush()
     db.delete(job)
-    record_order_change(db, order, action="service_order_job_deleted", actor_id=actor_id, before=before)
+    record_order_change(
+        db, order, action="service_order_job_deleted", actor_id=actor_id, before=before,
+        after={"bookingsReleased": [str(row.booking_id) for row in decided],
+               "bookingsKept": [str(record.id) for record in kept]},
+    )
     db.commit()
+    booking_releases.carry_out(session_factory, [row.id for row in decided])
 
 
 # --- the labour rate and the unit -------------------------------------------------------------

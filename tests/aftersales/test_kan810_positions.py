@@ -43,7 +43,13 @@ def _accept(db, order, job, betrieb) -> None:
     answers_service.record_answers(
         db, order=order, actor_id=betrieb.user_id, channel=AnswerChannel.DESK,
         answers=[answers_service.JobAnswerInput(job_id=job.id, result=AnswerResult.ACCEPTED)],
+        # An acceptance releases nothing (KAN-812): no session is ever opened.
+        session_factory=_no_session,
     )
+
+
+def _no_session():
+    raise AssertionError("an acceptance opens no session of its own")
 
 
 def _reason(response) -> str:

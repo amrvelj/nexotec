@@ -11,6 +11,11 @@ from collections.abc import Mapping, Sequence
 from sqlalchemy import ScalarResult, select, union
 from sqlalchemy.orm import Session
 
+from app.aftersales.models.order_planning import (
+    ServiceOrderBooking,
+    ServiceOrderBookingRelease,
+    ServiceOrderNoShow,
+)
 from app.aftersales.models.service_order import (
     ServiceOrder,
     ServiceOrderJob,
@@ -41,6 +46,9 @@ class AftersalesExporter(TableExporter):
             _tenant(ServiceStay),
             _tenant(ServiceOrderStay),
             _tenant(ServiceOrderWorkshopStatus),
+            _tenant(ServiceOrderBooking),
+            _tenant(ServiceOrderNoShow),
+            _tenant(ServiceOrderBookingRelease),
         )
 
     def references(self, db: Session, scope: ExportScope) -> Mapping[str, frozenset[uuid.UUID]]:

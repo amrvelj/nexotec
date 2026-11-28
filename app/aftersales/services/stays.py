@@ -29,8 +29,10 @@ from dataclasses import dataclass
 from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
+from app.aftersales.models.order_planning import NoShowEnd
 from app.aftersales.models.service_order import ServiceOrder
 from app.aftersales.models.service_stay import ArrivalChannel, ServiceOrderStay, ServiceStay
+from app.aftersales.services import no_shows
 from app.aftersales.services import service_order as orders
 from app.core.base import utcnow
 from app.core.concurrency import check_version
@@ -192,6 +194,8 @@ def receive_car(
     # Every open order of the car at this Betrieb is held by the stay (decision 61, check 40).
     for held_order in held:
         _join(db, order=held_order, stay=stay, actor_id=actor_id)
+        # KAN-812 (decision 323): a no-show ends with the reception.
+        no_shows.end_open(db, held_order, reason=NoShowEnd.RECEPTION, actor_id=actor_id)
         orders.record_order_change(db, held_order, action="service_order_car_arrived", actor_id=actor_id, after=after)
     publish(
         db,

@@ -13,12 +13,14 @@ services.
 """
 
 import uuid
+from collections.abc import Callable
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Path, Query
 from sqlalchemy.orm import Session
 
 from app.aftersales.models.service_order import ServiceOrder, ServiceOrderState
 from app.aftersales.schemas.service_order import (
+    AppointmentSet,
     ArrivalCreate,
     HistoryRead,
     JobCreate,
@@ -32,9 +34,18 @@ from app.aftersales.schemas.service_order import (
     ServiceOrderPage,
     ServiceOrderPartiesUpdate,
     ServiceOrderRead,
+    WorkBookingCreate,
 )
 from app.aftersales.schemas.service_package import JobPackageCopy
-from app.aftersales.services import answers, order_read, positions, service_packages, stays
+from app.aftersales.services import (
+    answers,
+    appointment,
+    order_read,
+    order_work,
+    positions,
+    service_packages,
+    stays,
+)
 from app.aftersales.services import service_order as service
 from app.aftersales.services.order_grid import (
     DEFAULT_SERVICE_ORDER_SORT,
@@ -48,7 +59,8 @@ from app.core.errors import BadRequestError
 from app.core.idempotent_route import IdempotentRoute
 from app.core.list_query import GridSchemaRead, parse_list_query
 from app.core.permissions import ModuleCode, require_entitlement, require_read, require_write
-from app.db import get_db
+from app.db import get_db, get_session_factory
+from app.planning.public import ConfirmedWarning
 
 router = APIRouter(
     tags=["aftersales"],
@@ -93,7 +105,9 @@ def get_service_order_grid_schema(principal: Principal = Depends(require_read(_R
 
 @router.get("/service-orders", response_model=ServiceOrderPage)
 def list_service_orders(
-    chip: str | None = Query(default=None, description="waiting_for_answer|ready_for_billing"),
+    chip: str | None = Query(
+        default=None, description="waiting_for_answer|ready_for_billing|arriving_today|pick_up_today"
+    ),
     filter: list[str] | None = Query(
         default=None,
         description=(
@@ -185,9 +199,12 @@ def cancel_service_order(
     if_match: int = Depends(require_if_match),
     principal: Principal = Depends(require_write(_READ)),
     db: Session = Depends(get_db),
+    session_factory: Callable[[], Session] = Depends(get_session_factory),
 ):
     order = _locked(db, principal, order_id, if_match)
-    service.cancel_order(db, order=order, actor_id=principal.user_id, reason=body.reason)
+    service.cancel_order(
+        db, order=order, actor_id=principal.user_id, reason=body.reason, session_factory=session_factory
+    )
     return _read(db, principal, order_id)
 
 
@@ -226,6 +243,7 @@ def record_answers(
     if_match: int = Depends(require_if_match),
     principal: Principal = Depends(require_write(_READ)),
     db: Session = Depends(get_db),
+    session_factory: Callable[[], Session] = Depends(get_session_factory),
 ):
     """D8 «Antwort erfassen»: the customer's answer to one or more jobs, and how it came."""
 
@@ -239,6 +257,7 @@ def record_answers(
             answers.JobAnswerInput(job_id=e.job_id, result=e.result, note=e.note, hours_billed=e.hours_billed)
             for e in body.jobs
         ],
+        session_factory=session_factory,
     )
     return _read(db, principal, order_id)
 
@@ -263,6 +282,79 @@ def receive_car(
         data=stays.ArrivalInput(mileage=body.mileage, key_tag=body.key_tag, parking_place=body.parking_place,
                                 remark=body.remark),
     )
+    return _read(db, principal, order_id)
+
+
+# --- the order in the planner (KAN-812) ------------------------------------------------------------
+
+
+def _confirmed(items) -> list[ConfirmedWarning]:
+    return [
+        ConfirmedWarning(code=w.code, resource_id=w.resource_id, against_booking_id=w.against_booking_id)
+        for w in items
+    ]
+
+
+@router.put("/service-orders/{order_id}/appointment/{kind}", response_model=ServiceOrderRead)
+def set_appointment(
+    order_id: uuid.UUID,
+    body: AppointmentSet,
+    kind: appointment.SlotKind = Path(description="drop_off | pick_up"),
+    if_match: int = Depends(require_if_match),
+    principal: Principal = Depends(require_write(_READ)),
+    db: Session = Depends(get_db),
+    session_factory: Callable[[], Session] = Depends(get_session_factory),
+):
+    """Criterion 2 (decision 12): sets or moves the drop-off or the pick-up time; the slot
+    in the planner moves with it, in the same step. Planning's refusal (409) and warnings
+    (422 `planning_warnings_unconfirmed`, overruled by sending them back in
+    `confirmedWarnings`) come back unchanged, and the order is untouched by them."""
+
+    order = _locked(db, principal, order_id, if_match)
+    appointment.set_time(
+        db, order=order, kind=kind, at=body.at, resource_ids=body.resource_ids,
+        confirmed_warnings=_confirmed(body.confirmed_warnings), actor_id=principal.user_id,
+        session_factory=session_factory,
+    )
+    return _read(db, principal, order_id)
+
+
+@router.post("/service-orders/{order_id}/jobs/{job_id}/bookings", response_model=ServiceOrderRead, status_code=201)
+def book_work(
+    order_id: uuid.UUID,
+    job_id: uuid.UUID,
+    body: WorkBookingCreate,
+    if_match: int = Depends(require_if_match),
+    principal: Principal = Depends(require_write(_READ)),
+    db: Session = Depends(get_db),
+    session_factory: Callable[[], Session] = Depends(get_session_factory),
+):
+    """Criterion 1, PL3 «Einplanen»: work on the job, one workplace and the people picked,
+    with the order's car as part of the booking (decision 17)."""
+
+    order = _locked(db, principal, order_id, if_match)
+    job = positions.get_job_or_404(db, order=order, job_id=job_id)
+    order_work.book_work(
+        db, order=order, job=job, workplace_id=body.workplace_id, person_ids=body.person_ids,
+        starts_at=body.starts_at, ends_at=body.ends_at, confirmed_warnings=_confirmed(body.confirmed_warnings),
+        actor_id=principal.user_id, session_factory=session_factory,
+    )
+    return _read(db, principal, order_id)
+
+
+@router.post("/service-orders/{order_id}/no-show", response_model=ServiceOrderRead, status_code=201)
+def mark_no_show(
+    order_id: uuid.UUID,
+    if_match: int = Depends(require_if_match),
+    principal: Principal = Depends(require_write(_READ)),
+    db: Session = Depends(get_db),
+    session_factory: Callable[[], Session] = Depends(get_session_factory),
+):
+    """Criterion 4, D16 «Nicht erschienen» (decision 323, check 21): once the drop-off time
+    has passed, only then; the order's bookings are released."""
+
+    order = _locked(db, principal, order_id, if_match)
+    appointment.mark_no_show(db, order=order, actor_id=principal.user_id, session_factory=session_factory)
     return _read(db, principal, order_id)
 
 
@@ -305,10 +397,11 @@ def delete_job(
     if_match: int = Depends(require_if_match),
     principal: Principal = Depends(require_write(_READ)),
     db: Session = Depends(get_db),
+    session_factory: Callable[[], Session] = Depends(get_session_factory),
 ):
     order = _locked(db, principal, order_id, if_match)
     job = positions.get_job_or_404(db, order=order, job_id=job_id)
-    positions.delete_job(db, order=order, job=job, actor_id=principal.user_id)
+    positions.delete_job(db, order=order, job=job, actor_id=principal.user_id, session_factory=session_factory)
     return _read(db, principal, order_id)
 
 
