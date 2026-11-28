@@ -253,5 +253,10 @@
     "use_activation_procedure": "A business becomes active through its activation, not through this change.",
     "use_offboarding_procedure": "A business is offboarded through «Offboard a business», not through this change.",
     "status_transition_not_allowed": "This status change is not possible here."
+  },
+  "correspondence": {
+    "title": "Correspondence",
+    "language": "Business's correspondence language",
+    "languageHint": "For documents and standard texts when the contact has no language of their own. The planner's sample entries that nobody has changed or confirmed yet take their name in this language."
   }
 }

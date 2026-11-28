@@ -253,5 +253,10 @@
     "use_activation_procedure": "Un'azienda viene attivata con la procedura di attivazione, non con questa modifica.",
     "use_offboarding_procedure": "Un'azienda viene chiusa con «Chiudere l'azienda», non con questa modifica.",
     "status_transition_not_allowed": "Questo cambio di stato non è possibile qui."
+  },
+  "correspondence": {
+    "title": "Corrispondenza",
+    "language": "Lingua di corrispondenza dell'azienda",
+    "languageHint": "Per documenti e testi standard quando il contatto non ha una lingua propria. Le voci di esempio del pianificatore che nessuno ha ancora modificato o confermato prendono il nome in questa lingua."
   }
 }

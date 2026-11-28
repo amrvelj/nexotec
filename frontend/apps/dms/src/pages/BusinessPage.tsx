@@ -8,6 +8,7 @@ import { useAuth } from '../auth/AuthContext'
 import { AddressAutocompleteSection } from '../components/business/AddressAutocompleteSection'
 import { AddressesSection } from '../components/business/AddressesSection'
 import { BankingSection } from '../components/business/BankingSection'
+import { CorrespondenceSection } from '../components/business/CorrespondenceSection'
 import { CopyConfigurationSection } from '../components/business/CopyConfigurationSection'
 import { FiscalDefaultsSection } from '../components/business/FiscalDefaultsSection'
 import { LegalIdentitySection } from '../components/business/LegalIdentitySection'
@@ -63,6 +64,7 @@ export function BusinessPage() {
         <>
           <LegalIdentitySection dealership={dealership.data} />
           <AddressesSection dealership={dealership.data} />
+          <CorrespondenceSection dealership={dealership.data} />
           {settings.data && <AddressAutocompleteSection settings={settings.data} />}
           <BankingSection dealershipId={dealershipId} />
           {settings.data && <FiscalDefaultsSection dealership={dealership.data} settings={settings.data} />}

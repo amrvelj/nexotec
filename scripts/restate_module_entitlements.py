@@ -16,7 +16,8 @@ so every event it states is traceable to it.
 
 MANDATORY DRY RUN. The default writes nothing: the events are added in one
 transaction that is rolled back, and the report lists each business a real run
-would restate the fact for. Re-run with --commit after reading it, the
+would restate the fact for. A commit attempted during a dry run is refused
+(KAN-841), so the dry run does not rest on the restatement never committing. Re-run with --commit after reading it, the
 convention of the data-migration scripts (`.claude/rules/migrations-scripts.md`).
 
 Re-runnable: a second --commit run states the fact again — harmless by the
@@ -35,6 +36,7 @@ import sys
 import uuid
 from collections.abc import Callable
 
+from sqlalchemy import event
 from sqlalchemy.orm import Session
 
 from app.core.correlation import correlation_scope
@@ -47,17 +49,28 @@ from app.platform.organisation.services.entitlement_facts import (
 )
 
 
+def _refuse_commit(session: Session) -> None:
+    raise RuntimeError("dry run: a commit was attempted — refused, nothing is written")
+
+
 def run(db: Session, *, module: ModuleCode, commit: bool) -> tuple[uuid.UUID, list[RestatedGrant]]:
     """States the fact for every Betrieb holding `module`; commits, or rolls
-    the very same writes back for the dry run. Returns the run's correlation id
-    and what was (or would be) stated."""
+    the very same writes back for the dry run, during which any commit is
+    refused. Returns the run's correlation id and what was (or would be)
+    stated."""
 
-    with correlation_scope() as correlation_id:
-        restated = restate_module_granted(db, module=module)
-    if commit:
-        db.commit()
-    else:
-        db.rollback()
+    if not commit:
+        event.listen(db, "before_commit", _refuse_commit)
+    try:
+        with correlation_scope() as correlation_id:
+            restated = restate_module_granted(db, module=module)
+        if commit:
+            db.commit()
+        else:
+            db.rollback()
+    finally:
+        if not commit:
+            event.remove(db, "before_commit", _refuse_commit)
     return correlation_id, restated
 
 

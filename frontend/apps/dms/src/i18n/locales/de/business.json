@@ -253,5 +253,10 @@
     "use_activation_procedure": "Ein Betrieb wird über die Aktivierung aktiv geschaltet, nicht über diese Änderung.",
     "use_offboarding_procedure": "Ein Betrieb wird über «Betrieb beenden» beendet, nicht über diese Änderung.",
     "status_transition_not_allowed": "Dieser Statuswechsel ist hier nicht möglich."
+  },
+  "correspondence": {
+    "title": "Korrespondenz",
+    "language": "Korrespondenzsprache des Betriebs",
+    "languageHint": "Für Dokumente und Standardtexte, wenn der Kontakt keine eigene Sprache hat. Die Mustereinträge des Planers, die noch niemand geändert oder bestätigt hat, erhalten den Namen in dieser Sprache."
   }
 }

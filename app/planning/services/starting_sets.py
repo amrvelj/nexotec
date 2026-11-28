@@ -209,3 +209,90 @@ def _copy(
         db.flush()
         written.append({"id": str(row.id), "seedCode": entry.code, "name": name})
     return written, skipped
+
+
+def rename_samples(db: Session, *, dealership_id: uuid.UUID, source_event_id: uuid.UUID | None) -> bool:
+    """KAN-841 (Anto, 2026-11-26/27): the Betrieb's correspondence language
+    changed — every entry that is still a sample (copied from a starting set,
+    neither changed nor confirmed) takes that language's name; the name it had
+    moves into `name_translations`, under the language it was in. An entry the
+    Betrieb changed or confirmed is no sample any more and is never touched.
+
+    The language is re-read through `platform.public`, never taken from the
+    fact: delivery is unordered, so the last fact applied names the language as
+    it now stands. A sample already in that language is left as it is, so a
+    redelivery or a restated fact renames nothing. A name the Betrieb already
+    uses in that list (case ignored) is left alone: that sample keeps its name,
+    and the audit row names it. A sample whose stored languages do not say
+    which one its name is in (not the copy's shape) is skipped the same way.
+
+    Under the master-data lock, the lock every list write takes. True when a
+    sample was renamed; one audit row `starting_set_renamed` then (no actor).
+    Adds and flushes; the caller commits."""
+
+    lock_master_data(db, dealership_id)
+    language = SwissLanguage(get_dealership_default_correspondence_language(db, dealership_id))
+
+    renamed: dict[str, list[dict[str, Any]]] = {}
+    skipped: dict[str, list[str]] = {}
+    for key, spec, _entries in _SETS:
+        renamed[key], skipped[key] = _rename(db, spec, dealership_id=dealership_id, language=language)
+    if not any(renamed.values()):
+        return False
+    marker = db.scalar(select(StartingSet.id).where(StartingSet.tenant_id == dealership_id))
+    record_audit_event(
+        db,
+        entity_type="planning_starting_set",
+        entity_id=marker if marker is not None else dealership_id,
+        tenant_id=dealership_id,
+        action="starting_set_renamed",
+        actor_id=None,
+        after={
+            "language": language.value,
+            "sourceEventId": str(source_event_id) if source_event_id is not None else None,
+            **renamed,
+            "skipped": skipped,
+        },
+        reason="KAN-841: the business's correspondence language changed; its untouched planner samples follow it",
+    )
+    return True
+
+
+def _current_language(entry: Any) -> SwissLanguage | None:
+    """The language a sample's `name` is in: the one its translations lack."""
+
+    missing = [lang for lang in SwissLanguage if lang.value not in (entry.name_translations or {})]
+    return missing[0] if len(missing) == 1 else None
+
+
+def _rename(
+    db: Session, spec: ListSpec, *, dealership_id: uuid.UUID, language: SwissLanguage
+) -> tuple[list[dict[str, Any]], list[str]]:
+    model = spec.model
+    samples = db.scalars(
+        select(model)
+        .where(model.tenant_id == dealership_id, model.is_sample.is_(True))
+        .order_by(model.sort_order, model.id)
+        .with_for_update()
+    ).all()
+    renamed: list[dict[str, Any]] = []
+    skipped: list[str] = []
+    for entry in samples:
+        current = _current_language(entry)
+        if current == language:
+            continue
+        translations = dict(entry.name_translations or {})
+        new_name = translations.get(language.value)
+        if current is None or not new_name or name_taken(db, spec, dealership_id, new_name, other_than=entry.id):
+            skipped.append(entry.seed_code)
+            continue
+        old_name = entry.name
+        del translations[language.value]
+        translations[current.value] = old_name
+        entry.name = new_name
+        entry.name_translations = dict(sorted(translations.items()))
+        entry.version += 1
+        entry.updated_by = None
+        db.flush()
+        renamed.append({"id": str(entry.id), "seedCode": entry.seed_code, "from": old_name, "name": new_name})
+    return renamed, skipped

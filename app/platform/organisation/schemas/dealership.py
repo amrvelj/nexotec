@@ -6,6 +6,7 @@ from typing import Annotated
 
 from pydantic import AfterValidator, EmailStr, Field, model_validator
 
+from app.core.i18n import SwissLanguage
 from app.core.schemas import CamelModel
 from app.core.validators import (
     CantonCode,
@@ -160,6 +161,10 @@ class DealershipUpdate(CamelModel):
     commercial_register_office: CantonCode | None = None
     hr_number: str | None = Field(default=None, max_length=30)
     astra_operator_number: str | None = Field(default=None, max_length=30)
+    # KAN-841 (Anto, 2026-11-27, option A): the Betrieb's correspondence
+    # language, set here only — documents, standard texts and the planner's
+    # starting-set samples follow it. Not nullable: null is refused.
+    default_correspondence_language: SwissLanguage | None = None
     collective_vehicle_licences: list[DealershipCollectiveVehicleLicence] | None = None
     association_memberships: list[str] | None = None
     # KAN-203 — the matrix row "Dealership legal identity": a change of legal
@@ -232,6 +237,7 @@ class DealershipRead(CamelModel):
     astra_operator_number: str | None
     collective_vehicle_licences: list[DealershipCollectiveVehicleLicence] | None
     association_memberships: list[str] | None
+    default_correspondence_language: SwissLanguage
     version: int
     created_at: dt.datetime
     updated_at: dt.datetime

@@ -10360,6 +10360,7 @@ export interface components {
              * Format: uuid
              */
             dealerGroupId: string;
+            defaultCorrespondenceLanguage: components["schemas"]["SwissLanguage"];
             /** Email */
             email: string | null;
             franchiseType: components["schemas"]["FranchiseType"];
@@ -10487,6 +10488,7 @@ export interface components {
             /** Confirmation */
             confirmation?: boolean | null;
             correspondenceAddress?: components["schemas"]["DealershipOverrideAddress"] | null;
+            defaultCorrespondenceLanguage?: components["schemas"]["SwissLanguage"] | null;
             /** Email */
             email?: string | null;
             franchiseType?: components["schemas"]["FranchiseType"] | null;

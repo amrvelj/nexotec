@@ -253,5 +253,10 @@
     "use_activation_procedure": "Une entreprise est activée par la procédure d'activation, pas par cette modification.",
     "use_offboarding_procedure": "Une entreprise est clôturée par « Clôturer l'entreprise », pas par cette modification.",
     "status_transition_not_allowed": "Ce changement de statut n'est pas possible ici."
+  },
+  "correspondence": {
+    "title": "Correspondance",
+    "language": "Langue de correspondance de l'entreprise",
+    "languageHint": "Pour les documents et les textes standard lorsque le contact n'a pas de langue propre. Les entrées modèles du planning que personne n'a encore modifiées ni confirmées prennent le nom dans cette langue."
   }
 }
