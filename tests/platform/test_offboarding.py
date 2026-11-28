@@ -209,7 +209,7 @@ def test_offboarding_sets_the_status_the_retention_date_and_deactivates_every_us
         "dealershipId": dealership_id,
         "version": row.version,
         "changedFields": ["status", "offboardedAt", "retentionUntil"],
-        "dealership": {"website": row.website},
+        "dealership": {"website": row.website, "defaultCorrespondenceLanguage": row.default_correspondence_language.value},
         "offboardedAt": body["offboardedAt"].replace("Z", "+00:00"),
     }
 

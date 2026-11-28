@@ -1249,6 +1249,34 @@ def _order_booking_fact(event_type: str, status: str, version: int) -> Fixture:
     return fixture
 
 
+def _sample_names_on_dealership_updated(db_session, engine, monkeypatch):
+    """KAN-841 — the Betrieb's correspondence language changed: its untouched
+    planner samples renamed once (one `starting_set_renamed` audit row)."""
+
+    from app.core.audit_model import AuditEvent
+    from app.core.i18n import SwissLanguage
+    from app.planning.services.starting_sets import copy_starting_sets
+    from app.platform.organisation.services import dealership_facts
+
+    dealership = _dealership(db_session)
+    copy_starting_sets(db_session, dealership_id=dealership.id, source_event_id=None)
+    dealership.default_correspondence_language = SwissLanguage.FR
+    dealership.version += 1
+    dealership_facts.publish_dealership_changes(
+        db_session, dealership=dealership, changed_fields=["default_correspondence_language"]
+    )
+    db_session.commit()
+
+    def renames(db: Session) -> int:
+        return db.scalar(
+            select(func.count())
+            .select_from(AuditEvent)
+            .where(AuditEvent.tenant_id == dealership.id, AuditEvent.action == "starting_set_renamed")
+        )
+
+    return _message(db_session, dealership_facts.DEALERSHIP_UPDATED_EVENT, dealership.id), renames
+
+
 _FIXTURES: dict[str, Fixture] = {
     "integration.business_profile_push_on_dealership_updated": _business_profile_push_on_dealership_updated,
     "integration.business_profile_push_on_location_updated": _business_profile_push_on("platform.location.updated"),
@@ -1328,6 +1356,7 @@ _FIXTURES: dict[str, Fixture] = {
     "vehicle.stock_holding_on_vin_assigned": _stock_holding_on_vin_assigned,
     "vehicle.stock_holding_on_sold": _stock_holding_on_sold,
     "planning.starting_sets_on_module_granted": _starting_sets_on_module_granted,
+    "planning.sample_names_on_dealership_updated": _sample_names_on_dealership_updated,
 }
 
 

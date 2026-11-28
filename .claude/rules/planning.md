@@ -92,6 +92,11 @@ Last verified against KAN-808 PR-2, cut from main@131a8f7 (2026-11-26). -->
   the Betrieb already uses (case ignored) is skipped, its entry left its own. Audit
   `starting_set_copied` (no actor). A Betrieb that held Aftersales before the fact:
   `scripts/restate_module_entitlements.py --module aftersales` (platform's, dry run by default).
+  **The samples follow the Betrieb's language (KAN-841):** consumer `planning.sample_names_on_dealership_updated`
+  of `platform.dealership.updated` naming `defaultCorrespondenceLanguage` renames every entry still `is_sample` into
+  the language as it now stands (re-read through `platform.public`; the old name moves into `name_translations`; a
+  name the list already uses is skipped), audit `starting_set_renamed` (no actor). The language is set on the
+  Betrieb screen only (Anto, 2026-11-27, option A).
 - **Built (KAN-808 PR-2): the S7 screen** `/administration/planner-resources` (`PlannerResourcesPage`,
   `components/plannerResources/`; nav entry shown with `aftersales`, capability `planner_resources` — read-only
   without the write). It embeds the shared `SettingRows` for O6 and O7 (the same rows as

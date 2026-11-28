@@ -38,6 +38,7 @@ const DEALERSHIP = {
   astraOperatorNumber: null,
   collectiveVehicleLicences: [{ plateNumber: 'ZH 12345 U', canton: 'ZH', expiresOn: '2027-03-31' }],
   associationMemberships: ['agvs_upsa'],
+  defaultCorrespondenceLanguage: 'de',
   version: 3,
   createdAt: '2026-01-01T00:00:00Z',
   updatedAt: '2026-01-01T00:00:00Z',
@@ -195,6 +196,28 @@ describe('BusinessPage (KAN-203)', () => {
     expect(call.body).toEqual({ legalName: 'Neue Motors AG', confirmation: true, auditNote: 'Umfirmierung' })
     expect(call.headers.get('If-Match')).toBe('3')
     expect(await legal.findByRole('status')).toHaveTextContent('Gespeichert.')
+  })
+
+  it('sets the correspondence language of the business and sends only that, with If-Match (KAN-841)', async () => {
+    const backend = installFakeBackend(
+      routes([{ method: 'PATCH', match: /\/dealerships\/dealership-1$/, handler: (req) => ({ ...DEALERSHIP, ...(req.body as object), version: 4 }) }]),
+    )
+    const user = userEvent.setup()
+    renderWithProviders(<BusinessPage />, { route: '/administration/business' })
+    const section = within(await screen.findByRole('region', { name: 'Korrespondenz' }))
+
+    const select = section.getByRole('textbox', { name: (n) => n.startsWith('Korrespondenzsprache des Betriebs') })
+    expect(select).toHaveValue('Deutsch')
+    expect(section.getByRole('button', { name: 'Speichern' })).toBeDisabled()
+    await user.click(select)
+    await user.click(await screen.findByRole('option', { name: 'Français' }))
+    await user.click(section.getByRole('button', { name: 'Speichern' }))
+
+    await waitFor(() => expect(backend.callsTo(/\/dealerships\/dealership-1$/, 'PATCH')).toHaveLength(1))
+    const call = backend.callsTo(/\/dealerships\/dealership-1$/, 'PATCH')[0]
+    expect(call.body).toEqual({ defaultCorrespondenceLanguage: 'fr' })
+    expect(call.headers.get('If-Match')).toBe('3')
+    expect(await section.findByRole('status')).toHaveTextContent('Gespeichert.')
   })
 
   it('saves only the changed fiscal default, with the settings version as If-Match', async () => {

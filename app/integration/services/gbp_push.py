@@ -366,10 +366,11 @@ def push_location(db: Session, message: OutboxMessage) -> bool:
 
 
 def push_dealership_locations(db: Session, message: OutboxMessage) -> int:
-    """KAN-785: a Betrieb-level fact (`platform.dealership.updated`, its
-    website changed) pushes every one of its locations with a live binding,
-    each through the same debounce, so a redelivery after the commit sends
-    nothing again. The pushes commit together with the processed-event row:
+    """KAN-785: a Betrieb-level fact (`platform.dealership.updated`: its
+    website, or since KAN-841 its correspondence language, changed) pushes
+    every one of its locations with a live binding, each through the same
+    debounce, so a redelivery after the commit — or a change no location's
+    facts carry — sends nothing. The pushes commit together with the processed-event row:
     a retry after one location failed sends the earlier ones once more — the
     same PATCH of the same state, which Google applies as a no-op.
     Returns how many locations Google was written to."""

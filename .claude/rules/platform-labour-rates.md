@@ -71,4 +71,6 @@ Last verified against main@dbf886d (2026-11-26, KAN-833). -->
   so **replay this consumer's dead letters oldest first**; a merge's rows land on the event's own
   survivor, merged or not, and its own merge carries them on (contact's merge rewrites old pointers, KAN-383, so no
   read of today's chain could). The guarantee covers merges committed before the later one is consumed; two merges into one survivor committed at the same instant follow option A in consumption order (KAN-857). Nightly `platform.labour_rate_agreement_labels`.
-- **Open:** copying categories from a sister Betrieb (KAN-220's subset).
+- **Copy from a sister Betrieb (KAN-832) — built:** subset `labour_rate_categories` of the configuration copy —
+  active categories' names and translations through `create_category`, matched by name (case ignored; the target's
+  own, active or not, left as it is), Aftersales in both Betriebe; never rates, agreements or allocations (ruling 178).
