@@ -10,7 +10,16 @@
   (the harness, `consume_once`, which commits) and by the Betrieb's marker row,
   so a re-grant or a restated fact with a new `eventId` copies nothing either.
 
-The fact is acted on as stated, without re-reading the entitlement: a Betrieb
+- `platform.dealership.updated` ->
+  `planning.sample_names_on_dealership_updated`
+  (`handle_dealership_updated_message`, KAN-841): when the Betrieb's
+  correspondence language is among the changed fields, its planner entries
+  that are still samples take that language's name (`rename_samples`). Any
+  other change is a no-op. Idempotent by `eventId` and by itself: the language
+  is re-read through `platform.public`, and a sample already in it is left
+  alone, so a redelivery or an older fact arriving late renames nothing wrong.
+
+The module grant is acted on as stated, without re-reading the entitlement: a Betrieb
 that held Aftersales for a moment got its starting sets, which stay inert
 without the module (delivery is unordered; the sets are copied once whatever
 arrives later).
@@ -20,11 +29,14 @@ from sqlalchemy.orm import Session
 
 from app.core.outbox_model import OutboxMessage
 from app.core.permissions import ModuleCode
-from app.planning.services.starting_sets import copy_starting_sets
-from app.platform.public import MODULE_ENTITLEMENT_GRANTED_EVENT
+from app.planning.services.starting_sets import copy_starting_sets, rename_samples
+from app.platform.public import DEALERSHIP_UPDATED_EVENT, MODULE_ENTITLEMENT_GRANTED_EVENT
 
 STARTING_SETS_CONSUMER_NAME = "planning.starting_sets_on_module_granted"
 STARTING_SETS_EVENT_TYPE = MODULE_ENTITLEMENT_GRANTED_EVENT
+SAMPLE_NAMES_CONSUMER_NAME = "planning.sample_names_on_dealership_updated"
+SAMPLE_NAMES_EVENT_TYPE = DEALERSHIP_UPDATED_EVENT
+_LANGUAGE_FIELD = "defaultCorrespondenceLanguage"
 
 
 def handle_module_entitlement_granted_message(db: Session, message: OutboxMessage) -> None:
@@ -33,3 +45,11 @@ def handle_module_entitlement_granted_message(db: Session, message: OutboxMessag
     if message.tenant_id is None:
         raise ValueError(f"{message.event_type} message {message.id} has no tenant_id.")
     copy_starting_sets(db, dealership_id=message.tenant_id, source_event_id=message.id)
+
+
+def handle_dealership_updated_message(db: Session, message: OutboxMessage) -> None:
+    if _LANGUAGE_FIELD not in (message.payload.get("changedFields") or []):
+        return
+    if message.tenant_id is None:
+        raise ValueError(f"{message.event_type} message {message.id} has no tenant_id.")
+    rename_samples(db, dealership_id=message.tenant_id, source_event_id=message.id)

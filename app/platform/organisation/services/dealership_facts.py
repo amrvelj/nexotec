@@ -12,9 +12,11 @@ next (KAN-785).
 
 The master-data fact:
 
-- `platform.dealership.updated` — a published field of the Betrieb changed.
-  Today that is `website` only (`PUBLISHED_FIELDS`); a field joins the list
-  when a channel publishes it.
+- `platform.dealership.updated` — a published field of the Betrieb changed:
+  `website` (a channel publishes it, KAN-785) and
+  `default_correspondence_language` (planning renames its untouched starting-set
+  samples into it, KAN-841) — `PUBLISHED_FIELDS`. A field joins the list when
+  another context acts on its change.
 
 **One payload shape for every `platform.dealership.*` fact** (events.md: one
 entity's events share it; KAN-790), built by `dealership_envelope`:
@@ -37,6 +39,7 @@ fact land together (rule 4).
 """
 
 from collections.abc import Iterable
+from enum import Enum
 from typing import Any
 
 from pydantic.alias_generators import to_camel
@@ -49,14 +52,20 @@ DEALERSHIP_UPDATED_EVENT = "platform.dealership.updated"
 _PRODUCER = "platform"
 _AGGREGATE = "dealership"
 
-# The dealership fields a channel may publish, snake_case as on the model.
-PUBLISHED_FIELDS = ("website",)
+# The dealership fields another context acts on, snake_case as on the model.
+PUBLISHED_FIELDS = ("website", "default_correspondence_language")
 
 
 def published_facts(dealership: Dealership) -> dict[str, Any]:
     """The Betrieb's published facts as they now stand, camelCase."""
 
-    return {to_camel(field): getattr(dealership, field) for field in PUBLISHED_FIELDS}
+    return {to_camel(field): _plain(getattr(dealership, field)) for field in PUBLISHED_FIELDS}
+
+
+def _plain(value: Any) -> Any:
+    """A JSON-safe fact value: an enum member as its value."""
+
+    return value.value if isinstance(value, Enum) else value
 
 
 def dealership_envelope(dealership: Dealership, *, changed_fields: Iterable[str]) -> dict[str, Any]:

@@ -24,10 +24,12 @@ const ALL_SUBSETS: ConfigurationCopySubset[] = [
   'number_ranges',
   'contact_groups',
   'settings',
+  // KAN-832: the labour-rate categories (names only) — Aftersales' like the catalogue.
+  'labour_rate_categories',
   // KAN-818: Aftersales' service catalogue — offered only where the Betrieb holds the module.
   'service_catalogue',
 ]
-const SUBSET_MODULE: Partial<Record<ConfigurationCopySubset, string>> = { service_catalogue: 'aftersales' }
+const SUBSET_MODULE: Partial<Record<ConfigurationCopySubset, string>> = { labour_rate_categories: 'aftersales', service_catalogue: 'aftersales' }
 const OUTCOME_TONE: Record<ConfigurationCopyItem['outcome'], BadgeTone> = {
   created: 'success',
   overwritten: 'warning',

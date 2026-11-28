@@ -16,7 +16,8 @@ The fact:
 
 Payload: `dealershipId`, `module` (a `ModuleCode` value), `validFrom` (when
 the module became active, ISO 8601 UTC) and `entitlementsVersion` (the
-Betrieb's `entitlements_version` after the change). The aggregate is the
+Betrieb's `entitlements_version` after the change; in a restated fact, the
+Betrieb's current version — the restatement changes nothing). The aggregate is the
 `module_entitlement` row. A consumer that needs the current set reads it
 through `platform.public` (delivery is unordered and at-least-once).
 

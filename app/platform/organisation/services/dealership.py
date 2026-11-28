@@ -485,8 +485,9 @@ def update_dealership(
         db.rollback()
         raise _uid_conflict(changes.get("uid")) from exc
 
-    # KAN-785: a changed field a channel publishes (the website, which the
-    # Business Profile push sends) is stated in the same transaction.
+    # KAN-785: a changed field another context acts on (the website, which the
+    # Business Profile push sends; KAN-841: the correspondence language, which
+    # planning's starting-set samples follow) is stated in the same transaction.
     publish_dealership_changes(db, dealership=dealership, changed_fields=after.keys())
 
     if before or after:

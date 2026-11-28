@@ -62,7 +62,7 @@ def test_a_website_change_states_the_fact_with_the_row_and_an_unrelated_change_s
         "dealershipId": str(dealership.id),
         "version": changed.json()["version"],
         "changedFields": ["website"],
-        "dealership": {"website": "www.neue-garage.example"},
+        "dealership": {"website": "www.neue-garage.example", "defaultCorrespondenceLanguage": "de"},
     }
 
     same = _patch_website(client, dealership, "www.neue-garage.example")
