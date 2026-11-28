@@ -31,15 +31,17 @@ transaction.
 
 from __future__ import annotations
 
+import datetime as dt
 import hashlib
 import uuid
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import Any
 
 from sqlalchemy import Exists, Select, exists, or_, select, text
 from sqlalchemy.orm import Session
 
+from app.aftersales.models.order_planning import NoShowEnd, ReleaseCause, ServiceOrderNoShow
 from app.aftersales.models.service_order import (
     JobAnswerState,
     ServiceOrder,
@@ -47,7 +49,7 @@ from app.aftersales.models.service_order import (
     ServiceOrderState,
 )
 from app.aftersales.models.service_stay import ServiceOrderStay, ServiceStay
-from app.aftersales.services import work_guard, workshop_status
+from app.aftersales.services import booking_releases, no_shows, work_guard, workshop_status
 from app.contact.public import (
     ContactLifecycleStatus,
     ContactRef,
@@ -112,9 +114,25 @@ def waiting_for_answer_ids(db: Session, order_ids: list[uuid.UUID]) -> set[uuid.
     )
 
 
-# The chips of D1 this slice can work out today. «Arriving today», «pick-up today» and
-# «in the workshop» are worked out from the planner and the stay (KAN-812, KAN-813).
-CHIPS = ("waiting_for_answer", "ready_for_billing")
+# The chips of D1 this slice can work out today. «Arriving today» and «pick-up today» ask the
+# appointment (KAN-812; decision 323: a list of a day is a question to the appointment, never a
+# flag at a booking); «in the workshop» is worked out from the stay (KAN-813's ticket keeps it).
+CHIPS = ("waiting_for_answer", "ready_for_billing", "arriving_today", "pick_up_today")
+
+
+def _today_bounds() -> tuple[dt.datetime, dt.datetime]:
+    """Today in Swiss time, as UTC instants [start, end)."""
+
+    today, zone = today_in_session_zone()
+    start = dt.datetime.combine(today, dt.time.min, tzinfo=zone)
+    end = dt.datetime.combine(today + dt.timedelta(days=1), dt.time.min, tzinfo=zone)
+    return start.astimezone(dt.UTC), end.astimezone(dt.UTC)
+
+
+def _no_show_open(order_id_column: Any) -> Exists:
+    return exists().where(
+        ServiceOrderNoShow.service_order_id == order_id_column, ServiceOrderNoShow.ended_at.is_(None)
+    )
 
 
 def list_orders(
@@ -134,6 +152,29 @@ def list_orders(
         stmt = stmt.where(ServiceOrder.state.in_(OPEN_STATES), _waiting_for_answer(ServiceOrder.id))
     elif chip == "ready_for_billing":
         stmt = stmt.where(ServiceOrder.state == ServiceOrderState.READY_FOR_BILLING)
+    elif chip == "arriving_today":
+        # The drop-off of an open order is today, and the car has not come yet (nor missed it).
+        start, end = _today_bounds()
+        stmt = stmt.where(
+            ServiceOrder.state.in_(OPEN_STATES),
+            ServiceOrder.drop_off_at >= start,
+            ServiceOrder.drop_off_at < end,
+            ~exists().where(ServiceOrderStay.service_order_id == ServiceOrder.id),
+            ~_no_show_open(ServiceOrder.id),
+        )
+    elif chip == "pick_up_today":
+        # The pick-up of an order not cancelled is today, and the car has not left yet.
+        start, end = _today_bounds()
+        stmt = stmt.where(
+            ServiceOrder.state != ServiceOrderState.CANCELLED,
+            ServiceOrder.pick_up_at >= start,
+            ServiceOrder.pick_up_at < end,
+            ~exists().where(
+                ServiceOrderStay.service_order_id == ServiceOrder.id,
+                ServiceOrderStay.stay_id == ServiceStay.id,
+                ServiceStay.departed_at.is_not(None),
+            ),
+        )
     if q:
         # `%` and `_` typed into the search are letters, not wildcards.
         stmt = stmt.where(
@@ -499,10 +540,15 @@ def order_follows_accepted_job(order: ServiceOrder) -> None:
         order.state = ServiceOrderState.ACCEPTED
 
 
-def cancel_order(db: Session, *, order: ServiceOrder, actor_id: uuid.UUID, reason: str) -> ServiceOrder:
+def cancel_order(
+    db: Session, *, order: ServiceOrder, actor_id: uuid.UUID, reason: str, session_factory: Callable[[], Session]
+) -> ServiceOrder:
     """Cancel, with a reason (check 10: who, when and why are kept). Refused on a
     frozen order, and once a clock has run on it — its jobs are declined instead
-    (decision 51, check 9). Releasing its bookings comes with the planner (KAN-812)."""
+    (decision 51, check 9). KAN-812: an open no-show ends (decision 323), and every
+    booking of the order is released in the planner after the commit, each on a
+    session of its own (check 10, ADR-047)."""
+
 
     refuse_frozen(order)
     reason = reason.strip()
@@ -521,11 +567,17 @@ def cancel_order(db: Session, *, order: ServiceOrder, actor_id: uuid.UUID, reaso
     order.cancelled_at = utcnow()
     order.cancelled_by = actor_id
     order.cancel_reason = reason
+    no_shows.end_open(db, order, reason=NoShowEnd.CANCELLATION, actor_id=actor_id)
+    decided = booking_releases.decide(
+        db, order=order, cause=ReleaseCause.ORDER_CANCELLED, actor_id=actor_id, not_started_only=False
+    )
     record_order_change(
         db, order, action="service_order_cancelled", actor_id=actor_id, before=before,
-        after={"state": order.state.value}, reason=reason,
+        after={"state": order.state.value, "bookingsReleased": [str(row.booking_id) for row in decided]},
+        reason=reason,
     )
     _publish(db, order, CANCELLED_EVENT)
     db.commit()
+    booking_releases.carry_out(session_factory, [row.id for row in decided])
     db.refresh(order)
     return order

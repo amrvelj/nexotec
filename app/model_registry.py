@@ -4,6 +4,11 @@ outside all ten context packages, like app.main and app.db — nothing but
 this composition role.
 """
 
+from app.aftersales.models.order_planning import (
+    ServiceOrderBooking,
+    ServiceOrderBookingRelease,
+    ServiceOrderNoShow,
+)
 from app.aftersales.models.service_order import (
     ServiceOrder,
     ServiceOrderJob,
@@ -247,8 +252,11 @@ __all__ = [
     "SalesStockItemPurchase",
     "SendingIdentity",
     "ServiceOrder",
+    "ServiceOrderBooking",
+    "ServiceOrderBookingRelease",
     "ServiceOrderJob",
     "ServiceOrderJobAnswer",
+    "ServiceOrderNoShow",
     "ServiceOrderPosition",
     "ServiceOrderStay",
     "ServiceOrderWorkshopStatus",

@@ -1,5 +1,6 @@
 import type {
   LabourRateProposalRead,
+  OrderPlanningRead,
   ServiceOrderHistoryRead,
   ServiceOrderPositionRead,
   ServiceOrderRead,
@@ -27,6 +28,7 @@ export function summary(overrides: Partial<ServiceOrderSummary> = {}): ServiceOr
     waitingForAnswer: false,
     createdAt: '2026-11-26T08:10:00Z',
     workshopStatus: 'planned',
+    noShowRefusal: 'service_order_no_show_no_appointment',
     ...overrides,
   }
 }
@@ -138,6 +140,7 @@ export function order(overrides: Partial<ServiceOrderRead> = {}): ServiceOrderRe
     workWithoutAnswer: false,
     stay: null,
     vehicleMileage: 166402,
+    planning: planning(),
     updatedAt: '2026-11-26T08:20:00Z',
     ...overrides,
   }
@@ -220,4 +223,67 @@ export const LABOUR_FIXED_NO_TIME: ServiceOrderPositionRead = {
   lineGross: '270.25',
   rateSource: 'typed',
   labourRateId: null,
+}
+
+
+// KAN-812 — the order in the planner (PL3) as the server works it out.
+export function planning(overrides: Partial<OrderPlanningRead> = {}): OrderPlanningRead {
+  return {
+    dropOff: { at: null, bookingId: null, reserved: false, resources: [] },
+    pickUp: { at: null, bookingId: null, reserved: false, resources: [] },
+    plannedFinishAt: null,
+    late: false,
+    pickUpAtRisk: false,
+    pickUpOverdue: false,
+    replanCount: 0,
+    noShow: null,
+    noShowHistory: [],
+    noShowPossible: false,
+    noShowRefusal: 'service_order_no_show_no_appointment',
+    jobs: [{ jobId: JOB_ID, hoursSold: '0.7500', hoursPlanned: '0', people: 0, bookable: true, bookings: [] }],
+    ...overrides,
+  }
+}
+
+/** PL3 as the screenshot of the ticket asks: the job planned on two people, the times set. */
+export function plannedOnTwoPeople(): OrderPlanningRead {
+  const slot = (at: string, id: string) => ({
+    at,
+    bookingId: id,
+    reserved: true,
+    resources: [{ resourceId: 'res-sandra', kind: 'person', label: 'Sandra Keller' }],
+  })
+  return planning({
+    dropOff: slot('2026-12-01T06:30:00Z', 'slot-1'),
+    pickUp: slot('2026-12-01T16:30:00Z', 'slot-2'),
+    plannedFinishAt: '2026-12-01T11:00:00Z',
+    jobs: [
+      {
+        jobId: JOB_ID,
+        hoursSold: '0.7500',
+        hoursPlanned: '4.0000',
+        people: 2,
+        bookable: true,
+        bookings: [
+          {
+            bookingId: 'booking-1',
+            jobId: JOB_ID,
+            kind: 'work',
+            status: 'booked',
+            startsAt: '2026-12-01T07:00:00Z',
+            endsAt: '2026-12-01T09:00:00Z',
+            resources: [
+              { resourceId: 'res-lift', kind: 'workplace', label: 'Lift 1' },
+              { resourceId: 'res-marco', kind: 'person', label: 'Marco Bianchi' },
+              { resourceId: 'res-lena', kind: 'person', label: 'Lena Hofstetter' },
+            ],
+            personCount: 2,
+            replanCause: null,
+            replanSince: null,
+            started: false,
+          },
+        ],
+      },
+    ],
+  })
 }

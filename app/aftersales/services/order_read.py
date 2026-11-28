@@ -5,22 +5,37 @@ Reads only."""
 
 from __future__ import annotations
 
+import datetime as dt
 import uuid
+from decimal import Decimal
+from fractions import Fraction
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.aftersales.models.service_order import ServiceOrder, ServiceOrderJob, ServiceOrderPosition
+from app.aftersales.models.order_planning import (
+    OrderBookingKind,
+    OrderBookingStatus,
+    ServiceOrderBooking,
+    ServiceOrderNoShow,
+)
+from app.aftersales.models.service_order import JobAnswerState, ServiceOrder, ServiceOrderJob, ServiceOrderPosition
 from app.aftersales.models.service_stay import ServiceOrderStay, ServiceStay, WorkshopStatus
 from app.aftersales.schemas.service_order import (
     AmountRead,
+    AppointmentSlotRead,
     CancellationRead,
     HistoryEntryRead,
     HistoryRead,
     JobAnswerRead,
+    JobPlanningRead,
     JobRead,
     LabourRateProposalRead,
     LabourTimeRead,
+    NoShowRead,
+    OrderBookingRead,
+    OrderBookingResourceRead,
+    OrderPlanningRead,
     OrderTotalsRead,
     PartyRead,
     PayerTotalRead,
@@ -33,10 +48,11 @@ from app.aftersales.schemas.service_order import (
     VatLineRead,
 )
 from app.aftersales.services import answers as answer_service
-from app.aftersales.services import order_money, work_guard, workshop_status
+from app.aftersales.services import appointment, no_shows, order_bookings, order_money, work_guard, workshop_status
 from app.aftersales.services.positions import RateProposal, TimeUnitInForce
 from app.aftersales.services.service_order import ENTITY_TYPE, waiting_for_answer_ids
 from app.core.audit import list_audit_events
+from app.core.base import utcnow
 from app.core.money import PayerTotal, Price
 from app.platform.public import get_dealership_cash_rounding, get_group_display_labels
 from app.vehicle.public import current_mileage
@@ -109,7 +125,7 @@ def _user_labels(db: Session, *, order: ServiceOrder, group_id: uuid.UUID, user_
     return users
 
 
-def summary(order: ServiceOrder, *, waiting: bool) -> ServiceOrderSummary:
+def summary(order: ServiceOrder, *, waiting: bool, no_show_refusal: str | None = None) -> ServiceOrderSummary:
     return ServiceOrderSummary(
         id=order.id,
         version=order.version,
@@ -125,12 +141,16 @@ def summary(order: ServiceOrder, *, waiting: bool) -> ServiceOrderSummary:
         created_at=order.created_at,
         # KAN-813: the projection's, through the order's read-only expression.
         workshop_status=order.workshop_status or WorkshopStatus.PLANNED,  # type: ignore[attr-defined]
+        drop_off_at=order.drop_off_at,
+        pick_up_at=order.pick_up_at,
+        no_show_refusal=no_show_refusal,
     )
 
 
 def summaries(db: Session, orders: list[ServiceOrder]) -> list[ServiceOrderSummary]:
     waiting = waiting_for_answer_ids(db, [order.id for order in orders])
-    return [summary(order, waiting=order.id in waiting) for order in orders]
+    refusals = appointment.no_show_refusals(db, orders)
+    return [summary(order, waiting=order.id in waiting, no_show_refusal=refusals[order.id]) for order in orders]
 
 
 def _stay_read(db: Session, *, order: ServiceOrder, group_id: uuid.UUID) -> StayRead | None:
@@ -228,7 +248,11 @@ def order_read(db: Session, *, order: ServiceOrder, group_id: uuid.UUID) -> Serv
         )
 
     db.refresh(order, ["workshop_status"])
-    base = summary(order, waiting=any(job.answer_state.value == "waiting" for job in jobs))
+    base = summary(
+        order,
+        waiting=any(job.answer_state.value == "waiting" for job in jobs),
+        no_show_refusal=appointment.no_show_refusals(db, [order])[order.id],
+    )
     return ServiceOrderRead(
         **base.model_dump(),
         invoice_recipient=PartyRead(contact_id=order.invoice_recipient_contact_id, label=order.invoice_recipient_label),
@@ -245,7 +269,124 @@ def order_read(db: Session, *, order: ServiceOrder, group_id: uuid.UUID) -> Serv
         work_without_answer=bool(without_answer),
         stay=_stay_read(db, order=order, group_id=group_id),
         vehicle_mileage=current_mileage(db, order.vehicle_id),
+        planning=planning_read(db, order=order, group_id=group_id, jobs=jobs, positions=positions),
         updated_at=order.updated_at,
+    )
+
+
+# --- the order in the planner (KAN-812) ---------------------------------------------------------
+
+
+def _resources(row: ServiceOrderBooking) -> list[OrderBookingResourceRead]:
+    return [
+        OrderBookingResourceRead(resource_id=r["resourceId"], kind=r["kind"], label=r.get("label") or "")
+        for r in row.resources
+    ]
+
+
+def _booking_read(row: ServiceOrderBooking, now: dt.datetime) -> OrderBookingRead:
+    return OrderBookingRead(
+        booking_id=row.booking_id,
+        job_id=row.job_id,
+        kind=row.kind,
+        status=row.status,
+        starts_at=row.starts_at,
+        ends_at=row.ends_at,
+        resources=_resources(row),
+        person_count=row.person_count,
+        replan_cause=row.replan_cause,
+        replan_since=row.replan_since,
+        started=row.starts_at <= now,
+    )
+
+
+def _slot(at: dt.datetime | None, booking_id: uuid.UUID | None, rows: dict) -> AppointmentSlotRead:
+    row = rows.get(booking_id) if booking_id else None
+    if row is None or row.status is not OrderBookingStatus.BOOKED:
+        return AppointmentSlotRead(at=at, booking_id=booking_id, reserved=False, resources=[])
+    return AppointmentSlotRead(at=at, booking_id=booking_id, reserved=True, resources=_resources(row))
+
+
+_HOUR = Fraction(3600)
+
+
+def _person_hours(rows: list[ServiceOrderBooking]) -> Decimal:
+    seconds = sum(
+        (Fraction(int((row.ends_at - row.starts_at).total_seconds())) * row.person_count for row in rows), Fraction(0)
+    )
+    return order_money.shown_hours(seconds / _HOUR) or Decimal(0)
+
+
+def _no_show_read(row: ServiceOrderNoShow, users: dict) -> NoShowRead:
+    return NoShowRead(
+        id=row.id,
+        missed_drop_off_at=row.missed_drop_off_at,
+        marked_at=row.marked_at,
+        marked_by=row.marked_by,
+        marked_by_label=users.get(row.marked_by) if row.marked_by else None,
+        ended_at=row.ended_at,
+        ended_reason=row.ended_reason,
+    )
+
+
+def planning_read(
+    db: Session,
+    *,
+    order: ServiceOrder,
+    group_id: uuid.UUID,
+    jobs: list[ServiceOrderJob],
+    positions: list[ServiceOrderPosition],
+) -> OrderPlanningRead:
+    """PL3 (criterion 1) and the marks of section 3.9 (criterion 5), from
+    Aftersales' projection of the order's bookings, its times and its stay."""
+
+    now = utcnow()
+    rows = order_bookings.bookings_of(db, order.id)
+    by_id = {row.booking_id: row for row in rows}
+    stays = workshop_status.stays_of(db, order.id)
+    car_here = any(stay.departed_at is None for stay in stays)
+    car_left = bool(stays) and not car_here
+    history = no_shows.history(db, order.id)
+    open_no_show = next((row for row in history if row.ended_at is None), None)
+    users = _user_labels(db, order=order, group_id=group_id, user_ids={r.marked_by for r in history if r.marked_by})
+    worked_out = appointment.marks(
+        order=order, bookings=rows, car_here=car_here, car_left=car_left, no_show_open=open_no_show is not None, now=now
+    )
+    refusal = appointment.no_show_refusals(db, [order], now=now)[order.id]
+
+    def job_planning(job: ServiceOrderJob) -> JobPlanningRead:
+        work = [row for row in rows if row.kind is OrderBookingKind.WORK and row.job_id == job.id]
+        booked = order_bookings.booked(work)
+        hours = [order_money.position_hours(p) for p in positions if p.job_id == job.id]
+        sold = [h for h in hours if h is not None]
+        people = {r["resourceId"] for row in booked for r in row.resources if r.get("kind") == "person"}
+        return JobPlanningRead(
+            job_id=job.id,
+            hours_sold=order_money.shown_hours(sum(sold, Fraction(0))) if sold else None,
+            hours_planned=_person_hours(booked),
+            people=len(people),
+            bookable=job.answer_state is not JobAnswerState.DECLINED and job.stopped_at is None,
+            bookings=[_booking_read(row, now) for row in work],
+        )
+
+    return OrderPlanningRead(
+        drop_off=_slot(order.drop_off_at, order.drop_off_booking_id, by_id),
+        pick_up=_slot(order.pick_up_at, order.pick_up_booking_id, by_id),
+        planned_finish_at=worked_out.planned_finish_at,
+        late=worked_out.late,
+        pick_up_at_risk=worked_out.pick_up_at_risk,
+        pick_up_overdue=worked_out.pick_up_overdue,
+        replan_count=sum(1 for row in order_bookings.booked(rows) if row.replan_cause),
+        no_show=_no_show_read(open_no_show, users) if open_no_show else None,
+        no_show_history=[_no_show_read(row, users) for row in history],
+        no_show_possible=refusal is None,
+        no_show_refusal=refusal,
+        jobs=[job_planning(job) for job in jobs],
+        detached_bookings=[
+            _booking_read(row, now)
+            for row in rows
+            if row.kind is OrderBookingKind.WORK and row.job_id not in {job.id for job in jobs}
+        ],
     )
 
 

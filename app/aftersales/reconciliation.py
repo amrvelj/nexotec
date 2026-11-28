@@ -21,6 +21,14 @@ a ready-for-billing order is reported, since its invoice still names them.
 A merge is judged after a day's grace, as the labour-rate agreements' check
 does (KAN-806): a consumer's re-point in flight is not a finding.
 
+The order in the planner (KAN-812; ADR-221 T6): the order's drop-off and
+pick-up slots, the projection's bookings and the release decisions name
+planning bookings that exist; an open order's time and its booked slot start
+at the same instant (decision 12 — the consumer makes the order follow a slot
+moved in the planner, so a difference means it has not run or failed); a
+release decided more than a day ago that is still pending is reported (the
+daily repair `aftersales.booking_releases` retries it).
+
 Not checked here: a position's `labour_rate_id`, which names a platform rate
 or agreement row by `rate_source` and is provenance, never read back (a rate
 row is never deleted, ruling 178).
@@ -32,6 +40,11 @@ from typing import Any
 from sqlalchemy import ColumnElement
 from sqlalchemy.orm import InstrumentedAttribute, Session
 
+from app.aftersales.models.order_planning import (
+    ServiceOrderBooking,
+    ServiceOrderBookingRelease,
+    ServiceOrderNoShow,
+)
 from app.aftersales.models.service_order import (
     ServiceOrder,
     ServiceOrderJob,
@@ -44,6 +57,7 @@ from app.aftersales.models.service_stay import ServiceOrderStay, ServiceStay
 from app.contact.public import contact_exists, contact_in_group, contact_is_merged, contact_reference_check
 from app.core.base import utcnow
 from app.core.reconciliation import ReconciliationRun, ReferenceCheck, StateCheck, run_reconciliation
+from app.planning.public import booking_reference_check, booking_starts_elsewhere
 from app.platform.public import (
     actor_reference_checks,
     dealership_group_of,
@@ -56,7 +70,11 @@ from app.vehicle.public import vehicle_is_merged, vehicle_reference_check
 CONTEXT = "aftersales"
 
 ACTOR_TABLES = (ServiceOrder, ServiceOrderJob, ServiceOrderJobAnswer, ServiceOrderPosition, ServiceStay,
-                ServiceOrderStay, ServicePackage, ServicePackagePosition)
+                ServiceOrderStay, ServicePackage, ServicePackagePosition, ServiceOrderBooking, ServiceOrderNoShow,
+                ServiceOrderBookingRelease)
+
+# A release decision still pending after this is a finding (the repair runs daily).
+_RELEASE_GRACE = dt.timedelta(days=1)
 
 _MERGE_GRACE = dt.timedelta(days=1)
 
@@ -66,6 +84,9 @@ _CONTACT_COLUMNS: tuple[InstrumentedAttribute[Any], ...] = (
     ServiceOrder.invoice_recipient_contact_id,
     ServiceOrder.driver_contact_id,
 )
+
+
+_OPEN = (ServiceOrderState.DRAFT, ServiceOrderState.ACCEPTED)
 
 
 def _live() -> ColumnElement[bool]:
@@ -179,6 +200,54 @@ CHECKS: list[ReferenceCheck | StateCheck] = [
         source_row_id_column=ServiceStay.id,
         where=lambda: ServiceStay.departed_at.is_(None)
         & vehicle_is_merged(ServiceStay.vehicle_id, updated_before=utcnow() - _MERGE_GRACE, correlate=ServiceStay),
+    ),
+    # KAN-812: the order in the planner.
+    booking_reference_check(
+        label="service_order.drop_off_booking_id -> planning_booking.id",
+        source_model=ServiceOrder,
+        source_row_id_column=ServiceOrder.id,
+        source_fk_column=ServiceOrder.drop_off_booking_id,
+        nullable=True,
+    ),
+    booking_reference_check(
+        label="service_order.pick_up_booking_id -> planning_booking.id",
+        source_model=ServiceOrder,
+        source_row_id_column=ServiceOrder.id,
+        source_fk_column=ServiceOrder.pick_up_booking_id,
+        nullable=True,
+    ),
+    booking_reference_check(
+        label="service_order_booking.booking_id -> planning_booking.id",
+        source_model=ServiceOrderBooking,
+        source_row_id_column=ServiceOrderBooking.id,
+        source_fk_column=ServiceOrderBooking.booking_id,
+    ),
+    booking_reference_check(
+        label="service_order_booking_release.booking_id -> planning_booking.id",
+        source_model=ServiceOrderBookingRelease,
+        source_row_id_column=ServiceOrderBookingRelease.id,
+        source_fk_column=ServiceOrderBookingRelease.booking_id,
+    ),
+    StateCheck(
+        label="service_order.drop_off_at differs from its slot in the planner",
+        source_model=ServiceOrder,
+        source_row_id_column=ServiceOrder.id,
+        where=lambda: ServiceOrder.state.in_(_OPEN)
+        & booking_starts_elsewhere(ServiceOrder.drop_off_booking_id, ServiceOrder.drop_off_at, correlate=ServiceOrder),
+    ),
+    StateCheck(
+        label="service_order.pick_up_at differs from its slot in the planner",
+        source_model=ServiceOrder,
+        source_row_id_column=ServiceOrder.id,
+        where=lambda: ServiceOrder.state.in_(_OPEN)
+        & booking_starts_elsewhere(ServiceOrder.pick_up_booking_id, ServiceOrder.pick_up_at, correlate=ServiceOrder),
+    ),
+    StateCheck(
+        label="service_order_booking_release still pending after a day",
+        source_model=ServiceOrderBookingRelease,
+        source_row_id_column=ServiceOrderBookingRelease.id,
+        where=lambda: ServiceOrderBookingRelease.released_at.is_(None)
+        & (ServiceOrderBookingRelease.requested_at < utcnow() - _RELEASE_GRACE),
     ),
     *actor_reference_checks(*ACTOR_TABLES),
 ]

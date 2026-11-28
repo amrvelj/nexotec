@@ -9,6 +9,7 @@ import type { LabourTimeUnit, ServiceOrderHistoryEntryRead, ServiceOrderHistoryR
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
 import { formatCurrencyChf, formatDateTime } from '../../../../utils/format'
 import { apiRefusalText } from '../../../../utils/apiRefusal'
+import { zurichDateTime } from '../../../planning'
 import { formatLabourTime } from '../../serviceOrderOptions'
 
 type Translate = (key: string, options?: Record<string, unknown>) => string
@@ -33,7 +34,43 @@ const KNOWN_ACTIONS = new Set([
   'service_order_position_added',
   'service_order_position_changed',
   'service_order_position_deleted',
+  // KAN-812 (appointment.py, order_work.py, planner_follow.py): the order in the planner.
+  'service_order_appointment_set',
+  'service_order_slot_followed',
+  'service_order_work_booked',
+  'service_order_no_show_marked',
+  'service_order_no_show_ended',
 ])
+
+const when = (raw: unknown) => (typeof raw === 'string' && raw !== '' ? zurichDateTime(raw) : '—')
+const count = (raw: unknown) => (Array.isArray(raw) ? raw.length : 0)
+
+/** KAN-812: what an entry did in the planner — a time and its slot, work booked, a missed
+ * appointment, and the bookings a change released or kept (check 20) — in the user's language. */
+function planningLines(t: Translate, entry: ServiceOrderHistoryEntryRead): string[] {
+  const after = entry.after ?? {}
+  const before = entry.before ?? {}
+  const lines: string[] = []
+  if (entry.action === 'service_order_appointment_set' || entry.action === 'service_order_slot_followed') {
+    const kind = after.kind === 'pick_up' ? 'pickUp' : 'dropOff'
+    lines.push(t('serviceOrder.history.planning.time', { kind: t(`serviceOrder.planning.${kind}`), from: when(before.at), to: when(after.at) }))
+  }
+  if (entry.action === 'service_order_work_booked') {
+    const resources = Array.isArray(after.resources) ? after.resources.join(', ') : ''
+    lines.push(t('serviceOrder.history.planning.work', { from: when(after.startsAt), to: when(after.endsAt), resources }))
+  }
+  if (entry.action === 'service_order_no_show_marked') {
+    lines.push(t('serviceOrder.history.planning.missed', { at: when(after.missedDropOffAt) }))
+  }
+  if (entry.action === 'service_order_no_show_ended' && typeof after.endedReason === 'string') {
+    lines.push(t('serviceOrder.history.planning.ended', { reason: t(`serviceOrder.noShow.endedReason.${after.endedReason}`) }))
+  }
+  const released = count(after.bookingsReleased)
+  const kept = count(after.bookingsKept)
+  if (released > 0) lines.push(t('serviceOrder.planning.releasedCount', { count: released }))
+  if (kept > 0) lines.push(t('serviceOrder.planning.keptCount', { count: kept }))
+  return lines
+}
 
 // The fields a change shows as before → after, in this order; ids and copies of them stay out.
 const SHOWN_FIELDS = ['contactLabel', 'invoiceRecipientLabel', 'driverLabel', 'state', 'name', 'answerState', 'text', 'time', 'unitPrice', 'rateSource'] as const
@@ -65,7 +102,7 @@ function value(t: Translate, field: (typeof SHOWN_FIELDS)[number], snapshot: Sna
 
 function subject(entry: ServiceOrderHistoryEntryRead): string | null {
   const side = entry.after ?? entry.before
-  const named = side?.name ?? side?.text
+  const named = side?.name ?? side?.text ?? side?.job
   return typeof named === 'string' && named !== '' ? named : null
 }
 
@@ -96,6 +133,11 @@ function Entry({ entry, locale }: { entry: ServiceOrderHistoryEntryRead; locale:
             {t('serviceOrder.history.reason', { reason: entry.reason })}
           </Text>
         )}
+        {planningLines(t, entry).map((line) => (
+          <Text key={line} size="xs" c="dimmed">
+            {line}
+          </Text>
+        ))}
         {changes.map((field) => (
           <Text key={field} size="xs" c="dimmed">
             <Text component="span" fw={500} c={slate[7]}>

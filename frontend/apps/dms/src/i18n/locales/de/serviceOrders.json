@@ -51,5 +51,10 @@
       "location": "Wählen Sie den Standort."
     },
     "unnamedContact": "Kontakt ohne Namen"
+  },
+  "chips": {
+    "all": "Alle",
+    "arriving_today": "Heute erwartet",
+    "pick_up_today": "Abholung heute"
   }
 }

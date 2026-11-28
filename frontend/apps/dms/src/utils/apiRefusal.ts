@@ -540,6 +540,15 @@ const REASON_KEYS: Record<string, string> = {
       'service_order_time_unit_changed',
       'service_order_vat_rate_not_set',
       'service_order_vehicle_not_identified',
+      // KAN-812 — the order in the planner: the appointment, work booked, «Nicht erschienen».
+      'service_order_appointment_invalid',
+      'service_order_appointment_needs_resource',
+      'service_order_appointment_order',
+      'service_order_job_not_bookable',
+      'service_order_no_show_already_marked',
+      'service_order_no_show_car_here',
+      'service_order_no_show_no_appointment',
+      'service_order_no_show_too_early',
       // KAN-818 — the service catalogue and «from the catalogue» on a job.
       'service_package_inactive',
       'service_package_labour_category_required',

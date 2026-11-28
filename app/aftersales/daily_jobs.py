@@ -1,0 +1,49 @@
+"""Aftersales' daily jobs, registered by `app/worker.py::register_daily_jobs`
+(a composition root), each with its log line:
+
+- `aftersales.order_labels` (KAN-837, KAN-845): a workshop order's copies of
+  its contacts', car's and location's names, and its labour positions'
+  category names, refreshed through the owners' `public`;
+- `aftersales.package_labels` (KAN-818): a service-catalogue position's
+  labour category name;
+- `aftersales.booking_releases` (KAN-812; ADR-047 addendum): a release in the
+  planner a workshop order decided that did not go through is carried out —
+  a repair, so the worker registers it after `reconciliation.run_all`.
+"""
+
+from __future__ import annotations
+
+import logging
+
+from sqlalchemy.orm import Session
+
+from app.aftersales.services.booking_releases import run_daily_repair as run_daily_booking_release_repair
+from app.aftersales.services.order_references import refresh_order_labels
+from app.aftersales.services.service_packages import refresh_package_labels
+
+logger = logging.getLogger(__name__)
+
+
+def run_daily_order_labels(db: Session) -> None:
+    report = refresh_order_labels(db)
+    logger.info(
+        "aftersales.order_labels: %d workshop order label(s) changed, %d left alone (no such record, or a merged one);"
+        " %d position category name(s) changed, %d kept on a frozen order, %d left alone (no such category)",
+        len(report.changed),
+        len(report.unresolved),
+        len(report.positions_changed),
+        len(report.positions_kept),
+        len(report.positions_unresolved),
+    )
+
+
+def run_daily_package_labels(db: Session) -> None:
+    report = refresh_package_labels(db)
+    logger.info(
+        "aftersales.package_labels: %d service-package label(s) changed, %d left alone (no such category)",
+        len(report.changed),
+        len(report.unresolved),
+    )
+
+
+__all__ = ["run_daily_booking_release_repair", "run_daily_order_labels", "run_daily_package_labels"]

@@ -46,7 +46,9 @@ small; ADR-047 addendum, ADR-081, ADR-105, ADR-107. Last verified against main@3
   sweep `inventory.orphaned_reservations.release` (`inventory.md`); Stock's `inventory.merged_record_items.repair` (KAN-724: re-runs the merge consumer's move for an item left on a merged record, once nothing blocks it); `platform.user_expiry`'s
   retry of a hand-over a module refused (30 days; the Sales and Contacts StateChecks name the
   record meanwhile); `platform.connected_account.repair`, ending at the provider a revoked grant
-  still holding a reference (the platform StateCheck names it first).
+  still holding a reference (the platform StateCheck names it first); `aftersales.booking_releases`
+  (KAN-812), carrying out a release in the planner a workshop order decided that did not go through
+  (its row `service_order_booking_release`; the aftersales StateCheck names one pending after a day).
 - **A label refresh is not a repair.** A three-column-pattern label is a copy, refreshed on
   purpose; its age is the gauge `dms.label.age_seconds` (threshold in README's alarm table).
   Jobs: `contact.vehicle_party_labels`, `contact.advisor_labels`, `sales.owner_labels`,

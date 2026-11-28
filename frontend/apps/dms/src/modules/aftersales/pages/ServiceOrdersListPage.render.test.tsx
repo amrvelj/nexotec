@@ -80,8 +80,11 @@ describe('the workshop order list (KAN-810, D1)', () => {
     expect(screen.getByText(i18n.t('serviceOrder.state.cancelled'))).toBeInTheDocument()
     expect(screen.getAllByText('26.11.2026').length).toBeGreaterThan(0)
     expect(screen.getAllByText('Aarau').length).toBe(2)
-    // No chips in this PR (Anto, 2026-11-26).
-    expect(screen.queryByRole('button', { name: /Rechnungsbereit|Heute/ })).not.toBeInTheDocument()
+    // A chip comes with the ticket that builds its fact (Anto, 2026-11-26): KAN-812 brings
+    // «Heute erwartet» and «Abholung heute»; «Rechnungsbereit» is not built yet.
+    expect(screen.getByRole('button', { name: i18n.t('serviceOrders.chips.arriving_today') })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: i18n.t('serviceOrders.chips.pick_up_today') })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Rechnungsbereit/ })).not.toBeInTheDocument()
   })
 
   it('sends the search and the state filter to the server', async () => {
@@ -196,6 +199,37 @@ describe('the order date is a calendar day (KAN-810, ui-formats.md)', () => {
   afterAll(() => {
     if (tz === undefined) delete process.env.TZ
     else process.env.TZ = tz
+  })
+
+  it('KAN-812: the row menu carries «Einplanen» and «Nicht erschienen», disabled with the server\'s reason (ADR-061)', async () => {
+    install()
+    const user = userEvent.setup()
+    renderList()
+    await screen.findByText('WA-2026-0406')
+
+    const [menuButton] = screen.getAllByRole('button', { name: i18n.t('common.rowActionsLabel') })
+    await user.click(menuButton)
+
+    expect(await screen.findByRole('menuitem', { name: (n) => n.startsWith(i18n.t('serviceOrder.actions.plan')) })).toBeEnabled()
+    expect(screen.getByRole('menuitem', { name: (n) => n.startsWith(i18n.t('serviceOrder.noShow.action')) })).toBeDisabled()
+    expect(screen.getByText(i18n.t('serviceOrder.noShow.refusal.service_order_no_show_no_appointment'))).toBeInTheDocument()
+  })
+
+  it('KAN-812: a chip asks the server for the orders arriving today, and lives in the URL', async () => {
+    const backend = install()
+    const user = userEvent.setup()
+    renderList()
+    await screen.findByText('WA-2026-0406')
+
+    await user.click(screen.getByRole('button', { name: i18n.t('serviceOrders.chips.arriving_today') }))
+
+    await waitFor(() =>
+      expect(backend.calls.some((c) => c.pathname === '/service-orders' && c.path.includes('chip=arriving_today'))).toBe(true),
+    )
+    await user.click(screen.getByRole('button', { name: i18n.t('serviceOrders.chips.pick_up_today') }))
+    await waitFor(() =>
+      expect(backend.calls.some((c) => c.pathname === '/service-orders' && c.path.includes('chip=pick_up_today'))).toBe(true),
+    )
   })
 
   it('shows 26.11.2026 under Pacific/Honolulu', async () => {

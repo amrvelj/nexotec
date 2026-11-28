@@ -43,7 +43,8 @@
     "positions": "Positions",
     "overview": "Overview",
     "history": "History",
-    "reception": "Reception"
+    "reception": "Reception",
+    "planning": "Planning"
   },
   "actions": {
     "open": "Open",
@@ -54,7 +55,8 @@
       "cancelled": "The order is already cancelled.",
       "ready_for_billing": "An order ready for billing cannot be cancelled."
     },
-    "recordAnswer": "Record answer"
+    "recordAnswer": "Record answer",
+    "plan": "Plan"
   },
   "jobs": {
     "empty": "No group yet. Create the first one with “Add group”.",
@@ -195,7 +197,12 @@
       "service_order_job_answered": "Answer recorded",
       "service_order_job_waits_again": "Group waits for the answer",
       "service_order_car_arrived": "Car is here",
-      "service_order_joined_stay": "Order joined the stay"
+      "service_order_joined_stay": "Order joined the stay",
+      "service_order_appointment_set": "Time set",
+      "service_order_slot_followed": "Time taken over from the planner",
+      "service_order_work_booked": "Planned",
+      "service_order_no_show_marked": "No-show",
+      "service_order_no_show_ended": "«No-show» ended"
     },
     "fields": {
       "contactLabel": "Ordering party",
@@ -214,6 +221,12 @@
     "priceEntered": {
       "net": "net",
       "gross": "incl. VAT"
+    },
+    "planning": {
+      "time": "{{kind}}: {{from}} → {{to}}",
+      "work": "{{from}} – {{to}} · {{resources}}",
+      "missed": "Missed drop-off: {{at}}",
+      "ended": "Ended by {{reason}}"
     }
   },
   "answer": {
@@ -281,5 +294,75 @@
     },
     "belowPrevious": "lower than the last reading ({{km}} km)",
     "orders": "Orders of this stay"
+  },
+  "planning": {
+    "dropOff": "Drop-off",
+    "pickUp": "Pick-up",
+    "finish": "Done as planned",
+    "setDropOff": "Set drop-off",
+    "changeDropOff": "Change drop-off",
+    "setPickUp": "Set pick-up",
+    "changePickUp": "Change pick-up",
+    "openPlanner": "Open the whole planner",
+    "slotReserved": "Slot in the planner: {{resources}}",
+    "slotMissing": "No slot reserved in the planner",
+    "replanBanner_one": "{{count, number}} booking needs to be replanned.",
+    "replanBanner_other": "{{count, number}} bookings need to be replanned.",
+    "noJobs": "The order has no group yet.",
+    "figures_one": "Sold {{sold}} · planned {{planned}} · {{count, number}} person",
+    "figures_other": "Sold {{sold}} · planned {{planned}} · {{count, number}} people",
+    "notBookable": "The group is declined or stopped and is no longer planned.",
+    "book": "Plan",
+    "nothingPlanned": "Not planned yet.",
+    "columns": {
+      "time": "Time",
+      "resources": "People and workplace",
+      "state": "State"
+    },
+    "booked": "Planned",
+    "started": "Started",
+    "released": "Released",
+    "replan": "Replan",
+    "late": "Late",
+    "pickUpAtRisk": "Pick-up at risk",
+    "pickUpOverdue": "Pick-up overdue",
+    "releasedTitle": "Planner updated",
+    "releasedCount_one": "{{count, number}} booking was released.",
+    "releasedCount_other": "{{count, number}} bookings were released.",
+    "keptCount_one": "{{count, number}} has already started and stays booked.",
+    "keptCount_other": "{{count, number}} have already started and stay booked.",
+    "dropOffTitle": "Drop-off",
+    "pickUpTitle": "Pick-up",
+    "save": "Save",
+    "timeRequired": "Enter the date and the time.",
+    "slotNeedsResource": "Choose at least one person or workplace for the slot.",
+    "slotResources": "Slot in the planner for",
+    "slotNote": "The slot in the planner carries the same time and lasts as long as the business has set a slot to last.",
+    "bookTitle": "Plan: {{job}}",
+    "detachedTitle": "Deleted groups",
+    "detachedNote": "Work of a deleted group; what had already started stays in the planner."
+  },
+  "noShow": {
+    "action": "No-show",
+    "title": "No-show?",
+    "submit": "No-show",
+    "body": "Nobody came to the drop-off appointment. The order stays. Its bookings in the planner are released; the order waits for a new date.",
+    "badge": "No-show",
+    "bannerTitle": "No-show",
+    "bannerBody": "The appointment of {{missed}} was missed — recorded by {{who}} on {{when}}. The order waits for a new date.",
+    "historyTitle": "Missed appointments",
+    "historyLine": "{{missed}} — recorded by {{who}}; ended by {{ended}}",
+    "endedReason": {
+      "new_date": "a new date",
+      "reception": "the reception",
+      "cancellation": "the cancellation"
+    },
+    "refusal": {
+      "service_order_no_show_no_appointment": "The order has no drop-off time.",
+      "service_order_no_show_too_early": "Possible once the drop-off time has passed.",
+      "service_order_no_show_car_here": "The car is here.",
+      "service_order_no_show_already_marked": "The order is already marked as a no-show.",
+      "service_order_frozen": "This order is closed and can no longer be changed."
+    }
   }
 }

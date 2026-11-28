@@ -51,5 +51,10 @@
       "location": "Choisissez le site."
     },
     "unnamedContact": "Contact sans nom"
+  },
+  "chips": {
+    "all": "Tous",
+    "arriving_today": "Attendus aujourd’hui",
+    "pick_up_today": "Retrait aujourd’hui"
   }
 }

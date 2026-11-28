@@ -48,7 +48,19 @@ import enum
 import uuid
 from decimal import Decimal
 
-from sqlalchemy import Boolean, Date, ForeignKey, Index, Integer, Numeric, String, UniqueConstraint, false, select
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    Date,
+    ForeignKey,
+    Index,
+    Integer,
+    Numeric,
+    String,
+    UniqueConstraint,
+    false,
+    select,
+)
 from sqlalchemy.orm import Mapped, column_property, mapped_column
 
 from app.aftersales.models.service_stay import ServiceOrderWorkshopStatus
@@ -146,6 +158,13 @@ class ServiceOrder(PrimaryKeyMixin, TenantScopedMixin, VersionedMixin, Timestamp
     __table_args__ = (
         UniqueConstraint("tenant_id", "order_number", name="uq_service_order_tenant_id_order_number"),
         Index("ix_service_order_tenant_id_created_at", "tenant_id", "created_at"),
+        # KAN-812: D1's chips «arriving today» and «pick-up today» ask the appointment.
+        Index("ix_service_order_tenant_id_drop_off_at", "tenant_id", "drop_off_at"),
+        Index("ix_service_order_tenant_id_pick_up_at", "tenant_id", "pick_up_at"),
+        CheckConstraint(
+            "drop_off_at IS NULL OR pick_up_at IS NULL OR drop_off_at < pick_up_at",
+            name="ck_service_order_appointment_order",
+        ),
     )
 
     order_number: Mapped[str] = mapped_column(String(16), nullable=False, info=IDENTIFIER_TEXT)
@@ -186,6 +205,19 @@ class ServiceOrder(PrimaryKeyMixin, TenantScopedMixin, VersionedMixin, Timestamp
     )
     vehicle_label: Mapped[str] = mapped_column(String(LABEL_LENGTH), nullable=False)
     vehicle_label_refreshed_at: Mapped[dt.datetime] = mapped_column(UTCDateTime(), nullable=False)
+
+    # The appointment (KAN-812; decision 12): drop-off and pick-up time are the order's, and
+    # the slot reserved in the planner carries the same time — one fact, moved in one step.
+    # The booking ids are planning's (`planning_booking.id`); the slot itself, its resources
+    # and its state are read from Aftersales' projection of planning's facts.
+    drop_off_at: Mapped[dt.datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    pick_up_at: Mapped[dt.datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    drop_off_booking_id: Mapped[uuid.UUID | None] = mapped_column(
+        GUID(), nullable=True, comment="Owned by the planning context (Booking.id). No DB-level FK."
+    )
+    pick_up_booking_id: Mapped[uuid.UUID | None] = mapped_column(
+        GUID(), nullable=True, comment="Owned by the planning context (Booking.id). No DB-level FK."
+    )
 
     # Cancel, with a reason (table 3.1; check 10: who, when and why).
     cancelled_at: Mapped[dt.datetime | None] = mapped_column(UTCDateTime(), nullable=True)

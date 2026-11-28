@@ -8,19 +8,39 @@
 Both in Aftersales' own transaction (ADR-047), idempotent by eventId through
 the consumer harness, and a redelivery finds nothing left to move
 (`services/order_references.py`).
+
+KAN-812 (criterion 6) — planning's booking facts → Aftersales' projection of
+an order's bookings (`services/planner_follow.py`): one consumer per fact,
+one handler. A fact of a booking that is no order's is a no-op; a fact applies
+only when its version is newer than the row's, so a redelivery or a late
+fact changes nothing. The order's slot moved on the planner page moves the
+order's time (decision 12).
 """
 
 import logging
 
 from sqlalchemy.orm import Session
 
-from app.aftersales.services import order_references
+from app.aftersales.services import order_references, planner_follow
 from app.core.outbox_model import OutboxMessage
+from app.planning.public import (
+    BOOKING_BOOKED_EVENT,
+    BOOKING_MARKED_FOR_REPLANNING_EVENT,
+    BOOKING_MOVED_EVENT,
+    BOOKING_RELEASED_EVENT,
+)
 
 logger = logging.getLogger(__name__)
 
 CONTACT_MERGED_CONSUMER = "aftersales.contact_merged"
 VEHICLE_MERGED_CONSUMER = "aftersales.vehicle_merged"
+# KAN-812: planning's fact → the consumer that projects it onto the order.
+BOOKING_PROJECTION_CONSUMERS = {
+    BOOKING_BOOKED_EVENT: "aftersales.order_bookings_on_booked",
+    BOOKING_MOVED_EVENT: "aftersales.order_bookings_on_moved",
+    BOOKING_RELEASED_EVENT: "aftersales.order_bookings_on_released",
+    BOOKING_MARKED_FOR_REPLANNING_EVENT: "aftersales.order_bookings_on_marked_for_replanning",
+}
 
 
 def handle_contact_merged_message(db: Session, message: OutboxMessage) -> None:
@@ -31,3 +51,8 @@ def handle_contact_merged_message(db: Session, message: OutboxMessage) -> None:
 def handle_vehicle_merged_message(db: Session, message: OutboxMessage) -> None:
     moved = order_references.handle_vehicle_merged(db, message)
     logger.info("%s: %d workshop order(s) moved", VEHICLE_MERGED_CONSUMER, len(moved))
+
+
+def handle_booking_fact_message(db: Session, message: OutboxMessage) -> None:
+    changed = planner_follow.handle_fact(db, message)
+    logger.info("%s: booking %s %s", message.event_type, message.aggregate_id, "applied" if changed else "unchanged")

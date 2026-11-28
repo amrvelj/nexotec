@@ -16,7 +16,8 @@ service catalogue's nightly label refresh (`refresh_package_labels`, the
 daily job `aftersales.package_labels`) and its gauge
 (`oldest_package_label_age_seconds`), and the catalogue's part in «copy
 configuration from a sister Betrieb» (`ServiceCatalogueCopier`, registered at
-the composition root).
+the composition root). The daily jobs' wrappers are `app/aftersales/daily_jobs.py`
+(KAN-812), which the worker imports as a composition root.
 """
 
 from app.aftersales.models.service_order import ServiceOrderState

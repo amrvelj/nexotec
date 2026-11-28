@@ -1,6 +1,20 @@
 {
   "_about": "KAN-801 — every `\"reason\": <expression>` in app/ that is neither a string literal nor a module-level constant. kind refusal: a refusal body's details.reason, each value translated in REASON_KEYS (apiRefusal.ts) or listed in notARefusalReasons.json; kind problem: a reassignment 422's details.problems[].reason, each value in userOptions.ts PROBLEM_REASONS; kind notARefusal: never a refusal body, and why. values are what tests/refusal_reason_values.py reads from the code (hints say how, for a form it cannot follow alone); tests/test_refusal_reason_value_sites.py keeps this file equal to the code. Keyed <path>::<function>::<expression>, no line numbers.",
   "sites": {
+    "app/aftersales/services/appointment.py::mark_no_show::reason.value": {
+      "kind": "refusal",
+      "hints": {
+        "reason.value": {
+          "enum": "app.aftersales.services.appointment:NoShowRefusal"
+        }
+      },
+      "values": [
+        "service_order_no_show_already_marked",
+        "service_order_no_show_car_here",
+        "service_order_no_show_no_appointment",
+        "service_order_no_show_too_early"
+      ]
+    },
     "app/aftersales/services/service_packages.py::_refuse::reason": {
       "kind": "refusal",
       "values": [

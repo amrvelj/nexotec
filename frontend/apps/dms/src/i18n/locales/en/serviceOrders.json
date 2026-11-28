@@ -51,5 +51,10 @@
       "location": "Choose the location."
     },
     "unnamedContact": "Contact without a name"
+  },
+  "chips": {
+    "all": "All",
+    "arriving_today": "Arriving today",
+    "pick_up_today": "Pick-up today"
   }
 }

@@ -1,4 +1,4 @@
-import { Ban, Car, ExternalLink, UserCheck } from 'lucide-react'
+import { Ban, CalendarPlus, Car, ExternalLink, UserCheck, UserX } from 'lucide-react'
 import type { RowMenuGroups } from '@nexotec/ui-kit'
 import type { ServiceOrderState, WorkshopStatus } from '../../../api/types'
 import { OPEN_STATES } from '../serviceOrderOptions'
@@ -8,6 +8,8 @@ type Translate = (key: string, options?: Record<string, unknown>) => string
 interface RowMenuOrder {
   state: ServiceOrderState
   workshopStatus?: WorkshopStatus
+  /** KAN-812: why «Nicht erschienen» cannot be marked now (the server's, on the list and the order page), or null. */
+  noShowRefusal?: string | null
 }
 
 // KAN-813: the car is in the house while its stay runs — «Fahrzeug ist da» would receive it twice.
@@ -19,6 +21,10 @@ export interface ServiceOrderRowMenuHandlers {
   onRecordAnswer?: () => void
   /** D14 «Fahrzeug ist da» (KAN-813). Omitted when the role may not write `service_orders`. */
   onArrive?: () => void
+  /** KAN-812: PL3, the planning tab, where the order's work and times are planned. */
+  onPlan?: () => void
+  /** KAN-812: D16 «Nicht erschienen» (decision 323). Omitted when the role may not write `service_orders`. */
+  onNoShow?: () => void
   /** Omitted when the role may not write `service_orders`: the action is hidden (ADR-104). */
   onCancel?: () => void
 }
@@ -26,7 +32,8 @@ export interface ServiceOrderRowMenuHandlers {
 /**
  * ADR-061 — the workshop order's row menu, the one definition the list's
  * rows and the order page's overflow both render. In this slice it carries
- * «Öffnen», «Antwort erfassen» (KAN-811), «Fahrzeug ist da» (KAN-813) and
+ * «Öffnen», «Antwort erfassen» (KAN-811), «Fahrzeug ist da» (KAN-813), «Einplanen» and «Nicht erschienen»
+ * (KAN-812; disabled with the server's reason) and
  * «Auftrag stornieren» (the menu entries from «An Kunden senden» down are
  * later tickets). Cancelling is open in «Entwurf» and
  * «Angenommen» (table 3.1); in another state the entry is disabled with its
@@ -48,6 +55,15 @@ export function buildServiceOrderRowMenu(t: Translate, order: RowMenuOrder, hand
       disabledReason: open ? undefined : t('serviceOrder.actions.frozen'),
     })
   }
+  if (handlers.onPlan) {
+    edit.push({
+      label: t('serviceOrder.actions.plan'),
+      icon: <CalendarPlus size={16} />,
+      onClick: handlers.onPlan,
+      disabled: !open,
+      disabledReason: open ? undefined : t('serviceOrder.actions.frozen'),
+    })
+  }
   if (handlers.onArrive) {
     const here = order.workshopStatus !== undefined && CAR_HERE.has(order.workshopStatus)
     const reason = !open ? t('serviceOrder.actions.frozen') : here ? t('serviceOrder.arrival.alreadyHere') : undefined
@@ -57,6 +73,17 @@ export function buildServiceOrderRowMenu(t: Translate, order: RowMenuOrder, hand
       onClick: handlers.onArrive,
       disabled: reason !== undefined,
       disabledReason: reason,
+    })
+  }
+  if (handlers.onNoShow) {
+    // Check 21: offered once the drop-off time has passed, only then — the reason is the server's.
+    const refusal = order.noShowRefusal ?? null
+    edit.push({
+      label: t('serviceOrder.noShow.action'),
+      icon: <UserX size={16} />,
+      onClick: handlers.onNoShow,
+      disabled: refusal !== null,
+      disabledReason: refusal ? t(`serviceOrder.noShow.refusal.${refusal}`) : undefined,
     })
   }
   if (edit.length) groups.edit = edit
