@@ -16,7 +16,7 @@ import uuid
 from dataclasses import dataclass
 
 import pytest
-from sqlalchemy import inspect, select
+from sqlalchemy import inspect, select, update
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.aftersales.models.order_planning import (
@@ -689,3 +689,102 @@ def test_planning_never_imports_aftersales():
     root = Path(__file__).resolve().parents[2] / "app" / "planning"
     offenders = [str(path) for path in root.rglob("*.py") if "app.aftersales" in path.read_text(encoding="utf-8")]
     assert offenders == []
+
+
+# --- rule 10: the nightly reconciliation watches the order's planner references -----------------
+
+
+def _reconciliation_findings(db: Session) -> set[str]:
+    from app.aftersales import reconciliation
+    from app.core.reconciliation import ReferenceCheck, StateCheck, find_orphans, find_rows_in_state
+
+    found = set()
+    for check in reconciliation.CHECKS:
+        if isinstance(check, ReferenceCheck) and find_orphans(db, check):
+            found.add(check.label)
+        if isinstance(check, StateCheck) and find_rows_in_state(db, check):
+            found.add(check.label)
+    return found
+
+
+def test_a_planned_order_has_no_reconciliation_finding(client, db_session, betrieb, planner):
+    order, job = _with_job(client, db_session, betrieb)
+    order = _ok(_set(client, betrieb, order, "drop_off", at(1, 8), [planner.max]))
+    _ok(_book(client, betrieb, order, job["id"], planner.lift_1, [], at(1, 9), at(1, 10)), 201)
+
+    assert _reconciliation_findings(db_session) == set()
+
+
+def test_an_order_time_that_differs_from_its_slot_is_reported(client, db_session, betrieb, planner):
+    order = new_order(client, db_session, betrieb)
+    order = _ok(_set(client, betrieb, order, "drop_off", at(1, 8), [planner.max]))
+    db_session.execute(
+        update(ServiceOrder).where(ServiceOrder.id == uuid.UUID(order["id"])).values(drop_off_at=_instant(at(1, 9)))
+    )
+    db_session.commit()
+
+    assert _reconciliation_findings(db_session) == {"service_order.drop_off_at differs from its slot in the planner"}
+
+
+def test_a_slot_id_naming_no_booking_is_reported(client, db_session, betrieb, planner):
+    order = new_order(client, db_session, betrieb)
+    order = _ok(_set(client, betrieb, order, "pick_up", at(1, 17), [planner.max]))
+    db_session.execute(
+        update(ServiceOrder).where(ServiceOrder.id == uuid.UUID(order["id"])).values(pick_up_booking_id=uuid.uuid4())
+    )
+    db_session.commit()
+
+    assert _reconciliation_findings(db_session) == {"service_order.pick_up_booking_id -> planning_booking.id"}
+
+
+def test_a_release_pending_for_more_than_a_day_is_reported(client, db_session, betrieb, planner, monkeypatch):
+    order, job = _with_job(client, db_session, betrieb)
+    order = _ok(_book(client, betrieb, order, job["id"], planner.lift_1, [], at(1, 8), at(1, 10)), 201)
+    monkeypatch.setattr(booking_releases, "release", lambda *a, **k: (_ for _ in ()).throw(ConnectionError()))
+    _ok(client.post(
+        f"/v1/service-orders/{order['id']}/answers",
+        json={"channel": "desk", "jobs": [{"jobId": job["id"], "result": "declined", "note": "Nein"}]},
+        headers=headers(betrieb, if_match=order["version"]),
+    ), 201)
+    assert _reconciliation_findings(db_session) == set(), "a fresh decision is no finding"
+
+    from app.core.base import utcnow
+
+    db_session.execute(update(ServiceOrderBookingRelease).values(requested_at=utcnow() - dt.timedelta(days=2)))
+    db_session.commit()
+
+    assert _reconciliation_findings(db_session) == {"service_order_booking_release still pending after a day"}
+
+
+def test_the_worker_registers_the_release_repair_after_reconciliation():
+    from app.core import daily_scheduler
+    from app.worker import register_daily_jobs
+
+    saved = dict(daily_scheduler._REGISTRY)
+    daily_scheduler._REGISTRY.clear()
+    try:
+        register_daily_jobs()
+        names = list(daily_scheduler._REGISTRY)
+    finally:
+        daily_scheduler._REGISTRY.clear()
+        daily_scheduler._REGISTRY.update(saved)
+    assert names.index("aftersales.booking_releases") > names.index("reconciliation.run_all")
+
+
+def test_pick_up_today_leaves_out_an_order_whose_car_has_left(client, db_session, betrieb, planner):
+    from app.aftersales.models.service_stay import ServiceStay
+
+    order = new_order(client, db_session, betrieb)
+    order = _ok(_set(client, betrieb, order, "pick_up", at(0, 22), [planner.max]))
+    order = _ok(client.post(f"/v1/service-orders/{order['id']}/arrival", json={"mileage": 1},
+                            headers=headers(betrieb, if_match=order["version"])), 201)
+
+    def chip() -> set[str]:
+        page = client.get("/v1/service-orders?chip=pick_up_today", headers=headers(betrieb)).json()
+        return {item["id"] for item in page["items"]}
+
+    assert chip() == {order["id"]}
+    # The departure is KAN-817's one gate; its fact is what the chip reads.
+    db_session.execute(update(ServiceStay).values(departed_at=_instant(at(0, 0))))
+    db_session.commit()
+    assert chip() == set()

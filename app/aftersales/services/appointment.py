@@ -250,7 +250,7 @@ def set_time(
     }
     intent = intent_of(order, body)
 
-    def call(slot: BookingRecord | None, key: str) -> BookingOutcome:
+    def call(slot: BookingRecord | None, idempotency_key: str) -> BookingOutcome:
         planning_session = session_factory()
         try:
             if slot is not None:
@@ -263,7 +263,7 @@ def set_time(
                     starts_at=at,
                     resource_ids=list(resource_ids),
                     confirmed_warnings=confirmed_warnings,
-                    idempotency_key=key,
+                    idempotency_key=idempotency_key,
                 )
             return book(
                 planning_session,
@@ -275,7 +275,7 @@ def set_time(
                 resource_ids=list(resource_ids),
                 reference=reference_of(order),
                 confirmed_warnings=confirmed_warnings,
-                idempotency_key=key,
+                idempotency_key=idempotency_key,
             )
         finally:
             planning_session.close()
@@ -288,35 +288,46 @@ def set_time(
         again = outcome.booking if outcome.booking.status is BookingStatus.BOOKED else None
         outcome = call(again, f"aftersales.appointment.again:{intent}:{uuid.uuid4().hex}")
 
+    # The order's write runs in a savepoint: should it fail, the slot is put back while the order's
+    # row lock is still held, so no second write of the order can step in between (KAN-812 review).
+    def compensate() -> None:
+        _compensate(session_factory, order=order, actor_id=actor_id, outcome=outcome, before=before_slot, intent=intent)
+
     try:
-        previous = order.drop_off_at if kind is SlotKind.DROP_OFF else order.pick_up_at
-        if kind is SlotKind.DROP_OFF:
-            order.drop_off_at = outcome.booking.starts_at
-            order.drop_off_booking_id = outcome.booking.id
-            no_shows.end_open(db, order, reason=NoShowEnd.NEW_DATE, actor_id=actor_id)
-        else:
-            order.pick_up_at = outcome.booking.starts_at
-            order.pick_up_booking_id = outcome.booking.id
-        order_bookings.apply_records(db, order, [outcome.booking, *outcome.marked_for_replanning])
-        record_order_change(
-            db,
-            order,
-            action="service_order_appointment_set",
-            actor_id=actor_id,
-            before={"kind": kind.value, "at": previous.isoformat() if previous else None},
-            after={
-                "kind": kind.value,
-                "at": outcome.booking.starts_at.isoformat(),
-                "bookingId": str(outcome.booking.id),
-                "resources": [r.label for r in outcome.booking.resources],
-                "markedForReplanning": [str(r.id) for r in outcome.marked_for_replanning],
-                "overruledWarnings": sorted({w.code.value for w in outcome.booking.overruled_warnings}),
-            },
-        )
+        with db.begin_nested():
+            previous = order.drop_off_at if kind is SlotKind.DROP_OFF else order.pick_up_at
+            if kind is SlotKind.DROP_OFF:
+                order.drop_off_at = outcome.booking.starts_at
+                order.drop_off_booking_id = outcome.booking.id
+                no_shows.end_open(db, order, reason=NoShowEnd.NEW_DATE, actor_id=actor_id)
+            else:
+                order.pick_up_at = outcome.booking.starts_at
+                order.pick_up_booking_id = outcome.booking.id
+            order_bookings.apply_records(db, order, [outcome.booking, *outcome.marked_for_replanning])
+            record_order_change(
+                db,
+                order,
+                action="service_order_appointment_set",
+                actor_id=actor_id,
+                before={"kind": kind.value, "at": previous.isoformat() if previous else None},
+                after={
+                    "kind": kind.value,
+                    "at": outcome.booking.starts_at.isoformat(),
+                    "bookingId": str(outcome.booking.id),
+                    "resources": [r.label for r in outcome.booking.resources],
+                    "markedForReplanning": [str(r.id) for r in outcome.marked_for_replanning],
+                    "overruledWarnings": sorted({w.code.value for w in outcome.booking.overruled_warnings}),
+                },
+            )
+    except BaseException:
+        compensate()
+        db.rollback()
+        raise
+    try:
         db.commit()
     except BaseException:
         db.rollback()
-        _compensate(session_factory, order=order, actor_id=actor_id, outcome=outcome, before=before_slot, intent=intent)
+        compensate()
         raise
 
 

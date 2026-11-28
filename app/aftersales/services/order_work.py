@@ -90,7 +90,7 @@ def book_work(
         ),
     }
     intent = appointment.intent_of(order, body)
-    def call(key: str) -> BookingOutcome:
+    def call(idempotency_key: str) -> BookingOutcome:
         planning_session = session_factory()
         try:
             return book(
@@ -105,7 +105,7 @@ def book_work(
                 job=LabelledId(id=job.id, label=job.name),
                 vehicle=LabelledId(id=order.vehicle_id, label=order.vehicle_label),
                 confirmed_warnings=confirmed_warnings,
-                idempotency_key=key,
+                idempotency_key=idempotency_key,
             )
         finally:
             planning_session.close()
@@ -116,26 +116,9 @@ def book_work(
         # the order's version did not move, so the key is the same — book again, on a key of its own.
         outcome = call(f"aftersales.work_booking.again:{intent}:{uuid.uuid4().hex}")
 
-    try:
-        order_bookings.apply_records(db, order, [outcome.booking])
-        record_order_change(
-            db,
-            order,
-            action="service_order_work_booked",
-            actor_id=actor_id,
-            after={
-                "jobId": str(job.id),
-                "job": job.name,
-                "bookingId": str(outcome.booking.id),
-                "startsAt": outcome.booking.starts_at.isoformat(),
-                "endsAt": outcome.booking.ends_at.isoformat(),
-                "resources": [r.label for r in outcome.booking.resources],
-                "overruledWarnings": sorted({w.code.value for w in outcome.booking.overruled_warnings}),
-            },
-        )
-        db.commit()
-    except BaseException:
-        db.rollback()
+    def compensate() -> None:
+        """Releases the booking again (the compensating action). Never raises."""
+
         compensation = session_factory()
         try:
             release(
@@ -154,4 +137,34 @@ def book_work(
             )
         finally:
             compensation.close()
+
+    # The order's write runs in a savepoint: should it fail, the booking is released while the
+    # order's row lock is still held (KAN-812 review).
+    try:
+        with db.begin_nested():
+            order_bookings.apply_records(db, order, [outcome.booking])
+            record_order_change(
+                db,
+                order,
+                action="service_order_work_booked",
+                actor_id=actor_id,
+                after={
+                    "jobId": str(job.id),
+                    "job": job.name,
+                    "bookingId": str(outcome.booking.id),
+                    "startsAt": outcome.booking.starts_at.isoformat(),
+                    "endsAt": outcome.booking.ends_at.isoformat(),
+                    "resources": [r.label for r in outcome.booking.resources],
+                    "overruledWarnings": sorted({w.code.value for w in outcome.booking.overruled_warnings}),
+                },
+            )
+    except BaseException:
+        compensate()
+        db.rollback()
+        raise
+    try:
+        db.commit()
+    except BaseException:
+        db.rollback()
+        compensate()
         raise

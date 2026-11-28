@@ -11,10 +11,10 @@ import type {
   ServiceOrderJobRead,
   ServiceOrderRead,
 } from '../../../../api/types'
+import { formatNumber } from '../../../../utils/format'
 import { wallClock, zurichDateTime, zurichToday } from '../../../planning'
 import type { AppointmentKind } from './AppointmentDialog'
 
-const hours = (value: string | null | undefined) => `${Number(value ?? 0).toFixed(2)} h`
 
 function span(booking: OrderBookingRead): string {
   const to = wallClock(booking.endsAt)
@@ -102,6 +102,8 @@ export function PlanningTab({
   const { t } = useTranslation()
   const planning = order.planning
   const dash = '—'
+  // Hours with two decimals, the unit in the user's language (the server's figures, four decimals).
+  const hours = (value: string | null | undefined) => `${formatNumber(Number(value ?? 0), 2)} ${t('serviceOrder.timeUnit.hours')}`
   const writable = canWrite && !frozen
   const plannerDay = order.dropOffAt ? wallClock(order.dropOffAt).date : zurichToday()
   const plannerHref = `/planner?date=${plannerDay}&location=${order.locationId}`

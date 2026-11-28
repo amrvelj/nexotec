@@ -141,7 +141,10 @@ def _stamp(
         return
     order = session.scalar(select(ServiceOrder).where(ServiceOrder.id == row.service_order_id).with_for_update())
     row = session.scalar(
-        select(ServiceOrderBookingRelease).where(ServiceOrderBookingRelease.id == row_id).with_for_update()
+        select(ServiceOrderBookingRelease)
+        .where(ServiceOrderBookingRelease.id == row_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
     )
     if row is None or order is None or row.released_at is not None:
         session.rollback()
