@@ -1201,10 +1201,10 @@ def _starting_sets_on_module_granted(db_session, engine, monkeypatch):
 
 def _sample_names_on_dealership_updated(db_session, engine, monkeypatch):
     """KAN-841 — the Betrieb's correspondence language changed: its untouched
-    planner samples renamed once (each sample's version bumped once)."""
+    planner samples renamed once (one `starting_set_renamed` audit row)."""
 
+    from app.core.audit_model import AuditEvent
     from app.core.i18n import SwissLanguage
-    from app.planning.models.lists import TechnicianType, WorkplaceType
     from app.planning.services.starting_sets import copy_starting_sets
     from app.platform.organisation.services import dealership_facts
 
@@ -1217,13 +1217,14 @@ def _sample_names_on_dealership_updated(db_session, engine, monkeypatch):
     )
     db_session.commit()
 
-    def versions(db: Session) -> int:
-        return sum(
-            db.scalar(select(func.coalesce(func.sum(model.version), 0)).where(model.tenant_id == dealership.id))
-            for model in (TechnicianType, WorkplaceType)
+    def renames(db: Session) -> int:
+        return db.scalar(
+            select(func.count())
+            .select_from(AuditEvent)
+            .where(AuditEvent.tenant_id == dealership.id, AuditEvent.action == "starting_set_renamed")
         )
 
-    return _message(db_session, dealership_facts.DEALERSHIP_UPDATED_EVENT, dealership.id), versions
+    return _message(db_session, dealership_facts.DEALERSHIP_UPDATED_EVENT, dealership.id), renames
 
 
 _FIXTURES: dict[str, Fixture] = {

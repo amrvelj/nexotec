@@ -236,9 +236,7 @@ def list_sources(db: Session, principal: Principal, *, target: Dealership) -> li
     )
     candidates.discard(target.id)
     options: list[SourceOption] = []
-    for dealership in db.scalars(
-        select(Dealership).where(Dealership.id.in_(candidates), dealer_dealerships_only())
-    ).all():
+    for dealership in db.scalars(select(Dealership).where(Dealership.id.in_(candidates), dealer_dealerships_only())).all():
         if not is_dealer_manager_in(db, user=user, dealership_id=dealership.id):
             continue
         options.append(SourceOption(id=dealership.id, legal_name=dealership.legal_name))
@@ -602,10 +600,7 @@ def _copy_settings(
                 if not wanted.fits_declaration:
                     items.append(
                         CopyItem(
-                            subset=CopySubset.SETTINGS,
-                            key=key,
-                            outcome=CopyOutcome.SKIPPED,
-                            reason="setting_value_stale",
+                            subset=CopySubset.SETTINGS, key=key, outcome=CopyOutcome.SKIPPED, reason="setting_value_stale"
                         )
                     )
                 # «Not set» in the source: the target's value is kept.
@@ -738,12 +733,7 @@ def copy_configuration(
     for subset in CopySubset:
         if subset in subsets and subset in _REGISTERED_SUBSETS:
             _copy_registered(
-                db,
-                subset=subset,
-                source=source,
-                target=target,
-                actor_id=principal.user_id,
-                dry_run=dry_run,
+                db, subset=subset, source=source, target=target, actor_id=principal.user_id, dry_run=dry_run,
                 report=report,
             )
     try:

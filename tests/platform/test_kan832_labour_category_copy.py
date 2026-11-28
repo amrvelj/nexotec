@@ -15,6 +15,8 @@ from app.core.audit_model import AuditEvent
 from app.core.money import PriceEntry
 from app.core.permissions import ModuleCode
 from app.platform.administration.services.configuration_copy import SUMMARY_ACTION
+from app.platform.identity.models.user import User
+from app.platform.identity.models.user_labour_category import UserLabourCategory
 from app.platform.organisation.models.dealership import Location
 from app.platform.organisation.models.labour_rate import (
     LabourRate,
@@ -49,7 +51,7 @@ def _category(engine, dealership, name, translations=None, *, active=True):
 
 
 def _priced(engine, dealership, category_id):
-    """A rate at the seat and an agreement for the category: what is never copied."""
+    """A rate at the seat, an agreement and a person in the category: what is never copied."""
 
     db = _session(engine)
     try:
@@ -89,6 +91,8 @@ def _priced(engine, dealership, category_id):
             actor_id=None,
             on=today,
         )
+        person = db.scalar(select(User.id).where(User.tenant_id == dealership_id).limit(1))
+        db.add(UserLabourCategory(dealership_id=dealership_id, user_id=person, category_id=category_id))
         db.commit()
     finally:
         db.close()
@@ -129,6 +133,9 @@ def test_active_categories_are_copied_by_name_never_rates_or_agreements(client, 
     ]
     assert _rows(engine, LabourRate, dealership_id=uuid.UUID(target)) == []
     assert _rows(engine, LabourRateAgreement, dealership_id=uuid.UUID(target)) == []
+    # Nor the people in a category (allocations): the source's allocation stays the source's.
+    assert _rows(engine, UserLabourCategory, dealership_id=uuid.UUID(target)) == []
+    assert len(_rows(engine, UserLabourCategory, dealership_id=uuid.UUID(source))) == 1
 
 
 def test_an_inactive_category_of_the_target_still_counts_as_the_same_name(client, engine):
