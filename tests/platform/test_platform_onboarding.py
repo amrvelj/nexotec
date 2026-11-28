@@ -117,8 +117,11 @@ def test_onboarding_writes_the_betrieb_its_manager_and_seeds_in_one_go(client, m
     assert {key: events[0].payload[key] for key in ("dealershipId", "version", "changedFields", "dealership")} == {
         "dealershipId": str(dealership_id),
         "version": dealership.version,
-        "changedFields": ["status", "website"],
-        "dealership": {"website": dealership.website},
+        "changedFields": ["status", "website", "defaultCorrespondenceLanguage"],
+        "dealership": {
+            "website": dealership.website,
+            "defaultCorrespondenceLanguage": dealership.default_correspondence_language.value,
+        },
     }
     # MFA enforced by default.
     config = client.get(f"/v1/dealerships/{dealership_id}/auth-config", headers=platform_admin_headers())
