@@ -144,6 +144,7 @@ from app.platform.consumers import (
     handle_connection_expiry_approaching_message,
     handle_digest_released_message,
     handle_notification_delivered_message,
+    handle_service_order_job_stopped_message,
 )
 from app.platform.daily_jobs import (
     run_daily_notification_digest,
@@ -442,6 +443,15 @@ def register_handlers(transport: InProcessTransport) -> None:
         "integration.connection.expiry_approaching",
         consumer_name="platform.administration_notification_on_connection_expiry",
         handler=handle_connection_expiry_approaching_message,
+    )
+    # KAN-861 (ruling 48, ADR-172): Aftersales' fact that a job with running
+    # clocks was stopped becomes each clocked person's `assignment`
+    # notification — platform raises it on its own session; Aftersales never
+    # calls notify (ADR-047).
+    transport.register(
+        "aftersales.service_order_job.stopped",
+        consumer_name="platform.assignment_notification_on_workshop_job_stopped",
+        handler=handle_service_order_job_stopped_message,
     )
     # KAN-218 (Anto, 2026-11-14, Q3 A): an offboarded Betrieb's live listings
     # are withdrawn and its connections disabled, each context on its own

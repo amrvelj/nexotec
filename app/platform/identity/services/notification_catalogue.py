@@ -22,8 +22,11 @@ fact (ADR-047: integration never calls `notify`); a setup-checklist item that
 broke after activation (KAN-214, D-A-21), raised by platform's daily job; an
 item of the status page that is no longer green (KAN-223, D-A-38), raised by
 platform's daily job once per degradation.
-`assignment` is defined so its events register against the same catalogue
-when their sources ship.
+`assignment`'s first event: a workshop job stopped while the person's clock
+ran on it (KAN-861, ruling 48), raised by platform's consumer of Aftersales'
+`aftersales.service_order_job.stopped` fact (ADR-172: a context's staff
+notification is its own outbox fact, consumed by platform; Aftersales never
+calls `notify`).
 """
 
 import dataclasses
@@ -65,6 +68,10 @@ class NotificationEventCode(str, enum.Enum):
     # degradation notice — Nexotec's connection is interrupted, nothing to do
     # on the Betrieb's side. Named by the item (`StatusItem.notification_event`).
     BUSINESS_PROFILE_INTERRUPTED = "administration.business_profile_interrupted"
+    # KAN-861 (ruling 48, ADR-172): the customer stopped a workshop job while the
+    # person's clock ran on it — stop working on it. Raised by
+    # `consumers.handle_service_order_job_stopped_message` for each person named.
+    WORKSHOP_JOB_STOPPED = "assignment.workshop_job_stopped"
 
 
 @dataclasses.dataclass(frozen=True)
@@ -98,6 +105,20 @@ def _administration(code: NotificationEventCode, key: str, push_title: dict[str,
     return NotificationEventSpec(
         code=code,
         family=NotificationFamily.ADMINISTRATION,
+        default_timing=NotificationTiming.IMMEDIATE,
+        switchable=True,
+        title_key=f"notifications.events.{key}.title",
+        body_key=f"notifications.events.{key}.body",
+        push_title=push_title,
+    )
+
+
+def _assignment(code: NotificationEventCode, key: str, push_title: dict[str, str]) -> NotificationEventSpec:
+    # Something handed to me, or taken back (D-A-40): immediate by default,
+    # switchable like every family but security.
+    return NotificationEventSpec(
+        code=code,
+        family=NotificationFamily.ASSIGNMENT,
         default_timing=NotificationTiming.IMMEDIATE,
         switchable=True,
         title_key=f"notifications.events.{key}.title",
@@ -265,6 +286,18 @@ CATALOGUE: tuple[NotificationEventSpec, ...] = (
             "fr": "Google Business Profile : connexion de Nexotec interrompue",
             "it": "Google Business Profile: connessione di Nexotec interrotta",
             "en": "Google Business Profile: Nexotec's connection interrupted",
+        },
+    ),
+    _assignment(
+        NotificationEventCode.WORKSHOP_JOB_STOPPED,
+        "workshopJobStopped",
+        {
+            # An order's job is «Gruppe» on every screen (KAN-850); the bundle's
+            # `jobIsGruppe.test.ts` guards the title, and this copy must equal it.
+            "de": "Eine Gruppe wurde gestoppt",
+            "fr": "Un groupe a été arrêté",
+            "it": "Un gruppo è stato fermato",
+            "en": "A group was stopped",
         },
     ),
 )

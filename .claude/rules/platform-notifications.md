@@ -37,7 +37,8 @@ paths:
 <!-- Maintainer note (stripped before Claude sees it). Summarises the Dealer Administration PRD's
 notifications (D-A-40, FR-AU-26) and UI translations (FR-A-30…32), ADR-047. Cut from platform.md by
 KAN-614 (2026-11-10); the status page moved to platform-administration.md (KAN-751). Last verified
-against main@32ad509 (2026-11-25). -->
+against main@32ad509 (2026-11-25); the notify bullet re-verified for KAN-861 against main@b262434
+(2026-11-28: ADR-172, the assignment family's first event). -->
 
 # Notifications and UI translations
 
@@ -62,12 +63,15 @@ against main@32ad509 (2026-11-25). -->
   manager of the Betrieb; integration sends no e-mail and never calls `notify`),
   `administration.checklist_item_regressed` (KAN-214), `administration.status_item_degraded`
   (KAN-223, `platform-administration.md`) and `administration.business_profile_interrupted`
-  (KAN-776: the status job raises it for the item that names it, `StatusItem.notification_event`)). From another
-  context it would write platform's tables in that context's transaction (rule 12, ADR-047): the
-  first module to raise a notification needs a decided design and an ADR first — its own outbox
-  event that platform consumes, or a call on a session of its own with a compensating action —
-  classified in `test_adr_047_no_shared_transaction.py`, which refuses an unclassified cross-context
-  `notify` by name.
+  (KAN-776: the status job raises it for the item that names it, `StatusItem.notification_event`)), and
+  the `assignment` family's first event, `assignment.workshop_job_stopped` (KAN-861, ruling 48:
+  platform's consumer `platform.assignment_notification_on_workshop_job_stopped` of Aftersales'
+  `aftersales.service_order_job.stopped` tells each person named in `people` who still works in the
+  Betrieb, once, linking to `/aftersales/orders/{id}`). From another context `notify` would write
+  platform's tables in that context's transaction (rule 12, ADR-047): **ADR-172 is the design** — the
+  context states its own outbox fact and platform's consumer raises the notification on its own
+  session; `test_adr_047_no_shared_transaction.py` refuses an unclassified cross-context `notify` by
+  name.
 - `digest` holds rows until the daily `platform.notifications.digest`, which publishes one release
   per user filed under no Betrieb (a digest may span sister Betriebe).
 - The security family hangs on `auth_events.record` (`services/security_alerts.py`): new-device
