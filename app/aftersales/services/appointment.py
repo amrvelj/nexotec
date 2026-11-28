@@ -50,6 +50,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.aftersales.models.order_planning import (
@@ -61,6 +62,7 @@ from app.aftersales.models.order_planning import (
     ServiceOrderNoShow,
 )
 from app.aftersales.models.service_order import ServiceOrder
+from app.aftersales.models.service_stay import ServiceOrderStay, ServiceStay
 from app.aftersales.services import booking_releases, no_shows, order_bookings, workshop_status
 from app.aftersales.services.service_order import OPEN_STATES, record_order_change, refuse_frozen
 from app.core.base import utcnow
@@ -69,6 +71,7 @@ from app.planning.public import (
     BookingKind,
     BookingOutcome,
     BookingRecord,
+    BookingStatus,
     ConfirmedWarning,
     Reference,
     WarningCode,
@@ -137,6 +140,12 @@ def _current_slot(db: Session, order: ServiceOrder, kind: SlotKind) -> BookingRe
     return None
 
 
+def _holds(booking: BookingRecord, at: dt.datetime) -> bool:
+    """The booking planning answered with holds the time asked for."""
+
+    return booking.status is BookingStatus.BOOKED and booking.starts_at == at
+
+
 def _confirm_all(details: dict[str, Any]) -> list[ConfirmedWarning]:
     return [
         ConfirmedWarning(
@@ -161,6 +170,9 @@ def _compensate(
     moved one moved back (its place was accepted before; its warnings, listed
     again, are confirmed once). Never raises."""
 
+    # One undo per booking version: a booking redone after an earlier compensation (a retry)
+    # is undone under its own key, never answered with the earlier undo's replay.
+    undo = f"{outcome.booking.id}:v{outcome.booking.version}:{intent}"
     session = session_factory()
     try:
         if before is None:
@@ -170,7 +182,7 @@ def _compensate(
                 actor_id=actor_id,
                 booking_id=outcome.booking.id,
                 expected_version=outcome.booking.version,
-                idempotency_key=f"aftersales.appointment.compensate:{intent}",
+                idempotency_key=f"aftersales.appointment.compensate:{undo}",
             )
             return
         kwargs: dict[str, Any] = {
@@ -182,7 +194,7 @@ def _compensate(
             "resource_ids": [r.resource_id for r in before.resources],
         }
         try:
-            move(session, **kwargs, idempotency_key=f"aftersales.appointment.compensate:{intent}")
+            move(session, **kwargs, idempotency_key=f"aftersales.appointment.compensate:{undo}")
         except UnprocessableEntityError as exc:
             details = exc.details or {}
             if details.get("reason") != "planning_warnings_unconfirmed":
@@ -191,7 +203,7 @@ def _compensate(
                 session,
                 **kwargs,
                 confirmed_warnings=_confirm_all(details),
-                idempotency_key=f"aftersales.appointment.compensate_confirmed:{intent}",
+                idempotency_key=f"aftersales.appointment.compensate_confirmed:{undo}",
             )
     except Exception as exc:  # noqa: BLE001 — logged; the consumer and reconciliation are the backstop
         session.rollback()
@@ -229,6 +241,8 @@ def set_time(
     body = {
         "kind": kind.value,
         "at": at.isoformat(),
+        # A move is judged against the slot's version: a slot moved back by a compensation is a new move.
+        "slotVersion": before_slot.version if before_slot is not None else None,
         "resourceIds": sorted(str(r) for r in resource_ids),
         "confirmedWarnings": sorted(
             [w.code.value, str(w.resource_id or ""), str(w.against_booking_id or "")] for w in confirmed_warnings
@@ -236,22 +250,22 @@ def set_time(
     }
     intent = intent_of(order, body)
 
-    planning_session = session_factory()
-    try:
-        if before_slot is not None:
-            outcome = move(
-                planning_session,
-                dealership_id=order.tenant_id,
-                actor_id=actor_id,
-                booking_id=before_slot.id,
-                expected_version=before_slot.version,
-                starts_at=at,
-                resource_ids=list(resource_ids),
-                confirmed_warnings=confirmed_warnings,
-                idempotency_key=f"aftersales.appointment:{intent}",
-            )
-        else:
-            outcome = book(
+    def call(slot: BookingRecord | None, key: str) -> BookingOutcome:
+        planning_session = session_factory()
+        try:
+            if slot is not None:
+                return move(
+                    planning_session,
+                    dealership_id=order.tenant_id,
+                    actor_id=actor_id,
+                    booking_id=slot.id,
+                    expected_version=slot.version,
+                    starts_at=at,
+                    resource_ids=list(resource_ids),
+                    confirmed_warnings=confirmed_warnings,
+                    idempotency_key=key,
+                )
+            return book(
                 planning_session,
                 dealership_id=order.tenant_id,
                 actor_id=actor_id,
@@ -261,10 +275,18 @@ def set_time(
                 resource_ids=list(resource_ids),
                 reference=reference_of(order),
                 confirmed_warnings=confirmed_warnings,
-                idempotency_key=f"aftersales.appointment:{intent}",
+                idempotency_key=key,
             )
-    finally:
-        planning_session.close()
+        finally:
+            planning_session.close()
+
+    outcome = call(before_slot, f"aftersales.appointment:{intent}")
+    if not _holds(outcome.booking, at):
+        # A replay of an attempt whose order write failed and was compensated (the slot
+        # released, or moved back): the order's version did not move, so the key is the same.
+        # The slot is booked again — or moved again from where it stands — under a key of its own.
+        again = outcome.booking if outcome.booking.status is BookingStatus.BOOKED else None
+        outcome = call(again, f"aftersales.appointment.again:{intent}:{uuid.uuid4().hex}")
 
     try:
         previous = order.drop_off_at if kind is SlotKind.DROP_OFF else order.pick_up_at
@@ -312,6 +334,44 @@ class NoShowRefusal(str, enum.Enum):
     TOO_EARLY = "service_order_no_show_too_early"
     CAR_HERE = "service_order_no_show_car_here"
     ALREADY_MARKED = "service_order_no_show_already_marked"
+
+
+def no_show_refusals(db: Session, orders: Sequence[ServiceOrder], *, now: dt.datetime | None = None) -> dict[uuid.UUID, str | None]:
+    """`no_show_refusal` for a page of orders in three reads, and `service_order_frozen` for a
+    frozen one — what the row menu of the list and of the order page disables «Nicht erschienen» with
+    (ADR-061: the same item, the same reason, on both)."""
+
+    now = now or utcnow()
+    ids = [order.id for order in orders]
+    here = set(
+        db.scalars(
+            select(ServiceOrderStay.service_order_id)
+            .join(ServiceStay, ServiceStay.id == ServiceOrderStay.stay_id)
+            .where(ServiceOrderStay.service_order_id.in_(ids), ServiceStay.departed_at.is_(None))
+        )
+    ) if ids else set()
+    marked = set(
+        db.scalars(
+            select(ServiceOrderNoShow.service_order_id).where(
+                ServiceOrderNoShow.service_order_id.in_(ids), ServiceOrderNoShow.ended_at.is_(None)
+            )
+        )
+    ) if ids else set()
+
+    def one(order: ServiceOrder) -> str | None:
+        if order.state not in OPEN_STATES:
+            return "service_order_frozen"
+        if order.drop_off_at is None:
+            return NoShowRefusal.NO_APPOINTMENT.value
+        if now < order.drop_off_at:
+            return NoShowRefusal.TOO_EARLY.value
+        if order.id in here:
+            return NoShowRefusal.CAR_HERE.value
+        if order.id in marked:
+            return NoShowRefusal.ALREADY_MARKED.value
+        return None
+
+    return {order.id: one(order) for order in orders}
 
 
 _NO_SHOW_MESSAGES = {

@@ -197,7 +197,12 @@
       "service_order_job_answered": "Risposta registrata",
       "service_order_job_waits_again": "Il gruppo attende la risposta",
       "service_order_car_arrived": "Veicolo arrivato",
-      "service_order_joined_stay": "Ordine associato al soggiorno"
+      "service_order_joined_stay": "Ordine associato al soggiorno",
+      "service_order_appointment_set": "Appuntamento fissato",
+      "service_order_slot_followed": "Appuntamento ripreso dal planner",
+      "service_order_work_booked": "Pianificato",
+      "service_order_no_show_marked": "Non presentato",
+      "service_order_no_show_ended": "«Non presentato» terminato"
     },
     "fields": {
       "contactLabel": "Committente",
@@ -216,6 +221,12 @@
     "priceEntered": {
       "net": "netto",
       "gross": "IVA incl."
+    },
+    "planning": {
+      "time": "{{kind}}: {{from}} → {{to}}",
+      "work": "{{from}} – {{to}} · {{resources}}",
+      "missed": "Appuntamento di accettazione mancato: {{at}}",
+      "ended": "Terminato da {{reason}}"
     }
   },
   "answer": {
@@ -327,7 +338,9 @@
     "slotNeedsResource": "Scegliete almeno una persona o una postazione per lo slot.",
     "slotResources": "Slot nel planner per",
     "slotNote": "Lo slot nel planner ha la stessa ora e dura quanto l’azienda ha impostato per uno slot.",
-    "bookTitle": "Pianificare: {{job}}"
+    "bookTitle": "Pianificare: {{job}}",
+    "detachedTitle": "Gruppi eliminati",
+    "detachedNote": "Lavoro di un gruppo eliminato; ciò che era già iniziato resta nel planner."
   },
   "noShow": {
     "action": "Non presentato",

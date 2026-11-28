@@ -197,7 +197,12 @@
       "service_order_job_answered": "Réponse saisie",
       "service_order_job_waits_again": "Le groupe attend la réponse",
       "service_order_car_arrived": "Véhicule arrivé",
-      "service_order_joined_stay": "Ordre rattaché au séjour"
+      "service_order_joined_stay": "Ordre rattaché au séjour",
+      "service_order_appointment_set": "Rendez-vous fixé",
+      "service_order_slot_followed": "Rendez-vous repris du planning",
+      "service_order_work_booked": "Planifié",
+      "service_order_no_show_marked": "Ne s’est pas présenté",
+      "service_order_no_show_ended": "« Ne s’est pas présenté » terminé"
     },
     "fields": {
       "contactLabel": "Donneur d'ordre",
@@ -216,6 +221,12 @@
     "priceEntered": {
       "net": "net",
       "gross": "TVA incl."
+    },
+    "planning": {
+      "time": "{{kind}} : {{from}} → {{to}}",
+      "work": "{{from}} – {{to}} · {{resources}}",
+      "missed": "Rendez-vous de réception manqué : {{at}}",
+      "ended": "Terminé par {{reason}}"
     }
   },
   "answer": {
@@ -327,7 +338,9 @@
     "slotNeedsResource": "Choisissez au moins une personne ou un poste pour le créneau.",
     "slotResources": "Créneau au planning pour",
     "slotNote": "Le créneau au planning porte la même heure et dure ce que l’entreprise a réglé pour un créneau.",
-    "bookTitle": "Planifier : {{job}}"
+    "bookTitle": "Planifier : {{job}}",
+    "detachedTitle": "Groupes supprimés",
+    "detachedNote": "Travail d’un groupe supprimé ; ce qui avait déjà commencé reste au planning."
   },
   "noShow": {
     "action": "Ne s’est pas présenté",

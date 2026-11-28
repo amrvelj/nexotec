@@ -326,6 +326,80 @@ def test_a_failed_order_write_moves_a_moved_slot_back(db_session, client, betrie
     assert db_session.get(ServiceOrder, order.id).drop_off_at == _instant(at(1, 8))
 
 
+def _fail_once(monkeypatch, module, name: str) -> None:
+    """The order's write fails on the first attempt only: the request is then retried as it was."""
+
+    real = getattr(module, name)
+    calls = {"n": 0}
+
+    def flaky(*args, **kwargs):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise RuntimeError("the order's write failed")
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(module, name, flaky)
+
+
+def test_a_retry_after_a_compensated_failure_books_the_slot_again(client, db_session, betrieb, planner, monkeypatch):
+    order = new_order(client, db_session, betrieb)
+    _fail_once(monkeypatch, appointment, "record_order_change")
+    client_raising = type(client)(client.app, raise_server_exceptions=False)
+
+    failed = client_raising.put(
+        f"/v1/service-orders/{order['id']}/appointment/drop_off",
+        json={"at": at(1, 8), "resourceIds": [str(planner.max)], "confirmedWarnings": []},
+        headers=headers(betrieb, if_match=order["version"]),
+    )
+    assert failed.status_code == 500
+    retried = _ok(_set(client, betrieb, order, "drop_off", at(1, 8), [planner.max]))
+
+    assert retried["planning"]["dropOff"]["reserved"] is True, "the retry holds a slot, never a replayed release"
+    booked = [r for r in _bookings(db_session, retried) if r.status is planning.BookingStatus.BOOKED]
+    assert [str(r.id) for r in booked] == [retried["planning"]["dropOff"]["bookingId"]]
+    assert booked[0].starts_at == _instant(at(1, 8))
+
+
+def test_a_retry_after_a_compensated_move_moves_the_slot_again(client, db_session, betrieb, planner, monkeypatch):
+    order = new_order(client, db_session, betrieb)
+    order = _ok(_set(client, betrieb, order, "drop_off", at(1, 8), [planner.max]))
+    _fail_once(monkeypatch, appointment, "record_order_change")
+    client_raising = type(client)(client.app, raise_server_exceptions=False)
+
+    failed = client_raising.put(
+        f"/v1/service-orders/{order['id']}/appointment/drop_off",
+        json={"at": at(1, 9), "resourceIds": [str(planner.max)], "confirmedWarnings": []},
+        headers=headers(betrieb, if_match=order["version"]),
+    )
+    assert failed.status_code == 500
+    retried = _ok(_set(client, betrieb, order, "drop_off", at(1, 9), [planner.max]))
+
+    assert _instant(retried["dropOffAt"]) == _instant(at(1, 9)), "the new time, never the old one replayed"
+    (slot,) = [r for r in _bookings(db_session, retried) if r.status is planning.BookingStatus.BOOKED]
+    assert slot.starts_at == _instant(at(1, 9))
+
+
+def test_a_retry_after_a_compensated_work_booking_books_the_work_again(
+    client, db_session, betrieb, planner, monkeypatch
+):
+    from app.aftersales.services import order_work
+
+    order, job = _with_job(client, db_session, betrieb)
+    _fail_once(monkeypatch, order_work, "record_order_change")
+    client_raising = type(client)(client.app, raise_server_exceptions=False)
+    body = {"workplaceId": str(planner.lift_1), "personIds": [], "startsAt": at(1, 8), "endsAt": at(1, 10),
+            "confirmedWarnings": []}
+
+    failed = client_raising.post(f"/v1/service-orders/{order['id']}/jobs/{job['id']}/bookings", json=body,
+                                 headers=headers(betrieb, if_match=order["version"]))
+    assert failed.status_code == 500
+    retried = _ok(_book(client, betrieb, order, job["id"], planner.lift_1, [], at(1, 8), at(1, 10)), 201)
+
+    statuses = {b["bookingId"]: b["status"] for b in _planning_job(retried, job["id"])["bookings"]}
+    assert "booked" in statuses.values(), "the retry books the work, never a replayed release"
+    assert [r.status for r in _bookings(db_session, retried)].count(planning.BookingStatus.BOOKED) == 1
+
+
 # --- criterion 3: release on decline, delete and cancel (checks 10 and 20) ----------------------
 
 
@@ -370,6 +444,8 @@ def test_check_20_deleting_a_job_releases_its_work_not_started(client, db_sessio
 
     planned = {str(r.id): r.status for r in _bookings(db_session, order)}
     assert planned == {started: planning.BookingStatus.BOOKED, coming: planning.BookingStatus.RELEASED}
+    detached = {b["bookingId"]: b["status"] for b in order["planning"]["detachedBookings"]}
+    assert detached == {started: "booked", coming: "released"}, "the deleted job's work stays visible"
     deleted = next(e for e in _history_actions(client, betrieb, order) if e["action"] == "service_order_job_deleted")
     assert (deleted["after"]["bookingsReleased"], deleted["after"]["bookingsKept"]) == ([coming], [started])
 

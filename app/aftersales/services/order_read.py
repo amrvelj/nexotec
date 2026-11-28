@@ -50,7 +50,7 @@ from app.aftersales.schemas.service_order import (
 from app.aftersales.services import answers as answer_service
 from app.aftersales.services import appointment, no_shows, order_bookings, order_money, work_guard, workshop_status
 from app.aftersales.services.positions import RateProposal, TimeUnitInForce
-from app.aftersales.services.service_order import ENTITY_TYPE, OPEN_STATES, waiting_for_answer_ids
+from app.aftersales.services.service_order import ENTITY_TYPE, waiting_for_answer_ids
 from app.core.audit import list_audit_events
 from app.core.base import utcnow
 from app.core.money import PayerTotal, Price
@@ -125,7 +125,7 @@ def _user_labels(db: Session, *, order: ServiceOrder, group_id: uuid.UUID, user_
     return users
 
 
-def summary(order: ServiceOrder, *, waiting: bool) -> ServiceOrderSummary:
+def summary(order: ServiceOrder, *, waiting: bool, no_show_refusal: str | None = None) -> ServiceOrderSummary:
     return ServiceOrderSummary(
         id=order.id,
         version=order.version,
@@ -143,12 +143,14 @@ def summary(order: ServiceOrder, *, waiting: bool) -> ServiceOrderSummary:
         workshop_status=order.workshop_status or WorkshopStatus.PLANNED,  # type: ignore[attr-defined]
         drop_off_at=order.drop_off_at,
         pick_up_at=order.pick_up_at,
+        no_show_refusal=no_show_refusal,
     )
 
 
 def summaries(db: Session, orders: list[ServiceOrder]) -> list[ServiceOrderSummary]:
     waiting = waiting_for_answer_ids(db, [order.id for order in orders])
-    return [summary(order, waiting=order.id in waiting) for order in orders]
+    refusals = appointment.no_show_refusals(db, orders)
+    return [summary(order, waiting=order.id in waiting, no_show_refusal=refusals[order.id]) for order in orders]
 
 
 def _stay_read(db: Session, *, order: ServiceOrder, group_id: uuid.UUID) -> StayRead | None:
@@ -246,7 +248,11 @@ def order_read(db: Session, *, order: ServiceOrder, group_id: uuid.UUID) -> Serv
         )
 
     db.refresh(order, ["workshop_status"])
-    base = summary(order, waiting=any(job.answer_state.value == "waiting" for job in jobs))
+    base = summary(
+        order,
+        waiting=any(job.answer_state.value == "waiting" for job in jobs),
+        no_show_refusal=appointment.no_show_refusals(db, [order])[order.id],
+    )
     return ServiceOrderRead(
         **base.model_dump(),
         invoice_recipient=PartyRead(contact_id=order.invoice_recipient_contact_id, label=order.invoice_recipient_label),
@@ -346,8 +352,7 @@ def planning_read(
     worked_out = appointment.marks(
         order=order, bookings=rows, car_here=car_here, car_left=car_left, no_show_open=open_no_show is not None, now=now
     )
-    refused = appointment.no_show_refusal(db, order, now=now)
-    refusal = ("service_order_frozen" if order.state not in OPEN_STATES else refused.value if refused else None)
+    refusal = appointment.no_show_refusals(db, [order], now=now)[order.id]
 
     def job_planning(job: ServiceOrderJob) -> JobPlanningRead:
         work = [row for row in rows if row.kind is OrderBookingKind.WORK and row.job_id == job.id]
@@ -377,6 +382,11 @@ def planning_read(
         no_show_possible=refusal is None,
         no_show_refusal=refusal,
         jobs=[job_planning(job) for job in jobs],
+        detached_bookings=[
+            _booking_read(row, now)
+            for row in rows
+            if row.kind is OrderBookingKind.WORK and row.job_id not in {job.id for job in jobs}
+        ],
     )
 
 

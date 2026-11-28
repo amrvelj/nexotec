@@ -197,7 +197,12 @@
       "service_order_job_answered": "Antwort erfasst",
       "service_order_job_waits_again": "Gruppe wartet auf Antwort",
       "service_order_car_arrived": "Fahrzeug ist da",
-      "service_order_joined_stay": "Auftrag dem Aufenthalt zugeordnet"
+      "service_order_joined_stay": "Auftrag dem Aufenthalt zugeordnet",
+      "service_order_appointment_set": "Termin gesetzt",
+      "service_order_slot_followed": "Termin aus dem Planer übernommen",
+      "service_order_work_booked": "Eingeplant",
+      "service_order_no_show_marked": "Nicht erschienen",
+      "service_order_no_show_ended": "«Nicht erschienen» beendet"
     },
     "fields": {
       "contactLabel": "Auftraggeber",
@@ -216,6 +221,12 @@
     "priceEntered": {
       "net": "netto",
       "gross": "inkl. MWST"
+    },
+    "planning": {
+      "time": "{{kind}}: {{from}} → {{to}}",
+      "work": "{{from}} – {{to}} · {{resources}}",
+      "missed": "Verpasster Annahmetermin: {{at}}",
+      "ended": "Beendet durch {{reason}}"
     }
   },
   "answer": {
@@ -327,7 +338,9 @@
     "slotNeedsResource": "Wählen Sie mindestens eine Person oder einen Arbeitsplatz für den Slot.",
     "slotResources": "Slot im Planer für",
     "slotNote": "Der Slot im Planer trägt dieselbe Zeit und dauert so lange, wie der Betrieb einen Slot eingestellt hat.",
-    "bookTitle": "Einplanen: {{job}}"
+    "bookTitle": "Einplanen: {{job}}",
+    "detachedTitle": "Gelöschte Gruppen",
+    "detachedNote": "Arbeit einer gelöschten Gruppe; was schon begonnen hatte, bleibt im Planer."
   },
   "noShow": {
     "action": "Nicht erschienen",

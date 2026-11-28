@@ -38,16 +38,22 @@ const TABS: Tab[] = ['positions', 'overview', 'planning', 'reception', 'history'
  * both the server's.
  */
 function releasedByChange(before: ServiceOrderRead, after: ServiceOrderRead): { released: number; kept: number } | null {
-  const statusAfter = new Map(after.planning.jobs.flatMap((j) => j.bookings).map((b) => [b.bookingId, b.status]))
-  const bookedBefore = before.planning.jobs.flatMap((j) => j.bookings).filter((b) => b.status === 'booked')
-  const released = bookedBefore.filter((b) => statusAfter.get(b.bookingId) !== 'booked').length
-  // A job declined or deleted by this change whose work stays booked: it had begun.
+  const all = (order: ServiceOrderRead) => [...order.planning.jobs.flatMap((j) => j.bookings), ...(order.planning.detachedBookings ?? [])]
+  const statusAfter = new Map(all(after).map((b) => [b.bookingId, b.status]))
+  const bookedBefore = all(before).filter((b) => b.status === 'booked')
+  // Released: what the server now shows released (a booking it no longer shows is not counted).
+  const released = bookedBefore.filter((b) => statusAfter.get(b.bookingId) === 'released').length
+  // Kept: the work of a job this change declined, deleted or stopped that stays booked — it had begun.
   const jobsAfter = new Map(after.jobs.map((j) => [j.id, j]))
-  const ended = before.jobs.filter((j) => {
-    const now = jobsAfter.get(j.id)
-    return !now || (now.answerState === 'declined' && j.answerState !== 'declined') || (now.stopped && !j.stopped)
-  })
-  const kept = bookedBefore.filter((b) => b.jobId && ended.some((j) => j.id === b.jobId) && statusAfter.get(b.bookingId) === 'booked').length
+  const ended = new Set(
+    before.jobs
+      .filter((j) => {
+        const now = jobsAfter.get(j.id)
+        return !now || (now.answerState === 'declined' && j.answerState !== 'declined') || (now.stopped && !j.stopped)
+      })
+      .map((j) => j.id),
+  )
+  const kept = bookedBefore.filter((b) => b.jobId && ended.has(b.jobId) && statusAfter.get(b.bookingId) === 'booked').length
   return released + kept > 0 ? { released, kept } : null
 }
 
@@ -59,7 +65,7 @@ function releasedByChange(before: ServiceOrderRead, after: ServiceOrderRead): { 
  * overflow carrying the order's row menu (ADR-061; «Antwort erfassen»,
  * «Fahrzeug ist da», «Auftrag stornieren»). «Gruppe hinzufügen» sits on the
  * positions tab, as the design draws it; «Position» on each job.
- * `?dialog=answer` opens D8 and `?dialog=arrival` D14 (the list's row menu).
+ * `?dialog=answer` opens D8, `?dialog=arrival` D14 and `?dialog=no-show` D16 (the list's row menu).
  * Tabs: Positionen, Übersicht, Planung (PL3, KAN-812), Annahme, Verlauf (the tab is in the URL).
  * KAN-812: the header carries «Nicht erschienen», «Verspätet», «Abholung gefährdet» and «Abholung
  * überfällig» as the server works them out; the overflow «Einplanen» and «Nicht erschienen»; a
@@ -84,10 +90,9 @@ export function ServiceOrderDetailPage() {
   const [cancelOpen, setCancelOpen] = useState(false)
   const [appointmentKind, setAppointmentKind] = useState<AppointmentKind | null>(null)
   const [bookJob, setBookJob] = useState<ServiceOrderJobRead | null>(null)
-  const [noShowOpen, setNoShowOpen] = useState(false)
   const [releaseNotice, setReleaseNotice] = useState<{ released: number; kept: number } | null>(null)
   const dialog = searchParams.get('dialog')
-  const setDialog = (name: 'answer' | 'arrival' | null) =>
+  const setDialog = (name: 'answer' | 'arrival' | 'no-show' | null) =>
     setSearchParams(
       (prev) => {
         const params = new URLSearchParams(prev)
@@ -101,6 +106,9 @@ export function ServiceOrderDetailPage() {
   const setAnswerOpen = (open: boolean) => setDialog(open ? 'answer' : null)
   const arrivalOpen = dialog === 'arrival'
   const setArrivalOpen = (open: boolean) => setDialog(open ? 'arrival' : null)
+  // KAN-812: D16 «Nicht erschienen», also opened from the list's row menu (`?dialog=no-show`).
+  const noShowOpen = dialog === 'no-show'
+  const setNoShowOpen = (open: boolean) => setDialog(open ? 'no-show' : null)
 
   const orderQuery = useQuery({
     queryKey: ['service-order', id],
@@ -334,7 +342,7 @@ export function ServiceOrderDetailPage() {
       )}
       {canWrite && (
         <NoShowDialog
-          opened={noShowOpen}
+          opened={noShowOpen && order.noShowRefusal == null}
           order={order}
           onClose={() => setNoShowOpen(false)}
           onSaved={(updated) => {

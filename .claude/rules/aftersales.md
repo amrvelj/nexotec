@@ -55,7 +55,10 @@ Last verified against main@32ad509 (2026-11-25). -->
   `service_order_booking` (`services/order_bookings.py`, one writer, a newer `version` wins) is fed by the
   order's own calls and by the consumers `aftersales.order_bookings_on_{booked,moved,released,
   marked_for_replanning}` (`services/planner_follow.py`): a slot moved on the planner page moves the
-  order's time (history `service_order_slot_followed`, no actor). **Releases** (`services/booking_releases.py`):
+  order's time — an open order's only (history `service_order_slot_followed`, no actor). Keys: the request's
+  intent (order version, the slot's version, a digest); a replay that answers a slot released or moved back
+  by an earlier compensation books or moves again under a key of its own, and each undo is keyed by the
+  booking and version it undoes. **Releases** (`services/booking_releases.py`):
   decline, delete or stop of a job releases its work not started (check 20), cancel and no-show every
   booking (check 10); decided as `service_order_booking_release` rows in the order's transaction,
   carried out after its commit each on its own session, the rest by the daily

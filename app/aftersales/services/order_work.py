@@ -31,8 +31,16 @@ from sqlalchemy.orm import Session
 from app.aftersales.models.service_order import JobAnswerState, ServiceOrder, ServiceOrderJob
 from app.aftersales.services import appointment, order_bookings
 from app.aftersales.services.service_order import record_order_change, refuse_frozen
-from app.core.errors import ConflictError
-from app.planning.public import BookingKind, ConfirmedWarning, LabelledId, book, release
+from app.core.errors import ConflictError, UnprocessableEntityError
+from app.planning.public import (
+    BookingKind,
+    BookingOutcome,
+    BookingStatus,
+    ConfirmedWarning,
+    LabelledId,
+    book,
+    release,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -66,6 +74,11 @@ def book_work(
     refuse_frozen(order)
     refuse_unbookable(job)
     people = list(dict.fromkeys(person_ids))
+    if starts_at.tzinfo is None or ends_at.tzinfo is None:
+        raise UnprocessableEntityError(
+            "A booking's times are instants with a time zone.", details={"reason": "planning_interval_invalid"}
+        )
+    starts_at, ends_at = starts_at.astimezone(dt.UTC), ends_at.astimezone(dt.UTC)
     body = {
         "jobId": str(job.id),
         "workplaceId": str(workplace_id),
@@ -77,24 +90,31 @@ def book_work(
         ),
     }
     intent = appointment.intent_of(order, body)
-    planning_session = session_factory()
-    try:
-        outcome = book(
-            planning_session,
-            dealership_id=order.tenant_id,
-            actor_id=actor_id,
-            kind=BookingKind.WORK,
-            starts_at=starts_at,
-            ends_at=ends_at,
-            resource_ids=[workplace_id, *people],
-            reference=appointment.reference_of(order),
-            job=LabelledId(id=job.id, label=job.name),
-            vehicle=LabelledId(id=order.vehicle_id, label=order.vehicle_label),
-            confirmed_warnings=confirmed_warnings,
-            idempotency_key=f"aftersales.work_booking:{intent}",
-        )
-    finally:
-        planning_session.close()
+    def call(key: str) -> BookingOutcome:
+        planning_session = session_factory()
+        try:
+            return book(
+                planning_session,
+                dealership_id=order.tenant_id,
+                actor_id=actor_id,
+                kind=BookingKind.WORK,
+                starts_at=starts_at,
+                ends_at=ends_at,
+                resource_ids=[workplace_id, *people],
+                reference=appointment.reference_of(order),
+                job=LabelledId(id=job.id, label=job.name),
+                vehicle=LabelledId(id=order.vehicle_id, label=order.vehicle_label),
+                confirmed_warnings=confirmed_warnings,
+                idempotency_key=key,
+            )
+        finally:
+            planning_session.close()
+
+    outcome = call(f"aftersales.work_booking:{intent}")
+    if outcome.booking.status is not BookingStatus.BOOKED:
+        # A replay of an attempt whose order write failed and was compensated (released):
+        # the order's version did not move, so the key is the same — book again, on a key of its own.
+        outcome = call(f"aftersales.work_booking.again:{intent}:{uuid.uuid4().hex}")
 
     try:
         order_bookings.apply_records(db, order, [outcome.booking])
@@ -124,7 +144,7 @@ def book_work(
                 actor_id=actor_id,
                 booking_id=outcome.booking.id,
                 expected_version=outcome.booking.version,
-                idempotency_key=f"aftersales.work_booking.compensate:{intent}",
+                idempotency_key=f"aftersales.work_booking.compensate:{outcome.booking.id}:v{outcome.booking.version}",
             )
         except Exception as exc:  # noqa: BLE001 — logged; reconciliation reports the leftover
             compensation.rollback()

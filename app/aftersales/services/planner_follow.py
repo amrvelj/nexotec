@@ -10,7 +10,8 @@ time follows in the same step it reaches Aftersales (history row
 `service_order_slot_followed`, no actor), and a no-show ends
 with that new date (decision 323). A slot released on the planner page keeps
 the order's time; the order shows «kein Slot reserviert» until a new time is
-set. A move that would put the pick-up before the drop-off is not followed:
+set. A frozen order (ready for billing, cancelled) does not follow. A move that would put the
+pick-up before the drop-off is not followed:
 the order keeps its times and the nightly reconciliation reports the
 difference.
 
@@ -29,14 +30,17 @@ from app.aftersales.models.order_planning import NoShowEnd, OrderBookingKind, Or
 from app.aftersales.models.service_order import ServiceOrder
 from app.aftersales.services import no_shows, order_bookings
 from app.aftersales.services.order_bookings import BookingState
-from app.aftersales.services.service_order import record_order_change
+from app.aftersales.services.service_order import OPEN_STATES, record_order_change
 from app.core.outbox_model import OutboxMessage
 
 logger = logging.getLogger(__name__)
 
 
 def _follow_slot(db: Session, order: ServiceOrder, state: BookingState) -> None:
-    if state.status is not OrderBookingStatus.BOOKED:
+    # Only an open order's time follows, as only an open order's time is set at the desk
+    # (`appointment.set_time` refuses a frozen order); whether a ready-for-billing order's pick-up
+    # may still move is open with Anto (KAN-812).
+    if state.status is not OrderBookingStatus.BOOKED or order.state not in OPEN_STATES:
         return
     if state.kind is OrderBookingKind.DROP_OFF and order.drop_off_booking_id == state.booking_id:
         before = order.drop_off_at

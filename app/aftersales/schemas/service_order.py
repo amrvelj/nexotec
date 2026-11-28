@@ -278,6 +278,8 @@ class ServiceOrderSummary(CamelModel):
     # KAN-812 (decision 12): the appointment, the order's own times.
     drop_off_at: dt.datetime | None = None
     pick_up_at: dt.datetime | None = None
+    # KAN-812 (check 21): why «Nicht erschienen» cannot be marked now, or null — the row menu's reason.
+    no_show_refusal: str | None = None
 
 
 class StayOrderRead(CamelModel):
@@ -421,6 +423,8 @@ class OrderPlanningRead(CamelModel):
     no_show_possible: bool
     no_show_refusal: str | None
     jobs: list[JobPlanningRead]
+    # Work of a job deleted since: what started is kept in the planner (check 20) and shown here.
+    detached_bookings: list[OrderBookingRead] = Field(default_factory=list)
 
 
 class ServiceOrderRead(ServiceOrderSummary):

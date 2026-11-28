@@ -201,6 +201,20 @@ describe('the order date is a calendar day (KAN-810, ui-formats.md)', () => {
     else process.env.TZ = tz
   })
 
+  it('KAN-812: the row menu carries «Einplanen» and «Nicht erschienen», disabled with the server\'s reason (ADR-061)', async () => {
+    install()
+    const user = userEvent.setup()
+    renderList()
+    await screen.findByText('WA-2026-0406')
+
+    const [menuButton] = screen.getAllByRole('button', { name: i18n.t('common.rowActionsLabel') })
+    await user.click(menuButton)
+
+    expect(await screen.findByRole('menuitem', { name: (n) => n.startsWith(i18n.t('serviceOrder.actions.plan')) })).toBeEnabled()
+    expect(screen.getByRole('menuitem', { name: (n) => n.startsWith(i18n.t('serviceOrder.noShow.action')) })).toBeDisabled()
+    expect(screen.getByText(i18n.t('serviceOrder.noShow.refusal.service_order_no_show_no_appointment'))).toBeInTheDocument()
+  })
+
   it('KAN-812: a chip asks the server for the orders arriving today, and lives in the URL', async () => {
     const backend = install()
     const user = userEvent.setup()

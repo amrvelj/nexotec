@@ -170,7 +170,7 @@ describe('the order in the planner (KAN-812, PL3)', () => {
   })
 
   it('check 21: «Nicht erschienen» is disabled with its reason before the drop-off time', async () => {
-    install(order({ planning: planning({ noShowRefusal: 'service_order_no_show_too_early' }) }))
+    install(order({ noShowRefusal: 'service_order_no_show_too_early', planning: planning({ noShowRefusal: 'service_order_no_show_too_early' }) }))
     const user = userEvent.setup()
     renderPage()
 
@@ -186,8 +186,12 @@ describe('the order in the planner (KAN-812, PL3)', () => {
       noShow: { id: 'ns-1', missedDropOffAt: '2026-11-27T07:00:00Z', markedAt: '2026-11-27T09:00:00Z', markedBy: 'user-1', markedByLabel: 'Sandra Keller', endedAt: null, endedReason: null },
       noShowRefusal: 'service_order_no_show_already_marked',
     })
-    const backend = install(order({ dropOffAt: '2026-11-27T07:00:00Z', planning: missed }), [
-      { method: 'POST', match: /\/no-show$/, handler: () => order({ dropOffAt: '2026-11-27T07:00:00Z', planning: marked }) },
+    const backend = install(order({ dropOffAt: '2026-11-27T07:00:00Z', noShowRefusal: null, planning: missed }), [
+      {
+        method: 'POST',
+        match: /\/no-show$/,
+        handler: () => order({ dropOffAt: '2026-11-27T07:00:00Z', noShowRefusal: 'service_order_no_show_already_marked', planning: marked }),
+      },
     ])
     const user = userEvent.setup()
     renderPage()
@@ -222,5 +226,66 @@ describe('the order in the planner (KAN-812, PL3)', () => {
 
     expect(await screen.findByTestId('release-notice')).toHaveTextContent(t('serviceOrder.planning.releasedCount', { count: 1 }))
     expect(screen.getByText(t('serviceOrder.planning.released'))).toBeInTheDocument()
+  })
+
+  it('check 20: deleting a job counts what the server released and what it kept; the kept work stays on the tab', async () => {
+    const before = plannedOnTwoPeople()
+    before.jobs[0].bookings.push({ ...before.jobs[0].bookings[0], bookingId: 'booking-0', started: true, startsAt: '2026-11-27T07:00:00Z', endsAt: '2026-11-27T09:00:00Z' })
+    const after = planning({
+      jobs: [],
+      detachedBookings: [
+        { ...before.jobs[0].bookings[1], status: 'booked' },
+        { ...before.jobs[0].bookings[0], status: 'released' },
+      ],
+    })
+    install(order({ planning: before, jobs: order().jobs.map((j) => ({ ...j, answerState: 'draft', answeredAt: null, answeredBy: null })) }), [
+      { method: 'DELETE', match: /\/jobs\/job-1$/, handler: () => order({ jobs: [], planning: after }) },
+    ])
+    const user = userEvent.setup()
+    renderPage('')
+
+    await user.click((await screen.findAllByRole('button', { name: t('serviceOrder.jobs.delete') }))[0])
+    await user.click(await screen.findByRole('button', { name: t('serviceOrder.positions.confirmDelete') }))
+
+    const notice = await screen.findByTestId('release-notice')
+    expect(notice).toHaveTextContent(t('serviceOrder.planning.releasedCount', { count: 1 }))
+    expect(notice).toHaveTextContent(t('serviceOrder.planning.keptCount', { count: 1 }))
+    await user.click(screen.getByRole('tab', { name: new RegExp(t('serviceOrder.tabs.planning')) }))
+    expect(await screen.findByTestId('planning-detached')).toHaveTextContent(t('serviceOrder.planning.started'))
+  })
+
+  it('the history says what an entry did in the planner', async () => {
+    installFakeBackend([
+      me,
+      RESOURCES,
+      { method: 'GET', match: ORDER_PATH, handler: () => order() },
+      {
+        method: 'GET',
+        match: /\/history$/,
+        handler: () => ({
+          items: [
+            {
+              id: 'h-1', action: 'service_order_appointment_set', actorId: 'user-1', actorLabel: 'Sandra Keller',
+              before: { kind: 'pick_up', at: '2026-12-01T16:00:00Z' }, after: { kind: 'pick_up', at: '2026-12-01T14:00:00Z' },
+              reason: null, createdAt: '2026-11-28T09:00:00Z',
+            },
+            {
+              id: 'h-2', action: 'service_order_job_answered', actorId: 'user-1', actorLabel: 'Sandra Keller',
+              before: { name: 'Jahresservice', answerState: 'accepted' },
+              after: { name: 'Jahresservice', answerState: 'declined', bookingsReleased: ['b-1'], bookingsKept: ['b-2'] },
+              reason: 'Zu teuer', createdAt: '2026-11-28T09:05:00Z',
+            },
+          ],
+        }),
+      },
+    ])
+    renderPage('?tab=history')
+
+    expect(await screen.findByText(t('serviceOrder.history.actions.service_order_appointment_set'))).toBeInTheDocument()
+    expect(
+      screen.getByText(t('serviceOrder.history.planning.time', { kind: t('serviceOrder.planning.pickUp'), from: '01.12.2026 17:00', to: '01.12.2026 15:00' })),
+    ).toBeInTheDocument()
+    expect(screen.getByText(t('serviceOrder.planning.releasedCount', { count: 1 }))).toBeInTheDocument()
+    expect(screen.getByText(t('serviceOrder.planning.keptCount', { count: 1 }))).toBeInTheDocument()
   })
 })

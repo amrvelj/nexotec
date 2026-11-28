@@ -13770,6 +13770,8 @@ export interface components {
          * @description PL3, the planning tab, and the marks of section 3.9 — worked out on read.
          */
         OrderPlanningRead: {
+            /** Detachedbookings */
+            detachedBookings?: components["schemas"]["OrderBookingRead"][];
             dropOff: components["schemas"]["AppointmentSlotRead"];
             /** Jobs */
             jobs: components["schemas"]["JobPlanningRead"][];
@@ -15696,6 +15698,8 @@ export interface components {
             locationId: string;
             /** Locationlabel */
             locationLabel: string;
+            /** Noshowrefusal */
+            noShowRefusal?: string | null;
             /**
              * Orderdate
              * Format: date
@@ -15767,6 +15771,8 @@ export interface components {
             locationId: string;
             /** Locationlabel */
             locationLabel: string;
+            /** Noshowrefusal */
+            noShowRefusal?: string | null;
             /**
              * Orderdate
              * Format: date

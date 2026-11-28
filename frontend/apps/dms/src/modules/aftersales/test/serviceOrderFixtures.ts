@@ -28,6 +28,7 @@ export function summary(overrides: Partial<ServiceOrderSummary> = {}): ServiceOr
     waitingForAnswer: false,
     createdAt: '2026-11-26T08:10:00Z',
     workshopStatus: 'planned',
+    noShowRefusal: 'service_order_no_show_no_appointment',
     ...overrides,
   }
 }

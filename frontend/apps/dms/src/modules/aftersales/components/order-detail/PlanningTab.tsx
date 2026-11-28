@@ -22,6 +22,45 @@ function span(booking: OrderBookingRead): string {
   return `${zurichDateTime(booking.startsAt)}–${from.date === to.date ? to.time : zurichDateTime(booking.endsAt)}`
 }
 
+function BookingTable({ bookings }: { bookings: OrderBookingRead[] }) {
+  const { t } = useTranslation()
+  return (
+    <Table withTableBorder={false} verticalSpacing={6} fz="sm">
+      <Table.Thead>
+        <Table.Tr>
+          <Table.Th>{t('serviceOrder.planning.columns.time')}</Table.Th>
+          <Table.Th>{t('serviceOrder.planning.columns.resources')}</Table.Th>
+          <Table.Th>{t('serviceOrder.planning.columns.state')}</Table.Th>
+        </Table.Tr>
+      </Table.Thead>
+      <Table.Tbody>
+        {bookings.map((booking) => (
+          <Table.Tr key={booking.bookingId} data-testid={`planning-booking-${booking.bookingId}`}>
+            <Table.Td>{span(booking)}</Table.Td>
+            <Table.Td>{booking.resources.map((r) => r.label).join(', ')}</Table.Td>
+            <Table.Td>
+              <Group gap={6}>
+                {booking.status === 'released' ? (
+                  <Badge tone="slate">{t('serviceOrder.planning.released')}</Badge>
+                ) : booking.started ? (
+                  <Badge tone="purple">{t('serviceOrder.planning.started')}</Badge>
+                ) : (
+                  <Badge tone="informational">{t('serviceOrder.planning.booked')}</Badge>
+                )}
+                {booking.status === 'booked' && booking.replanCause && (
+                  <Badge tone="destructive" dot>
+                    {`${t('serviceOrder.planning.replan')} · ${t(`planner.booking.causes.${booking.replanCause}`)}`}
+                  </Badge>
+                )}
+              </Group>
+            </Table.Td>
+          </Table.Tr>
+        ))}
+      </Table.Tbody>
+    </Table>
+  )
+}
+
 function Fact({ label, value, testId, children }: { label: string; value: string; testId: string; children?: ReactNode }) {
   return (
     <Stack gap={2} data-testid={testId}>
@@ -169,43 +208,23 @@ export function PlanningTab({
                 {t('serviceOrder.planning.nothingPlanned')}
               </Text>
             ) : (
-              <Table withTableBorder={false} verticalSpacing={6} fz="sm">
-                <Table.Thead>
-                  <Table.Tr>
-                    <Table.Th>{t('serviceOrder.planning.columns.time')}</Table.Th>
-                    <Table.Th>{t('serviceOrder.planning.columns.resources')}</Table.Th>
-                    <Table.Th>{t('serviceOrder.planning.columns.state')}</Table.Th>
-                  </Table.Tr>
-                </Table.Thead>
-                <Table.Tbody>
-                  {row.bookings.map((booking) => (
-                    <Table.Tr key={booking.bookingId} data-testid={`planning-booking-${booking.bookingId}`}>
-                      <Table.Td>{span(booking)}</Table.Td>
-                      <Table.Td>{booking.resources.map((r) => r.label).join(', ')}</Table.Td>
-                      <Table.Td>
-                        <Group gap={6}>
-                          {booking.status === 'released' ? (
-                            <Badge tone="slate">{t('serviceOrder.planning.released')}</Badge>
-                          ) : booking.started ? (
-                            <Badge tone="purple">{t('serviceOrder.planning.started')}</Badge>
-                          ) : (
-                            <Badge tone="informational">{t('serviceOrder.planning.booked')}</Badge>
-                          )}
-                          {booking.status === 'booked' && booking.replanCause && (
-                            <Badge tone="destructive" dot>
-                              {`${t('serviceOrder.planning.replan')} · ${t(`planner.booking.causes.${booking.replanCause}`)}`}
-                            </Badge>
-                          )}
-                        </Group>
-                      </Table.Td>
-                    </Table.Tr>
-                  ))}
-                </Table.Tbody>
-              </Table>
+              <BookingTable bookings={row.bookings} />
             )}
           </Paper>
         )
       })}
+
+      {(planning.detachedBookings ?? []).length > 0 && (
+        <Paper withBorder radius="md" p="md" data-testid="planning-detached">
+          <Text fw={600} mb={2}>
+            {t('serviceOrder.planning.detachedTitle')}
+          </Text>
+          <Text size="sm" c={slate[5]} mb="sm">
+            {t('serviceOrder.planning.detachedNote')}
+          </Text>
+          <BookingTable bookings={planning.detachedBookings ?? []} />
+        </Paper>
+      )}
 
       {planning.noShowHistory.some((n) => n.endedAt) && (
         <Paper withBorder radius="md" p="md" data-testid="no-show-history">

@@ -197,7 +197,12 @@
       "service_order_job_answered": "Answer recorded",
       "service_order_job_waits_again": "Group waits for the answer",
       "service_order_car_arrived": "Car is here",
-      "service_order_joined_stay": "Order joined the stay"
+      "service_order_joined_stay": "Order joined the stay",
+      "service_order_appointment_set": "Time set",
+      "service_order_slot_followed": "Time taken over from the planner",
+      "service_order_work_booked": "Planned",
+      "service_order_no_show_marked": "No-show",
+      "service_order_no_show_ended": "«No-show» ended"
     },
     "fields": {
       "contactLabel": "Ordering party",
@@ -216,6 +221,12 @@
     "priceEntered": {
       "net": "net",
       "gross": "incl. VAT"
+    },
+    "planning": {
+      "time": "{{kind}}: {{from}} → {{to}}",
+      "work": "{{from}} – {{to}} · {{resources}}",
+      "missed": "Missed drop-off: {{at}}",
+      "ended": "Ended by {{reason}}"
     }
   },
   "answer": {
@@ -327,7 +338,9 @@
     "slotNeedsResource": "Choose at least one person or workplace for the slot.",
     "slotResources": "Slot in the planner for",
     "slotNote": "The slot in the planner carries the same time and lasts as long as the business has set a slot to last.",
-    "bookTitle": "Plan: {{job}}"
+    "bookTitle": "Plan: {{job}}",
+    "detachedTitle": "Deleted groups",
+    "detachedNote": "Work of a deleted group; what had already started stays in the planner."
   },
   "noShow": {
     "action": "No-show",

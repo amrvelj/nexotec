@@ -366,6 +366,9 @@ export function ServiceOrdersListPage() {
               // D8 opens on the order page, which holds the jobs it asks about (KAN-811).
               onRecordAnswer: canWrite ? () => navigate(`${serviceOrderHref(row.id)}?dialog=answer`) : undefined,
               onArrive: canWrite ? () => navigate(`${serviceOrderHref(row.id)}?dialog=arrival`) : undefined,
+              // KAN-812: PL3 and D16 open on the order page, which holds the order's planning.
+              onPlan: canWrite ? () => navigate(`${serviceOrderHref(row.id)}?tab=planning`) : undefined,
+              onNoShow: canWrite ? () => navigate(`${serviceOrderHref(row.id)}?dialog=no-show`) : undefined,
               onCancel: canWrite ? () => setCancelOf(row) : undefined,
             })
           }
