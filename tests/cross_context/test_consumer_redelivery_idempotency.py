@@ -824,6 +824,23 @@ def _connection_expiry_approaching(db_session, engine, monkeypatch):
     return _message(db_session, expiry_service.EXPIRY_APPROACHING_EVENT, connection.id), raised
 
 
+def _workshop_job_stopped(db_session, engine, monkeypatch):
+    """KAN-861 — Aftersales' stopped-job fact from the real producer, naming one
+    clocked technician: platform tells them once."""
+
+    from app.platform.identity.models.notification import Notification
+    from tests.workshop_job_stopped_support import make_stopped_fact, technician
+
+    dealership = _dealership(db_session)
+    tom = technician(db_session, dealership.id)
+    message = make_stopped_fact(db_session, dealership.id, [tom.id])
+
+    def told(db: Session) -> int:
+        return db.scalar(select(func.count()).select_from(Notification).where(Notification.user_id == tom.id))
+
+    return message, told
+
+
 def _offboarded_betrieb(db_session, monkeypatch):
     """KAN-218 — an offboarded Betrieb with one delivered AutoScout24 listing
     and its connection, and the real producer's `platform.dealership.offboarded` row."""
@@ -1245,6 +1262,7 @@ _FIXTURES: dict[str, Fixture] = {
     ),
     "platform.connected_account_provider_revocation": _connected_account_revoked,
     "platform.administration_notification_on_connection_expiry": _connection_expiry_approaching,
+    "platform.assignment_notification_on_workshop_job_stopped": _workshop_job_stopped,
     "inventory.listings_withdrawn_on_offboarded": _listings_withdrawn_on_offboarded,
     "integration.connections_disabled_on_offboarded": _connections_disabled_on_offboarded,
     "integration.marketplace_connections_disabled_on_withdrawn": _marketplace_connections_disabled_on_withdrawn,

@@ -123,6 +123,10 @@
     "businessProfileInterrupted": {
       "title": "Google Business Profile: connessione di Nexotec interrotta",
       "body": "La connessione di Nexotec a Google Business Profile è interrotta – ce ne stiamo occupando. Non deve fare nulla."
+    },
+    "workshopJobStopped": {
+      "title": "Un gruppo è stato fermato",
+      "body": "Il gruppo «{{jobName}}» dell'ordine {{orderNumber}} è stato fermato. Non è più timbrato su di esso: non continui questo gruppo."
     }
   },
   "recoveryActions": {

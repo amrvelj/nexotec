@@ -28,6 +28,14 @@ register_handlers` lists them:
   (ADR-047); the inbox rows commit with the processed-event row, so a
   redelivery raises nothing twice.
 
+- `aftersales.service_order_job.stopped` ->
+  `platform.assignment_notification_on_workshop_job_stopped`
+  (`handle_service_order_job_stopped_message`, KAN-861, ruling 48): one
+  `assignment.workshop_job_stopped` notification to each person whose clock
+  the stop ended, linking to the order. Aftersales states the fact in the
+  stop's own transaction and never calls `notify` (ADR-047; the pattern is
+  ADR-172); the inbox rows commit with the processed-event row.
+
 A push is a pointer, never the record (FR-A-50), and never an e-mail
 (D-A-40).
 """
@@ -116,3 +124,37 @@ def handle_connection_expiry_approaching_message(db: Session, message: OutboxMes
         )
 
 
+def handle_service_order_job_stopped_message(db: Session, message: OutboxMessage) -> None:
+    """KAN-861 (ruling 48): Aftersales' fact that the customer stopped a job
+    whose clocks ran becomes each clocked person's `assignment` notification —
+    stop working on it. The payload is trusted for ids, the order number and
+    the job's name only; a person who no longer works in the Betrieb (left,
+    deactivated) is not told, and a person named twice is told once."""
+
+    dealership_id = message.tenant_id
+    if dealership_id is None:
+        raise ValueError(f"{message.event_type} message {message.id} names no business.")
+    people = list(dict.fromkeys(uuid.UUID(value) for value in message.payload.get("people") or []))
+    if not people:
+        return
+    acting = {user.id for user in user_reads.list_active_users_acting_in(db, dealership_id=dealership_id)}
+    order_id = uuid.UUID(message.payload["serviceOrderId"])
+    params = {
+        "orderNumber": str(message.payload["orderNumber"])[:64],
+        # The job's name as the desk typed it, cut to the parameter bound (FR-A-50: the
+        # push carries the title only, never this text).
+        "jobName": str(message.payload["jobName"])[:64],
+    }
+    for user_id in people:
+        if user_id not in acting:
+            continue
+        notifications.notify(
+            db,
+            NotificationEventCode.WORKSHOP_JOB_STOPPED,
+            user_id=user_id,
+            subject=notifications.NotificationSubject(
+                type="service_order", id=order_id, link=f"/aftersales/orders/{order_id}"
+            ),
+            dealership_id=dealership_id,
+            params=params,
+        )
