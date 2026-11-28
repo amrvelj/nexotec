@@ -189,8 +189,9 @@ def _publish_stopped(
     db: Session, *, order: ServiceOrder, job: ServiceOrderJob, people: list[work_guard.ClockedPerson]
 ) -> None:
     """Ruling 48: the people whose clocks the stop ended are told. Aftersales states the
-    fact in the stop's own transaction; telling them is platform's staff notification,
-    raised by its consumer of this fact (a separate ticket: catalogue code and ADR)."""
+    fact in the stop's own transaction; telling them is platform's staff notification
+    `assignment.workshop_job_stopped`, raised by its consumer of this fact (KAN-861,
+    ADR-172; `app/platform/consumers.py`)."""
 
     publish(
         db,

@@ -182,14 +182,14 @@ from app.platform.reference.services.reference_data import get_active_reference_
 # row) in the session it is given, so today it is PLATFORM-INTERNAL: every
 # caller is platform's own security family. Called from another context it
 # would write platform's tables inside that context's transaction — the
-# shared transaction rule 12 / ADR-047 forbid. The first module to raise a
-# notification needs a decided design and an ADR first — e.g. its own outbox
-# event that platform consumes, or a call on a session of its own with a
-# compensating action — and that design classified in
-# tests/architecture/test_adr_047_no_shared_transaction.py, which refuses an
-# unclassified cross-context call to notify by name. Whatever the design, the
-# module registers its codes in the catalogue (the declaration and a platform
-# migration) in the same PR. An unknown code raises UnknownNotificationEvent.
+# shared transaction rule 12 / ADR-047 forbid. The design is ADR-172: a context
+# raises a staff notification by stating its own outbox fact, and platform's
+# consumer calls notify on its own session (integration's connection expiry,
+# KAN-222; aftersales' stopped job, KAN-861 — app/platform/consumers.py). No
+# other context calls notify; tests/architecture/test_adr_047_no_shared_transaction.py
+# refuses an unclassified cross-context call to it by name. The codes are
+# registered in the catalogue (the declaration and a platform migration) in
+# the PR that raises them. An unknown code raises UnknownNotificationEvent.
 # Never an e-mail.
 #
 # KAN-225 (FR-A-05): publishing_profile_missing_items is what a channel the

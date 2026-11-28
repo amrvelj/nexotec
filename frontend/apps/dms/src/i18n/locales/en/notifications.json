@@ -123,6 +123,10 @@
     "businessProfileInterrupted": {
       "title": "Google Business Profile: Nexotec's connection interrupted",
       "body": "Nexotec's connection to Google Business Profile is interrupted – we are on it. There is nothing to do on your side."
+    },
+    "workshopJobStopped": {
+      "title": "A job was stopped",
+      "body": "“{{jobName}}” on order {{orderNumber}} was stopped. Your clock was stopped – do not carry on with it."
     }
   },
   "recoveryActions": {
