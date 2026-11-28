@@ -196,6 +196,7 @@
       "number_ranges": "Nummernkreis-Muster",
       "contact_groups": "Kontaktgruppen",
       "settings": "Einstellungen",
+      "labour_rate_categories": "Arbeitskategorien",
       "service_catalogue": "Servicekatalog"
     },
     "subsetHint": {
@@ -204,6 +205,7 @@
       "number_ranges": "Muster, Startwert und jährlicher Neubeginn der Module, die dieser Betrieb nutzt. Zählerstände werden nie übernommen; ein Nummernkreis, der schon eine Nummer vergeben hat, bleibt unverändert.",
       "contact_groups": "Die Kontaktgruppen, die der andere Betrieb verwendet, werden hier eingeschaltet. Keine Gruppe wird ausgeschaltet.",
       "settings": "Die Werte, die der andere Betrieb für sich selbst gesetzt hat, für die Module, die dieser Betrieb nutzt, und für Einstellungen, die zu keinem Modul gehören. Werte einzelner Standorte werden nie übernommen; eine Einstellung, die dort nicht gesetzt ist, bleibt hier unverändert.",
+      "labour_rate_categories": "Die aktiven Arbeitskategorien mit ihren Übersetzungen. Eine Kategorie gleichen Namens bleibt hier, wie sie ist. Stundenansätze, vereinbarte Ansätze und die Personen der Kategorien werden nie übernommen. Wenn Sie auch den Servicekatalog übernehmen, übernehmen Sie ihn danach ein zweites Mal.",
       "service_catalogue": "Die aktiven Pakete. Ein Paket gleichen Namens wird überschrieben, ein hier inaktives bleibt, wie es ist. Arbeitskategorien werden nach ihrem Namen zugeordnet: Ein Paket, dessen Kategorie hier fehlt oder dessen Zeiteinheit hier nicht gilt, wird übersprungen. Wer zugleich die Einstellungen übernimmt, übernimmt den Katalog danach ein zweites Mal."
     },
     "preview": "Vorschau anzeigen",
@@ -253,5 +255,10 @@
     "use_activation_procedure": "Ein Betrieb wird über die Aktivierung aktiv geschaltet, nicht über diese Änderung.",
     "use_offboarding_procedure": "Ein Betrieb wird über «Betrieb beenden» beendet, nicht über diese Änderung.",
     "status_transition_not_allowed": "Dieser Statuswechsel ist hier nicht möglich."
+  },
+  "correspondence": {
+    "title": "Korrespondenz",
+    "language": "Korrespondenzsprache des Betriebs",
+    "languageHint": "Für Dokumente und Standardtexte, wenn der Kontakt keine eigene Sprache hat. Die Mustereinträge des Planers, die noch niemand geändert oder bestätigt hat, erhalten den Namen in dieser Sprache."
   }
 }

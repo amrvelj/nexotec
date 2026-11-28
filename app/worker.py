@@ -118,8 +118,13 @@ from app.labour_rate_agreement_merge import (
 )
 from app.message_type_registry import register_message_types
 from app.ownership_registry import register_ownership_providers
+from app.planning.consumers import SAMPLE_NAMES_CONSUMER_NAME as PLANNING_SAMPLE_NAMES_CONSUMER
+from app.planning.consumers import SAMPLE_NAMES_EVENT_TYPE as PLANNING_SAMPLE_NAMES_EVENT
 from app.planning.consumers import STARTING_SETS_CONSUMER_NAME as PLANNING_STARTING_SETS_CONSUMER
 from app.planning.consumers import STARTING_SETS_EVENT_TYPE as PLANNING_STARTING_SETS_EVENT
+from app.planning.consumers import (
+    handle_dealership_updated_message as rename_planner_samples_on_dealership_updated,
+)
 from app.planning.consumers import (
     handle_module_entitlement_granted_message as copy_starting_sets_on_module_granted,
 )
@@ -498,6 +503,13 @@ def register_handlers(transport: InProcessTransport) -> None:
         PLANNING_STARTING_SETS_EVENT,
         consumer_name=PLANNING_STARTING_SETS_CONSUMER,
         handler=copy_starting_sets_on_module_granted,
+    )
+    # KAN-841 — the Betrieb's correspondence language changed: its planner
+    # entries that are still samples take that language's name.
+    transport.register(
+        PLANNING_SAMPLE_NAMES_EVENT,
+        consumer_name=PLANNING_SAMPLE_NAMES_CONSUMER,
+        handler=rename_planner_samples_on_dealership_updated,
     )
 
     if os.environ.get("DMS_OUTBOX_WORKER_CI_SMOKE_TEST_PROBE") == "1":

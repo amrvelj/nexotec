@@ -144,7 +144,7 @@ here, A-RULE-0): `planning.md`.
 - **A published change is a fact** (KAN-226, ADR-189, FR-A-35): a location write changing a published
   field states `platform.location.updated`, an hours/closure/calendar change
   `platform.location.schedule_changed`, in the write's transaction (`organisation/services/location_facts.py`);
-  the Betrieb's `website` states `platform.dealership.updated` (`dealership_facts.py`, KAN-785, ADR-201;
+  the Betrieb's `website` and `default_correspondence_language` (KAN-841) state `platform.dealership.updated` (`dealership_facts.py`, KAN-785, ADR-201;
   one payload shape for every `platform.dealership.*`, ADR-202). A location's creation publishes
   nothing. A channel reads current state through `platform.public.location_channel_facts`.
 

@@ -36,9 +36,12 @@ register_handlers` lists them with the event type and `consumer_name`:
   photo pass for the location's live bindings; the web service uploads
   (`services/gbp_photos.py`, `services/gbp_photo_runner.py`).
 - `platform.dealership.updated` -> `integration.business_profile_push_on_dealership_updated`
-  (`handle_business_profile_push_on_dealership_message`, KAN-785): the Betrieb's
-  website changed, so each of its bound locations is pushed through the same
-  debounce (`services/gbp_push.py::push_dealership_locations`).
+  (`handle_business_profile_push_on_dealership_message`, KAN-785): a published
+  field of the Betrieb changed (its website; since KAN-841 also its
+  correspondence language, which no location's facts carry), so each of its
+  bound locations is pushed through the same debounce
+  (`services/gbp_push.py::push_dealership_locations`) — a change Google does not
+  see sends nothing.
 
 Platform and Stock state their facts and call nothing here (ADR-131, rule
 12); each consumer commits its own work with the processed-event row, so a

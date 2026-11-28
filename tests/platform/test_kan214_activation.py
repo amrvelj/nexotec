@@ -66,7 +66,10 @@ def test_activation_freezes_the_ranges_sets_active_audits_and_publishes(client, 
         "dealershipId": str(dealership_id),
         "version": dealership.version,
         "changedFields": ["status", "activatedAt", "activatedBy"],
-        "dealership": {"website": dealership.website},
+        "dealership": {
+            "website": dealership.website,
+            "defaultCorrespondenceLanguage": dealership.default_correspondence_language.value,
+        },
         "activatedAt": dealership.activated_at.isoformat(),
         "activatedBy": boss["id"],
     }
