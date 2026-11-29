@@ -2,11 +2,13 @@
 paths:
   - "app/planning/services/work_follow.py"
   - "tests/planning/test_kan814_work_follow.py"
+  - "app/aftersales/services/work_follows.py"
+  - "tests/aftersales/test_kan814_follow_start.py"
 ---
 <!-- Maintainer note. KAN-814 part 2b, ADR-243 (Target Architecture); decisions 43 and 85 of
 «Build slice 1 - the order backbone» https://app.notion.com/p/4223e79334dd81d8b83bc1fbf4376c74 and Anto's
 answers on KAN-814 (2026-11-28, 2026-11-29). Split out of `planning.md` for its byte budget.
-Last verified against KAN-814 part 2b (2026-11-29). -->
+Last verified against KAN-814 part 2c (2026-11-29). -->
 
 # Planning follows the workshop (KAN-814 part 2b)
 
@@ -29,7 +31,16 @@ Last verified against KAN-814 part 2b (2026-11-29). -->
   name; PL2 says so). `end_work_of_job(reference_id, job_id, at)` (Anto 2026-11-29: the job's last labour position
   done): work running at `at` ends then, rounded up to its workplace's O6 (`at` itself without O6 — it never raises);
   work not started is released; work over is left; marks cleared. A retry sends the same body under its key (the
-  caller derives the start and the offered time from its own record). Chain `c67a9b5d1f52`. Aftersales' callers come with KAN-814 parts 2c/2d.
+  caller derives the start and the offered time from its own record). Chain `c67a9b5d1f52`. `end_work_of_job`'s caller comes with KAN-814 part 2d.
 - **Only the first start of a job that day moves the booking** (Anto, 2026-11-29): coming back to the job later
   changes nothing in the planner. Planning never reads the clocks, so the caller (Aftersales, KAN-814 part 2c) calls
   `follow_work_start` only on the person's first clock of that job that day.
+- **Aftersales' caller (part 2c, `app/aftersales/services/work_follows.py`).** `clocks.start` decides a
+  `service_order_work_follow` row (chain `7f92f38ba5db`, unique per clock) in the clock's own transaction on the
+  person's first clock of the job that Europe/Zurich day, freezing the start and the offered time left (the job's
+  labour positions' hours less what has been clocked on it, never below nought). The route hands `carry_out` to a
+  background task after the answer (the phone never waits); it calls `follow_work_start` on its own session under
+  the key `aftersales.work_follow:<row id>`, then stamps the row (`result`, `not_planned_because`, `booking_id`) and
+  the order's projection in Aftersales' own transaction. A failure is counted on the row; the daily
+  `aftersales.work_follows` (after `reconciliation.run_all`) retries rows pending over 5 minutes, and a StateCheck
+  names one pending after a day. ADR-047 classifies `follow_work_start` own-commit.

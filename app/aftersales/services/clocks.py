@@ -27,10 +27,13 @@ version, move it and are in the history.
 **Counted time** (ruling 46) is worked out on read from the clocked time and
 the factor kept on the entry (`counted_minutes`).
 
-Not here yet (later parts of KAN-814): moving his booking of the day to the
-real start or putting him into the plan (decision 43) and ending the
-position's booking on «done» (decision 85); telling the colleague whose clock
-«done» ended; correcting a clock (decision 81).
+**The planner follows a start** (KAN-814 part 2c, decision 43): the person's
+first clock of the job that day decides a `service_order_work_follow` in the
+start's transaction; the route has it carried out after the commit
+(`work_follows`). «Done» tells colleagues through a fact (part 2a).
+
+Not here yet (later parts of KAN-814): ending the job's booking when its last
+labour position is done (decision 85); correcting a clock (decision 81).
 """
 
 from __future__ import annotations
@@ -52,7 +55,7 @@ from app.aftersales.models.service_order import (
     ServiceOrderJob,
     ServiceOrderPosition,
 )
-from app.aftersales.services import workshop_status
+from app.aftersales.services import work_follows, workshop_status
 from app.aftersales.services.answers import refuse_stopped
 from app.aftersales.services.service_order import (
     PRODUCER,
@@ -78,6 +81,8 @@ class StartOutcome:
     clock: ServiceOrderClock
     # His clock on another position that this start stopped (ruling 28), or None.
     stopped: ServiceOrderClock | None
+    # The planner's follow this start decided (KAN-814 part 2c): carried out after the commit.
+    follow_id: uuid.UUID | None = None
 
 
 # --- reading ------------------------------------------------------------------------------------
@@ -316,10 +321,14 @@ def start(db: Session, *, tenant_id: uuid.UUID, position_id: uuid.UUID, user_id:
         updated_by=user_id,
     )
     db.add(clock)
+    db.flush()
+    # KAN-814 part 2c (decision 43): the person's first clock of the job that day has the
+    # planner follow it — decided here, carried out after the commit (`work_follows`).
+    follow = work_follows.decide(db, order=order, job=job, clock=clock)
     for each in orders.values():
         workshop_status.refresh(db, each)
     db.commit()
-    return StartOutcome(clock=clock, stopped=running)
+    return StartOutcome(clock=clock, stopped=running, follow_id=follow.id if follow is not None else None)
 
 
 def get_own_clock_or_404(db: Session, *, tenant_id: uuid.UUID, clock_id: uuid.UUID, user_id: uuid.UUID) -> ServiceOrderClock:

@@ -8,7 +8,7 @@ paths:
 https://app.notion.com/p/4223e79334dd81d8b83bc1fbf4376c74 and «Architecture decisions of slice 1»
 https://app.notion.com/p/4223e79334dd816e941bf780af822854. The slice page is binding; read the section
 behind a line before building against it. Its tickets: KAN-804 to KAN-818.
-Last verified against main@32ad509 (2026-11-25); the clock bullet against KAN-814 part 2a (2026-11-29). -->
+Last verified against main@32ad509 (2026-11-25); the clock bullet against KAN-814 part 2c (2026-11-29). -->
 
 # Aftersales (workshop orders) and Parts
 
@@ -85,9 +85,10 @@ Last verified against main@32ad509 (2026-11-25); the clock bullet against KAN-81
   is not changed or deleted (`service_order_position_done`). A stopped job's open labour counts for «work
   done» until KAN-870 (Anto: it stops). `work_guard` reads the clocks (checks 6–9 end to end). API
   `api/workshop.py` under `/technician/…`, matrix row `workshop_clock` (technician, the manager), money-free
-  schemas `schemas/workshop.py` (check 25 walks his own routes; «Any role» rows reach him until KAN-869).
-  Still to come (parts 2–4): the booking move or entry (decision 43), its end when the job's last labour
-  position is done (decision 85), correcting a clock (decision 81), the phone screens and «Arbeit & Zeit».
+  schemas `schemas/workshop.py` (check 25 walks them; «Any role» rows reach him until KAN-869).
+  A job's first start that day moves the planner (2c, `planning-work-follow.md`). Still to come: the
+  booking's end at the job's last labour «done» (decision 85), correcting a clock (decision 81), the phone
+  screens and «Arbeit & Zeit».
 - **The responsible advisor (KAN-866)** is Sales' seller rule (`services/advisor.py`): the creator, the
   order's PATCH `advisorUserId` (open orders, 422 `service_order_advisor_not_acting`), D1's column and chip
   `unassigned`; the provider's group `orders` hands a leaver's open orders over. A decline, delete or stop

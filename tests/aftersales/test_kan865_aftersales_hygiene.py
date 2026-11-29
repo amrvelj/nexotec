@@ -37,6 +37,7 @@ _JOBS_BEFORE_THE_MOVE = [
     "inventory.orphaned_reservations.release",
     "inventory.merged_record_items.repair",
     "aftersales.booking_releases",
+    "aftersales.work_follows",
     "vehicle.plate_lookup_cache.purge",
     "core.idempotency_records.purge",
     "platform.user_expiry",

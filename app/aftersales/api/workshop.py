@@ -13,8 +13,9 @@ again» change a position and take the order's version as If-Match.
 """
 
 import uuid
+from collections.abc import Callable
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, BackgroundTasks, Depends
 from sqlalchemy.orm import Session
 
 from app.aftersales.schemas.workshop import (
@@ -25,12 +26,12 @@ from app.aftersales.schemas.workshop import (
     PositionDoneRead,
     WorkshopJobRead,
 )
-from app.aftersales.services import clocks, workshop_read
+from app.aftersales.services import clocks, work_follows, workshop_read
 from app.core.auth import Principal
 from app.core.concurrency import check_version, require_if_match
 from app.core.idempotent_route import IdempotentRoute
 from app.core.permissions import ModuleCode, require_entitlement, require_read, require_write
-from app.db import get_db
+from app.db import get_db, get_session_factory
 
 router = APIRouter(
     tags=["aftersales"],
@@ -57,16 +58,23 @@ def get_workshop_job(job_id: uuid.UUID, principal: Principal = Depends(require_r
 @router.post("/technician/positions/{position_id}/clock", response_model=ClockStarted, status_code=201)
 def start_clock(
     position_id: uuid.UUID,
+    background: BackgroundTasks,
     principal: Principal = Depends(require_write(_ROW)),
     db: Session = Depends(get_db),
+    session_factory: Callable[[], Session] = Depends(get_session_factory),
 ):
     """Starts his clock on a labour position; his running clock elsewhere stops and is named
     (ruling 28). Refused (409) before the car is received, on a job not accepted or stopped,
     on a done position, on a frozen order (check 26); 422 on a text position. When his clock already runs on this
     position nothing is created and the answer is that clock (`stoppedClock` null) — still
-    201: an idempotent route replays one status, never one set per call."""
+    201: an idempotent route replays one status, never one set per call.
+
+    His first clock of the job that day has the planner follow it (decision 43) after the
+    answer is sent: the phone never waits on the planner (KAN-814 part 2c)."""
 
     outcome = clocks.start(db, tenant_id=principal.tenant_id, position_id=position_id, user_id=principal.user_id)
+    if outcome.follow_id is not None:
+        background.add_task(work_follows.carry_out, session_factory, [outcome.follow_id])
     return ClockStarted(
         job=_job(db, principal, outcome.clock.job_id),
         clock=workshop_read.clock_read(db, outcome.clock),
