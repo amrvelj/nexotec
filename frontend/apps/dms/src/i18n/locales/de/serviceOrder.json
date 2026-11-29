@@ -202,7 +202,8 @@
       "service_order_slot_followed": "Termin aus dem Planer übernommen",
       "service_order_work_booked": "Eingeplant",
       "service_order_no_show_marked": "Nicht erschienen",
-      "service_order_no_show_ended": "«Nicht erschienen» beendet"
+      "service_order_no_show_ended": "«Nicht erschienen» beendet",
+      "service_order_advisor_handover": "Serviceberater übergeben"
     },
     "fields": {
       "contactLabel": "Auftraggeber",
@@ -216,7 +217,8 @@
       "time": "Menge",
       "unitPrice": "Preis",
       "priceEntered": "Preis erfasst",
-      "rateSource": "Preisquelle"
+      "rateSource": "Preisquelle",
+      "advisorLabel": "Serviceberater"
     },
     "priceEntered": {
       "net": "netto",
@@ -364,5 +366,9 @@
       "service_order_no_show_already_marked": "Der Auftrag ist schon als nicht erschienen erfasst.",
       "service_order_frozen": "Dieser Auftrag ist abgeschlossen und kann nicht mehr geändert werden."
     }
+  },
+  "advisor": {
+    "label": "Serviceberater",
+    "unassigned": "Nicht zugewiesen"
   }
 }

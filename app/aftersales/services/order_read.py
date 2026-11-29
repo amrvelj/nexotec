@@ -138,6 +138,8 @@ def summary(order: ServiceOrder, *, waiting: bool, no_show_refusal: NoShowMenuRe
         contact=PartyRead(contact_id=order.contact_id, label=order.contact_label),
         vehicle_id=order.vehicle_id,
         vehicle_label=order.vehicle_label,
+        advisor_user_id=order.advisor_user_id,
+        advisor_label=order.advisor_label,
         waiting_for_answer=waiting,
         created_at=order.created_at,
         # KAN-813: the projection's, through the order's read-only expression.

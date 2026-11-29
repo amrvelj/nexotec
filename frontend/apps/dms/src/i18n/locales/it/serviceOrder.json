@@ -202,7 +202,8 @@
       "service_order_slot_followed": "Appuntamento ripreso dal planner",
       "service_order_work_booked": "Pianificato",
       "service_order_no_show_marked": "Non presentato",
-      "service_order_no_show_ended": "«Non presentato» terminato"
+      "service_order_no_show_ended": "«Non presentato» terminato",
+      "service_order_advisor_handover": "Consulente di servizio trasferito"
     },
     "fields": {
       "contactLabel": "Committente",
@@ -216,7 +217,8 @@
       "time": "Quantità",
       "unitPrice": "Prezzo",
       "priceEntered": "Prezzo inserito",
-      "rateSource": "Origine del prezzo"
+      "rateSource": "Origine del prezzo",
+      "advisorLabel": "Consulente di servizio"
     },
     "priceEntered": {
       "net": "netto",
@@ -364,5 +366,9 @@
       "service_order_no_show_already_marked": "L’ordine è già registrato come non presentato.",
       "service_order_frozen": "Questo ordine è chiuso e non può più essere modificato."
     }
+  },
+  "advisor": {
+    "label": "Consulente di servizio",
+    "unassigned": "Non assegnato"
   }
 }

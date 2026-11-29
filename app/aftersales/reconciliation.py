@@ -29,6 +29,10 @@ moved in the planner, so a difference means it has not run or failed); a
 release decided more than a day ago that is still pending is reported (the
 daily repair `aftersales.booking_releases` retries it).
 
+The responsible advisor (KAN-866): the order names a user who exists, and an
+open order never names a deactivated one (D-A-35: a leaver's open orders are
+handed over; the module's reconciliation reports one left behind).
+
 Not checked here: a position's `labour_rate_id`, which names a platform rate
 or agreement row by `rate_source` and is provenance, never read back (a rate
 row is never deleted, ruling 178).
@@ -65,6 +69,7 @@ from app.platform.public import (
     dealership_reference_check,
     labour_rate_category_reference_check,
     location_reference_check,
+    user_is_deactivated,
     user_reference_check,
 )
 from app.vehicle.public import vehicle_is_merged, vehicle_reference_check
@@ -250,6 +255,21 @@ CHECKS: list[ReferenceCheck | StateCheck] = [
         source_row_id_column=ServiceOrderBookingRelease.id,
         where=lambda: ServiceOrderBookingRelease.released_at.is_(None)
         & (ServiceOrderBookingRelease.requested_at < utcnow() - _RELEASE_GRACE),
+    ),
+    # KAN-866: the responsible advisor.
+    user_reference_check(
+        label="service_order.advisor_user_id -> user.id",
+        source_model=ServiceOrder,
+        source_row_id_column=ServiceOrder.id,
+        source_fk_column=ServiceOrder.advisor_user_id,
+        nullable=True,
+    ),
+    StateCheck(
+        label="service_order.advisor_user_id names a deactivated user while the order is open",
+        source_model=ServiceOrder,
+        source_row_id_column=ServiceOrder.id,
+        where=lambda: ServiceOrder.state.in_(_OPEN)
+        & user_is_deactivated(ServiceOrder.advisor_user_id, correlate=ServiceOrder),
     ),
     *actor_reference_checks(*ACTOR_TABLES),
     # KAN-814: the person of a clock, who stopped it, and who marked a position done.

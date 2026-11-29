@@ -126,6 +126,13 @@
     "workshopJobStopped": {
       "title": "Eine Gruppe wurde gestoppt",
       "body": "Die Gruppe «{{jobName}}» auf dem Auftrag {{orderNumber}} wurde gestoppt. Sie sind nicht mehr darauf gestempelt – arbeiten Sie nicht weiter an dieser Gruppe."
+    },
+    "workshopBookingsReleased": {
+      "title": "Planeinträge freigegeben",
+      "body": "Auf Ihrem Auftrag {{orderNumber}} wurden Planeinträge der Gruppe «{{jobName}}» freigegeben ({{count, number}}).",
+      "body_job_declined": "Auf Ihrem Auftrag {{orderNumber}} wurde die Gruppe «{{jobName}}» abgelehnt. Die Planeinträge der Gruppe, die noch nicht begonnen hatten, wurden freigegeben ({{count, number}}).",
+      "body_job_deleted": "Auf Ihrem Auftrag {{orderNumber}} wurde die Gruppe «{{jobName}}» gelöscht. Die Planeinträge der Gruppe, die noch nicht begonnen hatten, wurden freigegeben ({{count, number}}).",
+      "body_job_stopped": "Auf Ihrem Auftrag {{orderNumber}} wurde die Gruppe «{{jobName}}» gestoppt. Die Planeinträge der Gruppe, die noch nicht begonnen hatten, wurden freigegeben ({{count, number}})."
     }
   },
   "recoveryActions": {

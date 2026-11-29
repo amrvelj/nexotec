@@ -24,6 +24,13 @@ transaction (rule 12). It runs in two steps:
    counted on the row (`attempts`, `last_error`) and logged; nothing is
    undone on the order — the decision stands.
 
+**The advisor is told** (KAN-866): every decision states the fact
+`aftersales.service_order_booking_release.decided` in the same transaction
+(`_publish_decided`): the order, the cause, the job, who decided, the order's
+responsible advisor and the bookings. Platform's consumer tells the advisor
+when a decline, a delete or a stop released them, never about their own
+change (ADR-172: Aftersales never calls `notify`).
+
 **The daily repair** (`repair_pending`, the job `aftersales.booking_releases`,
 registered after `reconciliation.run_all`; ADR-047 addendum) carries out every
 row still pending. «Not started» was judged when the decision was taken: a
@@ -41,13 +48,17 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.aftersales.models.order_planning import ReleaseCause, ReleaseOutcome, ServiceOrderBookingRelease
-from app.aftersales.models.service_order import ServiceOrder
+from app.aftersales.models.service_order import ServiceOrder, ServiceOrderJob
 from app.aftersales.services import order_bookings
 from app.core.base import utcnow
 from app.core.errors import ConflictError
+from app.core.outbox import OutboxEvent, publish
 from app.planning.public import BookingKind, BookingRecord, BookingStatus, bookings_of_reference, release
 
 logger = logging.getLogger(__name__)
+
+DECIDED_EVENT = "aftersales.service_order_booking_release.decided"
+_ENTITY_TYPE = "service_order_booking_release"
 
 SessionFactory = Callable[[], Session]
 
@@ -108,7 +119,48 @@ def decide(
         db.add(row)
         rows.append(row)
     db.flush()
+    if rows:
+        _publish_decided(db, order=order, cause=cause, actor_id=actor_id, job_id=job_id, rows=rows)
     return rows
+
+
+def _publish_decided(
+    db: Session,
+    *,
+    order: ServiceOrder,
+    cause: ReleaseCause,
+    actor_id: uuid.UUID | None,
+    job_id: uuid.UUID | None,
+    rows: list[ServiceOrderBookingRelease],
+) -> None:
+    """KAN-866: the fact of one change's release decisions, in the change's own
+    transaction. Its entity is the release decision (`service_order_booking_release`,
+    one payload shape, ADR-202): the envelope names the change's first decision by
+    its own id, the payload every decision of the change and the order they belong
+    to (ADR-239). The advisor is the order's at the moment of the decision."""
+
+    job = db.get(ServiceOrderJob, job_id) if job_id is not None else None
+    publish(
+        db,
+        OutboxEvent(
+            event_type=DECIDED_EVENT,
+            tenant_id=order.tenant_id,
+            producer="aftersales",
+            aggregate_type=_ENTITY_TYPE,
+            aggregate_id=rows[0].id,
+            payload={
+                "releaseIds": [str(row.id) for row in rows],
+                "serviceOrderId": str(order.id),
+                "orderNumber": order.order_number,
+                "cause": cause.value,
+                "jobId": str(job_id) if job_id is not None else None,
+                "jobName": job.name if job is not None else None,
+                "decidedBy": str(actor_id) if actor_id is not None else None,
+                "advisorUserId": str(order.advisor_user_id) if order.advisor_user_id is not None else None,
+                "bookingIds": [str(row.booking_id) for row in rows],
+            },
+        ),
+    )
 
 
 def kept_started(db: Session, *, order: ServiceOrder, job_id: uuid.UUID) -> list[BookingRecord]:

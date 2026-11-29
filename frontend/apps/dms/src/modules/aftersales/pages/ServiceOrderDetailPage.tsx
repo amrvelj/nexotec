@@ -19,6 +19,7 @@ import { ArrivalDialog } from '../components/order-detail/ArrivalDialog'
 import { BookWorkDialog } from '../components/order-detail/BookWorkDialog'
 import { HistoryTab } from '../components/order-detail/HistoryTab'
 import { NoShowDialog } from '../components/order-detail/NoShowDialog'
+import { OrderAdvisorSelect } from '../components/order-detail/OrderAdvisorSelect'
 import { JobNameDialog } from '../components/order-detail/OrderDialogs'
 import { OverviewTab } from '../components/order-detail/OverviewTab'
 import { PlanningTab } from '../components/order-detail/PlanningTab'
@@ -67,6 +68,7 @@ function releasedByChange(before: ServiceOrderRead, after: ServiceOrderRead): { 
  * positions tab, as the design draws it; «Position» on each job.
  * `?dialog=answer` opens D8, `?dialog=arrival` D14 and `?dialog=no-show` D16 (the list's row menu).
  * Tabs: Positionen, Übersicht, Planung (PL3, KAN-812), Annahme, Verlauf (the tab is in the URL).
+ * KAN-866: the responsible advisor under the header, changed in place (If-Match).
  * KAN-812: the header carries «Nicht erschienen», «Verspätet», «Abholung gefährdet» and «Abholung
  * überfällig» as the server works them out; the overflow «Einplanen» and «Nicht erschienen»; a
  * change that released bookings in the planner says so (check 20).
@@ -204,6 +206,8 @@ export function ServiceOrderDetailPage() {
         }
         overflowActions={menu.destructive || menu.edit ? menu : undefined}
       />
+
+      <OrderAdvisorSelect order={order} editable={canWrite && !frozen} onOrder={setOrder} onReload={reload} />
 
       {cancellation && (
         <Alert color="red" icon={<Ban size={18} />} title={t('serviceOrder.cancel.bannerTitle')} data-testid="cancellation">

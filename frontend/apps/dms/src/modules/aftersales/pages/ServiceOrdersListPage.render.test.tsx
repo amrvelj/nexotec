@@ -232,6 +232,19 @@ describe('the order date is a calendar day (KAN-810, ui-formats.md)', () => {
     )
   })
 
+  it('KAN-866: «Ohne Berater» asks the server for open orders nobody is responsible for', async () => {
+    const backend = install()
+    const user = userEvent.setup()
+    renderList()
+    await screen.findByText('WA-2026-0406')
+
+    await user.click(screen.getByRole('button', { name: i18n.t('serviceOrders.chips.unassigned') }))
+
+    await waitFor(() =>
+      expect(backend.calls.some((c) => c.pathname === '/service-orders' && c.path.includes('chip=unassigned'))).toBe(true),
+    )
+  })
+
   it('shows 26.11.2026 under Pacific/Honolulu', async () => {
     install()
     renderList()

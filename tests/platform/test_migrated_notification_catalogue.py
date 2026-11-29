@@ -80,4 +80,5 @@ def test_the_migrated_catalogue_is_the_declared_one(migrated_url):
     # a status-page item no longer green (KAN-223), and Google Business Profile's own
     # «Nexotec's connection is interrupted» (KAN-776); the assignment family's first event,
     # a workshop job stopped while the person's clock ran on it (KAN-861).
-    assert len(rows) == 17
+    # KAN-866: its second, an order's planner bookings released by a decline, a delete or a stop.
+    assert len(rows) == 18

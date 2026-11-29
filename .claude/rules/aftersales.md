@@ -86,6 +86,10 @@ Last verified against main@32ad509 (2026-11-25); the clock bullet against KAN-81
   (technician, the manager), money-free schemas `schemas/workshop.py` (check 25 walks his own routes; the matrix's «Any role» rows still reach him — KAN-869, Anto's question). Still to come
   (KAN-814 parts 2–4): the booking move or entry (decision 43) and the booking's end on «done» (decision 85), the
   colleague told, correcting a clock (decision 81), the phone screens and «Arbeit & Zeit».
+- **The responsible advisor (KAN-866)** is Sales' seller rule (`services/advisor.py`): the creator, the
+  order's PATCH `advisorUserId` (open orders, 422 `service_order_advisor_not_acting`), D1's column and chip
+  `unassigned`; the provider's group `orders` hands a leaver's open orders over. A decline, delete or stop
+  that releases bookings tells the advisor (`…booking_release.decided`, ADR-172), never about their own change.
 - **States and refusals** are the slice page's section 3 tables (order, job and answer, position,
   stay, clock, check, «Rechnungsbereit», booking); a refusal says why in one sentence. Its 49 checks
   (section 7) are the acceptance tests: a ticket cites its checks by number.

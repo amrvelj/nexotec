@@ -119,6 +119,7 @@ from app.platform.consumers import (
     handle_connection_expiry_approaching_message,
     handle_digest_released_message,
     handle_notification_delivered_message,
+    handle_service_order_booking_release_decided_message,
     handle_service_order_job_stopped_message,
 )
 from app.platform.public import oldest_agreement_contact_label_age_seconds
@@ -412,6 +413,9 @@ def register_handlers(transport: InProcessTransport) -> None:
         consumer_name="platform.assignment_notification_on_workshop_job_stopped",
         handler=handle_service_order_job_stopped_message,
     )
+    # KAN-866 (ADR-172): released bookings become the order's advisor's notification.
+    transport.register("aftersales.service_order_booking_release.decided", handler=handle_service_order_booking_release_decided_message,
+                       consumer_name="platform.assignment_notification_on_bookings_released")
     # KAN-218 (Anto, 2026-11-14, Q3 A): an offboarded Betrieb's live listings
     # are withdrawn and its connections disabled, each context on its own
     # session (ADR-131, rule 12). Facts, not registration order (delivery is

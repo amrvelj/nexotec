@@ -27,6 +27,9 @@ three-column pattern. Aftersales reads them only through each owner's
   a signed contract's name (Anto's ruling 1A, for Sales only); a ruling that a
   frozen workshop order keeps its name would change `_CONTACT_ROLES`' callers
   here and in `refresh_order_labels`.
+- **The responsible advisor** (KAN-866): the same job re-reads the advisor's
+  name through `platform.public.get_user_display_labels`; a deactivated
+  user's name is kept and restamped.
 - **Nightly** (`refresh_order_labels`, the daily job `aftersales.order_labels`,
   `.claude/rules/events-worker.md`): no `version` bump, a current label only
   restamped, an id naming nothing or a merged record left alone (the merge
@@ -373,6 +376,7 @@ def refresh_order_labels(db: Session, *, commit: Callable[[], None] | None = Non
         merged_vehicles = find_merged_vehicle_ids(db, vehicle_ids)
         vehicles = get_vehicle_summaries(db, vehicle_ids - merged_vehicles)
         locations = get_location_labels(db, {o.location_id for o in batch})
+        advisors = get_user_display_labels(db, {o.advisor_user_id for o in batch if o.advisor_user_id is not None})
         now = utcnow()
         restamp: dict[str, list[uuid.UUID]] = {}
 
@@ -395,6 +399,15 @@ def refresh_order_labels(db: Session, *, commit: Callable[[], None] | None = Non
                 location.label[:200] if location and location.dealership_id == order.tenant_id else None,
                 now=now, restamp=restamp, report=report,
             )
+            # KAN-866: the advisor's name follows a rename; a deactivated user's name is kept
+            # (only restamped), as every user label's (events-worker.md).
+            if order.advisor_user_id is not None:
+                user = advisors.get(order.advisor_user_id)
+                _apply(
+                    order, "advisor_label", "advisor_label_refreshed_at",
+                    None if user is None else (order.advisor_label if user.deactivated else user.label[:200]),
+                    now=now, restamp=restamp, report=report,
+                )
         # A copy, refreshed on purpose: no version bump (an open screen would refuse its next save).
         db.flush()
         for stamp_column, order_ids in restamp.items():
@@ -490,6 +503,8 @@ _STAMP_COLUMNS = (
     ServiceOrder.driver_label_refreshed_at,
     ServiceOrder.vehicle_label_refreshed_at,
     ServiceOrder.location_label_refreshed_at,
+    # KAN-866: the responsible advisor's name.
+    ServiceOrder.advisor_label_refreshed_at,
     ServiceOrderPosition.labour_category_label_refreshed_at,
     # KAN-813: the stay's copies of its car and location.
     ServiceStay.vehicle_label_refreshed_at,
