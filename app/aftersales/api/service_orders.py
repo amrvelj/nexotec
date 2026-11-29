@@ -106,7 +106,7 @@ def get_service_order_grid_schema(principal: Principal = Depends(require_read(_R
 @router.get("/service-orders", response_model=ServiceOrderPage)
 def list_service_orders(
     chip: str | None = Query(
-        default=None, description="waiting_for_answer|ready_for_billing|arriving_today|pick_up_today"
+        default=None, description="waiting_for_answer|ready_for_billing|arriving_today|pick_up_today|unassigned"
     ),
     filter: list[str] | None = Query(
         default=None,
@@ -186,7 +186,7 @@ def change_service_order_parties(
     changes = {name: getattr(body, name) for name in body.model_fields_set}
     # KAN-837: the new contacts' merge locks before the order's row lock, the order
     # aftersales.contact_merged takes them in.
-    service.lock_order_contacts(db, changes.values())
+    service.lock_order_contacts(db, [value for name, value in changes.items() if name != "advisor_user_id"])
     order = _locked(db, principal, order_id, if_match)
     service.change_parties(db, order=order, group_id=principal.group_id, actor_id=principal.user_id, changes=changes)
     return _read(db, principal, order_id)

@@ -130,6 +130,13 @@
     "workshopPositionDone": {
       "title": "Una posizione è stata segnalata come terminata",
       "body": "La posizione «{{positionText}}» del gruppo «{{jobName}}» dell'ordine {{orderNumber}} è stata segnalata come terminata. La Sua timbratura su di essa è terminata."
+    },
+    "workshopBookingsReleased": {
+      "title": "Voci del planner liberate",
+      "body": "Sul suo ordine {{orderNumber}} sono state liberate voci del planner del gruppo «{{jobName}}» ({{count, number}}).",
+      "body_job_declined": "Sul suo ordine {{orderNumber}} il gruppo «{{jobName}}» è stato rifiutato. Le voci del planner del gruppo non ancora iniziate sono state liberate ({{count, number}}).",
+      "body_job_deleted": "Sul suo ordine {{orderNumber}} il gruppo «{{jobName}}» è stato eliminato. Le voci del planner del gruppo non ancora iniziate sono state liberate ({{count, number}}).",
+      "body_job_stopped": "Sul suo ordine {{orderNumber}} il gruppo «{{jobName}}» è stato fermato. Le voci del planner del gruppo non ancora iniziate sono state liberate ({{count, number}})."
     }
   },
   "recoveryActions": {

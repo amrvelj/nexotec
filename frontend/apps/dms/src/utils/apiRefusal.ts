@@ -514,6 +514,8 @@ const REASON_KEYS: Record<string, string> = {
       'service_order_frozen',
       'service_order_job_accepted',
       'service_order_job_already_answered',
+      // KAN-866 — the order's responsible advisor.
+      'service_order_advisor_not_acting',
       // KAN-811 — the customer's answer per job.
       'service_order_answer_empty',
       'service_order_answer_hours_billed_required',

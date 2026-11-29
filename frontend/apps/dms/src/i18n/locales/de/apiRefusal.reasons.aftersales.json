@@ -62,5 +62,6 @@
   "service_stay_car_already_here": "Das Fahrzeug ist schon da und kann nicht ein zweites Mal angenommen werden.",
   "service_stay_car_changed": "Das Fahrzeug dieses Auftrags hat sich während der Annahme geändert. Laden Sie den Auftrag neu und versuchen Sie es nochmals.",
   "service_stay_mileage_invalid": "Der Kilometerstand ist eine ganze Zahl von 0 bis 9'999'999.",
-  "service_stay_text_too_long": "Der Text ist zu lang ({{maxLength}} Zeichen höchstens)."
+  "service_stay_text_too_long": "Der Text ist zu lang ({{maxLength}} Zeichen höchstens).",
+  "service_order_advisor_not_acting": "Der gewählte Serviceberater arbeitet nicht in diesem Betrieb oder hat keinen Zugang mehr."
 }

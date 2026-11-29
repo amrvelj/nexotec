@@ -119,11 +119,11 @@ Roles, capabilities, the permission matrix and what the SPA may offer: `platform
 ## Deactivation and hand-over (D-A-35, ADR-094)
 - `OwnershipProvider` (`app/core/ownership.py`), one per context, registered in
   `app/ownership_registry.py` (contact: advised contacts; sales: open offers and pending contracts
-  by `owner_user_id`; the rest: nothing). A user id names one person platform-wide, so a provider
+  by `owner_user_id`; aftersales: open orders by `advisor_user_id`; the rest: nothing). A user id names one person platform-wide, so a provider
   counts what they own **in every Betrieb**. The **home manager decides for every Betrieb** the leaver
   worked in.
 - `POST …/users/{id}/deactivate` needs a decision per group — an **active** colleague, or null =
-  the module's unassigned queue (`GET /sales/deals?unassigned=true`, `GET /contacts?unassigned=true`;
+  the module's unassigned queue (`GET /sales/deals?unassigned=true`, `GET /contacts?unassigned=true`, `GET /service-orders?chip=unassigned`;
   an unassigned draft stays hidden like every draft). It cuts access first in platform's own commit,
   then each module hands over on a session of its own (ADR-047), with one `ownership_transferred`
   audit row per group carrying the reason (Contacts also write one per contact; Sales bumps each

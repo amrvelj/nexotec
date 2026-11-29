@@ -13,7 +13,8 @@
     "orderDate": "Data dell'ordine",
     "location": "Sede",
     "createdAt": "Registrato il",
-    "workshopStatus": "Stato officina"
+    "workshopStatus": "Stato officina",
+    "advisor": "Consulente di servizio"
   },
   "emptyState": {
     "title": "Ancora nessun ordine d'officina",
@@ -55,6 +56,7 @@
   "chips": {
     "all": "Tutti",
     "arriving_today": "Attesi oggi",
-    "pick_up_today": "Ritiro oggi"
+    "pick_up_today": "Ritiro oggi",
+    "unassigned": "Senza consulente"
   }
 }

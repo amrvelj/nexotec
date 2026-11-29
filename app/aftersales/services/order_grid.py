@@ -33,6 +33,8 @@ SERVICE_ORDER_COLUMNS: Registry = (
     ),
     ColumnSpec("orderDate", ServiceOrder.order_date, "date", _L + "orderDate", default_visible=True),
     ColumnSpec("locationLabel", ServiceOrder.location_label, "text", _L + "location", default_visible=True),
+    # KAN-866: the responsible advisor, an optional column of D1.
+    ColumnSpec("advisorLabel", ServiceOrder.advisor_label, "text", _L + "advisor"),
     ColumnSpec("createdAt", ServiceOrder.created_at, "datetime", _L + "createdAt"),
 )
 

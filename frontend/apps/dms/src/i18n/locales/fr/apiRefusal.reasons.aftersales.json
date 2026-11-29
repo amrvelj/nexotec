@@ -62,5 +62,6 @@
   "service_stay_car_already_here": "Le véhicule est déjà là et ne peut pas être réceptionné une deuxième fois.",
   "service_stay_car_changed": "Le véhicule de cet ordre a changé pendant la réception. Rechargez l'ordre et réessayez.",
   "service_stay_mileage_invalid": "Le kilométrage est un nombre entier de 0 à 9'999'999.",
-  "service_stay_text_too_long": "Le texte est trop long ({{maxLength}} caractères au plus)."
+  "service_stay_text_too_long": "Le texte est trop long ({{maxLength}} caractères au plus).",
+  "service_order_advisor_not_acting": "Le conseiller de service choisi ne travaille pas dans cette entreprise ou n'y a plus accès."
 }

@@ -8,6 +8,7 @@
 | «Rechnungsbereit» | Accepted | Ready for billing | (KAN-816) |
 | Cancel, with a reason | Draft, accepted | Cancelled | A clock has run on the order (decision 51) |
 | Contact, invoice recipient, driver changed | Draft, accepted | – | Frozen |
+| The responsible advisor changed (KAN-866) | Draft, accepted | – | Frozen; somebody who does not act in the Betrieb (422) |
 
 This module is the one place these rules live; a route only calls it. A
 refusal says why in one sentence and carries a `details.reason` the SPA
@@ -49,6 +50,7 @@ from app.aftersales.models.service_order import (
     ServiceOrderState,
 )
 from app.aftersales.models.service_stay import ServiceOrderStay, ServiceStay
+from app.aftersales.services import advisor as order_advisor
 from app.aftersales.services import booking_releases, no_shows, work_guard, workshop_status
 from app.contact.public import (
     ContactLifecycleStatus,
@@ -117,7 +119,9 @@ def waiting_for_answer_ids(db: Session, order_ids: list[uuid.UUID]) -> set[uuid.
 # The chips of D1 this slice can work out today. «Arriving today» and «pick-up today» ask the
 # appointment (KAN-812; decision 323: a list of a day is a question to the appointment, never a
 # flag at a booking); «in the workshop» is worked out from the stay (KAN-813's ticket keeps it).
-CHIPS = ("waiting_for_answer", "ready_for_billing", "arriving_today", "pick_up_today")
+# KAN-866: «unassigned» is the module's unassigned queue (D-A-35): open orders nobody is
+# responsible for — a leaver's handed to nobody, or an order from before the advisor existed.
+CHIPS = ("waiting_for_answer", "ready_for_billing", "arriving_today", "pick_up_today", "unassigned")
 
 
 def _today_bounds() -> tuple[dt.datetime, dt.datetime]:
@@ -152,6 +156,8 @@ def list_orders(
         stmt = stmt.where(ServiceOrder.state.in_(OPEN_STATES), _waiting_for_answer(ServiceOrder.id))
     elif chip == "ready_for_billing":
         stmt = stmt.where(ServiceOrder.state == ServiceOrderState.READY_FOR_BILLING)
+    elif chip == "unassigned":
+        stmt = stmt.where(ServiceOrder.state.in_(OPEN_STATES), ServiceOrder.advisor_user_id.is_(None))
     elif chip == "arriving_today":
         # The drop-off of an open order is today, and the car has not come yet (nor missed it).
         start, end = _today_bounds()
@@ -326,6 +332,8 @@ def snapshot(order: ServiceOrder) -> dict:
         "driverLabel": order.driver_label,
         "vehicleId": str(order.vehicle_id),
         "vehicleLabel": order.vehicle_label,
+        "advisorUserId": str(order.advisor_user_id) if order.advisor_user_id else None,
+        "advisorLabel": order.advisor_label,
     }
 
 
@@ -465,6 +473,8 @@ def create_order(
         vehicle_id=car.id,
         vehicle_label=car.label,
         vehicle_label_refreshed_at=now,
+        # KAN-866: the creator is the responsible advisor, when they act in the Betrieb.
+        **order_advisor.default_advisor(db, tenant_id=tenant_id, actor_id=actor_id),
         created_by=actor_id,
         updated_by=actor_id,
     )
@@ -503,8 +513,9 @@ def change_parties(
     actor_id: uuid.UUID,
     changes: dict[str, uuid.UUID | None],
 ) -> ServiceOrder:
-    """Contact, invoice recipient and driver (table 3.1, last row). Open orders only;
-    a blocked contact or invoice recipient is refused as at creation. A price already
+    """Contact, invoice recipient, driver and the responsible advisor (table 3.1, last
+    row; KAN-866). Open orders only; a blocked contact or invoice recipient is refused
+    as at creation, an advisor who does not act in the Betrieb with 422. A price already
     entered keeps its price (ruling 178); a rate proposed from now on asks for the new
     invoice recipient's agreement (decision 66)."""
 
@@ -531,6 +542,11 @@ def change_parties(
         else:
             party = _party(db, group_id=group_id, contact_id=driver_id, role="driver", refuse_blocked=False)
             order.driver_contact_id, order.driver_label, order.driver_label_refreshed_at = party.id, party.label, now
+    if "advisor_user_id" in changes and changes["advisor_user_id"] != order.advisor_user_id:
+        order_advisor.apply_advisor(
+            order,
+            order_advisor.resolve_advisor_change(db, tenant_id=order.tenant_id, advisor_user_id=changes["advisor_user_id"]),
+        )
     after = snapshot(order)
     if after != before:
         record_order_change(db, order, action="service_order_parties_changed", actor_id=actor_id, before=before, after=after)

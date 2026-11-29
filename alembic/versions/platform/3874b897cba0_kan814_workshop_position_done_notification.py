@@ -10,7 +10,7 @@ switchable, like the family's first event. The row is a literal here (ADR-133);
 `app/platform/identity/services/notification_catalogue.py`.
 
 Revision ID: 3874b897cba0
-Revises: fa8b91bcb4e3
+Revises: 5655fcfb978f
 Create Date: 2026-11-29 15:30:00.000000
 
 """
@@ -25,7 +25,7 @@ from app.core.types import GUID
 
 # revision identifiers, used by Alembic.
 revision: str = "3874b897cba0"
-down_revision: Union[str, Sequence[str], None] = "fa8b91bcb4e3"
+down_revision: Union[str, Sequence[str], None] = "5655fcfb978f"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

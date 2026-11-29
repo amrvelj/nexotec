@@ -42,12 +42,15 @@ class ServiceOrderCreate(CamelModel):
 
 
 class ServiceOrderPartiesUpdate(CamelModel):
-    """Change the contact, the invoice recipient or the driver (table 3.1).
-    A field left out stays; `driverContactId: null` removes the driver."""
+    """Change the contact, the invoice recipient, the driver or the responsible
+    advisor (table 3.1; KAN-866). A field left out stays; `driverContactId: null`
+    removes the driver, `advisorUserId: null` leaves the order without an advisor."""
 
     contact_id: uuid.UUID | None = None
     invoice_recipient_contact_id: uuid.UUID | None = None
     driver_contact_id: uuid.UUID | None = None
+    # KAN-866: a user who acts in the Betrieb, active or invited (422 otherwise).
+    advisor_user_id: uuid.UUID | None = None
 
 
 class ServiceOrderCancel(CamelModel):
@@ -271,6 +274,9 @@ class ServiceOrderSummary(CamelModel):
     contact: PartyRead
     vehicle_id: uuid.UUID
     vehicle_label: str
+    # KAN-866: the responsible advisor (platform's user, rule 2's copy of the name); null = nobody.
+    advisor_user_id: uuid.UUID | None = None
+    advisor_label: str | None = None
     waiting_for_answer: bool
     created_at: dt.datetime
     # KAN-813, criterion 5: worked out, read from its projection; no endpoint sets it.

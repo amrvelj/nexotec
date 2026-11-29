@@ -130,6 +130,13 @@
     "workshopPositionDone": {
       "title": "A position was marked done",
       "body": "The position “{{positionText}}” of the group “{{jobName}}” on order {{orderNumber}} was marked done. Your clock on it has ended."
+    },
+    "workshopBookingsReleased": {
+      "title": "Planner bookings released",
+      "body": "On your order {{orderNumber}}, planner bookings of the group «{{jobName}}» were released ({{count, number}}).",
+      "body_job_declined": "On your order {{orderNumber}}, the group «{{jobName}}» was declined. Its planner bookings that had not begun were released ({{count, number}}).",
+      "body_job_deleted": "On your order {{orderNumber}}, the group «{{jobName}}» was deleted. Its planner bookings that had not begun were released ({{count, number}}).",
+      "body_job_stopped": "On your order {{orderNumber}}, the group «{{jobName}}» was stopped. Its planner bookings that had not begun were released ({{count, number}})."
     }
   },
   "recoveryActions": {

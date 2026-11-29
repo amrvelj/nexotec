@@ -57,7 +57,8 @@ function parseFiltersParam(raw: string): FilterPredicate[] {
 }
 
 // KAN-812: the chips whose facts this slice has built so far; the server works each out.
-const CHIPS = ['arriving_today', 'pick_up_today'] as const
+// KAN-866: «Ohne Berater» is the module's unassigned queue (D-A-35) — open orders nobody is responsible for.
+const CHIPS = ['arriving_today', 'pick_up_today', 'unassigned'] as const
 type Chip = (typeof CHIPS)[number]
 
 /**
@@ -179,6 +180,12 @@ export function ServiceOrdersListPage() {
         id: 'locationLabel',
         header: t('serviceOrders.columns.location'),
         cell: ({ row }) => row.original.locationLabel,
+      },
+      {
+        // KAN-866: the responsible advisor, an optional column (the served schema hides it by default).
+        id: 'advisorLabel',
+        header: t('serviceOrders.columns.advisor'),
+        cell: ({ row }) => row.original.advisorLabel ?? t('serviceOrder.advisor.unassigned'),
       },
       {
         id: 'createdAt',

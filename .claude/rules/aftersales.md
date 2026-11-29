@@ -8,7 +8,7 @@ paths:
 https://app.notion.com/p/4223e79334dd81d8b83bc1fbf4376c74 and «Architecture decisions of slice 1»
 https://app.notion.com/p/4223e79334dd816e941bf780af822854. The slice page is binding; read the section
 behind a line before building against it. Its tickets: KAN-804 to KAN-818.
-Last verified against main@32ad509 (2026-11-25); the clock bullet against KAN-814 part 1 (2026-11-29). -->
+Last verified against main@32ad509 (2026-11-25); the clock bullet against KAN-814 part 2a (2026-11-29). -->
 
 # Aftersales (workshop orders) and Parts
 
@@ -67,27 +67,31 @@ Last verified against main@32ad509 (2026-11-25); the clock bullet against KAN-81
   `…_no_appointment`), ended by a new drop-off date, the reception or the cancellation (`no_shows.end_open`).
   «Verspätet», «Abholung gefährdet», «Abholung überfällig» and «fertig laut Plan» are worked out on read
   (`appointment.marks`), never stored; D1's chips `arriving_today` and `pick_up_today` ask the times.
-- **The clock (KAN-814 part 1; section 3.5, table 3.3; rulings 28, 46, 48; decisions 54, 56).**
-  `service_order_clock` (`models/service_clock.py`): order, job, position, the person (three-column pattern,
-  refreshed by `aftersales.order_labels`), started, stopped, `stop_cause` (`by_person`, `next_start`,
-  `position_done`, `job_stopped`) and the **counted-time factor taken at the start** from
-  `planning.public.person_of_user` (ruling 46; none → counted = clocked; worked out on read, `clocks.counted_minutes`).
-  **One running clock per person and Betrieb** is the partial unique index `uq_service_order_clock_running_person`.
-  `services/clocks.py`: start refuses a frozen order, a stopped job, a job not accepted, a text, a done position, a
-  car not here (check 26); his running clock elsewhere stops at the same instant and is named (check 27). **Locks:
-  the person's advisory lock, then the orders' rows in id order** — only his own start and stop take the person's
-  lock; the desk's paths that end clocks (`work_guard.stop_clocks_on_job`, «done») hold the order's row only. A
-  clock is its own record: start and stop **do not move the order's version** and write no history row; the
-  workshop status is refreshed. «Done» (`PositionState.DONE`, `done_at`/`done_by`) ends every clock on the
-  position, a colleague's only once confirmed (409 `service_order_position_colleague_clocked`, check 28); «open
-  again» until frozen (check 29); both take the order's If-Match. Every «done» states
-  `aftersales.service_order_position.done` in its own transaction (`people`: whose running clocks it ended); platform
-  tells each colleague among them (`assignment.workshop_position_done`, ADR-172; KAN-814 part 2a). A done position is not changed or deleted
-  (`service_order_position_done`). A stopped job's open labour still counts for «work done» (Anto's question, KAN-870). `work_guard` reads the
-  clocks (checks 6–9 end to end). API `api/workshop.py` under `/technician/…`, matrix row `workshop_clock`
-  (technician, the manager), money-free schemas `schemas/workshop.py` (check 25 walks his own routes; the matrix's «Any role» rows still reach him — KAN-869, Anto's question). Still to come
-  (KAN-814 parts 2–4): the booking move or entry (decision 43) and the booking's end on «done» (decision 85;
-  Anto 2026-11-29: when the job's last labour position is done), correcting a clock (decision 81), the phone screens and «Arbeit & Zeit».
+- **The clock (KAN-814; section 3.5, table 3.3; rulings 28, 46, 48; decisions 54, 56).**
+  `service_order_clock`: order, job, position, the person (three-column pattern, refreshed by
+  `aftersales.order_labels`), started, stopped, `stop_cause` (`by_person`, `next_start`, `position_done`,
+  `job_stopped`) and the **counted-time factor taken at the start** from `planning.public.person_of_user`
+  (ruling 46; none → counted = clocked; `clocks.counted_minutes`). **One running clock per person and
+  Betrieb**: the partial unique index `uq_service_order_clock_running_person`. `services/clocks.py`: start
+  refuses a frozen order, a stopped job, a job not accepted, a text, a done position, a car not here (check
+  26); his clock elsewhere stops at that instant, named (check 27). **Locks: the person's advisory lock, then
+  the orders' rows in id order** — only his own start and stop take the person's lock; the desk's paths that
+  end clocks (`work_guard.stop_clocks_on_job`, «done») hold the order's row only. A clock is its own record:
+  start and stop **do not move the order's version** and write no history row; the workshop status is
+  refreshed. «Done» (`PositionState.DONE`, `done_at`/`done_by`) ends every clock on the position, a
+  colleague's only once confirmed (409 `service_order_position_colleague_clocked`, check 28); «open again»
+  until frozen (check 29); both take the order's If-Match. «Done» states `aftersales.service_order_position.done`
+  (`people`: the clocks it ended) in its transaction; platform tells the colleagues (ADR-172). A done position
+  is not changed or deleted (`service_order_position_done`). A stopped job's open labour counts for «work
+  done» until KAN-870 (Anto: it stops). `work_guard` reads the clocks (checks 6–9 end to end). API
+  `api/workshop.py` under `/technician/…`, matrix row `workshop_clock` (technician, the manager), money-free
+  schemas `schemas/workshop.py` (check 25 walks his own routes; «Any role» rows reach him until KAN-869).
+  Still to come (parts 2–4): the booking move or entry (decision 43), its end when the job's last labour
+  position is done (decision 85), correcting a clock (decision 81), the phone screens and «Arbeit & Zeit».
+- **The responsible advisor (KAN-866)** is Sales' seller rule (`services/advisor.py`): the creator, the
+  order's PATCH `advisorUserId` (open orders, 422 `service_order_advisor_not_acting`), D1's column and chip
+  `unassigned`; the provider's group `orders` hands a leaver's open orders over. A decline, delete or stop
+  that releases bookings tells the advisor (`…booking_release.decided`, ADR-172), never about their own change.
 - **States and refusals** are the slice page's section 3 tables (order, job and answer, position,
   stay, clock, check, «Rechnungsbereit», booking); a refusal says why in one sentence. Its 49 checks
   (section 7) are the acceptance tests: a ticket cites its checks by number.

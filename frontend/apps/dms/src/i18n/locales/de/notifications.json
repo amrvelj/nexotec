@@ -130,6 +130,13 @@
     "workshopPositionDone": {
       "title": "Eine Position wurde als erledigt gemeldet",
       "body": "Die Position «{{positionText}}» der Gruppe «{{jobName}}» auf dem Auftrag {{orderNumber}} wurde als erledigt gemeldet. Ihre Stempelung darauf ist beendet."
+    },
+    "workshopBookingsReleased": {
+      "title": "Planeinträge freigegeben",
+      "body": "Auf Ihrem Auftrag {{orderNumber}} wurden Planeinträge der Gruppe «{{jobName}}» freigegeben ({{count, number}}).",
+      "body_job_declined": "Auf Ihrem Auftrag {{orderNumber}} wurde die Gruppe «{{jobName}}» abgelehnt. Die Planeinträge der Gruppe, die noch nicht begonnen hatten, wurden freigegeben ({{count, number}}).",
+      "body_job_deleted": "Auf Ihrem Auftrag {{orderNumber}} wurde die Gruppe «{{jobName}}» gelöscht. Die Planeinträge der Gruppe, die noch nicht begonnen hatten, wurden freigegeben ({{count, number}}).",
+      "body_job_stopped": "Auf Ihrem Auftrag {{orderNumber}} wurde die Gruppe «{{jobName}}» gestoppt. Die Planeinträge der Gruppe, die noch nicht begonnen hatten, wurden freigegeben ({{count, number}})."
     }
   },
   "recoveryActions": {
