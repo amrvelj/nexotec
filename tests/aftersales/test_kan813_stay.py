@@ -350,17 +350,24 @@ def test_no_write_path_sets_the_workshop_status():
 
     from app.aftersales.schemas import service_order as order_schemas
     from app.aftersales.schemas import service_package as package_schemas
+    from app.aftersales.schemas import workshop as workshop_schemas
     from app.main import app
+    from tests.route_walk import api_routes
 
-    for module in (order_schemas, package_schemas):
+    for module in (order_schemas, package_schemas, workshop_schemas):
         for name, model in vars(module).items():
             fields = getattr(model, "model_fields", None)
-            if isinstance(fields, dict) and (name.endswith(("Create", "Update", "Cancel", "Copy")) or "Entry" in name):
+            if isinstance(fields, dict) and (
+                name.endswith(("Create", "Update", "Cancel", "Copy", "Done")) or "Entry" in name
+            ):
                 assert "workshop_status" not in fields, name
-    for route in app.routes:
-        path = getattr(route, "path", "")
-        methods = getattr(route, "methods", set()) or set()
-        assert not ("workshop" in path and methods & {"POST", "PUT", "PATCH", "DELETE"}), path
+    # KAN-814: walked with `api_routes` — `app.routes` alone holds only the included routers,
+    # so this loop saw no route at all until then (KAN-241's lesson).
+    walked = 0
+    for path, route in api_routes(app.routes):
+        walked += 1
+        assert not ("workshop" in path.lower() and route.methods & {"POST", "PUT", "PATCH", "DELETE"}), path
+    assert walked > 100
 
     # Every module that names the projection at all, and why. A new one fails here, so a
     # write (a constructor, an `update(...)`, an attribute set) cannot slip in elsewhere.

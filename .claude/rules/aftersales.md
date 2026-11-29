@@ -8,7 +8,7 @@ paths:
 https://app.notion.com/p/4223e79334dd81d8b83bc1fbf4376c74 and «Architecture decisions of slice 1»
 https://app.notion.com/p/4223e79334dd816e941bf780af822854. The slice page is binding; read the section
 behind a line before building against it. Its tickets: KAN-804 to KAN-818.
-Last verified against main@32ad509 (2026-11-25). -->
+Last verified against main@32ad509 (2026-11-25); the clock bullet against KAN-814 part 1 (2026-11-29). -->
 
 # Aftersales (workshop orders) and Parts
 
@@ -67,6 +67,25 @@ Last verified against main@32ad509 (2026-11-25). -->
   `…_no_appointment`), ended by a new drop-off date, the reception or the cancellation (`no_shows.end_open`).
   «Verspätet», «Abholung gefährdet», «Abholung überfällig» and «fertig laut Plan» are worked out on read
   (`appointment.marks`), never stored; D1's chips `arriving_today` and `pick_up_today` ask the times.
+- **The clock (KAN-814 part 1; section 3.5, table 3.3; rulings 28, 46, 48; decisions 54, 56).**
+  `service_order_clock` (`models/service_clock.py`): order, job, position, the person (three-column pattern,
+  refreshed by `aftersales.order_labels`), started, stopped, `stop_cause` (`by_person`, `next_start`,
+  `position_done`, `job_stopped`) and the **counted-time factor taken at the start** from
+  `planning.public.person_of_user` (ruling 46; none → counted = clocked; worked out on read, `clocks.counted_minutes`).
+  **One running clock per person and Betrieb** is the partial unique index `uq_service_order_clock_running_person`.
+  `services/clocks.py`: start refuses a frozen order, a stopped job, a job not accepted, a text, a done position, a
+  car not here (check 26); his running clock elsewhere stops at the same instant and is named (check 27). **Locks:
+  the person's advisory lock, then the orders' rows in id order** — only his own start and stop take the person's
+  lock; the desk's paths that end clocks (`work_guard.stop_clocks_on_job`, «done») hold the order's row only. A
+  clock is its own record: start and stop **do not move the order's version** and write no history row; the
+  workshop status is refreshed. «Done» (`PositionState.DONE`, `done_at`/`done_by`) ends every clock on the
+  position, a colleague's only once confirmed (409 `service_order_position_colleague_clocked`, check 28); «open
+  again» until frozen (check 29); both take the order's If-Match. A done position is not changed or deleted
+  (`service_order_position_done`). A stopped job's open labour still counts for «work done» (Anto's question, KAN-870). `work_guard` reads the
+  clocks (checks 6–9 end to end). API `api/workshop.py` under `/technician/…`, matrix row `workshop_clock`
+  (technician, the manager), money-free schemas `schemas/workshop.py` (check 25 walks his own routes; the matrix's «Any role» rows still reach him — KAN-869, Anto's question). Still to come
+  (KAN-814 parts 2–4): the booking move or entry (decision 43) and the booking's end on «done» (decision 85), the
+  colleague told, correcting a clock (decision 81), the phone screens and «Arbeit & Zeit».
 - **The responsible advisor (KAN-866)** is Sales' seller rule (`services/advisor.py`): the creator, the
   order's PATCH `advisorUserId` (open orders, 422 `service_order_advisor_not_acting`), D1's column and chip
   `unassigned`; the provider's group `orders` hands a leaver's open orders over. A decline, delete or stop
@@ -101,4 +120,5 @@ Last verified against main@32ad509 (2026-11-25). -->
   moves once per copy. D13's third choice «Aus dem Katalog» (`PositionDialog`) lists `?active=true` and calls it.
   Nothing on a workshop position names the package (check 45); the history row names it. Copied from a
   sister Betrieb by `ServiceCatalogueCopier` through `app.core.configuration_copy` (its own session,
-  ADR-047, ADR-236). A copy never reactivates a package the target set inactive (`package_inactive_here`). Nexotec ships no package (ruling 174).
+  ADR-047, ADR-236), after platform's subsets: a category or O18/O19 arriving in the same copy counts
+  (KAN-863, ADR-241). A copy never reactivates a package the target set inactive (`package_inactive_here`). Nexotec ships no package (ruling 174).

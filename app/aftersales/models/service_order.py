@@ -130,9 +130,10 @@ class PositionKind(str, enum.Enum):
 
 
 class PositionState(str, enum.Enum):
-    """Table 3.3. «Done» comes with the technician's clock (KAN-814)."""
+    """Table 3.3: labour is open or done (KAN-814); a text position is always open."""
 
     OPEN = "open"
+    DONE = "done"
 
 
 class LabourTimeUnit(str, enum.Enum):
@@ -306,6 +307,15 @@ class ServiceOrderJobAnswer(PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, 
 
 class ServiceOrderPosition(PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, Base):
     __tablename__ = "service_order_position"
+    __table_args__ = (
+        # KAN-814 (table 3.3): only labour is done, and «done» carries who and when.
+        CheckConstraint(
+            "(state = 'open' AND done_at IS NULL AND done_by IS NULL) "
+            "OR (state = 'done' AND done_at IS NOT NULL AND done_by IS NOT NULL "
+            "AND kind IN ('labour_fixed', 'labour_time'))",
+            name="ck_service_order_position_done",
+        ),
+    )
 
     service_order_id: Mapped[uuid.UUID] = mapped_column(
         GUID(), ForeignKey("service_order.id"), nullable=False, index=True
@@ -347,6 +357,12 @@ class ServiceOrderPosition(PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, B
     # Who set the price, and when (section 3.2: the order says who entered each price).
     priced_at: Mapped[dt.datetime | None] = mapped_column(UTCDateTime(), nullable=True)
     priced_by: Mapped[uuid.UUID | None] = mapped_column(GUID(), nullable=True)
+
+    # «Done» (table 3.3, KAN-814): who and when; «open again» clears both, the history keeps them.
+    done_at: Mapped[dt.datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    done_by: Mapped[uuid.UUID | None] = mapped_column(
+        GUID(), nullable=True, comment="Owned by the platform context (User.id). No DB-level FK."
+    )
 
     # «Prüfung nötig» on a labour position (section 3.6): copied from a service-catalogue
     # package (KAN-818, check 44); the quality check that reads it is KAN-815.

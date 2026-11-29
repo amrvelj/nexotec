@@ -158,6 +158,14 @@ POST_WITHOUT_IF_MATCH = {
     "/v1/integrations/connections/{connection_id}/test": "a provider call, its call-log row and the connection's "
     "health stamp (status, last error, last verified) — the gateway's own observation, not an edit; the version "
     "does not move",
+    # KAN-814: a clock is its own record — starting one creates an unversioned row (and stops
+    # his running clock, also unversioned); stopping one changes that row alone. The order's
+    # version does not move, so the desk's open order does not go stale while technicians
+    # clock. «Done» and «open again» change a position and take the order's If-Match.
+    "/v1/technician/positions/{position_id}/clock": "a new clock entry and the stop of his running one (unversioned "
+    "rows); the order's version does not move",
+    "/v1/technician/clocks/{clock_id}/stop": "the stop of his own clock entry (an unversioned row); the order's "
+    "version does not move",
 }
 
 # (method, path) -> (the model the route writes, why it takes no If-Match).

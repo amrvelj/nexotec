@@ -9,7 +9,7 @@ exist before this migration start without an advisor and show in D1's chip
 another context's tables; the desk sets one in a click.
 
 Revision ID: 0a035e80449f
-Revises: 923feca0c9c7
+Revises: 1e429d7e5796
 Create Date: 2026-11-29 07:36:23.554905
 
 """
@@ -23,7 +23,7 @@ import app.core.types
 
 # revision identifiers, used by Alembic.
 revision: str = '0a035e80449f'
-down_revision: Union[str, Sequence[str], None] = '923feca0c9c7'
+down_revision: Union[str, Sequence[str], None] = '1e429d7e5796'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

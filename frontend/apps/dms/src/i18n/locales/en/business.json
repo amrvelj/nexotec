@@ -205,8 +205,8 @@
       "number_ranges": "Pattern, start value and yearly reset of the modules this business uses. Counters are never copied; a range that has already issued a number stays as it is.",
       "contact_groups": "The contact groups the other business uses are switched on here. No group is switched off.",
       "settings": "The values the other business has set for itself, for the modules this business uses, and for settings that belong to no module. A location's values are never copied; a setting not set there stays as it is here.",
-      "labour_rate_categories": "The active labour categories with their translations. A category of the same name stays here as it is. Hourly rates, agreed rates and the people in each category are never copied. When you copy the service catalogue too, copy it a second time afterwards.",
-      "service_catalogue": "The active packages. A package of the same name is overwritten; one that is inactive here stays as it is. Labour categories are matched by name: a package whose category is missing here, or whose time unit does not apply here, is skipped. When you copy the settings too, copy the catalogue a second time afterwards."
+      "labour_rate_categories": "The active labour categories with their translations. A category of the same name stays here as it is. Hourly rates, agreed rates and the people in each category are never copied.",
+      "service_catalogue": "The active packages. A package of the same name is overwritten; one that is inactive here stays as it is. Labour categories are matched by name: a package whose category is missing here, or whose time unit does not apply here, is skipped."
     },
     "preview": "Show preview",
     "previewTitle": "Preview: copy from {{source}}",

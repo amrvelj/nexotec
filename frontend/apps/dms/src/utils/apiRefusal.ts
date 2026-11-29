@@ -524,6 +524,17 @@ const REASON_KEYS: Record<string, string> = {
       'service_order_answer_note_too_long',
       'service_order_job_clocked_confirm',
       'service_order_job_stopped',
+      // KAN-814 — the technician's clock and «done» on a position.
+      'service_order_clock_car_not_here',
+      'service_order_clock_job_not_accepted',
+      'service_order_clock_not_running',
+      'service_order_clock_person_not_acting',
+      'service_order_clock_position_done',
+      'service_order_position_already_done',
+      'service_order_position_colleague_clocked',
+      'service_order_position_done',
+      'service_order_position_not_done',
+      'service_order_position_not_labour',
       // KAN-813 — «Fahrzeug ist da» and the stay of the car.
       'service_stay_car_already_here',
       'service_stay_car_changed',

@@ -1,0 +1,124 @@
+"""The technician's reads (KAN-814; P2): a job without prices, and his clocks.
+
+Built from Aftersales' own rows only; the names of people come from the
+clock entries (rule 2's copy) and, for «done by», from platform's labels in
+the caller's Betrieb. Nothing here reads a price (decision 7).
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import uuid
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.aftersales.models.service_clock import ServiceOrderClock
+from app.aftersales.models.service_order import ServiceOrder, ServiceOrderJob, ServiceOrderPosition
+from app.aftersales.schemas.service_order import LabourTimeRead
+from app.aftersales.schemas.workshop import ClockedPersonRead, ClockRead, WorkshopJobRead, WorkshopPositionRead
+from app.aftersales.services import clocks, order_money, workshop_status
+from app.aftersales.services.service_order import get_order_or_404
+from app.core.base import utcnow
+from app.core.errors import NotFoundError
+from app.platform.public import get_group_display_labels
+
+
+def get_job_or_404(db: Session, *, tenant_id: uuid.UUID, job_id: uuid.UUID) -> ServiceOrderJob:
+    job = db.scalar(select(ServiceOrderJob).where(ServiceOrderJob.tenant_id == tenant_id, ServiceOrderJob.id == job_id))
+    if job is None:
+        raise NotFoundError(f"Job {job_id} was not found.")
+    return job
+
+
+def clock_read(db: Session, clock: ServiceOrderClock, *, now: dt.datetime | None = None) -> ClockRead:
+    order = db.get(ServiceOrder, clock.service_order_id)
+    job = db.get(ServiceOrderJob, clock.job_id)
+    position = db.get(ServiceOrderPosition, clock.position_id)
+    assert order is not None and job is not None and position is not None  # foreign keys
+    return ClockRead(
+        id=clock.id,
+        service_order_id=order.id,
+        order_number=order.order_number,
+        job_id=job.id,
+        job_name=job.name,
+        position_id=position.id,
+        position_text=position.text,
+        user_id=clock.user_id,
+        user_label=clock.user_label,
+        started_at=clock.started_at,
+        stopped_at=clock.stopped_at,
+        stop_cause=clock.stop_cause,
+        clocked_minutes=clocks.clocked_minutes(clock, now=now),
+        counted_minutes=clocks.counted_minutes(clock, now=now),
+    )
+
+
+def _time(position: ServiceOrderPosition) -> LabourTimeRead | None:
+    if position.time_quantity is None or position.time_unit is None:
+        return None
+    shown = order_money.shown_hours(order_money.position_hours(position))
+    assert shown is not None
+    return LabourTimeRead(
+        quantity=position.time_quantity, unit=position.time_unit,
+        work_units_per_hour=position.work_units_per_hour, hours=shown,
+    )
+
+
+def job_read(
+    db: Session, *, tenant_id: uuid.UUID, group_id: uuid.UUID, job_id: uuid.UUID, user_id: uuid.UUID
+) -> WorkshopJobRead:
+    job = get_job_or_404(db, tenant_id=tenant_id, job_id=job_id)
+    order = get_order_or_404(db, tenant_id=tenant_id, order_id=job.service_order_id)
+    db.refresh(order)
+    positions = list(
+        db.scalars(
+            select(ServiceOrderPosition)
+            .where(ServiceOrderPosition.job_id == job.id)
+            .order_by(ServiceOrderPosition.sort_index, ServiceOrderPosition.id)
+        )
+    )
+    now = utcnow()
+    running = clocks.running_clocks(db, tenant_id=tenant_id, job_id=job.id)
+    done_by = {p.done_by for p in positions if p.done_by is not None}
+    labels: dict[uuid.UUID, str] = {}
+    if done_by:
+        _, labels = get_group_display_labels(
+            db, group_id=group_id, dealership_id=tenant_id, dealership_ids=set(), user_ids=done_by
+        )
+    mine = [c for c in clocks.clocks_of_job(db, tenant_id=tenant_id, job_id=job.id) if c.user_id == user_id]
+    my_running = clocks.running_clock_of(db, tenant_id=tenant_id, user_id=user_id)
+    return WorkshopJobRead(
+        service_order_id=order.id,
+        order_number=order.order_number,
+        order_version=order.version,
+        order_state=order.state,
+        vehicle_id=order.vehicle_id,
+        vehicle_label=order.vehicle_label,
+        car_here=any(stay.departed_at is None for stay in workshop_status.stays_of(db, order.id)),
+        job_id=job.id,
+        job_name=job.name,
+        answer_state=job.answer_state,
+        stopped=job.stopped_at is not None,
+        positions=[
+            WorkshopPositionRead(
+                id=p.id,
+                sort_index=p.sort_index,
+                kind=p.kind,
+                state=p.state,
+                text=p.text,
+                time=_time(p),
+                check_needed=p.check_needed,
+                done_at=p.done_at,
+                done_by_label=labels.get(p.done_by) if p.done_by else None,
+                clocked_now=[
+                    ClockedPersonRead(user_id=c.user_id, label=c.user_label, started_at=c.started_at)
+                    for c in running
+                    if c.position_id == p.id
+                ],
+            )
+            for p in positions
+        ],
+        my_clocks=[clock_read(db, c, now=now) for c in mine],
+        my_running_clock=clock_read(db, my_running, now=now) if my_running is not None else None,
+    )

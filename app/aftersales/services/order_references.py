@@ -62,6 +62,7 @@ from dataclasses import dataclass, field
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session
 
+from app.aftersales.models.service_clock import ServiceOrderClock
 from app.aftersales.models.service_order import LABEL_LENGTH, ServiceOrder, ServiceOrderPosition
 from app.aftersales.models.service_stay import ServiceOrderStay, ServiceStay
 from app.aftersales.services.service_order import (
@@ -419,6 +420,7 @@ def refresh_order_labels(db: Session, *, commit: Callable[[], None] | None = Non
             report.restamped += len(order_ids)
         _refresh_position_labels(db, batch, now=now, report=report)
         _refresh_stay_labels(db, batch, now=now, report=report)
+        _refresh_clock_labels(db, batch, now=now, report=report)
         finish()
 
 
@@ -465,6 +467,36 @@ def _refresh_stay_labels(db: Session, batch: list[ServiceOrder], *, now: dt.date
     db.flush()
 
 
+def _refresh_clock_labels(db: Session, batch: list[ServiceOrder], *, now: dt.datetime, report: RefreshReport) -> None:
+    """KAN-814: the clocks of the batch's orders take their person's name as it now stands
+    (rule 2's copy; a deactivated user's name is kept, an id naming nothing is reported)."""
+
+    entries = list(
+        db.scalars(
+            select(ServiceOrderClock)
+            .where(ServiceOrderClock.service_order_id.in_([o.id for o in batch]))
+            .order_by(ServiceOrderClock.id)
+            .with_for_update(key_share=True, skip_locked=True)
+        )
+    )
+    if not entries:
+        return
+    users = get_user_display_labels(db, {entry.user_id for entry in entries})
+    for entry in entries:
+        found = users.get(entry.user_id)
+        if found is None:
+            report.unresolved.append((entry.id, "user_label"))
+            continue
+        current = found.label[:LABEL_LENGTH]
+        if found.deactivated or current == entry.user_label:
+            report.restamped += 1
+        else:
+            report.changed.append((entry.id, "user_label", entry.user_label, current))
+            entry.user_label = current
+        entry.user_label_refreshed_at = now
+    db.flush()
+
+
 _STAMP_COLUMNS = (
     ServiceOrder.contact_label_refreshed_at,
     ServiceOrder.invoice_recipient_label_refreshed_at,
@@ -477,6 +509,8 @@ _STAMP_COLUMNS = (
     # KAN-813: the stay's copies of its car and location.
     ServiceStay.vehicle_label_refreshed_at,
     ServiceStay.location_label_refreshed_at,
+    # KAN-814: a clock's copy of its person's name.
+    ServiceOrderClock.user_label_refreshed_at,
 )
 
 
