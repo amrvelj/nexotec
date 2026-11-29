@@ -571,21 +571,27 @@ def _money_fields(model: type[BaseModel], seen: set[type] | None = None, path: s
 _TIME_FIELDS = {"quantity", "work_units_per_hour", "hours", "clocked_minutes", "counted_minutes"}
 
 
-def test_check_25_no_response_a_technician_reaches_carries_money():
-    """Decision 7: no price on any phone screen, and none in any response the role technician
-    can read — a right, not a hidden column. Every route whose read or write the technician
-    passes is walked, and its response model is searched field by field, nested ones too."""
+def test_check_25_the_technicians_own_routes_carry_no_money():
+    """Decision 7: no price on the technician's phone. Every route of the technician's own
+    matrix row (`workshop_clock`, the phone's API) is walked, and its response model is
+    searched field by field, nested ones too.
+
+    What this does NOT prove: the rows the matrix gives to «Any role» (`read_roles=None` —
+    stock items, offers, contracts, valuations, …) reach the technician too, and some carry
+    money. Whether he keeps them is Anto's question in KAN-869; until it is answered, check
+    25 holds for the phone's routes, not for every response the role can read."""
 
     from app.core.permissions import CAPABILITY_MATRIX
     from app.main import app
 
-    reachable = {
+    # The rows that name the technician (the «Any role» rows are KAN-869's).
+    named = {
         key
         for key, capability in CAPABILITY_MATRIX.items()
         if (capability.read_roles is not None and AccessRole.TECHNICIAN in capability.read_roles)
         or AccessRole.TECHNICIAN in capability.write_roles
     }
-    assert reachable == {"workshop_clock"}
+    assert named == {"workshop_clock"}
     walked = 0
     problems: list[str] = []
     for path, route in api_routes(app.routes):

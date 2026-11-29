@@ -301,7 +301,8 @@ class ServiceOrderPosition(PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, B
         # KAN-814 (table 3.3): only labour is done, and «done» carries who and when.
         CheckConstraint(
             "(state = 'open' AND done_at IS NULL AND done_by IS NULL) "
-            "OR (state = 'done' AND done_at IS NOT NULL AND kind IN ('labour_fixed', 'labour_time'))",
+            "OR (state = 'done' AND done_at IS NOT NULL AND done_by IS NOT NULL "
+            "AND kind IN ('labour_fixed', 'labour_time'))",
             name="ck_service_order_position_done",
         ),
     )

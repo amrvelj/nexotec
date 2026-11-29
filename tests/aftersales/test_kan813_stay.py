@@ -366,12 +366,7 @@ def test_no_write_path_sets_the_workshop_status():
     walked = 0
     for path, route in api_routes(app.routes):
         walked += 1
-        lowered = path.lower()
-        assert not (
-            ("workshop-status" in lowered or "workshopstatus" in lowered or "workshop_status" in lowered)
-            and route.methods & {"POST", "PUT", "PATCH", "DELETE"}
-        ), path
-        assert not (path.startswith("/v1/workshop") and route.methods & {"POST", "PUT", "PATCH", "DELETE"}), path
+        assert not ("workshop" in path.lower() and route.methods & {"POST", "PUT", "PATCH", "DELETE"}), path
     assert walked > 100
 
     # Every module that names the projection at all, and why. A new one fails here, so a

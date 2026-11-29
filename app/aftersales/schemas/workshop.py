@@ -1,10 +1,11 @@
 """What the technician's phone reads and sends (KAN-814; P1, P2; decision 7).
 
 **No price anywhere** (decision 7, check 25): these schemas carry times,
-names and states only — no amount, rate, price or VAT. It is a right, not a
-hidden column: the technician's role reads no other Aftersales schema, and
-`tests/aftersales/test_kan814_clock.py::test_check_25_no_response_a_technician_reaches_carries_money`
-walks every response he can reach and fails on a monetary field.
+names and states only — no amount, rate, price or VAT. The technician's role
+reads no other Aftersales schema, and
+`tests/aftersales/test_kan814_clock.py::test_check_25_the_technicians_own_routes_carry_no_money`
+walks every response of his routes and fails on a monetary field. The
+matrix's «Any role» rows (stock, sales, valuations) still reach him: KAN-869.
 """
 
 from __future__ import annotations

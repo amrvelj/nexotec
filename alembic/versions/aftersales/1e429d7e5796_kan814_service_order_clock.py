@@ -5,7 +5,8 @@ Build slice 1, sections 3.3 and 3.5. One running clock per person and
 Betrieb is a partial unique index (check 27). The person is the
 three-column pattern (rule 2). A labour position gains «done» with who and
 when: the state's enum CHECK is rewritten by hand (autogenerate does not
-compare CHECKs) and a CHECK keeps «done» to labour, with its time and actor.
+compare CHECKs) and a CHECK keeps «done» to labour, with its time and who
+marked it.
 No row changes: every existing position is open, and no clock has run.
 
 Revision ID: 1e429d7e5796
@@ -72,7 +73,8 @@ def upgrade() -> None:
     op.create_check_constraint(
         'ck_service_order_position_done', 'service_order_position',
         "(state = 'open' AND done_at IS NULL AND done_by IS NULL) "
-        "OR (state = 'done' AND done_at IS NOT NULL AND kind IN ('labour_fixed', 'labour_time'))",
+        "OR (state = 'done' AND done_at IS NOT NULL AND done_by IS NOT NULL "
+        "AND kind IN ('labour_fixed', 'labour_time'))",
     )
 
 

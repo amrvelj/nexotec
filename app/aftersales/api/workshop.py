@@ -56,11 +56,15 @@ def get_workshop_job(job_id: uuid.UUID, principal: Principal = Depends(require_r
 
 @router.post("/technician/positions/{position_id}/clock", response_model=ClockStarted, status_code=201)
 def start_clock(
-    position_id: uuid.UUID, principal: Principal = Depends(require_write(_ROW)), db: Session = Depends(get_db)
+    position_id: uuid.UUID,
+    principal: Principal = Depends(require_write(_ROW)),
+    db: Session = Depends(get_db),
 ):
     """Starts his clock on a labour position; his running clock elsewhere stops and is named
     (ruling 28). Refused (409) before the car is received, on a job not accepted or stopped,
-    on a done position, on a frozen order (check 26)."""
+    on a done position, on a frozen order (check 26). When his clock already runs on this
+    position nothing is created and the answer is that clock (`stoppedClock` null) — still
+    201: an idempotent route replays one status, never one set per call."""
 
     outcome = clocks.start(db, tenant_id=principal.tenant_id, position_id=position_id, user_id=principal.user_id)
     return ClockStarted(

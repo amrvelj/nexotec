@@ -77,22 +77,28 @@ class StartOutcome:
 # --- reading ------------------------------------------------------------------------------------
 
 
+_MINUTES = Decimal("0.01")
+
+
+def _exact_minutes(clock: ServiceOrderClock, now: dt.datetime | None) -> Decimal:
+    end = clock.stopped_at or now or utcnow()
+    return Decimal(max((end - clock.started_at).total_seconds(), 0)) / 60
+
+
 def clocked_minutes(clock: ServiceOrderClock, *, now: dt.datetime | None = None) -> Decimal:
     """Real time, start to stop (or to now while it runs), in minutes with two decimals."""
 
-    end = clock.stopped_at or now or utcnow()
-    seconds = Decimal(max((end - clock.started_at).total_seconds(), 0))
-    return (seconds / 60).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    return _exact_minutes(clock, now).quantize(_MINUTES, rounding=ROUND_HALF_UP)
 
 
 def counted_minutes(clock: ServiceOrderClock, *, now: dt.datetime | None = None) -> Decimal:
     """Ruling 46: the clocked time times the factor of his technician type when the clock
-    started; without a factor the clocked time."""
+    started; without a factor the clocked time. Rounded once, after the factor."""
 
-    clocked = clocked_minutes(clock, now=now)
-    if clock.counted_time_factor is None:
-        return clocked
-    return (clocked * clock.counted_time_factor).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    exact = _exact_minutes(clock, now)
+    if clock.counted_time_factor is not None:
+        exact *= clock.counted_time_factor
+    return exact.quantize(_MINUTES, rounding=ROUND_HALF_UP)
 
 
 def running_clock_of(db: Session, *, tenant_id: uuid.UUID, user_id: uuid.UUID, lock: bool = False) -> ServiceOrderClock | None:
@@ -156,7 +162,7 @@ def _stop(clock: ServiceOrderClock, *, at: dt.datetime, by: uuid.UUID | None, ca
 
 
 def stop_running(
-    db: Session, clocks: list[ServiceOrderClock], *, at: dt.datetime, by: uuid.UUID | None, cause: ClockStopCause
+    clocks: list[ServiceOrderClock], *, at: dt.datetime, by: uuid.UUID | None, cause: ClockStopCause
 ) -> None:
     for clock in clocks:
         _stop(clock, at=at, by=by, cause=cause)
@@ -379,7 +385,7 @@ def mark_done(
             },
         )
     now = utcnow()
-    stop_running(db, running, at=now, by=actor_id, cause=ClockStopCause.POSITION_DONE)
+    stop_running(running, at=now, by=actor_id, cause=ClockStopCause.POSITION_DONE)
     position.state, position.done_at, position.done_by = PositionState.DONE, now, actor_id
     position.updated_by = actor_id
     record_order_change(
