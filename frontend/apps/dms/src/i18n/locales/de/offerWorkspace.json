@@ -70,7 +70,11 @@
     "attachError": "Die Bewertung konnte nicht übernommen werden.",
     "saveError": "Das Eintauschfahrzeug konnte nicht gespeichert werden.",
     "contactMerged": "Der Kontakt wurde in einen anderen Kontakt zusammengeführt. Wählen Sie den Kontakt, in den er zusammengeführt wurde, und erfassen Sie das Eintauschfahrzeug erneut.",
-    "contactMergedInto": "Der Kontakt wurde in {{name}} ({{contactNumber}}) zusammengeführt. Wählen Sie {{name}} als Kontakt und erfassen Sie das Eintauschfahrzeug erneut."
+    "contactMergedInto": "Der Kontakt wurde in {{name}} ({{contactNumber}}) zusammengeführt. Wählen Sie {{name}} als Kontakt und erfassen Sie das Eintauschfahrzeug erneut.",
+    "missing": {
+      "vin": "Geben Sie die VIN ein.",
+      "label": "Geben Sie die Fahrzeugbezeichnung ein."
+    }
   },
   "leasing": {
     "hint": "Kein Leasingrechner in v1 (S-D03). Freie Eingaben, damit ein späterer Rechner ohne Umbau eingesetzt werden kann.",

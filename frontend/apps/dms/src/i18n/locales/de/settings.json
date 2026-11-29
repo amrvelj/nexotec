@@ -78,7 +78,10 @@
   "checklistItem": "Einrichtung",
   "text": {
     "name": "Text",
-    "translationsNote": "Übersetzungen sind freiwillig; ohne Übersetzung erscheint der Text wie eingegeben."
+    "translationsNote": "Übersetzungen sind freiwillig; ohne Übersetzung erscheint der Text wie eingegeben.",
+    "missing": {
+      "name": "Geben Sie einen Namen ein."
+    }
   },
   "history": {
     "title": "Verlauf",

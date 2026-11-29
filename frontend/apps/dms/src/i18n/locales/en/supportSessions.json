@@ -84,7 +84,12 @@
       "email": "E-mail",
       "submit": "Send invitation",
       "done": "The invitation to {{email}} is sent.",
-      "error": "The access could not be granted."
+      "error": "The access could not be granted.",
+      "missing": {
+        "firstName": "Enter the first name.",
+        "lastName": "Enter the last name.",
+        "email": "Enter the e-mail address."
+      }
     },
     "revokeDialog": {
       "title": "Revoke platform access",
@@ -94,7 +99,10 @@
       "reasonPlaceholder": "e.g. leaving at the end of the month",
       "submit": "Revoke access",
       "done": "{{name}} no longer has platform access.",
-      "error": "The access could not be revoked."
+      "error": "The access could not be revoked.",
+      "missing": {
+        "reason": "Enter a reason."
+      }
     },
     "sessionsOf": "Support sessions of {{name}}",
     "showAll": "Show all",

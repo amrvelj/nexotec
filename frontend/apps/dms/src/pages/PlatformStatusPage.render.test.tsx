@@ -53,7 +53,14 @@ describe('PlatformStatusPage (KAN-223)', () => {
     await userEvent.click(screen.getByRole('button', { name: t('statusPage.platform.new') }))
     const dialog = await screen.findByRole('dialog')
     const save = within(dialog).getByRole('button', { name: t('statusPage.platform.form.save') })
-    expect(save).toBeDisabled()
+    // KAN-847: never held back — an empty submit names every missing language and sends nothing.
+    expect(save).toBeEnabled()
+    await userEvent.click(save)
+    for (const endonym of ['Deutsch', 'Français', 'Italiano', 'English']) {
+      expect(await within(dialog).findByText(t('statusPage.platform.form.missing.title', { language: endonym }))).toBeInTheDocument()
+      expect(within(dialog).getByText(t('statusPage.platform.form.missing.body', { language: endonym }))).toBeInTheDocument()
+    }
+    expect(backend.callsTo(/\/platform\/status-incidents$/, 'POST')).toHaveLength(0)
 
     const fields: Array<[string, string]> = [
       ['Deutsch', 'Störung'],
@@ -65,7 +72,7 @@ describe('PlatformStatusPage (KAN-223)', () => {
       await userEvent.type(within(dialog).getByLabelText(t('statusPage.platform.form.titleIn', { language: endonym })), text)
       await userEvent.type(within(dialog).getByLabelText(t('statusPage.platform.form.bodyIn', { language: endonym })), text)
     }
-    expect(save).toBeEnabled()
+    expect(within(dialog).queryByText(t('statusPage.platform.form.missing.title', { language: 'Deutsch' }))).toBeNull()
     await userEvent.click(save)
     await waitFor(() => expect(backend.callsTo(/\/platform\/status-incidents$/, 'POST')).toHaveLength(1))
     const [call] = backend.callsTo(/\/platform\/status-incidents$/, 'POST')

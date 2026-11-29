@@ -271,7 +271,10 @@
     "searchPlaceholder": "VIN, numéro de véhicule, plaque…",
     "role": "Rôle",
     "confirm": "Lier",
-    "error": "Le véhicule n'a pas pu être lié."
+    "error": "Le véhicule n'a pas pu être lié.",
+    "missing": {
+      "vehicle": "Choisissez un véhicule."
+    }
   },
   "linkVehicleRefused": {
     "contactMerged": "Ce contact a été fusionné avec un autre. Liez le véhicule au contact dans lequel il a été fusionné.",
@@ -294,7 +297,12 @@
     "confirm": "Je comprends que cette action est définitive",
     "submitting": "Fusion en cours…",
     "submit": "Fusionner les contacts",
-    "error": "Les contacts n'ont pas pu être fusionnés."
+    "error": "Les contacts n'ont pas pu être fusionnés.",
+    "missing": {
+      "confirm": "Veuillez confirmer que la fusion est définitive.",
+      "contacts": "Le téléphone et l’e-mail du contact conservé ne sont pas encore chargés ; la fusion attend que les deux puissent être comparés.",
+      "contactsFailed": "La fusion attend que le téléphone et l’e-mail du contact conservé soient chargés et puissent être comparés."
+    }
   },
   "mergeRefused": {
     "intoSelf": "Un contact ne peut pas être fusionné avec lui-même.",

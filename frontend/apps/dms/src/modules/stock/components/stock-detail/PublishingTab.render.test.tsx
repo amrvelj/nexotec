@@ -925,13 +925,31 @@ describe('PublishingTab — «Text vorschlagen» (KAN-227)', () => {
     const dialog = screen.getByRole('dialog')
     expect(within(dialog).getByText(i18n.t('stockDetail.publishing.suggestion.tooLong', { count: 4000 }))).toBeInTheDocument()
     expect(within(dialog).getByText(/4.?001 \/ 4.?000/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: t('take') })).toBeDisabled()
+    // KAN-847: «Übernehmen» is never greyed out; taken while too long, it takes nothing.
+    await user.click(screen.getByRole('button', { name: t('take') }))
+    expect(backend.callsTo(/\/publishing\/autoscout24$/, 'PATCH')).toHaveLength(0)
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
 
     await user.type(draft, '{Backspace}')
-    expect(screen.getByRole('button', { name: t('take') })).toBeEnabled()
     await user.click(screen.getByRole('button', { name: t('take') }))
     await waitFor(() => expect(backend.callsTo(/\/publishing\/autoscout24$/, 'PATCH')).toHaveLength(1))
     expect((backend.callsTo(/\/publishing\/autoscout24$/, 'PATCH')[0].body as { bemerkungen: string }).bemerkungen).toHaveLength(4000)
+  })
+
+  // KAN-847 — an emptied draft is said on «Übernehmen», which takes nothing.
+  it('taking an emptied suggestion says it is empty and writes nothing', async () => {
+    const user = userEvent.setup()
+    const backend = backendFor(() => ({ text: 'Kurz.', language: 'de', promptAdapted: false, providerName: 'OpenAI' }))
+    renderWithProviders(<PublishingTab stockItemId="st-1" locale="de-CH" />)
+
+    await user.click(await screen.findByRole('button', { name: t('open') }))
+    await user.click(await screen.findByRole('button', { name: t('generate') }))
+    const draft = await screen.findByRole('textbox', { name: (n) => n.startsWith(t('draft')) })
+    await user.clear(draft)
+    await user.click(screen.getByRole('button', { name: t('take') }))
+
+    expect(await screen.findByText(t('missingDraft'))).toBeInTheDocument()
+    expect(backend.callsTo(/\/publishing\/autoscout24$/, 'PATCH')).toHaveLength(0)
   })
 
   it('without an AI provider it says so in the UI language and links the integrations', async () => {

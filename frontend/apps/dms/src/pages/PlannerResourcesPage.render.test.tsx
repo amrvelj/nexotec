@@ -238,6 +238,26 @@ describe('PlannerResourcesPage (KAN-808)', () => {
     expect(patch.body).toEqual({ rank: 2, countedTimeFactor: '1.25' })
   })
 
+  // KAN-847 — the save is never held back: it says what is missing or wrong and sends nothing.
+  it('an entry without a name says so on save and sends nothing', async () => {
+    const backend = install({
+      extra: [{ method: 'PATCH', match: new RegExp(`${PLANNING}/technician-types/tt-2$`), handler: () => TECHNICIAN_TYPES[1] }],
+    })
+    render()
+    const technicianTypes = await listTable('technicianTypes')
+    await userEvent.click(
+      within(technicianTypes).getByRole('button', { name: i18n.t('plannerResources.actions.editNamed', { name: 'Werkstattchef' }) }),
+    )
+    const dialog = await screen.findByRole('dialog', { name: i18n.t('plannerResources.technicianTypes.editTitle') })
+    const [name] = within(dialog).getAllByRole('textbox', { name: (n) => n.startsWith(i18n.t('plannerResources.entryDialog.name')) })
+    await userEvent.clear(name)
+    const save = within(dialog).getByRole('button', { name: i18n.t('common.save') })
+    expect(save).toBeEnabled()
+    await userEvent.click(save)
+    expect(within(dialog).getByText(i18n.t('plannerResources.missing.name'))).toBeInTheDocument()
+    expect(calls(backend, 'PATCH', /\/technician-types\/tt-2$/)).toHaveLength(0)
+  })
+
   it('adds a qualification with its translations and «mandatory»', async () => {
     const backend = install({
       extra: [{ method: 'POST', match: new RegExp(`${PLANNING}/qualifications$`), handler: () => QUALIFICATIONS[0] }],
@@ -274,7 +294,11 @@ describe('PlannerResourcesPage (KAN-808)', () => {
     await resourcesAt('Hauptsitz')
     await userEvent.click(screen.getByRole('button', { name: i18n.t('plannerResources.resources.addPerson') }))
     const dialog = await screen.findByRole('dialog', { name: i18n.t('plannerResources.resourceDialog.personCreateTitle') })
-    expect(within(dialog).getByRole('button', { name: i18n.t('common.save') })).toBeDisabled()
+    // KAN-847: an empty form is submitted, says what is missing and sends nothing.
+    await userEvent.click(within(dialog).getByRole('button', { name: i18n.t('common.save') }))
+    expect(within(dialog).getByText(i18n.t('plannerResources.missing.person'))).toBeInTheDocument()
+    expect(within(dialog).getByText(i18n.t('plannerResources.missing.location'))).toBeInTheDocument()
+    expect(calls(backend, 'POST', /\/planning\/resources$/)).toHaveLength(0)
     await userEvent.click(within(dialog).getByRole('button', { name: i18n.t('plannerResources.resourceDialog.choosePerson') }))
     await userEvent.type(
       await screen.findByRole('textbox', { name: i18n.t('plannerResources.resourceDialog.searchPerson') }),

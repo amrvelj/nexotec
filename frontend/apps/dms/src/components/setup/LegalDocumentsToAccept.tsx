@@ -8,15 +8,18 @@ import type { LegalDocumentRead } from '../../api/types'
  * readable in full with its own acceptance tick. Used by «Betrieb aktivieren»
  * and by the re-acceptance screen; the acceptance itself is the caller's
  * POST per document, recorded with the user, the time and the browser.
+ * `errors` (KAN-847): a caller's sentence beside a tick it still needs.
  */
 export function LegalDocumentsToAccept({
   documents,
   accepted,
   onToggle,
+  errors,
 }: {
   documents: LegalDocumentRead[]
   accepted: Record<string, boolean>
   onToggle: (documentId: string, value: boolean) => void
+  errors?: Record<string, string | undefined>
 }) {
   const { t } = useTranslation()
   return (
@@ -44,6 +47,7 @@ export function LegalDocumentsToAccept({
               checked={accepted[document.id] ?? false}
               onChange={(event) => onToggle(document.id, event.currentTarget.checked)}
               label={t('setup.activate.accept', { title: document.title, version: document.version })}
+              error={errors?.[document.id]}
             />
           </Stack>
         </Paper>

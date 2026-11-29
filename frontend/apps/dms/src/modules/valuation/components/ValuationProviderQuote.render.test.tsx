@@ -168,6 +168,45 @@ describe('ValuationCreateDialog — the auto-i-dat valuation (KAN-552)', () => {
   })
 })
 
+// KAN-847 — UI/UX Specification (Forms): a button is disabled only while its request is in
+// flight. The quote and a deduction say what is missing on their own click and send nothing.
+describe('ValuationCreateDialog — the quote and a deduction say what is missing (KAN-847)', () => {
+  it('fetching a quote with the mileage cleared names it and asks the provider nothing', async () => {
+    const user = userEvent.setup()
+    const backend = install()
+    const dialog = await openDialog()
+    const button = await within(dialog).findByRole('button', { name: i18n.t('valuationCreate.quote.fetch') })
+    await user.clear(within(dialog).getByLabelText(i18n.t('valuationCreate.mileage')))
+
+    expect(button).toBeEnabled()
+    await user.click(button)
+
+    expect(await within(dialog).findByText(i18n.t('valuationCreate.quote.missing.mileage'))).toBeInTheDocument()
+    expect(within(dialog).queryByText(i18n.t('valuationCreate.quote.missing.firstRegistration'))).toBeNull()
+    expect(backend.callsTo(/^\/valuations\/provider-quotes$/, 'POST')).toHaveLength(0)
+  })
+
+  it('adding an empty deduction names label and amount and adds nothing', async () => {
+    const user = userEvent.setup()
+    install()
+    const dialog = await openDialog()
+    const add = within(dialog).getByRole('button', { name: i18n.t('valuationCreate.addDeduction') })
+
+    expect(add).toBeEnabled()
+    await user.click(add)
+
+    expect(await within(dialog).findByText(i18n.t('valuationCreate.deductionMissing.label'))).toBeInTheDocument()
+    expect(within(dialog).getByText(i18n.t('valuationCreate.deductionMissing.amount'))).toBeInTheDocument()
+    expect(within(dialog).queryByRole('button', { name: i18n.t('common.remove') })).toBeNull()
+
+    await user.type(within(dialog).getByLabelText(i18n.t('valuationCreate.deductionLabel')), 'Reifen')
+    await user.type(within(dialog).getByLabelText(i18n.t('valuationCreate.deductionAmount'), { exact: false }), '400')
+    await user.click(add)
+    expect(await within(dialog).findByText('Reifen')).toBeInTheDocument()
+    expect(within(dialog).queryByText(i18n.t('valuationCreate.deductionMissing.label'))).toBeNull()
+  })
+})
+
 describe('ProviderQuoteCard (KAN-552)', () => {
   it('lays the residual table out as km per year × months, and says why a table is missing', () => {
     installFakeBackend([])

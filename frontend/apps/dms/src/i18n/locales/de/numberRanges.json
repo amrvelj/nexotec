@@ -47,5 +47,10 @@
     "confirmedAt": "Bestätigt am {{date}}.",
     "notConfirmed": "Prüfen Sie die Muster und bestätigen Sie sie – das ist ein Punkt der Einrichtung. Die Bestätigung friert nichts ein.",
     "error": "Die Bestätigung konnte nicht gespeichert werden."
+  },
+  "missing": {
+    "pattern": "Geben Sie ein Muster ein.",
+    "startValue": "Der Startwert ist eine ganze Zahl ab 1.",
+    "reason": "Geben Sie eine Begründung ein."
   }
 }

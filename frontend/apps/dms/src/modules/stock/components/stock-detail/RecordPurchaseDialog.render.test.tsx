@@ -87,6 +87,19 @@ describe('RecordPurchaseDialog — a pipeline item is bought with its VIN (KAN-4
   }
   const submitButton = () => screen.getByRole('button', { name: i18n.t('stockDetail.purchase.submit') })
 
+  it('an empty form submits, names the VIN, supplier and price, and sends nothing (KAN-847)', async () => {
+    const onSubmit = vi.fn().mockResolvedValue(undefined)
+    renderWithProviders(<RecordPurchaseDialog opened requiresVin onClose={() => {}} onSubmit={onSubmit} />)
+
+    expect(submitButton()).toBeEnabled()
+    fireEvent.click(submitButton())
+
+    for (const key of ['vin', 'supplier', 'purchasePrice']) {
+      expect(await screen.findByText(i18n.t(`stockDetail.purchase.missing.${key}`))).toBeInTheDocument()
+    }
+    expect(onSubmit).not.toHaveBeenCalled()
+  })
+
   it('asks for no VIN for an item already in stock', () => {
     renderWithProviders(<RecordPurchaseDialog opened onClose={() => {}} onSubmit={async () => {}} />)
 
@@ -98,10 +111,13 @@ describe('RecordPurchaseDialog — a pipeline item is bought with its VIN (KAN-4
     renderWithProviders(<RecordPurchaseDialog opened requiresVin onClose={() => {}} onSubmit={onSubmit} />)
 
     await fillPurchase()
-    expect(submitButton()).toBeDisabled()
+    // KAN-847: the submit is never held back; without the VIN it says so and sends nothing.
+    fireEvent.click(submitButton())
+    expect(await screen.findByText(i18n.t('stockDetail.purchase.missing.vin'))).toBeInTheDocument()
+    expect(onSubmit).not.toHaveBeenCalled()
 
     fireEvent.change(field('stockDetail.purchase.fields.vin'), { target: { value: ' WVWZZZ1KZAW004461 ' } })
-    expect(submitButton()).toBeEnabled()
+    expect(screen.queryByText(i18n.t('stockDetail.purchase.missing.vin'))).toBeNull()
     fireEvent.click(submitButton())
 
     await vi.waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1))
@@ -200,7 +216,10 @@ describe('RecordPurchaseDialog — the supplier is a contact picked by search (K
 
     expect(screen.queryByRole('textbox', { name: (n) => n === i18n.t('stockDetail.purchase.fields.supplierName') })).toBeNull()
     fireEvent.change(field('stockDetail.purchase.fields.purchasePrice'), { target: { value: '8000' } })
-    expect(submitButton()).toBeDisabled()
+    // KAN-847: without a supplier the submit says so and sends nothing.
+    fireEvent.click(submitButton())
+    expect(await screen.findByText(i18n.t('stockDetail.purchase.missing.supplier'))).toBeInTheDocument()
+    expect(onSubmit).not.toHaveBeenCalled()
 
     await pickSupplier()
     const search = backend.calls.find((call) => call.pathname === '/contacts' && call.method === 'GET')

@@ -36,6 +36,8 @@ export interface SendMessageDialogLabels {
   noChannel: string;
   /** Said while no channel is chosen yet. */
   chooseChannel: string;
+  /** Said under an emptied editable text when «Senden» is pressed (KAN-847). */
+  textMissing: string;
   send: string;
   cancel: string;
   /** The accessible name of the dialog's close button. */
@@ -91,6 +93,7 @@ export function SendMessageDialog({
   const [selected, setSelected] = useState<string | null>(offered(preselectedChannel));
   // The author's draft per channel; absent = the text as the server sends it.
   const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [tried, setTried] = useState(false);
 
   // Reset on each opening, once the options are there: the dialog may open
   // while the caller still reads them.
@@ -99,6 +102,7 @@ export function SendMessageDialog({
     if (ready) {
       setSelected(offered(preselectedChannel));
       setDrafts({});
+      setTried(false);
     }
     // Only when it becomes ready; the options may refresh while it is open.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -107,11 +111,23 @@ export function SendMessageDialog({
   const current = channels.find((c) => c.channel === selected) ?? null;
   const shownText = current ? (drafts[current.channel] ?? current.text ?? "") : "";
   const edited = current != null && current.textEditable && current.channel in drafts && drafts[current.channel] !== (current.text ?? "");
-  const canSend =
-    !loading && loadError == null && current != null && current.blockedMessage == null && shownText.trim() !== "" && !sending;
+  // KAN-847 (UI/UX Specification, Forms): «Senden» is never held back for an incomplete form —
+  // a press without a channel or with an emptied text says what is missing and sends nothing.
+  // It stays disabled only for what the dialog already says on screen: the options are
+  // loading or could not be read, no channel is connected, or the chosen channel is blocked
+  // (its alert names why).
+  // A fixed text that came empty is the caller's state, not the user's to fill.
+  const emptyFixedText = current != null && !current.textEditable && shownText.trim() === "";
+  const stateBlocks =
+    loading || loadError != null || channels.length === 0 || current?.blockedMessage != null || emptyFixedText;
+  const textMissing = current != null && current.textEditable && shownText.trim() === "";
 
   const send = () => {
-    if (!current || !canSend) return;
+    if (stateBlocks || sending) return;
+    if (!current || textMissing) {
+      setTried(true);
+      return;
+    }
     void onSend(current.channel, edited ? drafts[current.channel] : undefined);
   };
 
@@ -148,7 +164,7 @@ export function SendMessageDialog({
         )}
 
         {!loading && loadError == null && channels.length > 0 && current == null && (
-          <Text size="sm" c="dimmed">
+          <Text size="sm" c={tried ? "red" : "dimmed"}>
             {labels.chooseChannel}
           </Text>
         )}
@@ -166,6 +182,7 @@ export function SendMessageDialog({
               value={shownText}
               readOnly={!current.textEditable}
               description={current.textEditable ? undefined : labels.textFixed}
+              error={tried && textMissing ? labels.textMissing : undefined}
               autosize
               minRows={5}
               maxRows={14}
@@ -192,7 +209,7 @@ export function SendMessageDialog({
           <Button variant="default" onClick={onClose}>
             {labels.cancel}
           </Button>
-          <Button leftSection={<Send size={14} />} loading={sending} disabled={!canSend} onClick={send}>
+          <Button leftSection={<Send size={14} />} loading={sending} disabled={stateBlocks} onClick={send}>
             {labels.send}
           </Button>
         </Group>

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Alert, Button, Group, Paper, Skeleton, Stack, Table, Text, Title } from '@mantine/core'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -9,6 +9,7 @@ import type { ActivationRead, CurrentLegalDocuments, LegalDocumentRead, SetupChe
 import { useAuth } from '../auth/AuthContext'
 import { LegalDocumentsToAccept } from '../components/setup/LegalDocumentsToAccept'
 import { apiRefusalText } from '../utils/apiRefusal'
+import { useMissingFields } from '../shared/useMissingFields'
 import { checklistItemDescription, checklistItemTitle } from '../utils/checklistItem'
 
 export const setupChecklistKey = (dealershipId: string) => ['setup-checklist', dealershipId]
@@ -167,7 +168,21 @@ function ActivationDialog({
     enabled: opened,
   })
   const toAccept: LegalDocumentRead[] = (documents.data?.items ?? []).filter((document) => dueTypes.has(document.documentType))
-  const allTicked = toAccept.every((document) => accepted[document.id])
+  // KAN-847 (Anto, 28.11: confirmation ticks too): the submit is never held back; an unticked
+  // document says so beside its tick and nothing is sent. Documents still loading say that.
+  const missing = useMissingFields<string>({
+    documents: documents.data ? undefined : t('setup.activate.missing.documents'),
+    ...Object.fromEntries(
+      toAccept.map((document) => [
+        document.id,
+        accepted[document.id] ? undefined : t('setup.activate.missing.accept', { title: document.title }),
+      ]),
+    ),
+  })
+  const resetMissing = missing.reset
+  useEffect(() => {
+    if (opened) resetMissing()
+  }, [opened, resetMissing])
 
   return (
     <FormDialog
@@ -178,8 +193,8 @@ function ActivationDialog({
       submitLabel={t('setup.activate.submit')}
       cancelLabel={t('common.cancel')}
       submitting={submitting}
-      submitDisabled={!documents.data || !allTicked}
       onSubmit={async () => {
+        if (!missing.guard()) return
         setSubmitting(true)
         setError(null)
         try {
@@ -212,11 +227,17 @@ function ActivationDialog({
             {t('setup.activate.documentsError')}
           </Alert>
         )}
+        {!documents.isError && missing.error('documents') && (
+          <Text fz="sm" c="red">
+            {missing.error('documents')}
+          </Text>
+        )}
         {toAccept.length > 0 && <Text fz="sm">{t('setup.activate.intro')}</Text>}
         <LegalDocumentsToAccept
           documents={toAccept}
           accepted={accepted}
           onToggle={(id, value) => setAccepted((current) => ({ ...current, [id]: value }))}
+          errors={Object.fromEntries(toAccept.map((document) => [document.id, missing.error(document.id)]))}
         />
         <Alert color="yellow" variant="light">
           {t('setup.activate.freezeWarning')}

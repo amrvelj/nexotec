@@ -91,5 +91,14 @@
     "kind": "Tipo",
     "kindRate": "Tariffa fissa",
     "kindEnd": "Fine dell'accordo"
+  },
+  "missing": {
+    "name": "Inserite un nome.",
+    "location": "Scegliete una sede.",
+    "validFrom": "Inserite la data da cui vale la tariffa.",
+    "amount": "Inserite una tariffa.",
+    "amountPositive": "Inserite una tariffa superiore a CHF 0.00.",
+    "contact": "Scegliete un contatto.",
+    "category": "Scegliete una categoria di manodopera."
   }
 }

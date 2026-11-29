@@ -151,7 +151,10 @@ describe('Stock — one row menu for list and detail (KAN-571)', () => {
     await waitFor(() => expect(screen.getByTestId('router-state').textContent).toBe('null'))
 
     const submit = within(dialog).getByRole('button', { name: i18n.t('stockDetail.condition.submit') })
-    expect(submit).toBeDisabled() // the current condition, unchanged
+    // KAN-847 (Anto, 28.11.2026, option 1): the current condition, unchanged, is said and not sent.
+    await user.click(submit)
+    expect(await within(dialog).findByText(i18n.t('stockDetail.condition.unchanged'))).toBeInTheDocument()
+    expect(backend.callsTo(/\/condition$/, 'POST')).toHaveLength(0)
     await user.click(within(dialog).getByRole('textbox', { name: (n) => n.startsWith(i18n.t('stockDetail.condition.label')) }))
     await user.click(await screen.findByRole('option', { name: i18n.t('stockEnums.condition.demo') }))
     await user.click(submit)

@@ -30,6 +30,9 @@
     "valuesLoadError": "The values of this list could not be loaded.",
     "error": "The gap could not be resolved.",
     "gapKey": "Provider · vehicle kind · code",
-    "noList": "The code group '{{codeGroup}}' has no reference list, so this gap cannot be resolved until one exists."
+    "noList": "The code group '{{codeGroup}}' has no reference list, so this gap cannot be resolved until one exists.",
+    "missing": {
+      "valueCode": "Choose the canonical value."
+    }
   }
 }

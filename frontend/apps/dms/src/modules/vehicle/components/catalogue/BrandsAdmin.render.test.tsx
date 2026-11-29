@@ -111,6 +111,27 @@ describe('Catalogue › Marken (KAN-448)', () => {
     expect(await within(screen.getByRole('table')).findByText('Volkswagen AG')).toBeInTheDocument()
   })
 
+  // KAN-847 — the submit is never held back: an empty create says what is missing, sends nothing.
+  it('an empty create says the code and the name are missing and sends nothing', async () => {
+    const user = userEvent.setup()
+    const backend = installFakeBackend([
+      me(['platform_admin']),
+      { method: 'GET', match: /\/vehicle-mdm\/brands$/, handler: () => ({ items: [VW], nextCursor: null }) },
+      ...BROWSE,
+    ])
+    renderWithProviders(<CatalogueBrowsePage />, { route: '/catalogue?tab=brands' })
+
+    await user.click(await screen.findByRole('button', { name: i18n.t('brandsAdmin.create') }))
+    const dialog = within(await screen.findByRole('dialog'))
+    const save = dialog.getByRole('button', { name: i18n.t('common.save') })
+    expect(save).toBeEnabled()
+    await user.click(save)
+
+    expect(await dialog.findByText(i18n.t('brandsAdmin.missing.code'))).toBeInTheDocument()
+    expect(dialog.getByText(i18n.t('brandsAdmin.missing.displayName'))).toBeInTheDocument()
+    expect(backend.callsTo(/\/vehicle-mdm\/brands$/, 'POST')).toHaveLength(0)
+  })
+
   it('says a code already taken in Italian, never in the API\'s English', async () => {
     await i18n.changeLanguage('it')
     const user = userEvent.setup()

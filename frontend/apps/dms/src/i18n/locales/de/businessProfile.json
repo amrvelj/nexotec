@@ -63,7 +63,8 @@
       "title": "Google-Standort wählen",
       "label": "Google-Standort",
       "empty": "Diese Google-Anmeldung verwaltet keinen Standort.",
-      "confirm": "Übernehmen"
+      "confirm": "Übernehmen",
+      "missing": "Wählen Sie einen Google-Standort."
     },
     "disconnect": {
       "title": "Standort von Google trennen?",

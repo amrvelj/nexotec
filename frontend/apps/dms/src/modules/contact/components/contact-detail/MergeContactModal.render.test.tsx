@@ -27,7 +27,7 @@ const SURVIVOR = contact({ id: 'surv-1', contactNumber: 'K-000002', firstName: '
 const ENGLISH_PHRASES = [
   ...Object.entries(en.contactDetail.merge)
     .filter(([key]) => key !== 'intro')
-    .map(([, value]) => value),
+    .flatMap(([, value]) => (typeof value === 'string' ? [value] : Object.values(value))),
   en.contactEnums.contactType.individual,
   en.contactEnums.lifecycleStatus.active,
 ]
@@ -264,9 +264,14 @@ describe('MergeContactModal — failed loads are said, never mixed up (KAN-299)'
     expect(screen.getByRole('dialog').textContent).not.toMatch(MARKER)
 
     // The merge is irreversible: it waits until the survivor's contacts can
-    // be compared, even once the user has ticked the confirmation.
+    // be compared, even once the user has ticked the confirmation. KAN-847: the
+    // submit says so and sends nothing, rather than being greyed out.
     await user.click(screen.getByLabelText(i18n.t('contactDetail.merge.confirm')))
-    expect(screen.getByRole('button', { name: i18n.t('contactDetail.merge.submit') })).toBeDisabled()
+    const submit = screen.getByRole('button', { name: i18n.t('contactDetail.merge.submit') })
+    expect(submit).toBeEnabled()
+    await user.click(submit)
+    expect(await screen.findByText(i18n.t('contactDetail.merge.missing.contactsFailed'))).toBeInTheDocument()
+    expect(screen.queryByText(i18n.t('contactDetail.merge.missing.confirm'))).toBeNull()
   })
 
   it('a failed search says so instead of "No matches"', async () => {
@@ -283,6 +288,28 @@ describe('MergeContactModal — failed loads are said, never mixed up (KAN-299)'
 
 // KAN-366 — a refused merge is said in the user's language, keyed by the
 // 409's `details.reason`; the API's English message is never shown.
+// KAN-847 (Anto, 28.11.2026, option 1) — the confirmation tick is said on submit, never a greyed
+// button: merging without it names the tick and sends nothing.
+describe('MergeContactModal — an unticked confirmation is said on submit (KAN-847)', () => {
+  it('merging without the tick says so and sends nothing; ticked, it merges', async () => {
+    const user = userEvent.setup()
+    const backend = install()
+    renderModal()
+    await pickSurvivor(user)
+    await screen.findByText('+41791112233')
+
+    const submit = screen.getByRole('button', { name: i18n.t('contactDetail.merge.submit') })
+    expect(submit).toBeEnabled()
+    await user.click(submit)
+
+    expect(await screen.findByText(i18n.t('contactDetail.merge.missing.confirm'))).toBeInTheDocument()
+    expect(mergeCalls(backend)).toHaveLength(0)
+
+    await confirmAndSubmit(user)
+    await waitFor(() => expect(mergeCalls(backend)).toHaveLength(1))
+  })
+})
+
 describe('MergeContactModal — a refused merge is translated (KAN-366)', () => {
   function installRefusal(httpStatus: number, message: string, details: Record<string, unknown> | null) {
     return installFakeBackend([

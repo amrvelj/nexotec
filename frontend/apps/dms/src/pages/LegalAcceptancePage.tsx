@@ -10,6 +10,7 @@ import { useAuth } from '../auth/AuthContext'
 import { LegalDocumentsToAccept } from '../components/setup/LegalDocumentsToAccept'
 import { toSwissLocale, type SupportedLanguage } from '../i18n'
 import { apiRefusalText } from '../utils/apiRefusal'
+import { useMissingFields } from '../shared/useMissingFields'
 import { formatDateOnly } from '../utils/format'
 
 /**
@@ -37,8 +38,20 @@ export function LegalAcceptancePage() {
     enabled: dueTypes.size > 0,
   })
   const toAccept = (documents.data?.items ?? []).filter((document) => dueTypes.has(document.documentType))
+  // KAN-847 (Anto, 28.11.2026: confirmations too): «Akzeptieren» is never held back; each
+  // unticked document says so beside its tick and nothing is sent — the same sentence as
+  // «Betrieb aktivieren» (SetupChecklistPage).
+  const missing = useMissingFields<string>(
+    Object.fromEntries(
+      toAccept.map((document) => [
+        document.id,
+        accepted[document.id] ? undefined : t('setup.activate.missing.accept', { title: document.title }),
+      ]),
+    ),
+  )
 
   const accept = async () => {
+    if (!missing.guard()) return
     setSubmitting(true)
     setError(null)
     try {
@@ -90,9 +103,10 @@ export function LegalAcceptancePage() {
             documents={toAccept}
             accepted={accepted}
             onToggle={(id, value) => setAccepted((current) => ({ ...current, [id]: value }))}
+            errors={Object.fromEntries(toAccept.map((document) => [document.id, missing.error(document.id)]))}
           />
           <Group justify="flex-end">
-            <Button loading={submitting} disabled={!toAccept.every((d) => accepted[d.id])} onClick={() => void accept()}>
+            <Button loading={submitting} onClick={() => void accept()}>
               {t('setup.acceptance.submit')}
             </Button>
           </Group>
