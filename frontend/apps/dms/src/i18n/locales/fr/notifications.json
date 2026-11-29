@@ -126,6 +126,10 @@
     "workshopJobStopped": {
       "title": "Un groupe a été arrêté",
       "body": "Le groupe « {{jobName}} » de l'ordre {{orderNumber}} a été arrêté. Vous n'êtes plus pointé dessus – ne continuez pas ce groupe."
+    },
+    "workshopPositionDone": {
+      "title": "Une position a été signalée terminée",
+      "body": "La position « {{positionText}} » du groupe « {{jobName}} » de l'ordre {{orderNumber}} a été signalée terminée. Votre pointage sur celle-ci est terminé."
     }
   },
   "recoveryActions": {

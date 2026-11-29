@@ -841,6 +841,25 @@ def _workshop_job_stopped(db_session, engine, monkeypatch):
     return message, told
 
 
+def _workshop_position_done(db_session, engine, monkeypatch):
+    """KAN-814 part 2a — Aftersales' position-done fact from the real producer, naming
+    the technician who marked it and one colleague whose clock it ended: platform tells
+    the colleague once, never the one who marked it."""
+
+    from app.platform.identity.models.notification import Notification
+    from tests.workshop_job_stopped_support import make_position_done_fact, technician
+
+    dealership = _dealership(db_session)
+    marco = technician(db_session, dealership.id, name="Marco")
+    lea = technician(db_session, dealership.id, name="Lea")
+    message = make_position_done_fact(db_session, dealership.id, done_by=marco.id, people=[marco.id, lea.id])
+
+    def told(db: Session) -> int:
+        return db.scalar(select(func.count()).select_from(Notification).where(Notification.user_id == lea.id))
+
+    return message, told
+
+
 def _offboarded_betrieb(db_session, monkeypatch):
     """KAN-218 — an offboarded Betrieb with one delivered AutoScout24 listing
     and its connection, and the real producer's `platform.dealership.offboarded` row."""
@@ -1313,6 +1332,7 @@ _FIXTURES: dict[str, Fixture] = {
     "platform.connected_account_provider_revocation": _connected_account_revoked,
     "platform.administration_notification_on_connection_expiry": _connection_expiry_approaching,
     "platform.assignment_notification_on_workshop_job_stopped": _workshop_job_stopped,
+    "platform.assignment_notification_on_workshop_position_done": _workshop_position_done,
     "inventory.listings_withdrawn_on_offboarded": _listings_withdrawn_on_offboarded,
     "integration.connections_disabled_on_offboarded": _connections_disabled_on_offboarded,
     "integration.marketplace_connections_disabled_on_withdrawn": _marketplace_connections_disabled_on_withdrawn,

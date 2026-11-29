@@ -1,13 +1,21 @@
-"""Support for KAN-861's tests and its redelivery fixture: a technician of a
-Betrieb, and Aftersales' stopped-job fact from the real producer
-(`answers._publish_stopped`) naming the people whose clocks stopped."""
+"""Support for KAN-861's and KAN-814 part 2a's tests and their redelivery
+fixtures: a technician of a Betrieb, and Aftersales' facts from the real
+producers — the stopped job (`answers._publish_stopped`) and the position done
+(`clocks._publish_done`) — naming the people whose clocks they ended."""
 
 import uuid
 
 from sqlalchemy import select
 
-from app.aftersales.models.service_order import ServiceOrder, ServiceOrderJob
-from app.aftersales.services import answers
+from app.aftersales.models.service_clock import ClockStopCause, ServiceOrderClock
+from app.aftersales.models.service_order import (
+    PositionKind,
+    PositionState,
+    ServiceOrder,
+    ServiceOrderJob,
+    ServiceOrderPosition,
+)
+from app.aftersales.services import answers, clocks
 from app.aftersales.services.work_guard import ClockedPerson
 from app.core.base import utcnow
 from app.core.outbox_model import OutboxMessage
@@ -56,5 +64,42 @@ def make_stopped_fact(db_session, dealership_id, people: list[uuid.UUID], *, job
     return db_session.scalars(
         select(OutboxMessage).where(
             OutboxMessage.event_type == answers.JOB_STOPPED_EVENT, OutboxMessage.aggregate_id == job.id
+        )
+    ).one()
+
+
+def make_position_done_fact(
+    db_session, dealership_id, *, done_by: uuid.UUID, people: list[uuid.UUID], position_text="Bremsbeläge vorne"
+) -> OutboxMessage:
+    """The real producer's fact for a labour position marked done by `done_by`, which ended the
+    running clocks of `people`."""
+
+    order_id = insert_order(db_session, tenant_id=dealership_id, contact_id=uuid.uuid4(), vehicle_id=uuid.uuid4())
+    order = db_session.get(ServiceOrder, order_id)
+    now = utcnow()
+    job = ServiceOrderJob(tenant_id=dealership_id, service_order_id=order.id, sort_index=0, name="Bremsen vorne")
+    db_session.add(job)
+    db_session.flush()
+    position = ServiceOrderPosition(
+        tenant_id=dealership_id, service_order_id=order.id, job_id=job.id, sort_index=0,
+        kind=PositionKind.LABOUR_FIXED, text=position_text, state=PositionState.DONE, done_at=now, done_by=done_by,
+    )
+    db_session.add(position)
+    db_session.flush()
+    ended = []
+    for person in people:
+        clock = ServiceOrderClock(
+            tenant_id=dealership_id, service_order_id=order.id, job_id=job.id, position_id=position.id,
+            user_id=person, user_label="x", user_label_refreshed_at=now, started_at=now, stopped_at=now,
+            stopped_by=done_by, stop_cause=ClockStopCause.POSITION_DONE,
+        )
+        db_session.add(clock)
+        ended.append(clock)
+    db_session.flush()
+    clocks._publish_done(db_session, order=order, job=job, position=position, ended=ended)
+    db_session.commit()
+    return db_session.scalars(
+        select(OutboxMessage).where(
+            OutboxMessage.event_type == clocks.POSITION_DONE_EVENT, OutboxMessage.aggregate_id == position.id
         )
     ).one()

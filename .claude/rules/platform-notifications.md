@@ -67,7 +67,9 @@ against main@32ad509 (2026-11-25); the notify bullet re-verified for KAN-861 aga
   the `assignment` family's first event, `assignment.workshop_job_stopped` (KAN-861, ruling 48:
   platform's consumer `platform.assignment_notification_on_workshop_job_stopped` of Aftersales'
   `aftersales.service_order_job.stopped` tells each person named in `people` who still works in the
-  Betrieb, once, linking to `/aftersales/orders/{id}`). From another context `notify` would write
+  Betrieb, once, linking to `/aftersales/orders/{id}`) and `assignment.workshop_position_done` (KAN-814 part 2a,
+  decision 56: `platform.assignment_notification_on_workshop_position_done` of `aftersales.service_order_position.done`
+  tells each person in `people` but the one who marked it, under the same rules). From another context `notify` would write
   platform's tables in that context's transaction (rule 12, ADR-047): **ADR-172 is the design** — the
   context states its own outbox fact and platform's consumer raises the notification on its own
   session; `test_adr_047_no_shared_transaction.py` refuses an unclassified cross-context `notify` by

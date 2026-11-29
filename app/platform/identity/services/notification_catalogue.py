@@ -26,7 +26,8 @@ platform's daily job once per degradation.
 ran on it (KAN-861, ruling 48), raised by platform's consumer of Aftersales'
 `aftersales.service_order_job.stopped` fact (ADR-172: a context's staff
 notification is its own outbox fact, consumed by platform; Aftersales never
-calls `notify`).
+calls `notify`); and a position a colleague marked done while the person's
+clock ran on it (KAN-814, decision 56), from `aftersales.service_order_position.done`.
 """
 
 import dataclasses
@@ -72,6 +73,10 @@ class NotificationEventCode(str, enum.Enum):
     # person's clock ran on it — stop working on it. Raised by
     # `consumers.handle_service_order_job_stopped_message` for each person named.
     WORKSHOP_JOB_STOPPED = "assignment.workshop_job_stopped"
+    # KAN-814 part 2a (decision 56, criterion 5): a colleague marked a position done while the
+    # person's clock ran on it — his clock ended. Raised by
+    # `consumers.handle_service_order_position_done_message` for each such person.
+    WORKSHOP_POSITION_DONE = "assignment.workshop_position_done"
 
 
 @dataclasses.dataclass(frozen=True)
@@ -298,6 +303,16 @@ CATALOGUE: tuple[NotificationEventSpec, ...] = (
             "fr": "Un groupe a été arrêté",
             "it": "Un gruppo è stato fermato",
             "en": "A group was stopped",
+        },
+    ),
+    _assignment(
+        NotificationEventCode.WORKSHOP_POSITION_DONE,
+        "workshopPositionDone",
+        {
+            "de": "Eine Position wurde als erledigt gemeldet",
+            "fr": "Une position a été signalée terminée",
+            "it": "Una posizione è stata segnalata come terminata",
+            "en": "A position was marked done",
         },
     ),
 )

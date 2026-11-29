@@ -36,6 +36,13 @@ register_handlers` lists them:
   stop's own transaction and never calls `notify` (ADR-047; the pattern is
   ADR-172); the inbox rows commit with the processed-event row.
 
+- `aftersales.service_order_position.done` ->
+  `platform.assignment_notification_on_workshop_position_done`
+  (`handle_service_order_position_done_message`, KAN-814, decision 56): one
+  `assignment.workshop_position_done` notification to each person whose
+  clock the «done» ended, except the one who marked it, linking to the order.
+  Aftersales states the fact in the «done»'s own transaction (ADR-172).
+
 A push is a pointer, never the record (FR-A-50), and never an e-mail
 (D-A-40).
 """
@@ -151,6 +158,49 @@ def handle_service_order_job_stopped_message(db: Session, message: OutboxMessage
         notifications.notify(
             db,
             NotificationEventCode.WORKSHOP_JOB_STOPPED,
+            user_id=user_id,
+            subject=notifications.NotificationSubject(
+                type="service_order", id=order_id, link=f"/aftersales/orders/{order_id}"
+            ),
+            dealership_id=dealership_id,
+            params=params,
+        )
+
+
+def handle_service_order_position_done_message(db: Session, message: OutboxMessage) -> None:
+    """KAN-814 part 2a (decision 56, criterion 5): Aftersales' fact that a labour
+    position was marked done becomes an `assignment` notification to each person
+    whose running clock the «done» ended — except the one who marked it, who knows.
+    The payload is trusted for ids, the order number, the job's name and the
+    position's text only; a person who no longer works in the Betrieb is not told,
+    and a person named twice is told once."""
+
+    dealership_id = message.tenant_id
+    if dealership_id is None:
+        raise ValueError(f"{message.event_type} message {message.id} names no business.")
+    done_by = message.payload.get("doneBy")
+    people = [
+        person
+        for person in dict.fromkeys(uuid.UUID(value) for value in message.payload.get("people") or [])
+        if done_by is None or person != uuid.UUID(done_by)
+    ]
+    if not people:
+        return
+    acting = {user.id for user in user_reads.list_active_users_acting_in(db, dealership_id=dealership_id)}
+    order_id = uuid.UUID(message.payload["serviceOrderId"])
+    params = {
+        "orderNumber": str(message.payload["orderNumber"])[:64],
+        # As typed at the desk, cut to the parameter bound (FR-A-50: the push carries the
+        # title only, never these texts).
+        "jobName": str(message.payload["jobName"])[:64],
+        "positionText": str(message.payload["positionText"])[:64],
+    }
+    for user_id in people:
+        if user_id not in acting:
+            continue
+        notifications.notify(
+            db,
+            NotificationEventCode.WORKSHOP_POSITION_DONE,
             user_id=user_id,
             subject=notifications.NotificationSubject(
                 type="service_order", id=order_id, link=f"/aftersales/orders/{order_id}"

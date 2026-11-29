@@ -126,6 +126,10 @@
     "workshopJobStopped": {
       "title": "Eine Gruppe wurde gestoppt",
       "body": "Die Gruppe «{{jobName}}» auf dem Auftrag {{orderNumber}} wurde gestoppt. Sie sind nicht mehr darauf gestempelt – arbeiten Sie nicht weiter an dieser Gruppe."
+    },
+    "workshopPositionDone": {
+      "title": "Eine Position wurde als erledigt gemeldet",
+      "body": "Die Position «{{positionText}}» der Gruppe «{{jobName}}» auf dem Auftrag {{orderNumber}} wurde als erledigt gemeldet. Ihre Stempelung darauf ist beendet."
     }
   },
   "recoveryActions": {

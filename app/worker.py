@@ -120,6 +120,7 @@ from app.platform.consumers import (
     handle_digest_released_message,
     handle_notification_delivered_message,
     handle_service_order_job_stopped_message,
+    handle_service_order_position_done_message,
 )
 from app.platform.public import oldest_agreement_contact_label_age_seconds
 from app.reporting.consumers import CONSUMER_NAME as REPORTING_PUBLIC_STOCK_CONSUMER
@@ -411,6 +412,13 @@ def register_handlers(transport: InProcessTransport) -> None:
         "aftersales.service_order_job.stopped",
         consumer_name="platform.assignment_notification_on_workshop_job_stopped",
         handler=handle_service_order_job_stopped_message,
+    )
+    # KAN-814 part 2a (decision 56, ADR-172): Aftersales' fact that a position was marked
+    # done tells each colleague whose running clock it ended.
+    transport.register(
+        "aftersales.service_order_position.done",
+        consumer_name="platform.assignment_notification_on_workshop_position_done",
+        handler=handle_service_order_position_done_message,
     )
     # KAN-218 (Anto, 2026-11-14, Q3 A): an offboarded Betrieb's live listings
     # are withdrawn and its connections disabled, each context on its own

@@ -80,12 +80,14 @@ Last verified against main@32ad509 (2026-11-25); the clock bullet against KAN-81
   clock is its own record: start and stop **do not move the order's version** and write no history row; the
   workshop status is refreshed. «Done» (`PositionState.DONE`, `done_at`/`done_by`) ends every clock on the
   position, a colleague's only once confirmed (409 `service_order_position_colleague_clocked`, check 28); «open
-  again» until frozen (check 29); both take the order's If-Match. A done position is not changed or deleted
+  again» until frozen (check 29); both take the order's If-Match. Every «done» states
+  `aftersales.service_order_position.done` in its own transaction (`people`: whose running clocks it ended); platform
+  tells each colleague among them (`assignment.workshop_position_done`, ADR-172; KAN-814 part 2a). A done position is not changed or deleted
   (`service_order_position_done`). A stopped job's open labour still counts for «work done» (Anto's question, KAN-870). `work_guard` reads the
   clocks (checks 6–9 end to end). API `api/workshop.py` under `/technician/…`, matrix row `workshop_clock`
   (technician, the manager), money-free schemas `schemas/workshop.py` (check 25 walks his own routes; the matrix's «Any role» rows still reach him — KAN-869, Anto's question). Still to come
-  (KAN-814 parts 2–4): the booking move or entry (decision 43) and the booking's end on «done» (decision 85), the
-  colleague told, correcting a clock (decision 81), the phone screens and «Arbeit & Zeit».
+  (KAN-814 parts 2–4): the booking move or entry (decision 43) and the booking's end on «done» (decision 85;
+  Anto 2026-11-29: when the job's last labour position is done), correcting a clock (decision 81), the phone screens and «Arbeit & Zeit».
 - **States and refusals** are the slice page's section 3 tables (order, job and answer, position,
   stay, clock, check, «Rechnungsbereit», booking); a refusal says why in one sentence. Its 49 checks
   (section 7) are the acceptance tests: a ticket cites its checks by number.
