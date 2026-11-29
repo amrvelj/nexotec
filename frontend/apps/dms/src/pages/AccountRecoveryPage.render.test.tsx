@@ -108,7 +108,10 @@ describe('AccountRecoveryPage (KAN-202)', () => {
     // KAN-216 is not built: the dialog says the user is not notified, never that they are.
     expect(dialog.getByText(/Eine Benachrichtigung des Benutzers ist noch nicht gebaut/)).toBeInTheDocument()
     const submit = dialog.getByRole('button', { name: 'Sperre aufheben' })
-    expect(submit).toBeDisabled()
+    // KAN-847: never held back — a submit without a reason says so and sends nothing.
+    expect(submit).toBeEnabled()
+    await user.click(submit)
+    expect(await dialog.findByText('Geben Sie eine Begründung ein.')).toBeInTheDocument()
     expect(backend.callsTo(/\/recovery\//, 'POST')).toHaveLength(0)
 
     await user.type(dialog.getByLabelText(/Begründung/), 'Anruf des Inhabers, Ticket 4711')
@@ -185,7 +188,10 @@ describe('AccountRecoveryPage (KAN-202)', () => {
     expect(dialog.getByText(/beat@garage-nord.ch wird über die Änderung informiert/)).toBeInTheDocument()
     const submit = dialog.getByRole('button', { name: 'Adresse ändern' })
     await user.type(dialog.getByLabelText(/Begründung/), 'Neue Domain des Betriebs')
-    expect(submit).toBeDisabled() // no address yet
+    await user.click(submit) // no address yet: said, nothing sent (KAN-847)
+    expect(await dialog.findByText('Geben Sie die neue E-Mail-Adresse ein.')).toBeInTheDocument()
+    expect(dialog.queryByText('Geben Sie eine Begründung ein.')).toBeNull()
+    expect(backend.callsTo(/\/change-email$/, 'POST')).toHaveLength(0)
     await user.type(dialog.getByLabelText(/Neue E-Mail-Adresse/), 'beat@neu.ch')
     await user.click(submit)
     await waitFor(() => expect(backend.callsTo(/\/change-email$/, 'POST')).toHaveLength(1))

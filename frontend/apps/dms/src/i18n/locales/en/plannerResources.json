@@ -142,5 +142,12 @@
     "secondEndsAt": "End after the break",
     "off": "Day off",
     "invalid": "The times on {{day}} do not fit: each time ends after it starts, and the second starts after the first ends."
+  },
+  "missing": {
+    "name": "Enter a name.",
+    "person": "Choose a person.",
+    "workplaceName": "Enter the workplace name.",
+    "location": "Choose a location.",
+    "sortOrderInvalid": "The order is a whole number from 0 to 9999."
   }
 }

@@ -257,6 +257,21 @@ describe('SettingsAreaPage (KAN-805)', () => {
     expect(call.headers.get('If-Match')).toBe('3')
   })
 
+  // KAN-847 — the save is never held back: an emptied name says so and nothing is sent.
+  it('a text emptied of its name says so on save and sends nothing', async () => {
+    const backend = renderArea([])
+    const user = userEvent.setup()
+    const note = await rowOf('Hinweis am Empfang')
+    await user.click(note.getByRole('button', { name: 'Bearbeiten: Hinweis am Empfang · Betrieb' }))
+    const dialog = within(await screen.findByRole('dialog'))
+    await user.clear(dialog.getByRole('textbox', { name: /^Text/ }))
+    const save = dialog.getByRole('button', { name: 'Speichern' })
+    expect(save).toBeEnabled()
+    await user.click(save)
+    expect(await dialog.findByText(i18n.t('settings.text.missing.name'))).toBeInTheDocument()
+    expect(backend.callsTo(/desk_note$/, 'PUT')).toHaveLength(0)
+  })
+
   it('the history shows who, when, before and after, and a restore adds an entry', async () => {
     const backend = renderArea([
       {

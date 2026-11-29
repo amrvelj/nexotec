@@ -42,5 +42,12 @@
     "unavailable": "La valutazione auto-i-dat non è al momento disponibile. Riprovare più tardi.",
     "noCatalogueVariant": "auto-i-dat non può valutare un veicolo senza variante di catalogo.",
     "failed": "Non è stato possibile ottenere la valutazione auto-i-dat."
+  },
+  "missing": {
+    "vin": "Inserite il VIN.",
+    "make": "Inserite la marca.",
+    "model": "Inserite il modello.",
+    "finalOffer": "Inserite l'offerta di permuta.",
+    "vinFromConfiguration": "La configurazione non indica alcun VIN. Inseritelo prima nella configurazione."
   }
 }

@@ -90,6 +90,11 @@
       "leftStock": "Non possibile: il veicolo ha lasciato lo stock.",
       "returnedToContact": "Il veicolo torna al contatto",
       "returnedToContactHint": "Il contatto che l'ha dato in permuta torna a essere proprietario e detentore. Senza spunta, la sua cronologia resta come l'ha registrata l'acquisto."
+    },
+    "missing": {
+      "supplier": "Scegliete un fornitore.",
+      "purchasePrice": "Inserite il prezzo di acquisto.",
+      "vin": "Inserite il VIN."
     }
   },
   "wagenbuch": {
@@ -240,7 +245,8 @@
     "label": "Stato",
     "submit": "Salva",
     "cancel": "Annulla",
-    "failed": "Non è stato possibile modificare lo stato."
+    "failed": "Non è stato possibile modificare lo stato.",
+    "unchanged": "Lo stato è invariato."
   },
   "vinCorrection": {
     "action": "Correggere il VIN",

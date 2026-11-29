@@ -42,5 +42,12 @@
     "unavailable": "Die auto-i-dat-Bewertung ist derzeit nicht verfügbar. Bitte später erneut versuchen.",
     "noCatalogueVariant": "Ein Fahrzeug ohne Katalogvariante kann auto-i-dat nicht bewerten.",
     "failed": "Die auto-i-dat-Bewertung konnte nicht geholt werden."
+  },
+  "missing": {
+    "vin": "Geben Sie die VIN ein.",
+    "make": "Geben Sie die Marke ein.",
+    "model": "Geben Sie das Modell ein.",
+    "finalOffer": "Geben Sie das Eintauschangebot ein.",
+    "vinFromConfiguration": "Die Konfiguration nennt keine VIN. Erfassen Sie sie zuerst in der Konfiguration."
   }
 }

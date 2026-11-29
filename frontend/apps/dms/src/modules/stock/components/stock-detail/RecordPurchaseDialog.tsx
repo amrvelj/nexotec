@@ -12,6 +12,7 @@ import { todayLocalIsoDate } from '../../../../utils/format'
 import { apiRefusalText } from '../../../../utils/apiRefusal'
 import { vinRefusalKey } from '../../../../utils/vin'
 import { useFieldHint } from '../../../../hooks/useFieldHint'
+import { useMissingFields } from '../../../../shared/useMissingFields'
 
 interface RecordPurchaseDialogProps {
   opened: boolean
@@ -141,17 +142,24 @@ export function RecordPurchaseDialog({
     if (knownVin) setVin(knownVin)
   }, [knownVin])
 
+  // KAN-847: the submit is never held back; it says what is missing and sends nothing.
+  const missing = useMissingFields({
+    vin: requiresVin && !vin.trim() ? t('stockDetail.purchase.missing.vin') : undefined,
+    supplier: supplier == null ? t('stockDetail.purchase.missing.supplier') : undefined,
+    purchasePrice: purchasePrice === '' ? t('stockDetail.purchase.missing.purchasePrice') : undefined,
+  })
+  const resetMissing = missing.reset
+
   useEffect(() => {
     if (opened) {
       setError(null)
       setVinDiffers(false)
+      resetMissing()
     }
-  }, [opened])
-
-  const incomplete = supplier == null || purchasePrice === '' || (requiresVin && !vin.trim())
+  }, [opened, resetMissing])
 
   const submit = async () => {
-    if (incomplete) return
+    if (!missing.guard()) return
     setSubmitting(true)
     setError(null)
     setVinDiffers(false)
@@ -235,7 +243,6 @@ export function RecordPurchaseDialog({
         submitLabel={t('stockDetail.purchase.submit')}
         cancelLabel={t('common.cancel')}
         submitting={submitting}
-        submitDisabled={incomplete}
       >
         <Stack gap="md">
           {requiresVin && (
@@ -243,6 +250,7 @@ export function RecordPurchaseDialog({
               {...hint(t('stockDetail.purchase.fields.vin'), t('stockDetail.purchase.fields.vinHint'))}
               value={vin}
               onChange={(e) => setVin(e.currentTarget.value)}
+              error={missing.error('vin')}
               required
             />
           )}
@@ -274,6 +282,11 @@ export function RecordPurchaseDialog({
                 )}
               </Group>
             )}
+            {missing.error('supplier') && (
+              <Text size="xs" c="red">
+                {missing.error('supplier')}
+              </Text>
+            )}
             {lacksSupplierRole && (
               <Text size="xs" c="dimmed">
                 {t('stockDetail.purchase.supplier.roleWillBeAdded')}
@@ -301,6 +314,7 @@ export function RecordPurchaseDialog({
             value={purchasePrice}
             onChange={(v) => setPurchasePrice(typeof v === 'number' ? v : '')}
             min={0}
+            error={missing.error('purchasePrice')}
             required
           />
           <TextInput

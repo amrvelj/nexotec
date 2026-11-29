@@ -90,6 +90,11 @@
       "leftStock": "Impossible : le véhicule a quitté le stock.",
       "returnedToContact": "Le véhicule retourne au contact",
       "returnedToContactHint": "Le contact qui l'a donné en reprise redevient propriétaire et détenteur. Sans coche, son historique reste tel que l'achat l'a enregistré."
+    },
+    "missing": {
+      "supplier": "Choisissez un fournisseur.",
+      "purchasePrice": "Saisissez le prix d'achat.",
+      "vin": "Saisissez le VIN."
     }
   },
   "wagenbuch": {
@@ -240,7 +245,8 @@
     "label": "État",
     "submit": "Enregistrer",
     "cancel": "Annuler",
-    "failed": "L'état n'a pas pu être modifié."
+    "failed": "L'état n'a pas pu être modifié.",
+    "unchanged": "L'état est inchangé."
   },
   "vinCorrection": {
     "action": "Corriger le VIN",

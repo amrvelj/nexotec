@@ -67,7 +67,11 @@
     "freezeWarning": "Activation freezes every number range. After that only Nexotec support can change them, with a reason.",
     "submit": "Activate now",
     "error": "The business could not be activated.",
-    "documentsError": "The documents could not be loaded."
+    "documentsError": "The documents could not be loaded.",
+    "missing": {
+      "accept": "Please confirm that you have read and accept «{{title}}».",
+      "documents": "The documents have not loaded yet."
+    }
   },
   "inProgress": {
     "title": "Business is being set up",
@@ -115,7 +119,13 @@
       "body": "Text (Markdown)",
       "grace": "Grace period for acceptance (days)",
       "submit": "Publish",
-      "error": "The version could not be published."
+      "error": "The version could not be published.",
+      "missing": {
+        "version": "Enter a version.",
+        "effectiveDate": "Enter the «Effective from» date.",
+        "title": "Enter a title.",
+        "body": "Enter the text."
+      }
     }
   },
   "refusals": {

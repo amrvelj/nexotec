@@ -90,6 +90,11 @@
       "leftStock": "Nicht möglich: Das Fahrzeug hat den Bestand verlassen.",
       "returnedToContact": "Das Fahrzeug geht an den Kontakt zurück",
       "returnedToContactHint": "Der Kontakt, der es eingetauscht hat, wird wieder als Eigentümer und Halter geführt. Ohne Haken bleibt seine Fahrzeughistorie, wie der Einkauf sie geschrieben hat."
+    },
+    "missing": {
+      "supplier": "Wählen Sie einen Lieferanten.",
+      "purchasePrice": "Geben Sie den Einkaufspreis ein.",
+      "vin": "Geben Sie die VIN ein."
     }
   },
   "wagenbuch": {
@@ -240,7 +245,8 @@
     "label": "Zustand",
     "submit": "Speichern",
     "cancel": "Abbrechen",
-    "failed": "Der Zustand konnte nicht geändert werden."
+    "failed": "Der Zustand konnte nicht geändert werden.",
+    "unchanged": "Der Zustand ist unverändert."
   },
   "vinCorrection": {
     "action": "VIN korrigieren",

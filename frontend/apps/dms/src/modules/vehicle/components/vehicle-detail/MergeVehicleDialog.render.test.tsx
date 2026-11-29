@@ -73,7 +73,7 @@ afterEach(async () => {
 })
 
 describe('MergeVehicleDialog — the merge (KAN-524)', () => {
-  it('the button stays locked until the vehicle number of the record that goes is typed; the POST names both versions', async () => {
+  it('the merge is sent only once the vehicle number of the record that goes is typed; the POST names both versions', async () => {
     const user = userEvent.setup()
     const onMerged = vi.fn()
     const backend = install()
@@ -84,15 +84,22 @@ describe('MergeVehicleDialog — the merge (KAN-524)', () => {
     expect(screen.getByText(i18n.t('vehicleDetail.mergeDialog.goes'))).toBeInTheDocument()
     expect(screen.getByText(i18n.t('vehicleDetail.mergeDialog.stays'))).toBeInTheDocument()
     expect(screen.getByText(i18n.t('vehicleDetail.mergeDialog.inYourStock', { stockNumber: 'L-0042' }))).toBeInTheDocument()
-    expect(submitButton()).toBeDisabled()
+    // KAN-847 (Anto, 28.11.2026): the red button is never held back; without the typed number it
+    // asks for the confirmation and sends nothing.
+    expect(submitButton()).toBeEnabled()
+    const asked = i18n.t('vehicleDetail.mergeDialog.missing.confirm', { vehicleNumber: 'F-000101' })
+    await user.click(submitButton())
+    expect(await screen.findByText(asked)).toBeInTheDocument()
 
-    // The record that goes is the open one, F-000101: the survivor's number does not unlock it.
+    // The record that goes is the open one, F-000101: the survivor's number does not confirm it.
     const confirm = screen.getByLabelText(i18n.t('vehicleDetail.mergeDialog.typeToConfirm', { vehicleNumber: 'F-000101' }))
     await user.type(confirm, 'F-000100')
-    expect(submitButton()).toBeDisabled()
+    await user.click(submitButton())
+    expect(screen.getByText(asked)).toBeInTheDocument()
+    expect(backend.callsTo(/\/merge$/, 'POST')).toHaveLength(0)
     await user.clear(confirm)
     await user.type(confirm, 'f-000101')
-    expect(submitButton()).toBeEnabled()
+    expect(screen.queryByText(asked)).not.toBeInTheDocument()
     await user.click(submitButton())
 
     await waitFor(() => expect(onMerged).toHaveBeenCalledWith('veh-2'))
@@ -100,6 +107,17 @@ describe('MergeVehicleDialog — the merge (KAN-524)', () => {
     expect(call.body).toEqual({ survivorId: 'veh-2', survivorVersion: 7 })
     expect(call.headers.get('If-Match')).toBe('3')
     expect(call.headers.get('Idempotency-Key')).toBeTruthy()
+  })
+
+  it('submitted before another record is chosen, it asks for that record and sends nothing (KAN-847)', async () => {
+    const user = userEvent.setup()
+    const backend = install()
+    renderWithProviders(<MergeVehicleDialog opened onClose={() => {}} vehicle={OPEN} onMerged={() => {}} />)
+
+    await user.click(submitButton())
+
+    expect(await screen.findByText(i18n.t('vehicleDetail.mergeDialog.missing.other'))).toBeInTheDocument()
+    expect(backend.callsTo(/\/merge$/, 'POST')).toHaveLength(0)
   })
 
   it('«Richtung tauschen» keeps the open record and folds the one found into it', async () => {

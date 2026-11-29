@@ -48,7 +48,11 @@
     "reason": "Reason",
     "reasonHint": "Who asked, and why — for example the caller and the ticket number.",
     "noticeChangeEmail": "The old address is told by e-mail. The action, your name and the reason are recorded in the business's sign-in log, which its manager has access to.",
-    "newEmail": "New e-mail address"
+    "newEmail": "New e-mail address",
+    "missing": {
+      "reason": "Enter a reason.",
+      "email": "Enter the new email address."
+    }
   },
   "errors": {
     "not_locked": "The account is not locked out — there is nothing to clear.",

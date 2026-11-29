@@ -44,7 +44,13 @@ describe('PlatformLegalDocumentsPage (KAN-214)', () => {
     await user.click(screen.getByRole('button', { name: i18n.t('setup.platform.publish.button') }))
     const dialog = await screen.findByRole('dialog', { name: i18n.t('setup.platform.publish.title') })
     const submit = within(dialog).getByRole('button', { name: i18n.t('setup.platform.publish.submit') })
-    expect(submit).toBeDisabled()
+    // KAN-847: never held back — an empty submit says what is missing and sends nothing.
+    expect(submit).toBeEnabled()
+    await user.click(submit)
+    for (const field of ['version', 'title', 'body']) {
+      expect(await within(dialog).findByText(i18n.t(`setup.platform.publish.missing.${field}`))).toBeInTheDocument()
+    }
+    expect(backend.callsTo(/^\/platform\/legal-documents$/, 'POST')).toHaveLength(0)
     await user.type(within(dialog).getByRole('textbox', { name: i18n.t('setup.platform.publish.version') }), '1.0')
     await user.type(within(dialog).getByRole('textbox', { name: i18n.t('setup.platform.publish.documentTitle') }), 'Nutzungsbedingungen')
     await user.type(within(dialog).getByRole('textbox', { name: i18n.t('setup.platform.publish.body') }), 'Text')

@@ -51,7 +51,16 @@
   },
   "create": {
     "title": "Nuova sede",
-    "submit": "Crea"
+    "submit": "Crea",
+    "missing": {
+      "code": "Inserite un codice.",
+      "name": "Inserite un nome.",
+      "street": "Inserite la via.",
+      "houseNumber": "Inserite il numero civico.",
+      "postalCode": "Inserite il NPA.",
+      "locality": "Inserite la località.",
+      "canton": "Scegliete un cantone."
+    }
   },
   "master": {
     "title": "Dati anagrafici",
@@ -124,7 +133,12 @@
     "startsOn": "Dal",
     "endsOn": "Al",
     "reason": "Motivo",
-    "period": "{{from}} – {{to}}"
+    "period": "{{from}} – {{to}}",
+    "missing": {
+      "startsOn": "Inserite la data «Dal».",
+      "endsOn": "Inserite la data «Al».",
+      "reason": "Inserite un motivo."
+    }
   },
   "overrides": {
     "title": "Deroghe all'azienda",

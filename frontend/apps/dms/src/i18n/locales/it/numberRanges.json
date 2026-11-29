@@ -47,5 +47,10 @@
     "confirmedAt": "Confermate il {{date}}.",
     "notConfirmed": "Verifichi i modelli e li confermi – è un punto della configurazione. La conferma non blocca nulla.",
     "error": "Non è stato possibile salvare la conferma."
+  },
+  "missing": {
+    "pattern": "Inserite un modello.",
+    "startValue": "Il valore iniziale è un numero intero a partire da 1.",
+    "reason": "Inserite una motivazione."
   }
 }

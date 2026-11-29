@@ -77,7 +77,13 @@
     "saveError": "Non è stato possibile salvare la targa.",
     "endTitle": "Terminare {{plate}}",
     "end": "Terminare",
-    "endsOn": "Ultimo giorno su questo veicolo"
+    "endsOn": "Ultimo giorno su questo veicolo",
+    "missing": {
+      "canton": "Scegliete il cantone.",
+      "number": "Inserite il numero.",
+      "validFrom": "Inserite la data da cui la targa è valida.",
+      "endsOn": "Inserite l'ultimo giorno."
+    }
   },
   "odometer": {
     "value": "Lettura",
@@ -135,6 +141,10 @@
       "alreadyMerged": "Una delle schede è già stata unita.",
       "bothInStock": "La vostra azienda ha entrambe le schede in magazzino ({{duplicate}} e {{survivor}}). Vendete o annullate prima uno dei veicoli in magazzino.",
       "vinIntoChassisNumber": "Una scheda con VIN non può essere unita a una con numero di telaio (prima del 1981). Con «Inverti la direzione» rimane la scheda con VIN."
+    },
+    "missing": {
+      "other": "Scegliete l'altra scheda.",
+      "confirm": "Confermate con il numero di veicolo {{vehicleNumber}}."
     }
   }
 }

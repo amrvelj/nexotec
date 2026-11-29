@@ -14,6 +14,7 @@ import type {
   UserAdminRead,
 } from '../../api/types'
 import { useIdempotencyKey } from '../../hooks/useIdempotencyKey'
+import { useMissingFields } from '../../shared/useMissingFields'
 import { ownedGroupLabel, reassignmentProblemText, refusalText, userDisplayName } from '../../userOptions'
 import { formatNumber } from '../../utils/format'
 import { apiRefusalText } from '../../utils/apiRefusal'
@@ -41,8 +42,8 @@ const UNASSIGNED = '__unassigned__'
  * What the person still owns is listed by module; the manager hands each
  * group to a colleague or leaves it unassigned (the module's own queue:
  * Sales' "Nicht zugewiesen" chip, Contacts' advisor filter). Every group
- * needs a decision before the button works — nothing is left silently with
- * the leaver. The kit's form dialog in its destructive tone, as the UI spec
+ * needs a decision — nothing is left silently with the leaver: a submit with
+ * one undecided says so beside it and sends nothing (KAN-847). The kit's form dialog in its destructive tone, as the UI spec
  * reserves for an irreversible action; there is no delete (A-RULE-5).
  */
 export function UserDeactivateDialog({ opened, onClose, dealershipId, user, colleagues, mode = 'deactivate', onDone }: UserDeactivateDialogProps) {
@@ -86,12 +87,22 @@ export function UserDeactivateDialog({ opened, onClose, dealershipId, user, coll
 
   const groups = ownership.data?.groups ?? []
   const key = (module: string, group: string) => `${module}/${group}`
-  const undecided = groups.filter((g) => !choices[key(g.module, g.group)])
-  const canSubmit =
-    (deactivating ? reason.trim().length > 0 : groups.length > 0) && undecided.length === 0 && ownership.isSuccess && !submitting
+  // KAN-847: the submit is never held back; it says what is missing and sends nothing.
+  const missing = useMissingFields<string>({
+    ownership: ownership.isSuccess ? undefined : t('usersAdmin.deactivate.missing.ownership'),
+    nothing: !deactivating && ownership.isSuccess && groups.length === 0 ? t('usersAdmin.deactivate.missing.nothing') : undefined,
+    reason: deactivating && reason.trim() === '' ? t('usersAdmin.deactivate.missing.reason') : undefined,
+    ...Object.fromEntries(
+      groups.map((g) => [key(g.module, g.group), choices[key(g.module, g.group)] ? undefined : t('usersAdmin.deactivate.missing.decision')]),
+    ),
+  })
+  const resetMissing = missing.reset
+  useEffect(() => {
+    if (opened) resetMissing()
+  }, [opened, user?.id, mode, resetMissing])
 
   const submit = async () => {
-    if (!user) return
+    if (!missing.guard() || !user) return
     setSubmitting(true)
     setError(null)
     setProblems([])
@@ -147,7 +158,6 @@ export function UserDeactivateDialog({ opened, onClose, dealershipId, user, coll
       submitLabel={deactivating ? t('usersAdmin.deactivate.confirm') : t('usersAdmin.handOver.confirm')}
       cancelLabel={t('common.cancel')}
       submitting={submitting}
-      submitDisabled={!canSubmit}
     >
       <Stack gap="md">
         <Text size="sm">{deactivating ? t('usersAdmin.deactivate.intro') : t('usersAdmin.handOver.intro')}</Text>
@@ -180,6 +190,11 @@ export function UserDeactivateDialog({ opened, onClose, dealershipId, user, coll
             {t('usersAdmin.deactivate.nothingOpen', { modules: ownership.data.modules.length })}
           </Text>
         )}
+        {[missing.error('ownership'), missing.error('nothing')].filter(Boolean).map((sentence) => (
+          <Text key={sentence} size="sm" c="red">
+            {sentence}
+          </Text>
+        ))}
         {groups.length > 0 && (
           <Table>
             <Table.Thead>
@@ -204,6 +219,7 @@ export function UserDeactivateDialog({ opened, onClose, dealershipId, user, coll
                       // A decision is never taken back to "undecided" by clicking it
                       // again: the screen would show none while the request sent null.
                       allowDeselect={false}
+                      error={missing.error(key(g.module, g.group))}
                       searchable
                     />
                   </Table.Td>
@@ -218,6 +234,7 @@ export function UserDeactivateDialog({ opened, onClose, dealershipId, user, coll
           value={reason}
           onChange={(e) => setReason(e.currentTarget.value)}
           required={deactivating}
+          error={missing.error('reason')}
           autosize
           minRows={2}
           maxLength={500}

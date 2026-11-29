@@ -142,5 +142,12 @@
     "secondEndsAt": "Fin après la pause",
     "off": "Non travaillé",
     "invalid": "Les heures du {{day}} ne concordent pas : chaque plage se termine après son début, et la deuxième commence après la fin de la première."
+  },
+  "missing": {
+    "name": "Saisissez un nom.",
+    "person": "Choisissez une personne.",
+    "workplaceName": "Saisissez le nom du poste de travail.",
+    "location": "Choisissez un site.",
+    "sortOrderInvalid": "L'ordre est un nombre entier de 0 à 9999."
   }
 }

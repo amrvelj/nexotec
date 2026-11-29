@@ -80,7 +80,10 @@ describe('ContractDetailPage › «Rechnung anfordern» with the plate (KAN-523)
 
     const dialog = await openTheDialog(user)
     const submit = within(dialog).getByRole('button', { name: i18n.t('contractDetail.requestInvoice.submit') })
-    expect(submit).toBeDisabled() // a choice is required: a plate, or «ohne Kontrollschild»
+    // KAN-847: a choice is required (a plate, or «ohne Kontrollschild»); the submit says so.
+    await user.click(submit)
+    expect(await within(dialog).findByText(i18n.t('contractDetail.requestInvoice.missing.choice'))).toBeInTheDocument()
+    expect(backend.callsTo(/\/request-invoice$/, 'POST')).toHaveLength(0)
     await typeThePlate(user, dialog)
     await user.click(submit)
 
@@ -91,6 +94,21 @@ describe('ContractDetailPage › «Rechnung anfordern» with the plate (KAN-523)
     expect(
       await screen.findByText(i18n.t('contractDetail.requestInvoice.requestedWithPlate', { plate: 'ZH 123456' })),
     ).toBeInTheDocument()
+  })
+
+  it('«mit Kontrollschild» without canton and number says both and sends nothing (KAN-847)', async () => {
+    const user = userEvent.setup()
+    const backend = install(CONFIRMED)
+    renderPage()
+
+    const dialog = await openTheDialog(user)
+    await user.click(within(dialog).getByRole('radio', { name: i18n.t('contractDetail.requestInvoice.withPlate') }))
+    await user.click(within(dialog).getByRole('button', { name: i18n.t('contractDetail.requestInvoice.submit') }))
+
+    expect(await within(dialog).findByText(i18n.t('contractDetail.requestInvoice.missing.canton'))).toBeInTheDocument()
+    expect(within(dialog).getByText(i18n.t('contractDetail.requestInvoice.missing.plate'))).toBeInTheDocument()
+    expect(within(dialog).queryByText(i18n.t('contractDetail.requestInvoice.missing.choice'))).toBeNull()
+    expect(backend.callsTo(/\/request-invoice$/, 'POST')).toHaveLength(0)
   })
 
   it('«ohne Kontrollschild» sends no plate', async () => {

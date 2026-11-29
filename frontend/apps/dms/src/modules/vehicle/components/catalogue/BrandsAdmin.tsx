@@ -14,6 +14,7 @@ import { useUiPreferencesContext } from '../../../../hooks/UiPreferencesContext'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
 import { apiRefusalText } from '../../../../utils/apiRefusal'
 import { formatDateTime } from '../../../../utils/format'
+import { useMissingFields } from '../../../../shared/useMissingFields'
 
 const QUERY_KEY = ['vehicle-mdm', 'brands', 'admin']
 
@@ -91,7 +92,14 @@ export function BrandsAdmin() {
     [allRows, needle],
   )
 
+  // KAN-847: the submit is never held back; it says what is missing and sends nothing.
+  const missing = useMissingFields({
+    code: editing === null && code.trim() === '' ? t('brandsAdmin.missing.code') : undefined,
+    displayName: displayName.trim() === '' ? t('brandsAdmin.missing.displayName') : undefined,
+  })
+
   const open = (brand: BrandRead | null) => {
+    missing.reset()
     setEditing(brand)
     setCode(brand?.code ?? '')
     setDisplayName(brand?.displayName ?? '')
@@ -100,7 +108,7 @@ export function BrandsAdmin() {
   }
 
   const save = async () => {
-    if (editing === undefined) return
+    if (editing === undefined || !missing.guard()) return
     setSaving(true)
     setError(null)
     try {
@@ -143,8 +151,6 @@ export function BrandsAdmin() {
     ],
     [t, locale],
   )
-
-  const incomplete = displayName.trim() === '' || (editing === null && code.trim() === '')
 
   return (
     <Stack gap="md">
@@ -203,7 +209,6 @@ export function BrandsAdmin() {
         submitLabel={t('common.save')}
         cancelLabel={t('common.cancel')}
         submitting={saving}
-        submitDisabled={incomplete}
       >
         <Stack gap="md">
           <TextInput
@@ -213,6 +218,7 @@ export function BrandsAdmin() {
             maxLength={64}
             required={editing === null}
             readOnly={editing !== null && editing !== undefined}
+            error={missing.error('code')}
             data-autofocus={editing === null ? true : undefined}
           />
           <TextInput
@@ -221,6 +227,7 @@ export function BrandsAdmin() {
             onChange={(e) => setDisplayName(e.currentTarget.value)}
             maxLength={120}
             required
+            error={missing.error('displayName')}
           />
           {error && (
             <Alert color="red" role="alert">

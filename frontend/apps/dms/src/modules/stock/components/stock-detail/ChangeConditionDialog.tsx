@@ -7,6 +7,7 @@ import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
 import type { StockItemCondition, StockItemRead } from '../../../../api/types'
 import { translatedStockConditionOptions } from '../../stockOptions'
 import { apiRefusalText } from '../../../../utils/apiRefusal'
+import { useMissingFields } from '../../../../shared/useMissingFields'
 
 interface ChangeConditionDialogProps {
   opened: boolean
@@ -21,7 +22,8 @@ interface ChangeConditionDialogProps {
  * (`stock_condition`, If-Match, an Idempotency-Key per opening; the server
  * audits the change). The user
  * picks the new condition (Neu, Occasion, Vorführwagen, Tageszulassung); the
- * current one is preselected and saving it unchanged is held back. A refusal
+ * current one is preselected; saving it unchanged says so and sends nothing
+ * (KAN-847: the submit is never held back). A refusal
  * (a stale version among them) is said in the UI language.
  */
 export function ChangeConditionDialog({ opened, onClose, item, onChanged }: ChangeConditionDialogProps) {
@@ -31,17 +33,23 @@ export function ChangeConditionDialog({ opened, onClose, item, onChanged }: Chan
   const [submitting, setSubmitting] = useState(false)
   // KAN-266: a retried submit replays the first answer instead of a 409.
   const idempotency = useIdempotencyKey()
+  // KAN-847 (Anto, 28.11.2026, option 1): an unchanged condition is submitted and said.
+  const missing = useMissingFields({
+    condition: condition === item.condition ? t('stockDetail.condition.unchanged') : undefined,
+  })
+  const resetMissing = missing.reset
 
   useEffect(() => {
     if (opened) {
       setCondition(item.condition)
       setSubmitError(null)
       idempotency.renew()
+      resetMissing()
     }
-  }, [opened, item.condition, idempotency])
+  }, [opened, item.condition, idempotency, resetMissing])
 
   const submit = async () => {
-    if (condition === item.condition) return
+    if (!missing.guard()) return
     setSubmitting(true)
     setSubmitError(null)
     try {
@@ -70,7 +78,6 @@ export function ChangeConditionDialog({ opened, onClose, item, onChanged }: Chan
       submitLabel={t('stockDetail.condition.submit')}
       cancelLabel={t('stockDetail.condition.cancel')}
       submitting={submitting}
-      submitDisabled={condition === item.condition}
     >
       <Stack gap="sm">
         <Text size="sm">{t('stockDetail.condition.body', { stockNumber: item.stockNumber })}</Text>
@@ -81,6 +88,7 @@ export function ChangeConditionDialog({ opened, onClose, item, onChanged }: Chan
           onChange={(value) => value && setCondition(value as StockItemCondition)}
           allowDeselect={false}
           withAsterisk
+          error={missing.error('condition')}
           data-autofocus
         />
         {submitError && (

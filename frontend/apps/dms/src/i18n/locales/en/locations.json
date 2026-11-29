@@ -51,7 +51,16 @@
   },
   "create": {
     "title": "New location",
-    "submit": "Create"
+    "submit": "Create",
+    "missing": {
+      "code": "Enter a code.",
+      "name": "Enter a name.",
+      "street": "Enter the street.",
+      "houseNumber": "Enter the house number.",
+      "postalCode": "Enter the postcode.",
+      "locality": "Enter the town.",
+      "canton": "Choose a canton."
+    }
   },
   "master": {
     "title": "Master data",
@@ -124,7 +133,12 @@
     "startsOn": "From",
     "endsOn": "To",
     "reason": "Reason",
-    "period": "{{from}} – {{to}}"
+    "period": "{{from}} – {{to}}",
+    "missing": {
+      "startsOn": "Enter the «From» date.",
+      "endsOn": "Enter the «To» date.",
+      "reason": "Enter a reason."
+    }
   },
   "overrides": {
     "title": "Overrides of the business",

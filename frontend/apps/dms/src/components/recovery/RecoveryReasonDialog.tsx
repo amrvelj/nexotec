@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { api, ApiError } from '../../api/client'
 import type { ChangeEmailRequest, GrantManagerRequest, RecoveryRequest, RecoveryResult, RecoveryUserRead } from '../../api/types'
 import { useIdempotencyKey } from '../../hooks/useIdempotencyKey'
+import { useMissingFields } from '../../shared/useMissingFields'
 import { userDisplayName } from '../../userOptions'
 import type { RecoveryChoice } from './recoveryRowMenu'
 
@@ -40,21 +41,26 @@ export function RecoveryReasonDialog({ opened, onClose, user, choice, onDone }: 
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const idempotency = useIdempotencyKey()
+  const changingEmail = choice === 'change-email'
+  // KAN-847: the submit is never held back; it says what is missing and sends nothing.
+  const missing = useMissingFields({
+    email: changingEmail && email.trim() === '' ? t('recovery.dialog.missing.email') : undefined,
+    reason: reason.trim() === '' ? t('recovery.dialog.missing.reason') : undefined,
+  })
+  const resetMissing = missing.reset
 
   useEffect(() => {
     if (!opened) return
     setReason('')
     setEmail('')
     setError(null)
+    resetMissing()
     idempotency.renew()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [opened, user?.id, choice])
 
-  const changingEmail = choice === 'change-email'
-  const canSubmit = reason.trim().length > 0 && (!changingEmail || email.trim().length > 0) && !submitting
-
   const submit = async () => {
-    if (!user || !choice) return
+    if (!missing.guard() || !user || !choice) return
     if (choice === 'change-email' && !EMAIL_SHAPE.test(email.trim())) {
       setError(t('recovery.errors.invalid_email'))
       return
@@ -104,7 +110,6 @@ export function RecoveryReasonDialog({ opened, onClose, user, choice, onDone }: 
       submitLabel={t(`recovery.actions.${key}.confirm`)}
       cancelLabel={t('common.cancel')}
       submitting={submitting}
-      submitDisabled={!canSubmit}
     >
       <Stack gap="md">
         <Text size="sm">{t(`recovery.actions.${key}.effect`, values)}</Text>
@@ -122,6 +127,7 @@ export function RecoveryReasonDialog({ opened, onClose, user, choice, onDone }: 
             type="email"
             value={email}
             onChange={(e) => setEmail(e.currentTarget.value)}
+            error={missing.error('email')}
             required
             data-autofocus
           />
@@ -130,6 +136,7 @@ export function RecoveryReasonDialog({ opened, onClose, user, choice, onDone }: 
           value={reason}
           onChange={(e) => setReason(e.currentTarget.value)}
           maxLength={REASON_MAX}
+          error={missing.error('reason')}
           autosize
           minRows={3}
           required

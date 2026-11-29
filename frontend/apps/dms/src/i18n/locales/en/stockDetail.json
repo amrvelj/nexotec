@@ -90,6 +90,11 @@
       "leftStock": "Not possible: the vehicle has left stock.",
       "returnedToContact": "The car goes back to the contact",
       "returnedToContactHint": "The contact who traded it in becomes its owner and keeper again. Unticked, their vehicle history stays as the purchase recorded it."
+    },
+    "missing": {
+      "supplier": "Choose a supplier.",
+      "purchasePrice": "Enter the purchase price.",
+      "vin": "Enter the VIN."
     }
   },
   "wagenbuch": {
@@ -240,7 +245,8 @@
     "label": "Condition",
     "submit": "Save",
     "cancel": "Cancel",
-    "failed": "The condition could not be changed."
+    "failed": "The condition could not be changed.",
+    "unchanged": "The condition is unchanged."
   },
   "vinCorrection": {
     "action": "Correct VIN",

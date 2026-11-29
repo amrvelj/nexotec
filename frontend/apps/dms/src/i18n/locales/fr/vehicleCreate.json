@@ -4,5 +4,8 @@
   "submit": "Créer",
   "existingNotice": "Ce n° de châssis existe déjà sous {{vehicleNumber}}.",
   "openExisting": "Ouvrir l’enregistrement existant",
-  "error": "Le véhicule n’a pas pu être créé. Veuillez réessayer."
+  "error": "Le véhicule n’a pas pu être créé. Veuillez réessayer.",
+  "invalid": {
+    "vinLength": "Le numéro de châssis compte 17 caractères."
+  }
 }

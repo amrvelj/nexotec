@@ -42,5 +42,12 @@
     "unavailable": "The auto-i-dat valuation is currently unavailable. Please try again later.",
     "noCatalogueVariant": "auto-i-dat cannot value a vehicle without a catalogue variant.",
     "failed": "The auto-i-dat valuation could not be fetched."
+  },
+  "missing": {
+    "vin": "Enter the VIN.",
+    "make": "Enter the make.",
+    "model": "Enter the model.",
+    "finalOffer": "Enter the trade-in offer.",
+    "vinFromConfiguration": "The configuration names no VIN. Enter it in the configuration first."
   }
 }

@@ -25,6 +25,7 @@ import { formatCurrencyChf } from '../../../utils/format'
 import { vinRefusalKey } from '../../../utils/vin'
 import { useFieldHint } from '../../../hooks/useFieldHint'
 import { apiRefusalText } from '../../../utils/apiRefusal'
+import { useMissingFields } from '../../../shared/useMissingFields'
 
 export interface ValuationCreateDialogProps {
   opened: boolean
@@ -150,6 +151,23 @@ export function ValuationCreateDialog({
   // KAN-351 — a VIN the API refuses (422 on `vin`) is said at the VIN input,
   // in the user's language, not as the API's English message.
   const [vinError, setVinError] = useState<string | null>(null)
+  // KAN-574 (Anto, 2026-11-07, option A): a valuation names its car — VIN (or a pre-1981 chassis
+  // number), make and model are required. KAN-847: the submit is never held back for them; it
+  // says what is missing and sends nothing.
+  const missing = useMissingFields({
+    // A configuration that links a car gives the VIN read-only: one without a stored VIN is
+    // corrected there first (this shape has no writer today).
+    vin: vin.trim()
+      ? undefined
+      : t(vinFromConfiguration ? 'valuationCreate.missing.vinFromConfiguration' : 'valuationCreate.missing.vin'),
+    make: make.trim() ? undefined : t('valuationCreate.missing.make'),
+    model: model.trim() ? undefined : t('valuationCreate.missing.model'),
+    finalOffer: finalOffer === '' ? t('valuationCreate.missing.finalOffer') : undefined,
+  })
+  const resetMissing = missing.reset
+  useEffect(() => {
+    if (opened) resetMissing()
+  }, [opened, resetMissing])
 
   // WP-6 PR-5 — a tenant with no auto-i-dat Bewertung capability (no
   // contract at all, or a declared restriction) still gets a fully usable
@@ -211,7 +229,7 @@ export function ValuationCreateDialog({
   const removeDeduction = (index: number) => setDeductions((prev) => prev.filter((_, i) => i !== index))
 
   const submit = async () => {
-    if (finalOffer === '') return
+    if (!missing.guard() || finalOffer === '') return
     setSubmitting(true)
     setError(null)
     setVinError(null)
@@ -256,9 +274,6 @@ export function ValuationCreateDialog({
         submitLabel={t('valuationCreate.submit')}
         cancelLabel={t('common.cancel')}
         submitting={submitting}
-        // KAN-574 (Anto, 2026-11-07, option A): a valuation names its car —
-        // VIN (or a pre-1981 chassis number), make and model are required.
-        submitDisabled={finalOffer === '' || !vin.trim() || !make.trim() || !model.trim()}
       >
         <Stack gap="md">
           {/* Confirmed live, verbatim. */}
@@ -281,7 +296,7 @@ export function ValuationCreateDialog({
                   setVin(e.currentTarget.value.toUpperCase())
                   setVinError(null)
                 }}
-                error={vinError}
+                error={vinError ?? missing.error('vin')}
               />
               <TextInput
                 label={t('valuationCreate.firstRegistration')}
@@ -295,8 +310,8 @@ export function ValuationCreateDialog({
               <NumberInput label={t('valuationCreate.mileage')} value={mileage} onChange={(v) => setMileage(v === '' ? '' : Number(v))} />
             </Group>
             <Group grow>
-              <TextInput label={t('valuationCreate.make')} required value={make} onChange={(e) => setMake(e.currentTarget.value)} />
-              <TextInput label={t('valuationCreate.model')} required value={model} onChange={(e) => setModel(e.currentTarget.value)} />
+              <TextInput label={t('valuationCreate.make')} required value={make} onChange={(e) => setMake(e.currentTarget.value)} error={missing.error('make')} />
+              <TextInput label={t('valuationCreate.model')} required value={model} onChange={(e) => setModel(e.currentTarget.value)} error={missing.error('model')} />
               <TextInput label={t('valuationCreate.trim')} value={trim} onChange={(e) => setTrim(e.currentTarget.value)} />
             </Group>
             <TextInput label={t('valuationCreate.plate')} value={plate} onChange={(e) => setPlate(e.currentTarget.value)} />
@@ -392,7 +407,7 @@ export function ValuationCreateDialog({
           </Stack>
 
           <Stack gap={2}>
-            <ChfInput label={t('valuationCreate.finalOffer')} value={finalOffer} onChange={(v) => setFinalOffer(v === '' ? '' : Number(v))} required />
+            <ChfInput label={t('valuationCreate.finalOffer')} value={finalOffer} onChange={(v) => setFinalOffer(v === '' ? '' : Number(v))} error={missing.error('finalOffer')} required />
             <Text size="xs" c="dimmed">{t('valuationCreate.finalOfferHint')}</Text>
           </Stack>
 
