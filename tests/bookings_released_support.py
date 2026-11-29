@@ -48,6 +48,6 @@ def make_released_fact(
     db_session.commit()
     return db_session.scalars(
         select(OutboxMessage).where(
-            OutboxMessage.event_type == booking_releases.DECIDED_EVENT, OutboxMessage.aggregate_id == order.id
+            OutboxMessage.event_type == booking_releases.DECIDED_EVENT, OutboxMessage.aggregate_id == rows[0].id
         )
     ).one()

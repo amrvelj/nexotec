@@ -19,7 +19,7 @@ import uuid
 import pytest
 from sqlalchemy import select, update
 
-from app.aftersales.models.order_planning import ReleaseCause
+from app.aftersales.models.order_planning import ReleaseCause, ServiceOrderBookingRelease
 from app.aftersales.models.service_order import ServiceOrder
 from app.aftersales.services import booking_releases
 from app.aftersales.services.order_references import refresh_order_labels
@@ -80,14 +80,19 @@ def _told(db_session, user_id: uuid.UUID) -> list[Notification]:
 def _deliver_decided(db_session, order_id: str) -> list[OutboxMessage]:
     """Platform's consumer, run on every release fact of the order (the worker's job)."""
 
-    messages = list(
-        db_session.scalars(
-            select(OutboxMessage).where(
-                OutboxMessage.event_type == booking_releases.DECIDED_EVENT,
-                OutboxMessage.aggregate_id == uuid.UUID(order_id),
-            )
+    messages = [
+        message
+        for message in db_session.scalars(
+            select(OutboxMessage).where(OutboxMessage.event_type == booking_releases.DECIDED_EVENT)
         )
-    )
+        if message.payload["serviceOrderId"] == order_id
+    ]
+    for message in messages:
+        # The envelope names a release decision of the change by its own id (ADR-202, ADR-239).
+        assert message.aggregate_type == "service_order_booking_release"
+        assert str(message.aggregate_id) in message.payload["releaseIds"]
+        decision = db_session.get(ServiceOrderBookingRelease, message.aggregate_id)
+        assert decision is not None and str(decision.service_order_id) == order_id
     for message in messages:
         handle_service_order_booking_release_decided_message(db_session, message)
     db_session.commit()
@@ -239,6 +244,28 @@ def test_a_decline_by_a_colleague_tells_the_advisor_once_with_a_link(client, db_
         "orderNumber": order["orderNumber"], "jobName": "Bremsen vorne", "cause": "job_declined", "count": 1,
     }
     assert _told(db_session, marco) == [], "who made the change is not told"
+
+
+def test_two_groups_declined_in_one_answer_tell_the_advisor_once_per_group(client, db_session, betrieb, planner):
+    marco = _colleague(client, betrieb)
+    order, first = _booked_job(client, db_session, betrieb, planner)
+    order = add_job(client, betrieb, order, "Reifenwechsel")
+    second = next(job for job in order["jobs"] if job["name"] == "Reifenwechsel")
+    order = _ok(_book(client, betrieb, order, second["id"], planner.lift_1, [planner.max], at(1, 11), at(1, 13)), 201)
+
+    answered = client.post(
+        f"/v1/service-orders/{order['id']}/answers",
+        json={"channel": "phone", "jobs": [
+            {"jobId": first["id"], "result": "declined", "note": "Macht es selbst"},
+            {"jobId": second["id"], "result": "declined", "note": "Nächstes Mal"},
+        ]},
+        headers=headers(betrieb, if_match=order["version"], user_id=marco),
+    )
+    assert answered.status_code == 201, answered.text
+    _deliver_decided(db_session, order["id"])
+
+    # Each group's release is its own decision: one notice per group, each naming it.
+    assert sorted(n.params["jobName"] for n in _told(db_session, betrieb.user_id)) == ["Bremsen vorne", "Reifenwechsel"]
 
 
 def test_a_delete_by_a_colleague_tells_the_advisor(client, db_session, betrieb, planner):

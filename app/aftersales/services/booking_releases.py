@@ -134,9 +134,10 @@ def _publish_decided(
     rows: list[ServiceOrderBookingRelease],
 ) -> None:
     """KAN-866: the fact of one change's release decisions, in the change's own
-    transaction. The release rows are its entity (ADR-202: one payload shape for
-    this fact); the order is the aggregate they are decided for. The advisor is
-    the order's at the moment of the decision."""
+    transaction. Its entity is the release decision (`service_order_booking_release`,
+    one payload shape, ADR-202): the envelope names the change's first decision by
+    its own id, the payload every decision of the change and the order they belong
+    to (ADR-239). The advisor is the order's at the moment of the decision."""
 
     job = db.get(ServiceOrderJob, job_id) if job_id is not None else None
     publish(
@@ -146,8 +147,9 @@ def _publish_decided(
             tenant_id=order.tenant_id,
             producer="aftersales",
             aggregate_type=_ENTITY_TYPE,
-            aggregate_id=order.id,
+            aggregate_id=rows[0].id,
             payload={
+                "releaseIds": [str(row.id) for row in rows],
                 "serviceOrderId": str(order.id),
                 "orderNumber": order.order_number,
                 "cause": cause.value,
