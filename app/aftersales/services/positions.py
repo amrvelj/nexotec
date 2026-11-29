@@ -47,6 +47,7 @@ from app.aftersales.models.service_order import (
     JobAnswerState,
     LabourTimeUnit,
     PositionKind,
+    PositionState,
     RateSource,
     ServiceOrder,
     ServiceOrderJob,
@@ -470,6 +471,17 @@ def _refuse_change_shape(position: ServiceOrderPosition, data: PositionInput) ->
         refuse("time", "The time unit is sent with the time it was typed in.")
 
 
+def refuse_done(position: ServiceOrderPosition) -> None:
+    """Table 3.3 (KAN-814): a position is added, changed or deleted while it is open — a
+    done one is opened again first."""
+
+    if position.state is PositionState.DONE:
+        raise ConflictError(
+            "This position is done — open it again before changing it.",
+            details={"reason": "service_order_position_done"},
+        )
+
+
 def _job_of(db: Session, position: ServiceOrderPosition) -> ServiceOrderJob:
     job = db.get(ServiceOrderJob, position.job_id)
     assert job is not None, "a position belongs to a job"
@@ -493,9 +505,11 @@ def change_position(
     - `pricedAt`/`pricedBy` move only when the price itself changes (section 3.2).
     - An accepted job whose amount moves waits for the answer again (check 5); a text
       alone moves nothing.
+    - A done position is not changed (table 3.3, KAN-814).
     """
 
     refuse_frozen(order)
+    refuse_done(position)
     job = _job_of(db, position)
     answers.refuse_stopped(job)
     answers.refuse_unconfirmed_change_while_clocked(db, order=order, job=job, confirmed=confirmed)
@@ -549,6 +563,7 @@ def delete_position(
     """Table 3.3: gone, unless time was clocked on it (decision 64)."""
 
     refuse_frozen(order)
+    refuse_done(position)
     job = _job_of(db, position)
     answers.refuse_stopped(job)
     answers.refuse_unconfirmed_change_while_clocked(db, order=order, job=job, confirmed=confirmed)

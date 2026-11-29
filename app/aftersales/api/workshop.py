@@ -1,0 +1,126 @@
+"""The technician's endpoints (KAN-814; P2: start, stop, done, open again).
+
+Behind the `aftersales` module switch, router-level (a Betrieb without the
+module gets 404 for everybody, check 42), and behind the matrix row
+`workshop_clock`: the technician, and the manager (ruling 180). He reads and
+clocks for himself — the person of a clock is always the token's user, never
+a body or path parameter (rule 7's spirit). **No response carries a price**
+(decision 7, check 25): every route answers `app/aftersales/schemas/workshop.py`.
+
+A clock is its own record, so starting and stopping one takes no If-Match:
+the order's version does not move (`services/clocks.py`). «Done» and «open
+again» change a position and take the order's version as If-Match.
+"""
+
+import uuid
+
+from fastapi import APIRouter, Depends
+from sqlalchemy.orm import Session
+
+from app.aftersales.schemas.workshop import (
+    ClockedPersonRead,
+    ClockStarted,
+    ClockStopped,
+    PositionDone,
+    PositionDoneRead,
+    WorkshopJobRead,
+)
+from app.aftersales.services import clocks, workshop_read
+from app.core.auth import Principal
+from app.core.concurrency import check_version, require_if_match
+from app.core.idempotent_route import IdempotentRoute
+from app.core.permissions import ModuleCode, require_entitlement, require_read, require_write
+from app.db import get_db
+
+router = APIRouter(
+    tags=["aftersales"],
+    route_class=IdempotentRoute,
+    dependencies=[Depends(require_entitlement(ModuleCode.AFTERSALES))],
+)
+
+_ROW = "workshop_clock"
+
+
+def _job(db: Session, principal: Principal, job_id: uuid.UUID) -> WorkshopJobRead:
+    return workshop_read.job_read(
+        db, tenant_id=principal.tenant_id, group_id=principal.group_id, job_id=job_id, user_id=principal.user_id
+    )
+
+
+@router.get("/technician/jobs/{job_id}", response_model=WorkshopJobRead)
+def get_workshop_job(job_id: uuid.UUID, principal: Principal = Depends(require_read(_ROW)), db: Session = Depends(get_db)):
+    """P2: a job of the Betrieb without prices — its positions, who works on them, his clocks."""
+
+    return _job(db, principal, job_id)
+
+
+@router.post("/technician/positions/{position_id}/clock", response_model=ClockStarted, status_code=201)
+def start_clock(
+    position_id: uuid.UUID,
+    principal: Principal = Depends(require_write(_ROW)),
+    db: Session = Depends(get_db),
+):
+    """Starts his clock on a labour position; his running clock elsewhere stops and is named
+    (ruling 28). Refused (409) before the car is received, on a job not accepted or stopped,
+    on a done position, on a frozen order (check 26); 422 on a text position. When his clock already runs on this
+    position nothing is created and the answer is that clock (`stoppedClock` null) — still
+    201: an idempotent route replays one status, never one set per call."""
+
+    outcome = clocks.start(db, tenant_id=principal.tenant_id, position_id=position_id, user_id=principal.user_id)
+    return ClockStarted(
+        job=_job(db, principal, outcome.clock.job_id),
+        clock=workshop_read.clock_read(db, outcome.clock),
+        stopped_clock=workshop_read.clock_read(db, outcome.stopped) if outcome.stopped is not None else None,
+    )
+
+
+@router.post("/technician/clocks/{clock_id}/stop", response_model=ClockStopped)
+def stop_clock(clock_id: uuid.UUID, principal: Principal = Depends(require_write(_ROW)), db: Session = Depends(get_db)):
+    """Stops his own running clock. Another person's clock is 404."""
+
+    clock = clocks.stop(db, tenant_id=principal.tenant_id, clock_id=clock_id, user_id=principal.user_id)
+    return ClockStopped(job=_job(db, principal, clock.job_id), clock=workshop_read.clock_read(db, clock))
+
+
+def _locked_order_of(db: Session, principal: Principal, position_id: uuid.UUID, if_match: int):
+    order = clocks.order_of_position(db, tenant_id=principal.tenant_id, position_id=position_id)
+    check_version(order.version, if_match, entity_name="Service order")
+    return order
+
+
+@router.post("/technician/positions/{position_id}/done", response_model=PositionDoneRead)
+def mark_position_done(
+    position_id: uuid.UUID,
+    body: PositionDone,
+    if_match: int = Depends(require_if_match),
+    principal: Principal = Depends(require_write(_ROW)),
+    db: Session = Depends(get_db),
+):
+    """«Fertig» (decision 56, check 28): every clock on the position ends; while a colleague is
+    clocked on it, 409 `service_order_position_colleague_clocked` naming them until sent
+    again with `confirmWhileClocked`. If-Match: the order's version."""
+
+    order = _locked_order_of(db, principal, position_id, if_match)
+    job_id = clocks.job_of_position(db, position_id=position_id)
+    ended = clocks.mark_done(
+        db, order=order, position_id=position_id, actor_id=principal.user_id, confirmed=body.confirm_while_clocked
+    )
+    return PositionDoneRead(
+        job=_job(db, principal, job_id),
+        colleagues_ended=[ClockedPersonRead(user_id=c.user_id, label=c.user_label, started_at=c.started_at) for c in ended],
+    )
+
+
+@router.post("/technician/positions/{position_id}/reopen", response_model=WorkshopJobRead)
+def reopen_position(
+    position_id: uuid.UUID,
+    if_match: int = Depends(require_if_match),
+    principal: Principal = Depends(require_write(_ROW)),
+    db: Session = Depends(get_db),
+):
+    """«Wieder öffnen» (check 29): until the order is ready for billing. If-Match: the order's version."""
+
+    order = _locked_order_of(db, principal, position_id, if_match)
+    job_id = clocks.job_of_position(db, position_id=position_id)
+    clocks.reopen(db, order=order, position_id=position_id, actor_id=principal.user_id)
+    return _job(db, principal, job_id)

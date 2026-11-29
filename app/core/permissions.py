@@ -88,6 +88,7 @@ _S, _AS, _P, _I, _F, _AU = (
     AccessRole.FINANCE,
     AccessRole.AUDITOR,
 )
+_T = AccessRole.TECHNICIAN
 
 # One entry per row of the Dealer Administration PRD's permission matrix
 # (A-RULE-6: guards are generated from the matrix, a capability without a row
@@ -163,6 +164,9 @@ CAPABILITY_MATRIX: dict[str, Capability] = {
     # KAN-818: the service catalogue (S1) — aftersales reads (the desk puts a package onto a job),
     # the manager writes.
     "service_packages": Capability(read_roles=frozenset({_AS}), write_roles=_MANAGER_ONLY),
+    # KAN-814 (ruling 180): the technician's phone — his jobs without prices and his own clock;
+    # the manager everything. The desk reads clocks on the order (`service_orders`).
+    "workshop_clock": Capability(read_roles=frozenset({_T}), write_roles=frozenset({_T})),
     # Connected accounts: the user himself links (a self check in the
     # endpoint); the manager sees provider/scopes/status and may revoke.
     "connected_accounts": Capability(read_roles=_MANAGER_ONLY, write_roles=_MANAGER_ONLY),

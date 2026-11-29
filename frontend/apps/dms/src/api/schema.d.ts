@@ -6211,6 +6211,112 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/technician/clocks/{clock_id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop Clock
+         * @description Stops his own running clock. Another person's clock is 404.
+         */
+        post: operations["stop_clock_v1_technician_clocks__clock_id__stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/technician/jobs/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Workshop Job
+         * @description P2: a job of the Betrieb without prices — its positions, who works on them, his clocks.
+         */
+        get: operations["get_workshop_job_v1_technician_jobs__job_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/technician/positions/{position_id}/clock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Clock
+         * @description Starts his clock on a labour position; his running clock elsewhere stops and is named
+         *     (ruling 28). Refused (409) before the car is received, on a job not accepted or stopped,
+         *     on a done position, on a frozen order (check 26); 422 on a text position. When his clock already runs on this
+         *     position nothing is created and the answer is that clock (`stoppedClock` null) — still
+         *     201: an idempotent route replays one status, never one set per call.
+         */
+        post: operations["start_clock_v1_technician_positions__position_id__clock_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/technician/positions/{position_id}/done": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark Position Done
+         * @description «Fertig» (decision 56, check 28): every clock on the position ends; while a colleague is
+         *     clocked on it, 409 `service_order_position_colleague_clocked` naming them until sent
+         *     again with `confirmWhileClocked`. If-Match: the order's version.
+         */
+        post: operations["mark_position_done_v1_technician_positions__position_id__done_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/technician/positions/{position_id}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reopen Position
+         * @description «Wieder öffnen» (check 29): until the order is ready for billing. If-Match: the order's version.
+         */
+        post: operations["reopen_position_v1_technician_positions__position_id__reopen_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/valuations": {
         parameters: {
             query?: never;
@@ -8270,6 +8376,89 @@ export interface components {
             choice: string;
             /** Key */
             key: string;
+        };
+        /**
+         * ClockRead
+         * @description One clock entry, named so the phone can say which one it is (ruling 28).
+         */
+        ClockRead: {
+            /** Clockedminutes */
+            clockedMinutes: string;
+            /** Countedminutes */
+            countedMinutes: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Jobid
+             * Format: uuid
+             */
+            jobId: string;
+            /** Jobname */
+            jobName: string;
+            /** Ordernumber */
+            orderNumber: string;
+            /**
+             * Positionid
+             * Format: uuid
+             */
+            positionId: string;
+            /** Positiontext */
+            positionText: string;
+            /**
+             * Serviceorderid
+             * Format: uuid
+             */
+            serviceOrderId: string;
+            /**
+             * Startedat
+             * Format: date-time
+             */
+            startedAt: string;
+            stopCause: components["schemas"]["ClockStopCause"] | null;
+            /** Stoppedat */
+            stoppedAt: string | null;
+            /**
+             * Userid
+             * Format: uuid
+             */
+            userId: string;
+            /** Userlabel */
+            userLabel: string;
+        };
+        /** ClockStarted */
+        ClockStarted: {
+            clock: components["schemas"]["ClockRead"];
+            job: components["schemas"]["WorkshopJobRead"];
+            stoppedClock: components["schemas"]["ClockRead"] | null;
+        };
+        /**
+         * ClockStopCause
+         * @description How a clock stopped (section 3.5).
+         * @enum {string}
+         */
+        ClockStopCause: "by_person" | "next_start" | "position_done" | "job_stopped";
+        /** ClockStopped */
+        ClockStopped: {
+            clock: components["schemas"]["ClockRead"];
+            job: components["schemas"]["WorkshopJobRead"];
+        };
+        /** ClockedPersonRead */
+        ClockedPersonRead: {
+            /** Label */
+            label: string;
+            /**
+             * Startedat
+             * Format: date-time
+             */
+            startedAt: string;
+            /**
+             * Userid
+             * Format: uuid
+             */
+            userId: string;
         };
         /**
          * ClosureCreate
@@ -14384,6 +14573,24 @@ export interface components {
             unitPrice?: string | null;
         };
         /**
+         * PositionDone
+         * @description «Fertig» (decision 56). `confirmWhileClocked` answers the question asked when a
+         *     colleague is still clocked on the position (check 28).
+         */
+        PositionDone: {
+            /**
+             * Confirmwhileclocked
+             * @default false
+             */
+            confirmWhileClocked?: boolean;
+        };
+        /** PositionDoneRead */
+        PositionDoneRead: {
+            /** Colleaguesended */
+            colleaguesEnded: components["schemas"]["ClockedPersonRead"][];
+            job: components["schemas"]["WorkshopJobRead"];
+        };
+        /**
          * PositionKind
          * @enum {string}
          */
@@ -14432,10 +14639,10 @@ export interface components {
         };
         /**
          * PositionState
-         * @description Table 3.3. «Done» comes with the technician's clock (KAN-814).
+         * @description Table 3.3: labour is open or done (KAN-814); a text position is always open.
          * @enum {string}
          */
-        PositionState: "open";
+        PositionState: "open" | "done";
         /**
          * PositionUpdate
          * @description Change a position. A field left out stays; `unitPrice: null` on labour
@@ -18712,6 +18919,69 @@ export interface components {
             } | null;
             /** Sortorder */
             sortOrder?: number | null;
+        };
+        /**
+         * WorkshopJobRead
+         * @description P2, a job on the phone: the order, the car, the job's positions and his clocks on it.
+         */
+        WorkshopJobRead: {
+            answerState: components["schemas"]["JobAnswerState"];
+            /** Carhere */
+            carHere: boolean;
+            /**
+             * Jobid
+             * Format: uuid
+             */
+            jobId: string;
+            /** Jobname */
+            jobName: string;
+            /** Myclocks */
+            myClocks: components["schemas"]["ClockRead"][];
+            myRunningClock: components["schemas"]["ClockRead"] | null;
+            /** Ordernumber */
+            orderNumber: string;
+            orderState: components["schemas"]["ServiceOrderState"];
+            /** Orderversion */
+            orderVersion: number;
+            /** Positions */
+            positions: components["schemas"]["WorkshopPositionRead"][];
+            /**
+             * Serviceorderid
+             * Format: uuid
+             */
+            serviceOrderId: string;
+            /** Stopped */
+            stopped: boolean;
+            /**
+             * Vehicleid
+             * Format: uuid
+             */
+            vehicleId: string;
+            /** Vehiclelabel */
+            vehicleLabel: string;
+        };
+        /** WorkshopPositionRead */
+        WorkshopPositionRead: {
+            /** Checkneeded */
+            checkNeeded: boolean;
+            /** Clockednow */
+            clockedNow: components["schemas"]["ClockedPersonRead"][];
+            /** Doneat */
+            doneAt: string | null;
+            /** Donebylabel */
+            doneByLabel: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            kind: components["schemas"]["PositionKind"];
+            /** Sortindex */
+            sortIndex: number;
+            state: components["schemas"]["PositionState"];
+            /** Text */
+            text: string;
+            time: components["schemas"]["LabourTimeRead"] | null;
         };
         /**
          * WorkshopStatus
@@ -34454,6 +34724,195 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StandardTextRegistryRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_clock_v1_technician_clocks__clock_id__stop_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                clock_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClockStopped"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_workshop_job_v1_technician_jobs__job_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                job_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopJobRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_clock_v1_technician_positions__position_id__clock_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                position_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClockStarted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mark_position_done_v1_technician_positions__position_id__done_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                position_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PositionDone"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PositionDoneRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reopen_position_v1_technician_positions__position_id__reopen_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                position_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopJobRead"];
                 };
             };
             /** @description Validation Error */
