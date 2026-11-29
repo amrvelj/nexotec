@@ -300,7 +300,8 @@
     "error": "Les contacts n'ont pas pu être fusionnés.",
     "missing": {
       "confirm": "Veuillez confirmer que la fusion est définitive.",
-      "contacts": "Le téléphone et l’e-mail du contact conservé ne sont pas encore chargés ; la fusion attend que les deux puissent être comparés."
+      "contacts": "Le téléphone et l’e-mail du contact conservé ne sont pas encore chargés ; la fusion attend que les deux puissent être comparés.",
+      "contactsFailed": "La fusion attend que le téléphone et l’e-mail du contact conservé soient chargés et puissent être comparés."
     }
   },
   "mergeRefused": {

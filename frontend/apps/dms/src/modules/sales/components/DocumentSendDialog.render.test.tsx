@@ -127,7 +127,11 @@ describe('DocumentSendDialog — the one send dialog on an offer (KAN-217 PR-6)'
     const { user, dialog } = await openDialog()
     expect(within(dialog).getByText((text) => text.startsWith(i18n.t('salesDocuments.send.blocked.message_text_missing')))).toBeInTheDocument()
     const submit = within(dialog).getByRole('button', { name: i18n.t('salesDocuments.send.submit') })
-    expect(submit).toBeDisabled()
+    // KAN-847: «Senden» is not held back; a send without a text says so and sends nothing.
+    expect(submit).toBeEnabled()
+    await user.click(submit)
+    expect(within(dialog).getByText(i18n.t('salesDocuments.send.textMissing'))).toBeInTheDocument()
+    expect(backend.callsTo(/\/send$/, 'POST')).toHaveLength(0)
     await user.type(within(dialog).getByRole('textbox', { name: i18n.t('salesDocuments.send.text') }), 'Guten Tag')
     await user.click(submit)
     await waitFor(() => expect(backend.callsTo(/\/send$/, 'POST')).toHaveLength(1))

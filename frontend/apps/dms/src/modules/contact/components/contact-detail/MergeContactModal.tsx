@@ -69,7 +69,11 @@ export function MergeContactModal({ opened, onClose, contact, phones, emails, on
   const missing = useMissingFields({
     confirm: confirmed ? undefined : t('contactDetail.merge.missing.confirm'),
     contacts:
-      loadingSurvivorContacts || survivorContactsFailed ? t('contactDetail.merge.missing.contacts') : undefined,
+      loadingSurvivorContacts
+        ? t('contactDetail.merge.missing.contacts')
+        : survivorContactsFailed
+          ? t('contactDetail.merge.missing.contactsFailed')
+          : undefined,
   })
   const resetMissing = missing.reset
 

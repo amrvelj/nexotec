@@ -270,7 +270,7 @@ describe('MergeContactModal — failed loads are said, never mixed up (KAN-299)'
     const submit = screen.getByRole('button', { name: i18n.t('contactDetail.merge.submit') })
     expect(submit).toBeEnabled()
     await user.click(submit)
-    expect(await screen.findByText(i18n.t('contactDetail.merge.missing.contacts'))).toBeInTheDocument()
+    expect(await screen.findByText(i18n.t('contactDetail.merge.missing.contactsFailed'))).toBeInTheDocument()
     expect(screen.queryByText(i18n.t('contactDetail.merge.missing.confirm'))).toBeNull()
   })
 

@@ -284,8 +284,9 @@ function PickGoogleLocationModal({
 }) {
   const { t } = useTranslation()
   const [choice, setChoice] = useState<string | null>(null)
-  // KAN-847: «Verbinden» is never held back; without a choice it says so and sends nothing. The
-  // modal mounts afresh on every opening, so nothing needs resetting.
+  // KAN-847: «Übernehmen» is never held back; without a choice it says so and sends nothing (with
+  // nothing to choose, the empty list's own sentence turns red). The modal mounts afresh on every
+  // opening, so nothing needs resetting.
   const missing = useMissingFields({ choice: choice ? undefined : t('businessProfile.card.pick.missing') })
   const [error, setError] = useState<string | null>(null)
   const base = `/dealerships/${dealershipId}/business-profile/bindings/${binding.id}`
@@ -320,7 +321,9 @@ function PickGoogleLocationModal({
             {t('common.loading')}
           </Text>
         ) : items.length === 0 && !choices.isError ? (
-          <Text size="sm">{t('businessProfile.card.pick.empty')}</Text>
+          <Text size="sm" c={missing.shown ? 'red' : undefined}>
+            {t('businessProfile.card.pick.empty')}
+          </Text>
         ) : (
           <Select
             label={t('businessProfile.card.pick.label')}
@@ -330,7 +333,7 @@ function PickGoogleLocationModal({
             error={missing.error('choice')}
           />
         )}
-        {missing.error('choice') && (choices.isLoading || items.length === 0) && (
+        {missing.error('choice') && choices.isLoading && (
           <Text size="sm" c="red">
             {missing.error('choice')}
           </Text>

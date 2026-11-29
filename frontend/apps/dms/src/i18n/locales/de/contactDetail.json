@@ -300,7 +300,8 @@
     "error": "Die Kontakte konnten nicht zusammengeführt werden.",
     "missing": {
       "confirm": "Bitte bestätigen Sie, dass die Zusammenführung endgültig ist.",
-      "contacts": "Telefon und E-Mail des verbleibenden Kontakts sind noch nicht geladen; die Zusammenführung wartet, bis beide verglichen werden können."
+      "contacts": "Telefon und E-Mail des verbleibenden Kontakts sind noch nicht geladen; die Zusammenführung wartet, bis beide verglichen werden können.",
+      "contactsFailed": "Die Zusammenführung wartet, bis Telefon und E-Mail des verbleibenden Kontakts geladen und verglichen werden können."
     }
   },
   "mergeRefused": {

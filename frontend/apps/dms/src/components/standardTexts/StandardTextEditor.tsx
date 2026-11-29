@@ -151,6 +151,8 @@ export function StandardTextEditor({ opened, onClose, dealershipId, category, en
       : []
 
   const afterSave = (row: StandardTextRead) => {
+    // A saved text is the new baseline: its «unverändert» must not show beside «Gespeichert».
+    missing.reset()
     setError(null)
     setSaved(true)
     setCode(row.code)
@@ -249,7 +251,12 @@ export function StandardTextEditor({ opened, onClose, dealershipId, category, en
           />
         </SimpleGrid>
 
-        <Tabs value={language} onChange={(value) => value && setLanguage(value as SupportedLanguage)} keepMounted={false}>
+        <Tabs value={language} onChange={(value) => {
+            if (!value) return
+            // Another language is another text: its sentences wait for its own first save.
+            missing.reset()
+            setLanguage(value as SupportedLanguage)
+          }} keepMounted={false}>
           <Tabs.List>
             {TEXT_LANGUAGES.map((lang) => {
               const v = entry?.languages[lang]

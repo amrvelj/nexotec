@@ -300,7 +300,8 @@
     "error": "The contacts could not be merged.",
     "missing": {
       "confirm": "Please confirm that the merge is final.",
-      "contacts": "The remaining contact’s phone and email are not loaded yet; the merge waits until both can be compared."
+      "contacts": "The remaining contact’s phone and email are not loaded yet; the merge waits until both can be compared.",
+      "contactsFailed": "The merge waits until the remaining contact’s phone and email are loaded and can be compared."
     }
   },
   "mergeRefused": {

@@ -14,6 +14,9 @@ import { fileURLToPath } from 'node:url'
 // an in-flight state: one ending in `Pending`, `pending` or `submitting`/`Submitting`.
 
 const APP_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
+// The kit's own dialogs (SendMessageDialog …) are held to the same rule; keys under it read `ui-kit/…`.
+const KIT_ROOT = join(APP_ROOT, '../../../packages/ui-kit/src')
+const shown = (file: string) => (file.startsWith(KIT_ROOT) ? `ui-kit/${relative(KIT_ROOT, file)}` : relative(APP_ROOT, file))
 
 function productionTsx(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -33,6 +36,9 @@ const NOT_A_HELD_BACK_FORM: Record<string, string> = {
   'modules/sales/components/deal-workspace/DealWorkspaceContainers.tsx: readOnly': 'a read-only workspace (permission or a closed deal), said by the workspace banner',
   'pages/PlatformOffboardingPage.tsx: current.refusal !== null': 'opens the confirmation; the refusal is shown beside it',
   'pages/SetupChecklistPage.tsx: !data.complete || !data.legalDocumentsFinal': 'opens the activation dialog; the checklist above says what is open',
+  'ui-kit/components/FormDialog.tsx: submitDisabled': 'the kit passes its prop through; every caller binding it is checked by the test above',
+  'ui-kit/components/SendMessageDialog.tsx: stateBlocks':
+    'the options are loading or failed, no channel is connected, or the chosen one is blocked — each said in the dialog',
   'modules/stock/components/stock-detail/ChannelPublishCard.tsx: blocked': "publish to a channel: the server's blocking conditions, named in the banner above the cards (PublishingTab); not a dialog submit",
 }
 
@@ -83,18 +89,18 @@ describe('submitDisabled is bound only to a request in flight (KAN-847)', () => 
   it('no dialog holds a Button back for an incomplete, unconfirmed or unchanged form', () => {
     const offenders: string[] = []
     const used = new Set<string>()
-    for (const file of productionTsx(APP_ROOT)) {
+    for (const file of [...productionTsx(APP_ROOT), ...productionTsx(KIT_ROOT)]) {
       const source = readFileSync(file, 'utf8')
       if (!/<Modal\b|<FormDialog\b/.test(source)) continue
       for (const { expression, index } of buttonDisabledExpressions(source)) {
         if (IN_FLIGHT.test(expression)) continue
-        const key = `${relative(APP_ROOT, file)}: ${expression}`
+        const key = `${shown(file)}: ${expression}`
         if (key in NOT_A_HELD_BACK_FORM) {
           used.add(key)
           continue
         }
         const line = source.slice(0, index).split('\n').length
-        offenders.push(`${relative(APP_ROOT, file)}:${line} <Button disabled={${expression}}>`)
+        offenders.push(`${shown(file)}:${line} <Button disabled={${expression}}>`)
       }
     }
     expect(offenders).toEqual([])

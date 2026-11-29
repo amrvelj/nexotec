@@ -300,7 +300,8 @@
     "error": "Impossibile unire i contatti.",
     "missing": {
       "confirm": "Confermate che l’unione è definitiva.",
-      "contacts": "Telefono ed e-mail del contatto che rimane non sono ancora caricati; l’unione attende finché entrambi possono essere confrontati."
+      "contacts": "Telefono ed e-mail del contatto che rimane non sono ancora caricati; l’unione attende finché entrambi possono essere confrontati.",
+      "contactsFailed": "L’unione attende finché telefono ed e-mail del contatto che rimane sono caricati e possono essere confrontati."
     }
   },
   "mergeRefused": {
