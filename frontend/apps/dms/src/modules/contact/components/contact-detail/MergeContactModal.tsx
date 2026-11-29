@@ -6,6 +6,7 @@ import { Trans, useTranslation } from 'react-i18next'
 import { ContactTypeBadge, LifecycleStatusBadge, purple, semantic, slate, white } from '@nexotec/ui-kit'
 import { api, ApiError } from '../../../../api/client'
 import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
+import { useMissingFields } from '../../../../shared/useMissingFields'
 import { translatedContactTypeLabel, translatedLifecycleLabel } from '../../contactOptions'
 import type { ContactEmailPage, ContactEmailRead, ContactPage, ContactPhonePage, ContactPhoneRead, ContactRead } from '../../../../api/types'
 
@@ -62,9 +63,23 @@ export function MergeContactModal({ opened, onClose, contact, phones, emails, on
   const [error, setError] = useState<string | null>(null)
   // KAN-266: a retried merge replays the first answer instead of a 409.
   const idempotency = useIdempotencyKey()
+  // KAN-847 (Anto, 28.11.2026, option 1): the submit is disabled only while the merge is in
+  // flight. An unticked confirmation, or the survivor's contacts not on screen yet (KAN-299: the
+  // merge is irreversible and waits until they can be compared), are said on submit; nothing is sent.
+  const missing = useMissingFields({
+    confirm: confirmed ? undefined : t('contactDetail.merge.missing.confirm'),
+    contacts:
+      loadingSurvivorContacts
+        ? t('contactDetail.merge.missing.contacts')
+        : survivorContactsFailed
+          ? t('contactDetail.merge.missing.contactsFailed')
+          : undefined,
+  })
+  const resetMissing = missing.reset
 
   useEffect(() => {
     if (opened) return
+    resetMissing()
     idempotency.renew()
     setQuery('')
     setResults([])
@@ -76,7 +91,7 @@ export function MergeContactModal({ opened, onClose, contact, phones, emails, on
     survivorRequest.current = null
     setConfirmed(false)
     setError(null)
-  }, [opened, idempotency])
+  }, [opened, idempotency, resetMissing])
 
   useEffect(() => {
     if (debouncedQuery.trim().length < 2) {
@@ -162,7 +177,7 @@ export function MergeContactModal({ opened, onClose, contact, phones, emails, on
   }
 
   const submit = async () => {
-    if (!survivor) return
+    if (!missing.guard() || !survivor) return
     setSubmitting(true)
     setError(null)
     try {
@@ -267,8 +282,15 @@ export function MergeContactModal({ opened, onClose, contact, phones, emails, on
               label={t('contactDetail.merge.confirm')}
               checked={confirmed}
               onChange={(e) => setConfirmed(e.currentTarget.checked)}
+              error={missing.error('confirm')}
             />
           </div>
+
+          {missing.error('contacts') && (
+            <Text size="sm" c={semantic.destructive.text}>
+              {missing.error('contacts')}
+            </Text>
+          )}
 
           {error && (
             <Text size="sm" c={semantic.destructive.text}>
@@ -282,19 +304,19 @@ export function MergeContactModal({ opened, onClose, contact, phones, emails, on
             </UnstyledButton>
             <button
               type="button"
-              // KAN-299 — the merge is irreversible: it waits until the
-              // survivor's contacts are on screen to be compared.
-              disabled={!confirmed || submitting || loadingSurvivorContacts || survivorContactsFailed}
+              // KAN-847: disabled only while the merge is in flight; what is
+              // missing is said on submit (above).
+              disabled={submitting}
               onClick={() => void submit()}
               style={{
                 fontSize: 14,
                 fontWeight: 600,
                 color: white,
-                backgroundColor: confirmed && !loadingSurvivorContacts && !survivorContactsFailed ? semantic.destructive.text : slate[3],
+                backgroundColor: submitting ? slate[3] : semantic.destructive.text,
                 border: 'none',
                 borderRadius: 8,
                 padding: '8px 16px',
-                cursor: confirmed && !submitting && !loadingSurvivorContacts && !survivorContactsFailed ? 'pointer' : 'not-allowed',
+                cursor: submitting ? 'not-allowed' : 'pointer',
               }}
             >
               {submitting ? t('contactDetail.merge.submitting') : t('contactDetail.merge.submit')}

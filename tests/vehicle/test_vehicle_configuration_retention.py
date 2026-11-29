@@ -6,7 +6,7 @@ Vehicle learns that a host took one from the host's own past-tense fact,
 delivered here the way production delivers it: the real outbox row, through
 `consume_once` with the handler and consumer name `app.worker` registers. The
 daily job runs as the worker runs it (`run_daily_unattached_configuration_purge`,
-with the host readers `app.worker.CONFIGURATION_HOSTS` hands in — vehicle
+with the host readers `app.daily_job_registry.CONFIGURATION_HOSTS` hands in — vehicle
 names no host itself, KAN-633, ADR-131).
 """
 
@@ -24,6 +24,7 @@ from app.core.base import utcnow
 from app.core.consumer import consume_once
 from app.core.outbox import OutboxEvent, publish
 from app.core.outbox_model import OutboxMessage
+from app.daily_job_registry import CONFIGURATION_HOSTS, register_daily_jobs
 from app.inventory.models.stock_item import StockItem, StockItemCondition
 from app.inventory.schemas.stock_item import StockItemCreate
 from app.inventory.services.stock_item import attach_configuration, create_stock_item
@@ -42,7 +43,6 @@ from app.vehicle.consumers import handle_configuration_taken_message
 from app.vehicle.daily_jobs import run_daily_unattached_configuration_purge
 from app.vehicle.models.configuration import VehicleConfiguration, VehicleConfigurationOption
 from app.vehicle.services.configuration_retention import purge_unattached_configurations
-from app.worker import CONFIGURATION_HOSTS, register_daily_jobs
 from tests.cross_context.test_configurator_hosts import _build_configuration, _dealership, _record_configuration
 from tests.sales.test_sales_contract_edit import _contact_born_contract
 from tests.vin_support import unique_vin

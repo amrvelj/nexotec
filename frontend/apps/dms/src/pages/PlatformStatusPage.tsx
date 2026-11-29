@@ -12,6 +12,7 @@ import type {
 import { toSwissLocale, type SupportedLanguage } from '../i18n'
 import { languageEndonym } from '../i18n/languageEndonyms'
 import { apiRefusalText } from '../utils/apiRefusal'
+import { useMissingFields } from '../shared/useMissingFields'
 import { formatDateTime } from '../utils/format'
 
 const incidentsKey = ['platform-status-incidents']
@@ -263,7 +264,20 @@ function IncidentDialog({ incident, onClose }: { incident: StatusIncidentRead | 
   const [endsAt, setEndsAt] = useState(toLocalInput(incident?.endsAt))
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const complete = LANGUAGES.every((language) => title[language].trim() !== '' && body[language].trim() !== '')
+  // KAN-847: the submit is never held back; it says what is missing and sends nothing. Every
+  // language needs its title and text; the dialog mounts afresh on each opening.
+  const missing = useMissingFields<string>({
+    ...Object.fromEntries(
+      LANGUAGES.flatMap((language) => {
+        const named = { language: languageEndonym(language) }
+        return [
+          [`title.${language}`, title[language].trim() === '' ? t('statusPage.platform.form.missing.title', named) : undefined],
+          [`body.${language}`, body[language].trim() === '' ? t('statusPage.platform.form.missing.body', named) : undefined],
+        ]
+      }),
+    ),
+    startsAt: startsAt === '' ? t('statusPage.platform.form.missing.startsAt') : undefined,
+  })
 
   return (
     <FormDialog
@@ -274,8 +288,8 @@ function IncidentDialog({ incident, onClose }: { incident: StatusIncidentRead | 
       submitLabel={t('statusPage.platform.form.save')}
       cancelLabel={t('common.cancel')}
       submitting={submitting}
-      submitDisabled={!complete || startsAt === ''}
       onSubmit={async () => {
+        if (!missing.guard()) return
         setSubmitting(true)
         setError(null)
         const payload: StatusIncidentCreate = {
@@ -324,6 +338,7 @@ function IncidentDialog({ incident, onClose }: { incident: StatusIncidentRead | 
               label={t('statusPage.platform.form.titleIn', { language: languageEndonym(language) })}
               value={title[language]}
               maxLength={200}
+              error={missing.error(`title.${language}`)}
               onChange={(event) => {
                 const value = event.currentTarget.value
                 setTitle((current) => ({ ...current, [language]: value }))
@@ -333,6 +348,7 @@ function IncidentDialog({ incident, onClose }: { incident: StatusIncidentRead | 
               label={t('statusPage.platform.form.bodyIn', { language: languageEndonym(language) })}
               value={body[language]}
               maxLength={2000}
+              error={missing.error(`body.${language}`)}
               autosize
               minRows={2}
               onChange={(event) => {
@@ -348,6 +364,7 @@ function IncidentDialog({ incident, onClose }: { incident: StatusIncidentRead | 
             label={t('statusPage.platform.form.startsAt')}
             value={startsAt}
             onChange={(event) => setStartsAt(event.currentTarget.value)}
+            error={missing.error('startsAt')}
           />
           <TextInput
             type="datetime-local"

@@ -7,6 +7,7 @@ import { FormDialog } from '@nexotec/ui-kit'
 import { api } from '../../api/client'
 import type { ClosureCreate, ClosureList, ClosureRead, HolidayCalendarList, HolidayDateList } from '../../api/types'
 import { useFieldHint } from '../../hooks/useFieldHint'
+import { useMissingFields } from '../../shared/useMissingFields'
 import { useIdempotencyKey } from '../../hooks/useIdempotencyKey'
 import { toSwissLocale, type SupportedLanguage } from '../../i18n'
 import { apiRefusalText } from '../../utils/apiRefusal'
@@ -183,6 +184,13 @@ function ClosureDialog({
   const [reason, setReason] = useState('')
   const [error, setError] = useState<string | null>(null)
   const existing = editing !== null && editing !== 'new' ? editing : null
+  // KAN-847: the submit is never held back; it says what is missing and sends nothing.
+  const missing = useMissingFields({
+    startsOn: startsOn === '' ? t('locations.holidays.missing.startsOn') : undefined,
+    endsOn: endsOn === '' ? t('locations.holidays.missing.endsOn') : undefined,
+    reason: reason.trim() === '' ? t('locations.holidays.missing.reason') : undefined,
+  })
+  const resetMissing = missing.reset
 
   useEffect(() => {
     if (editing === null) return
@@ -190,8 +198,9 @@ function ClosureDialog({
     setEndsOn(existing?.endsOn ?? '')
     setReason(existing?.reason ?? '')
     setError(null)
+    resetMissing()
     idempotency.renew()
-  }, [editing, existing, idempotency])
+  }, [editing, existing, idempotency, resetMissing])
 
   const body: ClosureCreate = useMemo(() => ({ startsOn, endsOn, reason: reason.trim() }), [startsOn, endsOn, reason])
   const save = useMutation({
@@ -208,8 +217,6 @@ function ClosureDialog({
     },
     onError: (err) => setError(apiRefusalText(t, err, 'locations.saveError')),
   })
-  const complete = startsOn !== '' && endsOn !== '' && body.reason !== ''
-
   return (
     <FormDialog
       opened={editing !== null}
@@ -217,16 +224,17 @@ function ClosureDialog({
       title={existing ? t('locations.holidays.editClosure') : t('locations.holidays.addClosure')}
       submitLabel={t('common.save')}
       cancelLabel={t('common.cancel')}
-      onSubmit={() => save.mutate()}
+      onSubmit={() => {
+        if (missing.guard()) save.mutate()
+      }}
       submitting={save.isPending}
-      submitDisabled={!complete}
     >
       <Stack gap="sm">
         <SimpleGrid cols={2}>
-          <TextInput label={t('locations.holidays.startsOn')} type="date" value={startsOn} onChange={(e) => setStartsOn(e.currentTarget.value)} required />
-          <TextInput label={t('locations.holidays.endsOn')} type="date" value={endsOn} onChange={(e) => setEndsOn(e.currentTarget.value)} required />
+          <TextInput label={t('locations.holidays.startsOn')} type="date" value={startsOn} onChange={(e) => setStartsOn(e.currentTarget.value)} error={missing.error('startsOn')} required />
+          <TextInput label={t('locations.holidays.endsOn')} type="date" value={endsOn} onChange={(e) => setEndsOn(e.currentTarget.value)} error={missing.error('endsOn')} required />
         </SimpleGrid>
-        <TextInput label={t('locations.holidays.reason')} value={reason} onChange={(e) => setReason(e.currentTarget.value)} maxLength={200} required />
+        <TextInput label={t('locations.holidays.reason')} value={reason} onChange={(e) => setReason(e.currentTarget.value)} maxLength={200} error={missing.error('reason')} required />
         {error && (
           <Alert color="red" role="alert">
             {error}

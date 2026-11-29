@@ -495,7 +495,7 @@ def find_vehicle_mdm_carrying_corrected_vin(
 def run_daily_plate_lookup_purge(db: Session) -> None:
     """KAN-42 (C-D) — the daily job that deletes plate-lookup cache rows past
     their TTL (`app.vehicle.services.plate_lookup_cache`). Registered in
-    `app/worker.py`."""
+    `app/daily_job_registry.py`."""
 
     deleted = purge_expired_plate_lookups(db)
     if deleted:

@@ -1,6 +1,6 @@
 import { Ban, CalendarPlus, Car, ExternalLink, UserCheck, UserX } from 'lucide-react'
 import type { RowMenuGroups } from '@nexotec/ui-kit'
-import type { ServiceOrderState, WorkshopStatus } from '../../../api/types'
+import type { NoShowMenuRefusal, ServiceOrderState, WorkshopStatus } from '../../../api/types'
 import { OPEN_STATES } from '../serviceOrderOptions'
 
 type Translate = (key: string, options?: Record<string, unknown>) => string
@@ -9,7 +9,21 @@ interface RowMenuOrder {
   state: ServiceOrderState
   workshopStatus?: WorkshopStatus
   /** KAN-812: why «Nicht erschienen» cannot be marked now (the server's, on the list and the order page), or null. */
-  noShowRefusal?: string | null
+  noShowRefusal?: NoShowMenuRefusal | null
+}
+
+/**
+ * KAN-865: every reason the server can disable «Nicht erschienen» with, each translated under
+ * `serviceOrder.noShow.refusal.<reason>`. A `Record` over the API's enum: a reason the server
+ * adds fails the build here until it is listed, and `noShowRefusalKeys.test.ts` holds each to its
+ * bundle key in the four languages.
+ */
+export const NO_SHOW_REFUSAL_KEYS: Record<NoShowMenuRefusal, string> = {
+  service_order_no_show_no_appointment: 'serviceOrder.noShow.refusal.service_order_no_show_no_appointment',
+  service_order_no_show_too_early: 'serviceOrder.noShow.refusal.service_order_no_show_too_early',
+  service_order_no_show_car_here: 'serviceOrder.noShow.refusal.service_order_no_show_car_here',
+  service_order_no_show_already_marked: 'serviceOrder.noShow.refusal.service_order_no_show_already_marked',
+  service_order_frozen: 'serviceOrder.noShow.refusal.service_order_frozen',
 }
 
 // KAN-813: the car is in the house while its stay runs — «Fahrzeug ist da» would receive it twice.
@@ -83,7 +97,7 @@ export function buildServiceOrderRowMenu(t: Translate, order: RowMenuOrder, hand
       icon: <UserX size={16} />,
       onClick: handlers.onNoShow,
       disabled: refusal !== null,
-      disabledReason: refusal ? t(`serviceOrder.noShow.refusal.${refusal}`) : undefined,
+      disabledReason: refusal ? t(NO_SHOW_REFUSAL_KEYS[refusal]) : undefined,
     })
   }
   if (edit.length) groups.edit = edit

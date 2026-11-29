@@ -641,6 +641,8 @@ export type ServiceOrderJobAnswerRead = Schemas['JobAnswerRead']
 export type ArrivalCreate = Schemas['ArrivalCreate']
 export type StayRead = Schemas['StayRead']
 export type WorkshopStatus = Schemas['WorkshopStatus']
+// KAN-865: why the row menu disables «Nicht erschienen» (KAN-812), an enum in the API schema
+export type NoShowMenuRefusal = Schemas['NoShowMenuRefusal']
 export type LabourTimeUnit = Schemas['LabourTimeUnit']
 export type RateSource = Schemas['RateSource']
 export type PriceEntry = Schemas['PriceEntry']

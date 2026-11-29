@@ -271,7 +271,10 @@
     "searchPlaceholder": "VIN, numero veicolo, targa…",
     "role": "Ruolo",
     "confirm": "Collega",
-    "error": "Non è stato possibile collegare il veicolo."
+    "error": "Non è stato possibile collegare il veicolo.",
+    "missing": {
+      "vehicle": "Scegliete un veicolo."
+    }
   },
   "linkVehicleRefused": {
     "contactMerged": "Questo contatto è stato unito a un altro. Collega il veicolo al contatto in cui è stato unito.",
@@ -294,7 +297,12 @@
     "confirm": "Ho capito che l'operazione è definitiva",
     "submitting": "Unione in corso…",
     "submit": "Unisci contatti",
-    "error": "Impossibile unire i contatti."
+    "error": "Impossibile unire i contatti.",
+    "missing": {
+      "confirm": "Confermate che l’unione è definitiva.",
+      "contacts": "Telefono ed e-mail del contatto che rimane non sono ancora caricati; l’unione attende finché entrambi possono essere confrontati.",
+      "contactsFailed": "L’unione attende finché telefono ed e-mail del contatto che rimane sono caricati e possono essere confrontati."
+    }
   },
   "mergeRefused": {
     "intoSelf": "Un contatto non può essere unito a sé stesso.",

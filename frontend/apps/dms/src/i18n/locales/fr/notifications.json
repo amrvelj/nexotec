@@ -42,7 +42,6 @@
     "timing": "Remise",
     "push": "Push",
     "locked": "Les avis de sécurité arrivent toujours immédiatement, dans la boîte de réception et en push, et ne peuvent pas être désactivés.",
-    "noEventsYet": "Aucun avis de ce type pour l'instant.",
     "conflict": "Le réglage a été modifié entre-temps ailleurs. Vous voyez maintenant l'état actuel.",
     "failed": "Le réglage n'a pas pu être enregistré."
   },

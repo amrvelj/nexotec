@@ -77,7 +77,13 @@
     "saveError": "Das Kontrollschild konnte nicht gespeichert werden.",
     "endTitle": "{{plate}} beenden",
     "end": "Beenden",
-    "endsOn": "Letzter Tag auf diesem Fahrzeug"
+    "endsOn": "Letzter Tag auf diesem Fahrzeug",
+    "missing": {
+      "canton": "Wählen Sie den Kanton.",
+      "number": "Geben Sie die Nummer ein.",
+      "validFrom": "Geben Sie das Datum ein, ab dem das Schild gilt.",
+      "endsOn": "Geben Sie den letzten Tag ein."
+    }
   },
   "odometer": {
     "value": "Kilometerstand",
@@ -135,6 +141,10 @@
       "alreadyMerged": "Einer der Datensätze wurde bereits zusammengeführt.",
       "bothInStock": "Ihr Betrieb führt beide Datensätze im Lager ({{duplicate}} und {{survivor}}). Verkaufen oder stornieren Sie zuerst eines der Lagerfahrzeuge.",
       "vinIntoChassisNumber": "Ein Datensatz mit VIN kann nicht in einen mit Chassisnummer (vor 1981) zusammengeführt werden. Mit «Richtung tauschen» bleibt der Datensatz mit VIN bestehen."
+    },
+    "missing": {
+      "other": "Wählen Sie den anderen Datensatz.",
+      "confirm": "Bitte bestätigen Sie mit der Fahrzeugnummer {{vehicleNumber}}."
     }
   }
 }

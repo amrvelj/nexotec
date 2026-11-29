@@ -51,7 +51,7 @@ def _orphan_vehicle_party(db_session) -> None:
 
 def test_worker_registers_the_reconciliation_job_by_name():
     """Asserted BY NAME so that deleting the registration in
-    app/worker.py fails the build rather than silently disarming the only
+    app/daily_job_registry.py fails the build rather than silently disarming the only
     cross-context integrity check."""
 
     worker.register_daily_jobs()

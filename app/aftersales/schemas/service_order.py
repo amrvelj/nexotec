@@ -9,7 +9,7 @@ from decimal import Decimal
 
 from pydantic import Field
 
-from app.aftersales.models.order_planning import NoShowEnd, OrderBookingKind, OrderBookingStatus
+from app.aftersales.models.order_planning import NoShowEnd, NoShowMenuRefusal, OrderBookingKind, OrderBookingStatus
 from app.aftersales.models.service_order import (
     AnswerChannel,
     AnswerResult,
@@ -284,8 +284,9 @@ class ServiceOrderSummary(CamelModel):
     # KAN-812 (decision 12): the appointment, the order's own times.
     drop_off_at: dt.datetime | None = None
     pick_up_at: dt.datetime | None = None
-    # KAN-812 (check 21): why «Nicht erschienen» cannot be marked now, or null — the row menu's reason.
-    no_show_refusal: str | None = None
+    # KAN-812 (check 21): why «Nicht erschienen» cannot be marked now, or null — the row menu's reason
+    # (an enum since KAN-865, so the SPA's bundle keys are typed against it).
+    no_show_refusal: NoShowMenuRefusal | None = None
 
 
 class StayOrderRead(CamelModel):
@@ -427,7 +428,7 @@ class OrderPlanningRead(CamelModel):
     no_show_history: list[NoShowRead]
     # Check 21: «Nicht erschienen» is offered only once the drop-off time has passed.
     no_show_possible: bool
-    no_show_refusal: str | None
+    no_show_refusal: NoShowMenuRefusal | None
     jobs: list[JobPlanningRead]
     # Work of a job deleted since: what started is kept in the planner (check 20) and shown here.
     detached_bookings: list[OrderBookingRead] = Field(default_factory=list)

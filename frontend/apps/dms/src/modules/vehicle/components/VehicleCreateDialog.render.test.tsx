@@ -105,3 +105,22 @@ describe('VehicleCreateDialog — one Idempotency-Key per submission (KAN-266)',
     expect(keys()[1]).not.toBe(keys()[0])
   })
 })
+
+// KAN-847 — UI/UX Specification (Forms): the submit is disabled only while a request is in
+// flight; a VIN that is not 17 characters is submitted, says so and sends nothing.
+describe('VehicleCreateDialog — submit-then-say (KAN-847)', () => {
+  it('a short VIN submits, says the VIN has 17 characters, and sends nothing', async () => {
+    const { keys } = renderDialog()
+    const button = screen.getByRole('button', { name: i18n.t('vehicleCreate.submit') })
+    expect(button).toBeEnabled()
+    await userEvent.type(vinField(), 'WVWZZZ')
+
+    await submit()
+
+    expect(await screen.findByText(i18n.t('vehicleCreate.invalid.vinLength'))).toBeInTheDocument()
+    expect(keys()).toHaveLength(0)
+
+    await userEvent.type(vinField(), '1JZXW000001')
+    expect(screen.queryByText(i18n.t('vehicleCreate.invalid.vinLength'))).not.toBeInTheDocument()
+  })
+})

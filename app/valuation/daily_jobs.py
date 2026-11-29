@@ -1,4 +1,4 @@
-"""The daily job `app/worker.py` registers for valuation (KAN-599):
+"""The daily job `app/daily_job_registry.py` registers for valuation (KAN-599):
 `valuation.provider_quotes.purge_unused` deletes a provider quote no
 valuation references, ten years after it was fetched
 (app.valuation.services.provider_quote_retention, whose docstring has the

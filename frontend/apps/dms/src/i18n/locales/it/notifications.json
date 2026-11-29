@@ -42,7 +42,6 @@
     "timing": "Recapito",
     "push": "Push",
     "locked": "Gli avvisi di sicurezza arrivano sempre subito, nella posta in arrivo e come push, e non si possono disattivare.",
-    "noEventsYet": "Ancora nessun avviso di questo tipo.",
     "conflict": "L'impostazione è stata modificata nel frattempo altrove. Ora vede lo stato attuale.",
     "failed": "Non è stato possibile salvare l'impostazione."
   },

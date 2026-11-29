@@ -195,6 +195,12 @@
       "colleague_not_active": "{{what}}: il collega scelto non è un utente attivo di questa azienda.",
       "colleague_cannot_act_there": "{{what}}: {{count, number}} di queste appartengono a un'altra azienda in cui il collega scelto non lavora — scegliere «Non assegnare» (quell'azienda le trasferisce dalla propria coda) oppure un collega che vi è membro.",
       "other": "{{what}}: questo gruppo non può essere trasferito così: scegli di nuovo."
+    },
+    "missing": {
+      "reason": "Inserite un motivo.",
+      "decision": "Scegliete un collega o «Non assegnare».",
+      "ownership": "Le pratiche di questo utente non sono ancora caricate.",
+      "nothing": "Non c'è nulla da trasferire."
     }
   },
   "handOver": {

@@ -42,7 +42,6 @@
     "timing": "Zustellung",
     "push": "Push",
     "locked": "Sicherheitsmeldungen kommen immer sofort, im Posteingang und als Push, und lassen sich nicht abschalten.",
-    "noEventsYet": "Noch keine Meldungen dieser Art.",
     "conflict": "Die Einstellung wurde inzwischen an anderer Stelle geändert. Sie sehen jetzt den aktuellen Stand.",
     "failed": "Die Einstellung konnte nicht gespeichert werden."
   },

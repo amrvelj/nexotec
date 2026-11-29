@@ -17,7 +17,7 @@
       "kind": "refusal",
       "hints": {
         "reason.value": {
-          "enum": "app.aftersales.services.appointment:NoShowRefusal"
+          "enum": "app.aftersales.models.order_planning:NoShowRefusal"
         }
       },
       "values": [

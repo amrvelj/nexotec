@@ -8,6 +8,7 @@ import type { LegalDocumentList, LegalDocumentPublish, LegalDocumentRead, LegalD
 import { toSwissLocale, type SupportedLanguage } from '../i18n'
 import { LANGUAGE_OPTIONS, languageEndonym } from '../i18n/languageEndonyms'
 import { apiRefusalText } from '../utils/apiRefusal'
+import { useMissingFields } from '../shared/useMissingFields'
 import { formatDateOnly, todayLocalIsoDate } from '../utils/format'
 
 const legalDocumentsKey = ['platform-legal-documents']
@@ -109,7 +110,13 @@ function PublishDialog({ opened, onClose }: { opened: boolean; onClose: () => vo
   const [error, setError] = useState<string | null>(null)
   const set = <K extends keyof LegalDocumentPublish>(key: K, value: LegalDocumentPublish[K]) =>
     setForm((current) => ({ ...current, [key]: value }))
-  const valid = form.version.trim() !== '' && form.title.trim() !== '' && form.bodyMarkdown.trim() !== '' && !!form.effectiveDate
+  // KAN-847: the submit is never held back; it says what is missing and sends nothing.
+  const missing = useMissingFields({
+    version: form.version.trim() === '' ? t('setup.platform.publish.missing.version') : undefined,
+    effectiveDate: form.effectiveDate ? undefined : t('setup.platform.publish.missing.effectiveDate'),
+    title: form.title.trim() === '' ? t('setup.platform.publish.missing.title') : undefined,
+    body: form.bodyMarkdown.trim() === '' ? t('setup.platform.publish.missing.body') : undefined,
+  })
 
   return (
     <FormDialog
@@ -117,6 +124,7 @@ function PublishDialog({ opened, onClose }: { opened: boolean; onClose: () => vo
       onClose={() => {
         setForm(blank())
         setError(null)
+        missing.reset()
         onClose()
       }}
       size="lg"
@@ -124,14 +132,15 @@ function PublishDialog({ opened, onClose }: { opened: boolean; onClose: () => vo
       submitLabel={t('setup.platform.publish.submit')}
       cancelLabel={t('common.cancel')}
       submitting={submitting}
-      submitDisabled={!valid}
       onSubmit={async () => {
+        if (!missing.guard()) return
         setSubmitting(true)
         setError(null)
         try {
           await api.post<LegalDocumentRead>('/platform/legal-documents', { ...form, version: form.version.trim() })
           await queryClient.invalidateQueries({ queryKey: legalDocumentsKey })
           setForm(blank())
+          missing.reset()
           onClose()
         } catch (err) {
           setError(apiRefusalText(t, err, 'setup.platform.publish.error'))
@@ -168,12 +177,14 @@ function PublishDialog({ opened, onClose }: { opened: boolean; onClose: () => vo
             description={t('setup.platform.publish.versionHint')}
             value={form.version}
             onChange={(event) => set('version', event.currentTarget.value)}
+            error={missing.error('version')}
           />
           <TextInput
             label={t('setup.platform.publish.effectiveDate')}
             type="date"
             value={form.effectiveDate}
             onChange={(event) => set('effectiveDate', event.currentTarget.value)}
+            error={missing.error('effectiveDate')}
           />
           <NumberInput
             label={t('setup.platform.publish.grace')}
@@ -188,6 +199,7 @@ function PublishDialog({ opened, onClose }: { opened: boolean; onClose: () => vo
           label={t('setup.platform.publish.documentTitle')}
           value={form.title}
           onChange={(event) => set('title', event.currentTarget.value)}
+          error={missing.error('title')}
         />
         <Textarea
           label={t('setup.platform.publish.body')}
@@ -196,6 +208,7 @@ function PublishDialog({ opened, onClose }: { opened: boolean; onClose: () => vo
           maxRows={20}
           value={form.bodyMarkdown}
           onChange={(event) => set('bodyMarkdown', event.currentTarget.value)}
+          error={missing.error('body')}
         />
       </Stack>
     </FormDialog>

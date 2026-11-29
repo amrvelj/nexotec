@@ -63,7 +63,8 @@
       "title": "Choisir le site Google",
       "label": "Site Google",
       "empty": "Cette connexion Google ne gère aucun site.",
-      "confirm": "Appliquer"
+      "confirm": "Appliquer",
+      "missing": "Choisissez un site Google."
     },
     "disconnect": {
       "title": "Déconnecter le site de Google ?",

@@ -36,7 +36,10 @@
     "reasonPlaceholder": "Wer hat die Kopie verlangt, und wann?",
     "request": "Archivexport erstellen",
     "requested": "Der Archivexport wird erstellt.",
-    "error": "Der Archivexport konnte nicht angefordert werden."
+    "error": "Der Archivexport konnte nicht angefordert werden.",
+    "missing": {
+      "reason": "Geben Sie eine Begründung mit mindestens drei Zeichen ein."
+    }
   },
   "exportsLabel": "Exporte des Betriebs",
   "confirm": {
@@ -44,7 +47,10 @@
     "body": "{{name}} wird beendet: Alle Benutzer werden deaktiviert, niemand kann sich mehr anmelden, die Inserate werden zurückgezogen, die Anbindungen deaktiviert, und die Daten gehen für zehn Jahre ins Archiv. Das lässt sich nicht rückgängig machen.",
     "reason": "Begründung (optional)",
     "check": "Ich habe verstanden, dass dies endgültig ist.",
-    "submit": "Endgültig beenden"
+    "submit": "Endgültig beenden",
+    "missing": {
+      "check": "Bitte bestätigen Sie, dass Sie verstanden haben, dass dies endgültig ist."
+    }
   },
   "refusals": {
     "dealership_not_offboarded": "Ein Archivexport ist nur für einen beendeten Betrieb möglich; ein aktiver Betrieb exportiert selbst.",

@@ -91,5 +91,14 @@
     "kind": "Art",
     "kindRate": "Fester Ansatz",
     "kindEnd": "Ende der Vereinbarung"
+  },
+  "missing": {
+    "name": "Geben Sie einen Namen ein.",
+    "location": "Wählen Sie einen Standort.",
+    "validFrom": "Geben Sie das Datum ein, ab dem der Ansatz gilt.",
+    "amount": "Geben Sie einen Ansatz ein.",
+    "amountPositive": "Geben Sie einen Ansatz über CHF 0.00 ein.",
+    "contact": "Wählen Sie einen Kontakt.",
+    "category": "Wählen Sie eine Arbeitskategorie."
   }
 }

@@ -1,6 +1,7 @@
 ---
 paths:
   - "app/worker.py"
+  - "app/daily_job_registry.py"
   - "app/reconciliation_runner.py"
   - "app/core/outbox*.py"
   - "app/core/consumer.py"
@@ -27,7 +28,7 @@ small; ADR-047 addendum, ADR-081, ADR-105, ADR-107. Last verified against main@3
 # The worker, daily jobs and label refreshes
 
 - **Registration:** consumers in `app/worker.py::register_handlers` (event type +
-  `consumer_name`), daily jobs in `register_daily_jobs`, run in registration order by
+  `consumer_name`), daily jobs in `app/daily_job_registry.py::register_daily_jobs` (KAN-865), run in registration order by
   `app/core/daily_scheduler.py`. A repair is registered after `reconciliation.run_all`;
   Vehicle's configuration purge is last (retention, not a repair).
 - **A daily job that raises is retried the same day**, 1 min doubling to 1 h: the first failure

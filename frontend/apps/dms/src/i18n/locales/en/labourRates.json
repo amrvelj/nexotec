@@ -91,5 +91,14 @@
     "kind": "Kind",
     "kindRate": "Fixed rate",
     "kindEnd": "End of the agreement"
+  },
+  "missing": {
+    "name": "Enter a name.",
+    "location": "Choose a location.",
+    "validFrom": "Enter the date the rate applies from.",
+    "amount": "Enter a rate.",
+    "amountPositive": "Enter a rate above CHF 0.00.",
+    "contact": "Choose a contact.",
+    "category": "Choose a labour category."
   }
 }

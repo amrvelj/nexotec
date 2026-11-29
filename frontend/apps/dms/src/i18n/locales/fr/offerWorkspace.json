@@ -70,7 +70,11 @@
     "attachError": "L'évaluation n'a pas pu être reprise.",
     "saveError": "Le véhicule de reprise n'a pas pu être enregistré.",
     "contactMerged": "Le contact a été fusionné avec un autre contact. Choisissez le contact avec lequel il a été fusionné, puis saisissez à nouveau le véhicule de reprise.",
-    "contactMergedInto": "Le contact a été fusionné avec {{name}} ({{contactNumber}}). Choisissez {{name}} comme contact, puis saisissez à nouveau le véhicule de reprise."
+    "contactMergedInto": "Le contact a été fusionné avec {{name}} ({{contactNumber}}). Choisissez {{name}} comme contact, puis saisissez à nouveau le véhicule de reprise.",
+    "missing": {
+      "vin": "Saisissez le VIN.",
+      "label": "Saisissez la description du véhicule."
+    }
   },
   "leasing": {
     "hint": "Pas de calculateur de leasing en v1 (S-D03). Saisies libres, pour qu'un futur calculateur puisse être intégré sans changement de schéma.",

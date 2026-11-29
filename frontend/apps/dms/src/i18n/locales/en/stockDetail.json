@@ -90,6 +90,11 @@
       "leftStock": "Not possible: the vehicle has left stock.",
       "returnedToContact": "The car goes back to the contact",
       "returnedToContactHint": "The contact who traded it in becomes its owner and keeper again. Unticked, their vehicle history stays as the purchase recorded it."
+    },
+    "missing": {
+      "supplier": "Choose a supplier.",
+      "purchasePrice": "Enter the purchase price.",
+      "vin": "Enter the VIN."
     }
   },
   "wagenbuch": {
@@ -112,7 +117,11 @@
     "auto": "Automatic",
     "manual": "Manual",
     "error": "The cost could not be recorded. Please try again.",
-    "closed": "Wagenbuch closed since {{date}}: the vehicle has left stock."
+    "closed": "Wagenbuch closed since {{date}}: the vehicle has left stock.",
+    "missing": {
+      "category": "Choose a category.",
+      "amount": "Enter an amount."
+    }
   },
   "publishing": {
     "blockingBannerTitle": "{{count, number}} item(s) are blocking publication",
@@ -197,6 +206,7 @@
       "failed": "No suggestion could be created.",
       "connect": "Connect an AI provider",
       "tooLong": "The suggestion is longer than the description's {{count, number}} characters. Shorten it before you use it.",
+      "missingDraft": "The suggestion is empty. Have a new one generated or write a text.",
       "replaceTitle": "Replace the existing description?",
       "replaceBody": "The description already holds text. Using the suggestion replaces it.",
       "replaceConfirm": "Replace",
@@ -236,7 +246,8 @@
     "label": "Condition",
     "submit": "Save",
     "cancel": "Cancel",
-    "failed": "The condition could not be changed."
+    "failed": "The condition could not be changed.",
+    "unchanged": "The condition is unchanged."
   },
   "vinCorrection": {
     "action": "Correct VIN",

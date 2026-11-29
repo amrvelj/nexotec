@@ -6,6 +6,7 @@ import { api } from '../../../api/client'
 import type { VehicleMdmCreateResult, VehicleMdmRead } from '../../../api/types'
 import { useIdempotencyKey } from '../../../hooks/useIdempotencyKey'
 import { apiRefusalText } from '../../../utils/apiRefusal'
+import { useMissingFields } from '../../../shared/useMissingFields'
 
 interface VehicleCreateDialogProps {
   opened: boolean
@@ -30,9 +31,16 @@ export function VehicleCreateDialog({ opened, onClose, onCreated }: VehicleCreat
   // KAN-266: one key per submission — a retry after a failure gets the
   // first answer back; another VIN, or another opening, gets a new key.
   const idempotency = useIdempotencyKey()
+  // KAN-847: the submit is never held back; a VIN that is not 17 characters says so and sends nothing.
+  const missing = useMissingFields({
+    vin: vin.length !== 17 ? t('vehicleCreate.invalid.vinLength') : undefined,
+  })
+  const resetMissing = missing.reset
   useEffect(() => {
-    if (opened) idempotency.renew()
-  }, [opened, idempotency])
+    if (!opened) return
+    idempotency.renew()
+    resetMissing()
+  }, [opened, idempotency, resetMissing])
 
   const reset = () => {
     setVin('')
@@ -41,6 +49,7 @@ export function VehicleCreateDialog({ opened, onClose, onCreated }: VehicleCreat
   }
 
   const submit = async () => {
+    if (!missing.guard()) return
     setSubmitting(true)
     setExisting(null)
     setError(null)
@@ -75,7 +84,6 @@ export function VehicleCreateDialog({ opened, onClose, onCreated }: VehicleCreat
       submitLabel={t('vehicleCreate.submit')}
       cancelLabel={t('common.cancel')}
       submitting={submitting}
-      submitDisabled={vin.length !== 17}
       existingRecordNotice={
         existing
           ? {
@@ -94,6 +102,7 @@ export function VehicleCreateDialog({ opened, onClose, onCreated }: VehicleCreat
         value={vin}
         onChange={(e) => setVin(e.currentTarget.value.toUpperCase())}
         maxLength={17}
+        error={missing.error('vin')}
         data-autofocus
         styles={{ input: { fontFamily: 'monospace' } }}
       />

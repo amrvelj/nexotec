@@ -8,6 +8,7 @@ import { CANTON_CODES, holdersOf, type PlateHolder } from './plateRefusal'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
 import { apiRefusalText, isStaleVersion } from '../../../../utils/apiRefusal'
 import { formatDateOnly, todayLocalIsoDate } from '../../../../utils/format'
+import { useMissingFields } from '../../../../shared/useMissingFields'
 
 /** What «Kontrollschild erfassen» sends (`POST /vehicle-mdm/{id}/plates`). */
 export interface RecordPlateRequest {
@@ -51,19 +52,27 @@ export function RecordPlateDialog({
   const [holders, setHolders] = useState<PlateHolder[] | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // KAN-847: the submit is never held back; it says what is missing and sends nothing.
+  const missing = useMissingFields({
+    canton: canton ? undefined : t('vehicleDetail.plates.missing.canton'),
+    number: plate.trim() ? undefined : t('vehicleDetail.plates.missing.number'),
+    validFrom: validFrom ? undefined : t('vehicleDetail.plates.missing.validFrom'),
+  })
+  const resetMissing = missing.reset
 
   useEffect(() => {
     if (!opened) return
+    resetMissing()
     setCanton(null)
     setPlate('')
     setValidFrom(todayLocalIsoDate())
     setValidTo('')
     setHolders(null)
     setError(null)
-  }, [opened])
+  }, [opened, resetMissing])
 
   const send = async (answer: Pick<RecordPlateRequest, 'moveFrom' | 'wechselschildWith'> = {}) => {
-    if (!canton || !plate.trim() || !validFrom) return
+    if (!missing.guard() || !canton || !plate.trim() || !validFrom) return
     setSubmitting(true)
     setError(null)
     try {
@@ -99,7 +108,6 @@ export function RecordPlateDialog({
       submitLabel={confirming ? t('vehicleDetail.plates.moveConfirm') : t('vehicleDetail.plates.recordSubmit')}
       cancelLabel={t('common.cancel')}
       submitting={submitting}
-      submitDisabled={!canton || !plate.trim() || !validFrom}
       onSubmit={() =>
         confirming ? send({ moveFrom: holders.map((h) => ({ plateId: h.plateId, version: h.version })) }) : send()
       }
@@ -120,6 +128,7 @@ export function RecordPlateDialog({
           }}
           searchable
           required
+          error={missing.error('canton')}
           disabled={confirming}
         />
         <TextInput
@@ -131,6 +140,7 @@ export function RecordPlateDialog({
             setHolders(null)
           }}
           required
+          error={missing.error('number')}
           disabled={confirming}
         />
         <TextInput
@@ -139,6 +149,7 @@ export function RecordPlateDialog({
           value={validFrom}
           onChange={(e) => setValidFrom(e.currentTarget.value)}
           required
+          error={missing.error('validFrom')}
           disabled={confirming}
         />
         <TextInput
@@ -195,12 +206,15 @@ export function EndPlateDialog({
   const [validTo, setValidTo] = useState(todayLocalIsoDate())
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const missing = useMissingFields({ endsOn: validTo ? undefined : t('vehicleDetail.plates.missing.endsOn') })
+  const resetMissing = missing.reset
 
   useEffect(() => {
     if (!plate) return
     setValidTo(todayLocalIsoDate())
     setError(null)
-  }, [plate])
+    resetMissing()
+  }, [plate, resetMissing])
 
   return (
     <FormDialog
@@ -210,9 +224,8 @@ export function EndPlateDialog({
       submitLabel={t('vehicleDetail.plates.end')}
       cancelLabel={t('common.cancel')}
       submitting={submitting}
-      submitDisabled={!validTo}
       onSubmit={async () => {
-        if (!plate || !validTo) return
+        if (!missing.guard() || !plate || !validTo) return
         setSubmitting(true)
         setError(null)
         try {
@@ -236,6 +249,7 @@ export function EndPlateDialog({
         value={validTo}
         onChange={(e) => setValidTo(e.currentTarget.value)}
         required
+        error={missing.error('endsOn')}
       />
     </FormDialog>
   )

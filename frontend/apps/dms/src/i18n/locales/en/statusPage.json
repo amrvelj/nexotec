@@ -99,7 +99,12 @@
       "startsAt": "Start",
       "endsAt": "End (empty = open)",
       "save": "Save",
-      "allLanguages": "Title and text are needed in all four languages."
+      "allLanguages": "Title and text are needed in all four languages.",
+      "missing": {
+        "title": "Enter the title ({{language}}).",
+        "body": "Enter the text ({{language}}).",
+        "startsAt": "Enter the start."
+      }
     },
     "saveError": "The incident could not be saved.",
     "businessProfile": {

@@ -236,8 +236,8 @@ describe('the inbox (KAN-216)', () => {
 
 const PREFERENCES: NotificationPreferenceRead[] = [
   { family: 'security', timing: 'immediate', inApp: true, push: true, switchable: false, hasEvents: true, version: 0 },
-  { family: 'administration', timing: 'immediate', inApp: true, push: true, switchable: true, hasEvents: false, version: 0 },
-  { family: 'assignment', timing: 'immediate', inApp: true, push: true, switchable: true, hasEvents: false, version: 0 },
+  { family: 'administration', timing: 'immediate', inApp: true, push: true, switchable: true, hasEvents: true, version: 0 },
+  { family: 'assignment', timing: 'immediate', inApp: true, push: true, switchable: true, hasEvents: true, version: 0 },
 ]
 
 function renderPreferences(routes: FakeRoute[]) {
@@ -275,8 +275,8 @@ describe('notification preferences in My account (KAN-216)', () => {
         'Sicherheitsmeldungen kommen immer sofort, im Posteingang und als Push, und lassen sich nicht abschalten.',
       ),
     ).toBeInTheDocument()
-    // A family nothing raises yet says so.
-    expect(screen.getAllByText('Noch keine Meldungen dieser Art.')).toHaveLength(2)
+    // KAN-864: every family has an event since KAN-861, so no «nothing raised yet» hint is left to show.
+    expect(screen.queryByText('Noch keine Meldungen dieser Art.')).not.toBeInTheDocument()
   })
 
   it('saves a family with If-Match on the version it read', async () => {

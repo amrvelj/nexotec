@@ -90,6 +90,11 @@
       "leftStock": "Nicht möglich: Das Fahrzeug hat den Bestand verlassen.",
       "returnedToContact": "Das Fahrzeug geht an den Kontakt zurück",
       "returnedToContactHint": "Der Kontakt, der es eingetauscht hat, wird wieder als Eigentümer und Halter geführt. Ohne Haken bleibt seine Fahrzeughistorie, wie der Einkauf sie geschrieben hat."
+    },
+    "missing": {
+      "supplier": "Wählen Sie einen Lieferanten.",
+      "purchasePrice": "Geben Sie den Einkaufspreis ein.",
+      "vin": "Geben Sie die VIN ein."
     }
   },
   "wagenbuch": {
@@ -112,7 +117,11 @@
     "auto": "Automatisch",
     "manual": "Manuell",
     "error": "Die Kosten konnten nicht erfasst werden. Bitte erneut versuchen.",
-    "closed": "Wagenbuch seit {{date}} geschlossen: Das Fahrzeug hat den Bestand verlassen."
+    "closed": "Wagenbuch seit {{date}} geschlossen: Das Fahrzeug hat den Bestand verlassen.",
+    "missing": {
+      "category": "Wählen Sie eine Kategorie.",
+      "amount": "Geben Sie einen Betrag ein."
+    }
   },
   "publishing": {
     "blockingBannerTitle": "{{count, number}} Punkt(e) verhindern die Publikation",
@@ -197,6 +206,7 @@
       "failed": "Es konnte kein Vorschlag erstellt werden.",
       "connect": "KI-Anbieter verbinden",
       "tooLong": "Der Vorschlag ist länger als die {{count, number}} Zeichen der Beschreibung. Kürzen Sie ihn, bevor Sie ihn übernehmen.",
+      "missingDraft": "Der Vorschlag ist leer. Lassen Sie einen neuen erstellen oder schreiben Sie einen Text.",
       "replaceTitle": "Bestehende Beschreibung ersetzen?",
       "replaceBody": "Die Beschreibung enthält bereits Text. Übernehmen Sie den Vorschlag, wird dieser Text ersetzt.",
       "replaceConfirm": "Ersetzen",
@@ -236,7 +246,8 @@
     "label": "Zustand",
     "submit": "Speichern",
     "cancel": "Abbrechen",
-    "failed": "Der Zustand konnte nicht geändert werden."
+    "failed": "Der Zustand konnte nicht geändert werden.",
+    "unchanged": "Der Zustand ist unverändert."
   },
   "vinCorrection": {
     "action": "VIN korrigieren",

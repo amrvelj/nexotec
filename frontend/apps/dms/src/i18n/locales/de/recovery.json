@@ -48,7 +48,11 @@
     "reason": "Begründung",
     "reasonHint": "Wer hat gefragt und warum — zum Beispiel der Anrufer und die Ticketnummer.",
     "noticeChangeEmail": "Die bisherige Adresse wird per E-Mail informiert. Aktion, Ihr Name und die Begründung werden im Anmeldeprotokoll des Betriebs festgehalten, auf das sein Manager Zugriff hat.",
-    "newEmail": "Neue E-Mail-Adresse"
+    "newEmail": "Neue E-Mail-Adresse",
+    "missing": {
+      "reason": "Geben Sie eine Begründung ein.",
+      "email": "Geben Sie die neue E-Mail-Adresse ein."
+    }
   },
   "errors": {
     "not_locked": "Das Konto ist nicht gesperrt — es gibt nichts aufzuheben.",

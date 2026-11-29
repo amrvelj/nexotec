@@ -90,6 +90,11 @@
       "leftStock": "Impossible : le véhicule a quitté le stock.",
       "returnedToContact": "Le véhicule retourne au contact",
       "returnedToContactHint": "Le contact qui l'a donné en reprise redevient propriétaire et détenteur. Sans coche, son historique reste tel que l'achat l'a enregistré."
+    },
+    "missing": {
+      "supplier": "Choisissez un fournisseur.",
+      "purchasePrice": "Saisissez le prix d'achat.",
+      "vin": "Saisissez le VIN."
     }
   },
   "wagenbuch": {
@@ -112,7 +117,11 @@
     "auto": "Automatique",
     "manual": "Manuel",
     "error": "Les frais n’ont pas pu être enregistrés. Veuillez réessayer.",
-    "closed": "Livre de bord clôturé depuis le {{date}} : le véhicule a quitté le stock."
+    "closed": "Livre de bord clôturé depuis le {{date}} : le véhicule a quitté le stock.",
+    "missing": {
+      "category": "Choisissez une catégorie.",
+      "amount": "Saisissez un montant."
+    }
   },
   "publishing": {
     "blockingBannerTitle": "{{count, number}} point(s) empêchent la publication",
@@ -197,6 +206,7 @@
       "failed": "Aucune proposition n'a pu être créée.",
       "connect": "Connecter un fournisseur d'IA",
       "tooLong": "La proposition dépasse les {{count, number}} caractères de la description. Raccourcissez-la avant de la reprendre.",
+      "missingDraft": "La proposition est vide. Faites-en générer une nouvelle ou rédigez un texte.",
       "replaceTitle": "Remplacer la description existante ?",
       "replaceBody": "La description contient déjà du texte. Si vous reprenez la proposition, ce texte sera remplacé.",
       "replaceConfirm": "Remplacer",
@@ -236,7 +246,8 @@
     "label": "État",
     "submit": "Enregistrer",
     "cancel": "Annuler",
-    "failed": "L'état n'a pas pu être modifié."
+    "failed": "L'état n'a pas pu être modifié.",
+    "unchanged": "L'état est inchangé."
   },
   "vinCorrection": {
     "action": "Corriger le VIN",

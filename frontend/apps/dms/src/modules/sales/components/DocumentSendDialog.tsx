@@ -123,6 +123,7 @@ export function DocumentSendDialog({ documentId, opened, onClose, onSent }: Docu
         textFixed: t('salesDocuments.send.textFixed'),
         noChannel: t('salesDocuments.send.noChannel'),
         chooseChannel: t('salesDocuments.send.chooseChannel'),
+        textMissing: t('salesDocuments.send.textMissing'),
         send: t('salesDocuments.send.submit'),
         cancel: t('salesDocuments.send.cancel'),
         close: t('common.overlay.close'),
