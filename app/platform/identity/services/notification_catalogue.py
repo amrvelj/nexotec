@@ -26,7 +26,10 @@ platform's daily job once per degradation.
 ran on it (KAN-861, ruling 48), raised by platform's consumer of Aftersales'
 `aftersales.service_order_job.stopped` fact (ADR-172: a context's staff
 notification is its own outbox fact, consumed by platform; Aftersales never
-calls `notify`).
+calls `notify`). Its second: a decline, a delete or a stop of a workshop job
+released planner bookings of an order the person is the responsible advisor of
+(KAN-866), raised by platform's consumer of Aftersales'
+`aftersales.service_order_booking_release.decided` fact (ADR-172).
 """
 
 import dataclasses
@@ -72,6 +75,10 @@ class NotificationEventCode(str, enum.Enum):
     # person's clock ran on it — stop working on it. Raised by
     # `consumers.handle_service_order_job_stopped_message` for each person named.
     WORKSHOP_JOB_STOPPED = "assignment.workshop_job_stopped"
+    # KAN-866 (decision 18, check 20; ADR-172): a decline, a delete or a stop of a job
+    # released planner bookings of an order the person is the responsible advisor of.
+    # Raised by `consumers.handle_service_order_booking_release_decided_message`.
+    WORKSHOP_BOOKINGS_RELEASED = "assignment.workshop_bookings_released"
 
 
 @dataclasses.dataclass(frozen=True)
@@ -298,6 +305,16 @@ CATALOGUE: tuple[NotificationEventSpec, ...] = (
             "fr": "Un groupe a été arrêté",
             "it": "Un gruppo è stato fermato",
             "en": "A group was stopped",
+        },
+    ),
+    _assignment(
+        NotificationEventCode.WORKSHOP_BOOKINGS_RELEASED,
+        "workshopBookingsReleased",
+        {
+            "de": "Planeinträge freigegeben",
+            "fr": "Entrées du planning libérées",
+            "it": "Voci del planner liberate",
+            "en": "Planner bookings released",
         },
     ),
 )

@@ -15884,10 +15884,13 @@ export interface components {
         };
         /**
          * ServiceOrderPartiesUpdate
-         * @description Change the contact, the invoice recipient or the driver (table 3.1).
-         *     A field left out stays; `driverContactId: null` removes the driver.
+         * @description Change the contact, the invoice recipient, the driver or the responsible
+         *     advisor (table 3.1; KAN-866). A field left out stays; `driverContactId: null`
+         *     removes the driver, `advisorUserId: null` leaves the order without an advisor.
          */
         ServiceOrderPartiesUpdate: {
+            /** Advisoruserid */
+            advisorUserId?: string | null;
             /** Contactid */
             contactId?: string | null;
             /** Drivercontactid */
@@ -15897,6 +15900,10 @@ export interface components {
         };
         /** ServiceOrderRead */
         ServiceOrderRead: {
+            /** Advisorlabel */
+            advisorLabel?: string | null;
+            /** Advisoruserid */
+            advisorUserId?: string | null;
             cancellation: components["schemas"]["CancellationRead"] | null;
             contact: components["schemas"]["PartyRead"];
             /**
@@ -15974,6 +15981,10 @@ export interface components {
          * @description A row of the order list (D1).
          */
         ServiceOrderSummary: {
+            /** Advisorlabel */
+            advisorLabel?: string | null;
+            /** Advisoruserid */
+            advisorUserId?: string | null;
             contact: components["schemas"]["PartyRead"];
             /**
              * Createdat
@@ -33915,7 +33926,7 @@ export interface operations {
     list_service_orders_v1_service_orders_get: {
         parameters: {
             query?: {
-                /** @description waiting_for_answer|ready_for_billing|arriving_today|pick_up_today */
+                /** @description waiting_for_answer|ready_for_billing|arriving_today|pick_up_today|unassigned */
                 chip?: string | null;
                 /** @description KAN-848: one predicate per parameter, `field:operator[:value]`, repeatable (ANDed). Fields, operators and enum values come from `GET /v1/service-orders/grid-schema`; anything else is 422 (`details.reason`: unknown_field, operator_not_allowed, filter_malformed, invalid_filter_value). */
                 filter?: string[] | null;

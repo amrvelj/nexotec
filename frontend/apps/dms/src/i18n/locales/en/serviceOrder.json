@@ -202,7 +202,8 @@
       "service_order_slot_followed": "Time taken over from the planner",
       "service_order_work_booked": "Planned",
       "service_order_no_show_marked": "No-show",
-      "service_order_no_show_ended": "«No-show» ended"
+      "service_order_no_show_ended": "«No-show» ended",
+      "service_order_advisor_handover": "Service advisor handed over"
     },
     "fields": {
       "contactLabel": "Ordering party",
@@ -216,7 +217,8 @@
       "time": "Quantity",
       "unitPrice": "Price",
       "priceEntered": "Price entered",
-      "rateSource": "Price source"
+      "rateSource": "Price source",
+      "advisorLabel": "Service advisor"
     },
     "priceEntered": {
       "net": "net",
@@ -364,5 +366,9 @@
       "service_order_no_show_already_marked": "The order is already marked as a no-show.",
       "service_order_frozen": "This order is closed and can no longer be changed."
     }
+  },
+  "advisor": {
+    "label": "Service advisor",
+    "unassigned": "Not assigned"
   }
 }

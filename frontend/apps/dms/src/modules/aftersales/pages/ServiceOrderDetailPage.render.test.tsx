@@ -42,6 +42,8 @@ function install(options: { current?: ServiceOrderRead; extra?: FakeRoute[]; wri
     me(options.writable ?? ALL_GATED_CAPABILITIES),
     { method: 'GET', match: ORDER_PATH, handler: () => options.current ?? order() },
     { method: 'GET', match: /\/history$/, handler: () => HISTORY },
+    // KAN-866: the advisor's choices under the header.
+    { match: /^\/contacts\/advisor-options$/, handler: () => ({ items: [] }) },
   ])
 }
 
@@ -164,6 +166,67 @@ describe('the workshop order page (KAN-810, D3)', () => {
 
     await waitFor(() => expect(backend.callsTo(/\/positions\/pos-1$/, 'DELETE')).toHaveLength(1))
     expect(backend.callsTo(/\/positions\/pos-1$/, 'DELETE')[0].headers.get('If-Match')).toBe('3')
+  })
+
+  it('KAN-866: the advisor under the header is changed under If-Match', async () => {
+    const user = userEvent.setup()
+    const backend = install({
+      current: order({ advisorUserId: 'user-1', advisorLabel: 'Sandra Keller' }),
+      extra: [
+        { match: /^\/contacts\/advisor-options$/, handler: () => ({ items: [{ id: 'user-1', label: 'Sandra Keller' }, { id: 'user-2', label: 'Marco Annahme' }] }) },
+        { method: 'PATCH', match: ORDER_PATH, handler: () => order({ version: 4, advisorUserId: 'user-2', advisorLabel: 'Marco Annahme' }) },
+      ],
+    })
+    renderPage()
+
+    const select = await screen.findByRole('textbox', { name: t('serviceOrder.advisor.label') })
+    await waitFor(() => expect(select).toBeEnabled())
+    expect(select).toHaveValue('Sandra Keller')
+    await user.click(select)
+    await user.click(await screen.findByRole('option', { name: 'Marco Annahme' }))
+
+    await waitFor(() => expect(backend.callsTo(ORDER_PATH, 'PATCH')).toHaveLength(1))
+    const [patch] = backend.callsTo(ORDER_PATH, 'PATCH')
+    expect(patch.body).toEqual({ advisorUserId: 'user-2' })
+    expect(patch.headers.get('If-Match')).toBe('3')
+    await waitFor(() => expect(select).toHaveValue('Marco Annahme'))
+  })
+
+  it('KAN-866: an advisor no longer among the options stays shown by name; a cancelled order shows it disabled', async () => {
+    install({
+      current: order({ state: 'cancelled', advisorUserId: 'user-9', advisorLabel: 'Lea Ehemals' }),
+      extra: [{ match: /^\/contacts\/advisor-options$/, handler: () => ({ items: [{ id: 'user-1', label: 'Sandra Keller' }] }) }],
+    })
+    renderPage()
+
+    const select = await screen.findByRole('textbox', { name: t('serviceOrder.advisor.label') })
+    await waitFor(() => expect(select).toHaveValue('Lea Ehemals'))
+    expect(select).toBeDisabled()
+  })
+
+  it('KAN-866: a refused advisor is said in one sentence', async () => {
+    const user = userEvent.setup()
+    const backend = install({
+      current: order({ advisorUserId: null, advisorLabel: null }),
+      extra: [
+        { match: /^\/contacts\/advisor-options$/, handler: () => ({ items: [{ id: 'user-2', label: 'Marco Annahme' }] }) },
+        {
+          method: 'PATCH', match: ORDER_PATH,
+          handler: () => status(422, { error: { code: 'unprocessable_entity', message: 'x', details: { reason: 'service_order_advisor_not_acting' } } }),
+        },
+      ],
+    })
+    renderPage()
+
+    const select = await screen.findByRole('textbox', { name: t('serviceOrder.advisor.label') })
+    expect(select).toHaveAttribute('placeholder', t('serviceOrder.advisor.unassigned'))
+    await waitFor(() => expect(select).toBeEnabled())
+    await user.click(select)
+    await user.click(await screen.findByRole('option', { name: 'Marco Annahme' }))
+
+    await waitFor(() => expect(backend.callsTo(ORDER_PATH, 'PATCH')).toHaveLength(1))
+    const sentence = t('apiRefusal.reasons.service_order_advisor_not_acting')
+    await waitFor(() => expect(screen.getAllByRole('alert').some((alert) => alert.textContent?.includes(sentence))).toBe(true))
   })
 
   it('the driver is removed under If-Match', async () => {

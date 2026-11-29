@@ -49,6 +49,9 @@
     "sales": {
       "offers": "Open offers",
       "contracts": "Pending contracts"
+    },
+    "aftersales": {
+      "orders": "Open workshop orders"
     }
   },
   "correspondenceLanguageDefault": "Business default",

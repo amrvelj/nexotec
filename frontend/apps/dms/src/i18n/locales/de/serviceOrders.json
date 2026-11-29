@@ -13,7 +13,8 @@
     "orderDate": "Auftragsdatum",
     "location": "Standort",
     "createdAt": "Erfasst am",
-    "workshopStatus": "Werkstattstatus"
+    "workshopStatus": "Werkstattstatus",
+    "advisor": "Serviceberater"
   },
   "emptyState": {
     "title": "Noch kein Werkstattauftrag",
@@ -55,6 +56,7 @@
   "chips": {
     "all": "Alle",
     "arriving_today": "Heute erwartet",
-    "pick_up_today": "Abholung heute"
+    "pick_up_today": "Abholung heute",
+    "unassigned": "Ohne Berater"
   }
 }

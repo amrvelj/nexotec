@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import datetime as dt
 import uuid
-from dataclasses import dataclass
 
 import pytest
 from sqlalchemy import inspect, select, update
@@ -30,9 +29,7 @@ from app.aftersales.services import appointment, booking_releases, planner_follo
 from app.core.outbox_model import OutboxMessage
 from app.core.relative_dates import session_zone
 from app.planning import public as planning
-from app.planning.services import resources as resource_service
-from tests import planning_support
-from tests import setup_checklist_support as s
+from tests.aftersales.planner_support import Planner, make_planner
 from tests.aftersales.service_order_support import (
     Betrieb,
     add_job,
@@ -44,14 +41,6 @@ from tests.aftersales.service_order_support import (
 )
 
 
-@dataclass
-class Planner:
-    lift_1: uuid.UUID
-    lift_2: uuid.UUID
-    lea: uuid.UUID
-    max: uuid.UUID
-
-
 @pytest.fixture()
 def betrieb(client, db_session) -> Betrieb:
     return make_betrieb(client, db_session)
@@ -59,31 +48,7 @@ def betrieb(client, db_session) -> Betrieb:
 
 @pytest.fixture()
 def planner(client, db_session, betrieb) -> Planner:
-    """Two lifts and two people without working hours (so nothing warns of them) at the
-    order's location; the planner's grid and slot length set."""
-
-    lea = s.manager(client, db_session, betrieb.id, isDealerManager=False, firstName="Lea", lastName="Meier")
-    max_ = s.manager(client, db_session, betrieb.id, isDealerManager=False, firstName="Max", lastName="Muster")
-    made = Planner(
-        lift_1=resource_service.create_workplace(
-            db_session, dealership_id=betrieb.id, actor_id=betrieb.user_id, name="Bühne 1", location_id=betrieb.location_id
-        ).id,
-        lift_2=resource_service.create_workplace(
-            db_session, dealership_id=betrieb.id, actor_id=betrieb.user_id, name="Bühne 2", location_id=betrieb.location_id
-        ).id,
-        lea=resource_service.create_person(
-            db_session, dealership_id=betrieb.id, actor_id=betrieb.user_id, user_id=uuid.UUID(lea["id"]),
-            location_id=betrieb.location_id,
-        ).id,
-        max=resource_service.create_person(
-            db_session, dealership_id=betrieb.id, actor_id=betrieb.user_id, user_id=uuid.UUID(max_["id"]),
-            location_id=betrieb.location_id,
-        ).id,
-    )
-    db_session.commit()
-    planning_support.set_setting(db_session, betrieb.id, "planning.grid_minutes", 15)
-    planning_support.set_setting(db_session, betrieb.id, "planning.slot_minutes", 30)
-    return made
+    return make_planner(client, db_session, betrieb)
 
 
 @pytest.fixture()

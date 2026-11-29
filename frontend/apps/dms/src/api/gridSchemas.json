@@ -769,6 +769,19 @@
       },
       {
         "defaultVisible": false,
+        "field": "advisorLabel",
+        "labelKey": "serviceOrders.columns.advisor",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": false,
         "field": "createdAt",
         "labelKey": "serviceOrders.columns.createdAt",
         "operators": [
