@@ -309,4 +309,119 @@ describe('the position dialog (KAN-810, D13)', () => {
     await waitFor(() => expect(onSaved).toHaveBeenCalled())
     expect(backend.callsTo(/\/positions\/pos-1$/, 'PATCH')[0].body).toEqual({ labourCategoryId: 'cat-2', unitPrice: null })
   })
+  // KAN-851: typed input never vanishes because another field was set — the category; «nach Zeit»
+  // turns a rate into a fixed price or back, so a typed figure does not carry across it.
+  it('a fixed price typed before the category survives choosing it', async () => {
+    const user = userEvent.setup()
+    const backend = install({ proposal: { timeUnit: 'hours', workUnitsPerHour: null } })
+    renderDialog()
+
+    await user.type(field(t('serviceOrder.positionDialog.text')), 'Pauschale Bremsen')
+    await user.click(screen.getByRole('checkbox', { name: t('serviceOrder.positionDialog.byTime') }))
+    await user.type(field(t('serviceOrder.positionDialog.fixedNet')), '250')
+    await user.tab()
+    await chooseCategory(user)
+    expect(field(t('serviceOrder.positionDialog.fixedNet'))).toHaveValue('CHF 250.00')
+
+    await user.click(screen.getByRole('button', { name: t('serviceOrder.positionDialog.save') }))
+    await waitFor(() => expect(backend.callsTo(POSITIONS, 'POST')).toHaveLength(1))
+    expect(backend.callsTo(POSITIONS, 'POST')[0].body).toEqual({
+      kind: 'labour_fixed',
+      text: 'Pauschale Bremsen',
+      labourCategoryId: 'cat-1',
+      unitPrice: '250',
+      priceEntered: 'net',
+    })
+  })
+
+  it('a typed rate survives a category change; toggling «nach Zeit» drops it (a rate is not a fixed price)', async () => {
+    const user = userEvent.setup()
+    install({ proposal: { timeUnit: 'hours', workUnitsPerHour: null } })
+    renderDialog()
+
+    await chooseCategory(user)
+    await screen.findByTestId('rate-proposal')
+    const gross = field(t('serviceOrder.positionDialog.rateGross'))
+    await user.clear(gross)
+    await user.type(gross, '170')
+    await user.tab()
+    await user.click(await screen.findByRole('textbox', { name: (name) => name.startsWith(t('serviceOrder.positionDialog.labourCategory')) }))
+    await user.click(await screen.findByRole('option', { name: 'Karosserie' }))
+    expect(field(t('serviceOrder.positionDialog.rateGross'))).toHaveValue('CHF 170.00')
+
+    await user.click(screen.getByRole('checkbox', { name: t('serviceOrder.positionDialog.byTime') }))
+    expect(field(t('serviceOrder.positionDialog.fixedGross'))).toHaveValue('')
+  })
+
+  it('editing a proposed price: a rate typed before the category changes is sent with it, not re-proposed', async () => {
+    const user = userEvent.setup()
+    const backend = installUnitContract('work_units')
+    const { onSaved } = renderDialog(LABOUR_BY_TIME)
+
+    const gross = field(t('serviceOrder.positionDialog.rateGross'))
+    await user.clear(gross)
+    await user.type(gross, '170')
+    await user.tab()
+    await changeCategory(user)
+    expect(field(t('serviceOrder.positionDialog.rateGross'))).toHaveValue('CHF 170.00')
+    await user.click(screen.getByRole('button', { name: t('serviceOrder.positionDialog.save') }))
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalled())
+    expect(backend.callsTo(/\/positions\/pos-1$/, 'PATCH')[0].body).toEqual({
+      labourCategoryId: 'cat-2',
+      unitPrice: '170',
+      priceEntered: 'gross',
+    })
+  })
+
+  it('a price typed and emptied again lets the new category propose its rate', async () => {
+    const user = userEvent.setup()
+    // Each category answers its own rate, so the figure shown is the new category's.
+    const rateOf: Record<string, string> = { 'cat-1': '160.0000', 'cat-2': '148.0000' }
+    installFakeBackend([
+      { method: 'GET', match: /^\/dealerships\/dealership-1\/labour-rate-categories$/, handler: () => LABOUR_CATEGORIES },
+      { method: 'GET', match: /^\/dealerships\/dealership-1$/, handler: () => ({ id: 'dealership-1', vatRate: '8.10' }) },
+      {
+        method: 'GET',
+        match: /\/labour-rate-proposal$/,
+        handler: (req) => {
+          const id = req.params.get('labourCategoryId') ?? ''
+          const net = rateOf[id]
+          return proposal({ labourCategoryId: id, timeUnit: 'hours', workUnitsPerHour: null, unitPrice: { amount: net, entered: 'net', vatRate: '8.10', net, gross: net } })
+        },
+      },
+    ])
+    renderDialog()
+
+    await chooseCategory(user)
+    await screen.findByTestId('rate-proposal')
+    const net = field(t('serviceOrder.positionDialog.rateNet'))
+    await waitFor(() => expect(net).toHaveValue('CHF 160.00'))
+    await user.clear(net)
+    await user.tab()
+    await user.click(await screen.findByRole('textbox', { name: (name) => name.startsWith(t('serviceOrder.positionDialog.labourCategory')) }))
+    await user.click(await screen.findByRole('option', { name: 'Karosserie' }))
+    await waitFor(() => expect(field(t('serviceOrder.positionDialog.rateNet'))).toHaveValue('CHF 148.00'))
+  })
+
+  it('while the proposal loads, the time field does not ask for a category already chosen', async () => {
+    const user = userEvent.setup()
+    let answer: (value: unknown) => void = () => {}
+    const pending = new Promise((resolve) => {
+      answer = resolve
+    })
+    installFakeBackend([
+      { method: 'GET', match: /^\/dealerships\/dealership-1\/labour-rate-categories$/, handler: () => LABOUR_CATEGORIES },
+      { method: 'GET', match: /^\/dealerships\/dealership-1$/, handler: () => ({ id: 'dealership-1', vatRate: '8.10' }) },
+      { method: 'GET', match: /\/labour-rate-proposal$/, handler: () => pending },
+    ])
+    renderDialog()
+
+    expect(await screen.findAllByText(t('serviceOrder.positionDialog.chooseCategoryFirst'))).not.toHaveLength(0)
+    await chooseCategory(user)
+    await waitFor(() => expect(screen.queryByText(t('serviceOrder.positionDialog.chooseCategoryFirst'))).not.toBeInTheDocument())
+
+    answer(proposal())
+    expect(await screen.findByTestId('rate-proposal')).toBeInTheDocument()
+  })
 })
