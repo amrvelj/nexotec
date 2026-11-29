@@ -54,7 +54,7 @@ from sqlalchemy.orm import Session
 
 from app.core.audit import record_audit_event
 from app.core.base import utcnow
-from app.core.errors import ConflictError
+from app.core.errors import ConflictError, UnprocessableEntityError
 from app.core.idempotency import find_cached_response, store_response
 from app.core.relative_dates import session_zone
 from app.planning.models.booking import (
@@ -88,6 +88,7 @@ from app.planning.services.booking_records import (
 )
 from app.planning.services.locks import lock_bookings
 from app.planning.services.planner_settings import grid_minutes
+from app.planning.services.platform_refs import require_active_location
 
 _REFUSAL_CAUSE = {
     rules.WORKPLACE_TAKEN: ReplanCause.WORKPLACE_TAKEN,
@@ -114,6 +115,8 @@ class NotPlannedBecause(enum.StrEnum):
     OTHER_LOCATION = "other_location"
     # The car's workplace that day was deactivated: no entry is made on it.
     WORKPLACE_INACTIVE = "workplace_inactive"
+    # The workplace's location was deactivated: the planner there is left as it is.
+    LOCATION_INACTIVE = "location_inactive"
 
 
 @dataclass(frozen=True)
@@ -252,9 +255,21 @@ def _shape_mark(resources: Sequence[Resource]) -> tuple[ReplanCause, uuid.UUID] 
     return None
 
 
+_Mark = tuple[ReplanCause, uuid.UUID | None, uuid.UUID | None, dt.datetime]
+
+
+def _mark_of(booking: Booking) -> _Mark | None:
+    if booking.replan_cause is None or booking.replan_since is None:
+        return None
+    return (
+        booking.replan_cause, booking.replan_caused_by_booking_id, booking.replan_caused_by_resource_id,
+        booking.replan_since,
+    )
+
+
 def _judge_and_record(
     db: Session, booking: Booking, *, resources: Sequence[Resource], actor_id: uuid.UUID, change: BookingChange,
-    now: dt.datetime,
+    now: dt.datetime, previous: _Mark | None = None,
 ) -> tuple[frozenset[Any], Booking | None]:
     """Judges the booking as written. What `book`/`move` would refuse marks it «neu einplanen»:
     first a shape fault (a deactivated resource, a person at another location), else the first
@@ -276,18 +291,22 @@ def _judge_and_record(
             replaces_booking_id=booking.id,
         ),
     )
-    marked = None
+    wanted: tuple[ReplanCause, uuid.UUID | None, uuid.UUID | None] | None = None
     shape = _shape_mark(resources)
     if shape is not None:
-        marks.mark(
-            db, booking, cause=shape[0], actor_id=actor_id, now=now, caused_by_resource_id=shape[1],
-        )
-        marked = booking
+        wanted = (shape[0], None, shape[1])
     elif verdict.refusals:
         refusal = verdict.refusals[0]
+        wanted = (_REFUSAL_CAUSE[refusal.reason], refusal.booking_ids[0], None)
+    marked = None
+    if wanted is not None and previous is not None and wanted == previous[:3]:
+        # The same mark as before the move: it stays, since when it stood (no new audit row, no fact).
+        booking.replan_cause, booking.replan_caused_by_booking_id, booking.replan_caused_by_resource_id = wanted
+        booking.replan_since = previous[3]
+    elif wanted is not None:
         marks.mark(
-            db, booking, cause=_REFUSAL_CAUSE[refusal.reason], actor_id=actor_id, now=now,
-            caused_by_booking_id=refusal.booking_ids[0],
+            db, booking, cause=wanted[0], actor_id=actor_id, now=now, caused_by_booking_id=wanted[1],
+            caused_by_resource_id=wanted[2],
         )
         marked = booking
     overruled = _b._keep_overruled(
@@ -415,12 +434,7 @@ def follow_work_start(
     person = _person(db, dealership_id, user_id)
     if person is None:
         return not_planned(NotPlannedBecause.NO_PLANNER_PERSON)
-    try:
-        grid = grid_minutes(db, dealership_id=dealership_id, location_id=person.location_id)
-    except ConflictError:
-        return not_planned(NotPlannedBecause.GRID_NOT_SET)
     at = started_at.astimezone(dt.UTC)
-    start = _floor(at, grid)
     now = utcnow()
     actor_id = user_id
 
@@ -428,10 +442,30 @@ def follow_work_start(
     if his is not None:
         held = resource_ids_of(db, his.id)
         resources = _resources(db, held)
+        workplace = next(r for r in resources if r.kind is ResourceKind.WORKPLACE)
+    else:
+        workplace_id = _car_workplace(db, dealership_id, vehicle_id=vehicle.id, at=at)
+        if workplace_id is None:
+            return not_planned(NotPlannedBecause.NO_WORKPLACE_TODAY)
+        (workplace,) = _resources(db, [workplace_id])
+    # The booking stands at its workplace's location: that location must be active (as for
+    # `book`/`move`), and its grid (O6) places the start (ruling 175).
+    try:
+        require_active_location(db, dealership_id=dealership_id, location_id=workplace.location_id)
+    except UnprocessableEntityError:
+        return not_planned(NotPlannedBecause.LOCATION_INACTIVE)
+    try:
+        grid = grid_minutes(db, dealership_id=dealership_id, location_id=workplace.location_id)
+    except ConflictError:
+        return not_planned(NotPlannedBecause.GRID_NOT_SET)
+    start = _floor(at, grid)
+
+    if his is not None:
         others = [r for r in resources if r.kind is ResourceKind.PERSON and r.id != person.id]
         length = his.ends_at - his.starts_at
         if not others:
             before = _b._audit(his, held)
+            previous = _mark_of(his)
             his.starts_at, his.ends_at = start, start + length
             marks.clear_mark(his)
             his.updated_by = actor_id
@@ -441,7 +475,8 @@ def follow_work_start(
                 actor_id=actor_id, before=before, after={**_b._audit(his, held), "by": "clock_start"},
             )
             overruled, marked = _judge_and_record(
-                db, his, resources=resources, actor_id=actor_id, change=BookingChange.MOVED, now=now
+                db, his, resources=resources, actor_id=actor_id, change=BookingChange.MOVED, now=now,
+                previous=previous,
             )
             if marked is None:
                 # One version step per write: `mark` took it when the booking was marked.
@@ -455,6 +490,9 @@ def follow_work_start(
         before = _b._audit(his, held)
         remaining = [r for r in resources if r.id != person.id]
         _b._write_resources(db, his, remaining)
+        if his.replan_caused_by_resource_id == person.id:
+            # Its «neu einplanen» named him (moved elsewhere, deactivated): he is gone from it.
+            marks.clear_mark(his)
         his.version += 1
         his.updated_by = actor_id
         db.flush()
@@ -464,7 +502,6 @@ def follow_work_start(
         )
         left = record_of(db, his)
         publish_booking_fact(db, event_type=BOOKING_MOVED_EVENT, record=left)
-        workplace = next(r for r in resources if r.kind is ResourceKind.WORKPLACE)
         own = _new_work(
             db, dealership_id=dealership_id, actor_id=actor_id, start=start, end=start + length,
             resources=[workplace, person], reference=reference, job=job, vehicle=vehicle, now=now,
@@ -477,10 +514,6 @@ def follow_work_start(
         published = marks.publish_marked(db, [marked] if marked else [])
         return finish(WorkStartOutcome(WorkStartResult.SPLIT_OUT, record, left, published))
 
-    workplace_id = _car_workplace(db, dealership_id, vehicle_id=vehicle.id, at=at)
-    if workplace_id is None:
-        return not_planned(NotPlannedBecause.NO_WORKPLACE_TODAY)
-    (workplace,) = _resources(db, [workplace_id])
     if not workplace.is_active:
         return not_planned(NotPlannedBecause.WORKPLACE_INACTIVE)
     if workplace.location_id != person.location_id:

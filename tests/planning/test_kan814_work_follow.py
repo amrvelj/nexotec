@@ -139,10 +139,17 @@ def test_a_user_who_is_no_planner_person_is_not_planned(db_session, shop):
     assert (outcome.result, outcome.not_planned_because) == (R.NOT_PLANNED, planning.NotPlannedBecause.NO_PLANNER_PERSON)
 
 
-def test_without_a_grid_nothing_is_planned_and_nothing_is_refused(client, db_session):
-    shop = p.workshop(client, db_session, grid=None, slot=None)
-    outcome = _start(db_session, shop, person=shop.lea, at=p.at(9), reference=p.order(), job=p.job(), vehicle=p.car())
+def test_without_a_grid_at_the_workplace_nothing_is_planned_and_nothing_is_refused(db_session, shop):
+    order, car = p.order(), p.car()
+    p.work(db_session, shop, starts_at=p.at(9), ends_at=p.at(10), resources=[shop.lift_2], reference=order, vehicle=car)
+    p.set_setting(db_session, shop.dealership_id, "planning.slot_minutes", None)
+    p.set_setting(db_session, shop.dealership_id, "planning.grid_minutes", None)
+    before = _count(db_session, Booking)
+
+    outcome = _start(db_session, shop, person=shop.lea, at=p.at(9), reference=order, job=p.job(), vehicle=car)
+
     assert (outcome.result, outcome.not_planned_because) == (R.NOT_PLANNED, planning.NotPlannedBecause.GRID_NOT_SET)
+    assert _count(db_session, Booking) == before
 
 
 # --- never refused: what would be refused is marked; a warning is overruled by the clock start ----
@@ -347,6 +354,8 @@ def test_his_own_split_out_booking_is_marked_when_he_works_at_another_location(d
     assert (outcome.booking.replan.cause, outcome.booking.replan.caused_by_resource_id) == (
         planning.ReplanCause.RESOURCE_MOVED, shop.lea,
     )
+    # The colleagues' booking no longer holds her: the mark that named her is gone from it.
+    assert outcome.left.replan is None
 
 
 def test_no_entry_is_made_on_a_deactivated_workplace_nor_at_another_location(db_session, shop):
@@ -397,3 +406,58 @@ def test_ending_never_raises_without_a_grid_and_ends_at_the_done_time(db_session
     outcome = _end(db_session, shop, reference=order, job=job, at=p.at(10, 7))
 
     assert [(r.id, r.ends_at) for r in outcome.ended] == [(running.booking.id, p.at(10, 7))]
+
+
+def test_the_start_is_placed_on_the_workplaces_grid_not_the_persons(db_session, shop):
+    order, job, car = p.order(), p.job(), p.car()
+    mine = p.work(db_session, shop, starts_at=p.at(9), ends_at=p.at(10), resources=[shop.lift_1, shop.lea],
+                  reference=order, for_job=job, vehicle=car)
+    _move_elsewhere(db_session, shop, shop.lea)
+    from app.platform.organisation.models.dealership import Location
+
+    branch = db_session.scalar(select(Location.id).where(Location.code == "WIN"))
+    p.set_setting(db_session, shop.dealership_id, "planning.grid_minutes", 10, location_id=branch)
+
+    outcome = _start(db_session, shop, person=shop.lea, at=p.at(8, 47), reference=order, job=job, vehicle=car)
+
+    assert (outcome.result, outcome.booking.id) == (R.MOVED, mine.booking.id)
+    # The lift's location has the 15-minute grid: 08:47 → 08:45, never the branch's 08:40.
+    assert outcome.booking.starts_at == p.at(8, 45)
+
+
+def test_a_start_at_a_deactivated_location_leaves_the_planner_as_it_is(db_session, shop):
+    from sqlalchemy import update
+
+    from app.platform.organisation.models.dealership import Location
+
+    order, job, car = p.order(), p.job(), p.car()
+    mine = p.work(db_session, shop, starts_at=p.at(9), ends_at=p.at(10), resources=[shop.lift_1, shop.lea],
+                  reference=order, for_job=job, vehicle=car)
+    db_session.execute(update(Location).where(Location.id == shop.location_id).values(is_active=False))
+    db_session.commit()
+
+    outcome = _start(db_session, shop, person=shop.lea, at=p.at(8, 10), reference=order, job=job, vehicle=car)
+
+    assert (outcome.result, outcome.not_planned_because) == (R.NOT_PLANNED, planning.NotPlannedBecause.LOCATION_INACTIVE)
+    assert db_session.get(Booking, mine.booking.id).starts_at == p.at(9).astimezone(dt.UTC)
+
+
+def test_a_second_start_with_the_same_mark_keeps_it_since_when_it_stood(db_session, shop):
+    order, job, car = p.order(), p.job(), p.car()
+    mine = p.work(db_session, shop, starts_at=p.at(9), ends_at=p.at(10), resources=[shop.lift_1, shop.lea],
+                  reference=order, for_job=job, vehicle=car)
+    p.work(db_session, shop, starts_at=p.at(8), ends_at=p.at(9), resources=[shop.lift_1])
+    first = _start(db_session, shop, person=shop.lea, at=p.at(8, 10), reference=order, job=job, vehicle=car)
+    since = first.booking.replan.since
+    marked_facts = select(func.count()).select_from(OutboxMessage).where(
+        OutboxMessage.event_type == "planning.booking.marked_for_replanning"
+    )
+    facts = db_session.scalar(marked_facts)
+
+    again = _start(db_session, shop, person=shop.lea, at=p.at(8, 12), reference=order, job=job, vehicle=car)
+
+    assert (again.booking.id, again.booking.replan.cause, again.booking.replan.since) == (
+        mine.booking.id, planning.ReplanCause.WORKPLACE_TAKEN, since,
+    )
+    assert again.marked_for_replanning == ()
+    assert db_session.scalar(marked_facts) == facts
