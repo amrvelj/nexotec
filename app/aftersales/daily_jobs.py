@@ -1,4 +1,4 @@
-"""Aftersales' daily jobs, registered by `app/worker.py::register_daily_jobs`
+"""Aftersales' daily jobs, registered by `app/daily_job_registry.py::register_daily_jobs`
 (a composition root), each with its log line:
 
 - `aftersales.order_labels` (KAN-837, KAN-845): a workshop order's copies of

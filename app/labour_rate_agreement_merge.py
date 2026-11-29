@@ -4,7 +4,8 @@ The agreement is platform's data and its contact is contact's; contact sits
 above platform, so platform never reads it (ADR-131). This module, which may
 import both `public`s, reads the contact and hands platform what it needs —
 the pattern of `app/api/v1/labour_rate_agreements.py` (KAN-629). The worker
-registers both functions (`app/worker.py`).
+registers the consumer (`app/worker.py`) and the daily refresh
+(`app/daily_job_registry.py`).
 
 - `move_labour_rate_agreements_on_contact_merged`: the consumer
   `platform.labour_rate_agreements_on_contact_merged` of `contact.merged`.

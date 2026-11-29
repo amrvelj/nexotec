@@ -275,6 +275,9 @@ def test_preferences_list_every_family_with_the_platform_default(client, login):
     assert items["administration"]["switchable"] is True and items["administration"]["hasEvents"] is True
     # The assignment family's first event: a workshop job stopped while one's clock ran (KAN-861).
     assert items["assignment"]["switchable"] is True and items["assignment"]["hasEvents"] is True
+    # KAN-864: every family has an event, so the SPA shows no «nothing raised yet» hint any more. A
+    # new family (D-A-40) without its first event fails here: bring the hint back with it.
+    assert all(item["hasEvents"] for item in items.values()), items
 
 
 def test_the_security_family_cannot_be_changed(client, login):

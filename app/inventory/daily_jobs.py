@@ -1,4 +1,4 @@
-"""The daily jobs `app/worker.py` registers for inventory: the
+"""The daily jobs `app/daily_job_registry.py` registers for inventory: the
 orphan-reservation sweep (KAN-122, app.inventory.services.reservation_sweep)
 and the repair of stock items left on a merged vehicle record (KAN-724,
 app.inventory.services.vehicle_merge). A

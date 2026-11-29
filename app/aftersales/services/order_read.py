@@ -14,6 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.aftersales.models.order_planning import (
+    NoShowMenuRefusal,
     OrderBookingKind,
     OrderBookingStatus,
     ServiceOrderBooking,
@@ -125,7 +126,7 @@ def _user_labels(db: Session, *, order: ServiceOrder, group_id: uuid.UUID, user_
     return users
 
 
-def summary(order: ServiceOrder, *, waiting: bool, no_show_refusal: str | None = None) -> ServiceOrderSummary:
+def summary(order: ServiceOrder, *, waiting: bool, no_show_refusal: NoShowMenuRefusal | None = None) -> ServiceOrderSummary:
     return ServiceOrderSummary(
         id=order.id,
         version=order.version,

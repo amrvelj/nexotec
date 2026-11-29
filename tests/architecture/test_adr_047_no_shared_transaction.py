@@ -76,7 +76,7 @@ reads no Sales row at all, by recording each transaction's statements), and in `
 the two KAN-90 tests on the caller's own rows). It does not follow a
 write made by assigning to another context's ORM object (rule 1's
 territory), and it scans the thirteen contexts only: the composition roots
-directly under app/ (main, worker, reconciliation_runner) wire contexts
+directly under app/ (main, worker, daily_job_registry, reconciliation_runner) wire contexts
 together. scripts/ is scanned separately, at the end of this file: the
 migration smoke test's two CI fixtures reach several contexts' internals,
 excepted by name in `_SCRIPTS_REACHING_SEVERAL_CONTEXTS` (ADR-140, KAN-342);
@@ -123,8 +123,8 @@ _CONTEXTS = frozenset(
 )
 # app/core is cross-cutting code importing no context (CLAUDE.md rule 8);
 # app/api is the router wiring that mounts every context's endpoints.
-# Modules directly under app/ (main, worker, model_registry,
-# reconciliation_runner, ownership_registry, db) are composition roots, not
+# Modules directly under app/ (main, worker, daily_job_registry, the other
+# *_registry modules, reconciliation_runner, db) are composition roots, not
 # contexts.
 _NOT_A_CONTEXT = frozenset({"core", "api"})
 

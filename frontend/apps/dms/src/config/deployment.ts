@@ -3,8 +3,8 @@
  *
  * `outboxWorkerAbsent()` — KAN-275, documenting ADR-081 (option D): Render's
  * staging runs no outbox worker, so no event consumer and no nightly job
- * runs there (`app/worker.py::register_handlers` and `register_daily_jobs`
- * are the lists). A tester who confirms a contract on staging and sees no
+ * runs there (`app/worker.py::register_handlers` and
+ * `app/daily_job_registry.py::register_daily_jobs` are the lists). A tester who confirms a contract on staging and sees no
  * pipeline item would otherwise read a configuration as a bug, so the shell
  * shows a persistent notice on every signed-in screen (ADR-084).
  *

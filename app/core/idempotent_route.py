@@ -33,7 +33,7 @@ own transaction, as ``app/inventory/services/reservation.py`` does.
 
 Records of HTTP requests are kept for at least ``IDEMPOTENCY_RECORD_TTL`` and
 then purged by a daily job (``purge_expired_idempotency_records``, registered in
-``app/worker.py``): a retry comes within seconds or minutes, and a stored
+``app/daily_job_registry.py``): a retry comes within seconds or minutes, and a stored
 response can carry personal data (a created contact's name and contact
 details). The purge leaves alone the records a context writes under a path of
 its own (inventory's ``inventory.reserve:<item>`` and the like, through

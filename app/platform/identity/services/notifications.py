@@ -273,7 +273,8 @@ class FamilyPreference:
     in_app: bool
     push: bool
     switchable: bool
-    # Whether any catalogue event belongs to the family yet (only security in v1).
+    # Whether any catalogue event belongs to the family (every family has one since KAN-861; the SPA
+    # dropped its «nothing raised yet» hint in KAN-864, the API still answers it).
     has_events: bool
     # 0 = no row yet, the platform default (the If-Match for the first save).
     version: int

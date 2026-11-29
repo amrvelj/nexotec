@@ -20,11 +20,11 @@ from sqlalchemy import select
 
 from app.core.audit import REDACTED, record_audit_event, redact_audit_values
 from app.core.audit_model import AuditEvent
+from app.daily_job_registry import CONFIGURATION_HOSTS
 from app.vehicle.daily_jobs import run_daily_unattached_configuration_purge
 from app.vehicle.models.configuration import VehicleConfiguration
 from app.vehicle.schemas.configuration import ConfigurationUpdate
 from app.vehicle.services import configuration as configuration_service
-from app.worker import CONFIGURATION_HOSTS
 from tests.cross_context.test_configurator_hosts import _dealership, _record_configuration
 from tests.vehicle.test_vehicle_configuration_retention import _age, _held_by_stock_item
 

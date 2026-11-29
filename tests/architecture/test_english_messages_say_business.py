@@ -277,7 +277,7 @@ _CHANGED_MESSAGES = [
     ),
     ("app/vehicle/services/merge.py", "Your business holds both records in stock: sell or cancel one stock car first."),
     (
-        "app/worker.py",
+        "app/daily_job_registry.py",
         "inventory.location_labels: %d stock item(s) relabelled, %d left alone (no location of the item's business)",
     ),
 ]

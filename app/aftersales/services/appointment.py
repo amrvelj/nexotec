@@ -55,6 +55,8 @@ from sqlalchemy.orm import Session
 
 from app.aftersales.models.order_planning import (
     NoShowEnd,
+    NoShowMenuRefusal,
+    NoShowRefusal,
     OrderBookingKind,
     OrderBookingStatus,
     ReleaseCause,
@@ -338,16 +340,7 @@ def _car_here(db: Session, order: ServiceOrder) -> bool:
     return any(stay.departed_at is None for stay in workshop_status.stays_of(db, order.id))
 
 
-class NoShowRefusal(str, enum.Enum):
-    """Why «Nicht erschienen» cannot be marked now (check 21)."""
-
-    NO_APPOINTMENT = "service_order_no_show_no_appointment"
-    TOO_EARLY = "service_order_no_show_too_early"
-    CAR_HERE = "service_order_no_show_car_here"
-    ALREADY_MARKED = "service_order_no_show_already_marked"
-
-
-def no_show_refusals(db: Session, orders: Sequence[ServiceOrder], *, now: dt.datetime | None = None) -> dict[uuid.UUID, str | None]:
+def no_show_refusals(db: Session, orders: Sequence[ServiceOrder], *, now: dt.datetime | None = None) -> dict[uuid.UUID, NoShowMenuRefusal | None]:
     """`no_show_refusal` for a page of orders in three reads, and `service_order_frozen` for a
     frozen one — what the row menu of the list and of the order page disables «Nicht erschienen» with
     (ADR-061: the same item, the same reason, on both)."""
@@ -369,17 +362,17 @@ def no_show_refusals(db: Session, orders: Sequence[ServiceOrder], *, now: dt.dat
         )
     ) if ids else set()
 
-    def one(order: ServiceOrder) -> str | None:
+    def one(order: ServiceOrder) -> NoShowMenuRefusal | None:
         if order.state not in OPEN_STATES:
-            return "service_order_frozen"
+            return NoShowMenuRefusal.SERVICE_ORDER_FROZEN
         if order.drop_off_at is None:
-            return NoShowRefusal.NO_APPOINTMENT.value
+            return NoShowMenuRefusal.NO_APPOINTMENT
         if now < order.drop_off_at:
-            return NoShowRefusal.TOO_EARLY.value
+            return NoShowMenuRefusal.TOO_EARLY
         if order.id in here:
-            return NoShowRefusal.CAR_HERE.value
+            return NoShowMenuRefusal.CAR_HERE
         if order.id in marked:
-            return NoShowRefusal.ALREADY_MARKED.value
+            return NoShowMenuRefusal.ALREADY_MARKED
         return None
 
     return {order.id: one(order) for order in orders}

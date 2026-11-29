@@ -458,7 +458,8 @@ allow_indirect_imports = true
 # ownership provider each registers for the deactivation step (D-A-35),
 # wired by app/ownership_registry.py, a composition root. KAN-810 gave
 # aftersales the workshop order and its `public`; every other module stays inside.
-# KAN-837: `consumers`, registered by app/worker.py (a composition root); KAN-812: `daily_jobs`, likewise.
+# KAN-837: `consumers`, registered by app/worker.py (a composition root); KAN-812: `daily_jobs`, by
+# app/daily_job_registry.py (KAN-865), likewise.
 [[tool.importlinter.contracts]]
 name = "Only app.aftersales.public is reachable from outside aftersales"
 type = "forbidden"

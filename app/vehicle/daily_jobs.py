@@ -1,4 +1,4 @@
-"""The daily job `app/worker.py` registers for vehicle's configurations
+"""The daily job `app/daily_job_registry.py` registers for vehicle's configurations
 (KAN-270): `vehicle.configurations.purge_unattached` deletes a configuration
 no host ever took, 30 days after it was created
 (app.vehicle.services.configuration_retention, whose docstring has the
@@ -10,7 +10,7 @@ services.
 Valuation, and whichever context takes configurations next — sit above
 vehicle in the layer order, so vehicle never imports them. Their read-only
 answers to "which of these configurations do you hold?" are handed in by the
-composition root that registers the job (`app/worker.py`,
+composition root that registers the job (`app/daily_job_registry.py`,
 `CONFIGURATION_HOSTS`); a new host is added there and in its own
 reconciliation (the check that its rows name no configuration vehicle has
 not stamped as taken), never here.
