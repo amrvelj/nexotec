@@ -3,7 +3,7 @@ section 3.9; ADR-213).
 
 planned, car here, in work, work done, checked, ready for pick-up, handed
 over — **worked out, never set**: from the stay (here, left), the clocks
-(KAN-814), the positions (done, KAN-814), the check (KAN-815) and the
+and the positions done (KAN-814), the check (KAN-815) and the
 commercial state of the order. `work_out` is the one rule; `refresh` writes
 its answer into the projection `service_order_workshop_status` that the
 order list reads, and is the projection's only writer
@@ -25,6 +25,7 @@ from sqlalchemy.orm import Session
 from app.aftersales.models.service_order import (
     JobAnswerState,
     PositionKind,
+    PositionState,
     ServiceOrder,
     ServiceOrderJob,
     ServiceOrderPosition,
@@ -40,8 +41,6 @@ from app.aftersales.services import work_guard
 from app.core.base import utcnow
 
 _LABOUR = frozenset({PositionKind.LABOUR_FIXED, PositionKind.LABOUR_TIME})
-# Table 3.3: «done» comes with KAN-814; until then no position is done.
-_DONE = "done"
 
 
 @dataclasses.dataclass(frozen=True)
@@ -92,10 +91,14 @@ def stays_of(db: Session, order_id: uuid.UUID) -> list[ServiceStay]:
 
 def inputs_for(db: Session, order: ServiceOrder) -> StatusInputs:
     stays = stays_of(db, order.id)
+    # The labour of the accepted jobs (decision 50) — a stopped job's not: the customer ended
+    # the work on it and it is never clocked or done again (ruling 48, decision 54; KAN-814).
     accepted_jobs = set(
         db.scalars(
             select(ServiceOrderJob.id).where(
-                ServiceOrderJob.service_order_id == order.id, ServiceOrderJob.answer_state == JobAnswerState.ACCEPTED
+                ServiceOrderJob.service_order_id == order.id,
+                ServiceOrderJob.answer_state == JobAnswerState.ACCEPTED,
+                ServiceOrderJob.stopped_at.is_(None),
             )
         )
     )
@@ -110,7 +113,7 @@ def inputs_for(db: Session, order: ServiceOrder) -> StatusInputs:
         car_left=bool(stays) and all(stay.departed_at is not None for stay in stays),
         clock_running=work_guard.clock_running_on_order(db, tenant_id=order.tenant_id, order_id=order.id),
         labour_count=len(labour),
-        labour_done=sum(1 for p in labour if p.state.value == _DONE),
+        labour_done=sum(1 for p in labour if p.state is PositionState.DONE),
         check_needed=any(p.check_needed for p in labour),
         # The quality check is KAN-815's; until then no check has passed.
         check_passed=False,

@@ -45,6 +45,7 @@ from app.aftersales.models.order_planning import (
     ServiceOrderBookingRelease,
     ServiceOrderNoShow,
 )
+from app.aftersales.models.service_clock import ServiceOrderClock
 from app.aftersales.models.service_order import (
     ServiceOrder,
     ServiceOrderJob,
@@ -64,6 +65,7 @@ from app.platform.public import (
     dealership_reference_check,
     labour_rate_category_reference_check,
     location_reference_check,
+    user_reference_check,
 )
 from app.vehicle.public import vehicle_is_merged, vehicle_reference_check
 
@@ -71,7 +73,7 @@ CONTEXT = "aftersales"
 
 ACTOR_TABLES = (ServiceOrder, ServiceOrderJob, ServiceOrderJobAnswer, ServiceOrderPosition, ServiceStay,
                 ServiceOrderStay, ServicePackage, ServicePackagePosition, ServiceOrderBooking, ServiceOrderNoShow,
-                ServiceOrderBookingRelease)
+                ServiceOrderBookingRelease, ServiceOrderClock)
 
 # A release decision still pending after this is a finding (the repair runs daily).
 _RELEASE_GRACE = dt.timedelta(days=1)
@@ -250,6 +252,27 @@ CHECKS: list[ReferenceCheck | StateCheck] = [
         & (ServiceOrderBookingRelease.requested_at < utcnow() - _RELEASE_GRACE),
     ),
     *actor_reference_checks(*ACTOR_TABLES),
+    # KAN-814: the person of a clock, who stopped it, and who marked a position done.
+    user_reference_check(
+        label="service_order_clock.user_id -> user.id",
+        source_model=ServiceOrderClock,
+        source_row_id_column=ServiceOrderClock.id,
+        source_fk_column=ServiceOrderClock.user_id,
+    ),
+    user_reference_check(
+        label="service_order_clock.stopped_by -> user.id",
+        source_model=ServiceOrderClock,
+        source_row_id_column=ServiceOrderClock.id,
+        source_fk_column=ServiceOrderClock.stopped_by,
+        nullable=True,
+    ),
+    user_reference_check(
+        label="service_order_position.done_by -> user.id",
+        source_model=ServiceOrderPosition,
+        source_row_id_column=ServiceOrderPosition.id,
+        source_fk_column=ServiceOrderPosition.done_by,
+        nullable=True,
+    ),
 ]
 
 

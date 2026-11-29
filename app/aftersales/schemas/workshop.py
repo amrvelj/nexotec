@@ -1,0 +1,108 @@
+"""What the technician's phone reads and sends (KAN-814; P1, P2; decision 7).
+
+**No price anywhere** (decision 7, check 25): these schemas carry times,
+names and states only — no amount, rate, price or VAT. It is a right, not a
+hidden column: the technician's role reads no other Aftersales schema, and
+`tests/aftersales/test_kan814_clock.py::test_check_25_no_response_a_technician_reaches_carries_money`
+walks every response he can reach and fails on a monetary field.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import uuid
+from decimal import Decimal
+
+from app.aftersales.models.service_clock import ClockStopCause
+from app.aftersales.models.service_order import JobAnswerState, PositionKind, PositionState, ServiceOrderState
+from app.aftersales.schemas.service_order import LabourTimeRead
+from app.core.schemas import CamelModel
+
+
+class ClockRead(CamelModel):
+    """One clock entry, named so the phone can say which one it is (ruling 28)."""
+
+    id: uuid.UUID
+    service_order_id: uuid.UUID
+    order_number: str
+    job_id: uuid.UUID
+    job_name: str
+    position_id: uuid.UUID
+    position_text: str
+    user_id: uuid.UUID
+    user_label: str
+    started_at: dt.datetime
+    stopped_at: dt.datetime | None
+    stop_cause: ClockStopCause | None
+    # Real time, in minutes (section 3.3: clocks show hours and minutes whatever the unit).
+    clocked_minutes: Decimal
+    # Ruling 46: clocked × the factor of his technician type when it started.
+    counted_minutes: Decimal
+
+
+class ClockedPersonRead(CamelModel):
+    user_id: uuid.UUID
+    label: str
+    started_at: dt.datetime
+
+
+class WorkshopPositionRead(CamelModel):
+    id: uuid.UUID
+    sort_index: int
+    kind: PositionKind
+    state: PositionState
+    text: str
+    # The offered time as typed, and in hours — never its price.
+    time: LabourTimeRead | None
+    check_needed: bool
+    done_at: dt.datetime | None
+    done_by_label: str | None
+    # Who works on it now.
+    clocked_now: list[ClockedPersonRead]
+
+
+class WorkshopJobRead(CamelModel):
+    """P2, a job on the phone: the order, the car, the job's positions and his clocks on it."""
+
+    service_order_id: uuid.UUID
+    order_number: str
+    # The order's version: «done» and «open again» send it as If-Match.
+    order_version: int
+    order_state: ServiceOrderState
+    vehicle_id: uuid.UUID
+    vehicle_label: str
+    car_here: bool
+    job_id: uuid.UUID
+    job_name: str
+    answer_state: JobAnswerState
+    stopped: bool
+    positions: list[WorkshopPositionRead]
+    # His clocks on this job, oldest first.
+    my_clocks: list[ClockRead]
+    # His running clock, wherever it runs.
+    my_running_clock: ClockRead | None
+
+
+class ClockStarted(CamelModel):
+    job: WorkshopJobRead
+    clock: ClockRead
+    # His clock on another position that this start stopped (ruling 28, check 27).
+    stopped_clock: ClockRead | None
+
+
+class ClockStopped(CamelModel):
+    job: WorkshopJobRead
+    clock: ClockRead
+
+
+class PositionDone(CamelModel):
+    """«Fertig» (decision 56). `confirmWhileClocked` answers the question asked when a
+    colleague is still clocked on the position (check 28)."""
+
+    confirm_while_clocked: bool = False
+
+
+class PositionDoneRead(CamelModel):
+    job: WorkshopJobRead
+    # The colleagues whose clocks «done» ended.
+    colleagues_ended: list[ClockedPersonRead]

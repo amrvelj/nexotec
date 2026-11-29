@@ -525,6 +525,8 @@ _READS = {
     "app.planning.public.bookings_of_reference",
     "app.planning.public.booking_reference_check",
     "app.planning.public.booking_starts_elsewhere",
+    # KAN-814: the technician's planner person and its counted-time factor (a SELECT).
+    "app.planning.public.person_of_user",
     # KAN-123 step 7: what reconciliation checks against `dealer_group`,
     # `dealership`, `location` and `user`, built by platform so its mapped
     # classes never leave it — a ReferenceCheck, an EXISTS or a scalar

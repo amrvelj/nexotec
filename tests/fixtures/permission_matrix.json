@@ -276,6 +276,16 @@
       "write": []
     },
     {
+      "label": "Workshop clock (the technician's phone)",
+      "key": "workshop_clock",
+      "read": [
+        "technician"
+      ],
+      "write": [
+        "technician"
+      ]
+    },
+    {
       "label": "Connected accounts of a user",
       "key": "connected_accounts",
       "read": [],

@@ -1,18 +1,18 @@
-"""Whether work has been clocked (KAN-810; tables 3.1 to 3.3; check 9).
+"""Whether work has been clocked (KAN-810, KAN-811, KAN-814; tables 3.1 to
+3.3; checks 6 to 9).
 
-Three refusals of the slice turn on a clock: an order on which a clock has
-run cannot be cancelled (decision 51: its jobs are declined instead), and a
-job or a position with clocked time cannot be deleted (decision 64). The
-clock is the technician's (KAN-814, AS1-11) and does not exist yet, so in
-this slice no clock has ever run and these answer «no».
+The rules of the slice that turn on a clock ask here and nowhere else: an
+order on which a clock has run cannot be cancelled (decision 51: its jobs are
+declined instead); a job or a position with clocked time cannot be deleted
+(decision 64); a change of an accepted job while somebody is clocked on it
+asks first, naming them (ruling 49, check 6); the customer's stop ends the
+job's clocks and names whose they were (ruling 48, check 8); a running clock
+puts the car «in work» (section 3.9).
 
-KAN-811 adds the two questions of the customer's answer (table 3.2, checks
-6 and 8): who is clocked on a job right now, and stopping a job's clocks —
-both empty until KAN-814 gives them a body.
-
-They are the one place the rules ask. KAN-814 replaces their bodies with a
-read of its clock entries; no rule and no route changes then. Each is a
-plain read on the caller's session.
+KAN-814 gave them their bodies: each reads `service_order_clock` on the
+caller's session. They read the table directly (not `clocks`, which builds
+on the rules that call them). `stop_clocks_on_job` writes inside the
+caller's transaction and does not commit.
 """
 
 from __future__ import annotations
@@ -20,7 +20,11 @@ from __future__ import annotations
 import uuid
 from dataclasses import dataclass
 
+from sqlalchemy import exists, select
 from sqlalchemy.orm import Session
+
+from app.aftersales.models.service_clock import ClockStopCause, ServiceOrderClock
+from app.core.base import utcnow
 
 
 @dataclass(frozen=True)
@@ -31,40 +35,79 @@ class ClockedPerson:
     label: str
 
 
+def _any(db: Session, *conditions) -> bool:
+    return bool(db.scalar(select(exists().where(*conditions))))
+
+
 def clock_has_run_on_order(db: Session, *, tenant_id: uuid.UUID, order_id: uuid.UUID) -> bool:
     """A clock entry exists on any position of the order, running or stopped."""
 
-    return False
+    return _any(db, ServiceOrderClock.tenant_id == tenant_id, ServiceOrderClock.service_order_id == order_id)
 
 
 def time_clocked_on_job(db: Session, *, tenant_id: uuid.UUID, job_id: uuid.UUID) -> bool:
     """A clock entry exists on any position of the job."""
 
-    return False
+    return _any(db, ServiceOrderClock.tenant_id == tenant_id, ServiceOrderClock.job_id == job_id)
 
 
 def time_clocked_on_position(db: Session, *, tenant_id: uuid.UUID, position_id: uuid.UUID) -> bool:
     """A clock entry exists on the position."""
 
-    return False
+    return _any(db, ServiceOrderClock.tenant_id == tenant_id, ServiceOrderClock.position_id == position_id)
+
+
+def _running_on_job(db: Session, *, tenant_id: uuid.UUID, job_id: uuid.UUID, lock: bool) -> list[ServiceOrderClock]:
+    stmt = (
+        select(ServiceOrderClock)
+        .where(
+            ServiceOrderClock.tenant_id == tenant_id,
+            ServiceOrderClock.job_id == job_id,
+            ServiceOrderClock.stopped_at.is_(None),
+        )
+        .order_by(ServiceOrderClock.started_at, ServiceOrderClock.id)
+    )
+    if lock:
+        stmt = stmt.with_for_update().execution_options(populate_existing=True)
+    return list(db.scalars(stmt))
+
+
+def _people(clocks: list[ServiceOrderClock]) -> list[ClockedPerson]:
+    people: dict[uuid.UUID, ClockedPerson] = {}
+    for clock in clocks:
+        people.setdefault(clock.user_id, ClockedPerson(user_id=clock.user_id, label=clock.user_label))
+    return list(people.values())
 
 
 def people_clocked_on_job(db: Session, *, tenant_id: uuid.UUID, job_id: uuid.UUID) -> list[ClockedPerson]:
     """The people whose clock runs on a position of the job now (ruling 49, check 6)."""
 
-    return []
+    return _people(_running_on_job(db, tenant_id=tenant_id, job_id=job_id, lock=False))
 
 
 def stop_clocks_on_job(
     db: Session, *, tenant_id: uuid.UUID, job_id: uuid.UUID, actor_id: uuid.UUID
 ) -> list[ClockedPerson]:
     """Stops every running clock on the job and answers whose it was, so they are told
-    (ruling 48, check 8). Inside the caller's transaction; does not commit."""
+    (ruling 48, check 8). The running clocks are read FOR UPDATE, so a technician's start
+    that stops one at the same moment is waited for. Inside the caller's transaction;
+    does not commit."""
 
-    return []
+    running = _running_on_job(db, tenant_id=tenant_id, job_id=job_id, lock=True)
+    now = utcnow()
+    for clock in running:
+        clock.stopped_at, clock.stopped_by, clock.stop_cause = now, actor_id, ClockStopCause.JOB_STOPPED
+        clock.updated_by = actor_id
+    db.flush()
+    return _people(running)
 
 
 def clock_running_on_order(db: Session, *, tenant_id: uuid.UUID, order_id: uuid.UUID) -> bool:
     """A clock runs on a position of the order now (KAN-813: «in work», section 3.9)."""
 
-    return False
+    return _any(
+        db,
+        ServiceOrderClock.tenant_id == tenant_id,
+        ServiceOrderClock.service_order_id == order_id,
+        ServiceOrderClock.stopped_at.is_(None),
+    )

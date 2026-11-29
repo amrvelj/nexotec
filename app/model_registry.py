@@ -9,6 +9,7 @@ from app.aftersales.models.order_planning import (
     ServiceOrderBookingRelease,
     ServiceOrderNoShow,
 )
+from app.aftersales.models.service_clock import ServiceOrderClock
 from app.aftersales.models.service_order import (
     ServiceOrder,
     ServiceOrderJob,
@@ -254,6 +255,7 @@ __all__ = [
     "ServiceOrder",
     "ServiceOrderBooking",
     "ServiceOrderBookingRelease",
+    "ServiceOrderClock",
     "ServiceOrderJob",
     "ServiceOrderJobAnswer",
     "ServiceOrderNoShow",
