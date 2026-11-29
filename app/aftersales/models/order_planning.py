@@ -62,6 +62,29 @@ class NoShowEnd(str, enum.Enum):
     CANCELLATION = "cancellation"
 
 
+class NoShowRefusal(str, enum.Enum):
+    """Why «Nicht erschienen» cannot be marked now (check 21) — the refusal's
+    `details.reason` when the mark is tried."""
+
+    NO_APPOINTMENT = "service_order_no_show_no_appointment"
+    TOO_EARLY = "service_order_no_show_too_early"
+    CAR_HERE = "service_order_no_show_car_here"
+    ALREADY_MARKED = "service_order_no_show_already_marked"
+
+
+class NoShowMenuRefusal(str, enum.Enum):
+    """Why the row menu disables «Nicht erschienen» (KAN-812; typed by KAN-865):
+    `NoShowRefusal`'s four, and `service_order_frozen` for an order no longer
+    open — the same reason code `refuse_frozen` answers. The API schema carries
+    it as an enum, so the SPA's bundle keys are checked against it."""
+
+    NO_APPOINTMENT = NoShowRefusal.NO_APPOINTMENT.value
+    TOO_EARLY = NoShowRefusal.TOO_EARLY.value
+    CAR_HERE = NoShowRefusal.CAR_HERE.value
+    ALREADY_MARKED = NoShowRefusal.ALREADY_MARKED.value
+    SERVICE_ORDER_FROZEN = "service_order_frozen"
+
+
 class ReleaseCause(str, enum.Enum):
     """Why Aftersales released a booking (section 3.8; decisions 18, 51, 54, 323)."""
 

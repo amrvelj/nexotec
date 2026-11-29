@@ -77,7 +77,13 @@
     "saveError": "La plaque n'a pas pu être enregistrée.",
     "endTitle": "Terminer {{plate}}",
     "end": "Terminer",
-    "endsOn": "Dernier jour sur ce véhicule"
+    "endsOn": "Dernier jour sur ce véhicule",
+    "missing": {
+      "canton": "Choisissez le canton.",
+      "number": "Saisissez le numéro.",
+      "validFrom": "Saisissez la date à partir de laquelle la plaque est valable.",
+      "endsOn": "Saisissez le dernier jour."
+    }
   },
   "odometer": {
     "value": "Relève",
@@ -135,6 +141,10 @@
       "alreadyMerged": "L'une des fiches a déjà été fusionnée.",
       "bothInStock": "Votre entreprise a les deux fiches en stock ({{duplicate}} et {{survivor}}). Vendez ou annulez d'abord l'un des véhicules en stock.",
       "vinIntoChassisNumber": "Une fiche avec VIN ne peut pas être fusionnée dans une fiche avec numéro de châssis (avant 1981). Avec «Inverser le sens», la fiche avec VIN est conservée."
+    },
+    "missing": {
+      "other": "Choisissez l’autre fiche.",
+      "confirm": "Veuillez confirmer avec le numéro de véhicule {{vehicleNumber}}."
     }
   }
 }

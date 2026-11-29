@@ -99,7 +99,12 @@
       "startsAt": "Début",
       "endsAt": "Fin (vide = ouvert)",
       "save": "Enregistrer",
-      "allLanguages": "Le titre et le texte sont requis dans les quatre langues."
+      "allLanguages": "Le titre et le texte sont requis dans les quatre langues.",
+      "missing": {
+        "title": "Saisissez le titre ({{language}}).",
+        "body": "Saisissez le texte ({{language}}).",
+        "startsAt": "Saisissez le début."
+      }
     },
     "saveError": "L'incident n'a pas pu être enregistré.",
     "businessProfile": {

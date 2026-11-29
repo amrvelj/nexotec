@@ -78,7 +78,10 @@
   "checklistItem": "Configurazione",
   "text": {
     "name": "Testo",
-    "translationsNote": "Le traduzioni sono facoltative; senza traduzione il testo appare come inserito."
+    "translationsNote": "Le traduzioni sono facoltative; senza traduzione il testo appare come inserito.",
+    "missing": {
+      "name": "Inserite un nome."
+    }
   },
   "history": {
     "title": "Cronologia",

@@ -15,6 +15,7 @@ import type {
   StandardTextUpdate,
 } from '../../api/types'
 import { useIdempotencyKey } from '../../hooks/useIdempotencyKey'
+import { useMissingFields } from '../../shared/useMissingFields'
 import type { SupportedLanguage } from '../../i18n'
 import { apiRefusalText } from '../../utils/apiRefusal'
 import { TEXT_LANGUAGES, placeholderKey, type TextEntry } from './standardTextModel'
@@ -111,7 +112,16 @@ export function StandardTextEditor({ opened, onClose, dealershipId, category, en
     return (Object.keys(base) as (keyof Draft)[]).some((field) => base[field] !== draft[field])
   }, [draft, loaded])
   // A seed with no adaptation yet is saved as the Betrieb's own wording even unchanged.
-  const canSave = writable && draft.title.trim() !== '' && draft.body.trim() !== '' && (dirty || (version.own === null && version.seed !== null)) && appliesTo !== null && slot !== null
+  const changed = dirty || (version.own === null && version.seed !== null)
+  // KAN-847 (Anto, 28.11.2026, option 1): «Speichern» is never held back — an empty field or an
+  // unchanged text is said on save, and nothing is sent.
+  const missing = useMissingFields({
+    appliesTo: appliesTo === null ? t('standardTexts.missing.appliesTo') : undefined,
+    slot: slot === null ? t('standardTexts.missing.slot') : undefined,
+    title: draft.title.trim() ? undefined : t('standardTexts.missing.title'),
+    body: draft.body.trim() ? undefined : t('standardTexts.missing.body'),
+    unchanged: changed ? undefined : t('standardTexts.missing.unchanged'),
+  })
 
   const insertPlaceholder = (token: string) => {
     const element = textarea.current
@@ -141,6 +151,8 @@ export function StandardTextEditor({ opened, onClose, dealershipId, category, en
       : []
 
   const afterSave = (row: StandardTextRead) => {
+    // A saved text is the new baseline: its «unverändert» must not show beside «Gespeichert».
+    missing.reset()
     setError(null)
     setSaved(true)
     setCode(row.code)
@@ -200,7 +212,10 @@ export function StandardTextEditor({ opened, onClose, dealershipId, category, en
   })
 
   const ownRow = version.own
-  const busy = save.isPending || markReviewed.isPending || remove.isPending
+  const anyPending = save.isPending || markReviewed.isPending || remove.isPending
+  const requestSave = () => {
+    if (writable && missing.guard()) save.mutate()
+  }
 
   return (
     <Modal
@@ -223,6 +238,7 @@ export function StandardTextEditor({ opened, onClose, dealershipId, category, en
             }}
             disabled={!isNew}
             allowDeselect={false}
+            error={missing.error('appliesTo')}
           />
           <Select
             label={t('standardTexts.fields.slot')}
@@ -231,10 +247,16 @@ export function StandardTextEditor({ opened, onClose, dealershipId, category, en
             onChange={(value) => setSlot((value as StandardTextSlot) ?? null)}
             disabled={!isNew}
             allowDeselect={false}
+            error={missing.error('slot')}
           />
         </SimpleGrid>
 
-        <Tabs value={language} onChange={(value) => value && setLanguage(value as SupportedLanguage)} keepMounted={false}>
+        <Tabs value={language} onChange={(value) => {
+            if (!value) return
+            // Another language is another text: its sentences wait for its own first save.
+            missing.reset()
+            setLanguage(value as SupportedLanguage)
+          }} keepMounted={false}>
           <Tabs.List>
             {TEXT_LANGUAGES.map((lang) => {
               const v = entry?.languages[lang]
@@ -281,6 +303,7 @@ export function StandardTextEditor({ opened, onClose, dealershipId, category, en
               onChange={(e) => setDraft({ title: e.currentTarget.value })}
               readOnly={!writable}
               maxLength={200}
+              error={missing.error('title')}
               required
             />
             <Textarea
@@ -291,6 +314,7 @@ export function StandardTextEditor({ opened, onClose, dealershipId, category, en
               readOnly={!writable}
               autosize
               minRows={8}
+              error={missing.error('body')}
               required
             />
             {writable && target && (
@@ -378,12 +402,17 @@ export function StandardTextEditor({ opened, onClose, dealershipId, category, en
         <Group justify="space-between">
           <Group>
             {writable && ownRow && (
-              <Button variant="subtle" color="red" onClick={() => remove.mutate(ownRow)} loading={remove.isPending} disabled={busy}>
+              <Button variant="subtle" color="red" onClick={() => remove.mutate(ownRow)} loading={remove.isPending} disabled={anyPending}>
                 {ownRow.overriddenFromId ? t('standardTexts.editor.resetToTemplate') : t('standardTexts.editor.deleteLanguage')}
               </Button>
             )}
           </Group>
           <Group>
+            {missing.error('unchanged') && (
+              <Text c="red" fz="sm">
+                {missing.error('unchanged')}
+              </Text>
+            )}
             {saved && !dirty && (
               <Text c="dimmed" fz="sm" role="status">
                 {t('standardTexts.editor.saved')}
@@ -393,7 +422,7 @@ export function StandardTextEditor({ opened, onClose, dealershipId, category, en
               {t('common.cancel')}
             </Button>
             {writable && (
-              <Button onClick={() => save.mutate()} disabled={!canSave || busy} loading={save.isPending}>
+              <Button onClick={requestSave} disabled={anyPending} loading={save.isPending}>
                 {!ownRow && version.seed ? t('standardTexts.editor.adapt') : t('common.save')}
               </Button>
             )}

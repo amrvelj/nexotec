@@ -53,7 +53,12 @@
     "requested": "La facture est demandée.",
     "requestedWithPlate": "La facture est demandée. {{plate}} est enregistrée sur le véhicule.",
     "error": "La facture n'a pas pu être demandée.",
-    "moveBeforeStart": "La plaque n'est enregistrée sur l'autre véhicule qu'à partir d'un jour postérieur à la date de livraison de ce contrat ; elle ne peut donc pas être déplacée. Demandez la facture sans plaque et réglez la plaque dans la vue Véhicule 360."
+    "moveBeforeStart": "La plaque n'est enregistrée sur l'autre véhicule qu'à partir d'un jour postérieur à la date de livraison de ce contrat ; elle ne peut donc pas être déplacée. Demandez la facture sans plaque et réglez la plaque dans la vue Véhicule 360.",
+    "missing": {
+      "choice": "Choisissez avec ou sans plaque.",
+      "canton": "Choisissez le canton.",
+      "plate": "Saisissez le numéro de plaque."
+    }
   },
   "stats": {
     "grossPrice": "Prix de vente",

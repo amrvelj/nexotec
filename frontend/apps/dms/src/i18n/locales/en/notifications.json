@@ -42,7 +42,6 @@
     "timing": "Delivery",
     "push": "Push",
     "locked": "Security notices always arrive immediately, in the inbox and as a push, and cannot be switched off.",
-    "noEventsYet": "No notices of this kind yet.",
     "conflict": "The setting was changed elsewhere in the meantime. You now see where it stands.",
     "failed": "The setting could not be saved."
   },

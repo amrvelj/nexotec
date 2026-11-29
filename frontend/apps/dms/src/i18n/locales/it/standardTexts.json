@@ -57,6 +57,13 @@
     "own": "Testo proprio",
     "seedChanged": "Modello modificato — da verificare"
   },
+  "missing": {
+    "appliesTo": "Scegliete per che cosa viene usato il testo.",
+    "slot": "Scegliete la posizione nel documento.",
+    "title": "Inserite una denominazione.",
+    "body": "Inserite il testo.",
+    "unchanged": "Il testo è invariato — non c’è nulla da salvare."
+  },
   "fields": {
     "appliesTo": "Usato per",
     "slot": "Posizione nel documento",

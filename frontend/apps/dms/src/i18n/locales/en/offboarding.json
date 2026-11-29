@@ -36,7 +36,10 @@
     "reasonPlaceholder": "Who asked for the copy, and when?",
     "request": "Produce the archive export",
     "requested": "The archive export is being produced.",
-    "error": "The archive export could not be requested."
+    "error": "The archive export could not be requested.",
+    "missing": {
+      "reason": "Enter a reason of at least three characters."
+    }
   },
   "exportsLabel": "The business's exports",
   "confirm": {
@@ -44,7 +47,10 @@
     "body": "{{name}} will be offboarded: every user is deactivated, nobody can sign in any more, its listings are withdrawn, its connections disabled, and the data goes into the archive for ten years. This cannot be undone.",
     "reason": "Reason (optional)",
     "check": "I understand this is final.",
-    "submit": "Offboard for good"
+    "submit": "Offboard for good",
+    "missing": {
+      "check": "Please confirm that you understand this is final."
+    }
   },
   "refusals": {
     "dealership_not_offboarded": "An archive export is for an offboarded business only; an active business exports its own data.",

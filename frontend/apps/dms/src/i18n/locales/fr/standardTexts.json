@@ -57,6 +57,13 @@
     "own": "Texte propre",
     "seedChanged": "Modèle modifié — à vérifier"
   },
+  "missing": {
+    "appliesTo": "Choisissez l’utilisation du texte.",
+    "slot": "Choisissez la position dans le document.",
+    "title": "Saisissez une désignation.",
+    "body": "Saisissez le texte.",
+    "unchanged": "Le texte est inchangé — il n’y a rien à enregistrer."
+  },
   "fields": {
     "appliesTo": "Utilisé pour",
     "slot": "Position dans le document",

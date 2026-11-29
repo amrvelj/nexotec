@@ -84,7 +84,12 @@
       "email": "E-Mail",
       "submit": "Einladung senden",
       "done": "Die Einladung an {{email}} ist versendet.",
-      "error": "Der Zugang konnte nicht erteilt werden."
+      "error": "Der Zugang konnte nicht erteilt werden.",
+      "missing": {
+        "firstName": "Geben Sie den Vornamen ein.",
+        "lastName": "Geben Sie den Nachnamen ein.",
+        "email": "Geben Sie die E-Mail-Adresse ein."
+      }
     },
     "revokeDialog": {
       "title": "Plattformzugang entziehen",
@@ -94,7 +99,10 @@
       "reasonPlaceholder": "z. B. Austritt per Ende Monat",
       "submit": "Zugang entziehen",
       "done": "{{name}} hat keinen Plattformzugang mehr.",
-      "error": "Der Zugang konnte nicht entzogen werden."
+      "error": "Der Zugang konnte nicht entzogen werden.",
+      "missing": {
+        "reason": "Geben Sie einen Grund ein."
+      }
     },
     "sessionsOf": "Support-Sitzungen von {{name}}",
     "showAll": "Alle anzeigen",

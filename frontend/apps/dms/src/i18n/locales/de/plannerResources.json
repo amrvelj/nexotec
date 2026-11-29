@@ -142,5 +142,12 @@
     "secondEndsAt": "Ende nach der Pause",
     "off": "Arbeitsfrei",
     "invalid": "Die Zeiten am {{day}} passen nicht: Jede Zeit endet nach ihrem Beginn, und die zweite beginnt nach dem Ende der ersten."
+  },
+  "missing": {
+    "name": "Geben Sie einen Namen ein.",
+    "person": "Wählen Sie eine Person.",
+    "workplaceName": "Geben Sie den Namen des Arbeitsplatzes ein.",
+    "location": "Wählen Sie einen Standort.",
+    "sortOrderInvalid": "Die Reihenfolge ist eine ganze Zahl von 0 bis 9999."
   }
 }

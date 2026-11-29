@@ -67,7 +67,11 @@
     "freezeWarning": "À l'activation, toutes les séries de numéros sont figées. Ensuite, seul le support Nexotec peut les modifier, avec un motif.",
     "submit": "Activer maintenant",
     "error": "L'entreprise n'a pas pu être activée.",
-    "documentsError": "Les documents n'ont pas pu être chargés."
+    "documentsError": "Les documents n'ont pas pu être chargés.",
+    "missing": {
+      "accept": "Veuillez confirmer que vous avez lu et acceptez « {{title}} ».",
+      "documents": "Les documents ne sont pas encore chargés."
+    }
   },
   "inProgress": {
     "title": "L'entreprise est en cours de configuration",
@@ -115,7 +119,13 @@
       "body": "Texte (Markdown)",
       "grace": "Délai d'acceptation (jours)",
       "submit": "Publier",
-      "error": "La version n'a pas pu être publiée."
+      "error": "La version n'a pas pu être publiée.",
+      "missing": {
+        "version": "Saisissez une version.",
+        "effectiveDate": "Saisissez la date « En vigueur dès ».",
+        "title": "Saisissez un titre.",
+        "body": "Saisissez le texte."
+      }
     }
   },
   "refusals": {

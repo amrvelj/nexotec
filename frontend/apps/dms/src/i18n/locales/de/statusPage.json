@@ -99,7 +99,12 @@
       "startsAt": "Beginn",
       "endsAt": "Ende (leer = offen)",
       "save": "Speichern",
-      "allLanguages": "Titel und Text werden in allen vier Sprachen gebraucht."
+      "allLanguages": "Titel und Text werden in allen vier Sprachen gebraucht.",
+      "missing": {
+        "title": "Geben Sie den Titel ({{language}}) ein.",
+        "body": "Geben Sie den Text ({{language}}) ein.",
+        "startsAt": "Geben Sie den Beginn ein."
+      }
     },
     "saveError": "Die Störung konnte nicht gespeichert werden.",
     "businessProfile": {

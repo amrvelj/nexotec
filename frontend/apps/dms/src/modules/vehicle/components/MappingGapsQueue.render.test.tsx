@@ -109,6 +109,22 @@ async function chooseDiesel(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('MappingGapsQueue — resolve dialog (KAN-77)', () => {
+  // KAN-847 — the submit is never held back: without a value it says so and sends nothing.
+  it('a resolve without a value says to choose one and sends nothing', async () => {
+    const user = userEvent.setup()
+    const backend = installFakeBackend(resolveRoutes(() => ({ ...fuelGap().items[0], resolved: true })))
+    renderWithProviders(<MappingGapsQueue />)
+
+    await user.click(await screen.findByRole('button', { name: 'Zuordnen' }))
+    const dialog = await screen.findByRole('dialog')
+    const confirm = within(dialog).getByRole('button', { name: 'Zuordnen' })
+    expect(confirm).toBeEnabled()
+    await user.click(confirm)
+
+    expect(await within(dialog).findByText(i18n.t('mappingGaps.resolveModal.missing.valueCode'))).toBeInTheDocument()
+    expect(backend.callsTo(/\/resolve$/, 'POST')).toHaveLength(0)
+  })
+
   it('sends the gap\'s own list and the chosen value, then closes', async () => {
     const user = userEvent.setup()
     const backend = installFakeBackend(resolveRoutes(() => ({ ...fuelGap().items[0], resolved: true })))

@@ -53,7 +53,12 @@
     "requested": "Die Rechnung ist angefordert.",
     "requestedWithPlate": "Die Rechnung ist angefordert. {{plate}} wird beim Fahrzeug erfasst.",
     "error": "Die Rechnung konnte nicht angefordert werden.",
-    "moveBeforeStart": "Das Kontrollschild ist auf dem anderen Fahrzeug erst ab einem Tag nach dem Liefertermin dieses Vertrags erfasst und kann deshalb nicht verschoben werden. Fordern Sie die Rechnung ohne Kontrollschild an und klären Sie das Kontrollschild im Fahrzeug-360."
+    "moveBeforeStart": "Das Kontrollschild ist auf dem anderen Fahrzeug erst ab einem Tag nach dem Liefertermin dieses Vertrags erfasst und kann deshalb nicht verschoben werden. Fordern Sie die Rechnung ohne Kontrollschild an und klären Sie das Kontrollschild im Fahrzeug-360.",
+    "missing": {
+      "choice": "Wählen Sie, ob mit oder ohne Kontrollschild.",
+      "canton": "Wählen Sie den Kanton.",
+      "plate": "Geben Sie die Nummer des Kontrollschilds ein."
+    }
   },
   "stats": {
     "grossPrice": "Verkaufspreis",

@@ -77,7 +77,13 @@
     "saveError": "The plate could not be saved.",
     "endTitle": "End {{plate}}",
     "end": "End",
-    "endsOn": "Last day on this vehicle"
+    "endsOn": "Last day on this vehicle",
+    "missing": {
+      "canton": "Choose the canton.",
+      "number": "Enter the number.",
+      "validFrom": "Enter the date the plate is valid from.",
+      "endsOn": "Enter the last day."
+    }
   },
   "odometer": {
     "value": "Reading",
@@ -135,6 +141,10 @@
       "alreadyMerged": "One of the records has already been merged.",
       "bothInStock": "Your business holds both records in stock ({{duplicate}} and {{survivor}}). Sell or cancel one of the stock cars first.",
       "vinIntoChassisNumber": "A record with a VIN cannot be merged into one with a pre-1981 chassis number. «Swap direction» keeps the VIN record."
+    },
+    "missing": {
+      "other": "Choose the other record.",
+      "confirm": "Please confirm with the vehicle number {{vehicleNumber}}."
     }
   }
 }

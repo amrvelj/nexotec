@@ -16,6 +16,7 @@ import { formatDate, formatNumber } from '../../../utils/format'
 import { useActionBarLabels } from '../../../hooks/useActionBarLabels'
 import { apiRefusalText } from '../../../utils/apiRefusal'
 import { useDataGridLabels } from '../../../hooks/useDataGridLabels'
+import { useMissingFields } from '../../../shared/useMissingFields'
 
 const GRID_KEY = 'vehicleMdm.mappingGaps'
 
@@ -83,6 +84,16 @@ export function MappingGapsQueue({ paramPrefix = '' }: MappingGapsQueueProps) {
   // another gap or value gets a new key.
   const resolveKey = useIdempotencyKey()
 
+  // KAN-847: the submit is never held back; it says what is missing and sends nothing.
+  const missing = useMissingFields({
+    valueCode: valueCode ? undefined : t('mappingGaps.resolveModal.missing.valueCode'),
+  })
+
+  const resetMissing = missing.reset
+  useEffect(() => {
+    if (resolvingGap) resetMissing()
+  }, [resolvingGap, resetMissing])
+
   const openResolve = (gap: MappingGapRead) => {
     setResolvingGap(gap)
     setValueCode(null)
@@ -115,7 +126,7 @@ export function MappingGapsQueue({ paramPrefix = '' }: MappingGapsQueueProps) {
   )
 
   const submitResolve = async () => {
-    if (!resolvingGap || !valueCode) return
+    if (!resolvingGap || !missing.guard() || !valueCode) return
     setResolving(true)
     setResolveError(null)
     try {
@@ -231,7 +242,6 @@ export function MappingGapsQueue({ paramPrefix = '' }: MappingGapsQueueProps) {
         submitLabel={t('mappingGaps.resolveModal.confirm')}
         cancelLabel={t('common.cancel')}
         submitting={resolving}
-        submitDisabled={!valueCode}
       >
         <TextInput
           label={t('mappingGaps.resolveModal.gapKey')}
@@ -256,7 +266,7 @@ export function MappingGapsQueue({ paramPrefix = '' }: MappingGapsQueueProps) {
               ? t('mappingGaps.resolveModal.noList', { codeGroup: resolvingGap?.codeGroup ?? '' })
               : valueOptions.isError
                 ? t('mappingGaps.resolveModal.valuesLoadError')
-                : undefined
+                : missing.error('valueCode')
           }
           comboboxProps={{ withinPortal: true }}
           data-autofocus

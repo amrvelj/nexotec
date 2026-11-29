@@ -99,9 +99,17 @@ describe('SetupChecklistPage (KAN-214)', () => {
     const submit = within(dialog).getByRole('button', { name: i18n.t('setup.activate.submit') })
     const boxes = await within(dialog).findAllByRole('checkbox')
     expect(boxes).toHaveLength(2)
-    expect(submit).toBeDisabled()
+    // KAN-847 (Anto, 28.11: confirmation ticks too): never held back — an unticked document
+    // says so beside its tick and nothing is sent.
+    expect(submit).toBeEnabled()
+    await user.click(submit)
+    const unticked = await within(dialog).findAllByText(/^Bitte bestätigen Sie, dass Sie «/)
+    expect(unticked).toHaveLength(2)
+    expect(backend.calls.filter((c) => c.method === 'POST')).toHaveLength(0)
     await user.click(boxes[0])
-    expect(submit).toBeDisabled()
+    await user.click(submit)
+    expect(within(dialog).getAllByText(/^Bitte bestätigen Sie, dass Sie «/)).toHaveLength(1)
+    expect(backend.calls.filter((c) => c.method === 'POST')).toHaveLength(0)
     await user.click(boxes[1])
     await user.click(submit)
 

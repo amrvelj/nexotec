@@ -7,6 +7,7 @@ import { ChfInput, FormDialog, Picker, type PickerRow } from '@nexotec/ui-kit'
 import { api } from '../../api/client'
 import type { ContactPage, ContactRead, LabourRateCategoryRead, LocationRead } from '../../api/types'
 import { apiRefusalText } from '../../utils/apiRefusal'
+import { useMissingFields } from '../../shared/useMissingFields'
 
 const LANGUAGES = ['de', 'fr', 'it', 'en'] as const
 
@@ -52,6 +53,8 @@ export function CategoryDialog({
     (category?.nameTranslations as Record<string, string> | undefined) ?? {},
   )
   const { submitting, error, submit } = useSubmit('labourRates.saveError')
+  // KAN-847: the submit is never held back; it says what is missing and sends nothing.
+  const missing = useMissingFields({ name: name.trim() === '' ? t('labourRates.missing.name') : undefined })
   return (
     <FormDialog
       opened
@@ -60,9 +63,9 @@ export function CategoryDialog({
       submitLabel={t('common.save')}
       cancelLabel={t('common.cancel')}
       submitting={submitting}
-      submitDisabled={name.trim() === ''}
-      onSubmit={() =>
-        submit(() =>
+      onSubmit={() => {
+        if (!missing.guard()) return
+        void submit(() =>
           onSave({
             name: name.trim(),
             nameTranslations: Object.fromEntries(
@@ -70,7 +73,7 @@ export function CategoryDialog({
             ),
           }),
         )
-      }
+      }}
     >
       <Stack gap="sm">
         {error && (
@@ -84,6 +87,7 @@ export function CategoryDialog({
           maxLength={100}
           value={name}
           onChange={(event) => setName(event.currentTarget.value)}
+          error={missing.error('name')}
           data-autofocus
         />
         <Text fz="sm" c="dimmed">
@@ -131,6 +135,19 @@ export function RateDialog({
   const { submitting, error, submit } = useSubmit('labourRates.saveError')
   const amountText = decimalString(amount)
   const entered = locationId ? enteredAt(locationId) : null
+  // KAN-847: the submit says what is missing or wrong and sends nothing. Without O16 the
+  // yellow notice above already says why; it holds the save back too.
+  const missing = useMissingFields({
+    location: locationId ? undefined : t('labourRates.missing.location'),
+    validFrom: validFrom ? undefined : t('labourRates.missing.validFrom'),
+    amount:
+      amountText === null
+        ? t('labourRates.missing.amount')
+        : Number(amountText) <= 0
+          ? t('labourRates.missing.amountPositive')
+          : undefined,
+    entered: locationId && entered === null ? t('labourRates.settings.enteredNotSet') : undefined,
+  })
   return (
     <FormDialog
       opened
@@ -139,12 +156,12 @@ export function RateDialog({
       submitLabel={t('common.save')}
       cancelLabel={t('common.cancel')}
       submitting={submitting}
-      submitDisabled={entered === null || !locationId || !validFrom || amountText === null || Number(amountText) <= 0}
-      onSubmit={() =>
-        submit(() =>
+      onSubmit={() => {
+        if (!missing.guard()) return
+        void submit(() =>
           onSave({ locationId: locationId ?? '', validFrom, amount: amountText ?? '', entered: entered ?? '' }),
         )
-      }
+      }}
     >
       <Stack gap="sm">
         {error && (
@@ -166,6 +183,7 @@ export function RateDialog({
           data={locations.map((location) => ({ value: location.id, label: location.name }))}
           value={locationId}
           onChange={setLocationId}
+          error={missing.error('location')}
         />
         <TextInput
           type="date"
@@ -174,6 +192,7 @@ export function RateDialog({
           min={today}
           value={validFrom}
           onChange={(event) => setValidFrom(event.currentTarget.value)}
+          error={missing.error('validFrom')}
         />
         <ChfInput
           label={
@@ -185,6 +204,7 @@ export function RateDialog({
           min={0}
           value={amount}
           onChange={setAmount}
+          error={missing.error('amount')}
         />
       </Stack>
     </FormDialog>
@@ -229,11 +249,22 @@ export function AgreementDialog({
   const [amount, setAmount] = useState<number | string>('')
   const { submitting, error, submit } = useSubmit('labourRates.saveError')
   const amountText = decimalString(amount)
-  const ready =
-    contact !== null &&
-    categoryId !== null &&
-    validFrom !== '' &&
-    (kind === 'end' || (entered !== null && amountText !== null && Number(amountText) > 0))
+  // KAN-847: the submit says what is missing or wrong and sends nothing. A rate without the
+  // Betrieb's O16 is held back by the yellow notice, which already says why.
+  const missing = useMissingFields({
+    contact: contact ? undefined : t('labourRates.missing.contact'),
+    category: categoryId ? undefined : t('labourRates.missing.category'),
+    validFrom: validFrom ? undefined : t('labourRates.missing.validFrom'),
+    amount:
+      kind === 'end'
+        ? undefined
+        : amountText === null
+          ? t('labourRates.missing.amount')
+          : Number(amountText) <= 0
+            ? t('labourRates.missing.amountPositive')
+            : undefined,
+    entered: kind === 'rate' && entered === null ? t('labourRates.settings.enteredNotSet') : undefined,
+  })
   return (
     <>
       <FormDialog
@@ -243,9 +274,9 @@ export function AgreementDialog({
         submitLabel={t('common.save')}
         cancelLabel={t('common.cancel')}
         submitting={submitting}
-        submitDisabled={!ready}
-        onSubmit={() =>
-          submit(() =>
+        onSubmit={() => {
+          if (!missing.guard()) return
+          void submit(() =>
             onSave({
               contactId: contact?.id ?? '',
               categoryId: categoryId ?? '',
@@ -255,7 +286,7 @@ export function AgreementDialog({
               entered: kind === 'rate' ? entered : null,
             }),
           )
-        }
+        }}
       >
         <Stack gap="sm">
           {error && (
@@ -278,6 +309,11 @@ export function AgreementDialog({
                 {t('labourRates.agreementDialog.chooseContact')}
               </Button>
             </Group>
+            {missing.error('contact') && (
+              <Text fz="xs" c="red" mt={4}>
+                {missing.error('contact')}
+              </Text>
+            )}
           </div>
           <Select
             label={t('labourRates.agreements.columns.category')}
@@ -285,6 +321,7 @@ export function AgreementDialog({
             data={categories.map((category) => ({ value: category.id, label: category.name }))}
             value={categoryId}
             onChange={setCategoryId}
+            error={missing.error('category')}
           />
           <SegmentedControl
             aria-label={t('labourRates.agreementDialog.kind')}
@@ -302,6 +339,7 @@ export function AgreementDialog({
             min={today}
             value={validFrom}
             onChange={(event) => setValidFrom(event.currentTarget.value)}
+            error={missing.error('validFrom')}
           />
           {kind === 'rate' && (
             <ChfInput
@@ -314,6 +352,7 @@ export function AgreementDialog({
               min={0}
               value={amount}
               onChange={setAmount}
+              error={missing.error('amount')}
             />
           )}
         </Stack>

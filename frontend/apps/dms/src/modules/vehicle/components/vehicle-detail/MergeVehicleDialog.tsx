@@ -8,6 +8,7 @@ import { api, ApiError } from '../../../../api/client'
 import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
 import { formatDateOnly } from '../../../../utils/format'
+import { useMissingFields } from '../../../../shared/useMissingFields'
 import type { VehicleMdmDetailRead, VehicleSearchResult } from '../../../../api/types'
 
 /** One car the search found: enough to recognise it before its record is read. */
@@ -72,8 +73,23 @@ export function MergeVehicleDialog({ opened, onClose, vehicle, onMerged }: Merge
   // A retried merge replays the first answer instead of a 409.
   const idempotency = useIdempotencyKey()
 
+  const duplicate = other && (openRecordStays ? other : vehicle)
+  const survivor = other && (openRecordStays ? vehicle : other)
+  const confirmed = duplicate !== null && typed.trim().toUpperCase() === duplicate.vehicleNumber.toUpperCase()
+  // KAN-847 (Anto, 28.11.2026: the confirmation converts too): the red button is never held back;
+  // without the other record, or without the typed vehicle number, it says so and sends nothing.
+  const missing = useMissingFields({
+    other: duplicate ? undefined : t('vehicleDetail.mergeDialog.missing.other'),
+    confirm:
+      duplicate && !confirmed
+        ? t('vehicleDetail.mergeDialog.missing.confirm', { vehicleNumber: duplicate.vehicleNumber })
+        : undefined,
+  })
+  const resetMissing = missing.reset
+
   useEffect(() => {
     if (opened) return
+    resetMissing()
     idempotency.renew()
     setQuery('')
     setResults([])
@@ -84,7 +100,7 @@ export function MergeVehicleDialog({ opened, onClose, vehicle, onMerged }: Merge
     setOpenRecordStays(false)
     setTyped('')
     setError(null)
-  }, [opened, idempotency])
+  }, [opened, idempotency, resetMissing])
 
   useEffect(() => {
     if (debouncedQuery.trim().length < 3) {
@@ -131,10 +147,6 @@ export function MergeVehicleDialog({ opened, onClose, vehicle, onMerged }: Merge
     }
   }
 
-  const duplicate = other && (openRecordStays ? other : vehicle)
-  const survivor = other && (openRecordStays ? vehicle : other)
-  const confirmed = duplicate !== null && typed.trim().toUpperCase() === duplicate.vehicleNumber.toUpperCase()
-
   // Every refusal carries `details.reason` (or the If-Match conflict's
   // `currentVersion`) and is said in the user's language — never the API's
   // English message.
@@ -163,7 +175,7 @@ export function MergeVehicleDialog({ opened, onClose, vehicle, onMerged }: Merge
   }
 
   const submit = async () => {
-    if (!duplicate || !survivor || !confirmed) return
+    if (!missing.guard() || !duplicate || !survivor || !confirmed) return
     setSubmitting(true)
     setError(null)
     try {
@@ -194,7 +206,6 @@ export function MergeVehicleDialog({ opened, onClose, vehicle, onMerged }: Merge
       submitLabel={t('vehicleDetail.mergeDialog.submit')}
       cancelLabel={t('common.cancel')}
       submitting={submitting}
-      submitDisabled={!confirmed}
     >
       {!other ? (
         <Stack gap="sm">
@@ -215,6 +226,11 @@ export function MergeVehicleDialog({ opened, onClose, vehicle, onMerged }: Merge
             emptyLabel={searched ? t('vehicleDetail.mergeDialog.noMatches') : ''}
             autoFocus
           />
+          {missing.error('other') && (
+            <Text size="sm" c={semantic.destructive.text}>
+              {missing.error('other')}
+            </Text>
+          )}
           {loadingOther && <Loader size="sm" mx="auto" my="sm" />}
           {!searching && searchFailed && (
             <Text size="sm" c={semantic.destructive.text} ta="center" py="sm" role="alert">
@@ -268,6 +284,7 @@ export function MergeVehicleDialog({ opened, onClose, vehicle, onMerged }: Merge
               label={t('vehicleDetail.mergeDialog.typeToConfirm', { vehicleNumber: duplicate!.vehicleNumber })}
               value={typed}
               onChange={(e) => setTyped(e.currentTarget.value)}
+              error={missing.error('confirm')}
               autoComplete="off"
             />
           </div>

@@ -81,7 +81,7 @@ def test_the_consumer_is_registered_for_contact_merged_and_the_label_job_before_
     assert transport.registrations[CONSUMER][0] == "contact.merged"
 
     names: list[str] = []
-    monkeypatch.setattr("app.worker.register_daily_job", lambda name, job: names.append(name))
+    monkeypatch.setattr("app.daily_job_registry.register_daily_job", lambda name, job: names.append(name))
     register_daily_jobs()
     assert names.index("platform.labour_rate_agreement_labels") < names.index("reconciliation.run_all")
 

@@ -6,6 +6,7 @@ import { ApiError } from '../../../../api/client'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
 import { apiRefusalText, isStaleVersion } from '../../../../utils/apiRefusal'
 import { formatDateOnly } from '../../../../utils/format'
+import { useMissingFields } from '../../../../shared/useMissingFields'
 import { CANTON_CODES, holdersOf, type PlateHolder } from '../../../vehicle'
 
 /** What «Rechnung anfordern» sends (`POST /sales/contracts/{id}/request-invoice`):
@@ -48,6 +49,15 @@ export function RequestInvoiceDialog({
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  const withPlate = choice === 'with'
+  // KAN-847: the submit is never held back; it says what is missing and sends nothing.
+  const missing = useMissingFields({
+    choice: choice === null ? t('contractDetail.requestInvoice.missing.choice') : undefined,
+    canton: withPlate && !canton ? t('contractDetail.requestInvoice.missing.canton') : undefined,
+    plate: withPlate && plate.trim() === '' ? t('contractDetail.requestInvoice.missing.plate') : undefined,
+  })
+  const resetMissing = missing.reset
+
   useEffect(() => {
     if (!opened) return
     setChoice(null)
@@ -55,14 +65,13 @@ export function RequestInvoiceDialog({
     setPlate('')
     setHolders(null)
     setError(null)
-  }, [opened])
+    resetMissing()
+  }, [opened, resetMissing])
 
-  const withPlate = choice === 'with'
-  const complete = choice === 'without' || (withPlate && !!canton && plate.trim() !== '')
   const confirming = holders !== null && holders.length > 0
 
   const send = async () => {
-    if (!complete) return
+    if (!missing.guard()) return
     setSubmitting(true)
     setError(null)
     const body: RequestInvoiceBody | undefined = withPlate
@@ -106,7 +115,6 @@ export function RequestInvoiceDialog({
       submitLabel={confirming ? t('contractDetail.requestInvoice.moveSubmit') : t('contractDetail.requestInvoice.submit')}
       cancelLabel={t('common.cancel')}
       submitting={submitting}
-      submitDisabled={!complete}
       onSubmit={send}
     >
       <Stack gap="sm">
@@ -122,6 +130,7 @@ export function RequestInvoiceDialog({
             setChoice(value as Choice)
             setHolders(null)
           }}
+          error={missing.error('choice')}
         >
           <Stack gap="xs">
             <Radio value="with" label={t('contractDetail.requestInvoice.withPlate')} disabled={confirming} />
@@ -141,6 +150,7 @@ export function RequestInvoiceDialog({
               searchable
               required
               disabled={confirming}
+              error={missing.error('canton')}
             />
             <TextInput
               label={t('vehicleDetail.plates.number')}
@@ -152,6 +162,7 @@ export function RequestInvoiceDialog({
               }}
               required
               disabled={confirming}
+              error={missing.error('plate')}
             />
           </>
         )}

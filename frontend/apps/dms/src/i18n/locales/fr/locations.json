@@ -51,7 +51,16 @@
   },
   "create": {
     "title": "Nouveau site",
-    "submit": "Créer"
+    "submit": "Créer",
+    "missing": {
+      "code": "Saisissez un code.",
+      "name": "Saisissez un nom.",
+      "street": "Saisissez la rue.",
+      "houseNumber": "Saisissez le numéro.",
+      "postalCode": "Saisissez le NPA.",
+      "locality": "Saisissez la localité.",
+      "canton": "Choisissez un canton."
+    }
   },
   "master": {
     "title": "Données de base",
@@ -124,7 +133,12 @@
     "startsOn": "Du",
     "endsOn": "Au",
     "reason": "Motif",
-    "period": "{{from}} – {{to}}"
+    "period": "{{from}} – {{to}}",
+    "missing": {
+      "startsOn": "Saisissez la date « Du ».",
+      "endsOn": "Saisissez la date « Au ».",
+      "reason": "Saisissez un motif."
+    }
   },
   "overrides": {
     "title": "Dérogations à l'entreprise",

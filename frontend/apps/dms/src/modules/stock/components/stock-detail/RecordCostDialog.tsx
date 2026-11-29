@@ -7,6 +7,7 @@ import type { LedgerCategory } from '../../../../api/types'
 import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
 import { todayLocalIsoDate } from '../../../../utils/format'
 import { apiRefusalText } from '../../../../utils/apiRefusal'
+import { useMissingFields } from '../../../../shared/useMissingFields'
 
 interface RecordCostDialogProps {
   opened: boolean
@@ -36,14 +37,21 @@ export function RecordCostDialog({ opened, onClose, onSubmit }: RecordCostDialog
 
   const categoryOptions = translatedLedgerCategoryOptions(t)
   const sourceRefs = useIdempotencyKey()
+  // KAN-847: the submit is never held back; it says what is missing and sends nothing.
+  const missing = useMissingFields({
+    category: category ? undefined : t('stockDetail.wagenbuch.missing.category'),
+    amount: amount === '' ? t('stockDetail.wagenbuch.missing.amount') : undefined,
+  })
+  const resetMissing = missing.reset
   useEffect(() => {
     if (!opened) return
     sourceRefs.renew()
     setError(null)
-  }, [opened, sourceRefs])
+    resetMissing()
+  }, [opened, sourceRefs, resetMissing])
 
   const submit = async () => {
-    if (!category || amount === '') return
+    if (!missing.guard() || !category || amount === '') return
     setSubmitting(true)
     setError(null)
     try {
@@ -70,7 +78,6 @@ export function RecordCostDialog({ opened, onClose, onSubmit }: RecordCostDialog
       submitLabel={t('stockDetail.wagenbuch.submit')}
       cancelLabel={t('common.cancel')}
       submitting={submitting}
-      submitDisabled={!category || amount === ''}
     >
       <Stack gap="md">
         <Select
@@ -78,12 +85,14 @@ export function RecordCostDialog({ opened, onClose, onSubmit }: RecordCostDialog
           data={categoryOptions.map((o) => ({ value: o.value, label: o.label }))}
           value={category}
           onChange={(v) => setCategory((v as LedgerCategory) ?? '')}
+          error={missing.error('category')}
           required
         />
         <ChfInput
           label={t('stockDetail.wagenbuch.fields.amount')}
           value={amount}
           onChange={(v) => setAmount(typeof v === 'number' ? v : '')}
+          error={missing.error('amount')}
           required
         />
         <TextInput

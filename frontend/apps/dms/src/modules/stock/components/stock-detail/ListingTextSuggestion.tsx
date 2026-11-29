@@ -4,6 +4,7 @@ import { Sparkles } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { CounterTextarea } from '@nexotec/ui-kit'
+import { useMissingFields } from '../../../../shared/useMissingFields'
 import { api, ApiError } from '../../../../api/client'
 import type { ListingTextSuggestionRead } from '../../../../api/types'
 import { useFieldHint } from '../../../../hooks/useFieldHint'
@@ -59,7 +60,16 @@ export function ListingTextSuggestion({
   const [taking, setTaking] = useState(false)
   const [error, setError] = useState<{ text: string; reason?: string } | null>(null)
 
+  const overLimit = draft !== null && draft.length > maxLength
+  const replaces = currentText.trim() !== ''
+  // KAN-847: «Übernehmen» is never held back. An emptied draft is said on take; a draft over
+  // the limit already says so beside it (`tooLong`, live) — either way nothing is taken.
+  const missing = useMissingFields({
+    draft: draft !== null && !draft.trim() ? t('stockDetail.publishing.suggestion.missingDraft') : undefined,
+    length: overLimit ? t('stockDetail.publishing.suggestion.tooLong', { count: maxLength }) : undefined,
+  })
   const close = () => {
+    missing.reset()
     setOpened(false)
     setDraft(null)
     setError(null)
@@ -94,9 +104,11 @@ export function ListingTextSuggestion({
     }
   }
 
-  const overLimit = draft !== null && draft.length > maxLength
-  const replaces = currentText.trim() !== ''
-  const requestTake = () => (replaces ? setConfirmReplace(true) : void take())
+  const requestTake = () => {
+    if (!missing.guard()) return
+    if (replaces) setConfirmReplace(true)
+    else void take()
+  }
 
   return (
     <>
@@ -138,6 +150,11 @@ export function ListingTextSuggestion({
               }}
             />
           )}
+          {missing.error('draft') && (
+            <Text size="sm" c="red">
+              {missing.error('draft')}
+            </Text>
+          )}
           {overLimit && (
             <Text size="sm" c="red" role="alert">
               {t('stockDetail.publishing.suggestion.tooLong', { count: maxLength })}
@@ -166,7 +183,7 @@ export function ListingTextSuggestion({
                 {draft === null ? t('stockDetail.publishing.suggestion.generate') : t('stockDetail.publishing.suggestion.again')}
               </Button>
               {draft !== null && (
-                <Button loading={taking} disabled={!draft.trim() || overLimit} onClick={requestTake}>
+                <Button loading={taking} onClick={requestTake}>
                   {t('stockDetail.publishing.suggestion.take')}
                 </Button>
               )}

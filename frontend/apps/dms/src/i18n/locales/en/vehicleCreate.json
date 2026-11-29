@@ -4,5 +4,8 @@
   "submit": "Create",
   "existingNotice": "This VIN already exists as {{vehicleNumber}}.",
   "openExisting": "Open existing record",
-  "error": "The vehicle could not be created. Please try again."
+  "error": "The vehicle could not be created. Please try again.",
+  "invalid": {
+    "vinLength": "The VIN has 17 characters."
+  }
 }

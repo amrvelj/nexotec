@@ -3,7 +3,7 @@ Lives in `app.integration` because it is the piece that knows about
 connections across every tenant, and PR-6's own retention/notification
 tables live in this context too.
 
-`run_daily_integration_jobs` is the single function `app/worker.py`
+`run_daily_integration_jobs` is the single function `app/daily_job_registry.py`
 registers — expiry warnings, then retention purge, then the support
 digest, all in one call so the digest (which needs "how many warnings
 fired today") can use what the earlier step just produced without
@@ -44,7 +44,7 @@ def run_daily_retention_purge(db: Session) -> dict[str, int]:
 
 
 def run_daily_integration_jobs(db: Session) -> None:
-    """The one function `app/worker.py` registers. Order matters: expiry
+    """The one function `app/daily_job_registry.py` registers. Order matters: expiry
     warnings first (so the digest below has today's count), then the purge
     (retention doesn't depend on anything above it, but running it after
     the warnings means a failure there never leaves a half-purged table —
@@ -75,7 +75,7 @@ def run_daily_integration_jobs(db: Session) -> None:
 
 def run_daily_mail_link_state_purge(db: Session) -> None:
     """KAN-763 — deletes the mailbox link states (KAN-215) used or expired more than a day
-    ago (`services/mail_link.py::purge_spent_link_states`). Registered in `app/worker.py` as
+    ago (`services/mail_link.py::purge_spent_link_states`). Registered in `app/daily_job_registry.py` as
     its own job, so its run is recorded on its own."""
 
     deleted = mail_link_service.purge_spent_link_states(db)

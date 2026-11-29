@@ -30,6 +30,9 @@
     "valuesLoadError": "Die Werte dieser Liste konnten nicht geladen werden.",
     "error": "Die Lücke konnte nicht aufgelöst werden.",
     "gapKey": "Anbieter · Fahrzeugart · Code",
-    "noList": "Die Codegruppe «{{codeGroup}}» hat keine Referenzliste. Diese Lücke kann erst aufgelöst werden, wenn es eine gibt."
+    "noList": "Die Codegruppe «{{codeGroup}}» hat keine Referenzliste. Diese Lücke kann erst aufgelöst werden, wenn es eine gibt.",
+    "missing": {
+      "valueCode": "Wählen Sie den kanonischen Wert."
+    }
   }
 }

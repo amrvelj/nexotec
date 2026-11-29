@@ -4,5 +4,8 @@
   "submit": "Erstellen",
   "existingNotice": "Diese VIN existiert bereits als {{vehicleNumber}}.",
   "openExisting": "Bestehenden Datensatz öffnen",
-  "error": "Das Fahrzeug konnte nicht erstellt werden. Bitte erneut versuchen."
+  "error": "Das Fahrzeug konnte nicht erstellt werden. Bitte erneut versuchen.",
+  "invalid": {
+    "vinLength": "Die VIN hat 17 Zeichen."
+  }
 }

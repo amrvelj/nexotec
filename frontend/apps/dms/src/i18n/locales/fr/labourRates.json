@@ -91,5 +91,14 @@
     "kind": "Type",
     "kindRate": "Taux fixe",
     "kindEnd": "Fin de l'accord"
+  },
+  "missing": {
+    "name": "Saisissez un nom.",
+    "location": "Choisissez un site.",
+    "validFrom": "Saisissez la date dès laquelle le taux est valable.",
+    "amount": "Saisissez un taux.",
+    "amountPositive": "Saisissez un taux supérieur à CHF 0.00.",
+    "contact": "Choisissez un contact.",
+    "category": "Choisissez une catégorie de main-d'œuvre."
   }
 }

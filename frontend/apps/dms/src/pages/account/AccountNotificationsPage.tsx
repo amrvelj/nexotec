@@ -101,11 +101,6 @@ export function AccountNotificationsPage() {
                           </Text>
                         </Group>
                       )}
-                      {pref.switchable && !pref.hasEvents && (
-                        <Text fz="xs" c="dimmed" mt={4}>
-                          {t('notifications.preferences.noEventsYet')}
-                        </Text>
-                      )}
                     </Table.Td>
                     <Table.Td>
                       <Select

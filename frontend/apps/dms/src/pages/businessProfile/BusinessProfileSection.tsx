@@ -18,6 +18,7 @@ import { useCanWrite } from '../../auth/useCanWrite'
 import { useIdempotencyKey } from '../../hooks/useIdempotencyKey'
 import { toSwissLocale, type SupportedLanguage } from '../../i18n'
 import { apiRefusalText } from '../../utils/apiRefusal'
+import { useMissingFields } from '../../shared/useMissingFields'
 import { formatDate } from '../../utils/format'
 import { businessProfileKey, businessProfileNavigation } from './businessProfileLink'
 
@@ -283,6 +284,10 @@ function PickGoogleLocationModal({
 }) {
   const { t } = useTranslation()
   const [choice, setChoice] = useState<string | null>(null)
+  // KAN-847: «Übernehmen» is never held back; without a choice it says so and sends nothing (with
+  // nothing to choose, the empty list's own sentence turns red). The modal mounts afresh on every
+  // opening, so nothing needs resetting.
+  const missing = useMissingFields({ choice: choice ? undefined : t('businessProfile.card.pick.missing') })
   const [error, setError] = useState<string | null>(null)
   const base = `/dealerships/${dealershipId}/business-profile/bindings/${binding.id}`
   const choices = useQuery({
@@ -316,20 +321,28 @@ function PickGoogleLocationModal({
             {t('common.loading')}
           </Text>
         ) : items.length === 0 && !choices.isError ? (
-          <Text size="sm">{t('businessProfile.card.pick.empty')}</Text>
+          <Text size="sm" c={missing.shown ? 'red' : undefined}>
+            {t('businessProfile.card.pick.empty')}
+          </Text>
         ) : (
           <Select
             label={t('businessProfile.card.pick.label')}
             data={items.map((item) => ({ value: item.locationName, label: `${item.title} · ${item.accountDisplayName}` }))}
             value={choice}
             onChange={setChoice}
+            error={missing.error('choice')}
           />
+        )}
+        {missing.error('choice') && choices.isLoading && (
+          <Text size="sm" c="red">
+            {missing.error('choice')}
+          </Text>
         )}
         <Group justify="flex-end" gap="xs">
           <Button variant="default" onClick={onClose}>
             {t('common.cancel')}
           </Button>
-          <Button disabled={!choice} loading={pick.isPending} onClick={() => choice && pick.mutate(choice)}>
+          <Button loading={pick.isPending} onClick={() => missing.guard() && choice && pick.mutate(choice)}>
             {t('businessProfile.card.pick.confirm')}
           </Button>
         </Group>

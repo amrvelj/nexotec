@@ -78,7 +78,10 @@
   "checklistItem": "Setup",
   "text": {
     "name": "Text",
-    "translationsNote": "Translations are optional; without one, the text appears as entered."
+    "translationsNote": "Translations are optional; without one, the text appears as entered.",
+    "missing": {
+      "name": "Enter a name."
+    }
   },
   "history": {
     "title": "History",

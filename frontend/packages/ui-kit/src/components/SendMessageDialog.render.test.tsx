@@ -20,6 +20,7 @@ const LABELS: SendMessageDialogLabels = {
   textFixed: "Modèle approuvé",
   noChannel: "Aucun canal connecté",
   chooseChannel: "Choisissez un canal",
+  textMissing: "Saisissez le texte du message.",
   send: "Envoyer",
   cancel: "Annuler",
   close: "Fermer",
@@ -106,10 +107,16 @@ describe("SendMessageDialog", () => {
     expect(onSend).toHaveBeenCalledWith("whatsapp", undefined);
   });
 
-  it("without a preselected channel nothing is chosen and send waits", () => {
-    dialog({ preselectedChannel: null });
+  // KAN-847: «Envoyer» is never held back for an incomplete form; it says what is missing.
+  it("without a preselected channel nothing is chosen, and a send says to choose one and sends nothing", async () => {
+    const user = userEvent.setup();
+    const onSend = dialog({ preselectedChannel: null });
     expect(screen.getByText("Choisissez un canal")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Envoyer" })).toBeDisabled();
+    const send = screen.getByRole("button", { name: "Envoyer" });
+    expect(send).toBeEnabled();
+    await user.click(send);
+    expect(onSend).not.toHaveBeenCalled();
+    expect(screen.getByText("Choisissez un canal")).toHaveStyle({ color: "var(--mantine-color-red-text)" });
   });
 
   it("a preselected channel that is not offered opens with none chosen", () => {
@@ -123,10 +130,14 @@ describe("SendMessageDialog", () => {
     expect(screen.getByRole("button", { name: "Envoyer" })).toBeDisabled();
   });
 
-  it("an empty editable text waits for the author's own, which is then sent", async () => {
+  it("an empty editable text says it is missing on send and sends nothing, then the author's own is sent", async () => {
     const user = userEvent.setup();
     const onSend = dialog({ channels: [{ ...EMAIL, text: null, note: "Aucun texte standard" }] });
-    expect(screen.getByRole("button", { name: "Envoyer" })).toBeDisabled();
+    const send = screen.getByRole("button", { name: "Envoyer" });
+    expect(send).toBeEnabled();
+    await user.click(send);
+    expect(onSend).not.toHaveBeenCalled();
+    expect(screen.getByText("Saisissez le texte du message.")).toBeInTheDocument();
     await user.type(screen.getByRole("textbox", { name: "Texte" }), "Bonjour");
     await user.click(screen.getByRole("button", { name: "Envoyer" }));
     expect(onSend).toHaveBeenCalledWith("email", "Bonjour");

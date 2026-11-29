@@ -6,6 +6,7 @@ import { api } from '../../api/client'
 import type { NumberRangePreviewRead, NumberRangeRead } from '../../api/types'
 import { useFieldHint } from '../../hooks/useFieldHint'
 import { apiRefusalText } from '../../utils/apiRefusal'
+import { useMissingFields } from '../../shared/useMissingFields'
 
 export interface NumberRangeChange {
   pattern: string
@@ -45,6 +46,17 @@ export function NumberRangeDialog({
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
+  const frozen = range?.frozenAt != null
+  // KAN-847: the submit says what is missing or wrong and sends nothing. A pattern the server's
+  // preview refuses already says why below; it holds the save back too.
+  const missing = useMissingFields({
+    pattern: pattern.trim() === '' ? t('numberRanges.missing.pattern') : undefined,
+    startValue: startValue >= 1 ? undefined : t('numberRanges.missing.startValue'),
+    reason: frozen && reason.trim() === '' ? t('numberRanges.missing.reason') : undefined,
+    preview: previewError ?? undefined,
+  })
+  const resetMissing = missing.reset
+
   useEffect(() => {
     if (!range) return
     setPattern(range.pattern)
@@ -54,7 +66,8 @@ export function NumberRangeDialog({
     setExample(range.nextNumber)
     setPreviewError(null)
     setError(null)
-  }, [range])
+    resetMissing()
+  }, [range, resetMissing])
 
   useEffect(() => {
     if (!range || pattern.trim() === '') return
@@ -84,9 +97,6 @@ export function NumberRangeDialog({
     }
   }, [dealershipId, range, pattern, startValue, yearlyReset, t])
 
-  const frozen = range?.frozenAt != null
-  const valid = pattern.trim() !== '' && startValue >= 1 && previewError === null && (!frozen || reason.trim() !== '')
-
   return (
     <FormDialog
       opened={range !== null}
@@ -95,9 +105,8 @@ export function NumberRangeDialog({
       submitLabel={t('common.save')}
       cancelLabel={t('common.cancel')}
       submitting={submitting}
-      submitDisabled={!valid}
       onSubmit={async () => {
-        if (!range || !valid) return
+        if (!missing.guard() || !range) return
         setSubmitting(true)
         setError(null)
         try {
@@ -125,6 +134,7 @@ export function NumberRangeDialog({
           {...hint(t('numberRanges.pattern'), t('numberRanges.patternHint'))}
           value={pattern}
           onChange={(e) => setPattern(e.currentTarget.value)}
+          error={missing.error('pattern')}
           required
         />
         <NumberInput
@@ -133,6 +143,7 @@ export function NumberRangeDialog({
           min={1}
           allowDecimal={false}
           onChange={(value) => setStartValue(typeof value === 'number' ? value : Number(value) || 1)}
+          error={missing.error('startValue')}
           required
         />
         <Checkbox
@@ -145,6 +156,7 @@ export function NumberRangeDialog({
             label={t('numberRanges.reason')}
             value={reason}
             onChange={(e) => setReason(e.currentTarget.value)}
+            error={missing.error('reason')}
             required
             autosize
             minRows={2}

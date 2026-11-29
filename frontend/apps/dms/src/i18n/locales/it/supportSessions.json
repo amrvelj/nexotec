@@ -84,7 +84,12 @@
       "email": "E-mail",
       "submit": "Invia invito",
       "done": "L'invito a {{email}} è stato inviato.",
-      "error": "Non è stato possibile concedere l'accesso."
+      "error": "Non è stato possibile concedere l'accesso.",
+      "missing": {
+        "firstName": "Inserite il nome.",
+        "lastName": "Inserite il cognome.",
+        "email": "Inserite l'indirizzo e-mail."
+      }
     },
     "revokeDialog": {
       "title": "Revoca accesso alla piattaforma",
@@ -94,7 +99,10 @@
       "reasonPlaceholder": "p. es. uscita a fine mese",
       "submit": "Revoca accesso",
       "done": "{{name}} non ha più accesso alla piattaforma.",
-      "error": "Non è stato possibile revocare l'accesso."
+      "error": "Non è stato possibile revocare l'accesso.",
+      "missing": {
+        "reason": "Inserite un motivo."
+      }
     },
     "sessionsOf": "Sessioni di supporto di {{name}}",
     "showAll": "Mostra tutte",

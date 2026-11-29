@@ -13237,6 +13237,15 @@ export interface components {
          */
         NoShowEnd: "new_date" | "reception" | "cancellation";
         /**
+         * NoShowMenuRefusal
+         * @description Why the row menu disables «Nicht erschienen» (KAN-812; typed by KAN-865):
+         *     `NoShowRefusal`'s four, and `service_order_frozen` for an order no longer
+         *     open — the same reason code `refuse_frozen` answers. The API schema carries
+         *     it as an enum, so the SPA's bundle keys are checked against it.
+         * @enum {string}
+         */
+        NoShowMenuRefusal: "service_order_no_show_no_appointment" | "service_order_no_show_too_early" | "service_order_no_show_car_here" | "service_order_no_show_already_marked" | "service_order_frozen";
+        /**
          * NoShowRead
          * @description «Nicht erschienen» (decision 323): kept with who and when, and what ended it.
          */
@@ -13973,8 +13982,7 @@ export interface components {
             noShowHistory: components["schemas"]["NoShowRead"][];
             /** Noshowpossible */
             noShowPossible: boolean;
-            /** Noshowrefusal */
-            noShowRefusal: string | null;
+            noShowRefusal: components["schemas"]["NoShowMenuRefusal"] | null;
             pickUp: components["schemas"]["AppointmentSlotRead"];
             /** Pickupatrisk */
             pickUpAtRisk: boolean;
@@ -15907,8 +15915,7 @@ export interface components {
             locationId: string;
             /** Locationlabel */
             locationLabel: string;
-            /** Noshowrefusal */
-            noShowRefusal?: string | null;
+            noShowRefusal?: components["schemas"]["NoShowMenuRefusal"] | null;
             /**
              * Orderdate
              * Format: date
@@ -15980,8 +15987,7 @@ export interface components {
             locationId: string;
             /** Locationlabel */
             locationLabel: string;
-            /** Noshowrefusal */
-            noShowRefusal?: string | null;
+            noShowRefusal?: components["schemas"]["NoShowMenuRefusal"] | null;
             /**
              * Orderdate
              * Format: date

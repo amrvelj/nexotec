@@ -51,7 +51,16 @@
   },
   "create": {
     "title": "Neuer Standort",
-    "submit": "Anlegen"
+    "submit": "Anlegen",
+    "missing": {
+      "code": "Geben Sie einen Code ein.",
+      "name": "Geben Sie einen Namen ein.",
+      "street": "Geben Sie die Strasse ein.",
+      "houseNumber": "Geben Sie die Hausnummer ein.",
+      "postalCode": "Geben Sie die PLZ ein.",
+      "locality": "Geben Sie den Ort ein.",
+      "canton": "Wählen Sie einen Kanton."
+    }
   },
   "master": {
     "title": "Stammdaten",
@@ -124,7 +133,12 @@
     "startsOn": "Von",
     "endsOn": "Bis",
     "reason": "Grund",
-    "period": "{{from}} – {{to}}"
+    "period": "{{from}} – {{to}}",
+    "missing": {
+      "startsOn": "Geben Sie das Datum «Von» ein.",
+      "endsOn": "Geben Sie das Datum «Bis» ein.",
+      "reason": "Geben Sie einen Grund ein."
+    }
   },
   "overrides": {
     "title": "Abweichungen vom Betrieb",
