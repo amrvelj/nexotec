@@ -77,6 +77,7 @@ from app.planning.models.booking import (
     BookingKind,
     BookingResource,
     BookingStatus,
+    OverruleBasis,
     OverruledWarning,
     WarningCode,
 )
@@ -387,9 +388,12 @@ def _keep_overruled(
     change: BookingChange,
     actor_id: uuid.UUID,
     now: dt.datetime,
+    basis: OverruleBasis = OverruleBasis.CONFIRMED,
 ) -> frozenset[WarningCode]:
     """Each warning the write was made against, twice: a row on the booking
-    (the name frozen now) and an audit row (ADR-221 (6), T8)."""
+    (the name frozen now) and an audit row (ADR-221 (6), T8). `basis` says
+    whether a person confirmed it or a technician's clock start overruled it
+    (KAN-814 part 2b)."""
 
     if not verdict.warnings:
         return frozenset()
@@ -407,6 +411,7 @@ def _keep_overruled(
             overruled_by=actor_id,
             overruled_by_name=name,
             overruled_at=now,
+            basis=basis,
         )
         db.add(row)
         record_audit_event(
@@ -424,6 +429,7 @@ def _keep_overruled(
                 "bookedStartsAt": booking.starts_at.isoformat(),
                 "bookedEndsAt": booking.ends_at.isoformat(),
                 "overruledByName": name,
+                "basis": basis.value,
             },
         )
     db.flush()

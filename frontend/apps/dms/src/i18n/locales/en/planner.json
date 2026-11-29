@@ -61,9 +61,13 @@
       "blocked": "a block covers the booking.",
       "outside_drop_off_pick_up": "the work lies outside drop-off and pick-up.",
       "resource_deactivated": "one of its resources was deactivated.",
-      "resource_moved": "one of its resources was moved to another location."
+      "resource_moved": "one of its resources was moved to another location.",
+      "workplace_taken": "another car holds the workplace – planned at the clock start.",
+      "car_at_another_workplace": "the car is at another workplace at the same time – planned at the clock start.",
+      "person_twice_on_job": "the person is already on this group at the same time – planned at the clock start."
     },
     "overruled": "Booked despite a warning: {{warning}} – {{name}}, {{at}}",
+    "overruledByClockStart": "Planned at the clock start despite a warning: {{warning}} – {{name}}, {{at}}",
     "save": "Save",
     "saveAnyway": "Save anyway",
     "cancel": "Cancel",

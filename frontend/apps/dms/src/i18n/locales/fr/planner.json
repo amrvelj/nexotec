@@ -61,9 +61,13 @@
       "blocked": "un blocage touche la réservation.",
       "outside_drop_off_pick_up": "le travail se situe hors de la réception et de la restitution.",
       "resource_deactivated": "une de ses ressources a été désactivée.",
-      "resource_moved": "une de ses ressources a été déplacée vers un autre site."
+      "resource_moved": "une de ses ressources a été déplacée vers un autre site.",
+      "workplace_taken": "un autre véhicule occupe la place de travail – planifié au début du pointage.",
+      "car_at_another_workplace": "le véhicule est au même moment sur une autre place de travail – planifié au début du pointage.",
+      "person_twice_on_job": "la personne est déjà sur ce groupe au même moment – planifié au début du pointage."
     },
     "overruled": "Réservé malgré un avertissement : {{warning}} – {{name}}, {{at}}",
+    "overruledByClockStart": "Planifié au début du pointage malgré l'avertissement : {{warning}} – {{name}}, {{at}}",
     "save": "Enregistrer",
     "saveAnyway": "Enregistrer quand même",
     "cancel": "Annuler",

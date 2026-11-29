@@ -145,6 +145,12 @@ def resources_of(db: Session, booking_ids: Iterable[uuid.UUID]) -> dict[uuid.UUI
     return found
 
 
+def workplace_of(resources: Sequence[ResourceFacts]) -> uuid.UUID | None:
+    """The workplace a work booking holds (KAN-814 part 2b reads it too)."""
+
+    return _workplace(resources)
+
+
 def _workplace(resources: Sequence[ResourceFacts]) -> uuid.UUID | None:
     return next((resource.id for resource in resources if resource.kind is ResourceKind.WORKPLACE), None)
 

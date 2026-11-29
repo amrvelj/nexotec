@@ -66,6 +66,21 @@ class ReplanCause(enum.StrEnum):
     OUTSIDE_DROP_OFF_PICK_UP = "outside_drop_off_pick_up"
     RESOURCE_DEACTIVATED = "resource_deactivated"
     RESOURCE_MOVED = "resource_moved"
+    # KAN-814 part 2b (decision 43): a technician's start put him into the plan where a booking
+    # would otherwise have been refused — the start is never refused, the entry is marked instead,
+    # naming the booking in the way (the three refusals of check 16 and 17).
+    WORKPLACE_TAKEN = "workplace_taken"
+    CAR_AT_ANOTHER_WORKPLACE = "car_at_another_workplace"
+    PERSON_TWICE_ON_JOB = "person_twice_on_job"
+
+
+class OverruleBasis(enum.StrEnum):
+    """Why a warning was booked against (KAN-814 part 2b)."""
+
+    # Somebody re-sent exactly the warnings shown (ADR-221 (6)).
+    CONFIRMED = "confirmed"
+    # A technician's clock start put him into the plan; the start is never refused (decision 43).
+    CLOCK_START = "clock_start"
 
 
 class WarningCode(enum.StrEnum):
@@ -122,7 +137,8 @@ class Booking(PrimaryKeyMixin, PlanningTenantMixin, VersionedMixin, TimestampMix
             "(replan_cause IS NULL AND replan_since IS NULL AND replan_caused_by_booking_id IS NULL "
             "AND replan_caused_by_resource_id IS NULL) OR "
             "(kind <> 'block' AND status = 'booked' AND replan_since IS NOT NULL AND ("
-            "(replan_cause IN ('blocked', 'outside_drop_off_pick_up') AND replan_caused_by_booking_id IS NOT NULL "
+            "(replan_cause IN ('blocked', 'outside_drop_off_pick_up', 'workplace_taken', 'car_at_another_workplace', "
+            "'person_twice_on_job') AND replan_caused_by_booking_id IS NOT NULL "
             "AND replan_caused_by_resource_id IS NULL) OR "
             "(replan_cause IN ('resource_deactivated', 'resource_moved') AND replan_caused_by_resource_id IS NOT NULL "
             "AND replan_caused_by_booking_id IS NULL)))",
@@ -257,3 +273,8 @@ class OverruledWarning(PrimaryKeyMixin, PlanningTenantMixin, Base):
     # Frozen when the warning was overruled; never refreshed (decision 22).
     overruled_by_name: Mapped[str] = mapped_column(String(LABEL_LENGTH), nullable=False)
     overruled_at: Mapped[dt.datetime] = mapped_column(UTCDateTime(), nullable=False)
+    # KAN-814 part 2b: confirmed by a person, or overruled by a technician's clock start.
+    basis: Mapped[OverruleBasis] = mapped_column(
+        StoredEnum(OverruleBasis, length=16), nullable=False, default=OverruleBasis.CONFIRMED,
+        server_default=OverruleBasis.CONFIRMED.value,
+    )

@@ -11,7 +11,7 @@ paths:
 «Architecture decisions of slice 1» https://app.notion.com/p/4223e79334dd816e941bf780af822854 and
 section 3.8 of «Build slice 1 - the order backbone» https://app.notion.com/p/4223e79334dd81d8b83bc1fbf4376c74
 (binding; read the section before building against a line). Built by KAN-808 (backend) and KAN-809 (page).
-Last verified against KAN-808 PR-2, cut from main@131a8f7 (2026-11-26). -->
+Last verified against KAN-808 PR-2, cut from main@131a8f7 (2026-11-26) -->
 
 # Planning — the planner every context books through
 
@@ -79,6 +79,7 @@ Last verified against KAN-808 PR-2, cut from main@131a8f7 (2026-11-26). -->
   its own, classified own-commit in the ADR-047 test (home `bookings._finish`); and the read `person_of_user` (`PersonRecord`: a user's planner person and its technician type's counted-time factor), which Aftersales' clock takes at a start (KAN-814, ruling 46); its reconciliation checks
   the booking ids it holds through `booking_reference_check` and `booking_starts_elsewhere` (builders,
   ADR-221 T6, `services/reconciliation_targets.py`). Planning still never reads or calls Aftersales.
+- **KAN-814 part 2b:** `follow_work_start`, `end_work_of_job` never refuse — `planning-work-follow.md`.
 - **Built (KAN-808 PR-1d; ADR-222): the starting sets.** Consumer
   `planning.starting_sets_on_module_granted` (`consumers.py`) of platform's
   `platform.module_entitlement.granted`: for `aftersales` only, `services/starting_sets.py` copies

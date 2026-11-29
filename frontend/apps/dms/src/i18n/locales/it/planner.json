@@ -61,9 +61,13 @@
       "blocked": "un blocco tocca la prenotazione.",
       "outside_drop_off_pick_up": "il lavoro cade fuori dall’accettazione e dal ritiro.",
       "resource_deactivated": "una delle sue risorse è stata disattivata.",
-      "resource_moved": "una delle sue risorse è stata spostata in un’altra sede."
+      "resource_moved": "una delle sue risorse è stata spostata in un’altra sede.",
+      "workplace_taken": "un altro veicolo occupa la postazione di lavoro – pianificato all'inizio della timbratura.",
+      "car_at_another_workplace": "il veicolo è nello stesso momento su un'altra postazione – pianificato all'inizio della timbratura.",
+      "person_twice_on_job": "la persona è già su questo gruppo nello stesso momento – pianificato all'inizio della timbratura."
     },
     "overruled": "Prenotato malgrado un avviso: {{warning}} – {{name}}, {{at}}",
+    "overruledByClockStart": "Pianificato all'inizio della timbratura nonostante l'avviso: {{warning}} – {{name}}, {{at}}",
     "save": "Salva",
     "saveAnyway": "Salva comunque",
     "cancel": "Annulla",

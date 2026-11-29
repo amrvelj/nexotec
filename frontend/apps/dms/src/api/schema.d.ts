@@ -14026,12 +14026,19 @@ export interface components {
             role: components["schemas"]["VehiclePartyRole"];
         };
         /**
+         * OverruleBasis
+         * @description Why a warning was booked against (KAN-814 part 2b).
+         * @enum {string}
+         */
+        OverruleBasis: "confirmed" | "clock_start";
+        /**
          * OverruledWarningRead
          * @description A warning booked against: kept with the name and the time (decision 22).
          */
         OverruledWarningRead: {
             /** Againstbookingid */
             againstBookingId: string | null;
+            basis: components["schemas"]["OverruleBasis"];
             /**
              * Bookedendsat
              * Format: date-time
@@ -15579,7 +15586,7 @@ export interface components {
          * ReplanCause
          * @enum {string}
          */
-        ReplanCause: "blocked" | "outside_drop_off_pick_up" | "resource_deactivated" | "resource_moved";
+        ReplanCause: "blocked" | "outside_drop_off_pick_up" | "resource_deactivated" | "resource_moved" | "workplace_taken" | "car_at_another_workplace" | "person_twice_on_job";
         /**
          * ReplanMarkRead
          * @description «Neu einplanen»: why, since when, and what caused it.
