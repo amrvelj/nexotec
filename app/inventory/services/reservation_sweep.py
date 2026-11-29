@@ -54,7 +54,7 @@ Not reconciliation: app.core.reconciliation detects and never repairs (P-10,
 ADR-079). This is the repair ADR-047 gives the nightly run: a daily job of
 its own with its own record (app.inventory.daily_jobs; Anto, 2026-10-08:
 finding and fixing stay apart), registered after `reconciliation.run_all`
-(app/worker.py), so that, when reconciliation ran first that day, a
+(app/daily_job_registry.py), so that, when reconciliation ran first that day, a
 reservation naming a missing contract is recorded as a dangling reference
 before it is released. The one-hour margin: Anto, 2026-10-08.
 """

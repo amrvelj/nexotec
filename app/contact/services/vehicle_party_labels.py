@@ -103,7 +103,7 @@ _LABEL_REFRESH_BATCH = 500
 
 
 def refresh_vehicle_party_labels(db: Session) -> int:
-    """KAN-84 — the nightly job (registered in app.worker) that keeps every
+    """KAN-84 — the nightly job (registered in app.daily_job_registry) that keeps every
     VehicleParty's vehicle label in step with the vehicle context, so a
     catalogue match or VIN correction made after the link shows within a
     day. Also the backfill for rows written before KAN-84. Walks the table
