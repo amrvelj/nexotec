@@ -120,12 +120,12 @@ def labour_time_unit(
 
     pending = pending or {}
     if location_id is not None and pending:
-        raise ValueError("pending values are the Betrieb's own, never a location's")
+        raise ValueError("pending values are the business's own, never a location's")
     if TIME_UNIT_KEY in pending:
         effective: object = pending[TIME_UNIT_KEY]
         unit_is_set = True
     else:
-        unit = read_setting(db, dealership_id=dealership_id, location_id=location_id, key=TIME_UNIT_KEY)
+        unit = read_setting(db, dealership_id=dealership_id, location_id=location_id, key="labour_rates.time_unit")
         effective, unit_is_set = unit.effective, unit.is_set
     if effective != WORK_UNITS:
         return LabourTimeUnit(unit=HOURS, work_units_per_hour=None, unit_is_set=unit_is_set)
@@ -133,7 +133,9 @@ def labour_time_unit(
         per_hour_value: object = pending[WORK_UNITS_PER_HOUR_KEY]
         per_hour_set = per_hour_value is not None
     else:
-        per_hour = read_setting(db, dealership_id=dealership_id, location_id=location_id, key=WORK_UNITS_PER_HOUR_KEY)
+        per_hour = read_setting(
+            db, dealership_id=dealership_id, location_id=location_id, key="labour_rates.work_units_per_hour"
+        )
         per_hour_value, per_hour_set = per_hour.value, per_hour.is_set
     if not per_hour_set or not isinstance(per_hour_value, Decimal):
         logger.warning(
