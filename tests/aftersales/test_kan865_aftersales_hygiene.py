@@ -86,5 +86,6 @@ def test_the_daily_jobs_are_registered_as_before_from_their_own_composition_root
 
 
 def test_the_worker_has_room_under_the_ratchet():
-    lines = len(open(worker.__file__, encoding="utf-8").read().splitlines())
+    with open(worker.__file__, encoding="utf-8") as source:
+        lines = len(source.read().splitlines())
     assert lines <= LIMIT - 200, f"app/worker.py is at {lines} of {LIMIT} lines"
