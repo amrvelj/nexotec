@@ -90,7 +90,7 @@ def run_all(db: Session) -> list[ReconciliationRun]:
 
 def run_all_daily(db: Session) -> None:
     """The daily-job adapter for `run_all`, registered in
-    `app/worker.py::register_daily_jobs` and run once per day on the
+    `app/daily_job_registry.py::register_daily_jobs` and run once per day on the
     outbox-worker process by `app.core.daily_scheduler`.
 
     A `MultiContextReconciliationAlarm` is a **finding, not a failure**:

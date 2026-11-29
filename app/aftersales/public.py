@@ -9,27 +9,25 @@ the order's states, and the names of the facts the order publishes
 shape (ADR-202): `serviceOrderId`, `orderNumber`, `state`, `locationId`,
 `orderDate`, `contactId`, `invoiceRecipientContactId`, `driverContactId`,
 `vehicleId`, `cancelledAt`, `cancelledBy`, `cancelReason`. Nothing consumes
-them yet. KAN-837: the nightly label refresh of the orders
-(`refresh_order_labels`, the daily job `aftersales.order_labels`) and its
-gauge (`oldest_order_label_age_seconds`), for the worker. KAN-818: the
-service catalogue's nightly label refresh (`refresh_package_labels`, the
-daily job `aftersales.package_labels`) and its gauge
-(`oldest_package_label_age_seconds`), and the catalogue's part in «copy
-configuration from a sister Betrieb» (`ServiceCatalogueCopier`, registered at
-the composition root). The daily jobs' wrappers are `app/aftersales/daily_jobs.py`
-(KAN-812), which the worker imports as a composition root.
+them yet. KAN-837, KAN-818: the gauges of the two nightly label refreshes
+(`oldest_order_label_age_seconds`, `oldest_package_label_age_seconds`), for
+the worker's heartbeat; KAN-818: the catalogue's part in «copy configuration
+from a sister Betrieb» (`ServiceCatalogueCopier`, registered at the
+composition root). The refreshes themselves are not here (KAN-865): the daily
+jobs `aftersales.order_labels` and `.package_labels` run them through
+`app/aftersales/daily_jobs.py` (KAN-812), the composition root's door to
+aftersales' daily work.
 """
 
 from app.aftersales.models.service_order import ServiceOrderState
 from app.aftersales.services.data_export import AftersalesExporter
 from app.aftersales.services.order_grid import service_order_grid_schema
-from app.aftersales.services.order_references import oldest_order_label_age_seconds, refresh_order_labels
+from app.aftersales.services.order_references import oldest_order_label_age_seconds
 from app.aftersales.services.service_order import CANCELLED_EVENT as SERVICE_ORDER_CANCELLED_EVENT
 from app.aftersales.services.service_order import CREATED_EVENT as SERVICE_ORDER_CREATED_EVENT
 from app.aftersales.services.service_packages import (
     ServiceCatalogueCopier,
     oldest_package_label_age_seconds,
-    refresh_package_labels,
 )
 
 __all__ = [
@@ -40,7 +38,5 @@ __all__ = [
     "ServiceOrderState",
     "oldest_order_label_age_seconds",
     "oldest_package_label_age_seconds",
-    "refresh_order_labels",
-    "refresh_package_labels",
     "service_order_grid_schema",
 ]

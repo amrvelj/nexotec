@@ -160,7 +160,7 @@ def test_the_refresh_leaves_another_betriebs_location_alone(db_session):
 
 def test_the_worker_registers_the_refresh(monkeypatch):
     registered: list[str] = []
-    monkeypatch.setattr("app.worker.register_daily_job", lambda name, _job: registered.append(name))
+    monkeypatch.setattr("app.daily_job_registry.register_daily_job", lambda name, _job: registered.append(name))
 
     register_daily_jobs()
 
