@@ -123,8 +123,8 @@ _CONTEXTS = frozenset(
 )
 # app/core is cross-cutting code importing no context (CLAUDE.md rule 8);
 # app/api is the router wiring that mounts every context's endpoints.
-# Modules directly under app/ (main, worker, model_registry,
-# reconciliation_runner, ownership_registry, db) are composition roots, not
+# Modules directly under app/ (main, worker, daily_job_registry, the other
+# *_registry modules, reconciliation_runner, db) are composition roots, not
 # contexts.
 _NOT_A_CONTEXT = frozenset({"core", "api"})
 

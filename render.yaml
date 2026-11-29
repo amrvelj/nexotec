@@ -134,8 +134,8 @@ services:
     region: oregon
     # VITE_OUTBOX_WORKER_ABSENT=true: the SPA tells every signed-in user that
     # this environment runs no outbox worker — no event consumer, no daily
-    # job (app/worker.py::register_handlers and register_daily_jobs are the
-    # lists; ADR-081 option D, KAN-275, ADR-084). Build-time like
+    # job (app/worker.py::register_handlers and
+    # app/daily_job_registry.py::register_daily_jobs are the lists; ADR-081 option D, KAN-275, ADR-084). Build-time like
     # VITE_API_BASE_URL: Vite inlines it. Remove it the day the worker is
     # provisioned here.
     buildCommand: >-
@@ -266,7 +266,8 @@ services:
   #
   # Without `python -m app.worker` staging delivers NO outbox events and
   # runs NO daily jobs — the web screens still work, so these flows fail
-  # silently there (app/worker.py::register_handlers, register_daily_jobs):
+  # silently there (app/worker.py::register_handlers,
+  # app/daily_job_registry.py::register_daily_jobs):
   #   - sales.contract.confirmed  -> inventory creates the pipeline stock
   #     item (a trade-in's item carries its valuation pointer, KAN-101)
   #   - sales.contract.cancelled  -> inventory releases the reservation on a

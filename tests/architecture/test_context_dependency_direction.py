@@ -27,7 +27,8 @@ vehicle, and vehicle master data serves every context above it (ADR-131 gives
 the reasoning). Contexts that share a rank ("beside") are peers and import
 each other in neither direction. The composition roots directly under `app/`
 (`app/api`, `app/main.py`, `app/worker.py`, `app/model_registry.py`,
-`app/reconciliation_runner.py`, `app/ownership_registry.py`) are above every
+`app/reconciliation_runner.py`, `app/ownership_registry.py`, the other
+`*_registry.py` modules and `app/daily_job_registry.py`) are above every
 context: they may import any context, and no context may import them.
 `app/core` is below every context and imports none (`app/db.py` counts as
 core). What a lower context needs to know about a higher one arrives as an
