@@ -249,7 +249,7 @@ export function BookingDialog({ booking, planningPath, dealershipId, people, wor
           <List size="xs" c="dimmed">
             {booking.overruledWarnings.map((w, index) => (
               <List.Item key={index}>
-                {t('planner.booking.overruled', {
+                {t(w.basis === 'clock_start' ? 'planner.booking.overruledByClockStart' : 'planner.booking.overruled', {
                   warning: warningText(t, w, resourceLabels),
                   name: w.overruledByName,
                   at: zurichDateTime(w.overruledAt),

@@ -17,6 +17,7 @@ from app.planning.models.booking import (
     BookingChange,
     BookingKind,
     BookingStatus,
+    OverruleBasis,
     ReplanCause,
     WarningCode,
 )
@@ -62,6 +63,8 @@ class OverruledWarningRead(CamelModel):
     overruled_by: uuid.UUID
     overruled_by_name: str
     overruled_at: dt.datetime
+    # KAN-814 part 2b: confirmed by a person, or overruled by a technician's clock start.
+    basis: OverruleBasis = OverruleBasis.CONFIRMED
 
 
 class BookingRead(CamelModel):

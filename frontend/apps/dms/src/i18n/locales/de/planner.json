@@ -61,9 +61,13 @@
       "blocked": "eine Blockierung trifft die Buchung.",
       "outside_drop_off_pick_up": "die Arbeit liegt ausserhalb von Annahme und Abholung.",
       "resource_deactivated": "eine ihrer Ressourcen wurde deaktiviert.",
-      "resource_moved": "eine ihrer Ressourcen wurde an einen anderen Standort verschoben."
+      "resource_moved": "eine ihrer Ressourcen wurde an einen anderen Standort verschoben.",
+      "workplace_taken": "ein anderes Fahrzeug belegt den Arbeitsplatz – beim Stempelstart eingeplant.",
+      "car_at_another_workplace": "das Fahrzeug steht zur gleichen Zeit an einem anderen Arbeitsplatz – beim Stempelstart eingeplant.",
+      "person_twice_on_job": "die Person ist zur gleichen Zeit schon auf dieser Gruppe – beim Stempelstart eingeplant."
     },
     "overruled": "Trotz Warnung gebucht: {{warning}} – {{name}}, {{at}}",
+    "overruledByClockStart": "Beim Stempelstart trotz Warnung eingeplant: {{warning}} – {{name}}, {{at}}",
     "save": "Speichern",
     "saveAnyway": "Trotzdem speichern",
     "cancel": "Abbrechen",

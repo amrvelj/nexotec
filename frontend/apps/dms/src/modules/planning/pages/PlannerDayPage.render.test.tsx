@@ -49,7 +49,12 @@ const MARKED = booking('b-2', {
   overruledWarnings: [{
     code: 'outside_working_hours', resourceId: 'r-lea', againstBookingId: null, change: 'booked',
     bookedStartsAt: '2027-03-01T12:00:00Z', bookedEndsAt: '2027-03-01T13:00:00Z',
-    overruledBy: 'u-9', overruledByName: 'Anna Chef', overruledAt: '2027-02-27T09:05:00Z',
+    overruledBy: 'u-9', overruledByName: 'Anna Chef', overruledAt: '2027-02-27T09:05:00Z', basis: 'confirmed',
+  }, {
+    // KAN-814 part 2b: a technician's clock start put him into the plan against a warning.
+    code: 'resource_blocked', resourceId: 'r-lift', againstBookingId: 'b-3', change: 'booked',
+    bookedStartsAt: '2027-03-01T12:00:00Z', bookedEndsAt: '2027-03-01T13:00:00Z',
+    overruledBy: 'u-lea', overruledByName: 'Lea Meier', overruledAt: '2027-03-01T12:07:00Z', basis: 'clock_start',
   }],
 })
 const BLOCK = booking('b-3', {
@@ -191,6 +196,11 @@ describe('PlannerDayPage (KAN-809)', () => {
       name: 'Anna Chef',
       at: '27.02.2027 10:05',
     }))).toBeInTheDocument()
+    // KAN-814 part 2b: a warning overruled by a clock start says so, with the technician's name.
+    const byClock = within(dialog).getByText(new RegExp(`Lea Meier, 01.03.2027 13:07$`))
+    expect(byClock.textContent?.startsWith(i18n.t('planner.booking.overruledByClockStart', {
+      warning: '', name: '', at: '',
+    }).split(':')[0])).toBe(true)
     expect(within(dialog).getByText(new RegExp(i18n.t('planner.booking.causes.blocked')))).toBeInTheDocument()
   })
 

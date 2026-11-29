@@ -1,0 +1,257 @@
+"""KAN-814 part 2b: the planner follows the workshop (decisions 43 and 85;
+Anto's answers of 2026-11-28 and 2026-11-29) — `planning.public.follow_work_start`
+and `end_work_of_job`, the two writes that never refuse."""
+
+import datetime as dt
+import uuid
+
+import pytest
+from sqlalchemy import func, select
+
+from app.core.audit_model import AuditEvent
+from app.core.outbox_model import OutboxMessage
+from app.planning import public as planning
+from app.planning.models.booking import Booking, OverruledWarning
+from app.planning.models.resource import Resource
+from tests import planning_support as p
+
+R = planning.WorkStartResult
+
+
+@pytest.fixture()
+def shop(client, db_session) -> p.Workshop:
+    return p.workshop(client, db_session)
+
+
+def _user(db, resource_id: uuid.UUID) -> uuid.UUID:
+    resource = db.get(Resource, resource_id)
+    assert resource is not None and resource.user_id is not None
+    return resource.user_id
+
+
+def _start(db, shop, *, person, at, reference, job, vehicle, offered=60, key=None) -> planning.WorkStartOutcome:
+    return planning.follow_work_start(
+        db,
+        dealership_id=shop.dealership_id,
+        user_id=_user(db, person),
+        reference=reference,
+        job=job,
+        vehicle=vehicle,
+        started_at=at,
+        offered_minutes_left=offered,
+        idempotency_key=key or uuid.uuid4().hex,
+    )
+
+
+def _count(db, model) -> int:
+    return db.scalar(select(func.count()).select_from(model))
+
+
+def _held(record: planning.BookingRecord) -> set[uuid.UUID]:
+    return {resource.resource_id for resource in record.resources}
+
+
+# --- his booking of today moves to the real start -------------------------------------------------
+
+
+def test_his_own_booking_moves_to_the_start_rounded_down_to_the_grid_and_keeps_its_length(db_session, shop):
+    order, job, car = p.order(), p.job(), p.car()
+    booked = p.work(db_session, shop, starts_at=p.at(9), ends_at=p.at(10), resources=[shop.lift_1, shop.lea],
+                    reference=order, for_job=job, vehicle=car)
+
+    outcome = _start(db_session, shop, person=shop.lea, at=p.at(8, 7), reference=order, job=job, vehicle=car)
+
+    assert outcome.result is R.MOVED
+    assert outcome.booking.id == booked.booking.id
+    assert (outcome.booking.starts_at, outcome.booking.ends_at) == (p.at(8), p.at(9))
+    assert outcome.booking.version == booked.booking.version + 1
+    assert _count(db_session, Booking) == 1
+    moved = db_session.scalars(select(OutboxMessage).where(OutboxMessage.event_type == "planning.booking.moved")).all()
+    assert [m.aggregate_id for m in moved] == [booked.booking.id]
+
+
+def test_from_a_shared_booking_only_he_leaves_and_gets_his_own_at_the_same_workplace(db_session, shop):
+    order, job, car = p.order(), p.job(), p.car()
+    shared = p.work(db_session, shop, starts_at=p.at(9), ends_at=p.at(11),
+                    resources=[shop.lift_1, shop.lea, shop.max], reference=order, for_job=job, vehicle=car)
+
+    outcome = _start(db_session, shop, person=shop.lea, at=p.at(9, 20), reference=order, job=job, vehicle=car)
+
+    assert outcome.result is R.SPLIT_OUT
+    # The colleague's booking keeps its time; it no longer holds Lea.
+    assert outcome.left.id == shared.booking.id
+    assert (outcome.left.starts_at, outcome.left.ends_at) == (p.at(9), p.at(11))
+    assert _held(outcome.left) == {shop.lift_1, shop.max}
+    # Lea's own booking: the same workplace, from the real start (on the grid), as long as the shared one.
+    assert _held(outcome.booking) == {shop.lift_1, shop.lea}
+    assert (outcome.booking.starts_at, outcome.booking.ends_at) == (p.at(9, 15), p.at(11, 15))
+    assert outcome.booking.replan is None
+
+
+# --- without a booking he is put into the plan at the car's workplace ---------------------------
+
+
+def test_without_a_booking_he_is_entered_at_the_cars_workplace_for_the_offered_time_left(db_session, shop):
+    order, car = p.order(), p.car()
+    p.work(db_session, shop, starts_at=p.at(9), ends_at=p.at(10), resources=[shop.lift_2, shop.max],
+           reference=order, for_job=p.job("Bremsen"), vehicle=car)
+    service = p.job("Service")
+
+    outcome = _start(db_session, shop, person=shop.lea, at=p.at(9, 5), reference=order, job=service, vehicle=car,
+                     offered=50)
+
+    assert outcome.result is R.ENTERED
+    assert _held(outcome.booking) == {shop.lift_2, shop.lea}
+    assert outcome.booking.job.id == service.id
+    # 50 minutes left, rounded up to the 15-minute grid: one hour from 09:00.
+    assert (outcome.booking.starts_at, outcome.booking.ends_at) == (p.at(9), p.at(10))
+
+
+def test_no_time_left_still_enters_one_grid_step(db_session, shop):
+    order, car = p.order(), p.car()
+    p.work(db_session, shop, starts_at=p.at(9), ends_at=p.at(10), resources=[shop.lift_2], reference=order, vehicle=car)
+    outcome = _start(db_session, shop, person=shop.lea, at=p.at(9, 30), reference=order, job=p.job(), vehicle=car,
+                     offered=-20)
+    assert (outcome.booking.starts_at, outcome.booking.ends_at) == (p.at(9, 30), p.at(9, 45))
+
+
+def test_a_car_without_a_workplace_that_day_puts_nobody_into_the_plan(db_session, shop):
+    """Anto, 2026-11-28, answer A: the running clock shows he is busy; the planner counts him free."""
+
+    order, car = p.order(), p.car()
+    # The car works the day before only.
+    p.work(db_session, shop, starts_at=p.at(9, day=p.MONDAY - dt.timedelta(days=3)),
+           ends_at=p.at(10, day=p.MONDAY - dt.timedelta(days=3)), resources=[shop.lift_1], reference=order, vehicle=car)
+    before = _count(db_session, Booking)
+
+    outcome = _start(db_session, shop, person=shop.lea, at=p.at(9), reference=order, job=p.job(), vehicle=car)
+
+    assert (outcome.result, outcome.not_planned_because) == (R.NOT_PLANNED, planning.NotPlannedBecause.NO_WORKPLACE_TODAY)
+    assert outcome.booking is None
+    assert _count(db_session, Booking) == before
+
+
+def test_a_user_who_is_no_planner_person_is_not_planned(db_session, shop):
+    outcome = planning.follow_work_start(
+        db_session, dealership_id=shop.dealership_id, user_id=uuid.uuid4(), reference=p.order(), job=p.job(),
+        vehicle=p.car(), started_at=p.at(9), offered_minutes_left=60, idempotency_key=uuid.uuid4().hex,
+    )
+    assert (outcome.result, outcome.not_planned_because) == (R.NOT_PLANNED, planning.NotPlannedBecause.NO_PLANNER_PERSON)
+
+
+def test_without_a_grid_nothing_is_planned_and_nothing_is_refused(client, db_session):
+    shop = p.workshop(client, db_session, grid=None, slot=None)
+    outcome = _start(db_session, shop, person=shop.lea, at=p.at(9), reference=p.order(), job=p.job(), vehicle=p.car())
+    assert (outcome.result, outcome.not_planned_because) == (R.NOT_PLANNED, planning.NotPlannedBecause.GRID_NOT_SET)
+
+
+# --- never refused: what would be refused is marked; a warning is overruled by the clock start ----
+
+
+def test_a_workplace_another_car_holds_is_written_and_marked_neu_einplanen(db_session, shop):
+    order, job, car = p.order(), p.job(), p.car()
+    mine = p.work(db_session, shop, starts_at=p.at(9), ends_at=p.at(10), resources=[shop.lift_1, shop.lea],
+                  reference=order, for_job=job, vehicle=car)
+    other = p.work(db_session, shop, starts_at=p.at(8), ends_at=p.at(9), resources=[shop.lift_1])
+
+    outcome = _start(db_session, shop, person=shop.lea, at=p.at(8, 10), reference=order, job=job, vehicle=car)
+
+    assert outcome.result is R.MOVED
+    assert (outcome.booking.starts_at, outcome.booking.ends_at) == (p.at(8), p.at(9))
+    assert outcome.booking.id == mine.booking.id
+    (marked,) = outcome.marked_for_replanning
+    assert marked.id == mine.booking.id
+    assert marked.replan.cause is planning.ReplanCause.WORKPLACE_TAKEN
+    row = db_session.get(Booking, mine.booking.id)
+    assert row.replan_caused_by_booking_id == other.booking.id
+
+
+def test_a_warning_is_overruled_by_the_clock_start_with_his_name_and_one_entry_past_his_hours(db_session, shop):
+    """Anto, 2026-11-29: an entry past his working day is one entry, warned and recorded."""
+
+    order, car = p.order(), p.car()
+    p.work(db_session, shop, starts_at=p.at(15), ends_at=p.at(16), resources=[shop.lift_2], reference=order, vehicle=car)
+
+    outcome = _start(db_session, shop, person=shop.lea, at=p.at(16, 30), reference=order, job=p.job(), vehicle=car,
+                     offered=240)
+
+    assert outcome.result is R.ENTERED
+    assert (outcome.booking.starts_at, outcome.booking.ends_at) == (p.at(16, 30), p.at(20, 30))
+    (warning,) = outcome.booking.overruled_warnings
+    assert warning.code is planning.WarningCode.OUTSIDE_WORKING_HOURS
+    assert warning.basis is planning.OverruleBasis.CLOCK_START
+    assert warning.overruled_by == _user(db_session, shop.lea)
+    assert warning.overruled_by_name == "Lea Meier"
+    audit = db_session.scalars(
+        select(AuditEvent).where(AuditEvent.entity_id == outcome.booking.id, AuditEvent.action == "warning_overruled")
+    ).one()
+    assert audit.after["basis"] == "clock_start"
+    assert db_session.scalar(select(OverruledWarning.basis).where(OverruledWarning.booking_id == outcome.booking.id)) \
+        is planning.OverruleBasis.CLOCK_START
+
+
+def test_a_warning_confirmed_at_the_desk_keeps_the_basis_confirmed(db_session, shop):
+    from app.core.errors import UnprocessableEntityError
+
+    with pytest.raises(UnprocessableEntityError) as refused:
+        p.work(db_session, shop, starts_at=p.at(18), ends_at=p.at(19), resources=[shop.lift_1, shop.lea])
+    booked = p.work(db_session, shop, starts_at=p.at(18), ends_at=p.at(19), resources=[shop.lift_1, shop.lea],
+                    confirmed=p.shown(refused.value.details))
+    (warning,) = booked.booking.overruled_warnings
+    assert warning.basis is planning.OverruleBasis.CONFIRMED
+
+
+def test_a_replayed_start_writes_nothing_again(db_session, shop):
+    order, car = p.order(), p.car()
+    p.work(db_session, shop, starts_at=p.at(9), ends_at=p.at(10), resources=[shop.lift_2], reference=order, vehicle=car)
+    job, key = p.job(), uuid.uuid4().hex
+    first = _start(db_session, shop, person=shop.lea, at=p.at(9), reference=order, job=job, vehicle=car, key=key)
+    again = _start(db_session, shop, person=shop.lea, at=p.at(9), reference=order, job=job, vehicle=car, key=key)
+    assert (again.result, again.booking.id) == (first.result, first.booking.id)
+    assert _count(db_session, Booking) == 2
+
+
+# --- the job's last position done ends its work (decision 85) ------------------------------------
+
+
+def _end(db, shop, *, reference, job, at, key=None) -> planning.WorkEndOutcome:
+    return planning.end_work_of_job(
+        db, dealership_id=shop.dealership_id, actor_id=shop.actor_id, reference_id=reference.id, job_id=job.id,
+        at=at, idempotency_key=key or uuid.uuid4().hex,
+    )
+
+
+def test_work_running_ends_at_the_done_time_later_work_is_released_and_work_over_is_left(db_session, shop):
+    order, job, car = p.order(), p.job(), p.car()
+    over = p.work(db_session, shop, starts_at=p.at(7, 30), ends_at=p.at(8), resources=[shop.lift_1],
+                  reference=order, for_job=job, vehicle=car)
+    running = p.work(db_session, shop, starts_at=p.at(9), ends_at=p.at(11), resources=[shop.lift_1, shop.lea],
+                     reference=order, for_job=job, vehicle=car)
+    later = p.work(db_session, shop, starts_at=p.at(13), ends_at=p.at(14), resources=[shop.lift_1],
+                   reference=order, for_job=job, vehicle=car)
+    other_job = p.work(db_session, shop, starts_at=p.at(9), ends_at=p.at(11), resources=[shop.lift_1],
+                       reference=order, vehicle=car)
+
+    outcome = _end(db_session, shop, reference=order, job=job, at=p.at(10, 5))
+
+    assert [(r.id, r.starts_at, r.ends_at) for r in outcome.ended] == [(running.booking.id, p.at(9), p.at(10, 15))]
+    assert [(r.id, r.status) for r in outcome.released] == [(later.booking.id, planning.BookingStatus.RELEASED)]
+    assert db_session.get(Booking, over.booking.id).ends_at == p.at(8).astimezone(dt.UTC)
+    assert db_session.get(Booking, other_job.booking.id).ends_at == p.at(11).astimezone(dt.UTC)
+
+
+def test_ending_clears_neu_einplanen_and_a_replay_writes_nothing_again(db_session, shop):
+    order, job, car = p.order(), p.job(), p.car()
+    running = p.work(db_session, shop, starts_at=p.at(9), ends_at=p.at(11), resources=[shop.lift_1],
+                     reference=order, for_job=job, vehicle=car)
+    p.block(db_session, shop, starts_at=p.at(10), ends_at=p.at(12), resources=[shop.lift_1])
+    assert db_session.get(Booking, running.booking.id).replan_cause is planning.ReplanCause.BLOCKED
+
+    key = uuid.uuid4().hex
+    first = _end(db_session, shop, reference=order, job=job, at=p.at(9, 30), key=key)
+    again = _end(db_session, shop, reference=order, job=job, at=p.at(9, 30), key=key)
+
+    (ended,) = first.ended
+    assert (ended.ends_at, ended.replan) == (p.at(9, 30), None)
+    assert [r.id for r in again.ended] == [running.booking.id]
+    assert db_session.get(Booking, running.booking.id).version == ended.version

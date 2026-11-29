@@ -39,7 +39,9 @@ it holds through `booking_reference_check` and `booking_starts_elsewhere`
 (builders, ADR-221 T6). Each fact's `resources` carry their label.
 
 KAN-814: `person_of_user`, a read — Aftersales' clock takes the counted-time
-factor of the technician's type when a clock starts (ruling 46).
+factor of the technician's type when a clock starts (ruling 46). Part 2b: the
+two writes that never refuse, `follow_work_start` (decision 43) and
+`end_work_of_job` (decision 85), `services/work_follow.py`.
 """
 
 from __future__ import annotations
@@ -50,7 +52,14 @@ from collections.abc import Collection, Sequence
 
 from sqlalchemy.orm import Session
 
-from app.planning.models.booking import BookingChange, BookingKind, BookingStatus, ReplanCause, WarningCode
+from app.planning.models.booking import (
+    BookingChange,
+    BookingKind,
+    BookingStatus,
+    OverruleBasis,
+    ReplanCause,
+    WarningCode,
+)
 from app.planning.models.resource import ResourceKind
 from app.planning.services import bookings as _bookings
 from app.planning.services.booking_facts import (
@@ -80,6 +89,14 @@ from app.planning.services.person_records import PersonRecord
 from app.planning.services.person_records import person_of_user as _person_of_user
 from app.planning.services.planner_settings import register_settings as _register_settings
 from app.planning.services.reconciliation_targets import booking_reference_check, booking_starts_elsewhere
+from app.planning.services.work_follow import (
+    NotPlannedBecause,
+    WorkEndOutcome,
+    WorkStartOutcome,
+    WorkStartResult,
+)
+from app.planning.services.work_follow import end_work_of_job as _end_work_of_job
+from app.planning.services.work_follow import follow_work_start as _follow_work_start
 
 
 def book(
@@ -213,6 +230,49 @@ def person_of_user(db: Session, *, dealership_id: uuid.UUID, user_id: uuid.UUID)
     return _person_of_user(db, dealership_id=dealership_id, user_id=user_id)
 
 
+def follow_work_start(
+    db: Session,
+    *,
+    dealership_id: uuid.UUID,
+    user_id: uuid.UUID,
+    reference: Reference,
+    job: LabelledId,
+    vehicle: LabelledId,
+    started_at: dt.datetime,
+    offered_minutes_left: int,
+    idempotency_key: str,
+) -> WorkStartOutcome:
+    """KAN-814 (decision 43): a technician started work on `job` at `started_at` — his booking of
+    today moves to the real start, he is split out of a shared one, or he is put into the plan at
+    the car's workplace for the offered time left; nothing when the car has no workplace that
+    day. Never refuses: what would be refused is marked «neu einplanen», a warning is overruled by
+    the clock start. Commits."""
+
+    return _follow_work_start(
+        db, dealership_id=dealership_id, user_id=user_id, reference=reference, job=job, vehicle=vehicle,
+        started_at=started_at, offered_minutes_left=offered_minutes_left, idempotency_key=idempotency_key,
+    )
+
+
+def end_work_of_job(
+    db: Session,
+    *,
+    dealership_id: uuid.UUID,
+    actor_id: uuid.UUID | None,
+    reference_id: uuid.UUID,
+    job_id: uuid.UUID,
+    at: dt.datetime,
+    idempotency_key: str,
+) -> WorkEndOutcome:
+    """KAN-814 (decision 85): the job's last labour position was done at `at` — its work running
+    then ends, work not started is released. Never refuses. Commits."""
+
+    return _end_work_of_job(
+        db, dealership_id=dealership_id, actor_id=actor_id, reference_id=reference_id, job_id=job_id, at=at,
+        idempotency_key=idempotency_key,
+    )
+
+
 def register_settings() -> None:
     """Declares O6 `planning.grid_minutes` and O7 `planning.slot_minutes`."""
 
@@ -232,6 +292,8 @@ __all__ = [
     "BookingStatus",
     "ConfirmedWarning",
     "LabelledId",
+    "NotPlannedBecause",
+    "OverruleBasis",
     "OverruledWarningRecord",
     "PersonRecord",
     "PlanningExporter",
@@ -240,11 +302,16 @@ __all__ = [
     "ReplanMark",
     "ResourceKind",
     "WarningCode",
+    "WorkEndOutcome",
+    "WorkStartOutcome",
+    "WorkStartResult",
     "block",
     "book",
     "booking_reference_check",
     "booking_starts_elsewhere",
     "bookings_of_reference",
+    "end_work_of_job",
+    "follow_work_start",
     "move",
     "oldest_location_label_age_seconds",
     "oldest_person_label_age_seconds",

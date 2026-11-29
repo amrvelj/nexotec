@@ -17,6 +17,7 @@ from app.planning.models.booking import (
     BookingKind,
     BookingResource,
     BookingStatus,
+    OverruleBasis,
     OverruledWarning,
     ReplanCause,
     WarningCode,
@@ -85,6 +86,8 @@ class OverruledWarningRecord:
     overruled_by: uuid.UUID
     overruled_by_name: str
     overruled_at: dt.datetime
+    # KAN-814 part 2b: confirmed by a person, or overruled by a technician's clock start.
+    basis: OverruleBasis = OverruleBasis.CONFIRMED
 
 
 @dataclass(frozen=True)
@@ -148,6 +151,7 @@ def records_of(db: Session, bookings: Sequence[Booking]) -> list[BookingRecord]:
                 overruled_by=row.overruled_by,
                 overruled_by_name=row.overruled_by_name,
                 overruled_at=row.overruled_at,
+                basis=row.basis,
             )
         )
     return [
