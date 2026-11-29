@@ -11,6 +11,7 @@ import { ExportsGrid } from '../components/dataExport/ExportsGrid'
 import { downloadExport } from '../components/dataExport/downloadExport'
 import { toSwissLocale, type SupportedLanguage } from '../i18n'
 import { apiRefusalText } from '../utils/apiRefusal'
+import { useMissingFields } from '../shared/useMissingFields'
 import { formatDateOnly, formatDateTime } from '../utils/format'
 
 /** Every Betrieb, page by page (the cursor list caps a page at 100). */
@@ -47,6 +48,9 @@ export function PlatformOffboardingPage() {
   const dealershipId = searchParams.get('dealershipId') ?? ''
   const [confirming, setConfirming] = useState(false)
   const [confirmed, setConfirmed] = useState(false)
+  // KAN-847 (Anto, 28.11.2026: confirmations too): «Endgültig beenden» is never held back; without
+  // the tick it says so beside it and sends nothing.
+  const confirmMissing = useMissingFields({ check: confirmed ? undefined : t('offboarding.confirm.missing.check') })
   const [offboardReason, setOffboardReason] = useState('')
   const [archiveReason, setArchiveReason] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -106,10 +110,16 @@ export function PlatformOffboardingPage() {
       refresh()
     },
   })
+  // KAN-847: «Archivexport erstellen» is never held back; a reason under three characters says so
+  // beside the field and sends nothing (the server's floor, the same three).
+  const archiveMissing = useMissingFields({
+    reason: archiveReason.trim().length < 3 ? t('offboarding.archive.missing.reason') : undefined,
+  })
   const archive = useMutation({
     mutationFn: () => api.post<ExportRead>(`/platform/dealerships/${dealershipId}/exports`, { reason: archiveReason.trim() }),
     onSuccess: () => {
       setArchiveReason('')
+      archiveMissing.reset()
       setError(null)
       setNotice(t('offboarding.archive.requested'))
       refresh()
@@ -172,7 +182,10 @@ export function PlatformOffboardingPage() {
               </Badge>
             </div>
             {!offboarded && (
-              <Button color="red" leftSection={<LogOut size={16} />} disabled={current.refusal !== null} onClick={() => setConfirming(true)}>
+              <Button color="red" leftSection={<LogOut size={16} />} disabled={current.refusal !== null} onClick={() => {
+                confirmMissing.reset()
+                setConfirming(true)
+              }}>
                 {t('offboarding.offboard')}
               </Button>
             )}
@@ -207,11 +220,12 @@ export function PlatformOffboardingPage() {
               placeholder={t('offboarding.archive.reasonPlaceholder')}
               value={archiveReason}
               onChange={(e) => setArchiveReason(e.currentTarget.value)}
+              error={archiveMissing.error('reason')}
               autosize
               minRows={2}
               w={420}
             />
-            <Button leftSection={<Archive size={16} />} disabled={archiveReason.trim().length < 3} loading={archive.isPending} onClick={() => archive.mutate()}>
+            <Button leftSection={<Archive size={16} />} loading={archive.isPending} onClick={() => archiveMissing.guard() && archive.mutate()}>
               {t('offboarding.archive.request')}
             </Button>
           </Group>
@@ -241,12 +255,17 @@ export function PlatformOffboardingPage() {
             autosize
             minRows={2}
           />
-          <Checkbox label={t('offboarding.confirm.check')} checked={confirmed} onChange={(e) => setConfirmed(e.currentTarget.checked)} />
+          <Checkbox
+            label={t('offboarding.confirm.check')}
+            checked={confirmed}
+            onChange={(e) => setConfirmed(e.currentTarget.checked)}
+            error={confirmMissing.error('check')}
+          />
           <Group justify="flex-end">
             <Button variant="default" onClick={() => setConfirming(false)}>
               {t('common.cancel')}
             </Button>
-            <Button color="red" disabled={!confirmed} loading={offboard.isPending} onClick={() => current && offboard.mutate(current)}>
+            <Button color="red" loading={offboard.isPending} onClick={() => current && confirmMissing.guard() && offboard.mutate(current)}>
               {t('offboarding.confirm.submit')}
             </Button>
           </Group>

@@ -57,6 +57,13 @@
     "own": "Eigener Text",
     "seedChanged": "Vorlage geändert — bitte prüfen"
   },
+  "missing": {
+    "appliesTo": "Wählen Sie, wofür der Text verwendet wird.",
+    "slot": "Wählen Sie die Position im Dokument.",
+    "title": "Geben Sie eine Bezeichnung ein.",
+    "body": "Geben Sie den Text ein.",
+    "unchanged": "Der Text ist unverändert — es gibt nichts zu speichern."
+  },
   "fields": {
     "appliesTo": "Verwendet für",
     "slot": "Position im Dokument",

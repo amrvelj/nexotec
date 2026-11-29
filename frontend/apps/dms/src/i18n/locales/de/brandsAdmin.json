@@ -24,5 +24,9 @@
     "title": "Keine Marke gefunden",
     "description": "Keine Marke passt zur Suche.",
     "action": "Suche zurücksetzen"
+  },
+  "missing": {
+    "code": "Geben Sie den Code ein.",
+    "displayName": "Geben Sie den Namen ein."
   }
 }

@@ -67,7 +67,11 @@
     "freezeWarning": "Mit der Aktivierung frieren alle Nummernkreise ein. Danach ändert sie nur noch der Nexotec-Support, mit Begründung.",
     "submit": "Jetzt aktivieren",
     "error": "Der Betrieb konnte nicht aktiviert werden.",
-    "documentsError": "Die Dokumente konnten nicht geladen werden."
+    "documentsError": "Die Dokumente konnten nicht geladen werden.",
+    "missing": {
+      "accept": "Bitte bestätigen Sie, dass Sie «{{title}}» gelesen haben und akzeptieren.",
+      "documents": "Die Dokumente sind noch nicht geladen."
+    }
   },
   "inProgress": {
     "title": "Betrieb wird eingerichtet",
@@ -115,7 +119,13 @@
       "body": "Text (Markdown)",
       "grace": "Frist für die Annahme (Tage)",
       "submit": "Veröffentlichen",
-      "error": "Die Fassung konnte nicht veröffentlicht werden."
+      "error": "Die Fassung konnte nicht veröffentlicht werden.",
+      "missing": {
+        "version": "Geben Sie eine Version ein.",
+        "effectiveDate": "Geben Sie das Datum «Gültig ab» ein.",
+        "title": "Geben Sie einen Titel ein.",
+        "body": "Geben Sie den Text ein."
+      }
     }
   },
   "refusals": {

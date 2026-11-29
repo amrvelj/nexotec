@@ -48,7 +48,11 @@
     "reason": "Motif",
     "reasonHint": "Qui a demandé, et pourquoi — par exemple l'appelant et le numéro de ticket.",
     "noticeChangeEmail": "L'ancienne adresse est informée par e-mail. L'action, votre nom et le motif sont consignés dans le journal des connexions de l'entreprise, auquel son manager a accès.",
-    "newEmail": "Nouvelle adresse e-mail"
+    "newEmail": "Nouvelle adresse e-mail",
+    "missing": {
+      "reason": "Saisissez une justification.",
+      "email": "Saisissez la nouvelle adresse e-mail."
+    }
   },
   "errors": {
     "not_locked": "Le compte n'est pas verrouillé — il n'y a rien à lever.",

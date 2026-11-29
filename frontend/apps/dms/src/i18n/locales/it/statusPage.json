@@ -99,7 +99,12 @@
       "startsAt": "Inizio",
       "endsAt": "Fine (vuoto = aperto)",
       "save": "Salva",
-      "allLanguages": "Titolo e testo servono in tutte e quattro le lingue."
+      "allLanguages": "Titolo e testo servono in tutte e quattro le lingue.",
+      "missing": {
+        "title": "Inserite il titolo ({{language}}).",
+        "body": "Inserite il testo ({{language}}).",
+        "startsAt": "Inserite l'inizio."
+      }
     },
     "saveError": "Non è stato possibile salvare il guasto.",
     "businessProfile": {

@@ -70,7 +70,11 @@
     "attachError": "The valuation could not be attached.",
     "saveError": "The trade-in could not be saved.",
     "contactMerged": "The contact has been merged into another contact. Choose the contact it was merged into, then add the trade-in again.",
-    "contactMergedInto": "The contact has been merged into {{name}} ({{contactNumber}}). Choose {{name}} as the contact, then add the trade-in again."
+    "contactMergedInto": "The contact has been merged into {{name}} ({{contactNumber}}). Choose {{name}} as the contact, then add the trade-in again.",
+    "missing": {
+      "vin": "Enter the VIN.",
+      "label": "Enter the vehicle description."
+    }
   },
   "leasing": {
     "hint": "No leasing calculator in v1 (S-D03). Free-text inputs, so a later calculator can be dropped in without a schema change.",

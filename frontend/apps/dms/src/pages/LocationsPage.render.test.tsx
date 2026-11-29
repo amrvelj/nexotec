@@ -203,6 +203,30 @@ describe('LocationsListPage (KAN-204)', () => {
     expect(await screen.findByText('detail opened')).toBeInTheDocument()
   })
 
+  // KAN-847 — the submit is never held back: an empty form says what is missing and sends nothing.
+  it('an empty new-site form submits, names every missing field and sends nothing (KAN-847)', async () => {
+    const backend = installFakeBackend(routes())
+    const user = userEvent.setup()
+    renderWithProviders(<LocationsListPage />, { route: '/administration/locations' })
+    await user.click(await screen.findByRole('button', { name: 'Neuer Standort' }))
+    const dialog = within(await screen.findByRole('dialog'))
+    const submit = dialog.getByRole('button', { name: 'Anlegen' })
+    expect(submit).toBeEnabled()
+    await user.click(submit)
+    for (const text of [
+      'Geben Sie einen Code ein.',
+      'Geben Sie einen Namen ein.',
+      'Geben Sie die Strasse ein.',
+      'Geben Sie die Hausnummer ein.',
+      'Geben Sie die PLZ ein.',
+      'Geben Sie den Ort ein.',
+      'Wählen Sie einen Kanton.',
+    ]) {
+      expect(await dialog.findByText(text)).toBeInTheDocument()
+    }
+    expect(backend.callsTo(/\/locations$/, 'POST')).toHaveLength(0)
+  })
+
   it('offers no create to a role without the write', async () => {
     installFakeBackend(routes([READ_ONLY_SESSION]))
     renderWithProviders(<LocationsListPage />, { route: '/administration/locations' })
@@ -316,6 +340,19 @@ describe('LocationDetailPage (KAN-204)', () => {
     const call = backend.callsTo(/\/closures$/, 'POST')[0]
     expect(call.body).toEqual({ startsOn: '2026-12-24', endsOn: '2026-12-24', reason: 'Heiligabend' })
     expect(call.headers.get('Idempotency-Key')).toBeTruthy()
+  })
+
+  it('an empty closure submits, says what is missing and sends nothing (KAN-847)', async () => {
+    const backend = installFakeBackend(routes())
+    const user = userEvent.setup()
+    renderDetail()
+    await user.click(await screen.findByRole('button', { name: 'Schliessung hinzufügen' }))
+    const dialog = within(await screen.findByRole('dialog'))
+    await user.click(dialog.getByRole('button', { name: 'Speichern' }))
+    expect(await dialog.findByText('Geben Sie das Datum «Von» ein.')).toBeInTheDocument()
+    expect(dialog.getByText('Geben Sie das Datum «Bis» ein.')).toBeInTheDocument()
+    expect(dialog.getByText('Geben Sie einen Grund ein.')).toBeInTheDocument()
+    expect(backend.callsTo(/\/closures$/, 'POST')).toHaveLength(0)
   })
 
   it('says the last active location cannot be deactivated (FR-A-03)', async () => {

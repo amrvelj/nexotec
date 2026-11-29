@@ -8,6 +8,7 @@ import type { HolidayCalendarList, LocationCreate, LocationRead, LocationType } 
 import { CANTON_OPTIONS } from '../../shared/cantons'
 import { useFieldHint } from '../../hooks/useFieldHint'
 import { useIdempotencyKey } from '../../hooks/useIdempotencyKey'
+import { useMissingFields } from '../../shared/useMissingFields'
 import { apiRefusalText } from '../../utils/apiRefusal'
 import { calendarOptions, holidayCalendarsKey, locationTypeOptions, locationsKey } from './locationOptions'
 
@@ -59,14 +60,27 @@ export function LocationCreateDialog({
   const [form, setForm] = useState<CreateForm>(EMPTY)
   const [error, setError] = useState<string | null>(null)
   const set = <K extends keyof CreateForm>(key: K, value: CreateForm[K]) => setForm((f) => ({ ...f, [key]: value }))
+  // KAN-847: the submit is never held back; it says what is missing and sends nothing.
+  const need = (filled: boolean, field: string) => (filled ? undefined : t(`locations.create.missing.${field}`))
+  const missing = useMissingFields({
+    code: need(form.code.trim() !== '', 'code'),
+    name: need(form.name.trim() !== '', 'name'),
+    street: need(form.street.trim() !== '', 'street'),
+    houseNumber: need(form.houseNumber.trim() !== '', 'houseNumber'),
+    postalCode: need(form.postalCode.trim() !== '', 'postalCode'),
+    locality: need(form.locality.trim() !== '', 'locality'),
+    canton: need(form.canton !== null, 'canton'),
+  })
+  const resetMissing = missing.reset
 
   useEffect(() => {
     if (opened) {
       setForm(EMPTY)
       setError(null)
+      resetMissing()
       idempotency.renew()
     }
-  }, [opened, idempotency])
+  }, [opened, idempotency, resetMissing])
 
   const calendars = useQuery({
     queryKey: holidayCalendarsKey,
@@ -97,8 +111,6 @@ export function LocationCreateDialog({
     addressCountry: 'CH',
     ...(form.holidayCalendarId ? { holidayCalendarId: form.holidayCalendarId } : {}),
   }
-  const complete = Boolean(body.code && body.name && body.addressStreet && body.addressHouseNumber && body.addressPostalCode && body.addressLocality && body.addressCanton)
-
   return (
     <FormDialog
       opened={opened}
@@ -106,27 +118,29 @@ export function LocationCreateDialog({
       title={t('locations.create.title')}
       submitLabel={t('locations.create.submit')}
       cancelLabel={t('common.cancel')}
-      onSubmit={() => create.mutate(body)}
+      onSubmit={() => {
+        if (missing.guard()) create.mutate(body)
+      }}
       submitting={create.isPending}
-      submitDisabled={!complete}
       size="lg"
     >
       <Stack gap="sm">
         <SimpleGrid cols={{ base: 1, sm: 2 }}>
-          <TextInput {...hint(t('locations.master.code'), t('locations.master.codeHint'))} value={form.code} onChange={(e) => set('code', e.currentTarget.value.toUpperCase())} maxLength={20} required />
-          <TextInput label={t('locations.master.name')} value={form.name} onChange={(e) => set('name', e.currentTarget.value)} maxLength={200} required />
+          <TextInput {...hint(t('locations.master.code'), t('locations.master.codeHint'))} value={form.code} onChange={(e) => set('code', e.currentTarget.value.toUpperCase())} maxLength={20} error={missing.error('code')} required />
+          <TextInput label={t('locations.master.name')} value={form.name} onChange={(e) => set('name', e.currentTarget.value)} maxLength={200} error={missing.error('name')} required />
         </SimpleGrid>
         <MultiSelect {...hint(t('locations.master.types'), t('locations.master.typesHint'))} data={locationTypeOptions(t)} value={form.locationTypes} onChange={(v) => set('locationTypes', v as LocationType[])} />
         <SimpleGrid cols={{ base: 1, sm: 3 }}>
-          <TextInput label={t('business.addresses.street')} value={form.street} onChange={(e) => set('street', e.currentTarget.value)} required />
-          <TextInput label={t('business.addresses.houseNumber')} value={form.houseNumber} onChange={(e) => set('houseNumber', e.currentTarget.value)} required />
-          <TextInput label={t('business.addresses.postalCode')} value={form.postalCode} onChange={(e) => set('postalCode', e.currentTarget.value)} required />
-          <TextInput label={t('business.addresses.locality')} value={form.locality} onChange={(e) => set('locality', e.currentTarget.value)} required />
+          <TextInput label={t('business.addresses.street')} value={form.street} onChange={(e) => set('street', e.currentTarget.value)} error={missing.error('street')} required />
+          <TextInput label={t('business.addresses.houseNumber')} value={form.houseNumber} onChange={(e) => set('houseNumber', e.currentTarget.value)} error={missing.error('houseNumber')} required />
+          <TextInput label={t('business.addresses.postalCode')} value={form.postalCode} onChange={(e) => set('postalCode', e.currentTarget.value)} error={missing.error('postalCode')} required />
+          <TextInput label={t('business.addresses.locality')} value={form.locality} onChange={(e) => set('locality', e.currentTarget.value)} error={missing.error('locality')} required />
           <Select
             label={t('business.addresses.canton')}
             data={CANTON_OPTIONS}
             value={form.canton}
             onChange={(v) => setForm((f) => ({ ...f, canton: v, holidayCalendarId: null }))}
+            error={missing.error('canton')}
             searchable
             required
           />

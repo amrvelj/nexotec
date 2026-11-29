@@ -221,6 +221,66 @@ describe('StandardTextsPage (KAN-208)', () => {
     expect(patch.headers.get('If-Match')).toBe('3')
   })
 
+  // KAN-847 (Anto, 28.11.2026, option 1) — «Speichern» is never held back: an emptied text and an
+  // unchanged adaptation are said on save, and nothing is sent.
+  it('saving an emptied text, or an adaptation left unchanged, says why and sends nothing', async () => {
+    const own = row({ id: 'own-de', dealershipId: 'dealership-1', source: 'dealer', overriddenFromId: 'seed-intro-de', body: 'Grüezi.', version: 3 })
+    const backend = installFakeBackend(routes({ items: [...SEEDS, own] }))
+    const user = userEvent.setup()
+    renderWithProviders(<StandardTextsPage />, { route: '/administration/texts' })
+    const dialog = await openEditor(user, 'Einleitung der Offerte')
+    const save = dialog.getByRole('button', { name: 'Speichern' })
+
+    expect(save).toBeEnabled()
+    await user.click(save)
+    expect(await dialog.findByText('Der Text ist unverändert — es gibt nichts zu speichern.')).toBeInTheDocument()
+
+    await user.clear(dialog.getByRole('textbox', { name: 'Text' }))
+    await user.click(save)
+    expect(await dialog.findByText('Geben Sie den Text ein.')).toBeInTheDocument()
+    expect(dialog.queryByText('Der Text ist unverändert — es gibt nichts zu speichern.')).toBeNull()
+
+    expect(backend.calls.filter((call) => call.method === 'POST' && /\/standard-texts\//.test(call.pathname))).toHaveLength(0)
+    expect(backend.calls.filter((call) => call.method === 'PATCH')).toHaveLength(0)
+  })
+
+  // KAN-847 review: a successful save is the new baseline — «unverändert» from an earlier
+  // attempt must not show beside «Gespeichert».
+  it('after an «unverändert» refusal, an edited text saves and no stale sentence remains', async () => {
+    const own = row({ id: 'own-de', dealershipId: 'dealership-1', source: 'dealer', overriddenFromId: 'seed-intro-de', body: 'Grüezi.', version: 3 })
+    let items: unknown[] = [...SEEDS, own]
+    const backend = installFakeBackend(
+      routes({
+        items: undefined,
+        extra: [
+          { method: 'GET', match: /\/dealerships\/dealership-1\/standard-texts$/, handler: () => ({ items, writableCategories: ALL }) },
+          {
+            method: 'PATCH',
+            match: /\/standard-texts\/document\/own-de$/,
+            handler: (req) => {
+              const saved = { ...own, body: (req.body as { body: string }).body, version: 4 }
+              items = [...SEEDS, saved]
+              return saved
+            },
+          },
+        ],
+      }),
+    )
+    const user = userEvent.setup()
+    renderWithProviders(<StandardTextsPage />, { route: '/administration/texts' })
+    const dialog = await openEditor(user, 'Einleitung der Offerte')
+    const save = dialog.getByRole('button', { name: 'Speichern' })
+
+    await user.click(save)
+    expect(await dialog.findByText('Der Text ist unverändert — es gibt nichts zu speichern.')).toBeInTheDocument()
+
+    await user.type(dialog.getByRole('textbox', { name: 'Text' }), ' Willkommen.')
+    await user.click(save)
+    await waitFor(() => expect(backend.callsTo(/\/own-de$/, 'PATCH')).toHaveLength(1))
+    expect(await dialog.findByText('Gespeichert.')).toBeInTheDocument()
+    expect(dialog.queryByText('Der Text ist unverändert — es gibt nichts zu speichern.')).toBeNull()
+  })
+
   it('offers writes only in the categories the user may write (FR-A-28)', async () => {
     installFakeBackend(routes({ writable: ['email'] }))
     const user = userEvent.setup()

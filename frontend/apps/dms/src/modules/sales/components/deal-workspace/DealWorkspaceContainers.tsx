@@ -16,6 +16,7 @@ import { LockedWhile } from './LockedWhile'
 import { InventoryNumberLink } from './InventoryNumberLink'
 import type { DealSaveQueue } from '../../../../shared/useSaveQueue'
 import { contactName } from '../../../../shared/displayNames'
+import { useMissingFields } from '../../../../shared/useMissingFields'
 import { formatCurrencyChf } from '../../../../utils/format'
 import { apiRefusalText } from '../../../../utils/apiRefusal'
 import { isVinRefusal } from '../../../../utils/vin'
@@ -407,6 +408,11 @@ export function DealTradeInContainer<D extends SalesPricedDealRead>({
   // KAN-351 — a VIN the API refuses (422 on `vin`) is said at the VIN input,
   // in the user's language; any other failure keeps the generic save error.
   const [tradeInVinError, setTradeInVinError] = useState<string | null>(null)
+  // KAN-847: «Speichern» is never held back; a missing VIN or label is said beside its field.
+  const tradeInMissing = useMissingFields({
+    vin: tradeInVin.trim() ? undefined : t('offerWorkspace.tradeIn.missing.vin'),
+    label: tradeInLabel.trim() ? undefined : t('offerWorkspace.tradeIn.missing.label'),
+  })
   // KAN-266 — one key per kind, passed the request: a retry keeps its key
   // and replays its success; another VIN or valuation gets a new one. Each
   // success renews its kind's key.
@@ -542,19 +548,20 @@ export function DealTradeInContainer<D extends SalesPricedDealRead>({
               setTradeInVin(e.currentTarget.value)
               setTradeInVinError(null)
             }}
-            error={tradeInVinError}
+            error={tradeInVinError ?? tradeInMissing.error('vin')}
           />
           <TextInput
             label={t('offerWorkspace.tradeIn.labelLabel')}
             value={tradeInLabel}
             onChange={(e) => setTradeInLabel(e.currentTarget.value)}
+            error={tradeInMissing.error('label')}
           />
           {tradeInError && <Alert color="red" py="xs">{tradeInError}</Alert>}
           <Group gap="xs">
             <Button
               size="xs"
-              disabled={!tradeInVin || !tradeInLabel}
               onClick={() => {
+                if (!tradeInMissing.guard()) return
                 setTradeInError(null)
                 setTradeInVinError(null)
                 submitTradeIn({ vin: tradeInVin, plate: null, canton: null, vehicleLabel: tradeInLabel })
@@ -585,7 +592,14 @@ export function DealTradeInContainer<D extends SalesPricedDealRead>({
             <Button variant="default" size="xs" onClick={openTradeInConfigurator}>
               {t('offerWorkspace.tradeIn.valueWithConfigurator')}
             </Button>
-            <Button variant="subtle" size="xs" onClick={() => setTradeInMode(true)}>
+            <Button
+              variant="subtle"
+              size="xs"
+              onClick={() => {
+                tradeInMissing.reset()
+                setTradeInMode(true)
+              }}
+            >
               {t('offerWorkspace.tradeIn.add')}
             </Button>
           </Group>

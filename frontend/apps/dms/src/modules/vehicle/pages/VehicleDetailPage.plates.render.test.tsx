@@ -213,4 +213,37 @@ describe('Vehicle 360 › Plates — record and end a Kontrollschild (KAN-467)',
     expect(end.headers.get('If-Match')).toBe('3')
     expect(end.body).toHaveProperty('validTo')
   })
+
+  // KAN-847 — UI/UX Specification (Forms): the submit is disabled only while a request is in
+  // flight; an incomplete plate is submitted, says what is missing and sends nothing.
+  it('an empty plate says the canton and the number are missing and sends nothing', async () => {
+    const user = userEvent.setup()
+    const backend = install(() => ({}))
+    render()
+
+    await user.click(await screen.findByRole('button', { name: i18n.t('vehicleDetail.header.recordPlate') }))
+    const dialog = await screen.findByRole('dialog')
+    const submit = within(dialog).getByRole('button', { name: i18n.t('vehicleDetail.plates.recordSubmit') })
+    expect(submit).toBeEnabled()
+    await user.click(submit)
+
+    expect(await within(dialog).findByText(i18n.t('vehicleDetail.plates.missing.canton'))).toBeInTheDocument()
+    expect(within(dialog).getByText(i18n.t('vehicleDetail.plates.missing.number'))).toBeInTheDocument()
+    expect(within(dialog).queryByText(i18n.t('vehicleDetail.plates.missing.validFrom'))).not.toBeInTheDocument()
+    expect(backend.callsTo(new RegExp(`/vehicle-mdm/${ID}/plates$`), 'POST')).toHaveLength(0)
+  })
+
+  it('an end without its last day says so and sends nothing', async () => {
+    const user = userEvent.setup()
+    const backend = install(() => ({}))
+    render()
+
+    await user.click(await screen.findByRole('button', { name: i18n.t('vehicleDetail.plates.end') }))
+    const dialog = await screen.findByRole('dialog')
+    await user.clear(within(dialog).getByLabelText(i18n.t('vehicleDetail.plates.endsOn'), { exact: false }))
+    await user.click(within(dialog).getByRole('button', { name: i18n.t('vehicleDetail.plates.end') }))
+
+    expect(await within(dialog).findByText(i18n.t('vehicleDetail.plates.missing.endsOn'))).toBeInTheDocument()
+    expect(backend.callsTo(/\/plates\/p-1\/end$/, 'POST')).toHaveLength(0)
+  })
 })

@@ -129,6 +129,11 @@ describe('Google Business Profile section (KAN-226 PR-4)', () => {
 
     await user.click(await screen.findByRole('button', { name: i18n.t('businessProfile.card.actions.pick') }))
     const dialog = await screen.findByRole('dialog')
+    // KAN-847: without a choice «Übernehmen» says so and sends nothing.
+    await within(dialog).findByRole('textbox', { name: i18n.t('businessProfile.card.pick.label') })
+    await user.click(within(dialog).getByRole('button', { name: i18n.t('businessProfile.card.pick.confirm') }))
+    expect(await within(dialog).findByText(i18n.t('businessProfile.card.pick.missing'))).toBeInTheDocument()
+    expect(backend.callsTo(/google-location$/, 'PUT')).toHaveLength(0)
     await user.click(within(dialog).getByRole('textbox', { name: i18n.t('businessProfile.card.pick.label') }))
     await user.click(await screen.findByRole('option', { name: 'Garage Beispiel Zürich · Garage Beispiel' }))
     await user.click(within(dialog).getByRole('button', { name: i18n.t('businessProfile.card.pick.confirm') }))

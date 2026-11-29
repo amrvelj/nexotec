@@ -380,7 +380,7 @@ describe('LabourRatesPage (KAN-806)', () => {
   })
 
   it('an agreement cannot be saved without the Betrieb\'s O16 and the dialog says why', async () => {
-    install({
+    const backend = install({
       entered: null,
       locationEntered: 'gross',
       extra: [
@@ -391,6 +391,11 @@ describe('LabourRatesPage (KAN-806)', () => {
             items: [{ id: 'contact-7', contactNumber: 'K-1007', companyName: 'Helvetia Versicherungen AG' }],
             nextCursor: null,
           }),
+        },
+        {
+          method: 'POST',
+          match: new RegExp(`${BASE.source}/labour-rate-agreements$`),
+          handler: () => ({ id: 'agr-1' }),
         },
       ],
     })
@@ -409,10 +414,58 @@ describe('LabourRatesPage (KAN-806)', () => {
       within(form).getByRole('textbox', { name: (n) => n.startsWith(i18n.t('labourRates.columns.amount')) }),
       '128',
     )
-    expect(within(form).getByRole('button', { name: i18n.t('common.save') })).toBeDisabled()
-    // The end of an agreement needs no amount and no O16: then it can be saved.
+    // KAN-847: the save is never held back; without O16 it sends nothing (the notice says why).
+    await userEvent.click(within(form).getByRole('button', { name: i18n.t('common.save') }))
+    expect(backend.calls.some((call: RecordedCall) => call.method === 'POST')).toBe(false)
+    // The end of an agreement needs no amount and no O16: then it is saved.
     await userEvent.click(within(form).getByText(i18n.t('labourRates.agreementDialog.kindEnd')))
-    expect(within(form).getByRole('button', { name: i18n.t('common.save') })).toBeEnabled()
+    await userEvent.click(within(form).getByRole('button', { name: i18n.t('common.save') }))
+    await waitFor(() => expect(backend.calls.some((call: RecordedCall) => call.method === 'POST')).toBe(true))
+  })
+
+  // KAN-847 — the save is never held back: each dialog says what is missing or wrong and sends nothing.
+  it('a category without a name says so on save and sends nothing', async () => {
+    const backend = install({ entered: 'net' })
+    renderWithProviders(<LabourRatesPage />, { route: '/administration/labour-rates' })
+    await ratesTable()
+    await userEvent.click(screen.getByRole('button', { name: i18n.t('labourRates.categories.add') }))
+    const dialog = await screen.findByRole('dialog', { name: i18n.t('labourRates.categoryDialog.createTitle') })
+    await userEvent.click(within(dialog).getByRole('button', { name: i18n.t('common.save') }))
+    expect(within(dialog).getByText(i18n.t('labourRates.missing.name'))).toBeInTheDocument()
+    expect(backend.calls.some((call: RecordedCall) => call.method === 'POST')).toBe(false)
+  })
+
+  it('a rate without an amount, then with CHF 0.00, says what is wrong and sends nothing', async () => {
+    const backend = install({ entered: 'net' })
+    renderWithProviders(<LabourRatesPage />, { route: '/administration/labour-rates' })
+    await ratesTable()
+    await userEvent.click(screen.getByRole('button', { name: i18n.t('labourRates.rates.add') }))
+    const dialog = await screen.findByRole('dialog', { name: i18n.t('labourRates.rateDialog.title', { name: 'Mechanik' }) })
+    const save = within(dialog).getByRole('button', { name: i18n.t('common.save') })
+    expect(save).toBeEnabled()
+    await userEvent.click(save)
+    expect(within(dialog).getByText(i18n.t('labourRates.missing.amount'))).toBeInTheDocument()
+    await userEvent.type(
+      within(dialog).getByRole('textbox', {
+        name: (n) => n.startsWith(i18n.t('labourRates.rateDialog.amount', { entered: 'netto' })),
+      }),
+      '0',
+    )
+    expect(within(dialog).getByText(i18n.t('labourRates.missing.amountPositive'))).toBeInTheDocument()
+    await userEvent.click(save)
+    expect(backend.calls.some((call: RecordedCall) => call.method === 'POST')).toBe(false)
+  })
+
+  it('an agreement without a contact or an amount says so on save and sends nothing', async () => {
+    const backend = install({ entered: 'net' })
+    renderWithProviders(<LabourRatesPage />, { route: '/administration/labour-rates' })
+    await ratesTable()
+    await userEvent.click(screen.getByRole('button', { name: i18n.t('labourRates.agreements.add') }))
+    const dialog = await screen.findByRole('dialog', { name: i18n.t('labourRates.agreementDialog.title') })
+    await userEvent.click(within(dialog).getByRole('button', { name: i18n.t('common.save') }))
+    expect(within(dialog).getByText(i18n.t('labourRates.missing.contact'))).toBeInTheDocument()
+    expect(within(dialog).getByText(i18n.t('labourRates.missing.amount'))).toBeInTheDocument()
+    expect(backend.calls.some((call: RecordedCall) => call.method === 'POST')).toBe(false)
   })
 
   it('embeds the settings rows of O16, O18 and O19 (KAN-805 criterion 6)', async () => {

@@ -192,6 +192,12 @@
       "colleague_not_active": "{{what}}: the chosen colleague is not an active user of this business.",
       "colleague_cannot_act_there": "{{what}}: {{count, number}} of these belong to another business the chosen colleague does not work in — choose \"Leave unassigned\" (that business hands them over from its queue) or a colleague who is a member there.",
       "other": "{{what}}: this group cannot be handed over as chosen — choose again."
+    },
+    "missing": {
+      "reason": "Enter a reason.",
+      "decision": "Choose a colleague or «Leave unassigned».",
+      "ownership": "What this user looks after has not loaded yet.",
+      "nothing": "There is nothing to hand over."
     }
   },
   "handOver": {

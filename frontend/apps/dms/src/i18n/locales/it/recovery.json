@@ -48,7 +48,11 @@
     "reason": "Motivo",
     "reasonHint": "Chi l'ha chiesto e perché — per esempio chi ha chiamato e il numero del ticket.",
     "noticeChangeEmail": "Il vecchio indirizzo viene informato per e-mail. L'azione, il vostro nome e il motivo sono registrati nel registro degli accessi dell'azienda, a cui il suo manager ha accesso.",
-    "newEmail": "Nuovo indirizzo e-mail"
+    "newEmail": "Nuovo indirizzo e-mail",
+    "missing": {
+      "reason": "Inserite una motivazione.",
+      "email": "Inserite il nuovo indirizzo e-mail."
+    }
   },
   "errors": {
     "not_locked": "L'account non è bloccato — non c'è nulla da sbloccare.",

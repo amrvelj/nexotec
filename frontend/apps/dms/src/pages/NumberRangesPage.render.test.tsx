@@ -98,7 +98,9 @@ describe('NumberRangesPage (KAN-207)', () => {
     await user.clear(pattern)
     await user.type(pattern, 'O-{{location_code}{{counter:5}')
     expect(await within(dialog).findByText(i18n.t('apiRefusal.reasons.number_pattern_location_unavailable'))).toBeInTheDocument()
-    expect(within(dialog).getByRole('button', { name: i18n.t('common.save') })).toBeDisabled()
+    // KAN-847: the save is never held back; a pattern the preview refuses sends nothing.
+    await user.click(within(dialog).getByRole('button', { name: i18n.t('common.save') }))
+    expect(backend.callsTo(/\/number-ranges\/offer$/, 'PATCH')).toHaveLength(0)
 
     await user.clear(pattern)
     await user.type(pattern, 'OF-{{counter:5}')
@@ -110,6 +112,25 @@ describe('NumberRangesPage (KAN-207)', () => {
     expect(patch!.body).toEqual({ pattern: 'OF-{counter:5}', startValue: 1, yearlyReset: false })
     expect(patch!.headers.get('If-Match')).toBe('2')
     expect(await within(table).findByText('OF-{counter:5}')).toBeInTheDocument()
+  })
+
+  // KAN-847 — the save is never held back for an incomplete form.
+  it('an emptied pattern says so on save and sends nothing', async () => {
+    const user = userEvent.setup()
+    const backend = install([
+      { method: 'POST', match: /\/number-range-previews$/, handler: () => ({ nextNumber: 'O-000124' }) },
+    ])
+    renderWithProviders(<NumberRangesPage />, { route: '/administration/number-ranges' })
+    const table = await screen.findByRole('table', { name: i18n.t('numberRanges.title') })
+    const offer = within(table).getByRole('row', { name: (n) => n.startsWith(i18n.t('numberRanges.documentType.offer')) })
+    await user.click(within(offer).getByRole('button', { name: i18n.t('numberRanges.edit') }))
+    const dialog = await screen.findByRole('dialog')
+    await user.clear(within(dialog).getByRole('textbox', { name: (n) => n.startsWith(i18n.t('numberRanges.pattern')) }))
+    const save = within(dialog).getByRole('button', { name: i18n.t('common.save') })
+    expect(save).toBeEnabled()
+    await user.click(save)
+    expect(await within(dialog).findByText(i18n.t('numberRanges.missing.pattern'))).toBeInTheDocument()
+    expect(backend.callsTo(/\/number-ranges\/offer$/, 'PATCH')).toHaveLength(0)
   })
 
   it('platform staff change a frozen range only with a reason', async () => {
@@ -130,7 +151,11 @@ describe('NumberRangesPage (KAN-207)', () => {
     expect(within(dialog).getByText(i18n.t('numberRanges.frozenStaffNotice'))).toBeInTheDocument()
     const save = within(dialog).getByRole('button', { name: i18n.t('common.save') })
     await waitFor(() => expect(within(dialog).getByText('R-2026-000042')).toBeInTheDocument())
-    expect(save).toBeDisabled() // no reason yet
+    // KAN-847: no reason yet — the save says so beside the field and sends nothing.
+    expect(save).toBeEnabled()
+    await user.click(save)
+    expect(await within(dialog).findByText(i18n.t('numberRanges.missing.reason'))).toBeInTheDocument()
+    expect(backend.callsTo(/\/number-ranges\/invoice$/, 'PATCH')).toHaveLength(0)
 
     await user.type(within(dialog).getByRole('textbox', { name: (n) => n.startsWith(i18n.t('numberRanges.reason')) }), 'Treuhänder-Vorgabe')
     await user.click(save)

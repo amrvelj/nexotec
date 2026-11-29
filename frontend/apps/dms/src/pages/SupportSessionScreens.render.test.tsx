@@ -171,13 +171,33 @@ describe('PlatformUsersPage (staff)', () => {
     await userEvent.click(await screen.findByRole('menuitem', { name: i18n.t('supportSessions.staff.rowMenu.revoke') }))
     const dialog = await screen.findByRole('dialog')
     const submit = within(dialog).getByRole('button', { name: i18n.t('supportSessions.staff.revokeDialog.submit') })
-    expect(submit).toBeDisabled()
+    // KAN-847: without a reason the submit says so and sends nothing.
+    await userEvent.click(submit)
+    expect(await within(dialog).findByText(i18n.t('supportSessions.staff.revokeDialog.missing.reason'))).toBeInTheDocument()
+    expect(backend.callsTo(/\/revoke$/, 'POST')).toHaveLength(0)
     await userEvent.type(within(dialog).getByLabelText(new RegExp(i18n.t('supportSessions.staff.revokeDialog.reason'))), 'Austritt')
     await userEvent.click(submit)
     expect(await screen.findByText(i18n.t('supportSessions.staff.refusals.last_platform_admin'))).toBeInTheDocument()
     const [call] = backend.callsTo(/\/revoke$/, 'POST')
     expect(call.body).toEqual({ reason: 'Austritt' })
     expect(call.headers.get('If-Match')).toBe('4')
+  })
+
+  it('a grant without names or e-mail says what is missing and sends nothing (KAN-847)', async () => {
+    const backend = installFakeBackend([
+      { method: 'GET', match: /\/platform\/staff$/, handler: () => ({ items: [staff()], nextCursor: null }) },
+      { method: 'POST', match: /\/platform\/staff$/, handler: (req) => staff({ id: 'staff-9', ...(req.body as object), status: 'invited' }) },
+      ...PLATFORM_ROUTES,
+    ])
+    renderWithProviders(<PlatformUsersPage />, { route: '/platform/users' })
+    await userEvent.click(await screen.findByRole('button', { name: i18n.t('supportSessions.staff.grant') }))
+    const dialog = await screen.findByRole('dialog')
+    await userEvent.type(within(dialog).getByLabelText(new RegExp(i18n.t('supportSessions.staff.grantDialog.firstName'))), 'Neu')
+    await userEvent.click(within(dialog).getByRole('button', { name: i18n.t('supportSessions.staff.grantDialog.submit') }))
+    expect(await within(dialog).findByText(i18n.t('supportSessions.staff.grantDialog.missing.lastName'))).toBeInTheDocument()
+    expect(within(dialog).getByText(i18n.t('supportSessions.staff.grantDialog.missing.email'))).toBeInTheDocument()
+    expect(within(dialog).queryByText(i18n.t('supportSessions.staff.grantDialog.missing.firstName'))).not.toBeInTheDocument()
+    expect(backend.callsTo(/\/platform\/staff$/, 'POST')).toHaveLength(0)
   })
 
   it('says a refusal for a user who is not staff', async () => {

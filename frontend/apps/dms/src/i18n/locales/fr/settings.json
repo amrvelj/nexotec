@@ -78,7 +78,10 @@
   "checklistItem": "Mise en service",
   "text": {
     "name": "Texte",
-    "translationsNote": "Les traductions sont facultatives ; sans traduction, le texte apparaît tel que saisi."
+    "translationsNote": "Les traductions sont facultatives ; sans traduction, le texte apparaît tel que saisi.",
+    "missing": {
+      "name": "Saisissez un nom."
+    }
   },
   "history": {
     "title": "Historique",

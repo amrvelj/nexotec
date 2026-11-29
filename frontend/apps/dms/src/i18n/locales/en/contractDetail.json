@@ -53,7 +53,12 @@
     "requested": "The invoice has been requested.",
     "requestedWithPlate": "The invoice has been requested. {{plate}} is being recorded on the vehicle.",
     "error": "The invoice could not be requested.",
-    "moveBeforeStart": "The plate is recorded on the other vehicle only from a day after this contract's delivery date, so it cannot be moved. Request the invoice without a plate and sort out the plate on Vehicle 360."
+    "moveBeforeStart": "The plate is recorded on the other vehicle only from a day after this contract's delivery date, so it cannot be moved. Request the invoice without a plate and sort out the plate on Vehicle 360.",
+    "missing": {
+      "choice": "Choose with or without a licence plate.",
+      "canton": "Choose the canton.",
+      "plate": "Enter the licence plate number."
+    }
   },
   "stats": {
     "grossPrice": "Sale price",

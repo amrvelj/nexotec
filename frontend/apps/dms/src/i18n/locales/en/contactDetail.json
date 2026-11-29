@@ -271,7 +271,10 @@
     "searchPlaceholder": "VIN, vehicle number, plate…",
     "role": "Role",
     "confirm": "Link",
-    "error": "The vehicle could not be linked."
+    "error": "The vehicle could not be linked.",
+    "missing": {
+      "vehicle": "Choose a vehicle."
+    }
   },
   "linkVehicleRefused": {
     "contactMerged": "This contact has been merged into another. Link the vehicle to the contact it was merged into.",
@@ -294,7 +297,12 @@
     "confirm": "I understand this is permanent",
     "submitting": "Merging…",
     "submit": "Merge contacts",
-    "error": "The contacts could not be merged."
+    "error": "The contacts could not be merged.",
+    "missing": {
+      "confirm": "Please confirm that the merge is final.",
+      "contacts": "The remaining contact’s phone and email are not loaded yet; the merge waits until both can be compared.",
+      "contactsFailed": "The merge waits until the remaining contact’s phone and email are loaded and can be compared."
+    }
   },
   "mergeRefused": {
     "intoSelf": "A contact cannot be merged into itself.",

@@ -53,7 +53,12 @@
     "requested": "La fattura è stata richiesta.",
     "requestedWithPlate": "La fattura è stata richiesta. {{plate}} viene registrata sul veicolo.",
     "error": "Non è stato possibile richiedere la fattura.",
-    "moveBeforeStart": "La targa è registrata sull'altro veicolo solo da un giorno successivo alla data di consegna di questo contratto, quindi non può essere spostata. Richieda la fattura senza targa e sistemi la targa nella vista Veicolo 360."
+    "moveBeforeStart": "La targa è registrata sull'altro veicolo solo da un giorno successivo alla data di consegna di questo contratto, quindi non può essere spostata. Richieda la fattura senza targa e sistemi la targa nella vista Veicolo 360.",
+    "missing": {
+      "choice": "Scegliete con o senza targa.",
+      "canton": "Scegliete il cantone.",
+      "plate": "Inserite il numero di targa."
+    }
   },
   "stats": {
     "grossPrice": "Prezzo di vendita",

@@ -19,6 +19,7 @@
     "textFixed": "WhatsApp sendet die freigegebene Vorlage unverändert; der Text kann hier nicht geändert werden.",
     "noChannel": "Es ist kein Kanal verbunden. Verbinden Sie Ihr Postfach unter «Mein Postfach», oder ein Manager verbindet das Postfach des Betriebs oder einen SMS- bzw. WhatsApp-Anbieter unter Administration › Integrationen.",
     "chooseChannel": "Wählen Sie einen Kanal.",
+    "textMissing": "Geben Sie den Text der Nachricht ein.",
     "submit": "Senden",
     "cancel": "Abbrechen",
     "channel": {

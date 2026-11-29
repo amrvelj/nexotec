@@ -67,7 +67,11 @@
     "freezeWarning": "Con l'attivazione tutte le serie numeriche si bloccano. In seguito le modifica solo il supporto Nexotec, con una motivazione.",
     "submit": "Attivare ora",
     "error": "Non è stato possibile attivare l'azienda.",
-    "documentsError": "Non è stato possibile caricare i documenti."
+    "documentsError": "Non è stato possibile caricare i documenti.",
+    "missing": {
+      "accept": "Confermate di aver letto e di accettare «{{title}}».",
+      "documents": "I documenti non sono ancora caricati."
+    }
   },
   "inProgress": {
     "title": "L'azienda è in fase di configurazione",
@@ -115,7 +119,13 @@
       "body": "Testo (Markdown)",
       "grace": "Termine per l'accettazione (giorni)",
       "submit": "Pubblicare",
-      "error": "Non è stato possibile pubblicare la versione."
+      "error": "Non è stato possibile pubblicare la versione.",
+      "missing": {
+        "version": "Inserite una versione.",
+        "effectiveDate": "Inserite la data «Valido dal».",
+        "title": "Inserite un titolo.",
+        "body": "Inserite il testo."
+      }
     }
   },
   "refusals": {

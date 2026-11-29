@@ -9,6 +9,7 @@ import { useFieldHint } from '../../hooks/useFieldHint'
 import { useInlineEditRefusal } from '../../hooks/useInlineEditRefusal'
 import { LANGUAGE_ENDONYMS, LANGUAGE_ORDER } from '../../i18n/languageEndonyms'
 import { apiRefusalText, isStaleVersion } from '../../utils/apiRefusal'
+import { useMissingFields } from '../../shared/useMissingFields'
 import { formatNumber } from '../../utils/format'
 import { allowedDivisors, declarationDivisorViolation, type NumberRule, type RuleViolation } from './numberRules'
 import { SWITCH_OFF, SWITCH_ON, formatSettingValue, fromDraft, settingLabel, toDraft, type SettingKind } from './settingValue'
@@ -393,12 +394,15 @@ function TextSettingEditor({
   const [translations, setTranslations] = useState<Record<string, string>>({})
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // KAN-847: the submit says the name is missing and sends nothing.
+  const missing = useMissingFields({ name: name.trim() === '' ? t('settings.text.missing.name') : undefined })
 
   const open = () => {
     const current = slot.isSet ? slot.value?.text : null
     setName(current?.name ?? '')
     setTranslations({ ...(current?.translations ?? {}) })
     setError(null)
+    missing.reset()
     setOpened(true)
   }
   const save = async (value: SettingValueBody | null) => {
@@ -428,14 +432,20 @@ function TextSettingEditor({
         submitLabel={t('common.save')}
         cancelLabel={t('common.cancel')}
         submitting={submitting}
-        submitDisabled={name.trim() === ''}
         onSubmit={() => {
+          if (!missing.guard()) return
           const given = Object.fromEntries(Object.entries(translations).filter(([, text]) => text.trim() !== ''))
           void save({ text: { name: name.trim(), translations: given } })
         }}
       >
         <Stack gap="sm">
-          <TextInput label={t('settings.text.name')} value={name} onChange={(e) => setName(e.currentTarget.value)} required />
+          <TextInput
+            label={t('settings.text.name')}
+            value={name}
+            onChange={(e) => setName(e.currentTarget.value)}
+            error={missing.error('name')}
+            required
+          />
           <Text size="xs" c="dimmed">
             {t('settings.text.translationsNote')}
           </Text>

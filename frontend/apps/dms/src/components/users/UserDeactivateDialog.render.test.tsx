@@ -84,10 +84,18 @@ describe('UserDeactivateDialog (KAN-200)', () => {
     expect(dialog.getByText('Offene Offerten')).toBeInTheDocument()
     expect(dialog.getByText('12')).toBeInTheDocument()
     const confirm = dialog.getByRole('button', { name: 'Deaktivieren' })
-    expect(confirm).toBeDisabled()
+    // KAN-847: never held back — an empty submit says what is missing and sends nothing.
+    expect(confirm).toBeEnabled()
+    await user.click(confirm)
+    expect(await dialog.findByText('Geben Sie einen Grund ein.')).toBeInTheDocument()
+    expect(dialog.getAllByText('Wählen Sie einen Kollegen oder «Nicht zuweisen».')).toHaveLength(2)
+    expect(backend.callsTo(/\/deactivate$/, 'POST')).toHaveLength(0)
 
     await user.type(dialog.getByLabelText(/^Grund/), 'ausgetreten per 30.9.')
-    expect(confirm).toBeDisabled() // the groups are still undecided
+    expect(dialog.queryByText('Geben Sie einen Grund ein.')).toBeNull()
+    await user.click(confirm) // the groups are still undecided
+    expect(dialog.getAllByText('Wählen Sie einen Kollegen oder «Nicht zuweisen».')).toHaveLength(2)
+    expect(backend.callsTo(/\/deactivate$/, 'POST')).toHaveLength(0)
 
     await user.click(dialog.getByRole('textbox', { name: 'Übergeben: Betreute Kontakte' }))
     await user.click(await screen.findByRole('option', { name: 'Hans Erbe' }))
@@ -142,10 +150,9 @@ describe('UserDeactivateDialog (KAN-200)', () => {
     expect(dialog.getByText('Offene Vorgänge von Lea Ver übergeben')).toBeInTheDocument()
     expect(dialog.queryByLabelText(/Anstellung ist beendet/)).not.toBeInTheDocument()
     const confirm = dialog.getByRole('button', { name: 'Übergeben' })
-    expect(confirm).toBeDisabled()
     await user.click(await dialog.findByRole('textbox', { name: 'Übergeben: Offene Offerten' }))
     await user.click(await screen.findByRole('option', { name: 'Hans Erbe' }))
-    expect(confirm).toBeEnabled() // no reason needed for a plain hand-over
+    expect(dialog.queryByText('Geben Sie einen Grund ein.')).toBeNull() // no reason needed for a plain hand-over
     await user.click(confirm)
 
     await waitFor(() => expect(result).not.toBeNull())

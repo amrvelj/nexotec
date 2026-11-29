@@ -63,7 +63,8 @@
       "title": "Choose Google location",
       "label": "Google location",
       "empty": "This Google sign-in manages no location.",
-      "confirm": "Apply"
+      "confirm": "Apply",
+      "missing": "Choose a Google location."
     },
     "disconnect": {
       "title": "Disconnect the location from Google?",

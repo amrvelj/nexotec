@@ -19,6 +19,7 @@
     "textFixed": "WhatsApp invia il modello approvato così com’è; il testo non può essere modificato qui.",
     "noChannel": "Nessun canale è collegato. Colleghi la sua casella in «La mia casella», oppure un manager collega quella dell’azienda o un fornitore SMS o WhatsApp in Amministrazione › Integrazioni.",
     "chooseChannel": "Scelga un canale.",
+    "textMissing": "Inserite il testo del messaggio.",
     "submit": "Invia",
     "cancel": "Annulla",
     "channel": {

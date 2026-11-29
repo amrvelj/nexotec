@@ -25,6 +25,7 @@ import type {
   WorkplaceTypeRead,
 } from '../../api/types'
 import { useFieldHint } from '../../hooks/useFieldHint'
+import { useMissingFields } from '../../shared/useMissingFields'
 import { RefusalAlert } from './RefusalAlert'
 import { entryName, useRefusal } from './refusal'
 import { WEEKDAYS, formToWeek, weekToForm, type WorkingDayForm, type WorkingWeekForm } from './workingHours'
@@ -114,6 +115,13 @@ export function ListEntryDialog({
   const factorValue = factorString(factor)
   const rankValid = rankValue === null || (Number.isInteger(rankValue) && rankValue >= 1 && rankValue <= 99)
   const factorValid = factorValue === null || (Number(factorValue) >= 0.01 && Number(factorValue) <= 9.99)
+  // KAN-847: the submit says what is missing or wrong and sends nothing; a rank or factor out
+  // of range already says so beside its field.
+  const missing = useMissingFields({
+    name: name.trim() === '' ? t('plannerResources.missing.name') : undefined,
+    rank: rankValid ? undefined : t('plannerResources.entryDialog.rankInvalid'),
+    factor: factorValid ? undefined : t('plannerResources.entryDialog.factorInvalid'),
+  })
   const given = Object.fromEntries(
     Object.entries(translations)
       .map(([language, text]) => [language, text.trim()])
@@ -145,8 +153,10 @@ export function ListEntryDialog({
       submitLabel={t('common.save')}
       cancelLabel={t('common.cancel')}
       submitting={submitting}
-      submitDisabled={name.trim() === '' || !rankValid || !factorValid}
-      onSubmit={() => submit(() => onSave(body()))}
+      onSubmit={() => {
+        if (!missing.guard()) return
+        void submit(() => onSave(body()))
+      }}
     >
       <Stack gap="sm">
         <RefusalAlert refusal={refusal} reloadLabel={reloadLabel} onReload={onReload} />
@@ -156,6 +166,7 @@ export function ListEntryDialog({
           maxLength={100}
           value={name}
           onChange={(event) => setName(event.currentTarget.value)}
+          error={missing.error('name')}
           data-autofocus
         />
         {LANGUAGES.map((language) => (
@@ -320,8 +331,13 @@ export function ResourceDialog({
   const types = person ? technicianTypes : workplaceTypes
   const sortValue = sortOrder === '' ? 0 : Number(sortOrder)
   const sortValid = Number.isInteger(sortValue) && sortValue >= 0 && sortValue <= 9999
-  const ready =
-    locationId !== null && sortValid && (person ? user !== null : name.trim() !== '')
+  // KAN-847: the submit says what is missing or wrong and sends nothing.
+  const missing = useMissingFields({
+    person: person && user === null ? t('plannerResources.missing.person') : undefined,
+    workplaceName: !person && name.trim() === '' ? t('plannerResources.missing.workplaceName') : undefined,
+    location: locationId === null ? t('plannerResources.missing.location') : undefined,
+    sortOrder: sortValid ? undefined : t('plannerResources.missing.sortOrderInvalid'),
+  })
   const moving = resource !== null && locationId !== null && locationId !== resource.locationId
   const rows: PickerRow[] = candidates
     .filter((candidate) => candidate.displayName.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()))
@@ -360,8 +376,10 @@ export function ResourceDialog({
         submitLabel={t('common.save')}
         cancelLabel={t('common.cancel')}
         submitting={submitting}
-        submitDisabled={!ready}
-        onSubmit={() => submit(() => onSave(body()))}
+        onSubmit={() => {
+          if (!missing.guard()) return
+          void submit(() => onSave(body()))
+        }}
       >
         <Stack gap="sm">
           <RefusalAlert refusal={refusal} reloadLabel={reloadLabel} onReload={onReload} />
@@ -378,6 +396,11 @@ export function ResourceDialog({
                   </Button>
                 )}
               </Group>
+              {missing.error('person') && (
+                <Text fz="xs" c="red" mt={4}>
+                  {missing.error('person')}
+                </Text>
+              )}
             </div>
           ) : (
             <TextInput
@@ -386,6 +409,7 @@ export function ResourceDialog({
               maxLength={100}
               value={name}
               onChange={(event) => setName(event.currentTarget.value)}
+              error={missing.error('workplaceName')}
               data-autofocus
             />
           )}
@@ -395,6 +419,7 @@ export function ResourceDialog({
             data={locationOptions}
             value={locationId}
             onChange={setLocationId}
+            error={missing.error('location')}
           />
           {moving && (
             <Alert color="yellow" variant="light">
@@ -425,6 +450,7 @@ export function ResourceDialog({
             allowNegative={false}
             value={sortOrder}
             onChange={setSortOrder}
+            error={missing.error('sortOrder')}
           />
         </Stack>
       </FormDialog>

@@ -24,5 +24,9 @@
     "title": "Nessuna marca trovata",
     "description": "Nessuna marca corrisponde alla ricerca.",
     "action": "Cancella ricerca"
+  },
+  "missing": {
+    "code": "Inserite il codice.",
+    "displayName": "Inserite il nome."
   }
 }

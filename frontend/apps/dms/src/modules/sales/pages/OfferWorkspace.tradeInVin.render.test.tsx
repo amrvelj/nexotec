@@ -140,3 +140,29 @@ describe('OfferWorkspace — the trade-in sends no contactId (KAN-562)', () => {
     expect(body).not.toHaveProperty('contactId')
   })
 })
+
+// KAN-847 — UI/UX Specification (Forms): «Speichern» is never held back; an empty trade-in says
+// what is missing beside each field and sends nothing.
+describe('OfferWorkspace — an empty trade-in says what is missing (KAN-847)', () => {
+  it('saving with no VIN and no description names both and sends nothing', async () => {
+    const backend = install(() => OFFER)
+    const user = userEvent.setup()
+    renderWithProviders(
+      <Routes>
+        <Route path="/sales/offers/:id" element={<OfferWorkspacePage />} />
+      </Routes>,
+      { route: '/sales/offers/o1' },
+    )
+    await user.click(await screen.findByRole('button', { name: i18n.t('offerWorkspace.tradeIn.add') }))
+    const save = screen.getByRole('button', { name: i18n.t('common.save') })
+    expect(save).toBeEnabled()
+    await user.click(save)
+
+    expect(await screen.findByText(i18n.t('offerWorkspace.tradeIn.missing.vin'))).toBeInTheDocument()
+    expect(screen.getByText(i18n.t('offerWorkspace.tradeIn.missing.label'))).toBeInTheDocument()
+    expect(backend.calls.filter((call) => call.method === 'POST')).toHaveLength(0)
+
+    await user.type(screen.getByLabelText(i18n.t('offerWorkspace.tradeIn.labelLabel')), 'VW Golf')
+    expect(screen.queryByText(i18n.t('offerWorkspace.tradeIn.missing.label'))).toBeNull()
+  })
+})

@@ -99,3 +99,30 @@ describe('RecordCostDialog — the default date is the local day (KAN-358)', () 
     }
   })
 })
+
+// KAN-847 — UI/UX Specification (Forms): the submit is disabled only while a request is in
+// flight; an incomplete form is submitted and says what is missing, sending nothing.
+describe('RecordCostDialog — submit-then-say (KAN-847)', () => {
+  it('an empty form submits, names the missing category and amount, and sends nothing', async () => {
+    const user = userEvent.setup()
+    const { submitted } = renderDialog()
+    const button = screen.getByRole('button', { name: i18n.t('stockDetail.wagenbuch.submit') })
+    expect(button).toBeEnabled()
+
+    await submit(user)
+
+    expect(await screen.findByText(i18n.t('stockDetail.wagenbuch.missing.category'))).toBeInTheDocument()
+    expect(screen.getByText(i18n.t('stockDetail.wagenbuch.missing.amount'))).toBeInTheDocument()
+    expect(submitted).toHaveLength(0)
+  })
+
+  it('a field filled after the first submit loses its sentence', async () => {
+    const user = userEvent.setup()
+    renderDialog()
+    await submit(user)
+    await setAmount(user, '120')
+
+    expect(screen.queryByText(i18n.t('stockDetail.wagenbuch.missing.amount'))).not.toBeInTheDocument()
+    expect(screen.getByText(i18n.t('stockDetail.wagenbuch.missing.category'))).toBeInTheDocument()
+  })
+})

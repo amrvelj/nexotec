@@ -192,6 +192,12 @@
       "colleague_not_active": "{{what}} : le collègue choisi n'est pas un utilisateur actif de cette entreprise.",
       "colleague_cannot_act_there": "{{what}} : {{count, number}} d'entre eux appartiennent à une autre entreprise où le collègue choisi ne travaille pas — choisissez « Ne pas attribuer » (cette entreprise les transmet depuis sa file d'attente) ou un collègue qui y est membre.",
       "other": "{{what}} : ce groupe ne peut pas être transmis ainsi — choisissez à nouveau."
+    },
+    "missing": {
+      "reason": "Saisissez un motif.",
+      "decision": "Choisissez un collègue ou « Ne pas attribuer ».",
+      "ownership": "Les dossiers de cet utilisateur ne sont pas encore chargés.",
+      "nothing": "Il n'y a rien à transmettre."
     }
   },
   "handOver": {

@@ -41,6 +41,21 @@
     "noConnection": "Nessun fornitore di dati veicolo collegato.",
     "unavailable": "La valutazione auto-i-dat non è al momento disponibile. Riprovare più tardi.",
     "noCatalogueVariant": "auto-i-dat non può valutare un veicolo senza variante di catalogo.",
-    "failed": "Non è stato possibile ottenere la valutazione auto-i-dat."
+    "failed": "Non è stato possibile ottenere la valutazione auto-i-dat.",
+    "missing": {
+      "firstRegistration": "Inserite la prima immatricolazione.",
+      "mileage": "Inserite il chilometraggio."
+    }
+  },
+  "deductionMissing": {
+    "label": "Inserite la denominazione.",
+    "amount": "Inserite l’importo."
+  },
+  "missing": {
+    "vin": "Inserite il VIN.",
+    "make": "Inserite la marca.",
+    "model": "Inserite il modello.",
+    "finalOffer": "Inserite l'offerta di permuta.",
+    "vinFromConfiguration": "La configurazione non indica alcun VIN. Inseritelo prima nella configurazione."
   }
 }

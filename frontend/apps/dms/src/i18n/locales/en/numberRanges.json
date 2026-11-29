@@ -47,5 +47,10 @@
     "confirmedAt": "Confirmed on {{date}}.",
     "notConfirmed": "Check the patterns and confirm them – it is a setup item. Confirming freezes nothing.",
     "error": "The confirmation could not be saved."
+  },
+  "missing": {
+    "pattern": "Enter a pattern.",
+    "startValue": "The start value is a whole number from 1.",
+    "reason": "Enter a reason."
   }
 }

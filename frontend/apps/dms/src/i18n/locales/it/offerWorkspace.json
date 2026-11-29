@@ -70,7 +70,11 @@
     "attachError": "Non è stato possibile riprendere la valutazione.",
     "saveError": "Non è stato possibile salvare il veicolo in permuta.",
     "contactMerged": "Il contatto è stato unito a un altro contatto. Scegli il contatto a cui è stato unito, poi registra di nuovo il veicolo in permuta.",
-    "contactMergedInto": "Il contatto è stato unito a {{name}} ({{contactNumber}}). Scegli {{name}} come contatto, poi registra di nuovo il veicolo in permuta."
+    "contactMergedInto": "Il contatto è stato unito a {{name}} ({{contactNumber}}). Scegli {{name}} come contatto, poi registra di nuovo il veicolo in permuta.",
+    "missing": {
+      "vin": "Inserite il VIN.",
+      "label": "Inserite la descrizione del veicolo."
+    }
   },
   "leasing": {
     "hint": "Nessun calcolatore di leasing nella v1 (S-D03). Campi liberi, così un futuro calcolatore potrà essere inserito senza modifiche allo schema.",

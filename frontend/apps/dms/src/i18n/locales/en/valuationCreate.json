@@ -41,6 +41,21 @@
     "noConnection": "No vehicle-data provider is connected.",
     "unavailable": "The auto-i-dat valuation is currently unavailable. Please try again later.",
     "noCatalogueVariant": "auto-i-dat cannot value a vehicle without a catalogue variant.",
-    "failed": "The auto-i-dat valuation could not be fetched."
+    "failed": "The auto-i-dat valuation could not be fetched.",
+    "missing": {
+      "firstRegistration": "Enter the first registration.",
+      "mileage": "Enter the mileage."
+    }
+  },
+  "deductionMissing": {
+    "label": "Enter the label.",
+    "amount": "Enter the amount."
+  },
+  "missing": {
+    "vin": "Enter the VIN.",
+    "make": "Enter the make.",
+    "model": "Enter the model.",
+    "finalOffer": "Enter the trade-in offer.",
+    "vinFromConfiguration": "The configuration names no VIN. Enter it in the configuration first."
   }
 }

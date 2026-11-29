@@ -268,7 +268,7 @@ describe("ValuationCreateDialog — the VIN of a configuration's valuation (KAN-
   it('a configuration linked to a car without a stored VIN keeps the VIN read-only and cannot be valued', async () => {
     // KAN-574 (Anto, 2026-11-07, option A): a valuation names its car by its
     // VIN; this shape (no writer leaves it today) has none to give, so the
-    // configuration's VIN is repaired first — the submit stays disabled.
+    // configuration's VIN is repaired first. KAN-847: the submit says so and sends nothing.
     const user = userEvent.setup()
     const backend = install()
     const linkedOnly = { ...configuration, vin: null, vehicleId: 'veh-1' } as ConfigurationRead
@@ -279,24 +279,34 @@ describe("ValuationCreateDialog — the VIN of a configuration's valuation (KAN-
     const field = within(dialog).getByLabelText(i18n.t('valuationCreate.finalOffer'), { exact: false })
     await user.type(field, '18000')
 
-    expect(within(dialog).getByRole('button', { name: i18n.t('valuationCreate.submit') })).toBeDisabled()
+    await user.click(within(dialog).getByRole('button', { name: i18n.t('valuationCreate.submit') }))
+    expect(await within(dialog).findByText(i18n.t('valuationCreate.missing.vinFromConfiguration'))).toBeInTheDocument()
     expect(backend.callsTo(/^\/valuations$/, 'POST')).toHaveLength(0)
   })
 
-  it('the submit waits for the car: VIN, make and model (KAN-574)', async () => {
+  // KAN-847: the submit is never held back; an empty form says each missing field and sends nothing.
+  it('the submit waits for the car: VIN, make and model (KAN-574), and says which is missing (KAN-847)', async () => {
     const user = userEvent.setup()
-    install()
+    const backend = install()
     renderWithProviders(<ValuationCreateDialog opened onClose={() => {}} onCreated={() => {}} />)
 
     const dialog = await screen.findByRole('dialog', { name: i18n.t('valuationCreate.title') })
     const button = () => within(dialog).getByRole('button', { name: i18n.t('valuationCreate.submit') })
+    expect(button()).toBeEnabled()
+    await user.click(button())
+    for (const key of ['vin', 'make', 'model', 'finalOffer']) {
+      expect(await within(dialog).findByText(i18n.t(`valuationCreate.missing.${key}`))).toBeInTheDocument()
+    }
     await user.type(within(dialog).getByLabelText(i18n.t('valuationCreate.finalOffer'), { exact: false }), '9000')
-    expect(button()).toBeDisabled()
     await user.type(within(dialog).getByLabelText(i18n.t('valuationCreate.vin'), { exact: false }), 'WVWZZZ1KZAW574098')
     await user.type(within(dialog).getByLabelText(i18n.t('valuationCreate.make'), { exact: false }), 'VW')
-    expect(button()).toBeDisabled()
+    await user.click(button())
+    expect(within(dialog).getByText(i18n.t('valuationCreate.missing.model'))).toBeInTheDocument()
+    expect(within(dialog).queryByText(i18n.t('valuationCreate.missing.make'))).not.toBeInTheDocument()
+    expect(backend.callsTo(/^\/valuations$/, 'POST')).toHaveLength(0)
     await user.type(within(dialog).getByLabelText(i18n.t('valuationCreate.model'), { exact: false }), 'Golf')
-    expect(button()).toBeEnabled()
+    await user.click(button())
+    await waitFor(() => expect(backend.callsTo(/^\/valuations$/, 'POST')).toHaveLength(1))
   })
 
   it('a configuration with no VIN links no car, so the VIN stays free to type and is sent', async () => {

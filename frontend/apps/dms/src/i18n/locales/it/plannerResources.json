@@ -142,5 +142,12 @@
     "secondEndsAt": "Fine dopo la pausa",
     "off": "Libero",
     "invalid": "Gli orari di {{day}} non concordano: ogni fascia termina dopo il suo inizio e la seconda inizia dopo la fine della prima."
+  },
+  "missing": {
+    "name": "Inserite un nome.",
+    "person": "Scegliete una persona.",
+    "workplaceName": "Inserite il nome della postazione.",
+    "location": "Scegliete una sede.",
+    "sortOrderInvalid": "L'ordine è un numero intero da 0 a 9999."
   }
 }

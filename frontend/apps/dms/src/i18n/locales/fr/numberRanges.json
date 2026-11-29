@@ -47,5 +47,10 @@
     "confirmedAt": "Confirmées le {{date}}.",
     "notConfirmed": "Vérifiez les modèles et confirmez-les – c'est un point de la mise en service. La confirmation ne fige rien.",
     "error": "La confirmation n'a pas pu être enregistrée."
+  },
+  "missing": {
+    "pattern": "Saisissez un modèle.",
+    "startValue": "La valeur de départ est un nombre entier à partir de 1.",
+    "reason": "Saisissez un motif."
   }
 }
