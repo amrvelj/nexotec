@@ -97,4 +97,5 @@ Last verified against main@32ad509 (2026-11-25). -->
   moves once per copy. D13's third choice «Aus dem Katalog» (`PositionDialog`) lists `?active=true` and calls it.
   Nothing on a workshop position names the package (check 45); the history row names it. Copied from a
   sister Betrieb by `ServiceCatalogueCopier` through `app.core.configuration_copy` (its own session,
-  ADR-047, ADR-236). A copy never reactivates a package the target set inactive (`package_inactive_here`). Nexotec ships no package (ruling 174).
+  ADR-047, ADR-236), after platform's subsets: a category or O18/O19 arriving in the same copy counts
+  (KAN-863, ADR-241). A copy never reactivates a package the target set inactive (`package_inactive_here`). Nexotec ships no package (ruling 174).

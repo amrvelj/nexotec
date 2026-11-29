@@ -52,9 +52,17 @@ categories since KAN-832; FR-A-01's "role presets" has nothing behind it, D-A-03
   the **service catalogue** (Aftersales' packages, subset
   `service_catalogue`). The subset needs its module in both Betriebe; one
   without it is one skipped item (`module_not_held`). A registered copier
-  runs **before** platform's own subsets, on a session of its own that it
-  commits (the dry run: rolls back), never inside this transaction (rule 12,
-  ADR-047); the summary row counts its items too.
+  runs **after** platform's own subsets have committed (the dry run: rolled
+  back), on a session of its own that it commits (the dry run: rolls back),
+  never inside this transaction (rule 12, ADR-047). It is told what arrived
+  in the same copy (KAN-863, ADR-241): the labour-rate categories created
+  and the settings written — committed already, so a package whose category
+  arrives with this copy is copied in one go; the dry run, whose platform
+  part was rolled back, predicts those packages from it. The report lists the
+  copier's items first, as before; the summary row, written after the
+  copiers in a short transaction of its own, counts every item. Should a
+  copier fail, platform's part stays committed and the summary row records
+  what was copied and which subset failed; the copy is safe to run again.
 - **settings** (KAN-805 PR-4, ADR-214) — the source's own value of each
   declared setting the target configures (its module held, or none), written
   through the store's own path as a change of origin `copy`, so the target's
@@ -164,6 +172,9 @@ class CopyReport:
     source_legal_name: str
     dry_run: bool
     items: list[CopyItem] = field(default_factory=list)
+    # KAN-863: what platform's subsets of this copy created or overwrote, by
+    # subset (`app.core.configuration_copy.Arriving`), for the registered copiers.
+    arriving: dict[str, dict[str, object]] = field(default_factory=dict)
 
     def counts(self) -> dict[str, int]:
         out = {outcome.value: 0 for outcome in CopyOutcome}
@@ -547,6 +558,7 @@ def _copy_labour_rate_categories(
                 )
                 taken.add(category.name.casefold())
                 item.outcome = CopyOutcome.CREATED
+                report.arriving.setdefault(subset.value, {})[category.name] = category.name
             except AppError as refused:
                 # Refused before any write (the name check of the target's own path).
                 item.outcome = CopyOutcome.SKIPPED
@@ -613,7 +625,7 @@ def _copy_settings(
         written = False
         if len(pending) > 1:
             try:
-                _write_copied_settings(db, target=target, actor_id=actor_id, pending=pending)
+                _write_copied_settings(db, target=target, actor_id=actor_id, pending=pending, report=report)
                 written = True
             except SettingValueError:
                 # The pair as a whole does not fit the target (a location's own
@@ -622,7 +634,7 @@ def _copy_settings(
         if not written:
             for one in pending:
                 try:
-                    _write_copied_settings(db, target=target, actor_id=actor_id, pending=[one])
+                    _write_copied_settings(db, target=target, actor_id=actor_id, pending=[one], report=report)
                 except SettingValueError as refused:
                     one[0].outcome = CopyOutcome.SKIPPED
                     one[0].reason = refused.reason
@@ -635,10 +647,12 @@ def _write_copied_settings(
     target: Dealership,
     actor_id: uuid.UUID,
     pending: list[tuple[CopyItem, setting_store.SettingSlot, setting_store.SettingSlot]],
+    report: CopyReport,
 ) -> None:
     """One change of the target's settings through the store's own path
     (origin `copy`: history and restore), in its own savepoint: refused, it
-    leaves nothing behind. Sets each item's outcome once written."""
+    leaves nothing behind. Sets each item's outcome once written, and notes
+    the value as arriving (KAN-863)."""
 
     with db.begin_nested():
         setting_store.change_settings(
@@ -651,11 +665,12 @@ def _write_copied_settings(
             actor_id=actor_id,
             origin=SettingChangeOrigin.COPY,
         )
-    for item, current, _ in pending:
+    for item, current, wanted in pending:
         # A stored value that no longer fits reads «not set», but it is
         # still replaced: the history shows an overwrite, and so does this.
         replaced = current.is_set or not current.fits_declaration
         item.outcome = CopyOutcome.OVERWRITTEN if replaced else CopyOutcome.CREATED
+        report.arriving.setdefault(CopySubset.SETTINGS.value, {})[item.key] = wanted.value
 
 
 # The subsets a context above platform owns, run through `app.core.configuration_copy`.
@@ -671,37 +686,31 @@ def _copy_registered(
     actor_id: uuid.UUID,
     dry_run: bool,
     report: CopyReport,
-) -> None:
+) -> list[CopyItem]:
     """A subset a context above platform owns: its copier commits (or rolls
-    back) its own session; this transaction only reads."""
+    back) its own session; this transaction only reads. Returns its items;
+    `report.arriving` is what platform's subsets of this copy brought."""
 
     copier = configuration_copier(subset.value)
     if copier is None:
-        report.items.append(
-            CopyItem(subset=subset, key=subset.value, outcome=CopyOutcome.SKIPPED, reason="subset_not_available")
-        )
-        return
+        return [CopyItem(subset=subset, key=subset.value, outcome=CopyOutcome.SKIPPED, reason="subset_not_available")]
     if copier.module is not None:
         module = ModuleCode(copier.module)
         if module not in _target_modules(db, target) or module not in _target_modules(db, source):
-            report.items.append(
-                CopyItem(subset=subset, key=subset.value, outcome=CopyOutcome.SKIPPED, reason="module_not_held")
-            )
-            return
+            return [CopyItem(subset=subset, key=subset.value, outcome=CopyOutcome.SKIPPED, reason="module_not_held")]
     bind = db.get_bind()
-    for item in copier.copy(
+    return [
+        CopyItem(subset=subset, key=item.key, outcome=CopyOutcome(item.outcome), label=item.label, reason=item.reason)
+        for item in copier.copy(
         # As SessionLocal: no autoflush, no expiry on commit — like every other own session.
         lambda: Session(bind=bind, autoflush=False, expire_on_commit=False),
         source_dealership_id=source.id,
         target_dealership_id=target.id,
         actor_id=actor_id,
         dry_run=dry_run,
-    ):
-        report.items.append(
-            CopyItem(
-                subset=subset, key=item.key, outcome=CopyOutcome(item.outcome), label=item.label, reason=item.reason
-            )
+        arriving=report.arriving,
         )
+    ]
 
 
 _COPIERS = {
@@ -729,13 +738,6 @@ def copy_configuration(
     target = require_target(db, principal, target_id)
     source = require_source(db, principal, target=target, source_id=source_id)
     report = CopyReport(source_dealership_id=source.id, source_legal_name=source.legal_name, dry_run=dry_run)
-    # KAN-818: a context's own subsets first, each committing (or rolling back) its own session.
-    for subset in CopySubset:
-        if subset in subsets and subset in _REGISTERED_SUBSETS:
-            _copy_registered(
-                db, subset=subset, source=source, target=target, actor_id=principal.user_id, dry_run=dry_run,
-                report=report,
-            )
     try:
         # KAN-834: every write sits inside one savepoint of the copy's own, and
         # the dry run rolls back to it. The copiers' own savepoints are then
@@ -746,21 +748,6 @@ def copy_configuration(
         for subset in CopySubset:
             if subset in subsets and subset not in _REGISTERED_SUBSETS:
                 _COPIERS[subset](db, source=source, target=target, actor_id=principal.user_id, report=report)
-        summary: dict[str, Any] = {
-            "sourceDealershipId": str(source.id),
-            "subsets": sorted(subset.value for subset in subsets),
-            "counts": report.counts(),
-        }
-        record_audit_event(
-            db,
-            entity_type="dealership",
-            entity_id=target.id,
-            tenant_id=target.id,
-            action=SUMMARY_ACTION,
-            actor_id=principal.user_id,
-            before=None,
-            after=summary,
-        )
         db.flush()
     except BaseException:
         db.rollback()
@@ -771,4 +758,59 @@ def copy_configuration(
     else:
         outer.commit()
         db.commit()
+    # KAN-863 (ADR-241): a context's own subsets after platform's, each
+    # committing (or rolling back) its own session, told what arrived. Their
+    # items lead the report, as before.
+    registered: list[CopyItem] = []
+    failed: CopySubset | None = None
+    try:
+        for subset in CopySubset:
+            if subset in subsets and subset in _REGISTERED_SUBSETS:
+                failed = subset
+                registered.extend(
+                    _copy_registered(
+                        db, subset=subset, source=source, target=target, actor_id=principal.user_id,
+                        dry_run=dry_run, report=report,
+                    )
+                )
+        failed = None
+    finally:
+        report.items[:0] = registered
+        if not dry_run:
+            # The summary row: what was copied, both sides — and, should a
+            # copier have failed, which subset (platform's part stays committed).
+            db.rollback()
+            _record_summary(db, report=report, source=source, target=target, subsets=subsets,
+                            actor_id=principal.user_id, failed=failed)
+            db.commit()
     return report
+
+
+def _record_summary(
+    db: Session,
+    *,
+    report: CopyReport,
+    source: Dealership,
+    target: Dealership,
+    subsets: set[CopySubset],
+    actor_id: uuid.UUID,
+    failed: CopySubset | None,
+) -> None:
+    summary: dict[str, Any] = {
+        "sourceDealershipId": str(source.id),
+        "subsets": sorted(subset.value for subset in subsets),
+        "counts": report.counts(),
+    }
+    if failed is not None:
+        summary["failedSubset"] = failed.value
+    record_audit_event(
+        db,
+        entity_type="dealership",
+        entity_id=target.id,
+        tenant_id=target.id,
+        action=SUMMARY_ACTION,
+        actor_id=actor_id,
+        before=None,
+        after=summary,
+    )
+    db.flush()
