@@ -1,4 +1,4 @@
-"""The daily jobs `app/worker.py` registers for platform. The first (KAN-200; Dealer
+"""The daily jobs `app/daily_job_registry.py` registers for platform. The first (KAN-200; Dealer
 Administration FR-A-12): a user whose `valid_to` has passed is deactivated
 automatically — "a leaver whose access depends on someone remembering is
 the most common real-world security failure in a dealership". Nobody is
