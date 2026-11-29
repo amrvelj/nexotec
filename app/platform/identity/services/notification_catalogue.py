@@ -29,7 +29,9 @@ notification is its own outbox fact, consumed by platform; Aftersales never
 calls `notify`). Its second: a decline, a delete or a stop of a workshop job
 released planner bookings of an order the person is the responsible advisor of
 (KAN-866), raised by platform's consumer of Aftersales'
-`aftersales.service_order_booking_release.decided` fact (ADR-172).
+`aftersales.service_order_booking_release.decided` fact (ADR-172). Its third: a
+position a colleague marked done while the person's clock ran on it (KAN-814,
+decision 56), from `aftersales.service_order_position.done`.
 """
 
 import dataclasses
@@ -75,6 +77,11 @@ class NotificationEventCode(str, enum.Enum):
     # person's clock ran on it — stop working on it. Raised by
     # `consumers.handle_service_order_job_stopped_message` for each person named.
     WORKSHOP_JOB_STOPPED = "assignment.workshop_job_stopped"
+    # KAN-814 part 2a (decision 56, criterion 5): a colleague marked a position done while the
+    # person's clock ran on it — his clock ended. Raised by
+    # `consumers.handle_service_order_position_done_message` for each such person.
+    WORKSHOP_POSITION_DONE = "assignment.workshop_position_done"
+
     # KAN-866 (decision 18, check 20; ADR-172): a decline, a delete or a stop of a job
     # released planner bookings of an order the person is the responsible advisor of.
     # Raised by `consumers.handle_service_order_booking_release_decided_message`.
@@ -305,6 +312,16 @@ CATALOGUE: tuple[NotificationEventSpec, ...] = (
             "fr": "Un groupe a été arrêté",
             "it": "Un gruppo è stato fermato",
             "en": "A group was stopped",
+        },
+    ),
+    _assignment(
+        NotificationEventCode.WORKSHOP_POSITION_DONE,
+        "workshopPositionDone",
+        {
+            "de": "Eine Position wurde als erledigt gemeldet",
+            "fr": "Une position a été signalée terminée",
+            "it": "Una posizione è stata segnalata come terminata",
+            "en": "A position was marked done",
         },
     ),
     _assignment(

@@ -55,16 +55,22 @@ from app.aftersales.models.service_order import (
 from app.aftersales.services import workshop_status
 from app.aftersales.services.answers import refuse_stopped
 from app.aftersales.services.service_order import (
+    PRODUCER,
     advisory_lock,
     record_order_change,
     refuse_frozen,
 )
 from app.core.base import utcnow
 from app.core.errors import ConflictError, NotFoundError, UnprocessableEntityError
+from app.core.outbox import OutboxEvent, publish
 from app.planning.public import person_of_user
 from app.platform.public import get_active_user_acting_in
 
 LABOUR = frozenset({PositionKind.LABOUR_FIXED, PositionKind.LABOUR_TIME})
+
+POSITION_ENTITY_TYPE = "service_order_position"
+# KAN-814 part 2a (decision 56, criterion 5): a labour position was marked done.
+POSITION_DONE_EVENT = "aftersales.service_order_position.done"
 
 
 @dataclass(frozen=True)
@@ -399,8 +405,44 @@ def mark_done(
             "clocksEnded": [clock.user_label for clock in running],
         },
     )
+    _publish_done(db, order=order, job=job, position=position, ended=running)
     db.commit()
     return colleagues
+
+
+def _publish_done(
+    db: Session, *, order: ServiceOrder, job: ServiceOrderJob, position: ServiceOrderPosition,
+    ended: list[ServiceOrderClock],
+) -> None:
+    """Decision 56, criterion 5: «done» is a fact about the position, stated in its own
+    transaction on every «done». `people` names everyone whose running clock it ended; the
+    colleagues among them are told by platform's staff notification
+    `assignment.workshop_position_done`, raised by its consumer of this fact (ADR-172;
+    `app/platform/consumers.py`). Aftersales never calls `notify` (ADR-047)."""
+
+    publish(
+        db,
+        OutboxEvent(
+            event_type=POSITION_DONE_EVENT,
+            tenant_id=order.tenant_id,
+            producer=PRODUCER,
+            # The position is the entity of this fact; its events share one payload shape (ADR-202).
+            aggregate_type=POSITION_ENTITY_TYPE,
+            aggregate_id=position.id,
+            payload={
+                "serviceOrderId": str(order.id),
+                "orderNumber": order.order_number,
+                "jobId": str(job.id),
+                "jobName": job.name,
+                "positionId": str(position.id),
+                "positionText": position.text,
+                "state": position.state.value,
+                "doneAt": position.done_at.isoformat() if position.done_at else None,
+                "doneBy": str(position.done_by) if position.done_by else None,
+                "people": list(dict.fromkeys(str(clock.user_id) for clock in ended)),
+            },
+        ),
+    )
 
 
 def reopen(db: Session, *, order: ServiceOrder, position_id: uuid.UUID, actor_id: uuid.UUID) -> None:

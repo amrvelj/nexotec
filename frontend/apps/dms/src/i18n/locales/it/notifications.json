@@ -127,6 +127,10 @@
       "title": "Un gruppo è stato fermato",
       "body": "Il gruppo «{{jobName}}» dell'ordine {{orderNumber}} è stato fermato. Non è più timbrato su di esso: non continui questo gruppo."
     },
+    "workshopPositionDone": {
+      "title": "Una posizione è stata segnalata come terminata",
+      "body": "La posizione «{{positionText}}» del gruppo «{{jobName}}» dell'ordine {{orderNumber}} è stata segnalata come terminata. La Sua timbratura su di essa è terminata."
+    },
     "workshopBookingsReleased": {
       "title": "Voci del planner liberate",
       "body": "Sul suo ordine {{orderNumber}} sono state liberate voci del planner del gruppo «{{jobName}}» ({{count, number}}).",
