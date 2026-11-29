@@ -81,4 +81,5 @@ def test_the_migrated_catalogue_is_the_declared_one(migrated_url):
     # «Nexotec's connection is interrupted» (KAN-776); the assignment family's first event,
     # a workshop job stopped while the person's clock ran on it (KAN-861).
     # KAN-866: its second, an order's planner bookings released by a decline, a delete or a stop.
-    assert len(rows) == 18
+    # KAN-814 part 2a: its third, a position a colleague marked done while the person's clock ran on it.
+    assert len(rows) == 19
