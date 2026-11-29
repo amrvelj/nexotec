@@ -316,15 +316,17 @@ def _judge_and_record(
             replaces_booking_id=booking.id,
         ),
     )
+    # Precedence: a shape fault; else a desk's mark that still holds (a marked booking keeps its
+    # first cause, `planning.md`); else the first refusal the move ran into.
     wanted: tuple[ReplanCause, uuid.UUID | None, uuid.UUID | None] | None = None
     shape = _shape_mark(resources)
     if shape is not None:
         wanted = (shape[0], None, shape[1])
-    elif verdict.refusals:
+    if wanted is None and previous is not None:
+        wanted = _still_true(db, booking, resources=resources, previous=previous)
+    if wanted is None and verdict.refusals:
         refusal = verdict.refusals[0]
         wanted = (_REFUSAL_CAUSE[refusal.reason], refusal.booking_ids[0], None)
-    elif previous is not None:
-        wanted = _still_true(db, booking, resources=resources, previous=previous)
     marked = None
     if wanted is not None and previous is not None and wanted == previous[:3]:
         # The same mark as before the move: it stays, since when it stood (no new audit row, no fact).

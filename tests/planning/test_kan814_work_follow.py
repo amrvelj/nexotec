@@ -503,3 +503,61 @@ def test_without_work_at_the_start_he_is_entered_at_the_cars_nearest_workplace_t
     # 13:00 is one hour away, 08:00 four: the car stands at Bühne 2 nearest the start.
     assert outcome.result is R.ENTERED
     assert _held(outcome.booking) == {shop.lift_2, shop.lea}
+
+
+# --- re-review of part 2b: the outside-slot keep, the reference type, the precedence of a still-true mark ---
+
+
+def _outside_marked(db, shop):
+    order, job, car = p.order(), p.job(), p.car()
+    drop_off = p.slot(db, shop, planning.BookingKind.DROP_OFF, starts_at=p.at(8), reference=order, resources=[shop.max])
+    mine = p.work(db, shop, starts_at=p.at(9), ends_at=p.at(10), resources=[shop.lift_1, shop.lea],
+                  reference=order, for_job=job, vehicle=car)
+    planning.move(db, dealership_id=shop.dealership_id, actor_id=shop.actor_id, booking_id=drop_off.booking.id,
+                  expected_version=1, starts_at=p.at(9, 30), idempotency_key=shop.keys())
+    row = db.get(Booking, mine.booking.id)
+    db.refresh(row)
+    assert row.replan_cause is planning.ReplanCause.OUTSIDE_DROP_OFF_PICK_UP
+    return order, job, car, drop_off, mine, row.replan_since
+
+
+def test_an_outside_slot_mark_stays_while_the_moved_work_is_still_outside(db_session, shop):
+    order, job, car, drop_off, _mine, since = _outside_marked(db_session, shop)
+    out = _start(db_session, shop, person=shop.lea, at=p.at(9, 20), reference=order, job=job, vehicle=car)
+    assert out.result is R.MOVED
+    assert (out.booking.starts_at, out.booking.ends_at) == (p.at(9, 15), p.at(10, 15))
+    assert (out.booking.replan.cause, out.booking.replan.caused_by_booking_id, out.booking.replan.since) == (
+        planning.ReplanCause.OUTSIDE_DROP_OFF_PICK_UP, drop_off.booking.id, since,
+    )
+    assert out.marked_for_replanning == ()
+
+
+def test_an_outside_slot_mark_goes_when_the_move_leaves_the_slot(db_session, shop):
+    order, job, car, _drop_off, _mine, _since = _outside_marked(db_session, shop)
+    out = _start(db_session, shop, person=shop.lea, at=p.at(10, 5), reference=order, job=job, vehicle=car)
+    assert (out.booking.starts_at, out.booking.ends_at) == (p.at(10), p.at(11))
+    assert out.booking.replan is None
+
+
+def test_the_reference_type_is_checked_as_book_does(db_session, shop):
+    bad = planning.Reference(type="order", id=p.order().id, label="x")
+    with pytest.raises(ValueError, match="is not"):
+        _start(db_session, shop, person=shop.lea, at=p.at(9), reference=bad, job=p.job(), vehicle=p.car())
+
+
+def test_a_desks_still_true_mark_outranks_a_refusal_the_move_runs_into(db_session, shop):
+    order, job, car = p.order(), p.job(), p.car()
+    mine = p.work(db_session, shop, starts_at=p.at(10), ends_at=p.at(11), resources=[shop.lift_1, shop.lea],
+                  reference=order, for_job=job, vehicle=car)
+    block = p.block(db_session, shop, starts_at=p.at(8), ends_at=p.at(12), resources=[shop.lift_1])
+    since = db_session.get(Booking, mine.booking.id).replan_since
+    p.work(db_session, shop, starts_at=p.at(8), ends_at=p.at(9), resources=[shop.lift_1],
+           confirmed=[planning.ConfirmedWarning(code=planning.WarningCode.RESOURCE_BLOCKED, resource_id=shop.lift_1,
+                                                against_booking_id=block.booking.id)])
+
+    outcome = _start(db_session, shop, person=shop.lea, at=p.at(8, 10), reference=order, job=job, vehicle=car)
+
+    # Moved to 08:00–09:00: another car holds the lift, and the block still hits it — the desk's mark stays.
+    assert (outcome.booking.replan.cause, outcome.booking.replan.caused_by_booking_id, outcome.booking.replan.since) == (
+        planning.ReplanCause.BLOCKED, block.booking.id, since,
+    )
