@@ -31,8 +31,10 @@ from tests.aftersales.planner_support import Planner, make_planner
 from tests.aftersales.service_order_support import (
     Betrieb,
     add_job,
+    add_position,
     create_order,
     headers,
+    labour_by_time,
     make_betrieb,
     make_contact,
     make_vehicle,
@@ -281,6 +283,42 @@ def test_a_delete_by_a_colleague_tells_the_advisor(client, db_session, betrieb, 
 
     (notice,) = _told(db_session, betrieb.user_id)
     assert notice.params["cause"] == "job_deleted"
+
+
+def test_a_stop_of_a_clocked_group_by_a_colleague_tells_the_advisor(client, db_session, betrieb, planner):
+    """End to end since KAN-814's clock: the technician clocks on, the customer declines at the
+    desk without billing the hours, the group stops (ruling 48) and its work ahead is released."""
+
+    from app.core.auth import AccessRole
+
+    marco = _colleague(client, betrieb)
+    tom = uuid.UUID(create_user(client, str(betrieb.id), firstName="Tom", lastName="Technik", role="technician",
+                                accessRoles=["technician"], isDealerManager=False)["id"])
+    order, job = _booked_job(client, db_session, betrieb, planner)
+    order = _ok(add_position(client, betrieb, order, job["id"], **labour_by_time(betrieb, "1.5", text="Bremsen")), 201)
+    order = _ok(client.post(f"/v1/service-orders/{order['id']}/answers",
+                            json={"channel": "desk", "jobs": [{"jobId": job["id"], "result": "accepted"}]},
+                            headers=headers(betrieb, if_match=order["version"])), 201)
+    order = _ok(client.post(f"/v1/service-orders/{order['id']}/arrival", json={"mileage": 42_000},
+                            headers=headers(betrieb, if_match=order["version"])), 201)
+    position = next(p for p in order["jobs"][0]["positions"] if p["kind"] == "labour_time")
+    _ok(client.post(f"/v1/technician/positions/{position['id']}/clock", json={},
+                    headers=headers(betrieb, AccessRole.TECHNICIAN, user_id=tom)), 201)
+    order = _ok(client.get(f"/v1/service-orders/{order['id']}", headers=headers(betrieb)))
+
+    stopped = client.post(
+        f"/v1/service-orders/{order['id']}/answers",
+        json={"channel": "phone", "jobs": [
+            {"jobId": job["id"], "result": "declined", "note": "Doch nicht", "hoursBilled": False},
+        ]},
+        headers=headers(betrieb, if_match=order["version"], user_id=marco),
+    )
+    assert stopped.status_code == 201, stopped.text
+    assert stopped.json()["jobs"][0]["stopped"]
+    _deliver_decided(db_session, order["id"])
+
+    (notice,) = _told(db_session, betrieb.user_id)
+    assert (notice.params["cause"], notice.params["count"]) == ("job_stopped", 1)
 
 
 def test_the_advisor_is_not_told_about_their_own_change(client, db_session, betrieb, planner):
