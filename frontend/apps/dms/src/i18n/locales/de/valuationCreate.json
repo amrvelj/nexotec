@@ -41,7 +41,15 @@
     "noConnection": "Kein Fahrzeugdaten-Anbieter verbunden.",
     "unavailable": "Die auto-i-dat-Bewertung ist derzeit nicht verfügbar. Bitte später erneut versuchen.",
     "noCatalogueVariant": "Ein Fahrzeug ohne Katalogvariante kann auto-i-dat nicht bewerten.",
-    "failed": "Die auto-i-dat-Bewertung konnte nicht geholt werden."
+    "failed": "Die auto-i-dat-Bewertung konnte nicht geholt werden.",
+    "missing": {
+      "firstRegistration": "Geben Sie die Erstinverkehrsetzung ein.",
+      "mileage": "Geben Sie den Kilometerstand ein."
+    }
+  },
+  "deductionMissing": {
+    "label": "Geben Sie die Bezeichnung ein.",
+    "amount": "Geben Sie den Betrag ein."
   },
   "missing": {
     "vin": "Geben Sie die VIN ein.",

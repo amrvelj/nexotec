@@ -36,7 +36,10 @@
     "reasonPlaceholder": "Qui a demandé la copie, et quand ?",
     "request": "Créer l'export de l'archive",
     "requested": "L'export de l'archive est en cours de création.",
-    "error": "L'export de l'archive n'a pas pu être demandé."
+    "error": "L'export de l'archive n'a pas pu être demandé.",
+    "missing": {
+      "reason": "Saisissez une justification d'au moins trois caractères."
+    }
   },
   "exportsLabel": "Exports de l'entreprise",
   "confirm": {
@@ -44,7 +47,10 @@
     "body": "{{name}} sera clôturée : tous les utilisateurs sont désactivés, plus personne ne peut se connecter, les annonces sont retirées, les connexions désactivées et les données passent dix ans dans l'archive. Cette action est irréversible.",
     "reason": "Motif (facultatif)",
     "check": "J'ai compris que c'est définitif.",
-    "submit": "Clôturer définitivement"
+    "submit": "Clôturer définitivement",
+    "missing": {
+      "check": "Veuillez confirmer que vous avez compris que c'est définitif."
+    }
   },
   "refusals": {
     "dealership_not_offboarded": "Un export de l'archive n'est possible que pour une entreprise clôturée ; une entreprise active exporte elle-même.",

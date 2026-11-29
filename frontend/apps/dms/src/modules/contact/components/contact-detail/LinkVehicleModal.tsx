@@ -7,6 +7,7 @@ import { api } from '../../../../api/client'
 import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
 import { translatedVehiclePartyRoleLabel } from '../../contactOptions'
 import { vehiclePartyRefusalMessage } from '../../../../shared/partyAllocationRefusal'
+import { useMissingFields } from '../../../../shared/useMissingFields'
 import type { VehicleMdmRead, VehiclePartyRole, VehicleSearchResult } from '../../../../api/types'
 
 export interface LinkVehicleModalProps {
@@ -54,9 +55,16 @@ export function LinkVehicleModal({ opened, onClose, onLinked, contactId }: LinkV
   // KAN-266: one key per link submission; a retry after a failure reuses it,
   // another vehicle or role gets a new one, and so does every opening.
   const idempotency = useIdempotencyKey()
+  // KAN-847: the submit is never held back; without a picked vehicle it says so and sends nothing.
+  const missing = useMissingFields({
+    vehicle: selectedVehicle ? undefined : t('contactDetail.linkVehicle.missing.vehicle'),
+  })
+  const resetMissing = missing.reset
   useEffect(() => {
-    if (opened) idempotency.renew()
-  }, [opened, idempotency])
+    if (!opened) return
+    idempotency.renew()
+    resetMissing()
+  }, [opened, idempotency, resetMissing])
 
   const searchQuery = useQuery({
     queryKey: ['vehicle-search-for-link', debouncedQuery],
@@ -73,7 +81,7 @@ export function LinkVehicleModal({ opened, onClose, onLinked, contactId }: LinkV
   }
 
   const submit = async () => {
-    if (!selectedVehicle) return
+    if (!missing.guard() || !selectedVehicle) return
     setSubmitting(true)
     setError(null)
     try {
@@ -119,6 +127,7 @@ export function LinkVehicleModal({ opened, onClose, onLinked, contactId }: LinkV
               value={query}
               onChange={(e) => setQuery(e.currentTarget.value)}
               placeholder={t('contactDetail.linkVehicle.searchPlaceholder')}
+              error={missing.error('vehicle')}
               data-autofocus
             />
             {candidates.length > 0 && (
@@ -146,7 +155,7 @@ export function LinkVehicleModal({ opened, onClose, onLinked, contactId }: LinkV
 
         <Group justify="flex-end">
           <Button variant="default" onClick={onClose}>{t('common.cancel')}</Button>
-          <Button onClick={() => void submit()} loading={submitting} disabled={!selectedVehicle}>
+          <Button onClick={() => void submit()} loading={submitting}>
             {t('contactDetail.linkVehicle.confirm')}
           </Button>
         </Group>

@@ -36,7 +36,10 @@
     "reasonPlaceholder": "Chi ha chiesto la copia, e quando?",
     "request": "Crea l'esportazione dall'archivio",
     "requested": "L'esportazione dall'archivio è in preparazione.",
-    "error": "Non è stato possibile richiedere l'esportazione dall'archivio."
+    "error": "Non è stato possibile richiedere l'esportazione dall'archivio.",
+    "missing": {
+      "reason": "Inserite una motivazione di almeno tre caratteri."
+    }
   },
   "exportsLabel": "Esportazioni dell'azienda",
   "confirm": {
@@ -44,7 +47,10 @@
     "body": "{{name}} sarà chiusa: tutti gli utenti vengono disattivati, nessuno può più accedere, gli annunci vengono ritirati, i collegamenti disattivati e i dati passano dieci anni nell'archivio. L'operazione è irreversibile.",
     "reason": "Motivo (facoltativo)",
     "check": "Ho capito che è definitivo.",
-    "submit": "Chiudere definitivamente"
+    "submit": "Chiudere definitivamente",
+    "missing": {
+      "check": "Confermate di aver capito che è definitivo."
+    }
   },
   "refusals": {
     "dealership_not_offboarded": "Un'esportazione dall'archivio è possibile solo per un'azienda chiusa; un'azienda attiva esporta da sé.",

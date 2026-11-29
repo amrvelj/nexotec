@@ -63,7 +63,8 @@
       "title": "Scegli la sede Google",
       "label": "Sede Google",
       "empty": "Questo accesso Google non gestisce alcuna sede.",
-      "confirm": "Applica"
+      "confirm": "Applica",
+      "missing": "Scegliete una sede Google."
     },
     "disconnect": {
       "title": "Scollegare la sede da Google?",

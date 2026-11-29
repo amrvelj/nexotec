@@ -83,7 +83,19 @@ describe('LinkVehicleModal — a full identifier finds its vehicle (KAN-82)', ()
 
     expect(await screen.findByRole('button', { name: /F-000001 — ZAR94000007123456 — TG 41277/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /F-000002 — WVWZZZ1JZXW000001 — TG 41277/ })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: i18n.t('contactDetail.linkVehicle.confirm') })).toBeDisabled()
+    expect(screen.queryByText(i18n.t('contactDetail.linkVehicle.missing.vehicle'))).not.toBeInTheDocument()
+  })
+
+  // KAN-847 — UI/UX Specification (Forms): the submit is disabled only while a request is in
+  // flight; without a picked vehicle it says so and sends nothing.
+  it('linking with no vehicle picked says so and sends nothing', async () => {
+    const backend = renderModal()
+    const confirm = await screen.findByRole('button', { name: i18n.t('contactDetail.linkVehicle.confirm') })
+    expect(confirm).toBeEnabled()
+    await userEvent.click(confirm)
+
+    expect(await screen.findByText(i18n.t('contactDetail.linkVehicle.missing.vehicle'))).toBeInTheDocument()
+    expect(backend.calls.filter((call) => call.method === 'POST')).toHaveLength(0)
   })
 
   it('a fragment still lists the filtered vehicles', async () => {

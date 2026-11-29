@@ -136,7 +136,10 @@ describe('LegalAcceptancePage (KAN-214)', () => {
     // Only the due document (the DPA) is offered — the ToS is already accepted.
     const box = await screen.findByRole('checkbox')
     const submit = screen.getByRole('button', { name: i18n.t('setup.acceptance.submit') })
-    expect(submit).toBeDisabled()
+    // KAN-847 (confirmations too): without the tick the submit says so beside it and sends nothing.
+    await user.click(submit)
+    expect(await screen.findByText(i18n.t('setup.activate.missing.accept', { title: due(true).documents[0].title }))).toBeInTheDocument()
+    expect(backend.calls.filter((c) => c.method === 'POST')).toHaveLength(0)
     await user.click(box)
     await user.click(submit)
     await waitFor(() => expect(backend.calls.filter((c) => c.method === 'POST')).toHaveLength(1))

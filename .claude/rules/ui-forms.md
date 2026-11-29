@@ -41,7 +41,7 @@ of ui.md by KAN-615 (2026-11-13); forms are listed by file pattern, inside the m
 
 # Forms and inline edit
 
-- **A submit is disabled only while its request is in flight** (UI/UX Specification, Forms; KAN-847): an incomplete form, an unticked confirmation or an unchanged value is submitted and says what is wrong beside the field (`shared/useMissingFields`), sending nothing; `architecture/submit-disabled-only-in-flight.test.ts` refuses `submitDisabled` bound to anything else.
+- **A submit is disabled only while its request is in flight** (UI/UX Specification, Forms; KAN-847): an incomplete form, an unticked confirmation or an unchanged value is submitted and says what is wrong beside the field (`shared/useMissingFields`), sending nothing; `architecture/submit-disabled-only-in-flight.test.ts` refuses `submitDisabled`, and a dialog's `<Button disabled>`, bound to anything else (reasoned exceptions listed there).
 - **A field's hint is an info icon beside the label** (Anto: "we want less text"): in the app
   `const hint = useFieldHint()` then `{...hint(t('label'), t('labelHint'))}` on any Mantine input,
   never a `description` line. The hint shows in a tooltip on hover and keyboard focus and reaches

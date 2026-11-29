@@ -206,6 +206,7 @@
       "failed": "Es konnte kein Vorschlag erstellt werden.",
       "connect": "KI-Anbieter verbinden",
       "tooLong": "Der Vorschlag ist länger als die {{count, number}} Zeichen der Beschreibung. Kürzen Sie ihn, bevor Sie ihn übernehmen.",
+      "missingDraft": "Der Vorschlag ist leer. Lassen Sie einen neuen erstellen oder schreiben Sie einen Text.",
       "replaceTitle": "Bestehende Beschreibung ersetzen?",
       "replaceBody": "Die Beschreibung enthält bereits Text. Übernehmen Sie den Vorschlag, wird dieser Text ersetzt.",
       "replaceConfirm": "Ersetzen",

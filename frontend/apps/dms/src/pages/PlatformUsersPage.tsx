@@ -23,6 +23,7 @@ import { useSortInUrl } from '../hooks/useSortInUrl'
 import { useUiPreferencesContext } from '../hooks/UiPreferencesContext'
 import { toSwissLocale, type SupportedLanguage } from '../i18n'
 import { apiRefusalText } from '../utils/apiRefusal'
+import { useMissingFields } from '../shared/useMissingFields'
 import { columnRegistryOf } from '../utils/columnRegistry'
 
 const STAFF_KEY = ['platform', 'staff'] as const
@@ -196,6 +197,7 @@ export function PlatformUsersPage() {
           icon: <UserMinus size={16} />,
           onClick: () => {
             setReason('')
+            revokeMissing.reset()
             setRevoking(row)
           },
           disabled: Boolean(why),
@@ -205,7 +207,15 @@ export function PlatformUsersPage() {
     }
   }
 
-  const draftComplete = draft.firstName.trim() !== '' && draft.lastName.trim() !== '' && draft.email.trim() !== ''
+  // KAN-847: the submits are never held back for an incomplete form; they say what is missing and send nothing.
+  const grantMissing = useMissingFields({
+    firstName: draft.firstName.trim() === '' ? t('supportSessions.staff.grantDialog.missing.firstName') : undefined,
+    lastName: draft.lastName.trim() === '' ? t('supportSessions.staff.grantDialog.missing.lastName') : undefined,
+    email: draft.email.trim() === '' ? t('supportSessions.staff.grantDialog.missing.email') : undefined,
+  })
+  const revokeMissing = useMissingFields({
+    reason: reason.trim() === '' ? t('supportSessions.staff.revokeDialog.missing.reason') : undefined,
+  })
 
   return (
     <Stack gap="md">
@@ -217,7 +227,13 @@ export function PlatformUsersPage() {
           </Text>
         </div>
         {!forbidden && (
-          <Button leftSection={<UserPlus size={16} />} onClick={() => setGranting(true)}>
+          <Button
+            leftSection={<UserPlus size={16} />}
+            onClick={() => {
+              grantMissing.reset()
+              setGranting(true)
+            }}
+          >
             {t('supportSessions.staff.grant')}
           </Button>
         )}
@@ -298,12 +314,14 @@ export function PlatformUsersPage() {
             label={t('supportSessions.staff.grantDialog.firstName')}
             value={draft.firstName}
             onChange={(e) => setDraft({ ...draft, firstName: e.currentTarget.value })}
+            error={grantMissing.error('firstName')}
             required
           />
           <TextInput
             label={t('supportSessions.staff.grantDialog.lastName')}
             value={draft.lastName}
             onChange={(e) => setDraft({ ...draft, lastName: e.currentTarget.value })}
+            error={grantMissing.error('lastName')}
             required
           />
           <TextInput
@@ -311,13 +329,14 @@ export function PlatformUsersPage() {
             type="email"
             value={draft.email}
             onChange={(e) => setDraft({ ...draft, email: e.currentTarget.value })}
+            error={grantMissing.error('email')}
             required
           />
           <Group justify="flex-end">
             <Button variant="default" onClick={() => setGranting(false)}>
               {t('common.cancel')}
             </Button>
-            <Button disabled={!draftComplete} loading={grant.isPending} onClick={() => grant.mutate()}>
+            <Button loading={grant.isPending} onClick={() => grantMissing.guard() && grant.mutate()}>
               {t('supportSessions.staff.grantDialog.submit')}
             </Button>
           </Group>
@@ -337,6 +356,7 @@ export function PlatformUsersPage() {
               placeholder={t('supportSessions.staff.revokeDialog.reasonPlaceholder')}
               value={reason}
               onChange={(e) => setReason(e.currentTarget.value)}
+              error={revokeMissing.error('reason')}
               autosize
               minRows={2}
               required
@@ -345,7 +365,7 @@ export function PlatformUsersPage() {
               <Button variant="default" onClick={() => setRevoking(null)}>
                 {t('common.cancel')}
               </Button>
-              <Button color="red" disabled={reason.trim() === ''} loading={revoke.isPending} onClick={() => revoke.mutate(revoking)}>
+              <Button color="red" loading={revoke.isPending} onClick={() => revokeMissing.guard() && revoke.mutate(revoking)}>
                 {t('supportSessions.staff.revokeDialog.submit')}
               </Button>
             </Group>

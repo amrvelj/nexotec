@@ -51,7 +51,7 @@
     "newEmail": "New e-mail address",
     "missing": {
       "reason": "Enter a reason.",
-      "email": "Enter the new email address."
+      "email": "Enter the new e-mail address."
     }
   },
   "errors": {

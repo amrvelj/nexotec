@@ -206,6 +206,7 @@
       "failed": "No suggestion could be created.",
       "connect": "Connect an AI provider",
       "tooLong": "The suggestion is longer than the description's {{count, number}} characters. Shorten it before you use it.",
+      "missingDraft": "The suggestion is empty. Have a new one generated or write a text.",
       "replaceTitle": "Replace the existing description?",
       "replaceBody": "The description already holds text. Using the suggestion replaces it.",
       "replaceConfirm": "Replace",

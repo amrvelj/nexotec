@@ -206,6 +206,7 @@
       "failed": "Non è stato possibile creare una proposta.",
       "connect": "Collega un fornitore IA",
       "tooLong": "La proposta supera i {{count, number}} caratteri della descrizione. Accorciatela prima di riprenderla.",
+      "missingDraft": "La proposta è vuota. Fatene generare una nuova o scrivete un testo.",
       "replaceTitle": "Sostituire la descrizione esistente?",
       "replaceBody": "La descrizione contiene già del testo. Riprendendo la proposta, questo testo viene sostituito.",
       "replaceConfirm": "Sostituisci",

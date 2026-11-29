@@ -84,7 +84,12 @@
       "email": "E-mail",
       "submit": "Envoyer l'invitation",
       "done": "L'invitation à {{email}} est envoyée.",
-      "error": "L'accès n'a pas pu être accordé."
+      "error": "L'accès n'a pas pu être accordé.",
+      "missing": {
+        "firstName": "Saisissez le prénom.",
+        "lastName": "Saisissez le nom.",
+        "email": "Saisissez l'adresse e-mail."
+      }
     },
     "revokeDialog": {
       "title": "Retirer l'accès plateforme",
@@ -94,7 +99,10 @@
       "reasonPlaceholder": "p. ex. départ à la fin du mois",
       "submit": "Retirer l'accès",
       "done": "{{name}} n'a plus d'accès plateforme.",
-      "error": "L'accès n'a pas pu être retiré."
+      "error": "L'accès n'a pas pu être retiré.",
+      "missing": {
+        "reason": "Saisissez un motif."
+      }
     },
     "sessionsOf": "Sessions de support de {{name}}",
     "showAll": "Tout afficher",

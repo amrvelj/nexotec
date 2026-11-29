@@ -165,9 +165,24 @@ export function ValuationCreateDialog({
     finalOffer: finalOffer === '' ? t('valuationCreate.missing.finalOffer') : undefined,
   })
   const resetMissing = missing.reset
+  // KAN-847: the quote and a deduction are their own small forms inside the dialog, each said
+  // on its own button — a missing figure there never blocks the valuation, nor the other way round.
+  const quoteMissing = useMissingFields({
+    firstRegistration: firstRegistration === '' ? t('valuationCreate.quote.missing.firstRegistration') : undefined,
+    mileage: mileage === '' ? t('valuationCreate.quote.missing.mileage') : undefined,
+  })
+  const deductionMissing = useMissingFields({
+    label: newDeductionLabel.trim() ? undefined : t('valuationCreate.deductionMissing.label'),
+    amount: newDeductionAmount === '' ? t('valuationCreate.deductionMissing.amount') : undefined,
+  })
+  const resetQuoteMissing = quoteMissing.reset
+  const resetDeductionMissing = deductionMissing.reset
   useEffect(() => {
-    if (opened) resetMissing()
-  }, [opened, resetMissing])
+    if (!opened) return
+    resetMissing()
+    resetQuoteMissing()
+    resetDeductionMissing()
+  }, [opened, resetMissing, resetQuoteMissing, resetDeductionMissing])
 
   // WP-6 PR-5 — a tenant with no auto-i-dat Bewertung capability (no
   // contract at all, or a declared restriction) still gets a fully usable
@@ -198,7 +213,7 @@ export function ValuationCreateDialog({
     activeQuote && (providerValue === '' || Number(providerValue) === Number(activeQuote.exchangePrice)) ? 'auto_i_dat' : 'manual'
 
   const fetchQuote = async () => {
-    if (!c || !quoteInputsReady) return
+    if (!quoteMissing.guard() || !c || !quoteInputsReady) return
     setQuoting(true)
     setQuoteError(null)
     try {
@@ -221,10 +236,11 @@ export function ValuationCreateDialog({
   }
 
   const addDeduction = () => {
-    if (!newDeductionLabel || newDeductionAmount === '') return
+    if (!deductionMissing.guard() || !newDeductionLabel.trim() || newDeductionAmount === '') return
     setDeductions((prev) => [...prev, { label: newDeductionLabel, amount: String(newDeductionAmount) }])
     setNewDeductionLabel('')
     setNewDeductionAmount('')
+    deductionMissing.reset()
   }
   const removeDeduction = (index: number) => setDeductions((prev) => prev.filter((_, i) => i !== index))
 
@@ -306,8 +322,14 @@ export function ValuationCreateDialog({
                   setFirstRegistration(e.currentTarget.value)
                   setVinError(null)
                 }}
+                error={quoteMissing.error('firstRegistration')}
               />
-              <NumberInput label={t('valuationCreate.mileage')} value={mileage} onChange={(v) => setMileage(v === '' ? '' : Number(v))} />
+              <NumberInput
+                label={t('valuationCreate.mileage')}
+                value={mileage}
+                onChange={(v) => setMileage(v === '' ? '' : Number(v))}
+                error={quoteMissing.error('mileage')}
+              />
             </Group>
             <Group grow>
               <TextInput label={t('valuationCreate.make')} required value={make} onChange={(e) => setMake(e.currentTarget.value)} error={missing.error('make')} />
@@ -346,7 +368,6 @@ export function ValuationCreateDialog({
                   size="xs"
                   variant={quote ? 'default' : 'filled'}
                   loading={quoting}
-                  disabled={!quoteInputsReady}
                   onClick={() => void fetchQuote()}
                 >
                   {quote ? t('valuationCreate.quote.refetch') : t('valuationCreate.quote.fetch')}
@@ -391,6 +412,7 @@ export function ValuationCreateDialog({
                 label={t('valuationCreate.deductionLabel')}
                 value={newDeductionLabel}
                 onChange={(e) => setNewDeductionLabel(e.currentTarget.value)}
+                error={deductionMissing.error('label')}
                 style={{ flex: 1 }}
               />
               <ChfInput
@@ -398,9 +420,10 @@ export function ValuationCreateDialog({
                 label={t('valuationCreate.deductionAmount')}
                 value={newDeductionAmount}
                 onChange={(v) => setNewDeductionAmount(v === '' ? '' : Number(v))}
+                error={deductionMissing.error('amount')}
                 style={{ width: 120 }}
               />
-              <Button size="xs" onClick={addDeduction} disabled={!newDeductionLabel || newDeductionAmount === ''}>
+              <Button size="xs" onClick={addDeduction}>
                 {t('valuationCreate.addDeduction')}
               </Button>
             </Group>

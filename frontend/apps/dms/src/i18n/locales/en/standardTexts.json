@@ -57,6 +57,13 @@
     "own": "Own text",
     "seedChanged": "Template changed — please review"
   },
+  "missing": {
+    "appliesTo": "Choose what the text is used for.",
+    "slot": "Choose the position in the document.",
+    "title": "Enter a name.",
+    "body": "Enter the text.",
+    "unchanged": "The text is unchanged — there is nothing to save."
+  },
   "fields": {
     "appliesTo": "Used on",
     "slot": "Position in the document",

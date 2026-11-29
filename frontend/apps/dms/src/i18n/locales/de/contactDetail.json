@@ -271,7 +271,10 @@
     "searchPlaceholder": "VIN, Fahrzeugnummer, Kennzeichen…",
     "role": "Rolle",
     "confirm": "Verknüpfen",
-    "error": "Das Fahrzeug konnte nicht verknüpft werden."
+    "error": "Das Fahrzeug konnte nicht verknüpft werden.",
+    "missing": {
+      "vehicle": "Wählen Sie ein Fahrzeug."
+    }
   },
   "linkVehicleRefused": {
     "contactMerged": "Dieser Kontakt wurde mit einem anderen zusammengeführt. Verknüpfen Sie das Fahrzeug mit dem Kontakt, in den er zusammengeführt wurde.",
@@ -294,7 +297,11 @@
     "confirm": "Ich verstehe, dass dies endgültig ist",
     "submitting": "Wird zusammengeführt…",
     "submit": "Kontakte zusammenführen",
-    "error": "Die Kontakte konnten nicht zusammengeführt werden."
+    "error": "Die Kontakte konnten nicht zusammengeführt werden.",
+    "missing": {
+      "confirm": "Bitte bestätigen Sie, dass die Zusammenführung endgültig ist.",
+      "contacts": "Telefon und E-Mail des verbleibenden Kontakts sind noch nicht geladen; die Zusammenführung wartet, bis beide verglichen werden können."
+    }
   },
   "mergeRefused": {
     "intoSelf": "Ein Kontakt kann nicht mit sich selbst zusammengeführt werden.",
