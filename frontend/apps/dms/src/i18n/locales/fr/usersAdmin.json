@@ -49,6 +49,9 @@
     "sales": {
       "offers": "Offres ouvertes",
       "contracts": "Contrats en attente"
+    },
+    "aftersales": {
+      "orders": "Ordres d'atelier ouverts"
     }
   },
   "correspondenceLanguageDefault": "Par défaut de l'entreprise",

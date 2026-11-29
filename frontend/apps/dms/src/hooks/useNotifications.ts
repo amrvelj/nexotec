@@ -38,6 +38,8 @@ function interpolation(t: TFunction, notification: NotificationRead): Record<str
   // KAN-805: a checklist item blocking an action says so (`body_blocked`);
   // one blocking nothing only tells (Anto, 2026-11-24).
   if (typeof params.blocks === 'string') params.context = 'blocked'
+  // KAN-866: released planner bookings are worded per cause (`body_job_declined`, …).
+  if (typeof params.cause === 'string') params.context = params.cause
   return params
 }
 

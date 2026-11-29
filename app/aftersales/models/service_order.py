@@ -206,6 +206,16 @@ class ServiceOrder(PrimaryKeyMixin, TenantScopedMixin, VersionedMixin, Timestamp
     vehicle_label: Mapped[str] = mapped_column(String(LABEL_LENGTH), nullable=False)
     vehicle_label_refreshed_at: Mapped[dt.datetime] = mapped_column(UTCDateTime(), nullable=False)
 
+    # The responsible advisor (KAN-866): a user who acts in the Betrieb — the creator by
+    # default, a colleague after a change or a hand-over, nobody once a leaver's open orders
+    # went to the unassigned queue (D-A-35, as Sales' responsible seller). `created_by` stays
+    # who typed the order. Platform's user, by the three-column pattern (rule 2).
+    advisor_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        GUID(), nullable=True, index=True, comment="Owned by the platform context (User.id). No DB-level FK."
+    )
+    advisor_label: Mapped[str | None] = mapped_column(String(LABEL_LENGTH), nullable=True)
+    advisor_label_refreshed_at: Mapped[dt.datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+
     # The appointment (KAN-812; decision 12): drop-off and pick-up time are the order's, and
     # the slot reserved in the planner carries the same time — one fact, moved in one step.
     # The booking ids are planning's (`planning_booking.id`); the slot itself, its resources

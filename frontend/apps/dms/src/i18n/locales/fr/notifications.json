@@ -127,6 +127,13 @@
     "workshopJobStopped": {
       "title": "Un groupe a été arrêté",
       "body": "Le groupe « {{jobName}} » de l'ordre {{orderNumber}} a été arrêté. Vous n'êtes plus pointé dessus – ne continuez pas ce groupe."
+    },
+    "workshopBookingsReleased": {
+      "title": "Entrées du planning libérées",
+      "body": "Sur votre ordre {{orderNumber}}, des entrées du planning du groupe « {{jobName}} » ont été libérées ({{count, number}}).",
+      "body_job_declined": "Sur votre ordre {{orderNumber}}, le groupe « {{jobName}} » a été refusé. Ses entrées du planning qui n'avaient pas commencé ont été libérées ({{count, number}}).",
+      "body_job_deleted": "Sur votre ordre {{orderNumber}}, le groupe « {{jobName}} » a été supprimé. Ses entrées du planning qui n'avaient pas commencé ont été libérées ({{count, number}}).",
+      "body_job_stopped": "Sur votre ordre {{orderNumber}}, le groupe « {{jobName}} » a été arrêté. Ses entrées du planning qui n'avaient pas commencé ont été libérées ({{count, number}})."
     }
   },
   "recoveryActions": {

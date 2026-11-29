@@ -21,6 +21,8 @@ const KNOWN_ACTIONS = new Set([
   'service_order_created',
   'service_order_cancelled',
   'service_order_parties_changed',
+  // KAN-866: a leaver's open order handed to a colleague or to nobody.
+  'service_order_advisor_handover',
   'service_order_job_added',
   'service_order_job_changed',
   'service_order_job_deleted',
@@ -73,7 +75,7 @@ function planningLines(t: Translate, entry: ServiceOrderHistoryEntryRead): strin
 }
 
 // The fields a change shows as before → after, in this order; ids and copies of them stay out.
-const SHOWN_FIELDS = ['contactLabel', 'invoiceRecipientLabel', 'driverLabel', 'state', 'name', 'answerState', 'text', 'time', 'unitPrice', 'rateSource'] as const
+const SHOWN_FIELDS = ['contactLabel', 'invoiceRecipientLabel', 'driverLabel', 'advisorLabel', 'state', 'name', 'answerState', 'text', 'time', 'unitPrice', 'rateSource'] as const
 
 function value(t: Translate, field: (typeof SHOWN_FIELDS)[number], snapshot: Snapshot): string {
   const raw = snapshot?.[field]

@@ -13,7 +13,8 @@
     "orderDate": "Date de l'ordre",
     "location": "Site",
     "createdAt": "Saisi le",
-    "workshopStatus": "Statut atelier"
+    "workshopStatus": "Statut atelier",
+    "advisor": "Conseiller de service"
   },
   "emptyState": {
     "title": "Aucun ordre d'atelier pour l'instant",
@@ -55,6 +56,7 @@
   "chips": {
     "all": "Tous",
     "arriving_today": "Attendus aujourd’hui",
-    "pick_up_today": "Retrait aujourd’hui"
+    "pick_up_today": "Retrait aujourd’hui",
+    "unassigned": "Sans conseiller"
   }
 }

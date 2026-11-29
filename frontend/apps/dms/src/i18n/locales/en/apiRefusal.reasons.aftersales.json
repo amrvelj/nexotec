@@ -52,5 +52,6 @@
   "service_stay_car_already_here": "The car is here already and cannot be received a second time.",
   "service_stay_car_changed": "The order's car changed while it was being received. Reload the order and try again.",
   "service_stay_mileage_invalid": "A mileage is a whole number from 0 to 9'999'999.",
-  "service_stay_text_too_long": "The text is too long (at most {{maxLength}} characters)."
+  "service_stay_text_too_long": "The text is too long (at most {{maxLength}} characters).",
+  "service_order_advisor_not_acting": "The chosen service advisor does not work in this business or no longer has access."
 }

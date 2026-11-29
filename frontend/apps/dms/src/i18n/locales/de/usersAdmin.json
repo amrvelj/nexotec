@@ -49,6 +49,9 @@
     "sales": {
       "offers": "Offene Offerten",
       "contracts": "Pendente Verträge"
+    },
+    "aftersales": {
+      "orders": "Offene Werkstattaufträge"
     }
   },
   "correspondenceLanguageDefault": "Standard des Betriebs",

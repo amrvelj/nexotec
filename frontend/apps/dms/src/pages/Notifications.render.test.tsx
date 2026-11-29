@@ -141,6 +141,34 @@ describe('the inbox (KAN-216)', () => {
     expect(screen.getAllByText('Ein Punkt der Einrichtung ist offen')).toHaveLength(2)
   })
 
+  it('KAN-866: the advisor reads why the planner bookings went, worded per cause', async () => {
+    const released = (id: string, cause: string) =>
+      notification({
+        id,
+        eventCode: 'assignment.workshop_bookings_released',
+        family: 'assignment',
+        titleKey: 'notifications.events.workshopBookingsReleased.title',
+        bodyKey: 'notifications.events.workshopBookingsReleased.body',
+        params: { orderNumber: 'WA-2026-0406', jobName: 'Bremsen vorne', cause, count: 2 },
+        link: '/aftersales/orders/order-1',
+      })
+    renderInbox([
+      {
+        method: 'GET',
+        match: /\/me\/notifications$/,
+        handler: () => ({ items: [released('n-7', 'job_declined'), released('n-8', 'job_stopped')], nextCursor: null }),
+      },
+    ])
+
+    expect(
+      await screen.findByText(
+        'Auf Ihrem Auftrag WA-2026-0406 wurde die Gruppe «Bremsen vorne» abgelehnt. Die Planeinträge der Gruppe, die noch nicht begonnen hatten, wurden freigegeben (2).',
+      ),
+    ).toBeInTheDocument()
+    expect(screen.getByText(/wurde die Gruppe «Bremsen vorne» gestoppt\./)).toBeInTheDocument()
+    expect(screen.getAllByText('Planeinträge freigegeben')).toHaveLength(2)
+  })
+
   it('marks one read, one unread again, and all read', async () => {
     const user = userEvent.setup()
     const backend = renderInbox([

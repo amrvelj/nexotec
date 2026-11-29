@@ -36,6 +36,15 @@ register_handlers` lists them:
   stop's own transaction and never calls `notify` (ADR-047; the pattern is
   ADR-172); the inbox rows commit with the processed-event row.
 
+- `aftersales.service_order_booking_release.decided` ->
+  `platform.assignment_notification_on_bookings_released`
+  (`handle_service_order_booking_release_decided_message`, KAN-866, decision
+  18, check 20): one `assignment.workshop_bookings_released` notification to
+  the order's responsible advisor when a decline, a delete or a stop of a job
+  released its planner bookings — not when the advisor made the change, not
+  for a cancellation or a no-show, and not to an advisor who no longer works
+  in the Betrieb. The inbox row commits with the processed-event row.
+
 A push is a pointer, never the record (FR-A-50), and never an e-mail
 (D-A-40).
 """
@@ -158,3 +167,51 @@ def handle_service_order_job_stopped_message(db: Session, message: OutboxMessage
             dealership_id=dealership_id,
             params=params,
         )
+
+
+# KAN-866: the causes the advisor is told about (decision 18, check 20). A cancellation and
+# a no-show release every booking too, but the advisor is not told of them by this ticket.
+_ADVISOR_TOLD = frozenset({"job_declined", "job_deleted", "job_stopped"})
+
+
+def handle_service_order_booking_release_decided_message(db: Session, message: OutboxMessage) -> None:
+    """KAN-866: Aftersales' fact that a change of an order released planner
+    bookings becomes the order's responsible advisor's `assignment`
+    notification, when a decline, a delete or a stop of a job caused it. The
+    payload is trusted for ids, the order number, the cause and the job's name;
+    nobody is told about their own change, and an advisor who no longer works
+    in the Betrieb (left, deactivated) is not told."""
+
+    dealership_id = message.tenant_id
+    if dealership_id is None:
+        raise ValueError(f"{message.event_type} message {message.id} names no business.")
+    payload = message.payload
+    cause = str(payload.get("cause") or "")
+    advisor = payload.get("advisorUserId")
+    if cause not in _ADVISOR_TOLD or not advisor:
+        return
+    advisor_id = uuid.UUID(advisor)
+    decided_by = payload.get("decidedBy")
+    if decided_by and uuid.UUID(decided_by) == advisor_id:
+        return
+    if user_reads.get_active_user_acting_in(db, dealership_id=dealership_id, user_id=advisor_id) is None:
+        return
+    order_id = uuid.UUID(payload["serviceOrderId"])
+    notifications.notify(
+        db,
+        NotificationEventCode.WORKSHOP_BOOKINGS_RELEASED,
+        user_id=advisor_id,
+        subject=notifications.NotificationSubject(
+            type="service_order", id=order_id, link=f"/aftersales/orders/{order_id}"
+        ),
+        dealership_id=dealership_id,
+        params={
+            "orderNumber": str(payload["orderNumber"])[:64],
+            # The job's name as the desk typed it, cut to the parameter bound (FR-A-50: the
+            # push carries the title only, never this text).
+            "jobName": str(payload.get("jobName") or "")[:64],
+            # A closed code: the bundle words the body per cause (i18next's context).
+            "cause": cause,
+            "count": len(payload.get("bookingIds") or []),
+        },
+    )

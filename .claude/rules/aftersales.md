@@ -67,6 +67,10 @@ Last verified against main@32ad509 (2026-11-25). -->
   `…_no_appointment`), ended by a new drop-off date, the reception or the cancellation (`no_shows.end_open`).
   «Verspätet», «Abholung gefährdet», «Abholung überfällig» and «fertig laut Plan» are worked out on read
   (`appointment.marks`), never stored; D1's chips `arriving_today` and `pick_up_today` ask the times.
+- **The responsible advisor (KAN-866)** is Sales' seller rule (`services/advisor.py`): the creator, the
+  order's PATCH `advisorUserId` (open orders, 422 `service_order_advisor_not_acting`), D1's column and chip
+  `unassigned`; the provider's group `orders` hands a leaver's open orders over. A decline, delete or stop
+  that releases bookings tells the advisor (`…booking_release.decided`, ADR-172), never about their own change.
 - **States and refusals** are the slice page's section 3 tables (order, job and answer, position,
   stay, clock, check, «Rechnungsbereit», booking); a refusal says why in one sentence. Its 49 checks
   (section 7) are the acceptance tests: a ticket cites its checks by number.

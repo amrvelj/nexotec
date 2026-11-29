@@ -49,6 +49,9 @@
     "sales": {
       "offers": "Offerte aperte",
       "contracts": "Contratti in sospeso"
+    },
+    "aftersales": {
+      "orders": "Ordini d'officina aperti"
     }
   },
   "correspondenceLanguageDefault": "Predefinita dell'azienda",
