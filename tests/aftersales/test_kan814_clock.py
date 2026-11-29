@@ -473,8 +473,8 @@ def _planner_person(db_session, betrieb, user_id: uuid.UUID, factor: str | None)
         name=f"Typ {uuid.uuid4().hex[:6]}", counted_time_factor=Decimal(factor) if factor else None,
     )
     location_id = db_session.scalar(select(Location.id).where(Location.tenant_id == betrieb.id))
-    person = resources.create_person(db_session, dealership_id=betrieb.id, actor_id=None, user_id=user_id,
-                                     location_id=location_id, technician_type_id=technician_type.id)
+    resources.create_person(db_session, dealership_id=betrieb.id, actor_id=None, user_id=user_id,
+                            location_id=location_id, technician_type_id=technician_type.id)
     db_session.commit()
     return technician_type.id
 

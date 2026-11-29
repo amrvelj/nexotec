@@ -10,7 +10,7 @@
   "service_order_cancel_reason_required": "Give the reason for the cancellation.",
   "service_order_clock_car_not_here": "The car has not been received yet. No work starts before it is here.",
   "service_order_clock_has_run": "Time has already been clocked on this order, so it cannot be cancelled. Decline its groups instead.",
-  "service_order_clock_job_not_accepted": "The customer has not accepted this group. No work starts without their yes.",
+  "service_order_clock_job_not_accepted": "This group has not been accepted. No work starts before it is.",
   "service_order_clock_not_running": "This clock is no longer running.",
   "service_order_clock_person_not_acting": "You do not work in this business, so no clock starts for you.",
   "service_order_clock_position_done": "This position is done. Open it again before clocking on it.",

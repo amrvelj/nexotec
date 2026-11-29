@@ -10,7 +10,7 @@
   "service_order_cancel_reason_required": "Indiquez le motif de l'annulation.",
   "service_order_clock_car_not_here": "Le véhicule n'a pas encore été réceptionné. Aucun travail ne commence avant la réception.",
   "service_order_clock_has_run": "Du temps a déjà été pointé sur cet ordre ; il ne peut pas être annulé. Refusez plutôt ses groupes.",
-  "service_order_clock_job_not_accepted": "Le client n'a pas accepté ce groupe. Aucun travail ne commence sans son accord.",
+  "service_order_clock_job_not_accepted": "Ce groupe n'a pas été accepté. Aucun travail ne commence sans accord.",
   "service_order_clock_not_running": "Ce pointage ne tourne plus.",
   "service_order_clock_person_not_acting": "Vous ne travaillez pas dans cette entreprise, aucun pointage ne peut donc démarrer pour vous.",
   "service_order_clock_position_done": "Cette position est terminée. Rouvrez-la avant de pointer dessus.",

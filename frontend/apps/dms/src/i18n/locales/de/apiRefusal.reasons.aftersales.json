@@ -10,7 +10,7 @@
   "service_order_cancel_reason_required": "Geben Sie den Grund der Stornierung an.",
   "service_order_clock_car_not_here": "Das Fahrzeug ist noch nicht angenommen. Vor der Annahme beginnt keine Arbeit.",
   "service_order_clock_has_run": "Auf diesem Auftrag wurde schon Zeit gestempelt; er kann nicht storniert werden. Lehnen Sie stattdessen seine Gruppen ab.",
-  "service_order_clock_job_not_accepted": "Der Kunde hat diese Gruppe nicht freigegeben. Ohne Freigabe beginnt keine Arbeit.",
+  "service_order_clock_job_not_accepted": "Diese Gruppe ist nicht freigegeben. Ohne Freigabe beginnt keine Arbeit.",
   "service_order_clock_not_running": "Diese Stempelung läuft nicht mehr.",
   "service_order_clock_person_not_acting": "Sie arbeiten nicht in diesem Betrieb, darum kann für Sie nicht gestempelt werden.",
   "service_order_clock_position_done": "Diese Position ist erledigt. Öffnen Sie sie wieder, bevor Sie darauf stempeln.",

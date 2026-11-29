@@ -10,7 +10,7 @@
   "service_order_cancel_reason_required": "Indicate il motivo dell'annullamento.",
   "service_order_clock_car_not_here": "Il veicolo non è ancora stato accettato. Nessun lavoro inizia prima dell'accettazione.",
   "service_order_clock_has_run": "Su questo ordine è già stato timbrato del tempo; non può essere annullato. Rifiutate invece i suoi gruppi.",
-  "service_order_clock_job_not_accepted": "Il cliente non ha accettato questo gruppo. Nessun lavoro inizia senza il suo consenso.",
+  "service_order_clock_job_not_accepted": "Questo gruppo non è stato accettato. Nessun lavoro inizia senza consenso.",
   "service_order_clock_not_running": "Questa timbratura non è più in corso.",
   "service_order_clock_person_not_acting": "Lei non lavora in questa azienda, quindi per Lei non può iniziare nessuna timbratura.",
   "service_order_clock_position_done": "Questa posizione è terminata. La riapra prima di timbrarci sopra.",

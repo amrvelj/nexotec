@@ -182,7 +182,7 @@ def _refuse_start(db: Session, *, order: ServiceOrder, job: ServiceOrderJob, pos
     refuse_stopped(job)
     if job.answer_state is not JobAnswerState.ACCEPTED:
         raise ConflictError(
-            f"Job «{job.name}» is not accepted by the customer, so no work starts on it.",
+            f"Job «{job.name}» has not been accepted, so no work starts on it.",
             details={"reason": "service_order_clock_job_not_accepted", "answerState": job.answer_state.value},
         )
     _refuse_not_labour(position)
