@@ -179,3 +179,70 @@ def test_a_copier_failing_after_platforms_commit_leaves_a_copy_that_is_safe_to_r
 
     assert _outcomes(done) == {"Service": ("created", None)}
     assert _outcomes(done, CATEGORIES) == {"Mechanik": ("unchanged", None)}
+
+
+def _target_state(engine, target: str) -> tuple:
+    """Everything a dry run must leave as it was: categories, packages with
+    their versions and contents, audit rows, settings."""
+
+    with _session(engine) as db:
+        categories = sorted(
+            (c.name, c.is_active) for c in db.query(LabourRateCategory).filter_by(dealership_id=uuid.UUID(target))
+        )
+        packages = catalogue.list_packages(db, dealership_id=uuid.UUID(target))
+        contents = sorted(
+            (p.name, p.version, p.is_active, str(catalogue.snapshot(p, catalogue.positions_of(db, [p.id])[p.id])))
+            for p in packages
+        )
+    audit = len(_rows(engine, AuditEvent, tenant_id=uuid.UUID(target)))
+    return categories, contents, audit
+
+
+@pytest.mark.parametrize("held_here", ["none", "active", "inactive"])
+def test_a_category_and_a_unit_arriving_together_are_previewed_as_the_commit_does(client, engine, held_here):
+    source, target, in_target = _sisters(client, engine)
+    _work_units(engine, source, 10)
+    _seed_package(engine, source, "Service", _category(engine, source, "Mechanik"), time="12")
+    _category(engine, target, "Elektrik")
+    if held_here != "none":  # a package of that name in the target, in hours, in a category of its own
+        _seed_package(engine, target, "Service", _category(engine, target, "Andere"), time="2.00",
+                      active=held_here == "active")
+    expected = {
+        "none": ("created", None), "active": ("overwritten", None), "inactive": ("skipped", "package_inactive_here"),
+    }[held_here]
+    subsets = (SETTINGS, CATEGORIES, CATALOGUE)
+    before = _target_state(engine, target)
+
+    preview = _copy(client, target, in_target, source, dry_run=True, subsets=subsets)
+
+    assert _target_state(engine, target) == before  # the dry run wrote nothing at all
+    assert _outcomes(preview) == {"Service": expected}
+
+    done = _copy(client, target, in_target, source, dry_run=False, subsets=subsets)
+
+    assert _outcomes(done) == _outcomes(preview)
+    assert done.json()["counts"] == preview.json()["counts"]
+
+
+def test_a_package_already_equal_in_hours_is_previewed_unchanged_when_hours_arrive_back(client, engine):
+    source, target, in_target = _sisters(client, engine)
+    with _session(engine) as db:
+        set_setting(db, uuid.UUID(source), TIME_UNIT_KEY, "hours")
+    _seed_package(engine, source, "Service", _category(engine, source, "Mechanik"), time="1.50")
+    _seed_package(engine, target, "Service", _category(engine, target, "Mechanik"), time="1.50")
+    _work_units(engine, target, 10)  # the target moved to work units since; the package keeps hours
+
+    preview = _copy(client, target, in_target, source, dry_run=True, subsets=(SETTINGS, CATALOGUE))
+    done = _copy(client, target, in_target, source, dry_run=False, subsets=(SETTINGS, CATALOGUE))
+
+    assert _outcomes(preview) == _outcomes(done) == {"Service": ("unchanged", None)}
+
+
+def test_without_a_registered_subset_the_summary_row_commits_with_platforms_part(client, engine):
+    source, target, in_target = _sisters(client, engine)
+    _category(engine, source, "Mechanik")
+
+    done = _copy(client, target, in_target, source, dry_run=False, subsets=(CATEGORIES,))
+
+    (summary,) = _summaries(engine, target)
+    assert summary.after["counts"] == done.json()["counts"] and "failedSubset" not in summary.after

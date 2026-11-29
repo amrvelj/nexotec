@@ -675,39 +675,40 @@ def _predicted(db: Session, mine: ServicePackage | None, data: PackageInput, per
     target's (that category's id does not exist yet), so a package of the same
     name is overwritten; one blocked only by the arriving unit is unchanged
     exactly when its content already equals what the commit writes — the
-    comparison `change_package` makes. `per_hour`: the O19 the commit writes
-    its labour positions with."""
+    comparison `change_package` makes, on the same snapshot. `per_hour`: the
+    O19 the commit writes its labour positions with."""
 
     if mine is None:
         return seam.CREATED
     if any(item.kind is PackagePositionKind.LABOUR and item.labour_category_id is None for item in data.positions):
         return seam.OVERWRITTEN
-    wanted = {
+    # The positions the commit would write, never added to the session.
+    wanted = [
+        ServicePackagePosition(
+            kind=item.kind,
+            text=_clean(item.text),
+            labour_category_id=item.labour_category_id,
+            time_quantity=item.time,
+            time_unit=item.time_unit,
+            work_units_per_hour=per_hour if item.kind is PackagePositionKind.LABOUR else None,
+            check_needed=bool(item.check_needed) if item.kind is PackagePositionKind.LABOUR else False,
+        )
+        for item in data.positions
+    ]
+    after = {
+        **snapshot(mine, wanted),
         "name": _clean_name(data.name),
         "nameTranslations": _clean_translations(data.name_translations),
         "isActive": data.is_active,
-        "positions": [
-            {
-                "kind": item.kind.value,
-                "text": _clean(item.text),
-                "labourCategoryId": str(item.labour_category_id) if item.labour_category_id else None,
-                "time": str(item.time) if item.time is not None else None,
-                "timeUnit": item.time_unit.value if item.time_unit else None,
-                "workUnitsPerHour": (
-                    str(per_hour) if item.kind is PackagePositionKind.LABOUR and per_hour is not None else None
-                ),
-                "checkNeeded": bool(item.check_needed) if item.kind is PackagePositionKind.LABOUR else False,
-            }
-            for item in data.positions
-        ],
     }
-    return seam.UNCHANGED if wanted == snapshot(mine, positions_of(db, [mine.id])[mine.id]) else seam.OVERWRITTEN
+    return seam.UNCHANGED if after == snapshot(mine, positions_of(db, [mine.id])[mine.id]) else seam.OVERWRITTEN
 
 
 class ServiceCatalogueCopier:
     """The catalogue's part of KAN-220's copy (`app.core.configuration_copy`),
-    registered at the composition root; platform runs it before its own
-    subsets, and it commits — the dry run: rolls back — its own session.
+    registered at the composition root; platform runs it after its own
+    subsets (KAN-863), and it commits — the dry run: rolls back — its own
+    session.
 
     Every **active** package of the source (an inactive one is offered nowhere)
     is written into the target through this module's own write path — a

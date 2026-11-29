@@ -86,6 +86,7 @@ overwrite or skip, and writes nothing on any driver.
 """
 
 import enum
+import logging
 import uuid
 from dataclasses import dataclass, field
 from typing import Any
@@ -125,6 +126,8 @@ from app.platform.organisation.services.setting_declarations import (
 )
 
 SUMMARY_ACTION = "configuration_copied"
+logger = logging.getLogger(__name__)
+
 _HEADER_FIELDS = ("header_note_de", "header_note_fr", "header_note_it", "header_note_en")
 # A WhatsApp template's approval and id are the provider's, for the source's
 # own account (FR-A-54): never copied — a copied WhatsApp text arrives not
@@ -732,12 +735,17 @@ def copy_configuration(
     subsets: set[CopySubset],
     dry_run: bool,
 ) -> CopyReport:
-    """The one-shot copy. One transaction: committed, or — for the dry run —
-    rolled back after the very same writes, so the preview is the commit."""
+    """The one-shot copy. Platform's subsets in one transaction: committed,
+    or — for the dry run — rolled back after the very same writes, so the
+    preview is the commit. Then the registered copiers, each on its own
+    session, told what arrived (KAN-863, ADR-241); the summary row commits
+    with platform's part when no registered subset is ticked, else after the
+    copiers."""
 
     target = require_target(db, principal, target_id)
     source = require_source(db, principal, target=target, source_id=source_id)
     report = CopyReport(source_dealership_id=source.id, source_legal_name=source.legal_name, dry_run=dry_run)
+    registered_subsets = [subset for subset in CopySubset if subset in subsets and subset in _REGISTERED_SUBSETS]
     try:
         # KAN-834: every write sits inside one savepoint of the copy's own, and
         # the dry run rolls back to it. The copiers' own savepoints are then
@@ -748,6 +756,10 @@ def copy_configuration(
         for subset in CopySubset:
             if subset in subsets and subset not in _REGISTERED_SUBSETS:
                 _COPIERS[subset](db, source=source, target=target, actor_id=principal.user_id, report=report)
+        if not registered_subsets:
+            # Nothing runs after platform's part: its summary row commits with it.
+            _record_summary(db, report=report, source=source, target=target, subsets=subsets,
+                            actor_id=principal.user_id, failed=None)
         db.flush()
     except BaseException:
         db.rollback()
@@ -758,32 +770,59 @@ def copy_configuration(
     else:
         outer.commit()
         db.commit()
+    if not registered_subsets:
+        return report
     # KAN-863 (ADR-241): a context's own subsets after platform's, each
     # committing (or rolling back) its own session, told what arrived. Their
     # items lead the report, as before.
     registered: list[CopyItem] = []
-    failed: CopySubset | None = None
-    try:
-        for subset in CopySubset:
-            if subset in subsets and subset in _REGISTERED_SUBSETS:
-                failed = subset
-                registered.extend(
-                    _copy_registered(
-                        db, subset=subset, source=source, target=target, actor_id=principal.user_id,
-                        dry_run=dry_run, report=report,
-                    )
+    for subset in registered_subsets:
+        try:
+            registered.extend(
+                _copy_registered(
+                    db, subset=subset, source=source, target=target, actor_id=principal.user_id,
+                    dry_run=dry_run, report=report,
                 )
-        failed = None
-    finally:
-        report.items[:0] = registered
-        if not dry_run:
-            # The summary row: what was copied, both sides — and, should a
-            # copier have failed, which subset (platform's part stays committed).
-            db.rollback()
-            _record_summary(db, report=report, source=source, target=target, subsets=subsets,
-                            actor_id=principal.user_id, failed=failed)
-            db.commit()
+            )
+        except BaseException:
+            report.items[:0] = registered
+            if not dry_run:
+                _record_summary_after(db, report=report, source=source, target=target, subsets=subsets,
+                                      actor_id=principal.user_id, failed=subset)
+            raise
+    report.items[:0] = registered
+    if not dry_run:
+        _record_summary_after(db, report=report, source=source, target=target, subsets=subsets,
+                              actor_id=principal.user_id, failed=None)
     return report
+
+
+def _record_summary_after(
+    db: Session,
+    *,
+    report: CopyReport,
+    source: Dealership,
+    target: Dealership,
+    subsets: set[CopySubset],
+    actor_id: uuid.UUID,
+    failed: CopySubset | None,
+) -> None:
+    """The summary row once the registered copiers have run, in a short
+    transaction of its own: what was copied on both sides — and, should a
+    copier have failed, which subset (platform's part stays committed). A
+    failure to write it while a copier's error is on its way out is logged,
+    never raised over that error."""
+
+    db.rollback()
+    try:
+        _record_summary(db, report=report, source=source, target=target, subsets=subsets, actor_id=actor_id,
+                        failed=failed)
+        db.commit()
+    except Exception:
+        db.rollback()
+        if failed is None:
+            raise
+        logger.exception("configuration copy: the summary row after a failed copier could not be written")
 
 
 def _record_summary(
