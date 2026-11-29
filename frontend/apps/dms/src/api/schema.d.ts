@@ -14038,8 +14038,7 @@ export interface components {
         OverruledWarningRead: {
             /** Againstbookingid */
             againstBookingId: string | null;
-            /** @default confirmed */
-            basis?: components["schemas"]["OverruleBasis"];
+            basis: components["schemas"]["OverruleBasis"];
             /**
              * Bookedendsat
              * Format: date-time

@@ -64,7 +64,7 @@ class OverruledWarningRead(CamelModel):
     overruled_by_name: str
     overruled_at: dt.datetime
     # KAN-814 part 2b: confirmed by a person, or overruled by a technician's clock start.
-    basis: OverruleBasis = OverruleBasis.CONFIRMED
+    basis: OverruleBasis
 
 
 class BookingRead(CamelModel):

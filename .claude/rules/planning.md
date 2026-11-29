@@ -86,13 +86,15 @@ Last verified against KAN-808 PR-2, cut from main@131a8f7 (2026-11-26); the work
   length (`moved`); from a shared booking only he leaves, getting his own at the same workplace (`split_out`); else
   he is **entered** at the car's workplace that day (the car's work holding the start, else the nearest) for the
   offered time left, rounded up, at least one step (`entered`); the car has no workplace that day → nothing
-  (`not_planned`; Anto 2026-11-28, answer A), as with no active planner person, no O6, or another location. What
-  `book`/`move` would refuse is written and **marked** (`ReplanCause.workplace_taken`, `car_at_another_workplace`,
-  `person_twice_on_job`, naming the booking in the way); a warning — one entry past his hours too (Anto
+  (`not_planned`; Anto 2026-11-28, answer A), as with no active planner person, no O6, a deactivated workplace or
+  another location. What `book`/`move` would refuse is written and **marked**: a shape fault first (`resource_deactivated`,
+  `resource_moved`, naming the resource), else the first refusal (`workplace_taken`, `car_at_another_workplace`,
+  `person_twice_on_job`, naming the booking in the way); one version step per write; a warning — one entry past his hours too (Anto
   2026-11-29) — is kept **overruled by the clock start** (`planning_overruled_warning.basis` = `clock_start`, his
   name; PL2 says so). `end_work_of_job(reference_id, job_id, at)` (Anto 2026-11-29: the job's last labour position
-  done): work running at `at` ends then, rounded up; work not started is released; work over is left; marks
-  cleared. Chain `c67a9b5d1f52`. Aftersales' callers come with KAN-814 parts 2c/2d.
+  done): work running at `at` ends then, rounded up to its workplace's O6 (`at` itself without O6 — it never raises);
+  work not started is released; work over is left; marks cleared. A retry sends the same body under its key (the
+  caller derives the start and the offered time from its own record). Chain `c67a9b5d1f52`. Aftersales' callers come with KAN-814 parts 2c/2d.
 - **Built (KAN-808 PR-1d; ADR-222): the starting sets.** Consumer
   `planning.starting_sets_on_module_granted` (`consumers.py`) of platform's
   `platform.module_entitlement.granted`: for `aftersales` only, `services/starting_sets.py` copies

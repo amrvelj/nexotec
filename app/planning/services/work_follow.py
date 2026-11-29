@@ -112,6 +112,8 @@ class NotPlannedBecause(enum.StrEnum):
     GRID_NOT_SET = "grid_not_set"
     # His planner location differs from the workplace's (a booking holds one location).
     OTHER_LOCATION = "other_location"
+    # The car's workplace that day was deactivated: no entry is made on it.
+    WORKPLACE_INACTIVE = "workplace_inactive"
 
 
 @dataclass(frozen=True)
@@ -210,7 +212,7 @@ def _car_workplace(db: Session, dealership_id: uuid.UUID, *, vehicle_id: uuid.UU
 
     nearest = min(bookings, key=lambda b: (distance(b), b.starts_at, b.id))
     held = rules.resources_of(db, [nearest.id])[nearest.id]
-    return rules._workplace(held)
+    return rules.workplace_of(held)
 
 
 def _resources(db: Session, ids: Sequence[uuid.UUID]) -> list[Resource]:
@@ -218,16 +220,47 @@ def _resources(db: Session, ids: Sequence[uuid.UUID]) -> list[Resource]:
     return [rows[i] for i in ids]
 
 
+def _ceil_at_workplace(db: Session, dealership_id: uuid.UUID, resources: Sequence[Resource], at: dt.datetime) -> dt.datetime:
+    """`at` rounded up to the grid (O6) at the booking's workplace; without O6 there, `at` itself —
+    ending only frees time, so it never refuses for a setting (a person moved elsewhere does not
+    change the workplace's grid)."""
+
+    workplace = next((r for r in resources if r.kind is ResourceKind.WORKPLACE), None)
+    if workplace is None:
+        return at
+    try:
+        return _ceil(at, grid_minutes(db, dealership_id=dealership_id, location_id=workplace.location_id))
+    except ConflictError:
+        return at
+
+
 # --- the writes ------------------------------------------------------------------------------
+
+
+def _shape_mark(resources: Sequence[Resource]) -> tuple[ReplanCause, uuid.UUID] | None:
+    """What `book`/`move` refuse at the shape stage, as a mark: a deactivated resource
+    (`resource_deactivated`), or a person at another location than the workplace
+    (`resource_moved`), naming the resource."""
+
+    inactive = [r for r in resources if not r.is_active]
+    if inactive:
+        return ReplanCause.RESOURCE_DEACTIVATED, inactive[0].id
+    workplace = next((r for r in resources if r.kind is ResourceKind.WORKPLACE), None)
+    elsewhere = [r for r in resources if workplace is not None and r.location_id != workplace.location_id]
+    if elsewhere:
+        return ReplanCause.RESOURCE_MOVED, elsewhere[0].id
+    return None
 
 
 def _judge_and_record(
     db: Session, booking: Booking, *, resources: Sequence[Resource], actor_id: uuid.UUID, change: BookingChange,
     now: dt.datetime,
 ) -> tuple[frozenset[Any], Booking | None]:
-    """Judges the booking as written; a refusal marks it «neu einplanen» (the first refusal's
-    cause, naming the booking in the way), the warnings are kept as overruled by the clock start.
-    Answers the overruled codes and the booking marked, if any."""
+    """Judges the booking as written. What `book`/`move` would refuse marks it «neu einplanen»:
+    first a shape fault (a deactivated resource, a person at another location), else the first
+    refusal's cause, naming the booking in the way. The warnings are kept as overruled by the
+    clock start. Answers the overruled codes and the booking marked, if any; `mark` moves the
+    booking's version once."""
 
     verdict = rules.judge(
         db,
@@ -244,7 +277,13 @@ def _judge_and_record(
         ),
     )
     marked = None
-    if verdict.refusals:
+    shape = _shape_mark(resources)
+    if shape is not None:
+        marks.mark(
+            db, booking, cause=shape[0], actor_id=actor_id, now=now, caused_by_resource_id=shape[1],
+        )
+        marked = booking
+    elif verdict.refusals:
         refusal = verdict.refusals[0]
         marks.mark(
             db, booking, cause=_REFUSAL_CAUSE[refusal.reason], actor_id=actor_id, now=now,
@@ -292,14 +331,20 @@ def _new_work(
     return booking
 
 
-def _store(db: Session, *, dealership_id: uuid.UUID, key: str, path: str, body: dict[str, Any], stored: dict[str, Any]) -> None:
+def _store(
+    db: Session, *, dealership_id: uuid.UUID, idempotency_key: str, path: str, body: dict[str, Any],
+    stored: dict[str, Any],
+) -> None:
     store_response(
-        db, tenant_id=dealership_id, key=key, path=path, body=body, response_status=200, response_body=stored
+        db, tenant_id=dealership_id, key=idempotency_key, path=path, body=body, response_status=200,
+        response_body=stored,
     )
 
 
-def _cached(db: Session, *, dealership_id: uuid.UUID, key: str, path: str, body: dict[str, Any]) -> dict[str, Any] | None:
-    cached = find_cached_response(db, tenant_id=dealership_id, key=key, path=path, body=body)
+def _cached(
+    db: Session, *, dealership_id: uuid.UUID, idempotency_key: str, path: str, body: dict[str, Any]
+) -> dict[str, Any] | None:
+    cached = find_cached_response(db, tenant_id=dealership_id, key=idempotency_key, path=path, body=body)
     return cached.response_body if cached is not None else None
 
 
@@ -340,7 +385,7 @@ def follow_work_start(
         "offeredMinutesLeft": int(offered_minutes_left),
     }
     lock_bookings(db, dealership_id)
-    stored = _cached(db, dealership_id=dealership_id, key=idempotency_key, path=path, body=body)
+    stored = _cached(db, dealership_id=dealership_id, idempotency_key=idempotency_key, path=path, body=body)
     if stored is not None:
         return WorkStartOutcome(
             result=WorkStartResult(stored["result"]),
@@ -350,9 +395,9 @@ def follow_work_start(
             not_planned_because=NotPlannedBecause(stored["notPlannedBecause"]) if stored.get("notPlannedBecause") else None,
         )
 
-    def finish(outcome: WorkStartOutcome) -> WorkStartOutcome:
+    def finish(outcome: WorkStartOutcome, idempotency_key: str = idempotency_key) -> WorkStartOutcome:
         _store(
-            db, dealership_id=dealership_id, key=idempotency_key, path=path, body=body,
+            db, dealership_id=dealership_id, idempotency_key=idempotency_key, path=path, body=body,
             stored={
                 "result": outcome.result.value,
                 "bookingId": str(outcome.booking.id) if outcome.booking else None,
@@ -389,7 +434,6 @@ def follow_work_start(
             before = _b._audit(his, held)
             his.starts_at, his.ends_at = start, start + length
             marks.clear_mark(his)
-            his.version += 1
             his.updated_by = actor_id
             db.flush()
             record_audit_event(
@@ -399,6 +443,10 @@ def follow_work_start(
             overruled, marked = _judge_and_record(
                 db, his, resources=resources, actor_id=actor_id, change=BookingChange.MOVED, now=now
             )
+            if marked is None:
+                # One version step per write: `mark` took it when the booking was marked.
+                his.version += 1
+                db.flush()
             record = record_of(db, his)
             publish_booking_fact(db, event_type=BOOKING_MOVED_EVENT, record=record, overruled=overruled)
             published = marks.publish_marked(db, [marked] if marked else [])
@@ -433,6 +481,8 @@ def follow_work_start(
     if workplace_id is None:
         return not_planned(NotPlannedBecause.NO_WORKPLACE_TODAY)
     (workplace,) = _resources(db, [workplace_id])
+    if not workplace.is_active:
+        return not_planned(NotPlannedBecause.WORKPLACE_INACTIVE)
     if workplace.location_id != person.location_id:
         return not_planned(NotPlannedBecause.OTHER_LOCATION)
     steps = max(1, math.ceil(max(int(offered_minutes_left), 0) / grid))
@@ -468,7 +518,7 @@ def end_work_of_job(
     path = "planning.end_work_of_job"
     body = {"referenceId": str(reference_id), "jobId": str(job_id), "at": at.astimezone(dt.UTC).isoformat()}
     lock_bookings(db, dealership_id)
-    stored = _cached(db, dealership_id=dealership_id, key=idempotency_key, path=path, body=body)
+    stored = _cached(db, dealership_id=dealership_id, idempotency_key=idempotency_key, path=path, body=body)
     if stored is not None:
         return WorkEndOutcome(
             ended=_records(db, dealership_id, stored.get("ended", [])),
@@ -510,8 +560,7 @@ def end_work_of_job(
             publish_booking_fact(db, event_type=BOOKING_RELEASED_EVENT, record=record)
             released.append(record)
             continue
-        (location_id,) = {r.location_id for r in _resources(db, held)}
-        end = _ceil(at, grid_minutes(db, dealership_id=dealership_id, location_id=location_id))
+        end = _ceil_at_workplace(db, dealership_id, _resources(db, held), at)
         if end >= booking.ends_at:
             continue
         booking.ends_at = end
@@ -527,7 +576,7 @@ def end_work_of_job(
         publish_booking_fact(db, event_type=BOOKING_MOVED_EVENT, record=record)
         ended.append(record)
     _store(
-        db, dealership_id=dealership_id, key=idempotency_key, path=path, body=body,
+        db, dealership_id=dealership_id, idempotency_key=idempotency_key, path=path, body=body,
         stored={"ended": [str(r.id) for r in ended], "released": [str(r.id) for r in released]},
     )
     db.commit()

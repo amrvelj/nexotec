@@ -246,7 +246,11 @@ def follow_work_start(
     today moves to the real start, he is split out of a shared one, or he is put into the plan at
     the car's workplace for the offered time left; nothing when the car has no workplace that
     day. Never refuses: what would be refused is marked «neu einplanen», a warning is overruled by
-    the clock start. Commits."""
+    the clock start. Commits.
+
+    The key and the body go together: a retry sends the same `started_at` and
+    `offered_minutes_left` under the same key — the caller derives both from its own record of
+    the start (the clock entry), never recomputes them — or the idempotency store refuses it."""
 
     return _follow_work_start(
         db, dealership_id=dealership_id, user_id=user_id, reference=reference, job=job, vehicle=vehicle,

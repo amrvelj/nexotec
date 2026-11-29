@@ -255,3 +255,145 @@ def test_ending_clears_neu_einplanen_and_a_replay_writes_nothing_again(db_sessio
     assert (ended.ends_at, ended.replan) == (p.at(9, 30), None)
     assert [r.id for r in again.ended] == [running.booking.id]
     assert db_session.get(Booking, running.booking.id).version == ended.version
+
+
+# --- review of part 2b: every refusal and shape fault becomes a mark; ending never raises ----------
+
+
+def _deactivate(db, shop, resource_id) -> None:
+    from app.planning.services import resources as resource_service
+
+    resource = resource_service.get_resource_or_404(db, dealership_id=shop.dealership_id, resource_id=resource_id)
+    resource_service.change_resource(
+        db, dealership_id=shop.dealership_id, resource_id=resource_id, expected_version=resource.version,
+        actor_id=shop.actor_id, changes={"is_active": False},
+    )
+    db.commit()
+
+
+def _move_elsewhere(db, shop, resource_id) -> None:
+    from app.planning.services import resources as resource_service
+    from app.platform.organisation.models.dealership import Location
+
+    branch = Location(tenant_id=shop.dealership_id, code="WIN", name="Filiale Winterthur", is_active=True)
+    db.add(branch)
+    db.commit()
+    resource = resource_service.get_resource_or_404(db, dealership_id=shop.dealership_id, resource_id=resource_id)
+    resource_service.change_resource(
+        db, dealership_id=shop.dealership_id, resource_id=resource_id, expected_version=resource.version,
+        actor_id=shop.actor_id, changes={"location_id": branch.id},
+    )
+    db.commit()
+
+
+def test_the_car_at_another_workplace_at_that_time_is_marked_not_refused(db_session, shop):
+    order, job, car = p.order(), p.job(), p.car()
+    mine = p.work(db_session, shop, starts_at=p.at(9), ends_at=p.at(10), resources=[shop.lift_1, shop.lea],
+                  reference=order, for_job=job, vehicle=car)
+    there = p.work(db_session, shop, starts_at=p.at(8), ends_at=p.at(9), resources=[shop.lift_2],
+                   reference=order, vehicle=car)
+
+    outcome = _start(db_session, shop, person=shop.lea, at=p.at(8, 10), reference=order, job=job, vehicle=car)
+
+    assert outcome.result is R.MOVED
+    (marked,) = outcome.marked_for_replanning
+    assert (marked.id, marked.replan.cause, marked.replan.caused_by_booking_id) == (
+        mine.booking.id, planning.ReplanCause.CAR_AT_ANOTHER_WORKPLACE, there.booking.id,
+    )
+    # One version step for the move and its mark together.
+    assert marked.version == mine.booking.version + 1
+
+
+def test_the_same_person_twice_on_the_job_is_marked_not_refused(db_session, shop):
+    order, job, car = p.order(), p.job(), p.car()
+    first = p.work(db_session, shop, starts_at=p.at(8), ends_at=p.at(10), resources=[shop.lift_1, shop.lea],
+                   reference=order, for_job=job, vehicle=car)
+    later = p.work(db_session, shop, starts_at=p.at(10), ends_at=p.at(11), resources=[shop.lift_1, shop.lea],
+                   reference=order, for_job=job, vehicle=car)
+
+    outcome = _start(db_session, shop, person=shop.lea, at=p.at(9, 50), reference=order, job=job, vehicle=car)
+
+    assert (outcome.result, outcome.booking.id) == (R.MOVED, first.booking.id)
+    assert (outcome.booking.starts_at, outcome.booking.ends_at) == (p.at(9, 45), p.at(11, 45))
+    (marked,) = outcome.marked_for_replanning
+    assert (marked.replan.cause, marked.replan.caused_by_booking_id) == (
+        planning.ReplanCause.PERSON_TWICE_ON_JOB, later.booking.id,
+    )
+
+
+def test_a_booking_on_a_deactivated_workplace_keeps_its_mark_when_it_moves(db_session, shop):
+    order, job, car = p.order(), p.job(), p.car()
+    mine = p.work(db_session, shop, starts_at=p.at(9), ends_at=p.at(10), resources=[shop.lift_1, shop.lea],
+                  reference=order, for_job=job, vehicle=car)
+    _deactivate(db_session, shop, shop.lift_1)
+
+    outcome = _start(db_session, shop, person=shop.lea, at=p.at(9, 5), reference=order, job=job, vehicle=car)
+
+    assert (outcome.result, outcome.booking.id) == (R.MOVED, mine.booking.id)
+    assert (outcome.booking.replan.cause, outcome.booking.replan.caused_by_resource_id) == (
+        planning.ReplanCause.RESOURCE_DEACTIVATED, shop.lift_1,
+    )
+
+
+def test_his_own_split_out_booking_is_marked_when_he_works_at_another_location(db_session, shop):
+    order, job, car = p.order(), p.job(), p.car()
+    p.work(db_session, shop, starts_at=p.at(9), ends_at=p.at(11), resources=[shop.lift_1, shop.lea, shop.max],
+           reference=order, for_job=job, vehicle=car)
+    _move_elsewhere(db_session, shop, shop.lea)
+
+    outcome = _start(db_session, shop, person=shop.lea, at=p.at(9, 20), reference=order, job=job, vehicle=car)
+
+    assert outcome.result is R.SPLIT_OUT
+    assert (outcome.booking.replan.cause, outcome.booking.replan.caused_by_resource_id) == (
+        planning.ReplanCause.RESOURCE_MOVED, shop.lea,
+    )
+
+
+def test_no_entry_is_made_on_a_deactivated_workplace_nor_at_another_location(db_session, shop):
+    order, car = p.order(), p.car()
+    p.work(db_session, shop, starts_at=p.at(9), ends_at=p.at(10), resources=[shop.lift_2], reference=order, vehicle=car)
+    _deactivate(db_session, shop, shop.lift_2)
+    before = _count(db_session, Booking)
+    outcome = _start(db_session, shop, person=shop.lea, at=p.at(9), reference=order, job=p.job(), vehicle=car)
+    assert (outcome.result, outcome.not_planned_because) == (R.NOT_PLANNED, planning.NotPlannedBecause.WORKPLACE_INACTIVE)
+
+    other_car = p.car("Audi A3")
+    p.work(db_session, shop, starts_at=p.at(9), ends_at=p.at(10), resources=[shop.lift_1], reference=order,
+           vehicle=other_car)
+    _move_elsewhere(db_session, shop, shop.lea)
+    outcome = _start(db_session, shop, person=shop.lea, at=p.at(9), reference=order, job=p.job(), vehicle=other_car)
+    assert (outcome.result, outcome.not_planned_because) == (R.NOT_PLANNED, planning.NotPlannedBecause.OTHER_LOCATION)
+    assert _count(db_session, Booking) == before + 1
+
+
+def test_a_replayed_start_publishes_and_audits_nothing_again(db_session, shop):
+    order, car = p.order(), p.car()
+    p.work(db_session, shop, starts_at=p.at(9), ends_at=p.at(10), resources=[shop.lift_2], reference=order, vehicle=car)
+    job, key = p.job(), uuid.uuid4().hex
+    _start(db_session, shop, person=shop.lea, at=p.at(9), reference=order, job=job, vehicle=car, key=key)
+    facts, audits = _count(db_session, OutboxMessage), _count(db_session, AuditEvent)
+    _start(db_session, shop, person=shop.lea, at=p.at(9), reference=order, job=job, vehicle=car, key=key)
+    assert (_count(db_session, OutboxMessage), _count(db_session, AuditEvent)) == (facts, audits)
+
+
+def test_ending_never_raises_with_a_person_at_another_location(db_session, shop):
+    order, job, car = p.order(), p.job(), p.car()
+    running = p.work(db_session, shop, starts_at=p.at(9), ends_at=p.at(11), resources=[shop.lift_1, shop.max],
+                     reference=order, for_job=job, vehicle=car)
+    _move_elsewhere(db_session, shop, shop.max)
+
+    outcome = _end(db_session, shop, reference=order, job=job, at=p.at(10, 5))
+
+    assert [(r.id, r.ends_at) for r in outcome.ended] == [(running.booking.id, p.at(10, 15))]
+
+
+def test_ending_never_raises_without_a_grid_and_ends_at_the_done_time(db_session, shop):
+    order, job, car = p.order(), p.job(), p.car()
+    running = p.work(db_session, shop, starts_at=p.at(9), ends_at=p.at(11), resources=[shop.lift_1],
+                     reference=order, for_job=job, vehicle=car)
+    p.set_setting(db_session, shop.dealership_id, "planning.slot_minutes", None)
+    p.set_setting(db_session, shop.dealership_id, "planning.grid_minutes", None)
+
+    outcome = _end(db_session, shop, reference=order, job=job, at=p.at(10, 7))
+
+    assert [(r.id, r.ends_at) for r in outcome.ended] == [(running.booking.id, p.at(10, 7))]
