@@ -1,0 +1,30 @@
+---
+paths:
+  - "app/planning/services/work_follow.py"
+  - "tests/planning/test_kan814_work_follow.py"
+---
+<!-- Maintainer note. KAN-814 part 2b, ADR-243 (Target Architecture); decisions 43 and 85 of
+«Build slice 1 - the order backbone» https://app.notion.com/p/4223e79334dd81d8b83bc1fbf4376c74 and Anto's
+answers on KAN-814 (2026-11-28, 2026-11-29). Split out of `planning.md` for its byte budget.
+Last verified against KAN-814 part 2b (2026-11-29). -->
+
+# Planning follows the workshop (KAN-814 part 2b)
+
+- `services/work_follow.py`,
+  exported by `planning.public`, two writes that **never refuse** (each its own transaction under the booking lock,
+  idempotent by key, planning's usual facts). `follow_work_start(user_id, reference, job, vehicle, started_at,
+  offered_minutes_left)`: his work booking of today on the job **moves to the start** rounded down to O6, keeping its
+  length (`moved`); from a shared booking only he leaves, getting his own at the same workplace (`split_out`); else
+  he is **entered** at the car's workplace that day (the car's work holding the start, else the nearest) for the
+  offered time left, rounded up, at least one step (`entered`); the car has no workplace that day → nothing
+  (`not_planned`; Anto 2026-11-28, answer A), as with no active planner person, no O6 or a deactivated location at
+  the workplace (the grid and the location are the workplace's, never the person's), a deactivated workplace or another
+  location. What `book`/`move` would refuse is written and **marked**: a shape fault first (`resource_deactivated`,
+  `resource_moved`, naming the resource), else the first refusal (`workplace_taken`, `car_at_another_workplace`,
+  `person_twice_on_job`, naming the booking in the way); an unchanged mark keeps its «since» and writes no fact again; a
+  colleagues' booking he leaves drops a mark that named him; one version step per write; a warning — one entry past his hours too (Anto
+  2026-11-29) — is kept **overruled by the clock start** (`planning_overruled_warning.basis` = `clock_start`, his
+  name; PL2 says so). `end_work_of_job(reference_id, job_id, at)` (Anto 2026-11-29: the job's last labour position
+  done): work running at `at` ends then, rounded up to its workplace's O6 (`at` itself without O6 — it never raises);
+  work not started is released; work over is left; marks cleared. A retry sends the same body under its key (the
+  caller derives the start and the offered time from its own record). Chain `c67a9b5d1f52`. Aftersales' callers come with KAN-814 parts 2c/2d.
