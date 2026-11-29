@@ -669,10 +669,46 @@ def oldest_package_label_age_seconds(db: Session) -> float | None:
 # --- «copy configuration from a sister Betrieb» (criterion 7) ---------------------------------
 
 
+def _predicted(db: Session, mine: ServicePackage | None, data: PackageInput, per_hour: Decimal | None) -> str:
+    """What the commit's write does to a package the dry run cannot write
+    (KAN-863). One whose category arrives cannot equal a package of the
+    target's (that category's id does not exist yet), so a package of the same
+    name is overwritten; one blocked only by the arriving unit is unchanged
+    exactly when its content already equals what the commit writes — the
+    comparison `change_package` makes, on the same snapshot. `per_hour`: the
+    O19 the commit writes its labour positions with."""
+
+    if mine is None:
+        return seam.CREATED
+    if any(item.kind is PackagePositionKind.LABOUR and item.labour_category_id is None for item in data.positions):
+        return seam.OVERWRITTEN
+    # The positions the commit would write, never added to the session.
+    wanted = [
+        ServicePackagePosition(
+            kind=item.kind,
+            text=_clean(item.text),
+            labour_category_id=item.labour_category_id,
+            time_quantity=item.time,
+            time_unit=item.time_unit,
+            work_units_per_hour=per_hour if item.kind is PackagePositionKind.LABOUR else None,
+            check_needed=bool(item.check_needed) if item.kind is PackagePositionKind.LABOUR else False,
+        )
+        for item in data.positions
+    ]
+    after = {
+        **snapshot(mine, wanted),
+        "name": _clean_name(data.name),
+        "nameTranslations": _clean_translations(data.name_translations),
+        "isActive": data.is_active,
+    }
+    return seam.UNCHANGED if after == snapshot(mine, positions_of(db, [mine.id])[mine.id]) else seam.OVERWRITTEN
+
+
 class ServiceCatalogueCopier:
     """The catalogue's part of KAN-220's copy (`app.core.configuration_copy`),
-    registered at the composition root; platform runs it before its own
-    subsets, and it commits — the dry run: rolls back — its own session.
+    registered at the composition root; platform runs it after its own
+    subsets (KAN-863), and it commits — the dry run: rolls back — its own
+    session.
 
     Every **active** package of the source (an inactive one is offered nowhere)
     is written into the target through this module's own write path — a
@@ -681,13 +717,21 @@ class ServiceCatalogueCopier:
     for texts). The copy is independent: nothing names the source.
 
     - A labour category is matched in the target by its name, case ignored,
-      among the target's active categories (the categories themselves are
-      platform's and not copied here, KAN-220's open subset); a package one of
-      whose categories the target lacks is skipped whole
+      among the target's active categories (the categories are platform's,
+      copied by its `labour_rate_categories` subset, KAN-832); a package one
+      of whose categories the target lacks is skipped whole
       (`labour_category_missing`) — a package lands whole or not at all.
     - A package's times keep their unit (ruling 183); a package whose unit or
       work units per hour differ from what the target has in force is skipped
       (`time_unit_differs`) rather than converted.
+    - Platform's subsets of the same copy run first (KAN-863, ADR-241): in a
+      commit their categories and O18/O19 are committed and found as any
+      other. In a dry run they were rolled back, so a package blocked **only**
+      by what arrives (`arriving`: a category name created, the O18/O19
+      written) is predicted, not written: `created`, or for an active package
+      of the same name `overwritten` — `unchanged` only when its positions
+      already equal what the commit would write. Every other package runs the
+      very same writes as the commit.
     - A package the target holds under the name and has set inactive is left
       as the manager left it (`package_inactive_here`): a copy never undoes a
       deactivation, as the contact-group copy never switches a group off.
@@ -704,9 +748,11 @@ class ServiceCatalogueCopier:
         target_dealership_id: uuid.UUID,
         actor_id: uuid.UUID | None,
         dry_run: bool,
+        arriving: seam.Arriving,
     ) -> list[CopiedItem]:
         """On a session of its own (rule 12): committed, or — the dry run —
-        rolled back after the very same writes, so the preview is the commit."""
+        rolled back after the very same writes, so the preview is the commit
+        (a package blocked only by what arrives is predicted, KAN-863)."""
 
         db = session_factory()
         try:
@@ -719,7 +765,7 @@ class ServiceCatalogueCopier:
             outer = db.begin_nested()
             items = self._copy(
                 db, source_dealership_id=source_dealership_id, target_dealership_id=target_dealership_id,
-                actor_id=actor_id,
+                actor_id=actor_id, arriving=arriving if dry_run else {},
             )
             if dry_run:
                 outer.rollback()
@@ -741,7 +787,10 @@ class ServiceCatalogueCopier:
         source_dealership_id: uuid.UUID,
         target_dealership_id: uuid.UUID,
         actor_id: uuid.UUID | None,
+        arriving: seam.Arriving,
     ) -> list[CopiedItem]:
+        """`arriving` is empty in a commit: what platform's subsets brought is committed then."""
+
         lock_catalogue(db, target_dealership_id)
         packages = list_packages(db, dealership_id=source_dealership_id, active_only=True)
         positions = positions_of(db, [package.id for package in packages])
@@ -754,6 +803,17 @@ class ServiceCatalogueCopier:
             if label.is_active
         }
         unit, per_hour = _unit_in_force(db, target_dealership_id)()
+        # KAN-863: what this copy's platform subsets bring (a dry run only).
+        arriving_categories = {
+            str(name).lower() for name in arriving.get(seam.ARRIVING_LABOUR_RATE_CATEGORIES, {})
+        } - set(target_categories)
+        settings_arriving = arriving.get(seam.ARRIVING_SETTINGS, {})
+        after_unit, after_per_hour = unit, per_hour
+        if settings_arriving:
+            after = labour_time_unit(db, dealership_id=target_dealership_id, location_id=None,
+                                     pending=settings_arriving)
+            after_unit = LabourTimeUnit(after.unit)
+            after_per_hour = after.work_units_per_hour
         existing = {
             package.name.lower(): package for package in list_packages(db, dealership_id=target_dealership_id)
         }
@@ -761,6 +821,8 @@ class ServiceCatalogueCopier:
         for package in packages:
             rows = positions[package.id]
             skip = None
+            # Blocked only by what arrives with this copy (a dry run): predicted.
+            predicted = False
             inputs: list[PackagePositionInput] = []
             for row in rows:
                 if row.kind is PackagePositionKind.TEXT:
@@ -769,12 +831,16 @@ class ServiceCatalogueCopier:
                 assert row.labour_category_id is not None
                 name = source_names.get(row.labour_category_id, row.labour_category_label or "")
                 target_category = target_categories.get(name.lower())
-                if target_category is None:
+                if target_category is None and name.lower() in arriving_categories:
+                    predicted = True
+                elif target_category is None:
                     skip = "labour_category_missing"
                     break
-                if row.time_unit is not unit or row.work_units_per_hour != per_hour:
+                if row.time_unit is not after_unit or row.work_units_per_hour != after_per_hour:
                     skip = "time_unit_differs"
                     break
+                if row.time_unit is not unit or row.work_units_per_hour != per_hour:
+                    predicted = True
                 inputs.append(
                     PackagePositionInput(
                         kind=row.kind,
@@ -798,6 +864,10 @@ class ServiceCatalogueCopier:
             if mine is not None and not mine.is_active:
                 items.append(CopiedItem(key=package.name, outcome=seam.SKIPPED, label=package.name,
                                         reason="package_inactive_here"))
+                continue
+            if predicted:
+                items.append(CopiedItem(key=package.name, outcome=_predicted(db, mine, data, after_per_hour),
+                                        label=package.name))
                 continue
             if mine is None:
                 create_package(db, dealership_id=target_dealership_id, actor_id=actor_id, data=data, commit=False)
