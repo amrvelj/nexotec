@@ -76,7 +76,7 @@ Last verified against KAN-808 PR-2, cut from main@131a8f7 (2026-11-26). -->
   `planning.booking.booked` (a block too), `.moved`, `.released`, `.marked_for_replanning`; each
   resource in the payload carries its label (KAN-812). The page's HTTP routes call the services inside
   planning (KAN-809). **Aftersales calls `book`, `move` and `release`** (KAN-812), each on a session of
-  its own, classified own-commit in the ADR-047 test (home `bookings._finish`); its reconciliation checks
+  its own, classified own-commit in the ADR-047 test (home `bookings._finish`); and the read `person_of_user` (`PersonRecord`: a user's planner person and its technician type's counted-time factor), which Aftersales' clock takes at a start (KAN-814, ruling 46); its reconciliation checks
   the booking ids it holds through `booking_reference_check` and `booking_starts_elsewhere` (builders,
   ADR-221 T6, `services/reconciliation_targets.py`). Planning still never reads or calls Aftersales.
 - **Built (KAN-808 PR-1d; ADR-222): the starting sets.** Consumer

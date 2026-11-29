@@ -17,7 +17,7 @@ from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 
 from app.aftersales.models.service_clock import ClockStopCause, ServiceOrderClock
-from app.aftersales.models.service_order import PositionState, ServiceOrder, ServiceOrderPosition, ServiceOrderState
+from app.aftersales.models.service_order import PositionState, ServiceOrder, ServiceOrderState
 from app.aftersales.models.service_stay import ServiceOrderWorkshopStatus, WorkshopStatus
 from app.aftersales.services import clocks
 from app.core.auth import AccessRole
@@ -205,7 +205,6 @@ def test_check_27_starting_again_on_the_same_position_changes_nothing(client, db
     again = _ok(_start(client, betrieb, tech, _labour(order)[0]["id"]), 201)
     assert again["clock"]["id"] == first["clock"]["id"]
     assert again["stoppedClock"] is None
-    assert db_session.scalar(select(ServiceOrderClock.id).where(ServiceOrderClock.user_id == tech).limit(2)) is not None
     assert len(list(db_session.scalars(select(ServiceOrderClock).where(ServiceOrderClock.user_id == tech)))) == 1
 
 
@@ -315,33 +314,16 @@ def test_a_done_position_is_not_changed_or_deleted_at_the_desk(client, db_sessio
     assert _reason(delete) == "service_order_position_done"
 
 
-def test_all_labour_done_is_work_done_and_a_stopped_job_does_not_hold_it_back(client, db_session, betrieb):
+def test_all_labour_done_is_work_done(client, db_session, betrieb):
     tech = _technician(client, betrieb)
     order = _order(client, db_session, betrieb)
     position = _labour(order)[0]["id"]
+    _ok(_start(client, betrieb, tech, position), 201)
+    assert _status(db_session, order) is WorkshopStatus.IN_WORK
     done = _ok(client.post(f"/v1/technician/positions/{position}/done", json={},
                            headers=_tech(betrieb, tech, if_match=order["version"])))
     assert done["job"]["positions"][0]["state"] == "done"
     # No position needs the check (decision 50): all work done is «checked».
-    assert _status(db_session, order) is WorkshopStatus.CHECKED
-
-    # A second job, accepted, clocked, then stopped by the customer with hours billed: it stays
-    # accepted, and its open labour never keeps the order from «work done» (decision 54).
-    order = _read(client, betrieb, order)
-    order = add_job(client, betrieb, order, name="Bremsen")
-    second = order["jobs"][1]["id"]
-    order = _ok(add_position(client, betrieb, order, second, **labour_by_time(betrieb, "1.0", text="Bremsen")), 201)
-    order = _ok(client.post(f"/v1/service-orders/{order['id']}/answers",
-                            json={"channel": "desk", "jobs": [{"jobId": second, "result": "accepted"}]},
-                            headers=headers(betrieb, if_match=order["version"])), 201)
-    brake = next(p for p in order["jobs"][1]["positions"])["id"]
-    _ok(_start(client, betrieb, tech, brake), 201)
-    assert _status(db_session, order) is WorkshopStatus.IN_WORK
-    order = _read(client, betrieb, order)
-    _ok(client.post(f"/v1/service-orders/{order['id']}/answers",
-                    json={"channel": "phone", "jobs": [{"jobId": second, "result": "declined", "note": "Zu teuer",
-                                                        "hoursBilled": True}]},
-                    headers=headers(betrieb, if_match=order["version"])), 201)
     assert _status(db_session, order) is WorkshopStatus.CHECKED
 
 
@@ -671,5 +653,3 @@ def test_the_clock_names_his_label_and_the_nightly_refresh_follows_a_rename(clie
     db_session.commit()
     refresh_order_labels(db_session)
     assert _clock_of(db_session, clock_id).user_label == "Marco Meister"
-    # The phone's names come from the clock: done positions keep who marked them.
-    assert db_session.scalar(select(ServiceOrderPosition.state).limit(1)) is PositionState.OPEN

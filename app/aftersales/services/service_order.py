@@ -208,6 +208,13 @@ def _advisory_lock(db: Session, key: str) -> None:
     db.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": int.from_bytes(digest[:8], "big", signed=True)})
 
 
+def advisory_lock(db: Session, key: str) -> None:
+    """A transaction-scoped advisory lock on `key` (Postgres; a no-op elsewhere) — for the
+    context's other services (KAN-814: the person's clock lock)."""
+
+    _advisory_lock(db, key)
+
+
 def lock_order_contacts(db: Session, contact_ids: Iterable[uuid.UUID | None]) -> None:
     """Serialises a write naming these contacts with `aftersales.contact_merged`
     moving them (until the transaction ends). Taken before the contact is read

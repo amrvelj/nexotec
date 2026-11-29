@@ -55,7 +55,7 @@ from app.aftersales.models.service_order import (
 from app.aftersales.services import workshop_status
 from app.aftersales.services.answers import refuse_stopped
 from app.aftersales.services.service_order import (
-    _advisory_lock,
+    advisory_lock,
     record_order_change,
     refuse_frozen,
 )
@@ -150,7 +150,7 @@ def lock_person(db: Session, *, tenant_id: uuid.UUID, user_id: uuid.UUID) -> Non
     the desk's paths that end clocks (the customer's stop, «done») hold the order's row and
     never this lock, so no lock is ever taken in the other order."""
 
-    _advisory_lock(db, f"aftersales.clock:{tenant_id}:{user_id}")
+    advisory_lock(db, f"aftersales.clock:{tenant_id}:{user_id}")
 
 
 # --- the rules ----------------------------------------------------------------------------------

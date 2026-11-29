@@ -62,7 +62,7 @@ def start_clock(
 ):
     """Starts his clock on a labour position; his running clock elsewhere stops and is named
     (ruling 28). Refused (409) before the car is received, on a job not accepted or stopped,
-    on a done position, on a frozen order (check 26). When his clock already runs on this
+    on a done position, on a frozen order (check 26); 422 on a text position. When his clock already runs on this
     position nothing is created and the answer is that clock (`stoppedClock` null) — still
     201: an idempotent route replays one status, never one set per call."""
 

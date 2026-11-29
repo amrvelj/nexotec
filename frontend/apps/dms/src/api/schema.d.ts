@@ -6264,7 +6264,9 @@ export interface paths {
          * Start Clock
          * @description Starts his clock on a labour position; his running clock elsewhere stops and is named
          *     (ruling 28). Refused (409) before the car is received, on a job not accepted or stopped,
-         *     on a done position, on a frozen order (check 26).
+         *     on a done position, on a frozen order (check 26); 422 on a text position. When his clock already runs on this
+         *     position nothing is created and the answer is that clock (`stoppedClock` null) — still
+         *     201: an idempotent route replays one status, never one set per call.
          */
         post: operations["start_clock_v1_technician_positions__position_id__clock_post"];
         delete?: never;
