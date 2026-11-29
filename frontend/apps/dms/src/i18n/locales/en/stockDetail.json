@@ -112,7 +112,11 @@
     "auto": "Automatic",
     "manual": "Manual",
     "error": "The cost could not be recorded. Please try again.",
-    "closed": "Wagenbuch closed since {{date}}: the vehicle has left stock."
+    "closed": "Wagenbuch closed since {{date}}: the vehicle has left stock.",
+    "missing": {
+      "category": "Choose a category.",
+      "amount": "Enter an amount."
+    }
   },
   "publishing": {
     "blockingBannerTitle": "{{count, number}} item(s) are blocking publication",
