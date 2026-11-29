@@ -21,10 +21,14 @@ Last verified against KAN-814 part 2b (2026-11-29). -->
   the workplace (the grid and the location are the workplace's, never the person's), a deactivated workplace or another
   location. What `book`/`move` would refuse is written and **marked**: a shape fault first (`resource_deactivated`,
   `resource_moved`, naming the resource), else the first refusal (`workplace_taken`, `car_at_another_workplace`,
-  `person_twice_on_job`, naming the booking in the way); an unchanged mark keeps its «since» and writes no fact again; a
+  `person_twice_on_job`, naming the booking in the way); an unchanged mark keeps its «since» and writes no fact again; a desk's `blocked` or `outside_drop_off_pick_up` mark
+  stays while the block still hits the moved booking or it still lies outside the slot; a
   colleagues' booking he leaves drops a mark that named him; one version step per write; a warning — one entry past his hours too (Anto
   2026-11-29) — is kept **overruled by the clock start** (`planning_overruled_warning.basis` = `clock_start`, his
   name; PL2 says so). `end_work_of_job(reference_id, job_id, at)` (Anto 2026-11-29: the job's last labour position
   done): work running at `at` ends then, rounded up to its workplace's O6 (`at` itself without O6 — it never raises);
   work not started is released; work over is left; marks cleared. A retry sends the same body under its key (the
   caller derives the start and the offered time from its own record). Chain `c67a9b5d1f52`. Aftersales' callers come with KAN-814 parts 2c/2d.
+- **Only the first start of a job that day moves the booking** (Anto, 2026-11-29): coming back to the job later
+  changes nothing in the planner. Planning never reads the clocks, so the caller (Aftersales, KAN-814 part 2c) calls
+  `follow_work_start` only on the person's first clock of that job that day.

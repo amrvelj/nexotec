@@ -267,6 +267,31 @@ def _mark_of(booking: Booking) -> _Mark | None:
     )
 
 
+def _still_true(
+    db: Session, booking: Booking, *, resources: Sequence[Resource], previous: _Mark
+) -> tuple[ReplanCause, uuid.UUID | None, uuid.UUID | None] | None:
+    """A mark the booking had before the move that the move does not undo: a block that still
+    hits it (`blocked`), a slot it still lies outside (`outside_drop_off_pick_up`). A desk's
+    «neu einplanen» is never cleared by a clock start while its cause stands."""
+
+    cause, by_booking, _by_resource, _since = previous
+    if cause is ReplanCause.BLOCKED and by_booking is not None:
+        block = db.get(Booking, by_booking)
+        if (
+            block is not None and block.status is BookingStatus.BOOKED
+            and block.starts_at < booking.ends_at and booking.starts_at < block.ends_at
+            and set(resource_ids_of(db, block.id)) & {r.id for r in resources}
+        ):
+            return previous[:3]
+    if cause is ReplanCause.OUTSIDE_DROP_OFF_PICK_UP and booking.reference_id is not None:
+        slot = rules.work_outside_slots(db, dealership_id=booking.tenant_id, reference_id=booking.reference_id).get(
+            booking.id
+        )
+        if slot is not None:
+            return (cause, slot, None)
+    return None
+
+
 def _judge_and_record(
     db: Session, booking: Booking, *, resources: Sequence[Resource], actor_id: uuid.UUID, change: BookingChange,
     now: dt.datetime, previous: _Mark | None = None,
@@ -298,6 +323,8 @@ def _judge_and_record(
     elif verdict.refusals:
         refusal = verdict.refusals[0]
         wanted = (_REFUSAL_CAUSE[refusal.reason], refusal.booking_ids[0], None)
+    elif previous is not None:
+        wanted = _still_true(db, booking, resources=resources, previous=previous)
     marked = None
     if wanted is not None and previous is not None and wanted == previous[:3]:
         # The same mark as before the move: it stays, since when it stood (no new audit row, no fact).
@@ -394,6 +421,8 @@ def follow_work_start(
     """Decision 43: his booking of today moves to the real start, or he is put into the plan.
     Never refuses. Commits."""
 
+    if not _b._REFERENCE_TYPE.fullmatch(reference.type):
+        raise ValueError(f"reference type {reference.type!r} is not `<context>.<entity>`")
     path = "planning.follow_work_start"
     body = {
         "userId": str(user_id),

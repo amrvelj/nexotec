@@ -461,3 +461,45 @@ def test_a_second_start_with_the_same_mark_keeps_it_since_when_it_stood(db_sessi
     )
     assert again.marked_for_replanning == ()
     assert db_session.scalar(marked_facts) == facts
+
+
+def test_a_desks_blocked_mark_stays_while_the_block_still_hits_the_moved_booking(db_session, shop):
+    order, job, car = p.order(), p.job(), p.car()
+    mine = p.work(db_session, shop, starts_at=p.at(10), ends_at=p.at(11), resources=[shop.lift_1, shop.lea],
+                  reference=order, for_job=job, vehicle=car)
+    block = p.block(db_session, shop, starts_at=p.at(9), ends_at=p.at(12), resources=[shop.lift_1])
+    marked = db_session.get(Booking, mine.booking.id)
+    since = marked.replan_since
+
+    outcome = _start(db_session, shop, person=shop.lea, at=p.at(9, 30), reference=order, job=job, vehicle=car)
+
+    assert outcome.booking.replan.cause is planning.ReplanCause.BLOCKED
+    assert outcome.booking.replan.caused_by_booking_id == block.booking.id
+    assert outcome.booking.replan.since == since
+
+
+def test_a_blocked_mark_goes_when_the_move_leaves_the_block(db_session, shop):
+    order, job, car = p.order(), p.job(), p.car()
+    mine = p.work(db_session, shop, starts_at=p.at(10), ends_at=p.at(11), resources=[shop.lift_1, shop.lea],
+                  reference=order, for_job=job, vehicle=car)
+    p.block(db_session, shop, starts_at=p.at(10), ends_at=p.at(12), resources=[shop.lift_1])
+    assert db_session.get(Booking, mine.booking.id).replan_cause is planning.ReplanCause.BLOCKED
+
+    outcome = _start(db_session, shop, person=shop.lea, at=p.at(8, 30), reference=order, job=job, vehicle=car)
+
+    assert (outcome.booking.starts_at, outcome.booking.ends_at) == (p.at(8, 30), p.at(9, 30))
+    assert outcome.booking.replan is None
+
+
+def test_without_work_at_the_start_he_is_entered_at_the_cars_nearest_workplace_that_day(db_session, shop):
+    order, car = p.order(), p.car()
+    p.work(db_session, shop, starts_at=p.at(7, 30), ends_at=p.at(8), resources=[shop.lift_1], reference=order,
+           vehicle=car)
+    p.work(db_session, shop, starts_at=p.at(13), ends_at=p.at(14), resources=[shop.lift_2], reference=order,
+           vehicle=car)
+
+    outcome = _start(db_session, shop, person=shop.lea, at=p.at(12), reference=order, job=p.job(), vehicle=car)
+
+    # 13:00 is one hour away, 08:00 four: the car stands at Bühne 2 nearest the start.
+    assert outcome.result is R.ENTERED
+    assert _held(outcome.booking) == {shop.lift_2, shop.lea}
