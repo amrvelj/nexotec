@@ -16,7 +16,7 @@ paths:
   - "frontend/apps/dms/src/modules/stock/components/stock-detail/WagenbuchTab.tsx"
 ---
 <!-- Maintainer note. PRD-Stock FR-I-05; ADR-052, ADR-103; Anto's rulings on KAN-146 and KAN-572.
-Moved out of inventory.md by KAN-615 (2026-11-13). Last verified against main@32ad509 (2026-11-25). -->
+Moved out of inventory.md by KAN-615 (2026-11-13). Last verified against main@e111481 (2026-11-30). -->
 
 # The purchase booking and «Einkauf stornieren»
 

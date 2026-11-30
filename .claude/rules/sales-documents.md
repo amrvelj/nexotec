@@ -13,7 +13,7 @@ paths:
 ---
 <!-- Maintainer note. ADR-047, ADR-051, ADR-063, ADR-204; Dealer Administration D-A-41, FR-A-51–54.
 Split out of sales.md by KAN-800 (2026-11-25) for the scenario budget (KAN-743's precedent).
-Last verified against main@32ad509 (2026-11-25). -->
+Last verified against main@e111481 (2026-11-30). -->
 
 # Sales documents: rendering, wording, sending
 

@@ -25,7 +25,7 @@ paths:
   - "frontend/apps/dms/src/modules/sales/pages/OfferWorkspace.tradeIn*"
 ---
 <!-- Maintainer note. ADR-047, ADR-066, ADR-070, ADR-074; FR-S-08. Moved out of valuation.md by
-KAN-615. Last verified against main@32ad509 (2026-11-25). -->
+KAN-615. Last verified against main@e111481 (2026-11-30). -->
 
 # A valuation as a trade-in
 

@@ -27,14 +27,15 @@ paths:
   - "tests/architecture/test_no_bulk_catalogue_retrieval.py"
   - "scripts/seed_demo_provider_code_map.py"
   - "scripts/import_bfe_energy_ratings.py"
-  - "frontend/apps/dms/src/**/*atalogue*"
-  - "frontend/apps/dms/src/**/*atalogue*/**"
+  - "frontend/apps/dms/src/modules/vehicle/**/*atalogue*"
+  - "frontend/apps/dms/src/modules/vehicle/**/*atalogue*/**"
+  - "frontend/apps/dms/src/i18n/locales/*/catalogueBrowse.json"
   - "frontend/apps/dms/src/modules/vehicle/components/MappingGapsQueue.tsx"
 ---
 <!-- Maintainer note (stripped before Claude sees it). Summarises ADR-013 as amended by ADR-075,
 ADR-042, ADR-044, ADR-072, ADR-111, ADR-112, ADR-123 and the identAPI test agreement's single-lookup
 rule (KAN-485, ADR-023 as amended). Cut from vehicle.md by KAN-614 (2026-11-10) to the invariants.
-Last verified against main@32ad509 (2026-11-25). -->
+Last verified against main@e111481 (2026-11-30). -->
 
 # The catalogue: master data, browse, details, codes
 

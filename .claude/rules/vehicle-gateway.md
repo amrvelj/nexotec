@@ -21,7 +21,7 @@ paths:
 <!-- Maintainer note (stripped before Claude sees it). Summarises the Integrations & API Credentials
 PRD, ADR-013/ADR-075, ADR-111 as amended, ADR-113, and the identAPI test agreement (§1-§12; it is
 confidential and never quoted). Cut from vehicle.md by KAN-614 (2026-11-10) to the invariants.
-Last verified against main@32ad509 (2026-11-25). -->
+Last verified against main@e111481 (2026-11-30). -->
 
 # The provider gateway and the integration registry
 

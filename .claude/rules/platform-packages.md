@@ -4,8 +4,7 @@ paths:
   - "tests/architecture/test_platform_sub_package_directions.py"
 ---
 <!-- Maintainer note. ADR-163 as amended by KAN-635 PR 4 (the fifth sub-package, administration);
-ADR-133. Written by KAN-751 (2026-11-18) for every platform module. Last verified against
-main@32ad509 (2026-11-25). -->
+ADR-133. Written by KAN-751 (2026-11-18) for every platform module. Last verified against main@e111481 (2026-11-30). -->
 
 # Platform's sub-packages (ADR-163)
 

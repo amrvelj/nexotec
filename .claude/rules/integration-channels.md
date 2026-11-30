@@ -37,7 +37,7 @@ paths:
 ---
 <!-- Maintainer note. ADR-187, ADR-191, ADR-195, ADR-196, ADR-197, ADR-198, ADR-199, ADR-204, ADR-205,
 ADR-209; Dealer Administration D-A-28, D-A-32, D-A-41, FR-A-35, FR-A-40–54. Written by KAN-800 (drift
-audit 2026-11-23, N2). Last verified against main@32ad509 (2026-11-25). -->
+audit 2026-11-23, N2). Last verified against main@e111481 (2026-11-30). -->
 
 # Integration: contact mail, messaging, Google Business Profile
 
@@ -88,6 +88,9 @@ The registry, the call log and the sandbox rule are `vehicle-gateway.md`; the se
   it reads `platform.public.location_channel_facts`, never the payload, and is debounced by the facts'
   hash (`integration_gbp_push_state.source_hash`). A field Nexotec pushed and now holds empty is
   cleared at Google, the address never. A deactivated location is skipped, never marked closed.
+- **Where it is shown** (Anto, 2026-11-25, KAN-792 option A): Verwaltung › Integrationen, one card per
+  active location (`BusinessProfileSection`) — connect, pick the Google location, status, disconnect;
+  never repeated on a location's screen under Standorte.
 - **Photos** (KAN-784, ADR-209): the worker only queues; the web service uploads (the object store is
   its disk). Upload only, never deleted at Google.
 - **Nightly**: the horizon push (KAN-793) and the drift check, which **reports and never repairs**

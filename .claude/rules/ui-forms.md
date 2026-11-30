@@ -33,11 +33,12 @@ paths:
   - "frontend/apps/dms/src/pages/account/**"
   - "frontend/apps/dms/src/pages/OnboardingPage*"
   - "frontend/apps/dms/src/pages/InvitationAcceptPage*"
+  - "frontend/apps/dms/src/shared/useMissingFields*"
+  - "frontend/apps/dms/src/architecture/submit-disabled-only-in-flight*"
 ---
 <!-- Maintainer note. UI/UX Specification (forms, component contracts), ADR-101, ADR-164. Split out
 of ui.md by KAN-615 (2026-11-13); forms are listed by file pattern, inside the module folders too
-(ADR-161, KAN-636), since a module holds more than its forms. Last verified against main@32ad509
-(2026-11-25). -->
+(ADR-161, KAN-636), since a module holds more than its forms. Last verified against main@e111481 (2026-11-30). -->
 
 # Forms and inline edit
 

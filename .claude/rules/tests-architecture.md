@@ -5,7 +5,7 @@ paths:
 ---
 <!-- Maintainer note. Moved out of tests.md by KAN-615 (2026-11-13): the enumeration of what the
 architecture tests guard became the directory itself; kept here is only what a test's name does
-not say. Last verified against main@32ad509 (2026-11-25). -->
+not say. Last verified against main@e111481 (2026-11-30). -->
 
 # Architecture tests
 
@@ -24,8 +24,12 @@ the names do not say:
 - `test_versioned_mutations_take_if_match.py`: every PATCH/PUT/DELETE and every POST on an
   existing entity, unless listed with why; a PATCH/PUT/DELETE exemption must name an
   unversioned model.
-- `test_no_password_credential_storage.py`: password-shaped columns live in `credential` alone
-  and no second credential table outside the allow-list; a third realm is an ADR (D-A-07).
+- `test_no_password_credential_storage.py`: password-shaped columns live only in the allow-listed
+  credential tables (`credential`, and the reserved terminal-PIN table `device_technician_pin`,
+  ADR-028); a third realm is an ADR (D-A-07).
+- `test_kan827_decimal_request_fields_are_strings.py` (ADR-217): every `Decimal` in a request body is
+  `DecimalStr` (`app/core/validators.py`) — a JSON number is 422 `decimal_string_type`; an exponent,
+  spaces or a separator 422 `decimal_string_format`; «12.» and «.5» are accepted.
 - `test_sales_routers_carry_entitlement_gate.py`: every route of a sales, inventory, valuation
   or configurator router behind the `sales` gate, every planning route behind `aftersales`
   (ADR-221), every `app.aftersales.api` route behind `aftersales` (KAN-810) — and no other route.
@@ -40,7 +44,7 @@ the names do not say:
 - `test_no_real_provider_account_values.py` names the values it refuses by hash only — never
   put a value in the guard.
 - `test_context_dependency_direction.py`: calls go only down the layers (ADR-131); its debt list
-  only shrinks. `test_import_contracts_cover_every_module.py`: a context's contract forbids every
+  is empty and never gains an entry. `test_import_contracts_cover_every_module.py`: a context's contract forbids every
   module but `public`, a new top-level module included.
 - `test_migration_seed_sources_are_frozen.py`: a change to a frozen seed source is a new data
   migration; never update a digest (`migrations.md`).

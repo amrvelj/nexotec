@@ -12,7 +12,7 @@ paths:
   - "tests/platform/test_user_preference.py"
 ---
 <!-- Maintainer note. FR-A-30…32; Anto's ruling on KAN-104 (decision 1 B). Split out of ui.md (KAN-615,
-2026-11-13). Last verified against main@32ad509 (2026-11-25). -->
+2026-11-13). Last verified against main@e111481 (2026-11-30). -->
 
 # Loading translations at runtime
 

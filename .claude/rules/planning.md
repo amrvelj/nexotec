@@ -6,12 +6,13 @@ paths:
   - "frontend/apps/dms/src/components/plannerResources/**"
   - "frontend/apps/dms/src/modules/planning/**"
   - "frontend/packages/ui-kit/src/planner/**"
+  - "tests/planning/**"
 ---
 <!-- Maintainer note. ADR-211 (KAN-804, 2026-11-24), amending ADR-131. Summarises Decision A of
 «Architecture decisions of slice 1» https://app.notion.com/p/4223e79334dd816e941bf780af822854 and
 section 3.8 of «Build slice 1 - the order backbone» https://app.notion.com/p/4223e79334dd81d8b83bc1fbf4376c74
 (binding; read the section before building against a line). Built by KAN-808 (backend) and KAN-809 (page).
-Last verified against KAN-808 PR-2, cut from main@131a8f7 (2026-11-26) -->
+Last verified against main@e111481 (2026-11-30) -->
 
 # Planning — the planner every context books through
 
@@ -68,7 +69,8 @@ Last verified against KAN-808 PR-2, cut from main@131a8f7 (2026-11-26) -->
   the master-data lock) its bookings not yet ended (`resource_deactivated`, `resource_moved`; Anto,
   2026-11-25). What was already in the wrong place — booked knowingly — is not marked; a marked
   booking keeps its first cause; a block is never marked; a move clears the mark; a released block
-  leaves its marks; booking in the past is allowed (Anto, 2026-11-25). `services/booking_marks.py`.
+  leaves its marks; booking in the past is allowed (Anto, 2026-11-25). `services/booking_marks.py`. Part 2b's causes and `basis`:
+  `planning-work-follow.md`.
 - **`planning.public`:** `book`, `move`, `release`, `block` (each commits its own transaction, ADR-047
   pattern B, and takes an idempotency key; a replay returns the booking as it now stands),
   `bookings_of_reference` (a read), `register_settings`, the frozen records (`BookingRecord`,

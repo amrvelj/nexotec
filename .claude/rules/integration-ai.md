@@ -17,8 +17,7 @@ paths:
   - "frontend/apps/dms/src/pages/TranslationsPage.aiPrompts.render.test.tsx"
   - "frontend/apps/dms/src/pages/IntegrationDealerView.ai.render.test.tsx"
 ---
-<!-- Maintainer note. ADR-181; KAN-227, D-A-33, FR-A-38. Last verified against main@32ad509
-(2026-11-25). -->
+<!-- Maintainer note. ADR-181; KAN-227, D-A-33, FR-A-38. Last verified against main@e111481 (2026-11-30). -->
 
 # The Betrieb's own AI provider (KAN-227, D-A-33)
 
@@ -49,8 +48,9 @@ paths:
 - **A suggestion, never a publication** (FR-A-38): Stock's «Text vorschlagen»
   (`POST …/listing-text-suggestions`, `marketplace_publishing`) stores nothing; the user edits it in
   the dialog and takes it into the description, saved like typing — asked first when the description
-  holds text (Anto, KAN-745 A), never cut at its 4000 characters: «Übernehmen» waits, with the counter,
-  until the user has shortened it (Anto, KAN-749 option A, 2026-11-18).
+  holds text (Anto, KAN-745 A), never cut at its 4000 characters: «Übernehmen» is never held back but takes
+  nothing while the draft is over the limit — the counter and a hint beside it say so until the user has
+  shortened it (Anto, KAN-749 option A, 2026-11-18; KAN-847).
 - **Licence §3:** provider data a caller puts into a prompt travels in the tenant's own request
   only; the port has no tool, function-calling or retrieval surface, and none may be added.
   Condition flags (`eigenschaften`, an accident history) are never sent.

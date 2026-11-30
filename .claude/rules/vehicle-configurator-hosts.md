@@ -15,10 +15,10 @@ paths:
   - "frontend/apps/dms/src/modules/sales/pages/OfferWorkspace.configuration*"
   - "frontend/apps/dms/src/modules/stock/**/*onfigurat*"
   - "frontend/apps/dms/src/modules/stock/components/AddToPipeline*"
+  - "frontend/apps/dms/src/**/DealWorkspaceContainers.tsx"
 ---
 <!-- Maintainer note. PRD-Configurator v1.4 (the host/mode matrix), ADR-083. Moved out of
-vehicle-configurator.md by KAN-615 (2026-11-13) for the hosts' own files. Last verified against
-main@32ad509 (2026-11-25). -->
+vehicle-configurator.md by KAN-615 (2026-11-13). Last verified against main@e111481 (2026-11-30). -->
 
 # Configurator hosts and modes (PRD v1.4, + the pending contract of ADR-083)
 
@@ -27,7 +27,8 @@ main@32ad509 (2026-11-25). -->
   bearbeiten» on every item with one that no contract reserves: its own mode only, its PATCH the only
   write (a reserved item shows «Vertrag bearbeiten» disabled: a signed contract is frozen) · Offer
   and pending contract → new configuration: `build` only; → trade-in: `record`, via the valuation
-  path · Valuation → `record` only.
+  path · Valuation → `record` only · Aftersales → order without VIN: `record` only
+  (ADR-242, KAN-862; not built).
 - The entity supports both modes; **the host decides** — never bake a mode switch into the offer
   overlay. Each host enforces it at its API (422 `configuration_mode_not_allowed`) and the overlay
   takes `allowedModes`.
