@@ -23,6 +23,8 @@
   "yes": "Oui",
   "no": "Non",
   "save": "Enregistrer",
+  "noChanges": "Aucune modification",
+  "fileMissing": "Choisissez d'abord un fichier.",
   "remove": "Supprimer",
   "loading": "Chargement…",
   "requestFailed": "La requête a échoué. Veuillez réessayer.",

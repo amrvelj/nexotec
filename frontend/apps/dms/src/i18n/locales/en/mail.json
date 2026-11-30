@@ -20,6 +20,10 @@
     "addressLabel": "Mailbox address",
     "addressPlaceholder": "info@your-business.ch",
     "connect": "Connect",
+    "missing": {
+      "provider": "Choose a provider.",
+      "address": "Enter the mailbox address."
+    },
     "connectHint": "Then sign in at the provider as an administrator of your organisation.",
     "disconnect": "Disconnect",
     "confirmDisconnect": "Yes, disconnect",

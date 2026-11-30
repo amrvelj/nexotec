@@ -236,6 +236,39 @@ describe('IdentificationPanel', () => {
     expect(onStart.mock.calls[0][0].confirmedBestMatchCode).toBe(2)
   })
 
+  // KAN-868: «Identifizieren» and the best match's «Abfragen» are never held back — each says
+  // what is missing beside its field and asks nothing.
+  it('identifying with nothing entered says so beside the field and asks nothing', async () => {
+    const user = userEvent.setup()
+    const { backend } = setup([])
+    await user.click(screen.getByRole('button', { name: i18n.t('configurator.identify.submit') }))
+    expect(screen.getByText(i18n.t('configurator.find.idMissing'))).toBeInTheDocument()
+    expect(backend.calls.filter((c) => c.pathname === '/vehicle-identification')).toHaveLength(0)
+  })
+
+  it('asking for a best match without a new price or its source says so and asks nothing', async () => {
+    const user = userEvent.setup()
+    const { backend } = setup([
+      {
+        method: 'GET',
+        match: /^\/vehicle-identification$/,
+        handler: () =>
+          identification({
+            outcome: 'variants',
+            observed: { ...identification().observed, typeApprovalNumber: '9ZZ001' },
+            variants: [GOLF_CANDIDATE, { ...GOLF_CANDIDATE, catalogueVariantId: 'v2', variantName: 'Golf R' }],
+            bestMatchAvailable: true,
+          }),
+      },
+    ])
+    await identify(user, '9ZZ001')
+    const bestMatch = within(await screen.findByTestId('best-match'))
+    await user.click(bestMatch.getByRole('button', { name: i18n.t('configurator.bestMatch.ask') }))
+    expect(bestMatch.getByText(i18n.t('configurator.bestMatch.missing.newPrice'))).toBeInTheDocument()
+    expect(bestMatch.getByText(i18n.t('configurator.bestMatch.missing.source'))).toBeInTheDocument()
+    expect(backend.calls.filter((c) => c.pathname === '/vehicle-identification/best-match')).toHaveLength(0)
+  })
+
   it('says a VIN lookup is not in the contract and how to go on (KAN-549)', async () => {
     const user = userEvent.setup()
     setup([

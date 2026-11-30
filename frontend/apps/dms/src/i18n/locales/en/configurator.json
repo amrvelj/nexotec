@@ -16,6 +16,7 @@
     "title": "Find the car",
     "idLabel": "Identify the car",
     "idHint": "VIN, licence plate, Stammnummer, Typenschein or factory code — one field, the system recognises which.",
+    "idMissing": "Enter what to look for: VIN, licence plate, Stammnummer, Typenschein or factory code.",
     "manual": "Configure manually",
     "browse": "Browse the catalogue",
     "unverifiedNote": "Manual configuration — marked “unverified” until it is matched to a catalogue entry. No valuation, no publishing until then."
@@ -227,6 +228,10 @@
   "bestMatch": {
     "title": "Best match",
     "hint": "Needs the new price for this car's model year. The result is a proposal you confirm.",
+    "missing": {
+      "newPrice": "Enter the new price.",
+      "source": "Choose the source of the new price."
+    },
     "newPrice": "New price (CHF)",
     "source": {
       "label": "Source of the new price",
@@ -264,6 +269,7 @@
     "catalogue": "Catalogue",
     "overridden": "overridden by you",
     "apply": "Apply selected",
+    "noneChosen": "Choose at least one field to apply.",
     "error": "Re-sync failed."
   },
   "details": {

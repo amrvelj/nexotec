@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { api } from '../../api/client'
 import type { PublishingImageKind, PublishingImageRead, PublishingProfileRead } from '../../api/types'
 import { apiRefusalText } from '../../utils/apiRefusal'
+import { useMissingFields } from '../../shared/useMissingFields'
 import { SectionCard } from '../business/SectionCard'
 
 const KINDS: PublishingImageKind[] = ['premises', 'team', 'hero']
@@ -116,6 +117,8 @@ export function ImagerySection({
 function UploadRow({ loading, onUpload }: { loading: boolean; onUpload: (file: File) => void }) {
   const { t } = useTranslation()
   const [file, setFile] = useState<File | null>(null)
+  // KAN-868: «Hochladen» without a file says so beside the field and sends nothing.
+  const missing = useMissingFields({ file: file ? undefined : t('common.fileMissing') })
   return (
     <Group gap="xs">
       <FileInput
@@ -125,15 +128,17 @@ function UploadRow({ loading, onUpload }: { loading: boolean; onUpload: (file: F
         aria-label={t('publishing.imagery.choose')}
         value={file}
         onChange={setFile}
+        error={missing.error('file')}
         clearable
       />
       <Button
         size="xs"
-        disabled={!file}
         loading={loading}
         onClick={() => {
-          if (file) onUpload(file)
+          if (!missing.guard() || !file) return
+          onUpload(file)
           setFile(null)
+          missing.reset()
         }}
       >
         {t('publishing.imagery.upload')}

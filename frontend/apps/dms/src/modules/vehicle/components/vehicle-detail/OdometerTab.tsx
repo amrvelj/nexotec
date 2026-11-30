@@ -6,6 +6,7 @@ import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
 import { formatDateOnly, formatNumber } from '../../../../utils/format'
 import type { OdometerSource, VehicleOdometerReadingRead } from '../../../../api/types'
 import { apiRefusalText } from '../../../../utils/apiRefusal'
+import { useMissingFields } from '../../../../shared/useMissingFields'
 
 interface OdometerTabProps {
   readings: VehicleOdometerReadingRead[]
@@ -40,17 +41,23 @@ export function OdometerTab({ readings, loading, onAdd, focusRequested = false, 
   const [source, setSource] = useState<OdometerSource>('manual')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // KAN-868: «Erfassen» says what is missing beside the field and sends nothing.
+  const missing = useMissingFields({
+    value: value === '' ? t('vehicleDetail.odometer.missing.value') : undefined,
+    date: date ? undefined : t('vehicleDetail.odometer.missing.date'),
+  })
 
   // KAN-269 (ADR-035): a failed save says so and keeps what was typed, so
   // the retry — under the same Idempotency-Key — is one click away.
   const submit = async () => {
-    if (value === '' || !date) return
+    if (!missing.guard() || value === '') return
     setSubmitting(true)
     setError(null)
     try {
       await onAdd(value, date, source)
       setValue('')
       setDate('')
+      missing.reset()
     } catch (err) {
       setError(apiRefusalText(t, err, 'vehicleDetail.odometer.saveError'))
     } finally {
@@ -61,15 +68,15 @@ export function OdometerTab({ readings, loading, onAdd, focusRequested = false, 
   return (
     <Stack gap="md">
       <Group align="flex-end">
-        <NumberInput ref={valueInput} label={t('vehicleDetail.odometer.value')} value={value} onChange={(v) => setValue(typeof v === 'number' ? v : '')} min={0} />
-        <TextInput label={t('vehicleDetail.odometer.date')} type="date" value={date} onChange={(e) => setDate(e.currentTarget.value)} />
+        <NumberInput ref={valueInput} label={t('vehicleDetail.odometer.value')} value={value} onChange={(v) => setValue(typeof v === 'number' ? v : '')} error={missing.error('value')} min={0} />
+        <TextInput label={t('vehicleDetail.odometer.date')} type="date" value={date} onChange={(e) => setDate(e.currentTarget.value)} error={missing.error('date')} />
         <Select
           label={t('vehicleDetail.odometer.source')}
           data={SOURCES.map((s) => ({ value: s, label: t(`vehicleDetail.odometer.sourceLabel.${s}`) }))}
           value={source}
           onChange={(v) => setSource((v as OdometerSource) ?? 'manual')}
         />
-        <Button leftSection={<Plus size={14} />} onClick={() => void submit()} loading={submitting} disabled={value === '' || !date}>
+        <Button leftSection={<Plus size={14} />} onClick={() => void submit()} loading={submitting}>
           {t('vehicleDetail.odometer.record')}
         </Button>
       </Group>

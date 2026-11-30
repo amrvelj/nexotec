@@ -16,6 +16,7 @@
     "title": "Trova il veicolo",
     "idLabel": "Identificare il veicolo",
     "idHint": "VIN, targa, numero di matricola, approvazione del tipo o codice di fabbrica — un solo campo, il sistema riconosce quale.",
+    "idMissing": "Inserite ciò che si cerca: VIN, targa, numero di matricola, approvazione del tipo o codice di fabbrica.",
     "manual": "Configura manualmente",
     "browse": "Sfoglia il catalogo",
     "unverifiedNote": "Configurazione manuale — contrassegnata come «non verificata» finché non è associata a una voce di catalogo. Nessuna valutazione, nessuna pubblicazione fino ad allora."
@@ -227,6 +228,10 @@
   "bestMatch": {
     "title": "Migliore corrispondenza",
     "hint": "Richiede il prezzo a nuovo per l'anno modello di questo veicolo. Il risultato è una proposta da confermare.",
+    "missing": {
+      "newPrice": "Inserite il prezzo a nuovo.",
+      "source": "Scegliete la fonte del prezzo a nuovo."
+    },
     "newPrice": "Prezzo a nuovo (CHF)",
     "source": {
       "label": "Fonte del prezzo a nuovo",
@@ -264,6 +269,7 @@
     "catalogue": "Catalogo",
     "overridden": "modificato da voi",
     "apply": "Applicare la selezione",
+    "noneChosen": "Scegliete almeno un campo da applicare.",
     "error": "L'aggiornamento non è riuscito."
   },
   "details": {

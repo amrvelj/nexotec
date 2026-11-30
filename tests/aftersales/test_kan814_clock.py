@@ -653,3 +653,42 @@ def test_the_clock_names_his_label_and_the_nightly_refresh_follows_a_rename(clie
     db_session.commit()
     refresh_order_labels(db_session)
     assert _clock_of(db_session, clock_id).user_label == "Marco Meister"
+
+
+# --- KAN-870: a job the customer stopped no longer holds the car from «Arbeit erledigt» --------
+
+
+def test_kan870_a_stopped_jobs_open_labour_does_not_hold_back_work_done(client, db_session, betrieb):
+    """Anto, 2026-11-29 (option A): the work on a job ended when the customer stopped it, so
+    its open labour no longer counts; the order reaches «checked» once the other jobs are done."""
+
+    tech = _technician(client, betrieb)
+    order = new_order(client, db_session, betrieb)
+    order = add_job(client, betrieb, order, name="Service")
+    order = add_job(client, betrieb, order, name="Bremsen")
+    kept, stopped = order["jobs"][0]["id"], order["jobs"][1]["id"]
+    for job_id in (kept, stopped):
+        order = _ok(add_position(client, betrieb, order, job_id, **labour_by_time(betrieb, "1.0")), 201)
+    order = _ok(client.post(f"/v1/service-orders/{order['id']}/answers",
+                            json={"channel": "desk", "jobs": [{"jobId": kept, "result": "accepted"},
+                                                              {"jobId": stopped, "result": "accepted"}]},
+                            headers=headers(betrieb, if_match=order["version"])), 201)
+    order = _ok(client.post(f"/v1/service-orders/{order['id']}/arrival", json={"mileage": 42_000},
+                            headers=headers(betrieb, if_match=order["version"])), 201)
+    by_job = {job["id"]: job for job in order["jobs"]}
+    kept_position = next(p["id"] for p in by_job[kept]["positions"] if p["kind"] == "labour_time")
+    stopped_position = next(p["id"] for p in by_job[stopped]["positions"] if p["kind"] == "labour_time")
+
+    # Work started on the job the customer then stops, hours billed: it stays accepted.
+    _ok(_start(client, betrieb, tech, stopped_position), 201)
+    order = _read(client, betrieb, order)
+    order = _ok(client.post(f"/v1/service-orders/{order['id']}/answers",
+                            json={"channel": "phone", "jobs": [{"jobId": stopped, "result": "declined",
+                                                                "note": "Stopp", "hoursBilled": True}]},
+                            headers=headers(betrieb, if_match=order["version"])), 201)
+    assert {job["id"]: job["answerState"] for job in order["jobs"]}[stopped] == "accepted"
+
+    _ok(client.post(f"/v1/technician/positions/{kept_position}/done", json={},
+                    headers=_tech(betrieb, tech, if_match=order["version"])))
+    # Only the stopped job's labour is still open: the work is done (no check needed → «checked»).
+    assert _status(db_session, order) is WorkshopStatus.CHECKED

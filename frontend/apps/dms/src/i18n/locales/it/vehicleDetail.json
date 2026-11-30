@@ -90,6 +90,10 @@
     "date": "Data",
     "source": "Fonte",
     "record": "Registra",
+    "missing": {
+      "value": "Inserite la lettura.",
+      "date": "Inserite la data."
+    },
     "none": "Nessuna lettura registrata",
     "implausible": "Non plausibile",
     "implausibleNotice": "Una o più letture sono inferiori a una lettura precedente. Vengono conservate e segnalate, mai nascoste.",
@@ -108,6 +112,9 @@
     "validFrom": "Valido dal",
     "validTo": "Valido fino al",
     "add": "Aggiungi",
+    "missing": {
+      "type": "Inserite il tipo."
+    },
     "remove": "Rimuovi",
     "none": "Nessun accessorio registrato",
     "saveError": "Impossibile salvare l'accessorio.",

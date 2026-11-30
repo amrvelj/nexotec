@@ -91,12 +91,15 @@ def stays_of(db: Session, order_id: uuid.UUID) -> list[ServiceStay]:
 
 def inputs_for(db: Session, order: ServiceOrder) -> StatusInputs:
     stays = stays_of(db, order.id)
-    # The labour of the accepted jobs (decision 50). A stopped job («hours billed») stays
-    # accepted and its open labour counts — whether it should is Anto's question, KAN-870.
+    # The labour of the accepted jobs (decision 50). A job the customer stopped («hours
+    # billed») stays accepted but its labour no longer counts: the work on it ended with the
+    # stop, and it is never clocked or done again (decision 54; Anto, 2026-11-29, KAN-870).
     accepted_jobs = set(
         db.scalars(
             select(ServiceOrderJob.id).where(
-                ServiceOrderJob.service_order_id == order.id, ServiceOrderJob.answer_state == JobAnswerState.ACCEPTED
+                ServiceOrderJob.service_order_id == order.id,
+                ServiceOrderJob.answer_state == JobAnswerState.ACCEPTED,
+                ServiceOrderJob.stopped_at.is_(None),
             )
         )
     )

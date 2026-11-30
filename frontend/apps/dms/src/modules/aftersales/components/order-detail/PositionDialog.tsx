@@ -101,6 +101,9 @@ export function PositionDialog({ opened, order, jobId, position, onClose, onSave
   const [typed, setTyped] = useState<TypedPrice | null>(null)
   // Editing labour by time: «Vorschlag übernehmen» sends `unitPrice: null`, the proposal again.
   const [backToProposal, setBackToProposal] = useState(false)
+  // The advisor clicked «Vorschlag übernehmen» (KAN-867): a choice of theirs, which a later
+  // category change keeps — unlike a re-proposal the category change itself brought.
+  const [proposalChosen, setProposalChosen] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<unknown>(null)
   const [showMissing, setShowMissing] = useState(false)
@@ -112,6 +115,7 @@ export function PositionDialog({ opened, order, jobId, position, onClose, onSave
     setShowMissing(false)
     setTyped(null)
     setBackToProposal(false)
+    setProposalChosen(false)
     setKindTab(position?.kind === 'text' ? 'text' : 'labour')
     setPackageId(null)
     setText(position?.text ?? '')
@@ -213,6 +217,7 @@ export function PositionDialog({ opened, order, jobId, position, onClose, onSave
 
   const typePrice = (entered: PriceEntry) => (value: number | string) => {
     setBackToProposal(false)
+    setProposalChosen(false)
     setTyped({ amount: typeof value === 'number' ? value : '', entered })
   }
 
@@ -326,6 +331,7 @@ export function PositionDialog({ opened, order, jobId, position, onClose, onSave
             onClick={() => {
               setTyped(null)
               setBackToProposal(editing)
+              setProposalChosen(editing)
             }}
           >
             {t('serviceOrder.positionDialog.useProposal')}
@@ -424,8 +430,13 @@ export function PositionDialog({ opened, order, jobId, position, onClose, onSave
               if (typed !== null && typed.amount !== '') return
               setTyped(null)
               // The server's rule (positions.change_position): a changed category takes that
-              // category's rate for a proposed price and keeps a typed one. Show what it will do.
-              setBackToProposal(editing && byTime && position?.rateSource !== 'typed' && value !== position?.labourCategoryId)
+              // category's rate for a proposed price and keeps a typed one. Show what it will do;
+              // «Vorschlag übernehmen» already chosen stays chosen (KAN-867).
+              setBackToProposal(
+                editing &&
+                  byTime &&
+                  (proposalChosen || (position?.rateSource !== 'typed' && value !== position?.labourCategoryId)),
+              )
             }}
             required
             allowDeselect={false}

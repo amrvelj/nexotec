@@ -17,6 +17,7 @@ import { businessRefusalText } from '../../businessOptions'
 import { useContactGroups } from '../../hooks/useContactGroups'
 import { useFieldHint } from '../../hooks/useFieldHint'
 import { SectionCard } from './SectionCard'
+import { useMissingFields } from '../../shared/useMissingFields'
 
 const ALL_SUBSETS: ConfigurationCopySubset[] = [
   'standard_texts',
@@ -119,6 +120,13 @@ function CopyConfigurationForm({ dealershipId, sources }: { dealershipId: string
     setSubsets((current) => (on ? offered.filter((s) => s === subset || current.includes(s)) : current.filter((s) => s !== subset)))
   }
   const changes = preview ? preview.counts.created + preview.counts.overwritten : 0
+  // KAN-868: «Vorschau anzeigen» says what is missing beside the field, a confirmation that
+  // would change nothing says «Keine Änderungen» — and neither sends anything.
+  const missing = useMissingFields({
+    source: sourceId ? undefined : t('business.copyConfiguration.missing.source'),
+    subsets: subsets.length > 0 ? undefined : t('business.copyConfiguration.missing.subsets'),
+  })
+  const [noChanges, setNoChanges] = useState(false)
 
   return (
     <SectionCard
@@ -140,9 +148,10 @@ function CopyConfigurationForm({ dealershipId, sources }: { dealershipId: string
             reset()
             setSourceId(value)
           }}
+          error={missing.error('source')}
           allowDeselect={false}
         />
-        <Checkbox.Group label={t('business.copyConfiguration.subsets')} value={subsets}>
+        <Checkbox.Group label={t('business.copyConfiguration.subsets')} value={subsets} error={missing.error('subsets')}>
           <Stack gap={6} mt={4}>
             {offered.map((subset) => (
               <SubsetCheckbox key={subset} subset={subset} onToggle={toggle} />
@@ -152,8 +161,11 @@ function CopyConfigurationForm({ dealershipId, sources }: { dealershipId: string
         <Group justify="flex-end">
           <Button
             variant="default"
-            onClick={() => run.mutate(true)}
-            disabled={!sourceId || subsets.length === 0}
+            onClick={() => {
+              if (!missing.guard()) return
+              setNoChanges(false)
+              run.mutate(true)
+            }}
             loading={run.isPending && run.variables === true}
           >
             {t('business.copyConfiguration.preview')}
@@ -171,7 +183,18 @@ function CopyConfigurationForm({ dealershipId, sources }: { dealershipId: string
               <Button variant="default" onClick={reset}>
                 {t('common.cancel')}
               </Button>
-              <Button onClick={() => run.mutate(false)} disabled={changes === 0} loading={run.isPending && run.variables === false}>
+              {noChanges && (
+                <Text c="dimmed" fz="sm" role="status">
+                  {t('common.noChanges')}
+                </Text>
+              )}
+              <Button
+                onClick={() => {
+                  setNoChanges(changes === 0)
+                  if (changes > 0) run.mutate(false)
+                }}
+                loading={run.isPending && run.variables === false}
+              >
                 {t('business.copyConfiguration.confirm', { count: changes })}
               </Button>
             </Group>

@@ -20,6 +20,10 @@
     "addressLabel": "Indirizzo della casella",
     "addressPlaceholder": "info@la-sua-azienda.ch",
     "connect": "Collega",
+    "missing": {
+      "provider": "Scegliete un fornitore.",
+      "address": "Inserite l'indirizzo della casella."
+    },
     "connectHint": "Acceda poi presso il fornitore come amministratore della sua organizzazione.",
     "disconnect": "Scollega",
     "confirmDisconnect": "Sì, scollega",

@@ -20,6 +20,10 @@
     "addressLabel": "Adresse de la boîte",
     "addressPlaceholder": "info@votre-entreprise.ch",
     "connect": "Connecter",
+    "missing": {
+      "provider": "Choisissez un fournisseur.",
+      "address": "Saisissez l'adresse de la boîte."
+    },
     "connectHint": "Connectez-vous ensuite chez le fournisseur en tant qu'administrateur de votre organisation.",
     "disconnect": "Déconnecter",
     "confirmDisconnect": "Oui, déconnecter",

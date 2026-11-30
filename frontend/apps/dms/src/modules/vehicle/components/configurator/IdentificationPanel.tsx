@@ -8,6 +8,7 @@ import { api, ApiError } from '../../../../api/client'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
 import { formatCurrencyChf, formatDateOnly } from '../../../../utils/format'
 import { isMalformedVin } from '../../../../utils/vin'
+import { useMissingFields } from '../../../../shared/useMissingFields'
 import type { ConfiguratorMode } from '../../configurationOptions'
 import type {
   BestMatchProposalRead,
@@ -75,6 +76,8 @@ export function IdentificationPanel({
   const [carriedMethod, setCarriedMethod] = useState<ConfigurationMatchMethod | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // KAN-868: «Identifizieren» with nothing entered says so beside the field and asks nothing.
+  const missing = useMissingFields({ query: query.trim() ? undefined : t('configurator.find.idMissing') })
 
   const identify = async (
     q: string,
@@ -164,7 +167,7 @@ export function IdentificationPanel({
           // KAN-351 — a 17-character input that is no VIN by the API's rule
           // is not kept as the car's VIN (ConfiguratorOverlay, KAN-338); the
           // input names the VIN rule instead of the VIN vanishing in phase 2.
-          error={isMalformedVin(query) ? t('common.invalidVin') : undefined}
+          error={missing.error('query') ?? (isMalformedVin(query) ? t('common.invalidVin') : undefined)}
           value={query}
           onChange={(e) => {
             setQuery(e.currentTarget.value)
@@ -182,8 +185,9 @@ export function IdentificationPanel({
         <Button
           variant="default"
           leftSection={<ScanSearch size={16} />}
-          onClick={() => void identify(query.trim())}
-          disabled={!query.trim()}
+          onClick={() => {
+            if (missing.guard()) void identify(query.trim())
+          }}
           loading={loading}
         >
           {t('configurator.identify.submit')}
@@ -333,9 +337,14 @@ function BestMatch({ typeApprovalNumber, firstRegistrationDate, onConfirm }: Bes
   const [proposal, setProposal] = useState<BestMatchProposalRead | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // KAN-868: «Abfragen» says what is missing beside the field and asks nothing.
+  const missing = useMissingFields({
+    newPrice: newPrice === '' ? t('configurator.bestMatch.missing.newPrice') : undefined,
+    source: source ? undefined : t('configurator.bestMatch.missing.source'),
+  })
 
   const ask = async () => {
-    if (newPrice === '' || !source) return
+    if (!missing.guard() || newPrice === '' || !source) return
     setLoading(true)
     setError(null)
     try {
@@ -370,6 +379,7 @@ function BestMatch({ typeApprovalNumber, firstRegistrationDate, onConfirm }: Bes
           label={t('configurator.bestMatch.newPrice')}
           value={newPrice}
           onChange={(v) => setNewPrice(v === '' ? '' : Number(v))}
+          error={missing.error('newPrice')}
           min={1}
           w={160}
         />
@@ -381,6 +391,7 @@ function BestMatch({ typeApprovalNumber, firstRegistrationDate, onConfirm }: Bes
           }))}
           value={source}
           onChange={(v) => setSource(v as NewPriceSource | null)}
+          error={missing.error('source')}
           w={260}
         />
         <TextInput
@@ -389,7 +400,7 @@ function BestMatch({ typeApprovalNumber, firstRegistrationDate, onConfirm }: Bes
           onChange={(e) => setModelDescription(e.currentTarget.value)}
           w={220}
         />
-        <Button variant="default" onClick={() => void ask()} disabled={newPrice === '' || !source} loading={loading}>
+        <Button variant="default" onClick={() => void ask()} loading={loading}>
           {t('configurator.bestMatch.ask')}
         </Button>
       </Group>

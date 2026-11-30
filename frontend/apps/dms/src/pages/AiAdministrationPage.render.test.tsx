@@ -67,6 +67,18 @@ describe('AiAdministrationPage (KAN-227)', () => {
     expect(screen.getByText('OpenAI')).toBeInTheDocument()
   })
 
+  // KAN-868 (Anto, 29.11.2026): «Speichern» with nothing changed says so and sends nothing.
+  it('saving an unchanged prompt says «Keine Änderungen» and sends nothing', async () => {
+    const user = userEvent.setup()
+    const backend = install(SEEDS)
+    renderWithProviders(<AiAdministrationPage />, { route: '/administration/ai' })
+    await screen.findByText(i18n.t('aiPrompts.status.default'))
+    await user.click(screen.getByRole('button', { name: i18n.t('aiPrompts.actions.save') }))
+    expect(screen.getByRole('status')).toHaveTextContent(i18n.t('common.noChanges'))
+    expect(backend.callsTo(/\/ai-prompts/, 'POST')).toHaveLength(0)
+    expect(backend.callsTo(/\/ai-prompts/, 'PATCH')).toHaveLength(0)
+  })
+
   it('adapting the default creates the Betrieb’s prompt for that language', async () => {
     const user = userEvent.setup()
     const backend = install(SEEDS, null, [

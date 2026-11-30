@@ -42,11 +42,27 @@ const NOT_A_HELD_BACK_FORM: Record<string, string> = {
   'modules/stock/components/stock-detail/ChannelPublishCard.tsx: blocked': "publish to a channel: the server's blocking conditions, named in the banner above the cards (PublishingTab); not a dialog submit",
 }
 
+// KAN-868 — the same rule outside dialogs: a `<Button loading=…>` is a request button (a page's
+// «Speichern», an upload, the wizard's «Weiter»), so its `disabled` names a request in flight, or
+// it is listed here with why it is not a form held back. A permission (the user may not write
+// here) or a refusal already shown on screen is not a form held back. Anto, 29.11.2026: a save
+// with nothing changed is clickable and says «Keine Änderungen»; an upload without a file and a
+// wizard step not yet complete say what is missing. Keyed by file and the exact expression; the
+// list may only shrink.
+const NOT_A_HELD_BACK_REQUEST: Record<string, string> = {
+  'components/settings/SettingHistory.tsx: restoring !== null': "another row's restore is in flight; each row's own is its `loading`",
+  'modules/sales/components/SalesDocumentsSection.tsx: blockedByContract': "the offer's live contract refuses a new document; the section says so beneath it (salesDocuments.liveContract)",
+  'modules/sales/components/deal-workspace/InventoryChangedBanner.tsx: busy || running !== null':
+    "the banner's other action or the deal's own save is in flight, or a price edit waits out the 500 ms before its auto-save (KAN-327) — a save about to be sent, which a refresh would race; not a form held back",
+  'modules/stock/components/stock-detail/WebsiteListingCard.tsx: conditions.length > 0': "publish to the website: the server's blocking conditions, listed in the card above the button",
+  'ui-kit/wizard/Wizard.tsx: nextDisabled': 'the kit passes its prop through; every caller binding it is checked by the first test (`nextDisabled=`)',
+}
+
 /** Each `<Button …>` (or raw `<button …>`) opening tag's `disabled={…}` expression, brace-aware (arrow functions in
- * `onClick` carry `>`). */
-function buttonDisabledExpressions(source: string): { expression: string; index: number }[] {
-  const found: { expression: string; index: number }[] = []
-  for (const start of source.matchAll(/<(?:Button|button)\b/g)) {
+ * `onClick` carry `>`); `loading` says whether the tag carries a `loading=` (a request button). */
+function buttonDisabledExpressions(source: string, tags: RegExp = /<(?:Button|button)\b/g): { expression: string; index: number; loading: boolean }[] {
+  const found: { expression: string; index: number; loading: boolean }[] = []
+  for (const start of source.matchAll(tags)) {
     let depth = 0
     let i = start.index + start[0].length
     for (; i < source.length; i++) {
@@ -65,7 +81,7 @@ function buttonDisabledExpressions(source: string): { expression: string; index:
       if (tag[j] === '{') depth++
       else if (tag[j] === '}' && --depth === 0) break
     }
-    found.push({ expression: tag.slice(open + 1, j).replace(/\s+/g, ' ').trim(), index: start.index })
+    found.push({ expression: tag.slice(open + 1, j).replace(/\s+/g, ' ').trim(), index: start.index, loading: /\sloading[=\s>]/.test(tag) })
   }
   return found
 }
@@ -75,11 +91,12 @@ describe('submitDisabled is bound only to a request in flight (KAN-847)', () => 
     const offenders: string[] = []
     for (const file of productionTsx(APP_ROOT)) {
       const source = readFileSync(file, 'utf8')
-      for (const match of source.matchAll(/submitDisabled=\{([^}]*)\}/g)) {
-        const expression = match[1].trim()
+      // The kit's Wizard takes `nextDisabled` for its «Weiter» the way FormDialog takes `submitDisabled`.
+      for (const match of source.matchAll(/(submitDisabled|nextDisabled)=\{([^}]*)\}/g)) {
+        const expression = match[2].trim()
         if (!IN_FLIGHT.test(expression)) {
           const line = source.slice(0, match.index).split('\n').length
-          offenders.push(`${relative(APP_ROOT, file)}:${line} submitDisabled={${expression}}`)
+          offenders.push(`${relative(APP_ROOT, file)}:${line} ${match[1]}={${expression}}`)
         }
       }
     }
@@ -106,6 +123,35 @@ describe('submitDisabled is bound only to a request in flight (KAN-847)', () => 
     expect(offenders).toEqual([])
     // A listed exception that no longer exists is removed from the list.
     expect(Object.keys(NOT_A_HELD_BACK_FORM).filter((k) => !used.has(k))).toEqual([])
+  })
+
+  it('no request button (a <Button loading=…>) is held back for an incomplete, unchanged or file-less form (KAN-868)', () => {
+    const offenders: string[] = []
+    const used = new Set<string>()
+    for (const file of [...productionTsx(APP_ROOT), ...productionTsx(KIT_ROOT)]) {
+      const source = readFileSync(file, 'utf8')
+      // A dialog file's Buttons are read by the test above, with its own list.
+      if (/<Modal\b|<FormDialog\b/.test(source)) continue
+      for (const { expression, index, loading } of buttonDisabledExpressions(source, /<Button\b/g)) {
+        if (!loading || IN_FLIGHT.test(expression)) continue
+        const key = `${shown(file)}: ${expression}`
+        if (key in NOT_A_HELD_BACK_REQUEST) {
+          used.add(key)
+          continue
+        }
+        const line = source.slice(0, index).split('\n').length
+        offenders.push(`${shown(file)}:${line} <Button loading disabled={${expression}}>`)
+      }
+    }
+    expect(offenders).toEqual([])
+    // A listed exception that no longer exists is removed from the list.
+    expect(Object.keys(NOT_A_HELD_BACK_REQUEST).filter((k) => !used.has(k))).toEqual([])
+  })
+
+  it('tells a request button from a plain one', () => {
+    const [plain, request] = buttonDisabledExpressions('<Button disabled={!a}>A</Button><Button loading={p} disabled={!b}>B</Button>', /<Button\b/g)
+    expect(plain.loading).toBe(false)
+    expect(request.loading).toBe(true)
   })
 
   it('reads a Button tag whose onClick carries an arrow', () => {
