@@ -14,7 +14,8 @@
     "location": "Site",
     "createdAt": "Saisi le",
     "workshopStatus": "Statut atelier",
-    "advisor": "Conseiller de service"
+    "advisor": "Conseiller de service",
+    "qualityCheckFailed": "Contrôle"
   },
   "emptyState": {
     "title": "Aucun ordre d'atelier pour l'instant",
@@ -58,5 +59,9 @@
     "arriving_today": "Attendus aujourd’hui",
     "pick_up_today": "Retrait aujourd’hui",
     "unassigned": "Sans conseiller"
+  },
+  "qualityCheck": {
+    "failed": "Contrôle non réussi",
+    "notFailed": "Pas « Contrôle non réussi »"
   }
 }

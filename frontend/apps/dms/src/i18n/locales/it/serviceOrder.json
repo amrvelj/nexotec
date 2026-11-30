@@ -44,7 +44,8 @@
     "overview": "Panoramica",
     "history": "Cronologia",
     "reception": "Accettazione",
-    "planning": "Pianificazione"
+    "planning": "Pianificazione",
+    "work": "Lavoro e tempo"
   },
   "actions": {
     "open": "Apri",
@@ -143,7 +144,9 @@
     "package": "Pacchetto",
     "packagesError": "Non è stato possibile caricare l'elenco dei pacchetti.",
     "noPackages": "Nessun pacchetto attivo nel catalogo dei servizi.",
-    "packagePositions": "Sarà ripreso:"
+    "packagePositions": "Sarà ripreso:",
+    "checkNeeded": "Controllo necessario",
+    "checkNeededHint": "Una seconda persona controlla questo lavoro prima che il veicolo sia considerato controllato. Chi vi ha timbrato non può controllarlo."
   },
   "overview": {
     "parties": "Partecipanti",
@@ -203,7 +206,8 @@
       "service_order_work_booked": "Pianificato",
       "service_order_no_show_marked": "Non presentato",
       "service_order_no_show_ended": "«Non presentato» terminato",
-      "service_order_advisor_handover": "Consulente di servizio trasferito"
+      "service_order_advisor_handover": "Consulente di servizio trasferito",
+      "service_order_quality_checked": "Controllo qualità"
     },
     "fields": {
       "contactLabel": "Committente",
@@ -370,5 +374,19 @@
   "advisor": {
     "label": "Consulente di servizio",
     "unassigned": "Non assegnato"
+  },
+  "qualityCheck": {
+    "title": "Controllo qualità",
+    "submit": "Salvare il controllo",
+    "passed": "Superato",
+    "failed": "Non superato",
+    "note": "Osservazione",
+    "noteMissing": "Per «Non superato» serve un'osservazione: che cosa non va?",
+    "none": "Ancora nessun controllo qualità.",
+    "refusal": {
+      "service_order_frozen": "L'ordine è chiuso; un controllo non è più possibile.",
+      "service_order_check_work_not_done": "Il controllo è possibile non appena tutto il lavoro è terminato.",
+      "service_order_check_not_needed": "Nessuna posizione richiede un controllo: a lavoro terminato il veicolo è considerato controllato."
+    }
   }
 }

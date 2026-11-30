@@ -14,7 +14,8 @@
     "location": "Standort",
     "createdAt": "Erfasst am",
     "workshopStatus": "Werkstattstatus",
-    "advisor": "Serviceberater"
+    "advisor": "Serviceberater",
+    "qualityCheckFailed": "Kontrolle"
   },
   "emptyState": {
     "title": "Noch kein Werkstattauftrag",
@@ -58,5 +59,9 @@
     "arriving_today": "Heute erwartet",
     "pick_up_today": "Abholung heute",
     "unassigned": "Ohne Berater"
+  },
+  "qualityCheck": {
+    "failed": "Kontrolle nicht bestanden",
+    "notFailed": "Nicht «Kontrolle nicht bestanden»"
   }
 }

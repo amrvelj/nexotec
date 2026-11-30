@@ -14,7 +14,8 @@
     "location": "Location",
     "createdAt": "Created",
     "workshopStatus": "Workshop status",
-    "advisor": "Service advisor"
+    "advisor": "Service advisor",
+    "qualityCheckFailed": "Check"
   },
   "emptyState": {
     "title": "No workshop order yet",
@@ -58,5 +59,9 @@
     "arriving_today": "Arriving today",
     "pick_up_today": "Pick-up today",
     "unassigned": "No advisor"
+  },
+  "qualityCheck": {
+    "failed": "Quality check failed",
+    "notFailed": "Not «Quality check failed»"
   }
 }

@@ -59,4 +59,4 @@ Last verified against main@2b15507 (2026-11-30). -->
   schemas `schemas/workshop.py` (check 25 walks them; «Any role» rows reach him until KAN-869).
   A job's first start that day moves the planner (2c), its last labour «done» ends its work there (2d;
   `planning-work-follow.md`); corrections (3): `aftersales-clock-corrections.md`. Still
-  to come: the phone screens and «Arbeit & Zeit».
+  to come: the phone screens and the clocks on «Arbeit & Zeit» (the tab exists with KAN-815's check).

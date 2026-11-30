@@ -546,6 +546,12 @@ const REASON_KEYS: Record<string, string> = {
       'service_order_position_done',
       'service_order_position_not_done',
       'service_order_position_not_labour',
+      // KAN-815 — the quality check at the desk (section 3.6, checks 33, 34).
+      'service_order_check_not_needed',
+      'service_order_check_note_required',
+      'service_order_check_work_not_done',
+      'service_order_checker_clocked',
+      'service_order_checker_not_acting',
       // KAN-813 — «Fahrzeug ist da» and the stay of the car.
       'service_stay_car_already_here',
       'service_stay_car_changed',

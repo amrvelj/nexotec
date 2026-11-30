@@ -42,6 +42,8 @@ const KNOWN_ACTIONS = new Set([
   'service_order_work_booked',
   'service_order_no_show_marked',
   'service_order_no_show_ended',
+  // KAN-815 (quality_checks.py): a quality check, passed or not.
+  'service_order_quality_checked',
 ])
 
 const when = (raw: unknown) => (typeof raw === 'string' && raw !== '' ? zurichDateTime(raw) : '—')
@@ -66,6 +68,10 @@ function planningLines(t: Translate, entry: ServiceOrderHistoryEntryRead): strin
   }
   if (entry.action === 'service_order_no_show_ended' && typeof after.endedReason === 'string') {
     lines.push(t('serviceOrder.history.planning.ended', { reason: t(`serviceOrder.noShow.endedReason.${after.endedReason}`) }))
+  }
+  if (entry.action === 'service_order_quality_checked') {
+    const result = t(after.passed === true ? 'serviceOrder.qualityCheck.passed' : 'serviceOrder.qualityCheck.failed')
+    lines.push(typeof after.note === 'string' && after.note !== '' ? `${result}: ${after.note}` : result)
   }
   const released = count(after.bookingsReleased)
   const kept = count(after.bookingsKept)

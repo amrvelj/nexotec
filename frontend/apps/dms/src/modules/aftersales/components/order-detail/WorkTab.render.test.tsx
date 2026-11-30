@@ -1,0 +1,133 @@
+// @vitest-environment jsdom
+import { describe, expect, it } from 'vitest'
+import { Route, Routes } from 'react-router-dom'
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import i18n from '../../../../i18n'
+import { renderWithProviders } from '../../../../test/renderWithProviders'
+import { ALL_ENTITLEMENTS, ALL_GATED_CAPABILITIES, installFakeBackend, status, type FakeRoute } from '../../../../test/fakeBackend'
+import type { QualityCheckRead, ServiceOrderRead } from '../../../../api/types'
+import { ServiceOrderDetailPage } from '../../pages/ServiceOrderDetailPage'
+import { HISTORY, ORDER_ID, order } from '../../test/serviceOrderFixtures'
+
+// KAN-815 (AS1-12): D10 «Qualitätskontrolle» on the tab «Arbeit & Zeit» — offered once the work is
+// done and a position needs it, else why not; passed, or not passed with a note required beside the
+// field; sent under If-Match; every check listed newest first, a fail still listed after a later pass
+// (check 34); the header carries «Kontrolle nicht bestanden»; a refusal (check 33) in the UI language.
+
+const t = (key: string, options?: Record<string, unknown>) => i18n.t(key, options)
+const ORDER_PATH = new RegExp(`^/service-orders/${ORDER_ID}$`)
+
+const me: FakeRoute = {
+  method: 'GET',
+  match: /\/auth\/me$/,
+  handler: () => ({
+    user: {
+      id: 'user-1', dealershipId: 'dealership-1', firstName: 'Sandra', lastName: 'Keller', email: 'sk@example.ch', phone: null,
+      role: 'service_advisor', accessRoles: ['aftersales'], isDealerManager: false, employmentStatus: 'active',
+      authIdentityId: 'auth-1', status: 'active', version: 1, createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z',
+    },
+    activeDealership: { id: 'dealership-1', legalName: 'Garage Muster AG', status: 'active' },
+    memberships: [{ id: 'dealership-1', legalName: 'Garage Muster AG' }],
+    entitlements: ALL_ENTITLEMENTS,
+    writableCapabilities: ALL_GATED_CAPABILITIES,
+  }),
+}
+
+const FAIL: QualityCheckRead = {
+  id: 'check-1', passed: false, note: 'Bremsflüssigkeit nicht entlüftet', checkedBy: 'user-2', checkedByLabel: 'Pia Brunner',
+  checkedAt: '2026-11-27T09:00:00Z',
+}
+const PASS: QualityCheckRead = {
+  id: 'check-2', passed: true, note: null, checkedBy: 'user-2', checkedByLabel: 'Pia Brunner', checkedAt: '2026-11-27T11:00:00Z',
+}
+
+function install(current: ServiceOrderRead, extra: FakeRoute[] = []) {
+  return installFakeBackend([
+    ...extra,
+    me,
+    { method: 'GET', match: ORDER_PATH, handler: () => current },
+    { method: 'GET', match: /\/history$/, handler: () => HISTORY },
+  ])
+}
+
+function renderPage(search = '?tab=work') {
+  renderWithProviders(
+    <Routes>
+      <Route path="/aftersales/orders/:id" element={<ServiceOrderDetailPage />} />
+    </Routes>,
+    { route: `/aftersales/orders/${ORDER_ID}${search}` },
+  )
+}
+
+const checkButton = () => screen.findByTestId('quality-check-open')
+
+describe('D10 the quality check (KAN-815)', () => {
+  it('a fail needs its note beside the field; the check is sent under If-Match and the order answered', async () => {
+    const backend = install(order({ workshopStatus: 'work_done', qualityCheckRefusal: null, qualityChecks: [] }), [
+      {
+        method: 'POST',
+        match: /\/quality-checks$/,
+        handler: () => order({ workshopStatus: 'in_work', qualityCheckFailed: true, qualityChecks: [FAIL] }),
+      },
+    ])
+    const user = userEvent.setup()
+    renderPage()
+
+    expect(await screen.findByText(t('serviceOrder.qualityCheck.none'))).toBeInTheDocument()
+    await user.click(await checkButton())
+    const dialog = await screen.findByRole('dialog')
+    await user.click(within(dialog).getByText(t('serviceOrder.qualityCheck.failed')))
+    await user.click(within(dialog).getByRole('button', { name: t('serviceOrder.qualityCheck.submit') }))
+    expect(await within(dialog).findByText(t('serviceOrder.qualityCheck.noteMissing'))).toBeInTheDocument()
+    expect(backend.calls.some((c) => c.method === 'POST')).toBe(false)
+
+    await user.type(within(dialog).getByTestId('quality-check-note'), 'Bremsflüssigkeit nicht entlüftet')
+    await user.click(within(dialog).getByRole('button', { name: t('serviceOrder.qualityCheck.submit') }))
+    await waitFor(() => expect(backend.calls.some((c) => c.method === 'POST')).toBe(true))
+    const call = backend.calls.find((c) => c.method === 'POST')!
+    expect(call.body).toEqual({ passed: false, note: 'Bremsflüssigkeit nicht entlüftet' })
+    expect(call.headers.get('If-Match')).toBe('3')
+
+    // The order as it is now: «Kontrolle nicht bestanden» in the header, the check listed.
+    expect(await screen.findByText(t('serviceOrders.qualityCheck.failed'))).toBeInTheDocument()
+    expect(screen.getAllByTestId('quality-check-entry')).toHaveLength(1)
+  })
+
+  it('a fail is still listed after a later pass, newest first, with who and the note (check 34)', async () => {
+    install(order({ workshopStatus: 'checked', qualityChecks: [PASS, FAIL], qualityCheckRefusal: null }))
+    renderPage()
+    const entries = await screen.findAllByTestId('quality-check-entry')
+    expect(entries).toHaveLength(2)
+    expect(entries[0]).toHaveTextContent(t('serviceOrder.qualityCheck.passed'))
+    expect(entries[1]).toHaveTextContent(t('serviceOrder.qualityCheck.failed'))
+    expect(entries[1]).toHaveTextContent('Bremsflüssigkeit nicht entlüftet')
+    expect(entries[1]).toHaveTextContent('Pia Brunner')
+    expect(screen.queryByText(t('serviceOrders.qualityCheck.failed'))).not.toBeInTheDocument()
+  })
+
+  it('while the work is not done, no check is offered and the tab says why', async () => {
+    install(order({ qualityCheckRefusal: 'service_order_check_work_not_done' }))
+    renderPage()
+    expect(await screen.findByTestId('quality-check-refusal')).toHaveTextContent(
+      t('serviceOrder.qualityCheck.refusal.service_order_check_work_not_done'),
+    )
+    expect(screen.queryByTestId('quality-check-open')).not.toBeInTheDocument()
+  })
+
+  it('somebody who clocked on the order is refused in one sentence in the UI language (check 33)', async () => {
+    install(order({ workshopStatus: 'work_done', qualityCheckRefusal: null }), [
+      {
+        method: 'POST',
+        match: /\/quality-checks$/,
+        handler: () => status(409, { error: { code: 'conflict', message: 'x', details: { reason: 'service_order_checker_clocked' } } }),
+      },
+    ])
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(await checkButton())
+    const dialog = await screen.findByRole('dialog')
+    await user.click(within(dialog).getByRole('button', { name: t('serviceOrder.qualityCheck.submit') }))
+    expect(await within(dialog).findByText(t('apiRefusal.reasons.service_order_checker_clocked'))).toBeInTheDocument()
+  })
+})

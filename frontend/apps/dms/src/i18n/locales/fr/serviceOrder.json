@@ -44,7 +44,8 @@
     "overview": "Aperçu",
     "history": "Historique",
     "reception": "Réception",
-    "planning": "Planification"
+    "planning": "Planification",
+    "work": "Travail et temps"
   },
   "actions": {
     "open": "Ouvrir",
@@ -143,7 +144,9 @@
     "package": "Forfait",
     "packagesError": "La liste des forfaits n'a pas pu être chargée.",
     "noPackages": "Aucun forfait actif dans le catalogue de services.",
-    "packagePositions": "Sera repris :"
+    "packagePositions": "Sera repris :",
+    "checkNeeded": "Contrôle nécessaire",
+    "checkNeededHint": "Une deuxième personne contrôle ce travail avant que le véhicule soit considéré comme contrôlé. Qui a pointé dessus ne peut pas le contrôler."
   },
   "overview": {
     "parties": "Intervenants",
@@ -203,7 +206,8 @@
       "service_order_work_booked": "Planifié",
       "service_order_no_show_marked": "Ne s’est pas présenté",
       "service_order_no_show_ended": "« Ne s’est pas présenté » terminé",
-      "service_order_advisor_handover": "Conseiller de service transmis"
+      "service_order_advisor_handover": "Conseiller de service transmis",
+      "service_order_quality_checked": "Contrôle qualité"
     },
     "fields": {
       "contactLabel": "Donneur d'ordre",
@@ -370,5 +374,19 @@
   "advisor": {
     "label": "Conseiller de service",
     "unassigned": "Non attribué"
+  },
+  "qualityCheck": {
+    "title": "Contrôle qualité",
+    "submit": "Enregistrer le contrôle",
+    "passed": "Réussi",
+    "failed": "Non réussi",
+    "note": "Remarque",
+    "noteMissing": "Une remarque est nécessaire pour « Non réussi » : qu'est-ce qui ne va pas ?",
+    "none": "Aucun contrôle qualité pour l'instant.",
+    "refusal": {
+      "service_order_frozen": "L'ordre est clos ; un contrôle n'est plus possible.",
+      "service_order_check_work_not_done": "Le contrôle est possible dès que tout le travail est terminé.",
+      "service_order_check_not_needed": "Aucune position ne demande de contrôle : une fois le travail terminé, le véhicule est considéré comme contrôlé."
+    }
   }
 }

@@ -25,13 +25,14 @@ import { OverviewTab } from '../components/order-detail/OverviewTab'
 import { PlanningTab } from '../components/order-detail/PlanningTab'
 import { PositionsTab } from '../components/order-detail/PositionsTab'
 import { ReceptionTab } from '../components/order-detail/ReceptionTab'
+import { QualityCheckDialog, WorkTab } from '../components/order-detail/WorkTab'
 import { OrderStateBadge } from '../components/OrderStateBadge'
 import { WorkshopStatusBadge } from '../components/WorkshopStatusBadge'
 import { buildServiceOrderRowMenu } from '../components/serviceOrderRowMenu'
 import { OPEN_STATES } from '../serviceOrderOptions'
 
-type Tab = 'positions' | 'overview' | 'planning' | 'reception' | 'history'
-const TABS: Tab[] = ['positions', 'overview', 'planning', 'reception', 'history']
+type Tab = 'positions' | 'overview' | 'planning' | 'reception' | 'work' | 'history'
+const TABS: Tab[] = ['positions', 'overview', 'planning', 'reception', 'work', 'history']
 
 /**
  * KAN-812 (criterion 3, check 20; «the advisor is told»): what a change of the order released
@@ -67,7 +68,8 @@ function releasedByChange(before: ServiceOrderRead, after: ServiceOrderRead): { 
  * «Fahrzeug ist da», «Auftrag stornieren»). «Gruppe hinzufügen» sits on the
  * positions tab, as the design draws it; «Position» on each job.
  * `?dialog=answer` opens D8, `?dialog=arrival` D14 and `?dialog=no-show` D16 (the list's row menu).
- * Tabs: Positionen, Übersicht, Planung (PL3, KAN-812), Annahme, Verlauf (the tab is in the URL).
+ * Tabs: Positionen, Übersicht, Planung (PL3, KAN-812), Annahme, Arbeit & Zeit (D10, KAN-815), Verlauf
+ * (the tab is in the URL). KAN-815: the header carries «Kontrolle nicht bestanden» (the latest check failed).
  * KAN-866: the responsible advisor under the header, changed in place (If-Match).
  * KAN-812: the header carries «Nicht erschienen», «Verspätet», «Abholung gefährdet» and «Abholung
  * überfällig» as the server works them out; the overflow «Einplanen» and «Nicht erschienen»; a
@@ -92,6 +94,7 @@ export function ServiceOrderDetailPage() {
   const [cancelOpen, setCancelOpen] = useState(false)
   const [appointmentKind, setAppointmentKind] = useState<AppointmentKind | null>(null)
   const [bookJob, setBookJob] = useState<ServiceOrderJobRead | null>(null)
+  const [checkOpen, setCheckOpen] = useState(false)
   const [releaseNotice, setReleaseNotice] = useState<{ released: number; kept: number } | null>(null)
   const dialog = searchParams.get('dialog')
   const setDialog = (name: 'answer' | 'arrival' | 'no-show' | null) =>
@@ -180,6 +183,8 @@ export function ServiceOrderDetailPage() {
             {order.planning.late && <Badge tone="destructive">{t('serviceOrder.planning.late')}</Badge>}
             {order.planning.pickUpAtRisk && <Badge tone="warning">{t('serviceOrder.planning.pickUpAtRisk')}</Badge>}
             {order.planning.pickUpOverdue && <Badge tone="destructive">{t('serviceOrder.planning.pickUpOverdue')}</Badge>}
+            {/* KAN-815 (section 3.9): worked out by the server from the latest quality check. */}
+            {order.qualityCheckFailed && <Badge tone="destructive">{t('serviceOrders.qualityCheck.failed')}</Badge>}
           </>
         }
         primaryAction={
@@ -256,6 +261,7 @@ export function ServiceOrderDetailPage() {
             count: order.planning.jobs.reduce((n, job) => n + job.bookings.filter((b) => b.status === 'booked').length, 0),
           },
           { id: 'reception', label: t('serviceOrder.tabs.reception') },
+          { id: 'work', label: t('serviceOrder.tabs.work') },
           { id: 'history', label: t('serviceOrder.tabs.history') },
         ]}
         activeTab={tab}
@@ -272,6 +278,7 @@ export function ServiceOrderDetailPage() {
       {tab === 'reception' && (
         <ReceptionTab order={order} onArrive={canWrite && arrivalReason === undefined ? () => setArrivalOpen(true) : undefined} />
       )}
+      {tab === 'work' && <WorkTab order={order} onCheck={canWrite ? () => setCheckOpen(true) : undefined} />}
       {tab === 'history' && <HistoryTab orderId={order.id} version={order.version} />}
 
       <JobNameDialog
@@ -352,6 +359,18 @@ export function ServiceOrderDetailPage() {
           onSaved={(updated) => {
             setOrder(updated)
             setNoShowOpen(false)
+          }}
+          onReload={reload}
+        />
+      )}
+      {canWrite && (
+        <QualityCheckDialog
+          opened={checkOpen && order.qualityCheckRefusal == null}
+          order={order}
+          onClose={() => setCheckOpen(false)}
+          onSaved={(updated) => {
+            setOrder(updated)
+            setCheckOpen(false)
           }}
           onReload={reload}
         />

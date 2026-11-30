@@ -44,7 +44,8 @@
     "overview": "Overview",
     "history": "History",
     "reception": "Reception",
-    "planning": "Planning"
+    "planning": "Planning",
+    "work": "Work & time"
   },
   "actions": {
     "open": "Open",
@@ -143,7 +144,9 @@
     "package": "Package",
     "packagesError": "The package list could not be loaded.",
     "noPackages": "No active package in the service catalogue.",
-    "packagePositions": "Will be added:"
+    "packagePositions": "Will be added:",
+    "checkNeeded": "Check needed",
+    "checkNeededHint": "A second person checks this work before the car counts as checked. Whoever clocked on it cannot check it."
   },
   "overview": {
     "parties": "Parties",
@@ -203,7 +206,8 @@
       "service_order_work_booked": "Planned",
       "service_order_no_show_marked": "No-show",
       "service_order_no_show_ended": "«No-show» ended",
-      "service_order_advisor_handover": "Service advisor handed over"
+      "service_order_advisor_handover": "Service advisor handed over",
+      "service_order_quality_checked": "Quality check"
     },
     "fields": {
       "contactLabel": "Ordering party",
@@ -370,5 +374,19 @@
   "advisor": {
     "label": "Service advisor",
     "unassigned": "Not assigned"
+  },
+  "qualityCheck": {
+    "title": "Quality check",
+    "submit": "Save the check",
+    "passed": "Passed",
+    "failed": "Failed",
+    "note": "Note",
+    "noteMissing": "A failed check needs a note: what is not right?",
+    "none": "No quality check yet.",
+    "refusal": {
+      "service_order_frozen": "The order is closed; it can no longer be checked.",
+      "service_order_check_work_not_done": "The check is possible once all work is done.",
+      "service_order_check_not_needed": "No position needs a check: with the work done, the car counts as checked."
+    }
   }
 }
