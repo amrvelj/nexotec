@@ -47,6 +47,7 @@ to it, direct `stamp-checks` calls and direct `cli waive` calls are denied.
 import contextlib
 import datetime
 import glob
+import hashlib
 import io
 import json
 import os
@@ -882,6 +883,12 @@ def push_problems(root, args, notes=None, fetch=True):
         behind = behind_main_problem(root, src)
         if behind:
             problems.append(behind)
+        for d in preserved_drift(root, source=src):  # KAN-418: by content, whatever wrote it
+            problems.append(
+                "`{0}` is on CLAUDE.md's preserve-verbatim list and differs from main ({1}, {2}) in `{3}` without "
+                "Anto's approval (KAN-418). Put it back (`git checkout origin/main -- {0}`, then commit) or have Anto "
+                "approve this content (`scripts/dev/gate approve-preserved {0}`, asked in an attended session), "
+                "then push again.".format(d["path"], d["kind"], drift_stat(root, d["path"], src), src))
         if src == "HEAD":
             tree = head_tree(root)
             fp = fingerprint(root)
@@ -949,6 +956,434 @@ def write_targets(words, redirects, where):
             continue
         resolved.append(os.path.normpath(os.path.join(where, os.path.expanduser(t))))
     return resolved
+
+
+# --------------------------------------------------------------------------
+# Writes an interpreter's program or a fixer makes (KAN-642, KAN-700)
+#
+# A rail against the plain mistake, not a boundary: a program counts as writing a guarded path when one of
+# its statements both names that path (or a variable bound to it earlier) and calls a write; a formatter or
+# fixer counts as writing its operands. A script run by path, a path built at run time, a subprocess inside
+# the program are not seen beforehand - for preserved files the content check (KAN-418) catches them after.
+# --------------------------------------------------------------------------
+
+INTERPRETER_NAME = re.compile(r"^(?:python(?:\d+(?:\.\d+)*)?|node(?:js)?|ruby|perl)$")
+PROGRAM_WRITE = re.compile("|".join((
+    r"""\bopen\s*\(.*?,\s*(?:mode\s*=\s*)?['"][rbtU]*[wax+]""",          # Python / Ruby open(p, 'w')
+    r"""\.open\s*\(\s*(?:mode\s*=\s*)?['"][rbtU]*[wax+]""",             # Path(p).open('w')
+    r"""\bopen\b.*?['"]\s*(?:\+<|\+?>)""",                              # Perl open(my $f, '>', p)
+    r"\.(?:write_text|write_bytes|unlink|rename|touch|rmdir|symlink_to|hardlink_to)\s*\(",
+    r"\bos\.(?:remove|unlink|rename|renames|replace|truncate|rmdir|removedirs|symlink|link)\s*\(",
+    r"\bshutil\.(?:copy\w*|move|rmtree)\s*\(",
+    r"\bfileinput\b.*\binplace\s*=\s*(?:True|1)",
+    r"\.(?:writeFile|writeFileSync|appendFile|appendFileSync|copyFile|copyFileSync|renameSync|rmSync|unlinkSync|"
+    r"truncateSync|cpSync|rm|cp|truncate)\s*\(",                                     # Node fs / fs.promises
+    r"\bcreateWriteStream\s*\(",
+    r"\b(?:File|IO)\.(?:write|binwrite|delete|unlink|rename|truncate|symlink|link)\b",  # Ruby
+    r"\bFileUtils\.\w+",
+    r"""(?<![\w.$])(?:unlink|rename|truncate)\b\s*[("'$]""",                         # Perl built-ins
+)), re.S)
+STRING_LITERAL = re.compile(r"""'((?:\\.|[^'\\\n])*)'|"((?:\\.|[^"\\\n])*)"|`([^`]*)`""")
+ASSIGNMENT = re.compile(r"^\s*(?:(?:const|let|var|my|our)\s+)?(\$?[A-Za-z_]\w*)\s*=(?![=~])(.*)$", re.S)
+PATHLIKE = re.compile(r"^[\w.~/@+-]+$")
+# A variable bound to a path: its value is literals joined by path builders, nothing that reads the file
+PATH_BUILDERS = re.compile(r"\b(?:pathlib\.)?(?:Pure)?Path\b|\bos\.path\.(?:join|abspath|expanduser|realpath)\b|"
+                           r"\bpath\.(?:join|resolve)\b|\bFile\.(?:join|expand_path)\b|\.(?:resolve|absolute)\b")
+PATH_EXPRESSION = re.compile(r"[\s'()+/,]*")
+FIXER_EXTENSIONS = {
+    "ruff": (".py", ".pyi", ".ipynb"), "black": (".py", ".pyi"), "isort": (".py", ".pyi"),
+    "prettier": (".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".json", ".md", ".css", ".scss", ".html", ".yml",
+                 ".yaml"),
+    "eslint": (".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx"), "oxlint": (".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx"),
+}
+RUFF_SUBCOMMANDS = ("check", "format", "rule", "config", "linter", "clean", "server", "analyze", "version", "help")
+
+
+def is_interpreter(words):
+    return bool(words) and bool(INTERPRETER_NAME.match(os.path.basename(words[0])))
+
+
+def heredoc_bodies(command):
+    """The here-document bodies `strip_heredocs` drops: data for most commands, the program for an interpreter."""
+    bodies, pending, body = [], [], []
+    for line in (command or "").split("\n"):
+        if pending:
+            strip_tabs, delim = pending[0]
+            if (line.lstrip("\t") if strip_tabs else line) == delim:
+                pending.pop(0)
+                bodies.append("\n".join(body))
+                body = []
+            else:
+                body.append(line)
+            continue
+        for m in HEREDOC_RE.finditer(line):
+            pending.append((m.group(1) == "-", m.group(3)))
+    if pending and body:
+        bodies.append("\n".join(body))  # unterminated: the shell would still run it
+    return bodies
+
+
+def inline_programs(words, redirects):
+    """The program text an interpreter command carries inline: `python -c`, `node -e/--eval/-p`,
+    `perl -e`/`ruby -e` (clusters such as `-ne` too) and here-strings (`<<<`)."""
+    if not is_interpreter(words):
+        return []
+    base, args, programs, i = os.path.basename(words[0]), words[1:], [], 0
+    while i < len(args):
+        a = args[i]
+        if not a.startswith("-") or a in ("-", "--"):
+            break  # a script path, stdin, or the end of the options
+        if base.startswith("python"):
+            m = re.match(r"^-([A-Za-z]*)c(.*)$", a, re.S)
+            if m and not a.startswith("--"):
+                programs.append(m.group(2) or (args[i + 1] if i + 1 < len(args) else ""))
+                break  # -c ends option parsing
+            i += 2 if a in ("-m", "-W", "-X") else 1
+            continue
+        if base.startswith("node"):
+            m = re.match(r"^--(?:eval|print)=(.*)$", a, re.S)
+            if m:
+                programs.append(m.group(1))
+            elif a in ("-e", "--eval", "-p", "--print") and i + 1 < len(args):
+                programs.append(args[i + 1])
+                i += 1
+            elif a in ("-r", "--require", "--import", "--loader"):
+                i += 1
+            i += 1
+            continue
+        m = re.match(r"^-([A-Za-z]*)[eE](.*)$", a, re.S)  # perl, ruby: -e may repeat
+        if m and not a.startswith("--"):
+            if m.group(2):
+                programs.append(m.group(2))
+            elif i + 1 < len(args):
+                programs.append(args[i + 1])
+                i += 1
+        i += 1
+    return programs + [target for op, target in redirects if op == "<<<"]
+
+
+def program_statements(text):
+    """Split program text into statements: at `;` and line ends outside brackets and quotes, so a call spread
+    over several lines stays one statement."""
+    statements, buf, depth, quote, i, n = [], [], 0, None, 0, len(text)
+    while i < n:
+        c = text[i]
+        if quote:
+            buf.append(c)
+            if c == "\\" and i + 1 < n:
+                buf.append(text[i + 1])
+                i += 2
+                continue
+            if c == quote or (c == "\n" and quote != "`"):
+                quote = None
+        elif c in "'\"`":
+            quote = c
+            buf.append(c)
+        elif c in "([{":
+            depth += 1
+            buf.append(c)
+        elif c in ")]}":
+            depth = max(0, depth - 1)
+            buf.append(c)
+        elif c in ";\n" and depth == 0:
+            statements.append("".join(buf))
+            buf = []
+        else:
+            buf.append(c)
+        i += 1
+    statements.append("".join(buf))
+    return [s for s in statements if s.strip()]
+
+
+def literal_paths(statement):
+    """The string literals in `statement` that look like paths (Perl's `>`/`>>`/`+<` mode prefix removed)."""
+    found = []
+    for m in STRING_LITERAL.finditer(statement):
+        text = re.sub(r"^\s*(?:\+?<|\+?>>?|\|)\s*", "", next(g for g in m.groups() if g is not None))
+        if text and PATHLIKE.match(text) and re.search(r"[A-Za-z]", text) and ("/" in text or "." in text):
+            found.append(text)
+    return found
+
+
+def program_write_targets(text, where):
+    """Absolute paths a program writes, as far as its text shows: in each statement that calls a write, the
+    path literals it names and those of the variables it uses that an earlier statement bound to a path."""
+    targets, bound = [], {}
+    for statement in program_statements(text or ""):
+        paths = literal_paths(statement)
+        assignment = ASSIGNMENT.match(statement)
+        if assignment and paths and PATH_EXPRESSION.fullmatch(
+                PATH_BUILDERS.sub("", STRING_LITERAL.sub("''", assignment.group(2)))):
+            bound[assignment.group(1)] = paths  # a path, not what was read from one
+        if not PROGRAM_WRITE.search(statement):
+            continue
+        code = STRING_LITERAL.sub("''", statement)
+        for name, values in bound.items():
+            if re.search(r"(?<![\w$])" + re.escape(name) + r"(?!\w)", code):
+                paths = paths + values
+        targets += paths
+    resolved = []
+    for t in targets:
+        path = os.path.normpath(os.path.join(where, os.path.expanduser(t)))
+        if path != os.path.normpath(where) and path not in resolved:
+            resolved.append(path)
+    return resolved
+
+
+def fixer_call(words):
+    """(tool, args) of a formatter or fixer, through `npx`, `npm/pnpm/yarn exec`, `uv run` and `python -m`;
+    (None, []) for any other command."""
+    w = list(words)
+    while w:
+        base = os.path.basename(w[0])
+        if base in ("npx", "pnpx", "bunx"):
+            w = w[1:]
+        elif base in ("npm", "pnpm", "yarn") and len(w) > 1 and w[1] in ("exec", "dlx", "x"):
+            w = w[2:]
+        elif base == "uv" and w[1:2] == ["run"]:
+            w = w[2:]
+        elif base.startswith("python") and INTERPRETER_NAME.match(base) and "-m" in w[1:3]:
+            w = w[w.index("-m") + 1:]
+            continue
+        else:
+            break
+        while w and w[0].startswith("-"):
+            w = w[1:]
+    if not w or os.path.basename(w[0]) not in FIXER_EXTENSIONS:
+        return None, []
+    return os.path.basename(w[0]), w[1:]
+
+
+def fixer_operands(words):
+    """(tool, operands) when the command rewrites files - operands default to `.` - else (None, [])."""
+    tool, args = fixer_call(words)
+    flags, ops = set(args), operands(args)
+    if tool == "ruff":
+        sub = ops[0] if ops and ops[0] in RUFF_SUBCOMMANDS else None
+        rest = ops[1:] if sub else ops
+        if sub == "format" and not flags & {"--check", "--diff"}:
+            return tool, rest or ["."]
+        if sub in ("check", None) and "--diff" not in flags and "--no-fix" not in flags and \
+                any(a.startswith(("--fix", "--unsafe-fixes", "--add-noqa")) for a in args):
+            return tool, rest or ["."]
+    elif tool in ("black", "isort") and not flags & {"--check", "--diff", "-c", "--check-only"}:
+        return tool, ops or ["."]
+    elif tool == "prettier" and flags & {"--write", "-w"}:
+        return tool, ops or ["."]
+    elif tool in ("eslint", "oxlint") and any(a.startswith("--fix") and a != "--fix-dry-run" for a in args):
+        return tool, ops or ["."]
+    return None, []
+
+
+def guarded_rel(rel):
+    """True for a checkout-relative path one of the write gates cares about."""
+    return (rel in PRESERVED_FILES or bool(PRESERVED_PATTERN.match(rel)) or rel in SETUP_FILES
+            or rel.startswith(SETUP_PREFIXES) or rel.startswith(MIGRATIONS_DIR) or rel in GENERATED_FILES
+            or rel.endswith(tuple(GENERATED_SUFFIXES)))
+
+
+def fixer_targets(words, where, root):
+    """Absolute paths a formatter or fixer would rewrite that a gate cares about: an operand that is a file,
+    and for a directory operand (`.` included) the guarded tracked files below it that the tool handles - at
+    most one applied migration, which is enough for the refusal."""
+    tool, ops = fixer_operands(words)
+    if not tool or not root:
+        return []
+    rootn, targets = os.path.normpath(root), []
+    for op in ops:
+        path = os.path.normpath(os.path.join(where, os.path.expanduser(op)))
+        if not os.path.isdir(path):
+            targets.append(path)
+            continue
+        if not (path == rootn or path.startswith(rootn + os.sep)):
+            continue
+        rel = os.path.relpath(path, rootn).replace(os.sep, "/")
+        rc, out = git(root, "ls-files", "--", "." if rel == "." else rel)
+        files = [f for f in out.splitlines() if guarded_rel(f) and f.endswith(FIXER_EXTENSIONS[tool])] if rc == 0 else []
+        migrations = [f for f in files if f.startswith(MIGRATIONS_DIR)]
+        applied = set(applied_migrations_under(root, MIGRATIONS_DIR)) if migrations else set()
+        files = [f for f in files if not f.startswith(MIGRATIONS_DIR)] + [f for f in migrations if f in applied][:1]
+        targets += [os.path.join(rootn, f) for f in files]
+    return list(dict.fromkeys(targets))
+
+
+# --------------------------------------------------------------------------
+# Preserved files by content (KAN-418)
+#
+# Whatever wrote it - an Edit, a redirect, an interpreter, a formatter - a preserved file is checked by its
+# content after every Bash and edit call and again at the push: it must equal main's version (at origin/main
+# or at the merge-base with it) or a version Anto approved for the active ticket, either at the hook's own
+# prompt for that very write or with `scripts/dev/gate approve-preserved <file>`.
+# --------------------------------------------------------------------------
+
+PRESERVED_APPROVALS_MAX = 50
+PENDING_ASK_TTL = 1800  # seconds a pre-hook "ask" waits for its post-tool call
+PENDING_ASKS_MAX = 20
+
+
+def is_preserved(rel):
+    return rel in PRESERVED_FILES or bool(PRESERVED_PATTERN.match(rel))
+
+
+def preserved_blobs(root, rev):
+    """{rel: blob} of the preserved files in commit `rev`, or None when it does not resolve."""
+    rc, out = git(root, "ls-tree", "-r", rev, "--", "app/core/")
+    if rc != 0:
+        return None
+    blobs = {}
+    for line in out.splitlines():
+        meta, _tab, path = line.partition("\t")
+        if is_preserved(path) and len(meta.split()) == 3:
+            blobs[path] = meta.split()[2]
+    return blobs
+
+
+def working_blobs(root):
+    """{rel: blob} of the preserved files in the working copy (git's own hash, line-ending filters applied)."""
+    rels = set(PRESERVED_FILES) | {os.path.relpath(p, root).replace(os.sep, "/")
+                                   for p in glob.glob(os.path.join(root, "app", "core", "outbox*.py"))}
+    present = sorted(r for r in rels if os.path.isfile(os.path.join(root, r)))
+    if not present:
+        return {}
+    rc, out = git(root, "hash-object", "--", *present)
+    hashes = out.split()
+    return dict(zip(present, hashes)) if rc == 0 and len(hashes) == len(present) else None
+
+
+def preserved_drift(root, state=None, source=None):
+    """The preserved files whose content is neither main's nor approved for the active ticket: a list of
+    {path, blob, kind (changed|added|deleted)}. `source` None judges the working copy, else that commit.
+    Empty when there is no origin/main to compare with (the check never fetches)."""
+    rc, main = git(root, "rev-parse", "--verify", "--quiet", "refs/remotes/origin/main^{commit}")
+    if rc != 0:
+        return []
+    current = working_blobs(root) if source is None else preserved_blobs(root, source)
+    if current is None:
+        return []
+    rc, base = git(root, "merge-base", "HEAD" if source is None else source, main)
+    accepted = [t for t in (preserved_blobs(root, main), preserved_blobs(root, base) if rc == 0 else None)
+                if t is not None]
+    state = load_state(root) if state is None else state
+    ticket = (state.get("ticket") or {}).get("id") if isinstance(state, dict) else None
+    approved = {(a.get("path"), a.get("blob")) for a in (state.get("preserved_approvals") or []
+                                                          if isinstance(state, dict) else [])
+                if isinstance(a, dict) and a.get("ticket") == ticket}
+    drift = []
+    for rel in sorted(set(current).union(*accepted)):
+        blob = current.get(rel, "absent")
+        if any(t.get(rel, "absent") == blob for t in accepted) or (rel, blob) in approved:
+            continue
+        kind = ("added" if all(rel not in t for t in accepted) else "deleted" if blob == "absent" else "changed")
+        drift.append({"path": rel, "blob": blob, "kind": kind})
+    return drift
+
+
+def drift_stat(root, rel, source=None):
+    """'+a -b' for `rel` against origin/main (the working copy, or commit `source`)."""
+    rc, out = git(root, "diff", "--numstat", "refs/remotes/origin/main", *([source] if source else []), "--", rel)
+    parts = out.split() if rc == 0 else []
+    return "+{} -{}".format(parts[0], parts[1]) if len(parts) >= 2 else "differs"
+
+
+def record_preserved_approval(root, rels, by, session=None):
+    """Record the preserved files' current content as approved by Anto for the active ticket."""
+    blobs = working_blobs(root) or {}
+
+    def record(state):
+        ticket = (state.get("ticket") or {}).get("id")
+        kept = [a for a in state.get("preserved_approvals") or [] if isinstance(a, dict)]
+        made = [{"path": rel, "blob": blobs.get(rel, "absent"), "ticket": ticket, "at": now(), "by": by,
+                 "session": session} for rel in rels]
+        state["preserved_approvals"] = (kept + made)[-PRESERVED_APPROVALS_MAX:]
+        return made
+    return update_state(root, record)
+
+
+def ask_key(data):
+    """What ties a pre-hook "ask" to its post-tool call: the tool-use id, else the tool input's hash."""
+    if data.get("tool_use_id"):
+        return "id:" + str(data["tool_use_id"])
+    return "in:" + hashlib.sha1(json.dumps(data.get("tool_input") or {}, sort_keys=True,
+                                           default=str).encode()).hexdigest()
+
+
+def note_preserved_ask(root, data, rels):
+    """Remember that the hook itself asked Anto about these preserved files for this tool call (KAN-418)."""
+    def note(state):
+        pending = [p for p in state.get("preserved_asks") or [] if isinstance(p, dict)
+                   and seconds_since(p.get("at")) <= PENDING_ASK_TTL]
+        pending.append({"key": ask_key(data), "paths": sorted(set(rels)), "at": now(),
+                        "session": data.get("session_id")})
+        state["preserved_asks"] = pending[-PENDING_ASKS_MAX:]
+    update_state(root, note)
+
+
+def take_preserved_ask(root, data):
+    """The preserved files the hook asked Anto about for this very tool call, removed from the pending list."""
+    key = ask_key(data)
+
+    def take(state):
+        pending = [p for p in state.get("preserved_asks") or [] if isinstance(p, dict)]
+        mine = [p for p in pending if p.get("key") == key and p.get("session") == data.get("session_id")
+                and seconds_since(p.get("at")) <= PENDING_ASK_TTL]
+        state["preserved_asks"] = [p for p in pending if p not in mine]
+        return sorted({rel for p in mine for rel in p.get("paths") or []})
+    return update_state(root, take)
+
+
+def seconds_since(stamp):
+    try:
+        return (datetime.datetime.now(datetime.timezone.utc)
+                - datetime.datetime.fromisoformat(stamp)).total_seconds()
+    except (TypeError, ValueError):
+        return float("inf")
+
+
+def preserved_note(root, rel):
+    """Said in the ask for a preserved write when the file already differs from main unapproved."""
+    if any(d["path"] == rel for d in preserved_drift(root)):
+        return (" It already differs from main by a change nobody approved; a yes approves the file as this "
+                "command leaves it (KAN-418).")
+    return ""
+
+
+def preserved_drift_message(root, drift, mode):
+    """The post-tool text for preserved files that changed without Anto's approval."""
+    files = ", ".join("`{}` ({}, {})".format(d["path"], d["kind"], drift_stat(root, d["path"])) for d in drift)
+    first = drift[0]["path"]
+    text = ("KAN-418: a preserved file changed without Anto's approval - {}. CLAUDE.md «Preserve verbatim»: these "
+            "files change only with Anto's yes, whatever writes them (this command or an earlier one: an "
+            "interpreter, a formatter, a redirect). ".format(files))
+    if mode in ATTENDED_MODES:
+        text += ("Either put it back - `git checkout origin/main -- {0}` (an added file: remove it), which asks "
+                 "Anto - or, if the change is meant, stop and ask Anto: he approves exactly this content with "
+                 "`scripts/dev/gate approve-preserved {0}`.".format(first))
+    else:
+        text += ("This session runs in `{}`: it can neither revert nor approve a preserved file here (KAN-255). "
+                 "Stop, tell Anto in chat which file changed and how, and leave it to an attended session."
+                 .format(mode or "unknown"))
+    if os.path.exists(os.path.join(git_dir(root) or "", "MERGE_HEAD")):
+        text += " A merge is in progress: a resolution that keeps main's or the approved content passes."
+    return text + " Until then the push gate refuses the push."
+
+
+def preserved_post(root, data):
+    """PostToolUse (Bash and edits): record an approval Anto gave at the hook's own prompt, then report a
+    preserved file that differs unapproved - once per content. Returns the text to block with, or None."""
+    taken = take_preserved_ask(root, data)
+    if taken and data.get("permission_mode") in ATTENDED_MODES and data.get("agent_type") != "reviewer" \
+            and not (data.get("tool_response") or {}).get("interrupted"):
+        record_preserved_approval(root, taken, by="prompt:" + (data.get("tool_name") or "?"),
+                                  session=data.get("session_id"))
+    drift = preserved_drift(root)
+
+    def mark(state):
+        warned = state.get("preserved_warned") if isinstance(state.get("preserved_warned"), dict) else {}
+        fresh = [d for d in drift if warned.get(d["path"]) != d["blob"]]
+        state["preserved_warned"] = {d["path"]: d["blob"] for d in drift}
+        return fresh
+    fresh = update_state(root, mark) if drift or load_state(root).get("preserved_warned") else []
+    return preserved_drift_message(root, fresh, data.get("permission_mode")) if fresh else None
 
 
 def applied_migrations_under(root, rel):
@@ -1559,14 +1994,39 @@ def cmd_pre_bash(data):
     denies, asks, notes = [], [], []
     moved = None  # the tree-changing git command seen earlier in this command line
     evidence_roots = []  # checkouts whose push may need an evidence commit first (KAN-647)
+    preserved_asked = {}  # root -> preserved files this command asks Anto about (KAN-418)
+    interpreters = []  # (where, root) of each interpreter command: here-documents are its program (KAN-700)
+
+    def judge(target, root, how=""):
+        decision, why = write_decision(data, root, target)  # "allow": approved setup edit (KAN-648)
+        if decision == "deny":
+            denies.append(why + how)
+        elif decision == "ask":
+            rel = os.path.relpath(target, os.path.normpath(root)).replace(os.sep, "/")
+            if is_preserved(rel):
+                preserved_asked.setdefault(root, []).append(rel)
+                why += preserved_note(root, rel)
+            asks.append(why + how)
+
     for words, redirects, where in located_commands(command, start):
         root = toplevel(where) or session_root
         for target in write_targets(words, redirects, where):
-            decision, why = write_decision(data, root, target)  # "allow": approved setup edit (KAN-648)
-            if decision == "deny":
-                denies.append(why)
-            elif decision == "ask":
-                asks.append(why)
+            judge(target, root)
+        try:  # a parser slip may cost this rail, never the gates below (the content check still runs after)
+            tool, _ops = fixer_operands(words)
+            for target in fixer_targets(words, where, root):
+                judge(target, root, " (`{}` rewrites it - KAN-642)".format(tool))
+            for program in inline_programs(words, redirects):
+                for target in program_write_targets(program, where):
+                    judge(target, root, " (the `{}` program in this command writes it - KAN-700)"
+                          .format(os.path.basename(words[0])))
+                if "nexotec-gates" in program:
+                    denies.append("The gate state is written only by the hooks and `scripts/dev/gate`; read it "
+                                  "with `scripts/dev/gate status`.")
+            if is_interpreter(words):
+                interpreters.append((where, root))
+        except Exception:
+            pass
         if words and os.path.basename(words[0]).startswith(INTERPRETERS) and \
                 any("nexotec-gates" in w for w in words[1:]):
             denies.append("The gate state is written only by the hooks and `scripts/dev/gate`; read it with "
@@ -1626,6 +2086,29 @@ def cmd_pre_bash(data):
                             ".claude/settings.json, scripts/dev/) without a prompt per edit, until it ends? "
                             "Reason given: \"{}\". Preserved app/core files and `git push` keep asking; other "
                             "sessions and unattended modes stay refused (KAN-648).".format(approve_setup_reason(words)))
+        elif gate_cmd == "approve-preserved":
+            # KAN-418: Anto approves a preserved file's content - asked every time, never unattended.
+            files = operands(words[words.index("approve-preserved") + 1:]) if "approve-preserved" in words else []
+            rels = [os.path.relpath(os.path.normpath(os.path.join(where, f)), os.path.normpath(root))
+                    .replace(os.sep, "/") for f in files]
+            if not any(t.endswith("scripts/dev/gate") for t in words[:3]):
+                denies.append("Preserved files are approved through `scripts/dev/gate approve-preserved <file>`, "
+                              "which asks Anto.")
+            elif reviewer or data.get("permission_mode") not in ATTENDED_MODES:
+                denies.append("`scripts/dev/gate approve-preserved` is asked only in an attended session (default, "
+                              "acceptEdits or plan mode); this one runs in `{}`. Stop and tell Anto in chat which "
+                              "preserved file changed (KAN-255, KAN-418).".format(data.get("permission_mode") or
+                                                                                 "unknown"))
+            elif not rels or not all(is_preserved(r) for r in rels):
+                denies.append("usage: scripts/dev/gate approve-preserved <file on CLAUDE.md's preserve-verbatim "
+                              "list>... (got: {})".format(", ".join(rels) or "none"))
+            else:
+                diff = git(root, "diff", "-U1", "refs/remotes/origin/main", "--", *rels)[1].splitlines()
+                asks.append("Anto: approve {} as it is now ({}) for {}? On CLAUDE.md's preserve-verbatim list; a "
+                            "later change needs a new approval (KAN-418).\n{}".format(
+                                ", ".join(rels), "; ".join(drift_stat(root, r) for r in rels),
+                                (load_state(root).get("ticket") or {}).get("id") or "no active ticket",
+                                "\n".join(diff[:30] + (["…"] if len(diff) > 30 else []))))
         # Another checkout's Python environment runs that checkout's code - and a bare
         # tool in another checkout runs THIS session's environment against it.
         here = root
@@ -1645,9 +2128,23 @@ def cmd_pre_bash(data):
                 "`{}` runs in {}, but the bare command resolves to this session's .venv, which imports this "
                 "session's `app` - the wrong code. Call that checkout's own `.venv/bin/{}` instead (run "
                 "`scripts/dev/bootstrap` there once).".format(words[0], here, words[0]))
+    # KAN-700: in a command line that runs an interpreter, a here-document is that program, not data
+    try:
+        for body in heredoc_bodies(command) if interpreters else []:
+            for where, root in dict.fromkeys(interpreters):
+                for target in program_write_targets(body, where):
+                    judge(target, root, " (a here-document run by an interpreter in this command writes it - "
+                                        "KAN-700)")
+            if "nexotec-gates" in body:
+                denies.append("The gate state is written only by the hooks and `scripts/dev/gate`; read it with "
+                              "`scripts/dev/gate status`.")
+    except Exception:
+        pass
     if denies:
         pre_decision("deny", "Blocked by the Nexotec gates:\n- " + "\n- ".join(dict.fromkeys(denies)))
     elif asks:
+        for root, rels in preserved_asked.items():
+            note_preserved_ask(root, data, rels)  # a yes at this prompt approves what the command leaves
         pre_decision("ask", "\n".join(dict.fromkeys(asks)))
     else:
         # KAN-647: never for a push the gates stop or ask about. The harness's own permission prompt
@@ -1677,6 +2174,11 @@ def cmd_pre_edit(data):
     root = root_from(data)
     abspath = os.path.normpath(os.path.join(data.get("cwd") or root or os.getcwd(), os.path.expanduser(path)))
     decision, why = write_decision(data, root, abspath)
+    if decision == "ask" and root:
+        rel = os.path.relpath(abspath, os.path.normpath(root)).replace(os.sep, "/")
+        if is_preserved(rel):
+            why += preserved_note(root, rel)
+            note_preserved_ask(root, data, [rel])  # a yes at this prompt approves the edit's result (KAN-418)
     if decision:
         pre_decision(decision, why)
 
@@ -1835,7 +2337,11 @@ def cmd_post_tool(data):
     name = data.get("tool_name") or ""
     ti = data.get("tool_input") or {}
     if name in ("Edit", "Write", "MultiEdit", "NotebookEdit"):
-        return  # evidence is keyed by tree hash; edits need no bookkeeping
+        # Evidence is keyed by tree hash; an edit's only bookkeeping is the preserved files' content (KAN-418)
+        blocked = preserved_post(root, data)
+        if blocked:
+            emit({"decision": "block", "reason": blocked})
+        return
     if is_screenshot(name, ti):
         append_event(root, "screenshot", tool=name, tree=fingerprint(root))
         return
@@ -1882,9 +2388,18 @@ def cmd_post_tool(data):
                     if git(pushed, "remote", "get-url", remote)[0] == 0 and "://" not in remote and ":" not in remote:
                         drop_unpushed_evidence_commit(pushed)
                 break
+        out = {}
+        try:  # KAN-418: whatever this command wrote, the preserved files must still be main's or approved
+            blocked = preserved_post(root, data)
+        except Exception:
+            blocked = None
+        if blocked:
+            out.update({"decision": "block", "reason": blocked})
         if any(context):
-            emit({"hookSpecificOutput": {"hookEventName": "PostToolUse",
-                                         "additionalContext": "\n".join(n for n in context if n)}})
+            out["hookSpecificOutput"] = {"hookEventName": "PostToolUse",
+                                         "additionalContext": "\n".join(n for n in context if n)}
+        if out:
+            emit(out)
 
 
 # --------------------------------------------------------------------------
@@ -2932,6 +3447,27 @@ def cli(argv):
         print("Waived `{}` for tree {}: {}. State this in your reply.".format(
             rest[0], (tree or "?")[:12], " ".join(rest[1:])))
         return 0
+    if cmd == "approve-preserved":
+        # KAN-418: reached through the hook's prompt to Anto (asked in an attended mode, denied otherwise), or
+        # typed by Anto in his own terminal. Records the files' current content for the active ticket.
+        rels = [os.path.relpath(os.path.normpath(os.path.join(os.getcwd(), f)), root).replace(os.sep, "/")
+                for f in rest]
+        if not rels or not all(is_preserved(r) for r in rels):
+            print("usage: scripts/dev/gate approve-preserved <file on CLAUDE.md's preserve-verbatim list>...",
+                  file=sys.stderr)
+            return 2
+        drifting = {d["path"] for d in preserved_drift(root)}
+        unchanged = [r for r in rels if r not in drifting]
+        if unchanged:
+            print("Nothing to approve for {}: it matches main or an approval already given.".format(
+                ", ".join(unchanged)), file=sys.stderr)
+            return 2
+        stats = {r: drift_stat(root, r) for r in rels}
+        record_preserved_approval(root, rels, by="approve-preserved")
+        print("Approved for {}: {} as it is now. A later change needs a new approval (KAN-418).".format(
+            (state.get("ticket") or {}).get("id") or "no active ticket",
+            ", ".join("{} ({} against main)".format(r, stats[r]) for r in rels)))
+        return 0
     if cmd == "approve-setup":
         # KAN-648: reached only through the hook's prompt to Anto (pre-bash: asked in an attended mode, denied
         # in every other). This records the request; the post-tool hook binds it to the session that ran it.
@@ -3041,6 +3577,14 @@ def cli(argv):
         shots = [e for e in events(state, "screenshot") if e.get("tree") == fp]
         novisual = latest([e for e in events(state, "novisual") if e.get("tree") == fp])
         print("Screens  : {} for this code{}".format(len(shots), " (no-visual noted)" if novisual else ""))
+        drift = preserved_drift(root, state)
+        ticket_id = (ticket or {}).get("id")
+        standing = [a for a in state.get("preserved_approvals") or [] if isinstance(a, dict)
+                    and a.get("ticket") == ticket_id]
+        print("Preserved: {}{}".format(
+            "; ".join("{} {} WITHOUT approval".format(d["path"], d["kind"]) for d in drift) or "match main or approved",
+            " (approved for {}: {})".format(ticket_id or "no ticket", ", ".join(sorted({a["path"] for a in standing})))
+            if standing else ""))
         approvals = state.get("setup_approvals") or []
         print("Setup    : {}".format("; ".join(
             "approved for session {}… at {} (\"{}\")".format((a.get("session") or "?")[:8], a.get("at"), a.get("why"))
@@ -3070,6 +3614,199 @@ def cli(argv):
         return selftest()
     print("unknown command: " + cmd, file=sys.stderr)
     return 2
+
+
+def selftest_guarded_writes():
+    """KAN-642/KAN-700 (an interpreter's program or a fixer writing a guarded file is seen before the command)
+    and KAN-418 (a preserved file is judged by its content after the command and at the push, whatever wrote
+    it). Written against the hook's entry points only, so it runs - and fails - on the hook before the change."""
+    cwd = os.getcwd()
+    repo = tempfile.mkdtemp(prefix="nexotec-selftest-guarded-")
+    try:
+        def sh(command):
+            proc = subprocess.run(["bash", "-c", command], cwd=repo, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                  universal_newlines=True)
+            assert proc.returncode == 0, (command, proc.stderr)
+
+        def put(rel, text):
+            os.makedirs(os.path.dirname(os.path.join(repo, rel)), exist_ok=True)
+            with open(os.path.join(repo, rel), "w") as fh:
+                fh.write(text)
+        sh("git init -q -b main")
+        commit = "git -c user.name=t -c user.email=t@t commit -qam"
+        for rel in ("app/core/auth.py", "app/core/tenancy.py", "app/core/outbox.py", "app/main.py",
+                    "alembic/versions/platform/0001_x.py", "scripts/dev/check", ".claude/hooks/nexotec_hooks.py",
+                    ".claude/agents/reviewer.md", "frontend/apps/dms/src/api/schema.d.ts"):
+            put(rel, "x = 'old'\n")
+        sh("git add -A && " + commit + " one")
+        put("app/core/auth.py", "x = 'a'\n")
+        sh(commit + " two && git update-ref refs/remotes/origin/main HEAD && git switch -qc kan-1-x")
+        repo = toplevel(repo)
+        update_state(repo, lambda st: st.__setitem__("ticket", {"id": "KAN-1", "page_id": "p", "url": "u"}))
+
+        def says(fn, data):
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                fn(dict({"cwd": repo, "session_id": "s1", "permission_mode": "acceptEdits"}, **data))
+            return json.loads(out.getvalue() or "{}")
+
+        def bash(command, mode="acceptEdits", **extra):
+            said = says(cmd_pre_bash, dict({"tool_name": "Bash", "tool_input": {"command": command},
+                                            "permission_mode": mode}, **extra))
+            return (said.get("hookSpecificOutput") or {}).get("permissionDecision")
+
+        def both(command):
+            return bash(command), bash(command, mode="auto")
+
+        # --- KAN-642 / KAN-700: an interpreter's program or a fixer names a guarded path it writes
+        hook = ".claude/hooks/nexotec_hooks.py"
+        heredoc = "python3 - <<'EOF'\nfrom pathlib import Path\nPath('{}').write_text('x')\nEOF".format(hook)
+        assert both(heredoc) == ("ask", "deny"), both(heredoc)
+        assert both("python3 -c \"open('app/core/auth.py','w').write('x')\"") == ("ask", "deny")
+        assert both("cd app/core && python -c \"open('auth.py', 'a')\"") == ("ask", "deny")
+        assert both("node -e \"require('fs').writeFileSync('app/core/auth.py', '')\"") == ("ask", "deny")
+        assert both("perl -e 'open(my $f, \">\", \"app/core/auth.py\")'") == ("ask", "deny")
+        assert both("ruby -e 'File.write(\"scripts/dev/check\", \"\")'") == ("ask", "deny")
+        assert both("python3 <<< \"import os; os.remove('app/core/auth.py')\"") == ("ask", "deny")
+        assert both("cat > /tmp/x.py <<'EOF'\nopen('app/core/auth.py','w')\nEOF\npython3 /tmp/x.py") == ("ask", "deny")
+        assert both("bash -c \"python3 -c \\\"open('app/core/auth.py','w')\\\"\"") == ("ask", "deny")
+        bound = "python3 - <<'EOF'\np = 'scripts/dev/check'\ntext = open(p).read()\nwith open(p, 'w') as f:\n    f.write(text)\nEOF"
+        assert both(bound) == ("ask", "deny"), both(bound)
+        multiline = "python3 - <<'EOF'\nimport shutil\nshutil.copy(\n    '/tmp/a',\n    'app/core/auth.py',\n)\nEOF"
+        assert both(multiline) == ("ask", "deny"), both(multiline)
+        # applied migrations, generated files and the gate state: denied in every mode
+        assert both("python3 -c \"open('frontend/apps/dms/src/api/schema.d.ts','w')\"") == ("deny", "deny")
+        assert both("python3 - <<'EOF'\nopen('alembic/versions/platform/0001_x.py', 'a').write('#')\nEOF") == \
+            ("deny", "deny")
+        assert both("python3 - <<'EOF'\nimport json\nprint(json.load(open('.git/nexotec-gates/state.json')))\nEOF") == \
+            ("deny", "deny")
+        # reading stays allowed; a here-document with no interpreter is data (a commit message)
+        assert both("python3 -c \"print(open('{}').read()[:80])\"".format(hook)) == (None, None)
+        assert both("python3 - <<'EOF'\nsrc = open('app/core/auth.py').read()\nopen('/tmp/out.txt', 'w').write(src)\nEOF") \
+            == (None, None)
+        assert both("git commit -F - <<'EOF'\nopen('app/core/auth.py','w')\nEOF") == (None, None)
+        # fixers: their operands, a directory meaning the guarded files below it that the tool handles
+        for fix in ("ruff format app/core/auth.py", "ruff check --fix app/core/auth.py",
+                    "python3 -m ruff format app/core/auth.py", ".venv/bin/ruff check --fix app/core",
+                    "black app/core/auth.py", "uv run isort app/core/auth.py"):
+            assert both(fix) == ("ask", "deny"), (fix, both(fix))
+        for fix in ("npx prettier --write .claude/agents/reviewer.md", "eslint --fix scripts/dev/check"):
+            assert both(fix) == ("ask", "deny"), (fix, both(fix))
+        for harmless in ("ruff format --check app/core/auth.py", "ruff check app/core/auth.py", "black --check app",
+                         "npx prettier --check .claude/agents/reviewer.md", "ruff format app/main.py"):
+            assert both(harmless) == (None, None), harmless
+        assert both("ruff format alembic") == ("deny", "deny") and both("ruff format .") == ("deny", "deny")
+        # an approved session (KAN-648) writes the setup unprompted this way too; a preserved file still asks
+        update_state(repo, lambda st: st.__setitem__("setup_approvals", [{"session": "s1", "why": "w", "at": "t"}]))
+        assert both(heredoc) == (None, "deny")
+        assert both("python3 -c \"open('app/core/auth.py','w')\"") == ("ask", "deny")
+        update_state(repo, lambda st: st.pop("setup_approvals"))
+
+        # --- KAN-418: a preserved file is judged by its content after the command and at the push
+        def post(command, mode="acceptEdits", **extra):
+            return says(cmd_post_tool, dict({"tool_name": "Bash", "tool_input": {"command": command},
+                                             "permission_mode": mode}, **extra))
+
+        def drift_refusals():
+            return [p for p in push_problems(repo, [], fetch=False) if "preserve-verbatim" in p]
+
+        def revert():
+            sh("git checkout -q HEAD -- app/core && git clean -qfd app/core")
+            assert not post("git status").get("decision")
+        assert not post("git status").get("decision") and not drift_refusals()
+        ruff = os.path.join(cwd, ".venv", "bin", "ruff")
+        ruff = ruff if os.path.exists(ruff) else shutil.which("ruff")
+        writes = [
+            "{} -c \"open('app/core/auth.py', 'a').write('y = 1\\n')\"".format(sys.executable),
+            "{} - <<'EOF'\nopen('app/core/auth.py', 'a').write('z = 2\\n')\nEOF".format(sys.executable),
+            # ruff turns 'a' into "a"; without ruff on this machine its output is written by hand
+            "{} format -q app/core/auth.py".format(ruff) if ruff else "printf 'x = \"a\"\\n' > app/core/auth.py",
+            "git show main~1:app/core/auth.py > app/core/auth.py",
+        ]
+        for write in writes:
+            sh(write)
+            said = post(write, mode="auto")
+            assert said.get("decision") == "block" and "app/core/auth.py" in said.get("reason", "") \
+                and "auto" in said["reason"], (write, said)
+            assert not post("git status").get("decision")  # said once per content, then the push gate holds it
+            sh(commit + " drift")
+            assert drift_refusals() and "app/core/auth.py" in drift_refusals()[0], write
+            sh("git reset -q --hard HEAD~1")
+            revert()
+            assert not drift_refusals()
+        # Anto approves a content with `gate approve-preserved` - that content only, for this ticket only
+        sh("echo 'y = 1' >> app/core/auth.py")
+        assert "approve-preserved app/core/auth.py" in post("true").get("reason", "")
+        os.chdir(repo)
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            assert cli(["approve-preserved", "app/core/auth.py"]) == 0
+            assert cli(["approve-preserved", "app/core/tenancy.py"]) == 2  # nothing to approve
+            assert cli(["approve-preserved", "app/main.py"]) == 2  # not a preserved file
+        os.chdir(cwd)
+        assert not post("true").get("decision")
+        sh(commit + " approved")
+        assert not drift_refusals()
+        sh("echo 'y = 2' >> app/core/auth.py")
+        assert post("true").get("decision") == "block"  # a later change needs a new approval
+        sh("git checkout -q HEAD -- app/core/auth.py")
+        os.chdir(repo)
+        with contextlib.redirect_stdout(io.StringIO()):
+            cli(["start", "KAN-2", "https://app.notion.com/p/4013e79334dd81ea9cc1dcec65f5d621"])
+        os.chdir(cwd)
+        assert drift_refusals()  # the approval was KAN-1's
+        sh("git reset -q --hard HEAD~1")
+        update_state(repo, lambda st: st.__setitem__("ticket", {"id": "KAN-1", "page_id": "p", "url": "u"}))
+        revert()
+        # a yes at the hook's own prompt for that very write approves its result; no prompt, no approval
+        edit_auth = {"tool_name": "Edit", "tool_input": {"file_path": os.path.join(repo, "app/core/auth.py")}}
+        said = says(cmd_pre_edit, dict(edit_auth, tool_use_id="t1"))
+        assert (said.get("hookSpecificOutput") or {}).get("permissionDecision") == "ask"
+        sh("echo 'w = 1' >> app/core/auth.py")
+        assert not says(cmd_post_tool, dict(edit_auth, tool_use_id="t1")).get("decision")
+        revert()
+        assert says(cmd_pre_edit, dict(edit_auth, tool_use_id="t2", permission_mode="auto"))[
+            "hookSpecificOutput"]["permissionDecision"] == "deny"
+        sh("echo 'w = 2' >> app/core/auth.py")
+        assert says(cmd_post_tool, dict(edit_auth, tool_use_id="t2", permission_mode="auto")).get("decision") == "block"
+        revert()
+        assert bash("sed -i s/a/b/ app/core/auth.py", tool_use_id="t3") == "ask"
+        sh("sed -i s/a/b/ app/core/auth.py")
+        assert not post("sed -i s/a/b/ app/core/auth.py", tool_use_id="t3").get("decision")
+        revert()
+        sh("sed -i s/a/c/ app/core/auth.py")  # a write no hook asked about (one that failed open, say)
+        assert post("sed -i s/a/c/ app/core/auth.py", tool_use_id="t4").get("decision") == "block"
+        revert()
+        # an added or a deleted preserved file is a change too
+        put("app/core/outbox_new.py", "x = 1\n")
+        assert "added" in post("true").get("reason", "")
+        revert()
+        sh("rm app/core/tenancy.py")
+        assert "deleted" in post("true").get("reason", "")
+        revert()
+        # main moving on is not a change on the branch, before or after it is merged in
+        sh("git switch -q main && printf 'x = \"new\"\\n' > app/core/tenancy.py && {} main-moves && "
+           "git update-ref refs/remotes/origin/main HEAD && git switch -q kan-1-x".format(commit))
+        assert not post("true").get("decision") and not drift_refusals()
+        sh("git -c user.name=t -c user.email=t@t merge -q --no-edit refs/remotes/origin/main")
+        assert not post("true").get("decision") and not drift_refusals()
+        # approve-preserved goes through Anto's prompt: asked attended, refused otherwise
+        sh("echo 'v = 1' >> app/core/auth.py")
+        assert bash("scripts/dev/gate approve-preserved app/core/auth.py") == "ask"
+        for mode in ("auto", "bypassPermissions", "dontAsk", None):
+            assert bash("scripts/dev/gate approve-preserved app/core/auth.py", mode=mode) == "deny", mode
+        assert bash("scripts/dev/gate approve-preserved app/core/auth.py", agent_type="reviewer") == "deny"
+        assert bash("python3 .claude/hooks/nexotec_hooks.py cli approve-preserved app/core/auth.py") == "deny"
+        assert bash("scripts/dev/gate approve-preserved app/main.py") == "deny"
+        revert()
+    finally:
+        os.chdir(cwd)
+        shutil.rmtree(repo, ignore_errors=True)
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "settings.json")) as fh:
+        configured = json.load(fh)
+    assert "Bash(scripts/dev/gate approve-preserved*)" in configured["permissions"]["ask"]
+    matchers = [entry.get("matcher", "") for entry in configured["hooks"]["PostToolUse"]]
+    assert any(re.fullmatch(m, tool) for m in matchers for tool in ("Edit",)) and \
+        all(any(re.fullmatch(m, tool) for m in matchers) for tool in ("Bash", "Edit", "Write", "MultiEdit"))
 
 
 def selftest():
@@ -3896,6 +4633,7 @@ def selftest():
         if saved_remote is not None:
             os.environ["CLAUDE_CODE_REMOTE"] = saved_remote
         shutil.rmtree(repo, ignore_errors=True)
+    selftest_guarded_writes()
     print("hooks selftest: ok")
     return 0
 
