@@ -6296,6 +6296,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/technician/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search Workshop Jobs
+         * @description The search (criterion 1): the jobs of the cars in the house — a running stay, an open
+         *     order — whose order number or current plate contains `q` (spaces and case ignored; fewer
+         *     than two letters answer nothing). Only the plates that match are read out, audited.
+         */
+        get: operations["search_workshop_jobs_v1_technician_jobs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/technician/jobs/{job_id}": {
         parameters: {
             query?: never;
@@ -6305,7 +6327,8 @@ export interface paths {
         };
         /**
          * Get Workshop Job
-         * @description P2: a job of the Betrieb without prices — its positions, who works on them, his clocks.
+         * @description P2: a job of the Betrieb without prices — its positions, who works on them, his clocks;
+         *     the car's plate while it is in the house and the order open (audited, not counted).
          */
         get: operations["get_workshop_job_v1_technician_jobs__job_id__get"];
         put?: never;
@@ -6382,6 +6405,28 @@ export interface paths {
          * @description «Wieder öffnen» (check 29): until the order is ready for billing. If-Match: the order's version.
          */
         post: operations["reopen_position_v1_technician_positions__position_id__reopen_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/technician/today": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get My Day
+         * @description P1 «Meine Arbeiten» (KAN-814 part 4a): his running clock and his jobs of today — planned
+         *     for his planner person, clocked by him today, or where his clock runs — earliest planned
+         *     first. A car in the house shows its plate (an audited read, not counted; ADR-085 amended).
+         */
+        get: operations["get_my_day_v1_technician_today_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -13417,6 +13462,15 @@ export interface components {
          * @enum {string}
          */
         ModuleCode: "sales" | "aftersales" | "parts" | "finance" | "reporting";
+        /**
+         * MyDayRead
+         * @description P1 «Meine Arbeiten»: his running clock, wherever it runs, and his jobs of today.
+         */
+        MyDayRead: {
+            /** Jobs */
+            jobs: components["schemas"]["WorkshopJobCardRead"][];
+            runningClock: components["schemas"]["ClockRead"] | null;
+        };
         /** MySupportSessionRead */
         MySupportSessionRead: {
             session: components["schemas"]["SupportSessionBanner"] | null;
@@ -14585,6 +14639,24 @@ export interface components {
          * @enum {string}
          */
         PhoneType: "mobile" | "landline" | "work" | "fax";
+        /**
+         * PlannedSlotRead
+         * @description One of his work bookings of today on the job, as Aftersales' projection holds it.
+         */
+        PlannedSlotRead: {
+            /**
+             * Endsat
+             * Format: date-time
+             */
+            endsAt: string;
+            /**
+             * Startsat
+             * Format: date-time
+             */
+            startsAt: string;
+            /** Workplacelabel */
+            workplaceLabel: string | null;
+        };
         /**
          * PlannerDayRead
          * @description One day of one location: its bookings in the Europe/Zurich day
@@ -19138,6 +19210,50 @@ export interface components {
             sortOrder?: number | null;
         };
         /**
+         * WorkshopJobCardRead
+         * @description A card of P1 or of the search: the job, its order and car, his plan of today. The plate
+         *     only while the car is in the house and the order open (ADR-085 amended).
+         */
+        WorkshopJobCardRead: {
+            answerState: components["schemas"]["JobAnswerState"];
+            /** Carhere */
+            carHere: boolean;
+            /**
+             * Jobid
+             * Format: uuid
+             */
+            jobId: string;
+            /** Jobname */
+            jobName: string;
+            /** Labourdone */
+            labourDone: number;
+            /** Labouropen */
+            labourOpen: number;
+            /** Myclockrunningsince */
+            myClockRunningSince: string | null;
+            /** Ordernumber */
+            orderNumber: string;
+            orderState: components["schemas"]["ServiceOrderState"];
+            /** Planned */
+            planned: components["schemas"]["PlannedSlotRead"][];
+            /** Plate */
+            plate: string | null;
+            /**
+             * Serviceorderid
+             * Format: uuid
+             */
+            serviceOrderId: string;
+            /** Stopped */
+            stopped: boolean;
+            /**
+             * Vehicleid
+             * Format: uuid
+             */
+            vehicleId: string;
+            /** Vehiclelabel */
+            vehicleLabel: string;
+        };
+        /**
          * WorkshopJobRead
          * @description P2, a job on the phone: the order, the car, the job's positions and his clocks on it.
          */
@@ -19160,6 +19276,8 @@ export interface components {
             orderState: components["schemas"]["ServiceOrderState"];
             /** Orderversion */
             orderVersion: number;
+            /** Plate */
+            plate?: string | null;
             /** Positions */
             positions: components["schemas"]["WorkshopPositionRead"][];
             /**
@@ -35109,6 +35227,41 @@ export interface operations {
             };
         };
     };
+    search_workshop_jobs_v1_technician_jobs_get: {
+        parameters: {
+            query?: {
+                q?: string;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopJobCardRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_workshop_job_v1_technician_jobs__job_id__get: {
         parameters: {
             query?: never;
@@ -35248,6 +35401,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkshopJobRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_my_day_v1_technician_today_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyDayRead"];
                 };
             };
             /** @description Validation Error */

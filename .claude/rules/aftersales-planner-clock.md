@@ -58,5 +58,13 @@ Last verified against main@2b15507 (2026-11-30). -->
   `api/workshop.py` under `/technician/…`, matrix row `workshop_clock` (technician, the manager), money-free
   schemas `schemas/workshop.py` (check 25 walks them; «Any role» rows reach him until KAN-869).
   A job's first start that day moves the planner (2c), its last labour «done» ends its work there (2d;
-  `planning-work-follow.md`); corrections (3): `aftersales-clock-corrections.md`. Still
-  to come: the phone screens and «Arbeit & Zeit».
+  `planning-work-follow.md`); corrections (3): `aftersales-clock-corrections.md`.
+- **The phone's reads (KAN-814 part 4a; P1, criterion 1; `services/technician_day.py`).** `GET /technician/today`:
+  his running clock and his jobs of today — work bookings of today holding his planner person, read from the
+  projection `service_order_booking` (never from planning), plus the jobs he clocked today and the one his clock
+  runs on; planned first. `GET /technician/jobs?q=`: the jobs of the cars in the house (a running stay, an open
+  order) whose order number or current plate contains `q` (two letters at least). **Plates** only for a car in
+  the house with an open order, through `vehicle.public.current_plates_in_house` — audited per car, never
+  counted (ADR-085 amended); a search reads out the matching plates and those of the orders whose number
+  matches (`workshop_search`); P2's `GET /technician/jobs/{id}` carries the plate, start, stop and «done» do not. Still to come: the phone screens (4b) and
+  «Arbeit & Zeit» (4c).
