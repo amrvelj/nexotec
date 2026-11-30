@@ -424,7 +424,8 @@ def list_plates_for_vehicle(db: Session, *, vehicle_id: uuid.UUID, group_id: uui
     """FR-V-16's Vehicle 360 Plates tab: this vehicle's OWN plate history in
     the caller's group's register, keyed by a known vehicle id — not the
     enumerable "browse every plate" the rest of this module forbids. Only
-    `plate_read_guard.read_plate_history` calls it (audited and limited).
+    `plate_read_guard` calls it: `read_plate_history` (audited and limited) and
+    `read_current_plates_in_house` (audited, not counted; ADR-085 amended).
     """
 
     return list(

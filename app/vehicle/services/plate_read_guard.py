@@ -109,36 +109,29 @@ def read_current_plates_in_house(
         return {}
     today = swiss_today()
     out: dict[uuid.UUID, str] = {}
-    seen: set[uuid.UUID] = set()
     with Session(bind=db.get_bind(), autoflush=False, expire_on_commit=False) as own:
-        current = own.scalars(
-            select(VehiclePlate)
-            .where(
-                VehiclePlate.vehicle_id.in_(ids),
-                VehiclePlate.group_id == group_id,
-                VehiclePlate.valid_from <= today,
-                (VehiclePlate.valid_to.is_(None)) | (VehiclePlate.valid_to >= today),
+        for vehicle_id in ids:
+            # The car's newest current plate (the Plates tab's order, newest first); an older
+            # one still current is never shown nor matched. Stored as «VD 498605», canton included.
+            current = next(
+                (
+                    row for row in list_plates_for_vehicle(own, vehicle_id=vehicle_id, group_id=group_id)
+                    if row.valid_from <= today and (row.valid_to is None or row.valid_to >= today)
+                ),
+                None,
             )
-            .order_by(VehiclePlate.vehicle_id, VehiclePlate.valid_from.desc(), VehiclePlate.id)
-        )
-        for row in current:
-            # The newest current plate is the car's (as the Plates tab orders them); an older one
-            # still current is never shown nor matched. Stored as «VD 498605», canton included.
-            if row.vehicle_id in seen:
-                continue
-            seen.add(row.vehicle_id)
-            if wanted is not None and wanted not in _compact(row.plate):
+            if current is None or (wanted is not None and wanted not in _compact(current.plate)):
                 continue
             record_audit_event(
                 own,
                 entity_type=PLATE_READ_ENTITY_TYPE,
-                entity_id=row.vehicle_id,
+                entity_id=vehicle_id,
                 tenant_id=tenant_id,
                 action=ACTION_PLATE_READ_IN_HOUSE,
                 actor_id=actor_id,
                 reason=purpose,
             )
-            out[row.vehicle_id] = row.plate
+            out[vehicle_id] = current.plate
         own.commit()
     return out
 
