@@ -27,6 +27,10 @@
         "service_order_no_show_too_early"
       ]
     },
+    "app/aftersales/services/clock_corrections.py::_correct::new.reason": {
+      "kind": "notARefusal",
+      "why": "The order history's audit row `service_order_clock_corrected` keeps the reason the desk or the person typed for the correction (KAN-814 part 3a), never a refusal body."
+    },
     "app/aftersales/services/service_packages.py::_refuse::reason": {
       "kind": "refusal",
       "values": [

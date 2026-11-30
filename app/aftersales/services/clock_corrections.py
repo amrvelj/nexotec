@@ -1,0 +1,327 @@
+"""Correcting a clock (KAN-814 part 3; section 3.5; decision 81; checks 30, 31, 42).
+
+| Who | What | Refused when |
+| --- | --- | --- |
+| The technician, on his phone | His own stopped clock of today; a reason when the time gets longer | Another day; an overlap with another clock of his; a time in the future; an end before the start; the order is frozen; a start before the car was received |
+| The desk (`aftersales`, the manager) | Any stopped clock of the order, always with a reason | The same refusals but «another day» |
+
+A correction is a record of its own, `service_order_clock_correction`, append-only:
+the times it replaced, the new ones, the reason, who (the name as it stood) and
+when, and whether the desk made it — the old value, the name and the time stay
+(check 31). The clock itself takes the new times. A running clock is not corrected:
+it is stopped first.
+
+**Two clocks of one person never overlap** (check 31): the correction takes the
+person's advisory lock (`clocks.lock_person`, the lock his start and stop take),
+then the order's row, then the clock FOR UPDATE, and only then reads his other
+clocks — so no start and no other correction of his slips between the check and
+the write.
+
+«A start before the car was received» is the desk's refusal in table 3.5; the
+person's correction is refused the same way, as a clock never starts before the
+car is here (check 26) — a technical reading recorded in ADR-243.
+
+Like a start or a stop, a correction does not move the order's version (a clock
+is its own record, `clocks`) and takes no If-Match; instead it names the times
+the screen showed and is refused when the clock was corrected meanwhile
+(`service_order_clock_changed`). The order's history gets an audit row
+(`service_order_clock_corrected`), as a no-show's end does without a version
+step; the workshop status is worked out again. Decision 81's
+«the choice of the time to bill opens again» has nothing to open yet: that choice
+comes with a later ticket of the slice. «The person is told» of the desk's
+correction comes with KAN-814 part 3b.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import uuid
+from collections.abc import Sequence
+from dataclasses import dataclass
+
+from sqlalchemy import or_, select
+from sqlalchemy.orm import Session
+
+from app.aftersales.models.service_clock import ServiceOrderClock, ServiceOrderClockCorrection
+from app.aftersales.models.service_order import ServiceOrder
+from app.aftersales.services import clocks, workshop_status
+from app.aftersales.services.service_order import ENTITY_TYPE, refuse_frozen
+from app.core.audit import record_audit_event
+from app.core.base import utcnow
+from app.core.errors import ConflictError, NotFoundError, UnprocessableEntityError
+from app.core.relative_dates import session_zone
+from app.platform.public import get_active_user_acting_in
+
+
+@dataclass(frozen=True)
+class NewTimes:
+    # The times the screen showed: a clock corrected meanwhile is refused.
+    expected_started_at: dt.datetime
+    expected_stopped_at: dt.datetime
+    started_at: dt.datetime
+    stopped_at: dt.datetime
+    reason: str | None
+
+    @classmethod
+    def of(
+        cls,
+        *,
+        expected_started_at: dt.datetime,
+        expected_stopped_at: dt.datetime,
+        started_at: dt.datetime,
+        stopped_at: dt.datetime,
+        reason: str | None,
+    ) -> NewTimes:
+        return cls(
+            expected_started_at=expected_started_at.astimezone(dt.UTC),
+            expected_stopped_at=expected_stopped_at.astimezone(dt.UTC),
+            started_at=started_at.astimezone(dt.UTC),
+            stopped_at=stopped_at.astimezone(dt.UTC),
+            reason=_reason(reason),
+        )
+
+
+def _local_day(instant: dt.datetime) -> dt.date:
+    return instant.astimezone(session_zone()).date()
+
+
+def _ms(instant: dt.datetime) -> dt.datetime:
+    """To the millisecond: a stored time keeps microseconds, a browser's `Date` only
+    milliseconds — the times the screen showed are compared at what it can send back."""
+
+    return instant.replace(microsecond=instant.microsecond // 1000 * 1000)
+
+
+def _reason(reason: str | None) -> str | None:
+    cleaned = (reason or "").strip()
+    return cleaned or None
+
+
+def _refuse_times(new: NewTimes, *, now: dt.datetime) -> None:
+    if new.stopped_at <= new.started_at:
+        raise UnprocessableEntityError(
+            "The end must lie after the start.", details={"reason": "service_order_clock_end_before_start"}
+        )
+    if new.stopped_at > now:
+        raise UnprocessableEntityError(
+            "A clock cannot end in the future.", details={"reason": "service_order_clock_in_future"}
+        )
+
+
+def _refuse_before_arrival(db: Session, order: ServiceOrder, started_at: dt.datetime) -> None:
+    """The start lies within one of the car's stays for this order (check 26: no work before
+    the car is received)."""
+
+    for stay in workshop_status.stays_of(db, order.id):
+        if stay.arrived_at <= started_at and (stay.departed_at is None or started_at < stay.departed_at):
+            return
+    raise ConflictError(
+        "The car was not received at that time; a clock cannot start before it was.",
+        details={"reason": "service_order_clock_before_arrival"},
+    )
+
+
+def _refuse_overlap(db: Session, clock: ServiceOrderClock, new: NewTimes) -> None:
+    """Check 31: two clocks of one person never overlap — a running one has no end yet."""
+
+    other = db.scalar(
+        select(ServiceOrderClock)
+        .where(
+            ServiceOrderClock.tenant_id == clock.tenant_id,
+            ServiceOrderClock.user_id == clock.user_id,
+            ServiceOrderClock.id != clock.id,
+            ServiceOrderClock.started_at < new.stopped_at,
+            or_(ServiceOrderClock.stopped_at.is_(None), ServiceOrderClock.stopped_at > new.started_at),
+        )
+        .order_by(ServiceOrderClock.started_at)
+        .limit(1)
+    )
+    if other is None:
+        return
+    number = db.scalar(select(ServiceOrder.order_number).where(ServiceOrder.id == other.service_order_id))
+    raise ConflictError(
+        f"These times overlap another clock of {clock.user_label} on order {number}.",
+        details={
+            "reason": "service_order_clock_overlap",
+            "clockId": str(other.id),
+            "orderNumber": number,
+            "startedAt": other.started_at.isoformat(),
+            "stoppedAt": other.stopped_at.isoformat() if other.stopped_at else None,
+        },
+    )
+
+
+def _locked_clock(db: Session, *, tenant_id: uuid.UUID, clock: ServiceOrderClock) -> tuple[ServiceOrderClock, ServiceOrder]:
+    """The person's lock, the order's row, then the clock — the order of `clocks.start`."""
+
+    clocks.lock_person(db, tenant_id=tenant_id, user_id=clock.user_id)
+    order = clocks.lock_order(db, tenant_id=tenant_id, order_id=clock.service_order_id)
+    db.refresh(clock, with_for_update=True)
+    return clock, order
+
+
+def _correct(
+    db: Session,
+    *,
+    clock: ServiceOrderClock,
+    order: ServiceOrder,
+    new: NewTimes,
+    actor_id: uuid.UUID,
+    actor_label: str,
+    by_desk: bool,
+    now: dt.datetime,
+) -> ServiceOrderClockCorrection:
+    if clock.stopped_at is None:
+        raise ConflictError(
+            "A running clock is not corrected; stop it first.", details={"reason": "service_order_clock_running"}
+        )
+    if (_ms(new.expected_started_at), _ms(new.expected_stopped_at)) != (_ms(clock.started_at), _ms(clock.stopped_at)):
+        raise ConflictError(
+            "This clock was changed meanwhile; read it again.",
+            details={
+                "reason": "service_order_clock_changed",
+                "startedAt": clock.started_at.isoformat(),
+                "stoppedAt": clock.stopped_at.isoformat(),
+            },
+        )
+    refuse_frozen(order)
+    _refuse_times(new, now=now)
+    if (new.started_at, new.stopped_at) == (clock.started_at, clock.stopped_at):
+        raise UnprocessableEntityError(
+            "These are the clock's times already.", details={"reason": "service_order_clock_unchanged"}
+        )
+    longer = (new.stopped_at - new.started_at) > (clock.stopped_at - clock.started_at)
+    if new.reason is None and (by_desk or longer):
+        raise UnprocessableEntityError(
+            "Say why the time is corrected." if by_desk else "Say why the time gets longer.",
+            details={"reason": "service_order_clock_reason_required"},
+        )
+    _refuse_before_arrival(db, order, new.started_at)
+    _refuse_overlap(db, clock, new)
+    correction = ServiceOrderClockCorrection(
+        tenant_id=clock.tenant_id,
+        clock_id=clock.id,
+        service_order_id=order.id,
+        old_started_at=clock.started_at,
+        old_stopped_at=clock.stopped_at,
+        new_started_at=new.started_at,
+        new_stopped_at=new.stopped_at,
+        reason=new.reason,
+        by_desk=by_desk,
+        corrected_by=actor_id,
+        corrected_by_label=actor_label[:200],
+        corrected_at=now,
+        created_by=actor_id,
+        updated_by=actor_id,
+    )
+    db.add(correction)
+    db.flush()
+    # The order's history (D3) names it; like a no-show's end, without moving the version.
+    record_audit_event(
+        db,
+        entity_type=ENTITY_TYPE,
+        entity_id=order.id,
+        tenant_id=order.tenant_id,
+        action="service_order_clock_corrected",
+        actor_id=actor_id,
+        before={"clockId": str(clock.id), "person": clock.user_label,
+                "startedAt": clock.started_at.isoformat(), "stoppedAt": clock.stopped_at.isoformat()},
+        after={"clockId": str(clock.id), "person": clock.user_label, "correctionId": str(correction.id),
+               "startedAt": new.started_at.isoformat(), "stoppedAt": new.stopped_at.isoformat(),
+               "reason": new.reason, "byDesk": by_desk},
+    )
+    clock.started_at, clock.stopped_at = new.started_at, new.stopped_at
+    clock.updated_by = actor_id
+    workshop_status.refresh(db, order)
+    db.commit()
+    return correction
+
+
+def _acting_label(db: Session, *, tenant_id: uuid.UUID, user_id: uuid.UUID) -> str:
+    person = get_active_user_acting_in(db, dealership_id=tenant_id, user_id=user_id)
+    if person is None:
+        raise ConflictError(
+            "You do not work in this business, so you cannot correct a clock here.",
+            details={"reason": "service_order_clock_corrector_not_acting"},
+        )
+    return person.label
+
+
+def correct_own(
+    db: Session,
+    *,
+    tenant_id: uuid.UUID,
+    clock_id: uuid.UUID,
+    user_id: uuid.UUID,
+    expected_started_at: dt.datetime,
+    expected_stopped_at: dt.datetime,
+    started_at: dt.datetime,
+    stopped_at: dt.datetime,
+    reason: str | None,
+) -> ServiceOrderClockCorrection:
+    """Check 30: the person corrects his own stopped clock of today; a reason when the time
+    gets longer. Another person's clock is 404 (check 42). Commits."""
+
+    label = _acting_label(db, tenant_id=tenant_id, user_id=user_id)
+    clock = clocks.get_own_clock_or_404(db, tenant_id=tenant_id, clock_id=clock_id, user_id=user_id)
+    clock, order = _locked_clock(db, tenant_id=tenant_id, clock=clock)
+    now = utcnow()
+    today = _local_day(now)
+    new = NewTimes.of(
+        expected_started_at=expected_started_at, expected_stopped_at=expected_stopped_at,
+        started_at=started_at, stopped_at=stopped_at, reason=reason,
+    )
+    if _local_day(clock.started_at) != today or _local_day(new.started_at) != today or _local_day(new.stopped_at) != today:
+        raise ConflictError(
+            "Only a clock of today can be corrected on the phone; ask the desk for another day.",
+            details={"reason": "service_order_clock_another_day"},
+        )
+    return _correct(db, clock=clock, order=order, new=new, actor_id=user_id, actor_label=label, by_desk=False, now=now)
+
+
+def correct_at_desk(
+    db: Session,
+    *,
+    tenant_id: uuid.UUID,
+    order_id: uuid.UUID,
+    clock_id: uuid.UUID,
+    actor_id: uuid.UUID,
+    expected_started_at: dt.datetime,
+    expected_stopped_at: dt.datetime,
+    started_at: dt.datetime,
+    stopped_at: dt.datetime,
+    reason: str | None,
+) -> ServiceOrderClockCorrection:
+    """Check 31: the desk corrects any stopped clock of the order, with a reason. Commits."""
+
+    label = _acting_label(db, tenant_id=tenant_id, user_id=actor_id)
+    clock = db.scalar(
+        select(ServiceOrderClock).where(
+            ServiceOrderClock.tenant_id == tenant_id,
+            ServiceOrderClock.id == clock_id,
+            ServiceOrderClock.service_order_id == order_id,
+        )
+    )
+    if clock is None:
+        raise NotFoundError(f"Clock {clock_id} was not found.")
+    clock, order = _locked_clock(db, tenant_id=tenant_id, clock=clock)
+    new = NewTimes.of(
+        expected_started_at=expected_started_at, expected_stopped_at=expected_stopped_at,
+        started_at=started_at, stopped_at=stopped_at, reason=reason,
+    )
+    return _correct(db, clock=clock, order=order, new=new, actor_id=actor_id, actor_label=label, by_desk=True, now=utcnow())
+
+
+def corrections_of(db: Session, clock_ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, list[ServiceOrderClockCorrection]]:
+    """Each clock's corrections, oldest first (check 31: the old value stays visible)."""
+
+    out: dict[uuid.UUID, list[ServiceOrderClockCorrection]] = {clock_id: [] for clock_id in clock_ids}
+    if not clock_ids:
+        return out
+    for row in db.scalars(
+        select(ServiceOrderClockCorrection)
+        .where(ServiceOrderClockCorrection.clock_id.in_(list(clock_ids)))
+        .order_by(ServiceOrderClockCorrection.corrected_at, ServiceOrderClockCorrection.id)
+    ):
+        out[row.clock_id].append(row)
+    return out

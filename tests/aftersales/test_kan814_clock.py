@@ -583,7 +583,7 @@ def test_check_25_the_technicians_own_routes_carry_no_money():
         assert route.response_model is not None, path
         for model in _models_in(route.response_model):
             problems += [f"{path}: {field}" for field in _money_fields(model)]
-    assert walked == 5
+    assert walked == 6  # KAN-814 part 3: «korrigieren» on the phone
     assert not problems, problems
 
 
