@@ -20,7 +20,7 @@ serialised under the person's lock and keeps the times it replaced
 import uuid
 from collections.abc import Callable
 
-from fastapi import APIRouter, BackgroundTasks, Depends
+from fastapi import APIRouter, BackgroundTasks, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.aftersales.models.service_clock import ServiceOrderClock
@@ -30,11 +30,20 @@ from app.aftersales.schemas.workshop import (
     ClockStarted,
     ClockStopped,
     CorrectedClockRead,
+    MyDayRead,
     PositionDone,
     PositionDoneRead,
+    WorkshopJobCardRead,
     WorkshopJobRead,
 )
-from app.aftersales.services import clock_corrections, clocks, work_ends, work_follows, workshop_read
+from app.aftersales.services import (
+    clock_corrections,
+    clocks,
+    technician_day,
+    work_ends,
+    work_follows,
+    workshop_read,
+)
 from app.core.auth import Principal
 from app.core.concurrency import check_version, require_if_match
 from app.core.idempotent_route import IdempotentRoute
@@ -56,11 +65,46 @@ def _job(db: Session, principal: Principal, job_id: uuid.UUID) -> WorkshopJobRea
     )
 
 
+@router.get("/technician/today", response_model=MyDayRead)
+def get_my_day(principal: Principal = Depends(require_read(_ROW)), db: Session = Depends(get_db)):
+    """P1 «Meine Arbeiten» (KAN-814 part 4a): his running clock and his jobs of today — planned
+    for his planner person, clocked by him today, or where his clock runs — earliest planned
+    first. A car in the house shows its plate (an audited read, not counted; ADR-085 amended)."""
+
+    day = technician_day.my_day(
+        db, tenant_id=principal.tenant_id, group_id=principal.group_id, user_id=principal.user_id
+    )
+    return MyDayRead(
+        running_clock=workshop_read.clock_read(db, day.running) if day.running is not None else None,
+        jobs=[technician_day.card_read(card) for card in day.cards],
+    )
+
+
+@router.get("/technician/jobs", response_model=list[WorkshopJobCardRead])
+def search_workshop_jobs(
+    q: str = Query(default="", max_length=40),
+    principal: Principal = Depends(require_read(_ROW)),
+    db: Session = Depends(get_db),
+):
+    """The search (criterion 1): the jobs of the cars in the house — a running stay, an open
+    order — whose order number or current plate contains `q` (spaces and case ignored; fewer
+    than two letters answer nothing). Only the plates that match are read out, audited."""
+
+    cards = technician_day.search_in_house(
+        db, tenant_id=principal.tenant_id, group_id=principal.group_id, user_id=principal.user_id, query=q
+    )
+    return [technician_day.card_read(card) for card in cards]
+
+
 @router.get("/technician/jobs/{job_id}", response_model=WorkshopJobRead)
 def get_workshop_job(job_id: uuid.UUID, principal: Principal = Depends(require_read(_ROW)), db: Session = Depends(get_db)):
-    """P2: a job of the Betrieb without prices — its positions, who works on them, his clocks."""
+    """P2: a job of the Betrieb without prices — its positions, who works on them, his clocks;
+    the car's plate while it is in the house and the order open (audited, not counted)."""
 
-    return _job(db, principal, job_id)
+    return workshop_read.job_read(
+        db, tenant_id=principal.tenant_id, group_id=principal.group_id, job_id=job_id,
+        user_id=principal.user_id, with_plate=True,
+    )
 
 
 @router.post("/technician/positions/{position_id}/clock", response_model=ClockStarted, status_code=201)
