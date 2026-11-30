@@ -381,6 +381,27 @@ def test_after_a_fail_the_next_check_waits_for_work_on_the_car(client, db_sessio
     assert _reason(refused) == "service_order_check_work_not_done"
 
 
+@pytest.mark.parametrize("hours_billed", [True, False])
+def test_a_rework_the_customer_declines_after_a_fail_lets_the_car_be_checked_again(
+    client, db_session, betrieb, worked, hours_billed
+):
+    """A failed check ends with any answer recorded after it: the customer's no to the rework
+    must not hold the car «in work» for good (ADR-244; re-review of KAN-815)."""
+
+    order, tech = worked
+    order, job_id = _second_job_worked(client, betrieb, order, tech)
+    failed = _ok(_check(client, betrieb, _read(client, betrieb, order), passed=False, note="Licht falsch eingestellt"),
+                 201)
+    assert _status(db_session, failed) is WorkshopStatus.IN_WORK
+    order = _answer(client, betrieb, failed, {"jobId": job_id, "result": "declined", "note": "Kunde verzichtet",
+                                              "hoursBilled": hours_billed})
+    assert _status(db_session, order) is WorkshopStatus.WORK_DONE
+    assert order["qualityCheckRefusal"] is None
+    assert order["qualityCheckFailed"] is True
+    passed = _ok(_check(client, betrieb, order, passed=True), 201)
+    assert _status(db_session, passed) is WorkshopStatus.CHECKED
+
+
 def test_labour_done_again_after_a_pass_sends_the_car_back_to_the_check(client, db_session, betrieb, worked):
     order, tech = worked
     order = _ok(_check(client, betrieb, order, passed=True), 201)

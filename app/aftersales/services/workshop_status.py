@@ -98,12 +98,12 @@ def stays_of(db: Session, order_id: uuid.UUID) -> list[ServiceStay]:
     )
 
 
-def counted_labour(db: Session, order: ServiceOrder) -> tuple[list[ServiceOrderPosition], list[ServiceOrderJob]]:
-    """The labour that counts for «work done» and the accepted jobs it belongs to (decision
+def counted_labour(db: Session, order: ServiceOrder) -> list[ServiceOrderPosition]:
+    """The labour that counts for «work done»: of the accepted jobs not stopped (decision
     50). A job the customer stopped («hours billed») stays accepted but its labour no longer
     counts: the work on it ended with the stop, and it is never clocked or done again
-    (decision 54; Anto, 2026-11-29, KAN-870). The accepted jobs answer with the stopped ones
-    too. Whether a check still holds reads the recorded answers, not these (`current_check`)."""
+    (decision 54; Anto, 2026-11-29, KAN-870). Whether a check still holds reads the recorded
+    answers, not the jobs' states (`current_check`)."""
 
     accepted = list(
         db.scalars(
@@ -119,15 +119,19 @@ def counted_labour(db: Session, order: ServiceOrder) -> tuple[list[ServiceOrderP
         for p in db.scalars(select(ServiceOrderPosition).where(ServiceOrderPosition.service_order_id == order.id))
         if p.kind in _LABOUR and p.job_id in counted_jobs
     ]
-    return labour, accepted
+    return labour
 
 
 def current_check(db: Session, order: ServiceOrder, *, labour: list[ServiceOrderPosition]) -> ServiceOrderQualityCheck | None:
-    """The order's latest quality check while it still holds (KAN-815; decision 84). It no
-    longer holds once, after it, a job was accepted (any job, whatever came of it later: the
-    recorded answers, never the job's current state), a clock started on the order (work was
-    done on the car), or labour was done (a position opened again and done once more). None:
-    no check holds."""
+    """The order's latest quality check while it still holds (KAN-815; decision 84; ADR-244).
+    It no longer holds once, after it, a job was accepted (the recorded answers, never a job's
+    current state: a later stop or decline does not bring the check back — unless the job is
+    deleted with its answers, when nothing was done to the car), a clock started on the order
+    (as the clock now reads, corrections included), or labour was done (a position opened again
+    and done once more). A **failed** check also ends with any answer recorded after it: the
+    customer's yes, stop or no to the work the fail asked for ends what the fail asked for, and
+    the car waits for a new check (otherwise a declined rework would hold the car «in work» for
+    good). None: no check holds."""
 
     latest = db.scalar(
         select(ServiceOrderQualityCheck)
@@ -140,15 +144,13 @@ def current_check(db: Session, order: ServiceOrder, *, labour: list[ServiceOrder
     after = latest.checked_at
     if any(p.done_at is not None and p.done_at > after for p in labour):
         return None
-    accepted_after = db.scalar(
-        select(
-            exists().where(
-                ServiceOrderJobAnswer.service_order_id == order.id,
-                ServiceOrderJobAnswer.result == AnswerResult.ACCEPTED,
-                ServiceOrderJobAnswer.recorded_at > after,
-            )
-        )
-    )
+    answer_after = [
+        ServiceOrderJobAnswer.service_order_id == order.id,
+        ServiceOrderJobAnswer.recorded_at > after,
+    ]
+    if latest.passed:
+        answer_after.append(ServiceOrderJobAnswer.result == AnswerResult.ACCEPTED)
+    accepted_after = db.scalar(select(exists().where(*answer_after)))
     clocked_after = db.scalar(
         select(
             exists().where(
@@ -162,7 +164,7 @@ def current_check(db: Session, order: ServiceOrder, *, labour: list[ServiceOrder
 
 def inputs_for(db: Session, order: ServiceOrder) -> StatusInputs:
     stays = stays_of(db, order.id)
-    labour, _accepted = counted_labour(db, order)
+    labour = counted_labour(db, order)
     check = current_check(db, order, labour=labour)
     return StatusInputs(
         order_state=order.state,

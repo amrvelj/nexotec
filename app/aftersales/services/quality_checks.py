@@ -97,7 +97,7 @@ NOT_NEEDED = "service_order_check_not_needed"
 def _work_refusal(db: Session, order: ServiceOrder) -> str | None:
     """Section 3.6: a check is offered when a position needs it and all work is done."""
 
-    labour, _accepted = workshop_status.counted_labour(db, order)
+    labour = workshop_status.counted_labour(db, order)
     if not labour or any(p.state is not PositionState.DONE for p in labour):
         return WORK_NOT_DONE
     # A failed check that still holds put the car back in work (section 3.6): the next check
