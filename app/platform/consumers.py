@@ -50,7 +50,7 @@ register_handlers` lists them:
   the order — not for his own correction, not when he no longer works in the
   Betrieb. Aftersales states the fact in the correction's own transaction.
 - `aftersales.service_order_quality_check.failed` ->
-  `platform.assignment_notification_on_workshop_quality_check_failed`
+  `platform.assignment_notification_on_quality_check_failed`
   (`handle_quality_check_failed_message`, KAN-815, decision 58): one
   `assignment.workshop_quality_check_failed` notification, with the note, to
   each person who clocked on the order and still works in the Betrieb, linking

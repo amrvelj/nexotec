@@ -1386,7 +1386,7 @@ _FIXTURES: dict[str, Fixture] = {
     "platform.assignment_notification_on_workshop_job_stopped": _workshop_job_stopped,
     "platform.assignment_notification_on_workshop_position_done": _workshop_position_done,
     "platform.assignment_notification_on_workshop_clock_corrected": _workshop_clock_corrected,
-    "platform.assignment_notification_on_workshop_quality_check_failed": _workshop_quality_check_failed,
+    "platform.assignment_notification_on_quality_check_failed": _workshop_quality_check_failed,
     "platform.assignment_notification_on_bookings_released": _bookings_released,
     "inventory.listings_withdrawn_on_offboarded": _listings_withdrawn_on_offboarded,
     "integration.connections_disabled_on_offboarded": _connections_disabled_on_offboarded,

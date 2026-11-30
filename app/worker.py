@@ -432,7 +432,7 @@ def register_handlers(transport: InProcessTransport) -> None:
     # KAN-815 (decision 58, ADR-172): a failed quality check tells the people who clocked on the order.
     transport.register(
         "aftersales.service_order_quality_check.failed",
-        consumer_name="platform.assignment_notification_on_workshop_quality_check_failed",
+        consumer_name="platform.assignment_notification_on_quality_check_failed",
         handler=handle_quality_check_failed_message,
     )
     # KAN-866 (ADR-172): released bookings become the order's advisor's notification.
