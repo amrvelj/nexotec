@@ -36,4 +36,5 @@ Split out of `aftersales.md` for its byte budget. Last verified against KAN-814 
   `…_on_workshop_clock_corrected` raises `assignment.workshop_clock_corrected` for the clock's person when somebody else
   corrected it. «Unchanged» and «longer» are judged to the millisecond, as the shown times are.
 - Not yet: decision 81's «the choice of the time to bill opens again» (that choice comes with a later slice ticket);
-  the screens (part 4).
+  the screens (part 4) — which must also move this notification's link and part 2a's (`/aftersales/orders/{id}`, the
+  desk's page a technician-only user cannot open) to the phone's job screen.

@@ -132,8 +132,8 @@
       "body": "La posizione «{{positionText}}» del gruppo «{{jobName}}» dell'ordine {{orderNumber}} è stata segnalata come terminata. La Sua timbratura su di essa è terminata."
     },
     "workshopClockCorrected": {
-      "title": "La sua timbratura è stata corretta",
-      "body": "La sua timbratura sulla posizione «{{positionText}}» dell'ordine {{orderNumber}} è stata corretta da {{correctedBy}}."
+      "title": "La Sua timbratura è stata corretta",
+      "body": "La Sua timbratura sulla posizione «{{positionText}}» dell'ordine {{orderNumber}} è stata corretta da {{correctedBy}}."
     },
     "workshopBookingsReleased": {
       "title": "Voci del planner liberate",

@@ -335,7 +335,7 @@ CATALOGUE: tuple[NotificationEventSpec, ...] = (
         {
             "de": "Ihre Stempelung wurde korrigiert",
             "fr": "Votre pointage a été corrigé",
-            "it": "La sua timbratura è stata corretta",
+            "it": "La Sua timbratura è stata corretta",
             "en": "Your clock was corrected",
         },
     ),

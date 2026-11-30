@@ -419,3 +419,17 @@ def test_part_3b_unchanged_and_longer_are_judged_to_the_millisecond(client, db_s
     # The start a millisecond later: shorter at the millisecond, so no reason is asked.
     _ok(_own(client, betrieb, marco, clock_id, start.replace(microsecond=623_000), shown[1], expected=shown))
 
+
+def test_part_3b_a_sub_millisecond_difference_never_makes_the_time_longer(client, db_session, betrieb, order):
+    """Stored 08:00:00.622999–09:00:00.101000; the phone sends 08:00:00.621–09:00:00.100 without a
+    reason: a millisecond shorter at either end, so not longer at the millisecond — though 0.999 ms
+    longer in raw microseconds."""
+
+    marco = _technician(client, betrieb)
+    start, stop = at(8).replace(microsecond=622_999), at(9).replace(microsecond=101_000)
+    clock_id = _clock(db_session, order, marco, start, stop)
+    shown = (start.replace(microsecond=622_000), stop)
+
+    _ok(_own(client, betrieb, marco, clock_id, start.replace(microsecond=621_000), stop.replace(microsecond=100_000),
+             expected=shown))
+

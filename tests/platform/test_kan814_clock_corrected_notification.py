@@ -84,7 +84,8 @@ def test_the_fact_names_the_correction(db_session):
 
     assert message.aggregate_type == "service_order_clock"
     assert set(message.payload) >= {
-        "correctionId", "clockId", "serviceOrderId", "orderNumber", "jobName", "positionText", "person", "byDesk",
+        "correctionId", "clockId", "serviceOrderId", "orderNumber", "jobId", "jobName", "positionId", "positionText",
+        "person", "byDesk",
         "correctedBy", "correctedByLabel", "oldStartedAt", "oldStoppedAt", "newStartedAt", "newStoppedAt",
     }
     assert db_session.scalar(select(OutboxMessage.id).where(OutboxMessage.id == message.id)) is not None
