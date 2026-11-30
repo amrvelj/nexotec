@@ -33,6 +33,7 @@ def upgrade() -> None:
     sa.Column('job_id', app.core.types.GUID(), nullable=False),
     sa.Column('clock_id', app.core.types.GUID(), nullable=False),
     sa.Column('user_id', app.core.types.GUID(), nullable=False, comment='Owned by the platform context (User.id). No DB-level FK.'),
+    sa.Column('vehicle_id', app.core.types.GUID(), nullable=False, comment='Owned by the vehicle context (VehicleMdm.id). No DB-level FK.'),
     sa.Column('started_at', app.core.types.UTCDateTime(timezone=True), nullable=False),
     sa.Column('offered_minutes_left', sa.Integer(), nullable=False),
     sa.Column('requested_at', app.core.types.UTCDateTime(timezone=True), nullable=False),

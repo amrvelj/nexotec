@@ -73,13 +73,14 @@ def start_clock(
     answer is sent: the phone never waits on the planner (KAN-814 part 2c)."""
 
     outcome = clocks.start(db, tenant_id=principal.tenant_id, position_id=position_id, user_id=principal.user_id)
-    if outcome.follow_id is not None:
-        background.add_task(work_follows.carry_out, session_factory, [outcome.follow_id])
-    return ClockStarted(
+    answer = ClockStarted(
         job=_job(db, principal, outcome.clock.job_id),
         clock=workshop_read.clock_read(db, outcome.clock),
         stopped_clock=workshop_read.clock_read(db, outcome.stopped) if outcome.stopped is not None else None,
     )
+    if outcome.follow_id is not None:
+        background.add_task(work_follows.carry_out, session_factory, [outcome.follow_id])
+    return answer
 
 
 @router.post("/technician/clocks/{clock_id}/stop", response_model=ClockStopped)

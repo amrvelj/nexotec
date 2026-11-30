@@ -11,8 +11,8 @@ another context, so the call is never part of the clock's transaction (rule
    **first clock of the job that Europe/Zurich day** (Anto, 2026-11-29: coming
    back to the job later changes nothing in the planner) one
    `service_order_work_follow` row is written, freezing the start and the
-   offered time left — so a retry sends the planner the same body under the
-   same key.
+   offered time left and the order's car — so a retry sends the planner the
+   same body under the same key.
 2. **Carry out** (`carry_out`), after the clock's commit, each on a session of
    its own, after the phone has its answer (the route hands it to a
    background task): the planner's answer is stamped on the row in
@@ -21,9 +21,9 @@ another context, so the call is never part of the clock's transaction (rule
    logged; the clock runs on — the phone never waits on the planner.
 
 **The offered time left** is the job's labour time as offered (every labour
-position's time, in hours whatever unit it was typed in) less the time clocked
-on the job so far, never below nothing; the planner makes an entry at least
-one grid step long.
+position's time, in hours whatever unit it was typed in; fixed-price labour
+typed without a time offers none) less the time clocked on the job so far,
+never below nothing; the planner makes an entry at least one grid step long.
 
 **The daily repair** (`repair_pending`, the job `aftersales.work_follows`,
 registered after `reconciliation.run_all`; ADR-047 addendum) carries out every
@@ -125,6 +125,7 @@ def decide(
         job_id=job.id,
         clock_id=clock.id,
         user_id=clock.user_id,
+        vehicle_id=order.vehicle_id,
         started_at=clock.started_at,
         offered_minutes_left=offered_minutes_left(db, job=job, at=clock.started_at),
         requested_at=utcnow(),
@@ -188,7 +189,8 @@ def _carry_out_one(session: Session, row_id: uuid.UUID) -> bool:
     tenant_id, user_id, started_at, minutes = row.tenant_id, row.user_id, row.started_at, row.offered_minutes_left
     reference = reference_of(order)
     job_ref = LabelledId(id=job.id, label=job.name)
-    vehicle = LabelledId(id=order.vehicle_id, label=order.vehicle_label)
+    # The car as decided (the label is the order's as it stands: it is not part of the key's body).
+    vehicle = LabelledId(id=row.vehicle_id, label=order.vehicle_label)
     session.rollback()
     outcome = follow_work_start(
         session,

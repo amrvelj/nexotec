@@ -258,6 +258,12 @@ CHECKS: list[ReferenceCheck | StateCheck] = [
         source_fk_column=ServiceOrderWorkFollow.booking_id,
         nullable=True,
     ),
+    vehicle_reference_check(
+        label="service_order_work_follow.vehicle_id -> vehicle_mdm.id",
+        source_model=ServiceOrderWorkFollow,
+        source_row_id_column=ServiceOrderWorkFollow.id,
+        source_fk_column=ServiceOrderWorkFollow.vehicle_id,
+    ),
     user_reference_check(
         label="service_order_work_follow.user_id -> user.id",
         source_model=ServiceOrderWorkFollow,

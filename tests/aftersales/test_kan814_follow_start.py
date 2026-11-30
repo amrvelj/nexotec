@@ -270,3 +270,37 @@ def test_a_failing_planner_leaves_the_clock_running_and_the_daily_repair_follows
     assert work_follows.carry_out(session_factory, [follow.id]) == 1
     assert _follows(db_session)[0].attempts == 2
 
+
+
+def test_fixed_price_labour_without_a_time_offers_nothing(client, db_session, betrieb, planner):
+    """Fixed-price labour may be typed with a price only (KAN-810): it offers no time, so a job of
+    nothing else is offered nought and the planner's one-step minimum applies."""
+
+    order = new_order(client, db_session, betrieb)
+    order = add_job(client, betrieb, order, "Pauschale")
+    job_id = order["jobs"][0]["id"]
+    _ok(add_position(client, betrieb, order, job_id, kind="labour_fixed", text="Pauschale",
+                     labourCategoryId=str(betrieb.category_id), unitPrice="100.00", priceEntered="net"), 201)
+    job = db_session.get(ServiceOrderJob, uuid.UUID(job_id))
+
+    assert work_follows.offered_minutes_left(db_session, job=job, at=at(8, 7)) == 0
+
+
+def test_a_replayed_start_with_its_idempotency_key_decides_and_follows_nothing_again(
+    client, db_session, betrieb, planner, clock_at
+):
+    lea = _user(db_session, planner.lea)
+    order = _order(client, db_session, betrieb)
+    booked = _book(client, betrieb, order, planner.lift_1, [planner.lea], at(9), at(10))
+    request = {**headers(betrieb, AccessRole.TECHNICIAN, user_id=lea), "Idempotency-Key": uuid.uuid4().hex}
+    path = f"/v1/technician/positions/{_labour(booked)[0]['id']}/clock"
+
+    first = _ok(client.post(path, json={}, headers=request), 201)
+    (moved,) = _work(db_session, order)
+    replay = _ok(client.post(path, json={}, headers=request), 201)
+
+    assert replay["clock"]["id"] == first["clock"]["id"]
+    (follow,) = _follows(db_session)
+    assert follow.attempts == 1
+    (still,) = _work(db_session, order)
+    assert still.version == moved.version

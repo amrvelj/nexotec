@@ -216,6 +216,11 @@ class ServiceOrderWorkFollow(PrimaryKeyMixin, TenantScopedMixin, TimestampMixin,
     user_id: Mapped[uuid.UUID] = mapped_column(
         GUID(), nullable=False, comment="Owned by the platform context (User.id). No DB-level FK."
     )
+    # The order's car at the start, frozen with the rest of the planner's body (a merge may
+    # later move the order to another record; the retry still sends what was decided).
+    vehicle_id: Mapped[uuid.UUID] = mapped_column(
+        GUID(), nullable=False, comment="Owned by the vehicle context (VehicleMdm.id). No DB-level FK."
+    )
     started_at: Mapped[dt.datetime] = mapped_column(UTCDateTime(), nullable=False)
     # The job's offered labour time less what has been clocked on it, at the start (decision 43).
     offered_minutes_left: Mapped[int] = mapped_column(Integer, nullable=False)

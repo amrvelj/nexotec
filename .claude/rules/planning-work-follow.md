@@ -37,9 +37,10 @@ Last verified against KAN-814 part 2c (2026-11-29). -->
   `follow_work_start` only on the person's first clock of that job that day.
 - **Aftersales' caller (part 2c, `app/aftersales/services/work_follows.py`).** `clocks.start` decides a
   `service_order_work_follow` row (chain `7f92f38ba5db`, unique per clock) in the clock's own transaction on the
-  person's first clock of the job that Europe/Zurich day, freezing the start and the offered time left (the job's
-  labour positions' hours less what has been clocked on it, never below nought). The route hands `carry_out` to a
-  background task after the answer (the phone never waits); it calls `follow_work_start` on its own session under
+  person's first clock of the job that Europe/Zurich day, freezing the start, the order's car and the offered time
+  left (the job's labour positions' hours — fixed-price labour typed without a time offers none — less what has been
+  clocked on it, never below nought). The route hands `carry_out` to a background task after its answer is built (the
+  phone never waits; a replayed Idempotency-Key runs no handler, so nothing twice); it calls `follow_work_start` on its own session under
   the key `aftersales.work_follow:<row id>`, then stamps the row (`result`, `not_planned_because`, `booking_id`) and
   the order's projection in Aftersales' own transaction. A failure is counted on the row; the daily
   `aftersales.work_follows` (after `reconciliation.run_all`) retries rows pending over 5 minutes, and a StateCheck
