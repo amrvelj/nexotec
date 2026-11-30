@@ -973,7 +973,7 @@ INTERPRETER_NAME = re.compile(r"^(?:python(?:\d+(?:\.\d+)*)?|node(?:js)?|ruby|pe
 _FIRST_ARG = r"""(?:[^,()'"]|'[^'\n]*'|"[^"\n]*"|\((?:[^()]|\([^()]*\))*\))*"""
 PROGRAM_WRITE = re.compile("|".join((
     r"""\bopen\s*\(""" + _FIRST_ARG + r""",\s*(?:mode\s*=\s*)?['"][rbtU]*[wax+]""",  # Python / Ruby open(p, 'w')
-    r"""\bopen\s*\(""" + _FIRST_ARG + r"""(?:,""" + _FIRST_ARG + r""")*?,\s*mode\s*=\s*['"][rbtU]*[wax+]""",  # mode=
+    r"""\bopen\s*\(""" + _FIRST_ARG + r"""(?:,""" + _FIRST_ARG + r""")*?,\s*mode\s*[=:]\s*['"][rbtU]*[wax+]""",  # mode=, mode:
     r"""\.open\s*\(\s*(?:mode\s*=\s*)?['"][rbtU]*[wax+]""",             # Path(p).open('w')
     r"""\bopen\b\s*\(?\s*(?:my\s+)?[$\w]+\s*,\s*['"]\s*(?:\+<|\+?>)""",  # Perl open(my $f, '>', p) / open FH, ">p"
     r"\.(?:write_text|write_bytes|unlink|rename|touch|rmdir|symlink_to|hardlink_to)\s*\(",
@@ -1184,10 +1184,28 @@ def call_arguments(statement, start):
     return [a.strip() for a in arguments if a.strip()]
 
 
+def copy_destination(arguments):
+    """A copy call's destination as source text: its `dst=` keyword, else its second positional argument -
+    keywords (`name=`, Ruby's `name:`), a callback and a mode constant skipped - with a string prefix
+    (`r'…'`) and a `str()` / `Path()` / `os.fspath()` wrapper removed. '' when it has none."""
+    keyword = [a.split("=", 1)[1].strip() for a in arguments if re.match(r"^dst\s*=(?!=)", a)]
+    positional = [a for a in arguments if not re.match(r"^\w+\s*(?:=(?!=)|:(?!:))", a) and "=>" not in a
+                  and not re.match(r"^(?:function|lambda|async)\b", a)
+                  and not re.match(r"^(?:\w+\.)*constants\.|^\d+$", a)]
+    value = keyword[-1] if keyword else positional[1] if len(positional) > 1 else ""
+    for _ in range(3):
+        unwrapped = re.fullmatch(r"(?:str|(?:pathlib\.)?Path|os\.fspath)\s*\((.*)\)", value, re.S)
+        if not unwrapped:
+            break
+        value = unwrapped.group(1).strip()
+    return re.sub(r"^[rRbBuU]{1,2}(?=['\"])", "", value)
+
+
 def program_write_targets(text, where):
     """Absolute paths a program writes, as far as its text shows. In a statement that calls a write: every
     path it names (literals, joined literals, variables an earlier statement bound to a path). In one that
-    only copies: the last path it names, the destination - a copy's source is read, not written."""
+    only copies: its destination (`dst=`, else the second positional argument) when the text shows it is a
+    path - a copy's source is read, not written."""
     targets, bound = [], {}
     for statement in program_statements(text or ""):
         tokens = path_tokens(statement, bound)
@@ -1202,11 +1220,11 @@ def program_write_targets(text, where):
         else:
             for copy in PROGRAM_COPY.finditer(statement):
                 start = copy.end() - 1 if statement[copy.end() - 1] == "(" else copy.end()
-                arguments = call_arguments(statement, start)
-                last = arguments[-1] if arguments else ""
-                # the destination is the call's last argument - counted when the text shows it is a path
-                if STRING_LITERAL.fullmatch(last) or last in bound or JOINED_PATH.fullmatch(last):
-                    targets += [p for _pos, paths in path_tokens(last, bound) for p in paths]
+                destination = copy_destination(call_arguments(statement, start))
+                # counted when the text shows it is a path; one built at run time is no target
+                if STRING_LITERAL.fullmatch(destination) or destination in bound or \
+                        JOINED_PATH.fullmatch(destination):
+                    targets += [p for _pos, paths in path_tokens(destination, bound) for p in paths]
     resolved = []
     for t in targets:
         path = os.path.normpath(os.path.join(where, os.path.expanduser(t)))
@@ -3790,6 +3808,17 @@ def selftest_guarded_writes():
         for write in ("python3 -c \"import shutil; shutil.copy('/tmp/x', 'app/core/auth.py')\"",
                       "python3 -c \"open('scripts/dev/check', encoding='utf-8', mode='w').write('x')\"",
                       "python3 -c \"open('scripts/dev/check', newline='', mode='a')\"",
+                      "ruby -e \"File.open('scripts/dev/check', mode: 'w')\"",
+                      "python3 -c \"import shutil; shutil.copy('/tmp/x', dst='app/core/auth.py')\"",
+                      "python3 -c \"import shutil; shutil.copy2('/tmp/x', 'app/core/auth.py', follow_symlinks=False)\"",
+                      "node -e \"require('fs').copyFile('/tmp/x', 'scripts/dev/check', (e) => {})\"",
+                      "node -e \"const fs = require('fs'); fs.copyFileSync('/tmp/x', 'scripts/dev/check', "
+                      "fs.constants.COPYFILE_FICLONE)\"",
+                      "ruby -e \"FileUtils.cp('/tmp/x', 'scripts/dev/check', verbose: true)\"",
+                      "node -e \"const fs = require('fs'); fs.copyFileSync('/tmp/x', 'scripts/dev/check', flags)\"",
+                      "python3 -c \"import shutil; shutil.copy('/tmp/x', r'app/core/auth.py')\"",
+                      "python3 - <<'EOF'\nimport shutil\nfrom pathlib import Path\np = Path('app/core/auth.py')\n"
+                      "shutil.copy('/tmp/x', str(p))\nEOF",
                       "python3 - <<'EOF'\nimport shutil\np = 'scripts/dev/check'\nshutil.copy('/tmp/x', p)\nEOF",
                       "python3 -c \"import os, shutil; shutil.copyfile('/tmp/x', os.path.join('app/core', 'auth.py'))\"",
                       "python3 -c \"import shutil; shutil.move('app/core/auth.py', '/tmp/x')\"",  # removes it
