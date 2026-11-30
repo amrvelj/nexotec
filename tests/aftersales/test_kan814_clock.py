@@ -218,7 +218,13 @@ def test_check_27_the_database_refuses_a_second_running_clock_of_one_person(clie
         position_id=uuid.UUID(_labour(order)[1]["id"]), user_id=tech, user_label="Marco Mechaniker",
         user_label_refreshed_at=utcnow(), started_at=utcnow(),
     ))
-    with pytest.raises(IntegrityError, match="uq_service_order_clock_running_person"):
+    # The same partial unique index, worded by each database: Postgres names the index; SQLite
+    # (the fast lane, never verification — ADR-011) names its columns (KAN-879).
+    with pytest.raises(
+        IntegrityError,
+        match=r"uq_service_order_clock_running_person"
+        r"|UNIQUE constraint failed: service_order_clock\.tenant_id, service_order_clock\.user_id",
+    ):
         db_session.flush()
     db_session.rollback()
 
