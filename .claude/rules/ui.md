@@ -19,9 +19,7 @@ paths:
   - "frontend/apps/dms/src/hooks/useIdempotencyKey*"
 ---
 <!-- Maintainer note. UI/UX Specification (the one UI page), UI/UX Core Principles, ADR-076, ADR-161,
-ADR-177, KAN-35. Split by KAN-615 (2026-11-13) into this file (what binds every screen) and ui-grid,
-ui-forms, ui-detail, ui-i18n, ui-formats, ui-shell, each with narrow globs. Last verified against
-main@32ad509 (2026-11-25). -->
+ADR-177, KAN-35. Split by KAN-615 (2026-11-13) into this file (what binds every screen) and the ui-* files. Last verified against main@2b15507 (2026-11-30). -->
 
 # Anything a user can see
 
@@ -52,7 +50,7 @@ presentation), that is a conflict to surface, not a preference to pick.
 ## Components come from the UI kit
 
 Grids, filter controls, detail headers, pickers, form dialogs and document renderers come from
-`frontend/packages/ui-kit` (`datagrid/`, `detail/`, `shell/`, `wizard/`, `components/`, `format/`;
+`frontend/packages/ui-kit` (`datagrid/`, `detail/`, `shell/`, `wizard/`, `components/`, `format/`, `planner/`;
 tokens in `tokens.css`/`tokens.ts`). Writing one inside a module package means you are in the wrong
 package; a need the kit cannot meet is a ui-kit change plus an ADR — never a local component. No
 colour outside the tokens. A kit component ships no user-visible string of its own (`ui-i18n.md`).

@@ -41,7 +41,7 @@ paths:
 ADR-065, ADR-067, ADR-093; D-A-29. KAN-615 (2026-11-13) cut it to the invariants; vehicle parties,
 trade-in holders and merges are contact-vehicle-party.md, screens contact-screens.md (KAN-751).
 Frontend under src/modules/contact/ (KAN-636, ADR-161), listed by file: its vehicle-party and
-sales files belong to other rules. Last verified against main@32ad509 (2026-11-25). -->
+sales files belong to other rules. Last verified against main@2b15507 (2026-11-30). -->
 
 # Contacts
 
@@ -50,6 +50,11 @@ sales files belong to other rules. Last verified against main@32ad509 (2026-11-2
   deduplicated group-wide; a standalone dealership is a group of one — one dedupe path. The scope
   column is `group_id`, never `tenant_id`. Numbers come from a per-group sequence inside the
   caller's transaction.
+- **`tax_id` stays encrypted; a UID is found by its blind index** (ADR-218, KAN-819): `tax_id_search_key`
+  is the keyed HMAC-SHA256 (`app/core/blind_index.py`) of the canonical `CHE` + nine digits, written by the
+  model on every assignment of `tax_id` — never a bulk `update()` that sets it. Search and the duplicate
+  check match a whole UID in any spelling; a part finds nothing. Rotating `tax_id_encryption_key` must
+  recompute every search key with the re-encryption; no rotation job exists yet (KAN-828).
 - Sharing a contact between sister dealerships shares it between separate legal entities. The
   evidence record exists (`LegalBasis`, ADR-030, append-only; `enable_group_read` refuses without
   one); whether a real group may share data is the open legal question — raise it, never decide it.

@@ -9,11 +9,18 @@ paths:
   - "tests/architecture/test_setting_keys_declared_and_read.py"
   - "frontend/apps/dms/src/components/settings/**"
   - "frontend/apps/dms/src/pages/Settings*Page*.tsx"
+  - "app/platform/administration/services/setup_checklist*.py"
+  - "app/platform/administration/services/configuration_copy.py"
+  - "app/planning/services/planner_settings.py"
+  - "tests/test_declared_settings_have_labels.py"
+  - "tests/platform/test_kan806_setting_*.py"
+  - "tests/platform/test_kan808_setting_*.py"
+  - "frontend/apps/dms/src/utils/checklistItem.ts"
 ---
 <!-- Maintainer note. ADR-214, ADR-216; Anto's rulings of 2026-11-24 on KAN-805 (restore for the store
 only, history read by every role, checklist settings declared after activation only notify, the
 per-location column while any location holds a value). Split out of platform-admin.md by KAN-805 PR-2.
-Last verified against main@d2fef39 (2026-11-27); O6/O7 and `divides` added by KAN-808 PR-1c; the multiple's
+Last verified against main@2b15507 (2026-11-30); O6/O7 and `divides` added by KAN-808 PR-1c; the multiple's
 screen hint and check by KAN-808 PR-2; the check made the store's exactly (newly broken scope, stale slot, clear) by KAN-842. -->
 
 # The settings store (KAN-805) — built: store, API, checklist, copy, screen
@@ -53,8 +60,9 @@ screen hint and check by KAN-808 PR-2; the check made the store's exactly (newly
   multiple of that key's value wherever both are in force (O7 of O6), checked like check 49 (same lock, scopes, «never
   worse»): 422 `setting_not_a_multiple_of_setting` writing the multiple, `setting_no_longer_divides_setting` writing the
   other (`details`: `setting`, `multipleOf`, `locationId`); «not set» on either side breaks nothing.
-  `check_declaration_references()` refuses an undeclared key, another module's, or one that is no whole number above
-  zero; the copy writes the pair as one change (KAN-839, below); platform's reconciliation reports a scope a
+  `check_declaration_references()` refuses an undeclared key, another module's, one that is no whole number above
+  zero, or one whose «not set» acts as a value (ADR-235, KAN-840); platform's reconciliation reads a stored
+  value only while it still fits its declaration (the store's `_still_fits`, in SQL: `_number_fits`); the copy writes the pair as one change (KAN-839, below); platform's reconciliation reports a scope a
   reactivated location left broken. The area API names both on the declaration (`divides`, `multipleOf`; KAN-808 PR-2); `SettingCell` hints
   them with the info icon beside the value and checks them before the write (`components/settings/numberRules.ts`): a
   `divides` number offers only its divisors within the bounds, a multiple is checked against the other number in force
@@ -80,7 +88,7 @@ screen hint and check by KAN-808 PR-2; the check made the store's exactly (newly
   own path and embeds the rows).
 - **Copy from a sister Betrieb** (`administration/services/configuration_copy.py`, subset `settings`):
   the source's own value of each setting the target configures (module held, or none), written through
-  the store (`change_setting`, a `multiple_of` pair `change_settings`) as origin `copy` (history, restore); «not set» in the source keeps the target's
+  the store (`setting_store.change_settings`: one key, or a `multiple_of` pair as one change, each in its own savepoint) as origin `copy` (history, restore); «not set» in the source keeps the target's
   value; a location's value is never copied; a source value that no longer fits is skipped
   (`setting_value_stale`). A pair tied by `multiple_of` (O6/O7) goes through `setting_store.change_settings` as
   one change (KAN-839): the rules judge the state after both keys, each key keeps its own history and audit row,

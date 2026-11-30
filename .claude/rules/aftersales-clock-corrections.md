@@ -6,7 +6,7 @@ paths:
 ---
 <!-- Maintainer note. KAN-814 part 3a; section 3.5 (table «Clock entry»), decision 81, checks 30, 31, 42 of
 «Build slice 1 - the order backbone» https://app.notion.com/p/4223e79334dd81d8b83bc1fbf4376c74; ADR-243.
-Split out of `aftersales.md` for its byte budget. Last verified against KAN-814 part 3b (2026-11-30). -->
+Split out of `aftersales.md` for its byte budget; the clock itself: `aftersales-planner-clock.md`. Last verified against KAN-814 part 3b on main@cf77a93 (2026-11-30). -->
 
 # Correcting a clock (KAN-814 part 3)
 

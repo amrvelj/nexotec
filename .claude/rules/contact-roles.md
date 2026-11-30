@@ -24,7 +24,8 @@ paths:
   - "frontend/apps/dms/src/modules/contact/components/contact-detail/contactRoles*"
 ---
 <!-- Maintainer note. Split from contact.md (KAN-810, 2026-11-26) when «Gesperrt» took it over its
-budget; the two sections moved as they were, with «Gesperrt» added to them. KAN-464 (Q1 2026-11-14 A, Q3), ADR-065, KAN-810. -->
+budget; the two sections moved as they were, with «Gesperrt» added to them. KAN-464 (Q1 2026-11-14 A, Q3), ADR-065, KAN-810, KAN-843.
+Last verified against main@2b15507 (2026-11-30). -->
 
 # Contacts — roles and blocks
 

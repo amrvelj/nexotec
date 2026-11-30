@@ -10,7 +10,7 @@ paths:
 <!-- Maintainer note. KAN-814 part 2b, ADR-243 (Target Architecture); decisions 43 and 85 of
 «Build slice 1 - the order backbone» https://app.notion.com/p/4223e79334dd81d8b83bc1fbf4376c74 and Anto's
 answers on KAN-814 (2026-11-28, 2026-11-29). Split out of `planning.md` for its byte budget.
-Last verified against KAN-814 part 2d (2026-11-30). -->
+Last verified against main@2b15507 (2026-11-30). -->
 
 # Planning follows the workshop (KAN-814 part 2b)
 

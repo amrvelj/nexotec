@@ -7,7 +7,7 @@ paths:
 ---
 <!-- Maintainer note. PRD-Sales v2 (S-D10); ADR-041/046/047/049/050/051/052/057/063/065/083/086/088/098/109/135.
 KAN-615 (2026-11-13) cut it to the invariants: screens in sales-screens.md, reconciliation in
-sales-reconciliation.md. Last verified against main@32ad509 (2026-11-25). -->
+sales-reconciliation.md. Last verified against main@2b15507 (2026-11-30). -->
 
 # Sales: offers, contracts, pricing, documents
 

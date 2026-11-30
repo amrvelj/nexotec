@@ -8,8 +8,7 @@ paths:
   - "frontend/apps/dms/vite*.config.*"
   - "frontend/packages/ui-kit/vite*.config.*"
 ---
-<!-- Maintainer note. Moved out of tests.md and ui.md by KAN-615 (2026-11-13). Last verified
-against main@32ad509 (2026-11-25). -->
+<!-- Maintainer note. Moved out of tests.md and ui.md by KAN-615 (2026-11-13). Last verified against main@2b15507 (2026-11-30). -->
 
 # Frontend tests
 
