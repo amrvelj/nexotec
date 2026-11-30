@@ -19,7 +19,7 @@ from __future__ import annotations
 import dataclasses
 import uuid
 
-from sqlalchemy import exists, or_, select
+from sqlalchemy import exists, select
 from sqlalchemy.orm import Session
 
 from app.aftersales.models.service_clock import ServiceOrderClock
@@ -129,9 +129,9 @@ def current_check(db: Session, order: ServiceOrder, *, labour: list[ServiceOrder
     deleted with its answers, when nothing was done to the car), a clock started on the order
     (as the clock now reads, corrections included), or labour was done (a position opened again
     and done once more). A **failed** check also ends with a stop or a no recorded after it on a
-    job that was accepted when the check failed — the customer refused the rework of the work
-    the check judged — and the car waits for a new check (otherwise a declined rework would hold
-    it «in work» for good). A no to a job never accepted ends nothing. None: no check holds."""
+    job it judged (`judged_job_ids`: accepted and counted when the check was made) — the
+    customer refused the rework — and the car waits for a new check (otherwise a declined rework
+    would hold it «in work» for good). A no to any other job ends nothing. None: no check holds."""
 
     latest = db.scalar(
         select(ServiceOrderQualityCheck)
@@ -144,24 +144,17 @@ def current_check(db: Session, order: ServiceOrder, *, labour: list[ServiceOrder
     after = latest.checked_at
     if any(p.done_at is not None and p.done_at > after for p in labour):
         return None
-    ends_it = ServiceOrderJobAnswer.result == AnswerResult.ACCEPTED
-    if not latest.passed:
-        # A stop or a no ends a fail only on a job that was accepted when the check failed:
-        # the work the check judged. A no to a job never accepted (a recommendation) does not.
-        accepted_then = select(ServiceOrderJobAnswer.job_id).where(
+    answers_after = db.execute(
+        select(ServiceOrderJobAnswer.job_id, ServiceOrderJobAnswer.result).where(
             ServiceOrderJobAnswer.service_order_id == order.id,
-            ServiceOrderJobAnswer.result == AnswerResult.ACCEPTED,
-            ServiceOrderJobAnswer.recorded_at <= after,
+            ServiceOrderJobAnswer.recorded_at > after,
         )
-        ends_it = or_(ends_it, ServiceOrderJobAnswer.job_id.in_(accepted_then))
-    accepted_after = db.scalar(
-        select(
-            exists().where(
-                ServiceOrderJobAnswer.service_order_id == order.id,
-                ServiceOrderJobAnswer.recorded_at > after,
-                ends_it,
-            )
-        )
+    ).all()
+    # A stop or a no ends a fail only on a job the check judged (its labour counted then): a no
+    # to a recommendation, or to a job that waited for the answer again, ends nothing.
+    judged = set() if latest.passed else set(latest.judged_job_ids)
+    accepted_after = any(
+        result is AnswerResult.ACCEPTED or str(job_id) in judged for job_id, result in answers_after
     )
     clocked_after = db.scalar(
         select(

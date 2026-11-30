@@ -102,7 +102,8 @@ def _work_refusal(db: Session, order: ServiceOrder) -> str | None:
         return WORK_NOT_DONE
     # A failed check that still holds put the car back in work (section 3.6): the next check
     # waits until work was done on it again (a position opened and done once more, a clock) or
-    # the customer stopped or declined a job the check judged (`workshop_status.current_check`).
+    # the customer stopped or declined a job the check judged (`judged_job_ids`;
+    # `workshop_status.current_check`).
     current = workshop_status.current_check(db, order, labour=labour)
     if current is not None and not current.passed:
         return WORK_NOT_DONE
@@ -149,6 +150,7 @@ def record_check(
         checked_by=actor_id,
         checked_by_label=_checker_label(db, tenant_id=order.tenant_id, user_id=actor_id),
         checked_at=utcnow(),
+        judged_job_ids=sorted({str(p.job_id) for p in workshop_status.counted_labour(db, order)}),
         created_by=actor_id,
         updated_by=actor_id,
     )

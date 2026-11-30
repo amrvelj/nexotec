@@ -1,7 +1,8 @@
 """KAN-815: the quality check (service_order_quality_check)
 
 Section 3.6, checks 32 to 34: one append-only row per quality check at the desk
-— passed or not, the note (required on a fail), who (the name frozen) and when.
+— passed or not, the note (required on a fail), who (the name frozen), when, and
+the jobs whose labour it judged.
 A new table: nothing to migrate, and the downgrade drops it.
 
 Revision ID: d401318adf54
@@ -34,6 +35,7 @@ def upgrade() -> None:
     sa.Column('checked_by', app.core.types.GUID(), nullable=False, comment='Owned by the platform context (User.id). No DB-level FK.'),
     sa.Column('checked_by_label', sa.String(length=200), nullable=False),
     sa.Column('checked_at', app.core.types.UTCDateTime(timezone=True), nullable=False),
+    sa.Column('judged_job_ids', sa.JSON(), nullable=False),
     sa.Column('id', app.core.types.GUID(), nullable=False),
     sa.Column('tenant_id', app.core.types.GUID(), nullable=False),
     sa.Column('created_at', app.core.types.UTCDateTime(timezone=True), nullable=False),

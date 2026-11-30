@@ -49,6 +49,7 @@ import uuid
 from decimal import Decimal
 
 from sqlalchemy import (
+    JSON,
     Boolean,
     CheckConstraint,
     Date,
@@ -403,6 +404,9 @@ class ServiceOrderQualityCheck(PrimaryKeyMixin, TenantScopedMixin, TimestampMixi
     # The name as it stood when the check was made: it stays.
     checked_by_label: Mapped[str] = mapped_column(String(LABEL_LENGTH), nullable=False)
     checked_at: Mapped[dt.datetime] = mapped_column(UTCDateTime(), nullable=False)
+    # The jobs whose labour the check judged (accepted and not stopped then), as id strings: a
+    # stop or no on one of them ends a fail (ADR-244), a no to any other job does not.
+    judged_job_ids: Mapped[list[str]] = mapped_column(JSON(), nullable=False)
 
 
 # KAN-815: «Kontrolle nicht bestanden» (section 3.9) — the order's latest check failed. Worked

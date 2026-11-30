@@ -385,8 +385,8 @@ def test_after_a_fail_the_next_check_waits_for_work_on_the_car(client, db_sessio
 def test_a_rework_the_customer_declines_after_a_fail_lets_the_car_be_checked_again(
     client, db_session, betrieb, worked, hours_billed
 ):
-    """A failed check ends with any answer recorded after it: the customer's no to the rework
-    must not hold the car «in work» for good (ADR-244; re-review of KAN-815)."""
+    """A failed check ends with a stop or no recorded after it on a job it judged: the customer's
+    no to the rework must not hold the car «in work» for good (ADR-244; re-review of KAN-815)."""
 
     order, tech = worked
     order, job_id = _second_job_worked(client, betrieb, order, tech)
@@ -416,6 +416,27 @@ def test_a_no_to_a_job_never_accepted_does_not_end_a_fail(client, db_session, be
     assert order["qualityCheckRefusal"] == "service_order_check_work_not_done"
     refused = _check(client, betrieb, order, passed=True)
     assert refused.status_code == 409
+
+
+def test_a_no_to_a_job_that_waited_again_at_the_fail_does_not_end_it(client, db_session, betrieb, worked):
+    """A job accepted before but waiting for the answer again when the check failed was not
+    judged by it: declining it ends nothing (third re-review of KAN-815)."""
+
+    order, _tech_id = worked
+    order = add_job(client, betrieb, order, name="Licht")
+    job_id = order["jobs"][1]["id"]
+    order = _ok(add_position(client, betrieb, order, job_id, **labour_by_time(betrieb, "0.5", text="Licht")), 201)
+    order = _accept(client, betrieb, order, job_id)
+    # Its amount moves: it waits for the customer's answer again (ruling 30).
+    order = _ok(add_position(client, betrieb, order, job_id, **labour_by_time(betrieb, "0.2", text="Birne")), 201)
+    assert order["jobs"][1]["answerState"] == "waiting"
+    failed = _ok(_check(client, betrieb, order, passed=False, note="Pedal weich"), 201)
+    order = _answer(client, betrieb, failed, {"jobId": job_id, "result": "declined", "note": "Doch nicht"})
+    assert _status(db_session, order) is WorkshopStatus.IN_WORK
+    assert order["qualityCheckRefusal"] == "service_order_check_work_not_done"
+    db_session.expire_all()
+    (check,) = db_session.scalars(select(ServiceOrderQualityCheck))
+    assert check.judged_job_ids == [order["jobs"][0]["id"]]
 
 
 def test_labour_done_again_after_a_pass_sends_the_car_back_to_the_check(client, db_session, betrieb, worked):
