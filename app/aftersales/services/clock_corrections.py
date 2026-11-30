@@ -85,6 +85,13 @@ def _local_day(instant: dt.datetime) -> dt.date:
     return instant.astimezone(session_zone()).date()
 
 
+def _ms(instant: dt.datetime) -> dt.datetime:
+    """To the millisecond: a stored time keeps microseconds, a browser's `Date` only
+    milliseconds — the times the screen showed are compared at what it can send back."""
+
+    return instant.replace(microsecond=instant.microsecond // 1000 * 1000)
+
+
 def _reason(reason: str | None) -> str | None:
     cleaned = (reason or "").strip()
     return cleaned or None
@@ -168,7 +175,7 @@ def _correct(
         raise ConflictError(
             "A running clock is not corrected; stop it first.", details={"reason": "service_order_clock_running"}
         )
-    if (new.expected_started_at, new.expected_stopped_at) != (clock.started_at, clock.stopped_at):
+    if (_ms(new.expected_started_at), _ms(new.expected_stopped_at)) != (_ms(clock.started_at), _ms(clock.stopped_at)):
         raise ConflictError(
             "This clock was changed meanwhile; read it again.",
             details={

@@ -366,3 +366,14 @@ def test_a_correction_is_in_the_orders_history(client, db_session, betrieb, orde
     (row,) = [item for item in history if item["action"] == "service_order_clock_corrected"]
     assert row["after"]["reason"] == "Pause" and row["after"]["byDesk"] is True
 
+
+def test_the_shown_times_are_compared_to_the_millisecond(client, db_session, betrieb, order):
+    """A stored clock keeps microseconds; a browser's `Date` sends back milliseconds only."""
+
+    marco = _technician(client, betrieb)
+    start, stop = at(8).replace(microsecond=622_325), at(9).replace(microsecond=101_999)
+    clock_id = _clock(db_session, order, marco, start, stop)
+    shown = (start.replace(microsecond=622_000), stop.replace(microsecond=101_000))
+
+    _ok(_own(client, betrieb, marco, clock_id, at(8), at(8, 45), expected=shown))
+

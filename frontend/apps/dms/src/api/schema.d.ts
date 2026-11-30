@@ -8453,7 +8453,8 @@ export interface components {
          * @description A correction of a stopped clock (decision 81, checks 30 and 31): the times the screen
          *     showed (a clock corrected meanwhile is refused, 409 `service_order_clock_changed`), the new
          *     times and, at the desk always, on the phone when the time gets longer, a reason. Every
-         *     time carries its zone (a time without one is a 422).
+         *     time carries its zone (a time without one is a 422); the shown times are compared to
+         *     the millisecond, so a browser's `Date` may send them back.
          */
         ClockCorrection: {
             /**

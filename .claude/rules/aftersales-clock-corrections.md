@@ -20,7 +20,7 @@ Split out of `aftersales.md` for its byte budget. Last verified against KAN-814 
   clock takes the new times; the order's version does not move and no If-Match is taken (a clock is its own
   unversioned record; the exemption is listed in `test_versioned_mutations_take_if_match.py`) — instead the body
   names the times the screen showed (`expectedStartedAt`/`expectedStoppedAt`, 409 `service_order_clock_changed` when
-  corrected meanwhile). Every time carries its zone (`AwareDatetime`; without one a 422). The order's history gets
+  corrected meanwhile; compared to the millisecond, a browser's `Date` precision). Every time carries its zone (`AwareDatetime`; without one a 422). The order's history gets
   `service_order_clock_corrected` (audit, no version step, as a no-show's end); a desk user no longer acting is
   `service_order_clock_corrector_not_acting`.
 - **Refused** (`services/clock_corrections.py`, table 3.5): a running clock (`service_order_clock_running`), the

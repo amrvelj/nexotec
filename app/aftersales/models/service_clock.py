@@ -69,7 +69,7 @@ class ServiceOrderClock(PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, Base
             postgresql_where=text("stopped_at IS NULL"),
             sqlite_where=text("stopped_at IS NULL"),
         ),
-        # His clocks of a day (the phone's start screen, the corrections of KAN-814's second part).
+        # His clocks of a day (the phone's start screen; the overlap check of a correction, KAN-814 part 3).
         Index("ix_service_order_clock_tenant_id_user_id_started_at", "tenant_id", "user_id", "started_at"),
         CheckConstraint("stopped_at IS NULL OR stopped_at >= started_at", name="ck_service_order_clock_interval"),
         CheckConstraint(
