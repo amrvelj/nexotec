@@ -19,7 +19,7 @@ paths:
 ---
 <!-- Maintainer note. Rules 4-6, 10, 12; ADR-006/046/047/081/084/107/126. Loads for every service
 file, so it holds the invariants only: worker and job detail is events-worker.md, Stock/Sales fact
-flows events-stock-sales.md (KAN-615). Last verified against main@32ad509 (2026-11-25). -->
+flows events-stock-sales.md (KAN-615). Last verified against main@2b15507 (2026-11-30). -->
 
 # Events, outbox, consumers and reconciliation
 
@@ -37,7 +37,7 @@ flows events-stock-sales.md (KAN-615). Last verified against main@32ad509 (2026-
   `correlationId` and `causationId` each come from `app/core/correlation.py` when the producer
   does not name it (KAN-125, G-112): the request's (`X-Correlation-Id` when a UUID, else a fresh
   id), the consumed message's while its handler runs (its `eventId` the cause), a fresh one per
-  daily job run and per export-runner pass. Never mint one per event yourself: that correlates
+  daily job run and per runner pass (export, GBP photos). Never mint one per event yourself: that correlates
   nothing.
 - **A write spanning two contexts** is a call with a compensating action, each side committing
   its own work (ADR-047, rule 12). Two contract events, never one (ADR-046).

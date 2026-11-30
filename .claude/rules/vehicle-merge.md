@@ -24,8 +24,7 @@ paths:
 ---
 <!-- Maintainer note. FR-V-12; split out of vehicle-mdm.md by KAN-524 (rule budget). Rulings:
 KAN-524 (Anto, 2026-11-11 option A; 2026-11-13 Q1 B, Q2 A; 2026-11-14 Q3 A, Q4 A), KAN-634, KAN-644,
-KAN-672, KAN-673, KAN-680, KAN-706, KAN-724, KAN-733; ADR-131, ADR-160, ADR-182. Last verified against
-main@32ad509 (2026-11-25). -->
+KAN-672, KAN-673, KAN-680, KAN-706, KAN-724, KAN-733; ADR-131, ADR-160, ADR-182. Last verified against main@2b15507 (2026-11-30). -->
 
 # Merging two vehicle records (FR-V-12)
 
@@ -70,6 +69,8 @@ main@32ad509 (2026-11-25). -->
   take the locks of every record of the merge chain and read and write the contact's rows on all of them —
   new rows on the live record, a row still on the duplicate where it stands, for the party move to carry
   (KAN-706, ADR-160 amended). Contact's reconciliation reports any other party row naming a merged vehicle.
+  Aftersales' `aftersales.vehicle_merged` (KAN-837) moves every workshop order and stay naming the
+  duplicate, two running stays of one Betrieb becoming one (`aftersales.md`).
 - **A merged duplicate's VIN never links the dead record** (ADR-160 as amended, KAN-723): a
   configuration's VIN and the trade-in/valuation match follow the merge (`live_vehicle_mdm`); the
   purchase booking and «VIN korrigieren» (KAN-729) are 409 `vin_names_merged_vehicle` with the survivor's number and VIN —

@@ -43,8 +43,7 @@ paths:
 ---
 <!-- Maintainer note (stripped before Claude sees it). Summarises ADR-047, ADR-051, ADR-109, ADR-159 and
 the Dealer Administration PRD's standard texts (FR-A-28, D-A-23, A-RULE-4) and number ranges (D-A-17,
-A-RULE-3). Cut from platform.md by KAN-614 (2026-11-10). Last verified against main@32ad509
-(2026-11-25). -->
+A-RULE-3). Cut from platform.md by KAN-614 (2026-11-10). Last verified against main@2b15507 (2026-11-30). -->
 
 # Documents, standard texts and number ranges
 
@@ -141,5 +140,7 @@ A-RULE-3). Cut from platform.md by KAN-614 (2026-11-10). Last verified against m
 - The first number freezes the range (audit `number_range_frozen`); after that a change is 409
   `number_range_frozen` for everyone but a `platform_admin`, who must give a reason.
 - The screen shows the ranges of the modules the Betrieb holds, the next number as an example and
-  the current value read-only, and states the freeze before the first number. **Only the offer draws
-  from it today** (no `continue_after` since KAN-540, ADR-159); contracts, stock numbers and the rest switch in their own tickets.
+  the current value read-only, and states the freeze before the first number. **The offer and the workshop
+  order draw from it today** (the offer: no `continue_after` since KAN-540, ADR-159; the workshop order,
+  `SERVICE_ORDER`, since KAN-810 — `aftersales/services/service_order.py::create_order`, at the order's
+  location); contracts, stock numbers, workshop jobs and the rest switch in their own tickets.

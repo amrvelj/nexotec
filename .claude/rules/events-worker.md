@@ -23,7 +23,7 @@ paths:
   - "tests/cross_context/test_reconciliation*.py"
 ---
 <!-- Maintainer note. Moved out of events.md by KAN-615 (2026-11-13) so the broad file stays
-small; ADR-047 addendum, ADR-081, ADR-105, ADR-107. Last verified against main@32ad509 (2026-11-25); planning's jobs added by KAN-808 PR-1b. -->
+small; ADR-047 addendum, ADR-081, ADR-105, ADR-107. Last verified against main@2b15507 (2026-11-30); planning's jobs added by KAN-808 PR-1b. -->
 
 # The worker, daily jobs and label refreshes
 

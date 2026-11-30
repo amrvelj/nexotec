@@ -36,11 +36,12 @@ paths:
   - "frontend/apps/dms/src/hooks/useContactGroups.ts"
   - "tests/contact/test_contact_groups.py"
   - "tests/architecture/test_contact_group_setting_is_administrations.py"
+  - "scripts/restate_module_entitlements.py"
+  - "tests/platform/test_kan808_module_entitlement_granted.py"
 ---
 <!-- Maintainer note (stripped before Claude sees it). Summarises the Dealer Administration PRD v1.2
 (D-A-01…D-A-41, A-RULE-0…10) and ADR-100, ADR-101, ADR-165. Cut from platform.md by KAN-614
-(2026-11-10); the lifecycle moved to platform-administration.md (KAN-751). Last verified against
-main@32ad509 (2026-11-25). -->
+(2026-11-10); the lifecycle moved to platform-administration.md (KAN-751). Last verified against main@2b15507 (2026-11-30). -->
 
 # Dealer Administration (PRD v1.2; rulings D-A-01…D-A-41)
 
@@ -158,7 +159,7 @@ here, A-RULE-0): `planning.md`.
   check (`services/brand_colors.py`, mirrored by `components/branding/contrast.ts`) **warns, it does
   not block** — block vs. warn is open with Anto.
 - No public or signed URL: the SPA reads the file through the authenticated GET (private,
-  no-store, CSP sandbox); a signed URL comes with the bucket (KAN-402). The old `logo_url` is never
+  no-store, CSP sandbox); a signed URL comes with the S3-compatible bucket (KAN-874; KAN-402 put the store on a persistent disk, no bucket). The old `logo_url` is never
   printed (`scripts/migrate_logo_urls_to_branding_assets.py` moves it, dry run by default).
 
 ## Open questions — ask Anto, never decide in code

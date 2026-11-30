@@ -38,7 +38,7 @@ paths:
 <!-- Maintainer note. Dealer Administration D-A-01, D-A-06, D-A-21, D-A-34, D-A-38; ADR-156, ADR-165,
 ADR-174, ADR-175, ADR-180. Split out of platform-admin.md (and the status page out of
 platform-notifications.md) by KAN-751, 2026-11-18, for platform's `administration` sub-package
-(ADR-163) plus onboarding and the legal documents. Last verified against main@32ad509 (2026-11-25). -->
+(ADR-163) plus onboarding and the legal documents. Last verified against main@2b15507 (2026-11-30). -->
 
 # A Betrieb's lifecycle: onboarding, activation, copy, export, offboarding, status
 
@@ -73,7 +73,7 @@ platform-notifications.md) by KAN-751, 2026-11-18, for platform's `administratio
 
 ## Data export and offboarding (KAN-218)
 - The manager's export is a job (`export_job`; the web writes the ZIP), downloadable 7 days via
-  the authenticated GET (signed URL: KAN-402).
+  the authenticated GET (no signed URL until the S3-compatible bucket, KAN-874; KAN-402 is a persistent disk).
 - Staff offboard (`POST /v1/platform/dealerships/{id}/offboard`) only after an acknowledged export
   newer than the last write and than its id floor (KAN-716, `test_kan716_*`); the Betrieb's
   principals then get 404 (`session_guard.py`).

@@ -18,8 +18,7 @@ paths:
   - "frontend/apps/dms/src/layout/DmsShell.supportSession*"
 ---
 <!-- Maintainer note. Dealer Administration D-A-05, D-A-24, FR-A-15, FR-A-17, FR-A-18; ADR-188, ADR-194, ADR-200.
-Cut from platform-users.md by KAN-221 PR-6 (2026-11-21), its budget being full. Last verified against
-main@32ad509 (2026-11-25). -->
+Cut from platform-users.md by KAN-221 PR-6 (2026-11-21), its budget being full. Last verified against main@2b15507 (2026-11-30). -->
 
 # Support access and platform staff (KAN-221)
 

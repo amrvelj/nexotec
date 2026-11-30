@@ -16,12 +16,12 @@ paths:
   - "scripts/check_concurrent_alembic_upgrade.py"
 ---
 <!-- Maintainer note. ADR-015 (PR-3 chains), ADR-011, ADR-021, ADR-088, ADR-133, ADR-134, rule 2. KAN-615
-(2026-11-13) cut it to the invariants; data-migration scripts are migrations-scripts.md. Last
-verified against main@32ad509 (2026-11-25). -->
+(2026-11-13) cut it to the invariants; data-migration scripts are migrations-scripts.md. Last verified against main@2b15507 (2026-11-30). -->
 
 # Schema and migrations
 
-- **`alembic upgrade heads` — plural.** One chain per context under `alembic/versions/<context>/`,
+- **`alembic upgrade heads` — plural.** One chain per context under `alembic/versions/<context>/` (contact's:
+  `customer/`),
   each rooted in a labelled branch root off the frozen shared trunk (`b36486886126`; the trunk's
   revisions never move) (ADR-015). Tables of `app/core/*_model.py` go in the `core` chain. A new
   migration descends from its own context's branch — `alembic revision -m "…" --head

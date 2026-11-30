@@ -9,7 +9,7 @@ paths:
   - "tests/test_demo_models_off_production_base.py"
 ---
 <!-- Maintainer note. ADR-011, ADR-130 (per-worker databases). Moved out of tests.md by KAN-615
-(2026-11-13). Last verified against main@32ad509 (2026-11-25). -->
+(2026-11-13). Last verified against main@2b15507 (2026-11-30). -->
 
 # The Postgres test harness
 

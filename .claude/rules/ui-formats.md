@@ -12,8 +12,7 @@ paths:
   - "frontend/apps/dms/src/architecture/no-utc-calendar-day*"
   - "frontend/apps/dms/src/architecture/no-locale-number-format*"
 ---
-<!-- Maintainer note. ADR-076. Split out of ui.md by KAN-615 (2026-11-13). Last verified against
-main@32ad509 (2026-11-25). -->
+<!-- Maintainer note. ADR-076. Split out of ui.md by KAN-615 (2026-11-13). Last verified against main@2b15507 (2026-11-30). -->
 
 # Money, numbers and dates on screen
 
@@ -24,7 +23,8 @@ main@32ad509 (2026-11-25). -->
   (`ui-grid-filters.md`).
 - **A date-only value** (a backend `dt.date`: birth date, purchase date, first registration, a
   plate's validity …) names a calendar day and renders through `formatDateOnly`; `formatDate` and
-  `formatDateTime` are for timestamps, rendered in the browser's zone.
+  `formatDateTime` are for timestamps, rendered in the browser's zone; a screen that must show the
+  Betrieb's own day (the planner, KAN-809) uses `wallClockIn(instant, timeZone)` (`utils/format.ts`).
   `src/architecture/date-only-fields-format.test.ts` judges a field by its name (`…Date`, `…Since`,
   `…FollowUp`, `expectedDelivery`, `vehicleFirstRegistration`) inside `formatDate`/`formatDateTime`,
   in ContactsListPage's `date('…', …)` helper, as a raw JSX child and as a grid cell returning the

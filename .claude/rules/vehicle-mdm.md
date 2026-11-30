@@ -48,7 +48,7 @@ paths:
 ---
 <!-- Maintainer note (stripped before Claude sees it). Summarises PRD-Vehicles, ADR-039 and ADR-043
 as amended, ADR-045, ADR-075, ADR-085, ADR-103, ADR-107, ADR-112, ADR-114, ADR-119, ADR-121, ADR-131, ADR-160. Cut from vehicle.md by KAN-614 (2026-11-10) to
-the invariants. Last verified against main@32ad509 (2026-11-25). -->
+the invariants. Last verified against main@2b15507 (2026-11-30). -->
 
 # Vehicle master data (PRD-Vehicles)
 
@@ -140,7 +140,7 @@ the invariants. Last verified against main@32ad509 (2026-11-25). -->
 - **Any Betrieb may end a recorded accessory** (the car is shared; Anto): `validTo` = today in
   Switzerland, audited under the ending Betrieb and, when another recorded it, under that one too;
   the row is never deleted (FR-V-13).
-- **The FR-V-12 merge** (endpoint, refusals, what follows it in Contacts and Stock): `vehicle-merge.md`.
+- **The FR-V-12 merge** (endpoint, refusals, what follows it in Contacts, Stock and Aftersales): `vehicle-merge.md`.
 - **Vehicle never reads or writes `VehicleParty`** (KAN-634, ADR-131 (5)): the Vehicle 360's
   «Allocate to contact» (`POST /v1/vehicle-mdm/{id}/allocate`) and holders
   (`GET /v1/vehicle-mdm/{id}/party-roles`) are served from the composition root

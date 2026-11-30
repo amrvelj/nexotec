@@ -64,7 +64,7 @@ paths:
   - "frontend/apps/dms/src/components/account/**"
 ---
 <!-- Maintainer note. ADR-014/081/094/106/113; Dealer Administration D-A-01…05, D-A-24, D-A-35, FR-A-02…17. Cut
-from platform.md by KAN-614, 2026-11-10. Last verified against main@32ad509 (2026-11-25). -->
+from platform.md by KAN-614, 2026-11-10. Last verified against main@2b15507 (2026-11-30). -->
 
 # Users, roles and the organisation (ADR-014; Dealer Administration)
 
@@ -81,8 +81,8 @@ from platform.md by KAN-614, 2026-11-10. Last verified against main@32ad509 (202
 - **Platform tenant (KAN-221):** the one `dealership.kind = platform` row homes staff only;
   listings leave it out or say why (`test_dealer_dealership_reads.py`); the Betrieb's master data,
   settings, banking, entitlements, exports, locations, publishing profile, number ranges, contact
-  groups, setup, status, document template, branding, standard texts, AI prompts and mailbox routes
-  404 it (`get_dealer_dealership_*`, `is_platform_dealership`); identity routes serve it (ADR-188).
+  groups, setup, status, document template, branding, standard texts, labour rates, planner resources,
+  the service catalogue, AI prompts and mailbox routes 404 it (`get_dealer_dealership_*`, `is_platform_dealership`); identity routes serve it (ADR-188).
 - `sales` is a module entitlement like `aftersales`: a service-only garage without it is a normal
   configuration.
 - Group-scoped reads live only in the files `tests/architecture/test_no_ambient_group_read.py`
@@ -130,7 +130,7 @@ Roles, capabilities, the permission matrix and what the SPA may offer: `platform
   record's version and writes none — platform's row is the record). `POST …/ownership/transfers` is the retry and the plain hand-over.
 - A hand-over to a colleague who cannot act in one of those Betriebe is refused **as a whole** (422
   with a count, never which Betrieb). Contacts judge it by the contact's group
-  (`platform.public.list_user_dealer_group_ids`), Sales by `colleague_cannot_act_there`, under the
+  (`platform.public.list_user_dealer_group_ids`), Sales and Aftersales by `colleague_cannot_act_there`, under the
   rows' locks. A module that fails is answered, not raised: `failed[]` with a stable `reason` and a
   message that is never an exception's text; its records stay for the retry.
 - A PATCH to `deactivated` (or an employment `terminated`) is 409 `use_deactivate_endpoint`; the
