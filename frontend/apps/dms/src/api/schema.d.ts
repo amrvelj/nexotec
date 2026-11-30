@@ -6292,6 +6292,9 @@ export interface paths {
          * @description «Fertig» (decision 56, check 28): every clock on the position ends; while a colleague is
          *     clocked on it, 409 `service_order_position_colleague_clocked` naming them until sent
          *     again with `confirmWhileClocked`. If-Match: the order's version.
+         *
+         *     The job's last open labour position done ends the job's work in the planner (decision 85)
+         *     after the answer is sent (KAN-814 part 2d).
          */
         post: operations["mark_position_done_v1_technician_positions__position_id__done_post"];
         delete?: never;

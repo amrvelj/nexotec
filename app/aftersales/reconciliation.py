@@ -48,6 +48,7 @@ from app.aftersales.models.order_planning import (
     ServiceOrderBooking,
     ServiceOrderBookingRelease,
     ServiceOrderNoShow,
+    ServiceOrderWorkEnd,
     ServiceOrderWorkFollow,
 )
 from app.aftersales.models.service_clock import ServiceOrderClock
@@ -79,11 +80,12 @@ CONTEXT = "aftersales"
 
 ACTOR_TABLES = (ServiceOrder, ServiceOrderJob, ServiceOrderJobAnswer, ServiceOrderPosition, ServiceStay,
                 ServiceOrderStay, ServicePackage, ServicePackagePosition, ServiceOrderBooking, ServiceOrderNoShow,
-                ServiceOrderBookingRelease, ServiceOrderClock, ServiceOrderWorkFollow)
+                ServiceOrderBookingRelease, ServiceOrderClock, ServiceOrderWorkFollow,
+                ServiceOrderWorkEnd)
 
 # A release decision still pending after this is a finding (the repair runs daily).
 _RELEASE_GRACE = dt.timedelta(days=1)
-# A planner's follow of a start still pending after this is a finding (the repair runs daily).
+# A planner's follow of a start or end of a job's work still pending after this is a finding (the repair runs daily).
 _FOLLOW_GRACE = dt.timedelta(days=1)
 
 _MERGE_GRACE = dt.timedelta(days=1)
@@ -278,6 +280,14 @@ CHECKS: list[ReferenceCheck | StateCheck] = [
         source_row_id_column=ServiceOrderWorkFollow.id,
         where=lambda: ServiceOrderWorkFollow.followed_at.is_(None)
         & (ServiceOrderWorkFollow.requested_at < utcnow() - _FOLLOW_GRACE),
+    ),
+    # KAN-814 part 2d: the planner's end of a job's work.
+    StateCheck(
+        label="service_order_work_end still pending after a day",
+        source_model=ServiceOrderWorkEnd,
+        source_row_id_column=ServiceOrderWorkEnd.id,
+        where=lambda: ServiceOrderWorkEnd.ended_at.is_(None)
+        & (ServiceOrderWorkEnd.requested_at < utcnow() - _FOLLOW_GRACE),
     ),
     StateCheck(
         label="service_order_booking_release still pending after a day",

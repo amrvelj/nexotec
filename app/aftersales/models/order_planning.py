@@ -1,7 +1,7 @@
 """The order in the planner (KAN-812, AS1-09; build slice 1, sections 3.8 and
 3.9; decisions 12, 17, 18, 323).
 
-Planning owns the bookings (ADR-211); Aftersales owns the order. Four tables
+Planning owns the bookings (ADR-211); Aftersales owns the order. Five tables
 of Aftersales' own say how the two meet:
 
 - `service_order_booking` — Aftersales' projection of planning's bookings for
@@ -29,6 +29,11 @@ of Aftersales' own say how the two meet:
   its commit through `planning.public.follow_work_start` on a session of its own,
   stamped with what the planner did. One per clock (a unique constraint); a
   failed call is retried by the daily repair `aftersales.work_follows`.
+- `service_order_work_end` — the planner is to end a job's work (KAN-814 part
+  2d, decision 85): written in the «done»'s own transaction when the job's
+  last labour position is done (Anto, 2026-11-29), carried out after its
+  commit through `planning.public.end_work_of_job`, stamped with how many
+  bookings ended and were released; retried by `aftersales.work_ends`.
 
 Planning's ids here are plain GUIDs with their owner named (rule 2).
 """
@@ -234,3 +239,26 @@ class ServiceOrderWorkFollow(PrimaryKeyMixin, TenantScopedMixin, TimestampMixin,
     )
     attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     last_error: Mapped[str | None] = mapped_column(String(200), nullable=True)
+
+
+class ServiceOrderWorkEnd(PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, Base):
+    """The planner is to end a job's work (KAN-814 part 2d): the job's last labour position
+    was done at `done_at`, frozen here so a retry sends the planner the same body."""
+
+    __tablename__ = "service_order_work_end"
+
+    service_order_id: Mapped[uuid.UUID] = mapped_column(
+        GUID(), ForeignKey("service_order.id"), nullable=False, index=True
+    )
+    job_id: Mapped[uuid.UUID] = mapped_column(GUID(), ForeignKey("service_order_job.id"), nullable=False)
+    # The labour position whose «done» was the job's last.
+    position_id: Mapped[uuid.UUID] = mapped_column(GUID(), ForeignKey("service_order_position.id"), nullable=False)
+    done_at: Mapped[dt.datetime] = mapped_column(UTCDateTime(), nullable=False)
+    requested_at: Mapped[dt.datetime] = mapped_column(UTCDateTime(), nullable=False)
+    ended_at: Mapped[dt.datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    # What the planner did: work running ended, work not started released.
+    bookings_ended: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    bookings_released: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    last_error: Mapped[str | None] = mapped_column(String(200), nullable=True)
+

@@ -321,6 +321,12 @@ _OWN_COMMIT_WRITES = {
         "app.planning.services.work_follow.follow_work_start",
         "aftersales: the planner follows a technician's start (work_follows.py)",
     ),
+    # KAN-814 part 2d (decision 85): the planner ends a job's work when its last labour
+    # position is done, after the «done»'s commit, on a session of its own (work_ends.py).
+    "app.planning.public.end_work_of_job": (
+        "app.planning.services.work_follow.end_work_of_job",
+        "aftersales: the planner ends a job's work (work_ends.py)",
+    ),
 }
 
 # ADR-047's forbidden shape, known and tracked as debt. The one entry Anto
