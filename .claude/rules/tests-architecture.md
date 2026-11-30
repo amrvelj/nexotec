@@ -30,7 +30,8 @@ the names do not say:
 - `test_kan827_decimal_request_fields_are_strings.py` (ADR-217): every `Decimal` in a request body is
   `DecimalStr` (`app/core/validators.py`) — a JSON number is 422 `decimal_string_type`; an exponent,
   spaces or a separator 422 `decimal_string_format`; «12.» and «.5» are accepted. Query parameters are not walked: a URL is text and
-  reaches `Decimal(str)` exactly.
+  reaches `Decimal(str)` exactly. A request reusing a read model redeclares its decimals as
+  `DecimalStr` (`VehicleSpecBlockInput`); the read model keeps `Decimal`.
 - `test_sales_routers_carry_entitlement_gate.py`: every route of a sales, inventory, valuation
   or configurator router behind the `sales` gate, every planning route behind `aftersales`
   (ADR-221), every `app.aftersales.api` route behind `aftersales` (KAN-810) — and no other route.
