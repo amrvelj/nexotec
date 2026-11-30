@@ -131,6 +131,10 @@
       "title": "Eine Position wurde als erledigt gemeldet",
       "body": "Die Position «{{positionText}}» der Gruppe «{{jobName}}» auf dem Auftrag {{orderNumber}} wurde als erledigt gemeldet. Ihre Stempelung darauf ist beendet."
     },
+    "workshopClockCorrected": {
+      "title": "Ihre Stempelung wurde korrigiert",
+      "body": "Ihre Stempelung auf der Position «{{positionText}}» des Auftrags {{orderNumber}} wurde von {{correctedBy}} korrigiert."
+    },
     "workshopBookingsReleased": {
       "title": "Planeinträge freigegeben",
       "body": "Auf Ihrem Auftrag {{orderNumber}} wurden Planeinträge der Gruppe «{{jobName}}» freigegeben ({{count, number}}).",

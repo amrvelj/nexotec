@@ -1,13 +1,15 @@
-"""Support for KAN-861's and KAN-814 part 2a's tests and their redelivery
+"""Support for KAN-861's and KAN-814 parts 2a and 3b's tests and their redelivery
 fixtures: a technician of a Betrieb, and Aftersales' facts from the real
 producers — the stopped job (`answers._publish_stopped`) and the position done
-(`clocks._publish_done`) — naming the people whose clocks they ended."""
+(`clocks._publish_done`) naming the people whose clocks they ended, and a clock
+corrected (`clock_corrections._publish_corrected`)."""
 
+import datetime as dt
 import uuid
 
 from sqlalchemy import select
 
-from app.aftersales.models.service_clock import ClockStopCause, ServiceOrderClock
+from app.aftersales.models.service_clock import ClockStopCause, ServiceOrderClock, ServiceOrderClockCorrection
 from app.aftersales.models.service_order import (
     PositionKind,
     PositionState,
@@ -15,7 +17,7 @@ from app.aftersales.models.service_order import (
     ServiceOrderJob,
     ServiceOrderPosition,
 )
-from app.aftersales.services import answers, clocks
+from app.aftersales.services import answers, clock_corrections, clocks
 from app.aftersales.services.work_guard import ClockedPerson
 from app.core.base import utcnow
 from app.core.outbox_model import OutboxMessage
@@ -103,3 +105,47 @@ def make_position_done_fact(
             OutboxMessage.event_type == clocks.POSITION_DONE_EVENT, OutboxMessage.aggregate_id == position.id
         )
     ).one()
+
+
+def make_clock_corrected_fact(
+    db_session, dealership_id, *, person: uuid.UUID, corrected_by: uuid.UUID, by_desk: bool = True,
+    position_text="Bremsbeläge vorne", corrected_by_label="Sandra Empfang",
+) -> OutboxMessage:
+    """The real producer's fact for a correction of `person`'s clock made by `corrected_by`."""
+
+    order_id = insert_order(db_session, tenant_id=dealership_id, contact_id=uuid.uuid4(), vehicle_id=uuid.uuid4())
+    order = db_session.get(ServiceOrder, order_id)
+    now = utcnow()
+    job = ServiceOrderJob(tenant_id=dealership_id, service_order_id=order.id, sort_index=0, name="Bremsen vorne")
+    db_session.add(job)
+    db_session.flush()
+    position = ServiceOrderPosition(
+        tenant_id=dealership_id, service_order_id=order.id, job_id=job.id, sort_index=0,
+        kind=PositionKind.LABOUR_FIXED, text=position_text, state=PositionState.OPEN,
+    )
+    db_session.add(position)
+    db_session.flush()
+    start, stop = now - dt.timedelta(hours=2), now - dt.timedelta(hours=1)
+    clock = ServiceOrderClock(
+        tenant_id=dealership_id, service_order_id=order.id, job_id=job.id, position_id=position.id,
+        user_id=person, user_label="x", user_label_refreshed_at=now, started_at=start, stopped_at=stop,
+        stopped_by=person, stop_cause=ClockStopCause.BY_PERSON,
+    )
+    db_session.add(clock)
+    db_session.flush()
+    correction = ServiceOrderClockCorrection(
+        tenant_id=dealership_id, clock_id=clock.id, service_order_id=order.id, old_started_at=start,
+        old_stopped_at=stop, new_started_at=start, new_stopped_at=stop - dt.timedelta(minutes=15),
+        reason="Pause", by_desk=by_desk, corrected_by=corrected_by, corrected_by_label=corrected_by_label,
+        corrected_at=now,
+    )
+    db_session.add(correction)
+    db_session.flush()
+    clock_corrections._publish_corrected(db_session, order=order, clock=clock, correction=correction)
+    db_session.commit()
+    return db_session.scalars(
+        select(OutboxMessage).where(
+            OutboxMessage.event_type == clock_corrections.CORRECTED_EVENT, OutboxMessage.aggregate_id == clock.id
+        )
+    ).one()
+

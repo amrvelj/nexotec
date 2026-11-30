@@ -28,8 +28,10 @@ the screen showed and is refused when the clock was corrected meanwhile
 (`service_order_clock_corrected`), as a no-show's end does without a version
 step; the workshop status is worked out again. Decision 81's
 «the choice of the time to bill opens again» has nothing to open yet: that choice
-comes with a later ticket of the slice. «The person is told» of the desk's
-correction comes with KAN-814 part 3b.
+comes with a later ticket of the slice. **The person is told** (KAN-814 part 3b):
+every correction states `aftersales.service_order_clock.corrected` in its
+own transaction; platform tells the person whose clock it was when somebody else
+corrected it (ADR-172).
 """
 
 from __future__ import annotations
@@ -43,14 +45,19 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.aftersales.models.service_clock import ServiceOrderClock, ServiceOrderClockCorrection
-from app.aftersales.models.service_order import ServiceOrder
+from app.aftersales.models.service_order import ServiceOrder, ServiceOrderJob, ServiceOrderPosition
 from app.aftersales.services import clocks, workshop_status
-from app.aftersales.services.service_order import ENTITY_TYPE, refuse_frozen
+from app.aftersales.services.service_order import ENTITY_TYPE, PRODUCER, refuse_frozen
 from app.core.audit import record_audit_event
 from app.core.base import utcnow
 from app.core.errors import ConflictError, NotFoundError, UnprocessableEntityError
+from app.core.outbox import OutboxEvent, publish
 from app.core.relative_dates import session_zone
 from app.platform.public import get_active_user_acting_in
+
+# KAN-814 part 3b (decision 81): a clock was corrected — the person is told when somebody else did it.
+CORRECTED_EVENT = "aftersales.service_order_clock.corrected"
+CLOCK_ENTITY_TYPE = "service_order_clock"
 
 
 @dataclass(frozen=True)
@@ -186,11 +193,11 @@ def _correct(
         )
     refuse_frozen(order)
     _refuse_times(new, now=now)
-    if (new.started_at, new.stopped_at) == (clock.started_at, clock.stopped_at):
+    if (_ms(new.started_at), _ms(new.stopped_at)) == (_ms(clock.started_at), _ms(clock.stopped_at)):
         raise UnprocessableEntityError(
             "These are the clock's times already.", details={"reason": "service_order_clock_unchanged"}
         )
-    longer = (new.stopped_at - new.started_at) > (clock.stopped_at - clock.started_at)
+    longer = (_ms(new.stopped_at) - _ms(new.started_at)) > (_ms(clock.stopped_at) - _ms(clock.started_at))
     if new.reason is None and (by_desk or longer):
         raise UnprocessableEntityError(
             "Say why the time is corrected." if by_desk else "Say why the time gets longer.",
@@ -230,11 +237,54 @@ def _correct(
                "startedAt": new.started_at.isoformat(), "stoppedAt": new.stopped_at.isoformat(),
                "reason": new.reason, "byDesk": by_desk},
     )
+    _publish_corrected(db, order=order, clock=clock, correction=correction)
     clock.started_at, clock.stopped_at = new.started_at, new.stopped_at
     clock.updated_by = actor_id
     workshop_status.refresh(db, order)
     db.commit()
     return correction
+
+
+def _publish_corrected(
+    db: Session, *, order: ServiceOrder, clock: ServiceOrderClock, correction: ServiceOrderClockCorrection
+) -> None:
+    """Decision 81: «the person is told» of the desk's correction. Every correction is a fact,
+    stated in its own transaction; platform's consumer tells the person whose clock it was when
+    somebody else corrected it (`assignment.workshop_clock_corrected`, ADR-172). Aftersales never
+    calls `notify` (ADR-047)."""
+
+    job = db.get(ServiceOrderJob, clock.job_id)
+    position = db.get(ServiceOrderPosition, clock.position_id)
+    assert job is not None and position is not None  # foreign keys
+    publish(
+        db,
+        OutboxEvent(
+            event_type=CORRECTED_EVENT,
+            tenant_id=order.tenant_id,
+            producer=PRODUCER,
+            # The clock is the entity of this fact (ADR-202: one payload shape per entity).
+            aggregate_type=CLOCK_ENTITY_TYPE,
+            aggregate_id=clock.id,
+            payload={
+                "correctionId": str(correction.id),
+                "clockId": str(clock.id),
+                "serviceOrderId": str(order.id),
+                "orderNumber": order.order_number,
+                "jobId": str(job.id),
+                "jobName": job.name,
+                "positionId": str(position.id),
+                "positionText": position.text,
+                "person": str(clock.user_id),
+                "byDesk": correction.by_desk,
+                "correctedBy": str(correction.corrected_by),
+                "correctedByLabel": correction.corrected_by_label,
+                "oldStartedAt": correction.old_started_at.isoformat(),
+                "oldStoppedAt": correction.old_stopped_at.isoformat(),
+                "newStartedAt": correction.new_started_at.isoformat(),
+                "newStoppedAt": correction.new_stopped_at.isoformat(),
+            },
+        ),
+    )
 
 
 def _acting_label(db: Session, *, tenant_id: uuid.UUID, user_id: uuid.UUID) -> str:

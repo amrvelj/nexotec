@@ -42,6 +42,13 @@ register_handlers` lists them:
   `assignment.workshop_position_done` notification to each person whose
   clock the «done» ended, except the one who marked it, linking to the order.
   Aftersales states the fact in the «done»'s own transaction (ADR-172).
+- `aftersales.service_order_clock.corrected` ->
+  `platform.assignment_notification_on_workshop_clock_corrected`
+  (`handle_service_order_clock_corrected_message`, KAN-814 part 3b, decision
+  81): one `assignment.workshop_clock_corrected` notification to the person
+  whose clock it was, when somebody else corrected it (the desk), linking to
+  the order — not for his own correction, not when he no longer works in the
+  Betrieb. Aftersales states the fact in the correction's own transaction.
 - `aftersales.service_order_booking_release.decided` ->
   `platform.assignment_notification_on_bookings_released`
   (`handle_service_order_booking_release_decided_message`, KAN-866, decision
@@ -216,6 +223,41 @@ def handle_service_order_position_done_message(db: Session, message: OutboxMessa
             dealership_id=dealership_id,
             params=params,
         )
+
+
+def handle_service_order_clock_corrected_message(db: Session, message: OutboxMessage) -> None:
+    """KAN-814 part 3b (decision 81: «the person is told»): Aftersales' fact that a clock was
+    corrected becomes an `assignment` notification to the person whose clock it was, when
+    somebody else corrected it. The payload is trusted for ids, the order number, the
+    position's text and the corrector's name only; his own correction tells nobody, and a
+    person who no longer works in the Betrieb is not told."""
+
+    dealership_id = message.tenant_id
+    if dealership_id is None:
+        raise ValueError(f"{message.event_type} message {message.id} names no business.")
+    payload = message.payload
+    person = uuid.UUID(payload["person"])
+    if uuid.UUID(payload["correctedBy"]) == person:
+        return
+    if user_reads.get_active_user_acting_in(db, dealership_id=dealership_id, user_id=person) is None:
+        return
+    order_id = uuid.UUID(payload["serviceOrderId"])
+    notifications.notify(
+        db,
+        NotificationEventCode.WORKSHOP_CLOCK_CORRECTED,
+        user_id=person,
+        subject=notifications.NotificationSubject(
+            type="service_order", id=order_id, link=f"/aftersales/orders/{order_id}"
+        ),
+        dealership_id=dealership_id,
+        params={
+            "orderNumber": str(payload["orderNumber"])[:64],
+            # As typed at the desk, cut to the parameter bound (FR-A-50: the push carries the
+            # title only, never these texts).
+            "positionText": str(payload["positionText"])[:64],
+            "correctedBy": str(payload["correctedByLabel"])[:64],
+        },
+    )
 
 
 # KAN-866: the causes the advisor is told about (decision 18, check 20). A cancellation and

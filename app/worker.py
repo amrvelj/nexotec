@@ -120,6 +120,7 @@ from app.platform.consumers import (
     handle_digest_released_message,
     handle_notification_delivered_message,
     handle_service_order_booking_release_decided_message,
+    handle_service_order_clock_corrected_message,
     handle_service_order_job_stopped_message,
     handle_service_order_position_done_message,
 )
@@ -420,6 +421,12 @@ def register_handlers(transport: InProcessTransport) -> None:
         "aftersales.service_order_position.done",
         consumer_name="platform.assignment_notification_on_workshop_position_done",
         handler=handle_service_order_position_done_message,
+    )
+    # KAN-814 part 3b (decision 81, ADR-172): a clock somebody else corrected tells its person.
+    transport.register(
+        "aftersales.service_order_clock.corrected",
+        consumer_name="platform.assignment_notification_on_workshop_clock_corrected",
+        handler=handle_service_order_clock_corrected_message,
     )
     # KAN-866 (ADR-172): released bookings become the order's advisor's notification.
     transport.register("aftersales.service_order_booking_release.decided", handler=handle_service_order_booking_release_decided_message,

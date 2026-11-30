@@ -66,10 +66,12 @@ KAN-614 (2026-11-10); the status page moved to platform-administration.md (KAN-7
   platform's consumer `platform.assignment_notification_on_workshop_job_stopped` of Aftersales'
   `aftersales.service_order_job.stopped` tells each person named in `people` who still works in the
   Betrieb, once, linking to `/aftersales/orders/{id}`), `assignment.workshop_bookings_released` (KAN-866:
-  `…_on_bookings_released` tells the order's advisor of a decline, delete or stop, body per `cause`) and
+  `…_on_bookings_released` tells the order's advisor of a decline, delete or stop, body per `cause`),
   `assignment.workshop_position_done` (KAN-814 part 2a, decision 56: `…_on_workshop_position_done` of
   `aftersales.service_order_position.done` tells each person in `people` but the one who marked it, under the
-  same rules). From another context `notify` would write
+  same rules) and `assignment.workshop_clock_corrected` (KAN-814 part 3b, decision 81: `…_on_workshop_clock_corrected`
+  of `aftersales.service_order_clock.corrected` tells the clock's person when somebody else corrected it). From
+  another context `notify` would write
   platform's tables in that context's transaction (rule 12, ADR-047): **ADR-172 is the design** — the
   context states its own outbox fact and platform's consumer raises the notification on its own
   session; `test_adr_047_no_shared_transaction.py` refuses an unclassified cross-context `notify` by
