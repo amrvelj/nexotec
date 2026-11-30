@@ -1030,25 +1030,45 @@ def setup_rel(root, abspath):
 
 def setup_approval(state, session_id):
     """The standing approval Anto gave this session for setup edits, or None (KAN-648)."""
-    if not session_id:
+    approvals = state.get("setup_approvals") if isinstance(state, dict) else None
+    if not session_id or not isinstance(approvals, list):
         return None
-    return next((a for a in reversed(state.get("setup_approvals") or [])
-                 if isinstance(a, dict) and a.get("session") == session_id), None)
+    return next((a for a in reversed(approvals) if isinstance(a, dict) and a.get("session") == session_id), None)
+
+
+# The modes in which an approved session's setup writes go through without a prompt. Not `plan`: plan mode
+# edits nothing without a prompt, and an approval must not make the setup the one exception.
+SETUP_APPROVAL_MODES = ("default", "acceptEdits")
 
 
 def write_decision(data, root, abspath, state=None):
     """classify_write, settled for this session and mode. An "ask" outside an attended mode is denied
     (KAN-255). A setup file is allowed without a prompt when Anto approved setup edits for this very
-    session and the mode is attended (KAN-648). Everything else is classify_write's answer."""
+    session and the mode is default or acceptEdits (KAN-648). Everything else is classify_write's answer.
+    The approval lookup never fails open: on any error the write is asked about (or denied) as before -
+    the hook is the one place that decides, with no `ask` rule in settings.json behind it."""
     decision, why = classify_write(root, abspath)
-    if decision == "ask" and data.get("permission_mode") in ATTENDED_MODES:
-        rel = setup_rel(root, abspath)
-        approval = rel and setup_approval(state if state is not None else load_state(root),
-                                          data.get("session_id"))
+    if decision == "ask" and data.get("permission_mode") in SETUP_APPROVAL_MODES:
+        try:
+            rel = setup_rel(root, abspath)
+            approval = rel and setup_approval(state if state is not None else load_state(root),
+                                              data.get("session_id"))
+        except Exception:  # a broken state file must not turn into an unprompted write
+            approval = None
         if approval:
             return "allow", ("{} - Anto approved setup edits for this session at {} (\"{}\"; KAN-648)."
                              .format(rel, approval.get("at"), approval.get("why")))
     return settle_ask(data, decision, why)
+
+
+def start_setup_approvals(root, data):
+    """SessionStart: a new session (source `startup`) drops every other session's setup approval - SessionEnd
+    may not have run after a crash. Returns the state as it then stands (KAN-648)."""
+    state = load_state(root)
+    if data.get("source") == "startup" and isinstance(state, dict) and state.get("setup_approvals"):
+        end_setup_approvals(root, keep_session=data.get("session_id"))
+        state = load_state(root)
+    return state if isinstance(state, dict) else {}
 
 
 def approve_setup_reason(words):
@@ -1091,7 +1111,7 @@ def end_setup_approvals(root, keep_session=None):
     return update_state(root, drop)
 
 
-INTERPRETERS =("python", "python3", "node", "ruby", "perl")
+INTERPRETERS = ("python", "python3", "node", "ruby", "perl")
 
 # --------------------------------------------------------------------------
 # The reviewer agent is read-only
@@ -1370,11 +1390,7 @@ def cmd_session_start(data):
     lines.append("- GitHub CLI: " + ("available" if shutil.which("gh") else
                                      "`gh` NOT found - install it (`brew install gh`, `gh auth login`); "
                                      "the PR steps and the stop gate need it"))
-    state = load_state(root)
-    if data.get("source") == "startup" and state.get("setup_approvals"):
-        # KAN-648: a new session never inherits a setup approval (SessionEnd may not have run after a crash)
-        end_setup_approvals(root, keep_session=data.get("session_id"))
-        state = load_state(root)
+    state = start_setup_approvals(root, data)
     approval = setup_approval(state, data.get("session_id"))
     if approval:
         lines.append("- Setup edits: approved by Anto for this session at {} (\"{}\") - KAN-648".format(
@@ -2924,8 +2940,9 @@ def cli(argv):
             print('usage: scripts/dev/gate approve-setup "<why this session changes the setup>"', file=sys.stderr)
             return 2
         update_state(root, lambda st: st.__setitem__("setup_request", {"why": why, "at": now()}))
-        print("Setup edits approved for this session: {}. Preserved app/core files and `git push` still ask; "
-              "the approval ends with the session (KAN-648).".format(why))
+        print("Setup approval requested: {}. The hook binds it to this session once the command ran through "
+              "Anto's prompt in an attended mode, and says so; until then every setup edit still asks. Preserved "
+              "app/core files and `git push` always ask; the approval ends with the session (KAN-648).".format(why))
         return 0
     if cmd == "no-visual":
         if not rest or not " ".join(rest).strip():
@@ -3174,17 +3191,27 @@ def selftest():
         os.chdir(cwd)
         assert hook_says(cmd_post_tool, dict(bash, permission_mode="auto"))[0] is None  # unattended: not bound
         assert not load_state(repo).get("setup_approvals")
-        os.chdir(repo)
-        with contextlib.redirect_stdout(io.StringIO()):
-            cli(["approve-setup", "KAN-1 changes the gates"])
-        os.chdir(cwd)
+
+        def request(why="KAN-1 changes the gates"):
+            os.chdir(repo)
+            with contextlib.redirect_stdout(io.StringIO()):
+                cli(["approve-setup", why])
+            os.chdir(cwd)
+        request("something else")  # the approved command and the recorded request must carry the same reason
+        hook_says(cmd_post_tool, bash)
+        assert not load_state(repo).get("setup_approvals")
+        request()  # an interrupted command binds nothing
+        hook_says(cmd_post_tool, dict(bash, tool_response={"interrupted": True}))
+        assert not load_state(repo).get("setup_approvals")
+        request()
         assert "approved for this session" in hook_says(cmd_post_tool, bash)[1]
         assert [a["session"] for a in load_state(repo)["setup_approvals"]] == ["s1"]
         # the approved session: setup writes allowed, by Edit and through the shell; preserved files still ask
         for rel in (hooks_file, ".claude/settings.json", "scripts/dev/check", ".claude/agents/r.md"):
             decision, why = edit(rel)
             assert decision == "allow" and "KAN-648" in why, (rel, decision)
-            assert edit(rel, mode="default")[0] == "allow" and edit(rel, mode="plan")[0] == "allow"
+            assert edit(rel, mode="default")[0] == "allow"
+            assert edit(rel, mode="plan")[0] == "ask"  # plan mode edits nothing unprompted, the setup included
         assert hook_says(cmd_pre_bash, dict(bash, tool_input={"command": "sed -i s/a/b/ scripts/dev/check"}))[0] is None
         assert edit(preserved)[0] == "ask"
         assert hook_says(cmd_pre_bash, dict(bash, tool_input={"command": "sed -i s/a/b/ " + preserved}))[0] == "ask"
@@ -3197,8 +3224,31 @@ def selftest():
         update_state(repo, lambda st: st.__setitem__("setup_request", {"why": "KAN-1 changes the gates",
                                                                         "at": "2026-01-01T00:00:00+00:00"}))
         assert bind_setup_approval(repo, "s3", "KAN-1 changes the gates") is False
-        # a new session's start keeps only its own approval; the session's end drops it
-        end_setup_approvals(repo, keep_session="s2")
+        # a broken state file never turns into an unprompted write: the hook still asks (attended) or denies
+        with open(state_path(repo)) as fh:
+            kept_state = fh.read()
+        for broken in ("[]", '{"setup_approvals": {"s1": 1}}', '{"setup_approvals": "s1"}'):
+            with open(state_path(repo), "w") as fh:
+                fh.write(broken)
+            assert edit(hooks_file)[0] == "ask" and edit(hooks_file, mode="auto")[0] == "deny", broken
+            assert hook_says(cmd_pre_bash, dict(bash, tool_input={"command": "rm scripts/dev/check"}))[0] == "ask"
+        with open(state_path(repo), "w") as fh:
+            fh.write(kept_state)
+        assert setup_approval([], "s1") is None and setup_approval({"setup_approvals": "s1"}, "s1") is None
+        gates = os.path.dirname(state_path(repo))  # the lookup itself raising (no gate-state folder possible)
+        os.rename(gates, gates + ".kept")
+        with open(gates, "w") as fh:
+            fh.write("not a folder")
+        try:
+            assert edit(hooks_file)[0] == "ask" and edit(hooks_file, mode="auto")[0] == "deny"
+        finally:
+            os.remove(gates)
+            os.rename(gates + ".kept", gates)
+        assert edit(hooks_file)[0] == "allow"
+        # a resumed session keeps its approval; a new session's start drops every other session's
+        start_setup_approvals(repo, {"source": "resume", "session_id": "s1"})
+        assert edit(hooks_file)[0] == "allow"
+        start_setup_approvals(repo, {"source": "startup", "session_id": "s2"})
         assert edit(hooks_file)[0] == "ask"
         update_state(repo, lambda st: st.__setitem__("setup_approvals", [{"session": "s1", "why": "w", "at": "t"}]))
         end_setup_approvals(repo, keep_session="s1")
