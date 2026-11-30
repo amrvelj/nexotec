@@ -275,6 +275,8 @@ describe('the position dialog (KAN-810, D13)', () => {
     await user.click(await screen.findByRole('button', { name: t('serviceOrder.positionDialog.useProposal') }))
     await changeCategory(user)
     expect(screen.queryByRole('button', { name: t('serviceOrder.positionDialog.useProposal') })).not.toBeInTheDocument()
+    // The new category's proposal (CHF 148.00), not the saved typed rate (CHF 100.00).
+    await waitFor(() => expect(field(t('serviceOrder.positionDialog.rateNet'))).toHaveValue('CHF 148.00'))
     await user.click(screen.getByRole('button', { name: t('serviceOrder.positionDialog.save') }))
 
     await waitFor(() => expect(onSaved).toHaveBeenCalled())
