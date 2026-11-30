@@ -166,7 +166,7 @@ def make_quality_check_failed_fact(
     order = db_session.get(ServiceOrder, order_id)
     check = ServiceOrderQualityCheck(
         tenant_id=dealership_id, service_order_id=order.id, passed=False, note=note, checked_by=checked_by,
-        checked_by_label=checked_by_label, checked_at=utcnow(),
+        checked_by_label=checked_by_label, checked_at=utcnow(), judged_job_ids=[],
     )
     db_session.add(check)
     db_session.flush()
