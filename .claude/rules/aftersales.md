@@ -82,8 +82,8 @@ Last verified against main@32ad509 (2026-11-25); the clock bullet against KAN-81
   colleague's only once confirmed (409 `service_order_position_colleague_clocked`, check 28); «open again»
   until frozen (check 29); both take the order's If-Match. «Done» states `aftersales.service_order_position.done`
   (`people`: the clocks it ended) in its transaction; platform tells the colleagues (ADR-172). A done position
-  is not changed or deleted (`service_order_position_done`). A stopped job's open labour counts for «work
-  done» until KAN-870 (Anto: it stops). `work_guard` reads the clocks (checks 6–9 end to end). API
+  is not changed or deleted (`service_order_position_done`). A stopped job's labour no longer counts for «work
+  done» (KAN-870; Anto, 2026-11-29). `work_guard` reads the clocks (checks 6–9 end to end). API
   `api/workshop.py` under `/technician/…`, matrix row `workshop_clock` (technician, the manager), money-free
   schemas `schemas/workshop.py` (check 25 walks his own routes; «Any role» rows reach him until KAN-869).
   Still to come (parts 2–4): the booking move or entry (decision 43), its end when the job's last labour
