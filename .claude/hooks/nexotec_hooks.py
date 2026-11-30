@@ -51,6 +51,7 @@ import hashlib
 import io
 import json
 import os
+import posixpath
 import re
 import shutil
 import socket
@@ -968,21 +969,29 @@ def write_targets(words, redirects, where):
 # --------------------------------------------------------------------------
 
 INTERPRETER_NAME = re.compile(r"^(?:python(?:\d+(?:\.\d+)*)?|node(?:js)?|ruby|perl)$")
+# The first argument of a call: anything but a top-level comma or bracket, one level of nested call allowed
+_FIRST_ARG = r"""(?:[^,()'"]|'[^'\n]*'|"[^"\n]*"|\((?:[^()]|\([^()]*\))*\))*"""
 PROGRAM_WRITE = re.compile("|".join((
-    r"""\bopen\s*\(.*?,\s*(?:mode\s*=\s*)?['"][rbtU]*[wax+]""",          # Python / Ruby open(p, 'w')
+    r"""\bopen\s*\(""" + _FIRST_ARG + r""",\s*(?:mode\s*=\s*)?['"][rbtU]*[wax+]""",  # Python / Ruby open(p, 'w')
     r"""\.open\s*\(\s*(?:mode\s*=\s*)?['"][rbtU]*[wax+]""",             # Path(p).open('w')
-    r"""\bopen\b.*?['"]\s*(?:\+<|\+?>)""",                              # Perl open(my $f, '>', p)
+    r"""\bopen\b\s*\(?\s*(?:my\s+)?[$\w]+\s*,\s*['"]\s*(?:\+<|\+?>)""",  # Perl open(my $f, '>', p) / open FH, ">p"
     r"\.(?:write_text|write_bytes|unlink|rename|touch|rmdir|symlink_to|hardlink_to)\s*\(",
     r"\bos\.(?:remove|unlink|rename|renames|replace|truncate|rmdir|removedirs|symlink|link)\s*\(",
-    r"\bshutil\.(?:copy\w*|move|rmtree)\s*\(",
+    r"\bshutil\.(?:move|rmtree)\s*\(",
     r"\bfileinput\b.*\binplace\s*=\s*(?:True|1)",
-    r"\.(?:writeFile|writeFileSync|appendFile|appendFileSync|copyFile|copyFileSync|renameSync|rmSync|unlinkSync|"
-    r"truncateSync|cpSync|rm|cp|truncate)\s*\(",                                     # Node fs / fs.promises
+    r"\.(?:writeFile|writeFileSync|appendFile|appendFileSync|renameSync|rmSync|unlinkSync|"
+    r"truncateSync|rm|truncate)\s*\(",                                               # Node fs / fs.promises
     r"\bcreateWriteStream\s*\(",
     r"\b(?:File|IO)\.(?:write|binwrite|delete|unlink|rename|truncate|symlink|link)\b",  # Ruby
-    r"\bFileUtils\.\w+",
+    r"\bFileUtils\.(?!cp\b|copy\w*)\w+",
     r"""(?<![\w.$])(?:unlink|rename|truncate)\b\s*[("'$]""",                         # Perl built-ins
 )), re.S)
+# A copy writes only its destination - the last path it names; a move or rename also removes its source
+PROGRAM_COPY = re.compile(r"\bshutil\.copy\w*\s*\(|\.(?:copyFile|copyFileSync|cpSync|cp)\s*\(|"
+                          r"\bFileUtils\.(?:cp|copy\w*)\b")
+# A path joined from literals: os.path.join('a', 'b'), Path('a') / 'b', path.join(...), File.join(...)
+JOINED_PATH = re.compile(r"""(?:\b(?:pathlib\.)?(?:Pure)?Path|\bos\.path\.join|\bpath\.join|\bFile\.join)\s*"""
+                         r"""\(([^()]*)\)((?:\s*/\s*(?:'[^'\n]*'|"[^"\n]*"))*)""")
 STRING_LITERAL = re.compile(r"""'((?:\\.|[^'\\\n])*)'|"((?:\\.|[^"\\\n])*)"|`([^`]*)`""")
 ASSIGNMENT = re.compile(r"^\s*(?:(?:const|let|var|my|our)\s+)?(\$?[A-Za-z_]\w*)\s*=(?![=~])(.*)$", re.S)
 PATHLIKE = re.compile(r"^[\w.~/@+-]+$")
@@ -999,7 +1008,18 @@ FIXER_EXTENSIONS = {
 RUFF_SUBCOMMANDS = ("check", "format", "rule", "config", "linter", "clean", "server", "analyze", "version", "help")
 
 
+def without_runner(words):
+    """`words` without a leading `uv run` (and its options): what it runs is the command."""
+    w = list(words)
+    if w and os.path.basename(w[0]) == "uv" and w[1:2] == ["run"]:
+        w = w[2:]
+        while w and w[0].startswith("-"):
+            w = w[2:] if w[0] in ("--with", "--python", "-p", "--directory", "--project", "--env-file") else w[1:]
+    return w
+
+
 def is_interpreter(words):
+    words = without_runner(words)
     return bool(words) and bool(INTERPRETER_NAME.match(os.path.basename(words[0])))
 
 
@@ -1028,6 +1048,7 @@ def inline_programs(words, redirects):
     `perl -e`/`ruby -e` (clusters such as `-ne` too) and here-strings (`<<<`)."""
     if not is_interpreter(words):
         return []
+    words = without_runner(words)
     base, args, programs, i = os.path.basename(words[0]), words[1:], [], 0
     while i < len(args):
         a = args[i]
@@ -1059,7 +1080,8 @@ def inline_programs(words, redirects):
                 programs.append(args[i + 1])
                 i += 1
         i += 1
-    return programs + [target for op, target in redirects if op == "<<<"]
+    # a here-string is the program only when the command carries none inline; next to `-c` it is stdin data
+    return programs or [target for op, target in redirects if op == "<<<"]
 
 
 def program_statements(text):
@@ -1095,33 +1117,50 @@ def program_statements(text):
     return [s for s in statements if s.strip()]
 
 
-def literal_paths(statement):
-    """The string literals in `statement` that look like paths (Perl's `>`/`>>`/`+<` mode prefix removed)."""
-    found = []
+def literal_value(match):
+    return next(g for g in match.groups() if g is not None)
+
+
+def path_tokens(statement, bound=None):
+    """The paths `statement` names, in order: [(position, [paths])]. A literal that looks like a path (Perl's
+    `>`/`>>`/`+<` mode prefix removed); a path joined from literals (`os.path.join('a', 'b')`, `Path('a') / 'b'`)
+    as one token, its parts not counted again; a variable an earlier statement bound to a path."""
+    tokens, spans = [], []
+    for m in JOINED_PATH.finditer(statement):
+        parts = [literal_value(l) for l in STRING_LITERAL.finditer(m.group(1) + " " + m.group(2))]
+        if len(parts) > 1 and all(p and PATHLIKE.match(p) for p in parts):
+            tokens.append((m.end(), [posixpath.join(*parts)]))
+            spans.append((m.start(), m.end()))
     for m in STRING_LITERAL.finditer(statement):
-        text = re.sub(r"^\s*(?:\+?<|\+?>>?|\|)\s*", "", next(g for g in m.groups() if g is not None))
+        if any(start <= m.start() < end for start, end in spans):
+            continue
+        text = re.sub(r"^\s*(?:\+?<|\+?>>?|\|)\s*", "", literal_value(m))
         if text and PATHLIKE.match(text) and re.search(r"[A-Za-z]", text) and ("/" in text or "." in text):
-            found.append(text)
-    return found
+            tokens.append((m.start(), [text]))
+    code = STRING_LITERAL.sub(lambda m: "'" + " " * (len(m.group(0)) - 2) + "'", statement)  # positions kept
+    for name, values in (bound or {}).items():
+        for m in re.finditer(r"(?<![\w$])" + re.escape(name) + r"(?!\w)", code):
+            tokens.append((m.start(), list(values)))
+    return sorted(tokens, key=lambda t: t[0])
 
 
 def program_write_targets(text, where):
-    """Absolute paths a program writes, as far as its text shows: in each statement that calls a write, the
-    path literals it names and those of the variables it uses that an earlier statement bound to a path."""
+    """Absolute paths a program writes, as far as its text shows. In a statement that calls a write: every
+    path it names (literals, joined literals, variables an earlier statement bound to a path). In one that
+    only copies: the last path it names, the destination - a copy's source is read, not written."""
     targets, bound = [], {}
     for statement in program_statements(text or ""):
-        paths = literal_paths(statement)
+        tokens = path_tokens(statement, bound)
         assignment = ASSIGNMENT.match(statement)
-        if assignment and paths and PATH_EXPRESSION.fullmatch(
+        if assignment and PATH_EXPRESSION.fullmatch(
                 PATH_BUILDERS.sub("", STRING_LITERAL.sub("''", assignment.group(2)))):
-            bound[assignment.group(1)] = paths  # a path, not what was read from one
-        if not PROGRAM_WRITE.search(statement):
-            continue
-        code = STRING_LITERAL.sub("''", statement)
-        for name, values in bound.items():
-            if re.search(r"(?<![\w$])" + re.escape(name) + r"(?!\w)", code):
-                paths = paths + values
-        targets += paths
+            value = path_tokens(assignment.group(2), bound)
+            if value:
+                bound[assignment.group(1)] = [p for _pos, paths in value for p in paths]  # a path, not a read
+        if PROGRAM_WRITE.search(statement):
+            targets += [p for _pos, paths in tokens for p in paths]
+        elif PROGRAM_COPY.search(statement) and tokens:
+            targets += tokens[-1][1]
     resolved = []
     for t in targets:
         path = os.path.normpath(os.path.join(where, os.path.expanduser(t)))
@@ -1159,8 +1198,9 @@ def fixer_operands(words):
     tool, args = fixer_call(words)
     flags, ops = set(args), operands(args)
     if tool == "ruff":
-        sub = ops[0] if ops and ops[0] in RUFF_SUBCOMMANDS else None
-        rest = ops[1:] if sub else ops
+        # the first subcommand word, also after a global option with a value (`ruff --config x format`)
+        sub = next((o for o in ops if o in RUFF_SUBCOMMANDS), None)
+        rest = ops[ops.index(sub) + 1:] if sub else ops
         if sub == "format" and not flags & {"--check", "--diff"}:
             return tool, rest or ["."]
         if sub in ("check", None) and "--diff" not in flags and "--no-fix" not in flags and \
@@ -1321,6 +1361,8 @@ def note_preserved_ask(root, data, rels):
 def take_preserved_ask(root, data):
     """The preserved files the hook asked Anto about for this very tool call, removed from the pending list."""
     key = ask_key(data)
+    if not load_state(root).get("preserved_asks"):
+        return []  # nothing pending: no lock, no write
 
     def take(state):
         pending = [p for p in state.get("preserved_asks") or [] if isinstance(p, dict)]
@@ -3685,6 +3727,23 @@ def selftest_guarded_writes():
         assert both("python3 - <<'EOF'\nsrc = open('app/core/auth.py').read()\nopen('/tmp/out.txt', 'w').write(src)\nEOF") \
             == (None, None)
         assert both("git commit -F - <<'EOF'\nopen('app/core/auth.py','w')\nEOF") == (None, None)
+        # ...and reads that look like writes on a careless reading stay allowed: a mode-like literal outside
+        # open()'s own arguments, a `>` in a string, a copy's source (a copy writes its destination only)
+        for read in ("python3 -c \"print(open('scripts/dev/check').read().replace('foo', 'bar'))\"",
+                     "python3 -c \"import ast; ast.parse(open('app/core/auth.py').read(), 'auth.py')\"",
+                     "python3 -c \"print(open('app/core/auth.py').read().count('>'))\"",
+                     "python3 -c \"import shutil; shutil.copy('scripts/dev/check', '/tmp/check.bak')\"",
+                     "node -e \"require('fs').copyFileSync('scripts/dev/check', '/tmp/c')\"",
+                     "python3 -c 'import sys; print(sys.stdin.read())' <<< \"open('app/core/auth.py','w')\""):
+            assert both(read) == (None, None), (read, both(read))
+        for write in ("python3 -c \"import shutil; shutil.copy('/tmp/x', 'app/core/auth.py')\"",
+                      "python3 -c \"import shutil; shutil.move('app/core/auth.py', '/tmp/x')\"",  # removes it
+                      "python3 - <<'EOF'\nfrom pathlib import Path\np = Path('app/core') / 'auth.py'\np.write_text('x')\nEOF",
+                      "python3 -c \"import os; open(os.path.join('scripts/dev', 'check'), 'w')\"",
+                      "uv run python3 -c \"open('app/core/auth.py','w')\"",
+                      "perl -e 'open FH, \">app/core/auth.py\"'",
+                      "ruff --config pyproject.toml format app/core/auth.py"):
+            assert both(write) == ("ask", "deny"), (write, both(write))
         # fixers: their operands, a directory meaning the guarded files below it that the tool handles
         for fix in ("ruff format app/core/auth.py", "ruff check --fix app/core/auth.py",
                     "python3 -m ruff format app/core/auth.py", ".venv/bin/ruff check --fix app/core",
@@ -3716,6 +3775,9 @@ def selftest_guarded_writes():
         assert not post("git status").get("decision") and not drift_refusals()
         ruff = os.path.join(cwd, ".venv", "bin", "ruff")
         ruff = ruff if os.path.exists(ruff) else shutil.which("ruff")
+        if not ruff:
+            print("selftest: no ruff on this machine - the `ruff format` case writes ruff's output by hand",
+                  file=sys.stderr)
         writes = [
             "{} -c \"open('app/core/auth.py', 'a').write('y = 1\\n')\"".format(sys.executable),
             "{} - <<'EOF'\nopen('app/core/auth.py', 'a').write('z = 2\\n')\nEOF".format(sys.executable),
@@ -3776,6 +3838,19 @@ def selftest_guarded_writes():
         sh("sed -i s/a/c/ app/core/auth.py")  # a write no hook asked about (one that failed open, say)
         assert post("sed -i s/a/c/ app/core/auth.py", tool_use_id="t4").get("decision") == "block"
         revert()
+        # an ask Anto declined (no post-tool call) approves no later write; nor does a yes reported unattended
+        says(cmd_pre_edit, dict(edit_auth, tool_use_id="t5"))
+        sh("echo 'u = 1' >> app/core/auth.py")
+        assert says(cmd_post_tool, dict(edit_auth, tool_use_id="t9")).get("decision") == "block"
+        revert()
+        says(cmd_pre_edit, dict(edit_auth, tool_use_id="t6"))
+        sh("echo 'u = 2' >> app/core/auth.py")
+        assert says(cmd_post_tool, dict(edit_auth, tool_use_id="t6", permission_mode="auto")).get("decision") == "block"
+        revert()
+        update_state(repo, lambda st: st.pop("preserved_asks", None))
+        before = os.path.getmtime(state_path(repo))
+        post("true")  # nothing pending, nothing changed: the gate state is not rewritten
+        assert os.path.getmtime(state_path(repo)) == before
         # an added or a deleted preserved file is a change too
         put("app/core/outbox_new.py", "x = 1\n")
         assert "added" in post("true").get("reason", "")
