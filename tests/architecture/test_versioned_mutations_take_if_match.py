@@ -166,6 +166,12 @@ POST_WITHOUT_IF_MATCH = {
     "rows); the order's version does not move",
     "/v1/technician/clocks/{clock_id}/stop": "the stop of his own clock entry (an unversioned row); the order's "
     "version does not move",
+    # KAN-814 part 3: a correction changes the unversioned clock entry and appends its own record of
+    # the times it replaced, serialised under the person's lock; the order's version does not move.
+    "/v1/technician/clocks/{clock_id}/corrections": "a correction of his own clock entry (an unversioned "
+    "row) under his lock, keeping the replaced times; the order's version does not move",
+    "/v1/service-orders/{order_id}/clocks/{clock_id}/corrections": "the desk's correction of a clock entry "
+    "(an unversioned row) under the person's lock, keeping the replaced times; the order's version does not move",
 }
 
 # (method, path) -> (the model the route writes, why it takes no If-Match).

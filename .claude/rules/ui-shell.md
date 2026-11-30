@@ -12,7 +12,7 @@ paths:
   - "frontend/apps/dms/src/architecture/lazy-routes*"
 ---
 <!-- Maintainer note. UI/UX Specification (Application Shell), FR-UI-07, ADR-084, ADR-108. Split out
-of ui.md by KAN-615 (2026-11-13). Last verified against main@e111481 (2026-11-30). -->
+of ui.md by KAN-615 (2026-11-13). Last verified against main@2b15507 (2026-11-30). -->
 
 # The application shell
 

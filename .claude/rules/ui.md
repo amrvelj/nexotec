@@ -19,7 +19,7 @@ paths:
   - "frontend/apps/dms/src/hooks/useIdempotencyKey*"
 ---
 <!-- Maintainer note. UI/UX Specification (the one UI page), UI/UX Core Principles, ADR-076, ADR-161,
-ADR-177, KAN-35. Split by KAN-615 (2026-11-13) into this file (what binds every screen) and the ui-* files. Last verified against main@e111481 (2026-11-30). -->
+ADR-177, KAN-35. Split by KAN-615 (2026-11-13) into this file (what binds every screen) and the ui-* files. Last verified against main@2b15507 (2026-11-30). -->
 
 # Anything a user can see
 

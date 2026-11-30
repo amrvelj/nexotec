@@ -36,7 +36,7 @@ start's transaction; the route has it carried out after the commit
 the job's last open labour position decides a `service_order_work_end` in its
 transaction; the route has it carried out after the commit (`work_ends`).
 
-Not here yet (later parts of KAN-814): correcting a clock (decision 81).
+Correcting a stopped clock (decision 81, KAN-814 part 3) is `clock_corrections`.
 """
 
 from __future__ import annotations
@@ -167,10 +167,11 @@ def clocks_of_job(db: Session, *, tenant_id: uuid.UUID, job_id: uuid.UUID) -> li
 
 
 def lock_person(db: Session, *, tenant_id: uuid.UUID, user_id: uuid.UUID) -> None:
-    """Serialises everything the person does with his own clocks in a Betrieb (start, stop;
-    later his corrections). Taken before any order row. **Only his own actions take it**:
-    the desk's paths that end clocks (the customer's stop, «done») hold the order's row and
-    never this lock, so no lock is ever taken in the other order."""
+    """Serialises everything that starts, stops or corrects the person's clocks in a Betrieb:
+    his start and stop, and a correction of one of his clocks — his own or the desk's
+    (`clock_corrections`). Taken before any order row. The desk's paths that only end a
+    running clock (the customer's stop, «done») hold the order's row and never this lock, so
+    no lock is ever taken in the other order."""
 
     advisory_lock(db, f"aftersales.clock:{tenant_id}:{user_id}")
 
@@ -278,6 +279,12 @@ def _lock_orders(db: Session, *, tenant_id: uuid.UUID, order_ids: set[uuid.UUID]
             raise NotFoundError(f"Service order {order_id} was not found.")
         locked[order_id] = order
     return locked
+
+
+def lock_order(db: Session, *, tenant_id: uuid.UUID, order_id: uuid.UUID) -> ServiceOrder:
+    """The order's row FOR UPDATE — after the person's lock, as a start takes them."""
+
+    return _lock_orders(db, tenant_id=tenant_id, order_ids={order_id})[order_id]
 
 
 def start(db: Session, *, tenant_id: uuid.UUID, position_id: uuid.UUID, user_id: uuid.UUID) -> StartOutcome:

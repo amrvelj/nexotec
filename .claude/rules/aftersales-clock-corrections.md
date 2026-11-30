@@ -1,0 +1,35 @@
+---
+paths:
+  - "app/aftersales/services/clock_corrections.py"
+  - "app/aftersales/api/order_clocks.py"
+  - "tests/aftersales/test_kan814_clock_corrections.py"
+---
+<!-- Maintainer note. KAN-814 part 3a; section 3.5 (table «Clock entry»), decision 81, checks 30, 31, 42 of
+«Build slice 1 - the order backbone» https://app.notion.com/p/4223e79334dd81d8b83bc1fbf4376c74; ADR-243.
+Split out of `aftersales.md` for its byte budget; the clock itself: `aftersales-planner-clock.md`. Last verified against main@2b15507 (2026-11-30). -->
+
+# Correcting a clock (KAN-814 part 3)
+
+- **Who:** the person his own **stopped** clock of today on the phone (`POST /technician/clocks/{id}/corrections`,
+  row `workshop_clock`; another's is 404, check 42), a reason only when the time gets longer (check 30); the desk any
+  stopped clock of the order, always with a reason (`POST /service-orders/{id}/clocks/{clockId}/corrections`, row
+  `service_orders`: the role `aftersales` and the manager, never a technician-only user). The desk reads every clock
+  of the order with its corrections: `GET /service-orders/{id}/clocks` (D3 «Arbeit & Zeit»; `api/order_clocks.py`).
+- **The record:** `service_order_clock_correction` (chain `0f78279d55ef`), append-only — old and new start and end,
+  the reason, `by_desk`, who with the name frozen, when (check 31: the old value, the name and the time stay). The
+  clock takes the new times; the order's version does not move and no If-Match is taken (a clock is its own
+  unversioned record; the exemption is listed in `test_versioned_mutations_take_if_match.py`) — instead the body
+  names the times the screen showed (`expectedStartedAt`/`expectedStoppedAt`, 409 `service_order_clock_changed` when
+  corrected meanwhile; compared to the millisecond, a browser's `Date` precision). Every time carries its zone (`AwareDatetime`; without one a 422). The order's history gets
+  `service_order_clock_corrected` (audit, no version step, as a no-show's end); a desk user no longer acting is
+  `service_order_clock_corrector_not_acting`.
+- **Refused** (`services/clock_corrections.py`, table 3.5): a running clock (`service_order_clock_running`), the
+  frozen order, an end not after the start, an end in the future, unchanged times, a start outside the car's stays
+  (`…_before_arrival` — the desk's refusal in the table, applied to the phone too, as no clock starts before the car
+  is here, check 26), an overlap with another clock of the same person, a running one included (`…_overlap`,
+  naming the order); on the phone also another day (`…_another_day`: the clock and both new times must be today,
+  Europe/Zurich).
+- **Locks:** the person's advisory lock, the order's row, then the clock FOR UPDATE — the order of a start — and
+  only then his other clocks are read, so two clocks of one person never overlap (check 31).
+- Not yet: the person told of the desk's correction (part 3b, ADR-172); decision 81's «the choice of the time to
+  bill opens again» (that choice comes with a later slice ticket); the screens (part 4).

@@ -12,7 +12,7 @@ paths:
 ---
 <!-- Maintainer note. PRD-Vehicles (FR-V-09, FR-V-17); ADR-029, ADR-048 as amended, ADR-066, ADR-070.
 KAN-615 (2026-11-13) cut it to the invariants; what the confirmation, Sales and Stock do with a
-valuation is valuation-trade-in.md. Last verified against main@e111481 (2026-11-30). -->
+valuation is valuation-trade-in.md. Last verified against main@2b15507 (2026-11-30). -->
 
 # Valuations
 

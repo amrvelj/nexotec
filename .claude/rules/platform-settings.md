@@ -20,7 +20,7 @@ paths:
 <!-- Maintainer note. ADR-214, ADR-216; Anto's rulings of 2026-11-24 on KAN-805 (restore for the store
 only, history read by every role, checklist settings declared after activation only notify, the
 per-location column while any location holds a value). Split out of platform-admin.md by KAN-805 PR-2.
-Last verified against main@e111481 (2026-11-30); O6/O7 and `divides` added by KAN-808 PR-1c; the multiple's
+Last verified against main@2b15507 (2026-11-30); O6/O7 and `divides` added by KAN-808 PR-1c; the multiple's
 screen hint and check by KAN-808 PR-2; the check made the store's exactly (newly broken scope, stale slot, clear) by KAN-842. -->
 
 # The settings store (KAN-805) — built: store, API, checklist, copy, screen
@@ -61,7 +61,8 @@ screen hint and check by KAN-808 PR-2; the check made the store's exactly (newly
   worse»): 422 `setting_not_a_multiple_of_setting` writing the multiple, `setting_no_longer_divides_setting` writing the
   other (`details`: `setting`, `multipleOf`, `locationId`); «not set» on either side breaks nothing.
   `check_declaration_references()` refuses an undeclared key, another module's, one that is no whole number above
-  zero, or one whose «not set» acts as a value (ADR-235, KAN-840); the copy writes the pair as one change (KAN-839, below); platform's reconciliation reports a scope a
+  zero, or one whose «not set» acts as a value (ADR-235, KAN-840); platform's reconciliation reads a stored
+  value only while it still fits its declaration (the store's `_still_fits`, in SQL: `_number_fits`); the copy writes the pair as one change (KAN-839, below); platform's reconciliation reports a scope a
   reactivated location left broken. The area API names both on the declaration (`divides`, `multipleOf`; KAN-808 PR-2); `SettingCell` hints
   them with the info icon beside the value and checks them before the write (`components/settings/numberRules.ts`): a
   `divides` number offers only its divisors within the bounds, a multiple is checked against the other number in force

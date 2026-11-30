@@ -16,7 +16,7 @@ paths:
 sections 5, 7 (checks 11, 12, 15, 49), 9 (rulings 177, 178, 183), 10; Anto's answers on KAN-806 of
 2026-11-25 (in use from the start date; agreements follow O16; no starting categories; the checklist item
 counts a rate still to come). Binding text: the slice page and the ADR in the Target Architecture.
-Last verified against main@e111481 (2026-11-30). -->
+Last verified against main@2b15507 (2026-11-30). -->
 
 # Labour rates (KAN-806, D-A-19) — built: backend (PR-1), screen and checklist items (PR-2)
 

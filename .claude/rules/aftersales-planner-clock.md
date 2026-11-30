@@ -12,7 +12,7 @@ paths:
 the order in the planner (KAN-812) and the technician's clock (KAN-814), summarising the Aftersales PRD
 page «Build slice 1 - the order backbone» https://app.notion.com/p/4223e79334dd81d8b83bc1fbf4376c74,
 sections 3.3, 3.5, 3.8, 3.9. The slice page is binding; read the section behind a line before building.
-Last verified against main@e111481 (2026-11-30). -->
+Last verified against main@2b15507 (2026-11-30). -->
 
 # Aftersales: the order in the planner, the clock
 
@@ -46,7 +46,7 @@ Last verified against main@e111481 (2026-11-30). -->
   Betrieb**: the partial unique index `uq_service_order_clock_running_person`. `services/clocks.py`: start
   refuses a frozen order, a stopped job, a job not accepted, a text, a done position, a car not here (check
   26); his clock elsewhere stops at that instant, named (check 27). **Locks: the person's advisory lock, then
-  the orders' rows in id order** — only his own start and stop take the person's lock; the desk's paths that
+  the orders' rows in id order** — start, stop, a correction take the person's lock; the desk's paths that
   end clocks (`work_guard.stop_clocks_on_job`, «done») hold the order's row only. A clock is its own record:
   start and stop **do not move the order's version** and write no history row; the workshop status is
   refreshed. «Done» (`PositionState.DONE`, `done_at`/`done_by`) ends every clock on the position, a
@@ -58,5 +58,5 @@ Last verified against main@e111481 (2026-11-30). -->
   `api/workshop.py` under `/technician/…`, matrix row `workshop_clock` (technician, the manager), money-free
   schemas `schemas/workshop.py` (check 25 walks them; «Any role» rows reach him until KAN-869).
   A job's first start that day moves the planner (2c), its last labour «done» ends its work there (2d;
-  `planning-work-follow.md`). Still to come: correcting a clock (decision 81), the phone screens and
-  «Arbeit & Zeit».
+  `planning-work-follow.md`); corrections (3): `aftersales-clock-corrections.md`. Still
+  to come: the phone screens and «Arbeit & Zeit».

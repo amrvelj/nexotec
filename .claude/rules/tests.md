@@ -6,7 +6,7 @@ paths:
 ---
 <!-- Maintainer note. ADR-011, ADR-086, ADR-089, ADR-126, ADR-130 and the WP audits' failure modes. Loads for every
 test, so it holds the invariants only: tests-harness.md, tests-architecture.md and
-tests-frontend.md carry the detail (KAN-615). Last verified against main@e111481 (2026-11-30). -->
+tests-frontend.md carry the detail (KAN-615). Last verified against main@2b15507 (2026-11-30). -->
 
 # Tests
 

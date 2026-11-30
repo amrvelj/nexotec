@@ -43,7 +43,7 @@ paths:
 ---
 <!-- Maintainer note (stripped before Claude sees it). Summarises ADR-047, ADR-051, ADR-109, ADR-159 and
 the Dealer Administration PRD's standard texts (FR-A-28, D-A-23, A-RULE-4) and number ranges (D-A-17,
-A-RULE-3). Cut from platform.md by KAN-614 (2026-11-10). Last verified against main@e111481 (2026-11-30). -->
+A-RULE-3). Cut from platform.md by KAN-614 (2026-11-10). Last verified against main@2b15507 (2026-11-30). -->
 
 # Documents, standard texts and number ranges
 

@@ -37,8 +37,9 @@ _GATED_ROUTERS = 13  # KAN-555: the legacy transactions router is gone
 # Each package keeps its own floor of routes and its own router count, as each side had alone.
 # KAN-818 adds Aftersales' second router, the service catalogue — behind the same gate.
 _AFTERSALES_GATED = {
-    # (at least this many routes, exactly this many routers). KAN-814: the technician's clock, a third.
-    "app.aftersales.api.": (21, 3),
+    # (at least this many routes, exactly this many routers). KAN-814: the technician's clock, a third;
+    # KAN-814 part 3: the desk's view of an order's clocks and its corrections (D3, D21), a fourth.
+    "app.aftersales.api.": (21, 4),
     # KAN-808: the planner resources (S7); KAN-809: the planner page — a router each.
     "app.planning.api.": (19, 2),
 }

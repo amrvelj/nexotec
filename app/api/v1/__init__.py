@@ -6,6 +6,7 @@ public.py — it needs the APIRouter objects, not domain functions.
 
 from fastapi import APIRouter
 
+from app.aftersales.api.order_clocks import router as aftersales_order_clocks_router
 from app.aftersales.api.service_orders import router as aftersales_service_orders_router
 from app.aftersales.api.service_packages import router as aftersales_service_packages_router
 from app.aftersales.api.workshop import router as aftersales_workshop_router
@@ -136,6 +137,8 @@ api_v1_router.include_router(aftersales_service_orders_router)
 api_v1_router.include_router(aftersales_service_packages_router)
 # KAN-814: the technician's clock (P2), behind the `aftersales` module switch.
 api_v1_router.include_router(aftersales_workshop_router)
+# KAN-814 part 3: the desk's view of an order's clocks and its corrections (D3, D21).
+api_v1_router.include_router(aftersales_order_clocks_router)
 api_v1_router.include_router(integration_providers_router)
 api_v1_router.include_router(integration_connections_router)
 api_v1_router.include_router(integration_ai_prompts_router)

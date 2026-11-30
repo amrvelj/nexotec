@@ -6,7 +6,7 @@ paths:
   - "scripts/*migration_smoke_test*.py"
   - "tests/cross_context/test_backfill_*.py"
 ---
-<!-- Maintainer note. ADR-047, ADR-140. Moved out of migrations.md by KAN-615 (2026-11-13). Last verified against main@e111481 (2026-11-30). The post-deploy runs are listed in README.md. -->
+<!-- Maintainer note. ADR-047, ADR-140. Moved out of migrations.md by KAN-615 (2026-11-13). Last verified against main@2b15507 (2026-11-30). The post-deploy runs are listed in README.md. -->
 
 # Data-migration scripts and backfills
 

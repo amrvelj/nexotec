@@ -12,7 +12,7 @@ paths:
 «Architecture decisions of slice 1» https://app.notion.com/p/4223e79334dd816e941bf780af822854 and
 section 3.8 of «Build slice 1 - the order backbone» https://app.notion.com/p/4223e79334dd81d8b83bc1fbf4376c74
 (binding; read the section before building against a line). Built by KAN-808 (backend) and KAN-809 (page).
-Last verified against main@e111481 (2026-11-30) -->
+Last verified against main@2b15507 (2026-11-30) -->
 
 # Planning — the planner every context books through
 

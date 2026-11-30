@@ -41,7 +41,7 @@ paths:
 ---
 <!-- Maintainer note (stripped before Claude sees it). Summarises the Dealer Administration PRD v1.2
 (D-A-01…D-A-41, A-RULE-0…10) and ADR-100, ADR-101, ADR-165. Cut from platform.md by KAN-614
-(2026-11-10); the lifecycle moved to platform-administration.md (KAN-751). Last verified against main@e111481 (2026-11-30). -->
+(2026-11-10); the lifecycle moved to platform-administration.md (KAN-751). Last verified against main@2b15507 (2026-11-30). -->
 
 # Dealer Administration (PRD v1.2; rulings D-A-01…D-A-41)
 

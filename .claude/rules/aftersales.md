@@ -13,7 +13,7 @@ paths:
 https://app.notion.com/p/4223e79334dd81d8b83bc1fbf4376c74 and «Architecture decisions of slice 1»
 https://app.notion.com/p/4223e79334dd816e941bf780af822854. The slice page is binding; read the section
 behind a line before building against it. Its tickets: KAN-804 to KAN-818.
-Last verified against main@e111481 (2026-11-30). -->
+Last verified against main@2b15507 (2026-11-30). -->
 
 # Aftersales (workshop orders) and Parts
 
@@ -56,6 +56,9 @@ Last verified against main@e111481 (2026-11-30). -->
   sends the time unit it showed; another unit in force is 409 `service_order_time_unit_changed`, never
   relabelled (ADR-226). Every audit row of the order, its jobs and positions is written against the order's
   id, so `GET …/history` is one audit read (ADR-227).
+- **A car before its VIN** (ADR-242, ruling 185; **not built**, KAN-862): the order holds a configuration in mode
+  `record` with the plate; no vehicle-mdm record exists before the VIN; the clock, «Erledigt melden» and
+  «Rechnungsbereit» refuse while the VIN is missing. A second order for such a car in the house is open with Anto.
 - **One running stay per car and Betrieb** is also the partial unique index `uq_service_stay_running_vehicle`
   (refused first as `service_stay_car_already_here`). A write that begins or joins a stay locks the car's
   merge lock, then its stay lock, then the stay's orders in id order, read afresh (ADR-237).
@@ -74,7 +77,8 @@ Last verified against main@e111481 (2026-11-30). -->
   Every screen sits behind the `aftersales` module switch (off → 404 for everybody).
 - **An order follows a merge** (KAN-837, `services/order_references.py`): `aftersales.contact_merged` and
   `aftersales.vehicle_merged` move every order naming the duplicate (any state; prices untouched, ruling 178),
-  audited, with the survivor's name. Creating an order and
+  audited, with the survivor's name; a vehicle merge moves the car's stays too, two running stays of one
+  Betrieb becoming one (the survivor's holds the orders). Creating an order and
   changing its people take the contact's or car's merge lock before reading it.
 - A billing category exists on every job from the first day, with one value («customer»); later
   slices add values, not a field. A service-catalogue package is **copied** onto a job, never linked.

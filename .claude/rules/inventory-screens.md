@@ -5,7 +5,7 @@ paths:
   - "frontend/packages/ui-kit/src/components/Stock*"
 ---
 <!-- Maintainer note. PRD-Stock FR-I-07; ADR-055, ADR-061. Moved out of inventory.md by KAN-615
-(2026-11-13); its screens in src/modules/stock/ since KAN-636 step 3. Last verified against main@e111481 (2026-11-30). The backend rules are inventory.md. -->
+(2026-11-13); its screens in src/modules/stock/ since KAN-636 step 3. Last verified against main@2b15507 (2026-11-30). The backend rules are inventory.md. -->
 
 # Stock screens
 

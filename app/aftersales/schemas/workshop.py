@@ -14,7 +14,9 @@ import datetime as dt
 import uuid
 from decimal import Decimal
 
-from app.aftersales.models.service_clock import ClockStopCause
+from pydantic import AwareDatetime, Field
+
+from app.aftersales.models.service_clock import REASON_LENGTH, ClockStopCause
 from app.aftersales.models.service_order import JobAnswerState, PositionKind, PositionState, ServiceOrderState
 from app.aftersales.schemas.service_order import LabourTimeRead
 from app.core.schemas import CamelModel
@@ -39,6 +41,41 @@ class ClockRead(CamelModel):
     clocked_minutes: Decimal
     # Ruling 46: clocked × the factor of his technician type when it started.
     counted_minutes: Decimal
+
+
+class ClockCorrection(CamelModel):
+    """A correction of a stopped clock (decision 81, checks 30 and 31): the times the screen
+    showed (a clock corrected meanwhile is refused, 409 `service_order_clock_changed`), the new
+    times and, at the desk always, on the phone when the time gets longer, a reason. Every
+    time carries its zone (a time without one is a 422); the shown times are compared to
+    the millisecond, so a browser's `Date` may send them back."""
+
+    expected_started_at: AwareDatetime
+    expected_stopped_at: AwareDatetime
+    started_at: AwareDatetime
+    stopped_at: AwareDatetime
+    reason: str | None = Field(default=None, max_length=REASON_LENGTH)
+
+
+class ClockCorrectionRead(CamelModel):
+    """One correction as it was made: the old value, the name and the time stay (check 31)."""
+
+    id: uuid.UUID
+    old_started_at: dt.datetime
+    old_stopped_at: dt.datetime
+    new_started_at: dt.datetime
+    new_stopped_at: dt.datetime
+    reason: str | None
+    by_desk: bool
+    corrected_by_label: str
+    corrected_at: dt.datetime
+
+
+class CorrectedClockRead(ClockRead):
+    """A clock with its corrections, oldest first — the phone after «korrigieren», and the
+    desk's «Arbeit & Zeit»."""
+
+    corrections: list[ClockCorrectionRead]
 
 
 class ClockedPersonRead(CamelModel):

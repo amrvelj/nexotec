@@ -17,7 +17,7 @@ paths:
   - "frontend/apps/dms/src/components/ProtectedRoute.tsx"
 ---
 <!-- Maintainer note. Auth & Identity PRD v1.1 (sessions), D-A-36. Moved out of platform-identity.md by
-KAN-615 (app/main.py loads only this). Last verified against main@e111481 (2026-11-30). -->
+KAN-615 (app/main.py loads only this). Last verified against main@2b15507 (2026-11-30). -->
 
 # Sessions and the request guards
 
