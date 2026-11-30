@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Alert, Button, Card, Group, Select, SimpleGrid, Stack, TextInput } from '@mantine/core'
+import { Alert, Button, Card, Group, Select, SimpleGrid, Stack, Text, TextInput } from '@mantine/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useSetBreadcrumb } from '@nexotec/ui-kit'
@@ -68,6 +68,8 @@ export function AccountProfilePage() {
   const [form, setForm] = useState<ProfileForm | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [saved, setSaved] = useState(false)
+  // KAN-868 (Anto, 29.11.2026): «Speichern» with nothing changed says so and sends nothing.
+  const [noChanges, setNoChanges] = useState(false)
 
   useEffect(() => {
     if (!me.data) return
@@ -120,7 +122,7 @@ export function AccountProfilePage() {
           {error}
         </Alert>
       )}
-      {saved && !dirty && (
+      {saved && !dirty && !noChanges && (
         <Alert color="green" role="status">
           {t('account.profile.saved')}
         </Alert>
@@ -139,6 +141,7 @@ export function AccountProfilePage() {
           id="account-profile"
           onSubmit={(event) => {
             event.preventDefault()
+            setNoChanges(!dirty)
             if (dirty && !save.isPending) save.mutate({ current: loaded, changes })
           }}
         >
@@ -211,7 +214,12 @@ export function AccountProfilePage() {
               >
                 {t('common.cancel')}
               </Button>
-              <Button type="submit" form="account-profile" disabled={!dirty} loading={save.isPending}>
+              {noChanges && !dirty && (
+                <Text c="dimmed" fz="sm" role="status">
+                  {t('common.noChanges')}
+                </Text>
+              )}
+              <Button type="submit" form="account-profile" loading={save.isPending}>
                 {t('common.save')}
               </Button>
             </Group>

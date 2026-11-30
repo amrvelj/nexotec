@@ -8,6 +8,7 @@ import type { BrandingAssetKind, BrandingAssetRead, BrandingRead } from '../../a
 import { useCanWrite } from '../../auth/useCanWrite'
 import { useFieldHint } from '../../hooks/useFieldHint'
 import { apiRefusalText } from '../../utils/apiRefusal'
+import { useMissingFields } from '../../shared/useMissingFields'
 import { SectionCard } from '../business/SectionCard'
 
 /** The file the API serves for a variant — its own, else the primary's. */
@@ -53,6 +54,8 @@ function LogoVariant({
   const canWrite = useCanWrite('branding')
   const [file, setFile] = useState<File | null>(null)
   const [error, setError] = useState<string | null>(null)
+  // KAN-868: «Hochladen» without a file says so beside the field and sends nothing.
+  const missing = useMissingFields({ file: file ? undefined : t('common.fileMissing') })
   const path = brandingAssetPath(branding.dealershipId, asset.kind)
   const label = t(`branding.logo.kinds.${asset.kind}`)
 
@@ -65,6 +68,7 @@ function LogoVariant({
   const done = (data: BrandingRead) => {
     setError(null)
     setFile(null)
+    missing.reset()
     onWritten(data)
   }
   const fail = (err: unknown) => setError(apiRefusalText(t, err, 'branding.logo.failed'))
@@ -125,9 +129,16 @@ function LogoVariant({
             accept="image/svg+xml,image/png"
             value={file}
             onChange={setFile}
+            error={missing.error('file')}
             clearable
           />
-          <Button disabled={!file || upload.isPending} loading={upload.isPending} onClick={() => file && upload.mutate(file)}>
+          <Button
+            disabled={upload.isPending}
+            loading={upload.isPending}
+            onClick={() => {
+              if (missing.guard() && file) upload.mutate(file)
+            }}
+          >
             {t('branding.logo.upload')}
           </Button>
           {asset.source === 'own' && (

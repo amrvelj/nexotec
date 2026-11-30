@@ -36,6 +36,10 @@ export function AccountSignaturePage() {
   const [error, setError] = useState<string | null>(null)
   const [conflict, setConflict] = useState(false)
   const [saved, setSaved] = useState(false)
+  // KAN-868 (Anto, 29.11.2026): «Speichern» with nothing changed says so, «Hochladen» without a
+  // file says what is missing beside the field — and neither sends anything.
+  const [noChanges, setNoChanges] = useState(false)
+  const [fileMissing, setFileMissing] = useState(false)
   const blockChanged = (base: MeRead, text: string) => (text.trim() || null) !== (base.signatureBlock ?? null)
 
   useEffect(() => {
@@ -133,6 +137,8 @@ export function AccountSignaturePage() {
           id="account-signature-block"
           onSubmit={(event) => {
             event.preventDefault()
+            setNoChanges(!blockDirty)
+            if (!blockDirty) setSaved(false)
             if (blockDirty && !saveBlock.isPending) saveBlock.mutate(current)
           }}
         >
@@ -148,7 +154,12 @@ export function AccountSignaturePage() {
               }}
             />
             <Group justify="flex-end">
-              <Button type="submit" form="account-signature-block" disabled={!blockDirty} loading={saveBlock.isPending}>
+              {noChanges && !blockDirty && (
+                <Text c="dimmed" fz="sm" role="status">
+                  {t('common.noChanges')}
+                </Text>
+              )}
+              <Button type="submit" form="account-signature-block" loading={saveBlock.isPending}>
                 {t('common.save')}
               </Button>
             </Group>
@@ -187,13 +198,16 @@ export function AccountSignaturePage() {
                 setFile(chosen)
                 setSaved(false)
               }}
+              error={fileMissing && !file ? t('common.fileMissing') : undefined}
               clearable
             />
             <Button
               type="button"
-              disabled={!file}
               loading={upload.isPending}
-              onClick={() => file && upload.mutate({ current, image: file })}
+              onClick={() => {
+                setFileMissing(!file)
+                if (file) upload.mutate({ current, image: file })
+              }}
             >
               {t('account.signature.uploadButton')}
             </Button>

@@ -20,6 +20,10 @@
     "addressLabel": "Adresse des Postfachs",
     "addressPlaceholder": "info@ihr-betrieb.ch",
     "connect": "Verbinden",
+    "missing": {
+      "provider": "Wählen Sie einen Anbieter.",
+      "address": "Geben Sie die Adresse des Postfachs ein."
+    },
     "connectHint": "Melden Sie sich anschliessend beim Anbieter als Administrator Ihrer Organisation an.",
     "disconnect": "Trennen",
     "confirmDisconnect": "Ja, trennen",

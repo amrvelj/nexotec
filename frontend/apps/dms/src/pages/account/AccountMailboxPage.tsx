@@ -28,6 +28,9 @@ export function AccountMailboxPage() {
   const idempotency = useIdempotencyKey()
   const [error, setError] = useState<string | null>(null)
   const [confirming, setConfirming] = useState(false)
+  // KAN-868: a provider Nexotec has not set up yet is offered, says so beside the buttons and
+  // sends nothing (the UI/UX Specification's Forms rule: disabled only while in flight).
+  const [notConfigured, setNotConfigured] = useState(false)
   const own = useQuery({ queryKey: OWN_MAILBOX_KEY, queryFn: () => api.get<OwnMailboxRead>('/integrations/mail/own-mailbox') })
   const connect = useMutation({
     mutationFn: (provider: MailProviderCode) => {
@@ -116,15 +119,21 @@ export function AccountMailboxPage() {
                   <Button
                     key={code}
                     variant="default"
-                    disabled={!configured.has(code)}
                     loading={connect.isPending && connect.variables === code}
-                    onClick={() => connect.mutate(code)}
-                    title={configured.has(code) ? undefined : t('mail.business.providerNotConfigured')}
+                    onClick={() => {
+                      setNotConfigured(!configured.has(code))
+                      if (configured.has(code)) connect.mutate(code)
+                    }}
                   >
                     {t('mail.own.connect', { provider: t(`mail.providers.${code}`) })}
                   </Button>
                 ))}
               </Group>
+              {notConfigured && (
+                <Text size="sm" c="red" role="alert">
+                  {t('mail.business.providerNotConfigured')}
+                </Text>
+              )}
             </Stack>
           )}
           <Text c="dimmed" fz="xs">

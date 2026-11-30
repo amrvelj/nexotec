@@ -8,6 +8,7 @@ import type { MeRead } from '../../api/types'
 import { useFieldHint } from '../../hooks/useFieldHint'
 import { ME_KEY } from '../../pages/account/accountKeys'
 import { apiRefusalText } from '../../utils/apiRefusal'
+import { useMissingFields } from '../../shared/useMissingFields'
 import { UserAvatar } from '../users/UserAvatar'
 
 /**
@@ -24,11 +25,14 @@ export function AccountPhotoCard({ me, onWritten }: { me: MeRead; onWritten: (da
   const { refresh } = useAuth()
   const [file, setFile] = useState<File | null>(null)
   const [error, setError] = useState<string | null>(null)
+  // KAN-868: «Hochladen» without a file says so beside the field and sends nothing.
+  const missing = useMissingFields({ file: file ? undefined : t('common.fileMissing') })
   const done = (data: MeRead) => {
     queryClient.setQueryData(ME_KEY, data)
     onWritten(data)
     setError(null)
     setFile(null)
+    missing.reset()
     // The session record carries `hasPhoto` and the version (KAN-401): re-read
     // it, so the sidebar's account card shows the new photo at once.
     void refresh().catch(() => undefined)
@@ -64,9 +68,16 @@ export function AccountPhotoCard({ me, onWritten }: { me: MeRead; onWritten: (da
             accept="image/png,image/jpeg"
             value={file}
             onChange={setFile}
+            error={missing.error('file')}
             clearable
           />
-          <Button disabled={!file || upload.isPending} loading={upload.isPending} onClick={() => file && upload.mutate(file)}>
+          <Button
+            disabled={upload.isPending}
+            loading={upload.isPending}
+            onClick={() => {
+              if (missing.guard() && file) upload.mutate(file)
+            }}
+          >
             {t('account.photo.upload')}
           </Button>
           {me.hasPhoto && (

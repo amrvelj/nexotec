@@ -16,6 +16,7 @@
     "title": "Fahrzeug finden",
     "idLabel": "Fahrzeug identifizieren",
     "idHint": "VIN, Kontrollschild, Stammnummer, Typenschein oder Werkscode — ein Feld, das System erkennt die Art selbst.",
+    "idMissing": "Geben Sie ein, wonach gesucht wird: VIN, Kontrollschild, Stammnummer, Typenschein oder Werkscode.",
     "manual": "Manuell konfigurieren",
     "browse": "Katalog durchsuchen",
     "unverifiedNote": "Manuelle Konfiguration — als «nicht verifiziert» markiert, bis sie einem Katalogeintrag zugeordnet ist. Keine Bewertung, keine Publikation, bis dahin."
@@ -227,6 +228,10 @@
   "bestMatch": {
     "title": "Bestmögliche Übereinstimmung",
     "hint": "Benötigt den Neupreis für das Modelljahr dieses Fahrzeugs. Das Ergebnis ist ein Vorschlag, den Sie bestätigen.",
+    "missing": {
+      "newPrice": "Geben Sie den Neupreis ein.",
+      "source": "Wählen Sie die Quelle des Neupreises."
+    },
     "newPrice": "Neupreis (CHF)",
     "source": {
       "label": "Quelle des Neupreises",
@@ -264,6 +269,7 @@
     "catalogue": "Katalog",
     "overridden": "von Ihnen geändert",
     "apply": "Ausgewählte übernehmen",
+    "noneChosen": "Wählen Sie mindestens ein Feld, das übernommen wird.",
     "error": "Die Aktualisierung ist fehlgeschlagen."
   },
   "details": {

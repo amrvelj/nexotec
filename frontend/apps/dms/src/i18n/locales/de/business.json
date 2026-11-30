@@ -190,6 +190,10 @@
     "source": "Betrieb, aus dem übernommen wird",
     "sourcePlaceholder": "Betrieb wählen",
     "subsets": "Was übernommen wird",
+    "missing": {
+      "source": "Wählen Sie den Betrieb, aus dem übernommen wird.",
+      "subsets": "Wählen Sie mindestens einen Bereich."
+    },
     "subset": {
       "standard_texts": "Standardtexte",
       "document_template": "Dokumentvorlage (Kopfzeilen)",

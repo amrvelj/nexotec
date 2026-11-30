@@ -13,6 +13,7 @@ import { useIdempotencyKey } from '../hooks/useIdempotencyKey'
 import { SUPPORTED_LANGUAGES, type SupportedLanguage } from '../i18n'
 import { translatedConnectionStatusLabel } from '../integrationOptions'
 import { apiRefusalText } from '../utils/apiRefusal'
+import { useMissingFields } from '../shared/useMissingFields'
 
 const promptsKey = (dealershipId: string) => ['ai-prompts', dealershipId]
 
@@ -185,6 +186,8 @@ function PromptEditor({
     () => effective !== undefined && (systemPrompt !== effective.systemPrompt || userPrompt !== effective.userPrompt),
     [effective, systemPrompt, userPrompt],
   )
+  // KAN-868 (Anto, 29.11.2026): «Speichern» with nothing changed says so and sends nothing.
+  const unchanged = useMissingFields({ form: dirty ? undefined : t('common.noChanges') })
   if (!seed || !effective) return null
 
   const base = `/dealerships/${dealershipId}/ai-prompts`
@@ -200,8 +203,10 @@ function PromptEditor({
       setBusy(false)
     }
   }
-  const save = () =>
-    run(async () => {
+  const save = () => {
+    if (!unchanged.guard()) return
+    unchanged.reset()
+    return run(async () => {
       if (own) {
         await api.patch(`${base}/${own.id}`, { systemPrompt, userPrompt }, { 'If-Match': String(own.version) })
       } else {
@@ -210,6 +215,7 @@ function PromptEditor({
         createKey.renew()
       }
     })
+  }
   const markReviewed = () =>
     own && run(() => api.patch(`${base}/${own.id}`, { seedReviewed: true }, { 'If-Match': String(own.version) }))
   const backToDefault = () => own && run(() => api.delete(`${base}/${own.id}`, { 'If-Match': String(own.version) }))
@@ -268,7 +274,12 @@ function PromptEditor({
               {t('aiPrompts.actions.backToDefault')}
             </Button>
           )}
-          <Button disabled={!dirty} loading={busy} onClick={() => void save()}>
+          {unchanged.error('form') && (
+            <Text c="dimmed" fz="sm" role="status">
+              {unchanged.error('form')}
+            </Text>
+          )}
+          <Button loading={busy} onClick={() => void save()}>
             {t('aiPrompts.actions.save')}
           </Button>
         </Group>

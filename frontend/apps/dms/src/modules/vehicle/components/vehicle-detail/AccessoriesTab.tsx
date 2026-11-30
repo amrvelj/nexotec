@@ -6,6 +6,7 @@ import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
 import { formatDateOnly, todayLocalIsoDate } from '../../../../utils/format'
 import type { VehicleAccessoryRead } from '../../../../api/types'
 import { apiRefusalText } from '../../../../utils/apiRefusal'
+import { useMissingFields } from '../../../../shared/useMissingFields'
 
 interface AccessoriesTabProps {
   accessories: VehicleAccessoryRead[]
@@ -41,18 +42,21 @@ export function AccessoriesTab({
   const [description, setDescription] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // KAN-868: «Hinzufügen» without a type says so beside the field and sends nothing.
+  const missing = useMissingFields({ type: type ? undefined : t('vehicleDetail.accessories.missing.type') })
 
   // KAN-269 (ADR-035): a failed add or remove says so; a failed add keeps
   // what was typed, so the retry — under the same Idempotency-Key — is one
   // click away.
   const submit = async () => {
-    if (!type) return
+    if (!missing.guard()) return
     setSubmitting(true)
     setError(null)
     try {
       await onAdd(type, description, todayLocalIsoDate())
       setType('')
       setDescription('')
+      missing.reset()
     } catch (err) {
       setError(apiRefusalText(t, err, 'vehicleDetail.accessories.saveError'))
     } finally {
@@ -72,9 +76,9 @@ export function AccessoriesTab({
   return (
     <Stack gap="md">
       <Group align="flex-end">
-        <TextInput ref={typeInput} label={t('vehicleDetail.accessories.type')} value={type} onChange={(e) => setType(e.currentTarget.value)} />
+        <TextInput ref={typeInput} label={t('vehicleDetail.accessories.type')} value={type} onChange={(e) => setType(e.currentTarget.value)} error={missing.error('type')} />
         <TextInput label={t('vehicleDetail.accessories.description')} value={description} onChange={(e) => setDescription(e.currentTarget.value)} />
-        <Button leftSection={<Plus size={14} />} onClick={() => void submit()} loading={submitting} disabled={!type}>
+        <Button leftSection={<Plus size={14} />} onClick={() => void submit()} loading={submitting}>
           {t('vehicleDetail.accessories.add')}
         </Button>
       </Group>

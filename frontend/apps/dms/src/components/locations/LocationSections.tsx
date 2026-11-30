@@ -71,7 +71,8 @@ export function MasterDataSection({ location, dealershipId, canWrite }: SectionP
       icon={<Building size={20} />}
       onSave={canWrite ? () => patch.save({ changes, version: loaded.version }, { onSuccess: markSaved }) : undefined}
       dirty={dirty && Object.keys(changes).length > 0}
-      saveDisabled={form.name.trim() === ''}
+      saveBlocked={form.name.trim() === ''}
+      saveBlockedReason={form.name.trim() === '' ? t('locations.create.missing.name') : null}
       saving={patch.saving}
       error={patch.error}
       onDismissError={patch.clearError}
@@ -159,7 +160,7 @@ export function AddressSection({ location, dealershipId, canWrite }: SectionProp
       icon={<MapPin size={20} />}
       onSave={canWrite ? () => patch.save({ changes, version: loaded.version }, { onSuccess: markSaved }) : undefined}
       dirty={dirty && Object.keys(changes).length > 0}
-      saveDisabled={!geoValid}
+      saveBlocked={!geoValid}
       saving={patch.saving}
       error={patch.error}
       onDismissError={patch.clearError}

@@ -69,8 +69,8 @@ export function LicencesSection({ dealership }: { dealership: DealershipRead }) 
       onSave={() => patch.save({ changes, version: loaded.version }, { onSuccess: (updated) => markSaved(updated) })}
       dirty={dirty && Object.keys(changes).length > 0}
       saving={patch.saving}
-      saveDisabled={incomplete}
-      saveDisabledReason={incomplete ? t('business.licences.cantonRequired') : null}
+      saveBlocked={incomplete}
+      saveBlockedReason={incomplete ? t('business.licences.cantonRequired') : null}
       error={patch.error}
       onDismissError={patch.clearError}
       saved={patch.saved}

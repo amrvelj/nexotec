@@ -170,7 +170,10 @@ describe('ConfiguratorOverlay — re-sync (FR-C-16)', () => {
     expect(rows).toHaveLength(2)
     rows.forEach((box) => expect(box).not.toBeChecked())
     expect(within(panel).getByText(i18n.t('configurator.resync.overridden'))).toBeInTheDocument()
-    expect(within(panel).getByRole('button', { name: i18n.t('configurator.resync.apply') })).toBeDisabled()
+    // KAN-868: nothing ticked — «Ausgewählte übernehmen» says so and sends nothing.
+    await user.click(within(panel).getByRole('button', { name: i18n.t('configurator.resync.apply') }))
+    expect(within(panel).getByRole('alert')).toHaveTextContent(i18n.t('configurator.resync.noneChosen'))
+    expect(applied).toHaveLength(0)
 
     await user.click(within(panel).getByRole('checkbox', { name: i18n.t('catalogueBrowse.columns.kw') }))
     await user.click(within(panel).getByRole('button', { name: i18n.t('configurator.resync.apply') }))

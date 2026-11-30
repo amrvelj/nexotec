@@ -9,6 +9,7 @@ import type { BrandingRead, LocationRead } from '../../api/types'
 import { useCanWrite } from '../../auth/useCanWrite'
 import { useFieldHint } from '../../hooks/useFieldHint'
 import { apiRefusalText } from '../../utils/apiRefusal'
+import { useMissingFields } from '../../shared/useMissingFields'
 
 const locationLogoPath = (dealershipId: string, locationId: string) =>
   `/dealerships/${dealershipId}/branding/locations/${locationId}/logo`
@@ -78,6 +79,8 @@ function LocationLogo({
   const canWrite = useCanWrite('branding')
   const [file, setFile] = useState<File | null>(null)
   const [error, setError] = useState<string | null>(null)
+  // KAN-868: «Hochladen» without a file says so beside the field and sends nothing.
+  const missing = useMissingFields({ file: file ? undefined : t('common.fileMissing') })
   const path = locationLogoPath(branding.dealershipId, location.id)
   const own = (branding.locationLogos ?? []).some((logo) => logo.locationId === location.id)
   const label = t('letterhead.location.logo')
@@ -91,6 +94,7 @@ function LocationLogo({
   const done = (data: BrandingRead) => {
     setError(null)
     setFile(null)
+    missing.reset()
     onWritten(data)
   }
   const fail = (err: unknown) => setError(apiRefusalText(t, err, 'letterhead.location.failed'))
@@ -137,9 +141,16 @@ function LocationLogo({
             accept="image/svg+xml,image/png"
             value={file}
             onChange={setFile}
+            error={missing.error('file')}
             clearable
           />
-          <Button disabled={!file || upload.isPending} loading={upload.isPending} onClick={() => file && upload.mutate(file)}>
+          <Button
+            disabled={upload.isPending}
+            loading={upload.isPending}
+            onClick={() => {
+              if (missing.guard() && file) upload.mutate(file)
+            }}
+          >
             {t('letterhead.location.upload')}
           </Button>
           {own && (

@@ -86,3 +86,19 @@ describe('Accessories — a new accessory is valid from the local day (KAN-358)'
     await waitFor(() => expect(onAdd).toHaveBeenCalledWith('Dachträger', '', '2026-10-15'))
   })
 })
+
+// KAN-868: «Hinzufügen» is never held back — without a type it says so beside the field and
+// sends nothing.
+describe('Accessories — adding without a type (KAN-868)', () => {
+  it('says the missing type beside the field and adds nothing', () => {
+    const onAdd = vi.fn(async () => {})
+    render(
+      <MantineProvider theme={testTheme} env="test">
+        <AccessoriesTab accessories={[]} loading={false} onAdd={onAdd} onRemove={vi.fn()} />
+      </MantineProvider>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('vehicleDetail.accessories.add') }))
+    expect(screen.getByText(i18n.t('vehicleDetail.accessories.missing.type'))).toBeInTheDocument()
+    expect(onAdd).not.toHaveBeenCalled()
+  })
+})

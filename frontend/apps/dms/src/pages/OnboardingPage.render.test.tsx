@@ -80,8 +80,10 @@ describe('OnboardingPage (KAN-210)', () => {
     const user = userEvent.setup()
     renderWithProviders(<OnboardingPage />, { route: '/platform/onboarding' })
 
-    // Next waits for the step's required fields.
-    expect(await screen.findByRole('button', { name: 'Weiter' })).toBeDisabled()
+    // KAN-868: «Weiter» is never held back — on an empty step it says what is missing and stays.
+    await user.click(await screen.findByRole('button', { name: 'Weiter' }))
+    expect(screen.getByText('Geben Sie den Namen der Gruppe ein.')).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: /Name der Gruppe/ })).toBeInTheDocument()
     await fillAll(user)
 
     expect(screen.getByText('Garage Muster Gruppe')).toBeInTheDocument()
@@ -184,12 +186,17 @@ describe('OnboardingPage (KAN-210)', () => {
     for (const call of backend.callsTo(/\/platform\/dealer-groups$/)) expect(call.params.get('limit')).toBe('20')
     expect(screen.getByText('Garage Emilio')).toBeInTheDocument()
 
-    expect(screen.getByRole('button', { name: 'Weiter' })).toBeDisabled()
+    // KAN-868: no group picked yet — «Weiter» says so and stays on the step.
+    await user.click(screen.getByRole('button', { name: 'Weiter' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('Wählen Sie eine Gruppe.')
     await user.click(screen.getByText('Garage Emilio'))
     expect(screen.getByTestId('onboarding-picked-group')).toHaveTextContent('Garage Emilio')
-    expect(screen.getByRole('button', { name: 'Weiter' })).toBeEnabled()
+    // The picked group clears the sentence.
+    expect(screen.queryByText('Wählen Sie eine Gruppe.')).toBeNull()
 
     await user.click(screen.getByRole('button', { name: 'Andere Gruppe wählen' }))
-    expect(screen.getByRole('button', { name: 'Weiter' })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'Weiter' }))
+    expect(screen.getByText('Wählen Sie eine Gruppe.')).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Gruppe wählen' })).toBeInTheDocument()
   })
 })

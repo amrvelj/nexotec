@@ -90,6 +90,10 @@
     "date": "Datum",
     "source": "Quelle",
     "record": "Erfassen",
+    "missing": {
+      "value": "Geben Sie den Kilometerstand ein.",
+      "date": "Geben Sie das Datum ein."
+    },
     "none": "Keine Werte erfasst",
     "implausible": "Unplausibel",
     "implausibleNotice": "Ein oder mehrere Werte liegen unter einem früheren Wert. Sie werden beibehalten und markiert, nie ausgeblendet.",
@@ -108,6 +112,9 @@
     "validFrom": "Gültig ab",
     "validTo": "Gültig bis",
     "add": "Hinzufügen",
+    "missing": {
+      "type": "Geben Sie den Typ ein."
+    },
     "remove": "Entfernen",
     "none": "Kein Zubehör erfasst",
     "saveError": "Das Zubehör konnte nicht gespeichert werden.",

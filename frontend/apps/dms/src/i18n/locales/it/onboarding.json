@@ -44,6 +44,24 @@
     "noModules": "Nessuno",
     "nothingCommercial": "L'azienda parte «in integrazione». Aliquota IVA, conto bancario e condizioni restano vuoti finché il responsabile non li inserisce nell'amministrazione."
   },
+  "missing": {
+    "newGroupName": "Inserite il nome del gruppo.",
+    "group": "Scegliete un gruppo.",
+    "legalName": "Inserite la ragione sociale.",
+    "franchiseType": "Scegliete il legame di marca.",
+    "uid": "Inserite l'IDI.",
+    "phone": "Inserite il numero di telefono.",
+    "street": "Inserite la via.",
+    "houseNumber": "Inserite il numero civico.",
+    "postalCode": "Inserite l'NPA.",
+    "locality": "Inserite la località.",
+    "canton": "Scegliete il cantone.",
+    "firstName": "Inserite il nome.",
+    "lastName": "Inserite il cognome.",
+    "email": "Inserite l'indirizzo e-mail.",
+    "role": "Scegliete la funzione.",
+    "accessRoles": "Scegliete almeno un ruolo principale."
+  },
   "success": {
     "title": "{{name}} è integrata",
     "pending": "Stato: in integrazione – l'azienda diventa attiva non appena la configurazione è conclusa.",

@@ -9,6 +9,7 @@ import { useAuth } from '../auth/AuthContext'
 import { useCanWrite } from '../auth/useCanWrite'
 import { useIdempotencyKey } from '../hooks/useIdempotencyKey'
 import { apiRefusalText } from '../utils/apiRefusal'
+import { useMissingFields } from '../shared/useMissingFields'
 import { businessMailboxKey, MAIL_PROVIDERS, mailNavigation } from './mail/mailLink'
 
 const STATUS_COLOR: Record<MailboxRead['status'], string> = { active: 'green', error: 'red', disconnected: 'gray' }
@@ -74,6 +75,11 @@ function BusinessMailboxCard({
   const [address, setAddress] = useState('')
   const [confirming, setConfirming] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // KAN-868: «Verbinden» says what is missing beside the field and sends nothing.
+  const missing = useMissingFields({
+    provider: provider ? undefined : t('mail.business.missing.provider'),
+    address: address.trim() ? undefined : t('mail.business.missing.address'),
+  })
 
   const connect = useMutation({
     mutationFn: (body: { provider: MailProviderCode; mailboxAddress: string }) => {
@@ -162,9 +168,10 @@ function BusinessMailboxCard({
         )}
         {!mailbox && canWrite && (
           <form
+            noValidate
             onSubmit={(event) => {
               event.preventDefault()
-              if (provider && address.trim()) connect.mutate({ provider, mailboxAddress: address.trim() })
+              if (missing.guard() && provider && address.trim()) connect.mutate({ provider, mailboxAddress: address.trim() })
             }}
           >
             <Stack gap="sm">
@@ -182,6 +189,7 @@ function BusinessMailboxCard({
                 }))}
                 value={provider}
                 onChange={(value) => setProvider(value as MailProviderCode | null)}
+                error={missing.error('provider')}
                 allowDeselect={false}
               />
               <TextInput
@@ -191,12 +199,13 @@ function BusinessMailboxCard({
                 placeholder={t('mail.business.addressPlaceholder')}
                 value={address}
                 onChange={(event) => setAddress(event.currentTarget.value)}
+                error={missing.error('address')}
               />
               <Text size="xs" c={slate[5]}>
                 {t('mail.business.connectHint')}
               </Text>
               <Group>
-                <Button type="submit" loading={connect.isPending} disabled={!provider || !address.trim()}>
+                <Button type="submit" loading={connect.isPending}>
                   {t('mail.business.connect')}
                 </Button>
               </Group>

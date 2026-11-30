@@ -79,6 +79,19 @@ describe('Administration › Mails an Kontakte (KAN-215)', () => {
     expect(call.headers.get('Idempotency-Key')).toBeTruthy()
   })
 
+  // KAN-868: «Verbinden» is never held back — without an address it says so beside the field
+  // and sends nothing.
+  it('connecting without an address says so beside the field and sends nothing', async () => {
+    const user = userEvent.setup()
+    const backend = installFakeBackend([
+      { method: 'GET', match: /^\/dealerships\/dealership-1\/mail\/business-mailbox$/, handler: () => ({ mailbox: null, providers: PROVIDERS }) },
+    ])
+    renderWithProviders(<MailAdministrationPage />, { route: '/administration/mail' })
+    await user.click(await screen.findByRole('button', { name: i18n.t('mail.business.connect') }))
+    expect(screen.getByText(i18n.t('mail.business.missing.address'))).toBeInTheDocument()
+    expect(backend.callsTo(/business-mailbox\/links$/, 'POST')).toHaveLength(0)
+  })
+
   it('shows the connected mailbox and disconnects it with If-Match after a confirmation', async () => {
     const user = userEvent.setup()
     let current: unknown = mailbox()
@@ -119,7 +132,7 @@ describe('Administration › Mails an Kontakte (KAN-215)', () => {
 
 describe('My account › Mein Postfach (KAN-215)', () => {
   it('says why nothing can be sent and links both connection screens', async () => {
-    installFakeBackend([
+    const backend = installFakeBackend([
       {
         method: 'GET',
         match: /^\/integrations\/mail\/own-mailbox$/,
@@ -129,7 +142,12 @@ describe('My account › Mein Postfach (KAN-215)', () => {
     renderWithProviders(<AccountMailboxPage />, { route: '/account/mailbox' })
     expect(await screen.findByText(i18n.t('mail.refusals.no_mailbox_connected'))).toBeInTheDocument()
     expect(screen.getByRole('link', { name: i18n.t('mail.links.businessScreen') })).toHaveAttribute('href', '/administration/mail')
-    expect(screen.getByRole('button', { name: i18n.t('mail.own.connect', { provider: 'Google Workspace' }) })).toBeDisabled()
+    // KAN-868: a provider Nexotec has not set up is offered; the click says so and sends nothing.
+    const user = userEvent.setup()
+    expect(screen.queryByText(i18n.t('mail.business.providerNotConfigured'))).toBeNull()
+    await user.click(screen.getByRole('button', { name: i18n.t('mail.own.connect', { provider: 'Google Workspace' }) }))
+    expect(screen.getByText(i18n.t('mail.business.providerNotConfigured'))).toBeInTheDocument()
+    expect(backend.callsTo(/\/own-mailbox\/links$/, 'POST')).toHaveLength(0)
   })
 
   it('an own mailbox in error is said as such, never as «no mailbox connected»', async () => {

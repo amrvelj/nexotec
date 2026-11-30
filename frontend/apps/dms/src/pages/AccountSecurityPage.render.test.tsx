@@ -4,7 +4,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Route, Routes } from 'react-router-dom'
 import { renderWithProviders } from '../test/renderWithProviders'
-import { installFakeBackend } from '../test/fakeBackend'
+import { installFakeBackend, status } from '../test/fakeBackend'
 import { AccountSecurityPage } from './AccountSecurityPage'
 
 // KAN-196 — My account › Security: the authenticator enrolment shows the
@@ -57,6 +57,23 @@ describe('AccountSecurityPage (KAN-196)', () => {
     expect(backend.callsTo(/\/auth\/mfa\/totp\/confirm$/, 'POST')[0].body).toEqual({ code: '123456' })
     await waitFor(() => expect(screen.getByText(/bei jeder Anmeldung wird ein Code verlangt/)).toBeInTheDocument())
     expect(screen.getByText("10 Wiederherstellungscodes übrig.")).toBeInTheDocument()
+  })
+
+  // KAN-868: the factor buttons wait only for the factor read in flight — a failed read is said,
+  // and «Einrichten» stays offered (the server decides).
+  it('a failed factor read is said and leaves «Einrichten» clickable', async () => {
+    installFakeBackend([
+      { method: 'GET', match: /\/auth\/mfa$/, handler: () => status(500) },
+      { method: 'GET', match: /\/auth\/sessions$/, handler: () => SESSIONS },
+    ])
+    renderWithProviders(
+      <Routes>
+        <Route path="/account/security" element={<AccountSecurityPage />} />
+      </Routes>,
+      { route: '/account/security' },
+    )
+    expect(await screen.findByText('Die Anfrage ist fehlgeschlagen. Bitte versuchen Sie es erneut.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Einrichten' })).toBeEnabled()
   })
 
   it('lists the sessions and ends another one, never the current', async () => {

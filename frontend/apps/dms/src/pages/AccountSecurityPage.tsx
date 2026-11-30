@@ -111,6 +111,7 @@ export function AccountSecurityPage() {
     onError: say,
   })
 
+  // KAN-868: the factor buttons wait only for the factor read in flight; a failed read is said.
   const data = status.data
 
   return (
@@ -123,6 +124,11 @@ export function AccountSecurityPage() {
       {error && (
         <Alert color="red" role="alert">
           {error}
+        </Alert>
+      )}
+      {status.isError && (
+        <Alert color="red" role="alert">
+          {apiRefusalText(t, status.error, 'common.requestFailed')}
         </Alert>
       )}
 
@@ -149,7 +155,7 @@ export function AccountSecurityPage() {
               </Button>
             ) : (
               !enrolment && (
-                <Button onClick={() => beginTotp.mutate()} loading={beginTotp.isPending} disabled={!data}>
+                <Button onClick={() => beginTotp.mutate()} loading={beginTotp.isPending} disabled={status.isPending}>
                   {t('auth.security.totp.enrol')}
                 </Button>
               )
@@ -267,7 +273,7 @@ export function AccountSecurityPage() {
                   onChange={(e) => setPasskeyLabel(e.currentTarget.value)}
                   maxLength={100}
                 />
-                <Button type="submit" variant="default" loading={addPasskey.isPending} disabled={!data}>
+                <Button type="submit" variant="default" loading={addPasskey.isPending} disabled={status.isPending}>
                   {t('auth.security.passkeys.add')}
                 </Button>
               </Group>

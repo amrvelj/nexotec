@@ -69,8 +69,8 @@ export function BrandColorsSection({ branding, onWritten }: { branding: Branding
       onSave={canWrite ? () => save.mutate() : undefined}
       dirty={dirty}
       saving={save.isPending}
-      saveDisabled={!valid}
-      saveDisabledReason={valid ? null : t('branding.colours.invalid')}
+      saveBlocked={!valid}
+      saveBlockedReason={valid ? null : t('branding.colours.invalid')}
       error={error}
       onDismissError={() => setError(null)}
       saved={savedVerdict === 'passes'}
