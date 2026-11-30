@@ -22,8 +22,10 @@ is refreshed nightly by `aftersales.order_labels`). The order, the job and
 the position are Aftersales' own rows; a job or position with a clock entry
 is never deleted (decision 64), so their foreign keys hold.
 
-A correction of a clock (D21, decision 81) is a record of its own and comes
-with KAN-814's second part; nothing here is changed after the stop but by it.
+A correction of a clock (D21, decision 81; KAN-814 part 3) is a record of its
+own, `service_order_clock_correction`, append-only: the times it replaced, the
+new ones, the reason, who and when, and whether the desk or the person made
+it. Nothing on a stopped clock is changed but by a correction.
 """
 
 import datetime as dt
@@ -31,7 +33,7 @@ import enum
 import uuid
 from decimal import Decimal
 
-from sqlalchemy import CheckConstraint, ForeignKey, Index, Numeric, String, text
+from sqlalchemy import Boolean, CheckConstraint, ForeignKey, Index, Numeric, String, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.base import PrimaryKeyMixin, TenantScopedMixin, TimestampMixin
@@ -105,3 +107,38 @@ class ServiceOrderClock(PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, Base
     # The factor of the person's technician type when the clock started (ruling 46), planning's
     # `planning_technician_type.counted_time_factor`; none: counted time is clocked time.
     counted_time_factor: Mapped[Decimal | None] = mapped_column(Numeric(4, 2), nullable=True)
+
+
+REASON_LENGTH = 500
+
+
+class ServiceOrderClockCorrection(PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, Base):
+    """One correction of a stopped clock (decision 81, checks 30 and 31): append-only, the
+    old value, the name and the time stay."""
+
+    __tablename__ = "service_order_clock_correction"
+    __table_args__ = (
+        CheckConstraint("new_stopped_at > new_started_at", name="ck_service_order_clock_correction_interval"),
+    )
+
+    clock_id: Mapped[uuid.UUID] = mapped_column(
+        GUID(), ForeignKey("service_order_clock.id"), nullable=False, index=True
+    )
+    service_order_id: Mapped[uuid.UUID] = mapped_column(
+        GUID(), ForeignKey("service_order.id"), nullable=False, index=True
+    )
+    old_started_at: Mapped[dt.datetime] = mapped_column(UTCDateTime(), nullable=False)
+    old_stopped_at: Mapped[dt.datetime] = mapped_column(UTCDateTime(), nullable=False)
+    new_started_at: Mapped[dt.datetime] = mapped_column(UTCDateTime(), nullable=False)
+    new_stopped_at: Mapped[dt.datetime] = mapped_column(UTCDateTime(), nullable=False)
+    # The desk always gives one; the person only when his time gets longer (decision 81).
+    reason: Mapped[str | None] = mapped_column(String(REASON_LENGTH), nullable=True)
+    # True: the desk corrected it (D21); false: the person corrected his own clock of today.
+    by_desk: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    corrected_by: Mapped[uuid.UUID] = mapped_column(
+        GUID(), nullable=False, comment="Owned by the platform context (User.id). No DB-level FK."
+    )
+    # The name as it stood when the correction was made: it stays (check 31).
+    corrected_by_label: Mapped[str] = mapped_column(String(LABEL_LENGTH), nullable=False)
+    corrected_at: Mapped[dt.datetime] = mapped_column(UTCDateTime(), nullable=False)
+

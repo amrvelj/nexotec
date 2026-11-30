@@ -87,8 +87,8 @@ Last verified against main@32ad509 (2026-11-25); the clock bullet against KAN-81
   `api/workshop.py` under `/technician/…`, matrix row `workshop_clock` (technician, the manager), money-free
   schemas `schemas/workshop.py` (check 25 walks them; «Any role» rows reach him until KAN-869).
   A job's first start that day moves the planner (2c), its last labour «done» ends its work there (2d;
-  `planning-work-follow.md`). Still to come: correcting a clock (decision 81), the phone screens and
-  «Arbeit & Zeit».
+  `planning-work-follow.md`); corrections (3): `aftersales-clock-corrections.md`. Still
+  to come: the phone screens and «Arbeit & Zeit».
 - **The responsible advisor (KAN-866)** is Sales' seller rule (`services/advisor.py`): the creator, the
   order's PATCH `advisorUserId` (open orders, 422 `service_order_advisor_not_acting`), D1's column and chip
   `unassigned`; the provider's group `orders` hands a leaver's open orders over. A decline, delete or stop

@@ -530,6 +530,15 @@ const REASON_KEYS: Record<string, string> = {
       'service_order_clock_not_running',
       'service_order_clock_person_not_acting',
       'service_order_clock_position_done',
+      // KAN-814 part 3 — correcting a clock (decision 81, checks 30, 31).
+      'service_order_clock_another_day',
+      'service_order_clock_before_arrival',
+      'service_order_clock_end_before_start',
+      'service_order_clock_in_future',
+      'service_order_clock_overlap',
+      'service_order_clock_reason_required',
+      'service_order_clock_running',
+      'service_order_clock_unchanged',
       'service_order_position_already_done',
       'service_order_position_colleague_clocked',
       'service_order_position_done',
@@ -592,6 +601,8 @@ const REASON_PARAMS: Record<string, (details: Details, t: TFunction) => Record<s
   planning_time_off_grid: (d) => ({ minutes: String(d.gridMinutes ?? '—') }),
   planning_slot_length_fixed: (d) => ({ minutes: String(d.slotMinutes ?? '—') }),
   planning_note_too_long: (d) => ({ maxLength: String(d.maxLength ?? '—') }),
+  // KAN-814 part 3: the order of the other clock a correction would overlap.
+  service_order_clock_overlap: (d) => ({ orderNumber: String(d.orderNumber ?? '—') }),
   planning_setting_not_set: (d, t) => ({ setting: checklistItemTitle(t, String(d.setting ?? '')) }),
   setting_value_not_a_divisor: (d) => ({ divides: String(d.divides ?? '—') }),
   // KAN-808: the two settings of a multiple, by their labels.

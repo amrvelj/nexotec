@@ -10,6 +10,11 @@ a body or path parameter (rule 7's spirit). **No response carries a price**
 A clock is its own record, so starting and stopping one takes no If-Match:
 the order's version does not move (`services/clocks.py`). «Done» and «open
 again» change a position and take the order's version as If-Match.
+
+Correcting a clock (KAN-814 part 3; decision 81, check 30): the person his own
+stopped clock of today. Like a start, a correction takes no If-Match: it is
+serialised under the person's lock and keeps the times it replaced
+(`services/clock_corrections.py`). The desk's corrections are `order_clocks.py`.
 """
 
 import uuid
@@ -18,15 +23,18 @@ from collections.abc import Callable
 from fastapi import APIRouter, BackgroundTasks, Depends
 from sqlalchemy.orm import Session
 
+from app.aftersales.models.service_clock import ServiceOrderClock
 from app.aftersales.schemas.workshop import (
+    ClockCorrection,
     ClockedPersonRead,
     ClockStarted,
     ClockStopped,
+    CorrectedClockRead,
     PositionDone,
     PositionDoneRead,
     WorkshopJobRead,
 )
-from app.aftersales.services import clocks, work_ends, work_follows, workshop_read
+from app.aftersales.services import clock_corrections, clocks, work_ends, work_follows, workshop_read
 from app.core.auth import Principal
 from app.core.concurrency import check_version, require_if_match
 from app.core.idempotent_route import IdempotentRoute
@@ -143,3 +151,29 @@ def reopen_position(
     job_id = clocks.job_of_position(db, position_id=position_id)
     clocks.reopen(db, order=order, position_id=position_id, actor_id=principal.user_id)
     return _job(db, principal, job_id)
+
+
+def _corrected(db: Session, clock_id: uuid.UUID) -> CorrectedClockRead:
+    clock = db.get(ServiceOrderClock, clock_id)
+    assert clock is not None
+    (read,) = workshop_read.corrected_clock_reads(db, [clock])
+    return read
+
+
+@router.post("/technician/clocks/{clock_id}/corrections", response_model=CorrectedClockRead, status_code=201)
+def correct_own_clock(
+    clock_id: uuid.UUID,
+    body: ClockCorrection,
+    principal: Principal = Depends(require_write(_ROW)),
+    db: Session = Depends(get_db),
+):
+    """«Korrigieren» on the phone (check 30): his own stopped clock of today; `reason` when the
+    time gets longer. 409 `service_order_clock_another_day`, `…_overlap`, `…_running`,
+    `…_before_arrival`, the frozen order; 422 `…_end_before_start`, `…_in_future`,
+    `…_reason_required`, `…_unchanged`. Another person's clock is 404."""
+
+    clock_corrections.correct_own(
+        db, tenant_id=principal.tenant_id, clock_id=clock_id, user_id=principal.user_id,
+        started_at=body.started_at, stopped_at=body.stopped_at, reason=body.reason,
+    )
+    return _corrected(db, clock_id)

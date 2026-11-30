@@ -1,0 +1,279 @@
+"""KAN-814 part 3a: correcting a clock (section 3.5; decision 81; checks 30, 31, 42) —
+the technician his own stopped clock of today, the desk any stopped clock with a
+reason; the old value, the name and the time stay; two clocks of one person never
+overlap.
+
+«Now» is pinned at 16:00 Swiss time today (`clock_corrections.utcnow`); the car
+arrived yesterday at 06:00, so every time of yesterday and today is after it."""
+
+from __future__ import annotations
+
+import datetime as dt
+import uuid
+
+import pytest
+from sqlalchemy import select, update
+
+from app.aftersales.models.service_clock import ClockStopCause, ServiceOrderClock, ServiceOrderClockCorrection
+from app.aftersales.models.service_order import ServiceOrder, ServiceOrderState
+from app.aftersales.models.service_stay import ServiceStay
+from app.aftersales.services import clock_corrections
+from app.core.auth import AccessRole
+from app.core.relative_dates import session_zone
+from tests.aftersales.service_order_support import (
+    add_job,
+    add_position,
+    headers,
+    labour_by_time,
+    make_betrieb,
+    new_order,
+)
+from tests.identity_support import create_user
+
+
+@pytest.fixture()
+def betrieb(client, db_session):
+    return make_betrieb(client, db_session)
+
+
+def at(hour: int, minute: int = 0, *, days: int = 0) -> dt.datetime:
+    day = dt.datetime.now(session_zone()).date() + dt.timedelta(days=days)
+    return dt.datetime.combine(day, dt.time(hour, minute), tzinfo=session_zone()).astimezone(dt.UTC)
+
+
+@pytest.fixture(autouse=True)
+def now(monkeypatch):
+    monkeypatch.setattr(clock_corrections, "utcnow", lambda: at(16))
+
+
+def _ok(response, status: int = 201) -> dict:
+    assert response.status_code == status, response.text
+    return response.json()
+
+
+def _reason(response) -> str:
+    return response.json()["error"]["details"]["reason"]
+
+
+def _technician(client, betrieb, first: str = "Marco") -> uuid.UUID:
+    user = create_user(client, str(betrieb.id), firstName=first, lastName="Mechaniker", role="technician",
+                       accessRoles=["technician"], isDealerManager=False)
+    return uuid.UUID(user["id"])
+
+
+def _tech(betrieb, user_id: uuid.UUID) -> dict[str, str]:
+    return headers(betrieb, AccessRole.TECHNICIAN, user_id=user_id)
+
+
+@pytest.fixture()
+def order(client, db_session, betrieb) -> dict:
+    """An accepted order whose car arrived yesterday at 06:00, one labour position."""
+
+    made = new_order(client, db_session, betrieb)
+    made = add_job(client, betrieb, made)
+    job_id = made["jobs"][0]["id"]
+    made = _ok(add_position(client, betrieb, made, job_id, **labour_by_time(betrieb, "2", text="Arbeit")))
+    made = _ok(client.post(f"/v1/service-orders/{made['id']}/answers",
+                           json={"channel": "desk", "jobs": [{"jobId": job_id, "result": "accepted"}]},
+                           headers=headers(betrieb, if_match=made["version"])))
+    made = _ok(client.post(f"/v1/service-orders/{made['id']}/arrival", json={"mileage": 42_000},
+                           headers=headers(betrieb, if_match=made["version"])))
+    db_session.execute(update(ServiceStay).where(ServiceStay.tenant_id == betrieb.id).values(arrived_at=at(6, days=-1)))
+    db_session.commit()
+    return made
+
+
+def _clock(db, order: dict, user_id: uuid.UUID, start: dt.datetime, stop: dt.datetime | None) -> uuid.UUID:
+    position = next(p for p in order["jobs"][0]["positions"] if p["kind"] == "labour_time")
+    clock = ServiceOrderClock(
+        tenant_id=db.scalar(select(ServiceOrder.tenant_id).where(ServiceOrder.id == uuid.UUID(order["id"]))),
+        service_order_id=uuid.UUID(order["id"]), job_id=uuid.UUID(order["jobs"][0]["id"]),
+        position_id=uuid.UUID(position["id"]), user_id=user_id, user_label="Marco Mechaniker",
+        user_label_refreshed_at=start, started_at=start, stopped_at=stop,
+        stopped_by=user_id if stop else None, stop_cause=ClockStopCause.BY_PERSON if stop else None,
+    )
+    db.add(clock)
+    db.commit()
+    return clock.id
+
+
+def _own(client, betrieb, user_id, clock_id, start, stop, reason=None):
+    body = {"startedAt": start.isoformat(), "stoppedAt": stop.isoformat()}
+    if reason is not None:
+        body["reason"] = reason
+    return client.post(f"/v1/technician/clocks/{clock_id}/corrections", json=body, headers=_tech(betrieb, user_id))
+
+
+def _desk(client, betrieb, order, clock_id, start, stop, reason=None, *, request_headers=None):
+    body = {"startedAt": start.isoformat(), "stoppedAt": stop.isoformat()}
+    if reason is not None:
+        body["reason"] = reason
+    return client.post(f"/v1/service-orders/{order['id']}/clocks/{clock_id}/corrections", json=body,
+                       headers=request_headers or headers(betrieb))
+
+
+# --- check 30: the technician corrects his own clock of today -------------------------------------
+
+
+def test_check_30_he_shortens_his_own_clock_of_today_without_a_reason(client, db_session, betrieb, order):
+    marco = _technician(client, betrieb)
+    clock_id = _clock(db_session, order, marco, at(8), at(9))
+
+    corrected = _ok(_own(client, betrieb, marco, clock_id, at(8), at(8, 45)))
+
+    assert dt.datetime.fromisoformat(corrected["stoppedAt"]) == at(8, 45)
+    db_session.expire_all()
+    clock = db_session.get(ServiceOrderClock, clock_id)
+    assert (clock.started_at, clock.stopped_at) == (at(8), at(8, 45))
+    (row,) = db_session.scalars(select(ServiceOrderClockCorrection)).all()
+    assert (row.old_started_at, row.old_stopped_at, row.new_started_at, row.new_stopped_at) == (at(8), at(9), at(8), at(8, 45))
+    assert (row.by_desk, row.reason, row.corrected_by) == (False, None, marco)
+    assert [c["byDesk"] for c in corrected["corrections"]] == [False]
+    assert float(corrected["clockedMinutes"]) == 45
+
+
+def test_check_30_a_longer_time_needs_a_reason(client, db_session, betrieb, order):
+    marco = _technician(client, betrieb)
+    clock_id = _clock(db_session, order, marco, at(8), at(9))
+
+    refused = _own(client, betrieb, marco, clock_id, at(8), at(9, 30))
+    assert refused.status_code == 422 and _reason(refused) == "service_order_clock_reason_required"
+    blank = _own(client, betrieb, marco, clock_id, at(8), at(9, 30), reason="   ")
+    assert _reason(blank) == "service_order_clock_reason_required"
+
+    corrected = _ok(_own(client, betrieb, marco, clock_id, at(8), at(9, 30), reason="Vergessen zu stoppen"))
+    assert corrected["corrections"][0]["reason"] == "Vergessen zu stoppen"
+
+
+def test_check_30_yesterdays_clock_he_cannot_change(client, db_session, betrieb, order):
+    marco = _technician(client, betrieb)
+    yesterday = _clock(db_session, order, marco, at(8, days=-1), at(9, days=-1))
+    today = _clock(db_session, order, marco, at(8), at(9))
+
+    refused = _own(client, betrieb, marco, yesterday, at(8, days=-1), at(8, 30, days=-1))
+    assert refused.status_code == 409 and _reason(refused) == "service_order_clock_another_day"
+    moved = _own(client, betrieb, marco, today, at(8, days=-1), at(8, 30, days=-1))
+    assert _reason(moved) == "service_order_clock_another_day"
+    assert db_session.scalars(select(ServiceOrderClockCorrection)).all() == []
+
+
+def test_check_42_a_technician_cannot_correct_another_persons_clock(client, db_session, betrieb, order):
+    marco, lea = _technician(client, betrieb), _technician(client, betrieb, "Lea")
+    clock_id = _clock(db_session, order, marco, at(8), at(9))
+
+    assert _own(client, betrieb, lea, clock_id, at(8), at(8, 30)).status_code == 404
+    desk = _desk(client, betrieb, order, clock_id, at(8), at(8, 30), "x", request_headers=_tech(betrieb, lea))
+    assert desk.status_code in (403, 404)
+    assert db_session.scalars(select(ServiceOrderClockCorrection)).all() == []
+
+
+# --- check 31: the desk corrects any clock with a reason ---------------------------------------------
+
+
+def test_check_31_the_desk_corrects_any_clock_with_a_reason_and_the_old_value_stays(client, db_session, betrieb, order):
+    marco = _technician(client, betrieb)
+    yesterday = _clock(db_session, order, marco, at(8, days=-1), at(9, days=-1))
+
+    refused = _desk(client, betrieb, order, yesterday, at(8, days=-1), at(8, 30, days=-1))
+    assert refused.status_code == 422 and _reason(refused) == "service_order_clock_reason_required"
+    first = _ok(_desk(client, betrieb, order, yesterday, at(8, days=-1), at(8, 30, days=-1), "Pause nicht gestoppt"))
+    _ok(_desk(client, betrieb, order, yesterday, at(7, 45, days=-1), at(8, 30, days=-1), "Beginn korrigiert"))
+
+    listed = _ok(client.get(f"/v1/service-orders/{order['id']}/clocks", headers=headers(betrieb)), 200)
+    (clock,) = listed
+    old = [(c["oldStartedAt"], c["oldStoppedAt"], c["reason"], c["byDesk"]) for c in clock["corrections"]]
+    assert [o[2] for o in old] == ["Pause nicht gestoppt", "Beginn korrigiert"] and all(o[3] for o in old)
+    assert first["corrections"][0]["correctedByLabel"]
+    rows = db_session.scalars(select(ServiceOrderClockCorrection).order_by(ServiceOrderClockCorrection.corrected_at)).all()
+    assert [(r.old_started_at, r.old_stopped_at) for r in rows] == [
+        (at(8, days=-1), at(9, days=-1)), (at(8, days=-1), at(8, 30, days=-1))
+    ]
+    assert all(r.corrected_by == betrieb.user_id for r in rows)
+
+
+def test_check_31_two_clocks_of_one_person_never_overlap(client, db_session, betrieb, order):
+    marco = _technician(client, betrieb)
+    first = _clock(db_session, order, marco, at(8), at(9))
+    _clock(db_session, order, marco, at(9, 30), at(10))
+
+    for correct in (
+        lambda: _own(client, betrieb, marco, first, at(8), at(9, 45), reason="länger"),
+        lambda: _desk(client, betrieb, order, first, at(8), at(9, 31), "länger"),
+    ):
+        refused = correct()
+        assert refused.status_code == 409 and _reason(refused) == "service_order_clock_overlap"
+        assert refused.json()["error"]["details"]["orderNumber"] == order["orderNumber"]
+    # Touching is not overlapping.
+    _ok(_own(client, betrieb, marco, first, at(8), at(9, 30), reason="bis zur nächsten"))
+
+
+def test_a_correction_may_not_overlap_his_running_clock(client, db_session, betrieb, order):
+    marco = _technician(client, betrieb)
+    first = _clock(db_session, order, marco, at(8), at(9))
+    _clock(db_session, order, marco, at(15), None)
+
+    refused = _desk(client, betrieb, order, first, at(8), at(15, 30), "länger")
+    assert _reason(refused) == "service_order_clock_overlap"
+
+
+# --- the other refusals of table 3.5 ----------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("start", "stop", "status", "reason"),
+    [
+        ((9, 0), (8, 0), 422, "service_order_clock_end_before_start"),
+        ((9, 0), (9, 0), 422, "service_order_clock_end_before_start"),
+        ((8, 0), (16, 30), 422, "service_order_clock_in_future"),
+        ((8, 0), (9, 0), 422, "service_order_clock_unchanged"),
+    ],
+)
+def test_the_times_are_refused_when_they_cannot_be(client, db_session, betrieb, order, start, stop, status, reason):
+    marco = _technician(client, betrieb)
+    clock_id = _clock(db_session, order, marco, at(8), at(9))
+
+    refused = _own(client, betrieb, marco, clock_id, at(*start), at(*stop), reason="x")
+    assert refused.status_code == status and _reason(refused) == reason
+
+
+def test_a_running_clock_is_not_corrected(client, db_session, betrieb, order):
+    marco = _technician(client, betrieb)
+    clock_id = _clock(db_session, order, marco, at(8), None)
+
+    refused = _own(client, betrieb, marco, clock_id, at(8), at(9))
+    assert refused.status_code == 409 and _reason(refused) == "service_order_clock_running"
+
+
+def test_a_start_before_the_car_was_received_is_refused(client, db_session, betrieb, order):
+    marco = _technician(client, betrieb)
+    clock_id = _clock(db_session, order, marco, at(8, days=-1), at(9, days=-1))
+
+    refused = _desk(client, betrieb, order, clock_id, at(5, 30, days=-1), at(9, days=-1), "früher")
+    assert refused.status_code == 409 and _reason(refused) == "service_order_clock_before_arrival"
+
+
+def test_a_frozen_order_is_not_corrected(client, db_session, betrieb, order):
+    marco = _technician(client, betrieb)
+    clock_id = _clock(db_session, order, marco, at(8), at(9))
+    db_session.execute(update(ServiceOrder).where(ServiceOrder.id == uuid.UUID(order["id"]))
+                       .values(state=ServiceOrderState.READY_FOR_BILLING))
+    db_session.commit()
+
+    refused = _desk(client, betrieb, order, clock_id, at(8), at(8, 30), "x")
+    assert refused.status_code == 409
+    assert db_session.scalars(select(ServiceOrderClockCorrection)).all() == []
+
+
+def test_a_correction_does_not_move_the_orders_version(client, db_session, betrieb, order):
+    marco = _technician(client, betrieb)
+    clock_id = _clock(db_session, order, marco, at(8), at(9))
+    before = _ok(client.get(f"/v1/service-orders/{order['id']}", headers=headers(betrieb)), 200)["version"]
+
+    _ok(_desk(client, betrieb, order, clock_id, at(8), at(8, 30), "x"))
+
+    assert _ok(client.get(f"/v1/service-orders/{order['id']}", headers=headers(betrieb)), 200)["version"] == before
+
+
+def test_another_betriebs_order_is_not_found(client, db_session, betrieb, order):
+    other = make_betrieb(client, db_session)
+    assert client.get(f"/v1/service-orders/{order['id']}/clocks", headers=headers(other)).status_code == 404

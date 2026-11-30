@@ -6019,6 +6019,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/service-orders/{order_id}/clocks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Order Clocks
+         * @description D3 «Arbeit & Zeit»: every clock of the order, oldest first, each with its corrections
+         *     (check 31: the old value, the name and the time stay).
+         */
+        get: operations["list_order_clocks_v1_service_orders__order_id__clocks_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/service-orders/{order_id}/clocks/{clock_id}/corrections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Correct Clock At Desk
+         * @description D21 (check 31): the desk corrects any stopped clock of the order, always with a
+         *     `reason`. The same refusals as on the phone but «another day».
+         */
+        post: operations["correct_clock_at_desk_v1_service_orders__order_id__clocks__clock_id__corrections_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/service-orders/{order_id}/history": {
         parameters: {
             query?: never;
@@ -6205,6 +6247,29 @@ export interface paths {
         get: operations["get_standard_text_registry_v1_standard_text_registry_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/technician/clocks/{clock_id}/corrections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Correct Own Clock
+         * @description «Korrigieren» on the phone (check 30): his own stopped clock of today; `reason` when the
+         *     time gets longer. 409 `service_order_clock_another_day`, `…_overlap`, `…_running`,
+         *     `…_before_arrival`, the frozen order; 422 `…_end_before_start`, `…_in_future`,
+         *     `…_reason_required`, `…_unchanged`. Another person's clock is 404.
+         */
+        post: operations["correct_own_clock_v1_technician_clocks__clock_id__corrections_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8384,6 +8449,67 @@ export interface components {
             key: string;
         };
         /**
+         * ClockCorrection
+         * @description A correction of a stopped clock (decision 81, checks 30 and 31): the new times and,
+         *     at the desk always, on the phone when the time gets longer, a reason.
+         */
+        ClockCorrection: {
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Startedat
+             * Format: date-time
+             */
+            startedAt: string;
+            /**
+             * Stoppedat
+             * Format: date-time
+             */
+            stoppedAt: string;
+        };
+        /**
+         * ClockCorrectionRead
+         * @description One correction as it was made: the old value, the name and the time stay (check 31).
+         */
+        ClockCorrectionRead: {
+            /** Bydesk */
+            byDesk: boolean;
+            /**
+             * Correctedat
+             * Format: date-time
+             */
+            correctedAt: string;
+            /** Correctedbylabel */
+            correctedByLabel: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Newstartedat
+             * Format: date-time
+             */
+            newStartedAt: string;
+            /**
+             * Newstoppedat
+             * Format: date-time
+             */
+            newStoppedAt: string;
+            /**
+             * Oldstartedat
+             * Format: date-time
+             */
+            oldStartedAt: string;
+            /**
+             * Oldstoppedat
+             * Format: date-time
+             */
+            oldStoppedAt: string;
+            /** Reason */
+            reason: string | null;
+        };
+        /**
          * ClockRead
          * @description One clock entry, named so the phone can say which one it is (ruling 28).
          */
@@ -10376,6 +10502,60 @@ export interface components {
          * @enum {string}
          */
         CopySubset: "standard_texts" | "document_template" | "number_ranges" | "contact_groups" | "settings" | "labour_rate_categories" | "service_catalogue";
+        /**
+         * CorrectedClockRead
+         * @description A clock with its corrections, oldest first — the phone after «korrigieren», and the
+         *     desk's «Arbeit & Zeit».
+         */
+        CorrectedClockRead: {
+            /** Clockedminutes */
+            clockedMinutes: string;
+            /** Corrections */
+            corrections: components["schemas"]["ClockCorrectionRead"][];
+            /** Countedminutes */
+            countedMinutes: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Jobid
+             * Format: uuid
+             */
+            jobId: string;
+            /** Jobname */
+            jobName: string;
+            /** Ordernumber */
+            orderNumber: string;
+            /**
+             * Positionid
+             * Format: uuid
+             */
+            positionId: string;
+            /** Positiontext */
+            positionText: string;
+            /**
+             * Serviceorderid
+             * Format: uuid
+             */
+            serviceOrderId: string;
+            /**
+             * Startedat
+             * Format: date-time
+             */
+            startedAt: string;
+            stopCause: components["schemas"]["ClockStopCause"] | null;
+            /** Stoppedat */
+            stoppedAt: string | null;
+            /**
+             * Userid
+             * Format: uuid
+             */
+            userId: string;
+            /** Userlabel */
+            userLabel: string;
+        };
         /** CurrentLegalDocuments */
         CurrentLegalDocuments: {
             /** Items */
@@ -34289,6 +34469,83 @@ export interface operations {
             };
         };
     };
+    list_order_clocks_v1_service_orders__order_id__clocks_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                order_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CorrectedClockRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    correct_clock_at_desk_v1_service_orders__order_id__clocks__clock_id__corrections_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                order_id: string;
+                clock_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClockCorrection"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CorrectedClockRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_service_order_history_v1_service_orders__order_id__history_get: {
         parameters: {
             query?: never;
@@ -34748,6 +35005,47 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StandardTextRegistryRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    correct_own_clock_v1_technician_clocks__clock_id__corrections_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                clock_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClockCorrection"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CorrectedClockRead"];
                 };
             };
             /** @description Validation Error */

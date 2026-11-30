@@ -280,6 +280,12 @@ def _lock_orders(db: Session, *, tenant_id: uuid.UUID, order_ids: set[uuid.UUID]
     return locked
 
 
+def lock_order(db: Session, *, tenant_id: uuid.UUID, order_id: uuid.UUID) -> ServiceOrder:
+    """The order's row FOR UPDATE — after the person's lock, as a start takes them."""
+
+    return _lock_orders(db, tenant_id=tenant_id, order_ids={order_id})[order_id]
+
+
 def start(db: Session, *, tenant_id: uuid.UUID, position_id: uuid.UUID, user_id: uuid.UUID) -> StartOutcome:
     """Starts the person's clock on a labour position. His running clock elsewhere stops at
     the same instant (ruling 28). Commits.

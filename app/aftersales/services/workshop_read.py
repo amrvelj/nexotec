@@ -16,8 +16,15 @@ from sqlalchemy.orm import Session
 from app.aftersales.models.service_clock import ServiceOrderClock
 from app.aftersales.models.service_order import ServiceOrder, ServiceOrderJob, ServiceOrderPosition
 from app.aftersales.schemas.service_order import LabourTimeRead
-from app.aftersales.schemas.workshop import ClockedPersonRead, ClockRead, WorkshopJobRead, WorkshopPositionRead
-from app.aftersales.services import clocks, order_money, workshop_status
+from app.aftersales.schemas.workshop import (
+    ClockCorrectionRead,
+    ClockedPersonRead,
+    ClockRead,
+    CorrectedClockRead,
+    WorkshopJobRead,
+    WorkshopPositionRead,
+)
+from app.aftersales.services import clock_corrections, clocks, order_money, workshop_status
 from app.aftersales.services.service_order import get_order_or_404
 from app.core.base import utcnow
 from app.core.errors import NotFoundError
@@ -122,3 +129,30 @@ def job_read(
         my_clocks=[clock_read(db, c, now=now) for c in mine],
         my_running_clock=clock_read(db, my_running, now=now) if my_running is not None else None,
     )
+
+
+def corrected_clock_reads(db: Session, clock_list: list[ServiceOrderClock]) -> list[CorrectedClockRead]:
+    """Clocks with their corrections (check 31: the old value stays visible)."""
+
+    corrections = clock_corrections.corrections_of(db, [clock.id for clock in clock_list])
+    now = utcnow()
+    return [
+        CorrectedClockRead(
+            **clock_read(db, clock, now=now).model_dump(),
+            corrections=[ClockCorrectionRead.model_validate(row, from_attributes=True) for row in corrections[clock.id]],
+        )
+        for clock in clock_list
+    ]
+
+
+def order_clocks(db: Session, *, tenant_id: uuid.UUID, order_id: uuid.UUID) -> list[CorrectedClockRead]:
+    """Every clock of the order, oldest first, with its corrections (D3 «Arbeit & Zeit»)."""
+
+    rows = list(
+        db.scalars(
+            select(ServiceOrderClock)
+            .where(ServiceOrderClock.tenant_id == tenant_id, ServiceOrderClock.service_order_id == order_id)
+            .order_by(ServiceOrderClock.started_at, ServiceOrderClock.id)
+        )
+    )
+    return corrected_clock_reads(db, rows)
