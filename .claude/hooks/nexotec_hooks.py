@@ -973,6 +973,7 @@ INTERPRETER_NAME = re.compile(r"^(?:python(?:\d+(?:\.\d+)*)?|node(?:js)?|ruby|pe
 _FIRST_ARG = r"""(?:[^,()'"]|'[^'\n]*'|"[^"\n]*"|\((?:[^()]|\([^()]*\))*\))*"""
 PROGRAM_WRITE = re.compile("|".join((
     r"""\bopen\s*\(""" + _FIRST_ARG + r""",\s*(?:mode\s*=\s*)?['"][rbtU]*[wax+]""",  # Python / Ruby open(p, 'w')
+    r"""\bopen\s*\(""" + _FIRST_ARG + r"""(?:,""" + _FIRST_ARG + r""")*?,\s*mode\s*=\s*['"][rbtU]*[wax+]""",  # mode=
     r"""\.open\s*\(\s*(?:mode\s*=\s*)?['"][rbtU]*[wax+]""",             # Path(p).open('w')
     r"""\bopen\b\s*\(?\s*(?:my\s+)?[$\w]+\s*,\s*['"]\s*(?:\+<|\+?>)""",  # Perl open(my $f, '>', p) / open FH, ">p"
     r"\.(?:write_text|write_bytes|unlink|rename|touch|rmdir|symlink_to|hardlink_to)\s*\(",
@@ -1144,6 +1145,45 @@ def path_tokens(statement, bound=None):
     return sorted(tokens, key=lambda t: t[0])
 
 
+def call_arguments(statement, start):
+    """The top-level arguments of the call whose `(` is at `start`, each as its source text; for a call
+    without brackets (Ruby's `FileUtils.cp a, b`), the rest of the statement."""
+    i = start
+    while i < len(statement) and statement[i] in " \t":
+        i += 1
+    bracketed = i < len(statement) and statement[i] == "("
+    arguments, depth, quote, buf, j = [], 0, None, "", i + 1 if bracketed else i
+    while j < len(statement):
+        c = statement[j]
+        if quote:
+            buf += c
+            if c == "\\" and j + 1 < len(statement):
+                buf += statement[j + 1]
+                j += 2
+                continue
+            if c == quote:
+                quote = None
+        elif c in "'\"`":
+            quote = c
+            buf += c
+        elif c in "([{":
+            depth += 1
+            buf += c
+        elif c in ")]}":
+            if depth == 0 and bracketed:
+                break
+            depth -= 1
+            buf += c
+        elif c == "," and depth == 0:
+            arguments.append(buf)
+            buf = ""
+        else:
+            buf += c
+        j += 1
+    arguments.append(buf)
+    return [a.strip() for a in arguments if a.strip()]
+
+
 def program_write_targets(text, where):
     """Absolute paths a program writes, as far as its text shows. In a statement that calls a write: every
     path it names (literals, joined literals, variables an earlier statement bound to a path). In one that
@@ -1159,8 +1199,14 @@ def program_write_targets(text, where):
                 bound[assignment.group(1)] = [p for _pos, paths in value for p in paths]  # a path, not a read
         if PROGRAM_WRITE.search(statement):
             targets += [p for _pos, paths in tokens for p in paths]
-        elif PROGRAM_COPY.search(statement) and tokens:
-            targets += tokens[-1][1]
+        else:
+            for copy in PROGRAM_COPY.finditer(statement):
+                start = copy.end() - 1 if statement[copy.end() - 1] == "(" else copy.end()
+                arguments = call_arguments(statement, start)
+                last = arguments[-1] if arguments else ""
+                # the destination is the call's last argument - counted when the text shows it is a path
+                if STRING_LITERAL.fullmatch(last) or last in bound or JOINED_PATH.fullmatch(last):
+                    targets += [p for _pos, paths in path_tokens(last, bound) for p in paths]
     resolved = []
     for t in targets:
         path = os.path.normpath(os.path.join(where, os.path.expanduser(t)))
@@ -3734,9 +3780,18 @@ def selftest_guarded_writes():
                      "python3 -c \"print(open('app/core/auth.py').read().count('>'))\"",
                      "python3 -c \"import shutil; shutil.copy('scripts/dev/check', '/tmp/check.bak')\"",
                      "node -e \"require('fs').copyFileSync('scripts/dev/check', '/tmp/c')\"",
-                     "python3 -c 'import sys; print(sys.stdin.read())' <<< \"open('app/core/auth.py','w')\""):
+                     "python3 -c 'import sys; print(sys.stdin.read())' <<< \"open('app/core/auth.py','w')\"",
+                     "python3 -c \"import shutil, tempfile; shutil.copy('app/core/auth.py', tempfile.mkdtemp())\"",
+                     "python3 -c \"import os, shutil; shutil.copy('app/core/auth.py', os.environ['TMPDIR'])\"",
+                     "python3 -c \"import shutil; shutil.copy('scripts/dev/check', backup_name('scripts/dev/check'))\"",
+                     "python3 - <<'EOF'\nimport shutil, tempfile\ntmp = tempfile.mkdtemp()\n"
+                     "shutil.copy('scripts/dev/check', tmp)\nEOF"):
             assert both(read) == (None, None), (read, both(read))
         for write in ("python3 -c \"import shutil; shutil.copy('/tmp/x', 'app/core/auth.py')\"",
+                      "python3 -c \"open('scripts/dev/check', encoding='utf-8', mode='w').write('x')\"",
+                      "python3 -c \"open('scripts/dev/check', newline='', mode='a')\"",
+                      "python3 - <<'EOF'\nimport shutil\np = 'scripts/dev/check'\nshutil.copy('/tmp/x', p)\nEOF",
+                      "python3 -c \"import os, shutil; shutil.copyfile('/tmp/x', os.path.join('app/core', 'auth.py'))\"",
                       "python3 -c \"import shutil; shutil.move('app/core/auth.py', '/tmp/x')\"",  # removes it
                       "python3 - <<'EOF'\nfrom pathlib import Path\np = Path('app/core') / 'auth.py'\np.write_text('x')\nEOF",
                       "python3 -c \"import os; open(os.path.join('scripts/dev', 'check'), 'w')\"",
