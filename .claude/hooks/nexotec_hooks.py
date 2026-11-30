@@ -1185,20 +1185,19 @@ def call_arguments(statement, start):
 
 
 def copy_destination(arguments):
-    """A copy call's destination as source text: its `dst=` keyword, else its second positional argument -
-    keywords (`name=`, Ruby's `name:`), a callback and a mode constant skipped - with a string prefix
-    (`r'…'`) and a `str()` / `Path()` / `os.fspath()` wrapper removed. '' when it has none."""
+    """A copy call's destination as source text: its `dst=` keyword, else its second positional argument
+    (keyword arguments - `name=`, Ruby's `name:` - are not positional), with a string prefix (`r'…'`,
+    `f'…'`) and a `str()` / `Path()` / `os.fspath()` wrapper removed. '' when it has none. A callback or a
+    mode flag comes after the destination in every copy call covered, so it needs no rule."""
     keyword = [a.split("=", 1)[1].strip() for a in arguments if re.match(r"^dst\s*=(?!=)", a)]
-    positional = [a for a in arguments if not re.match(r"^\w+\s*(?:=(?!=)|:(?!:))", a) and "=>" not in a
-                  and not re.match(r"^(?:function|lambda|async)\b", a)
-                  and not re.match(r"^(?:\w+\.)*constants\.|^\d+$", a)]
+    positional = [a for a in arguments if not re.match(r"^\w+\s*(?:=(?![=>])|:(?!:))", a)]
     value = keyword[-1] if keyword else positional[1] if len(positional) > 1 else ""
     for _ in range(3):
         unwrapped = re.fullmatch(r"(?:str|(?:pathlib\.)?Path|os\.fspath)\s*\((.*)\)", value, re.S)
         if not unwrapped:
             break
         value = unwrapped.group(1).strip()
-    return re.sub(r"^[rRbBuU]{1,2}(?=['\"])", "", value)
+    return re.sub(r"^[rRbBuUfF]{1,2}(?=['\"])", "", value)
 
 
 def program_write_targets(text, where):
@@ -3802,6 +3801,7 @@ def selftest_guarded_writes():
                      "python3 -c \"import shutil, tempfile; shutil.copy('app/core/auth.py', tempfile.mkdtemp())\"",
                      "python3 -c \"import os, shutil; shutil.copy('app/core/auth.py', os.environ['TMPDIR'])\"",
                      "python3 -c \"import shutil; shutil.copy('scripts/dev/check', backup_name('scripts/dev/check'))\"",
+                     "python3 -c \"import shutil; shutil.copy('app/core/auth.py', f'/tmp/{n}/auth.py')\"",
                      "python3 - <<'EOF'\nimport shutil, tempfile\ntmp = tempfile.mkdtemp()\n"
                      "shutil.copy('scripts/dev/check', tmp)\nEOF"):
             assert both(read) == (None, None), (read, both(read))
@@ -3817,6 +3817,10 @@ def selftest_guarded_writes():
                       "ruby -e \"FileUtils.cp('/tmp/x', 'scripts/dev/check', verbose: true)\"",
                       "node -e \"const fs = require('fs'); fs.copyFileSync('/tmp/x', 'scripts/dev/check', flags)\"",
                       "python3 -c \"import shutil; shutil.copy('/tmp/x', r'app/core/auth.py')\"",
+                      "python3 -c \"import shutil; shutil.copy('/tmp/x', f'scripts/dev/check')\"",
+                      "node -e \"const fs = require('fs'); "
+                      "fs.copyFileSync(fs.readdirSync('/tmp').map(f => '/tmp/' + f)[0], 'scripts/dev/check')\"",
+                      "ruby -e \"FileUtils.cp({'a' => '/tmp/x'}['a'], 'scripts/dev/check')\"",
                       "python3 - <<'EOF'\nimport shutil\nfrom pathlib import Path\np = Path('app/core/auth.py')\n"
                       "shutil.copy('/tmp/x', str(p))\nEOF",
                       "python3 - <<'EOF'\nimport shutil\np = 'scripts/dev/check'\nshutil.copy('/tmp/x', p)\nEOF",
