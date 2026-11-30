@@ -35,7 +35,7 @@ Split out of `aftersales.md` for its byte budget; the clock itself: `aftersales-
   the clock; old and new times, the person, who, `byDesk`) in its own transaction; platform's
   `…_on_workshop_clock_corrected` raises `assignment.workshop_clock_corrected` for the clock's person when somebody else
   corrected it. «Unchanged» and «longer» are judged to the millisecond, as the shown times are.
-- The phone's «Korrigieren» is P2's (part 4b, `components/CorrectClockDialog.tsx`, which D21 reuses with a reason
-  required); this notification links to the phone's job screen `/workshop/jobs/{jobId}` (part 4b).
+- The phone's «Korrigieren» is P2's (part 4b, `components/CorrectClockDialog.tsx`; D21 in 4c is to reuse it with a
+  reason required — an unchanged time goes back as its exact instant); this notification links to the phone's job screen `/workshop/jobs/{jobId}` (part 4b).
 - Not yet: decision 81's «the choice of the time to bill opens again» (that choice comes with a later slice ticket);
   the desk's «Arbeit & Zeit» with D21 (part 4c).

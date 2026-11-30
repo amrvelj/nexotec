@@ -20,7 +20,9 @@ import { CorrectClockDialog } from '../components/CorrectClockDialog'
 import { RefusalAlert } from '../components/order-detail/RefusalAlert'
 import { WarningLine } from '../phone/JobCard'
 import { PhoneMenu } from '../phone/PhoneMenu'
-import { clockTime, hoursOfMinutes, isToday, workshopKeys } from '../phone/workshopTime'
+import { clockDuration, clockTime, isToday, workshopKeys } from '../phone/workshopTime'
+import { useSessionNotice } from '../../../shared/sessionDuties'
+import { formatNumber } from '../../../utils/format'
 
 type ColleaguesAsked = { position: WorkshopPositionRead; names: string }
 
@@ -41,6 +43,7 @@ export function WorkshopJobPage() {
   const queryClient = useQueryClient()
   const { user } = useAuth()
   const idempotency = useIdempotencyKey()
+  const notice = useSessionNotice()
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<unknown>(null)
   const [stoppedElsewhere, setStoppedElsewhere] = useState<ClockRead | null>(null)
@@ -123,20 +126,25 @@ export function WorkshopJobPage() {
 
   if (job.isPending || job.isError) {
     return (
-      <PhoneShell title={t('workshop.title')} back={back} actions={<PhoneMenu />}>
+      <PhoneShell title={t('workshop.title')} back={back} actions={<PhoneMenu />} notice={notice}>
         {job.isPending ? <Loader size="sm" /> : <Alert color="red">{t('workshop.job.loadError')}</Alert>}
       </PhoneShell>
     )
   }
 
   const data = job.data
-  const frozen = data.orderState !== 'draft' && data.orderState !== 'accepted'
+  const frozenSentence =
+    data.orderState === 'ready_for_billing'
+      ? t('workshop.job.readyForBilling')
+      : data.orderState === 'cancelled'
+        ? t('workshop.job.cancelled')
+        : null
   const mine = data.myRunningClock
   const myToday = data.myClocks.filter((clock) => isToday(clock.startedAt))
   const title = [data.plate, data.jobName].filter(Boolean).join(' · ')
 
   return (
-    <PhoneShell title={title} back={back} actions={<PhoneMenu />}>
+    <PhoneShell title={title} back={back} actions={<PhoneMenu />} notice={notice}>
       <Stack gap="md">
         <Text size="sm" c="dimmed" data-testid="workshop-job-subline">
           {data.vehicleLabel} · {data.orderNumber}
@@ -147,7 +155,7 @@ export function WorkshopJobPage() {
           data.answerState !== 'accepted' && <WarningLine>{t('workshop.card.notAccepted')}</WarningLine>
         )}
         {!data.carHere && <WarningLine>{t('workshop.card.carNotHere')}</WarningLine>}
-        {frozen && <WarningLine>{t('workshop.job.frozen')}</WarningLine>}
+        {frozenSentence && <WarningLine>{frozenSentence}</WarningLine>}
         {mine && mine.jobId !== data.jobId && (
           <Alert color="blue" icon={<Clock size={16} aria-hidden />} data-testid="workshop-running-elsewhere">
             {t('workshop.job.elsewhere', { time: clockTime(mine.startedAt), order: mine.orderNumber, position: mine.positionText })}
@@ -159,7 +167,7 @@ export function WorkshopJobPage() {
             {t('workshop.job.stoppedElsewhere', { order: stoppedElsewhere.orderNumber, position: stoppedElsewhere.positionText })}
           </Alert>
         )}
-        {error !== null && (
+        {error !== null && asked === null && (
           <RefusalAlert error={error} fallbackKey="workshop.job.actionFailed" onReload={reload} onDismiss={() => setError(null)} />
         )}
 
@@ -200,7 +208,7 @@ export function WorkshopJobPage() {
                 <Text size="sm">
                   {clock.positionText} · {clockTime(clock.startedAt)}–
                   {clock.stoppedAt ? clockTime(clock.stoppedAt) : t('workshop.myTimes.running')}
-                  {clock.stoppedAt ? ` · ${hoursOfMinutes(clock.clockedMinutes)} h` : ''}
+                  {clock.stoppedAt ? ` · ${clockDuration(t, clock.clockedMinutes)}` : ''}
                 </Text>
                 {clock.stoppedAt && (
                   <Button size="xs" variant="default" onClick={() => setCorrecting(clock)}>
@@ -213,10 +221,13 @@ export function WorkshopJobPage() {
         </Stack>
       </Stack>
 
-      <Modal opened={asked !== null} onClose={() => setAsked(null)} title={t('workshop.job.colleagueTitle')} centered>
+      <Modal opened={asked !== null} onClose={() => { setAsked(null); setError(null) }} title={t('workshop.job.colleagueTitle')} centered>
         {asked && (
           <Stack>
             <Text size="sm">{t('workshop.job.colleagueText', { names: asked.names })}</Text>
+            {error !== null && (
+              <RefusalAlert error={error} fallbackKey="workshop.job.actionFailed" onReload={reload} />
+            )}
             <Group justify="flex-end">
               <Button variant="default" onClick={() => setAsked(null)}>
                 {t('common.cancel')}
@@ -268,10 +279,16 @@ function PositionCard({
   const { t } = useTranslation()
   const isDone = position.state === 'done'
   const others = position.clockedNow.filter((person) => person.userId !== me)
+  // The offered time in the unit it was entered in (hours or AW, the slice page 3.3); the clocks'
+  // times in hours and minutes, whatever the unit (3.3, check 49).
   const times = [
-    position.time ? t('workshop.job.offered', { hours: Number(position.time.hours).toFixed(2) }) : null,
-    t('workshop.job.counted', { hours: hoursOfMinutes(position.countedMinutes) }),
-    t('workshop.job.clocked', { hours: hoursOfMinutes(position.clockedMinutes) }),
+    position.time
+      ? t('workshop.job.offered', {
+          time: `${formatNumber(Number(position.time.quantity), 2)} ${t(`serviceOrder.timeUnit.${position.time.unit}`)}`,
+        })
+      : null,
+    t('workshop.job.counted', { time: clockDuration(t, position.countedMinutes) }),
+    t('workshop.job.clocked', { time: clockDuration(t, position.clockedMinutes) }),
   ].filter(Boolean)
   return (
     <Card withBorder padding="md" data-testid="workshop-position" style={myClock ? { borderColor: semantic.success.border } : undefined}>

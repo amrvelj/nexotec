@@ -32,7 +32,7 @@ register_handlers` lists them:
   `platform.assignment_notification_on_workshop_job_stopped`
   (`handle_service_order_job_stopped_message`, KAN-861, ruling 48): one
   `assignment.workshop_job_stopped` notification to each person whose clock
-  the stop ended, linking to the order. Aftersales states the fact in the
+  the stop ended, linking to the job on the technician's phone (KAN-814 part 4b). Aftersales states the fact in the
   stop's own transaction and never calls `notify` (ADR-047; the pattern is
   ADR-172); the inbox rows commit with the processed-event row.
 
@@ -40,14 +40,14 @@ register_handlers` lists them:
   `platform.assignment_notification_on_workshop_position_done`
   (`handle_service_order_position_done_message`, KAN-814, decision 56): one
   `assignment.workshop_position_done` notification to each person whose
-  clock the «done» ended, except the one who marked it, linking to the order.
+  clock the «done» ended, except the one who marked it, linking to the job on the phone.
   Aftersales states the fact in the «done»'s own transaction (ADR-172).
 - `aftersales.service_order_clock.corrected` ->
   `platform.assignment_notification_on_workshop_clock_corrected`
   (`handle_service_order_clock_corrected_message`, KAN-814 part 3b, decision
   81): one `assignment.workshop_clock_corrected` notification to the person
   whose clock it was, when somebody else corrected it (the desk), linking to
-  the order — not for his own correction, not when he no longer works in the
+  the job on the phone — not for his own correction, not when he no longer works in the
   Betrieb. Aftersales states the fact in the correction's own transaction.
 - `aftersales.service_order_booking_release.decided` ->
   `platform.assignment_notification_on_bookings_released`

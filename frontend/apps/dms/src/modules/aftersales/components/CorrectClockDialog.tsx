@@ -7,13 +7,14 @@ import type { ClockCorrection, ClockRead, CorrectedClockRead } from '../../../ap
 import { useFieldHint } from '../../../hooks/useFieldHint'
 import { useIdempotencyKey } from '../../../hooks/useIdempotencyKey'
 import { wallClock, zurichInstant } from '../../planning'
+import { useMissingFields } from '../../../shared/useMissingFields'
 import { RefusalAlert } from './order-detail/RefusalAlert'
 
 /**
  * «Stempelung korrigieren» (KAN-814; decision 81, checks 30 and 31). The technician's own
  * stopped clock of today on his phone (`requireReason` false: the server asks for a reason
- * only when the time gets longer, and says so); at the desk (D21, part 4c) any stopped clock,
- * always with a reason. The times are the clock's day in Europe/Zurich; the shown ones go
+ * only when the time gets longer, and says so); the desk's D21 (part 4c) is to reuse it with a
+ * reason required. The times are the clock's day in Europe/Zurich; the shown ones go
  * back as `expected…`, so a clock corrected meanwhile is refused, never overwritten.
  */
 export function CorrectClockDialog({
@@ -42,6 +43,10 @@ export function CorrectClockDialog({
   const [reason, setReason] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<unknown>(null)
+  const missing = useMissingFields({
+    start: start ? undefined : t('workshop.correct.missingTime'),
+    end: end ? undefined : t('workshop.correct.missingTime'),
+  })
 
   useEffect(() => {
     if (opened && clock) {
@@ -49,21 +54,29 @@ export function CorrectClockDialog({
       setEnd(clock.stoppedAt ? wallClock(clock.stoppedAt).time : '')
       setReason('')
       setError(null)
+      missing.reset()
     }
-  }, [opened, clock])
+  }, [opened, clock, missing.reset])
 
   if (!clock || !clock.stoppedAt) return null
   const day = wallClock(clock.startedAt).date
+  const stoppedAt = clock.stoppedAt
+  // A time he did not change goes back as the very instant it was, seconds included: the server
+  // compares to the millisecond, and a clock chained to the one before it starts at that one's
+  // stop — re-reading «09:30» as 09:30:00 would overlap it, or make an unchanged save a correction.
+  const instant = (shown: string, original: string) =>
+    shown === wallClock(original).time ? original : zurichInstant(day, shown)
 
   const submit = async () => {
+    if (!missing.guard()) return
     setSubmitting(true)
     setError(null)
     try {
       const body: ClockCorrection = {
         expectedStartedAt: clock.startedAt,
-        expectedStoppedAt: clock.stoppedAt as string,
-        startedAt: zurichInstant(day, start),
-        stoppedAt: zurichInstant(day, end),
+        expectedStoppedAt: stoppedAt,
+        startedAt: instant(start, clock.startedAt),
+        stoppedAt: instant(end, stoppedAt),
         reason: reason.trim() || null,
       }
       const corrected = await api.post<CorrectedClockRead>(path, body, idempotency.headers([path, body]))
@@ -90,9 +103,9 @@ export function CorrectClockDialog({
         <Text size="sm" c="dimmed" data-testid="correct-clock-context">
           {clock.userLabel} · {clock.positionText} · {clock.orderNumber}
         </Text>
-        <TextInput type="time" label={t('workshop.correct.start')} value={start} required
+        <TextInput type="time" label={t('workshop.correct.start')} value={start} required error={missing.error('start')}
           onChange={(e) => setStart(e.currentTarget.value)} />
-        <TextInput type="time" label={t('workshop.correct.end')} value={end} required
+        <TextInput type="time" label={t('workshop.correct.end')} value={end} required error={missing.error('end')}
           onChange={(e) => setEnd(e.currentTarget.value)} />
         <Textarea
           {...(requireReason ? { label: t('workshop.correct.reason') } : hint(t('workshop.correct.reason'), t('workshop.correct.reasonHint')))}

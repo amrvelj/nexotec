@@ -11,7 +11,8 @@
     "placeholder": "Targa o numero d'ordine",
     "heading": "Veicoli in officina",
     "none": "Nessun veicolo in officina corrisponde a «{{query}}».",
-    "clear": "Cancella la ricerca"
+    "clear": "Cancella la ricerca",
+    "loadError": "La ricerca non ha funzionato."
   },
   "today": {
     "heading": "Oggi",
@@ -31,12 +32,11 @@
   },
   "job": {
     "loadError": "Non è stato possibile caricare il gruppo.",
-    "frozen": "Questo ordine è pronto per la fattura. Non si timbra più.",
     "elsewhere": "La Sua timbratura è in corso dalle {{time}} su {{order}} · {{position}}.",
     "stoppedElsewhere": "La Sua timbratura su {{order}} · {{position}} è stata fermata.",
-    "offered": "Previsto {{hours}} h",
-    "counted": "computato {{hours}} h",
-    "clocked": "timbrato {{hours}} h",
+    "offered": "Previsto {{time}}",
+    "counted": "computato {{time}}",
+    "clocked": "timbrato {{time}}",
     "alsoHere": "Anche su questa posizione: {{names}}",
     "start": "Avvia",
     "stop": "Ferma · {{time}}",
@@ -45,16 +45,17 @@
     "doneBy": "Completato da {{name}} alle {{time}}",
     "note": "Nota",
     "colleagueTitle": "Ancora timbrato",
-    "colleagueText": "{{names}} è ancora timbrato su questa posizione. Segnalarla comunque come completata? La timbratura verrà fermata.",
+    "colleagueText": "Ancora timbrato: {{names}}. Segnalarla comunque come completata? La timbratura verrà fermata.",
     "colleagueConfirm": "Segnala comunque completata",
-    "actionFailed": "Non ha funzionato."
+    "actionFailed": "Non ha funzionato.",
+    "readyForBilling": "Questo ordine è pronto per la fattura. Non si timbra più.",
+    "cancelled": "Questo ordine è annullato. Non si timbra più."
   },
   "myTimes": {
     "heading": "I miei tempi di oggi",
     "none": "Oggi non ha ancora timbrato su questo gruppo.",
     "running": "in corso",
-    "correct": "Correggi",
-    "corrected": "corretto"
+    "correct": "Correggi"
   },
   "correct": {
     "title": "Correggere una timbratura",
@@ -63,6 +64,11 @@
     "reason": "Motivo",
     "reasonHint": "Necessario se il tempo si allunga.",
     "submit": "Salva la correzione",
-    "failed": "La correzione non è stata salvata."
+    "failed": "La correzione non è stata salvata.",
+    "missingTime": "Indichi un'ora."
+  },
+  "duration": {
+    "hoursMinutes": "{{hours}} h {{minutes}} min",
+    "minutes": "{{minutes}} min"
   }
 }

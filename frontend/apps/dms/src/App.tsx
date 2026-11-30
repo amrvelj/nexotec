@@ -3,6 +3,7 @@ import { AuthProvider } from './auth/AuthContext'
 import { ProtectedRoute } from './components/ProtectedRoute'
 import { RequireEntitlement } from './components/RequireEntitlement'
 import { DmsShell } from './layout/DmsShell'
+import { PhoneLayout } from './layout/PhoneLayout'
 import { PhoneStart } from './shared/PhoneStart'
 import { LoginPage } from './pages/LoginPage'
 import { lazyPage } from './layout/lazyPage'
@@ -86,18 +87,6 @@ const ServiceOrdersListPage = lazyPage(() => import('./modules/aftersales/pages/
 const ServiceOrderDetailPage = lazyPage(() => import('./modules/aftersales/pages/ServiceOrderDetailPage'), 'ServiceOrderDetailPage')
 const WorkshopMyDayPage = lazyPage(() => import('./modules/aftersales/pages/WorkshopMyDayPage'), 'WorkshopMyDayPage')
 const WorkshopJobPage = lazyPage(() => import('./modules/aftersales/pages/WorkshopJobPage'), 'WorkshopJobPage')
-
-/** KAN-814 part 4b (Anto, 2026-11-30): the technician's phone screens, under the kit's phone
- * shell (each page draws it) — signed in like every screen, without the desktop shell. */
-function PhoneLayout() {
-  return (
-    <ProtectedRoute>
-      <RouteSuspense fill>
-        <Outlet />
-      </RouteSuspense>
-    </ProtectedRoute>
-  )
-}
 
 function ProtectedLayout() {
   return (

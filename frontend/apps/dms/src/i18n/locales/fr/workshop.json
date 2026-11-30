@@ -11,7 +11,8 @@
     "placeholder": "Plaque ou numéro d'ordre",
     "heading": "Véhicules à l'atelier",
     "none": "Aucun véhicule à l'atelier ne correspond à «{{query}}».",
-    "clear": "Effacer la recherche"
+    "clear": "Effacer la recherche",
+    "loadError": "La recherche n'a pas fonctionné."
   },
   "today": {
     "heading": "Aujourd'hui",
@@ -31,12 +32,11 @@
   },
   "job": {
     "loadError": "Le groupe n'a pas pu être chargé.",
-    "frozen": "Cet ordre est prêt à facturer. On n'y pointe plus.",
     "elsewhere": "Votre pointage est en cours depuis {{time}} sur {{order}} · {{position}}.",
     "stoppedElsewhere": "Votre pointage sur {{order}} · {{position}} a été arrêté.",
-    "offered": "Prévu {{hours}} h",
-    "counted": "imputé {{hours}} h",
-    "clocked": "pointé {{hours}} h",
+    "offered": "Prévu {{time}}",
+    "counted": "imputé {{time}}",
+    "clocked": "pointé {{time}}",
     "alsoHere": "Aussi sur cette position : {{names}}",
     "start": "Démarrer",
     "stop": "Arrêter · {{time}}",
@@ -45,16 +45,17 @@
     "doneBy": "Terminé par {{name}} à {{time}}",
     "note": "Remarque",
     "colleagueTitle": "Encore pointé",
-    "colleagueText": "{{names}} est encore pointé sur cette position. La déclarer terminée quand même ? Le pointage sera arrêté.",
+    "colleagueText": "Encore pointé : {{names}}. La déclarer terminée quand même ? Le pointage sera arrêté.",
     "colleagueConfirm": "Déclarer terminée quand même",
-    "actionFailed": "Cela n'a pas fonctionné."
+    "actionFailed": "Cela n'a pas fonctionné.",
+    "readyForBilling": "Cet ordre est prêt à facturer. On n'y pointe plus.",
+    "cancelled": "Cet ordre est annulé. On n'y pointe plus."
   },
   "myTimes": {
     "heading": "Mes temps d'aujourd'hui",
     "none": "Vous n'avez pas encore pointé sur ce groupe aujourd'hui.",
     "running": "en cours",
-    "correct": "Corriger",
-    "corrected": "corrigé"
+    "correct": "Corriger"
   },
   "correct": {
     "title": "Corriger un pointage",
@@ -63,6 +64,11 @@
     "reason": "Motif",
     "reasonHint": "Nécessaire si le temps s'allonge.",
     "submit": "Enregistrer la correction",
-    "failed": "La correction n'a pas été enregistrée."
+    "failed": "La correction n'a pas été enregistrée.",
+    "missingTime": "Veuillez indiquer une heure."
+  },
+  "duration": {
+    "hoursMinutes": "{{hours}} h {{minutes}} min",
+    "minutes": "{{minutes}} min"
   }
 }

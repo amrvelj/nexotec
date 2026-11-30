@@ -32,7 +32,7 @@ def _rows(db_session, order_id) -> list[Notification]:
     return list(db_session.scalars(select(Notification).where(Notification.subject_id == order_id)))
 
 
-def test_each_person_whose_clock_stopped_is_told_once_with_a_link_to_the_order(db_session):
+def test_each_person_whose_clock_stopped_is_told_once_with_a_link_to_the_job_on_the_phone(db_session):
     dealership = _make_dealership(db_session)
     tom, ana = technician(db_session, dealership.id), technician(db_session, dealership.id, name="Ana")
     technician(db_session, dealership.id, name="Not clocked")

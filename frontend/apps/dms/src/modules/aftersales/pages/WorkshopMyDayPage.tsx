@@ -1,16 +1,17 @@
 import { useEffect, useState } from 'react'
-import { Alert, CloseButton, Loader, Stack, Text, TextInput, Title, UnstyledButton } from '@mantine/core'
+import { Alert, CloseButton, Group, Loader, Stack, Text, TextInput, Title, UnstyledButton } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
 import { Clock, Search } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
-import { PhoneShell } from '@nexotec/ui-kit'
+import { PhoneShell, radius, semantic } from '@nexotec/ui-kit'
 import { api } from '../../../api/client'
 import type { MyDayRead, WorkshopJobCardRead } from '../../../api/types'
 import { useAuth } from '../../../auth/AuthContext'
 import { JobCard } from '../phone/JobCard'
 import { PhoneMenu } from '../phone/PhoneMenu'
 import { clockTime, MIN_SEARCH, workshopKeys } from '../phone/workshopTime'
+import { useSessionNotice } from '../../../shared/sessionDuties'
 
 /** The search waits this long after the last key: each search is an audited plate read. */
 const SEARCH_DEBOUNCE_MS = 400
@@ -29,6 +30,7 @@ export function WorkshopMyDayPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { user } = useAuth()
+  const notice = useSessionNotice()
   const [typed, setTyped] = useState('')
   const [query, setQuery] = useState('')
 
@@ -56,7 +58,7 @@ export function WorkshopMyDayPage() {
   const name = user ? [user.firstName, user.lastName].filter(Boolean).join(' ') : ''
 
   return (
-    <PhoneShell title={t('workshop.title')} actions={<PhoneMenu />}>
+    <PhoneShell title={t('workshop.title')} actions={<PhoneMenu />} notice={notice}>
       <Stack gap="md">
         {name && (
           <Text fw={600} data-testid="workshop-me">
@@ -73,15 +75,28 @@ export function WorkshopMyDayPage() {
           size="md"
         />
         {running && !searching && (
-          <UnstyledButton onClick={() => navigate(`/workshop/jobs/${running.jobId}`)} data-testid="workshop-running-banner">
-            <Alert color="blue" icon={<Clock size={16} aria-hidden />}>
-              {t('workshop.running.banner', {
-                time: clockTime(running.startedAt),
-                subject: [runningCard?.plate ?? running.orderNumber, running.jobName, running.positionText]
-                  .filter(Boolean)
-                  .join(' · '),
-              })}
-            </Alert>
+          <UnstyledButton
+            onClick={() => navigate(`/workshop/jobs/${running.jobId}`)}
+            data-testid="workshop-running-banner"
+            p="md"
+            style={{
+              borderRadius: radius.md,
+              background: semantic.informational.surface,
+              border: `1px solid ${semantic.informational.border}`,
+              color: semantic.informational.ink,
+            }}
+          >
+            <Group gap="sm" wrap="nowrap" align="flex-start">
+              <Clock size={16} aria-hidden style={{ flexShrink: 0, marginTop: 3 }} />
+              <Text size="sm">
+                {t('workshop.running.banner', {
+                  time: clockTime(running.startedAt),
+                  subject: [runningCard?.plate ?? running.orderNumber, running.jobName, running.positionText]
+                    .filter(Boolean)
+                    .join(' · '),
+                })}
+              </Text>
+            </Group>
           </UnstyledButton>
         )}
         {searching ? (
@@ -92,7 +107,7 @@ export function WorkshopMyDayPage() {
             {found.isPending ? (
               <Loader size="sm" />
             ) : found.isError ? (
-              <Alert color="red">{t('workshop.today.loadError')}</Alert>
+              <Alert color="red">{t('workshop.search.loadError')}</Alert>
             ) : found.data && found.data.length > 0 ? (
               found.data.map((card) => <JobCard key={card.jobId} card={card} onOpen={() => open(card)} />)
             ) : (

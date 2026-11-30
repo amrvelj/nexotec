@@ -62,7 +62,7 @@ export function job(overrides: Partial<WorkshopJobRead> = {}): WorkshopJobRead {
     serviceOrderId: ORDER_A, orderNumber: 'SA-2026-00019', orderVersion: 7, orderState: 'accepted',
     vehicleId: 'car-a', vehicleLabel: 'Skoda Kodiaq · TMBJJ7NS0K8000001', plate: 'VD 498605', carHere: true,
     jobId: JOB_A, jobName: 'Klimaservice', answerState: 'accepted', stopped: false,
-    positions: [position(), position({ id: 'pos-text', kind: 'text', text: 'Kunde hört ein Pfeifen', time: null })],
+    positions: [position(), position({ id: 'pos-text', kind: 'text', text: 'Pfeifen beim Bremsen vorne links', time: null })],
     myClocks: [], myRunningClock: null,
     ...overrides,
   } as WorkshopJobRead

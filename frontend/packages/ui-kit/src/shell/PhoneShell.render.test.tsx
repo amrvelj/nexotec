@@ -28,4 +28,16 @@ describe("PhoneShell (KAN-814 part 4b)", () => {
     expect(onClick).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("button", { name: "Menü" })).toBeInTheDocument();
   });
+
+  it("draws the notice slot between the header and the content (ADR-084)", () => {
+    render(
+      <PhoneShell title="Meine Arbeiten" notice={<div role="status">Support-Sitzung läuft</div>}>
+        <p>Inhalt</p>
+      </PhoneShell>
+    );
+    const notice = screen.getByRole("status");
+    expect(notice).toHaveTextContent("Support-Sitzung läuft");
+    expect(notice.compareDocumentPosition(screen.getByText("Inhalt")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveAttribute("title", "Meine Arbeiten");
+  });
 });

@@ -1,14 +1,16 @@
 import type { ReactNode } from "react";
-import { radius, slate, spacing, white } from "../tokens";
+import { ChevronLeft } from "lucide-react";
+import { radius, slate, spacing, typography, white, zIndex } from "../tokens";
 
 /**
- * The phone shell (KAN-814 part 4b; Anto, 2026-11-30: P1 and P2 are a phone-width web
+ * The phone shell (KAN-814 part 4b; ADR-245; Anto, 2026-11-30: P1 and P2 are a phone-width web
  * layout in the same SPA, for the technician's routes only, under their own shell without
  * the sidebar — the UI spec's one exception to the 1280 × 720 minimum).
  *
- * A header (an optional back control, the title, optional actions at its end) above one
- * scrolling column no wider than a phone held upright. Neutral like the desktop top bar:
- * purple means a primary action and nothing else (tokens.css), so the header is never a
+ * A header (an optional back control, the title, optional actions at its end), the notice slot
+ * below it (ADR-084: the support-access banner and the deployment notice, as on the desktop),
+ * and one scrolling column no wider than a phone held upright. Neutral like the desktop top
+ * bar: purple means a primary action and nothing else (tokens.css), so the header is never a
  * coloured bar. The kit ships no string: the back control's accessible name is the app's.
  */
 export interface PhoneShellProps {
@@ -17,13 +19,15 @@ export interface PhoneShellProps {
   back?: { label: string; onClick: () => void };
   /** At the header's end (a menu, say). */
   actions?: ReactNode;
+  /** The notice slot (ADR-084), as `AppShell`'s: omitted when there is nothing to say. */
+  notice?: ReactNode;
   children: ReactNode;
 }
 
 /** The column's widest: a large phone held upright. On a desktop the column stays centred. */
 export const PHONE_COLUMN_MAX_WIDTH = 560;
 
-export function PhoneShell({ title, back, actions, children }: PhoneShellProps) {
+export function PhoneShell({ title, back, actions, notice, children }: PhoneShellProps) {
   return (
     <div
       data-testid="phone-shell"
@@ -33,7 +37,7 @@ export function PhoneShell({ title, back, actions, children }: PhoneShellProps) 
         style={{
           position: "sticky",
           top: 0,
-          zIndex: 10,
+          zIndex: zIndex.stickyBar,
           background: white,
           borderBottom: `1px solid ${slate[2]}`,
         }}
@@ -69,19 +73,18 @@ export function PhoneShell({ title, back, actions, children }: PhoneShellProps) 
                 borderRadius: radius.md,
               }}
             >
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
-                strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="m15 18-6-6 6-6" />
-              </svg>
+              <ChevronLeft size={22} aria-hidden="true" />
             </button>
           )}
           <h1
+            title={typeof title === "string" ? title : undefined}
             style={{
               flex: 1,
               minWidth: 0,
               margin: 0,
-              fontSize: 17,
-              fontWeight: 600,
+              fontSize: typography.sectionTitle.size,
+              fontWeight: typography.sectionTitle.weight,
+              letterSpacing: typography.sectionTitle.letterSpacing,
               color: slate[9],
               overflow: "hidden",
               textOverflow: "ellipsis",
@@ -93,6 +96,7 @@ export function PhoneShell({ title, back, actions, children }: PhoneShellProps) 
           {actions}
         </div>
       </header>
+      {notice}
       <main
         style={{
           flex: 1,

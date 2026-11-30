@@ -44,7 +44,9 @@ of ui.md by KAN-615 (2026-11-13). Last verified against main@2b15507 (2026-11-30
   loader (React Router 7's `startTransition`; no render test pins it).
 - **The technician's phone is the one exception to the 1280 × 720 minimum** (Anto, 2026-11-30; KAN-814 part 4b):
   `/workshop…` renders under the kit's `PhoneShell` (header with back and menu, one column ≤ 560 px, neutral —
-  purple stays for actions), signed in like every screen, without the sidebar (`App.tsx`'s `PhoneLayout`). On a
+  purple stays for actions; the same notice slot), signed in like every screen, without the sidebar
+  (`layout/PhoneLayout.tsx`). Every shell does the session's duties of `shared/sessionDuties.tsx` (the UI language,
+  push bound to the session, the notice slot: support banner and deployment notice). On a
   phone-width screen (`shared/PhoneStart.tsx`, `(max-width: 767px)`) the start page opens `/workshop` for a session
   that may write `workshop_clock` in a Betrieb with Aftersales — by capability and width, never a role table; nothing
   else redirects, and no menu entry leads there.

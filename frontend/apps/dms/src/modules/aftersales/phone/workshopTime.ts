@@ -1,10 +1,11 @@
 /**
  * KAN-814 part 4b — the technician's phone reads its times in the Betrieb's zone
  * (Europe/Zurich), whatever the phone's own zone, like the planner: the API's instants are
- * UTC. Minutes come as decimal strings and are shown as hours with two decimals, the
- * clock's unit whatever the Betrieb's unit for labour (the slice page, 3.3).
+ * UTC. A clock's time is real time in hours and minutes, whatever the Betrieb's unit for
+ * labour (the slice page, 3.3; check 49); minutes come as decimal strings.
  */
 
+import type { TFunction } from 'i18next'
 import { wallClock, zurichToday } from '../../planning'
 
 export const workshopKeys = {
@@ -19,9 +20,14 @@ export function clockTime(instant: string): string {
   return wallClock(instant).time
 }
 
-/** Minutes (a decimal string or number) as hours with two decimals: «1.88». */
-export function hoursOfMinutes(minutes: string | number): string {
-  return (Number(minutes) / 60).toFixed(2)
+/** Minutes (a decimal string or number) as hours and minutes, «1 h 53 min» or «35 min»,
+ * rounded to the whole minute. */
+export function clockDuration(t: TFunction, minutes: string | number): string {
+  const whole = Math.round(Number(minutes))
+  const hours = Math.floor(whole / 60)
+  return hours > 0
+    ? t('workshop.duration.hoursMinutes', { hours, minutes: whole % 60 })
+    : t('workshop.duration.minutes', { minutes: whole })
 }
 
 /** Whether an instant falls on today's Zurich day. */

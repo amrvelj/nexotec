@@ -11,7 +11,8 @@
     "placeholder": "Plate or order number",
     "heading": "Vehicles in the workshop",
     "none": "No vehicle in the workshop matches «{{query}}».",
-    "clear": "Clear the search"
+    "clear": "Clear the search",
+    "loadError": "The search did not work."
   },
   "today": {
     "heading": "Today",
@@ -31,12 +32,11 @@
   },
   "job": {
     "loadError": "The group could not be loaded.",
-    "frozen": "This order is ready for billing. No more clocking on it.",
     "elsewhere": "Your clock has been running since {{time}} on {{order}} · {{position}}.",
     "stoppedElsewhere": "Your clock on {{order}} · {{position}} was stopped.",
-    "offered": "Offered {{hours}} h",
-    "counted": "counted {{hours}} h",
-    "clocked": "clocked {{hours}} h",
+    "offered": "Offered {{time}}",
+    "counted": "counted {{time}}",
+    "clocked": "clocked {{time}}",
     "alsoHere": "Also on this position: {{names}}",
     "start": "Start",
     "stop": "Stop · {{time}}",
@@ -45,16 +45,17 @@
     "doneBy": "Done by {{name}} at {{time}}",
     "note": "Note",
     "colleagueTitle": "Still clocked on",
-    "colleagueText": "{{names}} is still clocked on this position. Mark it done anyway? The clock will be stopped.",
+    "colleagueText": "Still clocked on: {{names}}. Mark it done anyway? The clock will be stopped.",
     "colleagueConfirm": "Mark done anyway",
-    "actionFailed": "That did not work."
+    "actionFailed": "That did not work.",
+    "readyForBilling": "This order is ready for billing. No more clocking on it.",
+    "cancelled": "This order is cancelled. No more clocking on it."
   },
   "myTimes": {
     "heading": "My times today",
     "none": "You have not clocked on this group today.",
     "running": "running",
-    "correct": "Correct",
-    "corrected": "corrected"
+    "correct": "Correct"
   },
   "correct": {
     "title": "Correct a clock entry",
@@ -63,6 +64,11 @@
     "reason": "Reason",
     "reasonHint": "Needed when the time gets longer.",
     "submit": "Save the correction",
-    "failed": "The correction was not saved."
+    "failed": "The correction was not saved.",
+    "missingTime": "Please enter a time."
+  },
+  "duration": {
+    "hoursMinutes": "{{hours}} h {{minutes}} min",
+    "minutes": "{{minutes}} min"
   }
 }

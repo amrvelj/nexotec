@@ -34,7 +34,7 @@ export function JobCard({ card, onOpen }: { card: WorkshopJobCardRead; onOpen: (
   const total = card.labourOpen + card.labourDone
   const headline = card.plate ?? card.vehicleLabel
   return (
-    <UnstyledButton onClick={onOpen} w="100%" data-testid="workshop-job-card" aria-label={`${headline} · ${card.jobName}`}>
+    <UnstyledButton onClick={onOpen} w="100%" data-testid="workshop-job-card">
       <Card withBorder padding="md">
         <Stack gap={4}>
           <Text fw={700} ff="monospace" size="lg">

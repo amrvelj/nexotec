@@ -136,7 +136,11 @@ describe('P2 a job on the phone (KAN-814 part 4b)', () => {
     expect(screen.getByTestId('workshop-job-subline')).toHaveTextContent('Skoda Kodiaq · TMBJJ7NS0K8000001 · SA-2026-00019')
     const card = screen.getByTestId('workshop-position')
     expect(card).toHaveTextContent(
-      [t('workshop.job.offered', { hours: '1.50' }), t('workshop.job.counted', { hours: '1.78' }), t('workshop.job.clocked', { hours: '1.88' })].join(' · '),
+      [
+        t('workshop.job.offered', { time: `1.50 ${t('serviceOrder.timeUnit.hours')}` }),
+        t('workshop.job.counted', { time: t('workshop.duration.hoursMinutes', { hours: 1, minutes: 47 }) }),
+        t('workshop.job.clocked', { time: t('workshop.duration.hoursMinutes', { hours: 1, minutes: 53 }) }),
+      ].join(' · '),
     )
     expect(card).toHaveTextContent(t('workshop.job.alsoHere', { names: 'Noah Frei' }))
     expect(within(card).getByRole('button', { name: t('workshop.job.start') })).toBeInTheDocument()
@@ -249,7 +253,7 @@ describe('P2 a job on the phone (KAN-814 part 4b)', () => {
     ])
     renderAt(`/workshop/jobs/${JOB_A}`)
     const row = await screen.findByTestId('workshop-my-clock')
-    expect(row).toHaveTextContent('Klimaanlage prüfen · 08:35–09:10 · 0.58 h')
+    expect(row).toHaveTextContent(`Klimaanlage prüfen · 08:35–09:10 · ${t('workshop.duration.minutes', { minutes: 35 })}`)
     await userEvent.click(within(row).getByRole('button', { name: t('workshop.myTimes.correct') }))
 
     const dialog = await screen.findByRole('dialog', { name: t('workshop.correct.title') })
@@ -268,6 +272,84 @@ describe('P2 a job on the phone (KAN-814 part 4b)', () => {
       reason: null,
     })
     await waitFor(() => expect(screen.queryByRole('dialog', { name: t('workshop.correct.title') })).toBeNull())
+  })
+})
+
+describe('P2, the rest of the job (KAN-814 part 4b, review)', () => {
+  const JOB_PATH = new RegExp(`/technician/jobs/${JOB_A}$`)
+  /** An instant with seconds, as a clock chained to the one before it carries them. */
+  const withSeconds = (time: string, seconds: string) => at(time).replace(/:00([+-])/, `:${seconds}$1`)
+
+  it('sends back the exact instant of a time he did not change, seconds included', async () => {
+    const stopped = clock({ startedAt: withSeconds('09:30', '41'), stoppedAt: withSeconds('10:05', '12'), clockedMinutes: '34.52' })
+    const backend = installFakeBackend([
+      me,
+      { method: 'GET', match: JOB_PATH, handler: () => job({ myClocks: [stopped] }) },
+      { method: 'GET', match: /\/technician\/today$/, handler: () => myDay() },
+      { method: 'POST', match: /\/corrections$/, handler: () => ({ ...stopped, corrections: [] }) },
+    ])
+    renderAt(`/workshop/jobs/${JOB_A}`)
+    await userEvent.click(within(await screen.findByTestId('workshop-my-clock')).getByRole('button', { name: t('workshop.myTimes.correct') }))
+    const dialog = await screen.findByRole('dialog', { name: t('workshop.correct.title') })
+    const end = within(dialog).getByLabelText(t('workshop.correct.end'), { exact: false })
+    await userEvent.clear(end)
+    await userEvent.type(end, '10:00')
+    await userEvent.click(within(dialog).getByRole('button', { name: t('workshop.correct.submit') }))
+
+    await waitFor(() => expect(backend.callsTo(/\/corrections$/, 'POST')).toHaveLength(1))
+    const body = backend.callsTo(/\/corrections$/, 'POST')[0].body as Record<string, string>
+    expect(body.startedAt).toBe(withSeconds('09:30', '41')) // untouched: the very instant, never 09:30:00
+    expect(body.stoppedAt).toBe(at('10:00'))
+  })
+
+  it('says beside the field that a time is missing, and sends nothing', async () => {
+    const stopped = clock({ stoppedAt: at('09:10') })
+    const backend = installFakeBackend([me, { method: 'GET', match: JOB_PATH, handler: () => job({ myClocks: [stopped] }) }])
+    renderAt(`/workshop/jobs/${JOB_A}`)
+    await userEvent.click(within(await screen.findByTestId('workshop-my-clock')).getByRole('button', { name: t('workshop.myTimes.correct') }))
+    const dialog = await screen.findByRole('dialog', { name: t('workshop.correct.title') })
+    await userEvent.clear(within(dialog).getByLabelText(t('workshop.correct.start'), { exact: false }))
+    await userEvent.click(within(dialog).getByRole('button', { name: t('workshop.correct.submit') }))
+    expect(await within(dialog).findByText(t('workshop.correct.missingTime'))).toBeInTheDocument()
+    expect(backend.callsTo(/\/corrections$/, 'POST')).toHaveLength(0)
+  })
+
+  it('stops his clock without If-Match and offers «Start» again', async () => {
+    const running = clock()
+    const backend = installFakeBackend([
+      me,
+      { method: 'GET', match: JOB_PATH, handler: () => job({ myRunningClock: running, myClocks: [running] }) },
+      { method: 'GET', match: /\/technician\/today$/, handler: () => myDay() },
+      {
+        method: 'POST',
+        match: /\/technician\/clocks\/clock-1\/stop$/,
+        handler: () => ({ job: job({ plate: null, myClocks: [{ ...running, stoppedAt: at('09:10') }] }), clock: { ...running, stoppedAt: at('09:10') } }),
+      },
+    ])
+    renderAt(`/workshop/jobs/${JOB_A}`)
+    await userEvent.click(await screen.findByRole('button', { name: t('workshop.job.stop', { time: '08:35' }) }))
+    expect(await screen.findByRole('button', { name: t('workshop.job.start') })).toBeInTheDocument()
+    expect(backend.callsTo(/\/stop$/, 'POST')[0].headers.get('If-Match')).toBeNull()
+  })
+
+  it('opens a done position again with the order\'s version as If-Match (check 29)', async () => {
+    const backend = installFakeBackend([
+      me,
+      { method: 'GET', match: JOB_PATH, handler: () => job({ positions: [position({ state: 'done', doneAt: at('10:15'), doneByLabel: 'Lea Meier' })] }) },
+      { method: 'GET', match: /\/technician\/today$/, handler: () => myDay() },
+      { method: 'POST', match: new RegExp(`/technician/positions/${POS_A}/reopen$`), handler: () => job({ orderVersion: 8 }) },
+    ])
+    renderAt(`/workshop/jobs/${JOB_A}`)
+    await userEvent.click(await screen.findByRole('button', { name: t('workshop.job.reopen') }))
+    expect(await screen.findByRole('button', { name: t('workshop.job.done') })).toBeInTheDocument()
+    expect(backend.callsTo(/\/reopen$/, 'POST')[0].headers.get('If-Match')).toBe('7')
+  })
+
+  it('says a cancelled order is cancelled, not ready for billing', async () => {
+    installFakeBackend([me, { method: 'GET', match: JOB_PATH, handler: () => job({ orderState: 'cancelled' }) }])
+    renderAt(`/workshop/jobs/${JOB_A}`)
+    expect(await screen.findByText(t('workshop.job.cancelled'))).toBeInTheDocument()
+    expect(screen.queryByText(t('workshop.job.readyForBilling'))).toBeNull()
   })
 })
 
@@ -298,6 +380,13 @@ describe('the start page on a phone (KAN-814 part 4b)', () => {
 
     widthIs(true)
     installFakeBackend([{ ...me, handler: () => ({ ...technicianSession, user: { ...technicianSession.user, id: 'user-desk' }, writableCapabilities: ['service_orders'] }) }])
+    renderAt('/')
+    expect(await screen.findByText('Dashboard')).toBeInTheDocument()
+  })
+
+  it('stays the dashboard on a phone in a Betrieb without Aftersales', async () => {
+    widthIs(true)
+    installFakeBackend([{ ...me, handler: () => ({ ...technicianSession, entitlements: ['sales'] }) }])
     renderAt('/')
     expect(await screen.findByText('Dashboard')).toBeInTheDocument()
   })
