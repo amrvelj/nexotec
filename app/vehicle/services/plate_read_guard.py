@@ -25,8 +25,11 @@ the technician's phone shows and searches the current plates of the cars in
 the house at his Betrieb (`read_current_plates_in_house`). Each such read is
 audited like every other — its own action, `plate_read_in_house` — but not
 counted toward the limit: the caller names cars of a running stay with an open
-workshop order, a set bounded by the workshop. A search hands out, and so
-audits, only the cars whose plate matches; the others are never read out.
+workshop order, a set bounded by the workshop; with `matching`, only the cars
+whose plate matches are read out. Which cars a search names is the workshop's
+(the matching plates, and those of the orders whose number matches); the
+callers are a closed list (`test_plate_in_house_read_callers.py`). Runs on
+Vehicle's own session.
 
 This is the only module that may call `plate.list_plates_for_vehicle`
 (`tests/architecture/test_plate_lookup_is_not_enumerable.py`).
@@ -106,6 +109,7 @@ def read_current_plates_in_house(
         return {}
     today = swiss_today()
     out: dict[uuid.UUID, str] = {}
+    seen: set[uuid.UUID] = set()
     with Session(bind=db.get_bind(), autoflush=False, expire_on_commit=False) as own:
         current = own.scalars(
             select(VehiclePlate)
@@ -118,8 +122,12 @@ def read_current_plates_in_house(
             .order_by(VehiclePlate.vehicle_id, VehiclePlate.valid_from.desc(), VehiclePlate.id)
         )
         for row in current:
-            # stored as «VD 498605», the canton included (normalise_kontrollschild)
-            if row.vehicle_id in out or (wanted is not None and wanted not in _compact(row.plate)):
+            # The newest current plate is the car's (as the Plates tab orders them); an older one
+            # still current is never shown nor matched. Stored as «VD 498605», canton included.
+            if row.vehicle_id in seen:
+                continue
+            seen.add(row.vehicle_id)
+            if wanted is not None and wanted not in _compact(row.plate):
                 continue
             record_audit_event(
                 own,

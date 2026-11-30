@@ -107,3 +107,13 @@ def test_the_callers_pending_work_is_neither_committed_nor_lost(db_session):
     assert db_session.scalars(select(AuditEvent).where(AuditEvent.entity_type == "caller_work")).all() == []
     (row,) = _audited(db_session)
     assert row.entity_id == car
+
+
+def test_a_car_with_two_current_plates_shows_and_matches_only_its_newest(db_session):
+    car = _car(db_session, "VD 111111", valid_from=dt.date(2020, 1, 1))
+    seed_plate(db_session, vehicle_id=car, group_id=GROUP, plate="VD 222222", valid_from=dt.date(2024, 1, 1),
+               recording_tenant_id=TENANT)
+    db_session.commit()
+    assert _read(db_session, [car]) == {car: "VD 222222"}
+    assert _read(db_session, [car], matching="111111") == {}
+    assert len(_audited(db_session)) == 1

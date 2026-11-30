@@ -32,9 +32,11 @@ from tests.aftersales.service_order_support import (
     Betrieb,
     add_job,
     add_position,
+    create_order,
     headers,
     labour_by_time,
     make_betrieb,
+    make_contact,
     new_order,
 )
 from tests.plate_support import seed_plate
@@ -355,6 +357,25 @@ def test_the_search_never_finds_a_car_not_in_the_house_nor_a_closed_order(client
 
     assert _search(client, betrieb, tech, "VD 4986") == []
     assert _plate_reads(db_session, tech) == []
+
+
+def test_a_cars_other_order_is_not_found_by_its_sister_orders_number(client, db_session, betrieb):
+    """A second order for a car in the house joins its stay: a query for one order's number
+    finds that order alone, and the car's plate is read once."""
+
+    tech = betrieb.user_id
+    first = _order(client, db_session, betrieb, plate="VD 498605")
+    second = _ok(create_order(client, betrieb, make_contact(db_session, betrieb).id, uuid.UUID(first["vehicleId"])), 201)
+    second = add_job(client, betrieb, second, "Reifen")
+    assert first["orderNumber"] != second["orderNumber"]
+
+    cards = _search(client, betrieb, tech, first["orderNumber"])
+
+    assert [card["serviceOrderId"] for card in cards] == [first["id"]]
+    assert len(_plate_reads(db_session, tech)) == 1
+    # By the plate, both orders of the car are found, its plate read once.
+    assert {card["serviceOrderId"] for card in _search(client, betrieb, tech, "498605")} == {first["id"], second["id"]}
+    assert len(_plate_reads(db_session, tech)) == 2
 
 
 @pytest.mark.parametrize("q", ["", " ", "V"])

@@ -228,16 +228,17 @@ def search_in_house(
         .distinct()
     ).all()
     by_number = {row.id for row in in_house if wanted in "".join(row.order_number.split()).upper()}
-    # Vehicle compares the plates: of the other cars only those whose plate matches are read out.
-    plates = current_plates_in_house(
+    # Vehicle compares the plates: of the cars not found by number only the matching are read out.
+    plate_hits = current_plates_in_house(
         db, actor_id=user_id, tenant_id=tenant_id, group_id=group_id, searched=True,
         vehicle_ids=[row.vehicle_id for row in in_house if row.id not in by_number], matching=wanted,
     )
-    plates |= current_plates_in_house(
-        db, actor_id=user_id, tenant_id=tenant_id, group_id=group_id, searched=True,
-        vehicle_ids=[row.vehicle_id for row in in_house if row.id in by_number],
+    number_cars = {row.vehicle_id for row in in_house if row.id in by_number} - plate_hits.keys()
+    plates = plate_hits | current_plates_in_house(
+        db, actor_id=user_id, tenant_id=tenant_id, group_id=group_id, searched=True, vehicle_ids=list(number_cars),
     )
-    found = [row.id for row in in_house if row.id in by_number or row.vehicle_id in plates]
+    # A car's other order is found only by its own number or by the car's plate (never by a sister order's number).
+    found = [row.id for row in in_house if row.id in by_number or row.vehicle_id in plate_hits]
     if not found:
         return []
     job_ids = list(db.scalars(select(ServiceOrderJob.id).where(ServiceOrderJob.service_order_id.in_(found))))
