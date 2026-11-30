@@ -189,7 +189,10 @@ describe('LetterheadPage (KAN-206)', () => {
     const site = within(screen.getByRole('region', { name: 'Briefkopf eines Standorts' }))
     expect(site.getByText(/Industriestrasse 24/)).toBeInTheDocument()
     expect(site.getByText('Kein eigenes Logo – es wird das Logo des Betriebs gedruckt.')).toBeInTheDocument()
-    expect(site.getByRole('button', { name: 'Hochladen' })).toBeDisabled()
+    // KAN-868: «Hochladen» without a file says so beside the field and uploads nothing.
+    await user.click(site.getByRole('button', { name: 'Hochladen' }))
+    expect(site.getByText('Wählen Sie zuerst eine Datei.')).toBeInTheDocument()
+    expect(backend.callsTo(/\/branding\/locations\/location-1\/logo$/, 'PUT')).toHaveLength(0)
   })
 
   it('offers a reader the settings read-only and no preview', async () => {

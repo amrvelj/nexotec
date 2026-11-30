@@ -62,7 +62,10 @@ describe('CopyConfigurationSection (KAN-220)', () => {
 
     const section = within(await screen.findByRole('region', { name: 'Konfiguration übernehmen von …' }))
     const preview = section.getByRole('button', { name: 'Vorschau anzeigen' })
-    expect(preview).toBeDisabled()
+    // KAN-868: no source chosen — the preview says so beside the field and asks nothing.
+    await user.click(preview)
+    expect(section.getByText('Wählen Sie den Betrieb, aus dem übernommen wird.')).toBeInTheDocument()
+    expect(backend.callsTo(/\/copy-configuration$/, 'POST')).toHaveLength(0)
     await user.click(section.getByRole('textbox', { name: 'Betrieb, aus dem übernommen wird' }))
     await user.click(await screen.findByRole('option', { name: 'Garage Quelle AG' }))
     // Leave the number ranges out.
@@ -86,6 +89,39 @@ describe('CopyConfigurationSection (KAN-220)', () => {
     const done = within(await section.findByRole('table', { name: 'Was übernommen wird' }))
     expect(done.getByText('Überschrieben')).toBeInTheDocument()
     expect(done.queryByText('Wird überschrieben')).toBeNull()
+  })
+
+  // KAN-868 (Anto, 29.11.2026): a confirmation that would change nothing says «Keine Änderungen»
+  // and copies nothing.
+  it('confirming a preview with nothing to copy says «Keine Änderungen» and sends nothing more', async () => {
+    const backend = installFakeBackend([
+      ME(true),
+      SOURCES,
+      {
+        method: 'POST',
+        match: /\/dealerships\/dealership-1\/copy-configuration$/,
+        handler: () => ({
+          sourceDealershipId: 'dealership-2',
+          sourceLegalName: 'Garage Quelle AG',
+          dryRun: true,
+          items: [{ subset: 'standard_texts', key: 'offer.intro.standard', outcome: 'unchanged', label: 'Unsere Einleitung', language: 'de', reason: null }],
+          counts: { created: 0, overwritten: 0, unchanged: 1, skipped: 0 },
+        }),
+      },
+    ])
+    const user = userEvent.setup()
+    renderWithProviders(<CopyConfigurationSection dealershipId="dealership-1" />, { route: '/administration/business' })
+    const section = within(await screen.findByRole('region', { name: 'Konfiguration übernehmen von …' }))
+    await user.click(section.getByRole('textbox', { name: 'Betrieb, aus dem übernommen wird' }))
+    await user.click(await screen.findByRole('option', { name: 'Garage Quelle AG' }))
+    await user.click(section.getByRole('button', { name: 'Vorschau anzeigen' }))
+    await section.findByRole('table', { name: 'Was übernommen wird' })
+    const posts = () => backend.callsTo(/\/copy-configuration$/, 'POST')
+    await waitFor(() => expect(posts()).toHaveLength(1))
+
+    await user.click(section.getByRole('button', { name: '0 Änderungen übernehmen' }))
+    expect(section.getByRole('status')).toHaveTextContent('Keine Änderungen')
+    expect(posts()).toHaveLength(1)
   })
 
   it('lists a setting by its label, and a stale source value as skipped (KAN-805)', async () => {

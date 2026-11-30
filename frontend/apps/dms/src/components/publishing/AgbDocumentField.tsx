@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { api } from '../../api/client'
 import type { PublishingProfileRead } from '../../api/types'
 import { apiRefusalText } from '../../utils/apiRefusal'
+import { useMissingFields } from '../../shared/useMissingFields'
 import { formatDate } from '../../utils/format'
 
 /** KAN-225 — the AGB as an uploaded PDF (PRD: «uploaded PDF or hosted URL»),
@@ -21,11 +22,14 @@ export function AgbDocumentField({
   const { t } = useTranslation()
   const [file, setFile] = useState<File | null>(null)
   const [error, setError] = useState<string | null>(null)
+  // KAN-868: «Hochladen» without a file says so beside the field and sends nothing.
+  const missing = useMissingFields({ file: file ? undefined : t('common.fileMissing') })
   const path = `/dealerships/${profile.dealershipId}/publishing-profile/agb`
   const ifMatch = { 'If-Match': String(profile.version) }
   const done = (data: PublishingProfileRead) => {
     setError(null)
     setFile(null)
+    missing.reset()
     onWritten(data)
   }
   const fail = (err: unknown) => setError(apiRefusalText(t, err, 'publishing.agb.failed'))
@@ -69,9 +73,17 @@ export function AgbDocumentField({
               aria-label={t('publishing.agb.choose')}
               value={file}
               onChange={setFile}
+              error={missing.error('file')}
               clearable
             />
-            <Button size="xs" disabled={!file} loading={upload.isPending} onClick={() => file && upload.mutate(file)}>
+            <Button
+              size="xs"
+              disabled={upload.isPending}
+              loading={upload.isPending}
+              onClick={() => {
+                if (missing.guard() && file) upload.mutate(file)
+              }}
+            >
               {t('publishing.agb.upload')}
             </Button>
             {document && (

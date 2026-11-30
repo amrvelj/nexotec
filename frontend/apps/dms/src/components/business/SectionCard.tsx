@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Alert, Button, Card, Group, Text } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 
@@ -11,8 +11,10 @@ export interface SectionCardProps {
   onSave?: () => void
   dirty?: boolean
   saving?: boolean
-  saveDisabled?: boolean
-  saveDisabledReason?: string | null
+  /** A changed form the section will not send yet (an invalid or missing value); Save says
+   * `saveBlockedReason` (or the field says it) and sends nothing. Never disables the button. */
+  saveBlocked?: boolean
+  saveBlockedReason?: string | null
   error?: string | null
   onDismissError?: () => void
   saved?: boolean
@@ -20,8 +22,10 @@ export interface SectionCardProps {
 
 /**
  * One section of the Business screen (KAN-203): a card with its own Save,
- * enabled once something changed, its refusal said in the UI language
- * beneath the fields, never a modal.
+ * its refusal said in the UI language beneath the fields, never a modal.
+ * KAN-868 (UI/UX Specification, Forms; Anto, 29.11.2026): Save is disabled only
+ * while its request is in flight — with nothing changed it says «Keine
+ * Änderungen» and sends nothing; a blocked one says why and sends nothing.
  */
 export function SectionCard({
   title,
@@ -30,13 +34,23 @@ export function SectionCard({
   onSave,
   dirty = false,
   saving = false,
-  saveDisabled = false,
-  saveDisabledReason = null,
+  saveBlocked = false,
+  saveBlockedReason = null,
   error = null,
   onDismissError,
   saved = false,
 }: SectionCardProps) {
   const { t } = useTranslation()
+  const [noChanges, setNoChanges] = useState(false)
+  const save = () => {
+    if (!dirty) {
+      setNoChanges(true)
+      return
+    }
+    setNoChanges(false)
+    if (saveBlocked) return
+    onSave?.()
+  }
   return (
     <Card withBorder radius="md" padding="lg" component="section" aria-label={title}>
       <Group gap="sm" mb="md">
@@ -53,17 +67,22 @@ export function SectionCard({
       )}
       {onSave && (
         <Group justify="flex-end" mt="md" gap="sm">
-          {saved && !dirty && (
+          {noChanges && !dirty && (
+            <Text c="dimmed" fz="sm" role="status">
+              {t('common.noChanges')}
+            </Text>
+          )}
+          {saved && !dirty && !noChanges && (
             <Text c="dimmed" fz="sm" role="status">
               {t('business.saved')}
             </Text>
           )}
-          {saveDisabledReason && dirty && (
+          {saveBlockedReason && dirty && (
             <Text c="dimmed" fz="sm">
-              {saveDisabledReason}
+              {saveBlockedReason}
             </Text>
           )}
-          <Button onClick={onSave} disabled={!dirty || saveDisabled} loading={saving}>
+          <Button onClick={save} loading={saving}>
             {t('common.save')}
           </Button>
         </Group>

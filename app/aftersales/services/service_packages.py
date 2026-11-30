@@ -56,6 +56,8 @@ from sqlalchemy import func, select, text, update
 from sqlalchemy.orm import Session
 
 from app.aftersales.models.service_order import (
+    TIME_TYPE,
+    WORK_UNITS_PER_HOUR_TYPE,
     LabourTimeUnit,
     PositionKind,
     ServiceOrder,
@@ -273,14 +275,24 @@ def _name_taken(db: Session, dealership_id: uuid.UUID, name: str, *, other_than:
 # --- snapshots --------------------------------------------------------------------------------
 
 
+def _at_scale(value: Decimal | None, scale: int | None) -> str | None:
+    """A decimal as its column stores it (KAN-871): O19 «10» from the settings store and
+    a stored «10.00» are one number, so the snapshot — what «nothing changed» compares
+    and the history records — writes both at the column's scale."""
+
+    if value is None:
+        return None
+    return str(value.quantize(Decimal(1).scaleb(-(scale or 0))))
+
+
 def _position_snapshot(position: ServicePackagePosition) -> dict[str, Any]:
     return {
         "kind": position.kind.value,
         "text": position.text,
         "labourCategoryId": str(position.labour_category_id) if position.labour_category_id else None,
-        "time": str(position.time_quantity) if position.time_quantity is not None else None,
+        "time": _at_scale(position.time_quantity, TIME_TYPE.scale),
         "timeUnit": position.time_unit.value if position.time_unit else None,
-        "workUnitsPerHour": str(position.work_units_per_hour) if position.work_units_per_hour is not None else None,
+        "workUnitsPerHour": _at_scale(position.work_units_per_hour, WORK_UNITS_PER_HOUR_TYPE.scale),
         "checkNeeded": position.check_needed,
     }
 

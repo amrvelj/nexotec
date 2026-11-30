@@ -145,6 +145,18 @@ describe('BrandingPage (KAN-205)', () => {
     expect(await within(group).findByRole('alert')).toHaveTextContent(de.apiRefusal.reasons.logo_format_jpeg)
   })
 
+  // KAN-868 — «Hochladen» is never held back: without a file it says so beside the field
+  // and uploads nothing.
+  it('says a missing file beside the field and uploads nothing', async () => {
+    const backend = installFakeBackend(routes())
+    const user = userEvent.setup()
+    renderWithProviders(<BrandingPage />, { route: '/administration/branding' })
+    const group = within(await screen.findByRole('group', { name: 'Hauptlogo' }))
+    await user.click(group.getByRole('button', { name: 'Hochladen' }))
+    expect(group.getByText('Wählen Sie zuerst eine Datei.')).toBeInTheDocument()
+    expect(backend.callsTo(/\/branding\/assets\//, 'PUT')).toHaveLength(0)
+  })
+
   it('names the size of a PNG that is too small', async () => {
     installFakeBackend(
       routes([

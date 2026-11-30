@@ -23,6 +23,8 @@
   "yes": "Yes",
   "no": "No",
   "save": "Save",
+  "noChanges": "No changes",
+  "fileMissing": "Choose a file first.",
   "remove": "Remove",
   "loading": "Loading…",
   "requestFailed": "The request failed. Please try again.",

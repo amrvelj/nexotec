@@ -23,6 +23,8 @@
   "yes": "Ja",
   "no": "Nein",
   "save": "Speichern",
+  "noChanges": "Keine Änderungen",
+  "fileMissing": "Wählen Sie zuerst eine Datei.",
   "remove": "Entfernen",
   "loading": "Lädt…",
   "requestFailed": "Die Anfrage ist fehlgeschlagen. Bitte versuchen Sie es erneut.",

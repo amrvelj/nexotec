@@ -190,6 +190,10 @@
     "source": "Business to copy from",
     "sourcePlaceholder": "Choose a business",
     "subsets": "What is copied",
+    "missing": {
+      "source": "Choose the business to copy from.",
+      "subsets": "Choose at least one area."
+    },
     "subset": {
       "standard_texts": "Standard texts",
       "document_template": "Document template (header notes)",

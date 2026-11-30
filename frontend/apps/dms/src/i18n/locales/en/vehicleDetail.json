@@ -90,6 +90,10 @@
     "date": "Date",
     "source": "Source",
     "record": "Record",
+    "missing": {
+      "value": "Enter the reading.",
+      "date": "Enter the date."
+    },
     "none": "No readings recorded",
     "implausible": "Implausible",
     "implausibleNotice": "One or more readings are lower than a previous reading. They are kept and flagged, never hidden.",
@@ -108,6 +112,9 @@
     "validFrom": "Valid from",
     "validTo": "Valid to",
     "add": "Add",
+    "missing": {
+      "type": "Enter the type."
+    },
     "remove": "Remove",
     "none": "No accessories recorded",
     "saveError": "The accessory could not be saved.",

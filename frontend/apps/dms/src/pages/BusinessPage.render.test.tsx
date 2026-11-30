@@ -186,7 +186,10 @@ describe('BusinessPage (KAN-203)', () => {
     await user.type(name, 'Neue Motors AG')
     const confirm = await legal.findByRole('checkbox', { name: /Handelsregister entsprechen/ })
     const save = legal.getByRole('button', { name: 'Speichern' })
-    expect(save).toBeDisabled()
+    // KAN-868: Save is never held back; unconfirmed, it says so and sends nothing.
+    await user.click(save)
+    expect(legal.getByText('Bestätigen Sie die Änderung der rechtlichen Identität.')).toBeInTheDocument()
+    expect(backend.callsTo(/\/dealerships\/dealership-1$/, 'PATCH')).toHaveLength(0)
     await user.click(confirm)
     await user.type(legal.getByLabelText('Grund (optional)'), 'Umfirmierung')
     await user.click(save)
@@ -208,7 +211,10 @@ describe('BusinessPage (KAN-203)', () => {
 
     const select = section.getByRole('textbox', { name: (n) => n.startsWith('Korrespondenzsprache des Betriebs') })
     expect(select).toHaveValue('Deutsch')
-    expect(section.getByRole('button', { name: 'Speichern' })).toBeDisabled()
+    // KAN-868 (Anto, 29.11.2026): nothing changed — Save says so and sends nothing.
+    await user.click(section.getByRole('button', { name: 'Speichern' }))
+    expect(section.getByRole('status')).toHaveTextContent('Keine Änderungen')
+    expect(backend.callsTo(/\/dealerships\/dealership-1$/, 'PATCH')).toHaveLength(0)
     await user.click(select)
     await user.click(await screen.findByRole('option', { name: 'Français' }))
     await user.click(section.getByRole('button', { name: 'Speichern' }))
@@ -412,7 +418,9 @@ describe('BusinessPage (KAN-203)', () => {
     expect(await section.findByRole('note')).toHaveTextContent('kein Google-Schlüssel')
     const toggle = section.getByRole('switch', { name: (n) => n.startsWith('Adressvorschläge von Google Places') })
     expect(toggle).toBeChecked()
-    expect(section.getByRole('button', { name: 'Speichern' })).toBeDisabled()
+    await user.click(section.getByRole('button', { name: 'Speichern' }))
+    expect(section.getByRole('status')).toHaveTextContent('Keine Änderungen')
+    expect(backend.callsTo(/\/settings$/, 'PATCH')).toHaveLength(0)
 
     await user.click(toggle)
     await user.click(section.getByRole('button', { name: 'Speichern' }))
@@ -450,7 +458,9 @@ describe('BusinessPage (KAN-203)', () => {
     expect(idle).toHaveValue('')
     expect(idle).toHaveAttribute('placeholder', '120 Minuten (Nexotec)')
     expect(hours).toHaveAttribute('placeholder', 'Bis Mitternacht (Nexotec)')
-    expect(section.getByRole('button', { name: 'Speichern' })).toBeDisabled()
+    await user.click(section.getByRole('button', { name: 'Speichern' }))
+    expect(section.getByRole('status')).toHaveTextContent('Keine Änderungen')
+    expect(backend.callsTo(/\/auth-config$/, 'PUT')).toHaveLength(0)
 
     await user.type(idle, '30')
     await user.type(hours, '8')

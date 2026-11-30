@@ -56,4 +56,19 @@ describe('OdometerTab', () => {
     expect(await screen.findByText(i18n.t('apiRefusal.reasons.nul_character'))).toBeInTheDocument()
     expect(screen.queryByText(/NUL, U\+0000/)).not.toBeInTheDocument()
   })
+
+  // KAN-868: «Erfassen» is never held back — it says what is missing beside the field and
+  // sends nothing.
+  it('recording without a reading or a date says so beside the fields and sends nothing', () => {
+    const onAdd = vi.fn(async () => {})
+    render(
+      <MantineProvider theme={testTheme} env="test">
+        <OdometerTab readings={[]} loading={false} onAdd={onAdd} />
+      </MantineProvider>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('vehicleDetail.odometer.record') }))
+    expect(screen.getByText(i18n.t('vehicleDetail.odometer.missing.value'))).toBeInTheDocument()
+    expect(screen.getByText(i18n.t('vehicleDetail.odometer.missing.date'))).toBeInTheDocument()
+    expect(onAdd).not.toHaveBeenCalled()
+  })
 })

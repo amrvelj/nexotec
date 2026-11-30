@@ -44,6 +44,24 @@
     "noModules": "None",
     "nothingCommercial": "The business starts as «being onboarded». VAT rate, bank account and terms stay empty until the manager enters them in Administration."
   },
+  "missing": {
+    "newGroupName": "Enter the group's name.",
+    "group": "Choose a group.",
+    "legalName": "Enter the legal name.",
+    "franchiseType": "Choose the brand affiliation.",
+    "uid": "Enter the UID.",
+    "phone": "Enter the phone number.",
+    "street": "Enter the street.",
+    "houseNumber": "Enter the house number.",
+    "postalCode": "Enter the postal code.",
+    "locality": "Enter the locality.",
+    "canton": "Choose the canton.",
+    "firstName": "Enter the first name.",
+    "lastName": "Enter the last name.",
+    "email": "Enter the e-mail address.",
+    "role": "Choose the job title.",
+    "accessRoles": "Choose at least one primary role."
+  },
   "success": {
     "title": "{{name}} is onboarded",
     "pending": "Status: being onboarded – the business becomes active once its setup is complete.",

@@ -153,6 +153,31 @@ describe('PublishingPage (KAN-225)', () => {
   })
 })
 
+describe('PublishingPage — an upload without a file (KAN-868)', () => {
+  // «Hochladen» is never held back: without a file it says so beside the field and sends nothing.
+  it('the AGB upload says a missing file and sends nothing', async () => {
+    const backend = installFakeBackend(routes())
+    const user = userEvent.setup()
+    renderWithProviders(<PublishingPage />, { route: '/administration/publishing' })
+    const legal = within((await screen.findByRole('heading', { name: 'Rechtliche Angaben' })).closest('.mantine-Card-root') as HTMLElement)
+    await user.click(legal.getByRole('button', { name: 'Hochladen' }))
+    expect(legal.getByText('Wählen Sie zuerst eine Datei.')).toBeInTheDocument()
+    expect(backend.callsTo(/\/publishing-profile\/agb$/, 'PUT')).toHaveLength(0)
+  })
+
+  it("a location's photo upload says a missing file and sends nothing", async () => {
+    const backend = installFakeBackend(routes())
+    const user = userEvent.setup()
+    renderWithProviders(<PublishingPage />, { route: '/administration/publishing' })
+    await user.click(await screen.findByRole('textbox', { name: 'Angaben für' }))
+    await user.click(await screen.findByRole('option', { name: 'Zürich Nord' }))
+    const hero = within(await screen.findByRole('group', { name: 'Titelbild' }))
+    await user.click(hero.getByRole('button', { name: 'Hochladen' }))
+    expect(hero.getByText('Wählen Sie zuerst eine Datei.')).toBeInTheDocument()
+    expect(backend.callsTo(/\/images\//, 'POST')).toHaveLength(0)
+  })
+})
+
 describe('WebsiteListingCard (KAN-225)', () => {
   it('lists what the publishing profile lacks and links to the Publishing screen', async () => {
     installFakeBackend([

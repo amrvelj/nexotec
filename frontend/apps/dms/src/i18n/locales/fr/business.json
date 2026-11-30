@@ -190,6 +190,10 @@
     "source": "Entreprise d'origine",
     "sourcePlaceholder": "Choisir une entreprise",
     "subsets": "Éléments repris",
+    "missing": {
+      "source": "Choisissez l'entreprise dont la configuration est reprise.",
+      "subsets": "Choisissez au moins un domaine."
+    },
     "subset": {
       "standard_texts": "Textes standard",
       "document_template": "Modèle de document (en-têtes)",

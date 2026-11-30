@@ -90,6 +90,10 @@
     "date": "Date",
     "source": "Source",
     "record": "Enregistrer",
+    "missing": {
+      "value": "Saisissez le relevé.",
+      "date": "Saisissez la date."
+    },
     "none": "Aucun relevé enregistré",
     "implausible": "Invraisemblable",
     "implausibleNotice": "Un ou plusieurs relevés sont inférieurs à un relevé précédent. Ils sont conservés et signalés, jamais masqués.",
@@ -108,6 +112,9 @@
     "validFrom": "Valide à partir de",
     "validTo": "Valide jusqu’à",
     "add": "Ajouter",
+    "missing": {
+      "type": "Saisissez le type."
+    },
     "remove": "Retirer",
     "none": "Aucun accessoire enregistré",
     "saveError": "L'accessoire n'a pas pu être enregistré.",

@@ -190,6 +190,10 @@
     "source": "Azienda di origine",
     "sourcePlaceholder": "Scegliere un'azienda",
     "subsets": "Cosa viene ripreso",
+    "missing": {
+      "source": "Scegliete l'azienda da cui riprendere.",
+      "subsets": "Scegliete almeno un ambito."
+    },
     "subset": {
       "standard_texts": "Testi standard",
       "document_template": "Modello di documento (intestazioni)",

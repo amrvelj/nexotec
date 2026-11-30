@@ -234,6 +234,26 @@ def test_a_change_of_the_unit_changes_no_package_and_a_time_sent_back_keeps_its_
     assert stale.status_code == 409 and _reason(stale) == "service_package_time_unit_changed"
 
 
+def test_kan871_a_work_units_package_sent_back_unchanged_keeps_its_version(client, db_session, betrieb):
+    """O19 comes from the settings store as «12», the stored row reads «12.00»: one number,
+    so the untouched package sent back whole — its positions written again, as a copy writes
+    them — changes nothing (KAN-871)."""
+
+    work_units(db_session, betrieb, 12)
+    package = _created(client, betrieb, _package_body(betrieb, positions=[_labour(betrieb, "9")]))
+    body = _put_back(package)
+    body["positions"] = [{key: value for key, value in item.items() if key != "id"} for item in body["positions"]]
+
+    same = _put(client, betrieb, package, body)
+
+    assert same.status_code == 200, same.text
+    assert same.json()["version"] == 1
+    actions = db_session.scalars(
+        select(AuditEvent.action).where(AuditEvent.entity_id == uuid.UUID(package["id"]))
+    ).all()
+    assert actions == ["create"]
+
+
 # --- the aggregate: If-Match, nothing changed, the audit -----------------------------------------
 
 

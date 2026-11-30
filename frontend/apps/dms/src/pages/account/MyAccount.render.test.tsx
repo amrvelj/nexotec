@@ -289,11 +289,14 @@ describe('My account (KAN-201)', () => {
     ])
     expect(await screen.findByDisplayValue('+41791234567')).toBeInTheDocument()
 
-    // Someone else changes the phone; the untouched form shows it, Save stays off.
+    // Someone else changes the phone; the untouched form shows it, and Save — with nothing
+    // changed here — says «Keine Änderungen» and sends nothing (KAN-868).
     server = { ...ME, phone: '+41790000000', version: 5 }
     await act(() => backend.queryClient.invalidateQueries({ queryKey: ['me'] }))
     expect(await screen.findByDisplayValue('+41790000000')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Speichern' })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'Speichern' }))
+    expect(screen.getByText('Keine Änderungen')).toBeInTheDocument()
+    expect(backend.callsTo(/\/me$/, 'PATCH')).toHaveLength(0)
 
     // An edit, then another change elsewhere: the save carries version 5 and
     // only the field edited — never the stale phone, never the newer version.
@@ -347,7 +350,28 @@ describe('My account (KAN-201)', () => {
     expect(await screen.findByText(/Ihr Konto wurde inzwischen anderswo geändert. Laden Sie/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Neuen Stand laden' }))
     expect(screen.getByLabelText(/^Unterschriftsblock/)).toHaveValue('Von anderswo')
-    expect(screen.getByRole('button', { name: 'Speichern' })).toBeDisabled()
+    // Nothing changed since: Save says so and sends nothing (KAN-868).
+    await user.click(screen.getByRole('button', { name: 'Speichern' }))
+    expect(screen.getByText('Keine Änderungen')).toBeInTheDocument()
+    expect(backend.callsTo(/\/me$/, 'PATCH')).toHaveLength(1)
     expect(screen.queryByText(/Ihr Konto wurde inzwischen anderswo geändert. Laden Sie/)).not.toBeInTheDocument()
+  })
+
+  // KAN-868 — an upload is never held back: without a file it says so beside the field and
+  // sends nothing; the photo and the signature image alike.
+  it('the photo upload without a file says so and sends nothing', async () => {
+    const user = userEvent.setup()
+    const backend = renderAccount('/account/profile', [{ method: 'GET', match: /\/me$/, handler: () => ME }])
+    await user.click(await screen.findByRole('button', { name: 'Hochladen' }))
+    expect(screen.getByText('Wählen Sie zuerst eine Datei.')).toBeInTheDocument()
+    expect(backend.callsTo(/\/me\/photo$/, 'PUT')).toHaveLength(0)
+  })
+
+  it('the signature image upload without a file says so and sends nothing', async () => {
+    const user = userEvent.setup()
+    const backend = renderAccount('/account/signature', [{ method: 'GET', match: /\/me$/, handler: () => ME }])
+    await user.click(await screen.findByRole('button', { name: 'Hochladen' }))
+    expect(screen.getByText('Wählen Sie zuerst eine Datei.')).toBeInTheDocument()
+    expect(backend.callsTo(/\/me\/signature$/, 'PUT')).toHaveLength(0)
   })
 })

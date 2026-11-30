@@ -98,8 +98,8 @@ export function LegalIdentitySection({ dealership }: { dealership: DealershipRea
       onSave={save}
       dirty={dirty && hasChanges}
       saving={patch.saving}
-      saveDisabled={touchesIdentity && !confirmed}
-      saveDisabledReason={touchesIdentity && !confirmed ? t('business.legal.confirmFirst') : null}
+      saveBlocked={touchesIdentity && !confirmed}
+      saveBlockedReason={touchesIdentity && !confirmed ? t('business.legal.confirmFirst') : null}
       error={patch.error}
       onDismissError={patch.clearError}
       saved={patch.saved}

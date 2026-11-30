@@ -3,6 +3,7 @@ import { Alert, Badge, Button, Card, Checkbox, Group, Loader, Stack, Table, Text
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api } from '../../../../api/client'
+import { useMissingFields } from '../../../../shared/useMissingFields'
 import { ALL_SPEC_FIELDS, CODED_FIELDS, specFieldLabelKey } from '../../configurationOptions'
 import { useReferenceLabelLookup, type ReferenceLabelLookup } from '../../hooks/useReferenceLabelLookup'
 import type { ConfigurationRead, ResyncFieldRead } from '../../../../api/types'
@@ -59,6 +60,8 @@ export function ConfigurationResyncPanel({ configurationId, version, onClose, on
   const [chosen, setChosen] = useState<Set<string>>(new Set())
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // KAN-868: «Ausgewählte übernehmen» with nothing ticked says so and sends nothing.
+  const missing = useMissingFields({ chosen: chosen.size > 0 ? undefined : t('configurator.resync.noneChosen') })
 
   const preview = useQuery({
     queryKey: ['configuration-resync', configurationId, version],
@@ -74,6 +77,7 @@ export function ConfigurationResyncPanel({ configurationId, version, onClose, on
     })
 
   const apply = async () => {
+    if (!missing.guard()) return
     setSubmitting(true)
     setError(null)
     try {
@@ -83,6 +87,7 @@ export function ConfigurationResyncPanel({ configurationId, version, onClose, on
         { 'If-Match': String(version) },
       )
       setChosen(new Set())
+      missing.reset()
       onApplied(updated)
     } catch {
       setError(t('configurator.resync.error'))
@@ -147,7 +152,12 @@ export function ConfigurationResyncPanel({ configurationId, version, onClose, on
           <Button variant="default" size="xs" onClick={onClose}>
             {t('common.cancel')}
           </Button>
-          <Button size="xs" onClick={() => void apply()} disabled={chosen.size === 0} loading={submitting}>
+          {missing.error('chosen') && (
+            <Text size="sm" c="red" role="alert">
+              {missing.error('chosen')}
+            </Text>
+          )}
+          <Button size="xs" onClick={() => void apply()} loading={submitting}>
             {t('configurator.resync.apply')}
           </Button>
         </Group>

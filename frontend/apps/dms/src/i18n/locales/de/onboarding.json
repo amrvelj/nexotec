@@ -44,6 +44,24 @@
     "noModules": "Keine",
     "nothingCommercial": "Der Betrieb startet als «in Aufnahme». Mehrwertsteuersatz, Bankverbindung und Konditionen bleiben leer, bis der Manager sie in der Verwaltung erfasst."
   },
+  "missing": {
+    "newGroupName": "Geben Sie den Namen der Gruppe ein.",
+    "group": "Wählen Sie eine Gruppe.",
+    "legalName": "Geben Sie die Firma ein.",
+    "franchiseType": "Wählen Sie die Markenbindung.",
+    "uid": "Geben Sie die UID ein.",
+    "phone": "Geben Sie die Telefonnummer ein.",
+    "street": "Geben Sie die Strasse ein.",
+    "houseNumber": "Geben Sie die Hausnummer ein.",
+    "postalCode": "Geben Sie die PLZ ein.",
+    "locality": "Geben Sie den Ort ein.",
+    "canton": "Wählen Sie den Kanton.",
+    "firstName": "Geben Sie den Vornamen ein.",
+    "lastName": "Geben Sie den Nachnamen ein.",
+    "email": "Geben Sie die E-Mail-Adresse ein.",
+    "role": "Wählen Sie die Funktion.",
+    "accessRoles": "Wählen Sie mindestens eine Hauptrolle."
+  },
   "success": {
     "title": "{{name}} ist aufgenommen",
     "pending": "Status: in Aufnahme – der Betrieb wird aktiv, sobald die Einrichtung abgeschlossen ist.",

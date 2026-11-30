@@ -44,6 +44,24 @@
     "noModules": "Aucun",
     "nothingCommercial": "L'entreprise démarre « en intégration ». Taux de TVA, compte bancaire et conditions restent vides jusqu'à ce que le responsable les saisisse dans l'administration."
   },
+  "missing": {
+    "newGroupName": "Saisissez le nom du groupe.",
+    "group": "Choisissez un groupe.",
+    "legalName": "Saisissez la raison sociale.",
+    "franchiseType": "Choisissez le lien de marque.",
+    "uid": "Saisissez l'IDE.",
+    "phone": "Saisissez le numéro de téléphone.",
+    "street": "Saisissez la rue.",
+    "houseNumber": "Saisissez le numéro.",
+    "postalCode": "Saisissez le NPA.",
+    "locality": "Saisissez la localité.",
+    "canton": "Choisissez le canton.",
+    "firstName": "Saisissez le prénom.",
+    "lastName": "Saisissez le nom.",
+    "email": "Saisissez l'adresse e-mail.",
+    "role": "Choisissez la fonction.",
+    "accessRoles": "Choisissez au moins un rôle principal."
+  },
   "success": {
     "title": "{{name}} est intégrée",
     "pending": "Statut : en intégration – l'entreprise devient active dès que la configuration est terminée.",

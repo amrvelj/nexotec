@@ -10,9 +10,9 @@ import uuid
 from decimal import Decimal
 
 import pytest
-from sqlalchemy import update
+from sqlalchemy import select, update
 
-from app.aftersales.models.service_package import ServicePackagePosition
+from app.aftersales.models.service_package import ServicePackage, ServicePackagePosition
 from app.aftersales.services import service_packages as catalogue
 from app.core.audit_model import AuditEvent
 from app.core.permissions import ModuleCode
@@ -124,9 +124,8 @@ def test_the_preview_of_a_package_already_in_the_arriving_unit_is_what_the_commi
     """A package typed while the target was on work units keeps that unit
     (ruling 183); back on hours, a copy that brings work units again writes the
     same content — the dry run, which cannot write it, says what the commit's
-    own comparison says. (That comparison reads O19 «10» and the stored
-    «10.00» as different, KAN-871; this test holds the two sides equal, not
-    the quirk.)"""
+    own comparison says: unchanged, O19 «10» and the stored «10.00» being one
+    number (KAN-871), so the package keeps its version."""
 
     source, target, in_target = _sisters(client, engine)
     _work_units(engine, source, 10)
@@ -139,8 +138,11 @@ def test_the_preview_of_a_package_already_in_the_arriving_unit_is_what_the_commi
     preview = _copy(client, target, in_target, source, dry_run=True, subsets=(SETTINGS, CATALOGUE))
     done = _copy(client, target, in_target, source, dry_run=False, subsets=(SETTINGS, CATALOGUE))
 
-    assert set(_outcomes(done)) == {"Service"} and _outcomes(done)["Service"][1] is None
+    assert _outcomes(done) == {"Service": ("unchanged", None)}
     assert _outcomes(preview) == _outcomes(done)
+    with _session(engine) as db:
+        version = db.scalar(select(ServicePackage.version).where(ServicePackage.tenant_id == uuid.UUID(target)))
+    assert version == 1
 
 
 def test_a_time_unit_the_copy_does_not_bring_still_skips_the_package(client, engine):

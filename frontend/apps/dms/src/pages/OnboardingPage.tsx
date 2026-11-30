@@ -12,6 +12,7 @@ import { CANTON_OPTIONS } from '../shared/cantons'
 import { FRANCHISE_TYPES } from '../businessOptions'
 import { GRANTABLE_ACCESS_ROLES, USER_ROLE_VALUES, accessRoleLabel, userRoleLabel } from '../userOptions'
 import { apiRefusalText } from '../utils/apiRefusal'
+import { useMissingFields } from '../shared/useMissingFields'
 
 /** The module entitlements Nexotec licenses (D-A-04; `ModuleCode`). */
 export const ONBOARDING_MODULES = ['sales', 'aftersales', 'parts', 'finance', 'reporting'] as const
@@ -73,6 +74,25 @@ const EMPTY: Form = {
 
 const filled = (value: string | null) => value !== null && value.trim() !== ''
 
+/** The wizard's required fields, each said beside itself when «Weiter» finds it empty. */
+type OnboardingField =
+  | 'newGroupName'
+  | 'group'
+  | 'legalName'
+  | 'franchiseType'
+  | 'uid'
+  | 'phone'
+  | 'street'
+  | 'houseNumber'
+  | 'postalCode'
+  | 'locality'
+  | 'canton'
+  | 'firstName'
+  | 'lastName'
+  | 'email'
+  | 'role'
+  | 'accessRoles'
+
 /**
  * Platform Administration › Onboarding (KAN-210; Dealer Administration
  * D-A-06, FR-A-24/25): Nexotec staff onboard a Betrieb in five steps —
@@ -117,19 +137,41 @@ export function OnboardingPage() {
     [t]
   )
 
-  const stepComplete = [
-    form.groupMode === 'new' ? filled(form.newGroupName) : form.dealerGroupId !== null,
-    [form.legalName, form.franchiseType, form.uid, form.street, form.houseNumber, form.postalCode, form.locality, form.canton, form.phone].every(filled),
-    true,
-    [form.firstName, form.lastName, form.email, form.role].every(filled) && form.accessRoles.length > 0,
-    true,
-  ]
+  // KAN-868 (Anto, 29.11.2026): «Weiter» is never held back; it says beside each field what the
+  // step still needs and stays on the step. Only the active step's fields count.
+  const need = (onStep: number, ok: boolean, field: OnboardingField) =>
+    step === onStep && !ok ? t(`onboarding.missing.${field}`) : undefined
+  const missing = useMissingFields<OnboardingField>({
+    newGroupName: need(0, form.groupMode !== 'new' || filled(form.newGroupName), 'newGroupName'),
+    group: need(0, form.groupMode !== 'existing' || form.dealerGroupId !== null, 'group'),
+    legalName: need(1, filled(form.legalName), 'legalName'),
+    franchiseType: need(1, filled(form.franchiseType), 'franchiseType'),
+    uid: need(1, filled(form.uid), 'uid'),
+    phone: need(1, filled(form.phone), 'phone'),
+    street: need(1, filled(form.street), 'street'),
+    houseNumber: need(1, filled(form.houseNumber), 'houseNumber'),
+    postalCode: need(1, filled(form.postalCode), 'postalCode'),
+    locality: need(1, filled(form.locality), 'locality'),
+    canton: need(1, filled(form.canton), 'canton'),
+    firstName: need(3, filled(form.firstName), 'firstName'),
+    lastName: need(3, filled(form.lastName), 'lastName'),
+    email: need(3, filled(form.email), 'email'),
+    role: need(3, filled(form.role), 'role'),
+    accessRoles: need(3, form.accessRoles.length > 0, 'accessRoles'),
+  })
+  const resetMissing = missing.reset
+  const next = () => {
+    if (!missing.guard()) return
+    resetMissing()
+    if (step === steps.length - 1) void submit()
+    else setStep((s) => s + 1)
+  }
 
   const submit = async () => {
     setSubmitting(true)
     setError(null)
     try {
-      // Every step's required fields are filled before «Betrieb aufnehmen» is enabled (stepComplete).
+      // Every step's required fields were filled before «Weiter» left it (`missing.guard()`).
       const body: OnboardingRequest = {
         group: form.groupMode === 'new' ? { newGroupName: form.newGroupName.trim() } : { dealerGroupId: form.dealerGroupId ?? '' },
         legalEntity: {
@@ -220,9 +262,13 @@ export function OnboardingPage() {
         <Wizard
           steps={steps}
           activeIndex={step}
-          onBack={() => setStep((s) => Math.max(0, s - 1))}
-          onNext={() => (step === steps.length - 1 ? void submit() : setStep((s) => s + 1))}
+          onBack={() => {
+            resetMissing()
+            setStep((s) => Math.max(0, s - 1))
+          }}
+          onNext={next}
           onCancel={() => {
+            resetMissing()
             setForm(EMPTY)
             setGroupSearch('')
             setStep(0)
@@ -232,7 +278,6 @@ export function OnboardingPage() {
           backLabel={t('onboarding.actions.back')}
           cancelLabel={t('onboarding.actions.reset')}
           submitLabel={t('onboarding.actions.submit')}
-          nextDisabled={!stepComplete[step]}
           submitting={submitting}
           error={error}
         >
@@ -245,7 +290,13 @@ export function OnboardingPage() {
                 </Group>
               </Radio.Group>
               {form.groupMode === 'new' ? (
-                <TextInput label={t('onboarding.group.newName')} value={form.newGroupName} onChange={(e) => set('newGroupName', e.currentTarget.value)} required />
+                <TextInput
+                  label={t('onboarding.group.newName')}
+                  value={form.newGroupName}
+                  onChange={(e) => set('newGroupName', e.currentTarget.value)}
+                  error={missing.error('newGroupName')}
+                  required
+                />
               ) : (
                 <Stack gap={4}>
                   <Text size="sm" fw={500} id="onboarding-group-pick">
@@ -276,6 +327,11 @@ export function OnboardingPage() {
                       autoFocus={false}
                     />
                   )}
+                  {missing.error('group') && (
+                    <Text size="xs" c="red" role="alert">
+                      {missing.error('group')}
+                    </Text>
+                  )}
                 </Stack>
               )}
             </Stack>
@@ -283,7 +339,7 @@ export function OnboardingPage() {
           {step === 1 && (
             <Stack gap="sm">
               <SimpleGrid cols={{ base: 1, sm: 2 }}>
-                <TextInput label={t('business.legal.legalName')} value={form.legalName} onChange={(e) => set('legalName', e.currentTarget.value)} required />
+                <TextInput label={t('business.legal.legalName')} value={form.legalName} onChange={(e) => set('legalName', e.currentTarget.value)} error={missing.error('legalName')} required />
                 <TextInput label={t('business.legal.tradeName')} value={form.tradeName} onChange={(e) => set('tradeName', e.currentTarget.value)} />
                 <Select
                   label={t('business.legal.legalForm')}
@@ -297,20 +353,21 @@ export function OnboardingPage() {
                   data={FRANCHISE_TYPES.map((v) => ({ value: v, label: t(`business.legal.franchiseTypes.${v}`) }))}
                   value={form.franchiseType}
                   onChange={(v) => set('franchiseType', v)}
+                  error={missing.error('franchiseType')}
                   required
                 />
-                <TextInput label={t('business.legal.uid')} placeholder="CHE-123.456.789" value={form.uid} onChange={(e) => set('uid', e.currentTarget.value)} required />
-                <TextInput label={t('business.addresses.phone')} placeholder="+41 44 123 45 67" value={form.phone} onChange={(e) => set('phone', e.currentTarget.value)} required />
+                <TextInput label={t('business.legal.uid')} placeholder="CHE-123.456.789" value={form.uid} onChange={(e) => set('uid', e.currentTarget.value)} error={missing.error('uid')} required />
+                <TextInput label={t('business.addresses.phone')} placeholder="+41 44 123 45 67" value={form.phone} onChange={(e) => set('phone', e.currentTarget.value)} error={missing.error('phone')} required />
               </SimpleGrid>
               <Text fw={500} fz="sm">
                 {t('onboarding.legal.seat')}
               </Text>
               <SimpleGrid cols={{ base: 2, sm: 4 }}>
-                <TextInput label={t('business.addresses.street')} value={form.street} onChange={(e) => set('street', e.currentTarget.value)} required />
-                <TextInput label={t('business.addresses.houseNumber')} value={form.houseNumber} onChange={(e) => set('houseNumber', e.currentTarget.value)} required />
-                <TextInput label={t('business.addresses.postalCode')} value={form.postalCode} onChange={(e) => set('postalCode', e.currentTarget.value)} required />
-                <TextInput label={t('business.addresses.locality')} value={form.locality} onChange={(e) => set('locality', e.currentTarget.value)} required />
-                <Select label={t('business.addresses.canton')} data={CANTON_OPTIONS} value={form.canton} onChange={(v) => set('canton', v)} searchable required />
+                <TextInput label={t('business.addresses.street')} value={form.street} onChange={(e) => set('street', e.currentTarget.value)} error={missing.error('street')} required />
+                <TextInput label={t('business.addresses.houseNumber')} value={form.houseNumber} onChange={(e) => set('houseNumber', e.currentTarget.value)} error={missing.error('houseNumber')} required />
+                <TextInput label={t('business.addresses.postalCode')} value={form.postalCode} onChange={(e) => set('postalCode', e.currentTarget.value)} error={missing.error('postalCode')} required />
+                <TextInput label={t('business.addresses.locality')} value={form.locality} onChange={(e) => set('locality', e.currentTarget.value)} error={missing.error('locality')} required />
+                <Select label={t('business.addresses.canton')} data={CANTON_OPTIONS} value={form.canton} onChange={(v) => set('canton', v)} searchable error={missing.error('canton')} required />
               </SimpleGrid>
             </Stack>
           )}
@@ -333,14 +390,15 @@ export function OnboardingPage() {
           )}
           {step === 3 && (
             <SimpleGrid cols={{ base: 1, sm: 2 }}>
-              <TextInput label={t('usersAdmin.fields.firstName')} value={form.firstName} onChange={(e) => set('firstName', e.currentTarget.value)} required />
-              <TextInput label={t('usersAdmin.fields.lastName')} value={form.lastName} onChange={(e) => set('lastName', e.currentTarget.value)} required />
-              <TextInput label={t('usersAdmin.fields.email')} type="email" value={form.email} onChange={(e) => set('email', e.currentTarget.value)} required />
+              <TextInput label={t('usersAdmin.fields.firstName')} value={form.firstName} onChange={(e) => set('firstName', e.currentTarget.value)} error={missing.error('firstName')} required />
+              <TextInput label={t('usersAdmin.fields.lastName')} value={form.lastName} onChange={(e) => set('lastName', e.currentTarget.value)} error={missing.error('lastName')} required />
+              <TextInput label={t('usersAdmin.fields.email')} type="email" value={form.email} onChange={(e) => set('email', e.currentTarget.value)} error={missing.error('email')} required />
               <Select
                 label={t('usersAdmin.fields.jobTitle')}
                 data={USER_ROLE_VALUES.map((r) => ({ value: r, label: userRoleLabel(t, r) }))}
                 value={form.role}
                 onChange={(v) => set('role', v as UserRole | null)}
+                error={missing.error('role')}
                 required
               />
               <MultiSelect
@@ -348,6 +406,7 @@ export function OnboardingPage() {
                 data={GRANTABLE_ACCESS_ROLES.map((r) => ({ value: r, label: accessRoleLabel(t, r) }))}
                 value={form.accessRoles}
                 onChange={(v) => set('accessRoles', v as AccessRole[])}
+                error={missing.error('accessRoles')}
                 required
               />
               <Text fz="sm" c="dimmed" style={{ alignSelf: 'end' }}>
