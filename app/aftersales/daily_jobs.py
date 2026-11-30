@@ -11,7 +11,9 @@
   a repair, so the worker registers it after `reconciliation.run_all`;
 - `aftersales.work_follows` (KAN-814 part 2c; ADR-047 addendum): the planner's
   follow of a technician's start that did not go through is carried out — a
-  repair as well.
+  repair as well;
+- `aftersales.work_ends` (KAN-814 part 2d; ADR-047 addendum): the planner's end
+  of a job's work that did not go through is carried out — a repair as well.
 """
 
 from __future__ import annotations
@@ -23,6 +25,7 @@ from sqlalchemy.orm import Session
 from app.aftersales.services.booking_releases import run_daily_repair as run_daily_booking_release_repair
 from app.aftersales.services.order_references import refresh_order_labels
 from app.aftersales.services.service_packages import refresh_package_labels
+from app.aftersales.services.work_ends import run_daily_repair as run_daily_work_end_repair
 from app.aftersales.services.work_follows import run_daily_repair as run_daily_work_follow_repair
 
 logger = logging.getLogger(__name__)
@@ -54,5 +57,6 @@ __all__ = [
     "run_daily_booking_release_repair",
     "run_daily_order_labels",
     "run_daily_package_labels",
+    "run_daily_work_end_repair",
     "run_daily_work_follow_repair",
 ]

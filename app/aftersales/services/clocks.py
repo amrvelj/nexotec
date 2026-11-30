@@ -32,8 +32,11 @@ first clock of the job that day decides a `service_order_work_follow` in the
 start's transaction; the route has it carried out after the commit
 (`work_follows`). «Done» tells colleagues through a fact (part 2a).
 
-Not here yet (later parts of KAN-814): ending the job's booking when its last
-labour position is done (decision 85); correcting a clock (decision 81).
+**The planner ends the job's work** (KAN-814 part 2d, decision 85): «done» on
+the job's last open labour position decides a `service_order_work_end` in its
+transaction; the route has it carried out after the commit (`work_ends`).
+
+Not here yet (later parts of KAN-814): correcting a clock (decision 81).
 """
 
 from __future__ import annotations
@@ -55,7 +58,7 @@ from app.aftersales.models.service_order import (
     ServiceOrderJob,
     ServiceOrderPosition,
 )
-from app.aftersales.services import work_follows, workshop_status
+from app.aftersales.services import work_ends, work_follows, workshop_status
 from app.aftersales.services.answers import refuse_stopped
 from app.aftersales.services.service_order import (
     PRODUCER,
@@ -83,6 +86,14 @@ class StartOutcome:
     stopped: ServiceOrderClock | None
     # The planner's follow this start decided (KAN-814 part 2c): carried out after the commit.
     follow_id: uuid.UUID | None = None
+
+
+@dataclass(frozen=True)
+class DoneOutcome:
+    # The colleagues' running clocks the «done» ended (decision 56).
+    colleagues: list[ServiceOrderClock]
+    # The planner's end of the job's work this «done» decided (KAN-814 part 2d), or None.
+    work_end_id: uuid.UUID | None = None
 
 
 # --- reading ------------------------------------------------------------------------------------
@@ -375,10 +386,12 @@ def job_of_position(db: Session, *, position_id: uuid.UUID) -> uuid.UUID:
 
 def mark_done(
     db: Session, *, order: ServiceOrder, position_id: uuid.UUID, actor_id: uuid.UUID, confirmed: bool
-) -> list[ServiceOrderClock]:
+) -> DoneOutcome:
     """«Done» on a labour position (table 3.3, decision 56, check 28): every clock on it ends;
     a colleague's running clock is named and asked about first. The caller holds the order's
-    row (If-Match checked). Answers the colleagues' clocks it ended. Commits."""
+    row (If-Match checked). When it was the job's last open labour position, the planner's end
+    of the job's work is decided (decision 85; carried out after the commit, `work_ends`).
+    Answers the colleagues' clocks it ended and that decision. Commits."""
 
     refuse_frozen(order)
     position, job = _position_with_job(db, tenant_id=order.tenant_id, position_id=position_id)
@@ -415,8 +428,9 @@ def mark_done(
         },
     )
     _publish_done(db, order=order, job=job, position=position, ended=running)
+    work_end = work_ends.decide(db, order=order, job=job, position=position, done_at=now, actor_id=actor_id)
     db.commit()
-    return colleagues
+    return DoneOutcome(colleagues=colleagues, work_end_id=work_end.id if work_end is not None else None)
 
 
 def _publish_done(

@@ -16,6 +16,7 @@ from app.aftersales.daily_jobs import (
     run_daily_booking_release_repair,
     run_daily_order_labels,
     run_daily_package_labels,
+    run_daily_work_end_repair,
     run_daily_work_follow_repair,
 )
 from app.contact.public import (
@@ -243,6 +244,9 @@ def register_daily_jobs() -> None:
        a technician's first start of a job that day (decision 43) that did not
        go through after the clock's commit is carried out, each on a session
        of its own; the decision is the row `service_order_work_follow`.
+    9e. ``aftersales.work_ends`` — KAN-814 part 2d: the planner's end of a
+       job's work when its last labour position was done (decision 85) that
+       did not go through is carried out; the row `service_order_work_end`.
     10. ``vehicle.plate_lookup_cache.purge`` — deletes plate-lookup cache rows
        past their 30-day TTL (KAN-42, FR-C-02; revDSG data minimisation).
     11. ``core.idempotency_records.purge`` — deletes the Idempotency-Key
@@ -334,6 +338,8 @@ def register_daily_jobs() -> None:
     # 9d. KAN-814 part 2c: the planner's follow of a technician's start that did not go through
     #    is carried out (ADR-047 addendum).
     register_daily_job("aftersales.work_follows", run_daily_work_follow_repair)
+    # 9e. KAN-814 part 2d: the planner's end of a job's work that did not go through.
+    register_daily_job("aftersales.work_ends", run_daily_work_end_repair)
     register_daily_job("vehicle.plate_lookup_cache.purge", run_daily_plate_lookup_purge)
     register_daily_job("core.idempotency_records.purge", run_daily_idempotency_record_purge)
     # 12. KAN-200 (FR-A-12): a user whose `valid_to` has passed is deactivated
