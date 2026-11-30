@@ -41,9 +41,6 @@ class ClockRead(CamelModel):
     clocked_minutes: Decimal
     # Ruling 46: clocked × the factor of his technician type when it started.
     counted_minutes: Decimal
-    # Ruling 46: the factor taken at the start (none → counted = clocked); the desk's «zählt 50 %»
-    # (KAN-814 part 4c). A factor, never a price.
-    counted_time_factor: Decimal | None
 
 
 class ClockCorrection(CamelModel):
@@ -79,6 +76,15 @@ class CorrectedClockRead(ClockRead):
     desk's «Arbeit & Zeit»."""
 
     corrections: list[ClockCorrectionRead]
+
+
+class OrderClockRead(CorrectedClockRead):
+    """The desk's clock (D3 «Arbeit & Zeit», KAN-814 part 4c): a corrected clock with the counted-time
+    factor taken at its start (ruling 46; none → counted = clocked), shown as «zählt 50 %». The desk's
+    only: the technician's routes answer `ClockRead`/`CorrectedClockRead`, whose every Decimal is a
+    time (check 25's walk)."""
+
+    counted_time_factor: Decimal | None
 
 
 class ClockedPersonRead(CamelModel):

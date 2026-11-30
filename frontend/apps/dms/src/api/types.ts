@@ -652,6 +652,7 @@ export type ClockStopped = Schemas['ClockStopped']
 export type PositionDoneRead = Schemas['PositionDoneRead']
 export type ClockCorrection = Schemas['ClockCorrection']
 export type CorrectedClockRead = Schemas['CorrectedClockRead']
+export type OrderClockRead = Schemas['OrderClockRead']
 // KAN-865: why the row menu disables «Nicht erschienen» (KAN-812), an enum in the API schema
 export type NoShowMenuRefusal = Schemas['NoShowMenuRefusal']
 export type LabourTimeUnit = Schemas['LabourTimeUnit']

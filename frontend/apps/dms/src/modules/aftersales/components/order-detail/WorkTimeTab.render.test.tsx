@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event'
 import i18n from '../../../../i18n'
 import { renderWithProviders } from '../../../../test/renderWithProviders'
 import { ALL_ENTITLEMENTS, ALL_GATED_CAPABILITIES, installFakeBackend, type FakeRoute } from '../../../../test/fakeBackend'
-import type { CorrectedClockRead, ServiceOrderHistoryRead, ServiceOrderRead } from '../../../../api/types'
+import type { OrderClockRead, ServiceOrderHistoryRead, ServiceOrderRead } from '../../../../api/types'
 import { ServiceOrderDetailPage } from '../../pages/ServiceOrderDetailPage'
 import { shiftDay, zurichDateTime, zurichInstant, zurichToday } from '../../../planning'
 import { HISTORY, LABOUR_BY_TIME, ORDER_ID, order } from '../../test/serviceOrderFixtures'
@@ -40,7 +40,7 @@ function session(writable: string[]): FakeRoute {
   }
 }
 
-function clock(overrides: Partial<CorrectedClockRead> = {}): CorrectedClockRead {
+function clock(overrides: Partial<OrderClockRead> = {}): OrderClockRead {
   return {
     id: 'clock-dragan', serviceOrderId: ORDER_ID, orderNumber: 'WA-2026-0406', jobId: 'job-1', jobName: 'Jahresservice Flotte',
     positionId: LABOUR_BY_TIME.id, positionText: LABOUR_BY_TIME.text, userId: 'user-dragan', userLabel: 'Dragan Petrović',
@@ -50,7 +50,7 @@ function clock(overrides: Partial<CorrectedClockRead> = {}): CorrectedClockRead 
   }
 }
 
-const CLOCKS: CorrectedClockRead[] = [
+const CLOCKS: OrderClockRead[] = [
   clock({
     corrections: [{
       id: 'corr-1', oldStartedAt: at('08:30'), oldStoppedAt: at('09:30'), newStartedAt: at('08:35'), newStoppedAt: at('09:15'),
@@ -64,7 +64,7 @@ const CLOCKS: CorrectedClockRead[] = [
 ]
 
 function install(current: ServiceOrderRead, { writable = ALL_GATED_CAPABILITIES, clocks = CLOCKS, history = HISTORY }: {
-  writable?: string[]; clocks?: CorrectedClockRead[]; history?: ServiceOrderHistoryRead
+  writable?: string[]; clocks?: OrderClockRead[]; history?: ServiceOrderHistoryRead
 } = {}) {
   return installFakeBackend([
     session(writable),

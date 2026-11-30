@@ -5,7 +5,7 @@ import { Clock } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { slate } from '@nexotec/ui-kit'
 import { api } from '../../../../api/client'
-import type { CorrectedClockRead, ServiceOrderRead } from '../../../../api/types'
+import type { OrderClockRead, ServiceOrderRead } from '../../../../api/types'
 import { formatNumber } from '../../../../utils/format'
 import { formatLabourTime } from '../../serviceOrderOptions'
 import { zurichDateTime } from '../../../planning'
@@ -38,15 +38,15 @@ export const orderClocksKey = (orderId: string) => ['service-order', orderId, 'c
 export function WorkTimeTab({ order, canWrite, frozen }: { order: ServiceOrderRead; canWrite: boolean; frozen: boolean }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
-  const [correcting, setCorrecting] = useState<CorrectedClockRead | null>(null)
+  const [correcting, setCorrecting] = useState<OrderClockRead | null>(null)
   const clocks = useQuery({
     queryKey: orderClocksKey(order.id),
-    queryFn: () => api.get<CorrectedClockRead[]>(`/service-orders/${order.id}/clocks`),
+    queryFn: () => api.get<OrderClockRead[]>(`/service-orders/${order.id}/clocks`),
   })
   const reload = () => void queryClient.invalidateQueries({ queryKey: orderClocksKey(order.id) })
   // ADR-061: an action blocked by the entity's state is shown disabled with the reason; a role that
   // may not write does not see it (ADR-104). The server says the same (frozen, `…_clock_running`).
-  const blockedReason = (clock: CorrectedClockRead): string | null =>
+  const blockedReason = (clock: OrderClockRead): string | null =>
     frozen ? t('serviceOrder.actions.frozen') : clock.stoppedAt ? null : t('apiRefusal.reasons.service_order_clock_running')
 
   const positions = order.jobs.flatMap((job) =>
