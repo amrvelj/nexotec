@@ -81,7 +81,7 @@ def decide(
     job: ServiceOrderJob,
     position: ServiceOrderPosition,
     done_at: dt.datetime,
-    actor_id: uuid.UUID | None,
+    actor_id: uuid.UUID,
 ) -> ServiceOrderWorkEnd | None:
     """Writes the planner's end of the job's work, in the «done»'s transaction (the caller
     commits), when `position` was the job's last open labour position; else None."""
@@ -95,6 +95,7 @@ def decide(
         job_id=job.id,
         position_id=position.id,
         done_at=done_at,
+        done_by=actor_id,
         requested_at=utcnow(),
         attempts=0,
         created_by=actor_id,
@@ -142,7 +143,7 @@ def _carry_out_one(session: Session, row_id: uuid.UUID) -> bool:
         session.rollback()
         return True
     tenant_id, order_id, job_id, done_at, actor_id = (
-        row.tenant_id, row.service_order_id, row.job_id, row.done_at, row.created_by
+        row.tenant_id, row.service_order_id, row.job_id, row.done_at, row.done_by
     )
     session.rollback()
     outcome = end_work_of_job(

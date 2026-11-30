@@ -49,7 +49,8 @@ Last verified against KAN-814 part 2d (2026-11-30). -->
   names one pending after a day. ADR-047 classifies `follow_work_start` own-commit.
 - **Aftersales ends the job's work (part 2d, `app/aftersales/services/work_ends.py`).** `clocks.mark_done` decides a
   `service_order_work_end` row (chain `bfd2259f0632`) in the «done»'s own transaction when every labour position of
-  the job is now done (an earlier position done changes nothing), freezing the done time. The «done» route queues
+  the job is now done (an earlier position done changes nothing), freezing the done time and `done_by` (job and position
+  are plain ids: a position opened again or a job not worked on may still be deleted). The «done» route queues
   `carry_out` after its answer: `end_work_of_job` under `aftersales.work_end:<row id>`, then the row (`bookings_ended`,
   `bookings_released`) and the order's projection are stamped in Aftersales' own transaction. «Open again» changes
   nothing in the planner; the next last «done» decides a new row. Repair `aftersales.work_ends`, a StateCheck after a

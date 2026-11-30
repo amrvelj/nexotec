@@ -250,10 +250,16 @@ class ServiceOrderWorkEnd(PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, Ba
     service_order_id: Mapped[uuid.UUID] = mapped_column(
         GUID(), ForeignKey("service_order.id"), nullable=False, index=True
     )
-    job_id: Mapped[uuid.UUID] = mapped_column(GUID(), ForeignKey("service_order_job.id"), nullable=False)
-    # The labour position whose «done» was the job's last.
-    position_id: Mapped[uuid.UUID] = mapped_column(GUID(), ForeignKey("service_order_position.id"), nullable=False)
+    # The job and the labour position whose «done» was the job's last, without a foreign key: a
+    # position opened again and a job not yet worked on may still be deleted at the desk, and
+    # this record of what the planner was told stays (as `service_order_booking_release.job_id`).
+    job_id: Mapped[uuid.UUID] = mapped_column(GUID(), nullable=False)
+    position_id: Mapped[uuid.UUID] = mapped_column(GUID(), nullable=False)
     done_at: Mapped[dt.datetime] = mapped_column(UTCDateTime(), nullable=False)
+    # Who marked it done: the planner's actor on every retry.
+    done_by: Mapped[uuid.UUID] = mapped_column(
+        GUID(), nullable=False, comment="Owned by the platform context (User.id). No DB-level FK."
+    )
     requested_at: Mapped[dt.datetime] = mapped_column(UTCDateTime(), nullable=False)
     ended_at: Mapped[dt.datetime | None] = mapped_column(UTCDateTime(), nullable=True)
     # What the planner did: work running ended, work not started released.
@@ -261,4 +267,3 @@ class ServiceOrderWorkEnd(PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, Ba
     bookings_released: Mapped[int | None] = mapped_column(Integer, nullable=True)
     attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     last_error: Mapped[str | None] = mapped_column(String(200), nullable=True)
-

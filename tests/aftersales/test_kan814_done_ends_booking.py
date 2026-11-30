@@ -241,3 +241,38 @@ def test_a_job_without_planner_work_records_an_end_of_nothing(client, db_session
 
     (end,) = _ends(db_session)
     assert (end.bookings_ended, end.bookings_released) == (0, 0) and end.ended_at is not None
+
+
+def test_a_last_position_opened_again_may_still_be_deleted_and_its_end_stays(
+    client, db_session, betrieb, planner, clock_at
+):
+    """The end keeps no foreign key to the position: deleting a position opened again (no time
+    clocked) works as before part 2d, and the record of what the planner was told stays."""
+
+    order = _order(client, db_session, betrieb, positions=1)
+    lea = _user(db_session, planner.lea)
+    position = _labour(order)[0]["id"]
+    _ok(_done(client, betrieb, lea, order, position))
+    _ok(client.post(f"/v1/technician/positions/{position}/reopen", json={},
+                    headers=headers(betrieb, AccessRole.TECHNICIAN, user_id=lea,
+                                    if_match=_version(client, betrieb, order))))
+
+    _ok(client.delete(f"/v1/service-orders/{order['id']}/positions/{position}",
+                      headers=headers(betrieb, if_match=_version(client, betrieb, order))))
+
+    (end,) = _ends(db_session)
+    assert end.position_id == uuid.UUID(position) and end.done_by == lea
+
+
+def test_a_job_not_yet_accepted_with_an_end_may_still_be_deleted(client, db_session, betrieb, planner, clock_at):
+    order = new_order(client, db_session, betrieb)
+    order = add_job(client, betrieb, order, "Service")
+    job_id = order["jobs"][0]["id"]
+    order = _ok(add_position(client, betrieb, order, job_id, **labour_by_time(betrieb, "1", text="Arbeit")), 201)
+    _ok(_done(client, betrieb, _user(db_session, planner.lea), order, _labour(order)[0]["id"]))
+    assert len(_ends(db_session)) == 1
+
+    _ok(client.delete(f"/v1/service-orders/{order['id']}/jobs/{job_id}",
+                      headers=headers(betrieb, if_match=_version(client, betrieb, order))))
+
+    assert _ends(db_session)[0].job_id == uuid.UUID(job_id)

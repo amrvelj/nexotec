@@ -282,6 +282,12 @@ CHECKS: list[ReferenceCheck | StateCheck] = [
         & (ServiceOrderWorkFollow.requested_at < utcnow() - _FOLLOW_GRACE),
     ),
     # KAN-814 part 2d: the planner's end of a job's work.
+    user_reference_check(
+        label="service_order_work_end.done_by -> user.id",
+        source_model=ServiceOrderWorkEnd,
+        source_row_id_column=ServiceOrderWorkEnd.id,
+        source_fk_column=ServiceOrderWorkEnd.done_by,
+    ),
     StateCheck(
         label="service_order_work_end still pending after a day",
         source_model=ServiceOrderWorkEnd,

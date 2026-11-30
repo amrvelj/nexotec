@@ -33,6 +33,7 @@ def upgrade() -> None:
     sa.Column('job_id', app.core.types.GUID(), nullable=False),
     sa.Column('position_id', app.core.types.GUID(), nullable=False),
     sa.Column('done_at', app.core.types.UTCDateTime(timezone=True), nullable=False),
+    sa.Column('done_by', app.core.types.GUID(), nullable=False, comment='Owned by the platform context (User.id). No DB-level FK.'),
     sa.Column('requested_at', app.core.types.UTCDateTime(timezone=True), nullable=False),
     sa.Column('ended_at', app.core.types.UTCDateTime(timezone=True), nullable=True),
     sa.Column('bookings_ended', sa.Integer(), nullable=True),
@@ -45,8 +46,6 @@ def upgrade() -> None:
     sa.Column('updated_at', app.core.types.UTCDateTime(timezone=True), nullable=False),
     sa.Column('created_by', app.core.types.GUID(), nullable=True),
     sa.Column('updated_by', app.core.types.GUID(), nullable=True),
-    sa.ForeignKeyConstraint(['job_id'], ['service_order_job.id'], ),
-    sa.ForeignKeyConstraint(['position_id'], ['service_order_position.id'], ),
     sa.ForeignKeyConstraint(['service_order_id'], ['service_order.id'], ),
     sa.PrimaryKeyConstraint('id')
     )
