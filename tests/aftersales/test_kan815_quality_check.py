@@ -402,6 +402,22 @@ def test_a_rework_the_customer_declines_after_a_fail_lets_the_car_be_checked_aga
     assert _status(db_session, passed) is WorkshopStatus.CHECKED
 
 
+def test_a_no_to_a_job_never_accepted_does_not_end_a_fail(client, db_session, betrieb, worked):
+    """Only a stop or no on a job the check judged ends a fail: declining a recommendation leaves
+    the car in work and the next check waits (second re-review of KAN-815)."""
+
+    order, _tech_id = worked
+    order = add_job(client, betrieb, order, name="Wischer")
+    job_id = order["jobs"][1]["id"]
+    order = _ok(add_position(client, betrieb, order, job_id, **labour_by_time(betrieb, "0.5", text="Wischer")), 201)
+    failed = _ok(_check(client, betrieb, order, passed=False, note="Pedal weich"), 201)
+    order = _answer(client, betrieb, failed, {"jobId": job_id, "result": "declined", "note": "Nicht nötig"})
+    assert _status(db_session, order) is WorkshopStatus.IN_WORK
+    assert order["qualityCheckRefusal"] == "service_order_check_work_not_done"
+    refused = _check(client, betrieb, order, passed=True)
+    assert refused.status_code == 409
+
+
 def test_labour_done_again_after_a_pass_sends_the_car_back_to_the_check(client, db_session, betrieb, worked):
     order, tech = worked
     order = _ok(_check(client, betrieb, order, passed=True), 201)

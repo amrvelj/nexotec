@@ -101,7 +101,8 @@ def _work_refusal(db: Session, order: ServiceOrder) -> str | None:
     if not labour or any(p.state is not PositionState.DONE for p in labour):
         return WORK_NOT_DONE
     # A failed check that still holds put the car back in work (section 3.6): the next check
-    # waits until work was done on it again (a position opened and done once more, a clock).
+    # waits until work was done on it again (a position opened and done once more, a clock) or
+    # the customer stopped or declined a job the check judged (`workshop_status.current_check`).
     current = workshop_status.current_check(db, order, labour=labour)
     if current is not None and not current.passed:
         return WORK_NOT_DONE
