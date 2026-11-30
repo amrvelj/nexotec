@@ -83,6 +83,8 @@ ACTOR_TABLES = (ServiceOrder, ServiceOrderJob, ServiceOrderJobAnswer, ServiceOrd
 
 # A release decision still pending after this is a finding (the repair runs daily).
 _RELEASE_GRACE = dt.timedelta(days=1)
+# A planner's follow of a start still pending after this is a finding (the repair runs daily).
+_FOLLOW_GRACE = dt.timedelta(days=1)
 
 _MERGE_GRACE = dt.timedelta(days=1)
 
@@ -275,7 +277,7 @@ CHECKS: list[ReferenceCheck | StateCheck] = [
         source_model=ServiceOrderWorkFollow,
         source_row_id_column=ServiceOrderWorkFollow.id,
         where=lambda: ServiceOrderWorkFollow.followed_at.is_(None)
-        & (ServiceOrderWorkFollow.requested_at < utcnow() - _RELEASE_GRACE),
+        & (ServiceOrderWorkFollow.requested_at < utcnow() - _FOLLOW_GRACE),
     ),
     StateCheck(
         label="service_order_booking_release still pending after a day",

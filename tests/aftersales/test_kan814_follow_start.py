@@ -14,12 +14,12 @@ import datetime as dt
 import uuid
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import sessionmaker
 
 from app.aftersales.models.order_planning import ServiceOrderBooking, ServiceOrderWorkFollow, WorkFollowResult
 from app.aftersales.models.service_clock import ServiceOrderClock
-from app.aftersales.models.service_order import ServiceOrderJob
+from app.aftersales.models.service_order import ServiceOrder, ServiceOrderJob
 from app.aftersales.services import clocks, work_follows
 from app.core.auth import AccessRole
 from app.core.relative_dates import session_zone
@@ -271,7 +271,6 @@ def test_a_failing_planner_leaves_the_clock_running_and_the_daily_repair_follows
     assert _follows(db_session)[0].attempts == 2
 
 
-
 def test_fixed_price_labour_without_a_time_offers_nothing(client, db_session, betrieb, planner):
     """Fixed-price labour may be typed with a price only (KAN-810): it offers no time, so a job of
     nothing else is offered nought and the planner's one-step minimum applies."""
@@ -304,3 +303,40 @@ def test_a_replayed_start_with_its_idempotency_key_decides_and_follows_nothing_a
     assert follow.attempts == 1
     (still,) = _work(db_session, order)
     assert still.version == moved.version
+
+
+def test_a_retry_sends_the_car_it_decided_even_after_the_order_moved_to_another(
+    client, db_session, betrieb, planner, clock_at, monkeypatch, session_factory
+):
+    """The planner's key body is frozen on the row: a vehicle merge (KAN-837) that moves the
+    order to another record between the start and the repair changes nothing the retry sends."""
+
+    lea = _user(db_session, planner.lea)
+    order = _order(client, db_session, betrieb)
+    booked = _book(client, betrieb, order, planner.lift_1, [planner.lea], at(9), at(10))
+    decided_car = db_session.scalar(select(ServiceOrder.vehicle_id).where(ServiceOrder.id == uuid.UUID(order["id"])))
+    real = work_follows.follow_work_start
+    sent: list[uuid.UUID] = []
+
+    def broken(*args, **kwargs):
+        raise RuntimeError("planner down")
+
+    monkeypatch.setattr(work_follows, "follow_work_start", broken)
+    _ok(_start(client, betrieb, lea, _labour(booked)[0]["id"]), 201)
+    db_session.execute(
+        update(ServiceOrder).where(ServiceOrder.id == uuid.UUID(order["id"])).values(vehicle_id=uuid.uuid4())
+    )
+    db_session.commit()
+
+    def spy(*args, **kwargs):
+        sent.append(kwargs["vehicle"].id)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(work_follows, "follow_work_start", spy)
+    monkeypatch.setattr(work_follows, "REPAIR_AFTER", dt.timedelta(0))
+    assert work_follows.repair_pending(session_factory) == (1, 1)
+
+    assert sent == [decided_car]
+    (follow,) = _follows(db_session)
+    assert follow.vehicle_id == decided_car and follow.result is WorkFollowResult.MOVED
+
