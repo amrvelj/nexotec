@@ -1,7 +1,7 @@
 """The order in the planner (KAN-812, AS1-09; build slice 1, sections 3.8 and
 3.9; decisions 12, 17, 18, 323).
 
-Planning owns the bookings (ADR-211); Aftersales owns the order. Three tables
+Planning owns the bookings (ADR-211); Aftersales owns the order. Four tables
 of Aftersales' own say how the two meet:
 
 - `service_order_booking` — Aftersales' projection of planning's bookings for
@@ -23,6 +23,12 @@ of Aftersales' own say how the two meet:
   its own (ADR-047), stamped when planning released the booking. A release that
   failed is retried by the daily repair job `aftersales.booking_releases`
   (ADR-047 addendum). One pending row per booking (a partial unique index).
+- `service_order_work_follow` — the planner is to follow a technician's start
+  (KAN-814 part 2c, decision 43): written in the clock's own transaction on the
+  person's first clock of the job that day (Anto, 2026-11-29), carried out after
+  its commit through `planning.public.follow_work_start` on a session of its own,
+  stamped with what the planner did. One per clock (a unique constraint); a
+  failed call is retried by the daily repair `aftersales.work_follows`.
 
 Planning's ids here are plain GUIDs with their owner named (rule 2).
 """
@@ -32,7 +38,7 @@ import enum
 import uuid
 from typing import Any
 
-from sqlalchemy import JSON, ForeignKey, Index, Integer, String, text
+from sqlalchemy import JSON, ForeignKey, Index, Integer, String, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.base import PrimaryKeyMixin, TenantScopedMixin, TimestampMixin
@@ -47,6 +53,15 @@ class OrderBookingKind(str, enum.Enum):
     WORK = "work"
     DROP_OFF = "drop_off"
     PICK_UP = "pick_up"
+
+
+class WorkFollowResult(str, enum.Enum):
+    """What the planner did when it followed a start (planning's `WorkStartResult`)."""
+
+    MOVED = "moved"
+    SPLIT_OUT = "split_out"
+    ENTERED = "entered"
+    NOT_PLANNED = "not_planned"
 
 
 class OrderBookingStatus(str, enum.Enum):
@@ -181,5 +196,41 @@ class ServiceOrderBookingRelease(PrimaryKeyMixin, TenantScopedMixin, TimestampMi
     )
     released_at: Mapped[dt.datetime | None] = mapped_column(UTCDateTime(), nullable=True)
     outcome: Mapped[ReleaseOutcome | None] = mapped_column(StoredEnum(ReleaseOutcome, length=24), nullable=True)
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    last_error: Mapped[str | None] = mapped_column(String(200), nullable=True)
+
+
+class ServiceOrderWorkFollow(PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, Base):
+    """The planner is to follow a start (KAN-814 part 2c). The start and the offered time
+    left are frozen when the clock starts, so a retry sends planning the same body under the
+    same key."""
+
+    __tablename__ = "service_order_work_follow"
+    __table_args__ = (UniqueConstraint("clock_id", name="uq_service_order_work_follow_clock"),)
+
+    service_order_id: Mapped[uuid.UUID] = mapped_column(
+        GUID(), ForeignKey("service_order.id"), nullable=False, index=True
+    )
+    job_id: Mapped[uuid.UUID] = mapped_column(GUID(), ForeignKey("service_order_job.id"), nullable=False)
+    clock_id: Mapped[uuid.UUID] = mapped_column(GUID(), ForeignKey("service_order_clock.id"), nullable=False)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        GUID(), nullable=False, comment="Owned by the platform context (User.id). No DB-level FK."
+    )
+    # The order's car at the start, frozen with the rest of the planner's body (a merge may
+    # later move the order to another record; the retry still sends what was decided).
+    vehicle_id: Mapped[uuid.UUID] = mapped_column(
+        GUID(), nullable=False, comment="Owned by the vehicle context (VehicleMdm.id). No DB-level FK."
+    )
+    started_at: Mapped[dt.datetime] = mapped_column(UTCDateTime(), nullable=False)
+    # The job's offered labour time less what has been clocked on it, at the start (decision 43).
+    offered_minutes_left: Mapped[int] = mapped_column(Integer, nullable=False)
+    requested_at: Mapped[dt.datetime] = mapped_column(UTCDateTime(), nullable=False)
+    followed_at: Mapped[dt.datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    result: Mapped[WorkFollowResult | None] = mapped_column(StoredEnum(WorkFollowResult, length=16), nullable=True)
+    # Planning's `NotPlannedBecause` value when nothing was planned, else none.
+    not_planned_because: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    booking_id: Mapped[uuid.UUID | None] = mapped_column(
+        GUID(), nullable=True, comment="Owned by the planning context (Booking.id). No DB-level FK."
+    )
     attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     last_error: Mapped[str | None] = mapped_column(String(200), nullable=True)

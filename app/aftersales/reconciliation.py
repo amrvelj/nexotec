@@ -48,6 +48,7 @@ from app.aftersales.models.order_planning import (
     ServiceOrderBooking,
     ServiceOrderBookingRelease,
     ServiceOrderNoShow,
+    ServiceOrderWorkFollow,
 )
 from app.aftersales.models.service_clock import ServiceOrderClock
 from app.aftersales.models.service_order import (
@@ -78,10 +79,12 @@ CONTEXT = "aftersales"
 
 ACTOR_TABLES = (ServiceOrder, ServiceOrderJob, ServiceOrderJobAnswer, ServiceOrderPosition, ServiceStay,
                 ServiceOrderStay, ServicePackage, ServicePackagePosition, ServiceOrderBooking, ServiceOrderNoShow,
-                ServiceOrderBookingRelease, ServiceOrderClock)
+                ServiceOrderBookingRelease, ServiceOrderClock, ServiceOrderWorkFollow)
 
 # A release decision still pending after this is a finding (the repair runs daily).
 _RELEASE_GRACE = dt.timedelta(days=1)
+# A planner's follow of a start still pending after this is a finding (the repair runs daily).
+_FOLLOW_GRACE = dt.timedelta(days=1)
 
 _MERGE_GRACE = dt.timedelta(days=1)
 
@@ -248,6 +251,33 @@ CHECKS: list[ReferenceCheck | StateCheck] = [
         source_row_id_column=ServiceOrder.id,
         where=lambda: ServiceOrder.state.in_(_OPEN)
         & booking_starts_elsewhere(ServiceOrder.pick_up_booking_id, ServiceOrder.pick_up_at, correlate=ServiceOrder),
+    ),
+    # KAN-814 part 2c: the planner's follow of a start.
+    booking_reference_check(
+        label="service_order_work_follow.booking_id -> planning_booking.id",
+        source_model=ServiceOrderWorkFollow,
+        source_row_id_column=ServiceOrderWorkFollow.id,
+        source_fk_column=ServiceOrderWorkFollow.booking_id,
+        nullable=True,
+    ),
+    vehicle_reference_check(
+        label="service_order_work_follow.vehicle_id -> vehicle_mdm.id",
+        source_model=ServiceOrderWorkFollow,
+        source_row_id_column=ServiceOrderWorkFollow.id,
+        source_fk_column=ServiceOrderWorkFollow.vehicle_id,
+    ),
+    user_reference_check(
+        label="service_order_work_follow.user_id -> user.id",
+        source_model=ServiceOrderWorkFollow,
+        source_row_id_column=ServiceOrderWorkFollow.id,
+        source_fk_column=ServiceOrderWorkFollow.user_id,
+    ),
+    StateCheck(
+        label="service_order_work_follow still pending after a day",
+        source_model=ServiceOrderWorkFollow,
+        source_row_id_column=ServiceOrderWorkFollow.id,
+        where=lambda: ServiceOrderWorkFollow.followed_at.is_(None)
+        & (ServiceOrderWorkFollow.requested_at < utcnow() - _FOLLOW_GRACE),
     ),
     StateCheck(
         label="service_order_booking_release still pending after a day",

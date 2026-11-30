@@ -15,6 +15,7 @@ from app.aftersales.models.order_planning import (
     ServiceOrderBooking,
     ServiceOrderBookingRelease,
     ServiceOrderNoShow,
+    ServiceOrderWorkFollow,
 )
 from app.aftersales.models.service_clock import ServiceOrderClock
 from app.aftersales.models.service_order import (
@@ -51,6 +52,7 @@ class AftersalesExporter(TableExporter):
             _tenant(ServiceOrderNoShow),
             _tenant(ServiceOrderBookingRelease),
             _tenant(ServiceOrderClock),
+            _tenant(ServiceOrderWorkFollow),
         )
 
     def references(self, db: Session, scope: ExportScope) -> Mapping[str, frozenset[uuid.UUID]]:
