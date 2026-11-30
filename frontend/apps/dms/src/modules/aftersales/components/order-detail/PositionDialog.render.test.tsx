@@ -267,6 +267,34 @@ describe('the position dialog (KAN-810, D13)', () => {
     expect(backend.callsTo(/\/positions\/pos-1$/, 'PATCH')[0].body).toEqual({ labourCategoryId: 'cat-2' })
   })
 
+  it('KAN-867: «Vorschlag übernehmen» on a typed rate survives a category change (the new proposal is sent)', async () => {
+    const user = userEvent.setup()
+    const backend = installUnitContract('work_units')
+    const { onSaved } = renderDialog({ ...LABOUR_BY_TIME, rateSource: 'typed', labourRateId: null })
+
+    await user.click(await screen.findByRole('button', { name: t('serviceOrder.positionDialog.useProposal') }))
+    await changeCategory(user)
+    expect(screen.queryByRole('button', { name: t('serviceOrder.positionDialog.useProposal') })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: t('serviceOrder.positionDialog.save') }))
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalled())
+    expect(backend.callsTo(/\/positions\/pos-1$/, 'PATCH')[0].body).toEqual({ labourCategoryId: 'cat-2', unitPrice: null })
+  })
+
+  it('KAN-867: «Vorschlag übernehmen», then the category changed and changed back, still sends the proposal', async () => {
+    const user = userEvent.setup()
+    const backend = installUnitContract('work_units')
+    const { onSaved } = renderDialog({ ...LABOUR_BY_TIME, rateSource: 'typed', labourRateId: null })
+
+    await user.click(await screen.findByRole('button', { name: t('serviceOrder.positionDialog.useProposal') }))
+    await changeCategory(user)
+    await chooseCategory(user)
+    await user.click(screen.getByRole('button', { name: t('serviceOrder.positionDialog.save') }))
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalled())
+    expect(backend.callsTo(/\/positions\/pos-1$/, 'PATCH')[0].body).toEqual({ unitPrice: null })
+  })
+
   it('a category changed and changed back is no change: the proposed price is not proposed again', async () => {
     const user = userEvent.setup()
     const backend = installUnitContract('work_units')
