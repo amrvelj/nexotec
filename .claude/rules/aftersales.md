@@ -71,8 +71,8 @@ Last verified against main@2b15507 (2026-11-30). -->
   /service-orders/{id}/quality-checks` (row `service_orders`, If-Match, history `service_order_quality_checked`), refused
   frozen, `…_check_work_not_done`, `…_check_not_needed`, and for anybody with a clock entry on the order
   (`service_order_checker_clocked`, ruling 43: the clocks, never a role). «Prüfung nötig» is `checkNeeded` on a labour
-  position (D13). The status reads the latest check that **still holds** — none after it a job's acceptance or labour
-  done again (decision 84): passed → checked, failed → in work. «Kontrolle nicht bestanden» = the latest check failed
+  position (D13). The status reads the latest check that **still holds** — no recorded acceptance, clock start or labour
+  done after it (decision 84): passed → checked, failed → in work, and no next check until work was done again. «Kontrolle nicht bestanden» = the latest check failed
   (`ServiceOrder.quality_check_failed`, D1 column `qualityCheckFailed`). A fail states
   `aftersales.service_order_quality_check.failed` (`people`: everyone who clocked); platform tells them (ADR-172).
 - **States and refusals** are the slice page's section 3 tables (order, job and answer, position,

@@ -19,15 +19,18 @@ from __future__ import annotations
 import dataclasses
 import uuid
 
-from sqlalchemy import select
+from sqlalchemy import exists, select
 from sqlalchemy.orm import Session
 
+from app.aftersales.models.service_clock import ServiceOrderClock
 from app.aftersales.models.service_order import (
+    AnswerResult,
     JobAnswerState,
     PositionKind,
     PositionState,
     ServiceOrder,
     ServiceOrderJob,
+    ServiceOrderJobAnswer,
     ServiceOrderPosition,
     ServiceOrderQualityCheck,
     ServiceOrderState,
@@ -100,7 +103,7 @@ def counted_labour(db: Session, order: ServiceOrder) -> tuple[list[ServiceOrderP
     50). A job the customer stopped («hours billed») stays accepted but its labour no longer
     counts: the work on it ended with the stop, and it is never clocked or done again
     (decision 54; Anto, 2026-11-29, KAN-870). The accepted jobs answer with the stopped ones
-    too: an acceptance after a check makes the check stale whatever came of the job later."""
+    too. Whether a check still holds reads the recorded answers, not these (`current_check`)."""
 
     accepted = list(
         db.scalars(
@@ -119,12 +122,12 @@ def counted_labour(db: Session, order: ServiceOrder) -> tuple[list[ServiceOrderP
     return labour, accepted
 
 
-def current_check(
-    db: Session, order: ServiceOrder, *, labour: list[ServiceOrderPosition], accepted: list[ServiceOrderJob]
-) -> ServiceOrderQualityCheck | None:
-    """The order's latest quality check while it still holds (KAN-815; decision 84): a job
-    accepted after it, or labour done after it (a position opened again and done once more),
-    sends the car back to work and the check no longer counts. None: no check holds."""
+def current_check(db: Session, order: ServiceOrder, *, labour: list[ServiceOrderPosition]) -> ServiceOrderQualityCheck | None:
+    """The order's latest quality check while it still holds (KAN-815; decision 84). It no
+    longer holds once, after it, a job was accepted (any job, whatever came of it later: the
+    recorded answers, never the job's current state), a clock started on the order (work was
+    done on the car), or labour was done (a position opened again and done once more). None:
+    no check holds."""
 
     latest = db.scalar(
         select(ServiceOrderQualityCheck)
@@ -134,18 +137,33 @@ def current_check(
     )
     if latest is None:
         return None
-    later = [p.done_at for p in labour if p.done_at is not None] + [
-        job.answered_at for job in accepted if job.answered_at is not None
-    ]
-    if any(at > latest.checked_at for at in later):
+    after = latest.checked_at
+    if any(p.done_at is not None and p.done_at > after for p in labour):
         return None
-    return latest
+    accepted_after = db.scalar(
+        select(
+            exists().where(
+                ServiceOrderJobAnswer.service_order_id == order.id,
+                ServiceOrderJobAnswer.result == AnswerResult.ACCEPTED,
+                ServiceOrderJobAnswer.recorded_at > after,
+            )
+        )
+    )
+    clocked_after = db.scalar(
+        select(
+            exists().where(
+                ServiceOrderClock.service_order_id == order.id,
+                ServiceOrderClock.started_at > after,
+            )
+        )
+    )
+    return None if accepted_after or clocked_after else latest
 
 
 def inputs_for(db: Session, order: ServiceOrder) -> StatusInputs:
     stays = stays_of(db, order.id)
-    labour, accepted = counted_labour(db, order)
-    check = current_check(db, order, labour=labour, accepted=accepted)
+    labour, _accepted = counted_labour(db, order)
+    check = current_check(db, order, labour=labour)
     return StatusInputs(
         order_state=order.state,
         car_here=any(stay.departed_at is None for stay in stays),

@@ -320,6 +320,67 @@ def test_a_job_accepted_after_the_check_without_new_labour_still_undoes_the_chec
     assert order["qualityCheckRefusal"] is None
 
 
+def _answer(client, betrieb, order: dict, entry: dict) -> dict:
+    return _ok(client.post(f"/v1/service-orders/{order['id']}/answers", json={"channel": "desk", "jobs": [entry]},
+                           headers=headers(betrieb, if_match=_read(client, betrieb, order)["version"])), 201)
+
+
+def _second_job_worked(client, betrieb, order: dict, tech: uuid.UUID, name: str = "Licht") -> tuple[dict, str]:
+    """A second job, accepted, whose labour position Marco clocked on and reported done."""
+
+    order = add_job(client, betrieb, _read(client, betrieb, order), name=name)
+    job_id = order["jobs"][-1]["id"]
+    order = _ok(add_position(client, betrieb, order, job_id, **labour_by_time(betrieb, "0.5", text=name)), 201)
+    order = _accept(client, betrieb, order, job_id)
+    position = next(p["id"] for p in order["jobs"][-1]["positions"] if p["kind"] == "labour_time")
+    return _work(client, betrieb, order, tech, position), job_id
+
+
+@pytest.mark.parametrize("hours_billed", [True, False])
+def test_a_job_stopped_after_the_check_leaves_the_check_standing(client, db_session, betrieb, worked, hours_billed):
+    """Decision 84 reads the recorded acceptances, never the answer a job last got: stopping a
+    job that was accepted before the check is no acceptance, billed or not (review of KAN-815)."""
+
+    order, tech = worked
+    order, job_id = _second_job_worked(client, betrieb, order, tech)
+    order = _ok(_check(client, betrieb, _read(client, betrieb, order), passed=True), 201)
+    assert _status(db_session, order) is WorkshopStatus.CHECKED
+    _answer(client, betrieb, order, {"jobId": job_id, "result": "declined", "note": "Kunde verzichtet",
+                                     "hoursBilled": hours_billed})
+    assert _status(db_session, order) is WorkshopStatus.CHECKED
+
+
+def test_a_job_accepted_and_worked_after_the_check_then_declined_does_not_revive_the_check(
+    client, db_session, betrieb, worked
+):
+    """Work on the car after the check undoes it, whatever came of that job later: an acceptance
+    and a clock after the check are recorded facts (decision 84; review of KAN-815)."""
+
+    order, tech = worked
+    order = _ok(_check(client, betrieb, order, passed=True), 201)
+    order = add_job(client, betrieb, order, name="Scheibenwischer")
+    job_id = order["jobs"][1]["id"]
+    order = _ok(add_position(client, betrieb, order, job_id, **labour_by_time(betrieb, "0.5", text="Wischer")), 201)
+    order = _accept(client, betrieb, order, job_id)
+    position = next(p["id"] for p in order["jobs"][1]["positions"] if p["kind"] == "labour_time")
+    _ok(client.post(f"/v1/technician/positions/{position}/clock", json={}, headers=_tech(betrieb, tech)), 201)
+    _answer(client, betrieb, order, {"jobId": job_id, "result": "declined", "note": "Doch nicht",
+                                     "hoursBilled": False})
+    assert _status(db_session, order) is WorkshopStatus.WORK_DONE
+
+
+def test_after_a_fail_the_next_check_waits_for_work_on_the_car(client, db_session, betrieb, worked):
+    """A fail puts the car back in work (section 3.6): no check is offered or taken until work
+    was done on it again (review of KAN-815)."""
+
+    order, _tech_id = worked
+    failed = _ok(_check(client, betrieb, order, passed=False, note="Pedal weich"), 201)
+    assert failed["qualityCheckRefusal"] == "service_order_check_work_not_done"
+    refused = _check(client, betrieb, failed, passed=True)
+    assert refused.status_code == 409
+    assert _reason(refused) == "service_order_check_work_not_done"
+
+
 def test_labour_done_again_after_a_pass_sends_the_car_back_to_the_check(client, db_session, betrieb, worked):
     order, tech = worked
     order = _ok(_check(client, betrieb, order, passed=True), 201)

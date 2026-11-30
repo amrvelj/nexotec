@@ -736,7 +736,7 @@
         "type": "enum"
       },
       {
-        "defaultVisible": false,
+        "defaultVisible": true,
         "field": "qualityCheckFailed",
         "labelKey": "serviceOrders.columns.qualityCheckFailed",
         "operators": [

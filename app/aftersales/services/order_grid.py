@@ -34,7 +34,10 @@ SERVICE_ORDER_COLUMNS: Registry = (
         "workshopStatus", _WORKSHOP_STATUS, "enum", _L + "workshopStatus", default_visible=True,
         enum=WorkshopStatus, enum_label_prefix="serviceOrder.workshopStatus",
     ),
-    ColumnSpec("qualityCheckFailed", _QUALITY_CHECK_FAILED, "boolean", _L + "qualityCheckFailed"),
+    # KAN-815: «Kontrolle nicht bestanden» is a mark of the list (section 3.9), shown by default.
+    ColumnSpec(
+        "qualityCheckFailed", _QUALITY_CHECK_FAILED, "boolean", _L + "qualityCheckFailed", default_visible=True
+    ),
     ColumnSpec("orderDate", ServiceOrder.order_date, "date", _L + "orderDate", default_visible=True),
     ColumnSpec("locationLabel", ServiceOrder.location_label, "text", _L + "location", default_visible=True),
     # KAN-866: the responsible advisor, an optional column of D1.
