@@ -114,7 +114,9 @@ the invariants. Last verified against main@2b15507 (2026-11-30). -->
   `plate.list_plates_for_vehicle` directly; no read of `VehiclePlate` outside `plate.py` /
   `plate_read_guard.py` except the named uses that hand out no plate
   (`test_plate_lookup_is_not_enumerable.py`). Every read and refusal writes an `audit_event`, never
-  the plate values.
+  the plate values. **The one read not counted** (ADR-085 amended, Anto, 2026-11-30): the workshop's
+  plates of the cars in its house, `vehicle.public.current_plates_in_house` → `read_current_plates_in_house`,
+  audited `plate_read_in_house` per car; with `matching` only the matching plates are read out.
 - Past `plate_read_limit` distinct cars per `plate_read_window_seconds` (`app/core/config.py`;
   platform-wide by design, **never** a Betrieb setting) the Plates tab is 403
   `plate_read_limit_reached`, a search hit `currentPlateWithheld`; the car page still opens. The

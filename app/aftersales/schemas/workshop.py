@@ -109,6 +109,9 @@ class WorkshopJobRead(CamelModel):
     order_state: ServiceOrderState
     vehicle_id: uuid.UUID
     vehicle_label: str
+    # The car's current plate, only from `GET /technician/jobs/{id}` while the car is in the
+    # house and the order open (ADR-085 amended: audited, not counted); else null.
+    plate: str | None = None
     car_here: bool
     job_id: uuid.UUID
     job_name: str
@@ -144,3 +147,40 @@ class PositionDoneRead(CamelModel):
     job: WorkshopJobRead
     # The colleagues whose clocks «done» ended.
     colleagues_ended: list[ClockedPersonRead]
+
+
+class PlannedSlotRead(CamelModel):
+    """One of his work bookings of today on the job, as Aftersales' projection holds it."""
+
+    starts_at: dt.datetime
+    ends_at: dt.datetime
+    workplace_label: str | None
+
+
+class WorkshopJobCardRead(CamelModel):
+    """A card of P1 or of the search: the job, its order and car, his plan of today. The plate
+    only while the car is in the house and the order open (ADR-085 amended)."""
+
+    job_id: uuid.UUID
+    job_name: str
+    service_order_id: uuid.UUID
+    order_number: str
+    order_state: ServiceOrderState
+    vehicle_id: uuid.UUID
+    vehicle_label: str
+    plate: str | None
+    car_here: bool
+    answer_state: JobAnswerState
+    stopped: bool
+    # His work bookings of today on this job, earliest first (none on the search).
+    planned: list[PlannedSlotRead]
+    my_clock_running_since: dt.datetime | None
+    labour_open: int
+    labour_done: int
+
+
+class MyDayRead(CamelModel):
+    """P1 «Meine Arbeiten»: his running clock, wherever it runs, and his jobs of today."""
+
+    running_clock: ClockRead | None
+    jobs: list[WorkshopJobCardRead]

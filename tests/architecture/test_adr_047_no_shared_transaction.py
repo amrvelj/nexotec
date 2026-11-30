@@ -260,6 +260,13 @@ _OWN_COMMIT_WRITES = {
         "app.vehicle.services.plate_read_guard._authorize",
         "sales: request_invoice (services/invoice_handover.py), on its own session",
     ),
+    # KAN-814 part 4a (ADR-085 amended): the technician's phone shows the plates of the cars
+    # in the house, an audited read whose audit rows Vehicle commits. Aftersales calls it on
+    # the GET's session, which has written nothing (technician_day.py, workshop_read.job_read).
+    "app.vehicle.public.current_plates_in_house": (
+        "app.vehicle.services.plate_read_guard.read_current_plates_in_house",
+        "aftersales: the phone's reads (technician_day.py, workshop_read.py), on a GET's session that wrote nothing",
+    ),
     "app.vehicle.public.discard_configuration_copy": (
         "app.vehicle.services.configuration.discard_configuration_copy",
         "sales: copy_offer's compensation, on its own session",

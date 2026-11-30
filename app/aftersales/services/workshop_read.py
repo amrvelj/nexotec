@@ -25,10 +25,11 @@ from app.aftersales.schemas.workshop import (
     WorkshopPositionRead,
 )
 from app.aftersales.services import clock_corrections, clocks, order_money, workshop_status
-from app.aftersales.services.service_order import get_order_or_404
+from app.aftersales.services.service_order import OPEN_STATES, get_order_or_404
 from app.core.base import utcnow
 from app.core.errors import NotFoundError
 from app.platform.public import get_group_display_labels
+from app.vehicle.public import current_plates_in_house
 
 
 def get_job_or_404(db: Session, *, tenant_id: uuid.UUID, job_id: uuid.UUID) -> ServiceOrderJob:
@@ -73,8 +74,13 @@ def _time(position: ServiceOrderPosition) -> LabourTimeRead | None:
 
 
 def job_read(
-    db: Session, *, tenant_id: uuid.UUID, group_id: uuid.UUID, job_id: uuid.UUID, user_id: uuid.UUID
+    db: Session, *, tenant_id: uuid.UUID, group_id: uuid.UUID, job_id: uuid.UUID, user_id: uuid.UUID,
+    with_plate: bool = False,
 ) -> WorkshopJobRead:
+    """P2. `with_plate` (only `GET /technician/jobs/{id}`; KAN-814 part 4a) adds the car's current
+    plate while the car is in the house and the order open — an audited in-house read, not counted
+    (ADR-085 amended); the answers of start, stop and «done» carry none, the phone keeps it."""
+
     job = get_job_or_404(db, tenant_id=tenant_id, job_id=job_id)
     order = get_order_or_404(db, tenant_id=tenant_id, order_id=job.service_order_id)
     db.refresh(order)
@@ -95,6 +101,12 @@ def job_read(
         )
     mine = [c for c in clocks.clocks_of_job(db, tenant_id=tenant_id, job_id=job.id) if c.user_id == user_id]
     my_running = clocks.running_clock_of(db, tenant_id=tenant_id, user_id=user_id)
+    car_here = any(stay.departed_at is None for stay in workshop_status.stays_of(db, order.id))
+    plate = None
+    if with_plate and car_here and order.state in OPEN_STATES:
+        plate = current_plates_in_house(
+            db, actor_id=user_id, tenant_id=tenant_id, group_id=group_id, vehicle_ids=[order.vehicle_id]
+        ).get(order.vehicle_id)
     return WorkshopJobRead(
         service_order_id=order.id,
         order_number=order.order_number,
@@ -102,7 +114,8 @@ def job_read(
         order_state=order.state,
         vehicle_id=order.vehicle_id,
         vehicle_label=order.vehicle_label,
-        car_here=any(stay.departed_at is None for stay in workshop_status.stays_of(db, order.id)),
+        plate=plate,
+        car_here=car_here,
         job_id=job.id,
         job_name=job.name,
         answer_state=job.answer_state,

@@ -20,6 +20,14 @@ of what was read. Concurrent reads by one user are serialised on a
 transaction-scoped advisory lock keyed by the user, so two parallel requests
 at the limit cannot both slip through.
 
+**Cars in the house** (ADR-085 amended, Anto, 2026-11-30, KAN-814 part 4):
+the technician's phone shows and searches the current plates of the cars in
+the house at his Betrieb (`read_current_plates_in_house`). Each such read is
+audited like every other — its own action, `plate_read_in_house` — but not
+counted toward the limit: the caller names cars of a running stay with an open
+workshop order, a set bounded by the workshop. A search hands out, and so
+audits, only the cars whose plate matches; the others are never read out.
+
 This is the only module that may call `plate.list_plates_for_vehicle`
 (`tests/architecture/test_plate_lookup_is_not_enumerable.py`).
 """
@@ -36,11 +44,14 @@ from app.core.audit_model import AuditEvent
 from app.core.base import utcnow
 from app.core.config import get_settings
 from app.vehicle.models.plate import VehiclePlate
-from app.vehicle.services.plate import list_plates_for_vehicle
+from app.vehicle.services.plate import list_plates_for_vehicle, swiss_today
 
 PLATE_READ_ENTITY_TYPE = "vehicle_plate_history"
 ACTION_PLATE_READ = "plate_read"
 ACTION_PLATE_READ_REFUSED = "plate_read_refused"
+# ADR-085 amended (KAN-814 part 4): a car in the house read for the technician's phone —
+# audited, never counted toward the limit (the count reads `ACTION_PLATE_READ` only).
+ACTION_PLATE_READ_IN_HOUSE = "plate_read_in_house"
 REFUSAL_REASON = "plate_read_limit_reached"
 
 
@@ -63,6 +74,57 @@ def read_plate_history(
     if not _authorize(db, actor_id=actor_id, tenant_id=tenant_id, vehicle_id=vehicle_id, purpose=purpose):
         return None
     return list_plates_for_vehicle(db, vehicle_id=vehicle_id, group_id=group_id)
+
+
+def _compact(value: str) -> str:
+    return "".join(value.split()).upper()
+
+
+def read_current_plates_in_house(
+    db: Session,
+    *,
+    actor_id: uuid.UUID,
+    tenant_id: uuid.UUID,
+    group_id: uuid.UUID,
+    vehicle_ids: list[uuid.UUID],
+    matching: str | None = None,
+    purpose: str,
+) -> dict[uuid.UUID, str]:
+    """The current plate («VD 498605») of each car the caller names as in the house at its
+    Betrieb, in the caller's group's register — a car without a current plate is absent.
+    With `matching`, only the cars whose current plate contains it (spaces and case
+    ignored) are returned. Each car returned is audited (`plate_read_in_house`, `purpose`
+    as the reason), never counted toward the limit (ADR-085 amended). Commits its audit
+    rows, so the caller must not hold work it would lose."""
+
+    today = swiss_today()
+    wanted = _compact(matching) if matching else None
+    out: dict[uuid.UUID, str] = {}
+    for vehicle_id in dict.fromkeys(vehicle_ids):
+        current = next(
+            (
+                row for row in list_plates_for_vehicle(db, vehicle_id=vehicle_id, group_id=group_id)
+                if row.valid_from <= today and (row.valid_to is None or row.valid_to >= today)
+            ),
+            None,
+        )
+        if current is None:
+            continue
+        shown = current.plate  # stored as «VD 498605», the canton included (normalise_kontrollschild)
+        if wanted is not None and wanted not in _compact(shown):
+            continue
+        record_audit_event(
+            db,
+            entity_type=PLATE_READ_ENTITY_TYPE,
+            entity_id=vehicle_id,
+            tenant_id=tenant_id,
+            action=ACTION_PLATE_READ_IN_HOUSE,
+            actor_id=actor_id,
+            reason=purpose,
+        )
+        out[vehicle_id] = shown
+    db.commit()
+    return out
 
 
 def may_name_plate_holders(

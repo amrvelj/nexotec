@@ -318,6 +318,29 @@ def match_vehicle(
     )
 
 
+def current_plates_in_house(
+    db: Session,
+    *,
+    actor_id: uuid.UUID,
+    tenant_id: uuid.UUID,
+    group_id: uuid.UUID,
+    vehicle_ids: Iterable[uuid.UUID],
+    matching: str | None = None,
+) -> dict[uuid.UUID, str]:
+    """KAN-814 part 4 (ADR-085 amended, Anto, 2026-11-30): the current plate («VD 498605») of
+    each car the caller names as in the house at its Betrieb (a running stay with an open
+    workshop order — the caller's to know), for the technician's phone; with `matching`, only
+    the cars whose plate contains it. Every car returned is a plate read, audited but not
+    counted toward the per-user limit. Commits its audit rows (its own transaction)."""
+
+    from app.vehicle.services.plate_read_guard import read_current_plates_in_house
+
+    return read_current_plates_in_house(
+        db, actor_id=actor_id, tenant_id=tenant_id, group_id=group_id, vehicle_ids=list(vehicle_ids),
+        matching=matching, purpose="workshop_in_house" if matching is None else "workshop_search",
+    )
+
+
 def check_plate_handover(
     db: Session,
     *,
@@ -531,6 +554,7 @@ __all__ = [
     "copy_configuration_for_host",
     "correct_vehicle_vin",
     "create_or_get_vehicle_mdm",
+    "current_plates_in_house",
     "discard_configuration_copy",
     "find_merged_vehicle_ids",
     "find_vehicle_mdm_by_chassis_number",
