@@ -8,7 +8,7 @@ import { renderWithProviders } from '../../../../test/renderWithProviders'
 import { ALL_ENTITLEMENTS, ALL_GATED_CAPABILITIES, installFakeBackend, type FakeRoute } from '../../../../test/fakeBackend'
 import type { CorrectedClockRead, ServiceOrderHistoryRead, ServiceOrderRead } from '../../../../api/types'
 import { ServiceOrderDetailPage } from '../../pages/ServiceOrderDetailPage'
-import { zurichInstant, zurichToday } from '../../../planning'
+import { shiftDay, zurichDateTime, zurichInstant, zurichToday } from '../../../planning'
 import { HISTORY, LABOUR_BY_TIME, ORDER_ID, order } from '../../test/serviceOrderFixtures'
 
 // KAN-814 part 4c: D3 «Arbeit & Zeit» — per labour position its offered time in its own unit and
@@ -96,20 +96,22 @@ describe('D3 «Arbeit & Zeit» (KAN-814 part 4c)', () => {
     const position = await screen.findByTestId('work-time-position')
     expect(position).toHaveTextContent(LABOUR_BY_TIME.text)
     expect(position).toHaveTextContent(
-      ['Jahresservice Flotte', t('workshop.job.offered', { time: `9.00 ${t('serviceOrder.timeUnit.work_units')}` }),
+      ['Jahresservice Flotte', t('workshop.job.offered', { time: `9 ${t('serviceOrder.timeUnit.work_units')}` }),
         t('workshop.job.clocked', { time: t('workshop.duration.minutes', { minutes: 53 }) }),
         t('workshop.job.counted', { time: t('workshop.duration.minutes', { minutes: 47 }) })].join(' · '),
     )
     const [dragan, noah] = within(position).getAllByTestId('work-time-clock')
-    expect(dragan).toHaveTextContent(`Dragan Petrović · 08:35–09:15 · ${t('workshop.duration.minutes', { minutes: 40 })}`)
+    expect(dragan).toHaveTextContent(`Dragan Petrović · ${zurichDateTime(at('08:35'))}–09:15 · ${t('workshop.duration.minutes', { minutes: 40 })}`)
     expect(within(dragan).getByTestId('work-time-correction')).toHaveTextContent('Sandra Keller')
-    expect(within(dragan).getByTestId('work-time-correction')).toHaveTextContent('08:30–09:30 → 08:35–09:15')
+    expect(within(dragan).getByTestId('work-time-correction')).toHaveTextContent(
+      `${zurichDateTime(at('08:30'))}–09:30 → ${zurichDateTime(at('08:35'))}–09:15`,
+    )
     expect(within(dragan).getByTestId('work-time-correction')).toHaveTextContent('Pause vergessen')
-    expect(noah).toHaveTextContent(`Noah Frei · 10:02–${t('workshop.myTimes.running')}`)
+    expect(noah).toHaveTextContent(`Noah Frei · ${zurichDateTime(at('10:02'))}–${t('workshop.myTimes.running')}`)
     expect(noah).toHaveTextContent(t('serviceOrder.workTime.factor', { percent: '50' }))
-    // A stopped clock is corrected; a running one is not (table 3.5: «Stopped»).
-    expect(within(dragan).getByRole('button', { name: t('workshop.myTimes.correct') })).toBeInTheDocument()
-    expect(within(noah).queryByRole('button', { name: t('workshop.myTimes.correct') })).toBeNull()
+    // A stopped clock is corrected; a running one is not (table 3.5: «Stopped») — shown disabled, with why.
+    expect(within(dragan).getByRole('button', { name: t('workshop.myTimes.correct') })).toBeEnabled()
+    expect(within(noah).getByRole('button', { name: t('workshop.myTimes.correct') })).toBeDisabled()
     expect(document.body.textContent ?? '').not.toMatch(/CHF/)
   })
 
@@ -119,14 +121,14 @@ describe('D3 «Arbeit & Zeit» (KAN-814 part 4c)', () => {
     const dragan = (await screen.findAllByTestId('work-time-clock'))[0]
     await userEvent.click(within(dragan).getByRole('button', { name: t('workshop.myTimes.correct') }))
     const dialog = await screen.findByRole('dialog', { name: t('workshop.correct.title') })
-    const start = within(dialog).getByLabelText(t('workshop.correct.start'), { exact: false })
+    const start = within(dialog).getByLabelText(new RegExp(`^${t('workshop.correct.start')}`))
     await userEvent.clear(start)
     await userEvent.type(start, '08:40')
     await userEvent.click(within(dialog).getByRole('button', { name: t('workshop.correct.submit') }))
     expect(await within(dialog).findByText(t('workshop.correct.missingReason'))).toBeInTheDocument()
     expect(backend.callsTo(/\/corrections$/, 'POST')).toHaveLength(0)
 
-    await userEvent.type(within(dialog).getByLabelText(t('workshop.correct.reason'), { exact: false }), 'Kam später')
+    await userEvent.type(within(dialog).getByLabelText(new RegExp(`^${t('workshop.correct.reason')}`)), 'Kam später')
     await userEvent.click(within(dialog).getByRole('button', { name: t('workshop.correct.submit') }))
     await waitFor(() => expect(backend.callsTo(/\/corrections$/, 'POST')).toHaveLength(1))
     const [call] = backend.callsTo(/\/corrections$/, 'POST')
@@ -144,11 +146,56 @@ describe('D3 «Arbeit & Zeit» (KAN-814 part 4c)', () => {
     expect(screen.queryByRole('button', { name: t('workshop.myTimes.correct') })).toBeNull()
   })
 
-  it('offers no «Korrigieren» on an order ready for billing', async () => {
+  it('shows «Korrigieren» disabled on an order ready for billing (ADR-061: the state, with its reason)', async () => {
     install(order({ state: 'ready_for_billing' }))
     renderTab()
     await screen.findAllByTestId('work-time-clock')
-    expect(screen.queryByRole('button', { name: t('workshop.myTimes.correct') })).toBeNull()
+    const buttons = screen.getAllByRole('button', { name: t('workshop.myTimes.correct') })
+    expect(buttons.length).toBe(2)
+    expect(buttons.every((button) => (button as HTMLButtonElement).disabled)).toBe(true)
+  })
+
+  it('corrects a clock past midnight on its own days, and moves a forgotten end back to the day before', async () => {
+    const yesterday = shiftDay(DAY, -1)
+    const late = clock({ id: 'clock-dragan', startedAt: zurichInstant(yesterday, '16:00'), stoppedAt: at('07:30'), clockedMinutes: '930.00' })
+    const backend = install(order(), { clocks: [late] })
+    renderTab()
+    const row = await screen.findByTestId('work-time-clock')
+    // The span names both days.
+    expect(row).toHaveTextContent(`${zurichDateTime(zurichInstant(yesterday, '16:00'))}–${zurichDateTime(at('07:30'))}`)
+    await userEvent.click(within(row).getByRole('button', { name: t('workshop.myTimes.correct') }))
+    const dialog = await screen.findByRole('dialog', { name: t('workshop.correct.title') })
+    // He forgot to stop at 17:30; the next morning's start stopped it at 07:30 (ruling 28).
+    const endDate = within(dialog).getByLabelText(new RegExp(`^${t('workshop.correct.endDate')}`))
+    const endTime = within(dialog).getByLabelText(new RegExp(`^${t('workshop.correct.end')}`))
+    expect(endDate).toHaveValue(DAY)
+    await userEvent.clear(endDate)
+    await userEvent.type(endDate, yesterday)
+    await userEvent.clear(endTime)
+    await userEvent.type(endTime, '17:30')
+    await userEvent.type(within(dialog).getByLabelText(new RegExp(`^${t('workshop.correct.reason')}`)), 'Stopp vergessen')
+    await userEvent.click(within(dialog).getByRole('button', { name: t('workshop.correct.submit') }))
+
+    await waitFor(() => expect(backend.callsTo(/\/corrections$/, 'POST')).toHaveLength(1))
+    const body = backend.callsTo(/\/corrections$/, 'POST')[0].body as Record<string, string>
+    expect(body.startedAt).toBe(zurichInstant(yesterday, '16:00')) // untouched
+    expect(body.stoppedAt).toBe(zurichInstant(yesterday, '17:30'))
+  })
+
+  it('reads a changed end time on the stop\'s own day when its date is left alone', async () => {
+    const yesterday = shiftDay(DAY, -1)
+    const night = clock({ id: 'clock-dragan', startedAt: zurichInstant(yesterday, '22:00'), stoppedAt: at('01:30'), clockedMinutes: '210.00' })
+    const backend = install(order(), { clocks: [night] })
+    renderTab()
+    await userEvent.click(within(await screen.findByTestId('work-time-clock')).getByRole('button', { name: t('workshop.myTimes.correct') }))
+    const dialog = await screen.findByRole('dialog', { name: t('workshop.correct.title') })
+    const endTime = within(dialog).getByLabelText(new RegExp(`^${t('workshop.correct.end')}`))
+    await userEvent.clear(endTime)
+    await userEvent.type(endTime, '01:00')
+    await userEvent.type(within(dialog).getByLabelText(new RegExp(`^${t('workshop.correct.reason')}`)), 'Ende früher')
+    await userEvent.click(within(dialog).getByRole('button', { name: t('workshop.correct.submit') }))
+    await waitFor(() => expect(backend.callsTo(/\/corrections$/, 'POST')).toHaveLength(1))
+    expect((backend.callsTo(/\/corrections$/, 'POST')[0].body as Record<string, string>).stoppedAt).toBe(at('01:00'))
   })
 
   it('says so when the order has no labour position', async () => {

@@ -7,5 +7,5 @@
 export { BookingDialog, type PlannerOption } from './components/BookingDialog'
 // KAN-812: the order's planning tab books work and slots with the planner's own time and
 // warning helpers, so a time and a warning read the same on both screens.
-export { wallClock, zurichDateTime, zurichInstant, zurichToday } from './plannerTime'
+export { shiftDay, wallClock, zurichDateTime, zurichInstant, zurichToday } from './plannerTime'
 export { unconfirmedWarnings, warningText } from './warningText'

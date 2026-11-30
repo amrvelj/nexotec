@@ -51,8 +51,8 @@ const KNOWN_ACTIONS = new Set([
 /** A position's own state is said by the action («Position erledigt»), never as an order state. */
 const POSITION_STATE_ACTIONS = new Set(['service_order_position_done', 'service_order_position_reopened'])
 
-/** KAN-814: a clock's correction — the person, the old and the new times (the reason is the
- * entry's own line) — and the clocks a «done» ended. */
+/** KAN-814: a clock's correction — the person, the old and the new times, and its reason (kept in
+ * the audit's `after`, not its `reason` column) — and the clocks a «done» ended. */
 function clockLines(t: Translate, entry: ServiceOrderHistoryEntryRead): string[] {
   const after = entry.after ?? {}
   const before = entry.before ?? {}

@@ -66,7 +66,9 @@
     "submit": "Salva la correzione",
     "failed": "La correzione non è stata salvata.",
     "missingTime": "Indichi un'ora.",
-    "missingReason": "Indichi un motivo."
+    "missingReason": "Indichi un motivo.",
+    "startDate": "Data di inizio",
+    "endDate": "Data di fine"
   },
   "duration": {
     "hoursMinutes": "{{hours}} h {{minutes}} min",

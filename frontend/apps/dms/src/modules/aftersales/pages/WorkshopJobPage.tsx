@@ -22,7 +22,7 @@ import { WarningLine } from '../phone/JobCard'
 import { PhoneMenu } from '../phone/PhoneMenu'
 import { clockDuration, clockTime, isToday, workshopKeys } from '../phone/workshopTime'
 import { useSessionNotice } from '../../../shared/sessionDuties'
-import { formatNumber } from '../../../utils/format'
+import { formatLabourTime } from '../serviceOrderOptions'
 
 type ColleaguesAsked = { position: WorkshopPositionRead; names: string }
 
@@ -284,7 +284,7 @@ function PositionCard({
   const times = [
     position.time
       ? t('workshop.job.offered', {
-          time: `${formatNumber(Number(position.time.quantity), 2)} ${t(`serviceOrder.timeUnit.${position.time.unit}`)}`,
+          time: formatLabourTime(t, position.time.quantity, position.time.unit),
         })
       : null,
     t('workshop.job.counted', { time: clockDuration(t, position.countedMinutes) }),

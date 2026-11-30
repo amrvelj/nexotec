@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Alert, Button, Group, Loader, Paper, Stack, Text } from '@mantine/core'
+import { Alert, Button, Group, Loader, Paper, Stack, Text, Tooltip } from '@mantine/core'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Clock } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -7,11 +7,21 @@ import { slate } from '@nexotec/ui-kit'
 import { api } from '../../../../api/client'
 import type { CorrectedClockRead, ServiceOrderRead } from '../../../../api/types'
 import { formatNumber } from '../../../../utils/format'
+import { formatLabourTime } from '../../serviceOrderOptions'
 import { zurichDateTime } from '../../../planning'
 import { CorrectClockDialog } from '../CorrectClockDialog'
 import { clockDuration, clockTime } from '../../phone/workshopTime'
+import { wallClock } from '../../../planning'
 
 const LABOUR = new Set(['labour_fixed', 'labour_time'])
+
+/** «30.11.2026 08:35–09:15», the day said once; a span past midnight names both days (the desk
+ * corrects clocks of any day). */
+function span(from: string, to: string): string {
+  return wallClock(from).date === wallClock(to).date
+    ? `${zurichDateTime(from)}–${clockTime(to)}`
+    : `${zurichDateTime(from)}–${zurichDateTime(to)}`
+}
 
 export const orderClocksKey = (orderId: string) => ['service-order', orderId, 'clocks'] as const
 
@@ -34,6 +44,10 @@ export function WorkTimeTab({ order, canWrite, frozen }: { order: ServiceOrderRe
     queryFn: () => api.get<CorrectedClockRead[]>(`/service-orders/${order.id}/clocks`),
   })
   const reload = () => void queryClient.invalidateQueries({ queryKey: orderClocksKey(order.id) })
+  // ADR-061: an action blocked by the entity's state is shown disabled with the reason; a role that
+  // may not write does not see it (ADR-104). The server says the same (frozen, `…_clock_running`).
+  const blockedReason = (clock: CorrectedClockRead): string | null =>
+    frozen ? t('serviceOrder.actions.frozen') : clock.stoppedAt ? null : t('apiRefusal.reasons.service_order_clock_running')
 
   const positions = order.jobs.flatMap((job) =>
     job.positions.filter((position) => LABOUR.has(position.kind)).map((position) => ({ job, position })),
@@ -61,7 +75,7 @@ export function WorkTimeTab({ order, canWrite, frozen }: { order: ServiceOrderRe
               job.name,
               position.time
                 ? t('workshop.job.offered', {
-                    time: `${formatNumber(Number(position.time.quantity), 2)} ${t(`serviceOrder.timeUnit.${position.time.unit}`)}`,
+                    time: formatLabourTime(t, position.time.quantity, position.time.unit),
                   })
                 : null,
               t('workshop.job.clocked', { time: clockDuration(t, clocked) }),
@@ -81,7 +95,7 @@ export function WorkTimeTab({ order, canWrite, frozen }: { order: ServiceOrderRe
                       <Text size="sm">
                         {[
                           clock.userLabel,
-                          `${clockTime(clock.startedAt)}–${clock.stoppedAt ? clockTime(clock.stoppedAt) : t('workshop.myTimes.running')}`,
+                          clock.stoppedAt ? span(clock.startedAt, clock.stoppedAt) : `${zurichDateTime(clock.startedAt)}–${t('workshop.myTimes.running')}`,
                           clockDuration(t, clock.clockedMinutes),
                           clock.countedTimeFactor !== null && Number(clock.countedTimeFactor) !== 1
                             ? t('serviceOrder.workTime.factor', { percent: formatNumber(Number(clock.countedTimeFactor) * 100, 0) })
@@ -90,17 +104,22 @@ export function WorkTimeTab({ order, canWrite, frozen }: { order: ServiceOrderRe
                           .filter(Boolean)
                           .join(' · ')}
                       </Text>
-                      {canWrite && !frozen && clock.stoppedAt && (
-                        <Button size="compact-xs" variant="default" onClick={() => setCorrecting(clock)}>
-                          {t('workshop.myTimes.correct')}
-                        </Button>
+                      {canWrite && (
+                        <Tooltip label={blockedReason(clock)} disabled={blockedReason(clock) === null}>
+                          <span>
+                            <Button size="compact-xs" variant="default" disabled={blockedReason(clock) !== null}
+                              onClick={() => setCorrecting(clock)}>
+                              {t('workshop.myTimes.correct')}
+                            </Button>
+                          </span>
+                        </Tooltip>
                       )}
                     </Group>
                     {clock.corrections.map((correction) => (
                       <Text key={correction.id} size="xs" c="dimmed" data-testid="work-time-correction">
                         {t('serviceOrder.workTime.corrected', {
-                          from: `${clockTime(correction.oldStartedAt)}–${clockTime(correction.oldStoppedAt)}`,
-                          to: `${clockTime(correction.newStartedAt)}–${clockTime(correction.newStoppedAt)}`,
+                          from: span(correction.oldStartedAt, correction.oldStoppedAt),
+                          to: span(correction.newStartedAt, correction.newStoppedAt),
                           by: correction.correctedByLabel,
                           at: zurichDateTime(correction.correctedAt),
                         })}
@@ -119,6 +138,7 @@ export function WorkTimeTab({ order, canWrite, frozen }: { order: ServiceOrderRe
         clock={correcting}
         path={correcting ? `/service-orders/${order.id}/clocks/${correcting.id}/corrections` : ''}
         requireReason
+        withDates
         onClose={() => setCorrecting(null)}
         onSaved={() => {
           setCorrecting(null)
