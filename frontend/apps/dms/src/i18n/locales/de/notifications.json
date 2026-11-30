@@ -135,6 +135,10 @@
       "title": "Ihre Stempelung wurde korrigiert",
       "body": "Ihre Stempelung auf der Position «{{positionText}}» des Auftrags {{orderNumber}} wurde von {{correctedBy}} korrigiert."
     },
+    "workshopQualityCheckFailed": {
+      "title": "Kontrolle nicht bestanden",
+      "body": "Die Qualitätskontrolle des Auftrags {{orderNumber}}, an dem Sie gearbeitet haben, ist nicht bestanden ({{checkedBy}}): «{{note}}»"
+    },
     "workshopBookingsReleased": {
       "title": "Planeinträge freigegeben",
       "body": "Auf Ihrem Auftrag {{orderNumber}} wurden Planeinträge der Gruppe «{{jobName}}» freigegeben ({{count, number}}).",

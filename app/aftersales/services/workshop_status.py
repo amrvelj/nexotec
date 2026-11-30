@@ -29,6 +29,7 @@ from app.aftersales.models.service_order import (
     ServiceOrder,
     ServiceOrderJob,
     ServiceOrderPosition,
+    ServiceOrderQualityCheck,
     ServiceOrderState,
 )
 from app.aftersales.models.service_stay import (
@@ -53,19 +54,24 @@ class StatusInputs:
     labour_done: int
     check_needed: bool
     check_passed: bool
+    # KAN-815: the check that still holds failed — the car is back in work (decision 58).
+    check_failed: bool = False
 
 
 def work_out(inputs: StatusInputs) -> WorkshopStatus:
     """Section 3.9. A car that left is handed over; a car not here is planned; then the
     work: a clock or done labour is «in work», all labour of the accepted jobs done is
     «work done», checked when no position needs the check (decision 50) or the check
-    passed, ready for pick-up once the order is ready for billing."""
+    that still holds passed — back «in work» when it failed (decision 58) — ready for
+    pick-up once the order is ready for billing."""
 
     if not inputs.car_here:
         return WorkshopStatus.HANDED_OVER if inputs.car_left else WorkshopStatus.PLANNED
     if inputs.clock_running:
         return WorkshopStatus.IN_WORK
     if inputs.labour_count and inputs.labour_done == inputs.labour_count:
+        if inputs.check_needed and inputs.check_failed:
+            return WorkshopStatus.IN_WORK
         if inputs.check_needed and not inputs.check_passed:
             return WorkshopStatus.WORK_DONE
         if inputs.order_state is ServiceOrderState.READY_FOR_BILLING:
@@ -89,25 +95,57 @@ def stays_of(db: Session, order_id: uuid.UUID) -> list[ServiceStay]:
     )
 
 
-def inputs_for(db: Session, order: ServiceOrder) -> StatusInputs:
-    stays = stays_of(db, order.id)
-    # The labour of the accepted jobs (decision 50). A job the customer stopped («hours
-    # billed») stays accepted but its labour no longer counts: the work on it ended with the
-    # stop, and it is never clocked or done again (decision 54; Anto, 2026-11-29, KAN-870).
-    accepted_jobs = set(
+def counted_labour(db: Session, order: ServiceOrder) -> tuple[list[ServiceOrderPosition], list[ServiceOrderJob]]:
+    """The labour that counts for «work done» and the accepted jobs it belongs to (decision
+    50). A job the customer stopped («hours billed») stays accepted but its labour no longer
+    counts: the work on it ended with the stop, and it is never clocked or done again
+    (decision 54; Anto, 2026-11-29, KAN-870). The accepted jobs answer with the stopped ones
+    too: an acceptance after a check makes the check stale whatever came of the job later."""
+
+    accepted = list(
         db.scalars(
-            select(ServiceOrderJob.id).where(
+            select(ServiceOrderJob).where(
                 ServiceOrderJob.service_order_id == order.id,
                 ServiceOrderJob.answer_state == JobAnswerState.ACCEPTED,
-                ServiceOrderJob.stopped_at.is_(None),
             )
         )
     )
+    counted_jobs = {job.id for job in accepted if job.stopped_at is None}
     labour = [
         p
         for p in db.scalars(select(ServiceOrderPosition).where(ServiceOrderPosition.service_order_id == order.id))
-        if p.kind in _LABOUR and p.job_id in accepted_jobs
+        if p.kind in _LABOUR and p.job_id in counted_jobs
     ]
+    return labour, accepted
+
+
+def current_check(
+    db: Session, order: ServiceOrder, *, labour: list[ServiceOrderPosition], accepted: list[ServiceOrderJob]
+) -> ServiceOrderQualityCheck | None:
+    """The order's latest quality check while it still holds (KAN-815; decision 84): a job
+    accepted after it, or labour done after it (a position opened again and done once more),
+    sends the car back to work and the check no longer counts. None: no check holds."""
+
+    latest = db.scalar(
+        select(ServiceOrderQualityCheck)
+        .where(ServiceOrderQualityCheck.service_order_id == order.id)
+        .order_by(ServiceOrderQualityCheck.checked_at.desc(), ServiceOrderQualityCheck.id.desc())
+        .limit(1)
+    )
+    if latest is None:
+        return None
+    later = [p.done_at for p in labour if p.done_at is not None] + [
+        job.answered_at for job in accepted if job.answered_at is not None
+    ]
+    if any(at > latest.checked_at for at in later):
+        return None
+    return latest
+
+
+def inputs_for(db: Session, order: ServiceOrder) -> StatusInputs:
+    stays = stays_of(db, order.id)
+    labour, accepted = counted_labour(db, order)
+    check = current_check(db, order, labour=labour, accepted=accepted)
     return StatusInputs(
         order_state=order.state,
         car_here=any(stay.departed_at is None for stay in stays),
@@ -116,8 +154,8 @@ def inputs_for(db: Session, order: ServiceOrder) -> StatusInputs:
         labour_count=len(labour),
         labour_done=sum(1 for p in labour if p.state is PositionState.DONE),
         check_needed=any(p.check_needed for p in labour),
-        # The quality check is KAN-815's; until then no check has passed.
-        check_passed=False,
+        check_passed=check is not None and check.passed,
+        check_failed=check is not None and not check.passed,
     )
 
 

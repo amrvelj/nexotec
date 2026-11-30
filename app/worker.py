@@ -119,6 +119,7 @@ from app.platform.consumers import (
     handle_connection_expiry_approaching_message,
     handle_digest_released_message,
     handle_notification_delivered_message,
+    handle_quality_check_failed_message,
     handle_service_order_booking_release_decided_message,
     handle_service_order_clock_corrected_message,
     handle_service_order_job_stopped_message,
@@ -427,6 +428,12 @@ def register_handlers(transport: InProcessTransport) -> None:
         "aftersales.service_order_clock.corrected",
         consumer_name="platform.assignment_notification_on_workshop_clock_corrected",
         handler=handle_service_order_clock_corrected_message,
+    )
+    # KAN-815 (decision 58, ADR-172): a failed quality check tells the people who clocked on the order.
+    transport.register(
+        "aftersales.service_order_quality_check.failed",
+        consumer_name="platform.assignment_notification_on_workshop_quality_check_failed",
+        handler=handle_quality_check_failed_message,
     )
     # KAN-866 (ADR-172): released bookings become the order's advisor's notification.
     transport.register("aftersales.service_order_booking_release.decided", handler=handle_service_order_booking_release_decided_message,

@@ -59,6 +59,7 @@ from sqlalchemy import (
     String,
     UniqueConstraint,
     false,
+    func,
     select,
 )
 from sqlalchemy.orm import Mapped, column_property, mapped_column
@@ -367,3 +368,54 @@ class ServiceOrderPosition(PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, B
     # «Prüfung nötig» on a labour position (section 3.6): copied from a service-catalogue
     # package (KAN-818, check 44); the quality check that reads it is KAN-815.
     check_needed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=false())
+
+
+QUALITY_CHECK_NOTE_LENGTH = 1000
+
+
+class ServiceOrderQualityCheck(PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, Base):
+    """One quality check at the desk (KAN-815; section 3.6, D10; ruling 43, decisions 50, 58,
+    84; checks 32-34): passed or not, the note, who (the name frozen) and when.
+
+    Append-only: every check is kept, and a later pass never replaces an earlier fail (check
+    34). «Checked» is never stored: the workshop status works it out from the latest check
+    that is still current (`workshop_status`), and «Kontrolle nicht bestanden» is the latest
+    check, failed (`ServiceOrder.quality_check_failed`)."""
+
+    __tablename__ = "service_order_quality_check"
+    __table_args__ = (
+        # A fail needs its note (section 3.6).
+        CheckConstraint(
+            "passed OR (note IS NOT NULL AND length(trim(note)) > 0)",
+            name="ck_service_order_quality_check_note",
+        ),
+        # The order's latest check (the mark, the workshop status).
+        Index("ix_service_order_quality_check_order_checked_at", "service_order_id", "checked_at"),
+    )
+
+    service_order_id: Mapped[uuid.UUID] = mapped_column(GUID(), ForeignKey("service_order.id"), nullable=False)
+    passed: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    note: Mapped[str | None] = mapped_column(String(QUALITY_CHECK_NOTE_LENGTH), nullable=True)
+    # The checker (rule 2): never somebody who clocked on the order (ruling 43, check 33).
+    checked_by: Mapped[uuid.UUID] = mapped_column(
+        GUID(), nullable=False, comment="Owned by the platform context (User.id). No DB-level FK."
+    )
+    # The name as it stood when the check was made: it stays.
+    checked_by_label: Mapped[str] = mapped_column(String(LABEL_LENGTH), nullable=False)
+    checked_at: Mapped[dt.datetime] = mapped_column(UTCDateTime(), nullable=False)
+
+
+# KAN-815: «Kontrolle nicht bestanden» (section 3.9) — the order's latest check failed. Worked
+# out on read, never stored; false while no check exists. Sorts and filters in D1 (order_grid).
+ServiceOrder.quality_check_failed = column_property(  # type: ignore[attr-defined]
+    func.coalesce(
+        select(~ServiceOrderQualityCheck.passed)
+        .where(ServiceOrderQualityCheck.service_order_id == ServiceOrder.id)
+        .order_by(ServiceOrderQualityCheck.checked_at.desc(), ServiceOrderQualityCheck.id.desc())
+        .limit(1)
+        .correlate_except(ServiceOrderQualityCheck)
+        .scalar_subquery(),
+        false(),
+    ).label("quality_check_failed"),
+    deferred=False,
+)

@@ -12,6 +12,9 @@ from app.aftersales.models.service_order import ServiceOrder, ServiceOrderState
 from app.aftersales.models.service_stay import WorkshopStatus
 from app.core.list_query import ColumnSpec, GridSchemaRead, Registry, grid_schema
 
+# KAN-815: «Kontrolle nicht bestanden» — the latest quality check failed, worked out on read.
+_QUALITY_CHECK_FAILED = ServiceOrder.quality_check_failed  # type: ignore[attr-defined]
+
 # KAN-813, criterion 5: the workshop status the list shows, sorts and filters is the
 # projection's, read through the order's read-only `workshop_status` expression.
 _WORKSHOP_STATUS = ServiceOrder.workshop_status  # type: ignore[attr-defined]
@@ -31,6 +34,7 @@ SERVICE_ORDER_COLUMNS: Registry = (
         "workshopStatus", _WORKSHOP_STATUS, "enum", _L + "workshopStatus", default_visible=True,
         enum=WorkshopStatus, enum_label_prefix="serviceOrder.workshopStatus",
     ),
+    ColumnSpec("qualityCheckFailed", _QUALITY_CHECK_FAILED, "boolean", _L + "qualityCheckFailed"),
     ColumnSpec("orderDate", ServiceOrder.order_date, "date", _L + "orderDate", default_visible=True),
     ColumnSpec("locationLabel", ServiceOrder.location_label, "text", _L + "location", default_visible=True),
     # KAN-866: the responsible advisor, an optional column of D1.

@@ -135,6 +135,10 @@
       "title": "Your clock was corrected",
       "body": "Your clock on the position “{{positionText}}” of order {{orderNumber}} was corrected by {{correctedBy}}."
     },
+    "workshopQualityCheckFailed": {
+      "title": "Quality check failed",
+      "body": "The quality check of order {{orderNumber}}, which you worked on, failed ({{checkedBy}}): “{{note}}”"
+    },
     "workshopBookingsReleased": {
       "title": "Planner bookings released",
       "body": "On your order {{orderNumber}}, planner bookings of the group «{{jobName}}» were released ({{count, number}}).",

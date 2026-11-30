@@ -1,0 +1,191 @@
+"""The quality check at the desk (KAN-815, AS1-12; build slice 1, section 3.6,
+D10; ruling 43, decisions 50, 58, 84; checks 32 to 34).
+
+| What happens | When | Result | Refused when |
+| --- | --- | --- | --- |
+| Check, passed | A position needs the check and all work is done | Checked; kept with who, when and the remark | The checker has clocked on this order (ruling 43) |
+| Check, not passed, with a note (required) | The same | Back in work; «Kontrolle nicht bestanden»; the people who worked on it see the note (decision 58) | The same |
+
+Without «check needed» the car counts as checked as soon as all work is done
+(decision 50, check 32) — nothing to record here; `workshop_status` works it
+out. A check is its own record, `service_order_quality_check`, append-only:
+every check is kept and a later pass never replaces an earlier fail (check
+34). «Checked» is never stored: the workshop status reads the latest check
+that still holds (`workshop_status.current_check`) and «Kontrolle nicht
+bestanden» is the latest check, failed (`ServiceOrder.quality_check_failed`).
+
+**Who may check** is answered from the clocks, never from a role (ruling 43,
+check 33): anybody with a clock entry on the order, running or stopped, is
+refused. The route is the desk's (`service_orders`): the role aftersales and
+the manager.
+
+A check is a decision on the order: it takes the order's If-Match, moves its
+version and writes its history row. A fail states
+`aftersales.service_order_quality_check.failed` in the same transaction,
+naming everyone who clocked on the order; platform tells them, with the note
+(decision 58; ADR-172 — Aftersales never calls `notify`).
+"""
+
+from __future__ import annotations
+
+import uuid
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.aftersales.models.service_clock import ServiceOrderClock
+from app.aftersales.models.service_order import PositionState, ServiceOrder, ServiceOrderQualityCheck
+from app.aftersales.services import workshop_status
+from app.aftersales.services.service_order import OPEN_STATES, PRODUCER, record_order_change, refuse_frozen
+from app.core.base import utcnow
+from app.core.errors import ConflictError, UnprocessableEntityError
+from app.core.outbox import OutboxEvent, publish
+from app.platform.public import get_active_user_acting_in
+
+# Decision 58: a failed check — the people who worked on the order are told, with the note.
+FAILED_EVENT = "aftersales.service_order_quality_check.failed"
+CHECK_ENTITY_TYPE = "service_order_quality_check"
+
+
+def checks_of(db: Session, order_id: uuid.UUID) -> list[ServiceOrderQualityCheck]:
+    """Every check of the order, newest first (D10's list; check 34)."""
+
+    return list(
+        db.scalars(
+            select(ServiceOrderQualityCheck)
+            .where(ServiceOrderQualityCheck.service_order_id == order_id)
+            .order_by(ServiceOrderQualityCheck.checked_at.desc(), ServiceOrderQualityCheck.id.desc())
+        )
+    )
+
+
+def people_who_clocked(db: Session, order: ServiceOrder) -> list[uuid.UUID]:
+    """Everyone with a clock entry on the order, running or stopped, first clock first."""
+
+    rows = db.scalars(
+        select(ServiceOrderClock.user_id)
+        .where(ServiceOrderClock.tenant_id == order.tenant_id, ServiceOrderClock.service_order_id == order.id)
+        .order_by(ServiceOrderClock.started_at, ServiceOrderClock.id)
+    )
+    return list(dict.fromkeys(rows))
+
+
+def _checker_label(db: Session, *, tenant_id: uuid.UUID, user_id: uuid.UUID) -> str:
+    person = get_active_user_acting_in(db, dealership_id=tenant_id, user_id=user_id)
+    if person is None:
+        raise ConflictError(
+            "You do not work in this business, so you cannot check work here.",
+            details={"reason": "service_order_checker_not_acting"},
+        )
+    return person.label
+
+
+def _note(passed: bool, note: str | None) -> str | None:
+    text = (note or "").strip() or None
+    if not passed and text is None:
+        raise UnprocessableEntityError(
+            "Say what was not right: a failed check needs a note.",
+            details={"reason": "service_order_check_note_required", "field": "note"},
+        )
+    return text
+
+
+WORK_NOT_DONE = "service_order_check_work_not_done"
+NOT_NEEDED = "service_order_check_not_needed"
+
+
+def _work_refusal(db: Session, order: ServiceOrder) -> str | None:
+    """Section 3.6: a check is offered when a position needs it and all work is done."""
+
+    labour, _accepted = workshop_status.counted_labour(db, order)
+    if not labour or any(p.state is not PositionState.DONE for p in labour):
+        return WORK_NOT_DONE
+    if not any(p.check_needed for p in labour):
+        return NOT_NEEDED
+    return None
+
+
+def refusal(db: Session, order: ServiceOrder) -> str | None:
+    """Why D10 offers no check now, or None (the order's read; the clocked checker is
+    judged by the POST, check 33)."""
+
+    if order.state not in OPEN_STATES:
+        return "service_order_frozen"
+    return _work_refusal(db, order)
+
+
+def record_check(
+    db: Session, *, order: ServiceOrder, actor_id: uuid.UUID, passed: bool, note: str | None
+) -> ServiceOrderQualityCheck:
+    """D10: the check, passed or not. The caller holds the order's row (If-Match checked).
+    Commits."""
+
+    refuse_frozen(order)
+    refused = _work_refusal(db, order)
+    if refused == WORK_NOT_DONE:
+        raise ConflictError(
+            "The work on this order is not done yet, so it cannot be checked.", details={"reason": WORK_NOT_DONE}
+        )
+    if refused == NOT_NEEDED:
+        raise ConflictError("No position of this order needs a quality check.", details={"reason": NOT_NEEDED})
+    people = people_who_clocked(db, order)
+    if actor_id in people:
+        raise ConflictError(
+            "You worked on this order, so somebody else checks it.",
+            details={"reason": "service_order_checker_clocked"},
+        )
+    text = _note(passed, note)
+    check = ServiceOrderQualityCheck(
+        tenant_id=order.tenant_id,
+        service_order_id=order.id,
+        passed=passed,
+        note=text,
+        checked_by=actor_id,
+        checked_by_label=_checker_label(db, tenant_id=order.tenant_id, user_id=actor_id),
+        checked_at=utcnow(),
+        created_by=actor_id,
+        updated_by=actor_id,
+    )
+    db.add(check)
+    db.flush()
+    record_order_change(
+        db,
+        order,
+        action="service_order_quality_checked",
+        actor_id=actor_id,
+        after={"qualityCheckId": str(check.id), "passed": passed, "note": text},
+    )
+    if not passed:
+        _publish_failed(db, order=order, check=check, people=people)
+    db.commit()
+    return check
+
+
+def _publish_failed(
+    db: Session, *, order: ServiceOrder, check: ServiceOrderQualityCheck, people: list[uuid.UUID]
+) -> None:
+    """Decision 58: a fail is a fact about the order, stated in the check's own transaction;
+    platform tells each person in `people` (everyone who clocked on the order) with the
+    note (`assignment.workshop_quality_check_failed`, ADR-172)."""
+
+    publish(
+        db,
+        OutboxEvent(
+            event_type=FAILED_EVENT,
+            tenant_id=order.tenant_id,
+            producer=PRODUCER,
+            # The check is the entity of this fact (ADR-202: one payload shape per entity).
+            aggregate_type=CHECK_ENTITY_TYPE,
+            aggregate_id=check.id,
+            payload={
+                "serviceOrderId": str(order.id),
+                "orderNumber": order.order_number,
+                "qualityCheckId": str(check.id),
+                "note": check.note,
+                "checkedBy": str(check.checked_by),
+                "checkedByLabel": check.checked_by_label,
+                "checkedAt": check.checked_at.isoformat(),
+                "people": [str(person) for person in people],
+            },
+        ),
+    )

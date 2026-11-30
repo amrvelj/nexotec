@@ -24,6 +24,7 @@ from app.aftersales.models.service_order import (
     ServiceOrderJob,
     ServiceOrderJobAnswer,
     ServiceOrderPosition,
+    ServiceOrderQualityCheck,
 )
 from app.aftersales.models.service_package import ServicePackage, ServicePackagePosition
 from app.aftersales.models.service_stay import ServiceOrderStay, ServiceOrderWorkshopStatus, ServiceStay
@@ -54,6 +55,7 @@ class AftersalesExporter(TableExporter):
             _tenant(ServiceOrderBookingRelease),
             _tenant(ServiceOrderClock),
             _tenant(ServiceOrderClockCorrection),
+            _tenant(ServiceOrderQualityCheck),
             _tenant(ServiceOrderWorkFollow),
             _tenant(ServiceOrderWorkEnd),
         )

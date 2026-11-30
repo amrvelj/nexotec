@@ -4,6 +4,7 @@ in a request is a decimal string (`DecimalStr`, KAN-827)."""
 from __future__ import annotations
 
 import datetime as dt
+import enum
 import uuid
 from decimal import Decimal
 
@@ -82,6 +83,8 @@ class PositionCreate(CamelModel):
     time_unit: LabourTimeUnit | None = None
     unit_price: DecimalStr | None = None
     price_entered: PriceEntry | None = None
+    # KAN-815 (section 3.6): «Prüfung nötig» — labour only.
+    check_needed: bool = False
     # KAN-811, check 6: confirmed while somebody is clocked on an accepted job.
     confirm_while_clocked: bool = False
 
@@ -96,6 +99,8 @@ class PositionUpdate(CamelModel):
     time_unit: LabourTimeUnit | None = None
     unit_price: DecimalStr | None = None
     price_entered: PriceEntry | None = None
+    # KAN-815 (section 3.6): «Prüfung nötig» — labour only; left out, it stays.
+    check_needed: bool | None = None
     # KAN-811, check 6: confirmed while somebody is clocked on an accepted job.
     confirm_while_clocked: bool = False
 
@@ -115,6 +120,13 @@ class ServiceOrderAnswersCreate(CamelModel):
 
     channel: AnswerChannel
     jobs: list[JobAnswerEntry] = Field(max_length=200)
+
+
+class QualityCheckCreate(CamelModel):
+    """D10 «Qualitätskontrolle» (KAN-815): passed or not; a fail needs its note."""
+
+    passed: bool
+    note: str | None = Field(default=None, max_length=1000)
 
 
 class ArrivalCreate(CamelModel):
@@ -165,7 +177,7 @@ class PositionRead(CamelModel):
     labour_category_id: uuid.UUID | None
     labour_category_label: str | None
     time: LabourTimeRead | None
-    # «Prüfung nötig» (section 3.6): copied from a catalogue package (KAN-818); read by KAN-815's check.
+    # «Prüfung nötig» (section 3.6): typed on D13 or copied from a catalogue package (KAN-818); read by the check (KAN-815).
     check_needed: bool
     unit_price: UnitPriceRead | None
     # The line, net and gross, to the Rappen (ADR-212: both shown in one line).
@@ -287,6 +299,29 @@ class ServiceOrderSummary(CamelModel):
     # KAN-812 (check 21): why «Nicht erschienen» cannot be marked now, or null — the row menu's reason
     # (an enum since KAN-865, so the SPA's bundle keys are typed against it).
     no_show_refusal: NoShowMenuRefusal | None = None
+    # KAN-815 (section 3.9): «Kontrolle nicht bestanden» — the latest quality check failed; worked out on read.
+    quality_check_failed: bool = False
+
+
+class QualityCheckRefusal(str, enum.Enum):
+    """Why D10 offers no check now (KAN-815): the order is frozen, the work is not done,
+    or no position needs the check. Whether the reader clocked on the order (check 33) is
+    the server's answer to the POST, not the order's."""
+
+    SERVICE_ORDER_FROZEN = "service_order_frozen"
+    WORK_NOT_DONE = "service_order_check_work_not_done"
+    NOT_NEEDED = "service_order_check_not_needed"
+
+
+class QualityCheckRead(CamelModel):
+    """One quality check (KAN-815, check 34): who, when, passed or not, the note."""
+
+    id: uuid.UUID
+    passed: bool
+    note: str | None
+    checked_by: uuid.UUID
+    checked_by_label: str
+    checked_at: dt.datetime
 
 
 class StayOrderRead(CamelModel):
@@ -447,6 +482,10 @@ class ServiceOrderRead(ServiceOrderSummary):
     vehicle_mileage: int | None = None
     # KAN-812: the order in the planner (PL3), worked out on read.
     planning: OrderPlanningRead
+    # KAN-815 (D10, check 34): every quality check, newest first; a later pass never hides an earlier fail.
+    quality_checks: list[QualityCheckRead] = Field(default_factory=list)
+    # KAN-815 (D10): whether a check can be recorded now, or why not (null: it can).
+    quality_check_refusal: QualityCheckRefusal | None = None
     updated_at: dt.datetime
 
 

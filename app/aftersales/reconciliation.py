@@ -57,6 +57,7 @@ from app.aftersales.models.service_order import (
     ServiceOrderJob,
     ServiceOrderJobAnswer,
     ServiceOrderPosition,
+    ServiceOrderQualityCheck,
     ServiceOrderState,
 )
 from app.aftersales.models.service_package import ServicePackage, ServicePackagePosition
@@ -81,7 +82,7 @@ CONTEXT = "aftersales"
 ACTOR_TABLES = (ServiceOrder, ServiceOrderJob, ServiceOrderJobAnswer, ServiceOrderPosition, ServiceStay,
                 ServiceOrderStay, ServicePackage, ServicePackagePosition, ServiceOrderBooking, ServiceOrderNoShow,
                 ServiceOrderBookingRelease, ServiceOrderClock, ServiceOrderWorkFollow,
-                ServiceOrderWorkEnd, ServiceOrderClockCorrection)
+                ServiceOrderWorkEnd, ServiceOrderClockCorrection, ServiceOrderQualityCheck)
 
 # A release decision still pending after this is a finding (the repair runs daily).
 _RELEASE_GRACE = dt.timedelta(days=1)
@@ -287,6 +288,13 @@ CHECKS: list[ReferenceCheck | StateCheck] = [
         source_model=ServiceOrderClockCorrection,
         source_row_id_column=ServiceOrderClockCorrection.id,
         source_fk_column=ServiceOrderClockCorrection.corrected_by,
+    ),
+    # KAN-815: who checked the work.
+    user_reference_check(
+        label="service_order_quality_check.checked_by -> user.id",
+        source_model=ServiceOrderQualityCheck,
+        source_row_id_column=ServiceOrderQualityCheck.id,
+        source_fk_column=ServiceOrderQualityCheck.checked_by,
     ),
     # KAN-814 part 2d: the planner's end of a job's work.
     user_reference_check(

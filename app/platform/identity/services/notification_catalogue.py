@@ -33,7 +33,9 @@ released planner bookings of an order the person is the responsible advisor of
 position a colleague marked done while the person's clock ran on it (KAN-814,
 decision 56), from `aftersales.service_order_position.done`. Its fourth: somebody
 else corrected the person's clock (KAN-814 part 3b, decision 81), from
-`aftersales.service_order_clock.corrected`.
+`aftersales.service_order_clock.corrected`. Its fifth: a quality check of an order
+the person clocked on failed (KAN-815, decision 58), from
+`aftersales.service_order_quality_check.failed`.
 """
 
 import dataclasses
@@ -86,6 +88,9 @@ class NotificationEventCode(str, enum.Enum):
     # KAN-814 part 3b (decision 81; ADR-172): somebody else — the desk — corrected the person's
     # clock. Raised by `consumers.handle_service_order_clock_corrected_message`.
     WORKSHOP_CLOCK_CORRECTED = "assignment.workshop_clock_corrected"
+    # KAN-815 (decision 58; ADR-172): the quality check of an order the person clocked on failed —
+    # the note tells what to put right. Raised by `consumers.handle_quality_check_failed_message`.
+    WORKSHOP_QUALITY_CHECK_FAILED = "assignment.workshop_quality_check_failed"
 
     # KAN-866 (decision 18, check 20; ADR-172): a decline, a delete or a stop of a job
     # released planner bookings of an order the person is the responsible advisor of.
@@ -337,6 +342,16 @@ CATALOGUE: tuple[NotificationEventSpec, ...] = (
             "fr": "Votre pointage a été corrigé",
             "it": "La Sua timbratura è stata corretta",
             "en": "Your clock was corrected",
+        },
+    ),
+    _assignment(
+        NotificationEventCode.WORKSHOP_QUALITY_CHECK_FAILED,
+        "workshopQualityCheckFailed",
+        {
+            "de": "Kontrolle nicht bestanden",
+            "fr": "Contrôle non réussi",
+            "it": "Controllo non superato",
+            "en": "Quality check failed",
         },
     ),
     _assignment(

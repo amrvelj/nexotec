@@ -1,8 +1,9 @@
 """Support for KAN-861's and KAN-814 parts 2a and 3b's tests and their redelivery
 fixtures: a technician of a Betrieb, and Aftersales' facts from the real
 producers — the stopped job (`answers._publish_stopped`) and the position done
-(`clocks._publish_done`) naming the people whose clocks they ended, and a clock
-corrected (`clock_corrections._publish_corrected`)."""
+(`clocks._publish_done`) naming the people whose clocks they ended, a clock
+corrected (`clock_corrections._publish_corrected`) and a failed quality check
+(`quality_checks._publish_failed`, KAN-815)."""
 
 import datetime as dt
 import uuid
@@ -149,3 +150,30 @@ def make_clock_corrected_fact(
         )
     ).one()
 
+
+
+def make_quality_check_failed_fact(
+    db_session, dealership_id, *, people: list[uuid.UUID], checked_by: uuid.UUID,
+    note="Bremsflüssigkeit nicht entlüftet", checked_by_label="Sandra Empfang",
+) -> OutboxMessage:
+    """The real producer's fact (`quality_checks._publish_failed`, KAN-815) for a failed
+    check of an order `people` clocked on."""
+
+    from app.aftersales.models.service_order import ServiceOrderQualityCheck
+    from app.aftersales.services import quality_checks
+
+    order_id = insert_order(db_session, tenant_id=dealership_id, contact_id=uuid.uuid4(), vehicle_id=uuid.uuid4())
+    order = db_session.get(ServiceOrder, order_id)
+    check = ServiceOrderQualityCheck(
+        tenant_id=dealership_id, service_order_id=order.id, passed=False, note=note, checked_by=checked_by,
+        checked_by_label=checked_by_label, checked_at=utcnow(),
+    )
+    db_session.add(check)
+    db_session.flush()
+    quality_checks._publish_failed(db_session, order=order, check=check, people=people)
+    db_session.commit()
+    return db_session.scalars(
+        select(OutboxMessage).where(
+            OutboxMessage.event_type == quality_checks.FAILED_EVENT, OutboxMessage.aggregate_id == check.id
+        )
+    ).one()

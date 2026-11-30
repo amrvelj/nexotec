@@ -1,0 +1,385 @@
+"""KAN-815 (AS1-12): the quality check at the desk — section 3.6, D10; ruling 43,
+decisions 50, 58, 84; checks 32, 33, 34.
+
+A labour position can carry «Prüfung nötig»; with it the check is offered once all
+labour of the accepted jobs is done; passed or not, a fail needs a note; somebody who
+clocked on the order cannot check it; a fail puts the car back in work, marks the order
+«Kontrolle nicht bestanden» and tells the people who worked on it; every check is kept;
+a job accepted, or labour done again, after the check sends the car back to work.
+«Checked» is worked out, never stored."""
+
+from __future__ import annotations
+
+import uuid
+
+import pytest
+from sqlalchemy import select, update
+
+from app.aftersales.models.service_order import ServiceOrder, ServiceOrderQualityCheck, ServiceOrderState
+from app.aftersales.models.service_stay import ServiceOrderWorkshopStatus, WorkshopStatus
+from app.aftersales.services import quality_checks
+from app.core.auth import AccessRole
+from app.core.outbox_model import OutboxMessage
+from tests.aftersales.service_order_support import (
+    add_job,
+    add_position,
+    headers,
+    labour_by_time,
+    make_betrieb,
+    new_order,
+)
+from tests.identity_support import create_user
+
+
+@pytest.fixture()
+def betrieb(client, db_session):
+    return make_betrieb(client, db_session)
+
+
+def _ok(response, status: int = 200) -> dict:
+    assert response.status_code == status, response.text
+    return response.json()
+
+
+def _reason(response) -> str:
+    return response.json()["error"]["details"]["reason"]
+
+
+def _technician(client, betrieb, first: str = "Marco", last: str = "Mechaniker") -> uuid.UUID:
+    user = create_user(client, str(betrieb.id), firstName=first, lastName=last, role="technician",
+                       accessRoles=["technician"], isDealerManager=False)
+    return uuid.UUID(user["id"])
+
+
+def _tech(betrieb, user_id: uuid.UUID, if_match: int | None = None) -> dict[str, str]:
+    return headers(betrieb, AccessRole.TECHNICIAN, user_id=user_id, if_match=if_match)
+
+
+def _read(client, betrieb, order: dict) -> dict:
+    return _ok(client.get(f"/v1/service-orders/{order['id']}", headers=headers(betrieb)))
+
+
+def _status(db_session, order: dict) -> WorkshopStatus:
+    db_session.expire_all()
+    return db_session.scalar(
+        select(ServiceOrderWorkshopStatus.status).where(
+            ServiceOrderWorkshopStatus.service_order_id == uuid.UUID(order["id"])
+        )
+    )
+
+
+def _accept(client, betrieb, order: dict, job_id: str) -> dict:
+    return _ok(client.post(f"/v1/service-orders/{order['id']}/answers",
+                           json={"channel": "desk", "jobs": [{"jobId": job_id, "result": "accepted"}]},
+                           headers=headers(betrieb, if_match=order["version"])), 201)
+
+
+def _order(client, db_session, betrieb, *, check_needed: bool = True) -> dict:
+    """An accepted order with its car here: one job, one labour position by time (with
+    «Prüfung nötig» unless said otherwise) and a text."""
+
+    order = new_order(client, db_session, betrieb)
+    order = add_job(client, betrieb, order)
+    job_id = order["jobs"][0]["id"]
+    order = _ok(add_position(client, betrieb, order, job_id,
+                             **labour_by_time(betrieb, "1.5", text="Bremsen", checkNeeded=check_needed)), 201)
+    order = _ok(add_position(client, betrieb, order, job_id, kind="text", text="Hinweis"), 201)
+    order = _accept(client, betrieb, order, job_id)
+    return _ok(client.post(f"/v1/service-orders/{order['id']}/arrival", json={"mileage": 42_000},
+                           headers=headers(betrieb, if_match=order["version"])), 201)
+
+
+def _labour(order: dict, job: int = 0) -> list[dict]:
+    return [p for p in order["jobs"][job]["positions"] if p["kind"] == "labour_time"]
+
+
+def _work(client, betrieb, order: dict, tech: uuid.UUID, position_id: str) -> dict:
+    """The technician clocks on the position and reports it done; the order as it is then."""
+
+    _ok(client.post(f"/v1/technician/positions/{position_id}/clock", json={}, headers=_tech(betrieb, tech)), 201)
+    version = _read(client, betrieb, order)["version"]
+    _ok(client.post(f"/v1/technician/positions/{position_id}/done", json={},
+                    headers=_tech(betrieb, tech, if_match=version)))
+    return _read(client, betrieb, order)
+
+
+def _check(client, betrieb, order: dict, *, passed: bool, note: str | None = None, request_headers=None):
+    body: dict = {"passed": passed}
+    if note is not None:
+        body["note"] = note
+    return client.post(f"/v1/service-orders/{order['id']}/quality-checks", json=body,
+                       headers=request_headers or headers(betrieb, if_match=order["version"]))
+
+
+@pytest.fixture()
+def worked(client, db_session, betrieb) -> tuple[dict, uuid.UUID]:
+    """An order whose one labour position needs the check and was done by Marco."""
+
+    tech = _technician(client, betrieb)
+    order = _order(client, db_session, betrieb)
+    return _work(client, betrieb, order, tech, _labour(order)[0]["id"]), tech
+
+
+# --- criterion 1: «Prüfung nötig» on a labour position ------------------------------------------
+
+
+def test_a_typed_labour_position_carries_check_needed_and_a_change_moves_the_order(client, db_session, betrieb):
+    order = _order(client, db_session, betrieb, check_needed=False)
+    position = _labour(order)[0]
+    assert position["checkNeeded"] is False
+    changed = _ok(client.patch(f"/v1/service-orders/{order['id']}/positions/{position['id']}",
+                               json={"checkNeeded": True}, headers=headers(betrieb, if_match=order["version"])))
+    assert _labour(changed)[0]["checkNeeded"] is True
+    assert changed["version"] == order["version"] + 1
+    # «Prüfung nötig» moves no amount: the accepted job does not wait for the answer again.
+    assert changed["jobs"][0]["answerState"] == "accepted"
+    history = _ok(client.get(f"/v1/service-orders/{order['id']}/history", headers=headers(betrieb)))
+    change = next(e for e in history["items"] if e["action"] == "service_order_position_changed")
+    assert change["before"]["checkNeeded"] is False and change["after"]["checkNeeded"] is True
+    # Left out, it stays.
+    again = _ok(client.patch(f"/v1/service-orders/{order['id']}/positions/{position['id']}",
+                             json={"text": "Bremsen vorne"}, headers=headers(betrieb, if_match=changed["version"])))
+    assert _labour(again)[0]["checkNeeded"] is True
+
+
+def test_a_text_position_cannot_need_the_check(client, db_session, betrieb):
+    order = new_order(client, db_session, betrieb)
+    order = add_job(client, betrieb, order)
+    refused = add_position(client, betrieb, order, order["jobs"][0]["id"], kind="text", text="Hinweis",
+                           checkNeeded=True)
+    assert refused.status_code == 422
+    assert refused.json()["error"]["details"]["field"] == "checkNeeded"
+    made = _ok(add_position(client, betrieb, order, order["jobs"][0]["id"], kind="text", text="Hinweis"), 201)
+    text = made["jobs"][0]["positions"][0]
+    change = client.patch(f"/v1/service-orders/{order['id']}/positions/{text['id']}", json={"checkNeeded": True},
+                          headers=headers(betrieb, if_match=made["version"]))
+    assert change.status_code == 422
+    assert change.json()["error"]["details"]["field"] == "checkNeeded"
+
+
+# --- check 32: without «check needed» the car is checked as soon as all work is done ---------------
+
+
+def test_check_32_without_check_needed_all_work_done_is_checked_and_no_check_is_offered(client, db_session, betrieb):
+    tech = _technician(client, betrieb)
+    order = _order(client, db_session, betrieb, check_needed=False)
+    order = _work(client, betrieb, order, tech, _labour(order)[0]["id"])
+    assert _status(db_session, order) is WorkshopStatus.CHECKED
+    assert order["qualityCheckRefusal"] == "service_order_check_not_needed"
+    refused = _check(client, betrieb, order, passed=True)
+    assert refused.status_code == 409
+    assert _reason(refused) == "service_order_check_not_needed"
+
+
+def test_with_check_needed_all_work_done_waits_for_the_check(client, db_session, betrieb, worked):
+    order, _tech_id = worked
+    assert _status(db_session, order) is WorkshopStatus.WORK_DONE
+    assert order["qualityCheckRefusal"] is None
+    assert order["qualityChecks"] == [] and order["qualityCheckFailed"] is False
+
+
+def test_the_check_is_refused_while_work_is_not_done(client, db_session, betrieb):
+    order = _order(client, db_session, betrieb)
+    assert order["qualityCheckRefusal"] == "service_order_check_work_not_done"
+    refused = _check(client, betrieb, order, passed=True)
+    assert refused.status_code == 409
+    assert _reason(refused) == "service_order_check_work_not_done"
+
+
+def test_a_passed_check_makes_the_car_checked_and_is_kept_with_who_and_when(client, db_session, betrieb, worked):
+    order, _tech_id = worked
+    checked = _ok(_check(client, betrieb, order, passed=True, note="Probefahrt ok"), 201)
+    assert _status(db_session, order) is WorkshopStatus.CHECKED
+    assert checked["workshopStatus"] == "checked"
+    assert checked["version"] == order["version"] + 1
+    (row,) = checked["qualityChecks"]
+    assert row["passed"] is True and row["note"] == "Probefahrt ok"
+    assert row["checkedBy"] == str(betrieb.user_id) and row["checkedByLabel"]
+    history = _ok(client.get(f"/v1/service-orders/{order['id']}/history", headers=headers(betrieb)))
+    assert any(e["action"] == "service_order_quality_checked" for e in history["items"])
+    # A pass tells nobody.
+    assert db_session.scalars(select(OutboxMessage).where(OutboxMessage.event_type == quality_checks.FAILED_EVENT)).all() == []
+
+
+def test_the_check_takes_the_order_version(client, db_session, betrieb, worked):
+    order, _tech_id = worked
+    stale = _check(client, betrieb, order, passed=True, request_headers=headers(betrieb, if_match=order["version"] - 1))
+    assert stale.status_code == 409
+    missing = _check(client, betrieb, order, passed=True, request_headers=headers(betrieb))
+    assert missing.status_code == 400
+
+
+# --- check 33: somebody who clocked on the order cannot check it -----------------------------------
+
+
+def test_check_33_somebody_who_clocked_on_the_order_cannot_check_it(client, db_session, betrieb, worked):
+    order, tech = worked
+    # The manager may check (ruling 180) — but not when he clocked on the order himself.
+    refused = _check(client, betrieb, order, passed=True,
+                     request_headers=headers(betrieb, manager=True, user_id=tech, if_match=order["version"]))
+    assert refused.status_code == 409
+    assert _reason(refused) == "service_order_checker_clocked"
+    assert db_session.scalars(select(ServiceOrderQualityCheck)).all() == []
+
+
+def test_check_33_is_answered_from_the_clocks_not_from_a_role(client, db_session, betrieb):
+    """The desk user clocked on the order (as the manager may clock): a stopped clock bars him
+    as well as a running one would."""
+
+    order = _order(client, db_session, betrieb)
+    manager = headers(betrieb, manager=True)
+    _ok(client.post(f"/v1/technician/positions/{_labour(order)[0]['id']}/clock", json={}, headers=manager), 201)
+    version = _read(client, betrieb, order)["version"]
+    _ok(client.post(f"/v1/technician/positions/{_labour(order)[0]['id']}/done", json={},
+                    headers=headers(betrieb, manager=True, if_match=version)))
+    order = _read(client, betrieb, order)
+    refused = _check(client, betrieb, order, passed=True)
+    assert refused.status_code == 409
+    assert _reason(refused) == "service_order_checker_clocked"
+
+
+# --- check 34: a failed check needs a note, puts the car back in work, stays listed ----------------
+
+
+def test_check_34_a_failed_check_needs_a_note(client, db_session, betrieb, worked):
+    order, _tech_id = worked
+    for note in (None, "   "):
+        refused = _check(client, betrieb, order, passed=False, note=note)
+        assert refused.status_code == 422
+        assert _reason(refused) == "service_order_check_note_required"
+
+
+def test_check_34_a_fail_is_back_in_work_marked_and_still_listed_after_a_later_pass(client, db_session, betrieb, worked):
+    order, tech = worked
+    failed = _ok(_check(client, betrieb, order, passed=False, note="Bremsflüssigkeit nicht entlüftet"), 201)
+    assert _status(db_session, order) is WorkshopStatus.IN_WORK
+    assert failed["qualityCheckFailed"] is True
+
+    # The list carries the mark, sorts by it and filters on it.
+    listed = _ok(client.get("/v1/service-orders", params={"filter": "qualityCheckFailed:is:true"},
+                            headers=headers(betrieb)))
+    assert [row["id"] for row in listed["items"]] == [order["id"]]
+    assert listed["items"][0]["qualityCheckFailed"] is True
+    assert _ok(client.get("/v1/service-orders", params={"filter": "qualityCheckFailed:is:false"},
+                          headers=headers(betrieb)))["items"] == []
+    _ok(client.get("/v1/service-orders", params={"sort": "qualityCheckFailed:desc"}, headers=headers(betrieb)))
+
+    # The technician puts it right: opens the position again, works, reports it done.
+    position = _labour(failed)[0]["id"]
+    reopened = _ok(client.post(f"/v1/technician/positions/{position}/reopen", json={},
+                               headers=_tech(betrieb, tech, if_match=failed["version"])))
+    assert reopened["positions"][0]["state"] == "open"
+    order = _work(client, betrieb, failed, tech, position)
+    # The fail no longer holds (labour done after it): the car waits for a new check, the mark stays.
+    assert _status(db_session, order) is WorkshopStatus.WORK_DONE
+    assert order["qualityCheckFailed"] is True
+
+    passed = _ok(_check(client, betrieb, order, passed=True), 201)
+    assert _status(db_session, order) is WorkshopStatus.CHECKED
+    assert passed["qualityCheckFailed"] is False
+    assert [(c["passed"], c["note"]) for c in passed["qualityChecks"]] == [
+        (True, None), (False, "Bremsflüssigkeit nicht entlüftet")
+    ]
+
+
+def test_a_fail_tells_the_people_who_clocked_on_the_order_with_the_note(client, db_session, betrieb, worked):
+    order, tech = worked
+    _ok(_check(client, betrieb, order, passed=False, note="Bremsflüssigkeit nicht entlüftet"), 201)
+    (fact,) = db_session.scalars(select(OutboxMessage).where(OutboxMessage.event_type == quality_checks.FAILED_EVENT))
+    assert fact.aggregate_type == "service_order_quality_check"
+    assert fact.payload["people"] == [str(tech)]
+    assert fact.payload["note"] == "Bremsflüssigkeit nicht entlüftet"
+    assert fact.payload["serviceOrderId"] == order["id"]
+    assert fact.payload["orderNumber"] == order["orderNumber"]
+
+
+# --- decision 84, criterion 5: a job accepted after the check sends the car back to work ----------
+
+
+def test_a_job_accepted_after_the_check_sends_the_car_back_to_work(client, db_session, betrieb, worked):
+    order, _tech_id = worked
+    order = _ok(_check(client, betrieb, order, passed=True), 201)
+    assert _status(db_session, order) is WorkshopStatus.CHECKED
+    order = add_job(client, betrieb, order, name="Scheibenwischer")
+    job_id = order["jobs"][1]["id"]
+    order = _ok(add_position(client, betrieb, order, job_id, **labour_by_time(betrieb, "0.5", text="Wischer")), 201)
+    assert _status(db_session, order) is WorkshopStatus.CHECKED  # not accepted yet: nothing changes
+    _accept(client, betrieb, order, job_id)
+    assert _status(db_session, order) is WorkshopStatus.IN_WORK
+
+
+def test_a_job_accepted_after_the_check_without_new_labour_still_undoes_the_check(client, db_session, betrieb, worked):
+    """The check no longer holds once a job is accepted after it, even when that job brings no
+    open labour: the car waits for a new check."""
+
+    order, _tech_id = worked
+    order = _ok(_check(client, betrieb, order, passed=True), 201)
+    order = add_job(client, betrieb, order, name="Beratung")
+    order = _accept(client, betrieb, order, order["jobs"][1]["id"])
+    assert _status(db_session, order) is WorkshopStatus.WORK_DONE
+    assert order["qualityCheckRefusal"] is None
+
+
+def test_labour_done_again_after_a_pass_sends_the_car_back_to_the_check(client, db_session, betrieb, worked):
+    order, tech = worked
+    order = _ok(_check(client, betrieb, order, passed=True), 201)
+    position = _labour(order)[0]["id"]
+    reopened = _ok(client.post(f"/v1/technician/positions/{position}/reopen", json={},
+                               headers=_tech(betrieb, tech, if_match=order["version"])))
+    assert reopened["positions"][0]["state"] == "open"
+    assert _status(db_session, order) is WorkshopStatus.CAR_HERE
+    order = _work(client, betrieb, order, tech, position)
+    assert _status(db_session, order) is WorkshopStatus.WORK_DONE
+
+
+# --- criterion 6: nothing stores «checked» -------------------------------------------------------
+
+
+def test_checked_is_worked_out_never_stored(client, db_session, betrieb, worked):
+    order, _tech_id = worked
+    _ok(_check(client, betrieb, order, passed=True), 201)
+    # Remove the check behind the service's back: the status worked out again is «work done».
+    db_session.execute(
+        ServiceOrderQualityCheck.__table__.delete().where(
+            ServiceOrderQualityCheck.service_order_id == uuid.UUID(order["id"])
+        )
+    )
+    db_session.commit()
+    from app.aftersales.services import workshop_status
+
+    row = db_session.get(ServiceOrder, uuid.UUID(order["id"]))
+    assert workshop_status.refresh(db_session, row) is WorkshopStatus.WORK_DONE
+    db_session.rollback()
+
+
+# --- frozen; who may ----------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("state", [ServiceOrderState.READY_FOR_BILLING, ServiceOrderState.CANCELLED])
+def test_a_frozen_order_cannot_be_checked(client, db_session, betrieb, worked, state):
+    order, _tech_id = worked
+    db_session.execute(update(ServiceOrder).where(ServiceOrder.id == uuid.UUID(order["id"])).values(state=state))
+    db_session.commit()
+    order = _read(client, betrieb, order)
+    assert order["qualityCheckRefusal"] == "service_order_frozen"
+    refused = _check(client, betrieb, order, passed=True)
+    assert refused.status_code == 409
+    assert _reason(refused) == "service_order_frozen"
+
+
+def test_a_technician_cannot_check_and_another_business_gets_not_found(client, db_session, betrieb, worked):
+    order, _tech_id = worked
+    colleague = _technician(client, betrieb, "Lea", "Meier")
+    as_technician = _check(client, betrieb, order, passed=True,
+                           request_headers=_tech(betrieb, colleague, if_match=order["version"]))
+    assert as_technician.status_code == 403
+    other = make_betrieb(client, db_session)
+    elsewhere = _check(client, other, order, passed=True, request_headers=headers(other, if_match=order["version"]))
+    assert elsewhere.status_code == 404
+
+
+def test_a_business_without_the_module_gets_not_found(client, db_session):
+    betrieb = make_betrieb(client, db_session, module=False)
+    response = client.post(f"/v1/service-orders/{uuid.uuid4()}/quality-checks", json={"passed": True},
+                           headers=headers(betrieb, if_match=1))
+    assert response.status_code == 404

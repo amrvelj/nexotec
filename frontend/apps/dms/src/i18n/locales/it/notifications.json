@@ -135,6 +135,10 @@
       "title": "La Sua timbratura è stata corretta",
       "body": "La Sua timbratura sulla posizione «{{positionText}}» dell'ordine {{orderNumber}} è stata corretta da {{correctedBy}}."
     },
+    "workshopQualityCheckFailed": {
+      "title": "Controllo non superato",
+      "body": "Il controllo qualità dell'ordine {{orderNumber}}, su cui ha lavorato, non è superato ({{checkedBy}}): «{{note}}»"
+    },
     "workshopBookingsReleased": {
       "title": "Voci del planner liberate",
       "body": "Sul suo ordine {{orderNumber}} sono state liberate voci del planner del gruppo «{{jobName}}» ({{count, number}}).",

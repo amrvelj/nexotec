@@ -736,6 +736,17 @@
         "type": "enum"
       },
       {
+        "defaultVisible": false,
+        "field": "qualityCheckFailed",
+        "labelKey": "serviceOrders.columns.qualityCheckFailed",
+        "operators": [
+          "is"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "boolean"
+      },
+      {
         "defaultVisible": true,
         "field": "orderDate",
         "labelKey": "serviceOrders.columns.orderDate",
