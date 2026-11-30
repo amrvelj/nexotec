@@ -8,6 +8,7 @@ from app.aftersales.models.order_planning import (
     ServiceOrderBooking,
     ServiceOrderBookingRelease,
     ServiceOrderNoShow,
+    ServiceOrderWorkEnd,
     ServiceOrderWorkFollow,
 )
 from app.aftersales.models.service_clock import ServiceOrderClock
@@ -262,6 +263,7 @@ __all__ = [
     "ServiceOrderNoShow",
     "ServiceOrderPosition",
     "ServiceOrderStay",
+    "ServiceOrderWorkEnd",
     "ServiceOrderWorkFollow",
     "ServiceOrderWorkshopStatus",
     "ServicePackage",

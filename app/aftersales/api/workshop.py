@@ -26,7 +26,7 @@ from app.aftersales.schemas.workshop import (
     PositionDoneRead,
     WorkshopJobRead,
 )
-from app.aftersales.services import clocks, work_follows, workshop_read
+from app.aftersales.services import clocks, work_ends, work_follows, workshop_read
 from app.core.auth import Principal
 from app.core.concurrency import check_version, require_if_match
 from app.core.idempotent_route import IdempotentRoute
@@ -101,23 +101,33 @@ def _locked_order_of(db: Session, principal: Principal, position_id: uuid.UUID, 
 def mark_position_done(
     position_id: uuid.UUID,
     body: PositionDone,
+    background: BackgroundTasks,
     if_match: int = Depends(require_if_match),
     principal: Principal = Depends(require_write(_ROW)),
     db: Session = Depends(get_db),
+    session_factory: Callable[[], Session] = Depends(get_session_factory),
 ):
     """«Fertig» (decision 56, check 28): every clock on the position ends; while a colleague is
     clocked on it, 409 `service_order_position_colleague_clocked` naming them until sent
-    again with `confirmWhileClocked`. If-Match: the order's version."""
+    again with `confirmWhileClocked`. If-Match: the order's version.
+
+    The job's last open labour position done ends the job's work in the planner (decision 85)
+    after the answer is sent (KAN-814 part 2d)."""
 
     order = _locked_order_of(db, principal, position_id, if_match)
     job_id = clocks.job_of_position(db, position_id=position_id)
-    ended = clocks.mark_done(
+    outcome = clocks.mark_done(
         db, order=order, position_id=position_id, actor_id=principal.user_id, confirmed=body.confirm_while_clocked
     )
-    return PositionDoneRead(
+    answer = PositionDoneRead(
         job=_job(db, principal, job_id),
-        colleagues_ended=[ClockedPersonRead(user_id=c.user_id, label=c.user_label, started_at=c.started_at) for c in ended],
+        colleagues_ended=[
+            ClockedPersonRead(user_id=c.user_id, label=c.user_label, started_at=c.started_at) for c in outcome.colleagues
+        ],
     )
+    if outcome.work_end_id is not None:
+        background.add_task(work_ends.carry_out, session_factory, [outcome.work_end_id])
+    return answer
 
 
 @router.post("/technician/positions/{position_id}/reopen", response_model=WorkshopJobRead)
