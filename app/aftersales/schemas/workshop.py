@@ -97,6 +97,10 @@ class WorkshopPositionRead(CamelModel):
     done_by_label: str | None
     # Who works on it now.
     clocked_now: list[ClockedPersonRead]
+    # Everybody's clocks on it (a running one to now), in minutes: real time and counted
+    # time (ruling 46) — P2's «gestempelt» and «angerechnet» (KAN-814 part 4b). Never a price.
+    clocked_minutes: Decimal
+    counted_minutes: Decimal
 
 
 class WorkshopJobRead(CamelModel):

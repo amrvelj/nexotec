@@ -48,7 +48,7 @@ def test_each_person_whose_clock_stopped_is_told_once_with_a_link_to_the_order(d
         assert row.event_code == "assignment.workshop_job_stopped"
         assert row.dealership_id == dealership.id
         assert row.subject_type == "service_order"
-        assert row.link == f"/aftersales/orders/{order_id}"
+        assert row.link == f"/workshop/jobs/{message.payload['jobId']}"  # KAN-814 part 4b: the phone's job screen
         assert row.params == {"orderNumber": message.payload["orderNumber"], "jobName": "Bremsen vorne"}
         assert row.delivered_at is not None  # immediate by default
 

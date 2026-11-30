@@ -85,6 +85,7 @@ import ns_valuationsList from './en/valuationsList.json'
 import ns_vehicleCreate from './en/vehicleCreate.json'
 import ns_vehicleDetail from './en/vehicleDetail.json'
 import ns_vehiclesList from './en/vehiclesList.json'
+import ns_workshop from './en/workshop.json'
 
 const bundle = {
   account: ns_account,
@@ -160,6 +161,7 @@ const bundle = {
   vehicleCreate: ns_vehicleCreate,
   vehicleDetail: ns_vehicleDetail,
   vehiclesList: ns_vehiclesList,
+  workshop: ns_workshop,
 }
 
 export default bundle

@@ -146,6 +146,14 @@ def handle_connection_expiry_approaching_message(db: Session, message: OutboxMes
         )
 
 
+def _workshop_job_link(payload: dict) -> str:
+    """KAN-814 part 4b: a notification to the people who clocked on a job opens the job on the
+    technician's phone (P2), the screen a technician-only user can open — never the desk's order
+    page. The SPA route is `/workshop/jobs/{jobId}`; every workshop fact names its job."""
+
+    return f"/workshop/jobs/{uuid.UUID(str(payload['jobId']))}"
+
+
 def handle_service_order_job_stopped_message(db: Session, message: OutboxMessage) -> None:
     """KAN-861 (ruling 48): Aftersales' fact that the customer stopped a job
     whose clocks ran becomes each clocked person's `assignment` notification —
@@ -175,7 +183,7 @@ def handle_service_order_job_stopped_message(db: Session, message: OutboxMessage
             NotificationEventCode.WORKSHOP_JOB_STOPPED,
             user_id=user_id,
             subject=notifications.NotificationSubject(
-                type="service_order", id=order_id, link=f"/aftersales/orders/{order_id}"
+                type="service_order", id=order_id, link=_workshop_job_link(message.payload)
             ),
             dealership_id=dealership_id,
             params=params,
@@ -218,7 +226,7 @@ def handle_service_order_position_done_message(db: Session, message: OutboxMessa
             NotificationEventCode.WORKSHOP_POSITION_DONE,
             user_id=user_id,
             subject=notifications.NotificationSubject(
-                type="service_order", id=order_id, link=f"/aftersales/orders/{order_id}"
+                type="service_order", id=order_id, link=_workshop_job_link(message.payload)
             ),
             dealership_id=dealership_id,
             params=params,
@@ -247,7 +255,7 @@ def handle_service_order_clock_corrected_message(db: Session, message: OutboxMes
         NotificationEventCode.WORKSHOP_CLOCK_CORRECTED,
         user_id=person,
         subject=notifications.NotificationSubject(
-            type="service_order", id=order_id, link=f"/aftersales/orders/{order_id}"
+            type="service_order", id=order_id, link=_workshop_job_link(payload)
         ),
         dealership_id=dealership_id,
         params={

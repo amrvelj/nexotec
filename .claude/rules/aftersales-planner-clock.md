@@ -66,5 +66,11 @@ Last verified against main@2b15507 (2026-11-30). -->
   order) whose order number or current plate contains `q` (two letters at least). **Plates** only for a car in
   the house with an open order, through `vehicle.public.current_plates_in_house` — audited per car, never
   counted (ADR-085 amended); a search reads out the matching plates and those of the orders whose number
-  matches (`workshop_search`); P2's `GET /technician/jobs/{id}` carries the plate, start, stop and «done» do not. Still to come: the phone screens (4b) and
-  «Arbeit & Zeit» (4c).
+  matches (`workshop_search`); P2's `GET /technician/jobs/{id}` carries the plate, start, stop and «done» do not.
+- **The phone's screens (KAN-814 part 4b; P1, P2).** `/workshop` (P1, `pages/WorkshopMyDayPage.tsx`) and
+  `/workshop/jobs/:jobId` (P2, `pages/WorkshopJobPage.tsx`) under the kit's `PhoneShell` (`ui-shell.md`), behind the
+  module switch; one Start/Stop per labour position (clocks are per position), «Fertig» asks first naming the
+  colleague (check 28), his clocks of today with «Korrigieren». The job's positions carry everybody's
+  `clockedMinutes`/`countedMinutes` («gestempelt», «angerechnet»). Reads refetch on focus and after his own actions,
+  never on a timer, the search after a 400 ms pause (each plate shown is an audited read). The workshop notifications
+  link to `/workshop/jobs/{jobId}`. Still to come: «Arbeit & Zeit» with D21 (4c).

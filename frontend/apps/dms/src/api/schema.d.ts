@@ -19299,8 +19299,12 @@ export interface components {
         WorkshopPositionRead: {
             /** Checkneeded */
             checkNeeded: boolean;
+            /** Clockedminutes */
+            clockedMinutes: string;
             /** Clockednow */
             clockedNow: components["schemas"]["ClockedPersonRead"][];
+            /** Countedminutes */
+            countedMinutes: string;
             /** Doneat */
             doneAt: string | null;
             /** Donebylabel */

@@ -37,5 +37,7 @@ export const GATED_CAPABILITIES = [
   'ui_translations',
   'valuation_use_reversal',
   'vehicle_mdm',
+  // KAN-814 part 4b: the technician's clock — on a phone, the start page opens his day (P1).
+  'workshop_clock',
 ] as const
 export type GatedCapability = (typeof GATED_CAPABILITIES)[number]

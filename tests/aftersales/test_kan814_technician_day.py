@@ -11,13 +11,14 @@ from __future__ import annotations
 
 import datetime as dt
 import uuid
+from decimal import Decimal
 
 import pytest
 from sqlalchemy import func, select, update
 
 from app.aftersales.models.order_planning import OrderBookingKind, OrderBookingStatus, ServiceOrderBooking
 from app.aftersales.models.service_order import ServiceOrder, ServiceOrderState
-from app.aftersales.services import booking_releases, clocks
+from app.aftersales.services import booking_releases, clocks, workshop_read
 from app.core.audit_model import AuditEvent
 from app.core.auth import AccessRole
 from app.core.relative_dates import session_zone
@@ -420,3 +421,24 @@ def test_the_phones_reads_are_the_technicians_and_the_managers(client, db_sessio
     for path in ("/v1/technician/today", "/v1/technician/jobs?q=VD"):
         assert client.get(path, headers=headers(betrieb)).status_code == 403  # the desk's role
         assert client.get(path, headers=headers(betrieb, manager=True)).status_code == 200
+
+
+def test_the_job_shows_everybodys_clocked_and_counted_minutes_per_position(client, db_session, betrieb, planner, monkeypatch):
+    """KAN-814 part 4b: P2's «gestempelt» and «angerechnet» — every person's clocks on the position, a
+    running one up to now; the counted time with each clock's factor (ruling 46). Never a price."""
+
+    lea, max_ = _user(db_session, planner.lea), _user(db_session, planner.max)
+    order = _order(client, db_session, betrieb, plate="VD 498605")
+    position_id = _labour_id(order)
+    monkeypatch.setattr(clocks, "utcnow", lambda: at(8, 0))
+    lea_clock = _ok(client.post(f"/v1/technician/positions/{position_id}/clock", json={}, headers=_tech(betrieb, lea)), 201)
+    _ok(client.post(f"/v1/technician/positions/{position_id}/clock", json={}, headers=_tech(betrieb, max_)), 201)
+    monkeypatch.setattr(clocks, "utcnow", lambda: at(8, 30))
+    _ok(client.post(f"/v1/technician/clocks/{lea_clock['clock']['id']}/stop", json={}, headers=_tech(betrieb, lea)))
+    monkeypatch.setattr(workshop_read, "utcnow", lambda: at(9, 0))
+
+    job = _ok(client.get(f"/v1/technician/jobs/{order['jobs'][0]['id']}", headers=_tech(betrieb, lea)))
+
+    (labour,) = [p for p in job["positions"] if p["kind"] == "labour_time"]
+    assert Decimal(labour["clockedMinutes"]) == Decimal(30 + 60)  # Lea 08:00–08:30, Max 08:00–now (09:00)
+    assert Decimal(labour["countedMinutes"]) == Decimal(30 + 60)  # no technician-type factor
