@@ -60,6 +60,7 @@ def clock_read(db: Session, clock: ServiceOrderClock, *, now: dt.datetime | None
         stop_cause=clock.stop_cause,
         clocked_minutes=clocks.clocked_minutes(clock, now=now),
         counted_minutes=clocks.counted_minutes(clock, now=now),
+        counted_time_factor=clock.counted_time_factor,
     )
 
 

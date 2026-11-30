@@ -43,6 +43,7 @@ export function clock(overrides: Partial<ClockRead> = {}): ClockRead {
     id: 'clock-1', serviceOrderId: ORDER_A, orderNumber: 'SA-2026-00019', jobId: JOB_A, jobName: 'Klimaservice',
     positionId: POS_A, positionText: 'Klimaanlage prüfen', userId: LEA, userLabel: 'Lea Meier',
     startedAt: at('08:35'), stoppedAt: null, stopCause: null, clockedMinutes: '0.00', countedMinutes: '0.00',
+    countedTimeFactor: null,
     ...overrides,
   }
 }

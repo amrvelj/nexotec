@@ -46,6 +46,8 @@ export function CorrectClockDialog({
   const missing = useMissingFields({
     start: start ? undefined : t('workshop.correct.missingTime'),
     end: end ? undefined : t('workshop.correct.missingTime'),
+    // At the desk always a reason (check 31); on the phone the server asks only when the time gets longer.
+    reason: requireReason && !reason.trim() ? t('workshop.correct.missingReason') : undefined,
   })
 
   useEffect(() => {
@@ -59,13 +61,14 @@ export function CorrectClockDialog({
   }, [opened, clock, missing.reset])
 
   if (!clock || !clock.stoppedAt) return null
-  const day = wallClock(clock.startedAt).date
   const stoppedAt = clock.stoppedAt
   // A time he did not change goes back as the very instant it was, seconds included: the server
   // compares to the millisecond, and a clock chained to the one before it starts at that one's
   // stop — re-reading «09:30» as 09:30:00 would overlap it, or make an unchanged save a correction.
+  // A changed time keeps its own Zurich day: the start the start's, the end the stop's (a clock
+  // the desk corrects may run past midnight).
   const instant = (shown: string, original: string) =>
-    shown === wallClock(original).time ? original : zurichInstant(day, shown)
+    shown === wallClock(original).time ? original : zurichInstant(wallClock(original).date, shown)
 
   const submit = async () => {
     if (!missing.guard()) return
@@ -110,6 +113,7 @@ export function CorrectClockDialog({
         <Textarea
           {...(requireReason ? { label: t('workshop.correct.reason') } : hint(t('workshop.correct.reason'), t('workshop.correct.reasonHint')))}
           required={requireReason}
+          error={missing.error('reason')}
           value={reason}
           maxLength={500}
           autosize

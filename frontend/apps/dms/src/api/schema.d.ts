@@ -8576,6 +8576,8 @@ export interface components {
             clockedMinutes: string;
             /** Countedminutes */
             countedMinutes: string;
+            /** Countedtimefactor */
+            countedTimeFactor: string | null;
             /**
              * Id
              * Format: uuid
@@ -10572,6 +10574,8 @@ export interface components {
             corrections: components["schemas"]["ClockCorrectionRead"][];
             /** Countedminutes */
             countedMinutes: string;
+            /** Countedtimefactor */
+            countedTimeFactor: string | null;
             /**
              * Id
              * Format: uuid

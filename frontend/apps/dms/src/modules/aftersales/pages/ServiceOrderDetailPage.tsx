@@ -25,13 +25,14 @@ import { OverviewTab } from '../components/order-detail/OverviewTab'
 import { PlanningTab } from '../components/order-detail/PlanningTab'
 import { PositionsTab } from '../components/order-detail/PositionsTab'
 import { ReceptionTab } from '../components/order-detail/ReceptionTab'
+import { WorkTimeTab } from '../components/order-detail/WorkTimeTab'
 import { OrderStateBadge } from '../components/OrderStateBadge'
 import { WorkshopStatusBadge } from '../components/WorkshopStatusBadge'
 import { buildServiceOrderRowMenu } from '../components/serviceOrderRowMenu'
 import { OPEN_STATES } from '../serviceOrderOptions'
 
-type Tab = 'positions' | 'overview' | 'planning' | 'reception' | 'history'
-const TABS: Tab[] = ['positions', 'overview', 'planning', 'reception', 'history']
+type Tab = 'positions' | 'overview' | 'planning' | 'reception' | 'work' | 'history'
+const TABS: Tab[] = ['positions', 'overview', 'planning', 'reception', 'work', 'history']
 
 /**
  * KAN-812 (criterion 3, check 20; «the advisor is told»): what a change of the order released
@@ -256,6 +257,8 @@ export function ServiceOrderDetailPage() {
             count: order.planning.jobs.reduce((n, job) => n + job.bookings.filter((b) => b.status === 'booked').length, 0),
           },
           { id: 'reception', label: t('serviceOrder.tabs.reception') },
+          // KAN-814 part 4c: D3 «Arbeit & Zeit» — the clocks and their corrections (D21).
+          { id: 'work', label: t('serviceOrder.tabs.work') },
           { id: 'history', label: t('serviceOrder.tabs.history') },
         ]}
         activeTab={tab}
@@ -272,6 +275,7 @@ export function ServiceOrderDetailPage() {
       {tab === 'reception' && (
         <ReceptionTab order={order} onArrive={canWrite && arrivalReason === undefined ? () => setArrivalOpen(true) : undefined} />
       )}
+      {tab === 'work' && <WorkTimeTab order={order} canWrite={canWrite} frozen={frozen} />}
       {tab === 'history' && <HistoryTab orderId={order.id} version={order.version} />}
 
       <JobNameDialog

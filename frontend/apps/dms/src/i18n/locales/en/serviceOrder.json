@@ -44,7 +44,8 @@
     "overview": "Overview",
     "history": "History",
     "reception": "Reception",
-    "planning": "Planning"
+    "planning": "Planning",
+    "work": "Work & time"
   },
   "actions": {
     "open": "Open",
@@ -203,7 +204,10 @@
       "service_order_work_booked": "Planned",
       "service_order_no_show_marked": "No-show",
       "service_order_no_show_ended": "«No-show» ended",
-      "service_order_advisor_handover": "Service advisor handed over"
+      "service_order_advisor_handover": "Service advisor handed over",
+      "service_order_clock_corrected": "Clock entry corrected",
+      "service_order_position_done": "Position done",
+      "service_order_position_reopened": "Position opened again"
     },
     "fields": {
       "contactLabel": "Ordering party",
@@ -229,6 +233,10 @@
       "work": "{{from}} – {{to}} · {{resources}}",
       "missed": "Missed drop-off: {{at}}",
       "ended": "Ended by {{reason}}"
+    },
+    "clock": {
+      "times": "{{person}}: {{from}} → {{to}}",
+      "ended": "Clock stopped: {{people}}"
     }
   },
   "answer": {
@@ -370,5 +378,12 @@
   "advisor": {
     "label": "Service advisor",
     "unassigned": "Not assigned"
+  },
+  "workTime": {
+    "title": "Times",
+    "loadError": "The times could not be loaded.",
+    "noLabour": "This order has no labour position yet.",
+    "factor": "counts {{percent}} %",
+    "corrected": "corrected by {{by}} on {{at}}: {{from}} → {{to}}"
   }
 }

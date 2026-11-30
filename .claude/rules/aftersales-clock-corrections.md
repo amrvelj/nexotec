@@ -35,7 +35,8 @@ Split out of `aftersales.md` for its byte budget; the clock itself: `aftersales-
   the clock; old and new times, the person, who, `byDesk`) in its own transaction; platform's
   `…_on_workshop_clock_corrected` raises `assignment.workshop_clock_corrected` for the clock's person when somebody else
   corrected it. «Unchanged» and «longer» are judged to the millisecond, as the shown times are.
-- The phone's «Korrigieren» is P2's (part 4b, `components/CorrectClockDialog.tsx`; D21 in 4c is to reuse it with a
-  reason required — an unchanged time goes back as its exact instant); this notification links to the phone's job screen `/workshop/jobs/{jobId}` (part 4b).
-- Not yet: decision 81's «the choice of the time to bill opens again» (that choice comes with a later slice ticket);
-  the desk's «Arbeit & Zeit» with D21 (part 4c).
+- The phone's «Korrigieren» is P2's (part 4b) and the desk's is D21 on D3 «Arbeit & Zeit» (part 4c,
+  `order-detail/WorkTimeTab.tsx`): one `components/CorrectClockDialog.tsx`, the reason required at the desk; a stopped
+  clock only (the click dummy draws a running one — table 3.5 wins); an unchanged time goes back as its exact instant,
+  a changed one on its own Zurich day. This notification links to the phone's job screen `/workshop/jobs/{jobId}`.
+- Not yet: decision 81's «the choice of the time to bill opens again» (that choice comes with a later slice ticket).

@@ -65,7 +65,8 @@
     "reasonHint": "Nécessaire si le temps s'allonge.",
     "submit": "Enregistrer la correction",
     "failed": "La correction n'a pas été enregistrée.",
-    "missingTime": "Veuillez indiquer une heure."
+    "missingTime": "Veuillez indiquer une heure.",
+    "missingReason": "Veuillez indiquer un motif."
   },
   "duration": {
     "hoursMinutes": "{{hours}} h {{minutes}} min",
