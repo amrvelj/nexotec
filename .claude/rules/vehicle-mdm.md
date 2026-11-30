@@ -37,6 +37,7 @@ paths:
   - "tests/sales/test_sales_invoice_plate_handover.py"
   - "tests/vehicle/test_configuration_vin_repair.py"
   - "tests/architecture/test_plate_lookup_is_not_enumerable.py"
+  - "tests/architecture/test_plate_in_house_read_callers.py"
   - "tests/architecture/test_vehicle_write_services_have_a_caller.py"
   - "tests/architecture/test_shared_identity_lookup_response_shape.py"
   - "scripts/repair_configuration_vins.py"
@@ -115,8 +116,10 @@ the invariants. Last verified against main@2b15507 (2026-11-30). -->
   `plate_read_guard.py` except the named uses that hand out no plate
   (`test_plate_lookup_is_not_enumerable.py`). Every read and refusal writes an `audit_event`, never
   the plate values. **The one read not counted** (ADR-085 amended, Anto, 2026-11-30): the workshop's
-  plates of the cars in its house, `vehicle.public.current_plates_in_house` → `read_current_plates_in_house`,
-  audited `plate_read_in_house` per car; with `matching` only the matching plates are read out.
+  plates of the cars in its house, `vehicle.public.current_plates_in_house` → `read_current_plates_in_house`
+  (Vehicle's own session), audited `plate_read_in_house` per car; with `matching` only the matching plates.
+  It trusts its caller, so its callers are a closed list (`test_plate_in_house_read_callers.py`): a new one
+  amends ADR-085 first.
 - Past `plate_read_limit` distinct cars per `plate_read_window_seconds` (`app/core/config.py`;
   platform-wide by design, **never** a Betrieb setting) the Plates tab is 403
   `plate_read_limit_reached`, a search hit `currentPlateWithheld`; the car page still opens. The

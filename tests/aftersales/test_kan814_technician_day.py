@@ -4,7 +4,8 @@ criterion 1) and the plate on P2 (`GET /v1/technician/jobs/{id}`).
 
 Plates (ADR-085 amended, Anto, 2026-11-30): only a car in the house with an open order shows
 one; every plate handed out is an audited read (`plate_read_in_house`), never counted toward
-the per-user limit; a search reads out only the plates that match."""
+the per-user limit; a search reads out the plates that match and those of the orders whose
+number matches, and no other."""
 
 from __future__ import annotations
 
@@ -14,8 +15,9 @@ import uuid
 import pytest
 from sqlalchemy import func, select, update
 
+from app.aftersales.models.order_planning import OrderBookingKind, OrderBookingStatus, ServiceOrderBooking
 from app.aftersales.models.service_order import ServiceOrder, ServiceOrderState
-from app.aftersales.services import clocks
+from app.aftersales.services import booking_releases, clocks
 from app.core.audit_model import AuditEvent
 from app.core.auth import AccessRole
 from app.core.relative_dates import session_zone
@@ -207,7 +209,7 @@ def test_a_job_he_clocked_today_shows_without_a_plan_and_his_running_clock_is_na
     assert day["jobs"][0]["myClockRunningSince"] is None
 
 
-def test_a_released_booking_and_a_cancelled_order_drop_out(client, db_session, betrieb, planner):
+def test_a_cancelled_order_drops_out(client, db_session, betrieb, planner):
     lea = _user(db_session, planner.lea)
     order = _order(client, db_session, betrieb, plate="VD 498605")
     _book(client, betrieb, order, planner.lift_2, [planner.lea], at(7, 30), at(9, 30))
@@ -218,9 +220,64 @@ def test_a_released_booking_and_a_cancelled_order_drop_out(client, db_session, b
     assert _today(client, betrieb, lea)["jobs"] == []
 
 
-def test_a_person_without_a_planner_person_sees_only_his_clocked_jobs(client, db_session, betrieb):
-    stranger = betrieb.user_id
-    assert _today(client, betrieb, stranger) == {"runningClock": None, "jobs": []}
+def test_a_released_booking_drops_out(client, db_session, betrieb, planner, monkeypatch):
+    """Declining the job releases its work not started (check 20; declined at 06:00): the
+    projection's row stays, released, and is no longer his day."""
+
+    monkeypatch.setattr(booking_releases, "utcnow", lambda: at(6))
+    lea = _user(db_session, planner.lea)
+    order = _order(client, db_session, betrieb, plate="VD 498605")
+    order = _book(client, betrieb, order, planner.lift_2, [planner.lea], at(7, 30), at(9, 30))
+    job_id = order["jobs"][0]["id"]
+    _ok(client.post(f"/v1/service-orders/{order['id']}/answers",
+                    json={"channel": "desk", "jobs": [{"jobId": job_id, "result": "declined", "note": "Kunde verzichtet"}]},
+                    headers=headers(betrieb, if_match=order["version"])), 201)
+    db_session.expire_all()
+    (row,) = db_session.scalars(select(ServiceOrderBooking).where(
+        ServiceOrderBooking.service_order_id == uuid.UUID(order["id"]), ServiceOrderBooking.kind == OrderBookingKind.WORK))
+    assert row.status is OrderBookingStatus.RELEASED
+
+    assert _today(client, betrieb, lea)["jobs"] == []
+
+
+def test_yesterdays_booking_and_clock_are_not_his_day(client, db_session, betrieb, planner, monkeypatch):
+    lea = _user(db_session, planner.lea)
+    booked = _order(client, db_session, betrieb, plate="VD 498605")
+    _book(client, betrieb, booked, planner.lift_2, [planner.lea], at(7, 30, days=-1), at(9, 30, days=-1))
+    clocked = _order(client, db_session, betrieb, plate="VD 358352")
+    monkeypatch.setattr(clocks, "utcnow", lambda: at(23, 0, days=-1))
+    clock = _ok(client.post(f"/v1/technician/positions/{_labour_id(clocked)}/clock", json={},
+                            headers=_tech(betrieb, lea)), 201)["clock"]
+    monkeypatch.setattr(clocks, "utcnow", lambda: at(23, 50, days=-1))
+    _ok(client.post(f"/v1/technician/clocks/{clock['id']}/stop", json={}, headers=_tech(betrieb, lea)))
+
+    assert _today(client, betrieb, lea) == {"runningClock": None, "jobs": []}
+
+
+def test_a_person_without_a_planner_person_sees_his_clocked_jobs(client, db_session, betrieb):
+    tech = betrieb.user_id  # no planner person
+    order = _order(client, db_session, betrieb, plate="VD 498605")
+    assert _today(client, betrieb, tech) == {"runningClock": None, "jobs": []}
+    _ok(client.post(f"/v1/technician/positions/{_labour_id(order)}/clock", json={}, headers=_tech(betrieb, tech)), 201)
+
+    day = _today(client, betrieb, tech)
+    assert [card["jobId"] for card in day["jobs"]] == [order["jobs"][0]["id"]]
+    assert day["jobs"][0]["planned"] == []
+
+
+def test_a_job_of_an_order_ready_for_billing_shows_but_without_its_plate(client, db_session, betrieb, planner):
+    lea = _user(db_session, planner.lea)
+    order = _order(client, db_session, betrieb, plate="VD 498605")
+    _book(client, betrieb, order, planner.lift_2, [planner.lea], at(7, 30), at(9, 30))
+    db_session.execute(update(ServiceOrder).where(ServiceOrder.id == uuid.UUID(order["id"]))
+                       .values(state=ServiceOrderState.READY_FOR_BILLING))
+    db_session.commit()
+
+    (card,) = _today(client, betrieb, lea)["jobs"]
+    assert card["carHere"] is True and card["plate"] is None
+    job = _ok(client.get(f"/v1/technician/jobs/{order['jobs'][0]['id']}", headers=_tech(betrieb, lea)))
+    assert job["plate"] is None
+    assert _plate_reads(db_session, lea) == []
 
 
 def test_another_betriebs_booking_is_not_his_day(client, db_session, betrieb, planner):
@@ -268,6 +325,24 @@ def test_the_search_finds_an_order_by_its_number_and_shows_its_plate(client, db_
 
     assert [card["serviceOrderId"] for card in cards] == [order["id"]]
     assert cards[0]["plate"] == "VD 498605"
+    # Read out as the search's, and only this car's: the other car matched nothing.
+    (read,) = _plate_reads(db_session, tech)
+    assert (read.entity_id, read.reason) == (uuid.UUID(order["vehicleId"]), "workshop_search")
+
+
+def test_a_query_every_order_number_holds_shows_every_car_of_the_house(client, db_session, betrieb):
+    """As P1 may (ADR-085 amended): the cars in the house, read out as the search's."""
+
+    tech = betrieb.user_id
+    first = _order(client, db_session, betrieb, plate="VD 498605")
+    second = _order(client, db_session, betrieb, plate="VD 358352")
+    prefix = first["orderNumber"][:2]
+    assert second["orderNumber"].startswith(prefix)
+
+    cards = _search(client, betrieb, tech, prefix)
+
+    assert {card["plate"] for card in cards} == {"VD 498605", "VD 358352"}
+    assert {read.reason for read in _plate_reads(db_session, tech)} == {"workshop_search"}
 
 
 def test_the_search_never_finds_a_car_not_in_the_house_nor_a_closed_order(client, db_session, betrieb):

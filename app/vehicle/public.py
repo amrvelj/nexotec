@@ -326,18 +326,22 @@ def current_plates_in_house(
     group_id: uuid.UUID,
     vehicle_ids: Iterable[uuid.UUID],
     matching: str | None = None,
+    searched: bool = False,
 ) -> dict[uuid.UUID, str]:
     """KAN-814 part 4 (ADR-085 amended, Anto, 2026-11-30): the current plate («VD 498605») of
     each car the caller names as in the house at its Betrieb (a running stay with an open
     workshop order — the caller's to know), for the technician's phone; with `matching`, only
-    the cars whose plate contains it. Every car returned is a plate read, audited but not
-    counted toward the per-user limit. Commits its audit rows (its own transaction)."""
+    the cars whose plate contains it; `searched` (or `matching`) records the purpose as the
+    phone's search. Every car returned is a plate read, audited but not counted toward the
+    per-user limit. Commits its audit rows on Vehicle's own session, never the caller's. Its
+    callers are a closed list (`test_plate_in_house_read_callers.py`): the limit holds only
+    while nobody else names cars to it."""
 
     from app.vehicle.services.plate_read_guard import read_current_plates_in_house
 
     return read_current_plates_in_house(
         db, actor_id=actor_id, tenant_id=tenant_id, group_id=group_id, vehicle_ids=list(vehicle_ids),
-        matching=matching, purpose="workshop_in_house" if matching is None else "workshop_search",
+        matching=matching, purpose="workshop_search" if searched or matching is not None else "workshop_in_house",
     )
 
 

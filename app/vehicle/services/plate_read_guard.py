@@ -94,36 +94,44 @@ def read_current_plates_in_house(
     Betrieb, in the caller's group's register — a car without a current plate is absent.
     With `matching`, only the cars whose current plate contains it (spaces and case
     ignored) are returned. Each car returned is audited (`plate_read_in_house`, `purpose`
-    as the reason), never counted toward the limit (ADR-085 amended). Commits its audit
-    rows, so the caller must not hold work it would lose."""
+    as the reason), never counted toward the limit (ADR-085 amended).
 
-    today = swiss_today()
+    Runs on Vehicle's own session (as `vin_resolution.py`): its audit rows commit there and
+    the caller's session is neither committed nor read from — the caller's pending work stays
+    the caller's (ADR-047)."""
+
     wanted = _compact(matching) if matching else None
+    ids = list(dict.fromkeys(vehicle_ids))
+    if not ids:
+        return {}
+    today = swiss_today()
     out: dict[uuid.UUID, str] = {}
-    for vehicle_id in dict.fromkeys(vehicle_ids):
-        current = next(
-            (
-                row for row in list_plates_for_vehicle(db, vehicle_id=vehicle_id, group_id=group_id)
-                if row.valid_from <= today and (row.valid_to is None or row.valid_to >= today)
-            ),
-            None,
+    with Session(bind=db.get_bind(), autoflush=False, expire_on_commit=False) as own:
+        current = own.scalars(
+            select(VehiclePlate)
+            .where(
+                VehiclePlate.vehicle_id.in_(ids),
+                VehiclePlate.group_id == group_id,
+                VehiclePlate.valid_from <= today,
+                (VehiclePlate.valid_to.is_(None)) | (VehiclePlate.valid_to >= today),
+            )
+            .order_by(VehiclePlate.vehicle_id, VehiclePlate.valid_from.desc(), VehiclePlate.id)
         )
-        if current is None:
-            continue
-        shown = current.plate  # stored as «VD 498605», the canton included (normalise_kontrollschild)
-        if wanted is not None and wanted not in _compact(shown):
-            continue
-        record_audit_event(
-            db,
-            entity_type=PLATE_READ_ENTITY_TYPE,
-            entity_id=vehicle_id,
-            tenant_id=tenant_id,
-            action=ACTION_PLATE_READ_IN_HOUSE,
-            actor_id=actor_id,
-            reason=purpose,
-        )
-        out[vehicle_id] = shown
-    db.commit()
+        for row in current:
+            # stored as «VD 498605», the canton included (normalise_kontrollschild)
+            if row.vehicle_id in out or (wanted is not None and wanted not in _compact(row.plate)):
+                continue
+            record_audit_event(
+                own,
+                entity_type=PLATE_READ_ENTITY_TYPE,
+                entity_id=row.vehicle_id,
+                tenant_id=tenant_id,
+                action=ACTION_PLATE_READ_IN_HOUSE,
+                actor_id=actor_id,
+                reason=purpose,
+            )
+            out[row.vehicle_id] = row.plate
+        own.commit()
     return out
 
 

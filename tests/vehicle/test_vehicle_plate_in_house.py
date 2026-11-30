@@ -83,3 +83,27 @@ def test_in_house_reads_never_count_toward_the_limit(db_session, monkeypatch):
 @pytest.mark.parametrize("matching", [None, "VD"])
 def test_an_empty_list_reads_nothing(db_session, matching):
     assert _read(db_session, [], matching) == {}
+
+
+def test_searched_records_the_search_as_the_purpose(db_session):
+    car = _car(db_session, "VD 498605")
+    vehicle.current_plates_in_house(
+        db_session, actor_id=ACTOR, tenant_id=TENANT, group_id=GROUP, vehicle_ids=[car], searched=True
+    )
+    (row,) = _audited(db_session)
+    assert row.reason == "workshop_search"
+
+
+def test_the_callers_pending_work_is_neither_committed_nor_lost(db_session):
+    """The audit rows commit on Vehicle's own session: the caller's session keeps its work
+    pending, to commit or roll back as it chooses (ADR-047)."""
+
+    car = _car(db_session, "VD 498605")
+    pending = AuditEvent(entity_type="caller_work", entity_id=car, tenant_id=TENANT, action="pending", actor_id=ACTOR)
+    db_session.add(pending)
+    db_session.flush()
+    assert _read(db_session, [car]) == {car: "VD 498605"}
+    db_session.rollback()
+    assert db_session.scalars(select(AuditEvent).where(AuditEvent.entity_type == "caller_work")).all() == []
+    (row,) = _audited(db_session)
+    assert row.entity_id == car

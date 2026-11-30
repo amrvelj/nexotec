@@ -49,7 +49,7 @@ from app.planning.public import person_of_user
 from app.vehicle.public import current_plates_in_house
 
 _LABOUR = (PositionKind.LABOUR_FIXED, PositionKind.LABOUR_TIME)
-# The shortest query the search answers: fewer letters would hand out most plates of the house.
+# The shortest query the search answers: one letter would list nearly every car of the house.
 MIN_QUERY = 2
 
 
@@ -121,7 +121,6 @@ def _with_plates(
     tenant_id: uuid.UUID,
     group_id: uuid.UUID,
     user_id: uuid.UUID,
-    matching: str | None = None,
 ) -> dict[uuid.UUID, str]:
     """Plates of the cars in the house among `cards` (ADR-085 amended): audited, not counted."""
 
@@ -129,7 +128,7 @@ def _with_plates(
     if not in_house:
         return {}
     plates = current_plates_in_house(
-        db, actor_id=user_id, tenant_id=tenant_id, group_id=group_id, vehicle_ids=in_house, matching=matching
+        db, actor_id=user_id, tenant_id=tenant_id, group_id=group_id, vehicle_ids=in_house
     )
     for card in cards:
         if card.car_here and card.order.state in OPEN_STATES:
@@ -208,50 +207,47 @@ def search_in_house(
 ) -> list[JobCard]:
     """Criterion 1: the jobs of the cars in the house (a running stay at the Betrieb, an open
     order) whose order number or current plate contains `query` (spaces and case ignored).
-    A query shorter than `MIN_QUERY` answers nothing."""
+    A query shorter than `MIN_QUERY` answers nothing.
+
+    Plates read out (purpose `workshop_search`): those that match, and those of the cars whose
+    order number matches — a query common to every order number («SA», «2026») therefore shows
+    every plate of the house, as P1 may (ADR-085 amended)."""
 
     wanted = "".join(query.split()).upper()
     if len(wanted) < MIN_QUERY:
         return []
-    order_ids = list(
-        db.scalars(
-            select(ServiceOrder.id)
-            .join(ServiceOrderStay, ServiceOrderStay.service_order_id == ServiceOrder.id)
-            .join(ServiceStay, ServiceStay.id == ServiceOrderStay.stay_id)
-            .where(
-                ServiceOrder.tenant_id == tenant_id,
-                ServiceOrder.state.in_(OPEN_STATES),
-                ServiceStay.departed_at.is_(None),
-            )
-            .distinct()
+    in_house = db.execute(
+        select(ServiceOrder.id, ServiceOrder.vehicle_id, ServiceOrder.order_number)
+        .join(ServiceOrderStay, ServiceOrderStay.service_order_id == ServiceOrder.id)
+        .join(ServiceStay, ServiceStay.id == ServiceOrderStay.stay_id)
+        .where(
+            ServiceOrder.tenant_id == tenant_id,
+            ServiceOrder.state.in_(OPEN_STATES),
+            ServiceStay.departed_at.is_(None),
         )
-    )
-    if not order_ids:
-        return []
-    job_ids = list(db.scalars(select(ServiceOrderJob.id).where(ServiceOrderJob.service_order_id.in_(order_ids))))
-    cards = list(_cards(db, job_ids).values())
-    by_number = {card.job.id for card in cards if wanted in "".join(card.order.order_number.split()).upper()}
-    # The plate matching happens in Vehicle: only the cars whose plate matches are read out.
+        .distinct()
+    ).all()
+    by_number = {row.id for row in in_house if wanted in "".join(row.order_number.split()).upper()}
+    # Vehicle compares the plates: of the other cars only those whose plate matches are read out.
     plates = current_plates_in_house(
-        db,
-        actor_id=user_id,
-        tenant_id=tenant_id,
-        group_id=group_id,
-        vehicle_ids=[card.order.vehicle_id for card in cards],
-        matching=wanted,
+        db, actor_id=user_id, tenant_id=tenant_id, group_id=group_id, searched=True,
+        vehicle_ids=[row.vehicle_id for row in in_house if row.id not in by_number], matching=wanted,
     )
-    found = [card for card in cards if card.job.id in by_number or card.order.vehicle_id in plates]
-    for card in found:
-        card.plate = plates.get(card.order.vehicle_id)
-    unplated = [card for card in found if card.plate is None]
-    if unplated:
-        _with_plates(db, unplated, tenant_id=tenant_id, group_id=group_id, user_id=user_id)
+    plates |= current_plates_in_house(
+        db, actor_id=user_id, tenant_id=tenant_id, group_id=group_id, searched=True,
+        vehicle_ids=[row.vehicle_id for row in in_house if row.id in by_number],
+    )
+    found = [row.id for row in in_house if row.id in by_number or row.vehicle_id in plates]
+    if not found:
+        return []
+    job_ids = list(db.scalars(select(ServiceOrderJob.id).where(ServiceOrderJob.service_order_id.in_(found))))
+    cards = list(_cards(db, job_ids).values())
     running = clocks.running_clock_of(db, tenant_id=tenant_id, user_id=user_id)
-    if running is not None:
-        for card in found:
-            if card.job.id == running.job_id:
-                card.my_clock_running_since = running.started_at
-    return sorted(found, key=lambda card: (card.order.order_number, card.job.sort_index))
+    for card in cards:
+        card.plate = plates.get(card.order.vehicle_id)
+        if running is not None and card.job.id == running.job_id:
+            card.my_clock_running_since = running.started_at
+    return sorted(cards, key=lambda card: (card.order.order_number, card.job.sort_index))
 
 
 def card_read(card: JobCard) -> WorkshopJobCardRead:
