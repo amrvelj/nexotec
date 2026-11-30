@@ -33,7 +33,7 @@ def test_the_person_is_told_when_the_desk_corrects_his_clock(db_session):
 
     (row,) = _rows(db_session, order_id)
     assert row.user_id == lea.id and row.event_code == "assignment.workshop_clock_corrected"
-    assert row.dealership_id == dealership.id and row.link == f"/aftersales/orders/{order_id}"
+    assert row.dealership_id == dealership.id and row.link == f"/workshop/jobs/{message.payload['jobId']}"  # KAN-814 part 4b: the phone's job screen
     assert row.params == {
         "orderNumber": message.payload["orderNumber"],
         "positionText": "Bremsbeläge vorne",

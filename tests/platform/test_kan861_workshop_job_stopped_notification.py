@@ -32,7 +32,7 @@ def _rows(db_session, order_id) -> list[Notification]:
     return list(db_session.scalars(select(Notification).where(Notification.subject_id == order_id)))
 
 
-def test_each_person_whose_clock_stopped_is_told_once_with_a_link_to_the_order(db_session):
+def test_each_person_whose_clock_stopped_is_told_once_with_a_link_to_the_job_on_the_phone(db_session):
     dealership = _make_dealership(db_session)
     tom, ana = technician(db_session, dealership.id), technician(db_session, dealership.id, name="Ana")
     technician(db_session, dealership.id, name="Not clocked")
@@ -48,7 +48,7 @@ def test_each_person_whose_clock_stopped_is_told_once_with_a_link_to_the_order(d
         assert row.event_code == "assignment.workshop_job_stopped"
         assert row.dealership_id == dealership.id
         assert row.subject_type == "service_order"
-        assert row.link == f"/aftersales/orders/{order_id}"
+        assert row.link == f"/workshop/jobs/{message.payload['jobId']}"  # KAN-814 part 4b: the phone's job screen
         assert row.params == {"orderNumber": message.payload["orderNumber"], "jobName": "Bremsen vorne"}
         assert row.delivered_at is not None  # immediate by default
 

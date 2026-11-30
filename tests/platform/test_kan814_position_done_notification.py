@@ -49,7 +49,7 @@ def test_each_colleague_whose_clock_ended_is_told_once_and_the_one_who_marked_it
         assert row.event_code == "assignment.workshop_position_done"
         assert row.dealership_id == dealership.id
         assert row.subject_type == "service_order"
-        assert row.link == f"/aftersales/orders/{order_id}"
+        assert row.link == f"/workshop/jobs/{message.payload['jobId']}"  # KAN-814 part 4b: the phone's job screen
         assert row.params == {
             "orderNumber": message.payload["orderNumber"],
             "jobName": "Bremsen vorne",

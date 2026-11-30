@@ -65,7 +65,7 @@ KAN-614 (2026-11-10); the status page moved to platform-administration.md (KAN-7
   the `assignment` family's first event, `assignment.workshop_job_stopped` (KAN-861, ruling 48:
   platform's consumer `platform.assignment_notification_on_workshop_job_stopped` of Aftersales'
   `aftersales.service_order_job.stopped` tells each person named in `people` who still works in the
-  Betrieb, once, linking to `/aftersales/orders/{id}`), `assignment.workshop_bookings_released` (KAN-866:
+  Betrieb, once, linking to the phone's job screen `/workshop/jobs/{jobId}` (KAN-814 part 4b; so do the position-done and clock-corrected ones)), `assignment.workshop_bookings_released` (KAN-866:
   `…_on_bookings_released` tells the order's advisor of a decline, delete or stop, body per `cause`),
   `assignment.workshop_position_done` (KAN-814 part 2a, decision 56: `…_on_workshop_position_done` of
   `aftersales.service_order_position.done` tells each person in `people` but the one who marked it, under the

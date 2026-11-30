@@ -3,6 +3,8 @@ import { AuthProvider } from './auth/AuthContext'
 import { ProtectedRoute } from './components/ProtectedRoute'
 import { RequireEntitlement } from './components/RequireEntitlement'
 import { DmsShell } from './layout/DmsShell'
+import { PhoneLayout } from './layout/PhoneLayout'
+import { PhoneStart } from './shared/PhoneStart'
 import { LoginPage } from './pages/LoginPage'
 import { lazyPage } from './layout/lazyPage'
 import { RouteSuspense } from './layout/RouteSuspense'
@@ -83,6 +85,8 @@ const ValuationCreatePage = lazyPage(() => import('./modules/valuation/pages/Val
 const ValuationDetailPage = lazyPage(() => import('./modules/valuation/pages/ValuationDetailPage'), 'ValuationDetailPage')
 const ServiceOrdersListPage = lazyPage(() => import('./modules/aftersales/pages/ServiceOrdersListPage'), 'ServiceOrdersListPage')
 const ServiceOrderDetailPage = lazyPage(() => import('./modules/aftersales/pages/ServiceOrderDetailPage'), 'ServiceOrderDetailPage')
+const WorkshopMyDayPage = lazyPage(() => import('./modules/aftersales/pages/WorkshopMyDayPage'), 'WorkshopMyDayPage')
+const WorkshopJobPage = lazyPage(() => import('./modules/aftersales/pages/WorkshopJobPage'), 'WorkshopJobPage')
 
 function ProtectedLayout() {
   return (
@@ -117,7 +121,7 @@ export default function App() {
             <Route path={LEGAL_TERMS_PATH} element={<TermsOfUsePage />} />
             <Route path={LEGAL_PRIVACY_PATH} element={<PrivacyPolicyPage />} />
             <Route element={<ProtectedLayout />}>
-              <Route path="/" element={<DashboardPage />} />
+              <Route path="/" element={<PhoneStart><DashboardPage /></PhoneStart>} />
               {/* KAN-201: My account — one route per tab. */}
               <Route path="/account" element={<AccountLayout />}>
                 <Route index element={<Navigate to="/account/profile" replace />} />
@@ -220,6 +224,13 @@ export default function App() {
                 <Route path="/planner" element={<PlannerDayPage />} />
                 <Route path="/aftersales" element={<ServiceOrdersListPage />} />
                 <Route path="/aftersales/orders/:id" element={<ServiceOrderDetailPage />} />
+              </Route>
+            </Route>
+            {/* KAN-814 part 4b: the technician's phone, P1 and P2 — Aftersales' (404 without it). */}
+            <Route element={<PhoneLayout />}>
+              <Route element={<RequireEntitlement module="aftersales" />}>
+                <Route path="/workshop" element={<WorkshopMyDayPage />} />
+                <Route path="/workshop/jobs/:jobId" element={<WorkshopJobPage />} />
               </Route>
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />

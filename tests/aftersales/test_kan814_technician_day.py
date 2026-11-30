@@ -11,17 +11,19 @@ from __future__ import annotations
 
 import datetime as dt
 import uuid
+from decimal import Decimal
 
 import pytest
 from sqlalchemy import func, select, update
 
 from app.aftersales.models.order_planning import OrderBookingKind, OrderBookingStatus, ServiceOrderBooking
 from app.aftersales.models.service_order import ServiceOrder, ServiceOrderState
-from app.aftersales.services import booking_releases, clocks
+from app.aftersales.services import booking_releases, clocks, workshop_read
 from app.core.audit_model import AuditEvent
 from app.core.auth import AccessRole
 from app.core.relative_dates import session_zone
 from app.planning.models.resource import Resource
+from app.planning.services import lists, resources
 from app.vehicle.services.plate_read_guard import (
     ACTION_PLATE_READ,
     ACTION_PLATE_READ_IN_HOUSE,
@@ -420,3 +422,31 @@ def test_the_phones_reads_are_the_technicians_and_the_managers(client, db_sessio
     for path in ("/v1/technician/today", "/v1/technician/jobs?q=VD"):
         assert client.get(path, headers=headers(betrieb)).status_code == 403  # the desk's role
         assert client.get(path, headers=headers(betrieb, manager=True)).status_code == 200
+
+
+def test_the_job_shows_everybodys_clocked_and_counted_minutes_per_position(client, db_session, betrieb, planner, monkeypatch):
+    """KAN-814 part 4b: P2's «gestempelt» and «angerechnet» — every person's clocks on the position, a
+    running one up to now; the counted time with each clock's own factor (ruling 46). Never a price."""
+
+    lea = _user(db_session, planner.lea)
+    boss = betrieb.user_id
+    half = lists.create_entry(db_session, lists.TECHNICIAN_TYPES, dealership_id=betrieb.id, actor_id=None,
+                              name=f"Typ {uuid.uuid4().hex[:6]}", counted_time_factor=Decimal("0.5"))
+    resources.create_person(db_session, dealership_id=betrieb.id, actor_id=None, user_id=boss,
+                            location_id=betrieb.location_id, technician_type_id=half.id)
+    db_session.commit()
+    order = _order(client, db_session, betrieb, plate="VD 498605")
+    position_id = _labour_id(order)
+    monkeypatch.setattr(clocks, "utcnow", lambda: at(8, 0))
+    lea_clock = _ok(client.post(f"/v1/technician/positions/{position_id}/clock", json={}, headers=_tech(betrieb, lea)), 201)
+    _ok(client.post(f"/v1/technician/positions/{position_id}/clock", json={}, headers=_tech(betrieb, boss)), 201)
+    monkeypatch.setattr(clocks, "utcnow", lambda: at(8, 30))
+    _ok(client.post(f"/v1/technician/clocks/{lea_clock['clock']['id']}/stop", json={}, headers=_tech(betrieb, lea)))
+    monkeypatch.setattr(workshop_read, "utcnow", lambda: at(9, 0))
+
+    job = _ok(client.get(f"/v1/technician/jobs/{order['jobs'][0]['id']}", headers=_tech(betrieb, lea)))
+
+    (labour,) = [p for p in job["positions"] if p["kind"] == "labour_time"]
+    # Lea 08:00–08:30 without a factor; the other 08:00–now (09:00) at a factor of 0.5.
+    assert Decimal(labour["clockedMinutes"]) == Decimal(30 + 60)
+    assert Decimal(labour["countedMinutes"]) == Decimal(30 + 30)

@@ -1,0 +1,74 @@
+{
+  "title": "Meine Arbeiten",
+  "back": "Zurück",
+  "menu": {
+    "open": "Menü",
+    "notifications": "Benachrichtigungen",
+    "signOut": "Abmelden"
+  },
+  "search": {
+    "label": "Fahrzeug im Haus suchen",
+    "placeholder": "Kontrollschild oder Auftragsnummer",
+    "heading": "Fahrzeuge im Haus",
+    "none": "Kein Fahrzeug im Haus passt zu «{{query}}».",
+    "clear": "Suche löschen",
+    "loadError": "Die Suche hat nicht geklappt."
+  },
+  "today": {
+    "heading": "Heute",
+    "none": "Heute ist für Sie nichts geplant. Suchen Sie oben ein Fahrzeug im Haus.",
+    "loadError": "Ihre Arbeiten konnten nicht geladen werden."
+  },
+  "running": {
+    "banner": "Uhr läuft seit {{time}}: {{subject}}",
+    "chip": "Uhr läuft seit {{time}}"
+  },
+  "card": {
+    "planned": "Geplant {{from}}–{{to}}",
+    "notAccepted": "Diese Gruppe ist nicht angenommen.",
+    "stopped": "Diese Gruppe wurde gestoppt.",
+    "carNotHere": "Das Fahrzeug ist noch nicht da.",
+    "labour": "{{done}} von {{total}} Positionen erledigt"
+  },
+  "job": {
+    "loadError": "Die Gruppe konnte nicht geladen werden.",
+    "elsewhere": "Ihre Uhr läuft seit {{time}} auf {{order}} · {{position}}.",
+    "stoppedElsewhere": "Ihre Uhr auf {{order}} · {{position}} wurde gestoppt.",
+    "offered": "Soll {{time}}",
+    "counted": "angerechnet {{time}}",
+    "clocked": "gestempelt {{time}}",
+    "alsoHere": "Auch an dieser Position: {{names}}",
+    "start": "Start",
+    "stop": "Stopp · {{time}}",
+    "done": "Fertig",
+    "reopen": "Wieder öffnen",
+    "doneBy": "Erledigt von {{name}} um {{time}}",
+    "note": "Hinweis",
+    "colleagueTitle": "Noch eingestempelt",
+    "colleagueText": "Noch eingestempelt: {{names}}. Trotzdem als fertig melden? Die Uhr wird dabei gestoppt.",
+    "colleagueConfirm": "Trotzdem fertig melden",
+    "actionFailed": "Das hat nicht geklappt.",
+    "readyForBilling": "Dieser Auftrag ist rechnungsbereit. Darauf wird nicht mehr gestempelt.",
+    "cancelled": "Dieser Auftrag ist storniert. Darauf wird nicht mehr gestempelt."
+  },
+  "myTimes": {
+    "heading": "Meine Zeiten heute",
+    "none": "Auf dieser Gruppe haben Sie heute noch nicht gestempelt.",
+    "running": "läuft",
+    "correct": "Korrigieren"
+  },
+  "correct": {
+    "title": "Stempelung korrigieren",
+    "start": "Beginn",
+    "end": "Ende",
+    "reason": "Grund",
+    "reasonHint": "Nötig, wenn die Zeit länger wird.",
+    "submit": "Korrektur speichern",
+    "failed": "Die Korrektur wurde nicht gespeichert.",
+    "missingTime": "Bitte eine Zeit angeben."
+  },
+  "duration": {
+    "hoursMinutes": "{{hours}} h {{minutes}} min",
+    "minutes": "{{minutes}} min"
+  }
+}
