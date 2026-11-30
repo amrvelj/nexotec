@@ -78,7 +78,8 @@ If the argument ends in `land`, skip to **Land before the merge**; if it ends in
     decided, and continue. Do not wait for approval. (An edit to a preserved file or the setup
     is a safety rail, not a question: it raises its permission prompt in an attended session
     and is denied in auto, bypassPermissions or dontAsk — finish that part in an attended
-    session, KAN-255.)
+    session, KAN-255. A ticket that changes the setup runs `scripts/dev/gate approve-setup "<why>"`
+    first: Anto answers once for the session instead of once per edit, KAN-648.)
   - **Business** — what a dealer or user sees or can do, scope or priority (a departure from
     what the ticket asks for included), price, cost or money, legal, tax, compliance or
     contract matters (the auto-i-dat agreement included), retention and privacy, anything that

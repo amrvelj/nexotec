@@ -139,6 +139,7 @@
       "Bash(git worktree remove*)",
       "Bash(git worktree prune*)",
       "Bash(scripts/dev/gate waive*)",
+      "Bash(scripts/dev/gate approve-setup*)",
       "Edit(/app/core/tenancy.py)",
       "Edit(/app/core/auth.py)",
       "Edit(/app/core/uuid7.py)",
@@ -153,11 +154,7 @@
       "Edit(/app/core/consumer.py)",
       "Edit(/app/core/processed_event_model.py)",
       "Edit(/app/core/types.py)",
-      "Edit(/app/core/config.py)",
-      "Edit(/.claude/hooks/**)",
-      "Edit(/.claude/settings.json)",
-      "Edit(/.claude/agents/**)",
-      "Edit(/scripts/dev/**)"
+      "Edit(/app/core/config.py)"
     ],
     "deny": [
       "Bash(git push --force*)",
@@ -362,6 +359,17 @@
             "command": "f=\"$CLAUDE_PROJECT_DIR/.claude/hooks/nexotec_hooks.py\"; [ -f \"$f\" ] || exit 0; exec python3 \"$f\" stop",
             "timeout": 120,
             "statusMessage": "Checking the hand-over gate"
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$CLAUDE_PROJECT_DIR/.claude/hooks/nexotec_hooks.py\"; [ -f \"$f\" ] || exit 0; exec python3 \"$f\" session-end",
+            "timeout": 15
           }
         ]
       }

@@ -5,6 +5,7 @@
 #   scripts/dev/gate no-visual "<why>"               this change has no screen to show
 #   scripts/dev/gate evidence screenshot <file>      register a screenshot saved to a file
 #   scripts/dev/gate waive <ci|review|screenshot|notion|all> "<reason>"   Anto approves
+#   scripts/dev/gate approve-setup "<why>"           Anto approves setup edits once for this session (KAN-648)
 #   scripts/dev/gate close                           clear the active ticket (/ticket close)
 set -euo pipefail
 exec python3 "$(git rev-parse --show-toplevel)/.claude/hooks/nexotec_hooks.py" cli "$@"
