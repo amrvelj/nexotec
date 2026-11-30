@@ -49,7 +49,8 @@ small; ADR-047 addendum, ADR-081, ADR-105, ADR-107. Last verified against main@3
   record meanwhile); `platform.connected_account.repair`, ending at the provider a revoked grant
   still holding a reference (the platform StateCheck names it first); `aftersales.booking_releases`
   (KAN-812), carrying out a release in the planner a workshop order decided that did not go through
-  (its row `service_order_booking_release`; the aftersales StateCheck names one pending after a day).
+  (its row `service_order_booking_release`; the aftersales StateCheck names one pending after a day);
+  `aftersales.work_follows` (KAN-814 part 2c), the planner's follow of a technician's start (`service_order_work_follow`).
 - **A label refresh is not a repair.** A three-column-pattern label is a copy, refreshed on
   purpose; its age is the gauge `dms.label.age_seconds` (threshold in README's alarm table).
   Jobs: `contact.vehicle_party_labels`, `contact.advisor_labels`, `sales.owner_labels`,

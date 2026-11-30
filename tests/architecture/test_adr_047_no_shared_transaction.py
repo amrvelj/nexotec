@@ -314,6 +314,13 @@ _OWN_COMMIT_WRITES = {
         "app.planning.services.bookings._finish",
         "aftersales: releases decided by the order (booking_releases.py) and the compensations",
     ),
+    # KAN-814 part 2c (decision 43): the planner follows a technician's first start of a job
+    # that day, after the clock's commit, on a session of its own (services/work_follows.py,
+    # with the daily repair). It commits in its nested `finish`.
+    "app.planning.public.follow_work_start": (
+        "app.planning.services.work_follow.follow_work_start",
+        "aftersales: the planner follows a technician's start (work_follows.py)",
+    ),
 }
 
 # ADR-047's forbidden shape, known and tracked as debt. The one entry Anto

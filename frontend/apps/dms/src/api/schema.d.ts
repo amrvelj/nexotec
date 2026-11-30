@@ -6267,6 +6267,9 @@ export interface paths {
          *     on a done position, on a frozen order (check 26); 422 on a text position. When his clock already runs on this
          *     position nothing is created and the answer is that clock (`stoppedClock` null) — still
          *     201: an idempotent route replays one status, never one set per call.
+         *
+         *     His first clock of the job that day has the planner follow it (decision 43) after the
+         *     answer is sent: the phone never waits on the planner (KAN-814 part 2c).
          */
         post: operations["start_clock_v1_technician_positions__position_id__clock_post"];
         delete?: never;
