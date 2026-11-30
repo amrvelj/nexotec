@@ -266,6 +266,12 @@ def handle_service_order_clock_corrected_message(db: Session, message: OutboxMes
     )
 
 
+def _bounded(text: str, limit: int = 64) -> str:
+    """A free text cut to the notification parameter bound, marked with «…» when cut."""
+
+    return text if len(text) <= limit else text[: limit - 1] + "…"
+
+
 def handle_quality_check_failed_message(db: Session, message: OutboxMessage) -> None:
     """KAN-815 (decision 58: «the people who worked on it see the note»): Aftersales' fact that
     a quality check failed becomes an `assignment` notification to each person named in
@@ -292,7 +298,7 @@ def handle_quality_check_failed_message(db: Session, message: OutboxMessage) -> 
                 "orderNumber": str(payload["orderNumber"])[:64],
                 # As typed at the desk, cut to the parameter bound (FR-A-50: the push carries the
                 # title only, never these texts); the whole note is on the order.
-                "note": str(payload["note"] or "")[:64],
+                "note": _bounded(str(payload["note"] or "")),
                 "checkedBy": str(payload["checkedByLabel"])[:64],
             },
         )

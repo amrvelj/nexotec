@@ -70,11 +70,11 @@ def work_out(inputs: StatusInputs) -> WorkshopStatus:
 
     if not inputs.car_here:
         return WorkshopStatus.HANDED_OVER if inputs.car_left else WorkshopStatus.PLANNED
-    if inputs.clock_running:
+    if inputs.clock_running or inputs.check_failed:
+        # A failed check that still holds sends the car back to work whatever the labour says
+        # (section 3.6; e.g. its job waits for the answer to a priced rework).
         return WorkshopStatus.IN_WORK
     if inputs.labour_count and inputs.labour_done == inputs.labour_count:
-        if inputs.check_needed and inputs.check_failed:
-            return WorkshopStatus.IN_WORK
         if inputs.check_needed and not inputs.check_passed:
             return WorkshopStatus.WORK_DONE
         if inputs.order_state is ServiceOrderState.READY_FOR_BILLING:
@@ -120,6 +120,39 @@ def counted_labour(db: Session, order: ServiceOrder) -> list[ServiceOrderPositio
         if p.kind in _LABOUR and p.job_id in counted_jobs
     ]
     return labour
+
+
+def labour_to_check(db: Session, order: ServiceOrder, labour: list[ServiceOrderPosition]) -> list[ServiceOrderPosition]:
+    """The labour whose «Prüfung nötig» counts (section 3.6, «no position has check needed»):
+    the counted labour, and labour **done** on a job that was accepted and now waits for the
+    customer's answer again (ruling 30) — work done that needs the check does not stop needing
+    it because its job's amount moved. Not a declined or stopped job's, not a job never
+    accepted (KAN-815 review)."""
+
+    counted = {p.id for p in labour}
+    ever_accepted = set(
+        db.scalars(
+            select(ServiceOrderJobAnswer.job_id).where(
+                ServiceOrderJobAnswer.service_order_id == order.id,
+                ServiceOrderJobAnswer.result == AnswerResult.ACCEPTED,
+            )
+        )
+    )
+    waiting_again = set(
+        db.scalars(
+            select(ServiceOrderJob.id).where(
+                ServiceOrderJob.service_order_id == order.id,
+                ServiceOrderJob.answer_state == JobAnswerState.WAITING,
+                ServiceOrderJob.stopped_at.is_(None),
+            )
+        )
+    ) & ever_accepted
+    done_waiting = [
+        p
+        for p in db.scalars(select(ServiceOrderPosition).where(ServiceOrderPosition.service_order_id == order.id))
+        if p.kind in _LABOUR and p.job_id in waiting_again and p.state is PositionState.DONE and p.id not in counted
+    ]
+    return list(labour) + done_waiting
 
 
 def current_check(db: Session, order: ServiceOrder, *, labour: list[ServiceOrderPosition]) -> ServiceOrderQualityCheck | None:
@@ -178,7 +211,7 @@ def inputs_for(db: Session, order: ServiceOrder) -> StatusInputs:
         clock_running=work_guard.clock_running_on_order(db, tenant_id=order.tenant_id, order_id=order.id),
         labour_count=len(labour),
         labour_done=sum(1 for p in labour if p.state is PositionState.DONE),
-        check_needed=any(p.check_needed for p in labour),
+        check_needed=any(p.check_needed for p in labour_to_check(db, order, labour)),
         check_passed=check is not None and check.passed,
         check_failed=check is not None and not check.passed,
     )

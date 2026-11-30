@@ -439,6 +439,61 @@ def test_a_no_to_a_job_that_waited_again_at_the_fail_does_not_end_it(client, db_
     assert check.judged_job_ids == [order["jobs"][0]["id"]]
 
 
+def test_a_fail_holds_the_car_in_work_while_its_job_waits_for_the_answer_to_a_priced_rework(
+    client, db_session, betrieb, worked
+):
+    """S1 of the full review: a priced rework position makes the failed job wait (ruling 30);
+    the fail still holds, so the car stays «in work», never «checked»."""
+
+    order, tech = worked
+    order, _job_b = _second_job_worked(client, betrieb, order, tech)
+    failed = _ok(_check(client, betrieb, _read(client, betrieb, order), passed=False, note="Pedal weich"), 201)
+    job_a = failed["jobs"][0]["id"]
+    order = _ok(add_position(client, betrieb, failed, job_a, **labour_by_time(betrieb, "0.5", text="Entlüften")),
+                201)
+    assert order["jobs"][0]["answerState"] == "waiting"
+    assert _status(db_session, order) is WorkshopStatus.IN_WORK
+    assert order["qualityCheckFailed"] is True
+
+
+def test_done_work_needing_the_check_still_needs_it_while_its_job_waits_again(client, db_session, betrieb, worked):
+    """S2 of the full review (check 32 as worded: «no position has check needed»): job A's done
+    work needs the check; its amount moves and it waits — the car is not «checked» unchecked."""
+
+    order, tech = worked
+    order, _job_b = _second_job_worked(client, betrieb, order, tech)
+    assert _status(db_session, order) is WorkshopStatus.WORK_DONE
+    job_a = order["jobs"][0]["id"]
+    order = _read(client, betrieb, order)
+    # Its amount moves: a priced labour position on job A, never worked.
+    order = _ok(add_position(client, betrieb, order, job_a, **labour_by_time(betrieb, "0.2", text="Nachziehen")), 201)
+    assert order["jobs"][0]["answerState"] == "waiting"
+    assert _status(db_session, order) is WorkshopStatus.WORK_DONE
+    assert order["qualityCheckRefusal"] is None
+    passed = _ok(_check(client, betrieb, order, passed=True), 201)
+    assert _status(db_session, passed) is WorkshopStatus.CHECKED
+
+
+def test_no_check_while_a_clock_runs_on_the_order(client, db_session, betrieb, worked):
+    """S3 of the full review: «all work is done» — not while somebody is clocked on the order."""
+
+    order, tech = worked
+    order = add_job(client, betrieb, order, name="Licht")
+    job_id = order["jobs"][1]["id"]
+    order = _ok(add_position(client, betrieb, order, job_id, **labour_by_time(betrieb, "0.5", text="Licht")), 201)
+    order = _accept(client, betrieb, order, job_id)
+    position = next(p["id"] for p in order["jobs"][1]["positions"] if p["kind"] == "labour_time")
+    _ok(client.post(f"/v1/technician/positions/{position}/clock", json={}, headers=_tech(betrieb, tech)), 201)
+    # A confirmed change makes the job wait; the work goes on (check 6).
+    order = _read(client, betrieb, order)
+    order = _ok(add_position(client, betrieb, order, job_id, confirmWhileClocked=True,
+                             **labour_by_time(betrieb, "0.2", text="Birne")), 201)
+    assert order["jobs"][1]["answerState"] == "waiting"
+    assert order["qualityCheckRefusal"] == "service_order_check_work_not_done"
+    refused = _check(client, betrieb, order, passed=True)
+    assert refused.status_code == 409 and _reason(refused) == "service_order_check_work_not_done"
+
+
 def test_labour_done_again_after_a_pass_sends_the_car_back_to_the_check(client, db_session, betrieb, worked):
     order, tech = worked
     order = _ok(_check(client, betrieb, order, passed=True), 201)

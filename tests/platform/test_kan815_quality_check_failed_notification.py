@@ -58,7 +58,7 @@ def test_a_long_note_is_cut_to_the_parameter_bound(db_session):
     db_session.commit()
 
     (row,) = _rows(db_session, uuid.UUID(message.payload["serviceOrderId"]))
-    assert row.params["note"] == "x" * 64
+    assert row.params["note"] == "x" * 63 + "…"  # marked as cut
 
 
 def test_a_person_no_longer_working_here_is_not_told(db_session):

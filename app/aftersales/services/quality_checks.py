@@ -35,7 +35,7 @@ from sqlalchemy.orm import Session
 
 from app.aftersales.models.service_clock import ServiceOrderClock
 from app.aftersales.models.service_order import PositionState, ServiceOrder, ServiceOrderQualityCheck
-from app.aftersales.services import workshop_status
+from app.aftersales.services import work_guard, workshop_status
 from app.aftersales.services.service_order import OPEN_STATES, PRODUCER, record_order_change, refuse_frozen
 from app.core.base import utcnow
 from app.core.errors import ConflictError, UnprocessableEntityError
@@ -100,6 +100,10 @@ def _work_refusal(db: Session, order: ServiceOrder) -> str | None:
     labour = workshop_status.counted_labour(db, order)
     if not labour or any(p.state is not PositionState.DONE for p in labour):
         return WORK_NOT_DONE
+    # «All work is done» (section 3.6): not while a clock runs on the order (a job that waits
+    # for the answer again may still be worked on, check 6).
+    if work_guard.clock_running_on_order(db, tenant_id=order.tenant_id, order_id=order.id):
+        return WORK_NOT_DONE
     # A failed check that still holds put the car back in work (section 3.6): the next check
     # waits until work was done on it again (a position opened and done once more, a clock) or
     # the customer stopped or declined a job the check judged (`judged_job_ids`;
@@ -107,7 +111,7 @@ def _work_refusal(db: Session, order: ServiceOrder) -> str | None:
     current = workshop_status.current_check(db, order, labour=labour)
     if current is not None and not current.passed:
         return WORK_NOT_DONE
-    if not any(p.check_needed for p in labour):
+    if not any(p.check_needed for p in workshop_status.labour_to_check(db, order, labour)):
         return NOT_NEEDED
     return None
 
@@ -150,7 +154,9 @@ def record_check(
         checked_by=actor_id,
         checked_by_label=_checker_label(db, tenant_id=order.tenant_id, user_id=actor_id),
         checked_at=utcnow(),
-        judged_job_ids=sorted({str(p.job_id) for p in workshop_status.counted_labour(db, order)}),
+        judged_job_ids=sorted(
+            {str(p.job_id) for p in workshop_status.labour_to_check(db, order, workshop_status.counted_labour(db, order))}
+        ),
         created_by=actor_id,
         updated_by=actor_id,
     )
