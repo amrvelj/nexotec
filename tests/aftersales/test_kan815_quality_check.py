@@ -419,8 +419,9 @@ def test_a_no_to_a_job_never_accepted_does_not_end_a_fail(client, db_session, be
 
 
 def test_a_no_to_a_job_that_waited_again_at_the_fail_does_not_end_it(client, db_session, betrieb, worked):
-    """A job accepted before but waiting for the answer again when the check failed was not
-    judged by it: declining it ends nothing (third re-review of KAN-815)."""
+    """A job accepted before, with no labour done, waiting for the answer again when the check
+    failed was not judged by it: declining it ends nothing (third re-review of KAN-815). (A job
+    waiting again with labour done is judged: `labour_to_check`.)"""
 
     order, _tech_id = worked
     order = add_job(client, betrieb, order, name="Licht")

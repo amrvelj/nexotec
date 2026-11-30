@@ -162,7 +162,7 @@ def current_check(db: Session, order: ServiceOrder, *, labour: list[ServiceOrder
     deleted with its answers, when nothing was done to the car), a clock started on the order
     (as the clock now reads, corrections included), or labour was done (a position opened again
     and done once more). A **failed** check also ends with a stop or a no recorded after it on a
-    job it judged (`judged_job_ids`: accepted and counted when the check was made) — the
+    job it judged (`judged_job_ids`: the jobs of `labour_to_check` when the check was made) — the
     customer refused the rework — and the car waits for a new check (otherwise a declined rework
     would hold it «in work» for good). A no to any other job ends nothing. None: no check holds."""
 
