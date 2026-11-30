@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Stack, Text, Textarea, TextInput } from '@mantine/core'
+import { SimpleGrid, Stack, Text, Textarea, TextInput } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { FormDialog } from '@nexotec/ui-kit'
 import { api } from '../../../api/client'
@@ -22,6 +22,7 @@ export function CorrectClockDialog({
   clock,
   path,
   requireReason,
+  withDates = false,
   onClose,
   onSaved,
   onReload,
@@ -31,6 +32,9 @@ export function CorrectClockDialog({
   /** The correction route: the phone's `/technician/clocks/{id}/corrections` or the desk's. */
   path: string
   requireReason: boolean
+  /** The desk (D21) corrects a clock of any day, so each time comes with its date; the phone
+   * corrects today's only and shows times alone. */
+  withDates?: boolean
   onClose: () => void
   onSaved: (corrected: CorrectedClockRead) => void
   onReload: () => void
@@ -40,18 +44,24 @@ export function CorrectClockDialog({
   const hint = useFieldHint()
   const [start, setStart] = useState('')
   const [end, setEnd] = useState('')
+  const [startDate, setStartDate] = useState('')
+  const [endDate, setEndDate] = useState('')
   const [reason, setReason] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<unknown>(null)
   const missing = useMissingFields({
-    start: start ? undefined : t('workshop.correct.missingTime'),
-    end: end ? undefined : t('workshop.correct.missingTime'),
+    start: start && startDate ? undefined : t('workshop.correct.missingTime'),
+    end: end && endDate ? undefined : t('workshop.correct.missingTime'),
+    // At the desk always a reason (check 31); on the phone the server asks only when the time gets longer.
+    reason: requireReason && !reason.trim() ? t('workshop.correct.missingReason') : undefined,
   })
 
   useEffect(() => {
     if (opened && clock) {
       setStart(wallClock(clock.startedAt).time)
+      setStartDate(wallClock(clock.startedAt).date)
       setEnd(clock.stoppedAt ? wallClock(clock.stoppedAt).time : '')
+      setEndDate(clock.stoppedAt ? wallClock(clock.stoppedAt).date : '')
       setReason('')
       setError(null)
       missing.reset()
@@ -59,13 +69,16 @@ export function CorrectClockDialog({
   }, [opened, clock, missing.reset])
 
   if (!clock || !clock.stoppedAt) return null
-  const day = wallClock(clock.startedAt).date
   const stoppedAt = clock.stoppedAt
   // A time he did not change goes back as the very instant it was, seconds included: the server
   // compares to the millisecond, and a clock chained to the one before it starts at that one's
   // stop — re-reading «09:30» as 09:30:00 would overlap it, or make an unchanged save a correction.
-  const instant = (shown: string, original: string) =>
-    shown === wallClock(original).time ? original : zurichInstant(day, shown)
+  // A changed time is read on its date in Zurich — at the desk the date shown beside it, on the
+  // phone the original's own day (start the start's, end the stop's: a clock may run past midnight).
+  const instant = (date: string, time: string, original: string) => {
+    const shown = wallClock(original)
+    return date === shown.date && time === shown.time ? original : zurichInstant(date, time)
+  }
 
   const submit = async () => {
     if (!missing.guard()) return
@@ -75,8 +88,8 @@ export function CorrectClockDialog({
       const body: ClockCorrection = {
         expectedStartedAt: clock.startedAt,
         expectedStoppedAt: stoppedAt,
-        startedAt: instant(start, clock.startedAt),
-        stoppedAt: instant(end, stoppedAt),
+        startedAt: instant(startDate, start, clock.startedAt),
+        stoppedAt: instant(endDate, end, stoppedAt),
         reason: reason.trim() || null,
       }
       const corrected = await api.post<CorrectedClockRead>(path, body, idempotency.headers([path, body]))
@@ -103,13 +116,24 @@ export function CorrectClockDialog({
         <Text size="sm" c="dimmed" data-testid="correct-clock-context">
           {clock.userLabel} · {clock.positionText} · {clock.orderNumber}
         </Text>
-        <TextInput type="time" label={t('workshop.correct.start')} value={start} required error={missing.error('start')}
-          onChange={(e) => setStart(e.currentTarget.value)} />
-        <TextInput type="time" label={t('workshop.correct.end')} value={end} required error={missing.error('end')}
-          onChange={(e) => setEnd(e.currentTarget.value)} />
+        {(['start', 'end'] as const).map((field) => {
+          const [date, setDate, time, setTime] =
+            field === 'start' ? [startDate, setStartDate, start, setStart] : [endDate, setEndDate, end, setEnd]
+          return (
+            <SimpleGrid key={field} cols={withDates ? 2 : 1} spacing="sm">
+              {withDates && (
+                <TextInput type="date" label={t(`workshop.correct.${field}Date`)} value={date} required
+                  error={missing.error(field)} onChange={(e) => setDate(e.currentTarget.value)} />
+              )}
+              <TextInput type="time" label={t(`workshop.correct.${field}`)} value={time} required
+                error={withDates ? undefined : missing.error(field)} onChange={(e) => setTime(e.currentTarget.value)} />
+            </SimpleGrid>
+          )
+        })}
         <Textarea
           {...(requireReason ? { label: t('workshop.correct.reason') } : hint(t('workshop.correct.reason'), t('workshop.correct.reasonHint')))}
           required={requireReason}
+          error={missing.error('reason')}
           value={reason}
           maxLength={500}
           autosize

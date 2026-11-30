@@ -450,3 +450,7 @@ def test_the_job_shows_everybodys_clocked_and_counted_minutes_per_position(clien
     # Lea 08:00–08:30 without a factor; the other 08:00–now (09:00) at a factor of 0.5.
     assert Decimal(labour["clockedMinutes"]) == Decimal(30 + 60)
     assert Decimal(labour["countedMinutes"]) == Decimal(30 + 30)
+
+    # KAN-814 part 4c: the desk's «Arbeit & Zeit» shows each clock's own factor («zählt 50 %»).
+    desk = _ok(client.get(f"/v1/service-orders/{order['id']}/clocks", headers=headers(betrieb)))
+    assert sorted((c["countedTimeFactor"] or "none") for c in desk) == ["0.50", "none"]

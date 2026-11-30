@@ -22,6 +22,7 @@ from app.aftersales.schemas.workshop import (
     ClockedPersonRead,
     ClockRead,
     CorrectedClockRead,
+    OrderClockRead,
     WorkshopJobRead,
     WorkshopPositionRead,
 )
@@ -167,8 +168,9 @@ def corrected_clock_reads(db: Session, clock_list: list[ServiceOrderClock]) -> l
     ]
 
 
-def order_clocks(db: Session, *, tenant_id: uuid.UUID, order_id: uuid.UUID) -> list[CorrectedClockRead]:
-    """Every clock of the order, oldest first, with its corrections (D3 «Arbeit & Zeit»)."""
+def order_clocks(db: Session, *, tenant_id: uuid.UUID, order_id: uuid.UUID) -> list[OrderClockRead]:
+    """Every clock of the order, oldest first, with its corrections and its counted-time factor
+    (D3 «Arbeit & Zeit»; the desk's read only)."""
 
     rows = list(
         db.scalars(
@@ -177,4 +179,13 @@ def order_clocks(db: Session, *, tenant_id: uuid.UUID, order_id: uuid.UUID) -> l
             .order_by(ServiceOrderClock.started_at, ServiceOrderClock.id)
         )
     )
-    return corrected_clock_reads(db, rows)
+    return order_clock_reads(db, rows)
+
+
+def order_clock_reads(db: Session, clock_list: list[ServiceOrderClock]) -> list[OrderClockRead]:
+    """The desk's clocks: each corrected clock with the factor taken at its start."""
+
+    return [
+        OrderClockRead(**read.model_dump(), counted_time_factor=clock.counted_time_factor)
+        for clock, read in zip(clock_list, corrected_clock_reads(db, clock_list), strict=True)
+    ]

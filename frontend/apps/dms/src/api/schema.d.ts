@@ -14219,6 +14219,64 @@ export interface components {
          */
         OrderBookingStatus: "booked" | "released";
         /**
+         * OrderClockRead
+         * @description The desk's clock (D3 «Arbeit & Zeit», KAN-814 part 4c): a corrected clock with the counted-time
+         *     factor taken at its start (ruling 46; none → counted = clocked), shown as «zählt 50 %». The desk's
+         *     only: the technician's routes answer `ClockRead`/`CorrectedClockRead`, whose every Decimal is a
+         *     time (check 25's walk).
+         */
+        OrderClockRead: {
+            /** Clockedminutes */
+            clockedMinutes: string;
+            /** Corrections */
+            corrections: components["schemas"]["ClockCorrectionRead"][];
+            /** Countedminutes */
+            countedMinutes: string;
+            /** Countedtimefactor */
+            countedTimeFactor: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Jobid
+             * Format: uuid
+             */
+            jobId: string;
+            /** Jobname */
+            jobName: string;
+            /** Ordernumber */
+            orderNumber: string;
+            /**
+             * Positionid
+             * Format: uuid
+             */
+            positionId: string;
+            /** Positiontext */
+            positionText: string;
+            /**
+             * Serviceorderid
+             * Format: uuid
+             */
+            serviceOrderId: string;
+            /**
+             * Startedat
+             * Format: date-time
+             */
+            startedAt: string;
+            stopCause: components["schemas"]["ClockStopCause"] | null;
+            /** Stoppedat */
+            stoppedAt: string | null;
+            /**
+             * Userid
+             * Format: uuid
+             */
+            userId: string;
+            /** Userlabel */
+            userLabel: string;
+        };
+        /**
          * OrderPlanningRead
          * @description PL3, the planning tab, and the marks of section 3.9 — worked out on read.
          */
@@ -34625,7 +34683,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CorrectedClockRead"][];
+                    "application/json": components["schemas"]["OrderClockRead"][];
                 };
             };
             /** @description Validation Error */
@@ -34667,7 +34725,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CorrectedClockRead"];
+                    "application/json": components["schemas"]["OrderClockRead"];
                 };
             };
             /** @description Validation Error */

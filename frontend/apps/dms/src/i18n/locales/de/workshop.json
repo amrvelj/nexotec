@@ -65,7 +65,10 @@
     "reasonHint": "Nötig, wenn die Zeit länger wird.",
     "submit": "Korrektur speichern",
     "failed": "Die Korrektur wurde nicht gespeichert.",
-    "missingTime": "Bitte eine Zeit angeben."
+    "missingTime": "Bitte eine Zeit angeben.",
+    "missingReason": "Bitte einen Grund angeben.",
+    "startDate": "Datum Beginn",
+    "endDate": "Datum Ende"
   },
   "duration": {
     "hoursMinutes": "{{hours}} h {{minutes}} min",

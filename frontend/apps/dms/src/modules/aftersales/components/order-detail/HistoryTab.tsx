@@ -9,7 +9,7 @@ import type { LabourTimeUnit, ServiceOrderHistoryEntryRead, ServiceOrderHistoryR
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
 import { formatCurrencyChf, formatDateTime } from '../../../../utils/format'
 import { apiRefusalText } from '../../../../utils/apiRefusal'
-import { zurichDateTime } from '../../../planning'
+import { wallClock, zurichDateTime } from '../../../planning'
 import { formatLabourTime } from '../../serviceOrderOptions'
 
 type Translate = (key: string, options?: Record<string, unknown>) => string
@@ -42,7 +42,36 @@ const KNOWN_ACTIONS = new Set([
   'service_order_work_booked',
   'service_order_no_show_marked',
   'service_order_no_show_ended',
+  // KAN-814 (clocks.py, clock_corrections.py): «done» and «open again» on a position; a clock corrected.
+  'service_order_position_done',
+  'service_order_position_reopened',
+  'service_order_clock_corrected',
 ])
+
+/** A position's own state is said by the action («Position erledigt»), never as an order state. */
+const POSITION_STATE_ACTIONS = new Set(['service_order_position_done', 'service_order_position_reopened'])
+
+/** KAN-814: a clock's correction — the person, the old and the new times, and its reason (kept in
+ * the audit's `after`, not its `reason` column) — and the clocks a «done» ended. */
+function clockLines(t: Translate, entry: ServiceOrderHistoryEntryRead): string[] {
+  const after = entry.after ?? {}
+  const before = entry.before ?? {}
+  const lines: string[] = []
+  const span = (from: unknown, to: unknown) =>
+    typeof from === 'string' && typeof to === 'string' ? `${zurichDateTime(from)}–${wallClock(to).time}` : '—'
+  if (entry.action === 'service_order_clock_corrected') {
+    lines.push(t('serviceOrder.history.clock.times', {
+      person: typeof after.person === 'string' ? after.person : '—',
+      from: span(before.startedAt, before.stoppedAt),
+      to: span(after.startedAt, after.stoppedAt),
+    }))
+    if (typeof after.reason === 'string' && after.reason !== '') lines.push(t('serviceOrder.history.reason', { reason: after.reason }))
+  }
+  if (entry.action === 'service_order_position_done' && Array.isArray(after.clocksEnded) && after.clocksEnded.length > 0) {
+    lines.push(t('serviceOrder.history.clock.ended', { people: after.clocksEnded.join(', ') }))
+  }
+  return lines
+}
 
 const when = (raw: unknown) => (typeof raw === 'string' && raw !== '' ? zurichDateTime(raw) : '—')
 const count = (raw: unknown) => (Array.isArray(raw) ? raw.length : 0)
@@ -116,7 +145,7 @@ function Entry({ entry, locale }: { entry: ServiceOrderHistoryEntryRead; locale:
   const actor = entry.actorId ? (entry.actorLabel ?? t('serviceOrder.history.unknownUser')) : t('serviceOrder.history.system')
   const changes =
     entry.before && entry.after
-      ? SHOWN_FIELDS.filter((field) => JSON.stringify(entry.before?.[field] ?? null) !== JSON.stringify(entry.after?.[field] ?? null) ||
+      ? SHOWN_FIELDS.filter((field) => !(field === 'state' && POSITION_STATE_ACTIONS.has(entry.action))).filter((field) => JSON.stringify(entry.before?.[field] ?? null) !== JSON.stringify(entry.after?.[field] ?? null) ||
           (field === 'time' && entry.before?.timeUnit !== entry.after?.timeUnit) ||
           (field === 'unitPrice' && entry.before?.priceEntered !== entry.after?.priceEntered))
       : []
@@ -135,7 +164,7 @@ function Entry({ entry, locale }: { entry: ServiceOrderHistoryEntryRead; locale:
             {t('serviceOrder.history.reason', { reason: entry.reason })}
           </Text>
         )}
-        {planningLines(t, entry).map((line) => (
+        {[...planningLines(t, entry), ...clockLines(t, entry)].map((line) => (
           <Text key={line} size="xs" c="dimmed">
             {line}
           </Text>

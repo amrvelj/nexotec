@@ -73,4 +73,7 @@ Last verified against main@2b15507 (2026-11-30). -->
   colleague (check 28), his clocks of today with «Korrigieren». The job's positions carry everybody's
   `clockedMinutes`/`countedMinutes` («gestempelt», «angerechnet»). Reads refetch on focus and after his own actions,
   never on a timer, the search after a 400 ms pause (each plate shown is an audited read). The workshop notifications
-  link to `/workshop/jobs/{jobId}`. Still to come: «Arbeit & Zeit» with D21 (4c).
+  link to `/workshop/jobs/{jobId}`. The desk's D3 «Arbeit & Zeit» (4c, `WorkTimeTab.tsx`): per labour position the
+  offered time in its unit and everybody's clocks in hours and minutes with the factor taken at the start
+  (the desk-only `OrderClockRead.countedTimeFactor` — the phone's Decimals stay times, check 25) and every correction kept beneath its clock; D21 on a stopped clock (`service_orders`
+  write, not frozen). The history names «done», «open again» and a correction.

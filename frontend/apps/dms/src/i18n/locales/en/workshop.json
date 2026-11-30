@@ -65,7 +65,10 @@
     "reasonHint": "Needed when the time gets longer.",
     "submit": "Save the correction",
     "failed": "The correction was not saved.",
-    "missingTime": "Please enter a time."
+    "missingTime": "Please enter a time.",
+    "missingReason": "Please give a reason.",
+    "startDate": "Start date",
+    "endDate": "End date"
   },
   "duration": {
     "hoursMinutes": "{{hours}} h {{minutes}} min",

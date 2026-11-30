@@ -137,7 +137,7 @@ describe('P2 a job on the phone (KAN-814 part 4b)', () => {
     const card = screen.getByTestId('workshop-position')
     expect(card).toHaveTextContent(
       [
-        t('workshop.job.offered', { time: `1.50 ${t('serviceOrder.timeUnit.hours')}` }),
+        t('workshop.job.offered', { time: `1.5 ${t('serviceOrder.timeUnit.hours')}` }),
         t('workshop.job.counted', { time: t('workshop.duration.hoursMinutes', { hours: 1, minutes: 47 }) }),
         t('workshop.job.clocked', { time: t('workshop.duration.hoursMinutes', { hours: 1, minutes: 53 }) }),
       ].join(' · '),
