@@ -75,7 +75,7 @@ Last verified against main@32ad509 (2026-11-25); the clock bullet against KAN-81
   Betrieb**: the partial unique index `uq_service_order_clock_running_person`. `services/clocks.py`: start
   refuses a frozen order, a stopped job, a job not accepted, a text, a done position, a car not here (check
   26); his clock elsewhere stops at that instant, named (check 27). **Locks: the person's advisory lock, then
-  the orders' rows in id order** — only his own start and stop take the person's lock; the desk's paths that
+  the orders' rows in id order** — start, stop, a correction take the person's lock; the desk's paths that
   end clocks (`work_guard.stop_clocks_on_job`, «done») hold the order's row only. A clock is its own record:
   start and stop **do not move the order's version** and write no history row; the workshop status is
   refreshed. «Done» (`PositionState.DONE`, `done_at`/`done_by`) ends every clock on the position, a

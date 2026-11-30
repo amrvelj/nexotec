@@ -22,7 +22,11 @@ person's correction is refused the same way, as a clock never starts before the
 car is here (check 26) — a technical reading recorded in ADR-243.
 
 Like a start or a stop, a correction does not move the order's version (a clock
-is its own record, `clocks`); the workshop status is worked out again. Decision 81's
+is its own record, `clocks`) and takes no If-Match; instead it names the times
+the screen showed and is refused when the clock was corrected meanwhile
+(`service_order_clock_changed`). The order's history gets an audit row
+(`service_order_clock_corrected`), as a no-show's end does without a version
+step; the workshop status is worked out again. Decision 81's
 «the choice of the time to bill opens again» has nothing to open yet: that choice
 comes with a later ticket of the slice. «The person is told» of the desk's
 correction comes with KAN-814 part 3b.
@@ -41,7 +45,8 @@ from sqlalchemy.orm import Session
 from app.aftersales.models.service_clock import ServiceOrderClock, ServiceOrderClockCorrection
 from app.aftersales.models.service_order import ServiceOrder
 from app.aftersales.services import clocks, workshop_status
-from app.aftersales.services.service_order import refuse_frozen
+from app.aftersales.services.service_order import ENTITY_TYPE, refuse_frozen
+from app.core.audit import record_audit_event
 from app.core.base import utcnow
 from app.core.errors import ConflictError, NotFoundError, UnprocessableEntityError
 from app.core.relative_dates import session_zone
@@ -50,9 +55,30 @@ from app.platform.public import get_active_user_acting_in
 
 @dataclass(frozen=True)
 class NewTimes:
+    # The times the screen showed: a clock corrected meanwhile is refused.
+    expected_started_at: dt.datetime
+    expected_stopped_at: dt.datetime
     started_at: dt.datetime
     stopped_at: dt.datetime
     reason: str | None
+
+    @classmethod
+    def of(
+        cls,
+        *,
+        expected_started_at: dt.datetime,
+        expected_stopped_at: dt.datetime,
+        started_at: dt.datetime,
+        stopped_at: dt.datetime,
+        reason: str | None,
+    ) -> NewTimes:
+        return cls(
+            expected_started_at=expected_started_at.astimezone(dt.UTC),
+            expected_stopped_at=expected_stopped_at.astimezone(dt.UTC),
+            started_at=started_at.astimezone(dt.UTC),
+            stopped_at=stopped_at.astimezone(dt.UTC),
+            reason=_reason(reason),
+        )
 
 
 def _local_day(instant: dt.datetime) -> dt.date:
@@ -142,6 +168,15 @@ def _correct(
         raise ConflictError(
             "A running clock is not corrected; stop it first.", details={"reason": "service_order_clock_running"}
         )
+    if (new.expected_started_at, new.expected_stopped_at) != (clock.started_at, clock.stopped_at):
+        raise ConflictError(
+            "This clock was changed meanwhile; read it again.",
+            details={
+                "reason": "service_order_clock_changed",
+                "startedAt": clock.started_at.isoformat(),
+                "stoppedAt": clock.stopped_at.isoformat(),
+            },
+        )
     refuse_frozen(order)
     _refuse_times(new, now=now)
     if (new.started_at, new.stopped_at) == (clock.started_at, clock.stopped_at):
@@ -173,6 +208,21 @@ def _correct(
         updated_by=actor_id,
     )
     db.add(correction)
+    db.flush()
+    # The order's history (D3) names it; like a no-show's end, without moving the version.
+    record_audit_event(
+        db,
+        entity_type=ENTITY_TYPE,
+        entity_id=order.id,
+        tenant_id=order.tenant_id,
+        action="service_order_clock_corrected",
+        actor_id=actor_id,
+        before={"clockId": str(clock.id), "person": clock.user_label,
+                "startedAt": clock.started_at.isoformat(), "stoppedAt": clock.stopped_at.isoformat()},
+        after={"clockId": str(clock.id), "person": clock.user_label, "correctionId": str(correction.id),
+               "startedAt": new.started_at.isoformat(), "stoppedAt": new.stopped_at.isoformat(),
+               "reason": new.reason, "byDesk": by_desk},
+    )
     clock.started_at, clock.stopped_at = new.started_at, new.stopped_at
     clock.updated_by = actor_id
     workshop_status.refresh(db, order)
@@ -184,7 +234,8 @@ def _acting_label(db: Session, *, tenant_id: uuid.UUID, user_id: uuid.UUID) -> s
     person = get_active_user_acting_in(db, dealership_id=tenant_id, user_id=user_id)
     if person is None:
         raise ConflictError(
-            "You do not work in this business.", details={"reason": "service_order_clock_person_not_acting"}
+            "You do not work in this business, so you cannot correct a clock here.",
+            details={"reason": "service_order_clock_corrector_not_acting"},
         )
     return person.label
 
@@ -195,6 +246,8 @@ def correct_own(
     tenant_id: uuid.UUID,
     clock_id: uuid.UUID,
     user_id: uuid.UUID,
+    expected_started_at: dt.datetime,
+    expected_stopped_at: dt.datetime,
     started_at: dt.datetime,
     stopped_at: dt.datetime,
     reason: str | None,
@@ -207,7 +260,10 @@ def correct_own(
     clock, order = _locked_clock(db, tenant_id=tenant_id, clock=clock)
     now = utcnow()
     today = _local_day(now)
-    new = NewTimes(started_at=started_at.astimezone(dt.UTC), stopped_at=stopped_at.astimezone(dt.UTC), reason=_reason(reason))
+    new = NewTimes.of(
+        expected_started_at=expected_started_at, expected_stopped_at=expected_stopped_at,
+        started_at=started_at, stopped_at=stopped_at, reason=reason,
+    )
     if _local_day(clock.started_at) != today or _local_day(new.started_at) != today or _local_day(new.stopped_at) != today:
         raise ConflictError(
             "Only a clock of today can be corrected on the phone; ask the desk for another day.",
@@ -223,6 +279,8 @@ def correct_at_desk(
     order_id: uuid.UUID,
     clock_id: uuid.UUID,
     actor_id: uuid.UUID,
+    expected_started_at: dt.datetime,
+    expected_stopped_at: dt.datetime,
     started_at: dt.datetime,
     stopped_at: dt.datetime,
     reason: str | None,
@@ -240,7 +298,10 @@ def correct_at_desk(
     if clock is None:
         raise NotFoundError(f"Clock {clock_id} was not found.")
     clock, order = _locked_clock(db, tenant_id=tenant_id, clock=clock)
-    new = NewTimes(started_at=started_at.astimezone(dt.UTC), stopped_at=stopped_at.astimezone(dt.UTC), reason=_reason(reason))
+    new = NewTimes.of(
+        expected_started_at=expected_started_at, expected_stopped_at=expected_stopped_at,
+        started_at=started_at, stopped_at=stopped_at, reason=reason,
+    )
     return _correct(db, clock=clock, order=order, new=new, actor_id=actor_id, actor_label=label, by_desk=True, now=utcnow())
 
 

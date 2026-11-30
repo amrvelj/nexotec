@@ -11,6 +11,8 @@
   "service_order_clock_another_day": "Only a clock of today can be corrected on the phone. For another day, ask the desk.",
   "service_order_clock_before_arrival": "The car had not been received at that time; no clock starts before it is.",
   "service_order_clock_car_not_here": "The car has not been received yet. No work starts before it is here.",
+  "service_order_clock_changed": "This clock was changed meanwhile. Reload it, then correct it.",
+  "service_order_clock_corrector_not_acting": "You do not work in this business, so you cannot correct a clock here.",
   "service_order_clock_end_before_start": "The end must lie after the start.",
   "service_order_clock_has_run": "Time has already been clocked on this order, so it cannot be cancelled. Decline its groups instead.",
   "service_order_clock_in_future": "A clock cannot end in the future.",

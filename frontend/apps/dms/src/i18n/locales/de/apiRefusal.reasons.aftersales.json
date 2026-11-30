@@ -11,6 +11,8 @@
   "service_order_clock_another_day": "Auf dem Handy lässt sich nur eine Stempelung von heute korrigieren. Für einen anderen Tag wenden Sie sich an den Empfang.",
   "service_order_clock_before_arrival": "Zu dieser Zeit war das Fahrzeug noch nicht angenommen; vorher beginnt keine Stempelung.",
   "service_order_clock_car_not_here": "Das Fahrzeug ist noch nicht angenommen. Vor der Annahme beginnt keine Arbeit.",
+  "service_order_clock_changed": "Diese Stempelung wurde inzwischen geändert. Laden Sie sie neu und korrigieren Sie dann.",
+  "service_order_clock_corrector_not_acting": "Sie arbeiten nicht in diesem Betrieb, darum können Sie hier keine Stempelung korrigieren.",
   "service_order_clock_end_before_start": "Das Ende muss nach dem Beginn liegen.",
   "service_order_clock_has_run": "Auf diesem Auftrag wurde schon Zeit gestempelt; er kann nicht storniert werden. Lehnen Sie stattdessen seine Gruppen ab.",
   "service_order_clock_in_future": "Eine Stempelung kann nicht in der Zukunft enden.",

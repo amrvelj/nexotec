@@ -8450,10 +8450,22 @@ export interface components {
         };
         /**
          * ClockCorrection
-         * @description A correction of a stopped clock (decision 81, checks 30 and 31): the new times and,
-         *     at the desk always, on the phone when the time gets longer, a reason.
+         * @description A correction of a stopped clock (decision 81, checks 30 and 31): the times the screen
+         *     showed (a clock corrected meanwhile is refused, 409 `service_order_clock_changed`), the new
+         *     times and, at the desk always, on the phone when the time gets longer, a reason. Every
+         *     time carries its zone (a time without one is a 422).
          */
         ClockCorrection: {
+            /**
+             * Expectedstartedat
+             * Format: date-time
+             */
+            expectedStartedAt: string;
+            /**
+             * Expectedstoppedat
+             * Format: date-time
+             */
+            expectedStoppedAt: string;
             /** Reason */
             reason?: string | null;
             /**

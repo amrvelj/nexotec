@@ -174,6 +174,7 @@ def correct_own_clock(
 
     clock_corrections.correct_own(
         db, tenant_id=principal.tenant_id, clock_id=clock_id, user_id=principal.user_id,
+        expected_started_at=body.expected_started_at, expected_stopped_at=body.expected_stopped_at,
         started_at=body.started_at, stopped_at=body.stopped_at, reason=body.reason,
     )
     return _corrected(db, clock_id)

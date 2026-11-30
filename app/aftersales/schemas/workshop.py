@@ -14,7 +14,7 @@ import datetime as dt
 import uuid
 from decimal import Decimal
 
-from pydantic import Field
+from pydantic import AwareDatetime, Field
 
 from app.aftersales.models.service_clock import REASON_LENGTH, ClockStopCause
 from app.aftersales.models.service_order import JobAnswerState, PositionKind, PositionState, ServiceOrderState
@@ -44,11 +44,15 @@ class ClockRead(CamelModel):
 
 
 class ClockCorrection(CamelModel):
-    """A correction of a stopped clock (decision 81, checks 30 and 31): the new times and,
-    at the desk always, on the phone when the time gets longer, a reason."""
+    """A correction of a stopped clock (decision 81, checks 30 and 31): the times the screen
+    showed (a clock corrected meanwhile is refused, 409 `service_order_clock_changed`), the new
+    times and, at the desk always, on the phone when the time gets longer, a reason. Every
+    time carries its zone (a time without one is a 422)."""
 
-    started_at: dt.datetime
-    stopped_at: dt.datetime
+    expected_started_at: AwareDatetime
+    expected_stopped_at: AwareDatetime
+    started_at: AwareDatetime
+    stopped_at: AwareDatetime
     reason: str | None = Field(default=None, max_length=REASON_LENGTH)
 
 

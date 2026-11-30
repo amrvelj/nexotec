@@ -11,6 +11,8 @@
   "service_order_clock_another_day": "Sur le téléphone, seul un pointage d'aujourd'hui peut être corrigé. Pour un autre jour, adressez-vous à la réception.",
   "service_order_clock_before_arrival": "À cette heure, le véhicule n'avait pas encore été réceptionné ; aucun pointage ne commence avant.",
   "service_order_clock_car_not_here": "Le véhicule n'a pas encore été réceptionné. Aucun travail ne commence avant la réception.",
+  "service_order_clock_changed": "Ce pointage a été modifié entre-temps. Rechargez-le, puis corrigez-le.",
+  "service_order_clock_corrector_not_acting": "Vous ne travaillez pas dans cette entreprise ; vous ne pouvez donc pas corriger de pointage ici.",
   "service_order_clock_end_before_start": "La fin doit se situer après le début.",
   "service_order_clock_has_run": "Du temps a déjà été pointé sur cet ordre ; il ne peut pas être annulé. Refusez plutôt ses groupes.",
   "service_order_clock_in_future": "Un pointage ne peut pas se terminer dans le futur.",

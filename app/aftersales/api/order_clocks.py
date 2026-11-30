@@ -67,6 +67,7 @@ def correct_clock_at_desk(
 
     clock_corrections.correct_at_desk(
         db, tenant_id=principal.tenant_id, order_id=order_id, clock_id=clock_id, actor_id=principal.user_id,
+        expected_started_at=body.expected_started_at, expected_stopped_at=body.expected_stopped_at,
         started_at=body.started_at, stopped_at=body.stopped_at, reason=body.reason,
     )
     return _corrected(db, clock_id)

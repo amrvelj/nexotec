@@ -11,6 +11,8 @@
   "service_order_clock_another_day": "Sul telefono si può correggere solo una timbratura di oggi. Per un altro giorno rivolgersi all'accettazione.",
   "service_order_clock_before_arrival": "A quell'ora il veicolo non era ancora stato accettato; prima non inizia nessuna timbratura.",
   "service_order_clock_car_not_here": "Il veicolo non è ancora stato accettato. Nessun lavoro inizia prima dell'accettazione.",
+  "service_order_clock_changed": "Questa timbratura è stata modificata nel frattempo. Ricaricarla e poi correggerla.",
+  "service_order_clock_corrector_not_acting": "Non lavora in questa azienda, quindi qui non può correggere una timbratura.",
   "service_order_clock_end_before_start": "La fine deve essere dopo l'inizio.",
   "service_order_clock_has_run": "Su questo ordine è già stato timbrato del tempo; non può essere annullato. Rifiutate invece i suoi gruppi.",
   "service_order_clock_in_future": "Una timbratura non può terminare nel futuro.",

@@ -18,7 +18,11 @@ Split out of `aftersales.md` for its byte budget. Last verified against KAN-814 
 - **The record:** `service_order_clock_correction` (chain `0f78279d55ef`), append-only — old and new start and end,
   the reason, `by_desk`, who with the name frozen, when (check 31: the old value, the name and the time stay). The
   clock takes the new times; the order's version does not move and no If-Match is taken (a clock is its own
-  unversioned record; the exemption is listed in `test_versioned_mutations_take_if_match.py`).
+  unversioned record; the exemption is listed in `test_versioned_mutations_take_if_match.py`) — instead the body
+  names the times the screen showed (`expectedStartedAt`/`expectedStoppedAt`, 409 `service_order_clock_changed` when
+  corrected meanwhile). Every time carries its zone (`AwareDatetime`; without one a 422). The order's history gets
+  `service_order_clock_corrected` (audit, no version step, as a no-show's end); a desk user no longer acting is
+  `service_order_clock_corrector_not_acting`.
 - **Refused** (`services/clock_corrections.py`, table 3.5): a running clock (`service_order_clock_running`), the
   frozen order, an end not after the start, an end in the future, unchanged times, a start outside the car's stays
   (`…_before_arrival` — the desk's refusal in the table, applied to the phone too, as no clock starts before the car

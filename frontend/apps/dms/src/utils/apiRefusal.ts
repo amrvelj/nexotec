@@ -533,6 +533,8 @@ const REASON_KEYS: Record<string, string> = {
       // KAN-814 part 3 — correcting a clock (decision 81, checks 30, 31).
       'service_order_clock_another_day',
       'service_order_clock_before_arrival',
+      'service_order_clock_changed',
+      'service_order_clock_corrector_not_acting',
       'service_order_clock_end_before_start',
       'service_order_clock_in_future',
       'service_order_clock_overlap',
