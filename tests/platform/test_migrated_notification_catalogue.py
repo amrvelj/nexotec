@@ -82,4 +82,5 @@ def test_the_migrated_catalogue_is_the_declared_one(migrated_url):
     # a workshop job stopped while the person's clock ran on it (KAN-861).
     # KAN-866: its second, an order's planner bookings released by a decline, a delete or a stop.
     # KAN-814 part 2a: its third, a position a colleague marked done while the person's clock ran on it.
-    assert len(rows) == 19
+    # KAN-814 part 3b: its fourth, the person's clock corrected by somebody else (decision 81).
+    assert len(rows) == 20

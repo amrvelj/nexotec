@@ -131,6 +131,10 @@
       "title": "Une position a été signalée terminée",
       "body": "La position « {{positionText}} » du groupe « {{jobName}} » de l'ordre {{orderNumber}} a été signalée terminée. Votre pointage sur celle-ci est terminé."
     },
+    "workshopClockCorrected": {
+      "title": "Votre pointage a été corrigé",
+      "body": "Votre pointage sur la position « {{positionText}} » de l'ordre {{orderNumber}} a été corrigé par {{correctedBy}}."
+    },
     "workshopBookingsReleased": {
       "title": "Entrées du planning libérées",
       "body": "Sur votre ordre {{orderNumber}}, des entrées du planning du groupe « {{jobName}} » ont été libérées ({{count, number}}).",

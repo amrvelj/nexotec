@@ -131,6 +131,10 @@
       "title": "A position was marked done",
       "body": "The position “{{positionText}}” of the group “{{jobName}}” on order {{orderNumber}} was marked done. Your clock on it has ended."
     },
+    "workshopClockCorrected": {
+      "title": "Your clock was corrected",
+      "body": "Your clock on the position “{{positionText}}” of order {{orderNumber}} was corrected by {{correctedBy}}."
+    },
     "workshopBookingsReleased": {
       "title": "Planner bookings released",
       "body": "On your order {{orderNumber}}, planner bookings of the group «{{jobName}}» were released ({{count, number}}).",

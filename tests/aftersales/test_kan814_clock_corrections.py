@@ -377,3 +377,45 @@ def test_the_shown_times_are_compared_to_the_millisecond(client, db_session, bet
 
     _ok(_own(client, betrieb, marco, clock_id, at(8), at(8, 45), expected=shown))
 
+
+def test_part_3b_the_desks_correction_tells_the_person_his_own_tells_nobody(client, db_session, betrieb, order):
+    """Decision 81, «the person is told»: every correction states its fact in its own
+    transaction; platform's consumer tells the person only of somebody else's."""
+
+    from app.core.outbox_model import OutboxMessage
+    from app.platform.consumers import handle_service_order_clock_corrected_message
+    from app.platform.identity.models.notification import Notification
+
+    marco = _technician(client, betrieb)
+    clock_id = _clock(db_session, order, marco, at(8), at(9))
+    _ok(_own(client, betrieb, marco, clock_id, at(8), at(8, 50)))
+    _ok(_desk(client, betrieb, order, clock_id, at(8), at(8, 40), "Pause"))
+
+    db_session.expire_all()
+    facts = db_session.scalars(
+        select(OutboxMessage).where(OutboxMessage.event_type == "aftersales.service_order_clock.corrected")
+        .order_by(OutboxMessage.created_at)
+    ).all()
+    assert [(f.payload["byDesk"], f.payload["person"]) for f in facts] == [(False, str(marco)), (True, str(marco))]
+    for fact in facts:
+        handle_service_order_clock_corrected_message(db_session, fact)
+    db_session.commit()
+
+    told = db_session.scalars(select(Notification).where(Notification.user_id == marco)).all()
+    assert [n.event_code for n in told] == ["assignment.workshop_clock_corrected"]
+
+
+def test_part_3b_unchanged_and_longer_are_judged_to_the_millisecond(client, db_session, betrieb, order):
+    """A browser sends the stored times back with milliseconds only: that is «unchanged», and a
+    sub-millisecond difference never makes the time «longer»."""
+
+    marco = _technician(client, betrieb)
+    start, stop = at(8).replace(microsecond=622_325), at(9).replace(microsecond=101_999)
+    clock_id = _clock(db_session, order, marco, start, stop)
+    shown = (start.replace(microsecond=622_000), stop.replace(microsecond=101_000))
+
+    unchanged = _own(client, betrieb, marco, clock_id, shown[0], shown[1], expected=shown)
+    assert unchanged.status_code == 422 and _reason(unchanged) == "service_order_clock_unchanged"
+    # The start a millisecond later: shorter at the millisecond, so no reason is asked.
+    _ok(_own(client, betrieb, marco, clock_id, start.replace(microsecond=623_000), shown[1], expected=shown))
+

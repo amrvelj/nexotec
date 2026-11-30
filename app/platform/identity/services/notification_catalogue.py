@@ -31,7 +31,9 @@ released planner bookings of an order the person is the responsible advisor of
 (KAN-866), raised by platform's consumer of Aftersales'
 `aftersales.service_order_booking_release.decided` fact (ADR-172). Its third: a
 position a colleague marked done while the person's clock ran on it (KAN-814,
-decision 56), from `aftersales.service_order_position.done`.
+decision 56), from `aftersales.service_order_position.done`. Its fourth: somebody
+else corrected the person's clock (KAN-814 part 3b, decision 81), from
+`aftersales.service_order_clock.corrected`.
 """
 
 import dataclasses
@@ -81,6 +83,9 @@ class NotificationEventCode(str, enum.Enum):
     # person's clock ran on it — his clock ended. Raised by
     # `consumers.handle_service_order_position_done_message` for each such person.
     WORKSHOP_POSITION_DONE = "assignment.workshop_position_done"
+    # KAN-814 part 3b (decision 81; ADR-172): somebody else — the desk — corrected the person's
+    # clock. Raised by `consumers.handle_service_order_clock_corrected_message`.
+    WORKSHOP_CLOCK_CORRECTED = "assignment.workshop_clock_corrected"
 
     # KAN-866 (decision 18, check 20; ADR-172): a decline, a delete or a stop of a job
     # released planner bookings of an order the person is the responsible advisor of.
@@ -322,6 +327,16 @@ CATALOGUE: tuple[NotificationEventSpec, ...] = (
             "fr": "Une position a été signalée terminée",
             "it": "Una posizione è stata segnalata come terminata",
             "en": "A position was marked done",
+        },
+    ),
+    _assignment(
+        NotificationEventCode.WORKSHOP_CLOCK_CORRECTED,
+        "workshopClockCorrected",
+        {
+            "de": "Ihre Stempelung wurde korrigiert",
+            "fr": "Votre pointage a été corrigé",
+            "it": "La sua timbratura è stata corretta",
+            "en": "Your clock was corrected",
         },
     ),
     _assignment(
