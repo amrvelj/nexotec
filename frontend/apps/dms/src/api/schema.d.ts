@@ -14976,6 +14976,11 @@ export interface components {
             /** Checkneeded */
             checkNeeded: boolean;
             /**
+             * Holdsfailedcheck
+             * @default false
+             */
+            holdsFailedCheck?: boolean;
+            /**
              * Id
              * Format: uuid
              */

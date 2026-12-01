@@ -78,5 +78,6 @@
   "service_order_check_not_needed": "Nessuna posizione di questo ordine richiede un controllo qualità.",
   "service_order_checker_clocked": "Ha lavorato su questo ordine; lo controlla un'altra persona.",
   "service_order_check_note_required": "Per «Non superato» serve un'osservazione: che cosa non va?",
-  "service_order_checker_not_acting": "Non lavora in questa azienda e qui non può controllare lavori."
+  "service_order_checker_not_acting": "Non lavora in questa azienda e qui non può controllare lavori.",
+  "service_order_check_failed_open": "Per questo lavoro è ancora aperto un controllo qualità non superato; resta finché un controllo non è superato o il lavoro viene rifiutato."
 }
