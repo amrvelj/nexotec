@@ -11,6 +11,7 @@ backend-reading twin. The config lane runs this file too.
 
 import importlib.machinery
 import importlib.util
+import os
 import pathlib
 import subprocess
 import sys
@@ -85,3 +86,145 @@ def test_an_app_change_runs_the_lane_that_collects_the_spa_refusal_twin(check):
     assert any(line.startswith(_TWIN + "::") for line in collected.stdout.splitlines()), (
         f"the backend lane's pytest no longer collects {_TWIN}"
     )
+
+
+# KAN-530: a frontend-only diff never ran the backend tests that read the SPA's source
+# (tests/architecture/test_no_vat_treatment_field.py among them), so a `vatTreatment` in
+# frontend/ recorded a PASS locally. The cross-tree lane runs them when the backend lane does not.
+# The other direction is the backend lane's: test_an_app_change_runs_the_lane_that_collects_... above.
+def test_a_frontend_only_diff_runs_the_backend_tests_that_read_the_frontend(check):
+    for path in ("frontend/apps/dms/src/modules/stock/x.tsx", "frontend/packages/ui-kit/src/x.ts"):
+        lanes = check.lanes_for([path])
+        assert "cross-tree" in lanes and "backend" not in lanes, (path, lanes)
+
+
+def test_the_cross_tree_lane_is_left_out_when_the_backend_lane_runs(check):
+    assert "cross-tree" not in check.lanes_for(["frontend/apps/dms/src/x.tsx", "tests/test_x.py"])
+    assert "cross-tree" not in check.lanes_for(["app/x.py"])
+
+
+def test_the_frontend_reading_tests_are_derived_and_collect(check):
+    found = check.frontend_reading_tests()
+    assert {
+        "tests/architecture/test_no_vat_treatment_field.py",
+        "tests/architecture/test_rule_globs_match_a_file.py",
+        "tests/test_frontend_knows_backend_refusals.py",
+        # reach frontend/ only through an imported path constant (DMS_SRC, DEFAULT_BUNDLES_DIR, LOCALES_DIR)
+        "tests/test_refusal_reason_value_sites.py",
+        "tests/platform/test_platform_ui_translations.py",
+        "tests/test_locale_bundle_split.py",
+    } <= set(found)
+    assert all(path.startswith("tests/") and path.endswith(".py") for path in found)
+    collected = subprocess.run(
+        [sys.executable, "-m", "pytest", "--collect-only", "-q", "-p", "no:cacheprovider", *found],
+        cwd=_CHECK.parents[2],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        check=False,
+    )
+    assert collected.returncode == 0, collected.stdout[-2000:]
+
+
+# KAN-705: a change to the budget script or its test re-runs the config lane, which runs it.
+@pytest.mark.parametrize("path", ["scripts/rule_budget.py", "tests/test_rule_budget.py"])
+def test_the_rule_budget_script_and_its_test_run_the_config_lane(check, path):
+    assert "config" in check.lanes_for([path])
+
+
+# KAN-822: the rule-glob guard runs in the config lane, and a diff that deletes or renames a
+# tracked file selects it - a glob can only lose its last file that way.
+def test_a_removed_file_runs_the_config_lane(check):
+    assert "config" not in check.lanes_for(["frontend/apps/dms/src/x.tsx"])
+    assert "config" in check.lanes_for(["frontend/apps/dms/src/x.tsx"], removed=["frontend/apps/dms/src/x.tsx"])
+
+
+def test_removed_files_are_the_deleted_and_the_renamed_away(check, monkeypatch):
+    name_status = "M\ta.py\nD\tgone.py\nR087\told/name.py\tnew/name.py\nA\tnew.py"
+    monkeypatch.setattr(check, "git", lambda *args: "base" if args[0] == "merge-base" else name_status)
+    assert check.removed_files() == ["gone.py", "old/name.py"]
+
+
+def test_the_run_passes_the_removed_files_to_the_lane_choice(check, monkeypatch):
+    monkeypatch.setattr(check, "removed_files", lambda: ["frontend/apps/dms/src/gone.tsx"])
+    assert "config" in check.choose_lanes(["frontend/apps/dms/src/gone.tsx"], full=False)
+    assert "cross-tree" not in check.choose_lanes([], full=True)
+
+
+def _commands(check, monkeypatch, lane, **stubs):
+    """The commands `lane` would run, in order, without running them."""
+    ran = []
+    monkeypatch.setattr(check, "step", lambda title, cmd, **kwargs: ran.append(list(cmd)) or True)
+    for name, value in stubs.items():
+        monkeypatch.setattr(check, name, value)
+    assert lane()
+    return ran
+
+
+def test_the_config_lane_runs_the_rule_glob_guard(check, monkeypatch):
+    ran = _commands(check, monkeypatch, check.lane_config)
+    assert any("tests/architecture/test_rule_globs_match_a_file.py" in cmd and "--noconftest" in cmd for cmd in ran)
+
+
+# KAN-341: the migrated schema is compared with the models after each migration path, as CI does.
+# KAN-697: only the upgrade-from-main seed writes the party row (the round trip's downgrade would refuse it).
+def test_the_migrations_lane_compares_the_schema_and_seeds_the_party_row_from_main_only(check, monkeypatch):
+    ran = _commands(
+        check,
+        monkeypatch,
+        check.lane_migrations,
+        ensure_postgres=lambda: True,
+        recreate_db=lambda name, drop=False: True,
+        main_heads=lambda: ["abc123"],
+        ci_downgrade_target=lambda: "d2f7b0e9c453",
+    )
+    text = [" ".join(cmd) for cmd in ran]
+    seeds = [i for i, cmd in enumerate(text) if "seed_migration_smoke_test.py" in cmd]
+    assert len(seeds) == 2
+    assert "--upgrade-from-main" not in text[seeds[0]] and text[seeds[1]].endswith("--upgrade-from-main")
+    diffs = [i for i, cmd in enumerate(text) if "tests.schema_diff_support" in cmd and cmd.endswith("--fail")]
+    upgrades = [i for i, cmd in enumerate(text) if cmd.endswith("upgrade heads")]
+    assert len(diffs) == 2, text
+    # one right after the round trip's final upgrade, one after the upgrade from main's heads
+    assert diffs[0] == upgrades[1] + 1 and diffs[1] > upgrades[2], text
+
+
+# KAN-660: the throwaway settings name the environment, so app.main imports without a .env.
+def test_app_main_imports_with_only_the_throwaway_settings(check, tmp_path):
+    env = {k: v for k, v in os.environ.items() if not k.startswith("DMS_")}
+    env["PYTHONPATH"] = str(_CHECK.parents[2])
+    out = subprocess.run(
+        [sys.executable, "-c", check.DMS_ENV_DEFAULTS + "import app.main\nprint(os.environ['DMS_ENVIRONMENT'])"],
+        cwd=tmp_path,  # no .env here
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        check=False,
+    )
+    assert out.returncode == 0, out.stdout[-2000:]
+    assert out.stdout.strip().splitlines()[-1] == "development"
+
+
+# KAN-545: main's heads are read with the throwaway settings from a folder with no .env, and a
+# failure prints alembic's error.
+def test_the_heads_are_read_without_a_dotenv(check, monkeypatch, tmp_path):
+    monkeypatch.setattr(check, "ENV", {k: v for k, v in check.ENV.items() if not k.startswith("DMS_")})
+    heads = check.alembic_heads(str(_CHECK.parents[2] / "alembic.ini"), cwd=str(tmp_path))
+    assert heads, "no heads read from a folder without .env"
+
+
+def test_reading_the_heads_prints_the_error_it_hit(check, monkeypatch, capsys, tmp_path):
+    monkeypatch.setattr(
+        check, "DMS_ENV_DEFAULTS", "import sys\nsys.stderr.write('settings-refused-545')\nsys.exit(1)\n"
+    )
+    assert check.alembic_heads(str(_CHECK.parents[2] / "alembic.ini"), cwd=str(tmp_path)) is None
+    assert "settings-refused-545" in capsys.readouterr().out
+
+
+# KAN-530: a tests/ file the SPA's tests read runs the frontend lane (the twin apiRefusal.test.ts checks).
+def test_a_backend_file_the_spa_tests_read_runs_the_frontend_lane(check):
+    read = check.backend_files_frontend_tests_read()
+    assert "tests/test_frontend_knows_backend_refusals.py" in read
+    assert all((_CHECK.parents[2] / path).exists() for path in read), read
+    assert "frontend" in check.lanes_for(["tests/test_frontend_knows_backend_refusals.py"])
