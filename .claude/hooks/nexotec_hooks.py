@@ -1214,21 +1214,24 @@ def program_write_targets(text, where):
         if assignment and PATH_EXPRESSION.fullmatch(
                 PATH_BUILDERS.sub("", STRING_LITERAL.sub("''", assignment.group(2)))):
             value = path_tokens(assignment.group(2), bound)
-            if value:
-                bound[assignment.group(1)] = [p for _pos, paths in value for p in paths]  # a path, not a read
+            if len(value) == 1:  # one path, not a read - and not '/tmp/bak/' + 'x', whose parts are no path
+                bound[assignment.group(1)] = value[0][1]
         if PROGRAM_WRITE.search(statement):
             targets += [p for _pos, paths in tokens for p in paths]
         else:
             for copy in PROGRAM_COPY.finditer(statement):
                 start = copy.end() - 1 if statement[copy.end() - 1] == "(" else copy.end()
                 destination = copy_destination(call_arguments(statement, start))
-                destination = re.sub(r"^\w+\s*:=\s*", "", destination)  # the walrus: `d := 'x'`
-                # counted when the text shows it is a path - a literal, joined literals, a path builder
-                # around them (as a bound variable's value may be), a bound name; built at run time: no target
-                if destination in bound or JOINED_PATH.fullmatch(destination) or PATH_EXPRESSION.fullmatch(
-                        PATH_BUILDERS.sub("", STRING_LITERAL.sub("''", destination))) and \
-                        STRING_LITERAL.search(destination):
-                    targets += [p for _pos, paths in path_tokens(destination, bound) for p in paths]
+                walrus = re.fullmatch(r"\(?\s*\w+\s*:=\s*(.*?)\s*\)?", destination, re.S)
+                destination = walrus.group(1) if walrus else destination  # `d := 'x'`, `(d := 'x')`
+                # counted when the text shows it is ONE path - a literal, joined literals, a path builder
+                # around one (as a bound variable's value may be), a bound name. Built at run time, or put
+                # together from parts (`'/tmp/bak/' + 'x'`): no target - its parts are not the destination
+                found = path_tokens(destination, bound)
+                if len(found) == 1 and (destination in bound or JOINED_PATH.fullmatch(destination) or
+                                        PATH_EXPRESSION.fullmatch(PATH_BUILDERS.sub(
+                                            "", STRING_LITERAL.sub("''", destination)))):
+                    targets += found[0][1]
     resolved = []
     for t in targets:
         path = os.path.normpath(os.path.join(where, os.path.expanduser(t)))
@@ -3811,6 +3814,11 @@ def selftest_guarded_writes():
                      "python3 -c \"import os, shutil; shutil.copy('app/core/auth.py', os.environ['TMPDIR'])\"",
                      "python3 -c \"import shutil; shutil.copy('scripts/dev/check', backup_name('scripts/dev/check'))\"",
                      "python3 -c \"import shutil; shutil.copy('app/core/auth.py', f'/tmp/{n}/auth.py')\"",
+                     "python3 -c \"import shutil; shutil.copy('app/core/auth.py', '/tmp/bak/' + 'app/core/auth.py')\"",
+                     "node -e \"const fs = require('fs'), path = require('path'); "
+                     "fs.copyFileSync('scripts/dev/check', path.resolve('/tmp/bak', 'scripts/dev/check'))\"",
+                     "python3 - <<'EOF'\nimport shutil\np = '/tmp/bak/' + 'app/core/auth.py'\n"
+                     "shutil.copy('app/core/auth.py', p)\nEOF",
                      "python3 - <<'EOF'\nimport shutil, tempfile\ntmp = tempfile.mkdtemp()\n"
                      "shutil.copy('scripts/dev/check', tmp)\nEOF"):
             assert both(read) == (None, None), (read, both(read))
@@ -3836,6 +3844,7 @@ def selftest_guarded_writes():
                       "node -e \"const fs = require('fs'), path = require('path'); "
                       "fs.copyFileSync('/tmp/x', path.resolve('scripts/dev/check'))\"",
                       "python3 -c \"import shutil; shutil.copy(s := '/tmp/x', 'app/core/auth.py')\"",
+                      "python3 -c \"import shutil; shutil.copy('/tmp/x', (d := 'app/core/auth.py'))\"",
                       "ruby -e \"FileUtils.cp '/tmp/x', 'scripts/dev/check' if true\"",
                       "python3 - <<'EOF'\nimport shutil\nfrom pathlib import Path\np = Path('app/core/auth.py')\n"
                       "shutil.copy('/tmp/x', str(p))\nEOF",
