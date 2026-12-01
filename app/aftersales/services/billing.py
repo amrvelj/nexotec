@@ -341,11 +341,16 @@ def choose_time(
             "The position's job is not accepted, so nothing of it is billed.",
             details={"reason": "service_order_time_to_bill_job_not_billed", "positionId": str(position.id)},
         )
-    if position.done_at is None and not db.scalar(
-        select(ServiceOrderClock.id).where(ServiceOrderClock.position_id == position.id).limit(1)
+    job = next(j for j in jobs if j.id == position.job_id)
+    if (
+        position.done_at is None
+        and job.stopped_at is None
+        and not db.scalar(select(ServiceOrderClock.id).where(ServiceOrderClock.position_id == position.id).limit(1))
     ):
         # Table 3.3: «done, or open with time clocked». A done position without a clock may still
-        # choose (the offered or a typed time), else it would hold «Rechnungsbereit» for good.
+        # choose (the offered or a typed time), and so may any position of a job the customer
+        # stopped — it can be neither done nor deleted any more (decision 54) — else it would hold
+        # «Rechnungsbereit» for good. What it bills (a typed 0, say) is the advisor's choice.
         raise ConflictError(
             "Nothing has been clocked on this open position yet, so there is no time to bill.",
             details={"reason": "service_order_time_to_bill_nothing_clocked", "positionId": str(position.id)},

@@ -31,7 +31,8 @@ https://app.notion.com/p/4223e79334dd81d8b83bc1fbf4376c74 (version 0.6), rulings
   in its own transaction (decision 81, `reopen_after_correction`, named in the correction's history row). The choice
   moves the order's version and writes history; it never changes the position's offered time or the job's amount for
   the answer (ruling 30). An open position with nothing clocked has no time to bill yet (409
-  `service_order_time_to_bill_nothing_clocked`; table 3.3 «done, or open with time clocked»); a done one may choose.
+  `service_order_time_to_bill_nothing_clocked`; table 3.3 «done, or open with time clocked»); a done one may choose,
+  and so may any position of a stopped job (it can be neither done nor deleted; else the order could never be billed).
 - **Money**: a chosen time is the quantity the order counts — `order_money.position_line(…, billed_minutes=)`
   prices it in the order's read (`PositionRead.timeToBillMinutes`, its line, `order_totals`), in `billed_lines` and in
   the package, so order and package show one total (check 14); before the choice, the offered time (a preview).

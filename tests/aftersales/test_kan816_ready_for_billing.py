@@ -583,3 +583,33 @@ def test_an_open_position_with_nothing_clocked_has_no_time_to_bill_yet(client, d
     refused = _choose(client, betrieb, order["id"], _labour(order)[0]["id"], "offered")
 
     assert refused.status_code == 409 and _reason(refused) == "service_order_time_to_bill_nothing_clocked"
+
+
+def test_a_stopped_jobs_position_nobody_clocked_can_still_get_its_time_so_the_order_can_be_billed(
+    client, db_session, betrieb, tech
+):
+    """A job stopped «hours billed» stays accepted (decision 54); its open position nobody clocked can
+    be neither done nor deleted any more, so its time to bill may still be chosen — else the order
+    could never become «Rechnungsbereit»."""
+
+    order = new_order(client, db_session, betrieb)
+    order = add_job(client, betrieb, order)
+    job_id = order["jobs"][0]["id"]
+    order = _ok(add_position(client, betrieb, order, job_id, **labour_by_time(betrieb, "1", text="Bremsen")), 201)
+    order = _ok(add_position(client, betrieb, order, job_id, **labour_by_time(betrieb, "1", text="Scheiben")), 201)
+    order = _arrive(client, betrieb, _accept(client, betrieb, order, job_id))
+    worked, untouched = (p["id"] for p in _labour(order))
+    _clock(client, betrieb, tech, worked)
+    order = _done(client, betrieb, tech, order["id"], worked)
+    _set_clocks(db_session, worked, (T0, T0 + dt.timedelta(minutes=30)))
+    _ok(client.post(f"/v1/service-orders/{order['id']}/answers",
+                    json={"channel": "desk", "jobs": [{"jobId": job_id, "result": "declined", "note": "Abbruch",
+                                                        "hoursBilled": True}]},
+                    headers=headers(betrieb, if_match=_order_read(client, betrieb, order["id"])["version"])), 201)
+    assert _stops(client, betrieb, order["id"]) == {"service_order_billing_time_not_chosen"}
+
+    _ok(_choose(client, betrieb, order["id"], worked, "counted"))
+    _ok(_choose(client, betrieb, order["id"], untouched, "typed", "0"))
+
+    made = _ok(_ready(client, betrieb, order["id"]), 201)
+    assert [line["minutes"] for line in made["package"]["lines"]] == ["30.00", "0.00"]
