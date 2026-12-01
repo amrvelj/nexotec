@@ -8,7 +8,7 @@
   },
   "reasons": {
     "service_order_billing_no_job_accepted": "Keine Gruppe ist angenommen.",
-    "service_order_billing_job_waits_for_answer": "Eine Gruppe wartet auf die Antwort des Kunden.",
+    "service_order_billing_job_waits_for_answer": "Eine Gruppe wartet auf die Antwort.",
     "service_order_billing_stopped_hours_not_decided": "Bei einer gestoppten Gruppe ist nicht entschieden, ob die Stunden verrechnet werden.",
     "service_order_billing_clock_running": "Auf dem Auftrag läuft eine Stempeluhr.",
     "service_order_billing_car_not_received": "Das Fahrzeug ist nicht angenommen.",
@@ -21,7 +21,7 @@
   },
   "time": {
     "title": "Zeit zum Verrechnen",
-    "step": "Der Vorschlag wird auf {{minutes}} Minuten aufgerundet.",
+    "step": "Der Vorschlag wird auf {{minutes, number}} Minuten aufgerundet.",
     "noStep": "Der Vorschlag ist genau (kein Rundungsschritt eingestellt).",
     "position": "Position",
     "offered": "Offeriert",
@@ -44,14 +44,15 @@
       "counted_before_fail": "Vor der Kontrolle",
       "offered": "Offeriert",
       "typed": "Eingegeben"
-    }
+    },
+    "typedMissing": "Geben Sie die Minuten ein."
   },
   "totals": {
-    "title": "Total für den Kunden",
+    "title": "Zu verrechnen",
     "none": "Noch nichts zu verrechnen."
   },
   "package": {
-    "title": "Paket für den Kunden"
+    "title": "Paket zur Verrechnung"
   },
   "costCeiling": {
     "label": "Kostendach (CHF inkl. MwSt.)",
@@ -60,7 +61,7 @@
   "terms": {
     "title": "Kostendach und Zahlungsbedingungen",
     "label": "Zahlungsbedingungen",
-    "days": "{{days}} Tage netto",
+    "days": "{{days, number}} Tage netto",
     "save": "Speichern",
     "locked": "Kreditsperre: «Bei Abholung», nicht änderbar.",
     "fromRecipient": "Vom Rechnungsempfänger: {{terms}}",

@@ -87,6 +87,14 @@ function TimeRow({
   const { t } = useTranslation()
   const [choice, setChoice] = useState<TimeToBillChoice>('counted')
   const [typed, setTyped] = useState<number | ''>('')
+  const [typedMissing, setTypedMissing] = useState(false)
+  const take = () => {
+    if (choice === 'typed' && typed === '') {
+      setTypedMissing(true)
+      return
+    }
+    onChoose(choice === 'typed' ? { choice, minutes: String(typed) } : { choice })
+  }
   const options = [
     { value: 'counted', label: t('serviceOrderBilling.time.choices.counted', { time: formatMinutes(time.proposalCountedMinutes) }) },
     ...(time.proposalCountedBeforeFailMinutes != null
@@ -144,19 +152,22 @@ function TimeRow({
                 aria-label={t('serviceOrderBilling.time.typedLabel')}
                 placeholder={t('serviceOrderBilling.time.typedLabel')}
                 value={typed}
-                onChange={(value) => setTyped(typeof value === 'number' ? value : '')}
+                onChange={(value) => {
+                  setTyped(typeof value === 'number' ? value : '')
+                  setTypedMissing(false)
+                }}
                 min={0}
                 decimalScale={2}
                 size="xs"
                 w={110}
+                error={typedMissing ? t('serviceOrderBilling.time.typedMissing') : undefined}
                 rightSection={<Text size="xs">min</Text>}
               />
             )}
             <Button
               size="xs"
               loading={busy}
-              disabled={choice === 'typed' && typed === ''}
-              onClick={() => onChoose(choice === 'typed' ? { choice, minutes: String(typed) } : { choice })}
+              onClick={take}
               data-testid={`billing-time-take-${time.positionId}`}
             >
               {t('serviceOrderBilling.time.take')}
@@ -173,6 +184,9 @@ function TimeRow({
 }
 
 /**
+ * With a stop open, «Rechnungsbereit» is still offered (KAN-847: never held back): it is sent,
+ * and the server's refusal says so beside the stops already listed.
+ *
  * The tab «Verrechnung» with D11 «Rechnungsbereit» (KAN-816; the slice page, sections 3.3
  * and 3.7). On top what stops (red) and what only warns (yellow) — the server's one review,
  * the same the confirmation is refused with —, then the time to bill of each labour position
@@ -248,8 +262,11 @@ export function BillingTab({
   const termsChanged = (terms || null) !== (billing.paymentTerms.orderCode ?? null)
   const sourceText = t(`serviceOrderBilling.terms.sources.${billing.paymentTerms.source}`)
 
+  // Nothing changed: nothing to send (the button is never held back, KAN-847).
   const saveTerms = () =>
-    write('terms', (version) => {
+    !ceilingChanged && !termsChanged
+      ? Promise.resolve(true)
+      : write('terms', (version) => {
       const body: BillingTermsUpdate = {}
       if (ceilingChanged) body.costCeiling = ceiling === '' ? null : ceiling.toFixed(2)
       if (termsChanged) body.paymentTerms = (terms || null) as OrderPaymentTerms | null
@@ -418,7 +435,7 @@ export function BillingTab({
               />
               {editable && (
                 <Group justify="flex-end">
-                  <Button variant="default" disabled={!ceilingChanged && !termsChanged} loading={busy === 'terms'} onClick={() => void saveTerms()}>
+                  <Button variant="default" loading={busy === 'terms'} onClick={() => void saveTerms()}>
                     {t('serviceOrderBilling.terms.save')}
                   </Button>
                 </Group>
@@ -432,8 +449,8 @@ export function BillingTab({
         <Group justify="flex-end">
           <Button
             leftSection={<ReceiptText size={16} />}
-            disabled={billing.stops.length > 0}
-            onClick={() => setConfirmOpen(true)}
+            loading={busy === 'ready' && !confirmOpen}
+            onClick={() => (billing.stops.length > 0 ? void confirm() : setConfirmOpen(true))}
             data-testid="billing-confirm"
           >
             {t('serviceOrderBilling.confirm.button')}

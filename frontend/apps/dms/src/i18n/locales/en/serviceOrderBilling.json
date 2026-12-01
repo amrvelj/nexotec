@@ -8,7 +8,7 @@
   },
   "reasons": {
     "service_order_billing_no_job_accepted": "No job is accepted.",
-    "service_order_billing_job_waits_for_answer": "A job waits for the customer's answer.",
+    "service_order_billing_job_waits_for_answer": "A job waits for the answer.",
     "service_order_billing_stopped_hours_not_decided": "For a stopped job it is not decided whether the hours are billed.",
     "service_order_billing_clock_running": "A clock is running on the order.",
     "service_order_billing_car_not_received": "The car has not been received.",
@@ -21,7 +21,7 @@
   },
   "time": {
     "title": "Time to bill",
-    "step": "The proposal is rounded up to {{minutes}} minutes.",
+    "step": "The proposal is rounded up to {{minutes, number}} minutes.",
     "noStep": "The proposal is exact (no rounding step set).",
     "position": "Position",
     "offered": "Offered",
@@ -44,14 +44,15 @@
       "counted_before_fail": "Before the check",
       "offered": "Offered",
       "typed": "Typed"
-    }
+    },
+    "typedMissing": "Type the minutes."
   },
   "totals": {
-    "title": "Total for the customer",
+    "title": "To bill",
     "none": "Nothing to bill yet."
   },
   "package": {
-    "title": "Package for the customer"
+    "title": "Billing package"
   },
   "costCeiling": {
     "label": "Cost ceiling (CHF incl. VAT)",
@@ -60,7 +61,7 @@
   "terms": {
     "title": "Cost ceiling and payment terms",
     "label": "Payment terms",
-    "days": "{{days}} days net",
+    "days": "{{days, number}} days net",
     "save": "Save",
     "locked": "Credit block: «At pick-up», cannot be changed.",
     "fromRecipient": "From the invoice recipient: {{terms}}",

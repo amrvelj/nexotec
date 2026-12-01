@@ -8,7 +8,7 @@
   },
   "reasons": {
     "service_order_billing_no_job_accepted": "Aucun groupe n'est accepté.",
-    "service_order_billing_job_waits_for_answer": "Un groupe attend la réponse du client.",
+    "service_order_billing_job_waits_for_answer": "Un groupe attend la réponse.",
     "service_order_billing_stopped_hours_not_decided": "Pour un groupe arrêté, il n'est pas décidé si les heures sont facturées.",
     "service_order_billing_clock_running": "Une pointeuse tourne sur l'ordre.",
     "service_order_billing_car_not_received": "Le véhicule n'est pas réceptionné.",
@@ -21,7 +21,7 @@
   },
   "time": {
     "title": "Temps à facturer",
-    "step": "La proposition est arrondie au palier supérieur de {{minutes}} minutes.",
+    "step": "La proposition est arrondie au palier supérieur de {{minutes, number}} minutes.",
     "noStep": "La proposition est exacte (aucun palier d'arrondi défini).",
     "position": "Position",
     "offered": "Offert",
@@ -44,14 +44,15 @@
       "counted_before_fail": "Avant le contrôle",
       "offered": "Offert",
       "typed": "Saisi"
-    }
+    },
+    "typedMissing": "Saisissez les minutes."
   },
   "totals": {
-    "title": "Total pour le client",
+    "title": "À facturer",
     "none": "Rien à facturer pour l'instant."
   },
   "package": {
-    "title": "Paquet pour le client"
+    "title": "Paquet de facturation"
   },
   "costCeiling": {
     "label": "Plafond de coûts (CHF TVA incl.)",
@@ -60,7 +61,7 @@
   "terms": {
     "title": "Plafond de coûts et conditions de paiement",
     "label": "Conditions de paiement",
-    "days": "{{days}} jours net",
+    "days": "{{days, number}} jours net",
     "save": "Enregistrer",
     "locked": "Blocage de crédit : «À l'enlèvement», non modifiable.",
     "fromRecipient": "Du destinataire de la facture : {{terms}}",

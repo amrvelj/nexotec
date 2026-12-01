@@ -5,7 +5,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../../i18n'
 import { renderWithProviders } from '../../../../test/renderWithProviders'
-import { ALL_ENTITLEMENTS, ALL_GATED_CAPABILITIES, installFakeBackend, type FakeRoute } from '../../../../test/fakeBackend'
+import { ALL_ENTITLEMENTS, ALL_GATED_CAPABILITIES, installFakeBackend, status, type FakeRoute } from '../../../../test/fakeBackend'
 import type { BillingRead } from '../../../../api/types'
 import { ServiceOrderDetailPage } from '../../pages/ServiceOrderDetailPage'
 import { HISTORY, ORDER_ID, order } from '../../test/serviceOrderFixtures'
@@ -80,21 +80,45 @@ function renderTab(current: BillingRead, extra: FakeRoute[] = []) {
 }
 
 describe('D11 «Rechnungsbereit» (KAN-816)', () => {
-  it('lists every stop in red and every warning in yellow, and offers no confirmation while a stop is open', async () => {
-    renderTab(
+  it('lists every stop in red and every warning in yellow; «Rechnungsbereit» with a stop open is sent and refused', async () => {
+    const backend = renderTab(
       billing({
         stops: [{ reason: 'service_order_billing_time_not_chosen', message: 'x', jobIds: [], positionIds: ['pos-1'] }],
         warnings: [{ reason: 'service_order_billing_counted_above_offered', message: 'x', jobIds: [], positionIds: ['pos-1'] }],
       }),
+      [
+        {
+          method: 'POST',
+          match: /\/ready-for-billing$/,
+          handler: () => status(409, { error: { code: 'conflict', message: 'x', details: { reason: 'service_order_not_ready_for_billing', stops: [] } } }),
+        },
+      ],
     )
 
     const stops = await screen.findByTestId('billing-stops')
     expect(within(stops).getByText(t('serviceOrderBilling.reasons.service_order_billing_time_not_chosen'))).toBeInTheDocument()
     const warnings = screen.getByTestId('billing-warnings')
     expect(within(warnings).getByText(t('serviceOrderBilling.reasons.service_order_billing_counted_above_offered'))).toBeInTheDocument()
-    expect(screen.getByTestId('billing-confirm')).toBeDisabled()
     expect(screen.getByTestId('billing-total')).toHaveTextContent("243.25")
     expect(screen.getByTestId('billing-terms')).toHaveTextContent(t('serviceOrderBilling.terms.sources.dealership_default'))
+
+    // Never held back (KAN-847): sent at once, no dialog; the refusal is said in the UI language.
+    await userEvent.setup().click(screen.getByTestId('billing-confirm'))
+    expect(await screen.findByText(t('apiRefusal.reasons.service_order_not_ready_for_billing'))).toBeInTheDocument()
+    expect(backend.calls.filter((c) => c.method === 'POST')).toHaveLength(1)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('a typed time without minutes says so beside the field and sends nothing', async () => {
+    const backend = renderTab(billing())
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByTestId('billing-time-choice-pos-1'))
+    await user.click(await screen.findByRole('option', { name: t('serviceOrderBilling.time.choices.typed') }))
+    await user.click(screen.getByTestId('billing-time-take-pos-1'))
+
+    expect(await screen.findByText(t('serviceOrderBilling.time.typedMissing'))).toBeInTheDocument()
+    expect(backend.calls.some((c) => c.method === 'PUT')).toBe(false)
   })
 
   it('takes the proposed counted time under If-Match', async () => {

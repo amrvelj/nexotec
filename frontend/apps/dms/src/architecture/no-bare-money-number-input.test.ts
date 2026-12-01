@@ -30,6 +30,7 @@ const NOT_MONEY_LABELS = new Set([
   "t('configurator.summary.mileage')", // kilometres
   "t('vehicleDetail.odometer.value')", // kilometres
   "t('serviceOrder.arrival.mileage')", // kilometres, «Fahrzeug ist da» (KAN-813)
+  "t('serviceOrderBilling.time.typedLabel')", // minutes to bill, D11 (KAN-816)
   "t('business.fiscal.paymentTerms')", // days (KAN-203)
   "t('business.fiscal.vatRate')", // a percentage (KAN-203)
   "t('numberRanges.startValue')", // a counter's start (KAN-207)
@@ -138,6 +139,8 @@ describe('a CHF amount is never typed into a bare NumberInput (KAN-168)', () => 
         'modules/sales/pages/OfferWorkspacePage.tsx',
         // KAN-810: a position's price, net and incl. VAT (D13).
         'modules/aftersales/components/order-detail/PositionDialog.tsx',
+        // KAN-816: the order's cost ceiling «Kostendach» (D11).
+        'modules/aftersales/components/order-detail/BillingTab.tsx',
       ].sort(),
     )
   })

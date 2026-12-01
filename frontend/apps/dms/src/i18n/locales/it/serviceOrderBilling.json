@@ -8,7 +8,7 @@
   },
   "reasons": {
     "service_order_billing_no_job_accepted": "Nessun gruppo è accettato.",
-    "service_order_billing_job_waits_for_answer": "Un gruppo attende la risposta del cliente.",
+    "service_order_billing_job_waits_for_answer": "Un gruppo attende la risposta.",
     "service_order_billing_stopped_hours_not_decided": "Per un gruppo fermato non è deciso se le ore vengono fatturate.",
     "service_order_billing_clock_running": "Sull'ordine è in corso una timbratura.",
     "service_order_billing_car_not_received": "Il veicolo non è stato accettato.",
@@ -21,7 +21,7 @@
   },
   "time": {
     "title": "Tempo da fatturare",
-    "step": "La proposta è arrotondata per eccesso a {{minutes}} minuti.",
+    "step": "La proposta è arrotondata per eccesso a {{minutes, number}} minuti.",
     "noStep": "La proposta è esatta (nessun passo di arrotondamento impostato).",
     "position": "Posizione",
     "offered": "Offerto",
@@ -44,14 +44,15 @@
       "counted_before_fail": "Prima del controllo",
       "offered": "Offerto",
       "typed": "Inserito"
-    }
+    },
+    "typedMissing": "Inserire i minuti."
   },
   "totals": {
-    "title": "Totale per il cliente",
+    "title": "Da fatturare",
     "none": "Ancora nulla da fatturare."
   },
   "package": {
-    "title": "Pacchetto per il cliente"
+    "title": "Pacchetto di fatturazione"
   },
   "costCeiling": {
     "label": "Tetto dei costi (CHF IVA incl.)",
@@ -60,7 +61,7 @@
   "terms": {
     "title": "Tetto dei costi e condizioni di pagamento",
     "label": "Condizioni di pagamento",
-    "days": "{{days}} giorni netto",
+    "days": "{{days, number}} giorni netto",
     "save": "Salvare",
     "locked": "Blocco del credito: «Al ritiro», non modificabile.",
     "fromRecipient": "Dal destinatario della fattura: {{terms}}",
