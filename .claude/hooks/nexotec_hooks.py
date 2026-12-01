@@ -2344,6 +2344,31 @@ def notion_decision(data, state=None):
     return "allow", "Notion write ({}) - Anto allows every Notion write (2026-10-11)".format(tool)
 
 
+ANTO_REVIEW = "Anto Review"
+
+
+def ticket_write_facts(tool_input):
+    """What a write to the active ticket did that the Stop gate reads (KAN-639): the Status it
+    set, if any, and whether it wrote a callout - where a business question for Anto goes."""
+    ti = tool_input if isinstance(tool_input, dict) else {}
+    facts = {}
+    props = ti.get("properties")
+    if isinstance(props, dict) and isinstance(props.get("Status"), str):
+        facts["status"] = props["Status"]
+    texts = [ti.get("content"), ti.get("new_str")] + [
+        u.get("new_str") for u in ti.get("content_updates") or [] if isinstance(u, dict)]
+    if any(isinstance(t, str) and "<callout" in t.lower() for t in texts):
+        facts["callout"] = True
+    return facts
+
+
+def parked_for_anto(notion_events):
+    """The ticket waits for Anto with a business question (CLAUDE.md, ADR-126): among these
+    writes, the latest Status set is Anto Review, and one of them wrote the question's callout."""
+    statuses = [e.get("status") for e in notion_events if e.get("status")]
+    return bool(statuses) and statuses[-1] == ANTO_REVIEW and any(e.get("callout") for e in notion_events)
+
+
 def cmd_pre_notion(data):
     root = root_from(data)
     decision = notion_decision(data, load_state(root) if root else {})
@@ -2465,7 +2490,8 @@ def cmd_post_tool(data):
     if tool in NOTION_TICKET_WRITES:
         ticket = load_state(root).get("ticket") or {}
         if ticket.get("page_id") and notion_id(ti.get("page_id")) == ticket.get("page_id"):
-            append_event(root, "notion", tool=tool, ticket=ticket.get("id"))
+            append_event(root, "notion", tool=tool, ticket=ticket.get("id"), session=data.get("session_id"),
+                         **ticket_write_facts(ti))
         return
     if name == "Bash":
         located = list(located_commands(ti.get("command", ""), data.get("cwd") or root))
@@ -2490,7 +2516,8 @@ def cmd_post_tool(data):
                 pushed = toplevel(where) or root
                 if push_landed(pushed, args):
                     append_event(pushed, "push", session=data.get("session_id"), head=head_commit(pushed),
-                                 tree=head_tree(pushed), branch=current_branch(pushed))
+                                 tree=head_tree(pushed), branch=current_branch(pushed),
+                                 ticket=(load_state(pushed).get("ticket") or {}).get("id"))
                     # KAN-625: the check result goes onto each pushed commit, from the recorded evidence.
                     context += [check_status_note(post_check_status(pushed, src), pushed)
                                 for src, _dst in push_pairs(args, current_branch(pushed)) if src]
@@ -3383,6 +3410,17 @@ def handover_problems(root, state, session_id):
     return handover_check(root, state, pushes)
 
 
+def stop_verdict(notion_after_push, stop_hook_active, message):
+    """With a hand-over due and items missing: "open" for a legitimate stop that keeps the
+    hand-over open - the ticket parked in Anto Review with its question callout (KAN-639), or
+    the second stop after a `DECISION NEEDED:` line - otherwise "block"."""
+    if parked_for_anto(notion_after_push):
+        return "open"
+    if stop_hook_active and DECISION_NEEDED.search(message or ""):
+        return "open"
+    return "block"
+
+
 def cmd_stop(data):
     root = root_from(data)
     if not root:
@@ -3399,11 +3437,18 @@ def cmd_stop(data):
             append_event(root, "handover-complete", tree=tree, session=session)
         return
     message = data.get("last_assistant_message") or ""
-    if problems and data.get("stop_hook_active") and DECISION_NEEDED.search(message):
-        # A stop after the gate already listed what is missing, asking Anto to decide:
-        # let it through and keep the hand-over open for the next session.
-        append_event(root, "handover-open", items=[g for g, _ in problems], session=session)
-        return
+    if problems:
+        pushes = handover_pushes(state, session)
+        last = pushes[-1] if pushes else {}
+        # Only this session's writes since its last push, to the ticket it pushed: a parked ticket lets
+        # the parking run stop, never a later session in this worktree nor another ticket's hand-over
+        notion = [n for n in events(state, "notion") if n.get("at", "") >= last.get("at", "")
+                  and n.get("session") == session and n.get("ticket") == last.get("ticket")]
+        if stop_verdict(notion, data.get("stop_hook_active"), message) == "open":
+            # Waiting for Anto - the ticket is in Anto Review with its question, or the reply
+            # asks him to decide: let it through and keep the hand-over open for the next session.
+            append_event(root, "handover-open", items=[g for g, _ in problems], session=session)
+            return
     if problems:
         reason = ("Hand-over gate: code was pushed, so the lifecycle must be complete before you stop. "
                   "Missing:\n" +
@@ -3411,7 +3456,9 @@ def cmd_stop(data):
                   "\nIf one of these truly cannot be met (Notion is down, say), run "
                   "`scripts/dev/gate waive <gate> \"<reason>\"` - Anto approves it - and state the reason in "
                   "your reply. If you need Anto's decision before you can go on, end your reply with a line "
-                  "that starts `DECISION NEEDED:` followed by the question, and stop again. Gates: " +
+                  "that starts `DECISION NEEDED:` followed by the question, and stop again; a business question "
+                  "with nobody present also goes in a callout at the top of the ticket, Status Anto Review "
+                  "(CLAUDE.md, ADR-126). Gates: " +
                   ", ".join(sorted({g for g, _ in problems})))
         emit({"decision": "block", "reason": reason})
         return
@@ -4558,6 +4605,69 @@ def selftest():
     assert DECISION_NEEDED.search("**DECISION NEEDED:** waive the screenshot?")
     assert not DECISION_NEEDED.search("Pushed and PR opened. Let me know if you'd like any changes.")
     assert not DECISION_NEEDED.search("Done. PR #7 is open.\n\nAnything else?")
+    # --- a business question parks the ticket in Anto Review, a legitimate stop (KAN-639, ADR-126)
+    assert ticket_write_facts({"command": "update_properties", "properties": {"Status": "Anto Review"}}) == \
+        {"status": "Anto Review"}
+    assert ticket_write_facts({"command": "insert_content", "position": {"type": "start"},
+                               "content": "<callout icon=\"❓\">Question for Anto: …</callout>"}) == {"callout": True}
+    assert ticket_write_facts({"command": "update_content", "content_updates": [
+        {"old_str": "x", "new_str": "<callout>In Review - PR #7</callout>"}]}) == {"callout": True}
+    assert ticket_write_facts({"markdown": "Started on kan-1-x"}) == {}
+    asked = [{"status": "Anto Review"}, {"callout": True}]
+    assert parked_for_anto(asked) and parked_for_anto(asked[::-1])
+    assert not parked_for_anto([{"status": "Anto Review"}])                    # no question written
+    assert not parked_for_anto([{"callout": True}, {"status": "In Review"}])  # an ordinary hand-over
+    assert not parked_for_anto(asked + [{"status": "In Progress"}])            # answered, work resumed
+    assert stop_verdict(asked, False, "Parked KAN-1 for Anto.") == "open"       # first stop goes through
+    assert stop_verdict([{"status": "In Review"}], False, "Done.") == "block"
+    assert stop_verdict([], False, "DECISION NEEDED: waive the screenshot?") == "block"  # listed first
+    assert stop_verdict([], True, "DECISION NEEDED: waive the screenshot?") == "open"
+    # ...end to end: the post-tool hook records what the ticket writes did; the Stop hook, after a push,
+    # lets the first stop through once the ticket is parked, and only writes made since that push count
+    repo = tempfile.mkdtemp(prefix="nexotec-selftest-parked-")
+    try:
+        git(repo, "init", "-q")
+        repo = toplevel(repo)
+        page = "4143e79334dd810ca2d5d2b67bb25188"
+        update_state(repo, lambda st: st.__setitem__("ticket", {"id": "KAN-1", "page_id": page, "url": "u"}))
+
+        def write(**ti):
+            cmd_post_tool({"cwd": repo, "session_id": "s1", "tool_name": "mcp__Notion__notion-update-page",
+                           "tool_input": dict(ti, page_id=page)})
+
+        def stop(active=False, session="s1"):
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                cmd_stop({"cwd": repo, "session_id": session, "stop_hook_active": active,
+                          "last_assistant_message": "Parked KAN-1."})
+            return json.loads(out.getvalue() or "{}").get("decision")
+        write(command="update_properties", properties={"Status": "Anto Review"})  # before the push: ignored
+        write(command="insert_content", content="<callout>Question for Anto</callout>")
+        update_state(repo, lambda st: st.setdefault("events", []).append(
+            {"kind": "push", "session": "s1", "at": "9999-01-01T00:00:00+00:00", "head": "x", "tree": "x",
+             "ticket": "KAN-1"}))
+        assert stop() == "block"  # the parking writes came before the push
+        # the push moves to the past and the writes made before it are dropped: from here on every write is
+        # after the push, so each step below tests what parking needs, not the since-the-push filter
+        update_state(repo, lambda st: st.__setitem__("events", [
+            dict(e, at="2000-01-01T00:00:00+00:00") for e in st["events"] if e.get("kind") == "push"]))
+        write(command="update_properties", properties={"Status": "Anto Review"})
+        assert stop() == "block"  # Anto Review alone, no question written
+        write(command="insert_content", position={"type": "start"}, content="<callout>Question for Anto</callout>")
+        assert stop() is None and handover_open(load_state(repo))  # first stop through, hand-over kept open
+        # ...for the parking run only: a later session in this worktree is still held by the open hand-over
+        update_state(repo, lambda st: st["events"].append(dict(next(e for e in st["events"] if e["kind"] == "push"),
+                                                               session="s2")))
+        assert stop(session="s2") == "block"
+        write(command="update_properties", properties={"Status": "In Progress"})
+        assert stop() == "block"  # answered, work resumed: an ordinary hand-over again
+        # ...and only for the ticket that was pushed: parking another ticket lets no other hand-over through
+        update_state(repo, lambda st: st.__setitem__("ticket", {"id": "KAN-2", "page_id": page, "url": "u"}))
+        write(command="update_properties", properties={"Status": "Anto Review"})
+        write(command="insert_content", content="<callout>Question for Anto</callout>")
+        assert stop() == "block"  # answered, work resumed: an ordinary hand-over again
+    finally:
+        shutil.rmtree(repo, ignore_errors=True)
     # --- the evidence commit where the status write is refused (KAN-647)
     repo = tempfile.mkdtemp(prefix="nexotec-selftest-evidence-")
     saved_remote = os.environ.get("CLAUDE_CODE_REMOTE")
