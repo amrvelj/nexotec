@@ -34,6 +34,8 @@
     "loadError": "Die Gruppe konnte nicht geladen werden.",
     "elsewhere": "Ihre Uhr läuft seit {{time}} auf {{order}} · {{position}}.",
     "stoppedElsewhere": "Ihre Uhr auf {{order}} · {{position}} wurde gestoppt.",
+    "checkFailed": "Kontrolle nicht bestanden",
+    "checkFailedBy": "{{who}} · {{when}}",
     "offered": "Soll {{time}}",
     "counted": "angerechnet {{time}}",
     "clocked": "gestempelt {{time}}",

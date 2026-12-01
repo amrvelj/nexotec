@@ -10,6 +10,7 @@ that's proven separately, by the CI job that runs the real
 """
 
 import datetime as dt
+import logging
 import uuid
 
 import pytest
@@ -18,6 +19,7 @@ from sqlalchemy.orm import sessionmaker
 
 from app.core.base import utcnow
 from app.core.consumer import consume_once
+from app.core.correlation import current_causation_id, get_correlation_id
 from app.core.outbox import (
     OutboxEvent,
     consumer_lag_seconds,
@@ -235,6 +237,36 @@ def test_dead_letters_after_five_attempts_with_error_message(db_session, engine)
     assert row.attempts == MAX_ATTEMPTS
     assert "deliberately broken" in row.last_error
     assert "test.fail" in row.last_error
+
+
+def test_the_dead_letter_line_carries_the_messages_correlation_id(db_session, engine):
+    """KAN-757 (2): «outbox message dead-lettered» is logged under the message's own correlation id
+    (and its id as the cause), so the line can be followed back to the request that caused it."""
+    correlation = uuid.uuid4()
+    message = publish(db_session, _probe_event(event_type="test.probe.dies", correlation_id=correlation))
+    message.attempts = MAX_ATTEMPTS - 1
+    db_session.commit()
+
+    def failing_handler(db, msg):
+        raise RuntimeError("deliberately broken")
+
+    transport = InProcessTransport(_session_factory(engine))
+    transport.register("test.probe.dies", consumer_name="test.dies", handler=failing_handler)
+    lines: list[tuple[str, str | None, uuid.UUID | None]] = []
+
+    class _Capture(logging.Handler):
+        def emit(self, record: logging.LogRecord) -> None:
+            lines.append((record.getMessage(), get_correlation_id(), current_causation_id()))
+
+    capture = _Capture()
+    outbox_logger = logging.getLogger("app.outbox")
+    outbox_logger.addHandler(capture)
+    try:
+        assert poll_once(db_session, transport).dead == 1
+    finally:
+        outbox_logger.removeHandler(capture)
+    assert ("outbox message dead-lettered", str(correlation), message.id) in lines
+    assert get_correlation_id() is None
 
 
 def test_compute_backoff_grows_and_caps():

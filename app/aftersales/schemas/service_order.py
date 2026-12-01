@@ -179,6 +179,10 @@ class PositionRead(CamelModel):
     time: LabourTimeRead | None
     # «Prüfung nötig» (section 3.6): typed on D13 or copied from a catalogue package (KAN-818); read by the check (KAN-815).
     check_needed: bool
+    # KAN-891: this position holds a failed check open (`workshop_status.fail_positions`): its
+    # «Prüfung nötig» is not unticked, nor it or its job deleted, until a pass or the customer's
+    # no or stop (409 `service_order_check_failed_open`). D13 shows the tick held.
+    holds_failed_check: bool = False
     unit_price: UnitPriceRead | None
     # The line, net and gross, to the Rappen (ADR-212: both shown in one line).
     line_net: Decimal | None
@@ -299,18 +303,20 @@ class ServiceOrderSummary(CamelModel):
     # KAN-812 (check 21): why «Nicht erschienen» cannot be marked now, or null — the row menu's reason
     # (an enum since KAN-865, so the SPA's bundle keys are typed against it).
     no_show_refusal: NoShowMenuRefusal | None = None
-    # KAN-815 (section 3.9): «Kontrolle nicht bestanden» — the latest quality check failed; worked out on read.
+    # KAN-815, KAN-891 (section 3.9): «Kontrolle nicht bestanden» — a fail still open (the latest check failed and
+    # work it judged still needs it), read from the workshop-status projection.
     quality_check_failed: bool = False
 
 
 class QualityCheckRefusal(str, enum.Enum):
     """Why D10 offers no check now (KAN-815): the order is frozen, the work is not done,
-    or no position needs the check. Whether the reader clocked on the order (check 33) is
+    no position needs the check, or a pass still holds (KAN-880). Whether the reader clocked on the order (check 33) is
     the server's answer to the POST, not the order's."""
 
     SERVICE_ORDER_FROZEN = "service_order_frozen"
     WORK_NOT_DONE = "service_order_check_work_not_done"
     NOT_NEEDED = "service_order_check_not_needed"
+    PASSED_HOLDS = "service_order_check_passed_holds"
 
 
 class QualityCheckRead(CamelModel):

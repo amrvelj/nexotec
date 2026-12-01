@@ -104,7 +104,8 @@ PRESERVED_FILES = (
 PRESERVED_PATTERN = re.compile(r"^app/core/outbox[^/]*\.py$")
 # The gates themselves - a change to them asks Anto.
 SETUP_PREFIXES = (".claude/hooks/", ".claude/agents/", "scripts/dev/")
-SETUP_FILES = (".claude/settings.json",)
+# settings.local.json is read by Claude Code too and can add allow rules and hooks (KAN-881)
+SETUP_FILES = (".claude/settings.json", ".claude/settings.local.json")
 # "Nexotec Kanban Board": its database id and its data source id.
 KANBAN_IDS = {"3cf3e79334dd80f69bb8c2e6a19481ef", "3cf3e79334dd805c9017000b5a24915f"}
 # Writes to the active ticket's page count as its hand-over evidence (PostToolUse).
@@ -166,12 +167,14 @@ def now():
     return datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
 
 
-def run(cmd, cwd=None, env=None, timeout=30):
-    """Run a command; return (returncode, stdout). Never raises for a non-zero exit."""
+def run(cmd, cwd=None, env=None, timeout=30, stdin=None):
+    """Run a command, `stdin` (text) on its standard input; return (returncode, stdout). Never raises for a
+    non-zero exit."""
     try:
         proc = subprocess.run(
             cmd, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             universal_newlines=True, timeout=timeout,
+            **({"input": stdin} if stdin is not None else {}),
         )
         return proc.returncode, proc.stdout.strip()
     except (OSError, subprocess.TimeoutExpired):
@@ -929,14 +932,43 @@ def push_landed(root, args):
 # --------------------------------------------------------------------------
 
 
+# Single-letter options of sed and perl that take an argument: in a cluster such as `-pi` or `-ni`, an `i`
+# after one of these belongs to that argument (`-Mstrict`, `-es/x/i/`), not to an in-place flag (KAN-882).
+IN_PLACE_ARG_LETTERS = {"sed": "efl", "perl": "CdDeEFImMx"}
+# perl's -0 and -l take only optional octal digits (`-0777`, `-l012`) and the cluster goes on after them;
+# `-0x…` inside a cluster is read by perl as -0 then -x (an argument letter), so it ends the cluster
+PERL_DIGIT_OPTIONS = re.compile(r"0[0-7]*|l[0-7]*")
+
+
+def edits_in_place(base, arg):
+    """True when `arg` makes `sed`/`perl` edit its operands in place: `--in-place[=…]`, or an `i` in a
+    single-dash option cluster before any letter that takes an argument (`-i`, `-i.bak`, `-pi`, `-ni`,
+    perl's `-0pi`, `-0777pi`, `-lpi`)."""
+    if arg.startswith("--"):
+        return arg.startswith("--in-place")
+    if not arg.startswith("-") or arg == "-":
+        return False
+    rest = arg[1:]
+    while rest:
+        digits = PERL_DIGIT_OPTIONS.match(rest) if base == "perl" else None
+        if digits:
+            rest = rest[digits.end():]
+            continue
+        if rest[0] == "i":
+            return True
+        if rest[0] in IN_PLACE_ARG_LETTERS[base]:
+            return False
+        rest = rest[1:]
+    return False
+
+
 def write_targets(words, redirects, where):
     """Paths a simple command may write, move or delete, resolved against `where`."""
     targets = [t for op, t in redirects if op in WRITE_REDIRECTS]
     if words:
         base, args = os.path.basename(words[0]), words[1:]
         ops = operands(args)
-        if base in ("sed", "perl") and any(a == "-i" or a.startswith("-i") or a.startswith("--in-place")
-                                           for a in args):
+        if base in ("sed", "perl") and any(edits_in_place(base, a) for a in args):
             targets += ops
         elif base in ("rm", "unlink", "truncate", "shred", "tee", "mv"):
             targets += ops
@@ -1194,6 +1226,11 @@ def copy_destination(arguments):
     keyword = [a.split("=", 1)[1].strip() for a in arguments if re.match(r"^dst\s*=(?!=)", a)]
     positional = [a for a in arguments if not re.match(r"^\w+\s*(?:=(?!=)|:(?![:=]))", a)]  # not `name :=`
     value = keyword[-1] if keyword else positional[1] if len(positional) > 1 else ""
+    # a walrus (`d := 'x'`, `(d := 'x')`) first, so a wrapper inside it is still unwrapped; the brackets
+    # are stripped only as a pair - a bare walrus keeps the `)` its value ends in (KAN-883)
+    walrus = re.fullmatch(r"\(\s*\w+\s*:=\s*(.*?)\s*\)|\w+\s*:=\s*(.*)", value, re.S)
+    if walrus:
+        value = (walrus.group(1) if walrus.group(1) is not None else walrus.group(2)).strip()
     for _ in range(3):
         unwrapped = re.fullmatch(r"(?:str|(?:pathlib\.)?Path|os\.fspath)\s*\((.*)\)", value, re.S)
         if not unwrapped:
@@ -1221,9 +1258,7 @@ def program_write_targets(text, where):
         else:
             for copy in PROGRAM_COPY.finditer(statement):
                 start = copy.end() - 1 if statement[copy.end() - 1] == "(" else copy.end()
-                destination = copy_destination(call_arguments(statement, start))
-                walrus = re.fullmatch(r"\(?\s*\w+\s*:=\s*(.*?)\s*\)?", destination, re.S)
-                destination = walrus.group(1) if walrus else destination  # `d := 'x'`, `(d := 'x')`
+                destination = copy_destination(call_arguments(statement, start))  # walrus stripped (KAN-883)
                 # counted when the text shows it is ONE path - a literal, joined literals, a path builder
                 # around one (as a bound variable's value may be), a bound name. Built at run time, or put
                 # together from parts (`'/tmp/bak/' + 'x'`): no target - its parts are not the destination
@@ -1667,7 +1702,8 @@ INTERPRETERS = ("python", "python3", "node", "ruby", "perl")
 
 REVIEWER_GIT_READ = ("status", "diff", "log", "show", "blame", "grep", "ls-files", "ls-tree", "rev-parse",
                      "rev-list", "merge-base", "cat-file", "describe", "shortlog", "show-ref",
-                     "for-each-ref", "name-rev", "fetch", "worktree")
+                     "for-each-ref", "name-rev", "fetch", "worktree",
+                     "patch-id")  # KAN-704: reads a diff on stdin, so the reviewer can repeat the carry-over
 
 
 def reviewer_problem(words, redirects, where, root):
@@ -1830,7 +1866,13 @@ def venv_drift(root, check_dependencies=True):
             problems.append("the installed packages could not be checked against the pins: " + out)
         elif rc != 0:
             lines = [l for l in out.splitlines() if not re.match(r"Checked \d+ packages?", l)][:6]
-            problems.append("the installed packages conflict with the pins:\n    " + "\n    ".join(lines))
+            # KAN-757 (3): a conflict is exit 1 with findings; uv's own failure (exit 2, an `error:` line,
+            # nothing said) is not one - the check could not run, so it says so instead of «conflict»
+            if rc == 1 and lines and not any(l.startswith("error:") for l in lines):
+                problems.append("the installed packages conflict with the pins:\n    " + "\n    ".join(lines))
+            else:
+                problems.append("`uv pip check` (or `pip check`) failed{}: {}".format(
+                    "" if lines else " without output", lines[0] if lines else "exit {}".format(rc)))
     return problems
 
 
@@ -2196,7 +2238,7 @@ def cmd_pre_bash(data):
                 denies.append('usage: scripts/dev/gate approve-setup "<why this session changes the setup>"')
             else:
                 asks.append("Anto: let this session edit the setup (.claude/hooks/, .claude/agents/, "
-                            ".claude/settings.json, scripts/dev/) without a prompt per edit, until it ends? "
+                            ".claude/settings.json, .claude/settings.local.json, scripts/dev/) without a prompt per edit, until it ends? "
                             "Reason given: \"{}\". Preserved app/core files and `git push` keep asking; other "
                             "sessions and unattended modes stay refused (KAN-648).".format(approve_setup_reason(words)))
         elif gate_cmd == "approve-preserved":
@@ -2508,7 +2550,7 @@ def cmd_post_tool(data):
                     and not (data.get("tool_response") or {}).get("interrupted") \
                     and bind_setup_approval(toplevel(where) or root, data.get("session_id"), why):
                 context.append("Setup edits approved for this session (KAN-648): writes to .claude/hooks/, "
-                               ".claude/agents/, .claude/settings.json and scripts/dev/ no longer ask until the "
+                               ".claude/agents/, .claude/settings(.local).json and scripts/dev/ no longer ask until the "
                                "session ends. Preserved app/core files and `git push` still ask.")
         for words, _redirects, where in located:
             verb, args = git_verb(words)
@@ -2593,13 +2635,24 @@ def post_check_status(root, commit):
     """Post `nexotec/check` on `commit` from the recorded evidence and record what happened as a
     `check-status` event: posted, refused (GitHub's or the proxy's own words) or no-evidence. The
     tree is read from the commit here, never taken from a caller. There is no other way to post
-    it: a refusal is recorded and reported, not worked around (KAN-625, criterion 4)."""
+    it: a refusal is recorded and reported, not worked around (KAN-625, criterion 4).
+
+    A commit whose message carries the evidence marker is the check-evidence workflow's alone to judge
+    (KAN-696): nothing is posted on it, so the two writers of the context never disagree on one commit;
+    it is recorded as `skipped-evidence-commit`."""
     rc, sha = git(root, "rev-parse", "--verify", "--quiet", commit + "^{commit}")
     rc2, tree = git(root, "rev-parse", "--verify", "--quiet", commit + "^{tree}")
     if rc != 0 or rc2 != 0:
         return None
+    rc3, message = git(root, "log", "-1", "--format=%B", sha)
     payload = check_status_payload(load_state(root).get("checks"), tree)
-    if payload is None:
+    if rc3 != 0:
+        event = {"commit": sha, "tree": tree, "result": "no-evidence", "detail": "its message could not be read"}
+    elif EVIDENCE_MARKER in message:
+        event = {"commit": sha, "tree": tree, "result": "skipped-evidence-commit",
+                 "detail": "its message carries {} - the check-evidence workflow judges it (KAN-647)".format(
+                     EVIDENCE_MARKER)}
+    elif payload is None:
         event = {"commit": sha, "tree": tree, "result": "no-evidence",
                  "detail": "no recorded pass for tree {}".format(tree[:12])}
     else:
@@ -2614,6 +2667,15 @@ def check_status_note(event, root=None):
     """What the session is told when the status did not reach GitHub; '' when it did."""
     if not event or event.get("result") == "posted":
         return ""
+    if event.get("result") == "skipped-evidence-commit":
+        judged = evidence_verdict(root, event.get("commit") or "HEAD") if root else None
+        if judged and judged.get("state") != "success":
+            return ("{} carries the evidence trailer, but the check-evidence workflow will post `{}` = `{}` on it: "
+                    "{} (KAN-647, KAN-696). Fix that before the hand-over.".format(
+                        (event.get("commit") or "?")[:10], CHECK_STATUS_CONTEXT, judged.get("state"),
+                        judged.get("description")))
+        return ("{} is the evidence commit: the check-evidence workflow posts `{}` on it, the hook does not "
+                "(KAN-647, KAN-696). Say so in the PR.".format((event.get("commit") or "?")[:10], CHECK_STATUS_CONTEXT))
     carried = evidence_verdict(root, event.get("commit") or "HEAD") if root and event.get("result") == "refused" else None
     if carried and carried.get("state") == "success":
         return ("The `{}` status could not be written from here ({}), so the push carried it as the evidence "
@@ -2740,7 +2802,8 @@ def status_write_refused(state):
     checkout whose last status write GitHub refused with HTTP 403."""
     if os.environ.get("CLAUDE_CODE_REMOTE") == "true":
         return True
-    last = latest(events(state, "check-status"))
+    # an evidence commit posts nothing (KAN-696): the last write that was tried says whether writes pass
+    last = latest([e for e in events(state, "check-status") if e.get("result") != "skipped-evidence-commit"])
     return bool(last and last.get("result") == "refused" and "(HTTP 403" in (last.get("detail") or ""))
 
 
@@ -2947,14 +3010,46 @@ def merge_facts(root, commit="HEAD"):
             "conflicted": rc == 1}
 
 
+def diff_patch_ids(root, diff):
+    """{file header line: patch id} for the output of `git diff` (KAN-704), or None when it cannot be read.
+
+    Each file's part is hashed by `git patch-id --verbatim`: hunk line numbers and the `index` line (blob
+    ids) are ignored, every changed and context line is compared as it is, whitespace included - an
+    indentation change is meaning in Python and YAML, so `--stable`'s whitespace folding is not used
+    (ADR-154). A binary part, or one git gives no patch id (a mode change, a pure rename), is compared by
+    its bytes without the `index` line."""
+    ids = {}
+    for part in re.split(r"(?m)^(?=diff --git )", diff):
+        if not part.startswith("diff --git "):
+            if part.strip():
+                return None
+            continue
+        header = part.split("\n", 1)[0]
+        if header in ids:
+            return None
+        if not re.search(r"(?m)^(GIT binary patch|Binary files )", part):
+            rc, out = run(["git", "patch-id", "--verbatim"], cwd=root, stdin=part + "\n", timeout=60)
+            if rc != 0:
+                return None
+            if out:
+                ids[header] = "patch " + out.split()[0]
+                continue
+        kept = "\n".join(line for line in part.split("\n") if not line.startswith("index "))
+        ids[header] = "bytes " + hashlib.sha256(kept.encode("utf-8", "surrogateescape")).hexdigest()
+    return ids
+
+
 def merge_carry_verdict(root, commit="HEAD"):
     """Whether the review and the screenshot of a merge commit's first parent carry over to it (KAN-683).
     Returns None when `commit` (or, under a hook-made evidence commit, its parent) is no two-parent merge,
-    else a dict: `from`/`to` shas and trees, `carry` True/False and the `reason` when False.
+    else a dict: `from`/`to` shas and trees, `carry` True/False, `same` ('bytes' or 'patch') when True and
+    the `reason` when False.
 
     The ticket's own change must be unchanged: git reproduces the merge without conflict
     (`git merge-tree --write-tree`) and its tree is the merge commit's tree (nothing edited in the merge),
-    and `git diff origin/main...<commit>` is byte-identical to `git diff origin/main...<first parent>`.
+    and `git diff origin/main...<commit>` is the same patch as `git diff origin/main...<first parent>`:
+    byte-identical, or (KAN-704) file by file the same `git patch-id --verbatim` - main's edit elsewhere in
+    a file the ticket changes moves the blob ids and hunk offsets, not the change itself.
     The check is never carried: the tree is new, so it always runs again."""
     facts = merge_facts(root, commit)
     if facts is None:
@@ -2973,9 +3068,18 @@ def merge_carry_verdict(root, commit="HEAD"):
     rc2, after = git(root, "diff", "--binary", "--no-ext-diff", "{}...{}".format(base, merge), timeout=60)
     if rc1 != 0 or rc2 != 0:
         return dict(verdict, reason="the three-dot diffs could not be read")
-    if before != after:
-        return dict(verdict, reason="`git diff origin/main...HEAD` is not the same as before the merge")
-    return dict(verdict, carry=True)
+    if before == after:
+        return dict(verdict, carry=True, same="bytes")
+    ids_before, ids_after = diff_patch_ids(root, before), diff_patch_ids(root, after)
+    if ids_before is None or ids_after is None:
+        return dict(verdict, reason="`git diff origin/main...HEAD` is not the same as before the merge, and "
+                                    "`git patch-id --verbatim` could not compare it")
+    if ids_before != ids_after:
+        changed = sorted(h.split(" b/", 1)[-1] for h in set(ids_before) ^ set(ids_after)
+                         | {h for h in ids_before if ids_after.get(h, ids_before[h]) != ids_before[h]})
+        return dict(verdict, reason="`git diff origin/main...HEAD` is not the same patch as before the merge "
+                                    "(git patch-id): {}".format(", ".join(changed[:5])))
+    return dict(verdict, carry=True, same="patch")
 
 
 def carry_merge_evidence(root):
@@ -3000,7 +3104,7 @@ def carry_merge_evidence(root):
     review = latest([r for r in events(state, "review") if r.get("tree") == from_tree])
     shot = latest([e for e in events(state, "screenshot") + events(state, "novisual") if e.get("tree") == from_tree])
     event = {"kind": "evidence-carried", "at": now(), "from": verdict["from"], "to": verdict["to"],
-             "from_tree": from_tree, "to_tree": to_tree,
+             "from_tree": from_tree, "to_tree": to_tree, "same": verdict.get("same"),
              "review": bool(review and review.get("verdict") == "PASS"), "screenshot": bool(shot)}
 
     def record(st):
@@ -3023,9 +3127,10 @@ def carry_note(event):
     if event["kind"] == "evidence-carried":
         carried = [name for name, ok in (("the reviewer's PASS", event["review"]),
                                          ("the screenshot", event["screenshot"])) if ok]
-        return ("Merge {} of main: the ticket's change is unchanged, so {} for {} carried over (KAN-683). "
+        return ("Merge {} of main: the ticket's change is unchanged{}, so {} for {} carried over (KAN-683). "
                 "Run `scripts/dev/check` - the tree is new.".format(
-                    event["to"][:10], " and ".join(carried) or "nothing (none was recorded)", event["from"][:10]))
+                    event["to"][:10], " (the same patch, git patch-id)" if event.get("same") == "patch" else "",
+                    " and ".join(carried) or "nothing (none was recorded)", event["from"][:10]))
     return ("Merge {} of main: {}, so no evidence carried over (KAN-683). The resolution needs a review: "
             "`scripts/dev/gate review-scope {}` says whether a re-review may cover it; run "
             "`scripts/dev/check` too.".format(event["to"][:10], event["reason"], event["from"][:10]))
@@ -3192,7 +3297,8 @@ def pr_from_rest(pull, check_runs, statuses, required=()):
     rollup += [{"__typename": "StatusContext", "context": name, "state": "EXPECTED"}
                for name in required if name not in reported]
     return {"number": pull.get("number"), "url": pull.get("html_url"), "state": state,
-            "headRefOid": (pull.get("head") or {}).get("sha"), "statusCheckRollup": rollup}
+            "headRefOid": (pull.get("head") or {}).get("sha"), "statusCheckRollup": rollup,
+            "mergeCommit": pull.get("merge_commit_sha") if state == "MERGED" else None}
 
 
 def branch_pull(root, branch):
@@ -3296,15 +3402,56 @@ def ci_state(pr):
     return pending, failed
 
 
-def ci_problem(pr, head):
+def only_main_came_in(commits, pr_head, head, on_main, clean_merge):
+    """KAN-116: True when the PR's head `pr_head` leads back to `head` by first parents and every commit on
+    that path above `head` is a two-parent merge whose second parent is on main (`on_main(sha)`) and whose
+    tree is git's own merge result (`clean_merge(sha, first, second)`: no conflict, nothing edited in the
+    merge) - GitHub's «Update branch» merges, nothing else. `commits` is REST `pulls/{n}/commits` (each has
+    `sha` and `parents`); the walk starts at `pr_head`, whatever order the list is in."""
+    parents_of = {c.get("sha"): [p.get("sha") for p in c.get("parents") or []] for c in commits or []}
+    sha, hops = pr_head, 0
+    while sha and sha != head and hops <= len(parents_of):
+        parents = parents_of.get(sha) or []
+        if len(parents) != 2 or not on_main(parents[1]) or not clean_merge(sha, parents[0], parents[1]):
+            return False
+        sha, hops = parents[0], hops + 1
+    return bool(head) and sha == head and hops > 0
+
+
+def merge_is_gits_own(root, sha, first, second):
+    """KAN-116: True when merge commit `sha` of `first` and `second` has git's own merge result as its tree -
+    no conflict, nothing edited in the merge (`git merge-tree --write-tree`, as KAN-683's carry-over)."""
+    rc, out = git(root, "merge-tree", "--write-tree", first, second, timeout=60)
+    rc_t, tree = git(root, "rev-parse", "--verify", "--quiet", sha + "^{tree}")
+    return rc == 0 and rc_t == 0 and bool(out) and out.splitlines()[0].strip() == tree
+
+
+def ci_problem(pr, head, commits=None, on_main=None, clean_merge=None):
     """The hand-over happens when the PR opens (KAN-619; Anto, 2026-11-10): it needs the PR open for
     the local HEAD and no check that has already FAILED. A check still running, or none reported yet
     (a draft PR, which pr-light skips), does not hold it - green CI is a condition of merging, which
-    `scripts/dev/gate close` reads (`close_ci_problem`)."""
+    `scripts/dev/gate close` reads (`close_ci_problem`).
+
+    KAN-116: a MERGED PR whose head is GitHub's «Update branch» merge on top of the local HEAD passes
+    when only main came in between (`only_main_came_in` over the PR's `commits`) and CI on the PR's head
+    was green - nothing pending, nothing failed. Pushing is impossible then (the branch is gone)."""
     if pr.get("state") not in ("OPEN", "MERGED"):
         return "The pull request #{} is {} - open one for this branch.".format(
             pr.get("number"), (pr.get("state") or "unknown").lower())
     if pr.get("headRefOid") and head and pr["headRefOid"] != head:
+        if pr.get("state") == "MERGED":
+            if on_main and clean_merge and only_main_came_in(commits, pr["headRefOid"], head, on_main, clean_merge):
+                pending, failed = ci_state(pr)
+                if not pending and not failed:
+                    return None
+                return ("PR #{} was merged with only main merged in above your HEAD ({}), but CI on its head {} "
+                        "was not green: {}.".format(pr.get("number"), head[:10], pr["headRefOid"][:10],
+                                                    ", ".join(failed + pending)))
+            return ("PR #{} was merged at head {}, not your local HEAD {}, and what lies between is not only "
+                    "clean merges of main (KAN-116) - or it could not be read: `git fetch origin main "
+                    "refs/pull/{}/head` and stop again. If code other than main came in after your push, it "
+                    "was not reviewed here: say so, and waive `ci` with the reason only if Anto agrees."
+                    .format(pr.get("number"), pr["headRefOid"][:10], head[:10], pr.get("number")))
         return "The PR's head ({}) is not your local HEAD ({}) - push the latest commit.".format(
             pr["headRefOid"][:10], head[:10])
     _pending, failed = ci_state(pr)
@@ -3316,13 +3463,20 @@ def ci_problem(pr, head):
 NIGHTLY_RED = ("failure", "timed_out", "startup_failure")
 
 
-def close_ci_problem(merged_pr, nightly_run):
+def nightly_predates(nightly_run, merged_at):
+    """True when the nightly run started before the merge, so it says nothing about the merged code."""
+    return bool(merged_at and nightly_run and (nightly_run.get("created_at") or "") < merged_at)
+
+
+def close_ci_problem(merged_pr, nightly_run, merged_at=None):
     """KAN-619: `close` sets nothing Done on red CI. `merged_pr` is `pr_from_rest` of the merged PR
     (its head's and its merge commit's checks); `nightly_run` the latest completed nightly run of
-    test.yml on main (a workflow-run dict, or None). A cancelled run is no verdict. Returns the
-    refusal, or None."""
+    test.yml on main (a workflow-run dict, or None). A cancelled run is no verdict, and neither is one
+    that started before the merge at `merged_at` (KAN-886: `close_ci_note` says so instead). Returns
+    the refusal, or None."""
     failed = ci_state(merged_pr)[1]
-    if nightly_run and (nightly_run.get("conclusion") or "") in NIGHTLY_RED:
+    if nightly_run and (nightly_run.get("conclusion") or "") in NIGHTLY_RED \
+            and not nightly_predates(nightly_run, merged_at):
         failed.append("the nightly run of {} on main ({}: {})".format(
             (nightly_run.get("head_sha") or "?")[:10], nightly_run.get("conclusion"), nightly_run.get("html_url")))
     if not failed:
@@ -3358,7 +3512,23 @@ def handover_check(root, state, pushes):
         if problem:
             problems.append(("ci", problem))
         else:
-            problem = ci_problem(pr, head)
+            commits = on_main = clean_merge = None
+            if pr.get("state") == "MERGED" and pr.get("headRefOid") not in (None, head) and pr.get("mergeCommit"):
+                # KAN-116: «Update branch» then merge - read what came in above HEAD. The merge commit and the
+                # PR's head are fetched first (the session's last fetch is usually older than the merge).
+                # "On main" is judged against main just before the merge, so the PR's own commits never
+                # count as main's; each merge's tree must be git's own result (nothing edited in it).
+                git(root, "fetch", "-q", "origin", "main", "refs/pull/{}/head".format(pr.get("number")), timeout=60)
+                commits, _problem = gh_api_pages(root, "repos/{{owner}}/{{repo}}/pulls/{}/commits".format(
+                    pr.get("number")))
+                before = pr["mergeCommit"] + "^1"
+
+                def on_main(sha):
+                    return git(root, "merge-base", "--is-ancestor", sha, before)[0] == 0
+
+                def clean_merge(sha, first, second):
+                    return merge_is_gits_own(root, sha, first, second)
+            problem = ci_problem(pr, head, commits, on_main, clean_merge)
             if problem:
                 problems.append(("ci", problem))
     review = latest([r for r in events(state, "review") if r.get("tree") == tree])
@@ -3524,7 +3694,7 @@ def merged_ci(root, branch):
         overrides = override_notes(head_checks[0], head_checks[1], required)
         if overrides:
             note = (note + " " if note else "") + "On the ticket: «{}».".format("»; «".join(overrides))
-    return close_ci_problem(merged, latest), note
+    return close_ci_problem(merged, latest, pull.get("merged_at")), note
 
 
 def close_ci_note(merged_pr, nightly_run, merged_at):
@@ -3539,7 +3709,7 @@ def close_ci_note(merged_pr, nightly_run, merged_at):
     else:
         if (nightly_run.get("conclusion") or "") == "cancelled":
             notes.append("The latest nightly run was cancelled - no verdict.")
-        if merged_at and (nightly_run.get("created_at") or "") < merged_at:
+        if nightly_predates(nightly_run, merged_at):
             notes.append("The latest nightly run ({}) started before the merge ({}): it does not cover the merged "
                          "code yet - say so in the Done callout.".format(nightly_run.get("created_at"), merged_at))
     return " ".join(notes)
@@ -3915,6 +4085,33 @@ def selftest_guarded_writes():
                          "npx prettier --check .claude/agents/reviewer.md", "ruff format app/main.py"):
             assert both(harmless) == (None, None), harmless
         assert both("ruff format alembic") == ("deny", "deny") and both("ruff format .") == ("deny", "deny")
+        # KAN-882: an -i inside a single-dash option cluster is an in-place edit; a letter that takes an
+        # argument ends the cluster (perl -Mstrict, sed -es/x/i/ name no -i)
+        for in_place in ("perl -pi -e 's/a/b/' app/core/auth.py", "perl -pi.bak -e 's/a/b/' scripts/dev/check",
+                         "perl -0pi -e 's/a/b/' app/core/auth.py", "perl -0777pi -e 's/a/b/' app/core/auth.py",
+                         "perl -lpi -e 's/a/b/' scripts/dev/check", "perl -n0i -e 'print' app/core/auth.py",
+                         "sed -ni 's/a/b/p' scripts/dev/check", "sed -Ei 's/a/b/' app/core/auth.py"):
+            assert both(in_place) == ("ask", "deny"), (in_place, both(in_place))
+        for not_in_place in ("perl -Mstrict -ne 'print' app/core/auth.py", "sed -es/x/i/ app/core/auth.py",
+                             "sed -n 's/i/x/p' scripts/dev/check"):
+            assert both(not_in_place) == (None, None), (not_in_place, both(not_in_place))
+        # KAN-883: a bare walrus destination keeps its closing bracket, and is stripped before str()/Path()
+        assert both("python3 -c \"import os, shutil; shutil.copy('/tmp/x', d := os.path.join("
+                    "'alembic/versions/platform', '0001_x.py'))\"") == ("deny", "deny")
+        assert both("python3 -c \"import shutil; shutil.copy('/tmp/x', d := str('app/core/auth.py'))\"") == \
+            ("ask", "deny")
+        assert both("python3 -c \"import shutil; shutil.copy('/tmp/x', (d := str('scripts/dev/check')))\"") == \
+            ("ask", "deny")
+
+        # KAN-881: .claude/settings.local.json can carry hooks and allow rules - a setup file
+        def edit(rel, mode):
+            said = says(cmd_pre_edit, {"tool_name": "Edit", "permission_mode": mode, "tool_input": {
+                "file_path": os.path.join(repo, rel), "old_string": "a", "new_string": "b"}})
+            return (said.get("hookSpecificOutput") or {}).get("permissionDecision")
+        assert (edit(".claude/settings.local.json", "acceptEdits"), edit(".claude/settings.local.json", "auto")) \
+            == ("ask", "deny")
+        assert both("echo '{}' > .claude/settings.local.json") == ("ask", "deny")
+        assert both("echo '{}' > .claude/settings.local.json.bak") == (None, None)
         # an approved session (KAN-648) writes the setup unprompted this way too; a preserved file still asks
         update_state(repo, lambda st: st.__setitem__("setup_approvals", [{"session": "s1", "why": "w", "at": "t"}]))
         assert both(heredoc) == (None, "deny")
@@ -4072,6 +4269,21 @@ def selftest():
         assert pinned_versions(venv_root) == {"cryptography": None, "webauthn": None, "argon2-cffi": "25.1.0",
                                               "pyotp": None}, pinned_versions(venv_root)
         assert dependency_check(venv_root) == (None, ".venv/bin/python is missing")  # not a "conflict"
+        # KAN-757 (3): exit 1 with a finding is a conflict; uv's own error (exit 2, or an `error:` line) is not
+        os.utime(marker, (1_700_000_000, 1_700_000_000))
+        real_check = globals()["dependency_check"]
+        try:
+            for rc, out, said in ((1, "Checked 3 packages\nfoo 1.0 requires bar<2, but bar 2.1 is installed",
+                                   "conflict with the pins"),
+                                  (2, "error: Failed to query Python interpreter", "failed: error: Failed to query"),
+                                  (1, "error: No virtual environment found", "failed: error: No virtual"),
+                                  (1, "", "failed without output")):
+                globals()["dependency_check"] = lambda root, rc=rc, out=out: (rc, out)
+                drift = venv_drift(venv_root)
+                assert len(drift) == 1 and said in drift[0], (rc, out, drift)
+                assert ("conflict" in drift[0]) == (said == "conflict with the pins"), drift
+        finally:
+            globals()["dependency_check"] = real_check
     finally:
         shutil.rmtree(venv_root, ignore_errors=True)
 
@@ -4251,6 +4463,7 @@ def selftest():
     assert reviewer_problem(["ruff", "check", "app"], [], "/r", "/r") is None
     assert reviewer_problem(["git", "diff", "origin/main..HEAD"], [], "/r", "/r") is None
     assert reviewer_problem(["git", "commit", "-m", "x"], [], "/r", "/r")
+    assert reviewer_problem(["git", "patch-id", "--verbatim"], [], "/r", "/r") is None  # KAN-704: reads stdin
     assert reviewer_problem(["npx", "vitest", "run", "-u"], [], "/r", "/r")
     # the verdict in the last message, or in a hand-back tool call when the message is a "Done"
     report = "Findings: none.\nREVIEWED: 0123abc\nVERDICT: PASS"
@@ -4298,6 +4511,80 @@ def selftest():
     # a required check that never reported counts as pending (GraphQL's EXPECTED) - it no longer holds the gate
     assert ci_state(pr_from_rest(pull_open, green, [], ["pytest", "mypy"]))[0] == ["mypy"]
     assert ci_problem(pr_from_rest(pull_open, green, [], ["pytest", "mypy"]), head_sha) is None
+    # KAN-116: Anto pressed «Update branch» (a merge of main on top of the session's HEAD), then merged
+    repo = tempfile.mkdtemp(prefix="nexotec-selftest-update-branch-")
+    try:
+        git(repo, "init", "-q", "-b", "main")
+        for key, value in (("user.name", "t"), ("user.email", "t@example.invalid"), ("commit.gpgsign", "false")):
+            git(repo, "config", key, value)
+
+        def commit_on(branch, name, *merge):
+            git(repo, "switch", "-q", branch)
+            if merge:
+                git(repo, "merge", "-q", "--no-ff", "--no-edit", *merge)
+            else:
+                with open(os.path.join(repo, name), "w") as fh:
+                    fh.write(name + "\n")
+                git(repo, "add", "-A")
+                git(repo, "commit", "-q", "-m", name)
+            return head_commit(repo)
+
+        commit_on("main", "m0")
+        git(repo, "branch", "kan-1")
+        git(repo, "branch", "side")
+        mine = commit_on("kan-1", "t1")                      # the session's verified, pushed HEAD
+        side = commit_on("side", "s1")                       # a branch that is not main
+        commit_on("main", "m1")
+        update = commit_on("kan-1", None, "main")            # GitHub's «Update branch»
+        git(repo, "switch", "-q", "main")
+        git(repo, "merge", "-q", "--squash", "kan-1")
+        git(repo, "commit", "-q", "-m", "squash")            # the PR merged (squash)
+        before = head_commit(repo) + "^1"
+
+        def on_main(sha):
+            return git(repo, "merge-base", "--is-ancestor", sha, before)[0] == 0
+
+        def rest(*shas):
+            return [{"sha": s, "parents": [{"sha": p} for p in git(repo, "rev-list", "--parents", "-n", "1", s)[1]
+                                           .split()[1:]]} for s in shas]
+
+        def clean_merge(sha, first, second):  # the production check itself (handover_check uses it so)
+            return merge_is_gits_own(repo, sha, first, second)
+
+        def merged_at(sha, runs=green):
+            return pr_from_rest(dict(pull_merged, head={"sha": sha}, merge_commit_sha="f" * 40), runs, [])
+
+        def judged(pr, local, commits, main=on_main):
+            return ci_problem(pr, local, commits, main, clean_merge)
+        assert judged(merged_at(update), mine, rest(mine, update)) is None, "update-branch + merge"
+        assert "not green" in judged(merged_at(update, pending), mine, rest(mine, update))
+        assert "not only clean merges of main" in judged(merged_at(update), mine, rest(mine, update), None)
+        # a real unpushed local commit: the PR's head does not lead to it - blocked
+        unpushed = commit_on("kan-1", "t2")
+        assert "not only clean merges of main" in judged(merged_at(update), unpushed, rest(mine, update))
+        # a commit that is not main's on top of the update merge - blocked, wherever the list puts it: the walk
+        # starts at the PR's head, not at the list's last entry
+        on_top = commit_on("kan-1", "x")
+        for listed in (rest(mine, update, unpushed, on_top), rest(on_top, unpushed, mine, update)):
+            assert "not only clean merges of main" in judged(merged_at(on_top), mine, listed)
+        # an «Update branch» merge edited by hand (its tree is not git's own result) - blocked
+        git(repo, "reset", "-q", "--hard", mine)
+        git(repo, "merge", "-q", "--no-ff", "--no-commit", update + "^2")
+        with open(os.path.join(repo, "slipped.py"), "w") as fh:
+            fh.write("unreviewed\n")
+        git(repo, "add", "-A")
+        git(repo, "commit", "-q", "--no-edit")
+        edited = head_commit(repo)
+        assert on_main(update + "^2") and not clean_merge(edited, mine, update + "^2")
+        assert "not only clean merges of main" in judged(merged_at(edited), mine, rest(mine, edited))
+        # a merge of a branch other than main - blocked; and an open PR never takes this path
+        git(repo, "reset", "-q", "--hard", update)
+        side_merge = commit_on("kan-1", None, "side")
+        assert not on_main(side)
+        assert "not only clean merges of main" in judged(merged_at(side_merge), mine, rest(mine, update, side_merge))
+        assert "push the latest commit" in judged(dict(merged_at(update), state="OPEN"), mine, rest(mine, update))
+    finally:
+        shutil.rmtree(repo, ignore_errors=True)
     # close (KAN-619): green merged work and a green nightly close; a red check or a red nightly refuses Done
     merged_green = pr_from_rest(pull_merged, green, [])
     nightly_green = {"conclusion": "success", "head_sha": "a" * 40, "html_url": "https://x/runs/1"}
@@ -4313,6 +4600,16 @@ def selftest():
     early = dict(nightly_green, created_at="2026-10-06T02:17:00Z")
     assert "started before the merge" in close_ci_note(merged_green, early, "2026-10-06T05:51:51Z")
     assert close_ci_note(merged_green, dict(early, created_at="2026-10-07T02:17:00Z"), "2026-10-06T05:51:51Z") == ""
+    # KAN-886: a red nightly that started before the merge does not hold the close (the note says so);
+    # one that started after it, or a red check of the merged PR, still refuses
+    merged_at = "2026-10-06T05:51:51Z"
+    red_before = dict(nightly_red, created_at="2026-10-06T02:17:00Z")
+    assert close_ci_problem(merged_green, red_before, merged_at) is None
+    assert "started before the merge" in close_ci_note(merged_green, red_before, merged_at)
+    assert "nightly run" in close_ci_problem(merged_green, dict(nightly_red, created_at="2026-10-07T02:17:00Z"),
+                                             merged_at)
+    assert "ruff" in close_ci_problem(pr_from_rest(pull_merged, failed, []), red_before, merged_at)
+    assert close_ci_problem(merged_green, red_before) is not None  # merge time unknown: judged as before
     # KAN-626: a merge with a required check not green is put on the ticket as an admin override
     required = ["nexotec/check", "pr-light"]
     light_ok = [{"name": "pr-light", "status": "completed", "conclusion": "success"}]
@@ -4422,8 +4719,13 @@ def selftest():
         globals()["append_event"]
     calls, recorded = [], []
     try:
-        globals()["git"] = lambda root, *a, **k: (0, ("c" * 40) if a[-1].endswith("^{commit}") else
-                                                  (tree_a if a[-1].startswith("good") else tree_b))
+        def stub_git(*a):
+            if a[0] == "log":  # KAN-696: "marked" is an evidence commit on a tree with a recorded pass
+                return "x\n\n{} 1\nTree: {}".format(EVIDENCE_MARKER, "f" * 40) if a[-1] == "d" * 40 else "plain"
+            if a[-1].endswith("^{commit}"):
+                return "d" * 40 if a[-1].startswith("marked") else "c" * 40
+            return tree_a if a[-1].startswith(("good", "marked")) else tree_b
+        globals()["git"] = lambda root, *a, **k: (0, stub_git(*a))
         globals()["load_state"] = lambda root: {"checks": passed}
         globals()["append_event"] = lambda root, kind, **f: recorded.append(dict(f, kind=kind))
         subprocess.run = lambda cmd, **k: calls.append(cmd) or subprocess.CompletedProcess(cmd, 0, "{}", "")
@@ -4433,6 +4735,13 @@ def selftest():
                           "-f", "description=frontend only · tree aaaaaaaaaaaa · dms vitest 1890 passed",
                           "-f", "state=success"]], calls
         assert post_check_status("/", "other")["result"] == "no-evidence" and len(calls) == 1  # no POST at all
+        # KAN-696: a marked commit is the workflow's to judge - no POST, even with a pass for its tree
+        marked = post_check_status("/", "marked")
+        assert marked["result"] == "skipped-evidence-commit" and len(calls) == 1, (marked, calls)
+        assert "check-evidence workflow" in check_status_note(marked)
+        assert status_write_refused({"events": [{"kind": "check-status", "result": "refused",
+                                                 "detail": "x (HTTP 403)", "at": "1"}, dict(marked, at="2")]})
+        recorded.pop()
         refusal = "gh: Write access to this GitHub API path is not permitted through this proxy. (HTTP 403)\n"
         subprocess.run = lambda cmd, **k: calls.append(cmd) or subprocess.CompletedProcess(cmd, 1, "", refusal)
         refused = post_check_status("/", "good")
@@ -4665,7 +4974,7 @@ def selftest():
         update_state(repo, lambda st: st.__setitem__("ticket", {"id": "KAN-2", "page_id": page, "url": "u"}))
         write(command="update_properties", properties={"Status": "Anto Review"})
         write(command="insert_content", content="<callout>Question for Anto</callout>")
-        assert stop() == "block"  # answered, work resumed: an ordinary hand-over again
+        assert stop() == "block"  # KAN-2 parked: KAN-1's hand-over, the one pushed, is not let through
     finally:
         shutil.rmtree(repo, ignore_errors=True)
     # --- the evidence commit where the status write is refused (KAN-647)
@@ -4699,6 +5008,10 @@ def selftest():
         # a hand-made empty commit naming another tree, and one with the marker that changes files
         forged = git(repo, "commit-tree", tree, "-p", made, "-m", evidence_message(dict(checks, tree="f" * 40), "f" * 40))[1]
         assert "names" in evidence_verdict(repo, forged)["description"]
+        # KAN-696: the hook posts nothing on a marked commit, and says what the workflow will post on it
+        assert "= `error`" in check_status_note({"result": "skipped-evidence-commit", "commit": forged}, repo)
+        assert "posts `nexotec/check` on it" in check_status_note({"result": "skipped-evidence-commit",
+                                                                   "commit": made}, repo)
         with open(os.path.join(repo, "b.py"), "w") as fh:
             fh.write("b\n")
         git(repo, "add", "-A")
@@ -4888,6 +5201,28 @@ def selftest():
         edited = carry_merge_evidence(work)
         assert edited["kind"] == "evidence-not-carried" and "edited" in edited["reason"], edited
         assert merge_carry_verdict(work, ticket) is None, "a plain commit read as a merge"
+        # KAN-704: main edited the same file elsewhere - the blob ids and hunk offsets move, the patch does
+        # not (git patch-id --verbatim, per file), so a clean merge still carries ...
+        ten = "".join("line {}\n".format(n) for n in range(1, 11))
+        main_moves("shared.py", ten)
+        git(work, "merge", "-q", "--no-edit", "origin/main")
+        land_commit("shared.py", ten + "ticket's tail\n")
+        main_moves("shared.py", "main's head\n" + ten)
+        git(work, "merge", "-q", "--no-edit", "origin/main")
+        moved = merge_carry_verdict(work)
+        assert moved["carry"] and moved.get("same") == "patch", moved
+        # ... but main editing a context line of the ticket's hunk changes the patch: nothing carries
+        main_moves("shared.py", "main's head\n" + ten.replace("line 8\n", "line 8, main's\n"))
+        git(work, "merge", "-q", "--no-edit", "origin/main")
+        assert open(os.path.join(work, "shared.py")).read().endswith("line 8, main's\nline 9\nline 10\nticket's tail\n")
+        context = merge_carry_verdict(work)
+        assert not context["carry"] and "shared.py" in context["reason"], context
+        # line offsets and blob ids are ignored, whitespace is not (it is meaning in Python and YAML)
+        assert diff_patch_ids(work, "diff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1 +1 @@\n-a\n+  b") != \
+            diff_patch_ids(work, "diff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1 +1 @@\n-a\n+b")
+        assert diff_patch_ids(work, "diff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1 +1 @@\n-a\n+b") == \
+            diff_patch_ids(work, "diff --git a/x b/x\nindex 1..2 100644\n--- a/x\n+++ b/x\n@@ -7 +7 @@\n-a\n+b")
+        assert diff_patch_ids(work, "stray\ndiff --git a/x b/x\n") is None, "text before the first file was ignored"
 
         def reviewed_here():
             update_state(work, lambda st: st.setdefault("events", []).extend([
@@ -4915,10 +5250,13 @@ def selftest():
         assert rereview_base(work, side_first, head_commit(work)) == (side_first, None), "a side merge was narrowed"
         # a push and a commit in one command line: the push is recorded and the merge's note still said
         pushes_before = len(events(load_state(work), "push"))
+        update_state(work, lambda st: st.__setitem__("ticket", {"id": "KAN-1", "page_id": "p", "url": "u"}))
         git(work, "push", "-q", "origin", "HEAD")
         git(work, "fetch", "-q", "origin")
         said = post_bash_at("git push -u origin HEAD; git commit --dry-run -m x")
         assert len(events(load_state(work), "push")) == pushes_before + 1, "the push was not recorded"
+        # KAN-885: parking (KAN-639) reads the pushed ticket from this event - the real recorder must write it
+        assert latest(events(load_state(work), "push"))["ticket"] == "KAN-1", "the push did not record its ticket"
         assert "no evidence carried over" in said, said
         side_merge = latest(events(load_state(work), "evidence-not-carried"))
         assert side_merge["to"] == head_commit(work) and "is not the same" in side_merge["reason"], side_merge

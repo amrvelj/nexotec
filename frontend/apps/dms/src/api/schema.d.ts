@@ -14976,6 +14976,11 @@ export interface components {
             /** Checkneeded */
             checkNeeded: boolean;
             /**
+             * Holdsfailedcheck
+             * @default false
+             */
+            holdsFailedCheck?: boolean;
+            /**
              * Id
              * Format: uuid
              */
@@ -15720,11 +15725,11 @@ export interface components {
         /**
          * QualityCheckRefusal
          * @description Why D10 offers no check now (KAN-815): the order is frozen, the work is not done,
-         *     or no position needs the check. Whether the reader clocked on the order (check 33) is
+         *     no position needs the check, or a pass still holds (KAN-880). Whether the reader clocked on the order (check 33) is
          *     the server's answer to the POST, not the order's.
          * @enum {string}
          */
-        QualityCheckRefusal: "service_order_frozen" | "service_order_check_work_not_done" | "service_order_check_not_needed";
+        QualityCheckRefusal: "service_order_frozen" | "service_order_check_work_not_done" | "service_order_check_not_needed" | "service_order_check_passed_holds";
         /**
          * RateSource
          * @description Where a labour position's price came from (check 11).
@@ -19368,6 +19373,23 @@ export interface components {
             sortOrder?: number | null;
         };
         /**
+         * WorkshopFailedCheckRead
+         * @description KAN-888: the order's quality check while it failed and the fail is still open (decision 58:
+         *     «the people who worked on it see the note»; Anto, option A) — the note in full, who and when.
+         *     Never a price.
+         */
+        WorkshopFailedCheckRead: {
+            /**
+             * Checkedat
+             * Format: date-time
+             */
+            checkedAt: string;
+            /** Checkedbylabel */
+            checkedByLabel: string;
+            /** Note */
+            note: string;
+        };
+        /**
          * WorkshopJobCardRead
          * @description A card of P1 or of the search: the job, its order and car, his plan of today. The plate
          *     only while the car is in the house and the order open (ADR-085 amended).
@@ -19419,6 +19441,7 @@ export interface components {
             answerState: components["schemas"]["JobAnswerState"];
             /** Carhere */
             carHere: boolean;
+            failedCheck: components["schemas"]["WorkshopFailedCheckRead"] | null;
             /**
              * Jobid
              * Format: uuid

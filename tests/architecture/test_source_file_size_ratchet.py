@@ -8,10 +8,11 @@ stopped it growing.
 Every source file under `app/`, every `.py` file under `scripts/` (KAN-688:
 the migration smoke-test seed had reached 1,226 lines and grew with every
 nullable column) and every `.ts`/`.tsx` file under a frontend `src/` folder
-stays at or under `LIMIT` lines. Python scripts without the `.py` extension
-are not scanned yet: the one over the limit, `scripts/dev/usage-report`, sits
-in setup-guarded `scripts/dev/`, so scanning it and splitting it is KAN-691
-(an attended session). Tests and generated
+stays at or under `LIMIT` lines - and, since KAN-691, every file under
+`scripts/` whose first line is a Python shebang, whatever its extension
+(`scripts/dev/usage-report` had reached 1,099 lines unseen; it was split along
+its seams into `usage_report_labels.py` and `usage_report_attribution.py`).
+Tests and generated
 files are not counted (`schema.d.ts` is generated; a `*.test.*` / `*.spec.*`
 file, anything under `__tests__/` and a test helper under a frontend
 `src/test/` folder is a test).
@@ -75,6 +76,7 @@ def _is_frontend_test_helper(path: Path) -> bool:
 def _source_files() -> list[Path]:
     files = [p for p in (_REPO_ROOT / "app").rglob("*.py")]
     files.extend((_REPO_ROOT / "scripts").rglob("*.py"))
+    files.extend(p for p in (_REPO_ROOT / "scripts").rglob("*") if p.suffix != ".py" and _is_python_script(p))
     frontend = _REPO_ROOT / "frontend"
     for src in frontend.glob("**/src"):
         if "node_modules" in src.parts:
@@ -82,6 +84,15 @@ def _source_files() -> list[Path]:
         for pattern in ("*.ts", "*.tsx"):
             files.extend(p for p in src.rglob(pattern) if "node_modules" not in p.parts)
     return sorted({p for p in files if not _is_test_or_generated(p)})
+
+
+def _is_python_script(path: Path) -> bool:
+    """KAN-691: a file whose first line is a Python shebang (`#!/usr/bin/env python3`), any extension."""
+    if not path.is_file() or "__pycache__" in path.parts:
+        return False
+    with path.open("rb") as fh:
+        first = fh.readline(200)
+    return first.startswith(b"#!") and b"python" in first
 
 
 def _line_count(path: Path) -> int:
@@ -92,6 +103,8 @@ def test_the_scan_sees_both_trees() -> None:
     files = {p.relative_to(_REPO_ROOT).as_posix() for p in _source_files()}
     assert "app/main.py" in files
     assert "scripts/seed_migration_smoke_test.py" in files
+    assert {"scripts/dev/usage-report", "scripts/dev/check", "scripts/dev/overlap"} <= files  # KAN-691
+    assert "scripts/dev/bootstrap" not in files  # a shell script
     assert any(f.startswith("frontend/apps/dms/src/") and f.endswith(".tsx") for f in files)
     assert not any(f.endswith("schema.d.ts") or ".test." in f for f in files)
 

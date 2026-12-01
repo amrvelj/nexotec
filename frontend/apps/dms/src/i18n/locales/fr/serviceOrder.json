@@ -146,7 +146,8 @@
     "noPackages": "Aucun forfait actif dans le catalogue de services.",
     "packagePositions": "Sera repris :",
     "checkNeeded": "Contrôle nécessaire",
-    "checkNeededHint": "Une deuxième personne contrôle ce travail avant que le véhicule soit considéré comme contrôlé. Qui a pointé dessus ne peut pas le contrôler."
+    "checkNeededHint": "Une deuxième personne contrôle ce travail avant que le véhicule soit considéré comme contrôlé. Qui a pointé dessus ne peut pas le contrôler.",
+    "checkNeededHeld": "Un contrôle non réussi est ouvert : « Contrôle nécessaire » reste jusqu'à ce qu'un contrôle soit réussi."
   },
   "overview": {
     "parties": "Intervenants",
@@ -400,7 +401,8 @@
     "refusal": {
       "service_order_frozen": "L'ordre est clos ; un contrôle n'est plus possible.",
       "service_order_check_work_not_done": "Le contrôle est possible dès que tout le travail est terminé.",
-      "service_order_check_not_needed": "Aucune position ne demande de contrôle : une fois le travail terminé, le véhicule est considéré comme contrôlé."
+      "service_order_check_not_needed": "Aucune position ne demande de contrôle : une fois le travail terminé, le véhicule est considéré comme contrôlé.",
+      "service_order_check_passed_holds": "Le contrôle est réussi ; un nouveau est possible dès que du travail est à nouveau terminé."
     }
   }
 }

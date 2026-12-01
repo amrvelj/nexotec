@@ -302,6 +302,21 @@ def test_brands_and_model_groups_are_read_per_vehicle_type(db_session, monkeypat
     ]
     (request,) = fake.api_requests_to("/vehiclecatalog/modelgroup/passenger/Testmarke")
     assert ("onlyInProduction", "true") in request.query
+
+    # The brand is a path segment here: percent-encoded, so «../..» never reaches another identAPI
+    # path (asserted on the browse before KAN-892 PR-2 moved the browse to the tree; kept on the adapter).
+    from app.integration.adapters.auto_i_dat_ident import AutoIDatIdentAdapter
+
+    sent_paths: list[str] = []
+    original_request = AutoIDatIdentAdapter._request
+
+    def _recording_request(self, operation, method, path, *args, **kwargs):
+        sent_paths.append(path)
+        return original_request(self, operation, method, path, *args, **kwargs)
+
+    monkeypatch.setattr(AutoIDatIdentAdapter, "_request", _recording_request)
+    _call(db_session, s, "catalogue", lambda a: a.list_catalogue_model_groups(vehicle_kind_code="01", brand="Alfa Romeo/.."))
+    assert sent_paths == ["/vehiclecatalog/modelgroup/passenger/Alfa%20Romeo%2F.."]
     with pytest.raises(ProviderRequestError):
         _call(db_session, s, "catalogue", lambda a: a.list_catalogue_brands(vehicle_kind_code="09"))
 

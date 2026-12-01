@@ -6,13 +6,19 @@ D10; ruling 43, decisions 50, 58, 84; checks 32 to 34).
 | Check, passed | A position needs the check and all work is done | Checked; kept with who, when and the remark | The checker has clocked on this order (ruling 43) |
 | Check, not passed, with a note (required) | The same | Back in work; «Kontrolle nicht bestanden»; the people who worked on it see the note (decision 58) | The same |
 
+A further check is refused while a pass still holds (KAN-880; Anto, 2026-12-01, option B,
+`service_order_check_passed_holds`): a finding after a pass is put right by opening the position
+again, after which the pass no longer holds.
+
 Without «check needed» the car counts as checked as soon as all work is done
 (decision 50, check 32) — nothing to record here; `workshop_status` works it
 out. A check is its own record, `service_order_quality_check`, append-only:
 every check is kept and a later pass never replaces an earlier fail (check
 34). «Checked» is never stored: the workshop status reads the latest check
 that still holds (`workshop_status.current_check`) and «Kontrolle nicht
-bestanden» is the latest check, failed (`ServiceOrder.quality_check_failed`).
+bestanden» is a fail still open: the latest check failed and work it judged
+still carries «Prüfung nötig» (`workshop_status.fail_positions`,
+`ServiceOrder.quality_check_failed`; KAN-891).
 
 **Who may check** is answered from the clocks, never from a role (ruling 43,
 check 33): anybody with a clock entry on the order, running or stopped, is
@@ -70,18 +76,25 @@ def people_who_clocked(db: Session, order: ServiceOrder) -> list[uuid.UUID]:
     return list(dict.fromkeys(rows))
 
 
-def jobs_of_people(db: Session, order: ServiceOrder) -> dict[uuid.UUID, uuid.UUID]:
-    """For each person who clocked on the order, the job of his latest clock: the job his
-    notice opens on the phone (P2, `/workshop/jobs/{jobId}`; KAN-814 part 4b)."""
+def jobs_of_people(
+    db: Session, order: ServiceOrder, *, judged: frozenset[uuid.UUID] = frozenset()
+) -> dict[uuid.UUID, uuid.UUID]:
+    """For each person who clocked on the order, the job his notice opens on the phone (P2,
+    `/workshop/jobs/{jobId}`; KAN-814 part 4b): the job of his latest clock on a job the check
+    judged (KAN-888: where the note's work is, and where P2 shows the note), else of his latest
+    clock on the order. Every person of `people_who_clocked` has one."""
 
-    jobs: dict[uuid.UUID, uuid.UUID] = {}
+    latest: dict[uuid.UUID, uuid.UUID] = {}
+    latest_judged: dict[uuid.UUID, uuid.UUID] = {}
     for user_id, job_id in db.execute(
         select(ServiceOrderClock.user_id, ServiceOrderClock.job_id)
         .where(ServiceOrderClock.tenant_id == order.tenant_id, ServiceOrderClock.service_order_id == order.id)
         .order_by(ServiceOrderClock.started_at, ServiceOrderClock.id)
     ):
-        jobs[user_id] = job_id
-    return jobs
+        latest[user_id] = job_id
+        if job_id in judged:
+            latest_judged[user_id] = job_id
+    return {**latest, **latest_judged}
 
 
 def _checker_label(db: Session, *, tenant_id: uuid.UUID, user_id: uuid.UUID) -> str:
@@ -106,6 +119,8 @@ def _note(passed: bool, note: str | None) -> str | None:
 
 WORK_NOT_DONE = "service_order_check_work_not_done"
 NOT_NEEDED = "service_order_check_not_needed"
+# KAN-880 (Anto, 2026-12-01, option B): no further check while a pass holds.
+PASSED_HOLDS = "service_order_check_passed_holds"
 
 
 def _work_refusal(db: Session, order: ServiceOrder) -> str | None:
@@ -125,6 +140,11 @@ def _work_refusal(db: Session, order: ServiceOrder) -> str | None:
     current = workshop_status.current_check(db, order, labour=labour)
     if current is not None and not current.passed:
         return WORK_NOT_DONE
+    # A pass that still holds is not checked again (KAN-880, Anto, option B): a finding after it is
+    # put right by opening the position again — once the work is done again the pass no longer
+    # holds and a new check (which can fail, with its note) is offered.
+    if current is not None and current.passed:
+        return PASSED_HOLDS
     if not any(p.check_needed for p in workshop_status.labour_to_check(db, order, labour)):
         return NOT_NEEDED
     return None
@@ -153,6 +173,11 @@ def record_check(
         )
     if refused == NOT_NEEDED:
         raise ConflictError("No position of this order needs a quality check.", details={"reason": NOT_NEEDED})
+    if refused == PASSED_HOLDS:
+        raise ConflictError(
+            "This order passed its quality check; it is checked again once work on it is done again.",
+            details={"reason": PASSED_HOLDS},
+        )
     people = people_who_clocked(db, order)
     if actor_id in people:
         raise ConflictError(
@@ -184,7 +209,8 @@ def record_check(
         after={"qualityCheckId": str(check.id), "passed": passed, "note": text},
     )
     if not passed:
-        _publish_failed(db, order=order, check=check, people=people, jobs=jobs_of_people(db, order))
+        judged = frozenset(uuid.UUID(job_id) for job_id in check.judged_job_ids)
+        _publish_failed(db, order=order, check=check, people=people, jobs=jobs_of_people(db, order, judged=judged))
     db.commit()
     return check
 
@@ -219,9 +245,11 @@ def _publish_failed(
                 "checkedByLabel": check.checked_by_label,
                 "checkedAt": check.checked_at.isoformat(),
                 "people": [str(person) for person in people],
-                # Per person, the job of his latest clock on the order: his notice opens it on
-                # the phone (KAN-814 part 4b), the screen a technician-only user can open.
-                "jobs": {str(person): str(jobs[person]) for person in people if person in jobs},
+                # Per person, the job his notice opens on the phone (KAN-814 part 4b; a judged
+                # job first, KAN-888), the screen a technician-only user can open. Every person
+                # has one — both come from the order's clocks — and platform's consumer reads
+                # `jobs[person]` for each of `people` (KAN-888: both sides agree, no filter).
+                "jobs": {str(person): str(jobs[person]) for person in people},
             },
         ),
     )

@@ -22,7 +22,7 @@ export function translatedStateOptions(t: Translate): { value: string; label: st
   return FILTER_STATES.map((state) => ({ value: state, label: t(`serviceOrder.state.${state}`) }))
 }
 
-/** KAN-815: the list's «Kontrolle nicht bestanden» filter — the latest quality check failed, or not. */
+/** KAN-815, KAN-891: the list's «Kontrolle nicht bestanden» filter — a failed check still open, or not. */
 export function qualityCheckOptions(t: Translate): { value: string; label: string }[] {
   return [
     { value: 'true', label: t('serviceOrders.qualityCheck.failed') },
