@@ -352,7 +352,7 @@ describe('P2, the rest of the job (KAN-814 part 4b, review)', () => {
     expect(screen.queryByText(t('workshop.job.readyForBilling'))).toBeNull()
   })
 
-  it('KAN-888: shows a failed check that holds with its note in full, who and when', async () => {
+  it('KAN-888: shows an open failed check with its note in full, who and when', async () => {
     const note = `${'Bremsflüssigkeit hinten links nicht entlüftet. '.repeat(4)}Bitte Bremsweg prüfen.`
     installFakeBackend([
       me,
@@ -370,7 +370,7 @@ describe('P2, the rest of the job (KAN-814 part 4b, review)', () => {
     expect(alert).toHaveTextContent('Sandra Kundendienst · 01.12.2026, 10:30')
   })
 
-  it('KAN-888: shows no fail when none holds', async () => {
+  it('KAN-888: shows no fail when none is open', async () => {
     installFakeBackend([me, { method: 'GET', match: JOB_PATH, handler: () => job({ failedCheck: null }) }])
     renderAt(`/workshop/jobs/${JOB_A}`)
     expect(await screen.findByTestId('workshop-job-subline')).toBeInTheDocument()

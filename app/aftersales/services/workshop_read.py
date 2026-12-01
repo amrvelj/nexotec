@@ -3,7 +3,7 @@
 Built from Aftersales' own rows only; the names of people come from the
 clock entries (rule 2's copy) and, for «done by», from platform's labels in
 the caller's Betrieb. Nothing here reads a price (decision 7). P2 also carries
-the order's failed check while it holds, with its note in full (KAN-888).
+the order's failed check while the fail is open, with its note in full (KAN-888).
 """
 
 from __future__ import annotations

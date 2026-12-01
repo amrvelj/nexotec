@@ -147,8 +147,9 @@ def test_p2_shows_the_fail_while_it_is_open_through_the_rework(client, db_sessio
     assert _p2(client, betrieb, tech, job_id)["failedCheck"] is None
 
 
-def test_the_customers_no_to_the_failed_work_ends_it_on_p2(client, db_session, betrieb):
-    """The fail's other end (KAN-891): the customer's stop or no on the work it judged."""
+def test_the_customers_stop_of_the_failed_work_ends_it_on_p2(client, db_session, betrieb):
+    """The fail's other end (KAN-891): the customer's stop or no on the work it judged — here a stop
+    (a no on a job with clocked time, hours billed); the plain no is KAN-891's own test."""
 
     tech = _technician(client, betrieb)
     order = _arrived(client, db_session, betrieb)

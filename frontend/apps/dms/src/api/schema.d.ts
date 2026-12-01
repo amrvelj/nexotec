@@ -19374,8 +19374,9 @@ export interface components {
         };
         /**
          * WorkshopFailedCheckRead
-         * @description KAN-888: the order's quality check while it failed and still holds (decision 58: «the
-         *     people who worked on it see the note») — the note in full, who and when. Never a price.
+         * @description KAN-888: the order's quality check while it failed and the fail is still open (decision 58:
+         *     «the people who worked on it see the note»; Anto, option A) — the note in full, who and when.
+         *     Never a price.
          */
         WorkshopFailedCheckRead: {
             /**
