@@ -63,7 +63,11 @@
     "rateTitle": "Ritira la tariffa",
     "agreementTitle": "Ritira l'accordo",
     "rateBody": "Non è ancora iniziata e non varrà. Resta nell'elenco, indicata come ritirata.",
-    "agreementBody": "Non è ancora iniziato e non varrà. Resta nell'elenco, indicato come ritirato."
+    "agreementBody": "Non è ancora iniziato e non varrà. Resta nell'elenco, indicato come ritirato.",
+    "endFollows": "Dopo questa tariffa è registrata una fine al {{date}}. Senza questa tariffa non terminerebbe più nulla.",
+    "keepEnd": "La fine del {{date}} resta",
+    "withdrawEnd": "Ritirare anche la fine",
+    "chooseEnd": "Scegliete cosa succede alla fine."
   },
   "categoryDialog": {
     "createTitle": "Aggiungi categoria di manodopera",

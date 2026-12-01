@@ -17,6 +17,7 @@ import type {
   SalesPricedDealRead,
 } from '../../../api/types'
 import { apiRefusalText } from '../../../utils/apiRefusal'
+import { useMissingFields } from '../../../shared/useMissingFields'
 
 export interface OfferAccessoriesAndOptionsProps<D extends SalesPricedDealRead> {
   /** KAN-67 — an offer draft or a pending contract; `ownerType` picks the
@@ -60,6 +61,11 @@ export function OfferAccessoriesAndOptions<D extends SalesPricedDealRead>({
   const [error, setError] = useState<string | null>(null)
 
   const isUsed = deal.vehicleCondition === 'used'
+  // KAN-873 — «Hinzufügen» without a label or a price says what is missing beside it and sends nothing.
+  const missingAccessory = useMissingFields({
+    label: newLabel ? undefined : t('offerWorkspace.lineItems.accessoryLabelMissing'),
+    price: newPrice === '' ? t('offerWorkspace.lineItems.accessoryPriceMissing') : undefined,
+  })
 
   // WP-6 PR-5 — without the provider's `packages` capability, factory
   // options already render as this flat, ungrouped checkbox list (no
@@ -157,7 +163,7 @@ export function OfferAccessoriesAndOptions<D extends SalesPricedDealRead>({
   }
 
   const addAccessory = () => {
-    if (!newLabel || newPrice === '') return
+    if (!missingAccessory.guard()) return
     const wantsDiscount = newDiscount !== '' && Number(newDiscount) > 0
     const newLine = {
       code: newCode || newLabel.slice(0, 16).toUpperCase(),
@@ -178,6 +184,7 @@ export function OfferAccessoriesAndOptions<D extends SalesPricedDealRead>({
       setNewQuantity(1)
       setNewDiscount('')
       setNewReason('')
+      missingAccessory.reset()
     })
   }
 
@@ -234,6 +241,7 @@ export function OfferAccessoriesAndOptions<D extends SalesPricedDealRead>({
             label={t('offerWorkspace.lineItems.accessoryLabel')}
             value={newLabel}
             onChange={(e) => setNewLabel(e.currentTarget.value)}
+            error={missingAccessory.error('label')}
             style={{ flex: 1, minWidth: 140 }}
           />
           <ChfInput
@@ -241,6 +249,7 @@ export function OfferAccessoriesAndOptions<D extends SalesPricedDealRead>({
             label={t('offerWorkspace.lineItems.accessoryPrice')}
             value={newPrice}
             onChange={(v) => setNewPrice(v === '' ? '' : Number(v))}
+            error={missingAccessory.error('price')}
             style={{ width: 110 }}
           />
           <NumberInput
@@ -257,7 +266,7 @@ export function OfferAccessoriesAndOptions<D extends SalesPricedDealRead>({
             onChange={(v) => setNewDiscount(v === '' ? '' : Number(v))}
             style={{ width: 110 }}
           />
-          <Button size="xs" onClick={addAccessory} disabled={!newLabel || newPrice === ''}>
+          <Button size="xs" onClick={addAccessory}>
             {t('offerWorkspace.lineItems.add')}
           </Button>
         </Group>

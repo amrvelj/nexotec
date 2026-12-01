@@ -29,6 +29,10 @@ Last verified against main@2b15507 (2026-11-30). -->
   price is a new row from today or later (`labour_rate_starts_in_the_past`); a row still to come may be
   withdrawn (`withdrawn_at`, If-Match), one whose date has come is in use from its first day
   (`labour_rate_in_use`). A withdrawn row is kept: a priced position's rate id never dangles.
+  **Withdrawing an agreed rate that would leave a later live end ending nothing** (KAN-856; Anto, option A,
+  2026-11-30): 409 `labour_rate_agreement_end_follows` (`endId`, `endValidFrom`) until the body says
+  `withdrawEnd` (true: both rows, one transaction, each audited; false: the end stays) with that `endId` — another
+  end is asked about again; an end still ending an earlier live rate is never asked about. The rows lock in id order.
 - **Ruling 177 — `entered` net or gross,** checked against O16 `labour_rates.rates_entered` at the rate's
   location (an agreement: the Betrieb's own). Not set → 409 `labour_rates_entry_basis_not_set`; the client's
   `entered` differs → 409 `labour_rate_entry_basis_changed` — never relabelled. Platform carries no net
