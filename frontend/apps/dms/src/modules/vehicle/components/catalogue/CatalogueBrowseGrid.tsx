@@ -52,16 +52,17 @@ import { useActionBarLabels } from '../../../../hooks/useActionBarLabels'
 import { useDataGridLabels } from '../../../../hooks/useDataGridLabels'
 
 const GRID_KEY = 'mdm.catalogue.variants'
-// The provider's own order; a column sorts server-side on the identAPI (KAN-548).
+// The server's default order (model, then version — KAN-892); a column sorts server-side.
 const DEFAULT_SORT: SortSpec[] = []
 const DEFAULT_VEHICLE_KIND = 'passenger_car'
-/** The fields the identAPI sorts on (KAN-548). A stored sort on another field —
- * the old default `variantName`, a user's `ps` or `basePrice` — is narrowed
- * away like an unoffered predicate (ADR-102), never sent as a 422. */
-const SORTABLE_FIELDS = new Set(['kw', 'displacementCcm', 'co2Gkm', 'doors', 'seats'])
-// Provider answers are kept for the session's work on a brand: no refetch on
-// window focus and none while fresh, so a page the user already saw costs no
-// second billed request (ADR-112 (4)).
+/** The fields the stored brand tree sorts on (KAN-892). A stored sort on another
+ * field — the old default `variantName`, a user's `ps`, `basePrice` or `co2Gkm`
+ * (the tree carries no CO₂) — is narrowed away like an unoffered predicate
+ * (ADR-102), never sent as a 422. */
+const SORTABLE_FIELDS = new Set(['kw', 'displacementCcm', 'doors', 'seats'])
+// Answers are kept for the session's work on a brand: no refetch on window
+// focus and none while fresh. The server reads the shared catalogue cache
+// (KAN-892), asking the provider only for an absent or stale brand tree.
 const PROVIDER_QUERY = { staleTime: 5 * 60 * 1000, refetchOnWindowFocus: false } as const
 
 function parseFiltersParam(raw: string): FilterPredicate[] {
@@ -153,6 +154,7 @@ const REFUSED_OPERATION_KEYS: Record<CatalogueBrowseOperation, string> = {
   modelGroups: 'catalogueBrowse.notInContract.operation.modelGroups',
   variants: 'catalogueBrowse.notInContract.operation.variants',
   facetValues: 'catalogueBrowse.notInContract.operation.facetValues',
+  catalogueTree: 'catalogueBrowse.notInContract.operation.catalogueTree',
 }
 
 /**
@@ -431,7 +433,8 @@ export function CatalogueBrowseGrid({ mode, onSelectVariant }: CatalogueBrowseGr
         id: 'co2Gkm',
         header: t('catalogueBrowse.columns.co2Gkm'),
         cell: ({ row }) => row.original.spec.co2Gkm ?? '—',
-        meta: { sortField: 'co2Gkm', align: 'right', defaultVisible: false },
+        // Not sortable since KAN-892: the brand tree carries no CO₂; a car's value shows once it is opened.
+        meta: { align: 'right', defaultVisible: false },
       },
     ],
     [t, labelFor],

@@ -23,7 +23,7 @@ paths:
   - "tests/vehicle/test_kan587_*.py"
   - "tests/vehicle/test_kan75_colour_tyre_code_map.py"
   - "tests/colour_tyre_code_map_support.py"
-  - "tests/architecture/test_catalogue_browse_is_a_bounded_live_query.py"
+  - "tests/architecture/test_catalogue_browse_asks_the_provider_at_most_once.py"
   - "tests/architecture/test_no_bulk_catalogue_retrieval.py"
   - "scripts/seed_demo_provider_code_map.py"
   - "scripts/import_bfe_energy_ratings.py"
@@ -59,30 +59,30 @@ Last verified against main@2b15507 (2026-11-30). -->
   `test_no_bulk_catalogue_retrieval.py` refuses `page[number]` outside the adapter and any
   catalogue query inside a loop or comprehension (its allow-list is by name, with the bound pinned).
 - **The brand tree and brand list** (KAN-892; auto-i-dat's mail, 2026-12-01; ADR-112/ADR-023
-  amended) are stored once for every Betrieb (`services/catalogue_tree.py`, global tables):
-  fetched on a user's open, never by a job, after 30 days again; claim and store under an advisory
-  lock, fetch with no transaction open; any failure ends the claim, the old data serves; a 403'd
+  amended) are stored once for every Betrieb (`catalogue_tree.py`, global): fetched on a user's
+  open, never by a job, after 30 days again; claim and store under an advisory lock, fetch with no
+  transaction open; any failure ends the claim, old data serves (15 min without asking); a 403'd
   fetch is `notInContract`; an empty tree or list is never stored. `fetch_catalogue_tree`: ONE
   brand and ONE vehicle type, one request; never without a brand, `extended` or a loop (guard 5).
 - A sync visit fills a variant's NULL fields and never overwrites a set one; resolving a mapping
   gap fills what the gap left NULL — on variants, provider configurations (never an advisor's value
   or an override, never a host's frozen snapshot), options, colours and tyres, per tenant.
 
-## Browse is a live identAPI query, bounded (ADR-112)
-- `services/catalogue_browse.py` reads brands and a brand's model groups from the cache above
-  (`build` mode: models still produced) and asks for **one provider page** of variants (the identAPI's 10; `nextCursor` = the next page) and facet values — **one
-  request per field, only once a brand is chosen and the user opens the filters control**. Never a
-  page or a field the user did not ask for (`test_catalogue_browse_is_a_bounded_live_query.py`); the
-  grid asks for the next page only after the user moved in it and never refetches on focus.
+## Browse reads the stored brand tree (ADR-112 as amended, KAN-892)
+- `services/catalogue_browse.py` answers brands, model groups (`build`: models still produced),
+  a page of variants (25, ours) and facet values from the cache above: zero provider requests while
+  fresh, one when absent or stale (`test_catalogue_browse_asks_the_provider_at_most_once.py`).
+  The filtered list, model-group list and distinct facets (refused to external clients) are retired. A shown row is stored once (`store_seen_variants`, fill-NULL, **no
+  price**: the tree's latest list price is shown, `isNet` null, stored on open — Anto).
 - A query without a brand or model group, a key that is no name, or an unknown kind or filter value
   is the user's 422 **before the gateway** — no breaker charge, no call-log row.
-- Filters are the identAPI's own: a canonical code is translated through `ProviderCodeMap` (an
-  unmapped value is 422; a facet value the map does not know is a gap and not offered); numbers only
-  on the fields the identAPI marks filterable (`kw`, `displacement`, `doors`, `seats`, `co2` — never
-  `ps`, the list price or the production years); there is no «is not».
+- Filters on the tree's raw codes: a canonical code via `ProviderCodeMap` (unmapped = 422; an unknown
+  facet code is a gap, not offered); `kw`, `displacementCcm`, `doors`, `seats` (inclusive bounds); free
+  text over model and version. No CO₂, size class or euro norm (the tree has none); no «is not».
 - **States, never errors** (Anto): no connection → `notConfigured`, a 403 or `ident_basis` not
-  granted → `notInContract`, failure or timeout → `unavailable` — each a 200 with `state`. A
-  `notInContract` answer carries `refusal {operation, licenceOption}` (KAN-767): the query refused;
+  granted → `notInContract`, failure or timeout with nothing stored → `unavailable` — each a 200 with
+  `state`. A `notInContract` answer carries `refusal {operation, licenceOption}` (KAN-767; a refused
+  tree is `catalogueTree`): the query refused;
   the option only when the probe recorded it as not granted (title «Katalog nicht im Vertrag»), else
   none and the neutral title «Abfrage vom Anbieter abgelehnt» (Anto, 2026-11-19).
 - The demo provider needs the real code map copied (`scripts/seed_demo_provider_code_map.py`) or

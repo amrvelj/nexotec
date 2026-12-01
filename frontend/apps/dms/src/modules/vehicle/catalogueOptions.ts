@@ -12,28 +12,26 @@ export function catalogueModeOptions(t: (k: string) => string): { value: Catalog
 
 /** Facet field (camelCase, as the API returns it) → the canonical
  * reference list its value codes come from, so the grid can show
- * translated labels instead of raw codes. Only fields the identAPI filters
- * (ADR-112, KAN-548): the vehicle kind is the drill-down's scope, not a
- * filter; `engineCycle` has no provider filter field. */
+ * translated labels instead of raw codes. Only fields the stored brand tree
+ * carries (KAN-892 — no size class, no euro norm): the vehicle kind is the
+ * drill-down's scope, not a filter; `engineCycle` is not a filter field. */
 export const FACET_LIST_CODE: Record<string, string> = {
   fuelType: 'fuel_type',
   bodyStyle: 'body_style',
   drivetrain: 'drivetrain',
   transmission: 'transmission',
-  vehicleClass: 'vehicle_class',
-  emissionStandard: 'emission_standard',
 }
 
 /** The reference lists the grid shows labels from: the facet lists and the
  * vehicle kind (the drill-down's first choice). */
 export const CATALOGUE_LABEL_LISTS: string[] = Array.from(new Set([...Object.values(FACET_LIST_CODE), 'vehicle_kind']))
 
-/** The numbers the identAPI filters on (its OpenAPI document marks `ps`,
- * the list price and the production years «Not Filterable»). */
-const NUMERIC_FACET_FIELDS = ['kw', 'displacementCcm', 'doors', 'seats', 'co2Gkm'] as const
+/** The numbers the stored brand tree filters on (KAN-892 — it carries no CO₂;
+ * `ps`, the list price and the production years were never filters). */
+const NUMERIC_FACET_FIELDS = ['kw', 'displacementCcm', 'doors', 'seats'] as const
 
 /** The conditions `/catalogue/variants` honours exactly (KAN-458): one
- * coded value per field («ist»; the identAPI has no «ist nicht»), and the
+ * coded value per field («ist»; there is no «ist nicht»), and the
  * inclusive `…Min`/`…Max` bounds read as «at least» / «at most»; «equals»
  * is both bounds at once. */
 const CODED_CONDITIONS = ['is']
@@ -49,12 +47,12 @@ export const CATALOGUE_FILTER_SCOPE: FilterFieldDef[] = [
 ]
 
 /**
- * The FilterBuilder field list. A coded field offers the values the
- * provider holds for the brand in view (`/catalogue/facets`, one request per
- * field — ADR-112), so a user never picks an option that returns nothing
- * (PRD FR-C-01); before a brand is chosen, or while the facets load, no
- * coded field is offered. The numbers are typed freely — the identAPI
- * carries no min/max — and are offered always.
+ * The FilterBuilder field list. A coded field offers the values the brand's
+ * stored tree holds in view (`/catalogue/facets`, read from the shared cache —
+ * KAN-892), so a user never picks an option that returns nothing (PRD
+ * FR-C-01); before a brand is chosen, or while the facets load, no coded
+ * field is offered. The numbers are typed freely — the facets carry no
+ * min/max — and are offered always.
  */
 export function buildCatalogueFilterFields(
   t: (k: string) => string,

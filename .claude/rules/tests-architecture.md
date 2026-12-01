@@ -37,8 +37,9 @@ the names do not say:
   (ADR-221), every `app.aftersales.api` route behind `aftersales` (KAN-810) — and no other route.
 - `test_standard_texts_write_honours_delegations.py`: no standard-text write behind the plain
   `require_write`; the delegation-aware gate only on a route whose path carries `{category}`.
-- `test_catalogue_browse_is_a_bounded_live_query.py`: one provider request per page and per
-  facet field, `page[number]` only in the adapter, no catalogue query in a loop (ADR-112).
+- `test_catalogue_browse_asks_the_provider_at_most_once.py`: a fresh brand tree sends nothing, an
+  absent or stale one one request; the filtered list and distinct facets are never asked; the page
+  size is ours (≤ 25); no catalogue query in a loop, none allow-listed (ADR-112 as amended, KAN-892).
 - `test_no_bulk_catalogue_retrieval.py` also refuses a daily job reaching a vehicle-data provider
   through the gateway, and any other provider outside two ruled exceptions — the Business Profile
   `drift_check` and `horizon_push`, per binding, never a catalogue (KAN-798, ADR-205 amended); each

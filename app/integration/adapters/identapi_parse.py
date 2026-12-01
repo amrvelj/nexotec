@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import datetime as dt
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Mapping
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
@@ -27,7 +27,6 @@ from app.integration.adapters.base import (
     BuiltVehicleData,
     CaptionData,
     CatalogueBrandData,
-    CatalogueModelGroupData,
     CatalogueTreeData,
     CatalogueTreeVersionData,
     EnergyLabelData,
@@ -202,14 +201,6 @@ def data_items(body: Mapping[str, Any]) -> list[Mapping[str, Any]]:
     return []
 
 
-def total_count(body: Mapping[str, Any]) -> int | None:
-    meta = body.get("meta")
-    if not isinstance(meta, Mapping):
-        return None
-    total = meta.get("totalCount")
-    return int(total) if isinstance(total, int) and not isinstance(total, bool) else None
-
-
 def parse_variant(item: Mapping[str, Any]) -> VariantMasterData | None:
     """One `VehicleCatalogData` (or the catalogue part of a
     `VehicleSpecificationData`) as master data. A row without an FzKey
@@ -361,24 +352,6 @@ def _year_bound(value: Any) -> int | None:
     return int(text) if text.isdigit() else None
 
 
-def parse_model_groups(body: Mapping[str, Any]) -> list[CatalogueModelGroupData]:
-    groups: list[CatalogueModelGroupData] = []
-    for item in data_items(body):
-        key = _text(item.get("modelGroupKey"))
-        if key is None:
-            continue
-        groups.append(
-            CatalogueModelGroupData(
-                model_group_key=key,
-                description=_text(item.get("description")) or _text(item.get("modelSearch")) or key,
-                model_search=_text(item.get("modelSearch")),
-                production_year_from=_year_bound(item.get("productionYearStart")),
-                production_year_to=_year_bound(item.get("productionYearEnd")),
-            )
-        )
-    return groups
-
-
 class CatalogueTreeScopeError(ValueError):
     """An answer to a one-brand, one-type tree request that carries something
     else — no block of the brand asked, or vehicle types none of them the one
@@ -491,25 +464,6 @@ def _tree_version(
         type_approval_numbers=[n.upper() for n in _strings(item.get("typeApprovalNrs"))],
         catalogue_prices=_prices(item.get("catalogPrices")),
     )
-
-
-def parse_distinct_values(body: Mapping[str, Any], field: str) -> list[str]:
-    """`fields=<field> distinct`: each `data` item carries the one field (a
-    scalar item reads as the value itself). Order kept, duplicates dropped."""
-
-    values: list[str] = []
-    data = body.get("data")
-    items: Iterable[Any] = data if isinstance(data, list) else []
-    wanted = field.lower()
-    for item in items:
-        if isinstance(item, Mapping):
-            match = next((v for k, v in item.items() if str(k).lower() == wanted), None)
-            value = _code(match)
-        else:
-            value = _code(item)
-        if value is not None and value not in values:
-            values.append(value)
-    return values
 
 
 # -- KAN-211: the details loaded when a car is opened (ADR-123) -----------------

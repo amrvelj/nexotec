@@ -76,10 +76,10 @@ describe('useViewsAndFiltersLabels: saved-filter text from the bundles (KAN-415)
   // KAN-421 — a number filter's value reads as the grid shows it: the Swiss
   // formatter (KAN-160), CHF for a field its definition declares as money
   // (ADR-076), never guessed from the label. The catalogue's own fields.
-  it("a number filter's value is Swiss-formatted — the catalogue's figures grouped, in de and fr (KAN-548: no CHF or year field is left on the live catalogue)", async () => {
+  it("a number filter's value is Swiss-formatted — the catalogue's figures grouped, in de and fr (KAN-548: no CHF or year field; KAN-892: no CO₂)", async () => {
     const expected = {
-      de: ["kW: mehr als 150", "Hubraum (cm³): mehr als 40'000", "CO₂ (g/km): mehr als 120"],
-      fr: ['kW : plus de 150', "Cylindrée (cm³) : plus de 40'000", 'CO₂ (g/km) : plus de 120'],
+      de: ["kW: mehr als 150", "Hubraum (cm³): mehr als 40'000"],
+      fr: ['kW : plus de 150', "Cylindrée (cm³) : plus de 40'000"],
     }
     for (const lng of ['de', 'fr'] as const) {
       await i18n.changeLanguage(lng)
@@ -88,8 +88,8 @@ describe('useViewsAndFiltersLabels: saved-filter text from the bundles (KAN-415)
       expect([
         text({ type: 'number', condition: 'greaterThan', value: 150 }, field('kw')),
         text({ type: 'number', condition: 'greaterThan', value: 40000 }, field('displacementCcm')),
-        text({ type: 'number', condition: 'greaterThan', value: 120 }, field('co2Gkm')),
       ]).toEqual(expected[lng])
+      expect(fields.find((f) => f.id === 'co2Gkm')).toBeUndefined()
     }
   })
 })

@@ -24,7 +24,7 @@ from sqlalchemy import JSON, ForeignKey, Index, Integer, String, Text, UniqueCon
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.base import PrimaryKeyMixin, TimestampMixin
-from app.core.text_collation import IDENTIFIER_TEXT
+from app.core.text_collation import IDENTIFIER_TEXT, text_sort_index_key
 from app.core.types import GUID, UTCDateTime
 from app.db import Base
 
@@ -66,7 +66,6 @@ class CatalogueTreeSnapshot(_FetchState, PrimaryKeyMixin, TimestampMixin, Base):
 class CatalogueTreeVersion(PrimaryKeyMixin, Base):
     __tablename__ = "vehicle_catalogue_tree_version"
     __table_args__ = (
-        Index("ix_vehicle_catalogue_tree_version_order", "snapshot_id", "model", "version", "fz_key"),
         Index("ix_vehicle_catalogue_tree_version_model_group", "snapshot_id", "model_group_key"),
         Index("ix_vehicle_catalogue_tree_version_fuel", "snapshot_id", "fuel_code"),
         Index("ix_vehicle_catalogue_tree_version_kw", "snapshot_id", "kw"),
@@ -110,6 +109,18 @@ class CatalogueTreeVersion(PrimaryKeyMixin, Base):
     type_approval_numbers: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
     # `[{"year": 2024, "price": 58900}, …]` — the list price per model year.
     catalogue_prices: Mapped[list[dict[str, int]]] = mapped_column(JSON, nullable=False, default=list)
+
+
+# KAN-892 PR-3: the default order of every browse page — model, then version
+# under the text sort collation (ADR-190), FzKey last — needs an index in that
+# collation; one in the default collation serves no collated ORDER BY.
+Index(
+    "ix_vehicle_catalogue_tree_version_order",
+    CatalogueTreeVersion.__table__.c.snapshot_id,
+    text_sort_index_key(CatalogueTreeVersion.__table__.c.model),
+    text_sort_index_key(CatalogueTreeVersion.__table__.c.version),
+    CatalogueTreeVersion.__table__.c.fz_key,
+)
 
 
 class CatalogueBrandList(_FetchState, PrimaryKeyMixin, TimestampMixin, Base):
