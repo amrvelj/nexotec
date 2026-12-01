@@ -104,7 +104,8 @@ PRESERVED_FILES = (
 PRESERVED_PATTERN = re.compile(r"^app/core/outbox[^/]*\.py$")
 # The gates themselves - a change to them asks Anto.
 SETUP_PREFIXES = (".claude/hooks/", ".claude/agents/", "scripts/dev/")
-SETUP_FILES = (".claude/settings.json",)
+# settings.local.json is read by Claude Code too and can add allow rules and hooks (KAN-881)
+SETUP_FILES = (".claude/settings.json", ".claude/settings.local.json")
 # "Nexotec Kanban Board": its database id and its data source id.
 KANBAN_IDS = {"3cf3e79334dd80f69bb8c2e6a19481ef", "3cf3e79334dd805c9017000b5a24915f"}
 # Writes to the active ticket's page count as its hand-over evidence (PostToolUse).
@@ -931,14 +932,33 @@ def push_landed(root, args):
 # --------------------------------------------------------------------------
 
 
+# Single-letter options of sed and perl that take an argument: in a cluster such as `-pi` or `-ni`, an `i`
+# after one of these belongs to that argument (`-Mstrict`, `-es/x/i/`), not to an in-place flag (KAN-882).
+IN_PLACE_ARG_LETTERS = {"sed": "efl", "perl": "0CdDeEFIlmMx"}
+
+
+def edits_in_place(base, arg):
+    """True when `arg` makes `sed`/`perl` edit its operands in place: `--in-place[=…]`, or an `i` in a
+    single-dash option cluster before any letter that takes an argument (`-i`, `-i.bak`, `-pi`, `-ni`)."""
+    if arg.startswith("--"):
+        return arg.startswith("--in-place")
+    if not arg.startswith("-") or arg == "-":
+        return False
+    for letter in arg[1:]:
+        if letter == "i":
+            return True
+        if letter in IN_PLACE_ARG_LETTERS[base]:
+            return False
+    return False
+
+
 def write_targets(words, redirects, where):
     """Paths a simple command may write, move or delete, resolved against `where`."""
     targets = [t for op, t in redirects if op in WRITE_REDIRECTS]
     if words:
         base, args = os.path.basename(words[0]), words[1:]
         ops = operands(args)
-        if base in ("sed", "perl") and any(a == "-i" or a.startswith("-i") or a.startswith("--in-place")
-                                           for a in args):
+        if base in ("sed", "perl") and any(edits_in_place(base, a) for a in args):
             targets += ops
         elif base in ("rm", "unlink", "truncate", "shred", "tee", "mv"):
             targets += ops
@@ -1196,6 +1216,11 @@ def copy_destination(arguments):
     keyword = [a.split("=", 1)[1].strip() for a in arguments if re.match(r"^dst\s*=(?!=)", a)]
     positional = [a for a in arguments if not re.match(r"^\w+\s*(?:=(?!=)|:(?![:=]))", a)]  # not `name :=`
     value = keyword[-1] if keyword else positional[1] if len(positional) > 1 else ""
+    # a walrus (`d := 'x'`, `(d := 'x')`) first, so a wrapper inside it is still unwrapped; the brackets
+    # are stripped only as a pair - a bare walrus keeps the `)` its value ends in (KAN-883)
+    walrus = re.fullmatch(r"\(\s*\w+\s*:=\s*(.*?)\s*\)|\w+\s*:=\s*(.*)", value, re.S)
+    if walrus:
+        value = (walrus.group(1) if walrus.group(1) is not None else walrus.group(2)).strip()
     for _ in range(3):
         unwrapped = re.fullmatch(r"(?:str|(?:pathlib\.)?Path|os\.fspath)\s*\((.*)\)", value, re.S)
         if not unwrapped:
@@ -1223,9 +1248,7 @@ def program_write_targets(text, where):
         else:
             for copy in PROGRAM_COPY.finditer(statement):
                 start = copy.end() - 1 if statement[copy.end() - 1] == "(" else copy.end()
-                destination = copy_destination(call_arguments(statement, start))
-                walrus = re.fullmatch(r"\(?\s*\w+\s*:=\s*(.*?)\s*\)?", destination, re.S)
-                destination = walrus.group(1) if walrus else destination  # `d := 'x'`, `(d := 'x')`
+                destination = copy_destination(call_arguments(statement, start))  # walrus stripped (KAN-883)
                 # counted when the text shows it is ONE path - a literal, joined literals, a path builder
                 # around one (as a bound variable's value may be), a bound name. Built at run time, or put
                 # together from parts (`'/tmp/bak/' + 'x'`): no target - its parts are not the destination
@@ -2199,7 +2222,7 @@ def cmd_pre_bash(data):
                 denies.append('usage: scripts/dev/gate approve-setup "<why this session changes the setup>"')
             else:
                 asks.append("Anto: let this session edit the setup (.claude/hooks/, .claude/agents/, "
-                            ".claude/settings.json, scripts/dev/) without a prompt per edit, until it ends? "
+                            ".claude/settings.json, .claude/settings.local.json, scripts/dev/) without a prompt per edit, until it ends? "
                             "Reason given: \"{}\". Preserved app/core files and `git push` keep asking; other "
                             "sessions and unattended modes stay refused (KAN-648).".format(approve_setup_reason(words)))
         elif gate_cmd == "approve-preserved":
@@ -2511,7 +2534,7 @@ def cmd_post_tool(data):
                     and not (data.get("tool_response") or {}).get("interrupted") \
                     and bind_setup_approval(toplevel(where) or root, data.get("session_id"), why):
                 context.append("Setup edits approved for this session (KAN-648): writes to .claude/hooks/, "
-                               ".claude/agents/, .claude/settings.json and scripts/dev/ no longer ask until the "
+                               ".claude/agents/, .claude/settings(.local).json and scripts/dev/ no longer ask until the "
                                "session ends. Preserved app/core files and `git push` still ask.")
         for words, _redirects, where in located:
             verb, args = git_verb(words)
@@ -4010,6 +4033,31 @@ def selftest_guarded_writes():
                          "npx prettier --check .claude/agents/reviewer.md", "ruff format app/main.py"):
             assert both(harmless) == (None, None), harmless
         assert both("ruff format alembic") == ("deny", "deny") and both("ruff format .") == ("deny", "deny")
+        # KAN-882: an -i inside a single-dash option cluster is an in-place edit; a letter that takes an
+        # argument ends the cluster (perl -Mstrict, sed -es/x/i/ name no -i)
+        for in_place in ("perl -pi -e 's/a/b/' app/core/auth.py", "perl -pi.bak -e 's/a/b/' scripts/dev/check",
+                         "sed -ni 's/a/b/p' scripts/dev/check", "sed -Ei 's/a/b/' app/core/auth.py"):
+            assert both(in_place) == ("ask", "deny"), (in_place, both(in_place))
+        for not_in_place in ("perl -Mstrict -ne 'print' app/core/auth.py", "sed -es/x/i/ app/core/auth.py",
+                             "sed -n 's/i/x/p' scripts/dev/check"):
+            assert both(not_in_place) == (None, None), (not_in_place, both(not_in_place))
+        # KAN-883: a bare walrus destination keeps its closing bracket, and is stripped before str()/Path()
+        assert both("python3 -c \"import os, shutil; shutil.copy('/tmp/x', d := os.path.join("
+                    "'alembic/versions/platform', '0001_x.py'))\"") == ("deny", "deny")
+        assert both("python3 -c \"import shutil; shutil.copy('/tmp/x', d := str('app/core/auth.py'))\"") == \
+            ("ask", "deny")
+        assert both("python3 -c \"import shutil; shutil.copy('/tmp/x', (d := str('scripts/dev/check')))\"") == \
+            ("ask", "deny")
+
+        # KAN-881: .claude/settings.local.json can carry hooks and allow rules - a setup file
+        def edit(rel, mode):
+            said = says(cmd_pre_edit, {"tool_name": "Edit", "permission_mode": mode, "tool_input": {
+                "file_path": os.path.join(repo, rel), "old_string": "a", "new_string": "b"}})
+            return (said.get("hookSpecificOutput") or {}).get("permissionDecision")
+        assert (edit(".claude/settings.local.json", "acceptEdits"), edit(".claude/settings.local.json", "auto")) \
+            == ("ask", "deny")
+        assert both("echo '{}' > .claude/settings.local.json") == ("ask", "deny")
+        assert both("echo '{}' > .claude/settings.local.json.bak") == (None, None)
         # an approved session (KAN-648) writes the setup unprompted this way too; a preserved file still asks
         update_state(repo, lambda st: st.__setitem__("setup_approvals", [{"session": "s1", "why": "w", "at": "t"}]))
         assert both(heredoc) == (None, "deny")
