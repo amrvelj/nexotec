@@ -166,12 +166,14 @@ def now():
     return datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
 
 
-def run(cmd, cwd=None, env=None, timeout=30):
-    """Run a command; return (returncode, stdout). Never raises for a non-zero exit."""
+def run(cmd, cwd=None, env=None, timeout=30, stdin=None):
+    """Run a command, `stdin` (text) on its standard input; return (returncode, stdout). Never raises for a
+    non-zero exit."""
     try:
         proc = subprocess.run(
             cmd, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             universal_newlines=True, timeout=timeout,
+            **({"input": stdin} if stdin is not None else {}),
         )
         return proc.returncode, proc.stdout.strip()
     except (OSError, subprocess.TimeoutExpired):
@@ -1667,7 +1669,8 @@ INTERPRETERS = ("python", "python3", "node", "ruby", "perl")
 
 REVIEWER_GIT_READ = ("status", "diff", "log", "show", "blame", "grep", "ls-files", "ls-tree", "rev-parse",
                      "rev-list", "merge-base", "cat-file", "describe", "shortlog", "show-ref",
-                     "for-each-ref", "name-rev", "fetch", "worktree")
+                     "for-each-ref", "name-rev", "fetch", "worktree",
+                     "patch-id")  # KAN-704: reads a diff on stdin, so the reviewer can repeat the carry-over
 
 
 def reviewer_problem(words, redirects, where, root):
@@ -2947,14 +2950,46 @@ def merge_facts(root, commit="HEAD"):
             "conflicted": rc == 1}
 
 
+def diff_patch_ids(root, diff):
+    """{file header line: patch id} for the output of `git diff` (KAN-704), or None when it cannot be read.
+
+    Each file's part is hashed by `git patch-id --verbatim`: hunk line numbers and the `index` line (blob
+    ids) are ignored, every changed and context line is compared as it is, whitespace included - an
+    indentation change is meaning in Python and YAML, so `--stable`'s whitespace folding is not used
+    (ADR-154). A binary part, or one git gives no patch id (a mode change, a pure rename), is compared by
+    its bytes without the `index` line."""
+    ids = {}
+    for part in re.split(r"(?m)^(?=diff --git )", diff):
+        if not part.startswith("diff --git "):
+            if part.strip():
+                return None
+            continue
+        header = part.split("\n", 1)[0]
+        if header in ids:
+            return None
+        if not re.search(r"(?m)^(GIT binary patch|Binary files )", part):
+            rc, out = run(["git", "patch-id", "--verbatim"], cwd=root, stdin=part + "\n", timeout=60)
+            if rc != 0:
+                return None
+            if out:
+                ids[header] = "patch " + out.split()[0]
+                continue
+        kept = "\n".join(line for line in part.split("\n") if not line.startswith("index "))
+        ids[header] = "bytes " + hashlib.sha256(kept.encode("utf-8", "surrogateescape")).hexdigest()
+    return ids
+
+
 def merge_carry_verdict(root, commit="HEAD"):
     """Whether the review and the screenshot of a merge commit's first parent carry over to it (KAN-683).
     Returns None when `commit` (or, under a hook-made evidence commit, its parent) is no two-parent merge,
-    else a dict: `from`/`to` shas and trees, `carry` True/False and the `reason` when False.
+    else a dict: `from`/`to` shas and trees, `carry` True/False, `same` ('bytes' or 'patch') when True and
+    the `reason` when False.
 
     The ticket's own change must be unchanged: git reproduces the merge without conflict
     (`git merge-tree --write-tree`) and its tree is the merge commit's tree (nothing edited in the merge),
-    and `git diff origin/main...<commit>` is byte-identical to `git diff origin/main...<first parent>`.
+    and `git diff origin/main...<commit>` is the same patch as `git diff origin/main...<first parent>`:
+    byte-identical, or (KAN-704) file by file the same `git patch-id --verbatim` - main's edit elsewhere in
+    a file the ticket changes moves the blob ids and hunk offsets, not the change itself.
     The check is never carried: the tree is new, so it always runs again."""
     facts = merge_facts(root, commit)
     if facts is None:
@@ -2973,9 +3008,18 @@ def merge_carry_verdict(root, commit="HEAD"):
     rc2, after = git(root, "diff", "--binary", "--no-ext-diff", "{}...{}".format(base, merge), timeout=60)
     if rc1 != 0 or rc2 != 0:
         return dict(verdict, reason="the three-dot diffs could not be read")
-    if before != after:
-        return dict(verdict, reason="`git diff origin/main...HEAD` is not the same as before the merge")
-    return dict(verdict, carry=True)
+    if before == after:
+        return dict(verdict, carry=True, same="bytes")
+    ids_before, ids_after = diff_patch_ids(root, before), diff_patch_ids(root, after)
+    if ids_before is None or ids_after is None:
+        return dict(verdict, reason="`git diff origin/main...HEAD` is not the same as before the merge, and "
+                                    "`git patch-id --verbatim` could not compare it")
+    if ids_before != ids_after:
+        changed = sorted(h.split(" b/", 1)[-1] for h in set(ids_before) ^ set(ids_after)
+                         | {h for h in ids_before if ids_after.get(h, ids_before[h]) != ids_before[h]})
+        return dict(verdict, reason="`git diff origin/main...HEAD` is not the same patch as before the merge "
+                                    "(git patch-id): {}".format(", ".join(changed[:5])))
+    return dict(verdict, carry=True, same="patch")
 
 
 def carry_merge_evidence(root):
@@ -3000,7 +3044,7 @@ def carry_merge_evidence(root):
     review = latest([r for r in events(state, "review") if r.get("tree") == from_tree])
     shot = latest([e for e in events(state, "screenshot") + events(state, "novisual") if e.get("tree") == from_tree])
     event = {"kind": "evidence-carried", "at": now(), "from": verdict["from"], "to": verdict["to"],
-             "from_tree": from_tree, "to_tree": to_tree,
+             "from_tree": from_tree, "to_tree": to_tree, "same": verdict.get("same"),
              "review": bool(review and review.get("verdict") == "PASS"), "screenshot": bool(shot)}
 
     def record(st):
@@ -3023,9 +3067,10 @@ def carry_note(event):
     if event["kind"] == "evidence-carried":
         carried = [name for name, ok in (("the reviewer's PASS", event["review"]),
                                          ("the screenshot", event["screenshot"])) if ok]
-        return ("Merge {} of main: the ticket's change is unchanged, so {} for {} carried over (KAN-683). "
+        return ("Merge {} of main: the ticket's change is unchanged{}, so {} for {} carried over (KAN-683). "
                 "Run `scripts/dev/check` - the tree is new.".format(
-                    event["to"][:10], " and ".join(carried) or "nothing (none was recorded)", event["from"][:10]))
+                    event["to"][:10], " (the same patch, git patch-id)" if event.get("same") == "patch" else "",
+                    " and ".join(carried) or "nothing (none was recorded)", event["from"][:10]))
     return ("Merge {} of main: {}, so no evidence carried over (KAN-683). The resolution needs a review: "
             "`scripts/dev/gate review-scope {}` says whether a re-review may cover it; run "
             "`scripts/dev/check` too.".format(event["to"][:10], event["reason"], event["from"][:10]))
@@ -4251,6 +4296,7 @@ def selftest():
     assert reviewer_problem(["ruff", "check", "app"], [], "/r", "/r") is None
     assert reviewer_problem(["git", "diff", "origin/main..HEAD"], [], "/r", "/r") is None
     assert reviewer_problem(["git", "commit", "-m", "x"], [], "/r", "/r")
+    assert reviewer_problem(["git", "patch-id", "--verbatim"], [], "/r", "/r") is None  # KAN-704: reads stdin
     assert reviewer_problem(["npx", "vitest", "run", "-u"], [], "/r", "/r")
     # the verdict in the last message, or in a hand-back tool call when the message is a "Done"
     report = "Findings: none.\nREVIEWED: 0123abc\nVERDICT: PASS"
@@ -4888,6 +4934,28 @@ def selftest():
         edited = carry_merge_evidence(work)
         assert edited["kind"] == "evidence-not-carried" and "edited" in edited["reason"], edited
         assert merge_carry_verdict(work, ticket) is None, "a plain commit read as a merge"
+        # KAN-704: main edited the same file elsewhere - the blob ids and hunk offsets move, the patch does
+        # not (git patch-id --verbatim, per file), so a clean merge still carries ...
+        ten = "".join("line {}\n".format(n) for n in range(1, 11))
+        main_moves("shared.py", ten)
+        git(work, "merge", "-q", "--no-edit", "origin/main")
+        land_commit("shared.py", ten + "ticket's tail\n")
+        main_moves("shared.py", "main's head\n" + ten)
+        git(work, "merge", "-q", "--no-edit", "origin/main")
+        moved = merge_carry_verdict(work)
+        assert moved["carry"] and moved.get("same") == "patch", moved
+        # ... but main editing a context line of the ticket's hunk changes the patch: nothing carries
+        main_moves("shared.py", "main's head\n" + ten.replace("line 8\n", "line 8, main's\n"))
+        git(work, "merge", "-q", "--no-edit", "origin/main")
+        assert open(os.path.join(work, "shared.py")).read().endswith("line 8, main's\nline 9\nline 10\nticket's tail\n")
+        context = merge_carry_verdict(work)
+        assert not context["carry"] and "shared.py" in context["reason"], context
+        # line offsets and blob ids are ignored, whitespace is not (it is meaning in Python and YAML)
+        assert diff_patch_ids(work, "diff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1 +1 @@\n-a\n+  b") != \
+            diff_patch_ids(work, "diff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1 +1 @@\n-a\n+b")
+        assert diff_patch_ids(work, "diff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1 +1 @@\n-a\n+b") == \
+            diff_patch_ids(work, "diff --git a/x b/x\nindex 1..2 100644\n--- a/x\n+++ b/x\n@@ -7 +7 @@\n-a\n+b")
+        assert diff_patch_ids(work, "stray\ndiff --git a/x b/x\n") is None, "text before the first file was ignored"
 
         def reviewed_here():
             update_state(work, lambda st: st.setdefault("events", []).extend([
