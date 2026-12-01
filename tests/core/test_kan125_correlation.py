@@ -244,3 +244,32 @@ def test_each_export_runner_pass_has_its_own_correlation_id(engine, monkeypatch)
     assert data_export_runner.run_once(factory) == 0
     assert seen[0] and seen[1] and seen[0] != seen[1]
     assert get_correlation_id() is None
+
+
+def test_a_failed_export_runner_pass_logs_under_that_passs_correlation_id(monkeypatch):
+    """KAN-757 (1): the runner's «a pass failed» line is logged inside the pass's own scope, so it
+    carries the pass's correlation id, not null."""
+    runner = data_export_runner._Runner(lambda: None, interval=0)
+    seen: list[str | None] = []
+
+    def failing_pass(session_factory, *, store):
+        seen.append(get_correlation_id())
+        runner._stop.set()  # one turn of the loop
+        raise RuntimeError("kan-757 probe failure")
+
+    monkeypatch.setattr(data_export_runner, "_pass", failing_pass)
+    lines: list[tuple[str, str | None]] = []
+
+    class _Capture(logging.Handler):
+        def emit(self, record: logging.LogRecord) -> None:
+            lines.append((record.getMessage(), get_correlation_id()))
+
+    capture = _Capture()
+    data_export_runner.logger.addHandler(capture)
+    try:
+        runner._loop()
+    finally:
+        data_export_runner.logger.removeHandler(capture)
+    assert seen and seen[0]
+    assert lines == [("data export runner: a pass failed", seen[0])]
+    assert get_correlation_id() is None
