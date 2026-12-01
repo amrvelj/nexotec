@@ -172,7 +172,7 @@ export function ServiceOrdersListPage() {
         cell: ({ row }) => <WorkshopStatusBadge status={row.original.workshopStatus ?? 'planned'} />,
       },
       {
-        // KAN-815 (section 3.9): «Kontrolle nicht bestanden» — the latest quality check failed, worked out by the server.
+        // KAN-815, KAN-891 (section 3.9): «Kontrolle nicht bestanden» — a failed check still open, worked out by the server.
         id: 'qualityCheckFailed',
         header: t('serviceOrders.columns.qualityCheckFailed'),
         cell: ({ row }) =>
