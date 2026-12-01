@@ -13,7 +13,7 @@ from app.core.concurrency import check_version, require_if_match
 from app.core.config import get_settings
 from app.core.idempotent_route import IdempotentRoute
 from app.core.pagination import SortPageParams
-from app.core.permissions import ModuleCode, require_entitlement, require_write
+from app.core.permissions import ModuleCode, require_entitlement, require_read, require_write
 from app.core.sorting import SortField, decode_cursor_for_sort, parse_sort
 from app.db import get_db, get_session_factory
 from app.sales.models.contract import SalesContract
@@ -38,7 +38,8 @@ from app.sales.services.priced_deal import compute_containers, vehicle_condition
 
 # KAN-198 (D-A-04): the entitlement gate runs before any role check; an
 # unlicensed module is 404 for everyone (router-level, so every route).
-router = APIRouter(tags=["sales"], route_class=IdempotentRoute, dependencies=[Depends(require_entitlement(ModuleCode.SALES))])
+# KAN-869: every route reads the «sales_contracts» row first — every role but the technician (decision 7).
+router = APIRouter(tags=["sales"], route_class=IdempotentRoute, dependencies=[Depends(require_entitlement(ModuleCode.SALES)), Depends(require_read("sales_contracts"))])
 settings = get_settings()
 
 CONTRACT_SORT_FIELDS: dict[str, object] = {

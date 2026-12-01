@@ -56,7 +56,7 @@ Last verified against main@2b15507 (2026-11-30). -->
   is not changed or deleted (`service_order_position_done`). A stopped job's labour no longer counts for «work
   done» (KAN-870; Anto, 2026-11-29). `work_guard` reads the clocks (checks 6–9 end to end). API
   `api/workshop.py` under `/technician/…`, matrix row `workshop_clock` (technician, the manager), money-free
-  schemas `schemas/workshop.py` (check 25 walks them; «Any role» rows reach him until KAN-869).
+  schemas `schemas/workshop.py` (check 25 walks them; the money rows exclude him, KAN-869).
   A job's first start that day moves the planner (2c), its last labour «done» ends its work there (2d;
   `planning-work-follow.md`); corrections (3): `aftersales-clock-corrections.md`.
 - **The phone's reads (KAN-814 part 4a; P1, criterion 1; `services/technician_day.py`).** `GET /technician/today`:

@@ -19,7 +19,8 @@
     "failedToLoadHistory": "Failed to load history.",
     "failedToLoadExternalIds": "Failed to load external IDs.",
     "createOfferFailed": "The offer could not be created. Please try again.",
-    "createContractFailed": "The contract could not be created. Please try again."
+    "createContractFailed": "The contract could not be created. Please try again.",
+    "offersContractsNotPermitted": "Offers and contracts are not visible to your role."
   },
   "overview": {
     "cards": {

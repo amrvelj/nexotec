@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.core.auth import Principal, get_current_principal
 from app.core.concurrency import check_version, require_if_match
-from app.core.permissions import ModuleCode, require_entitlement, require_write
+from app.core.permissions import ModuleCode, require_entitlement, require_read, require_write
 from app.db import get_db
 from app.inventory.schemas.pricing import OptionRead, SetOptionsRequest
 from app.inventory.schemas.stock_item import StockItemRead
@@ -18,7 +18,8 @@ from app.inventory.services import valuation as valuation_service
 
 # KAN-198 (D-A-04): the entitlement gate runs before any role check; an
 # unlicensed module is 404 for everyone (router-level, so every route).
-router = APIRouter(tags=["inventory"], dependencies=[Depends(require_entitlement(ModuleCode.SALES))])
+# KAN-869: every route reads the «stock_items» row first — every role but the technician (decision 7).
+router = APIRouter(tags=["inventory"], dependencies=[Depends(require_entitlement(ModuleCode.SALES)), Depends(require_read("stock_items"))])
 
 
 @router.get("/inventory/stock-items/{stock_item_id}/options", response_model=list[OptionRead])
