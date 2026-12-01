@@ -146,7 +146,7 @@ class WorkshopJobRead(CamelModel):
     my_running_clock: ClockRead | None
     # KAN-888: the order's latest check while it failed and still holds (the car is back in work
     # because of it): «Kontrolle nicht bestanden», the note in full, who and when; else null.
-    failed_check: WorkshopFailedCheckRead | None = None
+    failed_check: WorkshopFailedCheckRead | None
 
 
 class ClockStarted(CamelModel):

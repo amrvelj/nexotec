@@ -127,14 +127,18 @@ def test_p2_shows_the_fail_only_while_it_holds(client, db_session, betrieb):
     # Done again: the fail no longer holds (decision 84) — the car waits for a new check.
     order = _work(client, betrieb, failed, tech, position)
     assert _p2(client, betrieb, tech, job_id)["failedCheck"] is None
-    passed = _ok(client.post(f"/v1/service-orders/{order['id']}/quality-checks", json={"passed": True},
+    # A pass that holds — with a note of its own — is never shown as a fail.
+    passed = _ok(client.post(f"/v1/service-orders/{order['id']}/quality-checks",
+                             json={"passed": True, "note": "Bremsen jetzt in Ordnung"},
                              headers=headers(betrieb, if_match=order["version"])), 201)
     assert passed["qualityChecks"][0]["passed"] is True
     assert _p2(client, betrieb, tech, job_id)["failedCheck"] is None
 
 
-def test_the_answers_of_the_clock_and_done_carry_the_fail_too(client, db_session, betrieb):
-    """P2 refreshes from the answers of its own actions: they carry the same read."""
+def test_the_answer_of_open_again_carries_the_fail(client, db_session, betrieb):
+    """P2 refreshes from the answers of its own actions, which carry the same read. Of them, only
+    «open again» can carry a fail: a clock started after the check ends its hold (decision 84), and
+    no check is taken while a clock runs, so the answers of start, stop and done carry none."""
 
     tech = _technician(client, betrieb)
     order = _arrived(client, db_session, betrieb)
@@ -144,6 +148,9 @@ def test_the_answers_of_the_clock_and_done_carry_the_fail_too(client, db_session
     reopened = _ok(client.post(f"/v1/technician/positions/{position}/reopen", json={},
                                headers=_tech(betrieb, tech, if_match=failed["version"])))
     assert reopened["failedCheck"]["note"] == NOTE
+    # His clock starts the rework: from then on the fail no longer holds (decision 84, ADR-244).
+    started = _ok(client.post(f"/v1/technician/positions/{position}/clock", json={}, headers=_tech(betrieb, tech)), 201)
+    assert started["job"]["failedCheck"] is None
 
 
 def _published_jobs(db_session) -> dict[str, str]:

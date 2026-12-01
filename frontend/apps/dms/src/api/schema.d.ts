@@ -19435,7 +19435,7 @@ export interface components {
             answerState: components["schemas"]["JobAnswerState"];
             /** Carhere */
             carHere: boolean;
-            failedCheck?: components["schemas"]["WorkshopFailedCheckRead"] | null;
+            failedCheck: components["schemas"]["WorkshopFailedCheckRead"] | null;
             /**
              * Jobid
              * Format: uuid

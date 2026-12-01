@@ -309,7 +309,8 @@ def handle_quality_check_failed_message(db: Session, message: OutboxMessage) -> 
             params={
                 "orderNumber": str(payload["orderNumber"])[:64],
                 # As typed at the desk, cut to the parameter bound (FR-A-50: the push carries the
-                # title only, never these texts); the whole note is on the desk's order page.
+                # title only, never these texts); the whole note is on the desk's order page and,
+                # while the fail holds, on the phone's job screen the link opens (KAN-888).
                 "note": _bounded(str(payload["note"] or "")),
                 "checkedBy": str(payload["checkedByLabel"])[:64],
             },
