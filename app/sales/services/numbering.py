@@ -16,7 +16,7 @@ module's counter until they switch in their own ticket.
 
 This module is not the WP-9 numbering kernel (ADR-032, `.claude/rules/finance.md`):
 the gapless legal numbers are the invoice's, drawn from Platform's ranges; never grow
-this counter into that kernel (KAN-877 moved the rule's pointer here).
+this counter into that kernel.
 """
 
 import uuid

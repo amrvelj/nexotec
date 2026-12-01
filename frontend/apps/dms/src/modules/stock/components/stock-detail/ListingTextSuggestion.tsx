@@ -25,7 +25,7 @@ function refusalReason(err: unknown): string | undefined {
  * saved like any text they type — never published by this action. The
  * language is the listing's, the user's own UI language to begin with.
  *
- * Non-destructive (pending Anto's ruling on the take-over): a description
+ * Non-destructive (Anto, KAN-745 A and KAN-749 A): a description
  * that already holds text is replaced only after the user confirms it, and a
  * suggestion over the description's limit (`maxLength`) shows its count and a
  * notice beside the draft — it is never cut silently. «In Beschreibung

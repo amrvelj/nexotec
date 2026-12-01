@@ -20,7 +20,7 @@ paths:
   - "frontend/apps/dms/src/components/users/**"
 ---
 <!-- Maintainer note. D-A-03, D-A-18, the PRD's permission matrix; ADR-061, ADR-104. From
-platform-users.md (KAN-615). Last verified against main@2b15507 (2026-11-30). -->
+platform-users.md (KAN-615). Last verified against main@3e7e9d0 (2026-12-01). -->
 
 # Roles and permissions (D-A-03)
 
