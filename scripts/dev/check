@@ -17,6 +17,11 @@ suite, including both migration jobs (the round trip with seed + downgrade, and
 the upgrade from main's heads with the seed verified). Not mirrored here:
 secret-scan and docker-build (pr-light runs them), outbox-worker-smoke-test
 (the nightly run does). A change to a workflow runs every lane.
+
+KAN-530: lanes are chosen by the tree a changed file is in, but some tests read
+the other tree. The SPA's backend-reading twin runs in the backend lane (KAN-732);
+the backend tests that read frontend/ (the VAT guard among them) run in the
+cross-tree lane when a frontend/ change does not also run the backend lane.
 """
 
 import ast
@@ -44,7 +49,9 @@ if sys.platform == "darwin":
         os.path.expanduser("~"))
 
 LANE_PATTERNS = {
-    "config": [r"^\.claude/", r"^CLAUDE\.md$", r"^scripts/dev/", r"^\.worktreeinclude$"],
+    # KAN-705: the rule budget's script and its test re-run the lane that runs the script.
+    "config": [r"^\.claude/", r"^CLAUDE\.md$", r"^scripts/dev/", r"^\.worktreeinclude$",
+               r"^scripts/rule_budget\.py$", r"^tests/test_rule_budget\.py$"],
     # KAN-236: render.yaml had no lane, so a change to it recorded a PASS without running
     # anything. The lane validates the file's shape (plan and region names, keys, types)
     # against Render's schema; what Render decides against the live service's state
@@ -54,13 +61,15 @@ LANE_PATTERNS = {
     # Plus every app/ file a migration run loads, derived at run time: migration_inputs() (KAN-300).
     "migrations": [r"^alembic/", r"^alembic\.ini$", r"^app/.*/models(/|\.py$)", r"^app/core/[^/]*_model\.py$",
                    r"^app/model_registry\.py$", r"^app/db\.py$", r"^app/core/config\.py$", r"^pyproject\.toml$",
-                   r"^scripts/(seed|verify)_migration_smoke_test[^/]*\.py$",
+                   r"^scripts/(seed|verify)_migration_smoke_test[^/]*\.py$", r"^scripts/migration_smoke_test_[^/]*\.py$",
                    r"^scripts/check_concurrent_alembic_upgrade\.py$"],
     "frontend": [r"^frontend/"],
     "api-types": [r"^app/", r"^frontend/apps/dms/src/api/", r"^scripts/generate_openapi_schema\.py$",
                   r"^pyproject\.toml$", r"^frontend/package(-lock)?\.json$", r"^frontend/apps/dms/package\.json$"],
 }
-ORDER = ["config", "deploy", "backend", "migrations", "api-types", "frontend"]
+ORDER = ["config", "deploy", "backend", "migrations", "api-types", "frontend", "cross-tree"]
+# Every lane but cross-tree, which runs only in the backend lane's place (KAN-530): --full and a workflow change.
+FULL = [lane for lane in ORDER if lane != "cross-tree"]
 EVERY_LANE = [r"^\.github/workflows/"]  # a change to CI itself: run everything
 
 
@@ -124,13 +133,30 @@ def changed_files():
     return sorted(f for f in files if f)
 
 
-def lanes_for(files):
+def removed_files():
+    """Tracked files the diff against origin/main deletes or renames away (KAN-822)."""
+    base = git("merge-base", "HEAD", "origin/main")
+    if not base:
+        return []
+    removed = []
+    for line in git("diff", "--name-status", "--find-renames", base).splitlines():
+        fields = line.split("\t")
+        if len(fields) >= 2 and fields[0][:1] in ("D", "R"):
+            removed.append(fields[1])
+    return sorted(removed)
+
+
+def lanes_for(files, removed=()):
     if any(re.search(p, f) for f in files for p in EVERY_LANE):
-        return ORDER[:]
+        return FULL[:]
     lanes = set()
     for lane, patterns in LANE_PATTERNS.items():
         if any(re.search(p, f) for f in files for p in patterns):
             lanes.add(lane)
+    # KAN-822: a rule glob can only lose its last file by a deletion or a rename, so either one
+    # runs the lane that runs the rule-glob guard, whatever tree the file was in.
+    if removed:
+        lanes.add("config")
     app_files = [f for f in files if f.startswith("app/")]
     if "migrations" not in lanes and app_files:
         inputs = migration_inputs()
@@ -139,7 +165,25 @@ def lanes_for(files):
             lanes.add("migrations")
         elif any(f in inputs for f in app_files):
             lanes.add("migrations")
+    # KAN-530: the backend tests that read frontend/ run with the backend lane; without it, on their own.
+    if "frontend" in lanes and "backend" not in lanes:
+        lanes.add("cross-tree")
     return [l for l in ORDER if l in lanes]
+
+
+def frontend_reading_tests():
+    """Every test module under tests/ that names the frontend/ tree - derived, not listed
+    (KAN-530, as KAN-300's migration inputs): a backend test that reads the SPA's source
+    or bundles. A mention in prose costs one extra test module, never a missed one."""
+    found = []
+    for folder, _dirs, names in os.walk(os.path.join(ROOT, "tests")):
+        for name in names:
+            if not (name.startswith("test_") and name.endswith(".py")):
+                continue
+            path = os.path.join(folder, name)
+            if re.search(r"[\"'/]frontend[\"'/]", open(path, encoding="utf-8").read()):
+                found.append(os.path.relpath(path, ROOT).replace(os.sep, "/"))
+    return sorted(found)
 
 
 def migration_inputs():
@@ -279,9 +323,16 @@ def lane_config():
     if lines > 200:
         problems.append("CLAUDE.md has {} lines; keep it to at most 200 (move area detail into .claude/rules/)".format(lines))
     print("\n".join(problems) if problems else "ok")
-    # KAN-614: rule files <= 12,000 bytes, CLAUDE.md <= 16,000 - every size printed, no allowlist
-    # (a file already over on main may only shrink until KAN-615 cuts it; .claude/README.md).
-    ok &= step("rule budget (KAN-614)", [sys.executable, os.path.join(ROOT, "scripts", "rule_budget.py"), "check"])
+    # KAN-614/KAN-615: plain limits, every size printed, no allowlist - a rule file at most 12,000
+    # bytes (events.md and tests.md at most 4,000), CLAUDE.md at most 16,000, two scenario ceilings
+    # (.claude/README.md).
+    ok &= step("rule budget (KAN-614, KAN-615)", [sys.executable, os.path.join(ROOT, "scripts", "rule_budget.py"),
+                                                  "check"])
+    # KAN-822: every rule glob still matches a file. pr-light runs it too; here a rule-only or a
+    # deleting diff meets it before the push. No database, so no conftest.
+    ok &= step("rule globs match a file (KAN-721, KAN-822)",
+               [PY, "-m", "pytest", "--noconftest", "-p", "no:cacheprovider", "-q",
+                "tests/architecture/test_rule_globs_match_a_file.py"])
     return ok and not problems
 
 
@@ -345,15 +396,18 @@ def main_heads():
         if subprocess.run(["tar", "-x", "-C", tmp], input=archive.stdout).returncode != 0:
             return None
         # PYTHONPATH as in lane_migrations: main's migrations import `app` (e.g. a6c2f8de41b7
-        # imports app.core.postal_codes), and the archive has no app/ of its own. Run from the
-        # checkout with `-c` (alembic.ini's script_location is `%(here)s`-relative, so the
-        # archive's scripts are read): app.core.config finds this checkout's .env there — from the
-        # archive's folder a session whose settings live only in .env (a cloud session) cannot
-        # start the app, and the heads were never read (KAN-570).
-        out = subprocess.run([os.path.join(VENV_BIN, "alembic"), "-c", os.path.join(tmp, "alembic.ini"), "heads"],
-                             cwd=ROOT, env=dict(ENV, PYTHONPATH=ROOT),
-                             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, universal_newlines=True)
+        # imports app.core.postal_codes), and the archive has no app/ of its own. `-c` names the
+        # archive's alembic.ini (its script_location is `%(here)s`-relative, so the archive's
+        # scripts are read). KAN-545: the settings app.core.config refuses to start without come
+        # from DMS_ENV_DEFAULTS - throwaway values, never a real secret - so no .env is needed
+        # (KAN-570 ran it from the checkout to find one); the run is from the archive's folder.
+        # A failure prints alembic's own error.
+        out = subprocess.run([PY, "-c", DMS_ENV_DEFAULTS + ALEMBIC_SNIPPET, "-c", os.path.join(tmp, "alembic.ini"),
+                              "heads"], cwd=tmp, env=dict(ENV, PYTHONPATH=ROOT),
+                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
         if out.returncode != 0:
+            print("\n`alembic heads` on origin/main's migrations failed (exit {}):\n{}".format(
+                out.returncode, (out.stderr or out.stdout).rstrip()[-4000:]))
             return None
         return [line.split()[0] for line in out.stdout.splitlines() if line.strip()]
     finally:
@@ -369,6 +423,7 @@ def lane_migrations():
     alembic = os.path.join(VENV_BIN, "alembic")
     name = "dms_migr_" + db_slug()
     env = dict(ENV, DMS_DATABASE_URL=pg_url(name), PYTHONPATH=ROOT)
+    schema_diff = [PY, "-m", "tests.schema_diff_support", pg_url(name), "--fail"]
     if not recreate_db(name, drop=True):
         return False
     ok = step("round trip: alembic upgrade heads on an empty database ({})".format(name),
@@ -381,6 +436,8 @@ def lane_migrations():
         ok = ok and step("round trip: alembic upgrade heads (again)", [alembic, "upgrade", "heads"], env=env)
     else:
         print("\n(no `alembic downgrade <rev>` step found in test.yml - downgrade not exercised)")
+    # KAN-341: as CI's migration-smoke-test (KAN-251), the migrated schema is the models', exactly.
+    ok = ok and step("round trip: the migrated schema matches the models (KAN-251, KAN-341)", schema_diff, env=env)
     # As CI's migration-smoke-test: two overlapping upgrades, each trial on its own throwaway database.
     ok = ok and step("concurrent: two alembic upgrade heads 0.2 s apart (KAN-92)",
                      [PY, "scripts/check_concurrent_alembic_upgrade.py", "--repeat", "3"], env=env)
@@ -394,10 +451,13 @@ def lane_migrations():
         return False
     for rev in heads:
         ok = ok and step("from main: alembic upgrade {} (main's head)".format(rev), [alembic, "upgrade", rev], env=env)
-    ok = ok and step("from main: seed rows at main's schema", [PY, "scripts/seed_migration_smoke_test.py"], env=env)
+    # KAN-697: this path never downgrades, so its seed adds the vehicle_party row (as CI's job does).
+    ok = ok and step("from main: seed rows at main's schema",
+                     [PY, "scripts/seed_migration_smoke_test.py", "--upgrade-from-main"], env=env)
     ok = ok and step("from main: alembic upgrade heads (this branch)", [alembic, "upgrade", "heads"], env=env)
     ok = ok and step("from main: verify the seeded rows survived", [PY, "scripts/verify_migration_smoke_test_seed.py"],
                      env=env)
+    ok = ok and step("from main: the migrated schema matches the models (KAN-341)", schema_diff, env=env)
     return ok
 
 
@@ -408,10 +468,12 @@ DMS_ENV_DEFAULTS = (
     "from cryptography.hazmat.primitives import serialization\n"
     "from cryptography.hazmat.primitives.asymmetric import rsa\n"
     "d = os.environ.setdefault\n"
+    "d('DMS_ENVIRONMENT', 'development')\n"  # KAN-660: app.main refuses an unset one outside pytest (KAN-499)
     "d('DMS_TAX_ID_ENCRYPTION_KEY', Fernet.generate_key().decode())\n"
     "d('DMS_JWT_PRIVATE_KEY', rsa.generate_private_key(public_exponent=65537, key_size=2048).private_bytes("
     "serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()).decode())\n"
 )
+ALEMBIC_SNIPPET = "import sys\nfrom alembic.config import main\nmain(prog='alembic', argv=sys.argv[1:])\n"
 GEN_SNIPPET = DMS_ENV_DEFAULTS + "import runpy\nrunpy.run_path('scripts/generate_openapi_schema.py', run_name='__main__')\n"
 # Imports the modules named on the command line, then prints every loaded file under app/, and
 # the data files beside each loaded package's __init__.py (a seed CSV read through importlib.resources).
@@ -476,6 +538,22 @@ def lane_frontend():
     return ok
 
 
+def lane_cross_tree():
+    """KAN-530: the backend tests that read frontend/, for a diff whose backend lane does not run
+    them - a `vatTreatment` in the SPA's source, a renamed translation key. Postgres, as the
+    backend lane (some read the database too)."""
+    tests = frontend_reading_tests()
+    if not ensure_postgres():
+        print("\nPostgres is not reachable - the backend tests that read frontend/ cannot run (ADR-011).")
+        return False
+    name = "dms_test_" + db_slug()
+    if not recreate_db(name):
+        return False
+    return step("pytest - the {} backend test module(s) that read frontend/ (KAN-530)".format(len(tests)),
+                [PY, "-m", "pytest", "-q", "-p", "no:cacheprovider"] + tests,
+                env=dict(ENV, DMS_TEST_DATABASE_URL=pg_url(name)), count="pytest cross-tree")
+
+
 # ---------------------------------------------------------------- main
 
 def main(argv):
@@ -485,10 +563,10 @@ def main(argv):
         print("origin/main is unknown in this checkout, so the diff cannot be computed. Run "
               "`git fetch origin main` and check again.")
         return 2
-    lanes = ORDER[:] if full else lanes_for(files)
+    lanes = FULL[:] if full else lanes_for(files, removed_files())
     if fast:
         lanes = [l for l in lanes if l in ("config", "deploy", "backend")] or ["backend"]
-    python_lanes = set(lanes) & {"config", "deploy", "backend", "migrations", "api-types"}
+    python_lanes = set(lanes) & {"config", "deploy", "backend", "migrations", "api-types", "cross-tree"}
     if python_lanes and not os.path.exists(PY):
         print("This checkout has no .venv of its own. Run scripts/dev/bootstrap first.")
         return 2
@@ -503,7 +581,7 @@ def main(argv):
               "Run scripts/dev/bootstrap (it re-installs from pyproject.toml), then check again."
               .format(drift.stdout.rstrip()))
         if not fast:
-            hooks_cli("stamp-checks", tree_before, "fail", "not-run=" + ",".join(ORDER), "counts=")
+            hooks_cli("stamp-checks", tree_before, "fail", "not-run=" + ",".join(FULL), "counts=")
             print("\nRecorded: FAIL for tree {} (the .venv, not the code).".format(tree_before[:12]))
         return 1
     print("Checking tree {} - {} changed file(s) vs origin/main - lanes: {}".format(
@@ -514,7 +592,8 @@ def main(argv):
               .format(", ".join(outside[:12]) + (" ..." if len(outside) > 12 else "")))
     results = {}
     runners = {"config": lane_config, "deploy": lane_deploy, "backend": lambda: lane_backend(fast),
-               "migrations": lane_migrations, "api-types": lane_api_types, "frontend": lane_frontend}
+               "migrations": lane_migrations, "api-types": lane_api_types, "frontend": lane_frontend,
+               "cross-tree": lane_cross_tree}
     for lane in lanes:
         results[lane] = runners[lane]()
     tree_after = hooks_cli("fingerprint")
@@ -532,7 +611,7 @@ def main(argv):
     # KAN-625: beside the lanes, the lanes left out and the test counts - what the push hook
     # writes into the `nexotec/check` commit status.
     hooks_cli("stamp-checks", tree_after, "pass" if passed else "fail", *lanes,
-              "not-run=" + ",".join(l for l in ORDER if l not in lanes), "counts=" + "; ".join(COUNTS))
+              "not-run=" + ",".join(l for l in FULL if l not in lanes), "counts=" + "; ".join(COUNTS))
     print("\nRecorded: {} for tree {}.".format("PASS" if passed else "FAIL", tree_after[:12]))
     if passed:
         print("The push gate will accept a commit whose tree is exactly this one (commit everything first).")
