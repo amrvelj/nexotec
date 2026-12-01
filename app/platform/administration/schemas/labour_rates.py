@@ -126,6 +126,14 @@ class LabourRateAgreementCreate(CamelModel):
     entered: PriceEntry | None = None
 
 
+class LabourRateAgreementWithdraw(CamelModel):
+    """KAN-856: what becomes of a later end that withdrawing this rate would
+    leave ending nothing — `true` withdraws it too, `false` keeps it. Asked
+    only then (409 `labour_rate_agreement_end_follows`); otherwise ignored."""
+
+    withdraw_end: bool | None = None
+
+
 class LabourRateAnswerRead(CamelModel):
     """«Which rate applies here» — what Aftersales gets through platform.public."""
 

@@ -41,6 +41,7 @@ from app.platform.administration.schemas.labour_rates import (
     LabourRateAgreementCreate,
     LabourRateAgreementPage,
     LabourRateAgreementRead,
+    LabourRateAgreementWithdraw,
     LabourRateAnswerRead,
     LabourRateCategoryCreate,
     LabourRateCategoryList,
@@ -361,16 +362,19 @@ def list_labour_rate_agreements(
 def withdraw_labour_rate_agreement(
     dealership_id: uuid.UUID,
     agreement_id: uuid.UUID,
+    payload: LabourRateAgreementWithdraw | None = None,
     if_match: int = Depends(require_if_match),
     principal: Principal = Depends(require_write("labour_rates")),
     db: Session = Depends(get_db),
 ):
-    """Withdraws an agreement row that has not started yet (ruling 178)."""
+    """Withdraws an agreement row that has not started yet (ruling 178). A
+    later end the withdraw would leave ending nothing needs `withdrawEnd`
+    (KAN-856): without it, 409 `labour_rate_agreement_end_follows`."""
 
     guard(db, dealership_id, principal)
     row = service.withdraw_agreement(
         db, dealership_id=dealership_id, agreement_id=agreement_id, expected_version=if_match,
-        actor_id=principal.user_id,
+        actor_id=principal.user_id, withdraw_end=payload.withdraw_end if payload else None,
     )
     db.commit()
     db.refresh(row)

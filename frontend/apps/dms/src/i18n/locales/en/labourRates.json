@@ -63,7 +63,11 @@
     "rateTitle": "Withdraw rate",
     "agreementTitle": "Withdraw agreement",
     "rateBody": "It has not started yet and will not apply. It stays in the list, shown as withdrawn.",
-    "agreementBody": "It has not started yet and will not apply. It stays in the list, shown as withdrawn."
+    "agreementBody": "It has not started yet and will not apply. It stays in the list, shown as withdrawn.",
+    "endFollows": "An end on {{date}} is entered after this rate. Without this rate it would no longer end anything.",
+    "keepEnd": "The end on {{date}} stays",
+    "withdrawEnd": "Withdraw the end too",
+    "chooseEnd": "Choose what happens to the end."
   },
   "categoryDialog": {
     "createTitle": "Add labour category",

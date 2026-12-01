@@ -184,3 +184,26 @@ def test_the_agreements_page_gives_each_row_its_own_status_across_contacts_and_c
     items = client.get(f"/v1/dealerships/{dealership_id}/labour-rate-agreements", headers=headers).json()["items"]
     status = {item["id"]: item["status"] for item in items}
     assert status == {old["id"]: "in_force", newer["id"]: "scheduled", other["id"]: "in_force", third["id"]: "in_force"}
+
+
+def test_kan856_withdrawing_a_rate_asks_about_a_lone_end_through_the_api(client, db_session, betrieb):
+    dealership_id, headers, category_id = betrieb
+    insurer = _contact(db_session, dealership_id)
+    soon, later = _today() + dt.timedelta(days=10), _today() + dt.timedelta(days=40)
+    rate = _agree(client, headers, dealership_id, category_id, insurer.id, validFrom=soon.isoformat()).json()
+    end = _agree(client, headers, dealership_id, category_id, insurer.id, kind="end", amount=None, entered=None,
+                 validFrom=later.isoformat()).json()
+    path = f"/v1/dealerships/{dealership_id}/labour-rate-agreements/{rate['id']}/withdraw"
+    asked = client.post(path, headers={**headers, "If-Match": str(rate["version"])})
+    assert asked.status_code == 409, asked.text
+    assert asked.json()["error"]["details"] == {
+        "reason": "labour_rate_agreement_end_follows", "endId": end["id"], "endValidFrom": later.isoformat(),
+        "endVersion": end["version"],
+    }
+    both = client.post(path, json={"withdrawEnd": True}, headers={**headers, "If-Match": str(rate["version"])})
+    assert both.status_code == 200, both.text
+    assert both.json()["status"] == "withdrawn"
+    items = client.get(
+        f"/v1/dealerships/{dealership_id}/labour-rate-agreements?includeWithdrawn=true", headers=headers
+    ).json()["items"]
+    assert {item["id"]: item["status"] for item in items} == {rate["id"]: "withdrawn", end["id"]: "withdrawn"}
