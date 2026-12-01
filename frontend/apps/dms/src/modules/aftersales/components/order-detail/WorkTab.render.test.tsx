@@ -115,6 +115,15 @@ describe('D10 the quality check (KAN-815)', () => {
     expect(screen.queryByTestId('quality-check-open')).not.toBeInTheDocument()
   })
 
+  it('KAN-880: while a pass holds, no further check is offered and the tab says why', async () => {
+    install(order({ workshopStatus: 'checked', qualityChecks: [PASS], qualityCheckRefusal: 'service_order_check_passed_holds' }))
+    renderPage()
+    expect(await screen.findByTestId('quality-check-refusal')).toHaveTextContent(
+      t('serviceOrder.qualityCheck.refusal.service_order_check_passed_holds'),
+    )
+    expect(screen.queryByTestId('quality-check-open')).not.toBeInTheDocument()
+  })
+
   it('somebody who clocked on the order is refused in one sentence in the UI language (check 33)', async () => {
     install(order({ workshopStatus: 'work_done', qualityCheckRefusal: null }), [
       {
