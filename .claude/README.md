@@ -96,9 +96,12 @@ registered with `scripts/dev/gate evidence screenshot`). Writers hold a lock, so
 at once never lose each other's events.
 
 A soft reminder (one block per turn) fires when Claude claims "done" with uncommitted changes.
-**Pausing for Anto:** after a push, the first stop attempt is always blocked with the list of
-what is missing. If Claude needs Anto's decision, it ends its reply with a line starting
-`DECISION NEEDED:` and stops again; that second stop is let through, and the missing items show
+**Pausing for Anto:** after a push, the first stop attempt is blocked with the list of
+what is missing — unless the ticket is parked for Anto (below). If Claude needs Anto's decision, it ends its reply with a line starting
+`DECISION NEEDED:` and stops again; that second stop is let through. A ticket parked for a
+business question — after the push, a write to the active ticket setting its Status to **Anto
+Review** and a write of the question's callout (CLAUDE.md, ADR-126), the latest Status written being
+Anto Review — is let through on the first stop (KAN-639). Either way the missing items show
 as `OPEN HAND-OVER` at every session start and in `scripts/dev/gate status` — and gate the next
 session in that worktree — until a hand-over completes. `scripts/dev/gate close` (after the
 merge) clears it; `close --abandon` drops a ticket without a merge and asks Anto.
