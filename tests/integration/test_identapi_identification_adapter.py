@@ -30,10 +30,10 @@ from app.integration.adapters.auto_i_dat_ident import (
     PROVIDER_PAGE_SIZE,
 )
 from app.integration.errors import (
+    ProviderAnswerOutOfScopeError,
     ProviderNotEntitledError,
     ProviderRequestError,
     ProviderTimeoutError,
-    ProviderTransportError,
 )
 from app.integration.models.call_log import CallStatus, IntegrationCallLog
 from app.integration.services import resilience
@@ -398,15 +398,23 @@ def test_the_brand_tree_is_read_for_the_brand_asked_and_nothing_else():
     tree = parse.parse_catalogue_tree(fix.tree_body(other, fix.tree_brand()), brand="  testmarke ", vehicle_kind_code="01")
     assert tree.brand == "Testmarke" and len(tree.versions) == 3, "another brand in the answer is dropped"
 
-    lone = parse.parse_catalogue_tree(fix.tree_body(fix.tree_brand("TESTMARKE AG")), brand="Testmarke", vehicle_kind_code="01")
-    assert lone.brand == "TESTMARKE AG" and len(lone.versions) == 3, "a lone block is the brand, as the provider spells it"
+    exact = parse.parse_catalogue_tree(fix.tree_body(fix.tree_brand("TESTMARKE")), brand="Testmarke", vehicle_kind_code="01")
+    assert exact.brand == "TESTMARKE" and len(exact.versions) == 3, "case and spacing aside, the provider's spelling is kept"
 
     assert parse.parse_catalogue_tree({"data": [], "meta": {}}, brand="Testmarke", vehicle_kind_code="01").versions == []
     with pytest.raises(parse.CatalogueTreeScopeError):
         parse.parse_catalogue_tree(fix.tree_body(other, fix.tree_brand("Drittmarke")), brand="Testmarke", vehicle_kind_code="01")
-    # a lone block of an unrelated name is another brand, not a spelling
+    # a lone block of any other name is another brand — never read as the one
+    # asked, however close: «Land Rover» is not «Rover», «A» not «Audi»
+    for asked, delivered in (("Testmarke", "Zweitmarke"), ("Testmarke", "TESTMARKE AG"), ("Rover", "Land Rover"),
+                             ("Land Rover", "Rover"), ("Audi", "A"), ("Audi", "-")):
+        with pytest.raises(parse.CatalogueTreeScopeError):
+            parse.parse_catalogue_tree(fix.tree_body(fix.tree_brand(delivered)), brand=asked, vehicle_kind_code="01")
+    # blocks without a readable brand are not «nothing for this brand»
+    nameless = fix.tree_brand()
+    nameless["brandName"] = nameless.pop("brand")
     with pytest.raises(parse.CatalogueTreeScopeError):
-        parse.parse_catalogue_tree(fix.tree_body(other), brand="Testmarke", vehicle_kind_code="01")
+        parse.parse_catalogue_tree(fix.tree_body(nameless), brand="Testmarke", vehicle_kind_code="01")
 
 
 def _with_types(*types: tuple[str | None, str | None]) -> dict:
@@ -465,13 +473,13 @@ def test_a_refused_tree_is_not_entitled_and_an_unscoped_or_paged_answer_is_its_o
     fake.api_status.pop(fix.TREE_PATH)
     with call_capability(db_session, connection=s.connection, capability="catalogue_browse", actor_id=s.user.id) as adapter:
         fake.api_bodies[fix.TREE_PATH] = fix.tree_body(fix.tree_brand("Zweitmarke"), fix.tree_brand("Drittmarke"))
-        with pytest.raises(ProviderTransportError):
+        with pytest.raises(ProviderAnswerOutOfScopeError):
             adapter.fetch_catalogue_tree(vehicle_kind_code="01", brand="Testmarke")
         fake.api_bodies[fix.TREE_PATH] = {**fix.tree_body(), "links": {"next": "https://api.ident.test.example/next"}}
-        with pytest.raises(ProviderTransportError):
+        with pytest.raises(ProviderAnswerOutOfScopeError):
             adapter.fetch_catalogue_tree(vehicle_kind_code="01", brand="Testmarke")
         fake.api_bodies[fix.TREE_PATH] = _with_types(("utility", "02"))
-        with pytest.raises(ProviderTransportError):
+        with pytest.raises(ProviderAnswerOutOfScopeError):
             adapter.fetch_catalogue_tree(vehicle_kind_code="01", brand="Testmarke")
 
     assert [(r.status, r.http_status) for r in _rows(db_session, s.connection, OP_VEHICLECATALOG_BRANDS)] == [
@@ -495,3 +503,17 @@ def test_a_404_or_an_empty_answer_is_an_empty_tree_never_charged_to_the_breaker(
     fake.api_status.pop(fix.TREE_PATH)
     fake.api_bodies[fix.TREE_PATH] = {"data": [], "meta": {"dataIsEmpty": True}}
     assert _call(db_session, s, "catalogue_browse", lambda a: a.fetch_catalogue_tree(vehicle_kind_code="01", brand="Nichtmarke")).versions == []
+
+
+def test_an_answer_out_of_scope_is_never_charged_to_the_breaker(db_session, monkeypatch):
+    """One brand answered out of scope, clicked again and again, must not take
+    the connection offline — identification by plate or VIN runs on it too."""
+
+    fake = FakeAutoi(api_bodies={fix.TREE_PATH: fix.tree_body(fix.tree_brand("Zweitmarke"))})
+    s = fx.connected(db_session, monkeypatch, fake=fake)
+
+    for _ in range(6):  # past the breaker's threshold
+        with pytest.raises(ProviderAnswerOutOfScopeError):
+            _call(db_session, s, "catalogue_browse", lambda a: a.fetch_catalogue_tree(vehicle_kind_code="01", brand="Testmarke"))
+    assert resilience.is_circuit_open(s.connection.id) is False
+    assert {r.status for r in _rows(db_session, s.connection, OP_VEHICLECATALOG_BRANDS)} == {CallStatus.ERROR}

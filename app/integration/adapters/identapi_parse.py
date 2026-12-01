@@ -381,34 +381,16 @@ def parse_model_groups(body: Mapping[str, Any]) -> list[CatalogueModelGroupData]
 
 class CatalogueTreeScopeError(ValueError):
     """An answer to a one-brand, one-type tree request that carries something
-    else — another brand, or several vehicle types none of them the one asked
-    for: it is not stored, whatever it holds (KAN-892)."""
+    else — no block of the brand asked, or vehicle types none of them the one
+    asked for: it is not stored, whatever it holds (KAN-892)."""
 
 
 def _brand_key(name: str) -> str:
     return " ".join(name.split()).casefold()
 
 
-def _letters(name: str) -> str:
-    return "".join(ch for ch in name.casefold() if ch.isalnum())
-
-
 def _list(value: Any) -> list[Mapping[str, Any]]:
     return [item for item in value if isinstance(item, Mapping)] if isinstance(value, list) else []
-
-
-def _only_the_one(items: list[Mapping[str, Any]], *, matches: Any, near: Any, what: str) -> list[Mapping[str, Any]]:
-    """The items an answer carries that are the one asked for: those that
-    match; failing that, a lone item close enough to be the same one under
-    another spelling; failing that, nothing — several items, or a lone one
-    that names something else, is a `CatalogueTreeScopeError`."""
-
-    matching = [item for item in items if matches(item)]
-    if matching or not items:
-        return matching
-    if len(items) == 1 and near(items[0]):
-        return items
-    raise CatalogueTreeScopeError(f"the answer carries {len(items)} {what}, none of them the one asked for")
 
 
 def parse_catalogue_tree(body: Mapping[str, Any], *, brand: str, vehicle_kind_code: str) -> CatalogueTreeData:
@@ -416,50 +398,45 @@ def parse_catalogue_tree(body: Mapping[str, Any], *, brand: str, vehicle_kind_co
     `vehicleTypes[]` → `modelTypes[]` → `models[]` → `versions[]`, flattened
     to one `CatalogueTreeVersionData` per version (KAN-892). **Only the brand
     and the vehicle type asked for are read**, so an answer that ignored its
-    scope never becomes more than one brand's tree of one type:
+    scope never becomes another brand's tree, nor more than one type's:
 
-    - a brand block of another name is dropped; a lone block whose name holds
-      the brand's (or the brand holds its) is the brand under the provider's
-      spelling (`CatalogueTreeData.brand`); any other answer naming brands,
-      none of them this one, is a `CatalogueTreeScopeError`;
+    - the brand is matched exactly, case and spacing aside; a block of another
+      name is dropped, and an answer with blocks but none of them the brand —
+      a lone one under another name included, or blocks without a readable
+      brand — is a `CatalogueTreeScopeError` (a re-spelt brand fails loudly
+      until a real answer shows how the provider spells it back);
     - a vehicle type is the one asked for when its `type` is the segment or
       its `typeNr` the code (`01`, also `1`); another one is dropped; a lone
-      type that names neither (a spelling the public document does not show)
-      is read as the one asked; several, none of them it, is refused.
+      type naming neither nor any other known type (a spelling the public
+      document does not show) is read as the one asked; anything else
+      carrying types, none of them it, is refused.
 
-    A version without an FzKey is no variant."""
+    No data at all is an empty tree. A version without an FzKey is no variant."""
 
     segment = VEHICLE_TYPE_SEGMENTS.get(vehicle_kind_code, "")
     code = vehicle_kind_code.lstrip("0")
-    wanted, wanted_letters = _brand_key(brand), _letters(brand)
-    blocks = _only_the_one(
-        [item for item in data_items(body) if _text(item.get("brand"))],
-        matches=lambda item: _brand_key(_text(item.get("brand")) or "") == wanted,
-        near=lambda item: bool(wanted_letters)
-        and (wanted_letters in _letters(_text(item.get("brand")) or "") or _letters(_text(item.get("brand")) or "") in wanted_letters),
-        what="brands",
-    )
+    other_segments = {s for s in VEHICLE_TYPE_SEGMENTS.values() if s != segment}
+    other_codes = {c.lstrip("0") for c in VEHICLE_TYPE_SEGMENTS if c.lstrip("0") != code}
 
-    def _is_the_type(vehicle_type: Mapping[str, Any]) -> bool:
-        named = (_text(vehicle_type.get("type")) or "").casefold()
-        number = (_code(vehicle_type.get("typeNr")) or "").lstrip("0")
-        return (bool(named) and named == segment) or (bool(number) and number == code)
+    items = data_items(body)
+    wanted = _brand_key(brand)
+    blocks = [item for item in items if _brand_key(_text(item.get("brand")) or "") == wanted]
+    if items and not blocks:
+        raise CatalogueTreeScopeError(f"the answer carries {len(items)} brand block(s), none of them {brand!r}")
 
-    def _names_another_type(vehicle_type: Mapping[str, Any]) -> bool:
-        named = (_text(vehicle_type.get("type")) or "").casefold()
-        number = (_code(vehicle_type.get("typeNr")) or "").lstrip("0")
-        others = {s for c, s in VEHICLE_TYPE_SEGMENTS.items() if s != segment}
-        other_numbers = {c.lstrip("0") for c in VEHICLE_TYPE_SEGMENTS if c.lstrip("0") != code}
-        return named in others or number in other_numbers
+    def _type_name(vehicle_type: Mapping[str, Any]) -> tuple[str, str]:
+        return (_text(vehicle_type.get("type")) or "").casefold(), (_code(vehicle_type.get("typeNr")) or "").lstrip("0")
 
     versions: list[CatalogueTreeVersionData] = []
     for block in blocks:
-        vehicle_types = _only_the_one(
-            _list(block.get("vehicleTypes")),
-            matches=_is_the_type,
-            near=lambda vehicle_type: not _names_another_type(vehicle_type),
-            what="vehicle types",
-        )
+        delivered = _list(block.get("vehicleTypes"))
+        vehicle_types = [t for t in delivered if (_type_name(t)[0] == segment) or (bool(code) and _type_name(t)[1] == code)]
+        if delivered and not vehicle_types:
+            named, number = _type_name(delivered[0])
+            if len(delivered) == 1 and named not in other_segments and number not in other_codes:
+                vehicle_types = delivered
+            else:
+                raise CatalogueTreeScopeError(f"the answer carries {len(delivered)} vehicle type(s), none of them {segment!r}")
         for vehicle_type in vehicle_types:
             for model_type in _list(vehicle_type.get("modelTypes")):
                 for model in _list(model_type.get("models")):
