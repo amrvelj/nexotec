@@ -351,6 +351,31 @@ describe('P2, the rest of the job (KAN-814 part 4b, review)', () => {
     expect(await screen.findByText(t('workshop.job.cancelled'))).toBeInTheDocument()
     expect(screen.queryByText(t('workshop.job.readyForBilling'))).toBeNull()
   })
+
+  it('KAN-888: shows an open failed check with its note in full, who and when', async () => {
+    const note = `${'Bremsflüssigkeit hinten links nicht entlüftet. '.repeat(4)}Bitte Bremsweg prüfen.`
+    installFakeBackend([
+      me,
+      {
+        method: 'GET',
+        match: JOB_PATH,
+        handler: () => job({ failedCheck: { note, checkedByLabel: 'Sandra Kundendienst', checkedAt: '2026-12-01T09:30:00Z' } }),
+      },
+    ])
+    renderAt(`/workshop/jobs/${JOB_A}`)
+    const alert = await screen.findByTestId('workshop-check-failed')
+    expect(alert).toHaveTextContent(t('workshop.job.checkFailed'))
+    expect(screen.getByTestId('workshop-check-failed-note').textContent).toBe(note)
+    // The Betrieb's zone (Europe/Zurich), whatever the phone's own, like every time on the phone.
+    expect(alert).toHaveTextContent('Sandra Kundendienst · 01.12.2026, 10:30')
+  })
+
+  it('KAN-888: shows no fail when none is open', async () => {
+    installFakeBackend([me, { method: 'GET', match: JOB_PATH, handler: () => job({ failedCheck: null }) }])
+    renderAt(`/workshop/jobs/${JOB_A}`)
+    expect(await screen.findByTestId('workshop-job-subline')).toBeInTheDocument()
+    expect(screen.queryByTestId('workshop-check-failed')).toBeNull()
+  })
 })
 
 describe('the start page on a phone (KAN-814 part 4b)', () => {

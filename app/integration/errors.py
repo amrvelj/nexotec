@@ -117,3 +117,13 @@ class ProviderRequestError(ProviderGatewayError):
     message carries the status and the provider's bounded `title`, never its
     free-text `detail` and never a credential.
     """
+
+
+class ProviderAnswerOutOfScopeError(ProviderRequestError):
+    """The provider answered (200), but with something other than the
+    request's scope — a brand tree naming another brand or several vehicle
+    types none of them the one asked, or a tree that says it is paged
+    (KAN-892). The answer is not stored. Like a 400, it is the provider's
+    coherent answer to this one request, not an outage: its row reads `ERROR`
+    and the breaker is never charged, so one brand answered out of scope can
+    never switch off identification for the connection (ADR-112 as amended)."""

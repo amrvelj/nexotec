@@ -59,6 +59,9 @@ class StatusInputs:
     check_passed: bool
     # KAN-815: the check that still holds failed — the car is back in work (decision 58).
     check_failed: bool = False
+    # KAN-891: «Kontrolle nicht bestanden», a fail still open (`quality_check_failed`) — a mark
+    # beside the status, never an input of it.
+    fail_open: bool = False
 
 
 def work_out(inputs: StatusInputs) -> WorkshopStatus:
@@ -155,6 +158,60 @@ def labour_to_check(db: Session, order: ServiceOrder, labour: list[ServiceOrderP
     return list(labour) + done_waiting
 
 
+def latest_check(db: Session, order: ServiceOrder) -> ServiceOrderQualityCheck | None:
+    """The order's latest quality check, whether or not it still holds."""
+
+    return db.scalar(
+        select(ServiceOrderQualityCheck)
+        .where(ServiceOrderQualityCheck.service_order_id == order.id)
+        .order_by(ServiceOrderQualityCheck.checked_at.desc(), ServiceOrderQualityCheck.id.desc())
+        .limit(1)
+    )
+
+
+def fail_positions(db: Session, order: ServiceOrder) -> list[ServiceOrderPosition]:
+    """The positions that hold a failed check open (Anto, 2026-12-01, KAN-891 Q3 option A): when
+    the order's latest check failed, its labour carrying «Prüfung nötig» on a job that check judged
+    (`judged_job_ids`) which the customer has neither declined nor stopped — whatever the job's
+    answer state otherwise (a rework re-priced makes it wait again) and whether the position is
+    done or open again. Empty when no fail is open.
+
+    The fail ends only with a pass, or with the customer's no or stop on the failed work, never by
+    an edit at the desk: while it is open, «Prüfung nötig» on these positions is not unticked, and
+    neither they nor their job are deleted (`positions.refuse_fail_held`)."""
+
+    latest = latest_check(db, order)
+    if latest is None or latest.passed:
+        return []
+    judged = {uuid.UUID(job_id) for job_id in latest.judged_job_ids}
+    if not judged:
+        return []
+    return list(
+        db.scalars(
+            select(ServiceOrderPosition)
+            .join(ServiceOrderJob, ServiceOrderJob.id == ServiceOrderPosition.job_id)
+            .where(
+                ServiceOrderPosition.service_order_id == order.id,
+                ServiceOrderPosition.kind.in_(_LABOUR),
+                ServiceOrderPosition.check_needed.is_(True),
+                ServiceOrderJob.id.in_(judged),
+                ServiceOrderJob.answer_state != JobAnswerState.DECLINED,
+                ServiceOrderJob.stopped_at.is_(None),
+            )
+        )
+    )
+
+
+def quality_check_failed(db: Session, order: ServiceOrder) -> bool:
+    """«Kontrolle nicht bestanden» (section 3.9; KAN-891): a fail still open — the latest check
+    failed and a position of `fail_positions` holds it. It stays while the car is back in work and
+    while it waits for the new check (Q2); it ends with a pass, or when the customer's no or stop
+    on the failed work leaves nothing that needs the check (Q3) — never beside «Kontrolliert» for
+    a check nobody needs."""
+
+    return bool(fail_positions(db, order))
+
+
 def current_check(db: Session, order: ServiceOrder, *, labour: list[ServiceOrderPosition]) -> ServiceOrderQualityCheck | None:
     """The order's latest quality check while it still holds (KAN-815; decision 84; ADR-244).
     It no longer holds once, after it, a job was accepted (the recorded answers, never a job's
@@ -166,12 +223,7 @@ def current_check(db: Session, order: ServiceOrder, *, labour: list[ServiceOrder
     customer refused the rework — and the car waits for a new check (otherwise a declined rework
     would hold it «in work» for good). A no to any other job ends nothing. None: no check holds."""
 
-    latest = db.scalar(
-        select(ServiceOrderQualityCheck)
-        .where(ServiceOrderQualityCheck.service_order_id == order.id)
-        .order_by(ServiceOrderQualityCheck.checked_at.desc(), ServiceOrderQualityCheck.id.desc())
-        .limit(1)
-    )
+    latest = latest_check(db, order)
     if latest is None:
         return None
     after = latest.checked_at
@@ -214,24 +266,30 @@ def inputs_for(db: Session, order: ServiceOrder) -> StatusInputs:
         check_needed=any(p.check_needed for p in labour_to_check(db, order, labour)),
         check_passed=check is not None and check.passed,
         check_failed=check is not None and not check.passed,
+        fail_open=quality_check_failed(db, order),
     )
 
 
 def refresh(db: Session, order: ServiceOrder) -> WorkshopStatus:
-    """Works the status out and writes it into the projection. Inside the caller's
-    transaction; flushes, does not commit."""
+    """Works the status and the mark «Kontrolle nicht bestanden» out and writes them into the
+    projection. Inside the caller's transaction; flushes, does not commit."""
 
     db.flush()
-    status = work_out(inputs_for(db, order))
+    inputs = inputs_for(db, order)
+    status = work_out(inputs)
     row = db.scalar(
         select(ServiceOrderWorkshopStatus).where(ServiceOrderWorkshopStatus.service_order_id == order.id)
     )
     if row is None:
         db.add(
             ServiceOrderWorkshopStatus(
-                tenant_id=order.tenant_id, service_order_id=order.id, status=status, refreshed_at=utcnow()
+                tenant_id=order.tenant_id,
+                service_order_id=order.id,
+                status=status,
+                quality_check_failed=inputs.fail_open,
+                refreshed_at=utcnow(),
             )
         )
-    elif row.status is not status:
-        row.status, row.refreshed_at = status, utcnow()
+    elif row.status is not status or row.quality_check_failed != inputs.fail_open:
+        row.status, row.quality_check_failed, row.refreshed_at = status, inputs.fail_open, utcnow()
     return status
