@@ -48,9 +48,9 @@ probes (``services/entitlement_probes.py``), identification by Stammnummer,
 plate, VIN, Typenschein and Werkscode (Vehicle Build / Vehicle Catalog), one
 variant by FzKey, the Typenschein + Neupreis match (Vehicle Match), the
 catalogue browse operations (brands, model groups, one page of variants, facet
-values), the details loaded on open (the variant with its colours, options,
-tyres, images, the energy label — ADR-123) and the valuation (current value and
-the residual table). Every body is read by ``identapi_parse.py``; no code is
+values; KAN-892 the brand tree), the details loaded on open (the variant with
+its colours, options, tyres, images, the energy label — ADR-123) and the
+valuation (current value and the residual table). Every body is read by ``identapi_parse.py``; no code is
 interpreted here. This is the whole ``ProviderAdapter`` Protocol: the SOAP-era
 operations it once carried left with the SOAP adapter (KAN-550).
 """
@@ -87,6 +87,7 @@ from app.integration.adapters.base import (
     CaptionData,
     CatalogueBrandData,
     CatalogueModelGroupData,
+    CatalogueTreeData,
     EnergyLabelData,
     ResidualTableData,
     VariantColoursData,
@@ -98,6 +99,7 @@ from app.integration.adapters.base import (
     VehicleValuationData,
 )
 from app.integration.errors import (
+    ProviderAnswerOutOfScopeError,
     ProviderConfigurationError,
     ProviderNotEntitledError,
     ProviderRejectedError,
@@ -135,6 +137,13 @@ OP_VEHICLE_VIN = "vehicle_vin"
 OP_TYRESANDRIMS_TYPEAPPROVAL = "tyresandrims_typeapproval"
 OP_ENERGYLABEL_INFO = "energylabel_info"
 OP_IMAGE_VEHICLE = "image_vehicle"
+# KAN-892: a brand's structured catalogue tree, `GET /vehiclecatalog/brands` —
+# named apart from `vehiclecatalog` so the call log tells a tree fetch (stored
+# and shared, ADR-112 as amended) from a live browse query.
+OP_VEHICLECATALOG_BRANDS = "vehiclecatalog_brands"
+# The language the tree is asked in: the provider's names (model, version) are
+# stored as delivered, with the French beside them (`modelFr`, `versionFr`).
+CATALOGUE_TREE_LANGUAGE = "de"
 # KAN-211 (ADR-123): the most option pages `fetch_options` follows for one car.
 OPTIONS_PAGE_CAP = 30
 
@@ -249,6 +258,7 @@ class AutoIDatIdentAdapter:
         params: Mapping[str, str | int | bool] | _Params | None = None,
         *,
         empty_on_404: bool = False,
+        judge: Callable[[dict[str, Any]], None] | None = None,
         _retry_auth: bool = True,
     ) -> dict[str, Any]:
         """Every identAPI request. The token is obtained (and, if it has to
@@ -256,7 +266,9 @@ class AutoIDatIdentAdapter:
         request's own `provider_request` block opens, so a login failure is
         never filed under the operation. Inside the block: one attempt per
         row, a timeout or 5xx retried once, and the answer judged before the
-        block closes so a refused answer is this request's own `ERROR`."""
+        block closes so a refused answer is this request's own `ERROR` —
+        `judge`, when given, reads the accepted body inside the block too and
+        raises to refuse it (KAN-892: a tree answer that ignored its scope)."""
 
         token = self._access_token()
         headers = {"Authorization": f"Bearer {token}", "Accept": "application/json"}
@@ -266,7 +278,10 @@ class AutoIDatIdentAdapter:
                 response = call_with_retry(
                     lambda: request.attempt(lambda: self._send(request, operation, method, url, params, headers))
                 )
-                return self._accept(operation, response, empty_on_404=empty_on_404)
+                body = self._accept(operation, response, empty_on_404=empty_on_404)
+                if judge is not None:
+                    judge(body)
+                return body
         except _Unauthorized:
             if not _retry_auth:
                 raise ProviderRejectedError(
@@ -278,7 +293,9 @@ class AutoIDatIdentAdapter:
             invalidate_tokens(
                 self._connection.id, self._user.user_id if self._enrols_a_user() and self._user else None
             )
-            return self._request(operation, method, path, params, empty_on_404=empty_on_404, _retry_auth=False)
+            return self._request(
+                operation, method, path, params, empty_on_404=empty_on_404, judge=judge, _retry_auth=False
+            )
 
     def _send(
         self,
@@ -553,6 +570,48 @@ class AutoIDatIdentAdapter:
         params.append(("fields", f"{field} distinct"))
         body = self._request(OP_VEHICLECATALOG, "GET", path, params, empty_on_404=True)
         return parse.parse_distinct_values(body, field)
+
+    def fetch_catalogue_tree(self, *, vehicle_kind_code: str, brand: str) -> CatalogueTreeData:
+        """KAN-892 — the tree of ONE brand and ONE vehicle type, one request:
+        `GET /vehiclecatalog/brands?brand=<brand>&vehicleType=<segment>&lang=de`.
+        auto-i-dat lets this brand-level data be stored and shared (its mail
+        of 2026-12-01; ADR-112 as amended); the all-brands form (`?brand`
+        without a value) would be the whole catalogue and `extended` is
+        licence-protected, so a blank brand is refused here, before anything
+        is sent, and `extended` is never a parameter.
+
+        The answer is judged inside the request's metering block, so a refused
+        one is this request's own `ERROR` row: an answer with no block of this
+        brand, or with vehicle types none of them this one, or one that says it
+        is paged (`links.next` — a part must never be stored as the whole tree)
+        is a `ProviderAnswerOutOfScopeError`, never charged to the breaker (one
+        brand answered out of scope must not switch off identification). A 404
+        and an empty `data` both read as an empty tree — the provider's coherent
+        «nothing for this brand», never charged either; the caller decides what
+        an empty tree is worth (it is never a snapshot)."""
+
+        segment = self._vehicle_type_segment(vehicle_kind_code)
+        scoped = " ".join(brand.split()) if brand else ""
+        if not scoped:
+            raise ProviderRequestError(
+                "A catalogue tree is fetched for one brand: the identAPI is never asked for every brand at once "
+                "(KAN-892, ADR-112 (4))."
+            )
+        params = [("brand", scoped), ("vehicleType", segment), ("lang", CATALOGUE_TREE_LANGUAGE)]
+        read: list[CatalogueTreeData] = []
+
+        def judge(body: dict[str, Any]) -> None:
+            if parse.has_next_page(body):
+                raise ProviderAnswerOutOfScopeError(
+                    f"{OP_VEHICLECATALOG_BRANDS}: the tree came paged — a part is never stored as the whole (KAN-892)."
+                )
+            try:
+                read.append(parse.parse_catalogue_tree(body, brand=scoped, vehicle_kind_code=vehicle_kind_code))
+            except parse.CatalogueTreeScopeError as exc:
+                raise ProviderAnswerOutOfScopeError(f"{OP_VEHICLECATALOG_BRANDS}: {exc} — not stored (KAN-892).") from exc
+
+        self._request(OP_VEHICLECATALOG_BRANDS, "GET", "/vehiclecatalog/brands", params, empty_on_404=True, judge=judge)
+        return read[-1]
 
     # -- KAN-211 (ADR-123): the details loaded once per Betrieb on open ------------
 
