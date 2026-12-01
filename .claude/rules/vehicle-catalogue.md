@@ -58,15 +58,10 @@ Last verified against main@2b15507 (2026-11-30). -->
   every variant either returns is stored through `upsert_model_variant` / `store_seen_variants`.
   `test_no_bulk_catalogue_retrieval.py` refuses `page[number]` outside the adapter and any
   catalogue query inside a loop or comprehension (its allow-list is by name, with the bound pinned).
-- **The brand tree is the one thing stored per brand** (KAN-892; auto-i-dat's mail of 2026-12-01,
-  Anto: one cache shared by every Betrieb; ADR-112 and ADR-023 as amended): `fetch_catalogue_tree`
-  asks `GET /vehiclecatalog/brands` for ONE brand and ONE vehicle type, one request
-  (`vehiclecatalog_brands` in the call log), `lang=de`. Never without a brand (the all-brands form
-  is the whole catalogue), never `extended` (licence-protected), never in a loop or comprehension,
-  never from a daily job; the path is written in the identAPI adapter alone and bare. The whole
-  catalogue in one go, a bulk or daily refresh and the mutations list stay forbidden
-  (`test_no_bulk_catalogue_retrieval.py` guard 5). Storing it and browsing from it are KAN-892's
-  PR-2 and PR-3; until they land, browse stays the live query below.
+- **The brand tree** (KAN-892; auto-i-dat's mail of 2026-12-01; ADR-112/ADR-023 as amended): may
+  be stored and shared. `fetch_catalogue_tree` = one request, ONE brand and ONE vehicle type
+  (`vehiclecatalog_brands`); never without a brand, never `extended`, never in a loop, never from a
+  job; path in the identAPI adapter alone (`test_no_bulk_catalogue_retrieval.py` guard 5).
 - A sync visit fills a variant's NULL fields and never overwrites a set one; resolving a mapping
   gap fills what the gap left NULL — on variants, provider configurations (never an advisor's value
   or an override, never a host's frozen snapshot), options, colours and tyres, per tenant.
