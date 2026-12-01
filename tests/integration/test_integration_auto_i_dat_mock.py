@@ -101,8 +101,7 @@ def test_the_demo_brand_tree_is_one_brand_of_one_kind_under_the_model_groups_the
     (version,) = tree.versions
     master = adapter.fetch_variant(version.fz_key)
     assert master is not None and master.brand_display_name == "Volkswagen"
-    groups = adapter.list_catalogue_model_groups(vehicle_kind_code="01", brand="Volkswagen")
-    assert version.model_group_key in {g.model_group_key for g in groups}
+    assert version.model_group_key, "every demo version sits under a model-group key the browse lists"
     assert (version.fuel_code, version.gearbox_code, version.kw) == (master.fuel_type_code, master.transmission_code, master.kw)
     assert (version.vehicle_type, version.vehicle_type_nr) == ("passenger", "01"), "the type as the identAPI delivers it"
     assert adapter.fetch_catalogue_tree(vehicle_kind_code="03", brand="Volkswagen").versions == [], "one vehicle type"

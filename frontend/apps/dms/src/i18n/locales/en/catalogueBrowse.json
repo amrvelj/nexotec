@@ -1,6 +1,6 @@
 {
   "title": "Catalogue",
-  "subtitle": "Browse vehicle variants — vehicle kind, brand, model, trim. Live from the provider, one page at a time.",
+  "subtitle": "Browse vehicle variants — vehicle kind, brand, model, trim. Catalogue data from the provider, stored per brand.",
   "tabs": {
     "browse": "Browse",
     "mappingGaps": "Mapping gaps",
@@ -65,13 +65,10 @@
     "bodyStyle": "Body",
     "drivetrain": "Drive",
     "transmission": "Transmission",
-    "vehicleClass": "Vehicle class",
-    "emissionStandard": "Emission standard",
     "kw": "kW",
     "displacementCcm": "Displacement (cc)",
     "doors": "Doors",
-    "seats": "Seats",
-    "co2Gkm": "CO₂ (g/km)"
+    "seats": "Seats"
   },
   "allVariantsView": "All variants",
   "loadError": "The catalogue could not be loaded.",
@@ -95,7 +92,7 @@
   },
   "needsBrand": {
     "title": "Choose a brand",
-    "description": "Choose a vehicle kind and a brand — the catalogue is asked live from the provider, one page at a time."
+    "description": "Choose a vehicle kind and a brand — the brand's variants come from the provider's catalogue."
   },
   "notConfigured": {
     "title": "No auto-i-dat access",
@@ -111,7 +108,8 @@
       "brands": "Brands",
       "modelGroups": "Model groups",
       "variants": "Variants",
-      "facetValues": "Filter values"
+      "facetValues": "Filter values",
+      "catalogueTree": "Brand catalogue"
     }
   }
 }

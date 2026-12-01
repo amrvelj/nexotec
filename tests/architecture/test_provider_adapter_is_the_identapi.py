@@ -31,11 +31,10 @@ IDENTAPI_OPERATIONS = frozenset(
         "fetch_variant",
         "find_best_match",
         "fetch_captions",
-        # browse (KAN-548)
+        # browse (KAN-548). KAN-892 PR-3 retired `list_catalogue_model_groups`,
+        # `search_catalogue_variants` and `facet_values`: auto-i-dat refuses them to
+        # external clients (403); the browse reads the stored brand tree instead.
         "list_catalogue_brands",
-        "list_catalogue_model_groups",
-        "search_catalogue_variants",
-        "facet_values",
         # the brand tree auto-i-dat lets us store and share (KAN-892)
         "fetch_catalogue_tree",
         # details on open (KAN-211)

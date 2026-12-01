@@ -1,20 +1,22 @@
 """Catalogue browse & facet search endpoints (FR-C-01) — `/v1/catalogue/*`,
-**live identAPI queries** since KAN-548 (ADR-112).
+**read from the shared catalogue tree cache** since KAN-892 (ADR-112 as
+amended 2026-12-01).
 
-Authenticated read on the Betrieb's own connection: the browser asks for a
-vehicle kind, a brand, a model group and a page, and the vehicle API asks
-the provider for exactly that (two hops, rule 11; the gateway runs in
-process). Every variant a page returns is stored once as master data
-(ADR-075), so `GET /catalogue/variants/{id}` and the configurator read a
-stored row. A Betrieb without a connection, a refused query and a provider
-outage are **states** on a 200 answer (`notConfigured`, `notInContract`,
-`unavailable`), never a 500 or a 503 (Anto, 2026-11-07).
+Authenticated read on the Betrieb's own connection and licence option: the
+browser asks for a vehicle kind, a brand, a model group and a page, and the
+vehicle API answers from the brand's stored tree — zero provider requests
+while it is fresh, one (`/vehiclecatalog/brands`) when it is absent or older
+than 30 days (two hops at most, rule 11; the gateway runs in process). Every
+variant a page shows is stored once as master data (ADR-075), so
+`GET /catalogue/variants/{id}` and the configurator read a stored row. A
+Betrieb without a connection, a refused fetch and a provider outage with
+nothing stored are **states** on a 200 answer (`notConfigured`,
+`notInContract`, `unavailable`), never a 500 or a 503 (Anto, 2026-11-07).
 
 Bounded by `tests/architecture/test_catalogue_browse_is_a_bounded_live_query.py`
-(one provider request per page, one per facet field) and
-`tests/architecture/test_no_bulk_catalogue_retrieval.py` (no code path walks
-the provider's pages — the one ruled exception is the option list of the one
-car a user opened, bounded in the adapter: ADR-123, KAN-211).
+(a fresh tree sends nothing, an absent or stale one one request) and
+`tests/architecture/test_no_bulk_catalogue_retrieval.py` (one tree per brand
+and vehicle type, never in a loop, never by a job).
 """
 
 import uuid
@@ -70,8 +72,6 @@ def _catalogue_filters(
     bodyStyle: str | None = None,
     drivetrain: str | None = None,
     transmission: str | None = None,
-    vehicleClass: str | None = None,
-    emissionStandard: str | None = None,
     kwMin: Decimal | None = None,
     kwMax: Decimal | None = None,
     displacementCcmMin: Decimal | None = None,
@@ -80,36 +80,32 @@ def _catalogue_filters(
     doorsMax: Decimal | None = None,
     seatsMin: Decimal | None = None,
     seatsMax: Decimal | None = None,
-    co2GkmMin: Decimal | None = None,
-    co2GkmMax: Decimal | None = None,
     q: str | None = None,
 ) -> VariantFilters:
-    """The filters the identAPI applies exactly (its filterable fields): one
-    value per coded field, inclusive `…Min`/`…Max` per number. `ps`, the list
-    price and the production years are not filterable there and are not
-    offered (KAN-548); «ist nicht» (KAN-476) went with the mirror."""
+    """The filters a browse applies to the brand's stored tree (KAN-892): one
+    value per coded field, inclusive `…Min`/`…Max` per number, free text over
+    the model and the version name. The tree carries no CO₂, size class or
+    euro norm, so `co2Gkm`, `vehicleClass` and `emissionStandard` are gone;
+    `ps`, the list price and the production years were never filters
+    (KAN-548); «ist nicht» (KAN-476) went with the mirror."""
 
     coded = {
         "fuelType": fuelType,
         "bodyStyle": bodyStyle,
         "drivetrain": drivetrain,
         "transmission": transmission,
-        "vehicleClass": vehicleClass,
-        "emissionStandard": emissionStandard,
     }
     numeric_min = {
         "kw": kwMin,
         "displacementCcm": displacementCcmMin,
         "doors": doorsMin,
         "seats": seatsMin,
-        "co2Gkm": co2GkmMin,
     }
     numeric_max = {
         "kw": kwMax,
         "displacementCcm": displacementCcmMax,
         "doors": doorsMax,
         "seats": seatsMax,
-        "co2Gkm": co2GkmMax,
     }
     return VariantFilters(
         coded={k: v for k, v in coded.items() if v is not None and k in CODED_FIELDS},
@@ -120,8 +116,8 @@ def _catalogue_filters(
 
 
 def _parse_sort(sort: str | None) -> list[BrowseSort]:
-    """`kw:desc,doors:asc` → the provider's sort; an unknown field is 422,
-    like every grid (the sortable fields are the ones the identAPI filters)."""
+    """`kw:desc,doors:asc` → the sort over the stored tree; an unknown field
+    is 422, like every grid (`co2Gkm` included since KAN-892)."""
 
     if not sort:
         return []
@@ -138,8 +134,8 @@ def _parse_sort(sort: str | None) -> list[BrowseSort]:
 
 
 def _page(cursor: str | None) -> int:
-    """`cursor` is the provider page number since KAN-548 (the first page
-    when absent) — the name the grid's cursor paging already sends."""
+    """`cursor` is the page number (the first page when absent) — the name the
+    grid's cursor paging already sends; since KAN-892 a page of the stored tree."""
 
     if cursor is None or cursor == "":
         return 1
@@ -148,13 +144,19 @@ def _page(cursor: str | None) -> int:
     return int(cursor)
 
 
-def _variant_read(variant: ModelVariant) -> CatalogueVariantRead:
+def _variant_read(variant: ModelVariant, *, tree_price: tuple[Decimal, int] | None = None) -> CatalogueVariantRead:
+    """`tree_price` (KAN-892; Anto, 2026-12-01): the brand tree's latest list
+    price, shown where the stored variant has none yet — never stored, its
+    net/gross flag unknown (`isNet` null) until the car is opened."""
+
     group = variant.model_group
     price = None
     if variant.base_price is not None:
         price = CatalogueVariantPrice(
             amount=variant.base_price, year=variant.base_price_year, is_net=bool(variant.price_is_net)
         )
+    elif tree_price is not None:
+        price = CatalogueVariantPrice(amount=tree_price[0], year=tree_price[1], is_net=None)
     return CatalogueVariantRead(
         id=variant.id,
         brand_id=group.brand_id,
@@ -242,15 +244,15 @@ def browse_variants(
     model_group_key: str | None = Query(default=None, alias="modelGroupKey", max_length=64),
     filters: VariantFilters = Depends(_catalogue_filters),
     sort: str | None = Query(default=None, description="e.g. 'kw:desc,doors:asc'"),
-    cursor: str | None = Query(default=None, description="the provider page number; absent = page 1"),
+    cursor: str | None = Query(default=None, description="the page number; absent = page 1"),
     principal: Principal = Depends(get_current_principal),
     db: Session = Depends(get_db),
 ):
-    """One provider page of variants for the drill-down and the filters —
-    exactly the page asked (ADR-112 (4)); every variant on it stored once.
-    The production-year default of the mode (PRD `NurNeue`) applies to the
-    model-group list: the identAPI's variant rows are not filterable on
-    `productionEnd`, so a page is never narrowed by it here."""
+    """One page (25) of the brand's stored tree for the drill-down and the
+    filters (KAN-892): zero provider requests while the tree is fresh, one
+    when it is absent or stale; every variant on the page stored once. The
+    mode's production default (PRD `NurNeue`) applies to the model-group
+    list, never to a page."""
 
     result = catalogue_browse.browse_variants(
         db,
@@ -264,7 +266,7 @@ def browse_variants(
         page=_page(cursor),
     )
     return CatalogueVariantPage(
-        items=[_variant_read(v) for v in result.rows],
+        items=[_variant_read(v, tree_price=result.tree_prices.get(v.id)) for v in result.rows],
         next_cursor=str(result.next_page) if result.next_page is not None else None,
         total=result.total,
         total_is_estimate=False,
@@ -282,9 +284,9 @@ def catalogue_facets(
     principal: Principal = Depends(get_current_principal),
     db: Session = Depends(get_db),
 ):
-    """The values the provider holds per facet field in the drill-down scope
-    — one request per field, only once a brand is chosen (before that: no
-    call, nothing offered)."""
+    """The values the brand's stored tree holds per facet field in the
+    drill-down scope, only once a brand is chosen (before that: nothing
+    asked, nothing offered) — no request per field (KAN-892)."""
 
     facets = catalogue_browse.compute_facets(
         db,

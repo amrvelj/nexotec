@@ -18,7 +18,6 @@ provider's protocol and hand back what it said, unresolved.
 """
 
 import datetime as dt
-from collections.abc import Sequence
 from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Protocol
@@ -93,7 +92,7 @@ class VariantMasterData:
     energy_label: str | None = None
     # The provider's model-group key (`modelGroupKey`). Not stored by the
     # sync (our `ModelGroup` is one row per model name, the provider's are
-    # per generation); KAN-548 scopes a browse page by it in the URL.
+    # per generation); since KAN-892 a browse page is scoped by it in the stored tree.
     model_group_key: str | None = None
     # `catalogPrices` — the list price per model year.
     catalogue_prices: list["VehiclePriceData"] = field(default_factory=list)
@@ -140,8 +139,8 @@ class CaptionData:
 @dataclass(frozen=True)
 class CatalogueBrandData:
     """`GET /vehiclecatalog/brand/{vehicleType}` — one brand with its model
-    names (KAN-548). Not stored: the browse screen's drill-down reads it live
-    (ADR-112)."""
+    names (KAN-548). Stored in the shared brand-list cache since KAN-892
+    (`app.vehicle` `catalogue_tree`), refreshed after 30 days."""
 
     name: str
     brand_nr: str | None
@@ -212,18 +211,6 @@ class CatalogueTreeData:
 
     brand: str
     versions: list[CatalogueTreeVersionData]
-
-
-@dataclass(frozen=True)
-class VariantSearchPage:
-    """One provider page of a catalogue query (KAN-548, ADR-112 (4)): the
-    variants on it, the page number asked for, the provider's page size, and
-    `total` from `includeCount` (None when the provider did not count)."""
-
-    items: list[VariantMasterData]
-    page_number: int
-    page_size: int
-    total: int | None
 
 
 @dataclass(frozen=True)
@@ -541,34 +528,6 @@ class ProviderAdapter(Protocol):
     def list_catalogue_brands(self, *, vehicle_kind_code: str) -> list[CatalogueBrandData]:
         """`GET /vehiclecatalog/brand/{vehicleType}` for the raw kind code
         (`01` → passenger, `02` → utility, `03` → moto)."""
-        ...
-
-    def list_catalogue_model_groups(
-        self, *, vehicle_kind_code: str, brand: str, in_production: bool | None = None
-    ) -> list[CatalogueModelGroupData]:
-        """`GET /vehiclecatalog/modelgroup/{vehicleType}/{brand}`."""
-        ...
-
-    def search_catalogue_variants(
-        self,
-        *,
-        vehicle_kind_code: str,
-        brand: str | None = None,
-        model_group_key: str | None = None,
-        exfilters: Sequence[str] = (),
-        sort: str | None = None,
-        page_number: int = 1,
-    ) -> VariantSearchPage:
-        """One page of `GET /vehiclecatalog…` with `includeCount`. Scoped to
-        a brand or a model group at least — an unscoped query is refused
-        before anything is sent (the anti-scraping guard, ADR-112 (4))."""
-        ...
-
-    def facet_values(
-        self, *, field: str, vehicle_kind_code: str, brand: str, model_group_key: str | None = None
-    ) -> list[str]:
-        """`fields=<field> distinct` on the same scope — the values that
-        exist for the brand or model group in view."""
         ...
 
     def fetch_catalogue_tree(self, *, vehicle_kind_code: str, brand: str) -> CatalogueTreeData:

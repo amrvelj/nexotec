@@ -426,9 +426,9 @@ export interface paths {
         };
         /**
          * Catalogue Facets
-         * @description The values the provider holds per facet field in the drill-down scope
-         *     — one request per field, only once a brand is chosen (before that: no
-         *     call, nothing offered).
+         * @description The values the brand's stored tree holds per facet field in the
+         *     drill-down scope, only once a brand is chosen (before that: nothing
+         *     asked, nothing offered) — no request per field (KAN-892).
          */
         get: operations["catalogue_facets_v1_catalogue_facets_get"];
         put?: never;
@@ -469,11 +469,11 @@ export interface paths {
         };
         /**
          * Browse Variants
-         * @description One provider page of variants for the drill-down and the filters —
-         *     exactly the page asked (ADR-112 (4)); every variant on it stored once.
-         *     The production-year default of the mode (PRD `NurNeue`) applies to the
-         *     model-group list: the identAPI's variant rows are not filterable on
-         *     `productionEnd`, so a page is never narrowed by it here.
+         * @description One page (25) of the brand's stored tree for the drill-down and the
+         *     filters (KAN-892): zero provider requests while the tree is fresh, one
+         *     when it is absent or stale; every variant on the page stored once. The
+         *     mode's production default (PRD `NurNeue`) applies to the model-group
+         *     list, never to a page.
          */
         get: operations["browse_variants_v1_catalogue_variants_get"];
         put?: never;
@@ -8131,7 +8131,8 @@ export interface components {
         };
         /**
          * CatalogueBrandRead
-         * @description One brand the provider lists for a vehicle kind (live, not stored).
+         * @description One brand the provider lists for a vehicle kind (from the shared
+         *     brand-list cache since KAN-892).
          */
         CatalogueBrandRead: {
             /** Brandnr */
@@ -8154,7 +8155,7 @@ export interface components {
          * @description KAN-767: the catalogue query a `not_in_contract` answer refused.
          * @enum {string}
          */
-        CatalogueBrowseOperation: "brands" | "modelGroups" | "variants" | "facetValues";
+        CatalogueBrowseOperation: "brands" | "modelGroups" | "variants" | "facetValues" | "catalogueTree";
         /**
          * CatalogueBrowseState
          * @description What a live catalogue answer is (ADR-112; Anto, 2026-11-07: a normal
@@ -8213,8 +8214,8 @@ export interface components {
         };
         /**
          * CatalogueFacetValue
-         * @description A canonical value the provider holds in the drill-down scope. The
-         *     identAPI's `distinct` carries no counts: `count` is null since KAN-548.
+         * @description A canonical value the brand's stored tree holds in the drill-down
+         *     scope. `count` is null (since KAN-548; the stored tree keeps it so).
          */
         CatalogueFacetValue: {
             /** Count */
@@ -8224,10 +8225,10 @@ export interface components {
         };
         /**
          * CatalogueFacetsRead
-         * @description Every value the provider holds in the current drill-down scope
-         *     (`fields=<field> distinct`, one request per facet field, brand chosen
-         *     first — ADR-112). The identAPI offers no min/max aggregates, so `numeric`
-         *     is empty since KAN-548 and a number filter is typed freely.
+         * @description Every value the brand's stored tree holds in the current drill-down
+         *     scope, a brand chosen first (KAN-892: read from the shared cache, no
+         *     request per field). `numeric` is empty since KAN-548 and a number filter
+         *     is typed freely.
          */
         CatalogueFacetsRead: {
             /** Browseavailable */
@@ -8270,7 +8271,7 @@ export interface components {
         };
         /**
          * CatalogueModelGroupRead
-         * @description One model group as the provider lists it (live, not stored): `key` is
+         * @description One model group of the brand's stored tree (KAN-892): `key` is
          *     the provider's model-group key, what `GET /catalogue/variants` takes as
          *     `modelGroupKey`; `productionYearTo` is null while in production.
          */
@@ -8411,10 +8412,10 @@ export interface components {
         };
         /**
          * CatalogueVariantPage
-         * @description One provider page (ADR-112): `nextCursor` is the next provider page
-         *     number, `total` the provider's count (`includeCount`; null when it did not
-         *     count). `state` says why a page is empty; `browseAvailable` is `state ==
-         *     ok`, kept for the screens that read it before KAN-548.
+         * @description One page (25) of the brand's stored tree (KAN-892): `nextCursor` is the
+         *     next page number, `total` the count of every match (null when no tree
+         *     could be read). `state` says why a page is empty; `browseAvailable` is
+         *     `state == ok`, kept for the screens that read it before KAN-548.
          */
         CatalogueVariantPage: {
             /** Browseavailable */
@@ -8435,7 +8436,7 @@ export interface components {
             /** Amount */
             amount: string;
             /** Isnet */
-            isNet: boolean;
+            isNet: boolean | null;
             /** Year */
             year: number | null;
         };
@@ -20300,14 +20301,12 @@ export interface operations {
                 modelGroupKey?: string | null;
                 /** @description e.g. 'kw:desc,doors:asc' */
                 sort?: string | null;
-                /** @description the provider page number; absent = page 1 */
+                /** @description the page number; absent = page 1 */
                 cursor?: string | null;
                 fuelType?: string | null;
                 bodyStyle?: string | null;
                 drivetrain?: string | null;
                 transmission?: string | null;
-                vehicleClass?: string | null;
-                emissionStandard?: string | null;
                 kwMin?: number | string | null;
                 kwMax?: number | string | null;
                 displacementCcmMin?: number | string | null;
@@ -20316,8 +20315,6 @@ export interface operations {
                 doorsMax?: number | string | null;
                 seatsMin?: number | string | null;
                 seatsMax?: number | string | null;
-                co2GkmMin?: number | string | null;
-                co2GkmMax?: number | string | null;
                 q?: string | null;
             };
             header?: {

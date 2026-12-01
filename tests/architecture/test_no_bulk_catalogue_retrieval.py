@@ -41,6 +41,7 @@ removed; this guard keeps them out:
      provider page parameter (`page[number]`) is written in the identAPI
      adapter alone, and no catalogue query (`search_catalogue_variants`,
      `facet_values`, `list_catalogue_brands`, `list_catalogue_model_groups`,
+     since KAN-892 the tree's `fetch_catalogue_tree` / `ensure_tree` / `_tree`,
      and since KAN-211 the detail loaders and `load_on_open`) is called
      inside a `for`/`while` body anywhere under `app/` or `scripts/` — one
      user request is one provider page, and a loop over pages is how a
@@ -254,13 +255,15 @@ _PAGED_QUERIES = {
     # KAN-892 PR-2: the cache's entry points — each asks the provider when its data is stale.
     "ensure_tree",
     "ensure_brand_list",
+    # KAN-892 PR-3: the browse's own wrapper of `ensure_tree`.
+    "_tree",
 }
 _LOOPS = (ast.For, ast.AsyncFor, ast.While, ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)
-# The one loop allowed by name (ADR-112 (4), KAN-548): `compute_facets` asks one
-# facet field after another over the fixed `FACET_FIELDS` tuple — a bound written
-# in code, pinned below (`test_the_facet_loop_is_bounded_by_the_field_tuple`) —
-# never over pages. Nothing else is allow-listed.
-_BOUNDED_FIELD_LOOPS = {("app/vehicle/services/catalogue_browse.py", "compute_facets")}
+# Loops allowed by name. Empty since KAN-892 PR-3: `compute_facets` once asked
+# one facet field after another from the provider (KAN-548); it reads the
+# stored tree now, so its loop calls no catalogue query and needs no allowance.
+# The list only shrinks: a new entry is a ruling, never a way to pass.
+_BOUNDED_FIELD_LOOPS: set[tuple[str, str]] = set()
 
 
 def _paged_query_calls_in_loops(source: str, *, path: str = "") -> list[str]:
@@ -451,9 +454,8 @@ def test_the_identapi_page_parameter_is_written_in_the_adapter_alone():
 def test_no_catalogue_query_runs_inside_a_loop():
     """A loop over a catalogue query — the adapter's or the service wrapper's,
     a `for`, a `while` or a comprehension — is how a mirror would be built; one
-    user request is one provider page (KAN-548). The one loop allowed is
-    `compute_facets`' walk over the fixed `FACET_FIELDS` tuple, allow-listed by
-    name and bounded by the test below."""
+    user request is one provider page (KAN-548). No loop is allowed one since
+    KAN-892 PR-3: the facet panel reads the stored tree (pinned below)."""
 
     offending = {
         rel: hits
@@ -463,9 +465,12 @@ def test_no_catalogue_query_runs_inside_a_loop():
     assert not offending, f"a catalogue query inside a loop (ADR-112 (4), KAN-548): {offending}"
 
 
-def test_the_facet_loop_is_bounded_by_the_field_tuple():
-    """The allow-listed loop asks one request per field of a tuple written in
-    code: at most four, never a page, and `compute_facets` never pages."""
+def test_the_facet_panel_asks_the_provider_at_most_once():
+    """KAN-892 PR-3: the facet panel reads the brand's stored tree — one
+    `_tree` call (at most one provider request, when the tree is absent or
+    stale), outside any loop; its walk over the fixed `FACET_FIELDS` tuple
+    reads our own tables and calls no catalogue query. The allow-list that
+    once let it ask the provider per field (KAN-548) is empty."""
 
     from app.vehicle.services import catalogue_browse
 
@@ -473,19 +478,14 @@ def test_the_facet_loop_is_bounded_by_the_field_tuple():
     source = (_REPO / "app/vehicle/services/catalogue_browse.py").read_text()
     tree = ast.parse(source)
     facets = next(n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == "compute_facets")
-    names = {
-        (c.func.attr if isinstance(c.func, ast.Attribute) else c.func.id if isinstance(c.func, ast.Name) else None)
-        for c in ast.walk(facets)
-        if isinstance(c, ast.Call)
-    }
-    assert "search_catalogue_variants" not in names and "browse_variants" not in names
-    loops = [n for n in ast.walk(facets) if isinstance(n, _LOOPS)]
-    assert len(loops) == 1 and isinstance(loops[0], ast.For), "one loop, a plain for — no while, no comprehension"
-    assert isinstance(loops[0].iter, ast.Name) and loops[0].iter.id == "FACET_FIELDS"
-    # the allow-list is not vacuous: without it the scanner catches this very loop
-    assert _paged_query_calls_in_loops(source, path="app/vehicle/services/other.py")
-    # the allow-list is this one function and nothing else
-    assert _BOUNDED_FIELD_LOOPS == {("app/vehicle/services/catalogue_browse.py", "compute_facets")}
+
+    def _name(call: ast.Call) -> str | None:
+        return call.func.attr if isinstance(call.func, ast.Attribute) else call.func.id if isinstance(call.func, ast.Name) else None
+
+    queries = [_name(c) for c in ast.walk(facets) if isinstance(c, ast.Call) and _name(c) in _PAGED_QUERIES]
+    assert queries == ["_tree"], f"one tree read and no other catalogue query: {queries}"
+    assert not _paged_query_calls_in_loops(source, path="app/vehicle/services/catalogue_browse.py")
+    assert _BOUNDED_FIELD_LOOPS == set(), "no loop is allow-listed"
 
 
 def test_the_options_walk_is_bounded_by_the_page_cap():
@@ -688,13 +688,15 @@ def test_the_loop_scanner_catches(source):
     assert _paged_query_calls_in_loops(source)
 
 
-def test_the_loop_scanner_allow_lists_only_the_named_function():
+def test_the_loop_scanner_allows_no_function_a_loop_since_the_facets_read_the_tree():
+    """KAN-892 PR-3: the facet walk over the provider that KAN-548 allowed is
+    caught like any other loop now — in `compute_facets` too."""
+
     source = "def compute_facets():\n    for f in FACET_FIELDS:\n        adapter.facet_values(field=f, vehicle_kind_code='01', brand=b)\n"
-    assert not _paged_query_calls_in_loops(source, path="app/vehicle/services/catalogue_browse.py")
-    assert _paged_query_calls_in_loops(source, path="app/vehicle/services/other.py"), "the allow-list is per file"
+    assert _paged_query_calls_in_loops(source, path="app/vehicle/services/catalogue_browse.py")
     assert _paged_query_calls_in_loops(
-        source.replace("compute_facets", "other_function"), path="app/vehicle/services/catalogue_browse.py"
-    )
+        "for f in FACET_FIELDS:\n    _tree(db, provider, actor_id=a, kind_code=k, brand=b)\n"
+    ), "a tree read in a loop is a walk over brands"
 
 
 def test_the_loop_scanner_leaves_one_page_alone():

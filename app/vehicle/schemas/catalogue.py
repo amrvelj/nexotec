@@ -91,6 +91,9 @@ class CatalogueBrowseOperation(str, enum.Enum):
     MODEL_GROUPS = "modelGroups"
     VARIANTS = "variants"
     FACET_VALUES = "facetValues"
+    # KAN-892: the brand's catalogue tree (`/vehiclecatalog/brands`), the one
+    # request the browse sends since it reads the shared cache.
+    CATALOGUE_TREE = "catalogueTree"
 
 
 class CatalogueRefusalRead(CamelModel):
@@ -104,7 +107,8 @@ class CatalogueRefusalRead(CamelModel):
 
 
 class CatalogueBrandRead(CamelModel):
-    """One brand the provider lists for a vehicle kind (live, not stored)."""
+    """One brand the provider lists for a vehicle kind (from the shared
+    brand-list cache since KAN-892)."""
 
     name: str
     brand_nr: str | None
@@ -118,7 +122,7 @@ class CatalogueBrandPage(CamelModel):
 
 
 class CatalogueModelGroupRead(CamelModel):
-    """One model group as the provider lists it (live, not stored): `key` is
+    """One model group of the brand's stored tree (KAN-892): `key` is
     the provider's model-group key, what `GET /catalogue/variants` takes as
     `modelGroupKey`; `productionYearTo` is null while in production."""
 
@@ -138,7 +142,9 @@ class CatalogueModelGroupPage(CamelModel):
 class CatalogueVariantPrice(CamelModel):
     amount: Decimal
     year: int | None
-    is_net: bool
+    # Null (KAN-892): the brand tree's list price, shown on a browse row before
+    # the car is opened, carries no net/gross flag; opening it stores the flag.
+    is_net: bool | None
 
 
 class CatalogueVariantRead(CamelModel):
@@ -165,10 +171,10 @@ class CatalogueVariantRead(CamelModel):
 
 
 class CatalogueVariantPage(CamelModel):
-    """One provider page (ADR-112): `nextCursor` is the next provider page
-    number, `total` the provider's count (`includeCount`; null when it did not
-    count). `state` says why a page is empty; `browseAvailable` is `state ==
-    ok`, kept for the screens that read it before KAN-548."""
+    """One page (25) of the brand's stored tree (KAN-892): `nextCursor` is the
+    next page number, `total` the count of every match (null when no tree
+    could be read). `state` says why a page is empty; `browseAvailable` is
+    `state == ok`, kept for the screens that read it before KAN-548."""
 
     items: list[CatalogueVariantRead]
     next_cursor: str | None
@@ -180,8 +186,8 @@ class CatalogueVariantPage(CamelModel):
 
 
 class CatalogueFacetValue(CamelModel):
-    """A canonical value the provider holds in the drill-down scope. The
-    identAPI's `distinct` carries no counts: `count` is null since KAN-548."""
+    """A canonical value the brand's stored tree holds in the drill-down
+    scope. `count` is null (since KAN-548; the stored tree keeps it so)."""
 
     value_code: str
     count: int | None = None
@@ -193,10 +199,10 @@ class CatalogueNumericFacet(CamelModel):
 
 
 class CatalogueFacetsRead(CamelModel):
-    """Every value the provider holds in the current drill-down scope
-    (`fields=<field> distinct`, one request per facet field, brand chosen
-    first — ADR-112). The identAPI offers no min/max aggregates, so `numeric`
-    is empty since KAN-548 and a number filter is typed freely."""
+    """Every value the brand's stored tree holds in the current drill-down
+    scope, a brand chosen first (KAN-892: read from the shared cache, no
+    request per field). `numeric` is empty since KAN-548 and a number filter
+    is typed freely."""
 
     browse_available: bool
     state: CatalogueBrowseState
