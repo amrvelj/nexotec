@@ -1856,7 +1856,13 @@ def venv_drift(root, check_dependencies=True):
             problems.append("the installed packages could not be checked against the pins: " + out)
         elif rc != 0:
             lines = [l for l in out.splitlines() if not re.match(r"Checked \d+ packages?", l)][:6]
-            problems.append("the installed packages conflict with the pins:\n    " + "\n    ".join(lines))
+            # KAN-757 (3): a conflict is exit 1 with findings; uv's own failure (exit 2, an `error:` line,
+            # nothing said) is not one - the check could not run, so it says so instead of «conflict»
+            if rc == 1 and lines and not any(l.startswith("error:") for l in lines):
+                problems.append("the installed packages conflict with the pins:\n    " + "\n    ".join(lines))
+            else:
+                problems.append("`uv pip check` (or `pip check`) failed{}: {}".format(
+                    "" if lines else " without output", lines[0] if lines else "exit {}".format(rc)))
     return problems
 
 
@@ -4222,6 +4228,21 @@ def selftest():
         assert pinned_versions(venv_root) == {"cryptography": None, "webauthn": None, "argon2-cffi": "25.1.0",
                                               "pyotp": None}, pinned_versions(venv_root)
         assert dependency_check(venv_root) == (None, ".venv/bin/python is missing")  # not a "conflict"
+        # KAN-757 (3): exit 1 with a finding is a conflict; uv's own error (exit 2, or an `error:` line) is not
+        os.utime(marker, (1_700_000_000, 1_700_000_000))
+        real_check = globals()["dependency_check"]
+        try:
+            for rc, out, said in ((1, "Checked 3 packages\nfoo 1.0 requires bar<2, but bar 2.1 is installed",
+                                   "conflict with the pins"),
+                                  (2, "error: Failed to query Python interpreter", "failed: error: Failed to query"),
+                                  (1, "error: No virtual environment found", "failed: error: No virtual"),
+                                  (1, "", "failed without output")):
+                globals()["dependency_check"] = lambda root, rc=rc, out=out: (rc, out)
+                drift = venv_drift(venv_root)
+                assert len(drift) == 1 and said in drift[0], (rc, out, drift)
+                assert ("conflict" in drift[0]) == (said == "conflict with the pins"), drift
+        finally:
+            globals()["dependency_check"] = real_check
     finally:
         shutil.rmtree(venv_root, ignore_errors=True)
 
