@@ -31,6 +31,8 @@ from app.integration.adapters.base import (
     CaptionData,
     CatalogueBrandData,
     CatalogueModelGroupData,
+    CatalogueTreeData,
+    CatalogueTreeVersionData,
     EnergyLabelData,
     PlateInfoData,
     ProviderMessage,
@@ -46,6 +48,7 @@ from app.integration.adapters.base import (
     VehiclePriceData,
     VehicleValuationData,
 )
+from app.integration.adapters.identapi_parse import VEHICLE_TYPE_SEGMENTS
 from app.integration.services.metering import provider_request
 
 _DEMO_FZ_KEYS = ["FZ100001", "FZ100002", "FZ100003"]
@@ -356,6 +359,47 @@ def _built_vehicle(record: PlateInfoData, *, plate: str | None, vin: str | None 
     )
 
 
+def _tree_version(master: VariantMasterData) -> CatalogueTreeVersionData:
+    """A demo variant as the brand tree carries it (KAN-892): the same raw
+    codes and figures, under the model group the browse lists."""
+
+    group = _MODEL_GROUPS[master.brand_code]
+    return CatalogueTreeVersionData(
+        fz_key=master.fz_key,
+        # as the identAPI delivers it: the type's segment, its number beside it
+        vehicle_type=VEHICLE_TYPE_SEGMENTS.get(master.vehicle_kind_code, master.vehicle_kind_code),
+        vehicle_type_nr=master.vehicle_kind_code,
+        brand_nr=master.brand_code,
+        model_search=group.model_search,
+        model=master.model_group_name,
+        model_fr=None,
+        model_group_key=group.model_group_key,
+        model_production_year_from=group.production_year_from,
+        model_production_year_to=group.production_year_to,
+        version=master.variant_name,
+        version_fr=None,
+        production_from=master.production_from,
+        production_to=master.production_to,
+        body_code=master.body_style_code,
+        gearbox_code=master.transmission_code,
+        drive_code=master.drivetrain_code,
+        fuel_code=master.fuel_type_code,
+        gears=master.gears,
+        displacement_ccm=master.displacement_ccm,
+        cylinders=master.cylinders,
+        kw=master.kw,
+        ps=master.ps,
+        total_kw=master.total_kw,
+        total_ps=master.total_ps,
+        doors=master.doors,
+        seats=master.seats,
+        weight_empty_kg=master.weight_empty_kg,
+        weight_total_kg=master.weight_total_kg,
+        type_approval_numbers=list(master.type_approval_numbers),
+        catalogue_prices=list(master.catalogue_prices),
+    )
+
+
 def _request(operation: str) -> Callable[[_Method], _Method]:
     """Each mock method is one request under the identAPI adapter's own
     operation name, so a dev or staging call log reads like a real one
@@ -555,6 +599,31 @@ class MockAutoIDatAdapter:
             if value is not None and value not in values:
                 values.append(value)
         return values
+
+    def fetch_catalogue_tree(self, *, vehicle_kind_code: str, brand: str) -> CatalogueTreeData:
+        """KAN-892 — the brand tree's shape over the demo variants: ONE brand
+        and ONE vehicle type, never more. A blank brand or an unknown vehicle type
+        is refused before the request is metered, as the identAPI adapter
+        refuses both before sending."""
+
+        scoped = " ".join(brand.split()) if brand else ""
+        if not scoped:
+            raise KeyError("A catalogue tree is fetched for one brand (KAN-892).")
+        if vehicle_kind_code not in VEHICLE_TYPE_SEGMENTS:
+            raise KeyError(f"{vehicle_kind_code!r} is not an identAPI vehicle type (KAN-892).")
+        return self._catalogue_tree(vehicle_kind_code=vehicle_kind_code, brand=scoped)
+
+    @_request("vehiclecatalog_brands")
+    def _catalogue_tree(self, *, vehicle_kind_code: str, brand: str) -> CatalogueTreeData:
+        scoped = brand.casefold()
+        masters = [
+            m for m in _MASTER_DATA.values()
+            if m.brand_display_name.casefold() == scoped and m.vehicle_kind_code == vehicle_kind_code
+        ]
+        return CatalogueTreeData(
+            brand=masters[0].brand_display_name if masters else " ".join(brand.split()),
+            versions=[_tree_version(m) for m in masters],
+        )
 
     # -- the identAPI's valuation (KAN-552), invented figures on the demo
     # variants' list prices: deterministic, never a real valuation.

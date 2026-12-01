@@ -60,7 +60,8 @@ row is written only by integration's own "Test connection" probes —
 ADR-047 keeps that write out of another context's transaction.
 
 KAN-547 / KAN-548: `BuiltVehicleData`, `VariantSearchPage` and the catalogue
-browse shapes are the identAPI operations' return vocabulary;
+browse shapes (KAN-892: the brand tree, `CatalogueTreeData`) are the
+identAPI operations' return vocabulary;
 `get_captions` reads the provider caption store
 (`services/captions.py`, written by "Test connection") as plain data —
 `app.vehicle` shows a provider's wording beside an unmapped code, never
@@ -99,6 +100,8 @@ from app.integration.adapters.base import (
     CaptionData,
     CatalogueBrandData,
     CatalogueModelGroupData,
+    CatalogueTreeData,
+    CatalogueTreeVersionData,
     EnergyLabelData,
     OptionPriceWithData,
     PlateInfoData,
@@ -186,6 +189,8 @@ __all__ = [
     "CaptionData",
     "CatalogueBrandData",
     "CatalogueModelGroupData",
+    "CatalogueTreeData",
+    "CatalogueTreeVersionData",
     "ChannelReadiness",
     "CircuitOpenError",
     "ConnectionDisabledError",

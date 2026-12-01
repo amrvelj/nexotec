@@ -3,7 +3,7 @@ and nothing of the SOAP «Webservice Fahrzeuge» protocol is left to read as
 the integration.
 
 `ProviderAdapter` lists exactly the identAPI operations the identification
-(KAN-547), browse (KAN-548), details (KAN-211), VIN (KAN-549) and valuation
+(KAN-547), browse (KAN-548; the brand tree, KAN-892), details (KAN-211), VIN (KAN-549) and valuation
 (KAN-552) tickets define; the demo provider implements exactly that set, and
 the identAPI adapter that set plus its access check and licence-option probes
 (KAN-488), which `entitlement_probes` calls by name. No SOAP transport, parser
@@ -36,6 +36,8 @@ IDENTAPI_OPERATIONS = frozenset(
         "list_catalogue_model_groups",
         "search_catalogue_variants",
         "facet_values",
+        # the brand tree auto-i-dat lets us store and share (KAN-892)
+        "fetch_catalogue_tree",
         # details on open (KAN-211)
         "fetch_variant_with_colours",
         "fetch_options",
