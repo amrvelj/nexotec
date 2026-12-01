@@ -6,7 +6,7 @@ the jobs whose labour it judged.
 A new table: nothing to migrate, and the downgrade drops it.
 
 Revision ID: d401318adf54
-Revises: 0f78279d55ef
+Revises: c31afd862277
 Create Date: 2026-11-30 14:07:19.121888
 
 """
@@ -20,7 +20,7 @@ import app.core.types
 
 # revision identifiers, used by Alembic.
 revision: str = 'd401318adf54'
-down_revision: Union[str, Sequence[str], None] = '0f78279d55ef'
+down_revision: Union[str, Sequence[str], None] = 'c31afd862277'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
