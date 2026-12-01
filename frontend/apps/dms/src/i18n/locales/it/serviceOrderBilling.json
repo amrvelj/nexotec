@@ -1,0 +1,94 @@
+{
+  "tab": "Fatturazione",
+  "stops": {
+    "title": "Cosa impedisce «Pronto per la fatturazione»"
+  },
+  "warnings": {
+    "title": "Avvisi – non impediscono nulla"
+  },
+  "reasons": {
+    "service_order_billing_no_job_accepted": "Nessun gruppo è accettato.",
+    "service_order_billing_job_waits_for_answer": "Un gruppo attende la risposta del cliente.",
+    "service_order_billing_stopped_hours_not_decided": "Per un gruppo fermato non è deciso se le ore vengono fatturate.",
+    "service_order_billing_clock_running": "Sull'ordine è in corso una timbratura.",
+    "service_order_billing_car_not_received": "Il veicolo non è stato accettato.",
+    "service_order_billing_work_not_done": "Il lavoro non è terminato.",
+    "service_order_billing_check_open": "Il controllo qualità è aperto.",
+    "service_order_billing_time_not_chosen": "Per una posizione a tempo il tempo da fatturare non è scelto.",
+    "service_order_billing_counted_above_offered": "Il tempo computato supera il tempo offerto.",
+    "service_order_billing_above_cost_ceiling": "Il totale supera il tetto dei costi dell'ordine.",
+    "service_order_billing_job_without_position": "Un gruppo accettato non ha alcuna posizione."
+  },
+  "time": {
+    "title": "Tempo da fatturare",
+    "step": "La proposta è arrotondata per eccesso a {{minutes}} minuti.",
+    "noStep": "La proposta è esatta (nessun passo di arrotondamento impostato).",
+    "position": "Posizione",
+    "offered": "Offerto",
+    "counted": "Computato",
+    "toBill": "Da fatturare",
+    "beforeFail": "prima del controllo non superato: {{time}}",
+    "choiceLabel": "Scegliere il tempo da fatturare",
+    "typedLabel": "Minuti",
+    "take": "Applicare",
+    "reopen": "Riaprire la scelta",
+    "notChosen": "Non scelto",
+    "choices": {
+      "counted": "Tempo computato ({{time}})",
+      "counted_before_fail": "Computato prima del controllo ({{time}})",
+      "offered": "Tempo offerto ({{time}})",
+      "typed": "Inserire un tempo"
+    },
+    "chosen": {
+      "counted": "Computato",
+      "counted_before_fail": "Prima del controllo",
+      "offered": "Offerto",
+      "typed": "Inserito"
+    }
+  },
+  "totals": {
+    "title": "Totale per il cliente",
+    "none": "Ancora nulla da fatturare."
+  },
+  "package": {
+    "title": "Pacchetto per il cliente"
+  },
+  "costCeiling": {
+    "label": "Tetto dei costi (CHF IVA incl.)",
+    "hint": "Vuoto: nessun tetto. Un totale superiore è solo un avviso."
+  },
+  "terms": {
+    "title": "Tetto dei costi e condizioni di pagamento",
+    "label": "Condizioni di pagamento",
+    "days": "{{days}} giorni netto",
+    "save": "Salvare",
+    "locked": "Blocco del credito: «Al ritiro», non modificabile.",
+    "fromRecipient": "Dal destinatario della fattura: {{terms}}",
+    "fromRecipientOption": "Riprendere dal destinatario della fattura",
+    "dealershipDefault": "nessuna – vale l'impostazione dell'azienda",
+    "codes": {
+      "prepayment": "Pagamento anticipato",
+      "net_10": "10 giorni netto",
+      "net_30": "30 giorni netto",
+      "net_60": "60 giorni netto",
+      "on_delivery": "Al ritiro"
+    },
+    "sources": {
+      "contact": "dal destinatario della fattura",
+      "order": "impostate sull'ordine",
+      "dealership_default": "impostazione dell'azienda",
+      "credit_block": "blocco del credito"
+    }
+  },
+  "confirm": {
+    "button": "Pronto per la fatturazione",
+    "title": "Confermare «Pronto per la fatturazione»",
+    "submit": "Pronto per la fatturazione",
+    "body": "Viene creato il pacchetto di {{total}}. Dopo, nulla dell'ordine può più essere modificato."
+  },
+  "ready": {
+    "title": "Pronto per la fatturazione",
+    "body": "Dal {{when}}. Il pacchetto è salvato e non cambia più."
+  },
+  "loadError": "Non è stato possibile caricare la fatturazione."
+}

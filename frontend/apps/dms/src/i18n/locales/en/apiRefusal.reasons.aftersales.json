@@ -78,5 +78,15 @@
   "service_order_check_not_needed": "No position of this order needs a quality check.",
   "service_order_checker_clocked": "You worked on this order, so somebody else checks it.",
   "service_order_check_note_required": "A failed check needs a note: what is not right?",
-  "service_order_checker_not_acting": "You do not work in this business, so you cannot check work here."
+  "service_order_checker_not_acting": "You do not work in this business, so you cannot check work here.",
+  "service_order_not_ready_for_billing": "The order is not ready for billing yet. The reasons are on the tab «Billing».",
+  "service_order_payment_terms_locked": "The invoice recipient has a credit block: the payment terms are «At pick-up» and cannot be changed.",
+  "service_order_position_time_to_bill_chosen": "The time to bill is chosen. Reopen the choice to change the position's time.",
+  "service_order_time_to_bill_chosen": "The time to bill is already chosen. Reopen the choice first.",
+  "service_order_time_to_bill_job_not_billed": "This position's job is not accepted; nothing of it is billed.",
+  "service_order_time_to_bill_minutes_invalid": "The time to bill is minutes from 0, with at most two decimals.",
+  "service_order_time_to_bill_minutes_required": "Type the time to bill.",
+  "service_order_time_to_bill_no_failed_check": "No quality check of the order failed; there is no time before one.",
+  "service_order_time_to_bill_not_by_time": "Only labour by time has a time to bill.",
+  "service_order_time_to_bill_not_chosen": "The time to bill is not chosen."
 }

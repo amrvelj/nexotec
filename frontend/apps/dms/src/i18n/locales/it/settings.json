@@ -26,11 +26,17 @@
       "slot_minutes": {
         "label": "Durata di una fascia di consegna o di ritiro"
       }
+    },
+    "aftersales": {
+      "billing_step_minutes": {
+        "label": "Passo di arrotondamento del tempo da fatturare"
+      }
     }
   },
   "areas": {
     "labour_rates": "Tariffe orarie",
-    "planning": "Pianificazione"
+    "planning": "Pianificazione",
+    "aftersales": "Officina"
   },
   "units": {
     "work_units_per_hour": "UL all'ora",

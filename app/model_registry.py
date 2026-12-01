@@ -11,6 +11,7 @@ from app.aftersales.models.order_planning import (
     ServiceOrderWorkEnd,
     ServiceOrderWorkFollow,
 )
+from app.aftersales.models.service_billing import ServiceOrderBillingPackage, ServiceOrderTimeToBill
 from app.aftersales.models.service_clock import ServiceOrderClock, ServiceOrderClockCorrection
 from app.aftersales.models.service_order import (
     ServiceOrder,
@@ -256,6 +257,7 @@ __all__ = [
     "SalesStockItemPurchase",
     "SendingIdentity",
     "ServiceOrder",
+    "ServiceOrderBillingPackage",
     "ServiceOrderBooking",
     "ServiceOrderBookingRelease",
     "ServiceOrderClock",
@@ -266,6 +268,7 @@ __all__ = [
     "ServiceOrderPosition",
     "ServiceOrderQualityCheck",
     "ServiceOrderStay",
+    "ServiceOrderTimeToBill",
     "ServiceOrderWorkEnd",
     "ServiceOrderWorkFollow",
     "ServiceOrderWorkshopStatus",

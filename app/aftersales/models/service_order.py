@@ -156,6 +156,18 @@ class RateSource(str, enum.Enum):
     TYPED = "typed"
 
 
+class OrderPaymentTerms(str, enum.Enum):
+    """The payment terms of a workshop order (decision 74; KAN-816): the contact's vocabulary
+    (`contact.public`'s `PaymentTerms`, FR-17), so Finance reads one set of values. «At
+    pick-up» is `on_delivery`, shown in the workshop as «Bei Abholung» (KAN-816 Q2)."""
+
+    PREPAYMENT = "prepayment"
+    NET_10 = "net_10"
+    NET_30 = "net_30"
+    NET_60 = "net_60"
+    ON_DELIVERY = "on_delivery"
+
+
 class ServiceOrder(PrimaryKeyMixin, TenantScopedMixin, VersionedMixin, TimestampMixin, Base):
     __tablename__ = "service_order"
     __table_args__ = (
@@ -236,6 +248,22 @@ class ServiceOrder(PrimaryKeyMixin, TenantScopedMixin, VersionedMixin, Timestamp
     cancelled_at: Mapped[dt.datetime | None] = mapped_column(UTCDateTime(), nullable=True)
     cancelled_by: Mapped[uuid.UUID | None] = mapped_column(GUID(), nullable=True)
     cancel_reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
+
+    # KAN-816 (section 3.1, version 0.6): the cost ceiling «Kostendach», CHF incl. VAT, typed at
+    # the desk; empty means none. A customer's total above it warns at «Rechnungsbereit».
+    cost_ceiling: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
+    # KAN-816 (decision 74): the payment terms typed on the order; empty: they are read from the
+    # invoice recipient, else the Betrieb's default (ruling 186). A change keeps the name, the
+    # time and the value before in the order's history. With a Kreditsperre they are «at
+    # pick-up» and locked, whatever is stored here (ruling 1).
+    payment_terms: Mapped[OrderPaymentTerms | None] = mapped_column(
+        StoredEnum(OrderPaymentTerms, length=20), nullable=True
+    )
+    # «Rechnungsbereit» confirmed (KAN-816): who and when; the package is its own record.
+    ready_for_billing_at: Mapped[dt.datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    ready_for_billing_by: Mapped[uuid.UUID | None] = mapped_column(
+        GUID(), nullable=True, comment="Owned by the platform context (User.id). No DB-level FK."
+    )
 
 
 # KAN-813, criterion 5: the order's workshop status as the list reads, sorts and filters it — a

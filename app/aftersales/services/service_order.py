@@ -337,8 +337,10 @@ def snapshot(order: ServiceOrder) -> dict:
     }
 
 
-def _event_payload(order: ServiceOrder) -> dict:
-    """One payload shape for every event of the order (ADR-202)."""
+def _event_payload(order: ServiceOrder, billing_package: dict | None = None) -> dict:
+    """One payload shape for every event of the order (ADR-202). KAN-816: `readyForBillingAt`,
+    `readyForBillingBy` and `billingPackage` (the package as it was made) are null until the
+    order is ready for billing."""
 
     return {
         "serviceOrderId": str(order.id),
@@ -353,10 +355,13 @@ def _event_payload(order: ServiceOrder) -> dict:
         "cancelledAt": order.cancelled_at.isoformat() if order.cancelled_at else None,
         "cancelledBy": str(order.cancelled_by) if order.cancelled_by else None,
         "cancelReason": order.cancel_reason,
+        "readyForBillingAt": order.ready_for_billing_at.isoformat() if order.ready_for_billing_at else None,
+        "readyForBillingBy": str(order.ready_for_billing_by) if order.ready_for_billing_by else None,
+        "billingPackage": billing_package,
     }
 
 
-def _publish(db: Session, order: ServiceOrder, event_type: str) -> None:
+def publish_order_fact(db: Session, order: ServiceOrder, event_type: str, billing_package: dict | None = None) -> None:
     publish(
         db,
         OutboxEvent(
@@ -365,7 +370,7 @@ def _publish(db: Session, order: ServiceOrder, event_type: str) -> None:
             producer=PRODUCER,
             aggregate_type=ENTITY_TYPE,
             aggregate_id=order.id,
-            payload=_event_payload(order),
+            payload=_event_payload(order, billing_package),
         ),
     )
 
@@ -499,7 +504,7 @@ def create_order(
             actor_id=actor_id, after={"stayId": str(stay.id), "arrivedAt": stay.arrived_at.isoformat()},
         )
     workshop_status.refresh(db, order)
-    _publish(db, order, CREATED_EVENT)
+    publish_order_fact(db, order, CREATED_EVENT)
     db.commit()
     db.refresh(order)
     return order
@@ -599,7 +604,7 @@ def cancel_order(
         after={"state": order.state.value, "bookingsReleased": [str(row.booking_id) for row in decided]},
         reason=reason,
     )
-    _publish(db, order, CANCELLED_EVENT)
+    publish_order_fact(db, order, CANCELLED_EVENT)
     db.commit()
     booking_releases.carry_out(session_factory, [row.id for row in decided])
     db.refresh(order)

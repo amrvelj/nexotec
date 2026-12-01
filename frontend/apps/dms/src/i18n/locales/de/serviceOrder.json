@@ -45,7 +45,8 @@
     "history": "Verlauf",
     "reception": "Annahme",
     "planning": "Planung",
-    "work": "Arbeit & Zeit"
+    "work": "Arbeit & Zeit",
+    "billing": "Verrechnung"
   },
   "actions": {
     "open": "Öffnen",

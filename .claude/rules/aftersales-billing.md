@@ -1,0 +1,44 @@
+---
+paths:
+  - "app/aftersales/services/billing.py"
+  - "app/aftersales/services/billing_settings.py"
+  - "app/aftersales/models/service_billing.py"
+  - "app/aftersales/api/billing.py"
+  - "app/aftersales/schemas/billing.py"
+  - "tests/aftersales/test_kan816_ready_for_billing.py"
+  - "frontend/apps/dms/src/modules/aftersales/components/order-detail/BillingTab*"
+---
+<!-- Maintainer note. KAN-816 (AS1-13); sections 3.1, 3.3 and 3.7 of «Build slice 1 - the order backbone»
+https://app.notion.com/p/4223e79334dd81d8b83bc1fbf4376c74 (version 0.6), rulings 179, 185, 186; decisions 72, 74, 81. -->
+
+# Aftersales: «Rechnungsbereit» (KAN-816, ADR-246; D11 on the tab «Verrechnung»)
+
+- **One review** (`services/billing.py::_review`, read through `facts_of`): every stop and every warning at once,
+  used by `GET /service-orders/{id}/billing` and by `POST …/ready-for-billing` (If-Match; 409
+  `service_order_not_ready_for_billing`, `details.stops`: each `reason`, sentence, `jobIds`, `positionIds`). Stops
+  (decision 72): `…_billing_no_job_accepted`, `_job_waits_for_answer`, `_stopped_hours_not_decided`, `_clock_running`,
+  `_car_not_received`, `_work_not_done`, `_check_open` (the workshop status' own inputs, `workshop_status.inputs_for`),
+  `_time_not_chosen`. **The eighth, «VIN fehlt» (ruling 185), is KAN-862's** — one more check in `_review`. An invoice
+  recipient without terms never stops (ruling 186). Warnings (check 36): `_counted_above_offered`,
+  `_above_cost_ceiling`, `_job_without_position`. The SPA says a stop or warning by
+  `serviceOrderBilling.reasons.<code>`.
+- **The billed jobs are the accepted ones** (a stop «hours billed» stays accepted). **The time to bill**
+  (`service_order_time_to_bill`, one per labour position by time; table 3.3): `counted`, `counted_before_fail`
+  (the clocks cut at the latest failed check), `offered`, `typed` — the minutes are worked out by the server, the two
+  counted ones rounded up to **O17** `aftersales.billing_step_minutes` (quiet: exact; `billing_settings.py`, check 43).
+  A choice locks the position's time (`refuse_time_locked` in `positions.change_position`, 409
+  `service_order_position_time_to_bill_chosen`) until reopened (`DELETE …/time-to-bill`); a clock correction reopens it
+  in its own transaction (decision 81, `reopen_after_correction`, named in the correction's history row). The choice
+  moves the order's version and writes history; it never changes the position's offered time or the job's amount.
+- **Money**: `billed_lines` + `billing_totals` — the tab and the package read the same function (check 14); a
+  position by time counts its chosen time, before the choice its offered time (a preview).
+- **Terms** (`payment_terms`, decision 74): a Kreditsperre → `on_delivery` («Bei Abholung»), locked (409
+  `service_order_payment_terms_locked`); else the order's `payment_terms`; else the invoice recipient's
+  (`ContactRef.payment_terms`); else the Betrieb's `default_payment_terms_days` («aus Betriebsvorgabe»,
+  `platform.public.get_dealership_payment_terms_days`). `PATCH …/billing-terms` sets `costCeiling` («Kostendach»,
+  CHF incl. VAT) and `paymentTerms`; the history keeps who, when and before.
+- **Confirming** stores `service_order_billing_package` (lines as JSON, VAT lines, net, VAT, total, «Rundung», the
+  terms and their source; never changed), sets `ready_for_billing` with who and when (frozen: `refuse_frozen`,
+  check 37) and states `aftersales.service_order.ready_for_billing` — the order's one payload shape (ADR-202) with
+  `billingPackage`, `readyForBillingAt`, `readyForBillingBy` (null on the order's other facts). Nothing consumes it.
+  No invoice, no number, no «unfreeze» (Finance; a later slice).

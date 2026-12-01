@@ -36,6 +36,9 @@ class ContactRef:
     # KAN-810: «Gesperrt» — the workshop order refuses such a contact.
     blocked: bool
     blocked_reason: str | None
+    # KAN-816: the contact's default payment terms (`PaymentTerms`' value, FR-17), or None —
+    # a workshop order reads them from its invoice recipient (decision 74).
+    payment_terms: str | None = None
 
 
 def _contact_ref(row: Contact) -> ContactRef:
@@ -52,6 +55,7 @@ def _contact_ref(row: Contact) -> ContactRef:
         credit_block_reason=row.credit_block_reason,
         blocked=row.blocked,
         blocked_reason=row.blocked_reason,
+        payment_terms=row.payment_terms.value if row.payment_terms is not None else None,
     )
 
 

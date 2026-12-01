@@ -51,6 +51,7 @@ Last verified against main@2b15507 (2026-11-30). -->
 - **Planning (ADR-211).** Bookings, blocks and the overlap rule are `planning`'s (`planning.md`);
   Aftersales calls `planning.public` and keeps «neu einplanen» from planning's events.
 - **The order in the planner and the technician's clock** (KAN-812, KAN-814): `aftersales-planner-clock.md`.
+- **«Rechnungsbereit»** (KAN-816; the review, the time to bill, the terms, the package, the fact): `aftersales-billing.md`.
 - **The order is the aggregate** (ADR-224): only `service_order` carries a version (of the order, its jobs and positions); every change to a job or
   position takes the order's If-Match and answers the whole order, deletes included (200, never 204). A client
   sends the time unit it showed; another unit in force is 409 `service_order_time_unit_changed`, never
@@ -58,7 +59,8 @@ Last verified against main@2b15507 (2026-11-30). -->
   id, so `GET …/history` is one audit read, open with `service_orders` (ADR-227).
 - **A car before its VIN** (ADR-242, ruling 185; **not built**, KAN-862): the order holds a configuration in mode
   `record` with the plate; no vehicle-mdm record exists before the VIN; the clock, «Erledigt melden» and
-  «Rechnungsbereit» refuse while the VIN is missing. A second order for such a car in the house is open with Anto.
+  «Rechnungsbereit» refuse while the VIN is missing. A second order for such a car in the house: the new-order
+  dialog offers it on an exact plate match and the desk confirms (Anto, option 1).
 - **One running stay per car and Betrieb** is also the partial unique index `uq_service_stay_running_vehicle`
   (refused first as `service_stay_car_already_here`). A write that begins or joins a stay locks the car's
   merge lock, then its stay lock, then the stay's orders in id order, read afresh (ADR-237).

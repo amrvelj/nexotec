@@ -596,6 +596,17 @@ const REASON_KEYS: Record<string, string> = {
       'service_package_position_text_required',
       'service_package_position_text_too_long',
       'service_package_time_unit_changed',
+      // KAN-816 — «Rechnungsbereit», the time to bill, the order's payment terms.
+      'service_order_not_ready_for_billing',
+      'service_order_payment_terms_locked',
+      'service_order_position_time_to_bill_chosen',
+      'service_order_time_to_bill_chosen',
+      'service_order_time_to_bill_job_not_billed',
+      'service_order_time_to_bill_minutes_invalid',
+      'service_order_time_to_bill_minutes_required',
+      'service_order_time_to_bill_no_failed_check',
+      'service_order_time_to_bill_not_by_time',
+      'service_order_time_to_bill_not_chosen',
     ].map((reason) => [reason, `apiRefusal.reasons.${reason}`]),
   ),
 }

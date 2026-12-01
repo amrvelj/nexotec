@@ -1,0 +1,192 @@
+"""«Rechnungsbereit» (KAN-816; D11 on the tab «Verrechnung»; section 3.7).
+
+The desk's row `service_orders` (the role `aftersales`, the manager; a technician has none of
+it, ruling 180, check 42). Every write takes the order's If-Match and moves its version (the
+order is the aggregate, ADR-224); the read carries the version to send.
+"""
+
+from __future__ import annotations
+
+import uuid
+
+from fastapi import APIRouter, Depends
+from sqlalchemy.orm import Session
+
+from app.aftersales.models.service_billing import TimeToBillChoice
+from app.aftersales.schemas.billing import (
+    BillingFindingRead,
+    BillingPackageRead,
+    BillingRead,
+    BillingTermsUpdate,
+    BillingTotalsRead,
+    BillingVatLineRead,
+    PaymentTermsRead,
+    TimeToBillChoose,
+    TimeToBillChosenRead,
+    TimeToBillRead,
+)
+from app.aftersales.services import billing
+from app.aftersales.services.service_order import get_order_or_404
+from app.core.auth import Principal
+from app.core.concurrency import check_version, require_if_match
+from app.core.idempotent_route import IdempotentRoute
+from app.core.permissions import ModuleCode, require_entitlement, require_read, require_write
+from app.db import get_db
+
+router = APIRouter(
+    tags=["aftersales"],
+    route_class=IdempotentRoute,
+    dependencies=[Depends(require_entitlement(ModuleCode.AFTERSALES))],
+)
+
+_DESK = "service_orders"
+
+
+def _finding(f: billing.Finding) -> BillingFindingRead:
+    return BillingFindingRead(reason=f.code, message=f.message, job_ids=list(f.job_ids), position_ids=list(f.position_ids))
+
+
+def _read(db: Session, principal: Principal, order_id: uuid.UUID) -> BillingRead:
+    order = get_order_or_404(db, tenant_id=principal.tenant_id, order_id=order_id)
+    facts = billing.facts_of(db, order=order, group_id=principal.group_id)
+    package = billing.package_of(db, order.id)
+    totals = facts.totals
+    terms = facts.terms
+    return BillingRead(
+        order_id=order.id,
+        version=order.version,
+        ready_for_billing=package is not None,
+        stops=[_finding(f) for f in facts.review.stops],
+        warnings=[_finding(f) for f in facts.review.warnings],
+        times=[
+            TimeToBillRead(
+                position_id=t.position.id,
+                job_id=t.job.id,
+                job_name=t.job.name,
+                text=t.position.text,
+                done=t.position.done_at is not None,
+                time_unit=t.position.time_unit,
+                offered_minutes=t.offered,
+                counted_minutes=t.counted,
+                counted_before_fail_minutes=t.counted_before_fail,
+                proposal_counted_minutes=t.proposal_counted,
+                proposal_counted_before_fail_minutes=t.proposal_counted_before_fail,
+                chosen=None
+                if t.chosen is None
+                else TimeToBillChosenRead(
+                    choice=t.chosen.choice, minutes=t.chosen.minutes, chosen_at=t.chosen.chosen_at,
+                    chosen_by=t.chosen.chosen_by,
+                ),
+            )
+            for t in facts.times
+        ],
+        step_minutes=facts.step_minutes,
+        totals=None
+        if totals is None
+        else BillingTotalsRead(
+            net=totals.net,
+            vat_lines=[BillingVatLineRead(rate=v.rate, net=v.net, vat=v.vat) for v in totals.vat_lines],
+            vat=totals.vat,
+            total=totals.total,
+            rounding=totals.rounding,
+            rounded_total=totals.rounded_total,
+        ),
+        cost_ceiling=order.cost_ceiling,
+        payment_terms=PaymentTermsRead(
+            code=terms.code, days=terms.days, source=terms.source, locked=terms.locked,
+            contact_code=terms.contact_code, order_code=terms.order_code,
+        ),
+        package=None if package is None else BillingPackageRead.model_validate(billing.package_payload(package)),
+    )
+
+
+def _locked(db: Session, principal: Principal, order_id: uuid.UUID, if_match: int):
+    order = get_order_or_404(db, tenant_id=principal.tenant_id, order_id=order_id, lock=True)
+    check_version(order.version, if_match, entity_name="Service order")
+    return order
+
+
+@router.get("/service-orders/{order_id}/billing", response_model=BillingRead)
+def get_billing(
+    order_id: uuid.UUID,
+    principal: Principal = Depends(require_read(_DESK)),
+    db: Session = Depends(get_db),
+):
+    """D11: every stop and every warning at once, the time to bill per position by time, the
+    customer's total (check 14: the package's, from the same function), the terms, the cost
+    ceiling; the package once made."""
+
+    return _read(db, principal, order_id)
+
+
+@router.put("/service-orders/{order_id}/positions/{position_id}/time-to-bill", response_model=BillingRead)
+def choose_time_to_bill(
+    order_id: uuid.UUID,
+    position_id: uuid.UUID,
+    body: TimeToBillChoose,
+    if_match: int = Depends(require_if_match),
+    principal: Principal = Depends(require_write(_DESK)),
+    db: Session = Depends(get_db),
+):
+    """Table 3.3 (check 43): the counted time or the counted time before the failed check —
+    each rounded up to O17's step —, the offered time, or a typed `minutes`. 409
+    `service_order_time_to_bill_chosen` while a choice stands (reopen it first)."""
+
+    order = _locked(db, principal, order_id, if_match)
+    billing.choose_time(
+        db, order=order, position_id=position_id, choice=TimeToBillChoice(body.choice),
+        typed_minutes=body.minutes, actor_id=principal.user_id,
+    )
+    return _read(db, principal, order_id)
+
+
+@router.delete("/service-orders/{order_id}/positions/{position_id}/time-to-bill", response_model=BillingRead)
+def reopen_time_to_bill(
+    order_id: uuid.UUID,
+    position_id: uuid.UUID,
+    if_match: int = Depends(require_if_match),
+    principal: Principal = Depends(require_write(_DESK)),
+    db: Session = Depends(get_db),
+):
+    """Table 3.3: the choice is reopened; the history keeps it."""
+
+    order = _locked(db, principal, order_id, if_match)
+    billing.reopen_time(db, order=order, position_id=position_id, actor_id=principal.user_id)
+    return _read(db, principal, order_id)
+
+
+@router.patch("/service-orders/{order_id}/billing-terms", response_model=BillingRead)
+def change_billing_terms(
+    order_id: uuid.UUID,
+    body: BillingTermsUpdate,
+    if_match: int = Depends(require_if_match),
+    principal: Principal = Depends(require_write(_DESK)),
+    db: Session = Depends(get_db),
+):
+    """The cost ceiling «Kostendach» and the payment terms of the order. 409
+    `service_order_payment_terms_locked` with a Kreditsperre (check 38)."""
+
+    order = _locked(db, principal, order_id, if_match)
+    sent = body.model_fields_set
+    billing.change_terms(
+        db, order=order, group_id=principal.group_id, actor_id=principal.user_id,
+        cost_ceiling=body.cost_ceiling, cost_ceiling_set="cost_ceiling" in sent,
+        terms=body.payment_terms, terms_set="payment_terms" in sent,
+    )
+    return _read(db, principal, order_id)
+
+
+@router.post("/service-orders/{order_id}/ready-for-billing", response_model=BillingRead, status_code=201)
+def make_ready_for_billing(
+    order_id: uuid.UUID,
+    if_match: int = Depends(require_if_match),
+    principal: Principal = Depends(require_write(_DESK)),
+    db: Session = Depends(get_db),
+):
+    """«Rechnungsbereit» (check 35): 409 `service_order_not_ready_for_billing` listing every
+    open stop (`details.stops`, each with its reason and sentence); else the package is made,
+    the order frozen (check 37) and `aftersales.service_order.ready_for_billing` stated."""
+
+    order = _locked(db, principal, order_id, if_match)
+    billing.make_ready_for_billing(db, order=order, group_id=principal.group_id, actor_id=principal.user_id)
+    return _read(db, principal, order_id)

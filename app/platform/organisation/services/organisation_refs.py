@@ -15,7 +15,11 @@ from decimal import Decimal
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.platform.organisation.models.dealership_settings import SHIPPED_CASH_ROUNDING, DealershipSettings
+from app.platform.organisation.models.dealership_settings import (
+    SHIPPED_CASH_ROUNDING,
+    SHIPPED_PAYMENT_TERMS_DAYS,
+    DealershipSettings,
+)
 from app.platform.organisation.schemas.dealership import DealerGroupRead
 from app.platform.organisation.services import dealership as dealership_service
 from app.platform.organisation.services import location as location_service
@@ -57,6 +61,18 @@ def get_dealership_cash_rounding(db: Session, dealership_id: uuid.UUID) -> Decim
     step = db.scalar(select(DealershipSettings.cash_rounding).where(DealershipSettings.dealership_id == dealership_id))
     # A Betrieb inserted around `create_dealership` has no row yet: the shipped step (KAN-203).
     return step if step is not None else SHIPPED_CASH_ROUNDING
+
+
+def get_dealership_payment_terms_days(db: Session, dealership_id: uuid.UUID) -> int:
+    """The Betrieb's default payment terms in days (KAN-203, FR-A-25; 30 as shipped): what a
+    workshop order's package says «aus Betriebsvorgabe» when its invoice recipient has no terms
+    of his own (KAN-816, ruling 186). A SELECT only."""
+
+    days = db.scalar(
+        select(DealershipSettings.default_payment_terms_days).where(DealershipSettings.dealership_id == dealership_id)
+    )
+    # A Betrieb inserted around `create_dealership` has no row yet: the shipped value (KAN-203).
+    return days if days is not None else SHIPPED_PAYMENT_TERMS_DAYS
 
 
 def get_location_or_404(db: Session, *, dealership_id: uuid.UUID, location_id: uuid.UUID) -> LocationSummary:

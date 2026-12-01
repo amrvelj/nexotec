@@ -26,11 +26,17 @@
       "slot_minutes": {
         "label": "Dauer eines Annahme- oder Abholtermins"
       }
+    },
+    "aftersales": {
+      "billing_step_minutes": {
+        "label": "Rundungsschritt der Zeit zum Verrechnen"
+      }
     }
   },
   "areas": {
     "labour_rates": "Stundensätze",
-    "planning": "Planer"
+    "planning": "Planer",
+    "aftersales": "Werkstatt"
   },
   "units": {
     "work_units_per_hour": "AW pro Stunde",

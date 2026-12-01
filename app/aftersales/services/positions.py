@@ -54,7 +54,7 @@ from app.aftersales.models.service_order import (
     ServiceOrderJobAnswer,
     ServiceOrderPosition,
 )
-from app.aftersales.services import answers, booking_releases, work_ends, work_guard
+from app.aftersales.services import answers, billing, booking_releases, work_ends, work_guard
 from app.aftersales.services.service_order import record_order_change, refuse_frozen
 from app.core.base import utcnow
 from app.core.errors import ConflictError, NotFoundError, UnprocessableEntityError
@@ -546,6 +546,9 @@ def change_position(
             position.labour_category_label = _category_label(db, order, category_id)
             position.labour_category_label_refreshed_at = utcnow()
         if data.time_set:
+            if data.time != position.time_quantity:
+                # KAN-816: a chosen time to bill locks the position's time (table 3.3).
+                billing.refuse_time_locked(db, position)
             _apply_time(db, order, position, PositionInput(time=data.time, time_unit=data.time_unit))
         if data.price_set or (category_changed and position.rate_source is not RateSource.TYPED):
             priced = (_price_facts(position), position.priced_at, position.priced_by, position.vat_rate)

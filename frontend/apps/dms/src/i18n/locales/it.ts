@@ -63,6 +63,7 @@ import ns_salesEnums from './it/salesEnums.json'
 import ns_salesList from './it/salesList.json'
 import ns_serviceCatalogue from './it/serviceCatalogue.json'
 import ns_serviceOrder from './it/serviceOrder.json'
+import ns_serviceOrderBilling from './it/serviceOrderBilling.json'
 import ns_serviceOrders from './it/serviceOrders.json'
 import ns_settings from './it/settings.json'
 import ns_setup from './it/setup.json'
@@ -139,6 +140,7 @@ const bundle = {
   salesList: ns_salesList,
   serviceCatalogue: ns_serviceCatalogue,
   serviceOrder: ns_serviceOrder,
+  serviceOrderBilling: ns_serviceOrderBilling,
   serviceOrders: ns_serviceOrders,
   settings: ns_settings,
   setup: ns_setup,

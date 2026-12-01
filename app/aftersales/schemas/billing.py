@@ -1,0 +1,135 @@
+"""«Rechnungsbereit» (KAN-816; D11 on the tab «Verrechnung»): the API shapes. camelCase JSON;
+every decimal in a request is a decimal string (`DecimalStr`, KAN-827)."""
+
+from __future__ import annotations
+
+import datetime as dt
+import uuid
+from decimal import Decimal
+from typing import Any
+
+from pydantic import Field
+
+from app.aftersales.models.service_billing import PaymentTermsSource, TimeToBillChoice
+from app.aftersales.models.service_order import LabourTimeUnit, OrderPaymentTerms
+from app.core.schemas import CamelModel
+from app.core.validators import DecimalStr
+
+# --- requests ---------------------------------------------------------------------------
+
+
+class TimeToBillChoose(CamelModel):
+    """Table 3.3: the advisor's choice; `minutes` only with `typed` (whole minutes or two decimals)."""
+
+    choice: TimeToBillChoice
+    minutes: DecimalStr | None = None
+
+
+class BillingTermsUpdate(CamelModel):
+    """The order's cost ceiling «Kostendach» (CHF incl. VAT; null: none) and payment terms
+    (null: read from the invoice recipient, else the Betrieb's default). A field left out
+    stays as it is."""
+
+    cost_ceiling: DecimalStr | None = Field(default=None, ge=0, le=Decimal("9999999999.99"), decimal_places=2)
+    payment_terms: OrderPaymentTerms | None = None
+
+
+# --- reads ------------------------------------------------------------------------------
+
+
+class BillingFindingRead(CamelModel):
+    reason: str
+    message: str
+    job_ids: list[uuid.UUID]
+    position_ids: list[uuid.UUID]
+
+
+class TimeToBillChosenRead(CamelModel):
+    choice: TimeToBillChoice
+    minutes: Decimal
+    chosen_at: dt.datetime
+    chosen_by: uuid.UUID
+
+
+class TimeToBillRead(CamelModel):
+    """A labour position by time of a billed job: what can be chosen, in minutes."""
+
+    position_id: uuid.UUID
+    job_id: uuid.UUID
+    job_name: str
+    text: str
+    done: bool
+    time_unit: LabourTimeUnit | None
+    offered_minutes: Decimal
+    counted_minutes: Decimal
+    # Null: no quality check of the order failed.
+    counted_before_fail_minutes: Decimal | None
+    proposal_counted_minutes: Decimal
+    proposal_counted_before_fail_minutes: Decimal | None
+    chosen: TimeToBillChosenRead | None
+
+
+class BillingVatLineRead(CamelModel):
+    rate: Decimal
+    net: Decimal
+    vat: Decimal
+
+
+class BillingTotalsRead(CamelModel):
+    net: Decimal
+    vat_lines: list[BillingVatLineRead]
+    vat: Decimal
+    total: Decimal
+    rounding: Decimal
+    rounded_total: Decimal
+
+
+class PaymentTermsRead(CamelModel):
+    """Decision 74: the terms that apply, where they come from, and whether they are locked
+    (a Kreditsperre). `code` or `days` (the Betrieb's default, «aus Betriebsvorgabe»)."""
+
+    code: OrderPaymentTerms | None
+    days: int | None
+    source: PaymentTermsSource
+    locked: bool
+    contact_code: OrderPaymentTerms | None
+    order_code: OrderPaymentTerms | None
+
+
+class BillingPackageRead(CamelModel):
+    """The package as it was made; never changed."""
+
+    package_id: uuid.UUID
+    payer: str
+    made_at: dt.datetime
+    made_by: uuid.UUID
+    invoice_recipient_contact_id: uuid.UUID
+    invoice_recipient_label: str
+    lines: list[dict[str, Any]]
+    vat_lines: list[BillingVatLineRead]
+    net: Decimal
+    vat: Decimal
+    total: Decimal
+    rounding: Decimal
+    rounded_total: Decimal
+    payment_terms: OrderPaymentTerms | None
+    payment_terms_days: int | None
+    payment_terms_source: PaymentTermsSource
+
+
+class BillingRead(CamelModel):
+    """D11 and the tab «Verrechnung»: the review (every stop, every warning), the time to bill
+    per position by time, the customer's total, the terms, the cost ceiling — and the package
+    once the order is ready for billing. `version` is the order's (If-Match)."""
+
+    order_id: uuid.UUID
+    version: int
+    ready_for_billing: bool
+    stops: list[BillingFindingRead]
+    warnings: list[BillingFindingRead]
+    times: list[TimeToBillRead]
+    step_minutes: int | None
+    totals: BillingTotalsRead | None
+    cost_ceiling: Decimal | None
+    payment_terms: PaymentTermsRead
+    package: BillingPackageRead | None

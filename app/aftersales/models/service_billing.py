@@ -1,0 +1,117 @@
+"""«Rechnungsbereit» (KAN-816; build slice 1, sections 3.3 and 3.7, D11).
+
+- `service_order_time_to_bill`: the time to bill of one labour position by time
+  — the advisor's choice (the counted time, the counted time without what came
+  after a failed check, the offered time, or a typed time), the minutes, who and
+  when. While it exists the position's quantity to bill is locked; reopening the
+  choice deletes it (the history keeps it), and a clock corrected on the position
+  reopens it in the correction's own transaction (decision 81).
+- `service_order_billing_package`: the package for the customer, made once when
+  «Rechnungsbereit» is confirmed — the positions, net, VAT, «Rundung», the
+  total, the payment terms. A stored record of what was said: it never changes
+  when a rate, a setting or a text changes later.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import enum
+import uuid
+from decimal import Decimal
+from typing import Any
+
+from sqlalchemy import JSON, CheckConstraint, ForeignKey, Integer, Numeric, String
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.aftersales.models.service_order import LABEL_LENGTH, OrderPaymentTerms
+from app.core.base import PrimaryKeyMixin, TenantScopedMixin, TimestampMixin
+from app.core.enum_type import StoredEnum
+from app.core.types import GUID, UTCDateTime
+from app.db import Base
+
+MINUTES_TYPE = Numeric(9, 2)
+AMOUNT_TYPE = Numeric(12, 2)
+
+
+class TimeToBillChoice(str, enum.Enum):
+    """Table 3.3, «choose the time to bill» (decisions 68, 73; ruling 179)."""
+
+    COUNTED = "counted"
+    COUNTED_BEFORE_FAIL = "counted_before_fail"
+    OFFERED = "offered"
+    TYPED = "typed"
+
+
+class PaymentTermsSource(str, enum.Enum):
+    """Where the package's payment terms came from (decision 74, rulings 1 and 186)."""
+
+    # The invoice recipient's own terms.
+    CONTACT = "contact"
+    # Typed on the order.
+    ORDER = "order"
+    # «aus Betriebsvorgabe»: the Betrieb's default number of days.
+    DEALERSHIP_DEFAULT = "dealership_default"
+    # A Kreditsperre: «at pick-up», locked.
+    CREDIT_BLOCK = "credit_block"
+
+
+class ServiceOrderTimeToBill(PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, Base):
+    __tablename__ = "service_order_time_to_bill"
+
+    service_order_id: Mapped[uuid.UUID] = mapped_column(
+        GUID(), ForeignKey("service_order.id"), nullable=False, index=True
+    )
+    # One choice per position; it goes with the position (a position without clocked time may be deleted).
+    position_id: Mapped[uuid.UUID] = mapped_column(
+        GUID(), ForeignKey("service_order_position.id", ondelete="CASCADE"), nullable=False, unique=True
+    )
+    choice: Mapped[TimeToBillChoice] = mapped_column(StoredEnum(TimeToBillChoice, length=24), nullable=False)
+    minutes: Mapped[Decimal] = mapped_column(MINUTES_TYPE, nullable=False)
+    chosen_at: Mapped[dt.datetime] = mapped_column(UTCDateTime(), nullable=False)
+    chosen_by: Mapped[uuid.UUID] = mapped_column(
+        GUID(), nullable=False, comment="Owned by the platform context (User.id). No DB-level FK."
+    )
+
+    __table_args__ = (CheckConstraint("minutes >= 0", name="ck_service_order_time_to_bill_minutes"),)
+
+
+class ServiceOrderBillingPackage(PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, Base):
+    """One package per order, for the customer (the one payer of this slice). Never changed."""
+
+    __tablename__ = "service_order_billing_package"
+
+    service_order_id: Mapped[uuid.UUID] = mapped_column(
+        GUID(), ForeignKey("service_order.id"), nullable=False, unique=True
+    )
+    made_at: Mapped[dt.datetime] = mapped_column(UTCDateTime(), nullable=False)
+    made_by: Mapped[uuid.UUID] = mapped_column(
+        GUID(), nullable=False, comment="Owned by the platform context (User.id). No DB-level FK."
+    )
+    payer: Mapped[str] = mapped_column(String(16), nullable=False)
+    invoice_recipient_contact_id: Mapped[uuid.UUID] = mapped_column(
+        GUID(), nullable=False, comment="Owned by the contact context (group-scoped). No DB-level FK."
+    )
+    invoice_recipient_label: Mapped[str] = mapped_column(String(LABEL_LENGTH), nullable=False)
+    # The positions as they were shown: text, kind, the time billed, unit price, net and gross.
+    lines: Mapped[list[dict[str, Any]]] = mapped_column(JSON(), nullable=False)
+    vat_lines: Mapped[list[dict[str, Any]]] = mapped_column(JSON(), nullable=False)
+    net: Mapped[Decimal] = mapped_column(AMOUNT_TYPE, nullable=False)
+    vat: Mapped[Decimal] = mapped_column(AMOUNT_TYPE, nullable=False)
+    total: Mapped[Decimal] = mapped_column(AMOUNT_TYPE, nullable=False)
+    rounding: Mapped[Decimal] = mapped_column(AMOUNT_TYPE, nullable=False)
+    rounded_total: Mapped[Decimal] = mapped_column(AMOUNT_TYPE, nullable=False)
+    # The terms: a code of the contact's vocabulary, or the Betrieb's default number of days.
+    payment_terms: Mapped[OrderPaymentTerms | None] = mapped_column(
+        StoredEnum(OrderPaymentTerms, length=20), nullable=True
+    )
+    payment_terms_days: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    payment_terms_source: Mapped[PaymentTermsSource] = mapped_column(
+        StoredEnum(PaymentTermsSource, length=24), nullable=False
+    )
+
+    __table_args__ = (
+        CheckConstraint(
+            "(payment_terms IS NOT NULL) <> (payment_terms_days IS NOT NULL)",
+            name="ck_service_order_billing_package_terms",
+        ),
+    )

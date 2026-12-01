@@ -16,10 +16,15 @@ from a sister Betrieb» (`ServiceCatalogueCopier`, registered at the
 composition root). The refreshes themselves are not here (KAN-865): the daily
 jobs `aftersales.order_labels` and `.package_labels` run them through
 `app/aftersales/daily_jobs.py` (KAN-812), the composition root's door to
-aftersales' daily work.
+aftersales' daily work. KAN-816: `register_settings` declares O17
+`aftersales.billing_step_minutes` (the composition root `app/setting_registry.py`
+calls it), and `aftersales.service_order.ready_for_billing` names the order made
+ready for billing with its package; nothing consumes it yet (Finance later).
 """
 
 from app.aftersales.models.service_order import ServiceOrderState
+from app.aftersales.services.billing import READY_FOR_BILLING_EVENT as SERVICE_ORDER_READY_FOR_BILLING_EVENT
+from app.aftersales.services.billing_settings import register_settings
 from app.aftersales.services.data_export import AftersalesExporter
 from app.aftersales.services.order_grid import service_order_grid_schema
 from app.aftersales.services.order_references import oldest_order_label_age_seconds
@@ -33,10 +38,12 @@ from app.aftersales.services.service_packages import (
 __all__ = [
     "SERVICE_ORDER_CANCELLED_EVENT",
     "SERVICE_ORDER_CREATED_EVENT",
+    "SERVICE_ORDER_READY_FOR_BILLING_EVENT",
     "AftersalesExporter",
     "ServiceCatalogueCopier",
     "ServiceOrderState",
     "oldest_order_label_age_seconds",
     "oldest_package_label_age_seconds",
+    "register_settings",
     "service_order_grid_schema",
 ]

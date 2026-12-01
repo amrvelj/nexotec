@@ -1,0 +1,94 @@
+{
+  "tab": "Billing",
+  "stops": {
+    "title": "What stops «Ready for billing»"
+  },
+  "warnings": {
+    "title": "Warnings – they stop nothing"
+  },
+  "reasons": {
+    "service_order_billing_no_job_accepted": "No job is accepted.",
+    "service_order_billing_job_waits_for_answer": "A job waits for the customer's answer.",
+    "service_order_billing_stopped_hours_not_decided": "For a stopped job it is not decided whether the hours are billed.",
+    "service_order_billing_clock_running": "A clock is running on the order.",
+    "service_order_billing_car_not_received": "The car has not been received.",
+    "service_order_billing_work_not_done": "The work is not done.",
+    "service_order_billing_check_open": "The quality check is open.",
+    "service_order_billing_time_not_chosen": "A position by time has no chosen time to bill.",
+    "service_order_billing_counted_above_offered": "The counted time is above the offered time.",
+    "service_order_billing_above_cost_ceiling": "The total is above the order's cost ceiling.",
+    "service_order_billing_job_without_position": "An accepted job has no position."
+  },
+  "time": {
+    "title": "Time to bill",
+    "step": "The proposal is rounded up to {{minutes}} minutes.",
+    "noStep": "The proposal is exact (no rounding step set).",
+    "position": "Position",
+    "offered": "Offered",
+    "counted": "Counted",
+    "toBill": "To bill",
+    "beforeFail": "before the failed check: {{time}}",
+    "choiceLabel": "Choose the time to bill",
+    "typedLabel": "Minutes",
+    "take": "Apply",
+    "reopen": "Reopen the choice",
+    "notChosen": "Not chosen",
+    "choices": {
+      "counted": "Counted time ({{time}})",
+      "counted_before_fail": "Counted before the check ({{time}})",
+      "offered": "Offered time ({{time}})",
+      "typed": "Type a time"
+    },
+    "chosen": {
+      "counted": "Counted",
+      "counted_before_fail": "Before the check",
+      "offered": "Offered",
+      "typed": "Typed"
+    }
+  },
+  "totals": {
+    "title": "Total for the customer",
+    "none": "Nothing to bill yet."
+  },
+  "package": {
+    "title": "Package for the customer"
+  },
+  "costCeiling": {
+    "label": "Cost ceiling (CHF incl. VAT)",
+    "hint": "Empty: no ceiling. A higher total is only a warning."
+  },
+  "terms": {
+    "title": "Cost ceiling and payment terms",
+    "label": "Payment terms",
+    "days": "{{days}} days net",
+    "save": "Save",
+    "locked": "Credit block: «At pick-up», cannot be changed.",
+    "fromRecipient": "From the invoice recipient: {{terms}}",
+    "fromRecipientOption": "Take from the invoice recipient",
+    "dealershipDefault": "none – the business's default applies",
+    "codes": {
+      "prepayment": "Prepayment",
+      "net_10": "10 days net",
+      "net_30": "30 days net",
+      "net_60": "60 days net",
+      "on_delivery": "At pick-up"
+    },
+    "sources": {
+      "contact": "from the invoice recipient",
+      "order": "set on the order",
+      "dealership_default": "business default",
+      "credit_block": "credit block"
+    }
+  },
+  "confirm": {
+    "button": "Ready for billing",
+    "title": "Confirm «Ready for billing»",
+    "submit": "Ready for billing",
+    "body": "The package of {{total}} is made. Afterwards nothing on the order can be changed."
+  },
+  "ready": {
+    "title": "Ready for billing",
+    "body": "Since {{when}}. The package is stored and does not change any more."
+  },
+  "loadError": "The billing could not be loaded."
+}

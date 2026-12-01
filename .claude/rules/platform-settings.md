@@ -53,7 +53,8 @@ screen hint and check by KAN-808 PR-2; the check made the store's exactly (newly
   `check_declaration_references()` (start-up) refuses a rule naming an undeclared key; the area API shows
   `choiceRequires`. The copy from a sister writes a required key before the choice that needs it
   (`declared_settings_in_write_order`; a test copies O19 + O18 «work units» whole). Shipped declarations: O16, O18, O19
-  (`platform-labour-rates.md`); O6 `planning.grid_minutes` and O7 `planning.slot_minutes` (KAN-808, `planning.md`).
+  (`platform-labour-rates.md`); O6 `planning.grid_minutes` and O7 `planning.slot_minutes` (KAN-808, `planning.md`); O17
+  `aftersales.billing_step_minutes` (KAN-816, quiet, `aftersales-billing.md`).
 - **A divisor rule** (KAN-808): `SettingDeclaration.divides = Decimal(n)` — a whole number with a minimum above
   zero whose value must divide `n` (O6: a divisor of 60); else 422 `setting_value_not_a_divisor` (`details.divides`).
 - **A multiple** (KAN-808; Anto, 2026-11-25): `SettingDeclaration.multiple_of = "<key>"` — a whole number that is a

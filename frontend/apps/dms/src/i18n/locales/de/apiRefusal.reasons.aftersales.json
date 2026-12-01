@@ -78,5 +78,15 @@
   "service_order_check_not_needed": "Keine Position dieses Auftrags verlangt eine Qualitätskontrolle.",
   "service_order_checker_clocked": "Sie haben an diesem Auftrag gearbeitet; eine andere Person kontrolliert ihn.",
   "service_order_check_note_required": "Bei «Nicht bestanden» ist eine Bemerkung nötig: Was ist nicht in Ordnung?",
-  "service_order_checker_not_acting": "Sie arbeiten nicht in diesem Betrieb und können hier keine Arbeit kontrollieren."
+  "service_order_checker_not_acting": "Sie arbeiten nicht in diesem Betrieb und können hier keine Arbeit kontrollieren.",
+  "service_order_not_ready_for_billing": "Der Auftrag ist noch nicht rechnungsbereit. Die Gründe stehen im Reiter «Verrechnung».",
+  "service_order_payment_terms_locked": "Der Rechnungsempfänger hat eine Kreditsperre: Die Zahlungsbedingungen sind «Bei Abholung» und nicht änderbar.",
+  "service_order_position_time_to_bill_chosen": "Die Zeit zum Verrechnen ist gewählt. Öffnen Sie die Wahl, um die Zeit der Position zu ändern.",
+  "service_order_time_to_bill_chosen": "Die Zeit zum Verrechnen ist schon gewählt. Öffnen Sie zuerst die Wahl.",
+  "service_order_time_to_bill_job_not_billed": "Die Gruppe dieser Position ist nicht angenommen; davon wird nichts verrechnet.",
+  "service_order_time_to_bill_minutes_invalid": "Die Zeit zum Verrechnen sind Minuten ab 0, mit höchstens zwei Dezimalen.",
+  "service_order_time_to_bill_minutes_required": "Geben Sie die Zeit zum Verrechnen ein.",
+  "service_order_time_to_bill_no_failed_check": "Keine Qualitätskontrolle des Auftrags ist nicht bestanden; es gibt keine Zeit davor.",
+  "service_order_time_to_bill_not_by_time": "Nur eine Arbeit nach Zeit hat eine Zeit zum Verrechnen.",
+  "service_order_time_to_bill_not_chosen": "Die Zeit zum Verrechnen ist nicht gewählt."
 }

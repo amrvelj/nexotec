@@ -1,0 +1,94 @@
+{
+  "tab": "Facturation",
+  "stops": {
+    "title": "Ce qui empêche «Prêt à facturer»"
+  },
+  "warnings": {
+    "title": "Avertissements – ils n'empêchent rien"
+  },
+  "reasons": {
+    "service_order_billing_no_job_accepted": "Aucun groupe n'est accepté.",
+    "service_order_billing_job_waits_for_answer": "Un groupe attend la réponse du client.",
+    "service_order_billing_stopped_hours_not_decided": "Pour un groupe arrêté, il n'est pas décidé si les heures sont facturées.",
+    "service_order_billing_clock_running": "Une pointeuse tourne sur l'ordre.",
+    "service_order_billing_car_not_received": "Le véhicule n'est pas réceptionné.",
+    "service_order_billing_work_not_done": "Le travail n'est pas terminé.",
+    "service_order_billing_check_open": "Le contrôle qualité est ouvert.",
+    "service_order_billing_time_not_chosen": "Pour une position au temps, le temps à facturer n'est pas choisi.",
+    "service_order_billing_counted_above_offered": "Le temps imputé dépasse le temps offert.",
+    "service_order_billing_above_cost_ceiling": "Le total dépasse le plafond de coûts de l'ordre.",
+    "service_order_billing_job_without_position": "Un groupe accepté n'a aucune position."
+  },
+  "time": {
+    "title": "Temps à facturer",
+    "step": "La proposition est arrondie au palier supérieur de {{minutes}} minutes.",
+    "noStep": "La proposition est exacte (aucun palier d'arrondi défini).",
+    "position": "Position",
+    "offered": "Offert",
+    "counted": "Imputé",
+    "toBill": "À facturer",
+    "beforeFail": "avant le contrôle non réussi : {{time}}",
+    "choiceLabel": "Choisir le temps à facturer",
+    "typedLabel": "Minutes",
+    "take": "Reprendre",
+    "reopen": "Rouvrir le choix",
+    "notChosen": "Non choisi",
+    "choices": {
+      "counted": "Temps imputé ({{time}})",
+      "counted_before_fail": "Imputé avant le contrôle ({{time}})",
+      "offered": "Temps offert ({{time}})",
+      "typed": "Saisir un temps"
+    },
+    "chosen": {
+      "counted": "Imputé",
+      "counted_before_fail": "Avant le contrôle",
+      "offered": "Offert",
+      "typed": "Saisi"
+    }
+  },
+  "totals": {
+    "title": "Total pour le client",
+    "none": "Rien à facturer pour l'instant."
+  },
+  "package": {
+    "title": "Paquet pour le client"
+  },
+  "costCeiling": {
+    "label": "Plafond de coûts (CHF TVA incl.)",
+    "hint": "Vide : aucun plafond. Un total plus élevé n'est qu'un avertissement."
+  },
+  "terms": {
+    "title": "Plafond de coûts et conditions de paiement",
+    "label": "Conditions de paiement",
+    "days": "{{days}} jours net",
+    "save": "Enregistrer",
+    "locked": "Blocage de crédit : «À l'enlèvement», non modifiable.",
+    "fromRecipient": "Du destinataire de la facture : {{terms}}",
+    "fromRecipientOption": "Reprendre du destinataire de la facture",
+    "dealershipDefault": "aucune – la règle de l'entreprise s'applique",
+    "codes": {
+      "prepayment": "Paiement anticipé",
+      "net_10": "10 jours net",
+      "net_30": "30 jours net",
+      "net_60": "60 jours net",
+      "on_delivery": "À l'enlèvement"
+    },
+    "sources": {
+      "contact": "du destinataire de la facture",
+      "order": "définies sur l'ordre",
+      "dealership_default": "règle de l'entreprise",
+      "credit_block": "blocage de crédit"
+    }
+  },
+  "confirm": {
+    "button": "Prêt à facturer",
+    "title": "Confirmer «Prêt à facturer»",
+    "submit": "Prêt à facturer",
+    "body": "Le paquet de {{total}} est créé. Ensuite, plus rien ne peut être modifié sur l'ordre."
+  },
+  "ready": {
+    "title": "Prêt à facturer",
+    "body": "Depuis le {{when}}. Le paquet est enregistré et ne change plus."
+  },
+  "loadError": "La facturation n'a pas pu être chargée."
+}

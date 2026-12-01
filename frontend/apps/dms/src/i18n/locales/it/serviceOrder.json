@@ -45,7 +45,8 @@
     "history": "Cronologia",
     "reception": "Accettazione",
     "planning": "Pianificazione",
-    "work": "Lavoro e tempo"
+    "work": "Lavoro e tempo",
+    "billing": "Fatturazione"
   },
   "actions": {
     "open": "Apri",
