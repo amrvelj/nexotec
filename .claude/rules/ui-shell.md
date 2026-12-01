@@ -4,6 +4,7 @@ paths:
   - "frontend/apps/dms/src/App.tsx"
   - "frontend/apps/dms/src/main.tsx"
   - "frontend/apps/dms/src/layout/**"
+  - "frontend/apps/dms/src/shared/PhoneStart*"
   - "frontend/apps/dms/src/config/**"
   - "frontend/apps/dms/src/pages/Dashboard*"
   - "frontend/apps/dms/src/pages/Legal*"
@@ -41,6 +42,14 @@ of ui.md by KAN-615 (2026-11-13). Last verified against main@2b15507 (2026-11-30
   and a translated reload screen when a chunk cannot be fetched (a tab older than the deploy). On
   in-app navigation the previous screen stays up until the next chunk arrives — never blank, no
   loader (React Router 7's `startTransition`; no render test pins it).
+- **The technician's phone is the one exception to the 1280 × 720 minimum** (Anto, 2026-11-30; KAN-814 part 4b):
+  `/workshop…` renders under the kit's `PhoneShell` (header with back and menu, one column ≤ 560 px, neutral —
+  purple stays for actions; the same notice slot), signed in like every screen, without the sidebar
+  (`layout/PhoneLayout.tsx`). Every shell does the session's duties of `shared/sessionDuties.tsx` (the UI language,
+  push bound to the session, the notice slot: support banner and deployment notice). On a
+  phone-width screen (`shared/PhoneStart.tsx`, `(max-width: 767px)`) the start page opens `/workshop` for a session
+  that may write `workshop_clock` in a Betrieb with Aftersales — by capability and width, never a role table; nothing
+  else redirects, and no menu entry leads there.
 - **Public legal pages** (ADR-108): `/legal/terms` and `/legal/privacy` are, with the sign-in
   screens and a contact's secure document link (`/d`, KAN-217, `platform-documents.md`), the only
   routes reachable without a session — lazy routes outside the signed-in layout, text

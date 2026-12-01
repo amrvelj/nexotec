@@ -63,7 +63,11 @@
     "rateTitle": "Ansatz zurückziehen",
     "agreementTitle": "Vereinbarung zurückziehen",
     "rateBody": "Er hat noch nicht begonnen und wird nicht gelten. Er bleibt in der Liste als zurückgezogen sichtbar.",
-    "agreementBody": "Sie hat noch nicht begonnen und wird nicht gelten. Sie bleibt in der Liste als zurückgezogen sichtbar."
+    "agreementBody": "Sie hat noch nicht begonnen und wird nicht gelten. Sie bleibt in der Liste als zurückgezogen sichtbar.",
+    "endFollows": "Nach diesem Ansatz ist ein Ende vom {{date}} erfasst. Ohne diesen Ansatz würde es nichts mehr beenden.",
+    "keepEnd": "Das Ende vom {{date}} bleibt stehen",
+    "withdrawEnd": "Ende mit zurückziehen",
+    "chooseEnd": "Wählen Sie, was mit dem Ende geschieht."
   },
   "categoryDialog": {
     "createTitle": "Arbeitskategorie hinzufügen",

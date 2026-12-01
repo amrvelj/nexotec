@@ -78,6 +78,15 @@ class CorrectedClockRead(ClockRead):
     corrections: list[ClockCorrectionRead]
 
 
+class OrderClockRead(CorrectedClockRead):
+    """The desk's clock (D3 «Arbeit & Zeit», KAN-814 part 4c): a corrected clock with the counted-time
+    factor taken at its start (ruling 46; none → counted = clocked), shown as «zählt 50 %». The desk's
+    only: the technician's routes answer `ClockRead`/`CorrectedClockRead`, whose every Decimal is a
+    time (check 25's walk)."""
+
+    counted_time_factor: Decimal | None
+
+
 class ClockedPersonRead(CamelModel):
     user_id: uuid.UUID
     label: str
@@ -97,6 +106,10 @@ class WorkshopPositionRead(CamelModel):
     done_by_label: str | None
     # Who works on it now.
     clocked_now: list[ClockedPersonRead]
+    # Everybody's clocks on it (a running one to now), in minutes: real time and counted
+    # time (ruling 46) — P2's «gestempelt» and «angerechnet» (KAN-814 part 4b). Never a price.
+    clocked_minutes: Decimal
+    counted_minutes: Decimal
 
 
 class WorkshopJobRead(CamelModel):

@@ -91,6 +91,7 @@
   "labour_category_member_exists": "Cette personne fait déjà partie de cette catégorie de main-d'œuvre.",
   "labour_category_user_cannot_act_here": "Seule une personne qui travaille dans cette entreprise peut être affectée à l'une de ses catégories de main-d'œuvre.",
   "labour_rate_agreement_already_withdrawn": "Cet accord est déjà retiré.",
+  "labour_rate_agreement_end_follows": "La fin du {{date}} ne mettrait plus fin à rien. Choisissez si elle reste ou si elle est retirée aussi.",
   "labour_rate_agreement_end_has_no_amount": "La fin d'un accord n'a pas de montant.",
   "labour_rate_agreement_exists_on_date": "Un accord de ce contact pour cette catégorie commence ou se termine déjà à cette date.",
   "labour_rate_agreement_in_use": "Un accord déjà en vigueur n'est jamais modifié. Saisissez un nouveau taux ou sa fin à partir d'une date ultérieure.",

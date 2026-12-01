@@ -1746,7 +1746,9 @@ export interface paths {
         put?: never;
         /**
          * Withdraw Labour Rate Agreement
-         * @description Withdraws an agreement row that has not started yet (ruling 178).
+         * @description Withdraws an agreement row that has not started yet (ruling 178). A
+         *     later end the withdraw would leave ending nothing needs `withdrawEnd`
+         *     (KAN-856): without it, 409 `labour_rate_agreement_end_follows`.
          */
         post: operations["withdraw_labour_rate_agreement_v1_dealerships__dealership_id__labour_rate_agreements__agreement_id__withdraw_post"];
         delete?: never;
@@ -12051,6 +12053,18 @@ export interface components {
             withdrawnAt: string | null;
         };
         /**
+         * LabourRateAgreementWithdraw
+         * @description KAN-856: what becomes of a later end that withdrawing this rate would
+         *     leave ending nothing — `true` withdraws it too, `false` keeps it. Asked
+         *     only then (409 `labour_rate_agreement_end_follows`); otherwise ignored.
+         */
+        LabourRateAgreementWithdraw: {
+            /** Endid */
+            endId?: string | null;
+            /** Withdrawend */
+            withdrawEnd?: boolean | null;
+        };
+        /**
          * LabourRateAnswerRead
          * @description «Which rate applies here» — what Aftersales gets through platform.public.
          */
@@ -14218,6 +14232,64 @@ export interface components {
          * @enum {string}
          */
         OrderBookingStatus: "booked" | "released";
+        /**
+         * OrderClockRead
+         * @description The desk's clock (D3 «Arbeit & Zeit», KAN-814 part 4c): a corrected clock with the counted-time
+         *     factor taken at its start (ruling 46; none → counted = clocked), shown as «zählt 50 %». The desk's
+         *     only: the technician's routes answer `ClockRead`/`CorrectedClockRead`, whose every Decimal is a
+         *     time (check 25's walk).
+         */
+        OrderClockRead: {
+            /** Clockedminutes */
+            clockedMinutes: string;
+            /** Corrections */
+            corrections: components["schemas"]["ClockCorrectionRead"][];
+            /** Countedminutes */
+            countedMinutes: string;
+            /** Countedtimefactor */
+            countedTimeFactor: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Jobid
+             * Format: uuid
+             */
+            jobId: string;
+            /** Jobname */
+            jobName: string;
+            /** Ordernumber */
+            orderNumber: string;
+            /**
+             * Positionid
+             * Format: uuid
+             */
+            positionId: string;
+            /** Positiontext */
+            positionText: string;
+            /**
+             * Serviceorderid
+             * Format: uuid
+             */
+            serviceOrderId: string;
+            /**
+             * Startedat
+             * Format: date-time
+             */
+            startedAt: string;
+            stopCause: components["schemas"]["ClockStopCause"] | null;
+            /** Stoppedat */
+            stoppedAt: string | null;
+            /**
+             * Userid
+             * Format: uuid
+             */
+            userId: string;
+            /** Userlabel */
+            userLabel: string;
+        };
         /**
          * OrderPlanningRead
          * @description PL3, the planning tab, and the marks of section 3.9 — worked out on read.
@@ -19299,8 +19371,12 @@ export interface components {
         WorkshopPositionRead: {
             /** Checkneeded */
             checkNeeded: boolean;
+            /** Clockedminutes */
+            clockedMinutes: string;
             /** Clockednow */
             clockedNow: components["schemas"]["ClockedPersonRead"][];
+            /** Countedminutes */
+            countedMinutes: string;
             /** Doneat */
             doneAt: string | null;
             /** Donebylabel */
@@ -23841,7 +23917,11 @@ export interface operations {
                 dms_session?: string | null;
             };
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["LabourRateAgreementWithdraw"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -34621,7 +34701,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CorrectedClockRead"][];
+                    "application/json": components["schemas"]["OrderClockRead"][];
                 };
             };
             /** @description Validation Error */
@@ -34663,7 +34743,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CorrectedClockRead"];
+                    "application/json": components["schemas"]["OrderClockRead"];
                 };
             };
             /** @description Validation Error */

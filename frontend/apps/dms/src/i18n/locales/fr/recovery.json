@@ -33,7 +33,8 @@
     "betrieb": "Entreprise",
     "betriebPlaceholder": "Choisir une entreprise",
     "noBetrieb": "Aucune entreprise trouvée",
-    "submit": "Rechercher"
+    "submit": "Rechercher",
+    "criteriaMissing": "Saisissez une adresse e-mail ou choisissez une entreprise."
   },
   "rowMenu": {
     "selfDisabled": "Votre propre compte se gère dans Mon compte.",

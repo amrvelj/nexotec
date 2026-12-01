@@ -3,10 +3,12 @@ paths:
   - "app/aftersales/services/clock_corrections.py"
   - "app/aftersales/api/order_clocks.py"
   - "tests/aftersales/test_kan814_clock_corrections.py"
+  - "frontend/apps/dms/src/modules/aftersales/components/CorrectClockDialog.tsx"
+  - "frontend/apps/dms/src/modules/aftersales/components/order-detail/WorkTimeTab*"
 ---
 <!-- Maintainer note. KAN-814 part 3a; section 3.5 (table «Clock entry»), decision 81, checks 30, 31, 42 of
 «Build slice 1 - the order backbone» https://app.notion.com/p/4223e79334dd81d8b83bc1fbf4376c74; ADR-243.
-Split out of `aftersales.md` for its byte budget; the clock itself: `aftersales-planner-clock.md`. Last verified against KAN-814 part 3b on main@cf77a93 (2026-11-30). -->
+Split out of `aftersales.md` for its byte budget; the clock itself: `aftersales-planner-clock.md`. Last verified against KAN-814 part 4c on main@a516b5c (2026-11-30). -->
 
 # Correcting a clock (KAN-814 part 3)
 
@@ -35,6 +37,10 @@ Split out of `aftersales.md` for its byte budget; the clock itself: `aftersales-
   the clock; old and new times, the person, who, `byDesk`) in its own transaction; platform's
   `…_on_workshop_clock_corrected` raises `assignment.workshop_clock_corrected` for the clock's person when somebody else
   corrected it. «Unchanged» and «longer» are judged to the millisecond, as the shown times are.
-- Not yet: decision 81's «the choice of the time to bill opens again» (that choice comes with a later slice ticket);
-  the screens (part 4) — which must also move this notification's link and part 2a's (`/aftersales/orders/{id}`, the
-  desk's page a technician-only user cannot open) to the phone's job screen.
+- The phone's «Korrigieren» is P2's (part 4b) and the desk's is D21 on D3 «Arbeit & Zeit» (part 4c,
+  `order-detail/WorkTimeTab.tsx`): one `components/CorrectClockDialog.tsx`. At the desk the reason is required and
+  each time has its date (a clock of any day; the tab names each clock's day); on the phone times only, today's.
+  An unchanged date and time go back as the exact instant, a changed one is read on its date in Zurich. A stopped
+  clock only (the click dummy draws a running one — table 3.5 wins): on a running clock or a frozen order the desk's
+  «Korrigieren» is disabled with the reason (ADR-061), hidden only from a role that may not write. This notification links to the phone's job screen `/workshop/jobs/{jobId}`.
+- Not yet: decision 81's «the choice of the time to bill opens again» (that choice comes with a later slice ticket).

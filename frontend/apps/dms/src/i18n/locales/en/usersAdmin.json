@@ -231,6 +231,7 @@
     "none": "No access to another business.",
     "noneYouManage": "Only businesses you are a manager of yourself are listed here. Access to other businesses is not shown to you.",
     "notYours": "You are not a manager of this business, so you cannot change access to it.",
-    "failed": "The access could not be changed. Please try again."
+    "failed": "The access could not be changed. Please try again.",
+    "targetMissing": "Choose the business to grant access to."
   }
 }

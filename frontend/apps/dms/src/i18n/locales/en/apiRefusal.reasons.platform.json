@@ -91,6 +91,7 @@
   "labour_category_member_exists": "This person is already in this labour category.",
   "labour_category_user_cannot_act_here": "Only someone who works in this business can be allocated to one of its labour categories.",
   "labour_rate_agreement_already_withdrawn": "This agreement is already withdrawn.",
+  "labour_rate_agreement_end_follows": "The end on {{date}} would no longer end anything. Choose whether it stays or is withdrawn too.",
   "labour_rate_agreement_end_has_no_amount": "The end of an agreement has no amount.",
   "labour_rate_agreement_exists_on_date": "An agreement of this contact and category already starts or ends on that date.",
   "labour_rate_agreement_in_use": "An agreement that already applies is never changed. Enter a new rate or its end from a later date.",

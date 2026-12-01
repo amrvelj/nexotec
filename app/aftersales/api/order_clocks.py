@@ -14,7 +14,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from app.aftersales.models.service_clock import ServiceOrderClock
-from app.aftersales.schemas.workshop import ClockCorrection, CorrectedClockRead
+from app.aftersales.schemas.workshop import ClockCorrection, OrderClockRead
 from app.aftersales.services import clock_corrections, workshop_read
 from app.aftersales.services.service_order import get_order_or_404
 from app.core.auth import Principal
@@ -32,14 +32,14 @@ router = APIRouter(
 _DESK = "service_orders"
 
 
-def _corrected(db: Session, clock_id: uuid.UUID) -> CorrectedClockRead:
+def _corrected(db: Session, clock_id: uuid.UUID) -> OrderClockRead:
     clock = db.get(ServiceOrderClock, clock_id)
     assert clock is not None
-    (read,) = workshop_read.corrected_clock_reads(db, [clock])
+    (read,) = workshop_read.order_clock_reads(db, [clock])
     return read
 
 
-@router.get("/service-orders/{order_id}/clocks", response_model=list[CorrectedClockRead])
+@router.get("/service-orders/{order_id}/clocks", response_model=list[OrderClockRead])
 def list_order_clocks(
     order_id: uuid.UUID,
     principal: Principal = Depends(require_read(_DESK)),
@@ -53,7 +53,7 @@ def list_order_clocks(
 
 
 @router.post(
-    "/service-orders/{order_id}/clocks/{clock_id}/corrections", response_model=CorrectedClockRead, status_code=201
+    "/service-orders/{order_id}/clocks/{clock_id}/corrections", response_model=OrderClockRead, status_code=201
 )
 def correct_clock_at_desk(
     order_id: uuid.UUID,

@@ -44,7 +44,8 @@
     "overview": "Aperçu",
     "history": "Historique",
     "reception": "Réception",
-    "planning": "Planification"
+    "planning": "Planification",
+    "work": "Travail & temps"
   },
   "actions": {
     "open": "Ouvrir",
@@ -203,7 +204,10 @@
       "service_order_work_booked": "Planifié",
       "service_order_no_show_marked": "Ne s’est pas présenté",
       "service_order_no_show_ended": "« Ne s’est pas présenté » terminé",
-      "service_order_advisor_handover": "Conseiller de service transmis"
+      "service_order_advisor_handover": "Conseiller de service transmis",
+      "service_order_clock_corrected": "Pointage corrigé",
+      "service_order_position_done": "Position terminée",
+      "service_order_position_reopened": "Position rouverte"
     },
     "fields": {
       "contactLabel": "Donneur d'ordre",
@@ -229,6 +233,10 @@
       "work": "{{from}} – {{to}} · {{resources}}",
       "missed": "Rendez-vous de réception manqué : {{at}}",
       "ended": "Terminé par {{reason}}"
+    },
+    "clock": {
+      "times": "{{person}} : {{from}} → {{to}}",
+      "ended": "Pointage arrêté : {{people}}"
     }
   },
   "answer": {
@@ -370,5 +378,12 @@
   "advisor": {
     "label": "Conseiller de service",
     "unassigned": "Non attribué"
+  },
+  "workTime": {
+    "title": "Temps",
+    "loadError": "Les temps n'ont pas pu être chargés.",
+    "noLabour": "Cet ordre n'a encore aucune position de travail.",
+    "factor": "compte {{percent}} %",
+    "corrected": "corrigé par {{by}} le {{at}} : {{from}} → {{to}}"
   }
 }

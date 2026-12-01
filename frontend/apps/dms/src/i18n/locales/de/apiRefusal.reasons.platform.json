@@ -91,6 +91,7 @@
   "labour_category_member_exists": "Diese Person ist bereits in dieser Arbeitskategorie.",
   "labour_category_user_cannot_act_here": "Nur wer in diesem Betrieb arbeitet, kann einer seiner Arbeitskategorien zugeteilt werden.",
   "labour_rate_agreement_already_withdrawn": "Diese Vereinbarung ist bereits zurückgezogen.",
+  "labour_rate_agreement_end_follows": "Das Ende vom {{date}} würde nichts mehr beenden. Wählen Sie, ob es stehen bleibt oder mit zurückgezogen wird.",
   "labour_rate_agreement_end_has_no_amount": "Das Ende einer Vereinbarung hat keinen Betrag.",
   "labour_rate_agreement_exists_on_date": "Für diesen Kontakt und diese Kategorie beginnt oder endet an diesem Datum bereits eine Vereinbarung.",
   "labour_rate_agreement_in_use": "Eine Vereinbarung, die schon gilt, wird nie geändert. Erfassen Sie einen neuen Ansatz oder ihr Ende ab einem späteren Datum.",

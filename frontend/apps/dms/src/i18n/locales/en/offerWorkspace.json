@@ -112,7 +112,9 @@
     "suppressedReason": "Reason",
     "suppressedReasonHint": "A per-line discount is suppressed by default on used vehicles — a reason overrides the suppression.",
     "error": "The change could not be saved.",
-    "noPackagesCapability": "Shown as a flat list — package grouping is not available for this business."
+    "noPackagesCapability": "Shown as a flat list — package grouping is not available for this business.",
+    "accessoryLabelMissing": "Enter a description.",
+    "accessoryPriceMissing": "Enter a price."
   },
   "errors": {
     "saveRefused": {

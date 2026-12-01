@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import datetime as dt
 import uuid
+from decimal import Decimal
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -21,6 +22,7 @@ from app.aftersales.schemas.workshop import (
     ClockedPersonRead,
     ClockRead,
     CorrectedClockRead,
+    OrderClockRead,
     WorkshopJobRead,
     WorkshopPositionRead,
 )
@@ -99,7 +101,13 @@ def job_read(
         _, labels = get_group_display_labels(
             db, group_id=group_id, dealership_id=tenant_id, dealership_ids=set(), user_ids=done_by
         )
-    mine = [c for c in clocks.clocks_of_job(db, tenant_id=tenant_id, job_id=job.id) if c.user_id == user_id]
+    every = clocks.clocks_of_job(db, tenant_id=tenant_id, job_id=job.id)
+    mine = [c for c in every if c.user_id == user_id]
+    clocked: dict[uuid.UUID, Decimal] = {}
+    counted: dict[uuid.UUID, Decimal] = {}
+    for clock in every:
+        clocked[clock.position_id] = clocked.get(clock.position_id, Decimal(0)) + clocks.clocked_minutes(clock, now=now)
+        counted[clock.position_id] = counted.get(clock.position_id, Decimal(0)) + clocks.counted_minutes(clock, now=now)
     my_running = clocks.running_clock_of(db, tenant_id=tenant_id, user_id=user_id)
     car_here = any(stay.departed_at is None for stay in workshop_status.stays_of(db, order.id))
     plate = None
@@ -136,6 +144,8 @@ def job_read(
                     for c in running
                     if c.position_id == p.id
                 ],
+                clocked_minutes=clocked.get(p.id, Decimal(0)),
+                counted_minutes=counted.get(p.id, Decimal(0)),
             )
             for p in positions
         ],
@@ -158,8 +168,9 @@ def corrected_clock_reads(db: Session, clock_list: list[ServiceOrderClock]) -> l
     ]
 
 
-def order_clocks(db: Session, *, tenant_id: uuid.UUID, order_id: uuid.UUID) -> list[CorrectedClockRead]:
-    """Every clock of the order, oldest first, with its corrections (D3 «Arbeit & Zeit»)."""
+def order_clocks(db: Session, *, tenant_id: uuid.UUID, order_id: uuid.UUID) -> list[OrderClockRead]:
+    """Every clock of the order, oldest first, with its corrections and its counted-time factor
+    (D3 «Arbeit & Zeit»; the desk's read only)."""
 
     rows = list(
         db.scalars(
@@ -168,4 +179,13 @@ def order_clocks(db: Session, *, tenant_id: uuid.UUID, order_id: uuid.UUID) -> l
             .order_by(ServiceOrderClock.started_at, ServiceOrderClock.id)
         )
     )
-    return corrected_clock_reads(db, rows)
+    return order_clock_reads(db, rows)
+
+
+def order_clock_reads(db: Session, clock_list: list[ServiceOrderClock]) -> list[OrderClockRead]:
+    """The desk's clocks: each corrected clock with the factor taken at its start."""
+
+    return [
+        OrderClockRead(**read.model_dump(), counted_time_factor=clock.counted_time_factor)
+        for clock, read in zip(clock_list, corrected_clock_reads(db, clock_list), strict=True)
+    ]

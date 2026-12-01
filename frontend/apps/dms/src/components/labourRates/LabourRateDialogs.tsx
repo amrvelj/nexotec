@@ -1,12 +1,12 @@
 import { useState } from 'react'
-import { Alert, Button, Group, Modal, SegmentedControl, Select, Stack, Text, TextInput } from '@mantine/core'
+import { Alert, Button, Group, Modal, Radio, SegmentedControl, Select, Stack, Text, TextInput } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { ChfInput, FormDialog, Picker, type PickerRow } from '@nexotec/ui-kit'
-import { api } from '../../api/client'
+import { api, ApiError } from '../../api/client'
 import type { ContactPage, ContactRead, LabourRateCategoryRead, LocationRead } from '../../api/types'
-import { apiRefusalText } from '../../utils/apiRefusal'
+import { apiRefusalText, isoDayText } from '../../utils/apiRefusal'
 import { useMissingFields } from '../../shared/useMissingFields'
 
 const LANGUAGES = ['de', 'fr', 'it', 'en'] as const
@@ -388,10 +388,38 @@ export function WithdrawDialog({
 }: {
   target: WithdrawTarget
   onClose: () => void
-  onConfirm: () => Promise<void>
+  /** The answer is sent only once the API asked about a later end, naming that end (KAN-856). */
+  onConfirm: (endChoice?: { withdrawEnd: boolean; endId: string }) => Promise<void>
 }) {
   const { t } = useTranslation()
-  const { submitting, error, submit } = useSubmit('labourRates.saveError')
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  // KAN-856 (Anto, option A): withdrawing an agreed rate would leave a later end ending
+  // nothing — the API says so (409 labour_rate_agreement_end_follows) and the dialog asks.
+  const [endFollows, setEndFollows] = useState<{ id: string; date: string } | null>(null)
+  const [choice, setChoice] = useState<'keep' | 'withdraw' | null>(null)
+  const missing = useMissingFields({
+    choice: endFollows && choice === null ? t('labourRates.withdraw.chooseEnd') : undefined,
+  })
+  const submit = async () => {
+    if (!missing.guard()) return
+    setSubmitting(true)
+    setError(null)
+    try {
+      await onConfirm(endFollows ? { withdrawEnd: choice === 'withdraw', endId: endFollows.id } : undefined)
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 409 && err.details?.reason === 'labour_rate_agreement_end_follows') {
+        // Asked again about another end (the one shown was replaced meanwhile): the choice starts over.
+        const id = String(err.details.endId)
+        if (endFollows?.id !== id) setChoice(null)
+        setEndFollows({ id, date: isoDayText(err.details.endValidFrom) })
+      } else {
+        setError(apiRefusalText(t, err, 'labourRates.saveError'))
+      }
+    } finally {
+      setSubmitting(false)
+    }
+  }
   return (
     <FormDialog
       opened
@@ -401,7 +429,7 @@ export function WithdrawDialog({
       submitLabel={t('labourRates.withdraw.action')}
       cancelLabel={t('common.cancel')}
       submitting={submitting}
-      onSubmit={() => submit(onConfirm)}
+      onSubmit={submit}
     >
       <Stack gap="sm">
         {error && (
@@ -412,6 +440,19 @@ export function WithdrawDialog({
         <Text fz="sm">
           {t(target.kind === 'rate' ? 'labourRates.withdraw.rateBody' : 'labourRates.withdraw.agreementBody')}
         </Text>
+        {endFollows && (
+          <Radio.Group
+            label={t('labourRates.withdraw.endFollows', { date: endFollows.date })}
+            value={choice}
+            onChange={(value) => setChoice(value as 'keep' | 'withdraw')}
+            error={missing.error('choice')}
+          >
+            <Stack gap="xs" mt="xs">
+              <Radio value="keep" label={t('labourRates.withdraw.keepEnd', { date: endFollows.date })} />
+              <Radio value="withdraw" label={t('labourRates.withdraw.withdrawEnd')} />
+            </Stack>
+          </Radio.Group>
+        )}
       </Stack>
     </FormDialog>
   )
