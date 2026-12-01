@@ -12,7 +12,7 @@ from app.aftersales.models.service_order import ServiceOrder, ServiceOrderState
 from app.aftersales.models.service_stay import WorkshopStatus
 from app.core.list_query import ColumnSpec, GridSchemaRead, Registry, grid_schema
 
-# KAN-815: «Kontrolle nicht bestanden» — the latest quality check failed, worked out on read.
+# KAN-815, KAN-891: «Kontrolle nicht bestanden» — a fail still open, read from the workshop-status projection.
 _QUALITY_CHECK_FAILED = ServiceOrder.quality_check_failed  # type: ignore[attr-defined]
 
 # KAN-813, criterion 5: the workshop status the list shows, sorts and filters is the

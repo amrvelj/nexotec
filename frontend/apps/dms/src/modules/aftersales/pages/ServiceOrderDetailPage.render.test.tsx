@@ -8,7 +8,7 @@ import { renderWithProviders } from '../../../test/renderWithProviders'
 import { ALL_ENTITLEMENTS, ALL_GATED_CAPABILITIES, installFakeBackend, status, type FakeRoute } from '../../../test/fakeBackend'
 import type { ServiceOrderRead } from '../../../api/types'
 import { ServiceOrderDetailPage } from './ServiceOrderDetailPage'
-import { HISTORY, ORDER_ID, order } from '../test/serviceOrderFixtures'
+import { HISTORY, LABOUR_BY_TIME, ORDER_ID, TEXT_POSITION, order } from '../test/serviceOrderFixtures'
 
 // KAN-810 criteria 2–6 (D3, D16): the order page — the header with one primary and the row menu in
 // its overflow, the positions with net and gross per line, the total per payer in two parts with
@@ -314,6 +314,31 @@ describe('the workshop order page (KAN-810, D3)', () => {
     expect(remove).toBeDisabled()
     await user.hover(remove.parentElement as HTMLElement)
     expect(await screen.findByText(t('apiRefusal.reasons.service_order_job_accepted'))).toBeInTheDocument()
+  })
+
+  it('KAN-891: work holding a failed check open is not deleted, and hovering says why', async () => {
+    const user = userEvent.setup()
+    const base = order()
+    install({
+      current: order({
+        qualityCheckFailed: true,
+        jobs: [{
+          ...base.jobs[0],
+          answerState: 'waiting',
+          positions: [{ ...LABOUR_BY_TIME, checkNeeded: true, holdsFailedCheck: true }, TEXT_POSITION],
+        }],
+      }),
+    })
+    renderPage()
+
+    const held = t('apiRefusal.reasons.service_order_check_failed_open')
+    const job = (await screen.findAllByRole('button', { name: t('serviceOrder.jobs.delete') }))[0]
+    expect(job).toBeDisabled()
+    const positions = screen.getAllByRole('button', { name: t('serviceOrder.positions.delete') })
+    expect(positions[0]).toBeDisabled()
+    expect(positions[1]).toBeEnabled()
+    await user.hover(job.parentElement as HTMLElement)
+    expect(await screen.findByText(held)).toBeInTheDocument()
   })
 
   it('without the role the party changes are hidden', async () => {

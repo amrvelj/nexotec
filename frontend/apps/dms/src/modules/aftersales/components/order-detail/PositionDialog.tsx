@@ -92,6 +92,9 @@ export function PositionDialog({ opened, order, jobId, position, onClose, onSave
   const hint = useFieldHint()
   const checkNeededHintId = useId()
   const editing = Boolean(position)
+  // KAN-891 (Anto, Q3 option A): «Prüfung nötig» on a position holding a failed check open is not
+  // unticked — the server refuses it (`service_order_check_failed_open`); the dialog says so up front.
+  const checkNeededHeld = Boolean(position?.holdsFailedCheck)
 
   const [kindTab, setKindTab] = useState<KindTab>('labour')
   const [packageId, setPackageId] = useState<string | null>(null)
@@ -530,8 +533,13 @@ export function PositionDialog({ opened, order, jobId, position, onClose, onSave
           )}
           {proposalLine()}
           <Checkbox
-            {...hint(t('serviceOrder.positionDialog.checkNeeded'), t('serviceOrder.positionDialog.checkNeededHint'), { descriptionId: checkNeededHintId })}
+            {...hint(
+              t('serviceOrder.positionDialog.checkNeeded'),
+              t(checkNeededHeld ? 'serviceOrder.positionDialog.checkNeededHeld' : 'serviceOrder.positionDialog.checkNeededHint'),
+              { descriptionId: checkNeededHintId },
+            )}
             checked={checkNeeded}
+            disabled={checkNeededHeld}
             onChange={(e) => setCheckNeeded(e.currentTarget.checked)}
             data-testid="position-check-needed"
           />

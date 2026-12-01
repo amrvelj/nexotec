@@ -111,6 +111,10 @@ export function PositionsTab({ order, canWrite, frozen, onOrder, onReload, onAdd
   // Decision 54: a stopped job is not changed — mirrored with its reason; the server decides.
   const reasonFor = (job: ServiceOrderJobRead) =>
     frozenReason ?? (job.stopped ? t('apiRefusal.reasons.service_order_job_stopped') : null)
+  // KAN-891: work holding a failed check open is not deleted until a pass or the customer's no or
+  // stop — mirrored with its reason; the server decides (`service_order_check_failed_open`).
+  const heldReason = t('apiRefusal.reasons.service_order_check_failed_open')
+  const jobHoldsFail = (job: ServiceOrderJobRead) => job.positions.some((position) => position.holdsFailedCheck)
 
   const jobCard = (job: ServiceOrderJobRead) => (
     <Paper key={job.id} withBorder radius="md" data-testid={`job-${job.id}`}>
@@ -148,7 +152,10 @@ export function PositionsTab({ order, canWrite, frozen, onOrder, onReload, onAdd
               <IconAction
                 label={t('serviceOrder.jobs.delete')}
                 disabledReason={
-                  frozenReason ?? (DELETABLE_JOB_STATES.has(job.answerState) ? null : t('apiRefusal.reasons.service_order_job_accepted'))
+                  frozenReason ??
+                  (DELETABLE_JOB_STATES.has(job.answerState)
+                    ? jobHoldsFail(job) ? heldReason : null
+                    : t('apiRefusal.reasons.service_order_job_accepted'))
                 }
                 onClick={() => setPending({ kind: 'deleteJob', job })}
               >
@@ -234,7 +241,7 @@ export function PositionsTab({ order, canWrite, frozen, onOrder, onReload, onAdd
                       </IconAction>
                       <IconAction
                         label={t('serviceOrder.positions.delete')}
-                        disabledReason={reasonFor(job)}
+                        disabledReason={reasonFor(job) ?? (position.holdsFailedCheck ? heldReason : null)}
                         onClick={() => setPending({ kind: 'deletePosition', position })}
                       >
                         <Trash2 size={16} />
