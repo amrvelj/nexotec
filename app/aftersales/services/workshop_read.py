@@ -158,13 +158,17 @@ def job_read(
 
 
 def _failed_check(db: Session, order: ServiceOrder) -> WorkshopFailedCheckRead | None:
-    """KAN-888 (decision 58): the order's latest check while it failed and still holds — the car is
-    back in work because of it, and the technician reads its note in full here (the notice carries
-    only the first 63 characters). Once work is done again, or the customer said no to the work it
-    judged, it no longer holds and P2 shows none (`workshop_status.current_check`, ADR-244)."""
+    """KAN-888 (decision 58): the order's latest check while it failed and the fail is still open —
+    «Kontrolle nicht bestanden», the desk's mark (`workshop_status.quality_check_failed`, KAN-891) —
+    so the technician reads its note in full here (the notice carries only the first 63 characters)
+    through the whole rework: his clock, the work done again, the wait for the new check (Anto,
+    2026-12-01, KAN-888 option A). A pass, or the customer's no or stop on the work it judged, ends
+    it and P2 shows none."""
 
-    check = workshop_status.current_check(db, order, labour=workshop_status.counted_labour(db, order))
-    if check is None or check.passed or check.note is None:
+    if not workshop_status.quality_check_failed(db, order):
+        return None
+    check = workshop_status.latest_check(db, order)
+    if check is None or check.passed or check.note is None:  # an open fail is the latest check, failed
         return None
     return WorkshopFailedCheckRead(
         note=check.note, checked_by_label=check.checked_by_label, checked_at=check.checked_at

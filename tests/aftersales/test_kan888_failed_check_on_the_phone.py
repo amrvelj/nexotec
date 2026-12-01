@@ -1,8 +1,9 @@
 """KAN-888 (AS1-12 follow-up; decision 58: «the people who worked on it see the note»): the
 technician reads a failed check's full note on the phone (P2), not only the notice's first 63
-characters — the order's latest check while it failed and still holds, with who and when; never
-a price (check 25). And the notice of a fail opens a job the check judged that the person clocked
-on, his latest such clock; producer and consumer agree on `jobs`."""
+characters — the order's latest check while the fail is open (the desk's mark, KAN-891; Anto,
+option A), with who and when; never a price (check 25). And the notice of a fail opens a job the
+check judged that the person clocked on, his latest such clock; producer and consumer agree on
+`jobs`."""
 
 from __future__ import annotations
 
@@ -112,7 +113,10 @@ def test_a_technician_only_user_reads_the_full_note_of_a_200_character_fail_on_p
     assert client.get(f"/v1/service-orders/{order['id']}", headers=_tech(betrieb, tech)).status_code == 403
 
 
-def test_p2_shows_the_fail_only_while_it_holds(client, db_session, betrieb):
+def test_p2_shows_the_fail_while_it_is_open_through_the_rework(client, db_session, betrieb):
+    """Anto, 2026-12-01, option A: P2 shows the fail as long as it is open — the desk's mark —
+    through his clock, the work done again and the wait for the new check; a pass ends it."""
+
     tech = _technician(client, betrieb)
     order = _arrived(client, db_session, betrieb)
     position = _labour_id(order, 0)
@@ -120,37 +124,45 @@ def test_p2_shows_the_fail_only_while_it_holds(client, db_session, betrieb):
     job_id = order["jobs"][0]["id"]
     assert _p2(client, betrieb, tech, job_id)["failedCheck"] is None  # no check yet
     failed = _fail(client, betrieb, order)
-    # Opened again: the fail still holds, the note stays on P2 while he puts it right.
-    _ok(client.post(f"/v1/technician/positions/{position}/reopen", json={},
-                    headers=_tech(betrieb, tech, if_match=failed["version"])))
-    assert _p2(client, betrieb, tech, job_id)["failedCheck"]["note"] == NOTE
-    # Done again: the fail no longer holds (decision 84) — the car waits for a new check.
-    order = _work(client, betrieb, failed, tech, position)
-    assert _p2(client, betrieb, tech, job_id)["failedCheck"] is None
-    # A pass that holds — with a note of its own — is never shown as a fail.
-    passed = _ok(client.post(f"/v1/service-orders/{order['id']}/quality-checks",
-                             json={"passed": True, "note": "Bremsen jetzt in Ordnung"},
-                             headers=headers(betrieb, if_match=order["version"])), 201)
-    assert passed["qualityChecks"][0]["passed"] is True
-    assert _p2(client, betrieb, tech, job_id)["failedCheck"] is None
-
-
-def test_the_answer_of_open_again_carries_the_fail(client, db_session, betrieb):
-    """P2 refreshes from the answers of its own actions, which carry the same read. Of them, only
-    «open again» can carry a fail: a clock started after the check ends its hold (decision 84), and
-    no check is taken while a clock runs, so the answers of start, stop and done carry none."""
-
-    tech = _technician(client, betrieb)
-    order = _arrived(client, db_session, betrieb)
-    position = _labour_id(order, 0)
-    order = _work(client, betrieb, order, tech, position)
-    failed = _fail(client, betrieb, order)
     reopened = _ok(client.post(f"/v1/technician/positions/{position}/reopen", json={},
                                headers=_tech(betrieb, tech, if_match=failed["version"])))
     assert reopened["failedCheck"]["note"] == NOTE
-    # His clock starts the rework: from then on the fail no longer holds (decision 84, ADR-244).
-    started = _ok(client.post(f"/v1/technician/positions/{position}/clock", json={}, headers=_tech(betrieb, tech)), 201)
-    assert started["job"]["failedCheck"] is None
+    # His clock starts the rework: the fail no longer holds (decision 84), but it is still open.
+    started = _ok(client.post(f"/v1/technician/positions/{position}/clock", json={}, headers=_tech(betrieb, tech)),
+                  201)
+    assert started["job"]["failedCheck"]["note"] == NOTE
+    version = _read(client, betrieb, order)["version"]
+    done = _ok(client.post(f"/v1/technician/positions/{position}/done", json={},
+                           headers=_tech(betrieb, tech, if_match=version)))
+    assert done["job"]["failedCheck"]["note"] == NOTE
+    # Done again, the car waits for the new check: still open, the desk's mark agrees.
+    order = _read(client, betrieb, order)
+    assert order["qualityCheckFailed"] is True
+    assert _p2(client, betrieb, tech, job_id)["failedCheck"]["note"] == NOTE
+    # A pass — with a note of its own — ends it and is never shown as a fail.
+    passed = _ok(client.post(f"/v1/service-orders/{order['id']}/quality-checks",
+                             json={"passed": True, "note": "Bremsen jetzt in Ordnung"},
+                             headers=headers(betrieb, if_match=order["version"])), 201)
+    assert passed["qualityCheckFailed"] is False
+    assert _p2(client, betrieb, tech, job_id)["failedCheck"] is None
+
+
+def test_the_customers_no_to_the_failed_work_ends_it_on_p2(client, db_session, betrieb):
+    """The fail's other end (KAN-891): the customer's stop or no on the work it judged."""
+
+    tech = _technician(client, betrieb)
+    order = _arrived(client, db_session, betrieb)
+    order = _job_with_labour(client, betrieb, order, "Licht", check_needed=False)
+    order = _work(client, betrieb, order, tech, _labour_id(order, 0))
+    order = _work(client, betrieb, order, tech, _labour_id(order, 1))
+    failed = _fail(client, betrieb, order)
+    other_job = failed["jobs"][1]["id"]
+    assert _p2(client, betrieb, tech, other_job)["failedCheck"]["note"] == NOTE  # the order's fail, every job
+    _ok(client.post(f"/v1/service-orders/{failed['id']}/answers",
+                    json={"channel": "desk", "jobs": [{"jobId": failed["jobs"][0]["id"], "result": "declined",
+                                                       "note": "Kunde verzichtet", "hoursBilled": True}]},
+                    headers=headers(betrieb, if_match=failed["version"])), 201)
+    assert _p2(client, betrieb, tech, other_job)["failedCheck"] is None
 
 
 def _published_jobs(db_session) -> dict[str, str]:

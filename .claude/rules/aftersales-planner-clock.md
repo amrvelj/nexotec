@@ -67,7 +67,7 @@ Last verified against main@2b15507 (2026-11-30). -->
   the house with an open order, through `vehicle.public.current_plates_in_house` — audited per car, never
   counted (ADR-085 amended); a search reads out the matching plates and those of the orders whose number
   matches (`workshop_search`); P2's `GET /technician/jobs/{id}` carries the plate, start, stop and «done» do not;
-  every P2 read carries `failedCheck` (KAN-888: the order's check while it failed and still holds, its note in full).
+  every P2 read carries `failedCheck` (KAN-888: the order's failed check while the fail is open, its note in full).
 - **The phone's screens (KAN-814 part 4b; P1, P2).** `/workshop` (P1, `pages/WorkshopMyDayPage.tsx`) and
   `/workshop/jobs/:jobId` (P2, `pages/WorkshopJobPage.tsx`) under the kit's `PhoneShell` (`ui-shell.md`), behind the
   module switch; one Start/Stop per labour position (clocks are per position), «Fertig» asks first naming the

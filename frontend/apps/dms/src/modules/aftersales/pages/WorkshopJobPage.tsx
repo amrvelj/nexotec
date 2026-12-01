@@ -36,7 +36,7 @@ type ColleaguesAsked = { position: WorkshopPositionRead; names: string }
  * A clock is clocked per labour position (part 1), so the design's one Start/Stop per job is
  * one per position here. The plate heads the screen while the car is in the house (ADR-085
  * amended); the notifications of «done», «corrected» and «job stopped» open this screen.
- * KAN-888: while the order's failed check holds, «Kontrolle nicht bestanden» with the note in full,
+ * KAN-888: while the order's failed check is open, «Kontrolle nicht bestanden» with the note in full,
  * who and when — the notice of the fail opens this screen and carries only the note's start.
  */
 export function WorkshopJobPage() {

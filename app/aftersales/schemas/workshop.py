@@ -113,8 +113,9 @@ class WorkshopPositionRead(CamelModel):
 
 
 class WorkshopFailedCheckRead(CamelModel):
-    """KAN-888: the order's quality check while it failed and still holds (decision 58: «the
-    people who worked on it see the note») — the note in full, who and when. Never a price."""
+    """KAN-888: the order's quality check while it failed and the fail is still open (decision 58:
+    «the people who worked on it see the note»; Anto, option A) — the note in full, who and when.
+    Never a price."""
 
     note: str
     checked_by_label: str
@@ -144,8 +145,8 @@ class WorkshopJobRead(CamelModel):
     my_clocks: list[ClockRead]
     # His running clock, wherever it runs.
     my_running_clock: ClockRead | None
-    # KAN-888: the order's latest check while it failed and still holds (the car is back in work
-    # because of it): «Kontrolle nicht bestanden», the note in full, who and when; else null.
+    # KAN-888: the order's latest check while it failed and the fail is still open — the desk's
+    # «Kontrolle nicht bestanden» (KAN-891): the note in full, who and when; else null.
     failed_check: WorkshopFailedCheckRead | None
 
 
