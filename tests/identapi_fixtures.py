@@ -161,6 +161,93 @@ def model_groups_body() -> dict[str, Any]:
     )
 
 
+TREE_PATH = "/vehiclecatalog/brands"
+DEMO_FZ_KEY_2 = "01911002"
+DEMO_FZ_KEY_3 = "01912001"
+
+
+def tree_version(**overrides: Any) -> dict[str, Any]:
+    """One version of the brand tree (KAN-892), invented figures in the
+    provider's own code vocabulary."""
+
+    item: dict[str, Any] = {
+        "fzkey": DEMO_FZ_KEY,
+        "version": "2.0 TDI Avant quattro",
+        "versionFr": "2.0 TDI Avant quattro (fr)",
+        "productionFrom": "202103",
+        "productionTo": "000000",
+        "body": "5",
+        "gearbox": "5",
+        "gears": 7,
+        "drive": "5",
+        "fuel": "3",
+        "displacement": 1968,
+        "cylinders": 4,
+        "kw": 150,
+        "ps": 204,
+        "totalKw": 0,
+        "totalPs": 0,
+        "doors": 5,
+        "seats": 5,
+        "emptyWeight": 1790,
+        "totalWeight": 2310,
+        "typeApprovalNrs": [DEMO_TYPE_APPROVAL.lower(), "1ZZ912"],
+        "catalogPrices": [{"modelyear": 2023, "price": 58900}, {"modelyear": 2024, "price": 0}],
+    }
+    item.update(overrides)
+    return item
+
+
+def tree_brand(brand: str = "Testmarke", *, models: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    """One brand block: brand → vehicle type → model type → models → versions."""
+
+    return {
+        "brand": brand,
+        "vehicleTypes": [
+            {
+                "type": "passenger",
+                "typeNr": "01",
+                "brandNr": "911",
+                "modelTypes": [
+                    {
+                        "modelSearch": "PRUEFLING",
+                        "models": models
+                        if models is not None
+                        else [
+                            {
+                                "model": "Prüfling",
+                                "modelFr": "Prüfling (fr)",
+                                "modelGroupKey": DEMO_MODEL_GROUP_KEY,
+                                "productionYearFrom": "2021",
+                                "productionYearTo": "0000",
+                                "versions": [
+                                    tree_version(),
+                                    tree_version(fzkey=DEMO_FZ_KEY_2, version="1.5 TSI", fuel="1", kw=110, ps=150,
+                                                 productionTo="202312"),
+                                    tree_version(fzkey=None, version="without a key"),
+                                ],
+                            },
+                            {
+                                "model": "Muster",
+                                "modelFr": None,
+                                "modelGroupKey": None,
+                                "productionYearFrom": "2015",
+                                "productionYearTo": "2020",
+                                "versions": [tree_version(fzkey=DEMO_FZ_KEY_3, version="Basis", productionFrom="201503",
+                                                          productionTo="202006", typeApprovalNrs=[])],
+                            },
+                        ],
+                    }
+                ],
+            }
+        ],
+    }
+
+
+def tree_body(*brands: dict[str, Any]) -> dict[str, Any]:
+    return {"data": list(brands) or [tree_brand()], "meta": {}}
+
+
 def match_body(match_code: int) -> dict[str, Any]:
     return {
         "data": {

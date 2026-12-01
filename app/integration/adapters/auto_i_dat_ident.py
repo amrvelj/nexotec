@@ -48,9 +48,9 @@ probes (``services/entitlement_probes.py``), identification by Stammnummer,
 plate, VIN, Typenschein and Werkscode (Vehicle Build / Vehicle Catalog), one
 variant by FzKey, the Typenschein + Neupreis match (Vehicle Match), the
 catalogue browse operations (brands, model groups, one page of variants, facet
-values), the details loaded on open (the variant with its colours, options,
-tyres, images, the energy label — ADR-123) and the valuation (current value and
-the residual table). Every body is read by ``identapi_parse.py``; no code is
+values; KAN-892 the brand tree), the details loaded on open (the variant with
+its colours, options, tyres, images, the energy label — ADR-123) and the
+valuation (current value and the residual table). Every body is read by ``identapi_parse.py``; no code is
 interpreted here. This is the whole ``ProviderAdapter`` Protocol: the SOAP-era
 operations it once carried left with the SOAP adapter (KAN-550).
 """
@@ -87,6 +87,7 @@ from app.integration.adapters.base import (
     CaptionData,
     CatalogueBrandData,
     CatalogueModelGroupData,
+    CatalogueTreeData,
     EnergyLabelData,
     ResidualTableData,
     VariantColoursData,
@@ -135,6 +136,13 @@ OP_VEHICLE_VIN = "vehicle_vin"
 OP_TYRESANDRIMS_TYPEAPPROVAL = "tyresandrims_typeapproval"
 OP_ENERGYLABEL_INFO = "energylabel_info"
 OP_IMAGE_VEHICLE = "image_vehicle"
+# KAN-892: a brand's structured catalogue tree, `GET /vehiclecatalog/brands` —
+# named apart from `vehiclecatalog` so the call log tells a tree fetch (stored
+# and shared, ADR-112 as amended) from a live browse query.
+OP_VEHICLECATALOG_BRANDS = "vehiclecatalog_brands"
+# The language the tree is asked in: the provider's names (model, version) are
+# stored as delivered, with the French beside them (`modelFr`, `versionFr`).
+CATALOGUE_TREE_LANGUAGE = "de"
 # KAN-211 (ADR-123): the most option pages `fetch_options` follows for one car.
 OPTIONS_PAGE_CAP = 30
 
@@ -553,6 +561,32 @@ class AutoIDatIdentAdapter:
         params.append(("fields", f"{field} distinct"))
         body = self._request(OP_VEHICLECATALOG, "GET", path, params, empty_on_404=True)
         return parse.parse_distinct_values(body, field)
+
+    def fetch_catalogue_tree(self, *, vehicle_kind_code: str, brand: str) -> CatalogueTreeData:
+        """KAN-892 — the tree of ONE brand and ONE vehicle type, one request:
+        `GET /vehiclecatalog/brands?brand=<brand>&vehicleType=<segment>&lang=de`.
+        auto-i-dat lets this brand-level data be stored and shared (its mail
+        of 2026-12-01; ADR-112 as amended); the all-brands form (`?brand`
+        without a value) would be the whole catalogue and `extended` is
+        licence-protected, so a blank brand is refused here, before anything
+        is sent, and `extended` is never a parameter. An answer naming several
+        brands, none of them this one, is not stored: a transport error."""
+
+        segment = self._vehicle_type_segment(vehicle_kind_code)
+        scoped = " ".join(brand.split()) if brand else ""
+        if not scoped:
+            raise ProviderRequestError(
+                "A catalogue tree is fetched for one brand: the identAPI is never asked for every brand at once "
+                "(KAN-892, ADR-112 (4))."
+            )
+        params = [("brand", scoped), ("vehicleType", segment), ("lang", CATALOGUE_TREE_LANGUAGE)]
+        # A 404 is not read as an empty tree (no `empty_on_404`): stored as a
+        # snapshot it would hide the brand for 30 days; it is a failure instead.
+        body = self._request(OP_VEHICLECATALOG_BRANDS, "GET", "/vehiclecatalog/brands", params)
+        try:
+            return parse.parse_catalogue_tree(body, brand=scoped)
+        except parse.CatalogueTreeScopeError as exc:
+            raise ProviderTransportError(f"{OP_VEHICLECATALOG_BRANDS}: {exc} — not stored (KAN-892).") from exc
 
     # -- KAN-211 (ADR-123): the details loaded once per Betrieb on open ------------
 

@@ -162,6 +162,59 @@ class CatalogueModelGroupData:
 
 
 @dataclass(frozen=True)
+class CatalogueTreeVersionData:
+    """One version of a brand's structured catalogue tree,
+    `GET /vehiclecatalog/brands?brand=…&vehicleType=…` (KAN-892), flattened
+    with the vehicle type, model type and model above it — the brand-level
+    data auto-i-dat lets us store and share (its mail of 2026-12-01; ADR-112
+    as amended). Codes are raw, as delivered; `0` reads as unknown (`None`),
+    a `productionTo` of `000000` as still in production (`None`), a model's
+    `productionYearTo` of `0000` likewise."""
+
+    fz_key: str
+    vehicle_type: str | None  # `vehicleTypes[].type`, as delivered
+    vehicle_type_nr: str | None  # `vehicleTypes[].typeNr`
+    brand_nr: str | None  # `vehicleTypes[].brandNr`
+    model_search: str | None  # `modelTypes[].modelSearch`
+    model: str
+    model_fr: str | None
+    model_group_key: str | None  # nullable on the wire
+    model_production_year_from: int | None
+    model_production_year_to: int | None  # None = still produced
+    version: str
+    version_fr: str | None
+    production_from: int | None  # YYYYMM
+    production_to: int | None  # YYYYMM; None = in production
+    body_code: str | None
+    gearbox_code: str | None
+    drive_code: str | None
+    fuel_code: str | None
+    gears: int | None = None
+    displacement_ccm: int | None = None
+    cylinders: int | None = None
+    kw: int | None = None
+    ps: int | None = None
+    total_kw: int | None = None
+    total_ps: int | None = None
+    doors: int | None = None
+    seats: int | None = None
+    weight_empty_kg: int | None = None
+    weight_total_kg: int | None = None
+    type_approval_numbers: list[str] = field(default_factory=list)
+    catalogue_prices: list["VehiclePriceData"] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class CatalogueTreeData:
+    """The tree of ONE brand and ONE vehicle type (KAN-892): `brand` as the
+    provider spelled it, every version under it. Never more than the brand
+    asked for — the parser drops any other brand an answer carries."""
+
+    brand: str
+    versions: list[CatalogueTreeVersionData]
+
+
+@dataclass(frozen=True)
 class VariantSearchPage:
     """One provider page of a catalogue query (KAN-548, ADR-112 (4)): the
     variants on it, the page number asked for, the provider's page size, and
@@ -516,4 +569,12 @@ class ProviderAdapter(Protocol):
     ) -> list[str]:
         """`fields=<field> distinct` on the same scope — the values that
         exist for the brand or model group in view."""
+        ...
+
+    def fetch_catalogue_tree(self, *, vehicle_kind_code: str, brand: str) -> CatalogueTreeData:
+        """`GET /vehiclecatalog/brands?brand=<brand>&vehicleType=<type>&lang=de`
+        (KAN-892) — the structured tree of ONE brand and ONE vehicle type, one
+        request. Never without a brand (the all-brands form is the whole
+        catalogue) and never `extended` (licence-protected): a blank brand is
+        refused before anything is sent."""
         ...

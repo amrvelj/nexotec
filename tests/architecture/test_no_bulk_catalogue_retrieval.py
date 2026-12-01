@@ -48,6 +48,18 @@ removed; this guard keeps them out:
      option list of the ONE car the user opened is followed page by page in
      `fetch_options`, bounded by `OPTIONS_PAGE_CAP`, pinned by
      `test_the_options_walk_is_bounded_by_the_page_cap`.
+  5. **The brand tree is one brand and one vehicle type** (KAN-892, ADR-112
+     and ADR-023 as amended on auto-i-dat's mail of 2026-12-01: the
+     brand-scoped tree of `GET /vehiclecatalog/brands` may be stored and
+     shared; the whole catalogue in one go, a daily or bulk refresh, the
+     mutations list and `extended` stay forbidden). `fetch_catalogue_tree`
+     joins the catalogue queries of guard 4 (never inside a loop or a
+     comprehension); its path is written in the identAPI adapter alone, as
+     the bare path (the brand travels as a parameter, so `?brand` without a
+     value cannot be spelled anywhere); `extended` is no string anywhere
+     under `app/` or `scripts/`; and both adapters refuse a blank brand
+     before anything is sent, sending exactly one request with exactly the
+     brand, the vehicle type and the language otherwise.
 
 Self-tests prove the scanner catches each shape.
 """
@@ -237,6 +249,8 @@ _PAGED_QUERIES = {
     "load_on_open",
     "reload_details",
     "get_catalogue_specification",  # the read that loads on open: a loop over it is a loop over cars
+    # KAN-892: a brand's tree. One per brand the user opened; a loop over it is a walk over brands.
+    "fetch_catalogue_tree",
 }
 _LOOPS = (ast.For, ast.AsyncFor, ast.While, ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)
 # The one loop allowed by name (ADR-112 (4), KAN-548): `compute_facets` asks one
@@ -500,6 +514,142 @@ def test_the_options_walk_is_bounded_by_the_page_cap():
             assert not _page_parameter_mentions(ast.unparse(loop)), f"{name} pages inside a loop"
 
 
+# -- guard 5: the brand tree (KAN-892) ----------------------------------------
+
+_TREE_PATH = "/vehiclecatalog/brands"
+_TREE_PATH_HOME = _PAGE_PARAMETER_HOME
+_EXTENDED = "extended"
+
+
+def _docstring_ids(tree: ast.AST) -> set[int]:
+    """The docstrings of a module, its classes and functions: prose may name a
+    path or a parameter; only code that could send one is held to the rule."""
+
+    found: set[int] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Module | ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef) and node.body:
+            first = node.body[0]
+            if isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant) and isinstance(first.value.value, str):
+                found.add(id(first.value))
+    return found
+
+
+def _code_strings(source: str) -> list[tuple[str, int]]:
+    """Every string a module's code holds — literal constants, f-string parts
+    and assembled `+` chains — docstrings left out."""
+
+    tree = ast.parse(source)
+    docstrings = _docstring_ids(tree)
+    strings = [
+        (node.value, node.lineno)
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in docstrings
+    ]
+    return strings + _assembled_strings(tree, _string_constants(tree))
+
+
+def _tree_path_mentions(source: str) -> list[str]:
+    return [f"{text!r} (line {line})" for text, line in _code_strings(source) if _TREE_PATH in text.lower()]
+
+
+def _extended_mentions(source: str) -> list[str]:
+    """`extended` as something that could be sent: the bare word as a string
+    (a parameter name or value) or the word as a query parameter in a URL."""
+
+    hits: list[str] = []
+    for text, line in _code_strings(source):
+        lowered = text.strip().lower()
+        if lowered == _EXTENDED or any(f"{sep}{_EXTENDED}" in lowered for sep in ("?", "&")) or f"{_EXTENDED}=" in lowered:
+            hits.append(f"{text!r} (line {line})")
+    return hits
+
+
+def test_the_tree_path_is_written_in_the_adapter_alone_and_bare():
+    """The tree path has one home, the identAPI adapter, and is written there
+    as the bare path: the brand is a request parameter the method fills, so
+    the all-brands form (`?brand` with no value) cannot be spelled."""
+
+    offending = {
+        path.relative_to(_REPO).as_posix(): hits
+        for path in _python_files()
+        if path.relative_to(_REPO).as_posix() != _TREE_PATH_HOME and (hits := _tree_path_mentions(path.read_text()))
+    }
+    assert not offending, f"the brand-tree path outside the identAPI adapter (KAN-892): {offending}"
+    home = [text for text, _ in _code_strings((_REPO / _TREE_PATH_HOME).read_text()) if _TREE_PATH in text.lower()]
+    assert home, "the adapter no longer fetches the tree — the guard would pass vacuously"
+    assert set(home) == {_TREE_PATH}, f"the tree path carries more than the path (a query, a suffix): {home}"
+
+
+def test_extended_is_never_sent():
+    """`extended` is a licence-protected option of the tree (auto-i-dat,
+    2026-12-01): no code under `app/` or `scripts/` holds it as a string."""
+
+    offending = {
+        path.relative_to(_REPO).as_posix(): hits
+        for path in _python_files()
+        if (hits := _extended_mentions(path.read_text()))
+    }
+    assert not offending, f"the licence-protected `extended` option in code (KAN-892): {offending}"
+
+
+def test_the_tree_is_one_brand_one_type_one_request_and_never_blank(db_session, monkeypatch):
+    """Behaviour, through the real identAPI adapter over the fake transport and
+    the demo provider: a blank brand is refused before anything is sent; a
+    brand is exactly one request carrying exactly the brand, the vehicle type
+    and the language — no `extended`, no paging."""
+
+    from app.integration.errors import ProviderRequestError
+    from app.integration.services import resilience
+    from app.integration.services.gateway import call_capability
+    from tests import identapi_support as fx
+    from tests.identapi_support import FakeAutoi
+
+    fake = FakeAutoi(api_bodies={_TREE_PATH: {"data": [], "meta": {}}})
+    try:
+        s = fx.connected(db_session, monkeypatch, fake=fake)
+        for blank in ("", "   "):
+            with (
+                pytest.raises(ProviderRequestError),
+                call_capability(db_session, connection=s.connection, capability="t", actor_id=s.user.id) as adapter,
+            ):
+                adapter.fetch_catalogue_tree(vehicle_kind_code="01", brand=blank)
+        assert fake.api_requests() == [], "a blank brand sends nothing"
+
+        with call_capability(db_session, connection=s.connection, capability="t", actor_id=s.user.id) as adapter:
+            adapter.fetch_catalogue_tree(vehicle_kind_code="01", brand="Testmarke")
+        (request,) = fake.api_requests()
+        assert request.path == _TREE_PATH
+        assert sorted(request.query) == sorted([("brand", "Testmarke"), ("vehicleType", "passenger"), ("lang", "de")])
+    finally:
+        fx.uninstall()
+        for connection_id in list(resilience._CIRCUITS):
+            resilience.reset_circuit(connection_id)
+
+    for blank in ("", "   "):
+        with pytest.raises(KeyError):
+            MockAutoIDatAdapter.fetch_catalogue_tree.__wrapped__(MockAutoIDatAdapter(), vehicle_kind_code="01", brand=blank)
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        'self._request(OP, "GET", "/vehiclecatalog/brands?brand", [])',
+        'self._request(OP, "GET", "/vehiclecatalog/brands", [("brand", b), ("extended", "true")])',
+        'params.append(("extended", "1"))',
+        'url = "/vehicleCatalog/Brands?brand=" + b + "&extended=true"',
+        'BASE = "/vehiclecatalog"\nurl = BASE + "/brands"',
+    ],
+)
+def test_the_tree_scanners_catch(source):
+    assert _tree_path_mentions(source) or _extended_mentions(source)
+
+
+def test_the_tree_scanners_leave_prose_and_ordinary_words_alone():
+    assert not _tree_path_mentions('"""`GET /vehiclecatalog/brands?brand=…` in a docstring."""\nx = 1')
+    assert not _extended_mentions('"""Never send `extended`."""\nlabel = "extended warranty"\nmode = "extended_search"')
+    assert _extended_mentions('flag = "extended"')
+
+
 # -- self-tests: the scanner catches each shape ------------------------------
 
 
@@ -516,6 +666,10 @@ def test_the_options_walk_is_bounded_by_the_page_cap():
         "for n in range(1, 99):\n    catalogue_browse.browse_variants(db, tenant_id=t, actor_id=a, vehicle_kind=k, brand=b, model_group_key=None, filters=f, sort=[], page=n)",
         "rows = {b: list_brands(db, tenant_id=t, actor_id=a, vehicle_kind=b) for b in kinds}",
         "for f in fields:\n    coded[f] = _facet(db, provider, actor_id=a, kind_code=k, brand=b, model_group_key=None, api_field=f)",
+        # KAN-892: the brand tree, over brands — the whole catalogue in steps
+        "for brand in brands:\n    adapter.fetch_catalogue_tree(vehicle_kind_code='01', brand=brand.name)",
+        "trees = [adapter.fetch_catalogue_tree(vehicle_kind_code=k, brand=b) for k, b in pairs]",
+        "while queue:\n    store(adapter.fetch_catalogue_tree(vehicle_kind_code='01', brand=queue.pop()))",
     ],
 )
 def test_the_loop_scanner_catches(source):

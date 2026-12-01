@@ -8,7 +8,8 @@ empty answer (404 and an empty `data` both read as "nothing"), a 403 as
 `ProviderNotEntitledError`, a timeout as `ProviderTimeoutError`; each is
 one request under its identAPI operation name (KAN-486); a Wechselschild
 is two records. ADR-112 (4): a search is one page, the anti-scraping guard
-refuses an unscoped query before anything is sent.
+refuses an unscoped query before anything is sent. KAN-892: the brand tree is
+one request for one brand and one vehicle type, read for that brand alone.
 """
 
 from __future__ import annotations
@@ -24,10 +25,16 @@ from app.integration.adapters.auto_i_dat_ident import (
     OP_CAPTION_CODE,
     OP_VEHICLEBUILD,
     OP_VEHICLECATALOG,
+    OP_VEHICLECATALOG_BRANDS,
     OP_VEHICLEMATCH,
     PROVIDER_PAGE_SIZE,
 )
-from app.integration.errors import ProviderNotEntitledError, ProviderRequestError, ProviderTimeoutError
+from app.integration.errors import (
+    ProviderNotEntitledError,
+    ProviderRequestError,
+    ProviderTimeoutError,
+    ProviderTransportError,
+)
 from app.integration.models.call_log import CallStatus, IntegrationCallLog
 from app.integration.services import resilience
 from app.integration.services.gateway import call_capability
@@ -356,3 +363,85 @@ def test_facet_values_are_one_distinct_request_scoped_to_the_brand(db_session, m
     assert values == ["3", "4"]
     (request,) = fake.api_requests_to("/vehiclecatalog")
     assert ("fields", "fuel distinct") in request.query and ("filter[brand]", "Testmarke") in request.query
+
+
+# --- KAN-892: the brand tree ------------------------------------------------------------
+
+
+def test_the_brand_tree_reads_flat_one_row_per_version_with_its_model_above_it():
+    tree = parse.parse_catalogue_tree(fix.tree_body(), brand="Testmarke")
+
+    assert tree.brand == "Testmarke"
+    assert [v.fz_key for v in tree.versions] == [fix.DEMO_FZ_KEY, fix.DEMO_FZ_KEY_2, fix.DEMO_FZ_KEY_3], (
+        "a version without an FzKey is no variant"
+    )
+    first, second, third = tree.versions
+    # the path above the version, as delivered
+    assert (first.vehicle_type, first.vehicle_type_nr, first.brand_nr, first.model_search) == ("passenger", "01", "911", "PRUEFLING")
+    assert (first.model, first.model_fr, first.model_group_key) == ("Prüfling", "Prüfling (fr)", fix.DEMO_MODEL_GROUP_KEY)
+    assert (first.model_production_year_from, first.model_production_year_to) == (2021, None), "0000 = still produced"
+    assert (third.model, third.model_group_key, third.model_production_year_to) == ("Muster", None, 2020)
+    # the version: raw codes, 0 as unknown, 000000 as in production
+    assert (first.version, first.version_fr) == ("2.0 TDI Avant quattro", "2.0 TDI Avant quattro (fr)")
+    assert (first.production_from, first.production_to) == (202103, None)
+    assert (second.production_to, third.production_from, third.production_to) == (202312, 201503, 202006)
+    assert (first.body_code, first.gearbox_code, first.drive_code, first.fuel_code, second.fuel_code) == ("5", "5", "5", "3", "1")
+    assert (first.gears, first.displacement_ccm, first.cylinders, first.kw, first.ps) == (7, 1968, 4, 150, 204)
+    assert (first.total_kw, first.total_ps) == (None, None)
+    assert (first.doors, first.seats, first.weight_empty_kg, first.weight_total_kg) == (5, 5, 1790, 2310)
+    assert first.type_approval_numbers == [fix.DEMO_TYPE_APPROVAL, "1ZZ912"] and third.type_approval_numbers == []
+    assert [(p.year, p.price) for p in first.catalogue_prices] == [(2023, 58900)], "a zero price is no price"
+
+
+def test_the_brand_tree_is_read_for_the_brand_asked_and_nothing_else():
+    other = fix.tree_brand("Zweitmarke")
+    tree = parse.parse_catalogue_tree(fix.tree_body(other, fix.tree_brand()), brand="  testmarke ")
+    assert tree.brand == "Testmarke" and len(tree.versions) == 3, "another brand in the answer is dropped"
+
+    lone = parse.parse_catalogue_tree(fix.tree_body(fix.tree_brand("TESTMARKE AG")), brand="Testmarke")
+    assert lone.brand == "TESTMARKE AG" and len(lone.versions) == 3, "a lone block is the brand, as the provider spells it"
+
+    assert parse.parse_catalogue_tree({"data": [], "meta": {}}, brand="Testmarke").versions == []
+    with pytest.raises(parse.CatalogueTreeScopeError):
+        parse.parse_catalogue_tree(fix.tree_body(other, fix.tree_brand("Drittmarke")), brand="Testmarke")
+
+
+def test_a_tree_fetch_is_one_request_one_call_log_row_under_its_own_operation(db_session, monkeypatch):
+    fake = FakeAutoi(api_bodies={fix.TREE_PATH: fix.tree_body()})
+    s = fx.connected(db_session, monkeypatch, fake=fake)
+
+    with call_capability(
+        db_session, connection=s.connection, capability="catalogue_browse", actor_id=s.user.id, purpose="catalogue_tree"
+    ) as adapter:
+        tree = adapter.fetch_catalogue_tree(vehicle_kind_code="01", brand="Testmarke")
+
+    assert len(tree.versions) == 3
+    (request,) = fake.api_requests()
+    assert request.path == fix.TREE_PATH
+    assert sorted(request.query) == sorted([("brand", "Testmarke"), ("vehicleType", "passenger"), ("lang", "de")])
+    (row,) = _rows(db_session, s.connection, OP_VEHICLECATALOG_BRANDS)
+    assert (row.status, row.http_status, row.purpose, row.cost_units) == (CallStatus.SUCCESS, 200, "catalogue_tree", 1)
+    assert _rows(db_session, s.connection, OP_VEHICLECATALOG) == [], "named apart from the live browse queries"
+
+
+def test_a_refused_tree_is_not_entitled_and_a_404_or_an_unscoped_answer_is_a_failure_not_an_empty_tree(db_session, monkeypatch):
+    fake = FakeAutoi(api_status={fix.TREE_PATH: 403})
+    s = fx.connected(db_session, monkeypatch, fake=fake)
+
+    with pytest.raises(ProviderNotEntitledError):
+        _call(db_session, s, "catalogue_browse", lambda a: a.fetch_catalogue_tree(vehicle_kind_code="01", brand="Testmarke"))
+    assert [(r.status, r.http_status) for r in _rows(db_session, s.connection, OP_VEHICLECATALOG_BRANDS)] == [(CallStatus.ERROR, 403)]
+    assert resilience.is_circuit_open(s.connection.id) is False
+
+    fake.api_status[fix.TREE_PATH] = 404
+    with pytest.raises(ProviderTransportError):
+        _call(db_session, s, "catalogue_browse", lambda a: a.fetch_catalogue_tree(vehicle_kind_code="01", brand="Testmarke"))
+
+    fake.api_status.pop(fix.TREE_PATH)
+    fake.api_bodies[fix.TREE_PATH] = fix.tree_body(fix.tree_brand("Zweitmarke"), fix.tree_brand("Drittmarke"))
+    with pytest.raises(ProviderTransportError):
+        _call(db_session, s, "catalogue_browse", lambda a: a.fetch_catalogue_tree(vehicle_kind_code="01", brand="Testmarke"))
+
+    with pytest.raises(ProviderRequestError):
+        _call(db_session, s, "catalogue_browse", lambda a: a.fetch_catalogue_tree(vehicle_kind_code="09", brand="Testmarke"))
+    assert len(_rows(db_session, s.connection, OP_VEHICLECATALOG_BRANDS)) == 3, "an unknown vehicle type sends nothing"

@@ -2,7 +2,8 @@
 functions from the wire shapes auto-i documents in its public OpenAPI
 document (`VehicleCatalogData`, `VehicleSpecificationData`,
 `CodeCaptionCollectionGroup…`, `BrandCaptionCollection`,
-`ModelGroupCatalogData`) to the adapter dataclasses `base.py` declares.
+`ModelGroupCatalogData`, and since KAN-892 the brand tree of
+`/vehiclecatalog/brands`) to the adapter dataclasses `base.py` declares.
 
 They interpret nothing: every coded field (`type`, `body`, `fuel`, `drive`,
 `gearbox`, `category`, `euronorm`, `consumptionNorm`) is handed on as the
@@ -27,6 +28,8 @@ from app.integration.adapters.base import (
     CaptionData,
     CatalogueBrandData,
     CatalogueModelGroupData,
+    CatalogueTreeData,
+    CatalogueTreeVersionData,
     EnergyLabelData,
     OptionPriceWithData,
     ProviderMessage,
@@ -374,6 +377,94 @@ def parse_model_groups(body: Mapping[str, Any]) -> list[CatalogueModelGroupData]
             )
         )
     return groups
+
+
+class CatalogueTreeScopeError(ValueError):
+    """An answer to a one-brand tree request that carries several brands, none
+    of them the one asked for: it is not stored, whatever it holds (KAN-892)."""
+
+
+def _brand_key(name: str) -> str:
+    return " ".join(name.split()).casefold()
+
+
+def _list(value: Any) -> list[Mapping[str, Any]]:
+    return [item for item in value if isinstance(item, Mapping)] if isinstance(value, list) else []
+
+
+def parse_catalogue_tree(body: Mapping[str, Any], *, brand: str) -> CatalogueTreeData:
+    """`GET /vehiclecatalog/brands?brand=…` — brand → `vehicleTypes[]` →
+    `modelTypes[]` → `models[]` → `versions[]`, flattened to one
+    `CatalogueTreeVersionData` per version (KAN-892). **Only the brand asked
+    for is read**: a brand block of another name is dropped, so an answer that
+    ignored the scope never becomes more than one brand's tree. A lone block
+    under another spelling is read as the brand (the provider's spelling wins,
+    `CatalogueTreeData.brand`); several blocks with none of them the brand is a
+    `CatalogueTreeScopeError`. A version without an FzKey is no variant."""
+
+    blocks = [item for item in data_items(body) if _text(item.get("brand"))]
+    wanted = _brand_key(brand)
+    matching = [item for item in blocks if _brand_key(_text(item.get("brand")) or "") == wanted]
+    if not matching and len(blocks) == 1:
+        matching = blocks
+    if not matching and blocks:
+        raise CatalogueTreeScopeError(f"the answer names {len(blocks)} brands and not {brand!r}")
+    versions: list[CatalogueTreeVersionData] = []
+    for block in matching:
+        for vehicle_type in _list(block.get("vehicleTypes")):
+            for model_type in _list(vehicle_type.get("modelTypes")):
+                for model in _list(model_type.get("models")):
+                    versions.extend(
+                        version
+                        for version in (
+                            _tree_version(item, vehicle_type=vehicle_type, model_type=model_type, model=model)
+                            for item in _list(model.get("versions"))
+                        )
+                        if version is not None
+                    )
+    spelled = _text(matching[0].get("brand")) if matching else None
+    return CatalogueTreeData(brand=spelled or brand.strip(), versions=versions)
+
+
+def _tree_version(
+    item: Mapping[str, Any], *, vehicle_type: Mapping[str, Any], model_type: Mapping[str, Any], model: Mapping[str, Any]
+) -> CatalogueTreeVersionData | None:
+    fz_key = _text(item.get("fzkey")) or _text(item.get("fzKey"))
+    if fz_key is None:
+        return None
+    return CatalogueTreeVersionData(
+        fz_key=fz_key,
+        vehicle_type=_code(vehicle_type.get("type")),
+        vehicle_type_nr=_code(vehicle_type.get("typeNr")),
+        brand_nr=_code(vehicle_type.get("brandNr")),
+        model_search=_text(model_type.get("modelSearch")),
+        model=_text(model.get("model")) or "",
+        model_fr=_text(model.get("modelFr")),
+        model_group_key=_code(model.get("modelGroupKey")),
+        model_production_year_from=_year_bound(model.get("productionYearFrom")),
+        model_production_year_to=_year_bound(model.get("productionYearTo")),
+        version=_text(item.get("version")) or "",
+        version_fr=_text(item.get("versionFr")),
+        production_from=_yyyymm(item.get("productionFrom")),
+        production_to=_yyyymm(item.get("productionTo")),
+        body_code=_code(item.get("body")),
+        gearbox_code=_code(item.get("gearbox")),
+        drive_code=_code(item.get("drive")),
+        fuel_code=_code(item.get("fuel")),
+        gears=_int(item.get("gears")),
+        displacement_ccm=_int(item.get("displacement")),
+        cylinders=_int(item.get("cylinders")),
+        kw=_int(item.get("kw")),
+        ps=_int(item.get("ps")),
+        total_kw=_int(item.get("totalKw")),
+        total_ps=_int(item.get("totalPs")),
+        doors=_int(item.get("doors")),
+        seats=_int(item.get("seats")),
+        weight_empty_kg=_int(item.get("emptyWeight")),
+        weight_total_kg=_int(item.get("totalWeight")),
+        type_approval_numbers=[n.upper() for n in _strings(item.get("typeApprovalNrs"))],
+        catalogue_prices=_prices(item.get("catalogPrices")),
+    )
 
 
 def parse_distinct_values(body: Mapping[str, Any], field: str) -> list[str]:

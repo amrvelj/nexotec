@@ -86,3 +86,21 @@ def test_every_demo_code_has_a_caption():
         if getattr(variant, attribute) is not None and (group, getattr(variant, attribute)) not in captions
     ]
     assert missing == []
+
+
+def test_the_demo_brand_tree_is_one_brand_of_one_kind_under_the_model_groups_the_browse_lists():
+    """KAN-892: the demo provider serves the brand tree's shape, so the demo
+    and the staging seed browse from it; its model-group keys are the ones the
+    model-group list names, its codes the variants' own."""
+
+    adapter = MockAutoIDatAdapter()
+    tree = adapter.fetch_catalogue_tree(vehicle_kind_code="01", brand=" volkswagen ")
+    assert tree.brand == "Volkswagen"
+    (version,) = tree.versions
+    master = adapter.fetch_variant(version.fz_key)
+    assert master is not None and master.brand_display_name == "Volkswagen"
+    groups = adapter.list_catalogue_model_groups(vehicle_kind_code="01", brand="Volkswagen")
+    assert version.model_group_key in {g.model_group_key for g in groups}
+    assert (version.fuel_code, version.gearbox_code, version.kw) == (master.fuel_type_code, master.transmission_code, master.kw)
+    assert adapter.fetch_catalogue_tree(vehicle_kind_code="03", brand="Volkswagen").versions == [], "one vehicle type"
+    assert adapter.fetch_catalogue_tree(vehicle_kind_code="01", brand="Nichtmarke").versions == []
