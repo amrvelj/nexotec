@@ -9,6 +9,7 @@ import { useIdempotencyKey } from '../../hooks/useIdempotencyKey'
 import { toSwissLocale, type SupportedLanguage } from '../../i18n'
 import { refusalText } from '../../userOptions'
 import { formatDateTime } from '../../utils/format'
+import { useMissingFields } from '../../shared/useMissingFields'
 
 /**
  * KAN-407 — the user's access to sister Betriebe (Dealer Administration,
@@ -90,14 +91,19 @@ export function UserMembershipsSection({
     }
   }
 
-  const grant = () =>
-    run(async () => {
+  // KAN-873 — «Gewähren» without a Betrieb chosen says so beside the field and sends nothing.
+  const missing = useMissingFields({ target: target ? undefined : t('usersAdmin.memberships.targetMissing') })
+  const grant = () => {
+    if (!missing.guard()) return
+    return run(async () => {
       const body = { dealershipId: target!, isDealerManager: targetIsManager }
       await api.post<MembershipRead>(path, body, grantKey.headers(body))
       grantKey.renew()
       setTarget(null)
       setTargetIsManager(false)
+      missing.reset()
     })
+  }
   const version = () => ({ 'If-Match': String(listing.data!.userVersion) })
   const end = (m: MembershipRead) => run(() => api.delete<void>(`${path}/${m.dealershipId}`, version()))
   const setFlag = (m: MembershipRead, isDealerManager: boolean) =>
@@ -162,6 +168,7 @@ export function UserMembershipsSection({
             data={grantable}
             value={target}
             onChange={setTarget}
+            error={missing.error('target')}
             placeholder={t('usersAdmin.fields.none')}
             clearable
           />
@@ -171,7 +178,7 @@ export function UserMembershipsSection({
             checked={targetIsManager}
             onChange={(e) => setTargetIsManager(e.currentTarget.checked)}
           />
-          <Button variant="light" disabled={!target || busy} onClick={() => void grant()}>
+          <Button variant="light" disabled={busy} onClick={() => void grant()}>
             {t('usersAdmin.memberships.grant')}
           </Button>
         </Group>

@@ -33,7 +33,8 @@
     "betrieb": "Business",
     "betriebPlaceholder": "Choose a business",
     "noBetrieb": "No business found",
-    "submit": "Search"
+    "submit": "Search",
+    "criteriaMissing": "Enter an e-mail address or choose a business."
   },
   "rowMenu": {
     "selfDisabled": "Your own account is managed in My account.",
