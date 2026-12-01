@@ -28,7 +28,7 @@ import { RefusalAlert } from './RefusalAlert'
 
 interface PositionDialogProps {
   opened: boolean
-  order: Pick<ServiceOrderRead, 'id' | 'version'>
+  order: Pick<ServiceOrderRead, 'id' | 'version'> & Partial<Pick<ServiceOrderRead, 'qualityCheckFailed'>>
   jobId: string
   /** The position to change; absent for a new one. */
   position?: ServiceOrderPositionRead | null
@@ -92,6 +92,9 @@ export function PositionDialog({ opened, order, jobId, position, onClose, onSave
   const hint = useFieldHint()
   const checkNeededHintId = useId()
   const editing = Boolean(position)
+  // KAN-891 (Anto, Q3 option A): while a failed check is open, «Prüfung nötig» is not unticked —
+  // the server refuses it (`service_order_check_failed_open`); the dialog says so up front.
+  const checkNeededHeld = Boolean(order.qualityCheckFailed && position?.checkNeeded)
 
   const [kindTab, setKindTab] = useState<KindTab>('labour')
   const [packageId, setPackageId] = useState<string | null>(null)
@@ -530,8 +533,13 @@ export function PositionDialog({ opened, order, jobId, position, onClose, onSave
           )}
           {proposalLine()}
           <Checkbox
-            {...hint(t('serviceOrder.positionDialog.checkNeeded'), t('serviceOrder.positionDialog.checkNeededHint'), { descriptionId: checkNeededHintId })}
+            {...hint(
+              t('serviceOrder.positionDialog.checkNeeded'),
+              t(checkNeededHeld ? 'serviceOrder.positionDialog.checkNeededHeld' : 'serviceOrder.positionDialog.checkNeededHint'),
+              { descriptionId: checkNeededHintId },
+            )}
             checked={checkNeeded}
+            disabled={checkNeededHeld}
             onChange={(e) => setCheckNeeded(e.currentTarget.checked)}
             data-testid="position-check-needed"
           />

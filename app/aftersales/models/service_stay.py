@@ -23,7 +23,7 @@ import datetime as dt
 import enum
 import uuid
 
-from sqlalchemy import ForeignKey, Index, Integer, String, UniqueConstraint, text
+from sqlalchemy import Boolean, ForeignKey, Index, Integer, String, UniqueConstraint, false, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.base import PrimaryKeyMixin, TenantScopedMixin, TimestampMixin
@@ -111,12 +111,18 @@ class ServiceOrderStay(PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, Base)
 
 
 class ServiceOrderWorkshopStatus(PrimaryKeyMixin, TenantScopedMixin, Base):
-    """The workshop status of an order as the list reads it (criterion 5). One row per
-    order; written only by `workshop_status.refresh`."""
+    """The workshop status of an order as the list reads it (criterion 5), and its mark
+    «Kontrolle nicht bestanden» (KAN-891). One row per order; written only by
+    `workshop_status.refresh`."""
 
     __tablename__ = "service_order_workshop_status"
     __table_args__ = (UniqueConstraint("service_order_id", name="uq_service_order_workshop_status_order"),)
 
     service_order_id: Mapped[uuid.UUID] = mapped_column(GUID(), ForeignKey("service_order.id"), nullable=False)
     status: Mapped[WorkshopStatus] = mapped_column(StoredEnum(WorkshopStatus, length=24), nullable=False)
+    # KAN-891: «Kontrolle nicht bestanden» — the latest check failed and a check is still needed
+    # (`workshop_status.fail_open`; Anto, 2026-12-01, Q3 option A). A mark beside the status.
+    quality_check_failed: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
     refreshed_at: Mapped[dt.datetime] = mapped_column(UTCDateTime(), nullable=False)

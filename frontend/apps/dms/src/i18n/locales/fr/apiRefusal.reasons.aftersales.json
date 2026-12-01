@@ -78,5 +78,6 @@
   "service_order_check_not_needed": "Aucune position de cet ordre ne demande de contrôle qualité.",
   "service_order_checker_clocked": "Vous avez travaillé sur cet ordre ; une autre personne le contrôle.",
   "service_order_check_note_required": "Une remarque est nécessaire pour « Non réussi » : qu'est-ce qui ne va pas ?",
-  "service_order_checker_not_acting": "Vous ne travaillez pas dans cette entreprise et ne pouvez pas contrôler de travail ici."
+  "service_order_checker_not_acting": "Vous ne travaillez pas dans cette entreprise et ne pouvez pas contrôler de travail ici.",
+  "service_order_check_failed_open": "Un contrôle qualité non réussi est encore ouvert sur cet ordre ; « Contrôle nécessaire » reste jusqu'à ce qu'un contrôle soit réussi."
 }

@@ -381,7 +381,7 @@ class ServiceOrderQualityCheck(PrimaryKeyMixin, TenantScopedMixin, TimestampMixi
     Append-only: every check is kept, and a later pass never replaces an earlier fail (check
     34). «Checked» is never stored: the workshop status works it out from the latest check
     that is still current (`workshop_status`), and «Kontrolle nicht bestanden» is the latest
-    check, failed (`ServiceOrder.quality_check_failed`)."""
+    check, failed, while a check is still needed (`ServiceOrder.quality_check_failed`, KAN-891)."""
 
     __tablename__ = "service_order_quality_check"
     __table_args__ = (
@@ -410,15 +410,15 @@ class ServiceOrderQualityCheck(PrimaryKeyMixin, TenantScopedMixin, TimestampMixi
     judged_job_ids: Mapped[list[str]] = mapped_column(JSON(), nullable=False)
 
 
-# KAN-815: «Kontrolle nicht bestanden» (section 3.9) — the order's latest check failed. Worked
-# out on read, never stored; false while no check exists. Sorts and filters in D1 (order_grid).
+# KAN-815, KAN-891: «Kontrolle nicht bestanden» (section 3.9) — a fail still open: the latest check
+# failed and a check is still needed (Anto, 2026-12-01, KAN-891 Q3 option A). Worked out by
+# `workshop_status.refresh` into its projection, read here like `workshop_status`; never set
+# through the order. False while no check exists. Sorts and filters in D1 (order_grid).
 ServiceOrder.quality_check_failed = column_property(  # type: ignore[attr-defined]
     func.coalesce(
-        select(~ServiceOrderQualityCheck.passed)
-        .where(ServiceOrderQualityCheck.service_order_id == ServiceOrder.id)
-        .order_by(ServiceOrderQualityCheck.checked_at.desc(), ServiceOrderQualityCheck.id.desc())
-        .limit(1)
-        .correlate_except(ServiceOrderQualityCheck)
+        select(ServiceOrderWorkshopStatus.quality_check_failed)
+        .where(ServiceOrderWorkshopStatus.service_order_id == ServiceOrder.id)
+        .correlate_except(ServiceOrderWorkshopStatus)
         .scalar_subquery(),
         false(),
     ).label("quality_check_failed"),

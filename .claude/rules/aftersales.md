@@ -74,8 +74,11 @@ Last verified against main@2b15507 (2026-11-30). -->
   position (D13). The status reads the latest check that **still holds** — no recorded acceptance, clock start or labour
   done after it (decision 84): passed → checked, failed → in work whatever the labour says; the next check waits for
   work done again, or a stop or no on a job it judged (`judged_job_ids`, ADR-244); none while a clock runs. Labour
-  done on a job waiting again keeps its «Prüfung nötig» (`labour_to_check`). «Kontrolle nicht bestanden» = the latest check failed
-  (`ServiceOrder.quality_check_failed`, D1 column `qualityCheckFailed`). A fail states
+  done on a job waiting again keeps its «Prüfung nötig» (`labour_to_check`). «Kontrolle nicht bestanden» = a fail still open: the latest check
+  failed **and a check is still needed** (KAN-891, Anto Q3 A; `workshop_status.fail_open`, stored by `refresh` in the
+  projection beside the status, read as `ServiceOrder.quality_check_failed`, D1 column `qualityCheckFailed`): a pass ends it,
+  or the customer's stop or no leaving nothing that needs the check; while it is open «Prüfung nötig» is neither unticked
+  nor deleted with its position (409 `service_order_check_failed_open`). A fail states
   `aftersales.service_order_quality_check.failed` (`people`: everyone who clocked; `jobs`: the job each opens on the
   phone); platform tells them (ADR-172). D10 (`WorkTab.tsx`) sits below «Arbeit & Zeit»'s clocks (`WorkTimeTab.tsx`).
 - **States and refusals** are the slice page's section 3 tables (order, job and answer, position,

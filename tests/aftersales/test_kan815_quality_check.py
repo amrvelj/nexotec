@@ -559,3 +559,98 @@ def test_a_business_without_the_module_gets_not_found(client, db_session):
     response = client.post(f"/v1/service-orders/{uuid.uuid4()}/quality-checks", json={"passed": True},
                            headers=headers(betrieb, if_match=1))
     assert response.status_code == 404
+
+
+# --- KAN-891 Q3 (Anto, 2026-12-01, option A): the mark always means a fail is still open ----------
+
+
+@pytest.mark.parametrize("hours_billed", [True, False])
+def test_kan891_the_customer_refusing_the_failed_work_ends_the_mark_when_no_check_is_needed_any_more(
+    client, db_session, betrieb, worked, hours_billed
+):
+    """The failed job is the only one needing the check: the customer's no (or stop) to it leaves
+    nothing that needs a check, so the fail is no longer open — the mark ends beside «Kontrolliert»."""
+
+    order, tech = worked
+    order, _second = _second_job_worked(client, betrieb, order, tech)
+    failed = _ok(_check(client, betrieb, _read(client, betrieb, order), passed=False, note="Bremse zieht schief"), 201)
+    assert failed["qualityCheckFailed"] is True
+    order = _answer(client, betrieb, failed, {"jobId": failed["jobs"][0]["id"], "result": "declined",
+                                              "note": "Kunde verzichtet", "hoursBilled": hours_billed})
+    assert _status(db_session, order) is WorkshopStatus.CHECKED
+    assert order["qualityCheckFailed"] is False
+    assert order["qualityCheckRefusal"] == "service_order_check_not_needed"
+    listed = _ok(client.get("/v1/service-orders", params={"filter": "qualityCheckFailed:is:true"},
+                            headers=headers(betrieb)))
+    assert listed["items"] == []
+    # The record keeps the fail (check 34).
+    assert [c["passed"] for c in order["qualityChecks"]] == [False]
+
+
+def test_kan891_a_no_to_other_work_keeps_the_mark_while_the_failed_work_still_needs_the_check(
+    client, db_session, betrieb, worked
+):
+    """Q2 option A: the mark stays until a check passes while a check is still needed."""
+
+    order, tech = worked
+    order, second = _second_job_worked(client, betrieb, order, tech)
+    failed = _ok(_check(client, betrieb, _read(client, betrieb, order), passed=False, note="Licht zu hoch"), 201)
+    order = _answer(client, betrieb, failed, {"jobId": second, "result": "declined", "note": "Kunde verzichtet",
+                                              "hoursBilled": True})
+    assert order["qualityCheckFailed"] is True
+
+
+def test_kan891_check_needed_cannot_be_unticked_while_a_fail_is_open(client, db_session, betrieb, worked):
+    order, tech = worked
+    failed = _ok(_check(client, betrieb, order, passed=False, note="Pedal weich"), 201)
+    position = _labour(failed)[0]["id"]
+    _ok(client.post(f"/v1/technician/positions/{position}/reopen", json={},
+                    headers=_tech(betrieb, tech, if_match=failed["version"])))
+    order = _read(client, betrieb, failed)
+    refused = client.patch(f"/v1/service-orders/{order['id']}/positions/{position}", json={"checkNeeded": False},
+                           headers=headers(betrieb, if_match=order["version"]))
+    assert refused.status_code == 409
+    assert _reason(refused) == "service_order_check_failed_open"
+    order = _read(client, betrieb, order)
+    assert _labour(order)[0]["checkNeeded"] is True
+    assert order["qualityCheckFailed"] is True
+    # Other changes to the position stay open.
+    _ok(client.patch(f"/v1/service-orders/{order['id']}/positions/{position}", json={"text": "Bremsen entlüften"},
+                     headers=headers(betrieb, if_match=order["version"])))
+
+
+def test_kan891_a_position_needing_the_check_cannot_be_deleted_while_a_fail_is_open(
+    client, db_session, betrieb, worked
+):
+    order, _tech_id = worked
+    failed = _ok(_check(client, betrieb, order, passed=False, note="Pedal weich"), 201)
+    job_id = failed["jobs"][0]["id"]
+    order = _ok(add_position(client, betrieb, failed, job_id,
+                             **labour_by_time(betrieb, "0.5", text="Nacharbeit", checkNeeded=True)), 201)
+    rework = next(p["id"] for p in _labour(order) if p["text"] == "Nacharbeit")
+    refused = client.delete(f"/v1/service-orders/{order['id']}/positions/{rework}",
+                            headers=headers(betrieb, if_match=order["version"]))
+    assert refused.status_code == 409
+    assert _reason(refused) == "service_order_check_failed_open"
+
+
+def test_kan891_check_needed_can_be_unticked_after_a_pass(client, db_session, betrieb, worked):
+    order, tech = worked
+    passed = _ok(_check(client, betrieb, order, passed=True), 201)
+    position = _labour(passed)[0]["id"]
+    _ok(client.post(f"/v1/technician/positions/{position}/reopen", json={},
+                    headers=_tech(betrieb, tech, if_match=passed["version"])))
+    order = _read(client, betrieb, passed)
+    changed = _ok(client.patch(f"/v1/service-orders/{order['id']}/positions/{position}",
+                               json={"checkNeeded": False}, headers=headers(betrieb, if_match=order["version"])))
+    assert _labour(changed)[0]["checkNeeded"] is False
+    assert changed["qualityCheckFailed"] is False
+
+
+def test_kan891_the_mark_is_the_projections_and_its_one_writer_is_refresh(client, db_session, betrieb, worked):
+    order, _tech_id = worked
+    _ok(_check(client, betrieb, order, passed=False, note="Pedal weich"), 201)
+    db_session.expire_all()
+    row = db_session.scalar(select(ServiceOrderWorkshopStatus).where(
+        ServiceOrderWorkshopStatus.service_order_id == uuid.UUID(order["id"])))
+    assert row.quality_check_failed is True

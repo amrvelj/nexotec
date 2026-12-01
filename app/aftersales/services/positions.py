@@ -54,7 +54,7 @@ from app.aftersales.models.service_order import (
     ServiceOrderJobAnswer,
     ServiceOrderPosition,
 )
-from app.aftersales.services import answers, booking_releases, work_guard
+from app.aftersales.services import answers, booking_releases, work_guard, workshop_status
 from app.aftersales.services.service_order import record_order_change, refuse_frozen
 from app.core.base import utcnow
 from app.core.errors import ConflictError, NotFoundError, UnprocessableEntityError
@@ -521,6 +521,8 @@ def change_position(
     answers.refuse_stopped(job)
     answers.refuse_unconfirmed_change_while_clocked(db, order=order, job=job, confirmed=confirmed)
     _refuse_change_shape(position, data)
+    if data.check_needed is False:
+        refuse_check_needed_dropped(db, order=order, position=position)
     before = _snapshot(position)
     if data.text is not None:
         text = data.text.strip()
@@ -567,10 +569,27 @@ def change_position(
     return position
 
 
+CHECK_STILL_FAILED = "service_order_check_failed_open"
+
+
+def refuse_check_needed_dropped(db: Session, *, order: ServiceOrder, position: ServiceOrderPosition) -> None:
+    """«Prüfung nötig» is not dropped while a failed check is still open (Anto, 2026-12-01,
+    KAN-891 Q3 option A): unticking it — or deleting the position that carries it — could end
+    «Kontrolle nicht bestanden» without anybody passing the work. Only a pass, or the customer's
+    stop or no on the work, ends it (`workshop_status.fail_open`)."""
+
+    if position.check_needed and workshop_status.quality_check_failed(db, order):
+        raise ConflictError(
+            "A failed quality check is still open on this order, so «check needed» stays until a check passes.",
+            details={"reason": CHECK_STILL_FAILED},
+        )
+
+
 def delete_position(
     db: Session, *, order: ServiceOrder, position: ServiceOrderPosition, actor_id: uuid.UUID, confirmed: bool = False
 ) -> None:
-    """Table 3.3: gone, unless time was clocked on it (decision 64)."""
+    """Table 3.3: gone, unless time was clocked on it (decision 64), or it carries «Prüfung
+    nötig» while a failed check is open (KAN-891)."""
 
     refuse_frozen(order)
     refuse_done(position)
@@ -582,6 +601,7 @@ def delete_position(
             "Time has been clocked on this position, so it cannot be deleted.",
             details={"reason": "service_order_position_time_clocked"},
         )
+    refuse_check_needed_dropped(db, order=order, position=position)
     before = _snapshot(position)
     db.delete(position)
     record_order_change(db, order, action="service_order_position_deleted", actor_id=actor_id, before=before)
