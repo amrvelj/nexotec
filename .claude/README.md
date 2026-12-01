@@ -231,7 +231,7 @@ transaction) — and never change it.
   the check's own lane choice, which a diff touching only `scripts/dev/` would otherwise never run
   (KAN-732). The config lane needs the `.venv` for it. A `frontend/` change that does not run the
   backend lane runs the `cross-tree` lane: the backend tests that read `frontend/`, found by
-  scanning `tests/` (KAN-530).
+  scanning `tests/` and the `tests/` and `scripts/` modules they import (KAN-530).
 - Rule files carry a maintainer note (an HTML comment, stripped before Claude sees it) naming
   their Notion sources and the commit they were verified against. `/drift-audit` compares them
   weekly with Notion and the code and files tickets for what drifted.

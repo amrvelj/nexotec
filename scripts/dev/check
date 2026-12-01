@@ -2,7 +2,7 @@
 """The local equivalent of CI, and the evidence the push gate asks for.
 
     scripts/dev/check            lanes chosen from what changed vs origin/main
-    scripts/dev/check --full     every lane
+    scripts/dev/check --full     every lane (cross-tree aside: the backend lane covers it)
     scripts/dev/check --fast     backend on the SQLite fast lane; records NOTHING
 
 On success it records "pass" for the exact git tree it verified (see
@@ -171,19 +171,52 @@ def lanes_for(files, removed=()):
     return [l for l in ORDER if l in lanes]
 
 
+def choose_lanes(files, full):
+    """The lanes this run takes: every one for --full, else what the diff and its removals select."""
+    return FULL[:] if full else lanes_for(files, removed_files())
+
+
 def frontend_reading_tests():
-    """Every test module under tests/ that names the frontend/ tree - derived, not listed
-    (KAN-530, as KAN-300's migration inputs): a backend test that reads the SPA's source
-    or bundles. A mention in prose costs one extra test module, never a missed one."""
-    found = []
-    for folder, _dirs, names in os.walk(os.path.join(ROOT, "tests")):
-        for name in names:
-            if not (name.startswith("test_") and name.endswith(".py")):
-                continue
-            path = os.path.join(folder, name)
-            if re.search(r"[\"'/]frontend[\"'/]", open(path, encoding="utf-8").read()):
-                found.append(os.path.relpath(path, ROOT).replace(os.sep, "/"))
-    return sorted(found)
+    """Every test module under tests/ that reads the frontend/ tree - derived, not listed (KAN-530,
+    as KAN-300's migration inputs): one that names the tree itself, or imports a tests/ or scripts/
+    module that does, at any depth (a path constant such as DMS_SRC or DEFAULT_BUNDLES_DIR). app/
+    is not followed: app.main serves the built SPA, and every API test imports it. A mention in
+    prose costs one extra test module; an import the scan cannot resolve is one it misses."""
+    names_frontend = re.compile(r"[\"'/]frontend[\"'/]")
+    sources = {}
+    for top in ("tests", "scripts"):
+        for folder, _dirs, files in os.walk(os.path.join(ROOT, top)):
+            for name in files:
+                if name.endswith(".py"):
+                    path = os.path.join(folder, name)
+                    sources[os.path.relpath(path, ROOT).replace(os.sep, "/")] = open(path, encoding="utf-8").read()
+
+    def module_file(dotted):
+        stem = dotted.replace(".", "/")
+        return next((f for f in (stem + ".py", stem + "/__init__.py") if f in sources), None)
+
+    imports = {}
+    for rel, text in sources.items():
+        try:
+            tree = ast.parse(text)
+        except SyntaxError:
+            continue
+        found = set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                found |= {alias.name for alias in node.names}
+            elif isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
+                found.add(node.module)
+                found |= {node.module + "." + alias.name for alias in node.names}  # `from scripts import x`
+        imports[rel] = {f for f in map(module_file, found) if f and f != rel}
+    readers = {rel for rel, text in sources.items() if names_frontend.search(text)}
+    while True:
+        more = {rel for rel, deps in imports.items() if rel not in readers and deps & readers}
+        if not more:
+            break
+        readers |= more
+    return sorted(rel for rel in readers
+                  if rel.startswith("tests/") and os.path.basename(rel).startswith("test_"))
 
 
 def migration_inputs():
@@ -563,7 +596,7 @@ def main(argv):
         print("origin/main is unknown in this checkout, so the diff cannot be computed. Run "
               "`git fetch origin main` and check again.")
         return 2
-    lanes = FULL[:] if full else lanes_for(files, removed_files())
+    lanes = choose_lanes(files, full)
     if fast:
         lanes = [l for l in lanes if l in ("config", "deploy", "backend")] or ["backend"]
     python_lanes = set(lanes) & {"config", "deploy", "backend", "migrations", "api-types", "cross-tree"}

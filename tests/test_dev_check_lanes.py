@@ -109,6 +109,10 @@ def test_the_frontend_reading_tests_are_derived_and_collect(check):
         "tests/architecture/test_no_vat_treatment_field.py",
         "tests/architecture/test_rule_globs_match_a_file.py",
         "tests/test_frontend_knows_backend_refusals.py",
+        # reach frontend/ only through an imported path constant (DMS_SRC, DEFAULT_BUNDLES_DIR, LOCALES_DIR)
+        "tests/test_refusal_reason_value_sites.py",
+        "tests/platform/test_platform_ui_translations.py",
+        "tests/test_locale_bundle_split.py",
     } <= set(found)
     assert all(path.startswith("tests/") and path.endswith(".py") for path in found)
     collected = subprocess.run(
@@ -133,6 +137,18 @@ def test_the_rule_budget_script_and_its_test_run_the_config_lane(check, path):
 def test_a_removed_file_runs_the_config_lane(check):
     assert "config" not in check.lanes_for(["frontend/apps/dms/src/x.tsx"])
     assert "config" in check.lanes_for(["frontend/apps/dms/src/x.tsx"], removed=["frontend/apps/dms/src/x.tsx"])
+
+
+def test_removed_files_are_the_deleted_and_the_renamed_away(check, monkeypatch):
+    name_status = "M\ta.py\nD\tgone.py\nR087\told/name.py\tnew/name.py\nA\tnew.py"
+    monkeypatch.setattr(check, "git", lambda *args: "base" if args[0] == "merge-base" else name_status)
+    assert check.removed_files() == ["gone.py", "old/name.py"]
+
+
+def test_the_run_passes_the_removed_files_to_the_lane_choice(check, monkeypatch):
+    monkeypatch.setattr(check, "removed_files", lambda: ["frontend/apps/dms/src/gone.tsx"])
+    assert "config" in check.choose_lanes(["frontend/apps/dms/src/gone.tsx"], full=False)
+    assert "cross-tree" not in check.choose_lanes([], full=True)
 
 
 def _commands(check, monkeypatch, lane, **stubs):
@@ -174,16 +190,20 @@ def test_the_migrations_lane_compares_the_schema_and_seeds_the_party_row_from_ma
 
 
 # KAN-660: the throwaway settings name the environment, so app.main imports without a .env.
-def test_the_throwaway_settings_name_the_development_environment(check):
+def test_app_main_imports_with_only_the_throwaway_settings(check, tmp_path):
     env = {k: v for k, v in os.environ.items() if not k.startswith("DMS_")}
+    env["PYTHONPATH"] = str(_CHECK.parents[2])
     out = subprocess.run(
-        [sys.executable, "-c", check.DMS_ENV_DEFAULTS + "print(os.environ['DMS_ENVIRONMENT'])"],
+        [sys.executable, "-c", check.DMS_ENV_DEFAULTS + "import app.main\nprint(os.environ['DMS_ENVIRONMENT'])"],
+        cwd=tmp_path,  # no .env here
         env=env,
         stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
         text=True,
-        check=True,
+        check=False,
     )
-    assert out.stdout.strip() == "development"
+    assert out.returncode == 0, out.stdout[-2000:]
+    assert out.stdout.strip().splitlines()[-1] == "development"
 
 
 # KAN-545: main's heads are read with the throwaway settings, and a failure prints alembic's error.

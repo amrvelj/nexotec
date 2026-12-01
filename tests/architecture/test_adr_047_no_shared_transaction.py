@@ -1275,7 +1275,8 @@ _SCRIPTS_REACHING_SEVERAL_CONTEXTS: dict[str, _ScriptReach] = {
             "trip runs over data. A test fixture, never run against a real database. Excepted by ADR-140 "
             "(KAN-342): named and bounded, a CI fixture only. Its vehicle catalogue chain lives in "
             "migration_smoke_test_catalogue.py (KAN-688), which imports vehicle only and never commits: the "
-            "seed's one commit writes it"
+            "seed's one commit writes it. KAN-697: with --upgrade-from-main the same commit writes a vehicle-mdm "
+            "record (that helper) and a vehicle_party row (migration_smoke_test_vehicle_party.py, contact only)"
         ),
     ),
     "verify_migration_smoke_test_seed.py": _ScriptReach(
