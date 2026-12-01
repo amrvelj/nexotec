@@ -1,7 +1,7 @@
 """KAN-731: `pr-light` (pr.yml) runs the rule-glob guard (KAN-721) on every PR, whatever
-the diff, without the suite's conftest, and even after an earlier step failed. In
-`scripts/dev/check` the guard sits in the backend lane, which a rule-only or frontend-only
-diff does not run; pinned here so a workflow edit cannot drop it silently.
+the diff, without the suite's conftest, and even after an earlier step failed; pinned here so
+a workflow edit cannot drop it silently. `scripts/dev/check` runs it in the config lane, which
+a rule change or any deletion or rename selects (KAN-822).
 """
 
 import ast

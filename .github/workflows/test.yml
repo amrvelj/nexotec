@@ -379,8 +379,11 @@ jobs:
           while IFS= read -r rev; do
             [ -n "$rev" ] && alembic upgrade "$rev"
           done <<< "${{ steps.previous.outputs.revisions }}"
-      - name: seed rows (dealership, user, contact chain, catalogue)
-        run: python scripts/seed_migration_smoke_test.py
+      # KAN-697: --upgrade-from-main adds a vehicle-mdm record and one
+      # vehicle_party row on it. This job never downgrades, so the row is safe
+      # here; the round trip above seeds without the flag.
+      - name: seed rows (dealership, user, contact chain, catalogue, vehicle party)
+        run: python scripts/seed_migration_smoke_test.py --upgrade-from-main
       - name: alembic upgrade heads (this PR's migrations)
         run: alembic upgrade heads
       - name: verify the seeded rows survived untouched
