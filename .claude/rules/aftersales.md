@@ -77,7 +77,9 @@ Last verified against main@2b15507 (2026-11-30). -->
   done on a job waiting again keeps its «Prüfung nötig» (`labour_to_check`). «Kontrolle nicht bestanden» = the latest check failed
   (`ServiceOrder.quality_check_failed`, D1 column `qualityCheckFailed`). A fail states
   `aftersales.service_order_quality_check.failed` (`people`: everyone who clocked; `jobs`: the job each opens on the
-  phone); platform tells them (ADR-172). D10 (`WorkTab.tsx`) sits below «Arbeit & Zeit»'s clocks (`WorkTimeTab.tsx`).
+  phone — his latest clocked job among those the check judged, else his latest, one for every person, KAN-888); platform
+  tells them (ADR-172). P2 (`WorkshopJobRead.failedCheck`, KAN-888) shows the check while it failed and still holds: the
+  note in full, who, when. D10 (`WorkTab.tsx`) sits below «Arbeit & Zeit»'s clocks (`WorkTimeTab.tsx`).
 - **States and refusals** are the slice page's section 3 tables (order, job and answer, position,
   stay, clock, check, «Rechnungsbereit», booking); a refusal says why in one sentence. Its 49 checks
   (section 7) are the acceptance tests: a ticket cites its checks by number.

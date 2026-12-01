@@ -3,10 +3,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Route, Routes } from 'react-router-dom'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import i18n from '../../../i18n'
+import i18n, { toSwissLocale } from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import { installFakeBackend, status, type FakeRoute } from '../../../test/fakeBackend'
 import { PhoneStart } from '../../../shared/PhoneStart'
+import { formatDateTime } from '../../../utils/format'
 import { WorkshopJobPage } from './WorkshopJobPage'
 import { WorkshopMyDayPage } from './WorkshopMyDayPage'
 import {
@@ -350,6 +351,30 @@ describe('P2, the rest of the job (KAN-814 part 4b, review)', () => {
     renderAt(`/workshop/jobs/${JOB_A}`)
     expect(await screen.findByText(t('workshop.job.cancelled'))).toBeInTheDocument()
     expect(screen.queryByText(t('workshop.job.readyForBilling'))).toBeNull()
+  })
+
+  it('KAN-888: shows a failed check that holds with its note in full, who and when', async () => {
+    const note = `${'Bremsflüssigkeit hinten links nicht entlüftet. '.repeat(4)}Bitte Bremsweg prüfen.`
+    installFakeBackend([
+      me,
+      {
+        method: 'GET',
+        match: JOB_PATH,
+        handler: () => job({ failedCheck: { note, checkedByLabel: 'Sandra Kundendienst', checkedAt: '2026-12-01T09:30:00Z' } }),
+      },
+    ])
+    renderAt(`/workshop/jobs/${JOB_A}`)
+    const alert = await screen.findByTestId('workshop-check-failed')
+    expect(alert).toHaveTextContent(t('workshop.job.checkFailed'))
+    expect(screen.getByTestId('workshop-check-failed-note').textContent).toBe(note)
+    expect(alert).toHaveTextContent(`Sandra Kundendienst · ${formatDateTime('2026-12-01T09:30:00Z', toSwissLocale('de'))}`)
+  })
+
+  it('KAN-888: shows no fail when none holds', async () => {
+    installFakeBackend([me, { method: 'GET', match: JOB_PATH, handler: () => job({ failedCheck: null }) }])
+    renderAt(`/workshop/jobs/${JOB_A}`)
+    expect(await screen.findByTestId('workshop-job-subline')).toBeInTheDocument()
+    expect(screen.queryByTestId('workshop-check-failed')).toBeNull()
   })
 })
 

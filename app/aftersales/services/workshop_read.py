@@ -2,7 +2,8 @@
 
 Built from Aftersales' own rows only; the names of people come from the
 clock entries (rule 2's copy) and, for «done by», from platform's labels in
-the caller's Betrieb. Nothing here reads a price (decision 7).
+the caller's Betrieb. Nothing here reads a price (decision 7). P2 also carries
+the order's failed check while it holds, with its note in full (KAN-888).
 """
 
 from __future__ import annotations
@@ -23,6 +24,7 @@ from app.aftersales.schemas.workshop import (
     ClockRead,
     CorrectedClockRead,
     OrderClockRead,
+    WorkshopFailedCheckRead,
     WorkshopJobRead,
     WorkshopPositionRead,
 )
@@ -151,6 +153,21 @@ def job_read(
         ],
         my_clocks=[clock_read(db, c, now=now) for c in mine],
         my_running_clock=clock_read(db, my_running, now=now) if my_running is not None else None,
+        failed_check=_failed_check(db, order),
+    )
+
+
+def _failed_check(db: Session, order: ServiceOrder) -> WorkshopFailedCheckRead | None:
+    """KAN-888 (decision 58): the order's latest check while it failed and still holds — the car is
+    back in work because of it, and the technician reads its note in full here (the notice carries
+    only the first 63 characters). Once work is done again, or the customer said no to the work it
+    judged, it no longer holds and P2 shows none (`workshop_status.current_check`, ADR-244)."""
+
+    check = workshop_status.current_check(db, order, labour=workshop_status.counted_labour(db, order))
+    if check is None or check.passed or check.note is None:
+        return None
+    return WorkshopFailedCheckRead(
+        note=check.note, checked_by_label=check.checked_by_label, checked_at=check.checked_at
     )
 
 

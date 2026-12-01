@@ -19368,6 +19368,22 @@ export interface components {
             sortOrder?: number | null;
         };
         /**
+         * WorkshopFailedCheckRead
+         * @description KAN-888: the order's quality check while it failed and still holds (decision 58: «the
+         *     people who worked on it see the note») — the note in full, who and when. Never a price.
+         */
+        WorkshopFailedCheckRead: {
+            /**
+             * Checkedat
+             * Format: date-time
+             */
+            checkedAt: string;
+            /** Checkedbylabel */
+            checkedByLabel: string;
+            /** Note */
+            note: string;
+        };
+        /**
          * WorkshopJobCardRead
          * @description A card of P1 or of the search: the job, its order and car, his plan of today. The plate
          *     only while the car is in the house and the order open (ADR-085 amended).
@@ -19419,6 +19435,7 @@ export interface components {
             answerState: components["schemas"]["JobAnswerState"];
             /** Carhere */
             carHere: boolean;
+            failedCheck?: components["schemas"]["WorkshopFailedCheckRead"] | null;
             /**
              * Jobid
              * Format: uuid
