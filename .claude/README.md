@@ -223,11 +223,15 @@ transaction) — and never change it.
   `dontAsk` the hook denies the edit (KAN-255). A session working a setup ticket runs
   `scripts/dev/gate approve-setup "<why>"` first: one prompt instead of one per edit (KAN-648). Everyone else gets a change
   once it is merged and their checkout is up to date.
-- `scripts/dev/check` runs the `config` lane whenever `.claude/`, `CLAUDE.md` or `scripts/dev/`
-  change: JSON validity, hook selftest, frontmatter, the CLAUDE.md line budget, the rule budget
-  (`scripts/rule_budget.py check`, top of this file), and `tests/test_dev_check_lanes.py` — the
-  check's own lane choice, which a diff touching only `scripts/dev/` would otherwise never run
-  (KAN-732). The config lane needs the `.venv` for it.
+- `scripts/dev/check` runs the `config` lane whenever `.claude/`, `CLAUDE.md`, `scripts/dev/` or
+  the rule budget's script or test change, and on any diff that deletes or renames a tracked file
+  (KAN-705, KAN-822): JSON validity, hook selftest, frontmatter, the CLAUDE.md line budget, the
+  rule budget (`scripts/rule_budget.py check`, top of this file), the rule-glob guard
+  (`tests/architecture/test_rule_globs_match_a_file.py`), and `tests/test_dev_check_lanes.py` —
+  the check's own lane choice, which a diff touching only `scripts/dev/` would otherwise never run
+  (KAN-732). The config lane needs the `.venv` for it. A `frontend/` change that does not run the
+  backend lane runs the `cross-tree` lane: the backend tests that read `frontend/`, found by
+  scanning `tests/` (KAN-530).
 - Rule files carry a maintainer note (an HTML comment, stripped before Claude sees it) naming
   their Notion sources and the commit they were verified against. `/drift-audit` compares them
   weekly with Notion and the code and files tickets for what drifted.
