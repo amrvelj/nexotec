@@ -30,8 +30,9 @@ from app.sales.services import offer as offer_service
 
 # KAN-198 (D-A-04): the entitlement gate runs before any role check; an
 # unlicensed module is 404 for everyone (router-level, so every route).
+# KAN-869: every route reads the «sales_offers» row first — every role but the technician (decision 7).
 router = APIRouter(
-    tags=["sales"], route_class=IdempotentRoute, dependencies=[Depends(require_entitlement(ModuleCode.SALES))]
+    tags=["sales"], route_class=IdempotentRoute, dependencies=[Depends(require_entitlement(ModuleCode.SALES)), Depends(require_read("sales_offers"))]
 )
 
 

@@ -7,12 +7,10 @@ from __future__ import annotations
 
 import datetime as dt
 import threading
-import typing
 import uuid
 from decimal import Decimal
 
 import pytest
-from pydantic import BaseModel
 from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 
@@ -33,6 +31,7 @@ from tests.aftersales.service_order_support import (
     new_order,
 )
 from tests.identity_support import create_user
+from tests.money_search import models_in, money_fields
 from tests.postgres_only import ROW_LOCKS
 from tests.route_walk import api_routes
 
@@ -527,47 +526,14 @@ def test_a_business_without_the_module_gets_not_found(client, db_session):
     assert response.status_code == 404
 
 
-_MONEY_WORDS = ("price", "amount", "net", "gross", "vat", "rate", "total", "cost", "rounding", "chf", "money")
-
-
-def _models_in(annotation: typing.Any) -> typing.Iterator[type[BaseModel]]:
-    if isinstance(annotation, type) and issubclass(annotation, BaseModel):
-        yield annotation
-        return
-    for argument in typing.get_args(annotation):
-        yield from _models_in(argument)
-
-
-def _money_fields(model: type[BaseModel], seen: set[type] | None = None, path: str = "") -> list[str]:
-    seen = seen if seen is not None else set()
-    if model in seen:
-        return []
-    seen.add(model)
-    found = []
-    for name, field in model.model_fields.items():
-        words = name.lower()
-        if any(word in words.split("_") or words.startswith(word) or words.endswith(word) for word in _MONEY_WORDS):
-            found.append(f"{path}{model.__name__}.{name}")
-        if field.annotation is not None and "Decimal" in repr(field.annotation) and name not in _TIME_FIELDS:
-            found.append(f"{path}{model.__name__}.{name} (a Decimal that is not a time)")
-        for nested in _models_in(field.annotation):
-            found += _money_fields(nested, seen, f"{path}{model.__name__}.{name} → ")
-    return found
-
-
-# The Decimals a technician reads, each a time (never money).
-_TIME_FIELDS = {"quantity", "work_units_per_hour", "hours", "clocked_minutes", "counted_minutes"}
-
-
 def test_check_25_the_technicians_own_routes_carry_no_money():
     """Decision 7: no price on the technician's phone. Every route of the technician's own
     matrix row (`workshop_clock`, the phone's API) is walked, and its response model is
     searched field by field, nested ones too.
 
-    What this does NOT prove: the rows the matrix gives to «Any role» (`read_roles=None` —
-    stock items, offers, contracts, valuations, …) reach the technician too, and some carry
-    money. Whether he keeps them is Anto's question in KAN-869; until it is answered, check
-    25 holds for the phone's routes, not for every response the role can read."""
+    Every other route the technician reaches is walked by
+    `tests/architecture/test_technician_reads_no_money.py` (KAN-869: the money rows exclude him;
+    contacts, vehicle MDM, configurations and the publishing profile are Anto's ruled exceptions)."""
 
     from app.core.permissions import CAPABILITY_MATRIX
     from app.main import app
@@ -587,8 +553,8 @@ def test_check_25_the_technicians_own_routes_carry_no_money():
             continue
         walked += 1
         assert route.response_model is not None, path
-        for model in _models_in(route.response_model):
-            problems += [f"{path}: {field}" for field in _money_fields(model)]
+        for model in models_in(route.response_model):
+            problems += [f"{path}: {field}" for field in money_fields(model)]
     assert walked == 8  # KAN-814 part 3: «korrigieren» on the phone; part 4a: «my day» and the search
     assert not problems, problems
 
@@ -598,7 +564,7 @@ def test_check_25_the_money_search_finds_a_price_it_is_shown():
 
     from app.aftersales.schemas.service_order import ServiceOrderRead
 
-    found = _money_fields(ServiceOrderRead)
+    found = money_fields(ServiceOrderRead)
     assert any("unit_price" in entry for entry in found)
     assert any("line_net" in entry for entry in found)
 
