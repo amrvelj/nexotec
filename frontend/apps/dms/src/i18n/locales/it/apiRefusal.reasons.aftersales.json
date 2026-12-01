@@ -79,6 +79,7 @@
   "service_order_checker_clocked": "Ha lavorato su questo ordine; lo controlla un'altra persona.",
   "service_order_check_note_required": "Per «Non superato» serve un'osservazione: che cosa non va?",
   "service_order_checker_not_acting": "Non lavora in questa azienda e qui non può controllare lavori.",
+  "service_order_check_failed_open": "Per questo lavoro è ancora aperto un controllo qualità non superato; resta finché un controllo non è superato o il lavoro viene rifiutato.",
   "service_order_not_ready_for_billing": "L'ordine non è ancora pronto per la fatturazione. I motivi sono nella scheda «Fatturazione».",
   "service_order_payment_terms_locked": "Il destinatario della fattura ha un blocco del credito: le condizioni di pagamento sono «Al ritiro» e non modificabili.",
   "service_order_position_time_to_bill_chosen": "Il tempo da fatturare è scelto. Riaprire la scelta per modificare il tempo della posizione.",

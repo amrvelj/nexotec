@@ -79,6 +79,7 @@
   "service_order_checker_clocked": "Vous avez travaillé sur cet ordre ; une autre personne le contrôle.",
   "service_order_check_note_required": "Une remarque est nécessaire pour « Non réussi » : qu'est-ce qui ne va pas ?",
   "service_order_checker_not_acting": "Vous ne travaillez pas dans cette entreprise et ne pouvez pas contrôler de travail ici.",
+  "service_order_check_failed_open": "Un contrôle qualité non réussi est encore ouvert pour ce travail ; il reste jusqu'à ce qu'un contrôle soit réussi ou que le travail soit refusé.",
   "service_order_not_ready_for_billing": "L'ordre n'est pas encore prêt à facturer. Les raisons figurent dans l'onglet «Facturation».",
   "service_order_payment_terms_locked": "Le destinataire de la facture a un blocage de crédit : les conditions de paiement sont «À l'enlèvement» et non modifiables.",
   "service_order_position_time_to_bill_chosen": "Le temps à facturer est choisi. Rouvrez le choix pour modifier le temps de la position.",

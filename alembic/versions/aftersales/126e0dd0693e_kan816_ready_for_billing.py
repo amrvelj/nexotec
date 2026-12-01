@@ -7,7 +7,7 @@ cost ceiling «Kostendach», the payment terms typed on the order and who confir
 drops them.
 
 Revision ID: 126e0dd0693e
-Revises: d401318adf54
+Revises: 170c05a055ee
 Create Date: 2026-12-01 14:10:56.489244
 
 """
@@ -20,7 +20,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = '126e0dd0693e'
-down_revision: str | Sequence[str] | None = 'd401318adf54'
+down_revision: str | Sequence[str] | None = '170c05a055ee'
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

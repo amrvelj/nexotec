@@ -147,7 +147,8 @@
     "noPackages": "Kein aktives Paket im Servicekatalog.",
     "packagePositions": "Wird übernommen:",
     "checkNeeded": "Prüfung nötig",
-    "checkNeededHint": "Eine zweite Person kontrolliert diese Arbeit, bevor das Fahrzeug als kontrolliert gilt. Wer daran gestempelt hat, kann sie nicht kontrollieren."
+    "checkNeededHint": "Eine zweite Person kontrolliert diese Arbeit, bevor das Fahrzeug als kontrolliert gilt. Wer daran gestempelt hat, kann sie nicht kontrollieren.",
+    "checkNeededHeld": "Eine nicht bestandene Kontrolle ist offen: «Prüfung nötig» bleibt, bis eine Kontrolle bestanden ist."
   },
   "overview": {
     "parties": "Beteiligte",

@@ -147,7 +147,8 @@
     "noPackages": "No active package in the service catalogue.",
     "packagePositions": "Will be added:",
     "checkNeeded": "Check needed",
-    "checkNeededHint": "A second person checks this work before the car counts as checked. Whoever clocked on it cannot check it."
+    "checkNeededHint": "A second person checks this work before the car counts as checked. Whoever clocked on it cannot check it.",
+    "checkNeededHeld": "A failed check is open: «Check needed» stays until a check passes."
   },
   "overview": {
     "parties": "Parties",

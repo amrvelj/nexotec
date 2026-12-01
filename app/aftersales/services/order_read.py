@@ -79,7 +79,11 @@ def _unit_price(price: Price | None) -> UnitPriceRead | None:
 
 
 def _position(
-    position: ServiceOrderPosition, payer: str, users: dict | None = None, billed_minutes: Decimal | None = None
+    position: ServiceOrderPosition,
+    payer: str,
+    users: dict | None = None,
+    held: frozenset[uuid.UUID] = frozenset(),
+    billed_minutes: Decimal | None = None,
 ) -> PositionRead:
     hours = order_money.position_hours(position)
     time = None
@@ -102,6 +106,7 @@ def _position(
         labour_category_label=position.labour_category_label,
         time=time,
         check_needed=position.check_needed,
+        holds_failed_check=position.id in held,
         unit_price=_unit_price(order_money.position_price(position)),
         line_net=line.net if line else None,
         line_gross=line.gross if line else None,
@@ -243,6 +248,7 @@ def order_read(db: Session, *, order: ServiceOrder, group_id: uuid.UUID) -> Serv
         user_ids={p.priced_by for p in positions if p.priced_by} | {a.recorded_by for a in answers if a.recorded_by},
     )
     without_answer = answer_service.work_without_answer(db, order=order, jobs=jobs)
+    held = frozenset(p.id for p in workshop_status.fail_positions(db, order))
 
     def job_read(job: ServiceOrderJob) -> JobRead:
         amount = order_money.job_amount(job, positions)
@@ -255,7 +261,9 @@ def order_read(db: Session, *, order: ServiceOrder, group_id: uuid.UUID) -> Serv
             answer_state=job.answer_state,
             answered_at=job.answered_at,
             answered_by=job.answered_by,
-            positions=[_position(p, payer_of[job.id], users, billed.get(p.id)) for p in positions if p.job_id == job.id],
+            positions=[
+                _position(p, payer_of[job.id], users, held, billed.get(p.id)) for p in positions if p.job_id == job.id
+            ],
             amount=_amount(amount.net, amount.gross) if amount else None,
             accepted_before=_amount(before.amount_net, before.amount_gross) if before else None,
             answers=[
