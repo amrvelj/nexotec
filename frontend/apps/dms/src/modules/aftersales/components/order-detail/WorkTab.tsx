@@ -125,7 +125,7 @@ export function QualityCheckDialog({
 }
 
 /**
- * D3 «Arbeit & Zeit» (KAN-815: the quality check; KAN-814 part 4 adds the clocks):
+ * D3 «Arbeit & Zeit», below the clocks of KAN-814 part 4c (`WorkTimeTab`): D10, the quality check (KAN-815):
  * «Qualitätskontrolle» once the work is done and a position needs it, else why not;
  * every check, newest first, with who, when, the result and the note — a later pass
  * never hides an earlier fail (check 34). The rules are the server's

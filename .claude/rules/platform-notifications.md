@@ -72,7 +72,8 @@ KAN-614 (2026-11-10); the status page moved to platform-administration.md (KAN-7
   same rules) and `assignment.workshop_clock_corrected` (KAN-814 part 3b, decision 81: `…_on_workshop_clock_corrected`
   of `aftersales.service_order_clock.corrected` tells the clock's person when somebody else corrected it),
   `assignment.workshop_quality_check_failed` (KAN-815, decision 58: `…_on_quality_check_failed` of
-  `aftersales.service_order_quality_check.failed` tells each person in `people`, with the note). From
+  `aftersales.service_order_quality_check.failed` tells each person in `people`, with the note cut to 64, linking
+  to the job of his latest clock on the phone, `jobs`). From
   another context `notify` would write
   platform's tables in that context's transaction (rule 12, ADR-047): **ADR-172 is the design** — the
   context states its own outbox fact and platform's consumer raises the notification on its own

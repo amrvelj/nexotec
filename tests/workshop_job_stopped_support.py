@@ -170,7 +170,8 @@ def make_quality_check_failed_fact(
     )
     db_session.add(check)
     db_session.flush()
-    quality_checks._publish_failed(db_session, order=order, check=check, people=people)
+    jobs = {person: uuid.uuid4() for person in people}
+    quality_checks._publish_failed(db_session, order=order, check=check, people=people, jobs=jobs)
     db_session.commit()
     return db_session.scalars(
         select(OutboxMessage).where(

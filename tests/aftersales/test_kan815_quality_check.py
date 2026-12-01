@@ -288,6 +288,7 @@ def test_a_fail_tells_the_people_who_clocked_on_the_order_with_the_note(client, 
     (fact,) = db_session.scalars(select(OutboxMessage).where(OutboxMessage.event_type == quality_checks.FAILED_EVENT))
     assert fact.aggregate_type == "service_order_quality_check"
     assert fact.payload["people"] == [str(tech)]
+    assert fact.payload["jobs"] == {str(tech): order["jobs"][0]["id"]}
     assert fact.payload["note"] == "Bremsflüssigkeit nicht entlüftet"
     assert fact.payload["serviceOrderId"] == order["id"]
     assert fact.payload["orderNumber"] == order["orderNumber"]

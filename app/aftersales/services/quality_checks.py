@@ -70,6 +70,20 @@ def people_who_clocked(db: Session, order: ServiceOrder) -> list[uuid.UUID]:
     return list(dict.fromkeys(rows))
 
 
+def jobs_of_people(db: Session, order: ServiceOrder) -> dict[uuid.UUID, uuid.UUID]:
+    """For each person who clocked on the order, the job of his latest clock: the job his
+    notice opens on the phone (P2, `/workshop/jobs/{jobId}`; KAN-814 part 4b)."""
+
+    jobs: dict[uuid.UUID, uuid.UUID] = {}
+    for user_id, job_id in db.execute(
+        select(ServiceOrderClock.user_id, ServiceOrderClock.job_id)
+        .where(ServiceOrderClock.tenant_id == order.tenant_id, ServiceOrderClock.service_order_id == order.id)
+        .order_by(ServiceOrderClock.started_at, ServiceOrderClock.id)
+    ):
+        jobs[user_id] = job_id
+    return jobs
+
+
 def _checker_label(db: Session, *, tenant_id: uuid.UUID, user_id: uuid.UUID) -> str:
     person = get_active_user_acting_in(db, dealership_id=tenant_id, user_id=user_id)
     if person is None:
@@ -170,13 +184,18 @@ def record_check(
         after={"qualityCheckId": str(check.id), "passed": passed, "note": text},
     )
     if not passed:
-        _publish_failed(db, order=order, check=check, people=people)
+        _publish_failed(db, order=order, check=check, people=people, jobs=jobs_of_people(db, order))
     db.commit()
     return check
 
 
 def _publish_failed(
-    db: Session, *, order: ServiceOrder, check: ServiceOrderQualityCheck, people: list[uuid.UUID]
+    db: Session,
+    *,
+    order: ServiceOrder,
+    check: ServiceOrderQualityCheck,
+    people: list[uuid.UUID],
+    jobs: dict[uuid.UUID, uuid.UUID],
 ) -> None:
     """Decision 58: a fail is a fact about the order, stated in the check's own transaction;
     platform tells each person in `people` (everyone who clocked on the order) with the
@@ -200,6 +219,9 @@ def _publish_failed(
                 "checkedByLabel": check.checked_by_label,
                 "checkedAt": check.checked_at.isoformat(),
                 "people": [str(person) for person in people],
+                # Per person, the job of his latest clock on the order: his notice opens it on
+                # the phone (KAN-814 part 4b), the screen a technician-only user can open.
+                "jobs": {str(person): str(jobs[person]) for person in people if person in jobs},
             },
         ),
     )

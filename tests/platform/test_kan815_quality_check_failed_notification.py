@@ -4,7 +4,7 @@ platform's staff notification. Aftersales states
 `aftersales.service_order_quality_check.failed` in the check's own transaction
 (`quality_checks._publish_failed`, the real producer); platform's consumer raises
 `assignment.workshop_quality_check_failed` for each person who still works in the
-Betrieb, linking to the order. Aftersales never calls `notify`."""
+Betrieb, linking to the job he clocked on, on his phone. Aftersales never calls `notify`."""
 
 import uuid
 
@@ -39,7 +39,9 @@ def test_everyone_who_clocked_is_told_with_the_note(db_session):
     assert {row.user_id for row in rows} == {lea.id, tom.id}
     for row in rows:
         assert row.event_code == "assignment.workshop_quality_check_failed"
-        assert row.dealership_id == dealership.id and row.link == f"/aftersales/orders/{order_id}"
+        # KAN-814 part 4b: the job he clocked on, on his phone (a technician cannot open the desk page).
+        assert row.dealership_id == dealership.id
+        assert row.link == f"/workshop/jobs/{message.payload['jobs'][str(row.user_id)]}"
         assert row.params == {
             "orderNumber": message.payload["orderNumber"],
             "note": "Bremsflüssigkeit nicht entlüftet",

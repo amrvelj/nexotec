@@ -54,7 +54,8 @@ register_handlers` lists them:
   (`handle_quality_check_failed_message`, KAN-815, decision 58): one
   `assignment.workshop_quality_check_failed` notification, with the note, to
   each person who clocked on the order and still works in the Betrieb, linking
-  to the order. Aftersales states the fact in the check's own transaction.
+  to the job of his latest clock there, on his phone (`jobs`, KAN-814 part 4b).
+  Aftersales states the fact in the check's own transaction.
 - `aftersales.service_order_booking_release.decided` ->
   `platform.assignment_notification_on_bookings_released`
   (`handle_service_order_booking_release_decided_message`, KAN-866, decision
@@ -299,13 +300,16 @@ def handle_quality_check_failed_message(db: Session, message: OutboxMessage) -> 
             NotificationEventCode.WORKSHOP_QUALITY_CHECK_FAILED,
             user_id=person,
             subject=notifications.NotificationSubject(
-                type="service_order", id=order_id, link=f"/aftersales/orders/{order_id}"
+                type="service_order",
+                id=order_id,
+                # KAN-814 part 4b: the job he clocked on, on his phone — never the desk's order page.
+                link=_workshop_job_link({"jobId": payload["jobs"][str(person)]}),
             ),
             dealership_id=dealership_id,
             params={
                 "orderNumber": str(payload["orderNumber"])[:64],
                 # As typed at the desk, cut to the parameter bound (FR-A-50: the push carries the
-                # title only, never these texts); the whole note is on the order.
+                # title only, never these texts); the whole note is on the desk's order page.
                 "note": _bounded(str(payload["note"] or "")),
                 "checkedBy": str(payload["checkedByLabel"])[:64],
             },
