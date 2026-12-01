@@ -3426,13 +3426,20 @@ def ci_problem(pr, head, commits=None, on_main=None):
 NIGHTLY_RED = ("failure", "timed_out", "startup_failure")
 
 
-def close_ci_problem(merged_pr, nightly_run):
+def nightly_predates(nightly_run, merged_at):
+    """True when the nightly run started before the merge, so it says nothing about the merged code."""
+    return bool(merged_at and nightly_run and (nightly_run.get("created_at") or "") < merged_at)
+
+
+def close_ci_problem(merged_pr, nightly_run, merged_at=None):
     """KAN-619: `close` sets nothing Done on red CI. `merged_pr` is `pr_from_rest` of the merged PR
     (its head's and its merge commit's checks); `nightly_run` the latest completed nightly run of
-    test.yml on main (a workflow-run dict, or None). A cancelled run is no verdict. Returns the
-    refusal, or None."""
+    test.yml on main (a workflow-run dict, or None). A cancelled run is no verdict, and neither is one
+    that started before the merge at `merged_at` (KAN-886: `close_ci_note` says so instead). Returns
+    the refusal, or None."""
     failed = ci_state(merged_pr)[1]
-    if nightly_run and (nightly_run.get("conclusion") or "") in NIGHTLY_RED:
+    if nightly_run and (nightly_run.get("conclusion") or "") in NIGHTLY_RED \
+            and not nightly_predates(nightly_run, merged_at):
         failed.append("the nightly run of {} on main ({}: {})".format(
             (nightly_run.get("head_sha") or "?")[:10], nightly_run.get("conclusion"), nightly_run.get("html_url")))
     if not failed:
@@ -3642,7 +3649,7 @@ def merged_ci(root, branch):
         overrides = override_notes(head_checks[0], head_checks[1], required)
         if overrides:
             note = (note + " " if note else "") + "On the ticket: «{}».".format("»; «".join(overrides))
-    return close_ci_problem(merged, latest), note
+    return close_ci_problem(merged, latest, pull.get("merged_at")), note
 
 
 def close_ci_note(merged_pr, nightly_run, merged_at):
@@ -3657,7 +3664,7 @@ def close_ci_note(merged_pr, nightly_run, merged_at):
     else:
         if (nightly_run.get("conclusion") or "") == "cancelled":
             notes.append("The latest nightly run was cancelled - no verdict.")
-        if merged_at and (nightly_run.get("created_at") or "") < merged_at:
+        if nightly_predates(nightly_run, merged_at):
             notes.append("The latest nightly run ({}) started before the merge ({}): it does not cover the merged "
                          "code yet - say so in the Done callout.".format(nightly_run.get("created_at"), merged_at))
     return " ".join(notes)
@@ -4516,6 +4523,16 @@ def selftest():
     early = dict(nightly_green, created_at="2026-10-06T02:17:00Z")
     assert "started before the merge" in close_ci_note(merged_green, early, "2026-10-06T05:51:51Z")
     assert close_ci_note(merged_green, dict(early, created_at="2026-10-07T02:17:00Z"), "2026-10-06T05:51:51Z") == ""
+    # KAN-886: a red nightly that started before the merge does not hold the close (the note says so);
+    # one that started after it, or a red check of the merged PR, still refuses
+    merged_at = "2026-10-06T05:51:51Z"
+    red_before = dict(nightly_red, created_at="2026-10-06T02:17:00Z")
+    assert close_ci_problem(merged_green, red_before, merged_at) is None
+    assert "started before the merge" in close_ci_note(merged_green, red_before, merged_at)
+    assert "nightly run" in close_ci_problem(merged_green, dict(nightly_red, created_at="2026-10-07T02:17:00Z"),
+                                             merged_at)
+    assert "ruff" in close_ci_problem(pr_from_rest(pull_merged, failed, []), red_before, merged_at)
+    assert close_ci_problem(merged_green, red_before) is not None  # merge time unknown: judged as before
     # KAN-626: a merge with a required check not green is put on the ticket as an admin override
     required = ["nexotec/check", "pr-light"]
     light_ok = [{"name": "pr-light", "status": "completed", "conclusion": "success"}]
