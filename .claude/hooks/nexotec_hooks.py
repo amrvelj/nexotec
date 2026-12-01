@@ -2596,13 +2596,24 @@ def post_check_status(root, commit):
     """Post `nexotec/check` on `commit` from the recorded evidence and record what happened as a
     `check-status` event: posted, refused (GitHub's or the proxy's own words) or no-evidence. The
     tree is read from the commit here, never taken from a caller. There is no other way to post
-    it: a refusal is recorded and reported, not worked around (KAN-625, criterion 4)."""
+    it: a refusal is recorded and reported, not worked around (KAN-625, criterion 4).
+
+    A commit whose message carries the evidence marker is the check-evidence workflow's alone to judge
+    (KAN-696): nothing is posted on it, so the two writers of the context never disagree on one commit;
+    it is recorded as `skipped-evidence-commit`."""
     rc, sha = git(root, "rev-parse", "--verify", "--quiet", commit + "^{commit}")
     rc2, tree = git(root, "rev-parse", "--verify", "--quiet", commit + "^{tree}")
     if rc != 0 or rc2 != 0:
         return None
+    rc3, message = git(root, "log", "-1", "--format=%B", sha)
     payload = check_status_payload(load_state(root).get("checks"), tree)
-    if payload is None:
+    if rc3 != 0:
+        event = {"commit": sha, "tree": tree, "result": "no-evidence", "detail": "its message could not be read"}
+    elif EVIDENCE_MARKER in message:
+        event = {"commit": sha, "tree": tree, "result": "skipped-evidence-commit",
+                 "detail": "its message carries {} - the check-evidence workflow judges it (KAN-647)".format(
+                     EVIDENCE_MARKER)}
+    elif payload is None:
         event = {"commit": sha, "tree": tree, "result": "no-evidence",
                  "detail": "no recorded pass for tree {}".format(tree[:12])}
     else:
@@ -2617,6 +2628,9 @@ def check_status_note(event, root=None):
     """What the session is told when the status did not reach GitHub; '' when it did."""
     if not event or event.get("result") == "posted":
         return ""
+    if event.get("result") == "skipped-evidence-commit":
+        return ("{} is the evidence commit: the check-evidence workflow posts `{}` on it, the hook does not "
+                "(KAN-647, KAN-696). Say so in the PR.".format((event.get("commit") or "?")[:10], CHECK_STATUS_CONTEXT))
     carried = evidence_verdict(root, event.get("commit") or "HEAD") if root and event.get("result") == "refused" else None
     if carried and carried.get("state") == "success":
         return ("The `{}` status could not be written from here ({}), so the push carried it as the evidence "
@@ -2743,7 +2757,8 @@ def status_write_refused(state):
     checkout whose last status write GitHub refused with HTTP 403."""
     if os.environ.get("CLAUDE_CODE_REMOTE") == "true":
         return True
-    last = latest(events(state, "check-status"))
+    # an evidence commit posts nothing (KAN-696): the last write that was tried says whether writes pass
+    last = latest([e for e in events(state, "check-status") if e.get("result") != "skipped-evidence-commit"])
     return bool(last and last.get("result") == "refused" and "(HTTP 403" in (last.get("detail") or ""))
 
 
@@ -4468,8 +4483,13 @@ def selftest():
         globals()["append_event"]
     calls, recorded = [], []
     try:
-        globals()["git"] = lambda root, *a, **k: (0, ("c" * 40) if a[-1].endswith("^{commit}") else
-                                                  (tree_a if a[-1].startswith("good") else tree_b))
+        def stub_git(*a):
+            if a[0] == "log":  # KAN-696: "marked" is an evidence commit on a tree with a recorded pass
+                return "x\n\n{} 1\nTree: {}".format(EVIDENCE_MARKER, "f" * 40) if a[-1] == "d" * 40 else "plain"
+            if a[-1].endswith("^{commit}"):
+                return "d" * 40 if a[-1].startswith("marked") else "c" * 40
+            return tree_a if a[-1].startswith(("good", "marked")) else tree_b
+        globals()["git"] = lambda root, *a, **k: (0, stub_git(*a))
         globals()["load_state"] = lambda root: {"checks": passed}
         globals()["append_event"] = lambda root, kind, **f: recorded.append(dict(f, kind=kind))
         subprocess.run = lambda cmd, **k: calls.append(cmd) or subprocess.CompletedProcess(cmd, 0, "{}", "")
@@ -4479,6 +4499,13 @@ def selftest():
                           "-f", "description=frontend only · tree aaaaaaaaaaaa · dms vitest 1890 passed",
                           "-f", "state=success"]], calls
         assert post_check_status("/", "other")["result"] == "no-evidence" and len(calls) == 1  # no POST at all
+        # KAN-696: a marked commit is the workflow's to judge - no POST, even with a pass for its tree
+        marked = post_check_status("/", "marked")
+        assert marked["result"] == "skipped-evidence-commit" and len(calls) == 1, (marked, calls)
+        assert "check-evidence workflow" in check_status_note(marked)
+        assert status_write_refused({"events": [{"kind": "check-status", "result": "refused",
+                                                 "detail": "x (HTTP 403)", "at": "1"}, dict(marked, at="2")]})
+        recorded.pop()
         refusal = "gh: Write access to this GitHub API path is not permitted through this proxy. (HTTP 403)\n"
         subprocess.run = lambda cmd, **k: calls.append(cmd) or subprocess.CompletedProcess(cmd, 1, "", refusal)
         refused = post_check_status("/", "good")
