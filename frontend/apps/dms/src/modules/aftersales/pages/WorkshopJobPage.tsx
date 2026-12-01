@@ -17,12 +17,11 @@ import type {
 import { useAuth } from '../../../auth/AuthContext'
 import { useIdempotencyKey } from '../../../hooks/useIdempotencyKey'
 import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
-import { formatDateTime } from '../../../utils/format'
 import { CorrectClockDialog } from '../components/CorrectClockDialog'
 import { RefusalAlert } from '../components/order-detail/RefusalAlert'
 import { WarningLine } from '../phone/JobCard'
 import { PhoneMenu } from '../phone/PhoneMenu'
-import { clockDuration, clockTime, isToday, workshopKeys } from '../phone/workshopTime'
+import { clockDateTime, clockDuration, clockTime, isToday, workshopKeys } from '../phone/workshopTime'
 import { useSessionNotice } from '../../../shared/sessionDuties'
 import { formatLabourTime } from '../serviceOrderOptions'
 
@@ -169,7 +168,7 @@ export function WorkshopJobPage() {
               <Text size="xs" c="dimmed">
                 {t('workshop.job.checkFailedBy', {
                   who: data.failedCheck.checkedByLabel,
-                  when: formatDateTime(data.failedCheck.checkedAt, locale),
+                  when: clockDateTime(data.failedCheck.checkedAt, locale),
                 })}
               </Text>
             </Stack>

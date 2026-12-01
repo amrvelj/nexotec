@@ -3,11 +3,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Route, Routes } from 'react-router-dom'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import i18n, { toSwissLocale } from '../../../i18n'
+import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import { installFakeBackend, status, type FakeRoute } from '../../../test/fakeBackend'
 import { PhoneStart } from '../../../shared/PhoneStart'
-import { formatDateTime } from '../../../utils/format'
 import { WorkshopJobPage } from './WorkshopJobPage'
 import { WorkshopMyDayPage } from './WorkshopMyDayPage'
 import {
@@ -367,7 +366,8 @@ describe('P2, the rest of the job (KAN-814 part 4b, review)', () => {
     const alert = await screen.findByTestId('workshop-check-failed')
     expect(alert).toHaveTextContent(t('workshop.job.checkFailed'))
     expect(screen.getByTestId('workshop-check-failed-note').textContent).toBe(note)
-    expect(alert).toHaveTextContent(`Sandra Kundendienst · ${formatDateTime('2026-12-01T09:30:00Z', toSwissLocale('de'))}`)
+    // The Betrieb's zone (Europe/Zurich), whatever the phone's own, like every time on the phone.
+    expect(alert).toHaveTextContent('Sandra Kundendienst · 01.12.2026, 10:30')
   })
 
   it('KAN-888: shows no fail when none holds', async () => {

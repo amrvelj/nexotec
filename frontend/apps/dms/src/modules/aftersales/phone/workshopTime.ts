@@ -6,6 +6,7 @@
  */
 
 import type { TFunction } from 'i18next'
+import { formatDateOnly } from '../../../utils/format'
 import { wallClock, zurichToday } from '../../planning'
 
 export const workshopKeys = {
@@ -18,6 +19,12 @@ export const workshopKeys = {
 /** «08:35», Zurich wall-clock. */
 export function clockTime(instant: string): string {
   return wallClock(instant).time
+}
+
+/** «01.12.2026, 13:34», Zurich wall-clock date and time (KAN-888: when a check was made). */
+export function clockDateTime(instant: string, locale: string): string {
+  const { date, time } = wallClock(instant)
+  return `${formatDateOnly(date, locale)}, ${time}`
 }
 
 /** Minutes (a decimal string or number) as hours and minutes, «1 h 53 min» or «35 min»,
