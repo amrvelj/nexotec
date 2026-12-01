@@ -88,6 +88,18 @@ def test_an_app_change_runs_the_lane_that_collects_the_spa_refusal_twin(check):
     )
 
 
+# KAN-757 (4): the pin above collects with backend_pytest(); this one holds lane_backend to it, so a
+# lane_backend that builds its own pytest list cannot slip past. The lane runs with its steps recorded.
+def test_the_backend_lane_runs_pytest_with_exactly_backend_pytest(check, monkeypatch):
+    ran: list[list[str]] = []
+    monkeypatch.setattr(check, "step", lambda label, cmd, **kw: ran.append(list(cmd)) or True)
+    monkeypatch.setattr(check, "ensure_postgres", lambda: True)
+    monkeypatch.setattr(check, "recreate_db", lambda name: True)
+    assert check.lane_backend(fast=False)
+    pytest_runs = [cmd for cmd in ran if "pytest" in cmd]
+    assert pytest_runs == [[check.PY, *check.backend_pytest()]], pytest_runs
+
+
 # KAN-530: a frontend-only diff never ran the backend tests that read the SPA's source
 # (tests/architecture/test_no_vat_treatment_field.py among them), so a `vatTreatment` in
 # frontend/ recorded a PASS locally. The cross-tree lane runs them when the backend lane does not.

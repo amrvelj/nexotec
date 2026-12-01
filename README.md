@@ -168,8 +168,9 @@ the way in and echoed back on the way out; a request without one, or with
 one that is not a UUID, gets a generated one. Every event the request
 publishes carries that id as its `correlationId`; an event a consumer
 publishes carries its parent's, with the parent's `eventId` as its
-`causationId`; each daily job run has its own (KAN-125,
-`app/core/correlation.py`). `GET /v1/readyz` checks the database is actually reachable
+`causationId`; each daily job run and each pass of the web's data export
+runner has its own, its failure line included (KAN-125, KAN-757,
+`app/core/correlation.py`); a dead-lettered message is logged under its own. `GET /v1/readyz` checks the database is actually reachable
 (`GET /v1/healthz` deliberately stays a static liveness reply — see its own
 docstring for why touching the database there would be the wrong design).
 
