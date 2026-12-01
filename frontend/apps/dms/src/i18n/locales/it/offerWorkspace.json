@@ -112,7 +112,9 @@
     "suppressedReason": "Motivo",
     "suppressedReasonHint": "Su un veicolo usato uno sconto di riga è bloccato di default — un motivo annulla il blocco.",
     "error": "Impossibile salvare la modifica.",
-    "noPackagesCapability": "Mostrate come elenco semplice — il raggruppamento in pacchetti non è disponibile per questa azienda."
+    "noPackagesCapability": "Mostrate come elenco semplice — il raggruppamento in pacchetti non è disponibile per questa azienda.",
+    "accessoryLabelMissing": "Inserite una descrizione.",
+    "accessoryPriceMissing": "Inserite un prezzo."
   },
   "errors": {
     "saveRefused": {

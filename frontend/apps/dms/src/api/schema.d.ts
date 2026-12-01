@@ -1746,7 +1746,9 @@ export interface paths {
         put?: never;
         /**
          * Withdraw Labour Rate Agreement
-         * @description Withdraws an agreement row that has not started yet (ruling 178).
+         * @description Withdraws an agreement row that has not started yet (ruling 178). A
+         *     later end the withdraw would leave ending nothing needs `withdrawEnd`
+         *     (KAN-856): without it, 409 `labour_rate_agreement_end_follows`.
          */
         post: operations["withdraw_labour_rate_agreement_v1_dealerships__dealership_id__labour_rate_agreements__agreement_id__withdraw_post"];
         delete?: never;
@@ -12070,6 +12072,18 @@ export interface components {
             version: number;
             /** Withdrawnat */
             withdrawnAt: string | null;
+        };
+        /**
+         * LabourRateAgreementWithdraw
+         * @description KAN-856: what becomes of a later end that withdrawing this rate would
+         *     leave ending nothing — `true` withdraws it too, `false` keeps it. Asked
+         *     only then (409 `labour_rate_agreement_end_follows`); otherwise ignored.
+         */
+        LabourRateAgreementWithdraw: {
+            /** Endid */
+            endId?: string | null;
+            /** Withdrawend */
+            withdrawEnd?: boolean | null;
         };
         /**
          * LabourRateAnswerRead
@@ -23989,7 +24003,11 @@ export interface operations {
                 dms_session?: string | null;
             };
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["LabourRateAgreementWithdraw"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

@@ -107,6 +107,28 @@ describe('UserMembershipsSection (KAN-407)', () => {
     await waitFor(() => expect(onUserVersion).toHaveBeenLastCalledWith(4))
   })
 
+  it('«Zugang gewähren» without a Betrieb chosen says so and sends nothing (KAN-873)', async () => {
+    const user = userEvent.setup()
+    const backend = installFakeBackend([
+      me(),
+      { method: 'GET', match: /\/memberships$/, handler: () => ({ items: [membership()], userVersion: 3 }) },
+      { method: 'POST', match: /\/memberships$/, handler: () => status(201, membership()) },
+    ])
+    renderWithProviders(<UserMembershipsSection dealershipId={HOME} userId="u-1" onUserVersion={vi.fn()} />)
+    const grant = await screen.findByRole('button', { name: 'Zugang gewähren' })
+    // The UI/UX Specification (Forms): disabled only while a request is in flight.
+    expect(grant).toBeEnabled()
+    await user.click(grant)
+    expect(await screen.findByText(i18n.t('usersAdmin.memberships.targetMissing'))).toBeInTheDocument()
+    expect(backend.callsTo(/\/memberships$/, 'POST')).toHaveLength(0)
+    // Choosing one clears the sentence; the grant then goes out.
+    await user.click(screen.getByRole('textbox', { name: 'Zugang gewähren zu' }))
+    await user.click(await screen.findByRole('option', { name: 'Garage West AG' }))
+    expect(screen.queryByText(i18n.t('usersAdmin.memberships.targetMissing'))).toBeNull()
+    await user.click(grant)
+    await waitFor(() => expect(backend.callsTo(/\/memberships$/, 'POST')).toHaveLength(1))
+  })
+
   it('sets the manager flag in a sister Betrieb with If-Match', async () => {
     const user = userEvent.setup()
     let items: MembershipRead[] = [membership()]

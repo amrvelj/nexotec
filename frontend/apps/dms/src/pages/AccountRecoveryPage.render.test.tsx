@@ -2,6 +2,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import i18n from '../i18n'
 import { renderWithProviders } from '../test/renderWithProviders'
 import { installFakeBackend, status } from '../test/fakeBackend'
 import { AccountRecoveryPage } from './AccountRecoveryPage'
@@ -69,6 +70,23 @@ describe('AccountRecoveryPage (KAN-202)', () => {
     expect(screen.getByText(/^Gesperrt bis/)).toBeInTheDocument()
     expect(screen.getByText('Eingerichtet')).toBeInTheDocument()
     expect(backend.callsTo(/\/platform\/users$/, 'GET')[0].params.get('dealershipId')).toBe('d-1')
+  })
+
+  it('«Suchen» with neither an address nor a Betrieb says so and searches nothing (KAN-873)', async () => {
+    const user = userEvent.setup()
+    const backend = installFakeBackend(routes())
+    renderWithProviders(<AccountRecoveryPage />, { route: '/administration/account-recovery' })
+    const search = await screen.findByRole('button', { name: i18n.t('recovery.search.submit') })
+    // The UI/UX Specification (Forms): disabled only while a request is in flight.
+    expect(search).toBeEnabled()
+    await user.click(search)
+    expect(await screen.findByText(i18n.t('recovery.search.criteriaMissing'))).toBeInTheDocument()
+    expect(backend.callsTo(/\/platform\/users$/, 'GET')).toHaveLength(0)
+    await user.type(screen.getByRole('textbox', { name: i18n.t('recovery.search.email') }), 'anna@garage-nord.ch')
+    expect(screen.queryByText(i18n.t('recovery.search.criteriaMissing'))).toBeNull()
+    await user.click(search)
+    await waitFor(() => expect(backend.callsTo(/\/platform\/users$/, 'GET')).toHaveLength(1))
+    expect(backend.callsTo(/\/platform\/users$/, 'GET')[0].params.get('email')).toBe('anna@garage-nord.ch')
   })
 
   it('disables what the API would refuse and says why', async () => {

@@ -33,7 +33,8 @@
     "betrieb": "Betrieb",
     "betriebPlaceholder": "Betrieb wählen",
     "noBetrieb": "Kein Betrieb gefunden",
-    "submit": "Suchen"
+    "submit": "Suchen",
+    "criteriaMissing": "Geben Sie eine E-Mail-Adresse ein oder wählen Sie einen Betrieb."
   },
   "rowMenu": {
     "selfDisabled": "Ihr eigenes Konto verwalten Sie unter Mein Konto.",

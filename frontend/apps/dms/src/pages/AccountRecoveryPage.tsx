@@ -23,6 +23,7 @@ import { toSwissLocale, type SupportedLanguage } from '../i18n'
 import { displayUserStatus, userDisplayName, userStatusLabel, userStatusTone } from '../userOptions'
 import { formatDateTime, formatNumber } from '../utils/format'
 import { useDataGridLabels } from '../hooks/useDataGridLabels'
+import { useMissingFields } from '../shared/useMissingFields'
 
 const RECOVERY_KEY = ['platform', 'recovery', 'users'] as const
 // The grid's sort fields are the API's (`RECOVERY_SORT_FIELDS`): sorted on
@@ -100,7 +101,12 @@ export function AccountRecoveryPage() {
     (results.error instanceof ApiError && results.error.status === 403) ||
     (dealerships.error instanceof ApiError && dealerships.error.status === 403)
 
+  // KAN-873 — «Suchen» with neither an e-mail address nor a Betrieb says so and searches nothing.
+  const missing = useMissingFields({
+    criteria: !emailDraft.trim() && !dealershipDraft ? t('recovery.search.criteriaMissing') : undefined,
+  })
   const runSearch = () => {
+    if (!missing.guard()) return
     const next = new URLSearchParams()
     if (emailDraft.trim()) next.set('email', emailDraft.trim())
     if (dealershipDraft) next.set('dealershipId', dealershipDraft)
@@ -220,6 +226,7 @@ export function AccountRecoveryPage() {
             placeholder={t('recovery.search.emailPlaceholder')}
             value={emailDraft}
             onChange={(e) => setEmailDraft(e.currentTarget.value)}
+            error={missing.error('criteria')}
             type="email"
             w={320}
           />
@@ -234,7 +241,7 @@ export function AccountRecoveryPage() {
             nothingFoundMessage={t('recovery.search.noBetrieb')}
             w={320}
           />
-          <Button type="submit" leftSection={<Search size={16} />} disabled={!emailDraft.trim() && !dealershipDraft}>
+          <Button type="submit" leftSection={<Search size={16} />}>
             {t('recovery.search.submit')}
           </Button>
         </Group>

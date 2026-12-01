@@ -31,7 +31,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from enum import StrEnum
 
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -586,18 +586,41 @@ def withdraw_agreement(
     agreement_id: uuid.UUID,
     expected_version: int,
     actor_id: uuid.UUID | None,
+    withdraw_end: bool | None = None,
+    end_id: uuid.UUID | None = None,
     on: dt.date | None = None,
 ) -> LabourRateAgreement:
-    """Withdraws an agreement row that has not started yet (ruling 178)."""
+    """Withdraws an agreement row that has not started yet (ruling 178).
+
+    KAN-856 (Anto, option A, 2026-11-30): withdrawing a scheduled rate can
+    leave a later live `end` of the same contact and category ending nothing
+    (no other live rate before it). Then the caller must choose: keep that
+    end (`withdraw_end=False`: a price correction that re-enters the rate) or
+    withdraw it too (`withdraw_end=True`: a deal that fell through), in this
+    transaction, each row with its own audit row. Without a choice the
+    withdraw is refused, 409 `labour_rate_agreement_end_follows`, naming the
+    end so the SPA can ask; the answer names it back (`end_id`), and a
+    different end is asked about again. An end that still ends an earlier live rate is
+    never asked about and never withdrawn here."""
 
     on = on or today()
-    row = db.scalar(
-        select(LabourRateAgreement)
-        .where(LabourRateAgreement.id == agreement_id, LabourRateAgreement.dealership_id == dealership_id)
-        .with_for_update()
-        .execution_options(populate_existing=True)
+    target = db.scalar(
+        select(LabourRateAgreement).where(
+            LabourRateAgreement.id == agreement_id, LabourRateAgreement.dealership_id == dealership_id
+        )
     )
-    if row is None:
+    if target is None:
+        raise NotFoundError("Labour rate agreement not found.")
+    # The category lock serialises this read of the contact's rows with
+    # create_agreement, which takes the same lock before it checks them. The
+    # row and its siblings are then locked in one statement, in id order —
+    # the order the contact-merge consumer locks them in — so a withdraw
+    # racing a merge waits instead of deadlocking.
+    read_as = (target.contact_id, target.category_id)
+    get_category_or_404(db, dealership_id=dealership_id, category_id=target.category_id, lock=True)
+    _lock_agreement_rows(db, dealership_id, agreement_id, *read_as)
+    row = db.get(LabourRateAgreement, agreement_id)
+    if row is None or row.dealership_id != dealership_id:
         raise NotFoundError("Labour rate agreement not found.")
     check_version(row.version, expected_version, entity_name="LabourRateAgreement")
     if row.withdrawn_at is not None:
@@ -609,6 +632,83 @@ def withdraw_agreement(
             "An agreement in use is never changed; enter a new one or its end from a later date.",
             details={"reason": "labour_rate_agreement_in_use"},
         )
+    if (row.contact_id, row.category_id) != read_as:
+        # A merge repointed the row before the lock: lock its new siblings too.
+        _lock_agreement_rows(db, dealership_id, agreement_id, row.contact_id, row.category_id)
+    orphan = _end_left_ending_nothing(db, row) if row.kind is LabourRateAgreementKind.RATE else None
+    # The choice answers the end the user was shown, named by `end_id`: a choice
+    # naming no end, or another one (withdrawn and re-entered meanwhile), is
+    # asked about again.
+    if orphan is not None and (withdraw_end is None or end_id != orphan.id):
+        raise ConflictError(
+            "A later end of this agreement would be left ending nothing; say whether it stays or is withdrawn too.",
+            details={
+                "reason": "labour_rate_agreement_end_follows",
+                "endId": str(orphan.id),
+                "endValidFrom": orphan.valid_from.isoformat(),
+            },
+        )
+    _withdraw_agreement_row(db, row, dealership_id=dealership_id, actor_id=actor_id)
+    if orphan is not None and withdraw_end:
+        _withdraw_agreement_row(db, orphan, dealership_id=dealership_id, actor_id=actor_id)
+    return row
+
+
+def _lock_agreement_rows(
+    db: Session, dealership_id: uuid.UUID, agreement_id: uuid.UUID, contact_id: uuid.UUID, category_id: uuid.UUID
+) -> None:
+    """Locks the agreement row and every row of its contact and category, in id order."""
+
+    db.scalars(
+        select(LabourRateAgreement)
+        .where(
+            LabourRateAgreement.dealership_id == dealership_id,
+            or_(
+                LabourRateAgreement.id == agreement_id,
+                and_(LabourRateAgreement.contact_id == contact_id, LabourRateAgreement.category_id == category_id),
+            ),
+        )
+        .order_by(LabourRateAgreement.id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    ).all()
+
+
+def _end_left_ending_nothing(db: Session, row: LabourRateAgreement) -> LabourRateAgreement | None:
+    """The first live `end` after `row` of the same contact and category, if
+    withdrawing `row` would leave it with no live rate before it — the end
+    `create_agreement` would refuse on its own (`…_nothing_to_end`). Live: not
+    withdrawn and not set aside by a contact merge (KAN-831)."""
+
+    siblings = list(
+        db.scalars(
+            select(LabourRateAgreement)
+            .where(
+                LabourRateAgreement.dealership_id == row.dealership_id,
+                LabourRateAgreement.contact_id == row.contact_id,
+                LabourRateAgreement.category_id == row.category_id,
+                LabourRateAgreement.withdrawn_at.is_(None),
+                LabourRateAgreement.set_aside_at.is_(None),
+                LabourRateAgreement.id != row.id,
+            )
+        )
+    )
+    end = min(
+        (s for s in siblings if s.kind is LabourRateAgreementKind.END and s.valid_from > row.valid_from),
+        key=lambda s: s.valid_from,
+        default=None,
+    )
+    if end is None:
+        return None
+    latest_before = max((s for s in siblings if s.valid_from < end.valid_from), key=lambda s: s.valid_from, default=None)
+    if latest_before is not None and latest_before.kind is LabourRateAgreementKind.RATE:
+        return None
+    return end
+
+
+def _withdraw_agreement_row(
+    db: Session, row: LabourRateAgreement, *, dealership_id: uuid.UUID, actor_id: uuid.UUID | None
+) -> None:
     before = agreement_audit(row)
     row.withdrawn_at = utcnow()
     row.version += 1
@@ -624,7 +724,6 @@ def withdraw_agreement(
         before=before,
         after=agreement_audit(row),
     )
-    return row
 
 
 def agreements_query(

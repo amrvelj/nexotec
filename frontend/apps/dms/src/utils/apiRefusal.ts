@@ -389,6 +389,7 @@ const REASON_KEYS: Record<string, string> = {
       'labour_category_member_exists',
       'labour_category_user_cannot_act_here',
       'labour_rate_agreement_already_withdrawn',
+      'labour_rate_agreement_end_follows',
       'labour_rate_agreement_end_has_no_amount',
       'labour_rate_agreement_exists_on_date',
       'labour_rate_agreement_in_use',
@@ -622,6 +623,8 @@ const REASON_PARAMS: Record<string, (details: Details, t: TFunction) => Record<s
     setting: checklistItemTitle(t, String(d.setting ?? '')),
     multipleOf: checklistItemTitle(t, String(d.multipleOf ?? '')),
   }),
+  // KAN-856: the date of the end a withdrawn agreed rate would leave ending nothing.
+  labour_rate_agreement_end_follows: (d) => ({ date: isoDayText(d.endValidFrom) }),
   // KAN-214 (FR-A-26): the checklist item that blocks the action, by its name.
   setup_checklist_item_missing: (d, t) => ({ item: checklistItemTitle(t, String(d.item ?? '')) }),
   credit_block: (d) => ({ reason: String(d.creditBlockReason ?? '—') }),
@@ -729,6 +732,13 @@ const listed = (value: unknown, label: (item: string) => string = (item) => item
   Array.isArray(value) && value.length > 0 ? value.map((item) => label(String(item))).join(', ') : '—'
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/
+
+/** An ISO calendar day in the user's locale, else '—' (a refusal never throws on a bad value). */
+export function isoDayText(value: unknown): string {
+  return typeof value === 'string' && ISO_DAY.test(value) && !Number.isNaN(Date.parse(value))
+    ? formatDateOnly(value, toSwissLocale(i18n.language as SupportedLanguage))
+    : '—'
+}
 
 // KAN-472 — the acceptance's 403 names the user's access window (two
 // date-only values, `user.valid_from`/`valid_to`): "from …", "until …" or

@@ -112,7 +112,9 @@
     "suppressedReason": "Motif",
     "suppressedReasonHint": "Une remise par ligne est bloquée par défaut sur les véhicules d’occasion — un motif lève le blocage.",
     "error": "La modification n’a pas pu être enregistrée.",
-    "noPackagesCapability": "Affichées en liste simple — le regroupement par forfaits n'est pas disponible pour cette entreprise."
+    "noPackagesCapability": "Affichées en liste simple — le regroupement par forfaits n'est pas disponible pour cette entreprise.",
+    "accessoryLabelMissing": "Saisissez une désignation.",
+    "accessoryPriceMissing": "Saisissez un prix."
   },
   "errors": {
     "saveRefused": {
