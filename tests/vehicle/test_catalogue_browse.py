@@ -34,7 +34,7 @@ KIND = "passenger_car"
 BRAND = "Testmarke"
 VARIANTS_PATH = "/vehiclecatalog"
 BRANDS_PATH = "/vehiclecatalog/brand/passenger"
-GROUPS_PATH = f"/vehiclecatalog/modelgroup/passenger/{BRAND}"
+TREE_PATH = fix.TREE_PATH  # KAN-892 PR-2: the model groups come from the brand's stored tree
 GROUP_VARIANTS_PATH = f"/vehiclecatalog/modelgroup/{fix.DEMO_MODEL_GROUP_KEY}"
 
 
@@ -80,7 +80,7 @@ def _bearer(tenant_id: uuid.UUID, user_id: uuid.UUID | None = None) -> dict[str,
 
 
 def test_brands_and_model_groups_come_from_the_provider_for_the_vehicle_kind(db_session, monkeypatch):
-    s = _connected(db_session, monkeypatch, FakeAutoi(api_bodies={BRANDS_PATH: fix.brands_body(), GROUPS_PATH: fix.model_groups_body()}))
+    s = _connected(db_session, monkeypatch, FakeAutoi(api_bodies={BRANDS_PATH: fix.brands_body(), TREE_PATH: fix.tree_two_groups()}))
 
     brands = catalogue_browse.list_brands(db_session, tenant_id=s.connection.tenant_id, actor_id=s.user.id, vehicle_kind=KIND)
     assert brands.state is CatalogueBrowseState.OK
@@ -90,15 +90,17 @@ def test_brands_and_model_groups_come_from_the_provider_for_the_vehicle_kind(db_
         db_session, tenant_id=s.connection.tenant_id, actor_id=s.user.id, vehicle_kind=KIND, brand=BRAND, mode=CatalogueBrowseMode.BUILD,
     )
     assert [(g.model_group_key, g.description, g.production_year_to) for g in groups.items] == [
-        (fix.DEMO_MODEL_GROUP_KEY, "Prüfling (2021-)", None), ("104912", "Muster (2015-2020)", 2020),
-    ]
-    (request,) = s.fake.api_requests_to(GROUPS_PATH)
-    assert ("onlyInProduction", "true") in request.query, "build mode lists what is in production (PRD NurNeue)"
+        (fix.DEMO_MODEL_GROUP_KEY, "Prüfling (2021-)", None),
+    ], "build mode lists what is in production (PRD NurNeue)"
 
-    catalogue_browse.list_model_groups(
+    every = catalogue_browse.list_model_groups(
         db_session, tenant_id=s.connection.tenant_id, actor_id=s.user.id, vehicle_kind=KIND, brand=BRAND, mode=CatalogueBrowseMode.RECORD,
     )
-    assert ("onlyInProduction", "true") not in s.fake.api_requests_to(GROUPS_PATH)[-1].query
+    assert [(g.model_group_key, g.description, g.production_year_to) for g in every.items] == [
+        ("104912", "Muster (2015-2020)", 2020), (fix.DEMO_MODEL_GROUP_KEY, "Prüfling (2021-)", None),
+    ], "record mode lists every model, sorted by name"
+    (request,) = s.fake.api_requests_to(TREE_PATH)
+    assert ("brand", BRAND) in request.query, "one tree request for both modes: the second reads the stored tree"
 
 
 def test_a_vehicle_kind_the_provider_map_does_not_know_is_422_and_nothing_is_sent(db_session, monkeypatch):
@@ -228,24 +230,14 @@ def test_a_brand_or_model_group_key_that_is_not_a_name_is_422_and_never_reaches_
         assert refused.value.details["reason"] == "catalogue_scope_invalid"
     assert s.fake.api_requests() == []
 
-    # a brand with a space is a name: sent percent-encoded in the path
-    from app.integration.adapters.auto_i_dat_ident import AutoIDatIdentAdapter
-
-    sent_paths: list[str] = []
-    original_request = AutoIDatIdentAdapter._request
-
-    def _recording_request(self, operation, method, path, *args, **kwargs):
-        sent_paths.append(path)
-        return original_request(self, operation, method, path, *args, **kwargs)
-
-    monkeypatch.setattr(AutoIDatIdentAdapter, "_request", _recording_request)
+    # a brand with a space is a name: since KAN-892 it travels as the tree's
+    # `brand` parameter, never in a path
     catalogue_browse.list_model_groups(
         db_session, tenant_id=s.connection.tenant_id, actor_id=s.user.id, vehicle_kind=KIND, brand="Alfa Romeo",
         mode=CatalogueBrowseMode.RECORD,
     )
-    (request,) = [r for r in s.fake.api_requests() if r.path.startswith("/vehiclecatalog/modelgroup/")]
-    assert request.path == "/vehiclecatalog/modelgroup/passenger/Alfa Romeo"
-    assert sent_paths == ["/vehiclecatalog/modelgroup/passenger/Alfa%20Romeo"], "the adapter sends the segment percent-encoded"
+    (request,) = s.fake.api_requests()
+    assert request.path == TREE_PATH and ("brand", "Alfa Romeo") in request.query
 
 
 def test_facets_are_the_providers_distinct_values_scoped_to_the_brand_resolved_to_canonical_codes(db_session, monkeypatch):
@@ -358,7 +350,7 @@ def test_a_betrieb_without_a_connection_is_not_configured(db_session, monkeypatc
 def test_endpoints_return_the_brands_the_grid_the_facets_and_the_model_groups(client, db_session, monkeypatch):
     s = _connected(
         db_session, monkeypatch,
-        FakeAutoi(api_bodies={BRANDS_PATH: fix.brands_body(), GROUPS_PATH: fix.model_groups_body(), VARIANTS_PATH: _two_variants()}),
+        FakeAutoi(api_bodies={BRANDS_PATH: fix.brands_body(), TREE_PATH: fix.tree_two_groups(), VARIANTS_PATH: _two_variants()}),
     )
     headers = _bearer(s.connection.tenant_id, s.user.id)
 
@@ -368,7 +360,9 @@ def test_endpoints_return_the_brands_the_grid_the_facets_and_the_model_groups(cl
 
     groups = client.get(f"/v1/catalogue/model-groups?brand={BRAND}&mode=record", headers=headers)
     assert groups.status_code == 200, groups.text
-    assert groups.json()["items"][0] == {
+    by_key = {item["key"]: item for item in groups.json()["items"]}
+    assert [item["key"] for item in groups.json()["items"]] == ["104912", fix.DEMO_MODEL_GROUP_KEY], "sorted by name"
+    assert by_key[fix.DEMO_MODEL_GROUP_KEY] == {
         "key": fix.DEMO_MODEL_GROUP_KEY, "name": "Prüfling (2021-)", "modelSearch": "PRUEFLING",
         "productionYearFrom": 2021, "productionYearTo": None,
     }
@@ -464,7 +458,7 @@ def test_kan767_a_refused_brands_query_names_brands_and_never_ident_basis(db_ses
 def test_kan767_a_refused_model_group_list_and_facet_name_their_query(db_session, monkeypatch):
     from app.vehicle.schemas.catalogue import CatalogueBrowseOperation
 
-    s = _connected(db_session, monkeypatch, FakeAutoi(api_status={GROUPS_PATH: 403, VARIANTS_PATH: 403}))
+    s = _connected(db_session, monkeypatch, FakeAutoi(api_status={TREE_PATH: 403, VARIANTS_PATH: 403}))
 
     groups = catalogue_browse.list_model_groups(
         db_session, tenant_id=s.connection.tenant_id, actor_id=s.user.id, vehicle_kind=KIND, brand=BRAND,

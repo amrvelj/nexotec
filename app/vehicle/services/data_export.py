@@ -29,6 +29,7 @@ from app.vehicle.models.catalogue import (
     VariantTypeApproval,
 )
 from app.vehicle.models.catalogue_mirror import ColourCache, ImageRef, TyreSpecCache, VariantDetailState
+from app.vehicle.models.catalogue_tree import CatalogueBrandList, CatalogueTreeSnapshot, CatalogueTreeVersion
 from app.vehicle.models.configuration import (
     VehicleConfiguration,
     VehicleConfigurationOption,
@@ -140,6 +141,13 @@ class VehicleExporter(TableExporter):
                     VariantProviderCode,
                     MappingGap,
                 )
+            },
+            **{
+                model.__tablename__: (
+                    "auto-i-dat's brand-level catalogue cache (KAN-892), shared by every business; "
+                    "no record of the business's."
+                )
+                for model in (CatalogueTreeSnapshot, CatalogueTreeVersion, CatalogueBrandList)
             },
             VehicleCustodyEvent.__tablename__: "The physical vehicle's custody history, recorded platform-wide.",
             VehicleNumberSequence.__tablename__: "Nexotec's platform-wide vehicle-number counter.",
