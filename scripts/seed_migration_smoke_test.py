@@ -13,13 +13,13 @@ after the corresponding upgrade, before anything could have gone stale).
 It is not a reconciliation test; see tests/cross_context/test_reconciliation.py for that.
 
 KAN-79 retired the legacy `vehicle` table, and with it this seed's legacy car,
-its `vehicle_party` row, its `transaction` row and its custody event. None can
-come back: the round trip's downgrade recreates `vehicle` empty and then
-re-adds PR-2's foreign keys onto it (`vehicle_party.vehicle_id`,
-`transaction.vehicle_id`), so any party or transaction row would break that
-step. The cost, said here so nobody reads more into a green run: the round
-trip no longer re-adds a foreign key over a `vehicle_party` or `transaction`
-row; the dealership, user, customer chain and catalogue rows still carry it.
+its `transaction` row and its custody event: the round trip's downgrade
+recreates `vehicle` empty and re-adds PR-2's foreign keys onto it
+(`vehicle_party.vehicle_id`, `transaction.vehicle_id`), which such a row would
+break. So the round trip re-adds no foreign key over a party or transaction
+row. KAN-697: with `--upgrade-from-main` (that job only, which never
+downgrades) the seed writes a vehicle-mdm record and one `vehicle_party` row
+on it, and the verify script checks the row survived this branch's upgrade.
 
 Inserts directly via the ORM, bypassing the service layer entirely — this
 only needs rows to exist with the right foreign keys, not the business
@@ -44,15 +44,17 @@ longer exists under that name (`Dealer`) or a column that's been renamed
 away (`Customer.tenant_id`). The new-schema branch uses this PR's own ORM
 classes directly, since there schema and code genuinely agree.
 
-Usage: DMS_DATABASE_URL=... DMS_TAX_ID_ENCRYPTION_KEY=... python scripts/seed_migration_smoke_test.py
+Usage: DMS_DATABASE_URL=... DMS_TAX_ID_ENCRYPTION_KEY=... python scripts/seed_migration_smoke_test.py [--upgrade-from-main]
 """
 
 import enum
+import sys
 import uuid
 
 import sqlalchemy as sa
-from migration_smoke_test_catalogue import seed_catalogue_type_approval
+from migration_smoke_test_catalogue import seed_catalogue_type_approval, seed_vehicle_mdm
 from migration_smoke_test_contact_uid import SMOKE_TEST_CONTACT_UID, seed_contact_uid  # noqa: F401 (verify reads it)
+from migration_smoke_test_vehicle_party import seed_vehicle_party
 from sqlalchemy import inspect
 from sqlalchemy.orm import Session
 
@@ -986,7 +988,8 @@ def main() -> None:
 
         seed_contact_uid(db, contact_id=customer_id)
         seed_catalogue_type_approval(db)
-
+        if "--upgrade-from-main" in sys.argv[1:]:  # KAN-697: never before the round trip's downgrade
+            seed_vehicle_party(db, contact_id=customer_id, vehicle_id=seed_vehicle_mdm(db))
         db.commit()
         print(f"Seeded dealer={dealer_id} user={user_id} customer={customer_id}")
     finally:
