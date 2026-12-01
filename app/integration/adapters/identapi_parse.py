@@ -380,38 +380,87 @@ def parse_model_groups(body: Mapping[str, Any]) -> list[CatalogueModelGroupData]
 
 
 class CatalogueTreeScopeError(ValueError):
-    """An answer to a one-brand tree request that carries several brands, none
-    of them the one asked for: it is not stored, whatever it holds (KAN-892)."""
+    """An answer to a one-brand, one-type tree request that carries something
+    else — another brand, or several vehicle types none of them the one asked
+    for: it is not stored, whatever it holds (KAN-892)."""
 
 
 def _brand_key(name: str) -> str:
     return " ".join(name.split()).casefold()
 
 
+def _letters(name: str) -> str:
+    return "".join(ch for ch in name.casefold() if ch.isalnum())
+
+
 def _list(value: Any) -> list[Mapping[str, Any]]:
     return [item for item in value if isinstance(item, Mapping)] if isinstance(value, list) else []
 
 
-def parse_catalogue_tree(body: Mapping[str, Any], *, brand: str) -> CatalogueTreeData:
-    """`GET /vehiclecatalog/brands?brand=…` — brand → `vehicleTypes[]` →
-    `modelTypes[]` → `models[]` → `versions[]`, flattened to one
-    `CatalogueTreeVersionData` per version (KAN-892). **Only the brand asked
-    for is read**: a brand block of another name is dropped, so an answer that
-    ignored the scope never becomes more than one brand's tree. A lone block
-    under another spelling is read as the brand (the provider's spelling wins,
-    `CatalogueTreeData.brand`); several blocks with none of them the brand is a
-    `CatalogueTreeScopeError`. A version without an FzKey is no variant."""
+def _only_the_one(items: list[Mapping[str, Any]], *, matches: Any, near: Any, what: str) -> list[Mapping[str, Any]]:
+    """The items an answer carries that are the one asked for: those that
+    match; failing that, a lone item close enough to be the same one under
+    another spelling; failing that, nothing — several items, or a lone one
+    that names something else, is a `CatalogueTreeScopeError`."""
 
-    blocks = [item for item in data_items(body) if _text(item.get("brand"))]
-    wanted = _brand_key(brand)
-    matching = [item for item in blocks if _brand_key(_text(item.get("brand")) or "") == wanted]
-    if not matching and len(blocks) == 1:
-        matching = blocks
-    if not matching and blocks:
-        raise CatalogueTreeScopeError(f"the answer names {len(blocks)} brands and not {brand!r}")
+    matching = [item for item in items if matches(item)]
+    if matching or not items:
+        return matching
+    if len(items) == 1 and near(items[0]):
+        return items
+    raise CatalogueTreeScopeError(f"the answer carries {len(items)} {what}, none of them the one asked for")
+
+
+def parse_catalogue_tree(body: Mapping[str, Any], *, brand: str, vehicle_kind_code: str) -> CatalogueTreeData:
+    """`GET /vehiclecatalog/brands?brand=…&vehicleType=…` — brand →
+    `vehicleTypes[]` → `modelTypes[]` → `models[]` → `versions[]`, flattened
+    to one `CatalogueTreeVersionData` per version (KAN-892). **Only the brand
+    and the vehicle type asked for are read**, so an answer that ignored its
+    scope never becomes more than one brand's tree of one type:
+
+    - a brand block of another name is dropped; a lone block whose name holds
+      the brand's (or the brand holds its) is the brand under the provider's
+      spelling (`CatalogueTreeData.brand`); any other answer naming brands,
+      none of them this one, is a `CatalogueTreeScopeError`;
+    - a vehicle type is the one asked for when its `type` is the segment or
+      its `typeNr` the code (`01`, also `1`); another one is dropped; a lone
+      type that names neither (a spelling the public document does not show)
+      is read as the one asked; several, none of them it, is refused.
+
+    A version without an FzKey is no variant."""
+
+    segment = VEHICLE_TYPE_SEGMENTS.get(vehicle_kind_code, "")
+    code = vehicle_kind_code.lstrip("0")
+    wanted, wanted_letters = _brand_key(brand), _letters(brand)
+    blocks = _only_the_one(
+        [item for item in data_items(body) if _text(item.get("brand"))],
+        matches=lambda item: _brand_key(_text(item.get("brand")) or "") == wanted,
+        near=lambda item: bool(wanted_letters)
+        and (wanted_letters in _letters(_text(item.get("brand")) or "") or _letters(_text(item.get("brand")) or "") in wanted_letters),
+        what="brands",
+    )
+
+    def _is_the_type(vehicle_type: Mapping[str, Any]) -> bool:
+        named = (_text(vehicle_type.get("type")) or "").casefold()
+        number = (_code(vehicle_type.get("typeNr")) or "").lstrip("0")
+        return (bool(named) and named == segment) or (bool(number) and number == code)
+
+    def _names_another_type(vehicle_type: Mapping[str, Any]) -> bool:
+        named = (_text(vehicle_type.get("type")) or "").casefold()
+        number = (_code(vehicle_type.get("typeNr")) or "").lstrip("0")
+        others = {s for c, s in VEHICLE_TYPE_SEGMENTS.items() if s != segment}
+        other_numbers = {c.lstrip("0") for c in VEHICLE_TYPE_SEGMENTS if c.lstrip("0") != code}
+        return named in others or number in other_numbers
+
     versions: list[CatalogueTreeVersionData] = []
-    for block in matching:
-        for vehicle_type in _list(block.get("vehicleTypes")):
+    for block in blocks:
+        vehicle_types = _only_the_one(
+            _list(block.get("vehicleTypes")),
+            matches=_is_the_type,
+            near=lambda vehicle_type: not _names_another_type(vehicle_type),
+            what="vehicle types",
+        )
+        for vehicle_type in vehicle_types:
             for model_type in _list(vehicle_type.get("modelTypes")):
                 for model in _list(model_type.get("models")):
                     versions.extend(
@@ -422,7 +471,7 @@ def parse_catalogue_tree(body: Mapping[str, Any], *, brand: str) -> CatalogueTre
                         )
                         if version is not None
                     )
-    spelled = _text(matching[0].get("brand")) if matching else None
+    spelled = _text(blocks[0].get("brand")) if blocks else None
     return CatalogueTreeData(brand=spelled or brand.strip(), versions=versions)
 
 

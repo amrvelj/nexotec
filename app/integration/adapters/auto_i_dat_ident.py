@@ -585,7 +585,9 @@ class AutoIDatIdentAdapter:
         part must never be stored as the whole tree) is a transport error. A
         404 and an empty `data` both read as an empty tree — the provider's
         coherent «nothing for this brand», never charged to the breaker; the
-        caller decides what an empty tree is worth (it is never a snapshot)."""
+        caller decides what an empty tree is worth (it is never a snapshot).
+        Another vehicle type in the answer is dropped, several none of them the
+        one asked for refused, as for the brand (`parse_catalogue_tree`)."""
 
         segment = self._vehicle_type_segment(vehicle_kind_code)
         scoped = " ".join(brand.split()) if brand else ""
@@ -603,7 +605,7 @@ class AutoIDatIdentAdapter:
                     f"{OP_VEHICLECATALOG_BRANDS}: the tree came paged — a part is never stored as the whole (KAN-892)."
                 )
             try:
-                read.append(parse.parse_catalogue_tree(body, brand=scoped))
+                read.append(parse.parse_catalogue_tree(body, brand=scoped, vehicle_kind_code=vehicle_kind_code))
             except parse.CatalogueTreeScopeError as exc:
                 raise ProviderTransportError(f"{OP_VEHICLECATALOG_BRANDS}: {exc} — not stored (KAN-892).") from exc
 

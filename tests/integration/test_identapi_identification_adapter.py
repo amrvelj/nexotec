@@ -369,7 +369,7 @@ def test_facet_values_are_one_distinct_request_scoped_to_the_brand(db_session, m
 
 
 def test_the_brand_tree_reads_flat_one_row_per_version_with_its_model_above_it():
-    tree = parse.parse_catalogue_tree(fix.tree_body(), brand="Testmarke")
+    tree = parse.parse_catalogue_tree(fix.tree_body(), brand="Testmarke", vehicle_kind_code="01")
 
     assert tree.brand == "Testmarke"
     assert [v.fz_key for v in tree.versions] == [fix.DEMO_FZ_KEY, fix.DEMO_FZ_KEY_2, fix.DEMO_FZ_KEY_3], (
@@ -395,15 +395,42 @@ def test_the_brand_tree_reads_flat_one_row_per_version_with_its_model_above_it()
 
 def test_the_brand_tree_is_read_for_the_brand_asked_and_nothing_else():
     other = fix.tree_brand("Zweitmarke")
-    tree = parse.parse_catalogue_tree(fix.tree_body(other, fix.tree_brand()), brand="  testmarke ")
+    tree = parse.parse_catalogue_tree(fix.tree_body(other, fix.tree_brand()), brand="  testmarke ", vehicle_kind_code="01")
     assert tree.brand == "Testmarke" and len(tree.versions) == 3, "another brand in the answer is dropped"
 
-    lone = parse.parse_catalogue_tree(fix.tree_body(fix.tree_brand("TESTMARKE AG")), brand="Testmarke")
+    lone = parse.parse_catalogue_tree(fix.tree_body(fix.tree_brand("TESTMARKE AG")), brand="Testmarke", vehicle_kind_code="01")
     assert lone.brand == "TESTMARKE AG" and len(lone.versions) == 3, "a lone block is the brand, as the provider spells it"
 
-    assert parse.parse_catalogue_tree({"data": [], "meta": {}}, brand="Testmarke").versions == []
+    assert parse.parse_catalogue_tree({"data": [], "meta": {}}, brand="Testmarke", vehicle_kind_code="01").versions == []
     with pytest.raises(parse.CatalogueTreeScopeError):
-        parse.parse_catalogue_tree(fix.tree_body(other, fix.tree_brand("Drittmarke")), brand="Testmarke")
+        parse.parse_catalogue_tree(fix.tree_body(other, fix.tree_brand("Drittmarke")), brand="Testmarke", vehicle_kind_code="01")
+    # a lone block of an unrelated name is another brand, not a spelling
+    with pytest.raises(parse.CatalogueTreeScopeError):
+        parse.parse_catalogue_tree(fix.tree_body(other), brand="Testmarke", vehicle_kind_code="01")
+
+
+def _with_types(*types: tuple[str | None, str | None]) -> dict:
+    """The demo brand block carrying one vehicle-type entry per (type, typeNr), each with the same models."""
+
+    block = fix.tree_brand()
+    (template,) = block["vehicleTypes"]
+    block["vehicleTypes"] = [{**template, "type": named, "typeNr": number} for named, number in types]
+    return fix.tree_body(block)
+
+
+def test_the_brand_tree_is_read_for_the_vehicle_type_asked_and_nothing_else():
+    two = parse.parse_catalogue_tree(_with_types(("utility", "02"), ("passenger", "01")), brand="Testmarke", vehicle_kind_code="01")
+    assert len(two.versions) == 3 and {v.vehicle_type for v in two.versions} == {"passenger"}, "another type is dropped"
+
+    by_number = parse.parse_catalogue_tree(_with_types(("Lieferwagen", "2"), ("Personenwagen", "1")), brand="Testmarke", vehicle_kind_code="01")
+    assert {v.vehicle_type for v in by_number.versions} == {"Personenwagen"}, "the type number names it too"
+
+    lone = parse.parse_catalogue_tree(_with_types(("Personenwagen", None)), brand="Testmarke", vehicle_kind_code="01")
+    assert len(lone.versions) == 3, "a lone type under a spelling the document does not show is the one asked"
+
+    for answer in (_with_types(("utility", "02")), _with_types(("utility", "02"), ("moto", "03")), _with_types(("A", None), ("B", None))):
+        with pytest.raises(parse.CatalogueTreeScopeError):
+            parse.parse_catalogue_tree(answer, brand="Testmarke", vehicle_kind_code="01")
 
 
 def test_a_tree_fetch_is_one_request_one_call_log_row_under_its_own_operation(db_session, monkeypatch):
@@ -443,14 +470,17 @@ def test_a_refused_tree_is_not_entitled_and_an_unscoped_or_paged_answer_is_its_o
         fake.api_bodies[fix.TREE_PATH] = {**fix.tree_body(), "links": {"next": "https://api.ident.test.example/next"}}
         with pytest.raises(ProviderTransportError):
             adapter.fetch_catalogue_tree(vehicle_kind_code="01", brand="Testmarke")
+        fake.api_bodies[fix.TREE_PATH] = _with_types(("utility", "02"))
+        with pytest.raises(ProviderTransportError):
+            adapter.fetch_catalogue_tree(vehicle_kind_code="01", brand="Testmarke")
 
     assert [(r.status, r.http_status) for r in _rows(db_session, s.connection, OP_VEHICLECATALOG_BRANDS)] == [
-        (CallStatus.ERROR, 403), (CallStatus.ERROR, 200), (CallStatus.ERROR, 200),
+        (CallStatus.ERROR, 403), (CallStatus.ERROR, 200), (CallStatus.ERROR, 200), (CallStatus.ERROR, 200),
     ]
 
     with pytest.raises(ProviderRequestError):
         _call(db_session, s, "catalogue_browse", lambda a: a.fetch_catalogue_tree(vehicle_kind_code="09", brand="Testmarke"))
-    assert len(_rows(db_session, s.connection, OP_VEHICLECATALOG_BRANDS)) == 3, "an unknown vehicle type sends nothing"
+    assert len(_rows(db_session, s.connection, OP_VEHICLECATALOG_BRANDS)) == 4, "an unknown vehicle type sends nothing"
 
 
 def test_a_404_or_an_empty_answer_is_an_empty_tree_never_charged_to_the_breaker(db_session, monkeypatch):

@@ -13,6 +13,8 @@ SOAP shapes.
 import importlib.util
 from pathlib import Path
 
+import pytest
+
 from app.integration.adapters.auto_i_dat_mock import MockAutoIDatAdapter
 
 _DEMO_FZ_KEYS = ("FZ100001", "FZ100002", "FZ100003")
@@ -105,3 +107,5 @@ def test_the_demo_brand_tree_is_one_brand_of_one_kind_under_the_model_groups_the
     assert (version.vehicle_type, version.vehicle_type_nr) == ("passenger", "01"), "the type as the identAPI delivers it"
     assert adapter.fetch_catalogue_tree(vehicle_kind_code="03", brand="Volkswagen").versions == [], "one vehicle type"
     assert adapter.fetch_catalogue_tree(vehicle_kind_code="01", brand="Nichtmarke").versions == []
+    with pytest.raises(KeyError):
+        adapter.fetch_catalogue_tree(vehicle_kind_code="09", brand="Volkswagen")

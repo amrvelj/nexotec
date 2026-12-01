@@ -602,12 +602,15 @@ class MockAutoIDatAdapter:
 
     def fetch_catalogue_tree(self, *, vehicle_kind_code: str, brand: str) -> CatalogueTreeData:
         """KAN-892 — the brand tree's shape over the demo variants: ONE brand
-        and ONE vehicle type, never more. A blank brand is refused before the
-        request is metered, as the identAPI adapter refuses it before sending."""
+        and ONE vehicle type, never more. A blank brand or an unknown vehicle type
+        is refused before the request is metered, as the identAPI adapter
+        refuses both before sending."""
 
         scoped = " ".join(brand.split()) if brand else ""
         if not scoped:
             raise KeyError("A catalogue tree is fetched for one brand (KAN-892).")
+        if vehicle_kind_code not in VEHICLE_TYPE_SEGMENTS:
+            raise KeyError(f"{vehicle_kind_code!r} is not an identAPI vehicle type (KAN-892).")
         return self._catalogue_tree(vehicle_kind_code=vehicle_kind_code, brand=scoped)
 
     @_request("vehiclecatalog_brands")
