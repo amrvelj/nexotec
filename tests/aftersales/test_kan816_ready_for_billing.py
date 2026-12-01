@@ -16,11 +16,11 @@ from decimal import Decimal
 import pytest
 from sqlalchemy import select, update
 
+from app.aftersales import reconciliation
 from app.aftersales.models.service_billing import ServiceOrderBillingPackage, ServiceOrderTimeToBill
 from app.aftersales.models.service_clock import ServiceOrderClock
 from app.aftersales.models.service_order import ServiceOrder, ServiceOrderJob
 from app.aftersales.models.service_stay import ServiceOrderWorkshopStatus, ServiceStay, WorkshopStatus
-from app.aftersales import reconciliation
 from app.aftersales.services.billing_settings import BILLING_STEP_KEY
 from app.contact.models.contact import Contact, PaymentTerms
 from app.core.auth import AccessRole
@@ -551,3 +551,35 @@ def test_a_confirmed_order_its_choice_and_its_package_leave_reconciliation_witho
     }
 
     assert findings == {}
+
+
+def test_check_14_the_order_and_the_package_show_the_same_total_once_a_time_is_chosen(client, db_session, betrieb, tech):
+    """Table 3.3: once chosen, the time to bill is the quantity the order counts — its position
+    line and its total follow it, and the job's answer does not move (ruling 30 reads the
+    offered amount)."""
+
+    set_setting(db_session, betrieb.id, BILLING_STEP_KEY, Decimal(15))
+    order = _worked(client, db_session, betrieb, tech, minutes=37)
+    position = _labour(order)[0]["id"]
+    _ok(_choose(client, betrieb, order["id"], position, "counted"))
+
+    detail = _order_read(client, betrieb, order["id"])
+    (line,) = _labour(detail)
+    assert line["timeToBillMinutes"] == "45.00" and line["lineNet"] == "112.50"
+    assert detail["jobs"][0]["answerState"] == "accepted"
+    made = _ok(_ready(client, betrieb, order["id"]), 201)
+    frozen = _order_read(client, betrieb, order["id"])
+    (accepted,) = frozen["totals"]["accepted"]
+    assert accepted["roundedTotal"] == made["package"]["roundedTotal"] == "121.60"
+
+
+def test_an_open_position_with_nothing_clocked_has_no_time_to_bill_yet(client, db_session, betrieb):
+    order = new_order(client, db_session, betrieb)
+    order = add_job(client, betrieb, order)
+    job_id = order["jobs"][0]["id"]
+    order = _ok(add_position(client, betrieb, order, job_id, **labour_by_time(betrieb, "1")), 201)
+    _arrive(client, betrieb, _accept(client, betrieb, order, job_id))
+
+    refused = _choose(client, betrieb, order["id"], _labour(order)[0]["id"], "offered")
+
+    assert refused.status_code == 409 and _reason(refused) == "service_order_time_to_bill_nothing_clocked"

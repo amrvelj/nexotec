@@ -211,7 +211,11 @@
       "service_order_clock_corrected": "Stempelung korrigiert",
       "service_order_position_done": "Position erledigt",
       "service_order_position_reopened": "Position wieder geöffnet",
-      "service_order_quality_checked": "Qualitätskontrolle"
+      "service_order_quality_checked": "Qualitätskontrolle",
+      "service_order_bill_time_chosen": "Zeit zum Verrechnen gewählt",
+      "service_order_bill_time_reopened": "Wahl der Zeit zum Verrechnen geöffnet",
+      "service_order_billing_terms_set": "Kostendach oder Zahlungsbedingungen geändert",
+      "service_order_ready_for_billing": "Rechnungsbereit"
     },
     "fields": {
       "contactLabel": "Auftraggeber",

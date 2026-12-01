@@ -275,6 +275,16 @@ def _time_facts(
     return out
 
 
+def chosen_minutes(db: Session, order_id: uuid.UUID) -> dict[uuid.UUID, Decimal]:
+    """The chosen time to bill of the order's positions, by position (the order's read prices
+    them at it, check 14)."""
+
+    return {
+        row.position_id: row.minutes
+        for row in db.scalars(select(ServiceOrderTimeToBill).where(ServiceOrderTimeToBill.service_order_id == order_id))
+    }
+
+
 def time_to_bill_of(db: Session, position_id: uuid.UUID) -> ServiceOrderTimeToBill | None:
     return db.scalar(select(ServiceOrderTimeToBill).where(ServiceOrderTimeToBill.position_id == position_id))
 
@@ -330,6 +340,15 @@ def choose_time(
         raise ConflictError(
             "The position's job is not accepted, so nothing of it is billed.",
             details={"reason": "service_order_time_to_bill_job_not_billed", "positionId": str(position.id)},
+        )
+    if position.done_at is None and not db.scalar(
+        select(ServiceOrderClock.id).where(ServiceOrderClock.position_id == position.id).limit(1)
+    ):
+        # Table 3.3: «done, or open with time clocked». A done position without a clock may still
+        # choose (the offered or a typed time), else it would hold «Rechnungsbereit» for good.
+        raise ConflictError(
+            "Nothing has been clocked on this open position yet, so there is no time to bill.",
+            details={"reason": "service_order_time_to_bill_nothing_clocked", "positionId": str(position.id)},
         )
     failed_at = latest_failed_check_at(db, order)
     step = billing_step_minutes(db, dealership_id=order.tenant_id, location_id=order.location_id)
@@ -457,14 +476,10 @@ def billed_lines(
         if job is None:
             continue
         minutes: Decimal | None = None
-        line: MoneyLine | None
         if position.kind is PositionKind.LABOUR_TIME:
             facts = time_of[position.id]
             minutes = facts.chosen.minutes if facts.chosen is not None else facts.offered
-            price = order_money.position_price(position)
-            line = None if price is None else MoneyLine(quantity=Fraction(minutes) / 60, price=price, payer=PAYER)
-        else:
-            line = order_money.position_line(position, payer=PAYER)
+        line = order_money.position_line(position, payer=PAYER, billed_minutes=minutes)
         out.append(BilledLine(position=position, job=job, minutes=minutes, line=line))
     return out
 

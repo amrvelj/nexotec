@@ -91,5 +91,15 @@
     "title": "Prêt à facturer",
     "body": "Depuis le {{when}}. Le paquet est enregistré et ne change plus."
   },
-  "loadError": "La facturation n'a pas pu être chargée."
+  "loadError": "La facturation n'a pas pu être chargée.",
+  "history": {
+    "time": "{{choice}} : {{time}}",
+    "costCeiling": "Plafond de coûts : {{from}} → {{to}}",
+    "paymentTerms": "Conditions de paiement : {{from}} → {{to}}",
+    "total": "Total du paquet : {{total}}",
+    "reopenedByCorrection": "Le choix du temps à facturer est de nouveau ouvert."
+  },
+  "position": {
+    "toBill": "À facturer : {{time}}"
+  }
 }

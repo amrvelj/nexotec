@@ -29,9 +29,12 @@ https://app.notion.com/p/4223e79334dd81d8b83bc1fbf4376c74 (version 0.6), rulings
   A choice locks the position's time (`refuse_time_locked` in `positions.change_position`, 409
   `service_order_position_time_to_bill_chosen`) until reopened (`DELETE …/time-to-bill`); a clock correction reopens it
   in its own transaction (decision 81, `reopen_after_correction`, named in the correction's history row). The choice
-  moves the order's version and writes history; it never changes the position's offered time or the job's amount.
-- **Money**: `billed_lines` + `billing_totals` — the tab and the package read the same function (check 14); a
-  position by time counts its chosen time, before the choice its offered time (a preview).
+  moves the order's version and writes history; it never changes the position's offered time or the job's amount for
+  the answer (ruling 30). An open position with nothing clocked has no time to bill yet (409
+  `service_order_time_to_bill_nothing_clocked`; table 3.3 «done, or open with time clocked»); a done one may choose.
+- **Money**: a chosen time is the quantity the order counts — `order_money.position_line(…, billed_minutes=)`
+  prices it in the order's read (`PositionRead.timeToBillMinutes`, its line, `order_totals`), in `billed_lines` and in
+  the package, so order and package show one total (check 14); before the choice, the offered time (a preview).
 - **Terms** (`payment_terms`, decision 74): a Kreditsperre → `on_delivery` («Bei Abholung»), locked (409
   `service_order_payment_terms_locked`); else the order's `payment_terms`; else the invoice recipient's
   (`ContactRef.payment_terms`); else the Betrieb's `default_payment_terms_days` («aus Betriebsvorgabe»,

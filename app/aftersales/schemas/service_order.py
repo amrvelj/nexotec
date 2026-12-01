@@ -183,6 +183,9 @@ class PositionRead(CamelModel):
     # The line, net and gross, to the Rappen (ADR-212: both shown in one line).
     line_net: Decimal | None
     line_gross: Decimal | None
+    # KAN-816: the chosen time to bill, in minutes; the line's figures and the order's total then
+    # count it instead of the offered `time` (check 14). Null: not chosen.
+    time_to_bill_minutes: Decimal | None = None
     rate_source: RateSource | None
     labour_rate_id: uuid.UUID | None
     rate_valid_from: dt.date | None

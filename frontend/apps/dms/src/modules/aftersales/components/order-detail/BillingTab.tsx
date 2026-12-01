@@ -19,17 +19,9 @@ import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
 import { formatCurrencyChf, formatDateTime } from '../../../../utils/format'
 import { decimal, formatVatRate } from '../../serviceOrderOptions'
 import { RefusalAlert } from './RefusalAlert'
+import { formatBillMinutes } from './billingTime'
 
 const TERMS: OrderPaymentTerms[] = ['prepayment', 'net_10', 'net_30', 'net_60', 'on_delivery']
-
-/** Minutes as the workshop reads a time: «1 h 05 min», «45 min». */
-export function formatMinutes(minutes: string | number): string {
-  const total = Math.round(decimal(minutes))
-  const hours = Math.floor(total / 60)
-  const rest = total % 60
-  if (hours === 0) return `${rest} min`
-  return `${hours} h ${String(rest).padStart(2, '0')} min`
-}
 
 function Line({ label, amount, strong, testId }: { label: string; amount: string; strong?: boolean; testId?: string }) {
   return (
@@ -96,11 +88,11 @@ function TimeRow({
     onChoose(choice === 'typed' ? { choice, minutes: String(typed) } : { choice })
   }
   const options = [
-    { value: 'counted', label: t('serviceOrderBilling.time.choices.counted', { time: formatMinutes(time.proposalCountedMinutes) }) },
+    { value: 'counted', label: t('serviceOrderBilling.time.choices.counted', { time: formatBillMinutes(t, time.proposalCountedMinutes) }) },
     ...(time.proposalCountedBeforeFailMinutes != null
-      ? [{ value: 'counted_before_fail', label: t('serviceOrderBilling.time.choices.counted_before_fail', { time: formatMinutes(time.proposalCountedBeforeFailMinutes) }) }]
+      ? [{ value: 'counted_before_fail', label: t('serviceOrderBilling.time.choices.counted_before_fail', { time: formatBillMinutes(t, time.proposalCountedBeforeFailMinutes) }) }]
       : []),
-    { value: 'offered', label: t('serviceOrderBilling.time.choices.offered', { time: formatMinutes(time.offeredMinutes) }) },
+    { value: 'offered', label: t('serviceOrderBilling.time.choices.offered', { time: formatBillMinutes(t, time.offeredMinutes) }) },
     { value: 'typed', label: t('serviceOrderBilling.time.choices.typed') },
   ]
   return (
@@ -113,12 +105,12 @@ function TimeRow({
           {time.jobName}
         </Text>
       </Table.Td>
-      <Table.Td style={{ fontFamily: typography.mono.family }}>{formatMinutes(time.offeredMinutes)}</Table.Td>
+      <Table.Td style={{ fontFamily: typography.mono.family }}>{formatBillMinutes(t, time.offeredMinutes)}</Table.Td>
       <Table.Td style={{ fontFamily: typography.mono.family }}>
-        {formatMinutes(time.countedMinutes)}
+        {formatBillMinutes(t, time.countedMinutes)}
         {time.countedBeforeFailMinutes != null && (
           <Text size="xs" c="dimmed">
-            {t('serviceOrderBilling.time.beforeFail', { time: formatMinutes(time.countedBeforeFailMinutes) })}
+            {t('serviceOrderBilling.time.beforeFail', { time: formatBillMinutes(t, time.countedBeforeFailMinutes) })}
           </Text>
         )}
       </Table.Td>
@@ -127,7 +119,7 @@ function TimeRow({
           <Group gap="xs" wrap="nowrap">
             <Badge tone="success">{t(`serviceOrderBilling.time.chosen.${time.chosen.choice}`)}</Badge>
             <Text size="sm" fw={600} style={{ fontFamily: typography.mono.family }} data-testid={`billing-time-chosen-${time.positionId}`}>
-              {formatMinutes(time.chosen.minutes)}
+              {formatBillMinutes(t, time.chosen.minutes)}
             </Text>
             {editable && (
               <Button size="xs" variant="subtle" onClick={onReopen} loading={busy}>
@@ -161,7 +153,6 @@ function TimeRow({
                 size="xs"
                 w={110}
                 error={typedMissing ? t('serviceOrderBilling.time.typedMissing') : undefined}
-                rightSection={<Text size="xs">min</Text>}
               />
             )}
             <Button
@@ -357,7 +348,7 @@ export function BillingTab({
                 {pkg.lines.map((line, index) => (
                   <Line
                     key={String(line.positionId ?? index)}
-                    label={line.minutes != null ? `${String(line.text)} · ${formatMinutes(String(line.minutes))}` : String(line.text)}
+                    label={line.minutes != null ? `${String(line.text)} · ${formatBillMinutes(t, String(line.minutes))}` : String(line.text)}
                     amount={line.net != null ? formatCurrencyChf(decimal(String(line.net))) : '—'}
                   />
                 ))}

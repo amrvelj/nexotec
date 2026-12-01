@@ -11,12 +11,14 @@ import { formatCurrencyChf, formatDateTime } from '../../../../utils/format'
 import { apiRefusalText } from '../../../../utils/apiRefusal'
 import { wallClock, zurichDateTime } from '../../../planning'
 import { formatLabourTime } from '../../serviceOrderOptions'
+import { formatBillMinutes } from './billingTime'
 
 type Translate = (key: string, options?: Record<string, unknown>) => string
 type Snapshot = Record<string, unknown> | null
 
 // Every action the order's service writes to its audit trail
-// (app/aftersales/services/service_order.py, positions.py, answers.py, stays.py); another reads as `otherAction`.
+// (app/aftersales/services/service_order.py, positions.py, answers.py, stays.py, appointment.py, clocks.py,
+// clock_corrections.py, quality_checks.py, billing.py); another reads as `otherAction`.
 const KNOWN_ACTIONS = new Set([
   'service_order_created',
   'service_order_cancelled',
@@ -48,7 +50,45 @@ const KNOWN_ACTIONS = new Set([
   'service_order_clock_corrected',
   // KAN-815 (quality_checks.py): a quality check, passed or not.
   'service_order_quality_checked',
+  // KAN-816 (billing.py): the time to bill chosen and reopened, the cost ceiling and terms, «Rechnungsbereit».
+  'service_order_bill_time_chosen',
+  'service_order_bill_time_reopened',
+  'service_order_billing_terms_set',
+  'service_order_ready_for_billing',
 ])
+
+/** KAN-816: the time to bill chosen or reopened (its choice and minutes), the cost ceiling and the
+ * payment terms before → after, the package's total, and a correction that reopened a choice. */
+function billingLines(t: Translate, entry: ServiceOrderHistoryEntryRead): string[] {
+  const after = entry.after ?? {}
+  const before = entry.before ?? {}
+  const lines: string[] = []
+  const time = (side: Record<string, unknown>) =>
+    t('serviceOrderBilling.history.time', {
+      choice: t(`serviceOrderBilling.time.chosen.${String(side.choice)}`),
+      time: formatBillMinutes(t, String(side.minutes ?? '0')),
+    })
+  if (entry.action === 'service_order_bill_time_chosen') lines.push(time(after))
+  if (entry.action === 'service_order_bill_time_reopened') lines.push(time(before))
+  if (entry.action === 'service_order_billing_terms_set') {
+    const money = (raw: unknown) => (typeof raw === 'string' ? formatCurrencyChf(Number(raw)) : '—')
+    const terms = (raw: unknown) =>
+      typeof raw === 'string' ? t(`serviceOrderBilling.terms.codes.${raw}`) : t('serviceOrderBilling.terms.fromRecipientOption')
+    if ('costCeiling' in after) {
+      lines.push(t('serviceOrderBilling.history.costCeiling', { from: money(before.costCeiling), to: money(after.costCeiling) }))
+    }
+    if ('paymentTerms' in after) {
+      lines.push(t('serviceOrderBilling.history.paymentTerms', { from: terms(before.paymentTerms), to: terms(after.paymentTerms) }))
+    }
+  }
+  if (entry.action === 'service_order_ready_for_billing' && typeof after.roundedTotal === 'string') {
+    lines.push(t('serviceOrderBilling.history.total', { total: formatCurrencyChf(Number(after.roundedTotal)) }))
+  }
+  if (entry.action === 'service_order_clock_corrected' && after.timeToBillReopened) {
+    lines.push(t('serviceOrderBilling.history.reopenedByCorrection'))
+  }
+  return lines
+}
 
 /** A position's own state is said by the action («Position erledigt»), never as an order state. */
 const POSITION_STATE_ACTIONS = new Set(['service_order_position_done', 'service_order_position_reopened'])
@@ -170,7 +210,7 @@ function Entry({ entry, locale }: { entry: ServiceOrderHistoryEntryRead; locale:
             {t('serviceOrder.history.reason', { reason: entry.reason })}
           </Text>
         )}
-        {[...planningLines(t, entry), ...clockLines(t, entry)].map((line) => (
+        {[...planningLines(t, entry), ...clockLines(t, entry), ...billingLines(t, entry)].map((line) => (
           <Text key={line} size="xs" c="dimmed">
             {line}
           </Text>

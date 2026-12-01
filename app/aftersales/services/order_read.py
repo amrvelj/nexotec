@@ -53,6 +53,7 @@ from app.aftersales.schemas.service_order import (
 from app.aftersales.services import answers as answer_service
 from app.aftersales.services import (
     appointment,
+    billing,
     no_shows,
     order_bookings,
     order_money,
@@ -77,7 +78,9 @@ def _unit_price(price: Price | None) -> UnitPriceRead | None:
                          gross=figures[1])
 
 
-def _position(position: ServiceOrderPosition, payer: str, users: dict | None = None) -> PositionRead:
+def _position(
+    position: ServiceOrderPosition, payer: str, users: dict | None = None, billed_minutes: Decimal | None = None
+) -> PositionRead:
     hours = order_money.position_hours(position)
     time = None
     if position.time_quantity is not None and position.time_unit is not None:
@@ -87,7 +90,7 @@ def _position(position: ServiceOrderPosition, payer: str, users: dict | None = N
             quantity=position.time_quantity, unit=position.time_unit,
             work_units_per_hour=position.work_units_per_hour, hours=shown,
         )
-    line = order_money.line_figures(order_money.position_line(position, payer=payer))
+    line = order_money.line_figures(order_money.position_line(position, payer=payer, billed_minutes=billed_minutes))
     return PositionRead(
         id=position.id,
         job_id=position.job_id,
@@ -102,6 +105,7 @@ def _position(position: ServiceOrderPosition, payer: str, users: dict | None = N
         unit_price=_unit_price(order_money.position_price(position)),
         line_net=line.net if line else None,
         line_gross=line.gross if line else None,
+        time_to_bill_minutes=billed_minutes,
         rate_source=position.rate_source,
         labour_rate_id=position.labour_rate_id,
         rate_valid_from=position.rate_valid_from,
@@ -219,7 +223,10 @@ def order_read(db: Session, *, order: ServiceOrder, group_id: uuid.UUID) -> Serv
         )
     )
     payer_of = {job.id: job.billing_category.value for job in jobs}
-    totals = order_money.order_totals(jobs, positions, cash_rounding=get_dealership_cash_rounding(db, order.tenant_id))
+    billed = billing.chosen_minutes(db, order.id)
+    totals = order_money.order_totals(
+        jobs, positions, cash_rounding=get_dealership_cash_rounding(db, order.tenant_id), billed_minutes=billed
+    )
     cancellation = None
     if order.cancelled_at is not None:
         labels = _user_labels(db, order=order, group_id=group_id,
@@ -248,7 +255,7 @@ def order_read(db: Session, *, order: ServiceOrder, group_id: uuid.UUID) -> Serv
             answer_state=job.answer_state,
             answered_at=job.answered_at,
             answered_by=job.answered_by,
-            positions=[_position(p, payer_of[job.id], users) for p in positions if p.job_id == job.id],
+            positions=[_position(p, payer_of[job.id], users, billed.get(p.id)) for p in positions if p.job_id == job.id],
             amount=_amount(amount.net, amount.gross) if amount else None,
             accepted_before=_amount(before.amount_net, before.amount_gross) if before else None,
             answers=[

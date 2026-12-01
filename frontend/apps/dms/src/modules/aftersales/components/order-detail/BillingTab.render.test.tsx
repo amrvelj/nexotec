@@ -9,7 +9,7 @@ import { ALL_ENTITLEMENTS, ALL_GATED_CAPABILITIES, installFakeBackend, status, t
 import type { BillingRead } from '../../../../api/types'
 import { ServiceOrderDetailPage } from '../../pages/ServiceOrderDetailPage'
 import { HISTORY, ORDER_ID, order } from '../../test/serviceOrderFixtures'
-import { formatMinutes } from './BillingTab'
+import { formatBillMinutes } from './billingTime'
 
 // KAN-816 (AS1-13): D11 «Rechnungsbereit» on the tab «Verrechnung» — the server's one review (red
 // stops, yellow warnings), the time to bill per position by time, the customer's total, the cost
@@ -137,7 +137,7 @@ describe('D11 «Rechnungsbereit» (KAN-816)', () => {
     const call = backend.calls.find((c) => c.method === 'PUT')!
     expect(call.body).toEqual({ choice: 'counted' })
     expect(call.headers.get('If-Match')).toBe('7')
-    expect(await screen.findByTestId('billing-time-chosen-pos-1')).toHaveTextContent(formatMinutes('45.00'))
+    expect(await screen.findByTestId('billing-time-chosen-pos-1')).toHaveTextContent(formatBillMinutes(t, '45.00'))
   })
 
   it('confirms once, naming the warnings, and then shows the package as it was made', async () => {

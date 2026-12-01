@@ -91,5 +91,15 @@
     "title": "Pronto per la fatturazione",
     "body": "Dal {{when}}. Il pacchetto è salvato e non cambia più."
   },
-  "loadError": "Non è stato possibile caricare la fatturazione."
+  "loadError": "Non è stato possibile caricare la fatturazione.",
+  "history": {
+    "time": "{{choice}}: {{time}}",
+    "costCeiling": "Tetto dei costi: {{from}} → {{to}}",
+    "paymentTerms": "Condizioni di pagamento: {{from}} → {{to}}",
+    "total": "Totale del pacchetto: {{total}}",
+    "reopenedByCorrection": "La scelta del tempo da fatturare è di nuovo aperta."
+  },
+  "position": {
+    "toBill": "Da fatturare: {{time}}"
+  }
 }

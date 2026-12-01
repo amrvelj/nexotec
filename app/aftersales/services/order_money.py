@@ -21,7 +21,8 @@ Pure: no database. The service hands the rows in.
 from __future__ import annotations
 
 import dataclasses
-from collections.abc import Iterable
+import uuid
+from collections.abc import Iterable, Mapping
 from decimal import ROUND_HALF_UP, Decimal
 from fractions import Fraction
 
@@ -62,13 +63,19 @@ def position_price(position: ServiceOrderPosition) -> Price | None:
     return Price(amount=position.unit_price, entered=position.price_entered, vat_rate=position.vat_rate)
 
 
-def position_line(position: ServiceOrderPosition, *, payer: str) -> MoneyLine | None:
-    """The position as a money line, or None for text and an unpriced position."""
+def position_line(
+    position: ServiceOrderPosition, *, payer: str, billed_minutes: Decimal | None = None
+) -> MoneyLine | None:
+    """The position as a money line, or None for text and an unpriced position. A labour
+    position by time whose time to bill is chosen (KAN-816, table 3.3: «the quantity is then
+    locked») counts `billed_minutes`, not its offered time."""
 
     price = position_price(position)
     if price is None or position.kind is PositionKind.TEXT:
         return None
     if position.kind is PositionKind.LABOUR_TIME:
+        if billed_minutes is not None:
+            return MoneyLine(quantity=Fraction(billed_minutes) / 60, price=price, payer=payer)
         hours = position_hours(position)
         if hours is None:
             return None
@@ -115,15 +122,24 @@ class OrderTotals:
 
 
 def order_totals(
-    jobs: Iterable[ServiceOrderJob], positions: Iterable[ServiceOrderPosition], *, cash_rounding: Decimal
+    jobs: Iterable[ServiceOrderJob],
+    positions: Iterable[ServiceOrderPosition],
+    *,
+    cash_rounding: Decimal,
+    billed_minutes: Mapping[uuid.UUID, Decimal] | None = None,
 ) -> OrderTotals:
+    """`billed_minutes`: the chosen time to bill per position (KAN-816), so the order's total
+    and the package's are one to the Rappen (check 14). A job's amount for the customer's
+    answer (`job_amount`, ruling 30) never reads it."""
+
+    billed_minutes = billed_minutes or {}
     job_list = list(jobs)
     state_of = {job.id: job.answer_state for job in job_list}
     payer_of = {job.id: job.billing_category.value for job in job_list}
     accepted: list[MoneyLine] = []
     still_open: list[MoneyLine] = []
     for position in positions:
-        line = position_line(position, payer=payer_of[position.job_id])
+        line = position_line(position, payer=payer_of[position.job_id], billed_minutes=billed_minutes.get(position.id))
         if line is None:
             continue
         state = state_of[position.job_id]

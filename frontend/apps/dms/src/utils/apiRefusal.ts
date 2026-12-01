@@ -605,6 +605,7 @@ const REASON_KEYS: Record<string, string> = {
       'service_order_time_to_bill_minutes_invalid',
       'service_order_time_to_bill_minutes_required',
       'service_order_time_to_bill_no_failed_check',
+      'service_order_time_to_bill_nothing_clocked',
       'service_order_time_to_bill_not_by_time',
       'service_order_time_to_bill_not_chosen',
     ].map((reason) => [reason, `apiRefusal.reasons.${reason}`]),

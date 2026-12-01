@@ -15261,6 +15261,8 @@ export interface components {
             /** Text */
             text: string;
             time: components["schemas"]["LabourTimeRead"] | null;
+            /** Timetobillminutes */
+            timeToBillMinutes?: string | null;
             unitPrice: components["schemas"]["UnitPriceRead"] | null;
         };
         /**

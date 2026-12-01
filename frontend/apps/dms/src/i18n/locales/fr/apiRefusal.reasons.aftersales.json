@@ -88,5 +88,6 @@
   "service_order_time_to_bill_minutes_required": "Saisissez le temps à facturer.",
   "service_order_time_to_bill_no_failed_check": "Aucun contrôle qualité de l'ordre n'a échoué ; il n'y a pas de temps avant celui-ci.",
   "service_order_time_to_bill_not_by_time": "Seul un travail au temps a un temps à facturer.",
-  "service_order_time_to_bill_not_chosen": "Le temps à facturer n'est pas choisi."
+  "service_order_time_to_bill_not_chosen": "Le temps à facturer n'est pas choisi.",
+  "service_order_time_to_bill_nothing_clocked": "Rien n'est encore pointé sur cette position ouverte ; il n'y a pas encore de temps à facturer."
 }

@@ -211,7 +211,11 @@
       "service_order_clock_corrected": "Clock entry corrected",
       "service_order_position_done": "Position done",
       "service_order_position_reopened": "Position opened again",
-      "service_order_quality_checked": "Quality check"
+      "service_order_quality_checked": "Quality check",
+      "service_order_bill_time_chosen": "Time to bill chosen",
+      "service_order_bill_time_reopened": "Choice of the time to bill reopened",
+      "service_order_billing_terms_set": "Cost ceiling or payment terms changed",
+      "service_order_ready_for_billing": "Ready for billing"
     },
     "fields": {
       "contactLabel": "Ordering party",

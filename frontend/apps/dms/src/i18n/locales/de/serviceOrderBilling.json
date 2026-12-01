@@ -91,5 +91,15 @@
     "title": "Rechnungsbereit",
     "body": "Seit {{when}}. Das Paket ist gespeichert und ändert sich nicht mehr."
   },
-  "loadError": "Die Verrechnung konnte nicht geladen werden."
+  "loadError": "Die Verrechnung konnte nicht geladen werden.",
+  "history": {
+    "time": "{{choice}}: {{time}}",
+    "costCeiling": "Kostendach: {{from}} → {{to}}",
+    "paymentTerms": "Zahlungsbedingungen: {{from}} → {{to}}",
+    "total": "Total des Pakets: {{total}}",
+    "reopenedByCorrection": "Die Wahl der Zeit zum Verrechnen ist wieder offen."
+  },
+  "position": {
+    "toBill": "Zu verrechnen: {{time}}"
+  }
 }

@@ -91,5 +91,15 @@
     "title": "Ready for billing",
     "body": "Since {{when}}. The package is stored and does not change any more."
   },
-  "loadError": "The billing could not be loaded."
+  "loadError": "The billing could not be loaded.",
+  "history": {
+    "time": "{{choice}}: {{time}}",
+    "costCeiling": "Cost ceiling: {{from}} → {{to}}",
+    "paymentTerms": "Payment terms: {{from}} → {{to}}",
+    "total": "Package total: {{total}}",
+    "reopenedByCorrection": "The choice of the time to bill is open again."
+  },
+  "position": {
+    "toBill": "To bill: {{time}}"
+  }
 }

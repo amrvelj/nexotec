@@ -59,8 +59,7 @@ Last verified against main@2b15507 (2026-11-30). -->
   id, so `GET …/history` is one audit read, open with `service_orders` (ADR-227).
 - **A car before its VIN** (ADR-242, ruling 185; **not built**, KAN-862): the order holds a configuration in mode
   `record` with the plate; no vehicle-mdm record exists before the VIN; the clock, «Erledigt melden» and
-  «Rechnungsbereit» refuse while the VIN is missing. A second order for such a car in the house: the new-order
-  dialog offers it on an exact plate match and the desk confirms (Anto, option 1).
+  «Rechnungsbereit» refuse while the VIN is missing. A second order for such a car in the house is open with Anto.
 - **One running stay per car and Betrieb** is also the partial unique index `uq_service_stay_running_vehicle`
   (refused first as `service_stay_car_already_here`). A write that begins or joins a stay locks the car's
   merge lock, then its stay lock, then the stay's orders in id order, read afresh (ADR-237).
