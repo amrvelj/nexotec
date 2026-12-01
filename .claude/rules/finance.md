@@ -1,8 +1,6 @@
 ---
 paths:
   - "app/finance/**"
-  - "app/sales/services/numbering.py"
-  - "app/**/*numbering*.py"
   - "app/platform/organisation/**/number_range*.py"
   - "app/inventory/**/invoicing_gate*.py"
   - "app/sales/consumers.py"

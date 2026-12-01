@@ -13,6 +13,10 @@ back. KAN-540 (Anto, 2026-11-13: no productive data) retired this module's
 own `offer` counter, which floored the range during the switch: the range
 alone numbers offers, and a yearly reset restarts it. Contracts keep this
 module's counter until they switch in their own ticket.
+
+This module is not the WP-9 numbering kernel (ADR-032, `.claude/rules/finance.md`):
+the gapless legal numbers are the invoice's, drawn from Platform's ranges; never grow
+this counter into that kernel (KAN-877 moved the rule's pointer here).
 """
 
 import uuid

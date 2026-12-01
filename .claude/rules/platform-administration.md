@@ -60,6 +60,9 @@ platform-notifications.md) by KAN-751, 2026-11-18, for platform's `administratio
   (`activated_at` null). Production never asks for or activates on a draft (< 1.0) ToS/DPA.
 - **Publishing profile — built (KAN-225):** `administration/services/publishing_profile.py`,
   `/administration/publishing`; the public stock projection is `reporting`'s (ADR-174, ADR-175).
+  **A location's lead e-mail is the manager's on both screens** (KAN-734): the lead-routing PUT
+  refuses a changed one unless the `locations` row lets them write (403 `lead_email_manager_only`);
+  the rest of lead routing stays on `publishing_profile`.
 - **Copy configuration from a sister Betrieb** (D-A-01, FR-A-01; ADR-156) — built (KAN-220): a
   manager of both Betriebe copies a chosen subset once (`POST /v1/dealerships/{id}/copy-configuration`:
   standard texts, the template's header notes, number-range patterns, contact groups, settings
