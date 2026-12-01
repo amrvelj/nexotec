@@ -2,7 +2,9 @@
 bounded one: a browse page is exactly one provider request, a facet panel
 exactly one request per facet field, a brand list and a model-group list
 one each; nothing is fetched for a page or a field the user did not ask
-for. Replaces `test_catalogue_browse_makes_no_provider_call.py` (C-B,
+for; since KAN-892 PR-2 the brand list is served from the shared cache, one
+request only when it is absent or stale. Replaces
+`test_catalogue_browse_makes_no_provider_call.py` (C-B,
 KAN-40), which asserted the opposite for the mirror KAN-485 removed.
 
 Through the real registered identAPI adapter over the fake transport
@@ -89,7 +91,10 @@ def test_the_facet_panel_is_one_request_per_facet_field_and_nothing_before_a_bra
     assert all(("filter[brand]", BRAND) in r.query for r in requests), "every facet query is scoped to the brand"
 
 
-def test_brands_and_model_groups_are_one_request_each(db_session, monkeypatch):
+def test_brands_and_model_groups_are_one_request_each_and_a_cached_brand_list_none(db_session, monkeypatch):
+    """KAN-892 PR-2: the brand list is the shared cache's — one request when
+    it is absent or stale, none while it is fresh."""
+
     s = _connected(
         db_session, monkeypatch,
         FakeAutoi(api_bodies={
@@ -107,6 +112,10 @@ def test_brands_and_model_groups_are_one_request_each(db_session, monkeypatch):
     assert [b.name for b in brands.items] == ["Testmarke", "Zweitmarke"]
     assert [g.model_group_key for g in groups.items] == [fix.DEMO_MODEL_GROUP_KEY, "104912"]
     assert len(_catalogue_requests(s.fake)) == 2
+
+    again = catalogue_browse.list_brands(db_session, tenant_id=s.connection.tenant_id, actor_id=s.user.id, vehicle_kind=KIND)
+    assert again.items == brands.items
+    assert len(_catalogue_requests(s.fake)) == 2, "a fresh brand list sends nothing"
 
 
 def test_an_unscoped_variant_query_is_refused_before_anything_is_sent(db_session, monkeypatch):

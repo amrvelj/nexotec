@@ -58,16 +58,18 @@ Last verified against main@2b15507 (2026-11-30). -->
   every variant either returns is stored through `upsert_model_variant` / `store_seen_variants`.
   `test_no_bulk_catalogue_retrieval.py` refuses `page[number]` outside the adapter and any
   catalogue query inside a loop or comprehension (its allow-list is by name, with the bound pinned).
-- **The brand tree** (KAN-892; auto-i-dat's mail of 2026-12-01; ADR-112/ADR-023 as amended): may
-  be stored and shared. `fetch_catalogue_tree` = one request, ONE brand and ONE vehicle type
-  (`vehiclecatalog_brands`); never without a brand, never `extended`, never in a loop, never from a
-  job; path in the identAPI adapter alone (`test_no_bulk_catalogue_retrieval.py` guard 5).
+- **The brand tree and brand list** (KAN-892; auto-i-dat's mail, 2026-12-01; ADR-112/ADR-023
+  amended) are stored once for every Betrieb (`services/catalogue_tree.py`, global tables):
+  fetched on a user's open, never by a job, re-fetched after 30 days; claim and store under an
+  advisory lock, fetch with no transaction open; a failed re-fetch serves the old data, a 403 is
+  `notInContract` regardless, an empty tree is never stored. `fetch_catalogue_tree`: ONE brand and
+  ONE vehicle type, one request; never without a brand, `extended` or a loop (no-bulk guard 5).
 - A sync visit fills a variant's NULL fields and never overwrites a set one; resolving a mapping
   gap fills what the gap left NULL — on variants, provider configurations (never an advisor's value
   or an override, never a host's frozen snapshot), options, colours and tyres, per tenant.
 
 ## Browse is a live identAPI query, bounded (ADR-112)
-- `services/catalogue_browse.py` asks the Betrieb's own connection for brands of a kind, a brand's
+- `services/catalogue_browse.py` reads brands from the cache above and asks for a brand's
   model groups (`onlyInProduction` in `build` mode, on the model-group list only), **one provider
   page** of variants (the identAPI's 10; `nextCursor` = the next page) and facet values — **one
   request per field, only once a brand is chosen and the user opens the filters control**. Never a
