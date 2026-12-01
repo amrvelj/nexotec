@@ -17,6 +17,7 @@ from app.vehicle.services.plate import swiss_today
 from app.vehicle.services.plate_read_guard import ACTION_PLATE_READ_IN_HOUSE, PLATE_READ_ENTITY_TYPE
 from app.vehicle.services.vehicle_mdm import create_vehicle_mdm
 from tests.plate_support import seed_plate
+from tests.postgres_only import NEEDS_ITS_OWN_CONNECTION
 from tests.vin_support import unique_vin
 
 GROUP = uuid.uuid4()
@@ -94,6 +95,10 @@ def test_searched_records_the_search_as_the_purpose(db_session):
     assert row.reason == "workshop_search"
 
 
+# KAN-887: the read commits its audit rows on a session of its own, which on the SQLite lane
+# shares the caller's one in-memory connection (StaticPool), so that commit commits the caller's
+# flushed work too. On Postgres each session has its own connection, and the test holds.
+@NEEDS_ITS_OWN_CONNECTION
 def test_the_callers_pending_work_is_neither_committed_nor_lost(db_session):
     """The audit rows commit on Vehicle's own session: the caller's session keeps its work
     pending, to commit or roll back as it chooses (ADR-047)."""
