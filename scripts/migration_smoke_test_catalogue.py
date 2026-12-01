@@ -1,15 +1,18 @@
 """The migration smoke test's vehicle catalogue chain (CI only), split from
 `scripts/seed_migration_smoke_test.py` (KAN-688: the source-file ratchet scans
 `scripts/` too). The seed imports and calls it; it writes vehicle-context
-tables only and never commits — the seed's one commit does.
+tables only and never commits — the seed's one commit does. KAN-697: it
+also writes the vehicle-mdm record the upgrade-from-main job's party row names.
 
 Run as part of `python scripts/seed_migration_smoke_test.py`, which puts
 `scripts/` first on `sys.path`.
 """
 
 import datetime as dt
+import uuid
 
 import sqlalchemy as sa
+from migration_smoke_test_live_insert import insert_live_columns
 from sqlalchemy import inspect
 from sqlalchemy.orm import Session
 
@@ -17,12 +20,16 @@ from app.core.base import utcnow
 from app.core.types import GUID
 from app.core.uuid7 import uuid7
 from app.vehicle.models.catalogue import Brand, ModelGroup, ModelVariant, TypeApproval, VariantTypeApproval
+from app.vehicle.models.vehicle_mdm import VehicleIdentifierKind, VehicleMdm
 
 # Fixed, known values the companion verify script looks rows up by.
 _CATALOGUE_BRAND_CODE = "smoke-catalogue"
 _CATALOGUE_VARIANT_NAME = "Smoke Variant 1.4 TB"
 _CATALOGUE_TYPE_APPROVAL_NUMBER = "SMK001"
 _CATALOGUE_FIRST_REGISTRATION_FROM = dt.date(2015, 6, 1)
+# KAN-697: the vehicle-mdm record the seeded party row names. A fixture, not a real car.
+SMOKE_TEST_VEHICLE_VIN = "WSM0KETEST0000697"
+SMOKE_TEST_VEHICLE_NUMBER = "SMK-697"
 
 
 def seed_catalogue_type_approval(db: Session) -> None:
@@ -211,3 +218,23 @@ def seed_catalogue_type_approval(db: Session) -> None:
         )
     )
     db.flush()
+
+
+def seed_vehicle_mdm(db: Session) -> uuid.UUID:
+    """KAN-697: one vehicle-mdm record for the upgrade-from-main job's party
+    row to name, written on main's schema with only the columns it has."""
+
+    vehicle_id = uuid7()
+    insert_live_columns(
+        db,
+        VehicleMdm,
+        {
+            "id": vehicle_id,
+            "vin": SMOKE_TEST_VEHICLE_VIN,
+            "identifier_kind": VehicleIdentifierKind.VIN,
+            "vehicle_number": SMOKE_TEST_VEHICLE_NUMBER,
+            "first_registration_date": _CATALOGUE_FIRST_REGISTRATION_FROM,
+        },
+    )
+    db.flush()
+    return vehicle_id
