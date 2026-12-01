@@ -54,7 +54,7 @@ from app.aftersales.models.service_order import (
     ServiceOrderJobAnswer,
     ServiceOrderPosition,
 )
-from app.aftersales.services import answers, booking_releases, work_guard
+from app.aftersales.services import answers, booking_releases, work_ends, work_guard
 from app.aftersales.services.service_order import record_order_change, refuse_frozen
 from app.core.base import utcnow
 from app.core.errors import ConflictError, NotFoundError, UnprocessableEntityError
@@ -569,8 +569,14 @@ def change_position(
 
 def delete_position(
     db: Session, *, order: ServiceOrder, position: ServiceOrderPosition, actor_id: uuid.UUID, confirmed: bool = False
-) -> None:
-    """Table 3.3: gone, unless time was clocked on it (decision 64)."""
+) -> uuid.UUID | None:
+    """Table 3.3: gone, unless time was clocked on it (decision 64).
+
+    KAN-876 (Anto's answer A, 2026-12-01): deleting the job's last open labour position, when a
+    labour position of the job is left and every one left is done, ends the job's work in the
+    planner like a «done» (decision 85): a `service_order_work_end` row is decided in this
+    transaction, and its id is returned for the route to carry out after the commit
+    (`work_ends.carry_out`). Otherwise None."""
 
     refuse_frozen(order)
     refuse_done(position)
@@ -583,7 +589,14 @@ def delete_position(
             details={"reason": "service_order_position_time_clocked"},
         )
     before = _snapshot(position)
+    open_labour, position_id = position.kind in work_ends.LABOUR_KINDS, position.id
     db.delete(position)
     record_order_change(db, order, action="service_order_position_deleted", actor_id=actor_id, before=before)
     answers.follow_amount(db, order=order, job=job, actor_id=actor_id)
+    work_end = (
+        work_ends.decide_on_delete(db, order=order, job=job, position_id=position_id, at=utcnow(), actor_id=actor_id)
+        if open_labour
+        else None
+    )
     db.commit()
+    return work_end.id if work_end is not None else None

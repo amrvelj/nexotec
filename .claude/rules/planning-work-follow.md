@@ -53,5 +53,7 @@ Last verified against main@2b15507 (2026-11-30). -->
   are plain ids: a position opened again or a job not worked on may still be deleted). The «done» route queues
   `carry_out` after its answer: `end_work_of_job` under `aftersales.work_end:<row id>`, then the row (`bookings_ended`,
   `bookings_released`) and the order's projection are stamped in Aftersales' own transaction. «Open again» changes
-  nothing in the planner; the next last «done» decides a new row. Repair `aftersales.work_ends`, a StateCheck after a
+  nothing in the planner; the next last «done» decides a new row. **Deleting** the job's last open labour position, the
+  labour left all done, counts as that «done» (KAN-876, Anto's answer A): `work_ends.decide_on_delete` in the delete's
+  transaction, the delete route carries it out; a job left with no labour position is not done. Repair `aftersales.work_ends`, a StateCheck after a
   day, ADR-047 own-commit, as for the follow.
