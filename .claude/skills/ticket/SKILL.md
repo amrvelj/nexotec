@@ -223,9 +223,10 @@ Notion is unreachable, the reply also carries the exact ticket text (status, cal
 table) for Anto to paste. If you need Anto's decision before you can finish (CI red for a
 reason outside the ticket, say), end your reply with a line starting `DECISION NEEDED:` and the
 question, and stop: the gate lets that through on the second attempt and keeps the hand-over
-open until it is complete. Parking a ticket in **Anto Review** (step 3) uses this path: the
-reply carries the `DECISION NEEDED:` line; the gate does not read the ticket's status yet
-(KAN-639). Never skip an update silently.
+open until it is complete. Parking a ticket in **Anto Review** (step 3) is itself a legitimate
+stop: once the Status write and the question's callout are on the ticket after the push, the
+gate lets the first stop through (KAN-639); the reply still ends with the `DECISION NEEDED:`
+line, so the run's question is in one place. Never skip an update silently.
 
 ## Land before the merge (`/ticket KAN-<n> land`)
 

@@ -140,6 +140,7 @@
       "Bash(git worktree prune*)",
       "Bash(scripts/dev/gate waive*)",
       "Bash(scripts/dev/gate approve-setup*)",
+      "Bash(scripts/dev/gate approve-preserved*)",
       "Edit(/app/core/tenancy.py)",
       "Edit(/app/core/auth.py)",
       "Edit(/app/core/uuid7.py)",
@@ -329,7 +330,7 @@
     ],
     "PostToolUse": [
       {
-        "matcher": "Bash|mcp__.*",
+        "matcher": "Bash|Edit|Write|MultiEdit|NotebookEdit|mcp__.*",
         "hooks": [
           {
             "type": "command",
