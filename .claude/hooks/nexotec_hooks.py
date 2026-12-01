@@ -3252,7 +3252,8 @@ def pr_from_rest(pull, check_runs, statuses, required=()):
     rollup += [{"__typename": "StatusContext", "context": name, "state": "EXPECTED"}
                for name in required if name not in reported]
     return {"number": pull.get("number"), "url": pull.get("html_url"), "state": state,
-            "headRefOid": (pull.get("head") or {}).get("sha"), "statusCheckRollup": rollup}
+            "headRefOid": (pull.get("head") or {}).get("sha"), "statusCheckRollup": rollup,
+            "mergeCommit": pull.get("merge_commit_sha") if state == "MERGED" else None}
 
 
 def branch_pull(root, branch):
@@ -3356,15 +3357,41 @@ def ci_state(pr):
     return pending, failed
 
 
-def ci_problem(pr, head):
+def only_main_came_in(commits, head, on_main):
+    """KAN-116: True when the PR's last commit leads back to `head` by first parents and every commit on
+    that path above `head` is a two-parent merge whose second parent is on main (`on_main(sha)`) - GitHub's
+    «Update branch» merges, nothing else. `commits` is REST `pulls/{n}/commits` (oldest first; each has
+    `sha` and `parents`)."""
+    parents_of = {c.get("sha"): [p.get("sha") for p in c.get("parents") or []] for c in commits or []}
+    sha, hops = (commits[-1].get("sha") if commits else None), 0
+    while sha and sha != head and hops <= len(parents_of):
+        parents = parents_of.get(sha) or []
+        if len(parents) != 2 or not on_main(parents[1]):
+            return False
+        sha, hops = parents[0], hops + 1
+    return bool(head) and sha == head and hops > 0
+
+
+def ci_problem(pr, head, commits=None, on_main=None):
     """The hand-over happens when the PR opens (KAN-619; Anto, 2026-11-10): it needs the PR open for
     the local HEAD and no check that has already FAILED. A check still running, or none reported yet
     (a draft PR, which pr-light skips), does not hold it - green CI is a condition of merging, which
-    `scripts/dev/gate close` reads (`close_ci_problem`)."""
+    `scripts/dev/gate close` reads (`close_ci_problem`).
+
+    KAN-116: a MERGED PR whose head is GitHub's «Update branch» merge on top of the local HEAD passes
+    when only main came in between (`only_main_came_in` over the PR's `commits`) and CI on the PR's head
+    was green - nothing pending, nothing failed. Pushing is impossible then (the branch is gone)."""
     if pr.get("state") not in ("OPEN", "MERGED"):
         return "The pull request #{} is {} - open one for this branch.".format(
             pr.get("number"), (pr.get("state") or "unknown").lower())
     if pr.get("headRefOid") and head and pr["headRefOid"] != head:
+        if pr.get("state") == "MERGED" and on_main and only_main_came_in(commits, head, on_main):
+            pending, failed = ci_state(pr)
+            if not pending and not failed:
+                return None
+            return ("PR #{} was merged with only main merged in above your HEAD ({}), but CI on its head {} was "
+                    "not green: {}.".format(pr.get("number"), head[:10], pr["headRefOid"][:10],
+                                            ", ".join(failed + pending)))
         return "The PR's head ({}) is not your local HEAD ({}) - push the latest commit.".format(
             pr["headRefOid"][:10], head[:10])
     _pending, failed = ci_state(pr)
@@ -3418,7 +3445,15 @@ def handover_check(root, state, pushes):
         if problem:
             problems.append(("ci", problem))
         else:
-            problem = ci_problem(pr, head)
+            commits = on_main = None
+            if pr.get("state") == "MERGED" and pr.get("headRefOid") not in (None, head) and pr.get("mergeCommit"):
+                # KAN-116: «Update branch» then merge - read what came in above HEAD. "On main" is judged
+                # against main just before the merge, so the PR's own commits never count as main's.
+                commits, _problem = gh_api_pages(root, "repos/{{owner}}/{{repo}}/pulls/{}/commits".format(
+                    pr.get("number")))
+                before = pr["mergeCommit"] + "^1"
+                on_main = lambda sha: git(root, "merge-base", "--is-ancestor", sha, before)[0] == 0  # noqa: E731
+            problem = ci_problem(pr, head, commits, on_main)
             if problem:
                 problems.append(("ci", problem))
     review = latest([r for r in events(state, "review") if r.get("tree") == tree])
@@ -4359,6 +4394,65 @@ def selftest():
     # a required check that never reported counts as pending (GraphQL's EXPECTED) - it no longer holds the gate
     assert ci_state(pr_from_rest(pull_open, green, [], ["pytest", "mypy"]))[0] == ["mypy"]
     assert ci_problem(pr_from_rest(pull_open, green, [], ["pytest", "mypy"]), head_sha) is None
+    # KAN-116: Anto pressed «Update branch» (a merge of main on top of the session's HEAD), then merged
+    repo = tempfile.mkdtemp(prefix="nexotec-selftest-update-branch-")
+    try:
+        git(repo, "init", "-q", "-b", "main")
+        for key, value in (("user.name", "t"), ("user.email", "t@example.invalid"), ("commit.gpgsign", "false")):
+            git(repo, "config", key, value)
+
+        def commit_on(branch, name, *merge):
+            git(repo, "switch", "-q", branch)
+            if merge:
+                git(repo, "merge", "-q", "--no-ff", "--no-edit", *merge)
+            else:
+                with open(os.path.join(repo, name), "w") as fh:
+                    fh.write(name + "\n")
+                git(repo, "add", "-A")
+                git(repo, "commit", "-q", "-m", name)
+            return head_commit(repo)
+
+        commit_on("main", "m0")
+        git(repo, "branch", "kan-1")
+        git(repo, "branch", "side")
+        mine = commit_on("kan-1", "t1")                      # the session's verified, pushed HEAD
+        side = commit_on("side", "s1")                       # a branch that is not main
+        commit_on("main", "m1")
+        update = commit_on("kan-1", None, "main")            # GitHub's «Update branch»
+        git(repo, "switch", "-q", "main")
+        git(repo, "merge", "-q", "--squash", "kan-1")
+        git(repo, "commit", "-q", "-m", "squash")            # the PR merged (squash)
+        before = head_commit(repo) + "^1"
+
+        def on_main(sha):
+            return git(repo, "merge-base", "--is-ancestor", sha, before)[0] == 0
+
+        def rest(*shas):
+            return [{"sha": s, "parents": [{"sha": p} for p in git(repo, "rev-list", "--parents", "-n", "1", s)[1]
+                                           .split()[1:]]} for s in shas]
+
+        def merged_at(sha, runs=green):
+            return pr_from_rest(dict(pull_merged, head={"sha": sha}, merge_commit_sha="f" * 40), runs, [])
+        assert ci_problem(merged_at(update), mine, rest(mine, update), on_main) is None, "update-branch + merge"
+        assert "not green" in ci_problem(merged_at(update, pending), mine, rest(mine, update), on_main)
+        assert "push the latest commit" in ci_problem(merged_at(update), mine, rest(mine, update), None)
+        # a real unpushed local commit: the PR's head does not lead to it - blocked
+        unpushed = commit_on("kan-1", "t2")
+        assert "push the latest commit" in ci_problem(merged_at(update), unpushed, rest(mine, update), on_main)
+        # a commit that is not main's on top of the update merge - blocked
+        on_top = commit_on("kan-1", "x")
+        assert "push the latest commit" in ci_problem(merged_at(on_top), mine, rest(mine, update, unpushed, on_top),
+                                                      on_main)
+        # a merge of a branch other than main - blocked; and an open PR never takes this path
+        git(repo, "reset", "-q", "--hard", update)
+        side_merge = commit_on("kan-1", None, "side")
+        assert not on_main(side)
+        assert "push the latest commit" in ci_problem(merged_at(side_merge), mine, rest(mine, update, side_merge),
+                                                      on_main)
+        assert "push the latest commit" in ci_problem(dict(merged_at(update), state="OPEN"), mine,
+                                                      rest(mine, update), on_main)
+    finally:
+        shutil.rmtree(repo, ignore_errors=True)
     # close (KAN-619): green merged work and a green nightly close; a red check or a red nightly refuses Done
     merged_green = pr_from_rest(pull_merged, green, [])
     nightly_green = {"conclusion": "success", "head_sha": "a" * 40, "html_url": "https://x/runs/1"}
