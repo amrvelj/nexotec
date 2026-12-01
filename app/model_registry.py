@@ -133,6 +133,7 @@ from app.vehicle.models.catalogue import (
     VariantTypeApproval,
 )
 from app.vehicle.models.catalogue_mirror import ColourCache, ImageRef, TyreSpecCache, VariantDetailState
+from app.vehicle.models.catalogue_tree import CatalogueBrandList, CatalogueTreeSnapshot, CatalogueTreeVersion
 from app.vehicle.models.configuration import (
     VehicleConfiguration,
     VehicleConfigurationOption,
@@ -162,6 +163,9 @@ __all__ = [
     "BookingResource",
     "Brand",
     "BrandingAsset",
+    "CatalogueBrandList",
+    "CatalogueTreeSnapshot",
+    "CatalogueTreeVersion",
     "ColourCache",
     "Contact",
     "ContactAddress",

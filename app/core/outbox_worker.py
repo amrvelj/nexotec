@@ -48,6 +48,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.base import utcnow
+from app.core.correlation import correlation_scope
 from app.core.outbox_model import OutboxMessage, OutboxStatus
 from app.core.outbox_transport import DeliveryError, EventTransport
 
@@ -106,15 +107,18 @@ def poll_once(db: Session, transport: EventTransport, *, batch_size: int = 100) 
             if message.attempts >= MAX_ATTEMPTS:
                 message.status = OutboxStatus.DEAD
                 dead += 1
-                logger.error(
-                    "outbox message dead-lettered",
-                    extra={
-                        "outboxMessageId": str(message.id),
-                        "eventType": message.event_type,
-                        "attempts": message.attempts,
-                        "lastError": message.last_error,
-                    },
-                )
+                # under the message's own context, as its handlers ran (KAN-757): the line carries
+                # the message's correlation id, and the message as the cause
+                with correlation_scope(message.correlation_id, causation_id=message.id):
+                    logger.error(
+                        "outbox message dead-lettered",
+                        extra={
+                            "outboxMessageId": str(message.id),
+                            "eventType": message.event_type,
+                            "attempts": message.attempts,
+                            "lastError": message.last_error,
+                        },
+                    )
             else:
                 message.next_attempt_at = utcnow() + compute_backoff(message.attempts)
                 retried += 1

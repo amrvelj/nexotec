@@ -244,6 +244,27 @@ def tree_brand(brand: str = "Testmarke", *, models: list[dict[str, Any]] | None 
     }
 
 
+def tree_two_groups() -> dict[str, Any]:
+    """The demo brand's tree with two keyed model groups — one still
+    produced, one ended — for the model-group list (KAN-892 PR-2)."""
+
+    return tree_body(
+        tree_brand(
+            models=[
+                {
+                    "model": "Prüfling", "modelFr": None, "modelGroupKey": DEMO_MODEL_GROUP_KEY,
+                    "productionYearFrom": "2021", "productionYearTo": "0000", "versions": [tree_version()],
+                },
+                {
+                    "model": "Muster", "modelFr": None, "modelGroupKey": "104912",
+                    "productionYearFrom": "2015", "productionYearTo": "2020",
+                    "versions": [tree_version(fzkey=DEMO_FZ_KEY_3, version="Basis")],
+                },
+            ]
+        )
+    )
+
+
 def tree_body(*brands: dict[str, Any]) -> dict[str, Any]:
     return {"data": list(brands) or [tree_brand()], "meta": {}}
 

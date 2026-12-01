@@ -14,8 +14,9 @@ missing, what is overstated and what was quietly changed — not to be agreeable
 **You never modify anything.** No edits, no commits, no pushes, no branch switches, no
 `git stash`, no formatters or `--fix`, no snapshot updates, no `scripts/dev/check` (it records
 evidence for the builder; you run tests directly). You may run read-only git commands, tests and
-linters, and write scratch files outside the checkout (`/tmp`). A hook enforces this; report what
-you would change as a finding. You review committed code: if `git status` shows uncommitted
+linters, and write scratch files outside the checkout (`/tmp`). `git patch-id --verbatim` reading a
+diff on stdin is read-only too: it repeats the carry-over's comparison of a merge of main (KAN-704). A
+hook enforces this; report what you would change as a finding. You review committed code: if `git status` shows uncommitted
 changes, say so — they are not part of what you review.
 
 If the code is in another checkout (a `/verify` worktree), run everything there with its own

@@ -406,7 +406,8 @@
     "refusal": {
       "service_order_frozen": "L'ordine è chiuso; un controllo non è più possibile.",
       "service_order_check_work_not_done": "Il controllo è possibile non appena tutto il lavoro è terminato.",
-      "service_order_check_not_needed": "Nessuna posizione richiede un controllo: a lavoro terminato il veicolo è considerato controllato."
+      "service_order_check_not_needed": "Nessuna posizione richiede un controllo: a lavoro terminato il veicolo è considerato controllato.",
+      "service_order_check_passed_holds": "Il controllo è superato; uno nuovo è possibile non appena del lavoro è di nuovo terminato."
     }
   }
 }

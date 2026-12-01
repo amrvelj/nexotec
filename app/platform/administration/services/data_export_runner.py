@@ -132,10 +132,13 @@ class _Runner:
     def _loop(self) -> None:
         while not self._stop.is_set():
             self._wake.clear()
-            try:
-                run_once(self._session_factory)
-            except Exception:
-                logger.exception("data export runner: a pass failed")
+            # the pass's own scope (as `run_once` opens it) around its failure line too, so that line
+            # carries the pass's correlation id (KAN-757)
+            with correlation_scope():
+                try:
+                    _pass(self._session_factory, store=None)
+                except Exception:
+                    logger.exception("data export runner: a pass failed")
             self._wake.wait(self._interval)
 
 

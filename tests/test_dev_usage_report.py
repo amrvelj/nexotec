@@ -293,6 +293,7 @@ def test_no_word_of_a_command_becomes_a_label(tmp_path, monkeypatch, request):
     labels = Path(tempfile.mkdtemp(prefix="ur-", dir="/tmp"))
     request.addfinalizer(lambda: shutil.rmtree(labels, ignore_errors=True))
     repo = _repo(labels)
+    monkeypatch.chdir(labels)  # KAN-692 (3): its own working directory too, never a shared one
     paths = module.Paths(str(repo))
     outside = tmp_path / "outside" / "x.log"
     outside.parent.mkdir()
@@ -371,7 +372,18 @@ def test_no_word_of_a_command_becomes_a_label(tmp_path, monkeypatch, request):
     finally:
         os.close(fd)
     assert label("cat APP/X.PY") in (("read", "Bash view app/x.py"), ("read", "Bash view ?"))
-    assert label("cat ~nosuchuser-7f3a/notes.md") == ("read", "Bash view ?")
+    # KAN-645: a `~user` that names no user is refused - even where a folder of that very name sits in
+    # the working directory, which an unexpanded `~nosuchuser-7f3a/…` would otherwise find
+    tilde = tmp_path / "cwd-with-tilde"
+    (tilde / "~nosuchuser-7f3a").mkdir(parents=True)
+    (tilde / "~nosuchuser-7f3a" / "notes.md").write_text("x\n")
+    with monkeypatch.context() as m:
+        m.chdir(tilde)
+        assert os.path.isfile("~nosuchuser-7f3a/notes.md")
+        assert label("cat ~nosuchuser-7f3a/notes.md") == ("read", "Bash view ?")
+    # KAN-645: /proc/ is refused like /dev/ and /.vol/ - its names are numbers, not file names
+    assert label("cat /proc/self/fdinfo/0") == ("read", "Bash view ?")
+    assert label("cat /proc/self/status") == ("read", "Bash view ?")
     # another repository's worktree is outside this one
     assert paths.show("/elsewhere/.claude/worktrees/x/Mueller.AG/n.md") == "<outside repo>/n.md"
     # a worktree's absolute path falls back to the main checkout once the worktree is gone
@@ -385,6 +397,25 @@ def test_no_word_of_a_command_becomes_a_label(tmp_path, monkeypatch, request):
     assert label(f"cat {tmp_path}/pytest-of-anto/pytest-1/notes.md")[0] == "read"  # a path is not a program
     assert label("cd /r && .venv/bin/pytest tests/x.py") == ("tests", "Bash (pytest)")
     assert label("gh api 'repos/o/r/commits/abc/check-runs' --jq '.check_runs[] | .name'") == ("ci", "Bash (CI poll)")
+
+
+def test_a_file_the_os_resolves_into_a_number_space_is_refused(tmp_path, monkeypatch):
+    """KAN-645: the check on the resolved path is reached - a regular file whose operating-system path is
+    under /dev/, /.vol/ or /proc/ is printed as "?" - and canonical_path answers for a regular file only."""
+    module = _module()
+    repo = _repo(tmp_path)
+    paths = module.Paths(str(repo))
+    assert paths.view_label("app/x.py") == "app/x.py"
+    labels = sys.modules[module.Paths.__module__]
+    for resolved in ("/dev/fd/3", "/.vol/16777220/42", "/proc/self/fd/3"):
+        monkeypatch.setattr(labels, "canonical_path", lambda path, resolved=resolved: resolved)
+        assert paths.view_label("app/x.py") == "?", resolved
+    monkeypatch.undo()
+    assert module.canonical_path(str(repo / "app")) is None  # a folder
+    fifo = tmp_path / "pipe"
+    os.mkfifo(fifo)
+    assert module.canonical_path(str(fifo)) is None  # opened without blocking, refused by its type
+    assert module.canonical_path(str(repo / "app" / "x.py")) == os.path.realpath(repo / "app" / "x.py")
 
 
 def test_a_call_without_a_final_usage_record_is_reported_as_a_lower_bound(tmp_path):
