@@ -251,6 +251,9 @@ _PAGED_QUERIES = {
     "get_catalogue_specification",  # the read that loads on open: a loop over it is a loop over cars
     # KAN-892: a brand's tree. One per brand the user opened; a loop over it is a walk over brands.
     "fetch_catalogue_tree",
+    # KAN-892 PR-2: the cache's entry points — each asks the provider when its data is stale.
+    "ensure_tree",
+    "ensure_brand_list",
 }
 _LOOPS = (ast.For, ast.AsyncFor, ast.While, ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)
 # The one loop allowed by name (ADR-112 (4), KAN-548): `compute_facets` asks one
@@ -677,6 +680,8 @@ def test_the_tree_scanners_leave_prose_and_ordinary_words_alone():
         "for brand in brands:\n    adapter.fetch_catalogue_tree(vehicle_kind_code='01', brand=brand.name)",
         "trees = [adapter.fetch_catalogue_tree(vehicle_kind_code=k, brand=b) for k, b in pairs]",
         "while queue:\n    store(adapter.fetch_catalogue_tree(vehicle_kind_code='01', brand=queue.pop()))",
+        "for brand in brands:\n    catalogue_tree.ensure_tree(db, connection=c, provider_code=p, actor_id=None, vehicle_kind_code='01', brand=brand)",
+        "lists = [catalogue_tree.ensure_brand_list(db, connection=c, provider_code=p, actor_id=None, vehicle_kind_code=k) for k in kinds]",
     ],
 )
 def test_the_loop_scanner_catches(source):

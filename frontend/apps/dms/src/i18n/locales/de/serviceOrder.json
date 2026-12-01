@@ -401,7 +401,8 @@
     "refusal": {
       "service_order_frozen": "Der Auftrag ist abgeschlossen; eine Kontrolle ist nicht mehr möglich.",
       "service_order_check_work_not_done": "Die Kontrolle ist möglich, sobald alle Arbeit erledigt ist.",
-      "service_order_check_not_needed": "Keine Position verlangt eine Prüfung: Mit erledigter Arbeit gilt das Fahrzeug als kontrolliert."
+      "service_order_check_not_needed": "Keine Position verlangt eine Prüfung: Mit erledigter Arbeit gilt das Fahrzeug als kontrolliert.",
+      "service_order_check_passed_holds": "Die Kontrolle ist bestanden; eine neue ist möglich, sobald wieder Arbeit erledigt ist."
     }
   }
 }

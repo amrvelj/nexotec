@@ -39,6 +39,7 @@ from app.vehicle.models.catalogue import (
     VariantTypeApproval,
 )
 from app.vehicle.models.catalogue_mirror import ColourCache, ImageRef, TyreSpecCache, VariantDetailState
+from app.vehicle.models.catalogue_tree import CatalogueBrandList, CatalogueTreeSnapshot
 from app.vehicle.models.configuration import (
     VehicleConfiguration,
     VehicleConfigurationOption,
@@ -96,8 +97,12 @@ ACTOR_TABLES = (
     VariantProviderCode,
     VariantOptionProviderCode,
     MappingGap,
+    # KAN-892: the catalogue tree cache; written on a user's open, the actor columns stay null.
+    CatalogueTreeSnapshot,
+    CatalogueBrandList,
 )
 
+# CatalogueTreeVersion (KAN-892) carries no actor column: its snapshot's store writes it.
 # VehicleStockHolding (KAN-667) carries no actor column: consumers and a
 # backfill write it, never a user.
 

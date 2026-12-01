@@ -69,7 +69,8 @@ Last verified against main@2b15507 (2026-11-30). -->
 - **The quality check (KAN-815; section 3.6, D10; `services/quality_checks.py`).** `service_order_quality_check`,
   append-only (passed, the note — required on a fail —, who with the name frozen, when); `POST
   /service-orders/{id}/quality-checks` (row `service_orders`, If-Match, history `service_order_quality_checked`), refused
-  frozen, `…_check_work_not_done`, `…_check_not_needed`, and for anybody with a clock entry on the order
+  frozen, `…_check_work_not_done`, `…_check_not_needed`, `…_check_passed_holds` (no further check while a pass holds;
+  KAN-880, Anto B), and for anybody with a clock entry on the order
   (`service_order_checker_clocked`, ruling 43: the clocks, never a role). «Prüfung nötig» is `checkNeeded` on a labour
   position (D13). The status reads the latest check that **still holds** — no recorded acceptance, clock start or labour
   done after it (decision 84): passed → checked, failed → in work whatever the labour says; the next check waits for
