@@ -935,8 +935,9 @@ def push_landed(root, args):
 # Single-letter options of sed and perl that take an argument: in a cluster such as `-pi` or `-ni`, an `i`
 # after one of these belongs to that argument (`-Mstrict`, `-es/x/i/`), not to an in-place flag (KAN-882).
 IN_PLACE_ARG_LETTERS = {"sed": "efl", "perl": "CdDeEFImMx"}
-# perl's -0 and -l take only optional digits (`-0777`, `-0x1F`, `-l012`) and the cluster goes on after them
-PERL_DIGIT_OPTIONS = re.compile(r"0(?:x[0-9A-Fa-f]*|[0-7]*)|l[0-7]*")
+# perl's -0 and -l take only optional octal digits (`-0777`, `-l012`) and the cluster goes on after them;
+# `-0x…` inside a cluster is read by perl as -0 then -x (an argument letter), so it ends the cluster
+PERL_DIGIT_OPTIONS = re.compile(r"0[0-7]*|l[0-7]*")
 
 
 def edits_in_place(base, arg):
@@ -3417,6 +3418,14 @@ def only_main_came_in(commits, pr_head, head, on_main, clean_merge):
     return bool(head) and sha == head and hops > 0
 
 
+def merge_is_gits_own(root, sha, first, second):
+    """KAN-116: True when merge commit `sha` of `first` and `second` has git's own merge result as its tree -
+    no conflict, nothing edited in the merge (`git merge-tree --write-tree`, as KAN-683's carry-over)."""
+    rc, out = git(root, "merge-tree", "--write-tree", first, second, timeout=60)
+    rc_t, tree = git(root, "rev-parse", "--verify", "--quiet", sha + "^{tree}")
+    return rc == 0 and rc_t == 0 and bool(out) and out.splitlines()[0].strip() == tree
+
+
 def ci_problem(pr, head, commits=None, on_main=None, clean_merge=None):
     """The hand-over happens when the PR opens (KAN-619; Anto, 2026-11-10): it needs the PR open for
     the local HEAD and no check that has already FAILED. A check still running, or none reported yet
@@ -3518,9 +3527,7 @@ def handover_check(root, state, pushes):
                     return git(root, "merge-base", "--is-ancestor", sha, before)[0] == 0
 
                 def clean_merge(sha, first, second):
-                    rc, out = git(root, "merge-tree", "--write-tree", first, second, timeout=60)
-                    tree = git(root, "rev-parse", sha + "^{tree}")[1]
-                    return rc == 0 and bool(out) and out.splitlines()[0].strip() == tree
+                    return merge_is_gits_own(root, sha, first, second)
             problem = ci_problem(pr, head, commits, on_main, clean_merge)
             if problem:
                 problems.append(("ci", problem))
@@ -4082,7 +4089,7 @@ def selftest_guarded_writes():
         # argument ends the cluster (perl -Mstrict, sed -es/x/i/ name no -i)
         for in_place in ("perl -pi -e 's/a/b/' app/core/auth.py", "perl -pi.bak -e 's/a/b/' scripts/dev/check",
                          "perl -0pi -e 's/a/b/' app/core/auth.py", "perl -0777pi -e 's/a/b/' app/core/auth.py",
-                         "perl -lpi -e 's/a/b/' scripts/dev/check", "perl -0x1Fpi -e 's/a/b/' app/core/auth.py",
+                         "perl -lpi -e 's/a/b/' scripts/dev/check", "perl -n0i -e 'print' app/core/auth.py",
                          "sed -ni 's/a/b/p' scripts/dev/check", "sed -Ei 's/a/b/' app/core/auth.py"):
             assert both(in_place) == ("ask", "deny"), (in_place, both(in_place))
         for not_in_place in ("perl -Mstrict -ne 'print' app/core/auth.py", "sed -es/x/i/ app/core/auth.py",
@@ -4541,9 +4548,8 @@ def selftest():
             return [{"sha": s, "parents": [{"sha": p} for p in git(repo, "rev-list", "--parents", "-n", "1", s)[1]
                                            .split()[1:]]} for s in shas]
 
-        def clean_merge(sha, first, second):
-            rc, out = git(repo, "merge-tree", "--write-tree", first, second)
-            return rc == 0 and out.splitlines()[0] == git(repo, "rev-parse", sha + "^{tree}")[1]
+        def clean_merge(sha, first, second):  # the production check itself (handover_check uses it so)
+            return merge_is_gits_own(repo, sha, first, second)
 
         def merged_at(sha, runs=green):
             return pr_from_rest(dict(pull_merged, head={"sha": sha}, merge_commit_sha="f" * 40), runs, [])
