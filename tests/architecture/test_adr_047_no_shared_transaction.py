@@ -1282,16 +1282,20 @@ _SCRIPTS_REACHING_SEVERAL_CONTEXTS: dict[str, _ScriptReach] = {
         frozenset(
             {
                 "app.contact.models.contact",
+                "app.contact.models.vehicle_party",
                 "app.platform.organisation.models.dealership",
                 "app.platform.identity.models.user",
                 "app.vehicle.models.catalogue",
                 "app.vehicle.models.provider",
+                "app.vehicle.models.vehicle_mdm",
             }
         ),
         commits=False,
         reason=(
             "CI only, reads only (no commit): checks the rows seed_migration_smoke_test.py wrote survived the "
-            "upgrade, by their fixed values. Excepted by ADR-140 (KAN-342): named and bounded, a CI fixture only"
+            "upgrade, by their fixed values. Excepted by ADR-140 (KAN-342): named and bounded, a CI fixture only. "
+            "KAN-697 added the party row the upgrade-from-main seed writes (migration_smoke_test_vehicle_party.py, "
+            "contact only) and the vehicle-mdm record it names (migration_smoke_test_catalogue.py, vehicle only)"
         ),
     ),
 }

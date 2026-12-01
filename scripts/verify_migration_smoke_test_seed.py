@@ -12,8 +12,10 @@ juggle two schema states and this one doesn't: by the time this runs, the
 schema always matches this PR's current ORM classes (Dealership, not
 Dealer; Contact.group_id, not tenant_id).
 
-Since KAN-79 the seed carries no legacy vehicle, vehicle_party, transaction
-or custody row (its docstring says why), so none is checked here.
+Since KAN-79 the seed carries no legacy vehicle, transaction or custody row
+(its docstring says why). KAN-697: it runs only in the upgrade-from-main job,
+whose seed (`--upgrade-from-main`) writes one vehicle-mdm record and one
+`vehicle_party` row on it; both are checked here.
 
 Usage: DMS_DATABASE_URL=... DMS_TAX_ID_ENCRYPTION_KEY=... python scripts/verify_migration_smoke_test_seed.py
 """
@@ -24,6 +26,8 @@ import sys
 from pathlib import Path
 from typing import NoReturn
 
+from migration_smoke_test_catalogue import SMOKE_TEST_VEHICLE_NUMBER, SMOKE_TEST_VEHICLE_VIN
+from migration_smoke_test_vehicle_party import SMOKE_TEST_PARTY_EFFECTIVE_FROM, SMOKE_TEST_PARTY_ROLE
 from sqlalchemy import select
 
 from app.contact.models.contact import (
@@ -34,12 +38,14 @@ from app.contact.models.contact import (
     ContactPhone,
     ContactRoleAssignment,
 )
+from app.contact.models.vehicle_party import VehicleParty
 from app.core.blind_index import uid_search_key
 from app.db import SessionLocal
 from app.platform.identity.models.user import User
 from app.platform.organisation.models.dealership import Dealership, DealershipKind
 from app.vehicle.models.catalogue import ModelVariant, TypeApproval, VariantTypeApproval
 from app.vehicle.models.provider import ProviderCodeMap
+from app.vehicle.models.vehicle_mdm import VehicleMdm
 
 # The seeded dealer Betriebe; the platform tenant (KAN-221) is counted on its own below.
 _EXPECTED_ROW_COUNTS = {
@@ -55,6 +61,9 @@ _EXPECTED_ROW_COUNTS = {
     # The m2m migration's backfill (or the new-schema seed) makes exactly
     # one link for the one seeded (variant, Typenschein) pair.
     VariantTypeApproval: 1,
+    # KAN-697: the upgrade-from-main seed's car and its one owner.
+    VehicleMdm: 1,
+    VehicleParty: 1,
 }
 
 _CATALOGUE_TYPE_APPROVAL_NUMBER = "SMK001"
@@ -111,6 +120,30 @@ def _verify_auto_i_dat_code_map(db) -> None:
     ]
     if missing_size_classes:
         fail(f"auto_i_dat code map: size class(es) not seeded for category {missing_size_classes} (KAN-587)")
+
+
+def _verify_vehicle_party(db, *, contact_id) -> None:
+    """KAN-697: the party row seeded on main's schema still names the seeded
+    contact and vehicle-mdm record, as a current owner, with its label."""
+
+    vehicle = db.scalar(select(VehicleMdm).where(VehicleMdm.vin == SMOKE_TEST_VEHICLE_VIN))
+    if vehicle is None:
+        fail("seeded vehicle-mdm record not found")
+    if vehicle.vehicle_number != SMOKE_TEST_VEHICLE_NUMBER:
+        fail(f"vehicle_mdm.vehicle_number round-tripped wrong: {vehicle.vehicle_number!r}")
+    party = db.scalar(select(VehicleParty).where(VehicleParty.vehicle_id == vehicle.id))
+    if party is None:
+        fail("seeded vehicle_party row not found on the seeded vehicle")
+    if party.contact_id != contact_id:
+        fail("vehicle_party.contact_id no longer names the seeded contact")
+    if party.role != SMOKE_TEST_PARTY_ROLE or party.effective_to is not None:
+        fail(f"vehicle_party should be a current {SMOKE_TEST_PARTY_ROLE.value}: {party.role!r}, {party.effective_to!r}")
+    if party.effective_from != SMOKE_TEST_PARTY_EFFECTIVE_FROM:
+        fail(f"vehicle_party.effective_from round-tripped wrong: {party.effective_from!r}")
+    if (party.vehicle_vin, party.vehicle_number) != (SMOKE_TEST_VEHICLE_VIN, SMOKE_TEST_VEHICLE_NUMBER):
+        fail(f"vehicle_party's vehicle label round-tripped wrong: {party.vehicle_vin!r}, {party.vehicle_number!r}")
+    if party.merged_into_contact_id is not None or party.merged_into_vehicle_id is not None:
+        fail("vehicle_party gained a merge mark in the upgrade")
 
 
 def _load_smoke_seed_script():
@@ -195,6 +228,7 @@ def main() -> None:
                 f"{links[0].first_registration_from!r}"
             )
 
+        _verify_vehicle_party(db, contact_id=contact.id)
         _verify_auto_i_dat_code_map(db)
 
         print("OK: all seeded rows survived the upgrade untouched.")
