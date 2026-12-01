@@ -1033,6 +1033,10 @@ def test_no_hard_delete_endpoint_exists_for_fk_target_entities(client):
         # audit row keeps what was deleted, and clocked time refuses the delete (decision 64).
         "/v1/service-orders/{order_id}/jobs/{job_id}",
         "/v1/service-orders/{order_id}/positions/{position_id}",
+        # KAN-816: reopening a position's chosen time to bill (table 3.3) deletes its
+        # `service_order_time_to_bill` row — a child of the order nothing else references; the
+        # order's audit row keeps what was chosen.
+        "/v1/service-orders/{order_id}/positions/{position_id}/time-to-bill",
         # KAN-808: a planner list entry (S7) no resource uses. Planning's own rows; no
         # other context holds their ids, and an entry in use is refused (409).
         "/v1/dealerships/{dealership_id}/planning/workplace-types/{entry_id}",

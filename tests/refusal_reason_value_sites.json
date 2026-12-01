@@ -27,6 +27,10 @@
         "service_order_no_show_too_early"
       ]
     },
+    "app/aftersales/services/billing.py::Finding.as_details::self.code": {
+      "kind": "notARefusal",
+      "why": "One open stop of «Rechnungsbereit» (KAN-816), listed inside `details.stops` of the 409 whose own reason is the literal `service_order_not_ready_for_billing`; the SPA says each stop by `serviceOrderBilling.reasons.<code>`, never as a refusal sentence."
+    },
     "app/aftersales/services/clock_corrections.py::_correct::new.reason": {
       "kind": "notARefusal",
       "why": "The order history's audit row `service_order_clock_corrected` keeps the reason the desk or the person typed for the correction (KAN-814 part 3a), never a refusal body."
