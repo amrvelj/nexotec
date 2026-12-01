@@ -588,7 +588,7 @@ def refuse_fail_held(
         job is not None and any(p.job_id == job.id for p in held)
     ):
         raise ConflictError(
-            "A failed quality check is still open on this work; it stays until a check passes or the customer declines the work.",
+            "A failed quality check is still open on this work; it stays until a check passes or the work is declined.",
             details={"reason": CHECK_STILL_FAILED},
         )
 

@@ -720,7 +720,8 @@ def test_kan891_work_the_fail_did_not_judge_stays_free(client, db_session, betri
 
 def test_kan891_the_migrations_backfill_agrees_with_the_rule(client, db_session, betrieb, worked):
     """The one-time backfill of `170c05a055ee` writes the mark as `workshop_status.fail_positions`
-    does: a fail held open, a fail the customer's no ended, a pass, an order never checked."""
+    does: a fail held open, a fail the customer's stop ended, one a plain no ended, a pass, an order
+    never checked."""
 
     import importlib.util
     from pathlib import Path
@@ -737,11 +738,23 @@ def test_kan891_the_migrations_backfill_agrees_with_the_rule(client, db_session,
     ended = _ok(_check(client, betrieb, _read(client, betrieb, ended), passed=False, note="Bremse"), 201)
     ended = _answer(client, betrieb, ended, {"jobId": ended["jobs"][0]["id"], "result": "declined",
                                              "note": "Kunde verzichtet", "hoursBilled": True})
+    # A plain no (no clock on the job, so no stop): labour reported done without a clock, a fail, a
+    # rework re-priced so the job waits again, then the customer declines it.
+    declined = _order(client, db_session, betrieb)
+    _ok(client.post(f"/v1/technician/positions/{_labour(declined)[0]['id']}/done", json={},
+                    headers=_tech(betrieb, tech, if_match=_read(client, betrieb, declined)["version"])))
+    declined = _ok(_check(client, betrieb, _read(client, betrieb, declined), passed=False, note="Licht"), 201)
+    declined = _ok(add_position(client, betrieb, declined, declined["jobs"][0]["id"],
+                                **labour_by_time(betrieb, "0.5", text="Nacharbeit")), 201)
+    declined = _answer(client, betrieb, declined, {"jobId": declined["jobs"][0]["id"], "result": "declined",
+                                                   "note": "Kunde verzichtet"})
     other = _order(client, db_session, betrieb)
     passed = _work(client, betrieb, other, tech, _labour(other)[0]["id"])
     passed = _ok(_check(client, betrieb, passed, passed=True), 201)
     unchecked = _order(client, db_session, betrieb)
-    assert [held["qualityCheckFailed"], ended["qualityCheckFailed"], passed["qualityCheckFailed"]] == [True, False, False]
+    assert declined["jobs"][0]["answerState"] == "declined"
+    assert [held["qualityCheckFailed"], ended["qualityCheckFailed"], declined["qualityCheckFailed"],
+            passed["qualityCheckFailed"]] == [True, False, False, False]
 
     path = Path(__file__).resolve().parents[2] / "alembic/versions/aftersales/170c05a055ee_kan891_quality_check_mark_in_workshop_.py"
     spec = importlib.util.spec_from_file_location("kan891_migration", path)
@@ -751,7 +764,7 @@ def test_kan891_the_migrations_backfill_agrees_with_the_rule(client, db_session,
     db_session.execute(text("UPDATE service_order_workshop_status SET quality_check_failed = false"))
     db_session.execute(text(migration._BACKFILL))
     db_session.commit()
-    for each in (held, ended, passed, unchecked):
+    for each in (held, ended, declined, passed, unchecked):
         db_session.expire_all()
         row = db_session.scalar(select(ServiceOrderWorkshopStatus).where(
             ServiceOrderWorkshopStatus.service_order_id == uuid.UUID(each["id"])))

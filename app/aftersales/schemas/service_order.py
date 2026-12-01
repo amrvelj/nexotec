@@ -303,7 +303,8 @@ class ServiceOrderSummary(CamelModel):
     # KAN-812 (check 21): why «Nicht erschienen» cannot be marked now, or null — the row menu's reason
     # (an enum since KAN-865, so the SPA's bundle keys are typed against it).
     no_show_refusal: NoShowMenuRefusal | None = None
-    # KAN-815 (section 3.9): «Kontrolle nicht bestanden» — the latest quality check failed; worked out on read.
+    # KAN-815, KAN-891 (section 3.9): «Kontrolle nicht bestanden» — a fail still open (the latest check failed and
+    # work it judged still needs it), read from the workshop-status projection.
     quality_check_failed: bool = False
 
 
