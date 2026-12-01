@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
 import { Anchor, Checkbox, Group, NumberInput, SegmentedControl, Select, SimpleGrid, Stack, Text, TextInput } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -90,6 +90,7 @@ export function PositionDialog({ opened, order, jobId, position, onClose, onSave
   const dealershipId = activeDealership?.id ?? ''
   const idempotency = useIdempotencyKey()
   const hint = useFieldHint()
+  const checkNeededHintId = useId()
   const editing = Boolean(position)
 
   const [kindTab, setKindTab] = useState<KindTab>('labour')
@@ -98,6 +99,8 @@ export function PositionDialog({ opened, order, jobId, position, onClose, onSave
   const [categoryId, setCategoryId] = useState<string | null>(null)
   const [byTime, setByTime] = useState(true)
   const [time, setTime] = useState<number | ''>('')
+  // KAN-815 (section 3.6): «Prüfung nötig» on a labour position.
+  const [checkNeeded, setCheckNeeded] = useState(false)
   const [typed, setTyped] = useState<TypedPrice | null>(null)
   // Editing labour by time: «Vorschlag übernehmen» sends `unitPrice: null`, the proposal again.
   const [backToProposal, setBackToProposal] = useState(false)
@@ -122,6 +125,7 @@ export function PositionDialog({ opened, order, jobId, position, onClose, onSave
     setCategoryId(position?.labourCategoryId ?? null)
     setByTime(position ? position.kind === 'labour_time' : true)
     setTime(position?.time ? decimal(position.time.quantity) : '')
+    setCheckNeeded(position?.checkNeeded ?? false)
   }, [opened, position, idempotency])
 
   const labour = kindTab === 'labour'
@@ -267,6 +271,7 @@ export function PositionDialog({ opened, order, jobId, position, onClose, onSave
             body.unitPrice = String(typed.amount)
             body.priceEntered = typed.entered
           }
+          if (checkNeeded) body.checkNeeded = true
         }
         const path = `/service-orders/${order.id}/jobs/${jobId}/positions`
         updated = await api.post<ServiceOrderRead>(path, body, { ...headers, ...idempotency.headers([path, body]) })
@@ -287,6 +292,7 @@ export function PositionDialog({ opened, order, jobId, position, onClose, onSave
           } else if (backToProposal) {
             body.unitPrice = null
           }
+          if (checkNeeded !== position.checkNeeded) body.checkNeeded = checkNeeded
         }
         updated = await api.patch<ServiceOrderRead>(`/service-orders/${order.id}/positions/${position.id}`, body, headers)
       }
@@ -523,6 +529,12 @@ export function PositionDialog({ opened, order, jobId, position, onClose, onSave
             </Text>
           )}
           {proposalLine()}
+          <Checkbox
+            {...hint(t('serviceOrder.positionDialog.checkNeeded'), t('serviceOrder.positionDialog.checkNeededHint'), { descriptionId: checkNeededHintId })}
+            checked={checkNeeded}
+            onChange={(e) => setCheckNeeded(e.currentTarget.checked)}
+            data-testid="position-check-needed"
+          />
         </Stack>
       )}
       {error !== null && (

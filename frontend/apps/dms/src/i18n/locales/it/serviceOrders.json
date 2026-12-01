@@ -14,7 +14,8 @@
     "location": "Sede",
     "createdAt": "Registrato il",
     "workshopStatus": "Stato officina",
-    "advisor": "Consulente di servizio"
+    "advisor": "Consulente di servizio",
+    "qualityCheckFailed": "Controllo"
   },
   "emptyState": {
     "title": "Ancora nessun ordine d'officina",
@@ -58,5 +59,9 @@
     "arriving_today": "Attesi oggi",
     "pick_up_today": "Ritiro oggi",
     "unassigned": "Senza consulente"
+  },
+  "qualityCheck": {
+    "failed": "Controllo non superato",
+    "notFailed": "Non «Controllo non superato»"
   }
 }

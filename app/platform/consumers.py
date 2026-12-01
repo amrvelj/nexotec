@@ -49,6 +49,13 @@ register_handlers` lists them:
   whose clock it was, when somebody else corrected it (the desk), linking to
   the job on the phone — not for his own correction, not when he no longer works in the
   Betrieb. Aftersales states the fact in the correction's own transaction.
+- `aftersales.service_order_quality_check.failed` ->
+  `platform.assignment_notification_on_quality_check_failed`
+  (`handle_quality_check_failed_message`, KAN-815, decision 58): one
+  `assignment.workshop_quality_check_failed` notification, with the note, to
+  each person who clocked on the order and still works in the Betrieb, linking
+  to the job of his latest clock there, on his phone (`jobs`, KAN-814 part 4b).
+  Aftersales states the fact in the check's own transaction.
 - `aftersales.service_order_booking_release.decided` ->
   `platform.assignment_notification_on_bookings_released`
   (`handle_service_order_booking_release_decided_message`, KAN-866, decision
@@ -266,6 +273,47 @@ def handle_service_order_clock_corrected_message(db: Session, message: OutboxMes
             "correctedBy": str(payload["correctedByLabel"])[:64],
         },
     )
+
+
+def _bounded(text: str, limit: int = 64) -> str:
+    """A free text cut to the notification parameter bound, marked with «…» when cut."""
+
+    return text if len(text) <= limit else text[: limit - 1] + "…"
+
+
+def handle_quality_check_failed_message(db: Session, message: OutboxMessage) -> None:
+    """KAN-815 (decision 58: «the people who worked on it see the note»): Aftersales' fact that
+    a quality check failed becomes an `assignment` notification to each person named in
+    `people` — everyone who clocked on the order — who still works in the Betrieb. The
+    payload is trusted for ids, the order number, the note and the checker's name only."""
+
+    dealership_id = message.tenant_id
+    if dealership_id is None:
+        raise ValueError(f"{message.event_type} message {message.id} names no business.")
+    payload = message.payload
+    order_id = uuid.UUID(payload["serviceOrderId"])
+    for person in dict.fromkeys(uuid.UUID(value) for value in payload["people"]):
+        if user_reads.get_active_user_acting_in(db, dealership_id=dealership_id, user_id=person) is None:
+            continue
+        notifications.notify(
+            db,
+            NotificationEventCode.WORKSHOP_QUALITY_CHECK_FAILED,
+            user_id=person,
+            subject=notifications.NotificationSubject(
+                type="service_order",
+                id=order_id,
+                # KAN-814 part 4b: the job he clocked on, on his phone — never the desk's order page.
+                link=_workshop_job_link({"jobId": payload["jobs"][str(person)]}),
+            ),
+            dealership_id=dealership_id,
+            params={
+                "orderNumber": str(payload["orderNumber"])[:64],
+                # As typed at the desk, cut to the parameter bound (FR-A-50: the push carries the
+                # title only, never these texts); the whole note is on the desk's order page.
+                "note": _bounded(str(payload["note"] or "")),
+                "checkedBy": str(payload["checkedByLabel"])[:64],
+            },
+        )
 
 
 # KAN-866: the causes the advisor is told about (decision 18, check 20). A cancellation and

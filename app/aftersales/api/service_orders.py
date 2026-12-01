@@ -1,6 +1,6 @@
 """The workshop order's endpoints (KAN-810; D1 order list, D2 new order, D3 the
 order with its positions, overview and history, D13 position, D16 cancel; D8
-the customer's answer, KAN-811).
+the customer's answer, KAN-811; D10 the quality check, KAN-815).
 
 Every route sits behind the `aftersales` module switch, router-level, so a
 Betrieb without the module gets 404 for everybody before any role check
@@ -28,6 +28,7 @@ from app.aftersales.schemas.service_order import (
     LabourRateProposalRead,
     PositionCreate,
     PositionUpdate,
+    QualityCheckCreate,
     ServiceOrderAnswersCreate,
     ServiceOrderCancel,
     ServiceOrderCreate,
@@ -43,6 +44,7 @@ from app.aftersales.services import (
     order_read,
     order_work,
     positions,
+    quality_checks,
     service_packages,
     stays,
 )
@@ -285,6 +287,25 @@ def receive_car(
     return _read(db, principal, order_id)
 
 
+# --- the quality check (KAN-815) ------------------------------------------------------------------
+
+
+@router.post("/service-orders/{order_id}/quality-checks", response_model=ServiceOrderRead, status_code=201)
+def record_quality_check(
+    order_id: uuid.UUID,
+    body: QualityCheckCreate,
+    if_match: int = Depends(require_if_match),
+    principal: Principal = Depends(require_write(_READ)),
+    db: Session = Depends(get_db),
+):
+    """D10 «Qualitätskontrolle» (section 3.6, checks 32-34): passed, or not passed with a
+    note. Refused for somebody who clocked on the order (ruling 43, check 33)."""
+
+    order = _locked(db, principal, order_id, if_match)
+    quality_checks.record_check(db, order=order, actor_id=principal.user_id, passed=body.passed, note=body.note)
+    return _read(db, principal, order_id)
+
+
 # --- the order in the planner (KAN-812) ------------------------------------------------------------
 
 
@@ -432,6 +453,7 @@ def add_position(
             time_unit=body.time_unit,
             unit_price=body.unit_price,
             price_entered=body.price_entered,
+            check_needed=body.check_needed,
         ),
         confirmed=body.confirm_while_clocked,
     )
@@ -484,6 +506,7 @@ def change_position(
             time_unit=body.time_unit,
             unit_price=body.unit_price,
             price_entered=body.price_entered,
+            check_needed=body.check_needed,
             category_set="labour_category_id" in sent,
             time_set="time" in sent,
             price_set="unit_price" in sent,

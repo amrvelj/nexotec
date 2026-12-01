@@ -455,3 +455,37 @@ describe('the position dialog (KAN-810, D13)', () => {
     expect(await screen.findByTestId('rate-proposal')).toBeInTheDocument()
   })
 })
+
+describe('«Prüfung nötig» on a labour position (KAN-815, section 3.6)', () => {
+  it('a new labour position sends checkNeeded when ticked', async () => {
+    const user = userEvent.setup()
+    const backend = install()
+    const { onSaved } = renderDialog()
+
+    await user.type(field(t('serviceOrder.positionDialog.text')), 'Bremsen')
+    await chooseCategory(user)
+    await screen.findByTestId('rate-proposal')
+    await user.type(field(t('serviceOrder.positionDialog.quantityIn', { unit: 'AW' })), '9')
+    await user.click(screen.getByRole('checkbox', { name: (name) => name.startsWith(t('serviceOrder.positionDialog.checkNeeded')) }))
+    await user.click(screen.getByRole('button', { name: t('serviceOrder.positionDialog.save') }))
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalled())
+    expect(backend.callsTo(POSITIONS, 'POST')[0].body).toEqual({
+      kind: 'labour_time', text: 'Bremsen', labourCategoryId: 'cat-1', time: '9', timeUnit: 'work_units', checkNeeded: true,
+    })
+  })
+
+  it('a change of the tick alone sends only checkNeeded', async () => {
+    const user = userEvent.setup()
+    const backend = install()
+    const { onSaved } = renderDialog({ ...LABOUR_BY_TIME, checkNeeded: true })
+
+    const tick = await screen.findByRole('checkbox', { name: (name) => name.startsWith(t('serviceOrder.positionDialog.checkNeeded')) })
+    expect(tick).toBeChecked()
+    await user.click(tick)
+    await user.click(screen.getByRole('button', { name: t('serviceOrder.positionDialog.save') }))
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalled())
+    expect(backend.callsTo(/\/positions\/pos-1$/, 'PATCH')[0].body).toEqual({ checkNeeded: false })
+  })
+})

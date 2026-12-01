@@ -6233,6 +6233,27 @@ export interface paths {
         patch: operations["change_position_v1_service_orders__order_id__positions__position_id__patch"];
         trace?: never;
     };
+    "/v1/service-orders/{order_id}/quality-checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record Quality Check
+         * @description D10 «Qualitätskontrolle» (section 3.6, checks 32-34): passed, or not passed with a
+         *     note. Refused for somebody who clocked on the order (ruling 43, check 33).
+         */
+        post: operations["record_quality_check_v1_service_orders__order_id__quality_checks_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/standard-text-registry": {
         parameters: {
             query?: never;
@@ -14906,6 +14927,11 @@ export interface components {
          */
         PositionCreate: {
             /**
+             * Checkneeded
+             * @default false
+             */
+            checkNeeded?: boolean;
+            /**
              * Confirmwhileclocked
              * @default false
              */
@@ -14999,6 +15025,8 @@ export interface components {
          *     by time takes the proposed rate again.
          */
         PositionUpdate: {
+            /** Checkneeded */
+            checkNeeded?: boolean | null;
             /**
              * Confirmwhileclocked
              * @default false
@@ -15653,6 +15681,51 @@ export interface components {
             sortOrder?: number | null;
         };
         /**
+         * QualityCheckCreate
+         * @description D10 «Qualitätskontrolle» (KAN-815): passed or not; a fail needs its note.
+         */
+        QualityCheckCreate: {
+            /** Note */
+            note?: string | null;
+            /** Passed */
+            passed: boolean;
+        };
+        /**
+         * QualityCheckRead
+         * @description One quality check (KAN-815, check 34): who, when, passed or not, the note.
+         */
+        QualityCheckRead: {
+            /**
+             * Checkedat
+             * Format: date-time
+             */
+            checkedAt: string;
+            /**
+             * Checkedby
+             * Format: uuid
+             */
+            checkedBy: string;
+            /** Checkedbylabel */
+            checkedByLabel: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Note */
+            note: string | null;
+            /** Passed */
+            passed: boolean;
+        };
+        /**
+         * QualityCheckRefusal
+         * @description Why D10 offers no check now (KAN-815): the order is frozen, the work is not done,
+         *     or no position needs the check. Whether the reader clocked on the order (check 33) is
+         *     the server's answer to the POST, not the order's.
+         * @enum {string}
+         */
+        QualityCheckRefusal: "service_order_frozen" | "service_order_check_work_not_done" | "service_order_check_not_needed";
+        /**
          * RateSource
          * @description Where a labour position's price came from (check 11).
          * @enum {string}
@@ -16283,6 +16356,14 @@ export interface components {
             /** Pickupat */
             pickUpAt?: string | null;
             planning: components["schemas"]["OrderPlanningRead"];
+            /**
+             * Qualitycheckfailed
+             * @default false
+             */
+            qualityCheckFailed?: boolean;
+            qualityCheckRefusal?: components["schemas"]["QualityCheckRefusal"] | null;
+            /** Qualitychecks */
+            qualityChecks?: components["schemas"]["QualityCheckRead"][];
             state: components["schemas"]["ServiceOrderState"];
             stay?: components["schemas"]["StayRead"] | null;
             totals: components["schemas"]["OrderTotalsRead"];
@@ -16358,6 +16439,11 @@ export interface components {
             orderNumber: string;
             /** Pickupat */
             pickUpAt?: string | null;
+            /**
+             * Qualitycheckfailed
+             * @default false
+             */
+            qualityCheckFailed?: boolean;
             state: components["schemas"]["ServiceOrderState"];
             /**
              * Vehicleid
@@ -35178,6 +35264,48 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceOrderRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    record_quality_check_v1_service_orders__order_id__quality_checks_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                order_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QualityCheckCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };

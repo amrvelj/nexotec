@@ -288,13 +288,16 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
     expect(unmapped(fields, apply, queryParamsOf(MAPPERS.applyContactFilters.endpoint))).toEqual([])
   })
 
-  it('Workshop orders: the state filter declares its param and conditions, and is sent (KAN-810)', () => {
+  it('Workshop orders: the state filter and «Kontrolle nicht bestanden» declare their param and conditions, and are sent (KAN-810, KAN-815)', () => {
     const { fields, problems } = columnFilterFields(
       'modules/aftersales/pages/ServiceOrdersListPage.tsx',
       readFileSync(join(SRC_ROOT, 'modules/aftersales/pages/ServiceOrdersListPage.tsx'), 'utf8'),
     )
     expect(problems).toEqual([])
-    expect(fields.map((f) => [f.id, f.param, f.conditions])).toEqual([['state', 'state', ['is']]])
+    expect(fields.map((f) => [f.id, f.param, f.conditions])).toEqual([
+      ['state', 'state', ['is']],
+      ['qualityCheckFailed', 'filter', ['is']],
+    ])
     const apply: Mapper = (params, predicates) => applyServiceOrderFilters(params, predicates, fields)
     expect(unmapped(fields, apply, queryParamsOf(MAPPERS.applyServiceOrderFilters.endpoint))).toEqual([])
   })
