@@ -79,5 +79,5 @@
   "service_order_checker_clocked": "Sie haben an diesem Auftrag gearbeitet; eine andere Person kontrolliert ihn.",
   "service_order_check_note_required": "Bei «Nicht bestanden» ist eine Bemerkung nötig: Was ist nicht in Ordnung?",
   "service_order_checker_not_acting": "Sie arbeiten nicht in diesem Betrieb und können hier keine Arbeit kontrollieren.",
-  "service_order_check_failed_open": "Auf diesem Auftrag ist eine nicht bestandene Kontrolle offen; «Prüfung nötig» bleibt, bis eine Kontrolle bestanden ist."
+  "service_order_check_failed_open": "Für diese Arbeit ist eine nicht bestandene Qualitätskontrolle offen; sie bleibt, bis eine Kontrolle bestanden ist oder der Kunde sie ablehnt."
 }

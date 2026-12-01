@@ -12,8 +12,9 @@ out. A check is its own record, `service_order_quality_check`, append-only:
 every check is kept and a later pass never replaces an earlier fail (check
 34). «Checked» is never stored: the workshop status reads the latest check
 that still holds (`workshop_status.current_check`) and «Kontrolle nicht
-bestanden» is the latest check, failed, while a check is still needed
-(`workshop_status.fail_open`, `ServiceOrder.quality_check_failed`; KAN-891).
+bestanden» is a fail still open: the latest check failed and work it judged
+still carries «Prüfung nötig» (`workshop_status.fail_positions`,
+`ServiceOrder.quality_check_failed`; KAN-891).
 
 **Who may check** is answered from the clocks, never from a role (ruling 43,
 check 33): anybody with a clock entry on the order, running or stopped, is

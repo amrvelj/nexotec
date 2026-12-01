@@ -29,10 +29,10 @@ function install(options: { proposal?: Partial<LabourRateProposalRead>; post?: F
 
 const field = (label: string) => screen.getByRole('textbox', { name: (name) => name.startsWith(label) })
 
-function renderDialog(position = null as typeof LABOUR_BY_TIME | null, qualityCheckFailed = false) {
+function renderDialog(position = null as typeof LABOUR_BY_TIME | null) {
   const onSaved = vi.fn()
   renderWithProviders(
-    <PositionDialog opened order={{ id: ORDER_ID, version: 3, qualityCheckFailed }} jobId={JOB_ID} position={position} onClose={() => {}} onSaved={onSaved} onReload={() => {}} />,
+    <PositionDialog opened order={{ id: ORDER_ID, version: 3 }} jobId={JOB_ID} position={position} onClose={() => {}} onSaved={onSaved} onReload={() => {}} />,
   )
   return { onSaved }
 }
@@ -489,9 +489,9 @@ describe('«Prüfung nötig» on a labour position (KAN-815, section 3.6)', () =
     expect(backend.callsTo(/\/positions\/pos-1$/, 'PATCH')[0].body).toEqual({ checkNeeded: false })
   })
 
-  it('KAN-891: while a failed check is open, the tick stays and the dialog says why', async () => {
+  it('KAN-891: on a position holding a failed check open, the tick stays and the dialog says why', async () => {
     install()
-    renderDialog({ ...LABOUR_BY_TIME, checkNeeded: true }, true)
+    renderDialog({ ...LABOUR_BY_TIME, checkNeeded: true, holdsFailedCheck: true })
 
     const tick = await screen.findByRole('checkbox', { name: (name) => name.startsWith(t('serviceOrder.positionDialog.checkNeeded')) })
     expect(tick).toBeChecked()
@@ -499,9 +499,9 @@ describe('«Prüfung nötig» on a labour position (KAN-815, section 3.6)', () =
     expect(tick).toHaveAccessibleDescription(t('serviceOrder.positionDialog.checkNeededHeld'))
   })
 
-  it('KAN-891: with the mark on, a position without the tick can still be ticked', async () => {
+  it('KAN-891: a ticked position that holds no failed check can still be unticked', async () => {
     install()
-    renderDialog({ ...LABOUR_BY_TIME, checkNeeded: false }, true)
+    renderDialog({ ...LABOUR_BY_TIME, checkNeeded: true, holdsFailedCheck: false })
 
     const tick = await screen.findByRole('checkbox', { name: (name) => name.startsWith(t('serviceOrder.positionDialog.checkNeeded')) })
     expect(tick).toBeEnabled()

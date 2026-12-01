@@ -79,5 +79,5 @@
   "service_order_checker_clocked": "You worked on this order, so somebody else checks it.",
   "service_order_check_note_required": "A failed check needs a note: what is not right?",
   "service_order_checker_not_acting": "You do not work in this business, so you cannot check work here.",
-  "service_order_check_failed_open": "A failed quality check is still open on this order, so «Check needed» stays until a check passes."
+  "service_order_check_failed_open": "A failed quality check is still open on this work; it stays until a check passes or the customer declines the work."
 }

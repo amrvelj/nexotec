@@ -179,6 +179,10 @@ class PositionRead(CamelModel):
     time: LabourTimeRead | None
     # «Prüfung nötig» (section 3.6): typed on D13 or copied from a catalogue package (KAN-818); read by the check (KAN-815).
     check_needed: bool
+    # KAN-891: this position holds a failed check open (`workshop_status.fail_positions`): its
+    # «Prüfung nötig» is not unticked, nor it or its job deleted, until a pass or the customer's
+    # no or stop (409 `service_order_check_failed_open`). D13 shows the tick held.
+    holds_failed_check: bool = False
     unit_price: UnitPriceRead | None
     # The line, net and gross, to the Rappen (ADR-212: both shown in one line).
     line_net: Decimal | None

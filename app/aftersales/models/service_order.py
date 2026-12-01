@@ -381,7 +381,7 @@ class ServiceOrderQualityCheck(PrimaryKeyMixin, TenantScopedMixin, TimestampMixi
     Append-only: every check is kept, and a later pass never replaces an earlier fail (check
     34). «Checked» is never stored: the workshop status works it out from the latest check
     that is still current (`workshop_status`), and «Kontrolle nicht bestanden» is the latest
-    check, failed, while a check is still needed (`ServiceOrder.quality_check_failed`, KAN-891)."""
+    check, failed, while work it judged still needs it (`ServiceOrder.quality_check_failed`, KAN-891)."""
 
     __tablename__ = "service_order_quality_check"
     __table_args__ = (
@@ -411,7 +411,8 @@ class ServiceOrderQualityCheck(PrimaryKeyMixin, TenantScopedMixin, TimestampMixi
 
 
 # KAN-815, KAN-891: «Kontrolle nicht bestanden» (section 3.9) — a fail still open: the latest check
-# failed and a check is still needed (Anto, 2026-12-01, KAN-891 Q3 option A). Worked out by
+# failed and work it judged still needs it (`workshop_status.fail_positions`; Anto, 2026-12-01,
+# KAN-891 Q3 option A). Worked out by
 # `workshop_status.refresh` into its projection, read here like `workshop_status`; never set
 # through the order. False while no check exists. Sorts and filters in D1 (order_grid).
 ServiceOrder.quality_check_failed = column_property(  # type: ignore[attr-defined]

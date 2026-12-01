@@ -120,8 +120,8 @@ class ServiceOrderWorkshopStatus(PrimaryKeyMixin, TenantScopedMixin, Base):
 
     service_order_id: Mapped[uuid.UUID] = mapped_column(GUID(), ForeignKey("service_order.id"), nullable=False)
     status: Mapped[WorkshopStatus] = mapped_column(StoredEnum(WorkshopStatus, length=24), nullable=False)
-    # KAN-891: «Kontrolle nicht bestanden» — the latest check failed and a check is still needed
-    # (`workshop_status.fail_open`; Anto, 2026-12-01, Q3 option A). A mark beside the status.
+    # KAN-891: «Kontrolle nicht bestanden» — a fail still open (`workshop_status.fail_positions`;
+    # Anto, 2026-12-01, Q3 option A). A mark beside the status.
     quality_check_failed: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default=false()
     )
