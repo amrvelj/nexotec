@@ -206,14 +206,25 @@ def test_app_main_imports_with_only_the_throwaway_settings(check, tmp_path):
     assert out.stdout.strip().splitlines()[-1] == "development"
 
 
-# KAN-545: main's heads are read with the throwaway settings, and a failure prints alembic's error.
-def test_reading_mains_heads_prints_the_error_it_hit(check, monkeypatch, capsys):
-    if subprocess.run(
-        ["git", "rev-parse", "--verify", "-q", "origin/main"], cwd=_CHECK.parents[2], check=False
-    ).returncode:
-        pytest.skip("origin/main is not in this checkout")
+# KAN-545: main's heads are read with the throwaway settings from a folder with no .env, and a
+# failure prints alembic's error.
+def test_the_heads_are_read_without_a_dotenv(check, monkeypatch, tmp_path):
+    monkeypatch.setattr(check, "ENV", {k: v for k, v in check.ENV.items() if not k.startswith("DMS_")})
+    heads = check.alembic_heads(str(_CHECK.parents[2] / "alembic.ini"), cwd=str(tmp_path))
+    assert heads, "no heads read from a folder without .env"
+
+
+def test_reading_the_heads_prints_the_error_it_hit(check, monkeypatch, capsys, tmp_path):
     monkeypatch.setattr(
         check, "DMS_ENV_DEFAULTS", "import sys\nsys.stderr.write('settings-refused-545')\nsys.exit(1)\n"
     )
-    assert check.main_heads() is None
+    assert check.alembic_heads(str(_CHECK.parents[2] / "alembic.ini"), cwd=str(tmp_path)) is None
     assert "settings-refused-545" in capsys.readouterr().out
+
+
+# KAN-530: a tests/ file the SPA's tests read runs the frontend lane (the twin apiRefusal.test.ts checks).
+def test_a_backend_file_the_spa_tests_read_runs_the_frontend_lane(check):
+    read = check.backend_files_frontend_tests_read()
+    assert "tests/test_frontend_knows_backend_refusals.py" in read
+    assert all((_CHECK.parents[2] / path).exists() for path in read), read
+    assert "frontend" in check.lanes_for(["tests/test_frontend_knows_backend_refusals.py"])

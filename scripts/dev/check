@@ -165,10 +165,28 @@ def lanes_for(files, removed=()):
             lanes.add("migrations")
         elif any(f in inputs for f in app_files):
             lanes.add("migrations")
-    # KAN-530: the backend tests that read frontend/ run with the backend lane; without it, on their own.
+    # KAN-530: a tests/ file the SPA's own tests read (apiRefusal.test.ts reads its backend twin)
+    # runs the frontend lane; the backend tests that read frontend/ run with the backend lane,
+    # or without it on their own.
+    if set(files) & set(backend_files_frontend_tests_read()):
+        lanes.add("frontend")
     if "frontend" in lanes and "backend" not in lanes:
         lanes.add("cross-tree")
     return [l for l in ORDER if l in lanes]
+
+
+def backend_files_frontend_tests_read():
+    """The tests/ files a frontend test file reads, as repository paths - derived from the path
+    parts it joins (`'tests', 'test_frontend_knows_backend_refusals.py'`), not listed (KAN-530)."""
+    found = set()
+    for top in ("frontend/apps", "frontend/packages"):
+        for folder, dirs, names in os.walk(os.path.join(ROOT, top)):
+            dirs[:] = [d for d in dirs if d not in ("node_modules", "dist")]
+            for name in names:
+                if re.search(r"\.test\.tsx?$", name):
+                    text = open(os.path.join(folder, name), encoding="utf-8").read()
+                    found |= {"tests/" + m for m in re.findall(r"['\"]tests['\"]\s*,\s*['\"]([\w.-]+)['\"]", text)}
+    return sorted(found)
 
 
 def choose_lanes(files, full):
@@ -435,16 +453,22 @@ def main_heads():
         # from DMS_ENV_DEFAULTS - throwaway values, never a real secret - so no .env is needed
         # (KAN-570 ran it from the checkout to find one); the run is from the archive's folder.
         # A failure prints alembic's own error.
-        out = subprocess.run([PY, "-c", DMS_ENV_DEFAULTS + ALEMBIC_SNIPPET, "-c", os.path.join(tmp, "alembic.ini"),
-                              "heads"], cwd=tmp, env=dict(ENV, PYTHONPATH=ROOT),
-                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
-        if out.returncode != 0:
-            print("\n`alembic heads` on origin/main's migrations failed (exit {}):\n{}".format(
-                out.returncode, (out.stderr or out.stdout).rstrip()[-4000:]))
-            return None
-        return [line.split()[0] for line in out.stdout.splitlines() if line.strip()]
+        return alembic_heads(os.path.join(tmp, "alembic.ini"), cwd=tmp)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+def alembic_heads(ini, cwd):
+    """`alembic -c <ini> heads` run from `cwd` with the throwaway settings (KAN-545): no .env is
+    read from there. The heads, or None after printing alembic's own error."""
+    out = subprocess.run([PY, "-c", DMS_ENV_DEFAULTS + ALEMBIC_SNIPPET, "-c", ini, "heads"], cwd=cwd,
+                         env=dict(ENV, PYTHONPATH=ROOT), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                         universal_newlines=True)
+    if out.returncode != 0:
+        print("\n`alembic heads` on origin/main's migrations failed (exit {}):\n{}".format(
+            out.returncode, (out.stderr or out.stdout).rstrip()[-4000:]))
+        return None
+    return [line.split()[0] for line in out.stdout.splitlines() if line.strip()]
 
 
 def lane_migrations():
