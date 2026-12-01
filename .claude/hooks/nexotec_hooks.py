@@ -934,21 +934,30 @@ def push_landed(root, args):
 
 # Single-letter options of sed and perl that take an argument: in a cluster such as `-pi` or `-ni`, an `i`
 # after one of these belongs to that argument (`-Mstrict`, `-es/x/i/`), not to an in-place flag (KAN-882).
-IN_PLACE_ARG_LETTERS = {"sed": "efl", "perl": "0CdDeEFIlmMx"}
+IN_PLACE_ARG_LETTERS = {"sed": "efl", "perl": "CdDeEFImMx"}
+# perl's -0 and -l take only optional digits (`-0777`, `-0x1F`, `-l012`) and the cluster goes on after them
+PERL_DIGIT_OPTIONS = re.compile(r"0(?:x[0-9A-Fa-f]*|[0-7]*)|l[0-7]*")
 
 
 def edits_in_place(base, arg):
     """True when `arg` makes `sed`/`perl` edit its operands in place: `--in-place[=…]`, or an `i` in a
-    single-dash option cluster before any letter that takes an argument (`-i`, `-i.bak`, `-pi`, `-ni`)."""
+    single-dash option cluster before any letter that takes an argument (`-i`, `-i.bak`, `-pi`, `-ni`,
+    perl's `-0pi`, `-0777pi`, `-lpi`)."""
     if arg.startswith("--"):
         return arg.startswith("--in-place")
     if not arg.startswith("-") or arg == "-":
         return False
-    for letter in arg[1:]:
-        if letter == "i":
+    rest = arg[1:]
+    while rest:
+        digits = PERL_DIGIT_OPTIONS.match(rest) if base == "perl" else None
+        if digits:
+            rest = rest[digits.end():]
+            continue
+        if rest[0] == "i":
             return True
-        if letter in IN_PLACE_ARG_LETTERS[base]:
+        if rest[0] in IN_PLACE_ARG_LETTERS[base]:
             return False
+        rest = rest[1:]
     return False
 
 
@@ -2658,6 +2667,12 @@ def check_status_note(event, root=None):
     if not event or event.get("result") == "posted":
         return ""
     if event.get("result") == "skipped-evidence-commit":
+        judged = evidence_verdict(root, event.get("commit") or "HEAD") if root else None
+        if judged and judged.get("state") != "success":
+            return ("{} carries the evidence trailer, but the check-evidence workflow will post `{}` = `{}` on it: "
+                    "{} (KAN-647, KAN-696). Fix that before the hand-over.".format(
+                        (event.get("commit") or "?")[:10], CHECK_STATUS_CONTEXT, judged.get("state"),
+                        judged.get("description")))
         return ("{} is the evidence commit: the check-evidence workflow posts `{}` on it, the hook does not "
                 "(KAN-647, KAN-696). Say so in the PR.".format((event.get("commit") or "?")[:10], CHECK_STATUS_CONTEXT))
     carried = evidence_verdict(root, event.get("commit") or "HEAD") if root and event.get("result") == "refused" else None
@@ -3386,22 +3401,23 @@ def ci_state(pr):
     return pending, failed
 
 
-def only_main_came_in(commits, head, on_main):
-    """KAN-116: True when the PR's last commit leads back to `head` by first parents and every commit on
-    that path above `head` is a two-parent merge whose second parent is on main (`on_main(sha)`) - GitHub's
-    «Update branch» merges, nothing else. `commits` is REST `pulls/{n}/commits` (oldest first; each has
-    `sha` and `parents`)."""
+def only_main_came_in(commits, pr_head, head, on_main, clean_merge):
+    """KAN-116: True when the PR's head `pr_head` leads back to `head` by first parents and every commit on
+    that path above `head` is a two-parent merge whose second parent is on main (`on_main(sha)`) and whose
+    tree is git's own merge result (`clean_merge(sha, first, second)`: no conflict, nothing edited in the
+    merge) - GitHub's «Update branch» merges, nothing else. `commits` is REST `pulls/{n}/commits` (each has
+    `sha` and `parents`); the walk starts at `pr_head`, whatever order the list is in."""
     parents_of = {c.get("sha"): [p.get("sha") for p in c.get("parents") or []] for c in commits or []}
-    sha, hops = (commits[-1].get("sha") if commits else None), 0
+    sha, hops = pr_head, 0
     while sha and sha != head and hops <= len(parents_of):
         parents = parents_of.get(sha) or []
-        if len(parents) != 2 or not on_main(parents[1]):
+        if len(parents) != 2 or not on_main(parents[1]) or not clean_merge(sha, parents[0], parents[1]):
             return False
         sha, hops = parents[0], hops + 1
     return bool(head) and sha == head and hops > 0
 
 
-def ci_problem(pr, head, commits=None, on_main=None):
+def ci_problem(pr, head, commits=None, on_main=None, clean_merge=None):
     """The hand-over happens when the PR opens (KAN-619; Anto, 2026-11-10): it needs the PR open for
     the local HEAD and no check that has already FAILED. A check still running, or none reported yet
     (a draft PR, which pr-light skips), does not hold it - green CI is a condition of merging, which
@@ -3414,13 +3430,19 @@ def ci_problem(pr, head, commits=None, on_main=None):
         return "The pull request #{} is {} - open one for this branch.".format(
             pr.get("number"), (pr.get("state") or "unknown").lower())
     if pr.get("headRefOid") and head and pr["headRefOid"] != head:
-        if pr.get("state") == "MERGED" and on_main and only_main_came_in(commits, head, on_main):
-            pending, failed = ci_state(pr)
-            if not pending and not failed:
-                return None
-            return ("PR #{} was merged with only main merged in above your HEAD ({}), but CI on its head {} was "
-                    "not green: {}.".format(pr.get("number"), head[:10], pr["headRefOid"][:10],
-                                            ", ".join(failed + pending)))
+        if pr.get("state") == "MERGED":
+            if on_main and clean_merge and only_main_came_in(commits, pr["headRefOid"], head, on_main, clean_merge):
+                pending, failed = ci_state(pr)
+                if not pending and not failed:
+                    return None
+                return ("PR #{} was merged with only main merged in above your HEAD ({}), but CI on its head {} "
+                        "was not green: {}.".format(pr.get("number"), head[:10], pr["headRefOid"][:10],
+                                                    ", ".join(failed + pending)))
+            return ("PR #{} was merged at head {}, not your local HEAD {}, and what lies between is not only "
+                    "clean merges of main (KAN-116) - or it could not be read: `git fetch origin main "
+                    "refs/pull/{}/head` and stop again. If code other than main came in after your push, it "
+                    "was not reviewed here: say so, and waive `ci` with the reason only if Anto agrees."
+                    .format(pr.get("number"), pr["headRefOid"][:10], head[:10], pr.get("number")))
         return "The PR's head ({}) is not your local HEAD ({}) - push the latest commit.".format(
             pr["headRefOid"][:10], head[:10])
     _pending, failed = ci_state(pr)
@@ -3481,15 +3503,25 @@ def handover_check(root, state, pushes):
         if problem:
             problems.append(("ci", problem))
         else:
-            commits = on_main = None
+            commits = on_main = clean_merge = None
             if pr.get("state") == "MERGED" and pr.get("headRefOid") not in (None, head) and pr.get("mergeCommit"):
-                # KAN-116: «Update branch» then merge - read what came in above HEAD. "On main" is judged
-                # against main just before the merge, so the PR's own commits never count as main's.
+                # KAN-116: «Update branch» then merge - read what came in above HEAD. The merge commit and the
+                # PR's head are fetched first (the session's last fetch is usually older than the merge).
+                # "On main" is judged against main just before the merge, so the PR's own commits never
+                # count as main's; each merge's tree must be git's own result (nothing edited in it).
+                git(root, "fetch", "-q", "origin", "main", "refs/pull/{}/head".format(pr.get("number")), timeout=60)
                 commits, _problem = gh_api_pages(root, "repos/{{owner}}/{{repo}}/pulls/{}/commits".format(
                     pr.get("number")))
                 before = pr["mergeCommit"] + "^1"
-                on_main = lambda sha: git(root, "merge-base", "--is-ancestor", sha, before)[0] == 0  # noqa: E731
-            problem = ci_problem(pr, head, commits, on_main)
+
+                def on_main(sha):
+                    return git(root, "merge-base", "--is-ancestor", sha, before)[0] == 0
+
+                def clean_merge(sha, first, second):
+                    rc, out = git(root, "merge-tree", "--write-tree", first, second, timeout=60)
+                    tree = git(root, "rev-parse", sha + "^{tree}")[1]
+                    return rc == 0 and bool(out) and out.splitlines()[0].strip() == tree
+            problem = ci_problem(pr, head, commits, on_main, clean_merge)
             if problem:
                 problems.append(("ci", problem))
     review = latest([r for r in events(state, "review") if r.get("tree") == tree])
@@ -4049,6 +4081,8 @@ def selftest_guarded_writes():
         # KAN-882: an -i inside a single-dash option cluster is an in-place edit; a letter that takes an
         # argument ends the cluster (perl -Mstrict, sed -es/x/i/ name no -i)
         for in_place in ("perl -pi -e 's/a/b/' app/core/auth.py", "perl -pi.bak -e 's/a/b/' scripts/dev/check",
+                         "perl -0pi -e 's/a/b/' app/core/auth.py", "perl -0777pi -e 's/a/b/' app/core/auth.py",
+                         "perl -lpi -e 's/a/b/' scripts/dev/check", "perl -0x1Fpi -e 's/a/b/' app/core/auth.py",
                          "sed -ni 's/a/b/p' scripts/dev/check", "sed -Ei 's/a/b/' app/core/auth.py"):
             assert both(in_place) == ("ask", "deny"), (in_place, both(in_place))
         for not_in_place in ("perl -Mstrict -ne 'print' app/core/auth.py", "sed -es/x/i/ app/core/auth.py",
@@ -4507,26 +4541,42 @@ def selftest():
             return [{"sha": s, "parents": [{"sha": p} for p in git(repo, "rev-list", "--parents", "-n", "1", s)[1]
                                            .split()[1:]]} for s in shas]
 
+        def clean_merge(sha, first, second):
+            rc, out = git(repo, "merge-tree", "--write-tree", first, second)
+            return rc == 0 and out.splitlines()[0] == git(repo, "rev-parse", sha + "^{tree}")[1]
+
         def merged_at(sha, runs=green):
             return pr_from_rest(dict(pull_merged, head={"sha": sha}, merge_commit_sha="f" * 40), runs, [])
-        assert ci_problem(merged_at(update), mine, rest(mine, update), on_main) is None, "update-branch + merge"
-        assert "not green" in ci_problem(merged_at(update, pending), mine, rest(mine, update), on_main)
-        assert "push the latest commit" in ci_problem(merged_at(update), mine, rest(mine, update), None)
+
+        def judged(pr, local, commits, main=on_main):
+            return ci_problem(pr, local, commits, main, clean_merge)
+        assert judged(merged_at(update), mine, rest(mine, update)) is None, "update-branch + merge"
+        assert "not green" in judged(merged_at(update, pending), mine, rest(mine, update))
+        assert "not only clean merges of main" in judged(merged_at(update), mine, rest(mine, update), None)
         # a real unpushed local commit: the PR's head does not lead to it - blocked
         unpushed = commit_on("kan-1", "t2")
-        assert "push the latest commit" in ci_problem(merged_at(update), unpushed, rest(mine, update), on_main)
-        # a commit that is not main's on top of the update merge - blocked
+        assert "not only clean merges of main" in judged(merged_at(update), unpushed, rest(mine, update))
+        # a commit that is not main's on top of the update merge - blocked, wherever the list puts it: the walk
+        # starts at the PR's head, not at the list's last entry
         on_top = commit_on("kan-1", "x")
-        assert "push the latest commit" in ci_problem(merged_at(on_top), mine, rest(mine, update, unpushed, on_top),
-                                                      on_main)
+        for listed in (rest(mine, update, unpushed, on_top), rest(on_top, unpushed, mine, update)):
+            assert "not only clean merges of main" in judged(merged_at(on_top), mine, listed)
+        # an «Update branch» merge edited by hand (its tree is not git's own result) - blocked
+        git(repo, "reset", "-q", "--hard", mine)
+        git(repo, "merge", "-q", "--no-ff", "--no-commit", update + "^2")
+        with open(os.path.join(repo, "slipped.py"), "w") as fh:
+            fh.write("unreviewed\n")
+        git(repo, "add", "-A")
+        git(repo, "commit", "-q", "--no-edit")
+        edited = head_commit(repo)
+        assert on_main(update + "^2") and not clean_merge(edited, mine, update + "^2")
+        assert "not only clean merges of main" in judged(merged_at(edited), mine, rest(mine, edited))
         # a merge of a branch other than main - blocked; and an open PR never takes this path
         git(repo, "reset", "-q", "--hard", update)
         side_merge = commit_on("kan-1", None, "side")
         assert not on_main(side)
-        assert "push the latest commit" in ci_problem(merged_at(side_merge), mine, rest(mine, update, side_merge),
-                                                      on_main)
-        assert "push the latest commit" in ci_problem(dict(merged_at(update), state="OPEN"), mine,
-                                                      rest(mine, update), on_main)
+        assert "not only clean merges of main" in judged(merged_at(side_merge), mine, rest(mine, update, side_merge))
+        assert "push the latest commit" in judged(dict(merged_at(update), state="OPEN"), mine, rest(mine, update))
     finally:
         shutil.rmtree(repo, ignore_errors=True)
     # close (KAN-619): green merged work and a green nightly close; a red check or a red nightly refuses Done
@@ -4952,6 +5002,10 @@ def selftest():
         # a hand-made empty commit naming another tree, and one with the marker that changes files
         forged = git(repo, "commit-tree", tree, "-p", made, "-m", evidence_message(dict(checks, tree="f" * 40), "f" * 40))[1]
         assert "names" in evidence_verdict(repo, forged)["description"]
+        # KAN-696: the hook posts nothing on a marked commit, and says what the workflow will post on it
+        assert "= `error`" in check_status_note({"result": "skipped-evidence-commit", "commit": forged}, repo)
+        assert "posts `nexotec/check` on it" in check_status_note({"result": "skipped-evidence-commit",
+                                                                   "commit": made}, repo)
         with open(os.path.join(repo, "b.py"), "w") as fh:
             fh.write("b\n")
         git(repo, "add", "-A")

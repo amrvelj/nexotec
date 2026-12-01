@@ -79,9 +79,9 @@ class Paths:
         path, also - relative to the repository's main checkout. The label is then made from
         the file the operating system found, never from the text: on macOS the kernel's own
         path of the opened file (F_GETPATH - `.`, `..`, symlinks, firmlinks and letter case as
-        on disk), elsewhere os.path.realpath - and only for a regular file (KAN-645). Device,
-        volume-id and process paths (/dev/, /.vol/, /proc/), whose names are numbers, are refused
-        as written and as resolved, as is a `~user` that names no user."""
+        on disk), on Linux /proc/self/fd, elsewhere os.path.realpath - and only for a regular
+        file (KAN-645). Device, volume-id and process paths (/dev/, /.vol/, /proc/), whose names
+        are numbers, are refused as written and as resolved, as is a `~user` that names no user."""
         if not isinstance(path, str) or not path or "\0" in path:
             return "?"
         candidates = []
@@ -109,8 +109,8 @@ def canonical_path(path):
     """The operating system's own path of the regular file at `path`, or None if it cannot say.
 
     The file is opened (without blocking, never read) and the descriptor must be a regular file
-    (KAN-645: a folder, a FIFO or a device is refused on every platform). On macOS the path is the
-    kernel's own for that descriptor (F_GETPATH), elsewhere os.path.realpath."""
+    (KAN-645: a folder, a FIFO or a device is refused on every platform). The path is the kernel's own
+    for that descriptor - F_GETPATH on macOS, /proc/self/fd on Linux - elsewhere os.path.realpath."""
     try:
         fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
     except OSError:
@@ -121,6 +121,8 @@ def canonical_path(path):
         if sys.platform == "darwin" and hasattr(fcntl, "F_GETPATH"):
             raw = fcntl.fcntl(fd, fcntl.F_GETPATH, b"\0" * 1024)
             return raw.split(b"\0", 1)[0].decode("utf-8", "replace") or None
+        if sys.platform.startswith("linux") and os.path.isdir("/proc/self/fd"):
+            return os.readlink(f"/proc/self/fd/{fd}")  # the descriptor's own file, as macOS does
         return os.path.realpath(path)
     except OSError:
         return None
