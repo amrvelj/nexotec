@@ -123,7 +123,12 @@ class ReleaseOutcome(str, enum.Enum):
 
 class ServiceOrderBooking(PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, Base):
     __tablename__ = "service_order_booking"
-    __table_args__ = (Index("uq_service_order_booking_booking_id", "booking_id", unique=True),)
+    __table_args__ = (
+        Index("uq_service_order_booking_booking_id", "booking_id", unique=True),
+        # The phone's «my day» (KAN-814 part 4a): a Betrieb's booked work ending after today's start —
+        # past bookings stay `booked`, so the end bound keeps the read to today's rows.
+        Index("ix_service_order_booking_day", "tenant_id", "kind", "status", "ends_at"),
+    )
 
     booking_id: Mapped[uuid.UUID] = mapped_column(
         GUID(), nullable=False, comment="Owned by the planning context (Booking.id). No DB-level FK."

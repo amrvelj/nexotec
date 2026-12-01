@@ -29,6 +29,11 @@ const NAMES_A_JOB: Array<[bundle: string, key: string]> = [
   ['plannerResources', 'entryDialog.mandatoryHint'],
   ['serviceCatalogue', 'subtitle'],
   ['serviceCatalogue', 'dialog.activeHint'],
+  // KAN-814 part 4b: the technician's phone.
+  ['workshop', 'card.notAccepted'],
+  ['workshop', 'card.stopped'],
+  ['workshop', 'job.loadError'],
+  ['workshop', 'myTimes.none'],
 ]
 
 // The word for a job, and the old one it replaces (whole words, any case).

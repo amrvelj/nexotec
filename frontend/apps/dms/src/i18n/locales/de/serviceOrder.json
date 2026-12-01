@@ -207,6 +207,9 @@
       "service_order_no_show_marked": "Nicht erschienen",
       "service_order_no_show_ended": "«Nicht erschienen» beendet",
       "service_order_advisor_handover": "Serviceberater übergeben",
+      "service_order_clock_corrected": "Stempelung korrigiert",
+      "service_order_position_done": "Position erledigt",
+      "service_order_position_reopened": "Position wieder geöffnet",
       "service_order_quality_checked": "Qualitätskontrolle"
     },
     "fields": {
@@ -233,6 +236,10 @@
       "work": "{{from}} – {{to}} · {{resources}}",
       "missed": "Verpasster Annahmetermin: {{at}}",
       "ended": "Beendet durch {{reason}}"
+    },
+    "clock": {
+      "times": "{{person}}: {{from}} → {{to}}",
+      "ended": "Uhr beendet: {{people}}"
     }
   },
   "answer": {
@@ -374,6 +381,13 @@
   "advisor": {
     "label": "Serviceberater",
     "unassigned": "Nicht zugewiesen"
+  },
+  "workTime": {
+    "title": "Zeiten",
+    "loadError": "Die Zeiten konnten nicht geladen werden.",
+    "noLabour": "Auf diesem Auftrag gibt es noch keine Arbeitsposition.",
+    "factor": "zählt {{percent}} %",
+    "corrected": "korrigiert von {{by}} am {{at}}: {{from}} → {{to}}"
   },
   "qualityCheck": {
     "title": "Qualitätskontrolle",

@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Alert } from '@mantine/core'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -48,7 +48,6 @@ import {
 } from 'lucide-react'
 import {
   AppShell,
-  EnvironmentNotice,
   OverlayProvider,
   purple,
   white,
@@ -59,7 +58,6 @@ import {
 } from '@nexotec/ui-kit'
 import { useStatusPage } from '../hooks/useStatusPage'
 import { useAuth } from '../auth/AuthContext'
-import { outboxWorkerAbsent } from '../config/deployment'
 import { LEGAL_PRIVACY_PATH, LEGAL_TERMS_PATH } from '../config/legalPages'
 import { UiPreferencesProvider, useUiPreferencesContext } from '../hooks/UiPreferencesContext'
 import { api, ApiError } from '../api/client'
@@ -67,9 +65,7 @@ import { contactName } from '../shared/displayNames'
 import type { ContactPage, StatusState, VehicleSearchResult } from '../api/types'
 import { filterNavGroupsByEntitlements } from './navEntitlements'
 import { useUnreadNotificationCount } from '../hooks/useNotifications'
-import { rebindPushToThisSession } from '../utils/webPush'
-import { SupportSessionBanner } from '../shared/supportSession/SupportSessionBanner'
-import { useSupportSession } from '../shared/supportSession/useSupportSession'
+import { useApplyUiLanguage, useRebindPush, useSessionNotice } from '../shared/sessionDuties'
 
 // Translated at render time (not a module-level constant) — labels must
 // re-render when the user switches UI language via the top bar.
@@ -428,7 +424,7 @@ function DmsShellInner({ children }: { children: ReactNode }) {
   } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const { sidebarCollapsed, uiLanguage, setSidebarCollapsed, setUiLanguage } = useUiPreferencesContext()
   const [switchError, setSwitchError] = useState<string | null>(null)
 
@@ -457,9 +453,7 @@ function DmsShellInner({ children }: { children: ReactNode }) {
   // this is what makes the switch actually retranslate the app instead of
   // just updating stored state. Its control lives in the sidebar's account
   // cluster, not the top bar (revised 2026-08-16 — see Sidebar's docstring).
-  useEffect(() => {
-    void i18n.changeLanguage(uiLanguage)
-  }, [uiLanguage, i18n])
+  useApplyUiLanguage(uiLanguage)
 
   // KAN-216 (D-A-40): the bell. A session that still owes a second factor
   // reaches no inbox (the API confines it to enrolment), so it shows none.
@@ -470,12 +464,10 @@ function DmsShellInner({ children }: { children: ReactNode }) {
   // is said on every screen, in the one notice slot (ADR-084), until it ends —
   // the enrolment screen of a session that still owes a factor included (the
   // guard leaves the read and the ending open to it).
-  const supportSession = useSupportSession(Boolean(user)).data?.session ?? null
+  const notice = useSessionNotice()
   // A browser that already pushes binds its subscription to this new
   // session (FR-A-49: the previous session's went with it).
-  useEffect(() => {
-    if (inboxReachable) void rebindPushToThisSession()
-  }, [inboxReachable, user?.id])
+  useRebindPush(inboxReachable)
 
   // KAN-401 (Anto, 2026-10-30, option 2): the session record says whether the
   // user has a photo; the account card shows it. The same query key as
@@ -576,16 +568,7 @@ function DmsShellInner({ children }: { children: ReactNode }) {
       // name.
       // KAN-221 PR-6: the support-access banner shares the slot, stacked above
       // the deployment notice when both apply — never a second banner.
-      notice={
-        supportSession || outboxWorkerAbsent() ? (
-          <>
-            {supportSession && <SupportSessionBanner session={supportSession} />}
-            {outboxWorkerAbsent() && (
-              <EnvironmentNotice>{t('shell.environmentNotice.outboxWorkerAbsent')}</EnvironmentNotice>
-            )}
-          </>
-        ) : undefined
-      }
+      notice={notice}
     >
       {/* § ADR-059 — mounted once, here, so any screen in the app can open
           an overlay via useOverlay() without knowing where the stack

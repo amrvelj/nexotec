@@ -26,6 +26,7 @@ import { PlanningTab } from '../components/order-detail/PlanningTab'
 import { PositionsTab } from '../components/order-detail/PositionsTab'
 import { ReceptionTab } from '../components/order-detail/ReceptionTab'
 import { QualityCheckDialog, WorkTab } from '../components/order-detail/WorkTab'
+import { WorkTimeTab } from '../components/order-detail/WorkTimeTab'
 import { OrderStateBadge } from '../components/OrderStateBadge'
 import { WorkshopStatusBadge } from '../components/WorkshopStatusBadge'
 import { buildServiceOrderRowMenu } from '../components/serviceOrderRowMenu'
@@ -261,6 +262,7 @@ export function ServiceOrderDetailPage() {
             count: order.planning.jobs.reduce((n, job) => n + job.bookings.filter((b) => b.status === 'booked').length, 0),
           },
           { id: 'reception', label: t('serviceOrder.tabs.reception') },
+          // KAN-814 part 4c: D3 «Arbeit & Zeit» — the clocks and their corrections (D21); KAN-815: D10 below them.
           { id: 'work', label: t('serviceOrder.tabs.work') },
           { id: 'history', label: t('serviceOrder.tabs.history') },
         ]}
@@ -278,7 +280,12 @@ export function ServiceOrderDetailPage() {
       {tab === 'reception' && (
         <ReceptionTab order={order} onArrive={canWrite && arrivalReason === undefined ? () => setArrivalOpen(true) : undefined} />
       )}
-      {tab === 'work' && <WorkTab order={order} onCheck={canWrite ? () => setCheckOpen(true) : undefined} />}
+      {tab === 'work' && (
+        <Stack gap="lg">
+          <WorkTimeTab order={order} canWrite={canWrite} frozen={frozen} />
+          <WorkTab order={order} onCheck={canWrite ? () => setCheckOpen(true) : undefined} />
+        </Stack>
+      )}
       {tab === 'history' && <HistoryTab orderId={order.id} version={order.version} />}
 
       <JobNameDialog

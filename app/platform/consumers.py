@@ -32,7 +32,7 @@ register_handlers` lists them:
   `platform.assignment_notification_on_workshop_job_stopped`
   (`handle_service_order_job_stopped_message`, KAN-861, ruling 48): one
   `assignment.workshop_job_stopped` notification to each person whose clock
-  the stop ended, linking to the order. Aftersales states the fact in the
+  the stop ended, linking to the job on the technician's phone (KAN-814 part 4b). Aftersales states the fact in the
   stop's own transaction and never calls `notify` (ADR-047; the pattern is
   ADR-172); the inbox rows commit with the processed-event row.
 
@@ -40,14 +40,14 @@ register_handlers` lists them:
   `platform.assignment_notification_on_workshop_position_done`
   (`handle_service_order_position_done_message`, KAN-814, decision 56): one
   `assignment.workshop_position_done` notification to each person whose
-  clock the «done» ended, except the one who marked it, linking to the order.
+  clock the «done» ended, except the one who marked it, linking to the job on the phone.
   Aftersales states the fact in the «done»'s own transaction (ADR-172).
 - `aftersales.service_order_clock.corrected` ->
   `platform.assignment_notification_on_workshop_clock_corrected`
   (`handle_service_order_clock_corrected_message`, KAN-814 part 3b, decision
   81): one `assignment.workshop_clock_corrected` notification to the person
   whose clock it was, when somebody else corrected it (the desk), linking to
-  the order — not for his own correction, not when he no longer works in the
+  the job on the phone — not for his own correction, not when he no longer works in the
   Betrieb. Aftersales states the fact in the correction's own transaction.
 - `aftersales.service_order_quality_check.failed` ->
   `platform.assignment_notification_on_quality_check_failed`
@@ -152,6 +152,14 @@ def handle_connection_expiry_approaching_message(db: Session, message: OutboxMes
         )
 
 
+def _workshop_job_link(payload: dict) -> str:
+    """KAN-814 part 4b: a notification to the people who clocked on a job opens the job on the
+    technician's phone (P2), the screen a technician-only user can open — never the desk's order
+    page. The SPA route is `/workshop/jobs/{jobId}`; every workshop fact names its job."""
+
+    return f"/workshop/jobs/{uuid.UUID(str(payload['jobId']))}"
+
+
 def handle_service_order_job_stopped_message(db: Session, message: OutboxMessage) -> None:
     """KAN-861 (ruling 48): Aftersales' fact that the customer stopped a job
     whose clocks ran becomes each clocked person's `assignment` notification —
@@ -181,7 +189,7 @@ def handle_service_order_job_stopped_message(db: Session, message: OutboxMessage
             NotificationEventCode.WORKSHOP_JOB_STOPPED,
             user_id=user_id,
             subject=notifications.NotificationSubject(
-                type="service_order", id=order_id, link=f"/aftersales/orders/{order_id}"
+                type="service_order", id=order_id, link=_workshop_job_link(message.payload)
             ),
             dealership_id=dealership_id,
             params=params,
@@ -224,7 +232,7 @@ def handle_service_order_position_done_message(db: Session, message: OutboxMessa
             NotificationEventCode.WORKSHOP_POSITION_DONE,
             user_id=user_id,
             subject=notifications.NotificationSubject(
-                type="service_order", id=order_id, link=f"/aftersales/orders/{order_id}"
+                type="service_order", id=order_id, link=_workshop_job_link(message.payload)
             ),
             dealership_id=dealership_id,
             params=params,
@@ -253,7 +261,7 @@ def handle_service_order_clock_corrected_message(db: Session, message: OutboxMes
         NotificationEventCode.WORKSHOP_CLOCK_CORRECTED,
         user_id=person,
         subject=notifications.NotificationSubject(
-            type="service_order", id=order_id, link=f"/aftersales/orders/{order_id}"
+            type="service_order", id=order_id, link=_workshop_job_link(payload)
         ),
         dealership_id=dealership_id,
         params={

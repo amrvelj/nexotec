@@ -207,6 +207,9 @@
       "service_order_no_show_marked": "Non presentato",
       "service_order_no_show_ended": "«Non presentato» terminato",
       "service_order_advisor_handover": "Consulente di servizio trasferito",
+      "service_order_clock_corrected": "Timbratura corretta",
+      "service_order_position_done": "Posizione completata",
+      "service_order_position_reopened": "Posizione riaperta",
       "service_order_quality_checked": "Controllo qualità"
     },
     "fields": {
@@ -233,6 +236,10 @@
       "work": "{{from}} – {{to}} · {{resources}}",
       "missed": "Appuntamento di accettazione mancato: {{at}}",
       "ended": "Terminato da {{reason}}"
+    },
+    "clock": {
+      "times": "{{person}}: {{from}} → {{to}}",
+      "ended": "Timbratura fermata: {{people}}"
     }
   },
   "answer": {
@@ -374,6 +381,13 @@
   "advisor": {
     "label": "Consulente di servizio",
     "unassigned": "Non assegnato"
+  },
+  "workTime": {
+    "title": "Tempi",
+    "loadError": "Non è stato possibile caricare i tempi.",
+    "noLabour": "Questo ordine non ha ancora nessuna posizione di lavoro.",
+    "factor": "conta {{percent}} %",
+    "corrected": "corretto da {{by}} il {{at}}: {{from}} → {{to}}"
   },
   "qualityCheck": {
     "title": "Controllo qualità",

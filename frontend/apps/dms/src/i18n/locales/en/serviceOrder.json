@@ -207,6 +207,9 @@
       "service_order_no_show_marked": "No-show",
       "service_order_no_show_ended": "«No-show» ended",
       "service_order_advisor_handover": "Service advisor handed over",
+      "service_order_clock_corrected": "Clock entry corrected",
+      "service_order_position_done": "Position done",
+      "service_order_position_reopened": "Position opened again",
       "service_order_quality_checked": "Quality check"
     },
     "fields": {
@@ -233,6 +236,10 @@
       "work": "{{from}} – {{to}} · {{resources}}",
       "missed": "Missed drop-off: {{at}}",
       "ended": "Ended by {{reason}}"
+    },
+    "clock": {
+      "times": "{{person}}: {{from}} → {{to}}",
+      "ended": "Clock stopped: {{people}}"
     }
   },
   "answer": {
@@ -374,6 +381,13 @@
   "advisor": {
     "label": "Service advisor",
     "unassigned": "Not assigned"
+  },
+  "workTime": {
+    "title": "Times",
+    "loadError": "The times could not be loaded.",
+    "noLabour": "This order has no labour position yet.",
+    "factor": "counts {{percent}} %",
+    "corrected": "corrected by {{by}} on {{at}}: {{from}} → {{to}}"
   },
   "qualityCheck": {
     "title": "Quality check",

@@ -1,0 +1,336 @@
+import { useState } from 'react'
+import { Alert, Button, Card, Group, Loader, Modal, Stack, Text, Title } from '@mantine/core'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Clock, Info } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
+import { useNavigate, useParams } from 'react-router-dom'
+import { PhoneShell, semantic } from '@nexotec/ui-kit'
+import { ApiError, api } from '../../../api/client'
+import type {
+  ClockRead,
+  ClockStarted,
+  ClockStopped,
+  PositionDoneRead,
+  WorkshopJobRead,
+  WorkshopPositionRead,
+} from '../../../api/types'
+import { useAuth } from '../../../auth/AuthContext'
+import { useIdempotencyKey } from '../../../hooks/useIdempotencyKey'
+import { CorrectClockDialog } from '../components/CorrectClockDialog'
+import { RefusalAlert } from '../components/order-detail/RefusalAlert'
+import { WarningLine } from '../phone/JobCard'
+import { PhoneMenu } from '../phone/PhoneMenu'
+import { clockDuration, clockTime, isToday, workshopKeys } from '../phone/workshopTime'
+import { useSessionNotice } from '../../../shared/sessionDuties'
+import { formatLabourTime } from '../serviceOrderOptions'
+
+type ColleaguesAsked = { position: WorkshopPositionRead; names: string }
+
+/**
+ * P2, a job on the phone (KAN-814 part 4b; the slice page, sections 3.3, 3.5 and 4): per labour
+ * position start and stop his clock, «Fertig» and «Wieder öffnen» (checks 26–29), who else works
+ * on it, the offered, counted and clocked time — never a price (decision 7, check 25) — and his
+ * clocks of today on the job with «Korrigieren» (check 30). A refusal says why in one sentence.
+ *
+ * A clock is clocked per labour position (part 1), so the design's one Start/Stop per job is
+ * one per position here. The plate heads the screen while the car is in the house (ADR-085
+ * amended); the notifications of «done», «corrected» and «job stopped» open this screen.
+ */
+export function WorkshopJobPage() {
+  const { jobId = '' } = useParams()
+  const { t } = useTranslation()
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const { user } = useAuth()
+  const idempotency = useIdempotencyKey()
+  const notice = useSessionNotice()
+  const [busy, setBusy] = useState<string | null>(null)
+  const [error, setError] = useState<unknown>(null)
+  const [stoppedElsewhere, setStoppedElsewhere] = useState<ClockRead | null>(null)
+  const [asked, setAsked] = useState<ColleaguesAsked | null>(null)
+  const [correcting, setCorrecting] = useState<ClockRead | null>(null)
+
+  const job = useQuery({
+    queryKey: workshopKeys.job(jobId),
+    queryFn: () => api.get<WorkshopJobRead>(`/technician/jobs/${jobId}`),
+    refetchOnWindowFocus: true,
+  })
+  const reload = () => {
+    setError(null)
+    void queryClient.invalidateQueries({ queryKey: workshopKeys.all })
+  }
+  // An action's answer carries the job without its plate (part 4a): keep the shown plate.
+  const show = (next: WorkshopJobRead) => {
+    queryClient.setQueryData<WorkshopJobRead>(workshopKeys.job(jobId), (shown) => ({ ...next, plate: shown?.plate ?? next.plate }))
+    void queryClient.invalidateQueries({ queryKey: workshopKeys.today })
+  }
+
+  const act = async (key: string, run: () => Promise<void>) => {
+    setBusy(key)
+    setError(null)
+    try {
+      await run()
+      idempotency.renew()
+    } catch (err) {
+      setError(err)
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const start = (position: WorkshopPositionRead) =>
+    act(`start:${position.id}`, async () => {
+      const path = `/technician/positions/${position.id}/clock`
+      const started = await api.post<ClockStarted>(path, {}, idempotency.headers([path]))
+      setStoppedElsewhere(started.stoppedClock && started.stoppedClock.jobId !== jobId ? started.stoppedClock : null)
+      show(started.job)
+    })
+
+  const stop = (clock: ClockRead) =>
+    act(`stop:${clock.positionId}`, async () => {
+      const path = `/technician/clocks/${clock.id}/stop`
+      const stopped = await api.post<ClockStopped>(path, {}, idempotency.headers([path]))
+      show(stopped.job)
+    })
+
+  const done = (position: WorkshopPositionRead, version: number, confirmWhileClocked = false) =>
+    act(`done:${position.id}`, async () => {
+      const path = `/technician/positions/${position.id}/done`
+      const body = { confirmWhileClocked }
+      try {
+        const answer = await api.post<PositionDoneRead>(path, body, {
+          'If-Match': String(version),
+          ...idempotency.headers([path, body]),
+        })
+        setAsked(null)
+        show(answer.job)
+      } catch (err) {
+        // Check 28: a colleague is clocked on it — the phone asks first, naming them.
+        if (err instanceof ApiError && err.details?.reason === 'service_order_position_colleague_clocked') {
+          const people = (err.details.people as Array<{ label: string }> | undefined) ?? []
+          setAsked({ position, names: people.map((p) => p.label).join(', ') })
+          return
+        }
+        throw err
+      }
+    })
+
+  const reopen = (position: WorkshopPositionRead, version: number) =>
+    act(`reopen:${position.id}`, async () => {
+      const path = `/technician/positions/${position.id}/reopen`
+      const answer = await api.post<WorkshopJobRead>(path, {}, { 'If-Match': String(version), ...idempotency.headers([path]) })
+      show(answer)
+    })
+
+  const back = { label: t('workshop.back'), onClick: () => navigate('/workshop') }
+
+  if (job.isPending || job.isError) {
+    return (
+      <PhoneShell title={t('workshop.title')} back={back} actions={<PhoneMenu />} notice={notice}>
+        {job.isPending ? <Loader size="sm" /> : <Alert color="red">{t('workshop.job.loadError')}</Alert>}
+      </PhoneShell>
+    )
+  }
+
+  const data = job.data
+  const frozenSentence =
+    data.orderState === 'ready_for_billing'
+      ? t('workshop.job.readyForBilling')
+      : data.orderState === 'cancelled'
+        ? t('workshop.job.cancelled')
+        : null
+  const mine = data.myRunningClock
+  const myToday = data.myClocks.filter((clock) => isToday(clock.startedAt))
+  const title = [data.plate, data.jobName].filter(Boolean).join(' · ')
+
+  return (
+    <PhoneShell title={title} back={back} actions={<PhoneMenu />} notice={notice}>
+      <Stack gap="md">
+        <Text size="sm" c="dimmed" data-testid="workshop-job-subline">
+          {data.vehicleLabel} · {data.orderNumber}
+        </Text>
+        {data.stopped ? (
+          <WarningLine>{t('workshop.card.stopped')}</WarningLine>
+        ) : (
+          data.answerState !== 'accepted' && <WarningLine>{t('workshop.card.notAccepted')}</WarningLine>
+        )}
+        {!data.carHere && <WarningLine>{t('workshop.card.carNotHere')}</WarningLine>}
+        {frozenSentence && <WarningLine>{frozenSentence}</WarningLine>}
+        {mine && mine.jobId !== data.jobId && (
+          <Alert color="blue" icon={<Clock size={16} aria-hidden />} data-testid="workshop-running-elsewhere">
+            {t('workshop.job.elsewhere', { time: clockTime(mine.startedAt), order: mine.orderNumber, position: mine.positionText })}
+          </Alert>
+        )}
+        {stoppedElsewhere && (
+          <Alert color="blue" icon={<Info size={16} aria-hidden />} withCloseButton closeButtonLabel={t('common.dismiss')} onClose={() => setStoppedElsewhere(null)}
+            data-testid="workshop-stopped-elsewhere">
+            {t('workshop.job.stoppedElsewhere', { order: stoppedElsewhere.orderNumber, position: stoppedElsewhere.positionText })}
+          </Alert>
+        )}
+        {error !== null && asked === null && (
+          <RefusalAlert error={error} fallbackKey="workshop.job.actionFailed" onReload={reload} onDismiss={() => setError(null)} />
+        )}
+
+        {data.positions.map((position) =>
+          position.kind === 'text' ? (
+            <Card key={position.id} withBorder padding="md" data-testid="workshop-note">
+              <Text size="xs" c="dimmed" tt="uppercase" fw={600}>
+                {t('workshop.job.note')}
+              </Text>
+              <Text size="sm">{position.text}</Text>
+            </Card>
+          ) : (
+            <PositionCard
+              key={position.id}
+              position={position}
+              myClock={mine && mine.positionId === position.id ? mine : null}
+              me={user?.id ?? ''}
+              busy={busy}
+              onStart={() => start(position)}
+              onStop={(clock) => stop(clock)}
+              onDone={() => done(position, data.orderVersion)}
+              onReopen={() => reopen(position, data.orderVersion)}
+            />
+          ),
+        )}
+
+        <Stack gap="xs">
+          <Title order={2} size="h5" c="dimmed" tt="uppercase">
+            {t('workshop.myTimes.heading')}
+          </Title>
+          {myToday.length === 0 ? (
+            <Text size="sm" c="dimmed">
+              {t('workshop.myTimes.none')}
+            </Text>
+          ) : (
+            myToday.map((clock) => (
+              <Group key={clock.id} justify="space-between" wrap="nowrap" data-testid="workshop-my-clock">
+                <Text size="sm">
+                  {clock.positionText} · {clockTime(clock.startedAt)}–
+                  {clock.stoppedAt ? clockTime(clock.stoppedAt) : t('workshop.myTimes.running')}
+                  {clock.stoppedAt ? ` · ${clockDuration(t, clock.clockedMinutes)}` : ''}
+                </Text>
+                {clock.stoppedAt && (
+                  <Button size="xs" variant="default" onClick={() => setCorrecting(clock)}>
+                    {t('workshop.myTimes.correct')}
+                  </Button>
+                )}
+              </Group>
+            ))
+          )}
+        </Stack>
+      </Stack>
+
+      <Modal opened={asked !== null} onClose={() => { setAsked(null); setError(null) }} title={t('workshop.job.colleagueTitle')} centered>
+        {asked && (
+          <Stack>
+            <Text size="sm">{t('workshop.job.colleagueText', { names: asked.names })}</Text>
+            {error !== null && (
+              <RefusalAlert error={error} fallbackKey="workshop.job.actionFailed" onReload={reload} />
+            )}
+            <Group justify="flex-end">
+              <Button variant="default" onClick={() => setAsked(null)}>
+                {t('common.cancel')}
+              </Button>
+              <Button color="red" loading={busy === `done:${asked.position.id}`}
+                onClick={() => done(asked.position, data.orderVersion, true)}>
+                {t('workshop.job.colleagueConfirm')}
+              </Button>
+            </Group>
+          </Stack>
+        )}
+      </Modal>
+
+      <CorrectClockDialog
+        opened={correcting !== null}
+        clock={correcting}
+        path={correcting ? `/technician/clocks/${correcting.id}/corrections` : ''}
+        requireReason={false}
+        onClose={() => setCorrecting(null)}
+        onSaved={() => {
+          setCorrecting(null)
+          reload()
+        }}
+        onReload={reload}
+      />
+    </PhoneShell>
+  )
+}
+
+function PositionCard({
+  position,
+  myClock,
+  me,
+  busy,
+  onStart,
+  onStop,
+  onDone,
+  onReopen,
+}: {
+  position: WorkshopPositionRead
+  myClock: ClockRead | null
+  me: string
+  busy: string | null
+  onStart: () => void
+  onStop: (clock: ClockRead) => void
+  onDone: () => void
+  onReopen: () => void
+}) {
+  const { t } = useTranslation()
+  const isDone = position.state === 'done'
+  const others = position.clockedNow.filter((person) => person.userId !== me)
+  // The offered time in the unit it was entered in (hours or AW, the slice page 3.3); the clocks'
+  // times in hours and minutes, whatever the unit (3.3, check 49).
+  const times = [
+    position.time
+      ? t('workshop.job.offered', {
+          time: formatLabourTime(t, position.time.quantity, position.time.unit),
+        })
+      : null,
+    t('workshop.job.counted', { time: clockDuration(t, position.countedMinutes) }),
+    t('workshop.job.clocked', { time: clockDuration(t, position.clockedMinutes) }),
+  ].filter(Boolean)
+  return (
+    <Card withBorder padding="md" data-testid="workshop-position" style={myClock ? { borderColor: semantic.success.border } : undefined}>
+      <Stack gap={6}>
+        <Text fw={600}>{position.text}</Text>
+        <Text size="sm" c="dimmed">
+          {times.join(' · ')}
+        </Text>
+        {others.length > 0 && (
+          <Text size="sm" c="dimmed">
+            {t('workshop.job.alsoHere', { names: others.map((person) => person.label).join(', ') })}
+          </Text>
+        )}
+        {isDone ? (
+          <Group justify="space-between" wrap="nowrap" mt={4}>
+            <Text size="sm">
+              {t('workshop.job.doneBy', {
+                name: position.doneByLabel ?? '',
+                time: position.doneAt ? clockTime(position.doneAt) : '',
+              })}
+            </Text>
+            <Button size="sm" variant="default" loading={busy === `reopen:${position.id}`} onClick={onReopen}>
+              {t('workshop.job.reopen')}
+            </Button>
+          </Group>
+        ) : (
+          <Group gap="sm" mt={4}>
+            {myClock ? (
+              <Button size="md" variant="outline" color="red" loading={busy === `stop:${position.id}`} onClick={() => onStop(myClock)}>
+                {t('workshop.job.stop', { time: clockTime(myClock.startedAt) })}
+              </Button>
+            ) : (
+              <Button size="md" loading={busy === `start:${position.id}`} onClick={onStart}>
+                {t('workshop.job.start')}
+              </Button>
+            )}
+            <Button size="md" variant="default" loading={busy === `done:${position.id}`} onClick={onDone}>
+              {t('workshop.job.done')}
+            </Button>
+          </Group>
+        )}
+      </Stack>
+    </Card>
+  )
+}

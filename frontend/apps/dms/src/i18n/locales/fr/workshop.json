@@ -1,0 +1,77 @@
+{
+  "title": "Mes travaux",
+  "back": "Retour",
+  "menu": {
+    "open": "Menu",
+    "notifications": "Notifications",
+    "signOut": "Se déconnecter"
+  },
+  "search": {
+    "label": "Chercher un véhicule à l'atelier",
+    "placeholder": "Plaque ou numéro d'ordre",
+    "heading": "Véhicules à l'atelier",
+    "none": "Aucun véhicule à l'atelier ne correspond à «{{query}}».",
+    "clear": "Effacer la recherche",
+    "loadError": "La recherche n'a pas fonctionné."
+  },
+  "today": {
+    "heading": "Aujourd'hui",
+    "none": "Rien n'est planifié pour vous aujourd'hui. Cherchez ci-dessus un véhicule à l'atelier.",
+    "loadError": "Vos travaux n'ont pas pu être chargés."
+  },
+  "running": {
+    "banner": "Pointage en cours depuis {{time}} : {{subject}}",
+    "chip": "Pointage en cours depuis {{time}}"
+  },
+  "card": {
+    "planned": "Planifié {{from}}–{{to}}",
+    "notAccepted": "Ce groupe n'est pas accepté.",
+    "stopped": "Ce groupe a été arrêté.",
+    "carNotHere": "Le véhicule n'est pas encore là.",
+    "labour": "{{done}} positions sur {{total}} terminées"
+  },
+  "job": {
+    "loadError": "Le groupe n'a pas pu être chargé.",
+    "elsewhere": "Votre pointage est en cours depuis {{time}} sur {{order}} · {{position}}.",
+    "stoppedElsewhere": "Votre pointage sur {{order}} · {{position}} a été arrêté.",
+    "offered": "Prévu {{time}}",
+    "counted": "imputé {{time}}",
+    "clocked": "pointé {{time}}",
+    "alsoHere": "Aussi sur cette position : {{names}}",
+    "start": "Démarrer",
+    "stop": "Arrêter · {{time}}",
+    "done": "Terminé",
+    "reopen": "Rouvrir",
+    "doneBy": "Terminé par {{name}} à {{time}}",
+    "note": "Remarque",
+    "colleagueTitle": "Encore pointé",
+    "colleagueText": "Encore pointé : {{names}}. La déclarer terminée quand même ? Le pointage sera arrêté.",
+    "colleagueConfirm": "Déclarer terminée quand même",
+    "actionFailed": "Cela n'a pas fonctionné.",
+    "readyForBilling": "Cet ordre est prêt à facturer. On n'y pointe plus.",
+    "cancelled": "Cet ordre est annulé. On n'y pointe plus."
+  },
+  "myTimes": {
+    "heading": "Mes temps d'aujourd'hui",
+    "none": "Vous n'avez pas encore pointé sur ce groupe aujourd'hui.",
+    "running": "en cours",
+    "correct": "Corriger"
+  },
+  "correct": {
+    "title": "Corriger un pointage",
+    "start": "Début",
+    "end": "Fin",
+    "reason": "Motif",
+    "reasonHint": "Nécessaire si le temps s'allonge.",
+    "submit": "Enregistrer la correction",
+    "failed": "La correction n'a pas été enregistrée.",
+    "missingTime": "Veuillez indiquer une heure.",
+    "missingReason": "Veuillez indiquer un motif.",
+    "startDate": "Date de début",
+    "endDate": "Date de fin"
+  },
+  "duration": {
+    "hoursMinutes": "{{hours}} h {{minutes}} min",
+    "minutes": "{{minutes}} min"
+  }
+}
