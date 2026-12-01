@@ -73,5 +73,10 @@
   "service_stay_car_changed": "Il veicolo di questo ordine è cambiato durante l'accettazione. Ricaricate l'ordine e riprovate.",
   "service_stay_mileage_invalid": "Il chilometraggio è un numero intero da 0 a 9'999'999.",
   "service_stay_text_too_long": "Il testo è troppo lungo (al massimo {{maxLength}} caratteri).",
-  "service_order_advisor_not_acting": "Il consulente di servizio scelto non lavora in questa azienda o non vi ha più accesso."
+  "service_order_advisor_not_acting": "Il consulente di servizio scelto non lavora in questa azienda o non vi ha più accesso.",
+  "service_order_check_work_not_done": "Il lavoro su questo ordine non è ancora terminato; non può ancora essere controllato.",
+  "service_order_check_not_needed": "Nessuna posizione di questo ordine richiede un controllo qualità.",
+  "service_order_checker_clocked": "Ha lavorato su questo ordine; lo controlla un'altra persona.",
+  "service_order_check_note_required": "Per «Non superato» serve un'osservazione: che cosa non va?",
+  "service_order_checker_not_acting": "Non lavora in questa azienda e qui non può controllare lavori."
 }

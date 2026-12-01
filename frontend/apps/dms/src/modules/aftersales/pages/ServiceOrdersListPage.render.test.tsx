@@ -115,9 +115,10 @@ describe('the workshop order list (KAN-810, D1)', () => {
     await screen.findByText('WA-2026-0406')
     expect(backend.callsTo(/^\/service-orders$/, 'GET').at(-1)!.params.get('sort')).toBe('createdAt:desc')
 
-    // Visible by default: number, vehicle · ordering party, state, order date, location — each sorts.
+    // Visible by default: number, vehicle · ordering party, state, «Kontrolle» (KAN-815), order date,
+    // location — each sorts.
     const headers = screen.getAllByRole('columnheader').filter((h) => h.textContent)
-    const labels = ['orderNumber', 'vehicleAndContact', 'state', 'orderDate', 'location'].map((key) => i18n.t(`serviceOrders.columns.${key}`))
+    const labels = ['orderNumber', 'vehicleAndContact', 'state', 'qualityCheckFailed', 'orderDate', 'location'].map((key) => i18n.t(`serviceOrders.columns.${key}`))
     for (const label of labels) {
       const header = headers.find((h) => h.textContent?.includes(label))
       expect(header, label).toBeDefined()

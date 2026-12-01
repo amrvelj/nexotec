@@ -267,6 +267,8 @@ class PositionInput:
     time_unit: LabourTimeUnit | None = None
     unit_price: Decimal | None = None
     price_entered: PriceEntry | None = None
+    # «Prüfung nötig» (section 3.6, KAN-815): labour only; None on a change = left out.
+    check_needed: bool | None = None
     category_set: bool = False
     time_set: bool = False
     price_set: bool = False
@@ -305,7 +307,7 @@ def _snapshot(position: ServiceOrderPosition) -> dict[str, Any]:
 
 
 def _refuse_shape(kind: PositionKind, *, category_id: uuid.UUID | None, time: Decimal | None,
-                  price: Decimal | None, entered: PriceEntry | None) -> None:
+                  price: Decimal | None, entered: PriceEntry | None, check_needed: bool | None = None) -> None:
     """What each kind holds. A refusal names the field."""
 
     def refuse(field: str, message: str) -> None:
@@ -314,6 +316,8 @@ def _refuse_shape(kind: PositionKind, *, category_id: uuid.UUID | None, time: De
     if kind is PositionKind.TEXT:
         if category_id is not None or time is not None or price is not None:
             refuse("kind", "A text position carries no labour category, time or price.")
+        if check_needed:
+            refuse("checkNeeded", "Only labour can need a quality check.")
         return
     if category_id is None:
         refuse("labourCategoryId", "A labour position names its labour category.")
@@ -417,7 +421,7 @@ def add_position(
     answers.refuse_stopped(job)
     answers.refuse_unconfirmed_change_while_clocked(db, order=order, job=job, confirmed=confirmed)
     _refuse_shape(kind, category_id=data.labour_category_id, time=data.time, price=data.unit_price,
-                  entered=data.price_entered)
+                  entered=data.price_entered, check_needed=data.check_needed)
     text = (data.text or "").strip()
     if not text:
         raise UnprocessableEntityError(
@@ -440,6 +444,7 @@ def add_position(
         position.labour_category_label = _category_label(db, order, data.labour_category_id)
         position.labour_category_label_refreshed_at = utcnow()
         _apply_time(db, order, position, data)
+        position.check_needed = bool(data.check_needed)
     _apply_price(db, order, position, data, actor_id=actor_id)
     db.add(position)
     db.flush()
@@ -463,6 +468,8 @@ def _refuse_change_shape(position: ServiceOrderPosition, data: PositionInput) ->
         data.category_set or data.time_set or data.price_set or data.entered_set or data.unit_set
     ):
         refuse("kind", "A text position carries no labour category, time or price.")
+    if position.kind is PositionKind.TEXT and data.check_needed:
+        refuse("checkNeeded", "Only labour can need a quality check.")
     if data.entered_set and not data.price_set:
         refuse("unitPrice", "Whether a price is net or with VAT is sent with the price.")
     # KAN-838: a time unit is checked against the time it came with (ADR-226), never
@@ -546,6 +553,9 @@ def change_position(
             if _price_facts(position) == priced[0]:
                 # The same price sent again is no new price: who priced it, and when, stay.
                 position.priced_at, position.priced_by, position.vat_rate = priced[1], priced[2], priced[3]
+        if data.check_needed is not None:
+            # KAN-815: «Prüfung nötig» moves no amount, so the job's answer stays.
+            position.check_needed = data.check_needed
     position.updated_by = actor_id
     after = _snapshot(position)
     if after != before:

@@ -7,6 +7,7 @@ import { Plus, Wrench } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
   ActionBar,
+  Badge,
   ColumnConfigPanel,
   type ColumnRegistryEntry,
   DataGrid,
@@ -41,7 +42,7 @@ import { OrderStateBadge } from '../components/OrderStateBadge'
 import { WorkshopStatusBadge } from '../components/WorkshopStatusBadge'
 import { ServiceOrderCreateDialog } from '../components/ServiceOrderCreateDialog'
 import { buildServiceOrderRowMenu } from '../components/serviceOrderRowMenu'
-import { applyServiceOrderFilters, serviceOrderHref, translatedStateOptions } from '../serviceOrderOptions'
+import { applyServiceOrderFilters, qualityCheckOptions, serviceOrderHref, translatedStateOptions } from '../serviceOrderOptions'
 
 const GRID_KEY = 'serviceOrders.list'
 const DEFAULT_SORT: SortSpec[] = [{ field: 'createdAt', direction: 'desc' }]
@@ -169,6 +170,14 @@ export function ServiceOrdersListPage() {
         id: 'workshopStatus',
         header: t('serviceOrders.columns.workshopStatus'),
         cell: ({ row }) => <WorkshopStatusBadge status={row.original.workshopStatus ?? 'planned'} />,
+      },
+      {
+        // KAN-815 (section 3.9): «Kontrolle nicht bestanden» — the latest quality check failed, worked out by the server.
+        id: 'qualityCheckFailed',
+        header: t('serviceOrders.columns.qualityCheckFailed'),
+        cell: ({ row }) =>
+          row.original.qualityCheckFailed ? <Badge tone="destructive">{t('serviceOrders.qualityCheck.failed')}</Badge> : null,
+        meta: { filter: { type: 'select', param: 'filter', options: qualityCheckOptions(t), conditions: ['is'] } },
       },
       {
         id: 'orderDate',

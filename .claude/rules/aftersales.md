@@ -66,6 +66,18 @@ Last verified against main@2b15507 (2026-11-30). -->
   order's PATCH `advisorUserId` (open orders, 422 `service_order_advisor_not_acting`), D1's column and chip
   `unassigned`; the provider's group `orders` hands a leaver's open orders over. A decline, delete or stop
   that releases bookings tells the advisor (`…booking_release.decided`, ADR-172), never about their own change.
+- **The quality check (KAN-815; section 3.6, D10; `services/quality_checks.py`).** `service_order_quality_check`,
+  append-only (passed, the note — required on a fail —, who with the name frozen, when); `POST
+  /service-orders/{id}/quality-checks` (row `service_orders`, If-Match, history `service_order_quality_checked`), refused
+  frozen, `…_check_work_not_done`, `…_check_not_needed`, and for anybody with a clock entry on the order
+  (`service_order_checker_clocked`, ruling 43: the clocks, never a role). «Prüfung nötig» is `checkNeeded` on a labour
+  position (D13). The status reads the latest check that **still holds** — no recorded acceptance, clock start or labour
+  done after it (decision 84): passed → checked, failed → in work whatever the labour says; the next check waits for
+  work done again, or a stop or no on a job it judged (`judged_job_ids`, ADR-244); none while a clock runs. Labour
+  done on a job waiting again keeps its «Prüfung nötig» (`labour_to_check`). «Kontrolle nicht bestanden» = the latest check failed
+  (`ServiceOrder.quality_check_failed`, D1 column `qualityCheckFailed`). A fail states
+  `aftersales.service_order_quality_check.failed` (`people`: everyone who clocked; `jobs`: the job each opens on the
+  phone); platform tells them (ADR-172). D10 (`WorkTab.tsx`) sits below «Arbeit & Zeit»'s clocks (`WorkTimeTab.tsx`).
 - **States and refusals** are the slice page's section 3 tables (order, job and answer, position,
   stay, clock, check, «Rechnungsbereit», booking); a refusal says why in one sentence. Its 49 checks
   (section 7) are the acceptance tests: a ticket cites its checks by number.

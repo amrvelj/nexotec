@@ -41,6 +41,8 @@ from app.aftersales.schemas.service_order import (
     PartyRead,
     PayerTotalRead,
     PositionRead,
+    QualityCheckRead,
+    QualityCheckRefusal,
     ServiceOrderRead,
     ServiceOrderSummary,
     StayOrderRead,
@@ -49,7 +51,15 @@ from app.aftersales.schemas.service_order import (
     VatLineRead,
 )
 from app.aftersales.services import answers as answer_service
-from app.aftersales.services import appointment, no_shows, order_bookings, order_money, work_guard, workshop_status
+from app.aftersales.services import (
+    appointment,
+    no_shows,
+    order_bookings,
+    order_money,
+    quality_checks,
+    work_guard,
+    workshop_status,
+)
 from app.aftersales.services.positions import RateProposal, TimeUnitInForce
 from app.aftersales.services.service_order import ENTITY_TYPE, waiting_for_answer_ids
 from app.core.audit import list_audit_events
@@ -147,6 +157,8 @@ def summary(order: ServiceOrder, *, waiting: bool, no_show_refusal: NoShowMenuRe
         drop_off_at=order.drop_off_at,
         pick_up_at=order.pick_up_at,
         no_show_refusal=no_show_refusal,
+        # KAN-815: the order's read-only expression over its latest check.
+        quality_check_failed=bool(order.quality_check_failed),  # type: ignore[attr-defined]
     )
 
 
@@ -184,6 +196,11 @@ def _stay_read(db: Session, *, order: ServiceOrder, group_id: uuid.UUID) -> Stay
         departed_at=stay.departed_at,
         orders=[StayOrderRead(id=row.id, order_number=row.order_number) for row in held],
     )
+
+
+def _check_refusal(db: Session, order: ServiceOrder) -> QualityCheckRefusal | None:
+    code = quality_checks.refusal(db, order)
+    return QualityCheckRefusal(code) if code is not None else None
 
 
 def order_read(db: Session, *, order: ServiceOrder, group_id: uuid.UUID) -> ServiceOrderRead:
@@ -250,7 +267,7 @@ def order_read(db: Session, *, order: ServiceOrder, group_id: uuid.UUID) -> Serv
             work_without_answer=job.id in without_answer,
         )
 
-    db.refresh(order, ["workshop_status"])
+    db.refresh(order, ["workshop_status", "quality_check_failed"])
     base = summary(
         order,
         waiting=any(job.answer_state.value == "waiting" for job in jobs),
@@ -273,6 +290,12 @@ def order_read(db: Session, *, order: ServiceOrder, group_id: uuid.UUID) -> Serv
         stay=_stay_read(db, order=order, group_id=group_id),
         vehicle_mileage=current_mileage(db, order.vehicle_id),
         planning=planning_read(db, order=order, group_id=group_id, jobs=jobs, positions=positions),
+        quality_checks=[
+            QualityCheckRead(id=c.id, passed=c.passed, note=c.note, checked_by=c.checked_by,
+                             checked_by_label=c.checked_by_label, checked_at=c.checked_at)
+            for c in quality_checks.checks_of(db, order.id)
+        ],
+        quality_check_refusal=_check_refusal(db, order),
         updated_at=order.updated_at,
     )
 

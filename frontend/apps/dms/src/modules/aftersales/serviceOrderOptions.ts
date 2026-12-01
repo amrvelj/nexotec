@@ -22,12 +22,22 @@ export function translatedStateOptions(t: Translate): { value: string; label: st
   return FILTER_STATES.map((state) => ({ value: state, label: t(`serviceOrder.state.${state}`) }))
 }
 
+/** KAN-815: the list's «Kontrolle nicht bestanden» filter — the latest quality check failed, or not. */
+export function qualityCheckOptions(t: Translate): { value: string; label: string }[] {
+  return [
+    { value: 'true', label: t('serviceOrders.qualityCheck.failed') },
+    { value: 'false', label: t('serviceOrders.qualityCheck.notFailed') },
+  ]
+}
+
 /**
  * The order list's filters as `GET /v1/service-orders` takes them (KAN-458:
  * every offered predicate is sent; `architecture/grid-filters-are-applied.test.ts`
- * runs this). The list offers one filter, the state, with «ist» only: the
- * endpoint filters on one state and has no exclusion. The page passes only
- * offered predicates (`offeredPredicates`).
+ * runs this). The list offers two filters, each with «ist» only: the state (the
+ * endpoint filters on one state and has no exclusion) and, KAN-815, «Kontrolle
+ * nicht bestanden», sent through the list-query layer as `filter=<field>:is:<value>`
+ * (a field whose `param` is `filter`). The page passes only offered predicates
+ * (`offeredPredicates`).
  */
 export function applyServiceOrderFilters(params: URLSearchParams, predicates: FilterPredicate[], fields: FilterFieldDef[]): void {
   const fieldById = new Map(fields.map((f) => [f.id, f]))
@@ -35,7 +45,8 @@ export function applyServiceOrderFilters(params: URLSearchParams, predicates: Fi
     const field = fieldById.get(predicate.fieldId)
     const paramName = field ? (field.param ?? field.id) : undefined
     if (paramName !== undefined && predicate.condition === 'is' && typeof predicate.value === 'string') {
-      params.set(paramName, predicate.value)
+      if (paramName === 'filter') params.append('filter', `${predicate.fieldId}:is:${predicate.value}`)
+      else params.set(paramName, predicate.value)
     }
   }
 }

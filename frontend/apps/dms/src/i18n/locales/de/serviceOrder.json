@@ -144,7 +144,9 @@
     "package": "Paket",
     "packagesError": "Die Paketliste konnte nicht geladen werden.",
     "noPackages": "Kein aktives Paket im Servicekatalog.",
-    "packagePositions": "Wird übernommen:"
+    "packagePositions": "Wird übernommen:",
+    "checkNeeded": "Prüfung nötig",
+    "checkNeededHint": "Eine zweite Person kontrolliert diese Arbeit, bevor das Fahrzeug als kontrolliert gilt. Wer daran gestempelt hat, kann sie nicht kontrollieren."
   },
   "overview": {
     "parties": "Beteiligte",
@@ -207,7 +209,8 @@
       "service_order_advisor_handover": "Serviceberater übergeben",
       "service_order_clock_corrected": "Stempelung korrigiert",
       "service_order_position_done": "Position erledigt",
-      "service_order_position_reopened": "Position wieder geöffnet"
+      "service_order_position_reopened": "Position wieder geöffnet",
+      "service_order_quality_checked": "Qualitätskontrolle"
     },
     "fields": {
       "contactLabel": "Auftraggeber",
@@ -385,5 +388,19 @@
     "noLabour": "Auf diesem Auftrag gibt es noch keine Arbeitsposition.",
     "factor": "zählt {{percent}} %",
     "corrected": "korrigiert von {{by}} am {{at}}: {{from}} → {{to}}"
+  },
+  "qualityCheck": {
+    "title": "Qualitätskontrolle",
+    "submit": "Kontrolle speichern",
+    "passed": "Bestanden",
+    "failed": "Nicht bestanden",
+    "note": "Bemerkung",
+    "noteMissing": "Bei «Nicht bestanden» ist eine Bemerkung nötig: Was ist nicht in Ordnung?",
+    "none": "Noch keine Qualitätskontrolle.",
+    "refusal": {
+      "service_order_frozen": "Der Auftrag ist abgeschlossen; eine Kontrolle ist nicht mehr möglich.",
+      "service_order_check_work_not_done": "Die Kontrolle ist möglich, sobald alle Arbeit erledigt ist.",
+      "service_order_check_not_needed": "Keine Position verlangt eine Prüfung: Mit erledigter Arbeit gilt das Fahrzeug als kontrolliert."
+    }
   }
 }

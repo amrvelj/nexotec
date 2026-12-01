@@ -135,6 +135,10 @@
       "title": "Votre pointage a été corrigé",
       "body": "Votre pointage sur la position « {{positionText}} » de l'ordre {{orderNumber}} a été corrigé par {{correctedBy}}."
     },
+    "workshopQualityCheckFailed": {
+      "title": "Contrôle non réussi",
+      "body": "Le contrôle qualité de l'ordre {{orderNumber}}, sur lequel vous avez travaillé, n'est pas réussi ({{checkedBy}}) : « {{note}} »"
+    },
     "workshopBookingsReleased": {
       "title": "Entrées du planning libérées",
       "body": "Sur votre ordre {{orderNumber}}, des entrées du planning du groupe « {{jobName}} » ont été libérées ({{count, number}}).",
