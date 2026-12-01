@@ -178,7 +178,7 @@ export function UserMembershipsSection({
             checked={targetIsManager}
             onChange={(e) => setTargetIsManager(e.currentTarget.checked)}
           />
-          <Button variant="light" disabled={requestPending} loading={requestPending} onClick={() => void grant()}>
+          <Button variant="light" disabled={requestPending} onClick={() => void grant()}>
             {t('usersAdmin.memberships.grant')}
           </Button>
         </Group>

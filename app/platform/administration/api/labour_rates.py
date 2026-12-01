@@ -375,6 +375,7 @@ def withdraw_labour_rate_agreement(
     row = service.withdraw_agreement(
         db, dealership_id=dealership_id, agreement_id=agreement_id, expected_version=if_match,
         actor_id=principal.user_id, withdraw_end=payload.withdraw_end if payload else None,
+        end_id=payload.end_id if payload else None,
     )
     db.commit()
     db.refresh(row)

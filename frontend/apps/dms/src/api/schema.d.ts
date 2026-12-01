@@ -12059,6 +12059,8 @@ export interface components {
          *     only then (409 `labour_rate_agreement_end_follows`); otherwise ignored.
          */
         LabourRateAgreementWithdraw: {
+            /** Endid */
+            endId?: string | null;
             /** Withdrawend */
             withdrawEnd?: boolean | null;
         };

@@ -163,3 +163,29 @@ def test_another_contacts_end_is_not_this_agreements(db_session, betrieb, catego
     other_end = _agreement(db_session, betrieb, category, fleet, JUN, LabourRateAgreementKind.END)
     _withdraw(db_session, betrieb, rate)
     assert not _withdrawn(db_session, other_end.id)
+
+
+def test_a_choice_for_another_end_than_the_one_shown_is_asked_again(db_session, betrieb, category):
+    # The user was shown the June end; meanwhile it was withdrawn and a September end entered.
+    insurer = uuid.uuid4()
+    rate = _agreement(db_session, betrieb, category, insurer, JAN)
+    shown = _agreement(db_session, betrieb, category, insurer, JUN, LabourRateAgreementKind.END)
+    _withdraw(db_session, betrieb, shown)
+    now = _agreement(db_session, betrieb, category, insurer, dt.date(2027, 9, 1), LabourRateAgreementKind.END)
+    with pytest.raises(ConflictError) as caught:
+        rates.withdraw_agreement(
+            db_session, dealership_id=betrieb, agreement_id=rate.id, expected_version=rate.version,
+            actor_id=None, withdraw_end=True, end_id=shown.id, on=TODAY,
+        )
+    db_session.rollback()
+    assert caught.value.details["reason"] == "labour_rate_agreement_end_follows"
+    assert caught.value.details["endId"] == str(now.id)
+    assert not _withdrawn(db_session, rate.id)
+    assert not _withdrawn(db_session, now.id)
+    # Answering for the end now named goes through.
+    rates.withdraw_agreement(
+        db_session, dealership_id=betrieb, agreement_id=rate.id, expected_version=rate.version,
+        actor_id=None, withdraw_end=True, end_id=now.id, on=TODAY,
+    )
+    db_session.commit()
+    assert _withdrawn(db_session, rate.id) and _withdrawn(db_session, now.id)

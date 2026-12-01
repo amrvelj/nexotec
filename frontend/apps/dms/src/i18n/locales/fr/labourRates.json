@@ -64,7 +64,7 @@
     "agreementTitle": "Retirer l'accord",
     "rateBody": "Il n'a pas encore commencé et ne s'appliquera pas. Il reste dans la liste, marqué comme retiré.",
     "agreementBody": "Il n'a pas encore commencé et ne s'appliquera pas. Il reste dans la liste, marqué comme retiré.",
-    "endFollows": "Une fin au {{date}} est saisie après ce tarif. Sans ce tarif, elle ne mettrait plus fin à rien.",
+    "endFollows": "Une fin au {{date}} est saisie après ce taux. Sans ce taux, elle ne mettrait plus fin à rien.",
     "keepEnd": "La fin du {{date}} reste",
     "withdrawEnd": "Retirer aussi la fin",
     "chooseEnd": "Choisissez ce qu'il advient de la fin."

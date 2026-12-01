@@ -366,12 +366,12 @@ export function LabourRatesPage() {
         <WithdrawDialog
           target={withdrawing}
           onClose={() => setWithdrawing(null)}
-          onConfirm={async (withdrawEnd) => {
+          onConfirm={async (endChoice) => {
             const path =
               withdrawing.kind === 'rate'
                 ? `${base}/labour-rates/${withdrawing.id}/withdraw`
                 : `${base}/labour-rate-agreements/${withdrawing.id}/withdraw`
-            const body = withdrawEnd === undefined ? undefined : { withdrawEnd }
+            const body = endChoice
             await api.post(path, body, { 'If-Match': String(withdrawing.version) })
             setWithdrawing(null)
             await refresh()

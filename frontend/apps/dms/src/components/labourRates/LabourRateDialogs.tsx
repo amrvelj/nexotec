@@ -388,15 +388,15 @@ export function WithdrawDialog({
 }: {
   target: WithdrawTarget
   onClose: () => void
-  /** `withdrawEnd` is sent only once the API asked about a later end (KAN-856). */
-  onConfirm: (withdrawEnd?: boolean) => Promise<void>
+  /** The answer is sent only once the API asked about a later end, naming that end (KAN-856). */
+  onConfirm: (endChoice?: { withdrawEnd: boolean; endId: string }) => Promise<void>
 }) {
   const { t } = useTranslation()
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   // KAN-856 (Anto, option A): withdrawing an agreed rate would leave a later end ending
   // nothing — the API says so (409 labour_rate_agreement_end_follows) and the dialog asks.
-  const [endFollows, setEndFollows] = useState<{ date: string } | null>(null)
+  const [endFollows, setEndFollows] = useState<{ id: string; date: string } | null>(null)
   const [choice, setChoice] = useState<'keep' | 'withdraw' | null>(null)
   const missing = useMissingFields({
     choice: endFollows && choice === null ? t('labourRates.withdraw.chooseEnd') : undefined,
@@ -406,10 +406,13 @@ export function WithdrawDialog({
     setSubmitting(true)
     setError(null)
     try {
-      await onConfirm(endFollows ? choice === 'withdraw' : undefined)
+      await onConfirm(endFollows ? { withdrawEnd: choice === 'withdraw', endId: endFollows.id } : undefined)
     } catch (err) {
       if (err instanceof ApiError && err.status === 409 && err.details?.reason === 'labour_rate_agreement_end_follows') {
-        setEndFollows({ date: isoDayText(err.details.endValidFrom) })
+        // Asked again about another end (the one shown was replaced meanwhile): the choice starts over.
+        const id = String(err.details.endId)
+        if (endFollows?.id !== id) setChoice(null)
+        setEndFollows({ id, date: isoDayText(err.details.endValidFrom) })
       } else {
         setError(apiRefusalText(t, err, 'labourRates.saveError'))
       }

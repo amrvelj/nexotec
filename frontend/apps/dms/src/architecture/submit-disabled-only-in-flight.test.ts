@@ -48,7 +48,7 @@ const NOT_A_HELD_BACK_FORM: Record<string, string> = {
 // here) or a refusal already shown on screen is not a form held back. Anto, 29.11.2026: a save
 // with nothing changed is clickable and says «Keine Änderungen»; an upload without a file and a
 // wizard step not yet complete say what is missing. Keyed by file and the exact expression; the
-// list may only shrink.
+// list may only shrink — except where a widened scan (KAN-873) first sees a permission or a refusal on screen.
 const NOT_A_HELD_BACK_REQUEST: Record<string, string> = {
   'components/settings/SettingHistory.tsx: restoring !== null': "another row's restore is in flight; each row's own is its `loading`",
   'modules/aftersales/components/order-detail/OverviewTab.tsx: !editable':

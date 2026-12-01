@@ -448,8 +448,72 @@ describe('LabourRatesPage (KAN-806)', () => {
     await userEvent.click(send())
     await waitFor(() => expect(withdrawCalls()).toHaveLength(2))
     const chosen = withdrawCalls()[1]
-    expect(chosen.body).toEqual({ withdrawEnd: true })
+    expect(chosen.body).toEqual({ withdrawEnd: true, endId: 'a2' })
     expect(chosen.headers.get('If-Match')).toBe('3')
+  })
+
+  it('«Das Ende bleibt stehen» withdraws the rate alone, naming the end it keeps (KAN-856)', async () => {
+    const scheduled = {
+      id: 'a1',
+      contactId: 'contact-a1',
+      contactLabel: 'Helvetia AG',
+      categoryId: 'cat-1',
+      kind: 'rate',
+      validFrom: '2027-01-01',
+      amount: '140.0000',
+      entered: 'net',
+      status: 'scheduled',
+      withdrawnAt: null,
+      setAsideAt: null,
+      version: 3,
+      createdAt: '2026-11-25T08:00:00Z',
+    }
+    const backend = install({
+      entered: 'net',
+      extra: [
+        {
+          method: 'GET',
+          match: new RegExp(`${BASE.source}/labour-rate-agreements$`),
+          handler: () => ({ today: '2026-11-25', items: [scheduled], nextCursor: null }),
+        },
+        {
+          method: 'POST',
+          match: new RegExp(`${BASE.source}/labour-rate-agreements/a1/withdraw$`),
+          handler: (request) =>
+            request.body && typeof request.body === 'object' && 'withdrawEnd' in request.body
+              ? { ...scheduled, status: 'withdrawn', version: 4 }
+              : status(409, {
+                  error: {
+                    code: 'conflict',
+                    message: 'end follows',
+                    details: {
+                      reason: 'labour_rate_agreement_end_follows',
+                      endId: 'a2',
+                      endValidFrom: '2027-06-01',
+                      endVersion: 1,
+                    },
+                  },
+                }),
+        },
+      ],
+    })
+    renderWithProviders(<LabourRatesPage />, { route: '/administration/labour-rates' })
+    const row = (await screen.findByText('Helvetia AG')).closest('tr')!
+    await userEvent.click(within(row).getByRole('button', { name: i18n.t('labourRates.withdraw.action') }))
+    const confirm = await screen.findByRole('dialog', { name: i18n.t('labourRates.withdraw.agreementTitle') })
+    const send = () => within(confirm).getByRole('button', { name: i18n.t('labourRates.withdraw.action') })
+    // First try: no choice — the API names the end, the dialog asks, nothing is shown as a refusal.
+    await userEvent.click(send())
+    const keep = await within(confirm).findByRole('radio', {
+      name: i18n.t('labourRates.withdraw.keepEnd', { date: '01.06.2027' }),
+    })
+    expect(within(confirm).queryByRole('alert')).toBeNull()
+    const withdrawCalls = () => backend.callsTo(/\/labour-rate-agreements\/a1\/withdraw$/, 'POST')
+    expect(withdrawCalls()).toHaveLength(1)
+    await userEvent.click(keep)
+    await userEvent.click(send())
+    await waitFor(() => expect(withdrawCalls()).toHaveLength(2))
+    expect(withdrawCalls()[1].body).toEqual({ withdrawEnd: false, endId: 'a2' })
   })
 
   it('an agreement cannot be saved without the Betrieb\'s O16 and the dialog says why', async () => {
