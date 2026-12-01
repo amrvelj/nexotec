@@ -6,6 +6,10 @@ D10; ruling 43, decisions 50, 58, 84; checks 32 to 34).
 | Check, passed | A position needs the check and all work is done | Checked; kept with who, when and the remark | The checker has clocked on this order (ruling 43) |
 | Check, not passed, with a note (required) | The same | Back in work; «Kontrolle nicht bestanden»; the people who worked on it see the note (decision 58) | The same |
 
+A further check is refused while a pass still holds (KAN-880; Anto, 2026-12-01, option B,
+`service_order_check_passed_holds`): a finding after a pass is put right by opening the position
+again, after which the pass no longer holds.
+
 Without «check needed» the car counts as checked as soon as all work is done
 (decision 50, check 32) — nothing to record here; `workshop_status` works it
 out. A check is its own record, `service_order_quality_check`, append-only:
@@ -106,6 +110,8 @@ def _note(passed: bool, note: str | None) -> str | None:
 
 WORK_NOT_DONE = "service_order_check_work_not_done"
 NOT_NEEDED = "service_order_check_not_needed"
+# KAN-880 (Anto, 2026-12-01, option B): no further check while a pass holds.
+PASSED_HOLDS = "service_order_check_passed_holds"
 
 
 def _work_refusal(db: Session, order: ServiceOrder) -> str | None:
@@ -125,6 +131,11 @@ def _work_refusal(db: Session, order: ServiceOrder) -> str | None:
     current = workshop_status.current_check(db, order, labour=labour)
     if current is not None and not current.passed:
         return WORK_NOT_DONE
+    # A pass that still holds is not checked again (KAN-880, Anto, option B): a finding after it is
+    # put right by opening the position again — once the work is done again the pass no longer
+    # holds and a new check (which can fail, with its note) is offered.
+    if current is not None and current.passed:
+        return PASSED_HOLDS
     if not any(p.check_needed for p in workshop_status.labour_to_check(db, order, labour)):
         return NOT_NEEDED
     return None
@@ -153,6 +164,11 @@ def record_check(
         )
     if refused == NOT_NEEDED:
         raise ConflictError("No position of this order needs a quality check.", details={"reason": NOT_NEEDED})
+    if refused == PASSED_HOLDS:
+        raise ConflictError(
+            "This order passed its quality check; it is checked again once work on it is done again.",
+            details={"reason": PASSED_HOLDS},
+        )
     people = people_who_clocked(db, order)
     if actor_id in people:
         raise ConflictError(

@@ -305,12 +305,13 @@ class ServiceOrderSummary(CamelModel):
 
 class QualityCheckRefusal(str, enum.Enum):
     """Why D10 offers no check now (KAN-815): the order is frozen, the work is not done,
-    or no position needs the check. Whether the reader clocked on the order (check 33) is
+    no position needs the check, or a pass still holds (KAN-880). Whether the reader clocked on the order (check 33) is
     the server's answer to the POST, not the order's."""
 
     SERVICE_ORDER_FROZEN = "service_order_frozen"
     WORK_NOT_DONE = "service_order_check_work_not_done"
     NOT_NEEDED = "service_order_check_not_needed"
+    PASSED_HOLDS = "service_order_check_passed_holds"
 
 
 class QualityCheckRead(CamelModel):

@@ -76,6 +76,7 @@
   "service_order_advisor_not_acting": "The chosen service advisor does not work in this business or no longer has access.",
   "service_order_check_work_not_done": "The work on this order is not done yet, so it cannot be checked yet.",
   "service_order_check_not_needed": "No position of this order needs a quality check.",
+  "service_order_check_passed_holds": "This order passed its quality check; it is checked again once work on it is done again.",
   "service_order_checker_clocked": "You worked on this order, so somebody else checks it.",
   "service_order_check_note_required": "A failed check needs a note: what is not right?",
   "service_order_checker_not_acting": "You do not work in this business, so you cannot check work here."

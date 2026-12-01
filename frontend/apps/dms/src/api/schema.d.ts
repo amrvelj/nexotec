@@ -15720,11 +15720,11 @@ export interface components {
         /**
          * QualityCheckRefusal
          * @description Why D10 offers no check now (KAN-815): the order is frozen, the work is not done,
-         *     or no position needs the check. Whether the reader clocked on the order (check 33) is
+         *     no position needs the check, or a pass still holds (KAN-880). Whether the reader clocked on the order (check 33) is
          *     the server's answer to the POST, not the order's.
          * @enum {string}
          */
-        QualityCheckRefusal: "service_order_frozen" | "service_order_check_work_not_done" | "service_order_check_not_needed";
+        QualityCheckRefusal: "service_order_frozen" | "service_order_check_work_not_done" | "service_order_check_not_needed" | "service_order_check_passed_holds";
         /**
          * RateSource
          * @description Where a labour position's price came from (check 11).
