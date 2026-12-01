@@ -100,8 +100,7 @@ and the discount cap: `sales-pricing.md`. **There is no `vatTreatment`.**
   again (`vehicle_left_stock`).
 - An edit publishes no event — except a deal starting to hold a configuration id, which publishes
   `sales.{offer,contract}.configuration_attached` in its own transaction (`vehicle-configurator.md`).
-- `TradeInRequest.contactId` is deprecated: ignored but for its 404 (Anto, KAN-562;
-  `test_sales_trade_in.py`).
+- `TradeInRequest.contactId` is deprecated: ignored but for its 404 (Anto, KAN-562).
 - **ADR-065** — a credit block stops contract confirmation, not the offer; an address-less
   contact is gated at confirmation (D-20). Do-not-contact refuses the offer, a contract straight
   from the contact, an attach and every confirmation; a merged contact every attach.
@@ -119,7 +118,7 @@ Rendering, wording and sending: `sales-documents.md`.
   (`test_kan665_stock_options_four_languages.py`).
 
 ## Visibility and numbers
-- **ADR-049** — full commercial visibility inside the dealership; **ADR-029** at the group boundary.
+- **ADR-049** — full commercial visibility in the dealership, the technician aside (KAN-869); **ADR-029** at the group boundary.
 - Offer and contract numbers are working business keys; the gapless legal number is the
   invoice's (ADR-032, `finance.md`). The contract's comes from Sales' own counter inside the
   caller's transaction. **The offer's comes from the Betrieb's `offer` range** (ADR-109,

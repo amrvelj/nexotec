@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.core.auth import Principal, get_current_principal
 from app.core.concurrency import check_version, require_if_match
 from app.core.idempotent_route import IdempotentRoute
-from app.core.permissions import ModuleCode, require_entitlement, require_write
+from app.core.permissions import ModuleCode, require_entitlement, require_read, require_write
 from app.db import get_db
 from app.inventory.models.stock_item import StockItem
 from app.inventory.models.stock_item_publishing import MarketplaceChannel, StockItemPublishing
@@ -32,7 +32,8 @@ from app.vehicle.public import get_vehicle_equipment
 
 # KAN-198 (D-A-04): the entitlement gate runs before any role check; an
 # unlicensed module is 404 for everyone (router-level, so every route).
-router = APIRouter(tags=["inventory"], route_class=IdempotentRoute, dependencies=[Depends(require_entitlement(ModuleCode.SALES))])
+# KAN-869: every route reads the «marketplace_publishing» row first — every role but the technician (decision 7).
+router = APIRouter(tags=["inventory"], route_class=IdempotentRoute, dependencies=[Depends(require_entitlement(ModuleCode.SALES)), Depends(require_read("marketplace_publishing"))])
 
 
 def _publishing_read(db: Session, item: StockItem, row: StockItemPublishing) -> PublishingRead:

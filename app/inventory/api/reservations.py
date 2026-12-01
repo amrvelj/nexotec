@@ -15,14 +15,15 @@ from sqlalchemy.orm import Session
 
 from app.core.auth import Principal
 from app.core.idempotent_route import IdempotentRoute
-from app.core.permissions import ModuleCode, require_entitlement, require_write
+from app.core.permissions import ModuleCode, require_entitlement, require_read, require_write
 from app.db import get_db
 from app.inventory.schemas.reservation import ReservationRead, ReserveRequest
 from app.inventory.services import reservation as reservation_service
 
 # KAN-198 (D-A-04): the entitlement gate runs before any role check; an
 # unlicensed module is 404 for everyone (router-level, so every route).
-router = APIRouter(tags=["inventory"], route_class=IdempotentRoute, dependencies=[Depends(require_entitlement(ModuleCode.SALES))])
+# KAN-869: every route reads the «stock_reservation» row first — every role but the technician (decision 7).
+router = APIRouter(tags=["inventory"], route_class=IdempotentRoute, dependencies=[Depends(require_entitlement(ModuleCode.SALES)), Depends(require_read("stock_reservation"))])
 
 
 @router.post("/inventory/stock-items/{stock_item_id}/reservations", response_model=ReservationRead, status_code=201)

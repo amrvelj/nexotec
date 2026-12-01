@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from app.core.auth import Principal, get_current_principal
 from app.core.config import get_settings
 from app.core.pagination import SortPageParams
-from app.core.permissions import ModuleCode, require_entitlement
+from app.core.permissions import ModuleCode, require_entitlement, require_read
 from app.core.sorting import SortField, decode_cursor_for_sort, parse_sort
 from app.db import get_db
 from app.sales.models.deal import SalesDeal
@@ -20,7 +20,8 @@ from app.sales.services import deal as deal_service
 
 # KAN-198 (D-A-04): the entitlement gate runs before any role check; an
 # unlicensed module is 404 for everyone (router-level, so every route).
-router = APIRouter(tags=["sales"], dependencies=[Depends(require_entitlement(ModuleCode.SALES))])
+# KAN-869: every route reads the «sales_offers» row first — every role but the technician (decision 7).
+router = APIRouter(tags=["sales"], dependencies=[Depends(require_entitlement(ModuleCode.SALES)), Depends(require_read("sales_offers"))])
 settings = get_settings()
 
 # U-03: only indexed columns are sortable — see the sales_offer_contract_deal

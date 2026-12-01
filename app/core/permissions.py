@@ -89,6 +89,13 @@ _S, _AS, _P, _I, _F, _AU = (
     AccessRole.AUDITOR,
 )
 _T = AccessRole.TECHNICIAN
+# KAN-869 (decision 7; Anto, 2026-11-29 and 2026-11-30): the rows that carry money — stock, sales,
+# valuations — are read by every functional role but the technician. A technician who also holds
+# another role passes through that role; every user holds at least one (`access_roles` min 1).
+# Contacts, vehicle MDM / the catalogue, configurations and the publishing profile stay «Any role».
+# The routers of these rows gate their routes with the row's `require_read`
+# (tests/architecture/test_technician_reads_no_money.py).
+_NOT_TECHNICIAN: frozenset[AccessRole] = frozenset({_S, _AS, _P, _I, _F, _AU})
 
 # One entry per row of the Dealer Administration PRD's permission matrix
 # (A-RULE-6: guards are generated from the matrix, a capability without a row
@@ -113,30 +120,29 @@ CAPABILITY_MATRIX: dict[str, Capability] = {
     # purchase booking, Wagenbuch entries, condition, publishing and
     # reservation depend on their own rows below (KAN-376), so the widening
     # opens none of the writes the matrix keeps from sales.
-    "stock_items": Capability(read_roles=_ANY, write_roles=frozenset({_I, _S})),
-    "stock_acquisition": Capability(read_roles=_ANY, write_roles=frozenset({_I})),
-    "stock_condition": Capability(read_roles=_ANY, write_roles=frozenset({_I, _S})),
+    "stock_items": Capability(read_roles=_NOT_TECHNICIAN, write_roles=frozenset({_I, _S})),
+    "stock_acquisition": Capability(read_roles=_NOT_TECHNICIAN, write_roles=frozenset({_I})),
+    "stock_condition": Capability(read_roles=_NOT_TECHNICIAN, write_roles=frozenset({_I, _S})),
     # KAN-557 «VIN korrigieren» (ADR-116): rewrites the VIN on the stock item,
     # its vehicle-mdm record and its configuration — the dealer manager only.
-    "stock_vin_correction": Capability(read_roles=_ANY, write_roles=_MANAGER_ONLY),
+    "stock_vin_correction": Capability(read_roles=_NOT_TECHNICIAN, write_roles=_MANAGER_ONLY),
     # Wagenbuch: append-only via recordCost, never a user write (ADR-029 read scope).
-    "wagenbuch": Capability(read_roles=_ANY, write_roles=_MANAGER_ONLY, manager_can_write=False),
-    "marketplace_publishing": Capability(read_roles=_ANY, write_roles=frozenset({_I})),
-    "sales_offers": Capability(read_roles=_ANY, write_roles=frozenset({_S})),
-    "sales_contracts": Capability(read_roles=_ANY, write_roles=frozenset({_S})),
-    "contract_lifecycle": Capability(read_roles=_ANY, write_roles=frozenset({_S})),
+    "wagenbuch": Capability(read_roles=_NOT_TECHNICIAN, write_roles=_MANAGER_ONLY, manager_can_write=False),
+    "marketplace_publishing": Capability(read_roles=_NOT_TECHNICIAN, write_roles=frozenset({_I})),
+    "sales_offers": Capability(read_roles=_NOT_TECHNICIAN, write_roles=frozenset({_S})),
+    "sales_contracts": Capability(read_roles=_NOT_TECHNICIAN, write_roles=frozenset({_S})),
+    "contract_lifecycle": Capability(read_roles=_NOT_TECHNICIAN, write_roles=frozenset({_S})),
     # Stock reservation: no direct user write — the sales contract lifecycle only (ADR-047).
-    "stock_reservation": Capability(read_roles=_ANY, write_roles=_MANAGER_ONLY, manager_can_write=False),
-    "commercial_figures": Capability(read_roles=_ANY, write_roles=frozenset({_S})),
+    "stock_reservation": Capability(read_roles=_NOT_TECHNICIAN, write_roles=_MANAGER_ONLY, manager_can_write=False),
+    "commercial_figures": Capability(read_roles=_NOT_TECHNICIAN, write_roles=frozenset({_S})),
     "service_orders": Capability(read_roles=frozenset({_AS, _P, _F, _AU}), write_roles=frozenset({_AS})),
     "parts": Capability(read_roles=frozenset({_P, _AS, _AU}), write_roles=frozenset({_P})),
     "invoices": Capability(read_roles=frozenset({_F, _AU}), write_roles=frozenset({_F})),
-    # Valuation: read stays "Any role" (Anto, 2026-10-17, keeping today's
-    # behaviour; the matrix row is corrected to match).
-    "valuations": Capability(read_roles=_ANY, write_roles=frozenset({_S, _I})),
+    # Valuation: read was "Any role" (Anto, 2026-10-17); every role but the technician since KAN-869.
+    "valuations": Capability(read_roles=_NOT_TECHNICIAN, write_roles=frozenset({_S, _I})),
     # KAN-253 (Anto, 2026-10-31, option C) — «Verwendung aufheben» clears a
     # stamp no signed deal stands behind: the dealer manager only.
-    "valuation_use_reversal": Capability(read_roles=_ANY, write_roles=_MANAGER_ONLY),
+    "valuation_use_reversal": Capability(read_roles=_NOT_TECHNICIAN, write_roles=_MANAGER_ONLY),
     # C-C / KAN-41 — the configurator's entity, reached from every
     # commercial process: both Sales and Inventory write.
     "configurations": Capability(read_roles=_ANY, write_roles=frozenset({_S, _I})),

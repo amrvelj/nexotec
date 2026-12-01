@@ -19,7 +19,8 @@
     "failedToLoadHistory": "Échec du chargement de l'historique.",
     "failedToLoadExternalIds": "Échec du chargement des ID externes.",
     "createOfferFailed": "L’offre n’a pas pu être créée. Veuillez réessayer.",
-    "createContractFailed": "Le contrat n’a pas pu être créé. Veuillez réessayer."
+    "createContractFailed": "Le contrat n’a pas pu être créé. Veuillez réessayer.",
+    "offersContractsNotPermitted": "Les offres et les contrats ne sont pas visibles pour votre rôle."
   },
   "overview": {
     "cards": {

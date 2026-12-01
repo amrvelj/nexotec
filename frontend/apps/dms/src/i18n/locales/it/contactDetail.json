@@ -19,7 +19,8 @@
     "failedToLoadHistory": "Impossibile caricare la cronologia.",
     "failedToLoadExternalIds": "Impossibile caricare gli ID esterni.",
     "createOfferFailed": "Non è stato possibile creare l’offerta. Riprovare.",
-    "createContractFailed": "Non è stato possibile creare il contratto. Riprovare."
+    "createContractFailed": "Non è stato possibile creare il contratto. Riprovare.",
+    "offersContractsNotPermitted": "Offerte e contratti non sono visibili per il Suo ruolo."
   },
   "overview": {
     "cards": {

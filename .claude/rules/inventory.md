@@ -63,7 +63,7 @@ inventory-screens.md. Last verified against main@2b15507 (2026-11-30). -->
   only — an id outside it matches nothing, never a 403/404. Which Betriebe are in the group, and
   their labels, is platform's answer (`list_group_read_dealerships`, ADR-107); Stock never joins
   platform's tables.
-- **ADR-049** — full commercial visibility inside the dealership; **ADR-029** at the group boundary.
+- **ADR-049** — full commercial visibility in the dealership, the technician aside (KAN-869); **ADR-029** at the group boundary.
 - **Licensed with `sales`** (D-A-04): every inventory router carries the gate (404, before any
   role check; `test_sales_routers_carry_entitlement_gate.py`). Every write checks `require_write` on
   its own matrix row (`stock_items`, `stock_acquisition`, `stock_condition`,

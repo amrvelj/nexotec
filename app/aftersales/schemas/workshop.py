@@ -4,8 +4,8 @@
 names and states only — no amount, rate, price or VAT. The technician's role
 reads no other Aftersales schema, and
 `tests/aftersales/test_kan814_clock.py::test_check_25_the_technicians_own_routes_carry_no_money`
-walks every response of his routes and fails on a monetary field. The
-matrix's «Any role» rows (stock, sales, valuations) still reach him: KAN-869.
+walks every response of his routes and fails on a monetary field; every other
+route he reaches, `tests/architecture/test_technician_reads_no_money.py` (KAN-869).
 """
 
 from __future__ import annotations
