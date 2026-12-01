@@ -53,6 +53,7 @@ from app.core.base import utcnow
 from app.core.uuid7 import uuid7
 from app.integration.public import (
     CatalogueBrandData,
+    CatalogueModelGroupData,
     CatalogueTreeData,
     CatalogueTreeVersionData,
     ConnectionRef,
@@ -356,6 +357,38 @@ def _version_row(snapshot_id: uuid.UUID, version: CatalogueTreeVersionData) -> d
         "type_approval_numbers": list(version.type_approval_numbers),
         "catalogue_prices": [{"year": p.year, "price": p.price} for p in version.catalogue_prices],
     }
+
+
+def model_groups(db: Session, *, snapshot_id: uuid.UUID, in_production: bool) -> list[CatalogueModelGroupData]:
+    """The model groups of a stored tree — one per provider model-group key,
+    named as the provider's own list names them («Prüfling (2021-)»), the
+    production years the model's. `in_production` (the `build` mode, PRD
+    `NurNeue`) keeps the models still produced. A model the provider gave no
+    key is left out here: a browse page is scoped by the key until it reads
+    the tree too (KAN-892 PR-3)."""
+
+    rows = db.execute(
+        select(
+            CatalogueTreeVersion.model_group_key,
+            CatalogueTreeVersion.model,
+            CatalogueTreeVersion.model_search,
+            CatalogueTreeVersion.model_production_year_from,
+            CatalogueTreeVersion.model_production_year_to,
+        )
+        .where(CatalogueTreeVersion.snapshot_id == snapshot_id, CatalogueTreeVersion.model_group_key.is_not(None))
+        .distinct()
+        .order_by(CatalogueTreeVersion.model_group_key, CatalogueTreeVersion.model)
+    ).all()
+    groups: dict[str, CatalogueModelGroupData] = {}
+    for key, model, model_search, year_from, year_to in rows:
+        if key in groups or (in_production and year_to is not None):
+            continue
+        years = f" ({year_from}-{year_to or ''})" if year_from is not None else ""
+        groups[key] = CatalogueModelGroupData(
+            model_group_key=key, description=f"{model}{years}", model_search=model_search,
+            production_year_from=year_from, production_year_to=year_to,
+        )
+    return list(groups.values())
 
 
 # -- the brand list ----------------------------------------------------------------------

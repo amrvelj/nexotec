@@ -364,7 +364,12 @@ def list_brands(db: Session, *, tenant_id: uuid.UUID, actor_id: uuid.UUID | None
 def list_model_groups(
     db: Session, *, tenant_id: uuid.UUID, actor_id: uuid.UUID | None, vehicle_kind: str, brand: str, mode: CatalogueBrowseMode
 ) -> ModelGroupsResult:
-    """`GET /vehiclecatalog/modelgroup/{type}/{brand}` — one request."""
+    """A brand's model groups — **from the brand's stored tree** (KAN-892;
+    `catalogue_tree.ensure_tree`): zero provider requests while it is fresh,
+    one (`GET /vehiclecatalog/brands`) when it is absent or older than 30
+    days; a failed re-fetch serves the old tree, a refused one is
+    `not_in_contract` naming the model-group query. The connection and the
+    licence option are checked first, every time."""
 
     checked_brand, _ = _check_scope(brand=brand, model_group_key=None)
     if checked_brand is None:
@@ -373,16 +378,18 @@ def list_model_groups(
     provider = _provider(db, tenant_id=tenant_id)
     if provider.state is not CatalogueBrowseState.OK:
         return ModelGroupsResult(state=provider.state, items=[], refusal=provider.refusal(operation))
-    assert provider.provider_code is not None
+    assert provider.provider_code is not None and provider.connection is not None
     kind_code = _vehicle_kind_code(db, provider_code=provider.provider_code, vehicle_kind=vehicle_kind)
-    state, value, refusal = _call(
-        db, provider, actor_id=actor_id, purpose="catalogue_model_groups", operation=operation,
-        call=lambda adapter: adapter.list_catalogue_model_groups(
-            vehicle_kind_code=kind_code, brand=checked_brand, in_production=_in_production(mode) or None
-        ),
+    outcome = catalogue_tree.ensure_tree(
+        db, connection=provider.connection, provider_code=provider.provider_code, actor_id=actor_id,
+        vehicle_kind_code=kind_code, brand=checked_brand,
     )
-    groups: list[CatalogueModelGroupData] = list(value) if isinstance(value, list) else []  # type: ignore[arg-type]
-    return ModelGroupsResult(state=state, items=groups, refusal=refusal)
+    refusal = BrowseRefusal(operation) if outcome.refused else None
+    if outcome.snapshot_id is None:
+        return ModelGroupsResult(state=outcome.state, items=[], refusal=refusal)
+    groups = catalogue_tree.model_groups(db, snapshot_id=outcome.snapshot_id, in_production=_in_production(mode))
+    db.commit()
+    return ModelGroupsResult(state=outcome.state, items=sort_by_text(db, groups, key=lambda g: g.description))
 
 
 def browse_variants(

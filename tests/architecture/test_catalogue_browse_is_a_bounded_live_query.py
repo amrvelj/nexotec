@@ -91,15 +91,16 @@ def test_the_facet_panel_is_one_request_per_facet_field_and_nothing_before_a_bra
     assert all(("filter[brand]", BRAND) in r.query for r in requests), "every facet query is scoped to the brand"
 
 
-def test_brands_and_model_groups_are_one_request_each_and_a_cached_brand_list_none(db_session, monkeypatch):
-    """KAN-892 PR-2: the brand list is the shared cache's — one request when
-    it is absent or stale, none while it is fresh."""
+def test_brands_and_model_groups_are_one_request_each_and_cached_ones_none(db_session, monkeypatch):
+    """KAN-892 PR-2: the brand list and a brand's tree (the model groups' source)
+    are the shared cache's — one request each when absent or stale, none while
+    fresh."""
 
     s = _connected(
         db_session, monkeypatch,
         FakeAutoi(api_bodies={
             "/vehiclecatalog/brand/passenger": fix.brands_body(),
-            f"/vehiclecatalog/modelgroup/passenger/{BRAND}": fix.model_groups_body(),
+            fix.TREE_PATH: fix.tree_two_groups(),
         }),
     )
 
@@ -110,12 +111,16 @@ def test_brands_and_model_groups_are_one_request_each_and_a_cached_brand_list_no
     )
 
     assert [b.name for b in brands.items] == ["Testmarke", "Zweitmarke"]
-    assert [g.model_group_key for g in groups.items] == [fix.DEMO_MODEL_GROUP_KEY, "104912"]
-    assert len(_catalogue_requests(s.fake)) == 2
+    assert [g.model_group_key for g in groups.items] == [fix.DEMO_MODEL_GROUP_KEY], "build mode: in production"
+    assert len(_catalogue_requests(s.fake)) == 2, "one brand list, one tree"
 
     again = catalogue_browse.list_brands(db_session, tenant_id=s.connection.tenant_id, actor_id=s.user.id, vehicle_kind=KIND)
-    assert again.items == brands.items
-    assert len(_catalogue_requests(s.fake)) == 2, "a fresh brand list sends nothing"
+    groups_again = catalogue_browse.list_model_groups(
+        db_session, tenant_id=s.connection.tenant_id, actor_id=s.user.id, vehicle_kind=KIND, brand=BRAND,
+        mode=CatalogueBrowseMode.RECORD,
+    )
+    assert again.items == brands.items and len(groups_again.items) == 2
+    assert len(_catalogue_requests(s.fake)) == 2, "a fresh brand list and a fresh tree send nothing"
 
 
 def test_an_unscoped_variant_query_is_refused_before_anything_is_sent(db_session, monkeypatch):

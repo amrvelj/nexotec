@@ -69,9 +69,8 @@ Last verified against main@2b15507 (2026-11-30). -->
   or an override, never a host's frozen snapshot), options, colours and tyres, per tenant.
 
 ## Browse is a live identAPI query, bounded (ADR-112)
-- `services/catalogue_browse.py` reads brands from the cache above and asks for a brand's
-  model groups (`onlyInProduction` in `build` mode, on the model-group list only), **one provider
-  page** of variants (the identAPI's 10; `nextCursor` = the next page) and facet values — **one
+- `services/catalogue_browse.py` reads brands and a brand's model groups from the cache above
+  (`build` mode: models still produced) and asks for **one provider page** of variants (the identAPI's 10; `nextCursor` = the next page) and facet values — **one
   request per field, only once a brand is chosen and the user opens the filters control**. Never a
   page or a field the user did not ask for (`test_catalogue_browse_is_a_bounded_live_query.py`); the
   grid asks for the next page only after the user moved in it and never refetches on focus.
