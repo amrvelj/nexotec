@@ -20,10 +20,12 @@ from app.aftersales.models.service_billing import ServiceOrderBillingPackage, Se
 from app.aftersales.models.service_clock import ServiceOrderClock
 from app.aftersales.models.service_order import ServiceOrder, ServiceOrderJob
 from app.aftersales.models.service_stay import ServiceOrderWorkshopStatus, ServiceStay, WorkshopStatus
+from app.aftersales import reconciliation
 from app.aftersales.services.billing_settings import BILLING_STEP_KEY
 from app.contact.models.contact import Contact, PaymentTerms
 from app.core.auth import AccessRole
 from app.core.outbox_model import OutboxMessage
+from app.core.reconciliation import ReferenceCheck, find_orphans
 from tests.aftersales.service_order_support import (
     add_job,
     add_position,
@@ -530,3 +532,22 @@ def test_with_a_kreditsperre_the_terms_are_at_pick_up_and_locked(client, db_sess
 
     made = _ok(_ready(client, betrieb, order["id"]), 201)
     assert (made["package"]["paymentTerms"], made["package"]["paymentTermsSource"]) == ("on_delivery", "credit_block")
+
+
+def test_a_confirmed_order_its_choice_and_its_package_leave_reconciliation_without_a_finding(
+    client, db_session, betrieb, tech
+):
+    """The new references (who chose, who confirmed, who made the package, its invoice recipient)
+    name real rows, so the nightly reconciliation finds nothing."""
+
+    order = _worked(client, db_session, betrieb, tech)
+    _ok(_choose(client, betrieb, order["id"], _labour(order)[0]["id"], "offered"))
+    _ok(_ready(client, betrieb, order["id"]), 201)
+
+    findings = {
+        check.label: found
+        for check in reconciliation.CHECKS
+        if isinstance(check, ReferenceCheck) and (found := find_orphans(db_session, check))
+    }
+
+    assert findings == {}

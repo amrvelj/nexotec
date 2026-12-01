@@ -18,6 +18,7 @@ from app.aftersales.models.order_planning import (
     ServiceOrderWorkEnd,
     ServiceOrderWorkFollow,
 )
+from app.aftersales.models.service_billing import ServiceOrderBillingPackage, ServiceOrderTimeToBill
 from app.aftersales.models.service_clock import ServiceOrderClock, ServiceOrderClockCorrection
 from app.aftersales.models.service_order import (
     ServiceOrder,
@@ -58,6 +59,9 @@ class AftersalesExporter(TableExporter):
             _tenant(ServiceOrderQualityCheck),
             _tenant(ServiceOrderWorkFollow),
             _tenant(ServiceOrderWorkEnd),
+            # KAN-816: the time to bill and the package for the customer.
+            _tenant(ServiceOrderTimeToBill),
+            _tenant(ServiceOrderBillingPackage),
         )
 
     def references(self, db: Session, scope: ExportScope) -> Mapping[str, frozenset[uuid.UUID]]:
