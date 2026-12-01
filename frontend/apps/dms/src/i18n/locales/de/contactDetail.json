@@ -19,7 +19,8 @@
     "failedToLoadHistory": "Verlauf konnte nicht geladen werden.",
     "failedToLoadExternalIds": "Externe IDs konnten nicht geladen werden.",
     "createOfferFailed": "Die Offerte konnte nicht angelegt werden. Bitte erneut versuchen.",
-    "createContractFailed": "Der Vertrag konnte nicht angelegt werden. Bitte erneut versuchen."
+    "createContractFailed": "Der Vertrag konnte nicht angelegt werden. Bitte erneut versuchen.",
+    "offersContractsNotPermitted": "Offerten und Verträge sind für Ihre Rolle nicht sichtbar."
   },
   "overview": {
     "cards": {

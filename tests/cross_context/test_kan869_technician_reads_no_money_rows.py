@@ -58,4 +58,4 @@ def test_the_technician_keeps_contacts_and_vehicle_mdm(client, betrieb, path):
 
 def test_the_technician_keeps_the_publishing_profile(client, betrieb):
     response = client.get(f"/v1/dealerships/{betrieb.id}/publishing-profile/effective", headers=headers(betrieb, AccessRole.TECHNICIAN))
-    assert response.status_code != 403, response.text
+    assert response.status_code == 200, response.text

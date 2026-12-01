@@ -73,7 +73,7 @@ Last verified against main@2b15507 (2026-11-30). -->
   Q1 option 1), refusing an order's contact or invoice recipient — never the credit block, which only
   makes payment «at pick-up» (3.7, check 38). Fixed-price labour is always typed (Q2, option 4).
 - **Who may do what** (ruling 180): every decision at the desk is open to the role `aftersales`; the
-  technician has what is on their phone (no prices anywhere, decision 7); the manager has everything.
+  technician has what is on their phone (no prices: not the money rows, decision 7); the manager has everything.
   Every screen sits behind the `aftersales` module switch (off → 404 for everybody).
 - **An order follows a merge** (KAN-837, `services/order_references.py`): `aftersales.contact_merged` and
   `aftersales.vehicle_merged` move every order naming the duplicate (any state; prices untouched, ruling 178),

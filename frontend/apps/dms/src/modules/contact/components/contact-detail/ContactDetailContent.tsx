@@ -17,7 +17,7 @@ import {
   useSetBreadcrumb,
   type DetailTab,
 } from '@nexotec/ui-kit'
-import { api } from '../../../../api/client'
+import { ApiError, api } from '../../../../api/client'
 import { useAuth } from '../../../../auth/AuthContext'
 import { useCanWrite } from '../../../../auth/useCanWrite'
 import { holdsNowOrLater } from '../../../../shared/partyPeriod'
@@ -595,9 +595,12 @@ export function ContactDetailContent({ contactId: id, embedded = false }: Contac
           contracts={contractsQuery.data?.items ?? []}
           loading={offersQuery.isLoading || contractsQuery.isLoading}
           error={
-            offersQuery.isError || contractsQuery.isError
-              ? t('contactDetail.errors.failedToLoadOffersContracts')
-              : null
+            // KAN-869: a role that may not read sales (the technician) is told so, not «failed to load».
+            [offersQuery.error, contractsQuery.error].some((err) => err instanceof ApiError && err.status === 403)
+              ? t('contactDetail.errors.offersContractsNotPermitted')
+              : offersQuery.isError || contractsQuery.isError
+                ? t('contactDetail.errors.failedToLoadOffersContracts')
+                : null
           }
           locale={locale}
           onNewOffer={() => void createOfferForContact()}
