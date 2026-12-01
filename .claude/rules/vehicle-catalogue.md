@@ -60,10 +60,10 @@ Last verified against main@2b15507 (2026-11-30). -->
   catalogue query inside a loop or comprehension (its allow-list is by name, with the bound pinned).
 - **The brand tree and brand list** (KAN-892; auto-i-dat's mail, 2026-12-01; ADR-112/ADR-023
   amended) are stored once for every Betrieb (`services/catalogue_tree.py`, global tables):
-  fetched on a user's open, never by a job, re-fetched after 30 days; claim and store under an
-  advisory lock, fetch with no transaction open; a failed re-fetch serves the old data, a 403 is
-  `notInContract` regardless, an empty tree is never stored. `fetch_catalogue_tree`: ONE brand and
-  ONE vehicle type, one request; never without a brand, `extended` or a loop (no-bulk guard 5).
+  fetched on a user's open, never by a job, after 30 days again; claim and store under an advisory
+  lock, fetch with no transaction open; any failure ends the claim, the old data serves; a 403'd
+  fetch is `notInContract`; an empty tree or list is never stored. `fetch_catalogue_tree`: ONE
+  brand and ONE vehicle type, one request; never without a brand, `extended` or a loop (guard 5).
 - A sync visit fills a variant's NULL fields and never overwrites a set one; resolving a mapping
   gap fills what the gap left NULL — on variants, provider configurations (never an advisor's value
   or an override, never a host's frozen snapshot), options, colours and tyres, per tenant.

@@ -78,8 +78,10 @@ class CatalogueTreeVersion(PrimaryKeyMixin, Base):
     )
     fz_key: Mapped[str] = mapped_column(String(32), nullable=False, info=IDENTIFIER_TEXT)
     vehicle_type: Mapped[str | None] = mapped_column(String(32), nullable=True)
-    vehicle_type_nr: Mapped[str | None] = mapped_column(String(8), nullable=True, info=IDENTIFIER_TEXT)
-    brand_nr: Mapped[str | None] = mapped_column(String(16), nullable=True, info=IDENTIFIER_TEXT)
+    # Raw codes are as wide as the code map's `provider_code` (32): a wider
+    # value is refused by the store, which ends the claim as a failed attempt.
+    vehicle_type_nr: Mapped[str | None] = mapped_column(String(32), nullable=True, info=IDENTIFIER_TEXT)
+    brand_nr: Mapped[str | None] = mapped_column(String(32), nullable=True, info=IDENTIFIER_TEXT)
     model_search: Mapped[str | None] = mapped_column(String(120), nullable=True)
     model: Mapped[str] = mapped_column(String(200), nullable=False)
     model_fr: Mapped[str | None] = mapped_column(String(200), nullable=True)
@@ -90,10 +92,10 @@ class CatalogueTreeVersion(PrimaryKeyMixin, Base):
     version_fr: Mapped[str | None] = mapped_column(Text, nullable=True)
     production_from: Mapped[int | None] = mapped_column(Integer, nullable=True)  # YYYYMM
     production_to: Mapped[int | None] = mapped_column(Integer, nullable=True)  # YYYYMM; NULL = in production
-    body_code: Mapped[str | None] = mapped_column(String(16), nullable=True, info=IDENTIFIER_TEXT)
-    gearbox_code: Mapped[str | None] = mapped_column(String(16), nullable=True, info=IDENTIFIER_TEXT)
-    drive_code: Mapped[str | None] = mapped_column(String(16), nullable=True, info=IDENTIFIER_TEXT)
-    fuel_code: Mapped[str | None] = mapped_column(String(16), nullable=True, info=IDENTIFIER_TEXT)
+    body_code: Mapped[str | None] = mapped_column(String(32), nullable=True, info=IDENTIFIER_TEXT)
+    gearbox_code: Mapped[str | None] = mapped_column(String(32), nullable=True, info=IDENTIFIER_TEXT)
+    drive_code: Mapped[str | None] = mapped_column(String(32), nullable=True, info=IDENTIFIER_TEXT)
+    fuel_code: Mapped[str | None] = mapped_column(String(32), nullable=True, info=IDENTIFIER_TEXT)
     gears: Mapped[int | None] = mapped_column(Integer, nullable=True)
     displacement_ccm: Mapped[int | None] = mapped_column(Integer, nullable=True)
     cylinders: Mapped[int | None] = mapped_column(Integer, nullable=True)

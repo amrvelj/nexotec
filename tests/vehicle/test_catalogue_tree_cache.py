@@ -391,3 +391,77 @@ def test_a_betrieb_without_a_connection_reads_no_cached_brand_list(db_session, m
         db_session, tenant_id=uuid.uuid4(), actor_id=None, vehicle_kind="passenger_car"
     )
     assert (contract_less.state, contract_less.items) == (CatalogueBrowseState.NOT_CONFIGURED, [])
+
+
+# -- every claim ends (review of PR-2, F1/F2) ------------------------------------------------------
+
+
+def test_a_store_that_fails_ends_the_claim_and_the_old_tree_serves(db_session, monkeypatch):
+    """A store the database refuses (a value wider than its column, say) is
+    no 500 and leaves no claim open: the failure is recorded, the old tree
+    serves, and the next open asks again at once."""
+
+    s = fx.connected(db_session, monkeypatch, fake=FakeAutoi(api_bodies={fix.TREE_PATH: fix.tree_body()}))
+    first = _ensure_tree(db_session, s)
+    _age(db_session, CatalogueTreeSnapshot, days=31)
+
+    def refused(*_args, **_kwargs):
+        raise ValueError("the database refused the row")
+
+    monkeypatch.setattr(catalogue_tree, "_version_row", refused)
+    stale = _ensure_tree(db_session, s)
+
+    assert (stale.state, stale.snapshot_id) == (CatalogueBrowseState.OK, first.snapshot_id), "the old tree serves"
+    assert len(_versions(db_session, first.snapshot_id)) == 3, "the old rows are untouched"
+    snapshot = _snapshot(db_session)
+    assert snapshot.last_failure == "ValueError" and snapshot.last_failed_at >= snapshot.last_attempt_at
+    monkeypatch.undo()
+    fx.install(monkeypatch, s.fake, s.secrets)
+    assert _ensure_tree(db_session, s).snapshot_id == first.snapshot_id
+    assert len(_tree_requests(s.fake)) == 3, "the claim ended: the next open asked again at once"
+
+
+def test_with_nothing_stored_a_failed_store_or_an_unexpected_answer_is_unavailable_and_ends_the_claim(
+    db_session, monkeypatch
+):
+    s = fx.connected(db_session, monkeypatch, fake=FakeAutoi(api_bodies={fix.TREE_PATH: fix.tree_body()}))
+    monkeypatch.setattr(catalogue_tree, "WAIT_FOR_OTHER", 0.2)
+    monkeypatch.setattr(catalogue_tree, "POLL_EVERY", 0.05)
+
+    def refused(*_args, **_kwargs):
+        raise ValueError("the database refused the row")
+
+    monkeypatch.setattr(catalogue_tree, "_version_row", refused)
+    outcome = _ensure_tree(db_session, s)
+    assert (outcome.state, outcome.snapshot_id) == (CatalogueBrowseState.UNAVAILABLE, None)
+    assert _snapshot(db_session).last_failure == "ValueError"
+
+    from app.integration.adapters import identapi_parse
+
+    def unexpected(*_args, **_kwargs):
+        raise TypeError("an answer of another shape")
+
+    monkeypatch.setattr(identapi_parse, "parse_catalogue_tree", unexpected)
+    outcome = _ensure_tree(db_session, s)
+    assert (outcome.state, outcome.snapshot_id) == (CatalogueBrowseState.UNAVAILABLE, None)
+    assert _snapshot(db_session).last_failure == "TypeError"
+    assert len(_tree_requests(s.fake)) == 2, "each open asked once: no claim was left open to wait on"
+
+
+def test_an_empty_brand_list_is_never_stored_and_the_old_list_serves(db_session, monkeypatch):
+    s = _connected_with_codes(db_session, monkeypatch, FakeAutoi(api_bodies={BRANDS_PATH: {"data": [], "meta": {}}}))
+
+    empty = _brands(db_session, s)
+    assert (empty.state, empty.items) == (CatalogueBrowseState.OK, [])
+    (row,) = db_session.scalars(select(CatalogueBrandList).execution_options(populate_existing=True)).all()
+    assert (row.fetched_at, row.last_failure) == (None, catalogue_tree.EMPTY_BRAND_LIST)
+
+    s.fake.api_bodies[BRANDS_PATH] = fix.brands_body()
+    assert [b.name for b in _brands(db_session, s).items] == ["Testmarke", "Zweitmarke"], "the next open asked again"
+    _age(db_session, CatalogueBrandList, days=31)
+    s.fake.api_bodies[BRANDS_PATH] = {"data": [], "meta": {}}
+
+    stale = _brands(db_session, s)
+
+    assert [b.name for b in stale.items] == ["Testmarke", "Zweitmarke"], "an empty answer never replaces a stored list"
+    assert len(s.fake.api_requests_to(BRANDS_PATH)) == 3

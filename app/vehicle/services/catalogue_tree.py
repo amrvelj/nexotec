@@ -28,10 +28,15 @@ the HTTP call (the gateway rule, `vehicle-gateway.md`):
 A request that finds another one fetching serves what is stored (stale or
 not); with nothing stored it polls for up to `WAIT_FOR_OTHER` and then answers
 `unavailable`. **A failed re-fetch keeps serving the old data as `ok`** — the
-provider's 403 aside: the cache is no way around the licence, so a refused
-fetch is `not_in_contract` whatever is stored. **An empty tree is never stored
-as fresh** (it would hide the brand for 30 days): it is recorded as a failed
-attempt, and the next open asks again. Never called by a job: guard 3 of
+provider's 403 aside: the cache is no way around the licence, so the open
+whose fetch is refused gets `not_in_contract` whatever is stored (another
+Betrieb's open of a fresh tree reads it: the cache is shared, and that
+Betrieb's own connection and licence option are checked first). **An empty
+tree or brand list is never stored as fresh** (it would hide the brand, or
+every brand, for 30 days): it is recorded as a failed attempt, and the next
+open asks again. Any other failure after the claim — an unexpected answer, a
+store the database refuses — ends the claim the same way, never as a 500 that
+leaves other opens waiting on it. Never called by a job: guard 3 of
 `test_no_bulk_catalogue_retrieval.py` stays whole.
 """
 
@@ -82,6 +87,7 @@ POLL_EVERY: Final = 0.5
 TREE_PURPOSE: Final = "catalogue_tree"
 BRANDS_PURPOSE: Final = "catalogue_brands"
 EMPTY_TREE: Final = "empty_tree"
+EMPTY_BRAND_LIST: Final = "empty_brand_list"
 
 _Row = TypeVar("_Row", CatalogueTreeSnapshot, CatalogueBrandList)
 _Data = TypeVar("_Data")
@@ -169,11 +175,22 @@ def _ensure(
     purpose: str,
     fetch: Callable[[ProviderAdapter], _Data],
     store: Callable[[_Row, _Data, int], bool],
+    empty_failure: str,
 ) -> _Ensured:
     """Claim, fetch, store (the module docstring). `find` reads the row fresh
     from the database; `store` writes the fetched data on the row inside the
     store transaction and answers whether it now holds data (`False`: an
-    empty answer, recorded as a failed attempt)."""
+    empty answer, recorded as the failed attempt `empty_failure`, the stored
+    data untouched).
+
+    The claim commits the session: the caller has written nothing it would
+    not commit (the browse reads only). **Every claim ends** — stored, or
+    recorded as failed — whatever goes wrong after it: a provider failure, an
+    answer that is not the shape expected, a store that the database refuses
+    (a value wider than its column). A failure that is no provider failure is
+    logged with its traceback and ends like one: the old data serves, else
+    `unavailable` — never a 500 that leaves the claim open for other opens to
+    wait on."""
 
     row = find()
     now = utcnow()
@@ -201,31 +218,46 @@ def _ensure(
             data = fetch(adapter)
     except ProviderNotEntitledError as exc:
         _record_failure(db, key=key, find=find, failure=type(exc).__name__)
-        # The cache is no way around the licence: refused is refused, stored or not.
+        # The cache is no way around the licence: a refused fetch is refused, stored data or not.
         return _Ensured(CatalogueBrowseState.NOT_IN_CONTRACT, None, False, refused=True)
     except ProviderGatewayError as exc:
         logger.info("catalogue %s fetch failed: %s", purpose, type(exc).__name__)
-        held = _record_failure(db, key=key, find=find, failure=type(exc).__name__)
-        if held is not None and held.fetched_at is not None:
-            return _Ensured(CatalogueBrowseState.OK, held.id, True)  # the old data serves
-        return _Ensured(CatalogueBrowseState.UNAVAILABLE, None, False)
+        return _failed(db, key=key, find=find, failure=type(exc).__name__)
+    except Exception as exc:  # an unexpected answer must still end the claim
+        logger.exception("catalogue %s fetch failed unexpectedly", purpose)
+        return _failed(db, key=key, find=find, failure=type(exc).__name__)
     duration_ms = int((time.monotonic() - started) * 1000)
 
     # 3. store
-    _lock(db, key)
-    row = find() or create()
-    has_data = store(row, data, duration_ms)
-    now = utcnow()
-    if has_data:
-        row.fetched_at = now
-        row.last_failure = None
-    else:
-        row.last_failed_at = now
-        row.last_failure = EMPTY_TREE
-    held_data = row.fetched_at is not None
-    row_id = row.id
-    db.commit()
+    try:
+        _lock(db, key)
+        row = find() or create()
+        has_data = store(row, data, duration_ms)
+        now = utcnow()
+        if has_data:
+            row.fetched_at = now
+            row.last_failure = None
+        else:
+            row.last_failed_at = now
+            row.last_failure = empty_failure
+        held_data = row.fetched_at is not None
+        row_id = row.id
+        db.commit()
+    except Exception as exc:  # a refused store must still end the claim
+        db.rollback()
+        logger.exception("catalogue %s store failed", purpose)
+        return _failed(db, key=key, find=find, failure=type(exc).__name__)
     return _Ensured(CatalogueBrowseState.OK, row_id if held_data else None, held_data)
+
+
+def _failed(db: Session, *, key: int, find: Callable[[], _Row | None], failure: str) -> _Ensured:
+    """A claim that ended in a failure: recorded on the row; the old data
+    serves as `ok`, else `unavailable`."""
+
+    held = _record_failure(db, key=key, find=find, failure=failure)
+    if held is not None and held.fetched_at is not None:
+        return _Ensured(CatalogueBrowseState.OK, held.id, True)  # the old data serves
+    return _Ensured(CatalogueBrowseState.UNAVAILABLE, None, False)
 
 
 def _record_failure(
@@ -318,6 +350,7 @@ def ensure_tree(
         purpose=TREE_PURPOSE,
         fetch=lambda adapter: adapter.fetch_catalogue_tree(vehicle_kind_code=vehicle_kind_code, brand=brand),
         store=store,
+        empty_failure=EMPTY_TREE,
     )
     return TreeOutcome(state=ensured.state, snapshot_id=ensured.row_id if ensured.has_data else None, refused=ensured.refused)
 
@@ -403,9 +436,11 @@ def ensure_brand_list(
     vehicle_kind_code: str,
 ) -> BrandListOutcome:
     """The stored brand list of one vehicle type, fetched first when it is
-    absent or older than `FRESH_FOR` — at most one provider request. An empty
-    list is stored as it came: a vehicle type without brands is the provider's
-    answer, not a missing one."""
+    absent or older than `FRESH_FOR` — at most one provider request. **An
+    empty answer is never stored**, like an empty tree: stored as fresh it
+    would empty the dropdown of every Betrieb for 30 days (an answer whose
+    items could not be read looks the same); it is a failed attempt, the old
+    list keeps serving and the next open asks again."""
 
     def find() -> CatalogueBrandList | None:
         return db.scalar(
@@ -424,6 +459,8 @@ def ensure_brand_list(
         return row
 
     def store(row: CatalogueBrandList, brands: list[CatalogueBrandData], _duration_ms: int) -> bool:
+        if not brands:
+            return False
         row.items = [{"name": b.name, "brandNr": b.brand_nr, "models": list(b.models)} for b in brands]
         return True
 
@@ -437,6 +474,7 @@ def ensure_brand_list(
         purpose=BRANDS_PURPOSE,
         fetch=lambda adapter: adapter.list_catalogue_brands(vehicle_kind_code=vehicle_kind_code),
         store=store,
+        empty_failure=EMPTY_BRAND_LIST,
     )
     if not ensured.has_data:
         return BrandListOutcome(state=ensured.state, items=[], refused=ensured.refused)
