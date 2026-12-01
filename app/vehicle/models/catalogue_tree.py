@@ -24,6 +24,7 @@ from sqlalchemy import JSON, ForeignKey, Index, Integer, String, Text, UniqueCon
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.base import PrimaryKeyMixin, TimestampMixin
+from app.core.text_collation import IDENTIFIER_TEXT
 from app.core.types import GUID, UTCDateTime
 from app.db import Base
 
@@ -49,11 +50,11 @@ class CatalogueTreeSnapshot(_FetchState, PrimaryKeyMixin, TimestampMixin, Base):
         ),
     )
 
-    provider_code: Mapped[str] = mapped_column(String(64), nullable=False)
+    provider_code: Mapped[str] = mapped_column(String(64), nullable=False, info=IDENTIFIER_TEXT)
     # The provider's raw vehicle-type code (`01`), as the code map keys it.
-    vehicle_kind_code: Mapped[str] = mapped_column(String(8), nullable=False)
+    vehicle_kind_code: Mapped[str] = mapped_column(String(8), nullable=False, info=IDENTIFIER_TEXT)
     # The brand as asked, spacing collapsed and case-folded: the key a browse finds it by.
-    brand_key: Mapped[str] = mapped_column(String(120), nullable=False)
+    brand_key: Mapped[str] = mapped_column(String(120), nullable=False, info=IDENTIFIER_TEXT)
     # The brand as the provider spelt it in the last tree stored (the asked spelling until then).
     brand: Mapped[str] = mapped_column(String(120), nullable=False)
     version_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
@@ -75,24 +76,24 @@ class CatalogueTreeVersion(PrimaryKeyMixin, Base):
     snapshot_id: Mapped[uuid.UUID] = mapped_column(
         GUID(), ForeignKey("vehicle_catalogue_tree_snapshot.id", ondelete="CASCADE"), nullable=False
     )
-    fz_key: Mapped[str] = mapped_column(String(32), nullable=False)
+    fz_key: Mapped[str] = mapped_column(String(32), nullable=False, info=IDENTIFIER_TEXT)
     vehicle_type: Mapped[str | None] = mapped_column(String(32), nullable=True)
-    vehicle_type_nr: Mapped[str | None] = mapped_column(String(8), nullable=True)
-    brand_nr: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    vehicle_type_nr: Mapped[str | None] = mapped_column(String(8), nullable=True, info=IDENTIFIER_TEXT)
+    brand_nr: Mapped[str | None] = mapped_column(String(16), nullable=True, info=IDENTIFIER_TEXT)
     model_search: Mapped[str | None] = mapped_column(String(120), nullable=True)
     model: Mapped[str] = mapped_column(String(200), nullable=False)
     model_fr: Mapped[str | None] = mapped_column(String(200), nullable=True)
-    model_group_key: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    model_group_key: Mapped[str | None] = mapped_column(String(32), nullable=True, info=IDENTIFIER_TEXT)
     model_production_year_from: Mapped[int | None] = mapped_column(Integer, nullable=True)
     model_production_year_to: Mapped[int | None] = mapped_column(Integer, nullable=True)
     version: Mapped[str] = mapped_column(Text, nullable=False)
     version_fr: Mapped[str | None] = mapped_column(Text, nullable=True)
     production_from: Mapped[int | None] = mapped_column(Integer, nullable=True)  # YYYYMM
     production_to: Mapped[int | None] = mapped_column(Integer, nullable=True)  # YYYYMM; NULL = in production
-    body_code: Mapped[str | None] = mapped_column(String(16), nullable=True)
-    gearbox_code: Mapped[str | None] = mapped_column(String(16), nullable=True)
-    drive_code: Mapped[str | None] = mapped_column(String(16), nullable=True)
-    fuel_code: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    body_code: Mapped[str | None] = mapped_column(String(16), nullable=True, info=IDENTIFIER_TEXT)
+    gearbox_code: Mapped[str | None] = mapped_column(String(16), nullable=True, info=IDENTIFIER_TEXT)
+    drive_code: Mapped[str | None] = mapped_column(String(16), nullable=True, info=IDENTIFIER_TEXT)
+    fuel_code: Mapped[str | None] = mapped_column(String(16), nullable=True, info=IDENTIFIER_TEXT)
     gears: Mapped[int | None] = mapped_column(Integer, nullable=True)
     displacement_ccm: Mapped[int | None] = mapped_column(Integer, nullable=True)
     cylinders: Mapped[int | None] = mapped_column(Integer, nullable=True)
@@ -115,7 +116,7 @@ class CatalogueBrandList(_FetchState, PrimaryKeyMixin, TimestampMixin, Base):
         UniqueConstraint("provider_code", "vehicle_kind_code", name="uq_vehicle_catalogue_brand_list_scope"),
     )
 
-    provider_code: Mapped[str] = mapped_column(String(64), nullable=False)
-    vehicle_kind_code: Mapped[str] = mapped_column(String(8), nullable=False)
+    provider_code: Mapped[str] = mapped_column(String(64), nullable=False, info=IDENTIFIER_TEXT)
+    vehicle_kind_code: Mapped[str] = mapped_column(String(8), nullable=False, info=IDENTIFIER_TEXT)
     # `[{"name": …, "brandNr": …, "models": [...]}, …]` as the provider listed them.
     items: Mapped[list[dict[str, object]]] = mapped_column(JSON, nullable=False, default=list)

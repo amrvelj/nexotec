@@ -50,6 +50,7 @@ from sqlalchemy import delete, insert, select, text
 from sqlalchemy.orm import Session
 
 from app.core.base import utcnow
+from app.core.text_collation import TextSortKey
 from app.core.uuid7 import uuid7
 from app.integration.public import (
     CatalogueBrandData,
@@ -376,8 +377,7 @@ def model_groups(db: Session, *, snapshot_id: uuid.UUID, in_production: bool) ->
             CatalogueTreeVersion.model_production_year_to,
         )
         .where(CatalogueTreeVersion.snapshot_id == snapshot_id, CatalogueTreeVersion.model_group_key.is_not(None))
-        .distinct()
-        .order_by(CatalogueTreeVersion.model_group_key, CatalogueTreeVersion.model)
+        .order_by(CatalogueTreeVersion.model_group_key, TextSortKey(CatalogueTreeVersion.model))
     ).all()
     groups: dict[str, CatalogueModelGroupData] = {}
     for key, model, model_search, year_from, year_to in rows:
