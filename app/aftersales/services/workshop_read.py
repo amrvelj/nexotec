@@ -2,7 +2,8 @@
 
 Built from Aftersales' own rows only; the names of people come from the
 clock entries (rule 2's copy) and, for «done by», from platform's labels in
-the caller's Betrieb. Nothing here reads a price (decision 7).
+the caller's Betrieb. Nothing here reads a price (decision 7). P2 also carries
+the order's failed check while the fail is open, with its note in full (KAN-888).
 """
 
 from __future__ import annotations
@@ -23,6 +24,7 @@ from app.aftersales.schemas.workshop import (
     ClockRead,
     CorrectedClockRead,
     OrderClockRead,
+    WorkshopFailedCheckRead,
     WorkshopJobRead,
     WorkshopPositionRead,
 )
@@ -151,6 +153,25 @@ def job_read(
         ],
         my_clocks=[clock_read(db, c, now=now) for c in mine],
         my_running_clock=clock_read(db, my_running, now=now) if my_running is not None else None,
+        failed_check=_failed_check(db, order),
+    )
+
+
+def _failed_check(db: Session, order: ServiceOrder) -> WorkshopFailedCheckRead | None:
+    """KAN-888 (decision 58): the order's latest check while it failed and the fail is still open —
+    «Kontrolle nicht bestanden», the desk's mark (`workshop_status.quality_check_failed`, KAN-891) —
+    so the technician reads its note in full here (the notice carries only the first 63 characters)
+    through the whole rework: his clock, the work done again, the wait for the new check (Anto,
+    2026-12-01, KAN-888 option A). A pass, or the customer's no or stop on the work it judged, ends
+    it and P2 shows none."""
+
+    if not workshop_status.quality_check_failed(db, order):
+        return None
+    check = workshop_status.latest_check(db, order)
+    if check is None or check.passed or check.note is None:  # an open fail is the latest check, failed
+        return None
+    return WorkshopFailedCheckRead(
+        note=check.note, checked_by_label=check.checked_by_label, checked_at=check.checked_at
     )
 
 

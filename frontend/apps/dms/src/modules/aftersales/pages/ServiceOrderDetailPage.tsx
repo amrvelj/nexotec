@@ -70,7 +70,7 @@ function releasedByChange(before: ServiceOrderRead, after: ServiceOrderRead): { 
  * positions tab, as the design draws it; «Position» on each job.
  * `?dialog=answer` opens D8, `?dialog=arrival` D14 and `?dialog=no-show` D16 (the list's row menu).
  * Tabs: Positionen, Übersicht, Planung (PL3, KAN-812), Annahme, Arbeit & Zeit (D10, KAN-815), Verlauf
- * (the tab is in the URL). KAN-815: the header carries «Kontrolle nicht bestanden» (the latest check failed).
+ * (the tab is in the URL). KAN-815, KAN-891: the header carries «Kontrolle nicht bestanden» (a failed check still open).
  * KAN-866: the responsible advisor under the header, changed in place (If-Match).
  * KAN-812: the header carries «Nicht erschienen», «Verspätet», «Abholung gefährdet» and «Abholung
  * überfällig» as the server works them out; the overflow «Einplanen» and «Nicht erschienen»; a

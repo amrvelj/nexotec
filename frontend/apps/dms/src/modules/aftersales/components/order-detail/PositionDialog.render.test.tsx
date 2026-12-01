@@ -488,4 +488,22 @@ describe('«Prüfung nötig» on a labour position (KAN-815, section 3.6)', () =
     await waitFor(() => expect(onSaved).toHaveBeenCalled())
     expect(backend.callsTo(/\/positions\/pos-1$/, 'PATCH')[0].body).toEqual({ checkNeeded: false })
   })
+
+  it('KAN-891: on a position holding a failed check open, the tick stays and the dialog says why', async () => {
+    install()
+    renderDialog({ ...LABOUR_BY_TIME, checkNeeded: true, holdsFailedCheck: true })
+
+    const tick = await screen.findByRole('checkbox', { name: (name) => name.startsWith(t('serviceOrder.positionDialog.checkNeeded')) })
+    expect(tick).toBeChecked()
+    expect(tick).toBeDisabled()
+    expect(tick).toHaveAccessibleDescription(t('serviceOrder.positionDialog.checkNeededHeld'))
+  })
+
+  it('KAN-891: a ticked position that holds no failed check can still be unticked', async () => {
+    install()
+    renderDialog({ ...LABOUR_BY_TIME, checkNeeded: true, holdsFailedCheck: false })
+
+    const tick = await screen.findByRole('checkbox', { name: (name) => name.startsWith(t('serviceOrder.positionDialog.checkNeeded')) })
+    expect(tick).toBeEnabled()
+  })
 })

@@ -34,6 +34,8 @@
     "loadError": "Non è stato possibile caricare il gruppo.",
     "elsewhere": "La Sua timbratura è in corso dalle {{time}} su {{order}} · {{position}}.",
     "stoppedElsewhere": "La Sua timbratura su {{order}} · {{position}} è stata fermata.",
+    "checkFailed": "Controllo non superato",
+    "checkFailedBy": "{{who}} · {{when}}",
     "offered": "Previsto {{time}}",
     "counted": "computato {{time}}",
     "clocked": "timbrato {{time}}",

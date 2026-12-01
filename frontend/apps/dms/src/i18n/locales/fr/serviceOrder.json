@@ -146,7 +146,8 @@
     "noPackages": "Aucun forfait actif dans le catalogue de services.",
     "packagePositions": "Sera repris :",
     "checkNeeded": "Contrôle nécessaire",
-    "checkNeededHint": "Une deuxième personne contrôle ce travail avant que le véhicule soit considéré comme contrôlé. Qui a pointé dessus ne peut pas le contrôler."
+    "checkNeededHint": "Une deuxième personne contrôle ce travail avant que le véhicule soit considéré comme contrôlé. Qui a pointé dessus ne peut pas le contrôler.",
+    "checkNeededHeld": "Un contrôle non réussi est ouvert : « Contrôle nécessaire » reste jusqu'à ce qu'un contrôle soit réussi."
   },
   "overview": {
     "parties": "Intervenants",

@@ -16,7 +16,9 @@ out. A check is its own record, `service_order_quality_check`, append-only:
 every check is kept and a later pass never replaces an earlier fail (check
 34). «Checked» is never stored: the workshop status reads the latest check
 that still holds (`workshop_status.current_check`) and «Kontrolle nicht
-bestanden» is the latest check, failed (`ServiceOrder.quality_check_failed`).
+bestanden» is a fail still open: the latest check failed and work it judged
+still carries «Prüfung nötig» (`workshop_status.fail_positions`,
+`ServiceOrder.quality_check_failed`; KAN-891).
 
 **Who may check** is answered from the clocks, never from a role (ruling 43,
 check 33): anybody with a clock entry on the order, running or stopped, is
@@ -74,18 +76,25 @@ def people_who_clocked(db: Session, order: ServiceOrder) -> list[uuid.UUID]:
     return list(dict.fromkeys(rows))
 
 
-def jobs_of_people(db: Session, order: ServiceOrder) -> dict[uuid.UUID, uuid.UUID]:
-    """For each person who clocked on the order, the job of his latest clock: the job his
-    notice opens on the phone (P2, `/workshop/jobs/{jobId}`; KAN-814 part 4b)."""
+def jobs_of_people(
+    db: Session, order: ServiceOrder, *, judged: frozenset[uuid.UUID] = frozenset()
+) -> dict[uuid.UUID, uuid.UUID]:
+    """For each person who clocked on the order, the job his notice opens on the phone (P2,
+    `/workshop/jobs/{jobId}`; KAN-814 part 4b): the job of his latest clock on a job the check
+    judged (KAN-888: where the note's work is, and where P2 shows the note), else of his latest
+    clock on the order. Every person of `people_who_clocked` has one."""
 
-    jobs: dict[uuid.UUID, uuid.UUID] = {}
+    latest: dict[uuid.UUID, uuid.UUID] = {}
+    latest_judged: dict[uuid.UUID, uuid.UUID] = {}
     for user_id, job_id in db.execute(
         select(ServiceOrderClock.user_id, ServiceOrderClock.job_id)
         .where(ServiceOrderClock.tenant_id == order.tenant_id, ServiceOrderClock.service_order_id == order.id)
         .order_by(ServiceOrderClock.started_at, ServiceOrderClock.id)
     ):
-        jobs[user_id] = job_id
-    return jobs
+        latest[user_id] = job_id
+        if job_id in judged:
+            latest_judged[user_id] = job_id
+    return {**latest, **latest_judged}
 
 
 def _checker_label(db: Session, *, tenant_id: uuid.UUID, user_id: uuid.UUID) -> str:
@@ -200,7 +209,8 @@ def record_check(
         after={"qualityCheckId": str(check.id), "passed": passed, "note": text},
     )
     if not passed:
-        _publish_failed(db, order=order, check=check, people=people, jobs=jobs_of_people(db, order))
+        judged = frozenset(uuid.UUID(job_id) for job_id in check.judged_job_ids)
+        _publish_failed(db, order=order, check=check, people=people, jobs=jobs_of_people(db, order, judged=judged))
     db.commit()
     return check
 
@@ -235,9 +245,11 @@ def _publish_failed(
                 "checkedByLabel": check.checked_by_label,
                 "checkedAt": check.checked_at.isoformat(),
                 "people": [str(person) for person in people],
-                # Per person, the job of his latest clock on the order: his notice opens it on
-                # the phone (KAN-814 part 4b), the screen a technician-only user can open.
-                "jobs": {str(person): str(jobs[person]) for person in people if person in jobs},
+                # Per person, the job his notice opens on the phone (KAN-814 part 4b; a judged
+                # job first, KAN-888), the screen a technician-only user can open. Every person
+                # has one — both come from the order's clocks — and platform's consumer reads
+                # `jobs[person]` for each of `people` (KAN-888: both sides agree, no filter).
+                "jobs": {str(person): str(jobs[person]) for person in people},
             },
         ),
     )

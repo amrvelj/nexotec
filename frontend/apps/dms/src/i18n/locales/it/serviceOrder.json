@@ -146,7 +146,8 @@
     "noPackages": "Nessun pacchetto attivo nel catalogo dei servizi.",
     "packagePositions": "Sarà ripreso:",
     "checkNeeded": "Controllo necessario",
-    "checkNeededHint": "Una seconda persona controlla questo lavoro prima che il veicolo sia considerato controllato. Chi vi ha timbrato non può controllarlo."
+    "checkNeededHint": "Una seconda persona controlla questo lavoro prima che il veicolo sia considerato controllato. Chi vi ha timbrato non può controllarlo.",
+    "checkNeededHeld": "Un controllo non superato è aperto: «Controllo necessario» resta finché un controllo non è superato."
   },
   "overview": {
     "parties": "Partecipanti",
