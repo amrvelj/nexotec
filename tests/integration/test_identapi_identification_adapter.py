@@ -424,24 +424,44 @@ def test_a_tree_fetch_is_one_request_one_call_log_row_under_its_own_operation(db
     assert _rows(db_session, s.connection, OP_VEHICLECATALOG) == [], "named apart from the live browse queries"
 
 
-def test_a_refused_tree_is_not_entitled_and_a_404_or_an_unscoped_answer_is_a_failure_not_an_empty_tree(db_session, monkeypatch):
+def test_a_refused_tree_is_not_entitled_and_an_unscoped_or_paged_answer_is_its_own_error_row(db_session, monkeypatch):
     fake = FakeAutoi(api_status={fix.TREE_PATH: 403})
     s = fx.connected(db_session, monkeypatch, fake=fake)
 
     with pytest.raises(ProviderNotEntitledError):
         _call(db_session, s, "catalogue_browse", lambda a: a.fetch_catalogue_tree(vehicle_kind_code="01", brand="Testmarke"))
-    assert [(r.status, r.http_status) for r in _rows(db_session, s.connection, OP_VEHICLECATALOG_BRANDS)] == [(CallStatus.ERROR, 403)]
     assert resilience.is_circuit_open(s.connection.id) is False
 
-    fake.api_status[fix.TREE_PATH] = 404
-    with pytest.raises(ProviderTransportError):
-        _call(db_session, s, "catalogue_browse", lambda a: a.fetch_catalogue_tree(vehicle_kind_code="01", brand="Testmarke"))
-
+    # Each refusal is caught INSIDE the gateway block, so the block itself ends
+    # well and only the adapter's own judgement can mark the request's row:
+    # the answer is judged inside the request's metering block (KAN-767).
     fake.api_status.pop(fix.TREE_PATH)
-    fake.api_bodies[fix.TREE_PATH] = fix.tree_body(fix.tree_brand("Zweitmarke"), fix.tree_brand("Drittmarke"))
-    with pytest.raises(ProviderTransportError):
-        _call(db_session, s, "catalogue_browse", lambda a: a.fetch_catalogue_tree(vehicle_kind_code="01", brand="Testmarke"))
+    with call_capability(db_session, connection=s.connection, capability="catalogue_browse", actor_id=s.user.id) as adapter:
+        fake.api_bodies[fix.TREE_PATH] = fix.tree_body(fix.tree_brand("Zweitmarke"), fix.tree_brand("Drittmarke"))
+        with pytest.raises(ProviderTransportError):
+            adapter.fetch_catalogue_tree(vehicle_kind_code="01", brand="Testmarke")
+        fake.api_bodies[fix.TREE_PATH] = {**fix.tree_body(), "links": {"next": "https://api.ident.test.example/next"}}
+        with pytest.raises(ProviderTransportError):
+            adapter.fetch_catalogue_tree(vehicle_kind_code="01", brand="Testmarke")
+
+    assert [(r.status, r.http_status) for r in _rows(db_session, s.connection, OP_VEHICLECATALOG_BRANDS)] == [
+        (CallStatus.ERROR, 403), (CallStatus.ERROR, 200), (CallStatus.ERROR, 200),
+    ]
 
     with pytest.raises(ProviderRequestError):
         _call(db_session, s, "catalogue_browse", lambda a: a.fetch_catalogue_tree(vehicle_kind_code="09", brand="Testmarke"))
     assert len(_rows(db_session, s.connection, OP_VEHICLECATALOG_BRANDS)) == 3, "an unknown vehicle type sends nothing"
+
+
+def test_a_404_or_an_empty_answer_is_an_empty_tree_never_charged_to_the_breaker(db_session, monkeypatch):
+    fake = FakeAutoi(api_status={fix.TREE_PATH: 404})
+    s = fx.connected(db_session, monkeypatch, fake=fake)
+
+    for _ in range(6):  # past the breaker's threshold: a coherent «nothing» charges nothing
+        tree = _call(db_session, s, "catalogue_browse", lambda a: a.fetch_catalogue_tree(vehicle_kind_code="01", brand="Nichtmarke"))
+        assert (tree.brand, tree.versions) == ("Nichtmarke", [])
+    assert resilience.is_circuit_open(s.connection.id) is False
+
+    fake.api_status.pop(fix.TREE_PATH)
+    fake.api_bodies[fix.TREE_PATH] = {"data": [], "meta": {"dataIsEmpty": True}}
+    assert _call(db_session, s, "catalogue_browse", lambda a: a.fetch_catalogue_tree(vehicle_kind_code="01", brand="Nichtmarke")).versions == []

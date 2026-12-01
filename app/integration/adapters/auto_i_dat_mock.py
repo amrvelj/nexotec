@@ -48,6 +48,7 @@ from app.integration.adapters.base import (
     VehiclePriceData,
     VehicleValuationData,
 )
+from app.integration.adapters.identapi_parse import VEHICLE_TYPE_SEGMENTS
 from app.integration.services.metering import provider_request
 
 _DEMO_FZ_KEYS = ["FZ100001", "FZ100002", "FZ100003"]
@@ -365,7 +366,8 @@ def _tree_version(master: VariantMasterData) -> CatalogueTreeVersionData:
     group = _MODEL_GROUPS[master.brand_code]
     return CatalogueTreeVersionData(
         fz_key=master.fz_key,
-        vehicle_type=master.vehicle_kind_code,
+        # as the identAPI delivers it: the type's segment, its number beside it
+        vehicle_type=VEHICLE_TYPE_SEGMENTS.get(master.vehicle_kind_code, master.vehicle_kind_code),
         vehicle_type_nr=master.vehicle_kind_code,
         brand_nr=master.brand_code,
         model_search=group.model_search,
@@ -598,15 +600,19 @@ class MockAutoIDatAdapter:
                 values.append(value)
         return values
 
-    @_request("vehiclecatalog_brands")
     def fetch_catalogue_tree(self, *, vehicle_kind_code: str, brand: str) -> CatalogueTreeData:
         """KAN-892 — the brand tree's shape over the demo variants: ONE brand
-        and ONE vehicle type, never more (a blank brand is refused, as the
-        identAPI adapter refuses it)."""
+        and ONE vehicle type, never more. A blank brand is refused before the
+        request is metered, as the identAPI adapter refuses it before sending."""
 
-        scoped = " ".join(brand.split()).casefold() if brand else ""
+        scoped = " ".join(brand.split()) if brand else ""
         if not scoped:
             raise KeyError("A catalogue tree is fetched for one brand (KAN-892).")
+        return self._catalogue_tree(vehicle_kind_code=vehicle_kind_code, brand=scoped)
+
+    @_request("vehiclecatalog_brands")
+    def _catalogue_tree(self, *, vehicle_kind_code: str, brand: str) -> CatalogueTreeData:
+        scoped = brand.casefold()
         masters = [
             m for m in _MASTER_DATA.values()
             if m.brand_display_name.casefold() == scoped and m.vehicle_kind_code == vehicle_kind_code

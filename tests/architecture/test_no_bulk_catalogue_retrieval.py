@@ -625,9 +625,16 @@ def test_the_tree_is_one_brand_one_type_one_request_and_never_blank(db_session, 
         for connection_id in list(resilience._CIRCUITS):
             resilience.reset_circuit(connection_id)
 
-    for blank in ("", "   "):
-        with pytest.raises(KeyError):
-            MockAutoIDatAdapter.fetch_catalogue_tree.__wrapped__(MockAutoIDatAdapter(), vehicle_kind_code="01", brand=blank)
+    from app.integration.services import metering
+
+    recorded: list[str] = []
+    with metering.metering(lambda operation, *_: recorded.append(operation)):  # type: ignore[arg-type,return-value]
+        for blank in ("", "   "):
+            with pytest.raises(KeyError):
+                MockAutoIDatAdapter().fetch_catalogue_tree(vehicle_kind_code="01", brand=blank)
+        assert recorded == [], "the demo provider refuses a blank brand before metering a request"
+        MockAutoIDatAdapter().fetch_catalogue_tree(vehicle_kind_code="01", brand="Volkswagen")
+    assert recorded == ["vehiclecatalog_brands"], "a brand is one metered request"
 
 
 @pytest.mark.parametrize(
