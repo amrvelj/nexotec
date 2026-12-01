@@ -4880,7 +4880,7 @@ def selftest():
         update_state(repo, lambda st: st.__setitem__("ticket", {"id": "KAN-2", "page_id": page, "url": "u"}))
         write(command="update_properties", properties={"Status": "Anto Review"})
         write(command="insert_content", content="<callout>Question for Anto</callout>")
-        assert stop() == "block"  # answered, work resumed: an ordinary hand-over again
+        assert stop() == "block"  # KAN-2 parked: KAN-1's hand-over, the one pushed, is not let through
     finally:
         shutil.rmtree(repo, ignore_errors=True)
     # --- the evidence commit where the status write is refused (KAN-647)
@@ -5152,10 +5152,13 @@ def selftest():
         assert rereview_base(work, side_first, head_commit(work)) == (side_first, None), "a side merge was narrowed"
         # a push and a commit in one command line: the push is recorded and the merge's note still said
         pushes_before = len(events(load_state(work), "push"))
+        update_state(work, lambda st: st.__setitem__("ticket", {"id": "KAN-1", "page_id": "p", "url": "u"}))
         git(work, "push", "-q", "origin", "HEAD")
         git(work, "fetch", "-q", "origin")
         said = post_bash_at("git push -u origin HEAD; git commit --dry-run -m x")
         assert len(events(load_state(work), "push")) == pushes_before + 1, "the push was not recorded"
+        # KAN-885: parking (KAN-639) reads the pushed ticket from this event - the real recorder must write it
+        assert latest(events(load_state(work), "push"))["ticket"] == "KAN-1", "the push did not record its ticket"
         assert "no evidence carried over" in said, said
         side_merge = latest(events(load_state(work), "evidence-not-carried"))
         assert side_merge["to"] == head_commit(work) and "is not the same" in side_merge["reason"], side_merge
