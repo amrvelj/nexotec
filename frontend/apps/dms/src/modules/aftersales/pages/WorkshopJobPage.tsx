@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Alert, Button, Card, Group, Loader, Modal, Stack, Text, Title } from '@mantine/core'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Clock, Info } from 'lucide-react'
+import { Clock, Info, ShieldAlert } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams } from 'react-router-dom'
 import { PhoneShell, semantic } from '@nexotec/ui-kit'
@@ -16,11 +16,12 @@ import type {
 } from '../../../api/types'
 import { useAuth } from '../../../auth/AuthContext'
 import { useIdempotencyKey } from '../../../hooks/useIdempotencyKey'
+import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
 import { CorrectClockDialog } from '../components/CorrectClockDialog'
 import { RefusalAlert } from '../components/order-detail/RefusalAlert'
 import { WarningLine } from '../phone/JobCard'
 import { PhoneMenu } from '../phone/PhoneMenu'
-import { clockDuration, clockTime, isToday, workshopKeys } from '../phone/workshopTime'
+import { clockDateTime, clockDuration, clockTime, isToday, workshopKeys } from '../phone/workshopTime'
 import { useSessionNotice } from '../../../shared/sessionDuties'
 import { formatLabourTime } from '../serviceOrderOptions'
 
@@ -35,10 +36,13 @@ type ColleaguesAsked = { position: WorkshopPositionRead; names: string }
  * A clock is clocked per labour position (part 1), so the design's one Start/Stop per job is
  * one per position here. The plate heads the screen while the car is in the house (ADR-085
  * amended); the notifications of «done», «corrected» and «job stopped» open this screen.
+ * KAN-888: while the order's failed check is open, «Kontrolle nicht bestanden» with the note in full,
+ * who and when — the notice of the fail opens this screen and carries only the note's start.
  */
 export function WorkshopJobPage() {
   const { jobId = '' } = useParams()
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const locale = toSwissLocale(i18n.language as SupportedLanguage)
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { user } = useAuth()
@@ -153,6 +157,22 @@ export function WorkshopJobPage() {
           <WarningLine>{t('workshop.card.stopped')}</WarningLine>
         ) : (
           data.answerState !== 'accepted' && <WarningLine>{t('workshop.card.notAccepted')}</WarningLine>
+        )}
+        {data.failedCheck && (
+          <Alert color="red" icon={<ShieldAlert size={16} aria-hidden />} title={t('workshop.job.checkFailed')}
+            data-testid="workshop-check-failed">
+            <Stack gap={4}>
+              <Text size="sm" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }} data-testid="workshop-check-failed-note">
+                {data.failedCheck.note}
+              </Text>
+              <Text size="xs" c="dimmed">
+                {t('workshop.job.checkFailedBy', {
+                  who: data.failedCheck.checkedByLabel,
+                  when: clockDateTime(data.failedCheck.checkedAt, locale),
+                })}
+              </Text>
+            </Stack>
+          </Alert>
         )}
         {!data.carHere && <WarningLine>{t('workshop.card.carNotHere')}</WarningLine>}
         {frozenSentence && <WarningLine>{frozenSentence}</WarningLine>}

@@ -34,6 +34,8 @@
     "loadError": "Le groupe n'a pas pu être chargé.",
     "elsewhere": "Votre pointage est en cours depuis {{time}} sur {{order}} · {{position}}.",
     "stoppedElsewhere": "Votre pointage sur {{order}} · {{position}} a été arrêté.",
+    "checkFailed": "Contrôle non réussi",
+    "checkFailedBy": "{{who}} · {{when}}",
     "offered": "Prévu {{time}}",
     "counted": "imputé {{time}}",
     "clocked": "pointé {{time}}",
