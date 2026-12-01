@@ -184,15 +184,19 @@ export function ContactDetailContent({ contactId: id, embedded = false }: Contac
   // FR-06 tab 3 / ADR-050 — the retired `transaction` table is gone; a
   // contact's deals are their offers and contracts, filtered by contactId
   // (KAN-45). Dealership-scoped, not group-scoped — see OffersContractsTab.
+  // KAN-869: a role that may not read sales (the technician) is refused with a 403; a refusal is
+  // final, so it is not retried and the tab says so at once.
   const offersQuery = useQuery({
     queryKey: ['contact', id, 'offers'],
     queryFn: () => api.get<SalesOfferPage>(`/sales/offers?contactId=${id}&limit=100`),
     enabled: Boolean(id) && salesEntitled,
+    retry: retryUnlessRefused,
   })
   const contractsQuery = useQuery({
     queryKey: ['contact', id, 'contracts'],
     queryFn: () => api.get<SalesContractPage>(`/sales/contracts?contactId=${id}&limit=100`),
     enabled: Boolean(id) && salesEntitled,
+    retry: retryUnlessRefused,
   })
   const externalIdsQuery = useQuery({
     queryKey: ['contact', id, 'external-ids'],
@@ -596,7 +600,7 @@ export function ContactDetailContent({ contactId: id, embedded = false }: Contac
           loading={offersQuery.isLoading || contractsQuery.isLoading}
           error={
             // KAN-869: a role that may not read sales (the technician) is told so, not «failed to load».
-            [offersQuery.error, contractsQuery.error].some((err) => err instanceof ApiError && err.status === 403)
+            [offersQuery.error, contractsQuery.error].some(isRefusal)
               ? t('contactDetail.errors.offersContractsNotPermitted')
               : offersQuery.isError || contractsQuery.isError
                 ? t('contactDetail.errors.failedToLoadOffersContracts')
@@ -702,4 +706,10 @@ export function ContactDetailContent({ contactId: id, embedded = false }: Contac
       />
     </div>
   )
+}
+
+const isRefusal = (error: unknown) => error instanceof ApiError && error.status === 403
+
+function retryUnlessRefused(failureCount: number, error: unknown) {
+  return !isRefusal(error) && failureCount < 3
 }

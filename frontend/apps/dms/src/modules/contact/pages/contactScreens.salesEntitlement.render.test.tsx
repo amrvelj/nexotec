@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest'
 import { Route, Routes } from 'react-router-dom'
+import { QueryClient } from '@tanstack/react-query'
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
@@ -62,12 +63,12 @@ function installDetail(entitlements: string[]) {
   ])
 }
 
-function renderDetail(route = '/contacts/c1') {
+function renderDetail(route = '/contacts/c1', queryClient?: QueryClient) {
   renderWithProviders(
     <Routes>
       <Route path="/contacts/:id" element={<ContactDetailPage />} />
     </Routes>,
-    { route },
+    { route, queryClient },
   )
 }
 
@@ -129,7 +130,7 @@ describe('Contact detail for a Betrieb without sales (KAN-377)', () => {
 describe('Contact detail for a role that may not read sales (KAN-869)', () => {
   it('says the offers and contracts are not visible to the role, not that they failed to load', async () => {
     const user = userEvent.setup()
-    const forbidden = () => status(403, { error: { code: 'forbidden', message: "Not permitted to read 'sales_offers'.", details: null } })
+    const forbidden = vi.fn(() => status(403, { error: { code: 'forbidden', message: "Not permitted to read 'sales_offers'.", details: null } }))
     installFakeBackend([
       session(['sales', 'aftersales']),
       { match: /^\/contacts\/c1$/, handler: () => contact({ id: 'c1', contactNumber: 'K-1001', lastName: 'Aebi' }) },
@@ -141,11 +142,14 @@ describe('Contact detail for a role that may not read sales (KAN-869)', () => {
       { match: /^\/sales\/offers$/, handler: forbidden },
       { match: /^\/sales\/contracts$/, handler: forbidden },
     ])
-    renderDetail()
+    // The app's own client retries a failed read three times with backoff (main.tsx); a refusal is
+    // not retried, so the sentence shows at once rather than after some seven seconds.
+    renderDetail('/contacts/c1', new QueryClient({ defaultOptions: { queries: { gcTime: 0 } } }))
 
     await user.click(await screen.findByRole('tab', { name: new RegExp(offersTab()) }))
     expect(await screen.findByText(i18n.t('contactDetail.errors.offersContractsNotPermitted'))).toBeInTheDocument()
     expect(screen.queryByText(i18n.t('contactDetail.errors.failedToLoadOffersContracts'))).toBeNull()
+    expect(forbidden).toHaveBeenCalledTimes(2) // offers and contracts, each asked once
   })
 })
 
