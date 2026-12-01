@@ -1180,6 +1180,8 @@ def call_arguments(statement, start):
         else:
             buf += c
         j += 1
+    if not bracketed:  # Ruby's paren-less call ends where a modifier or an operator begins
+        buf = re.split(r"\s+(?:if|unless|rescue|and|or|while|until)\s|\s*(?:&&|\|\|)", buf, maxsplit=1)[0]
     arguments.append(buf)
     return [a.strip() for a in arguments if a.strip()]
 
@@ -1190,7 +1192,7 @@ def copy_destination(arguments):
     `f'…'`) and a `str()` / `Path()` / `os.fspath()` wrapper removed. '' when it has none. A callback or a
     mode flag comes after the destination in every copy call covered, so it needs no rule."""
     keyword = [a.split("=", 1)[1].strip() for a in arguments if re.match(r"^dst\s*=(?!=)", a)]
-    positional = [a for a in arguments if not re.match(r"^\w+\s*(?:=(?![=>])|:(?!:))", a)]
+    positional = [a for a in arguments if not re.match(r"^\w+\s*(?:=(?!=)|:(?![:=]))", a)]  # not `name :=`
     value = keyword[-1] if keyword else positional[1] if len(positional) > 1 else ""
     for _ in range(3):
         unwrapped = re.fullmatch(r"(?:str|(?:pathlib\.)?Path|os\.fspath)\s*\((.*)\)", value, re.S)
@@ -1220,9 +1222,12 @@ def program_write_targets(text, where):
             for copy in PROGRAM_COPY.finditer(statement):
                 start = copy.end() - 1 if statement[copy.end() - 1] == "(" else copy.end()
                 destination = copy_destination(call_arguments(statement, start))
-                # counted when the text shows it is a path; one built at run time is no target
-                if STRING_LITERAL.fullmatch(destination) or destination in bound or \
-                        JOINED_PATH.fullmatch(destination):
+                destination = re.sub(r"^\w+\s*:=\s*", "", destination)  # the walrus: `d := 'x'`
+                # counted when the text shows it is a path - a literal, joined literals, a path builder
+                # around them (as a bound variable's value may be), a bound name; built at run time: no target
+                if destination in bound or JOINED_PATH.fullmatch(destination) or PATH_EXPRESSION.fullmatch(
+                        PATH_BUILDERS.sub("", STRING_LITERAL.sub("''", destination))) and \
+                        STRING_LITERAL.search(destination):
                     targets += [p for _pos, paths in path_tokens(destination, bound) for p in paths]
     resolved = []
     for t in targets:
@@ -3783,6 +3788,10 @@ def selftest_guarded_writes():
         assert both("python3 -c \"open('frontend/apps/dms/src/api/schema.d.ts','w')\"") == ("deny", "deny")
         assert both("python3 - <<'EOF'\nopen('alembic/versions/platform/0001_x.py', 'a').write('#')\nEOF") == \
             ("deny", "deny")
+        assert both("python3 -c \"import os, shutil; "
+                    "shutil.copy('/tmp/x', os.path.abspath('alembic/versions/platform/0001_x.py'))\"") == ("deny", "deny")
+        assert both("python3 -c \"import shutil; "
+                    "shutil.copy('/tmp/x', d := 'frontend/apps/dms/src/api/schema.d.ts')\"") == ("deny", "deny")
         assert both("python3 - <<'EOF'\nimport json\nprint(json.load(open('.git/nexotec-gates/state.json')))\nEOF") == \
             ("deny", "deny")
         # reading stays allowed; a here-document with no interpreter is data (a commit message)
@@ -3821,6 +3830,13 @@ def selftest_guarded_writes():
                       "node -e \"const fs = require('fs'); "
                       "fs.copyFileSync(fs.readdirSync('/tmp').map(f => '/tmp/' + f)[0], 'scripts/dev/check')\"",
                       "ruby -e \"FileUtils.cp({'a' => '/tmp/x'}['a'], 'scripts/dev/check')\"",
+                      "python3 -c \"import os, shutil; shutil.copy('/tmp/x', os.path.abspath('app/core/auth.py'))\"",
+                      "python3 -c \"import shutil; from pathlib import Path; "
+                      "shutil.copy('/tmp/x', Path('app/core/auth.py').resolve())\"",
+                      "node -e \"const fs = require('fs'), path = require('path'); "
+                      "fs.copyFileSync('/tmp/x', path.resolve('scripts/dev/check'))\"",
+                      "python3 -c \"import shutil; shutil.copy(s := '/tmp/x', 'app/core/auth.py')\"",
+                      "ruby -e \"FileUtils.cp '/tmp/x', 'scripts/dev/check' if true\"",
                       "python3 - <<'EOF'\nimport shutil\nfrom pathlib import Path\np = Path('app/core/auth.py')\n"
                       "shutil.copy('/tmp/x', str(p))\nEOF",
                       "python3 - <<'EOF'\nimport shutil\np = 'scripts/dev/check'\nshutil.copy('/tmp/x', p)\nEOF",
