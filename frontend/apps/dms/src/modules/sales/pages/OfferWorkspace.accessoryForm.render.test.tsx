@@ -156,3 +156,32 @@ describe('OfferWorkspace — the accessory form keeps its values until the save 
     expect(screen.queryByText(i18n.t('offerWorkspace.errors.saveRefused.staleVersion'))).not.toBeInTheDocument()
   })
 })
+
+describe('OfferWorkspace — «Hinzufügen» says what the accessory still needs (KAN-873)', () => {
+  it('without a label or a price the button stays live, says what is missing and sends nothing', async () => {
+    const user = userEvent.setup()
+    const backend = installBackend([
+      { method: 'PUT', match: /^\/sales\/offers\/o1\/line-items$/, handler: () => ({ items: [accessory('a1', 'Fussmatten', '120.00')] }) },
+    ])
+    renderWorkspace()
+
+    const add = await screen.findByRole('button', { name: i18n.t('offerWorkspace.lineItems.add') })
+    // The UI/UX Specification (Forms): disabled only while a request is in flight.
+    expect(add).toBeEnabled()
+    await user.click(add)
+    expect(await screen.findByText(i18n.t('offerWorkspace.lineItems.accessoryLabelMissing'))).toBeInTheDocument()
+    expect(screen.getByText(i18n.t('offerWorkspace.lineItems.accessoryPriceMissing'))).toBeInTheDocument()
+    expect(backend.callsTo(/\/line-items$/, 'PUT')).toHaveLength(0)
+
+    // A label alone still lacks the price.
+    await user.type(screen.getByLabelText(i18n.t('offerWorkspace.lineItems.accessoryLabel')), 'Fussmatten')
+    expect(screen.queryByText(i18n.t('offerWorkspace.lineItems.accessoryLabelMissing'))).toBeNull()
+    await user.click(add)
+    expect(screen.getByText(i18n.t('offerWorkspace.lineItems.accessoryPriceMissing'))).toBeInTheDocument()
+    expect(backend.callsTo(/\/line-items$/, 'PUT')).toHaveLength(0)
+
+    await user.type(screen.getByLabelText(i18n.t('offerWorkspace.lineItems.accessoryPrice')), '120')
+    await user.click(add)
+    await waitFor(() => expect(backend.callsTo(/\/line-items$/, 'PUT')).toHaveLength(1))
+  })
+})

@@ -231,6 +231,7 @@
     "none": "Nessun accesso a un'altra azienda.",
     "noneYouManage": "Qui figurano solo le aziende di cui sei tu stesso manager. Gli accessi ad altre aziende non ti vengono mostrati.",
     "notYours": "Non sei manager di questa azienda: non puoi modificarne l'accesso.",
-    "failed": "Non è stato possibile modificare l'accesso. Riprova."
+    "failed": "Non è stato possibile modificare l'accesso. Riprova.",
+    "targetMissing": "Scegliete l'azienda a cui concedere l'accesso."
   }
 }
