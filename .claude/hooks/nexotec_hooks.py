@@ -2490,7 +2490,8 @@ def cmd_post_tool(data):
     if tool in NOTION_TICKET_WRITES:
         ticket = load_state(root).get("ticket") or {}
         if ticket.get("page_id") and notion_id(ti.get("page_id")) == ticket.get("page_id"):
-            append_event(root, "notion", tool=tool, ticket=ticket.get("id"), **ticket_write_facts(ti))
+            append_event(root, "notion", tool=tool, ticket=ticket.get("id"), session=data.get("session_id"),
+                         **ticket_write_facts(ti))
         return
     if name == "Bash":
         located = list(located_commands(ti.get("command", ""), data.get("cwd") or root))
@@ -2515,7 +2516,8 @@ def cmd_post_tool(data):
                 pushed = toplevel(where) or root
                 if push_landed(pushed, args):
                     append_event(pushed, "push", session=data.get("session_id"), head=head_commit(pushed),
-                                 tree=head_tree(pushed), branch=current_branch(pushed))
+                                 tree=head_tree(pushed), branch=current_branch(pushed),
+                                 ticket=(load_state(pushed).get("ticket") or {}).get("id"))
                     # KAN-625: the check result goes onto each pushed commit, from the recorded evidence.
                     context += [check_status_note(post_check_status(pushed, src), pushed)
                                 for src, _dst in push_pairs(args, current_branch(pushed)) if src]
@@ -3437,8 +3439,11 @@ def cmd_stop(data):
     message = data.get("last_assistant_message") or ""
     if problems:
         pushes = handover_pushes(state, session)
-        since = pushes[-1].get("at", "") if pushes else ""
-        notion = [n for n in events(state, "notion") if n.get("at", "") >= since]
+        last = pushes[-1] if pushes else {}
+        # Only this session's writes since its last push, to the ticket it pushed: a parked ticket lets
+        # the parking run stop, never a later session in this worktree nor another ticket's hand-over
+        notion = [n for n in events(state, "notion") if n.get("at", "") >= last.get("at", "")
+                  and n.get("session") == session and n.get("ticket") == last.get("ticket")]
         if stop_verdict(notion, data.get("stop_hook_active"), message) == "open":
             # Waiting for Anto - the ticket is in Anto Review with its question, or the reply
             # asks him to decide: let it through and keep the hand-over open for the next session.
@@ -4630,24 +4635,36 @@ def selftest():
             cmd_post_tool({"cwd": repo, "session_id": "s1", "tool_name": "mcp__Notion__notion-update-page",
                            "tool_input": dict(ti, page_id=page)})
 
-        def stop(active=False):
+        def stop(active=False, session="s1"):
             out = io.StringIO()
             with contextlib.redirect_stdout(out):
-                cmd_stop({"cwd": repo, "session_id": "s1", "stop_hook_active": active,
+                cmd_stop({"cwd": repo, "session_id": session, "stop_hook_active": active,
                           "last_assistant_message": "Parked KAN-1."})
             return json.loads(out.getvalue() or "{}").get("decision")
         write(command="update_properties", properties={"Status": "Anto Review"})  # before the push: ignored
         write(command="insert_content", content="<callout>Question for Anto</callout>")
         update_state(repo, lambda st: st.setdefault("events", []).append(
-            {"kind": "push", "session": "s1", "at": "9999-01-01T00:00:00+00:00", "head": "x", "tree": "x"}))
+            {"kind": "push", "session": "s1", "at": "9999-01-01T00:00:00+00:00", "head": "x", "tree": "x",
+             "ticket": "KAN-1"}))
         assert stop() == "block"  # the parking writes came before the push
+        # the push moves to the past and the writes made before it are dropped: from here on every write is
+        # after the push, so each step below tests what parking needs, not the since-the-push filter
         update_state(repo, lambda st: st.__setitem__("events", [
             dict(e, at="2000-01-01T00:00:00+00:00") for e in st["events"] if e.get("kind") == "push"]))
         write(command="update_properties", properties={"Status": "Anto Review"})
         assert stop() == "block"  # Anto Review alone, no question written
         write(command="insert_content", position={"type": "start"}, content="<callout>Question for Anto</callout>")
         assert stop() is None and handover_open(load_state(repo))  # first stop through, hand-over kept open
+        # ...for the parking run only: a later session in this worktree is still held by the open hand-over
+        update_state(repo, lambda st: st["events"].append(dict(next(e for e in st["events"] if e["kind"] == "push"),
+                                                               session="s2")))
+        assert stop(session="s2") == "block"
         write(command="update_properties", properties={"Status": "In Progress"})
+        assert stop() == "block"  # answered, work resumed: an ordinary hand-over again
+        # ...and only for the ticket that was pushed: parking another ticket lets no other hand-over through
+        update_state(repo, lambda st: st.__setitem__("ticket", {"id": "KAN-2", "page_id": page, "url": "u"}))
+        write(command="update_properties", properties={"Status": "Anto Review"})
+        write(command="insert_content", content="<callout>Question for Anto</callout>")
         assert stop() == "block"  # answered, work resumed: an ordinary hand-over again
     finally:
         shutil.rmtree(repo, ignore_errors=True)

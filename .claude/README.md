@@ -101,7 +101,8 @@ what is missing — unless the ticket is parked for Anto (below). If Claude need
 `DECISION NEEDED:` and stops again; that second stop is let through. A ticket parked for a
 business question — after the push, a write to the active ticket setting its Status to **Anto
 Review** and a write of the question's callout (CLAUDE.md, ADR-126), the latest Status written being
-Anto Review — is let through on the first stop (KAN-639). Either way the missing items show
+Anto Review — is let through on the first stop (KAN-639). Only that session's writes to the ticket it
+pushed count: a later session in the worktree, or another ticket's hand-over, is gated as before. Either way the missing items show
 as `OPEN HAND-OVER` at every session start and in `scripts/dev/gate status` — and gate the next
 session in that worktree — until a hand-over completes. `scripts/dev/gate close` (after the
 merge) clears it; `close --abandon` drops a ticket without a merge and asks Anto.
