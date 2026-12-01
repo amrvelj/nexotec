@@ -564,10 +564,9 @@ def test_check_25_the_technicians_own_routes_carry_no_money():
     matrix row (`workshop_clock`, the phone's API) is walked, and its response model is
     searched field by field, nested ones too.
 
-    What this does NOT prove: the rows the matrix gives to «Any role» (`read_roles=None` —
-    stock items, offers, contracts, valuations, …) reach the technician too, and some carry
-    money. Whether he keeps them is Anto's question in KAN-869; until it is answered, check
-    25 holds for the phone's routes, not for every response the role can read."""
+    Every other route the technician reaches is walked by
+    `tests/architecture/test_technician_reads_no_money.py` (KAN-869: the money rows exclude him;
+    contacts, vehicle MDM, configurations and the publishing profile are Anto's ruled exceptions)."""
 
     from app.core.permissions import CAPABILITY_MATRIX
     from app.main import app

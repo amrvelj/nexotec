@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 from app.core.auth import AccessRole, Principal, get_current_principal
 from app.core.config import get_settings
 from app.core.pagination import SortPageParams
-from app.core.permissions import ModuleCode, require_entitlement
+from app.core.permissions import ModuleCode, require_entitlement, require_read
 from app.core.sorting import SortField, decode_cursor_for_sort, parse_sort
 from app.db import get_db
 from app.inventory.models.stock_item import StockItem
@@ -31,7 +31,8 @@ from app.platform.public import DealershipRef
 
 # KAN-198 (D-A-04): the entitlement gate runs before any role check; an
 # unlicensed module is 404 for everyone (router-level, so every route).
-router = APIRouter(tags=["inventory"], dependencies=[Depends(require_entitlement(ModuleCode.SALES))])
+# KAN-869: every route reads the «stock_items» row first — every role but the technician (decision 7).
+router = APIRouter(tags=["inventory"], dependencies=[Depends(require_entitlement(ModuleCode.SALES)), Depends(require_read("stock_items"))])
 settings = get_settings()
 
 # KAN-152: the group grid's sort columns, and its default order. Its own set

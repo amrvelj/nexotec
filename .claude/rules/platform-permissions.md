@@ -19,31 +19,33 @@ paths:
   - "frontend/apps/dms/src/pages/UsersListPage*"
   - "frontend/apps/dms/src/components/users/**"
 ---
-<!-- Maintainer note. D-A-03, D-A-18, the PRD's permission matrix; ADR-061, ADR-104. Moved out of
-platform-users.md by KAN-615 (app/core/permissions.py loads only this). Last verified against main@2b15507 (2026-11-30). -->
+<!-- Maintainer note. D-A-03, D-A-18, the PRD's permission matrix; ADR-061, ADR-104. From
+platform-users.md (KAN-615). Last verified against main@2b15507 (2026-11-30). -->
 
 # Roles and permissions (D-A-03)
 
 - `User.access_roles` plus the manager flag. `platform_admin` is Nexotec staff only: only a
   `platform_admin` principal may grant or remove it or edit a user who holds it (403 otherwise). A
   `platform_admin` gets no sister membership and a member cannot get the role (422);
-  `scripts/report_platform_admins_homed_in_dealerships.py` reports the ones homed in a Betrieb (exit
-  1), as does platform's nightly reconciliation (KAN-764); neither fixes them.
-  KAN-221: granted only in the platform tenant, held by all there (422); the legacy move:
+  `scripts/report_platform_admins_homed_in_dealerships.py` (exit 1) and the nightly reconciliation
+  (KAN-764) report one homed in a Betrieb, never fix.
+  KAN-221: granted only in the platform tenant, held by all there (422); legacy move:
   `scripts/move_platform_admins_*`.
 - Capabilities, not role checks: `Capability(read_roles, write_roles, manager_can_write,
   manager_can_read)` in `app/core/permissions.py`; `require_read`/`require_write` check
   platform_admin, then the roles, then the manager flag. `read_roles=None` = any role; an empty set
-  = manager only; an empty `write_roles` = staff or the manager, except the rows with
-  `manager_can_write=False` (the "Nobody", platform-only and self-only rows).
+  = manager only; an empty `write_roles` = staff or the manager, unless
+  `manager_can_write=False` ("Nobody", platform-only, self-only rows).
   `tests/fixtures/permission_matrix.json` mirrors the PRD's matrix; `test_permission_matrix_mirrors_prd.py`
-  fails on any difference (a row may declare `enforced_write` + a `deviation` ticket; none today).
+  fails on any difference (a row may declare `enforced_write` + a `deviation` ticket).
 - **The SPA learns what it may offer from the session** (ADR-104): `LoginResponse.writableCapabilities`
   (login, `/auth/me`, switch) lists the rows the user may write in the active Betrieb; `useCanWrite`
   **hides** an action outside it (disabled-with-reason stays for state, ADR-061) — the action only,
-  never what the role may read. The names a screen asks about are `src/auth/gatedCapabilities.ts`,
-  each a matrix row — never a role table in the frontend.
-- Policy limits are not in v1 (D-A-18): no `dealer_policy_limit`, no screen, no row.
+  never what the role may read. Screens ask by row name (`src/auth/gatedCapabilities.ts`), never a
+  role table.
+- **Money rows exclude the technician** (KAN-869): stock, sales, valuation rows read `_NOT_TECHNICIAN`; routers
+  gate with `require_read` (`test_technician_reads_no_money.py`).
+- No policy limits in v1 (D-A-18): no `dealer_policy_limit`, screen or row.
 - **A location's lead e-mail is the manager's on both screens** (KAN-734): the publishing screen's
-  lead-routing PUT refuses a changed one for anyone the `locations` row does not let write (403
+  lead-routing PUT refuses a changed one unless the `locations` row lets them write (403
   `lead_email_manager_only`); the rest of lead routing stays on `publishing_profile`.

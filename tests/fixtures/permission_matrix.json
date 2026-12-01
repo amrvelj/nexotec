@@ -1,5 +1,5 @@
 {
-  "_source": "Dealer Administration PRD v1.2, section 'Roles, permissions and limits' > 'Permission matrix', transcribed 2026-10-17 (KAN-198). Each row: the matrix label -> registry key(s), read roles (null = 'Any role'; [] = manager only unless manager_can_read is false), write roles ([] = manager / platform staff only), flags. Anto's rulings of 2026-10-17: 'Stock and pipeline vehicles' write = inventory + sales (the matrix; enforced since KAN-376 rewired the purchase, landed-cost, condition, publishing and reservation endpoints to their own rows), 'Valuation' read = any role (the code; the matrix row is corrected in Notion). A new Notion row without an entry here, or a registry key without a row, fails tests/platform/test_permission_matrix_mirrors_prd.py. KAN-464 PR-2 (Anto's Q3 of 2026-11-14, A): 'Contacts' write adds inventory; new row 'Customer role on a contact' (sales, aftersales).",
+  "_source": "Dealer Administration PRD v1.2, section 'Roles, permissions and limits' > 'Permission matrix', transcribed 2026-10-17 (KAN-198). Each row: the matrix label -> registry key(s), read roles (null = 'Any role'; [] = manager only unless manager_can_read is false), write roles ([] = manager / platform staff only), flags. Anto's rulings of 2026-10-17: 'Stock and pipeline vehicles' write = inventory + sales (the matrix; enforced since KAN-376 rewired the purchase, landed-cost, condition, publishing and reservation endpoints to their own rows), 'Valuation' read = any role (the code; the matrix row is corrected in Notion). A new Notion row without an entry here, or a registry key without a row, fails tests/platform/test_permission_matrix_mirrors_prd.py. KAN-464 PR-2 (Anto's Q3 of 2026-11-14, A): 'Contacts' write adds inventory; new row 'Customer role on a contact' (sales, aftersales). KAN-869 (Anto, 2026-11-29/30): the money rows — stock, sales, valuations — read every role but technician.",
   "rows": [
     {
       "label": "Contacts",
@@ -42,7 +42,14 @@
     {
       "label": "Stock and pipeline vehicles",
       "key": "stock_items",
-      "read": null,
+      "read": [
+        "aftersales",
+        "auditor",
+        "finance",
+        "inventory",
+        "parts",
+        "sales"
+      ],
       "write": [
         "inventory",
         "sales"
@@ -51,7 +58,14 @@
     {
       "label": "Stock acquisition, landed cost, storno",
       "key": "stock_acquisition",
-      "read": null,
+      "read": [
+        "aftersales",
+        "auditor",
+        "finance",
+        "inventory",
+        "parts",
+        "sales"
+      ],
       "write": [
         "inventory"
       ]
@@ -59,13 +73,27 @@
     {
       "label": "Stock VIN correction («VIN korrigieren», KAN-557; row added 2026-11-12)",
       "key": "stock_vin_correction",
-      "read": null,
+      "read": [
+        "aftersales",
+        "auditor",
+        "finance",
+        "inventory",
+        "parts",
+        "sales"
+      ],
       "write": []
     },
     {
       "label": "Stock condition change",
       "key": "stock_condition",
-      "read": null,
+      "read": [
+        "aftersales",
+        "auditor",
+        "finance",
+        "inventory",
+        "parts",
+        "sales"
+      ],
       "write": [
         "inventory",
         "sales"
@@ -74,14 +102,28 @@
     {
       "label": "Per-vehicle balance sheet (Wagenbuch)",
       "key": "wagenbuch",
-      "read": null,
+      "read": [
+        "aftersales",
+        "auditor",
+        "finance",
+        "inventory",
+        "parts",
+        "sales"
+      ],
       "write": [],
       "manager_can_write": false
     },
     {
       "label": "Marketplace publishing",
       "key": "marketplace_publishing",
-      "read": null,
+      "read": [
+        "aftersales",
+        "auditor",
+        "finance",
+        "inventory",
+        "parts",
+        "sales"
+      ],
       "write": [
         "inventory"
       ]
@@ -92,7 +134,14 @@
         "sales_offers",
         "sales_contracts"
       ],
-      "read": null,
+      "read": [
+        "aftersales",
+        "auditor",
+        "finance",
+        "inventory",
+        "parts",
+        "sales"
+      ],
       "write": [
         "sales"
       ]
@@ -100,7 +149,14 @@
     {
       "label": "Contract confirmation and cancellation",
       "key": "contract_lifecycle",
-      "read": null,
+      "read": [
+        "aftersales",
+        "auditor",
+        "finance",
+        "inventory",
+        "parts",
+        "sales"
+      ],
       "write": [
         "sales"
       ]
@@ -108,14 +164,28 @@
     {
       "label": "Stock reservation",
       "key": "stock_reservation",
-      "read": null,
+      "read": [
+        "aftersales",
+        "auditor",
+        "finance",
+        "inventory",
+        "parts",
+        "sales"
+      ],
       "write": [],
       "manager_can_write": false
     },
     {
       "label": "Margin, discount granted, trade-in price",
       "key": "commercial_figures",
-      "read": null,
+      "read": [
+        "aftersales",
+        "auditor",
+        "finance",
+        "inventory",
+        "parts",
+        "sales"
+      ],
       "write": [
         "sales"
       ]
@@ -159,7 +229,14 @@
     {
       "label": "Valuation",
       "key": "valuations",
-      "read": null,
+      "read": [
+        "aftersales",
+        "auditor",
+        "finance",
+        "inventory",
+        "parts",
+        "sales"
+      ],
       "write": [
         "sales",
         "inventory"
@@ -168,7 +245,14 @@
     {
       "label": "Valuation use correction («Verwendung aufheben», KAN-253; row added 2026-11-01)",
       "key": "valuation_use_reversal",
-      "read": null,
+      "read": [
+        "aftersales",
+        "auditor",
+        "finance",
+        "inventory",
+        "parts",
+        "sales"
+      ],
       "write": []
     },
     {
