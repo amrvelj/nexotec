@@ -132,7 +132,7 @@ class LabourRateAgreementWithdraw(CamelModel):
     only then (409 `labour_rate_agreement_end_follows`); otherwise ignored."""
 
     withdraw_end: bool | None = None
-    # The end the 409 named (`endId`): a different end by now is asked about again.
+    # The end the 409 named (`endId`); a choice without it, or naming another end, is asked about again.
     end_id: uuid.UUID | None = None
 
 

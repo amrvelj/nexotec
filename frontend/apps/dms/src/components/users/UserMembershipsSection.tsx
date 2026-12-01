@@ -57,7 +57,7 @@ export function UserMembershipsSection({
   const grantKey = useIdempotencyKey()
   const [target, setTarget] = useState<string | null>(null)
   const [targetIsManager, setTargetIsManager] = useState(false)
-  const [requestPending, setRequestPending] = useState(false)
+  const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const items = listing.data?.items ?? []
@@ -75,7 +75,7 @@ export function UserMembershipsSection({
   )
 
   const run = async (action: () => Promise<unknown>) => {
-    setRequestPending(true)
+    setBusy(true)
     setError(null)
     try {
       await action()
@@ -87,7 +87,7 @@ export function UserMembershipsSection({
       )
       if (err instanceof ApiError && err.status === 409) void listing.refetch()
     } finally {
-      setRequestPending(false)
+      setBusy(false)
     }
   }
 
@@ -140,7 +140,7 @@ export function UserMembershipsSection({
                   <Switch
                     aria-label={t('usersAdmin.memberships.managerIn', { betrieb: m.dealershipLabel })}
                     checked={m.isDealerManager}
-                    disabled={!m.active || requestPending}
+                    disabled={!m.active || busy}
                     onChange={(e) => void setFlag(m, e.currentTarget.checked)}
                   />
                 </Table.Td>
@@ -151,7 +151,7 @@ export function UserMembershipsSection({
                 </Table.Td>
                 <Table.Td>
                   {m.active && (
-                    <Button variant="subtle" size="xs" color="red" disabled={requestPending} onClick={() => void end(m)}>
+                    <Button variant="subtle" size="xs" color="red" disabled={busy} onClick={() => void end(m)}>
                       {t('usersAdmin.memberships.end', { betrieb: m.dealershipLabel })}
                     </Button>
                   )}
@@ -178,7 +178,7 @@ export function UserMembershipsSection({
             checked={targetIsManager}
             onChange={(e) => setTargetIsManager(e.currentTarget.checked)}
           />
-          <Button variant="light" disabled={requestPending} onClick={() => void grant()}>
+          <Button variant="light" disabled={busy} onClick={() => void grant()}>
             {t('usersAdmin.memberships.grant')}
           </Button>
         </Group>

@@ -417,7 +417,6 @@ describe('LabourRatesPage (KAN-806)', () => {
                       reason: 'labour_rate_agreement_end_follows',
                       endId: 'a2',
                       endValidFrom: '2027-06-01',
-                      endVersion: 1,
                     },
                   },
                 }),
@@ -490,7 +489,6 @@ describe('LabourRatesPage (KAN-806)', () => {
                       reason: 'labour_rate_agreement_end_follows',
                       endId: 'a2',
                       endValidFrom: '2027-06-01',
-                      endVersion: 1,
                     },
                   },
                 }),
@@ -514,6 +512,76 @@ describe('LabourRatesPage (KAN-806)', () => {
     await userEvent.click(send())
     await waitFor(() => expect(withdrawCalls()).toHaveLength(2))
     expect(withdrawCalls()[1].body).toEqual({ withdrawEnd: false, endId: 'a2' })
+  })
+
+  it('asked again about another end, the dialog names the new one and the choice starts over (KAN-856)', async () => {
+    const scheduled = {
+      id: 'a1',
+      contactId: 'contact-a1',
+      contactLabel: 'Helvetia AG',
+      categoryId: 'cat-1',
+      kind: 'rate',
+      validFrom: '2027-01-01',
+      amount: '140.0000',
+      entered: 'net',
+      status: 'scheduled',
+      withdrawnAt: null,
+      setAsideAt: null,
+      version: 3,
+      createdAt: '2026-11-25T08:00:00Z',
+    }
+    let answers = 0
+    const backend = install({
+      entered: 'net',
+      extra: [
+        {
+          method: 'GET',
+          match: new RegExp(`${BASE.source}/labour-rate-agreements$`),
+          handler: () => ({ today: '2026-11-25', items: [scheduled], nextCursor: null }),
+        },
+        {
+          method: 'POST',
+          match: new RegExp(`${BASE.source}/labour-rate-agreements/a1/withdraw$`),
+          handler: () => {
+            answers += 1
+            if (answers > 2) return { ...scheduled, status: 'withdrawn', version: 4 }
+            const [endId, endValidFrom] = answers === 1 ? ['a2', '2027-06-01'] : ['a3', '2027-09-01']
+            return status(409, {
+              error: {
+                code: 'conflict',
+                message: 'end follows',
+                details: { reason: 'labour_rate_agreement_end_follows', endId, endValidFrom },
+              },
+            })
+          },
+        },
+      ],
+    })
+    renderWithProviders(<LabourRatesPage />, { route: '/administration/labour-rates' })
+    const row = (await screen.findByText('Helvetia AG')).closest('tr')!
+    await userEvent.click(within(row).getByRole('button', { name: i18n.t('labourRates.withdraw.action') }))
+    const confirm = await screen.findByRole('dialog', { name: i18n.t('labourRates.withdraw.agreementTitle') })
+    const send = () => within(confirm).getByRole('button', { name: i18n.t('labourRates.withdraw.action') })
+    // First try: no choice — the API names the end, the dialog asks, nothing is shown as a refusal.
+    await userEvent.click(send())
+    const keep = await within(confirm).findByRole('radio', {
+      name: i18n.t('labourRates.withdraw.keepEnd', { date: '01.06.2027' }),
+    })
+    expect(within(confirm).queryByRole('alert')).toBeNull()
+    const withdrawCalls = () => backend.callsTo(/\/labour-rate-agreements\/a1\/withdraw$/, 'POST')
+    expect(withdrawCalls()).toHaveLength(1)
+    await userEvent.click(keep)
+    await userEvent.click(send())
+    // The June end was replaced meanwhile: the dialog now names September, nothing chosen.
+    const september = await within(confirm).findByRole('radio', {
+      name: i18n.t('labourRates.withdraw.keepEnd', { date: '01.09.2027' }),
+    })
+    expect(september).not.toBeChecked()
+    expect(withdrawCalls()[1].body).toEqual({ withdrawEnd: false, endId: 'a2' })
+    await userEvent.click(september)
+    await userEvent.click(send())
+    await waitFor(() => expect(withdrawCalls()).toHaveLength(3))
+    expect(withdrawCalls()[2].body).toEqual({ withdrawEnd: false, endId: 'a3' })
   })
 
   it('an agreement cannot be saved without the Betrieb\'s O16 and the dialog says why', async () => {

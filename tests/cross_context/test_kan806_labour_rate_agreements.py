@@ -198,9 +198,8 @@ def test_kan856_withdrawing_a_rate_asks_about_a_lone_end_through_the_api(client,
     assert asked.status_code == 409, asked.text
     assert asked.json()["error"]["details"] == {
         "reason": "labour_rate_agreement_end_follows", "endId": end["id"], "endValidFrom": later.isoformat(),
-        "endVersion": end["version"],
     }
-    both = client.post(path, json={"withdrawEnd": True}, headers={**headers, "If-Match": str(rate["version"])})
+    both = client.post(path, json={"withdrawEnd": True, "endId": end["id"]}, headers={**headers, "If-Match": str(rate["version"])})
     assert both.status_code == 200, both.text
     assert both.json()["status"] == "withdrawn"
     items = client.get(

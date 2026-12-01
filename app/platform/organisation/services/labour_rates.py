@@ -636,16 +636,16 @@ def withdraw_agreement(
         # A merge repointed the row before the lock: lock its new siblings too.
         _lock_agreement_rows(db, dealership_id, agreement_id, row.contact_id, row.category_id)
     orphan = _end_left_ending_nothing(db, row) if row.kind is LabourRateAgreementKind.RATE else None
-    # The choice answers the end the user was shown: another end (one withdrawn
-    # and re-entered meanwhile) is asked about again.
-    if orphan is not None and (withdraw_end is None or (end_id is not None and end_id != orphan.id)):
+    # The choice answers the end the user was shown, named by `end_id`: a choice
+    # naming no end, or another one (withdrawn and re-entered meanwhile), is
+    # asked about again.
+    if orphan is not None and (withdraw_end is None or end_id != orphan.id):
         raise ConflictError(
             "A later end of this agreement would be left ending nothing; say whether it stays or is withdrawn too.",
             details={
                 "reason": "labour_rate_agreement_end_follows",
                 "endId": str(orphan.id),
                 "endValidFrom": orphan.valid_from.isoformat(),
-                "endVersion": orphan.version,
             },
         )
     _withdraw_agreement_row(db, row, dealership_id=dealership_id, actor_id=actor_id)

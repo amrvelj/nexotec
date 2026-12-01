@@ -56,10 +56,10 @@ def _agreement(db, dealership_id, category, contact_id, valid_from, kind=LabourR
     return row
 
 
-def _withdraw(db, dealership_id, row, withdraw_end=None):
+def _withdraw(db, dealership_id, row, withdraw_end=None, end_id=None):
     result = rates.withdraw_agreement(
         db, dealership_id=dealership_id, agreement_id=row.id, expected_version=row.version,
-        actor_id=None, withdraw_end=withdraw_end, on=TODAY,
+        actor_id=None, withdraw_end=withdraw_end, end_id=end_id, on=TODAY,
     )
     db.commit()
     return result
@@ -98,7 +98,7 @@ def test_the_lone_end_is_kept_when_asked_to(db_session, betrieb, category):
     insurer = uuid.uuid4()
     rate = _agreement(db_session, betrieb, category, insurer, JAN)
     end = _agreement(db_session, betrieb, category, insurer, JUN, LabourRateAgreementKind.END)
-    _withdraw(db_session, betrieb, rate, withdraw_end=False)
+    _withdraw(db_session, betrieb, rate, withdraw_end=False, end_id=end.id)
     assert _withdrawn(db_session, rate.id)
     assert not _withdrawn(db_session, end.id)
     assert (_withdraw_audits(db_session, rate.id), _withdraw_audits(db_session, end.id)) == (1, 0)
@@ -108,7 +108,7 @@ def test_the_lone_end_is_withdrawn_with_the_rate_both_audited(db_session, betrie
     insurer = uuid.uuid4()
     rate = _agreement(db_session, betrieb, category, insurer, JAN)
     end = _agreement(db_session, betrieb, category, insurer, JUN, LabourRateAgreementKind.END)
-    _withdraw(db_session, betrieb, rate, withdraw_end=True)
+    _withdraw(db_session, betrieb, rate, withdraw_end=True, end_id=end.id)
     assert _withdrawn(db_session, rate.id)
     assert _withdrawn(db_session, end.id)
     assert (_withdraw_audits(db_session, rate.id), _withdraw_audits(db_session, end.id)) == (1, 1)
@@ -189,3 +189,14 @@ def test_a_choice_for_another_end_than_the_one_shown_is_asked_again(db_session, 
     )
     db_session.commit()
     assert _withdrawn(db_session, rate.id) and _withdrawn(db_session, now.id)
+
+
+def test_a_choice_that_names_no_end_is_asked_again(db_session, betrieb, category):
+    insurer = uuid.uuid4()
+    rate = _agreement(db_session, betrieb, category, insurer, JAN)
+    end = _agreement(db_session, betrieb, category, insurer, JUN, LabourRateAgreementKind.END)
+    with pytest.raises(ConflictError) as caught:
+        _withdraw(db_session, betrieb, rate, withdraw_end=True)
+    db_session.rollback()
+    assert (caught.value.details["reason"], caught.value.details["endId"]) == ("labour_rate_agreement_end_follows", str(end.id))
+    assert not _withdrawn(db_session, rate.id) and not _withdrawn(db_session, end.id)

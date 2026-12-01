@@ -50,6 +50,8 @@ const NOT_A_HELD_BACK_FORM: Record<string, string> = {
 // wizard step not yet complete say what is missing. Keyed by file and the exact expression; the
 // list may only shrink — except where a widened scan (KAN-873) first sees a permission or a refusal on screen.
 const NOT_A_HELD_BACK_REQUEST: Record<string, string> = {
+  'components/users/UserMembershipsSection.tsx: busy':
+    "a request of this section is in flight (grant, end, manager switch): all of them write the user's one version, so each waits for the other",
   'components/settings/SettingHistory.tsx: restoring !== null': "another row's restore is in flight; each row's own is its `loading`",
   'modules/aftersales/components/order-detail/OverviewTab.tsx: !editable':
     'the role may not write the order, or the order is frozen — said by the tooltip on the button (serviceOrder.actions.frozen)',

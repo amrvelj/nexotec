@@ -249,11 +249,11 @@ def test_a_middle_survivors_lone_end_gives_the_same_answer_in_either_order(db_se
         d = _contact(db_session, group_id, dealership_id, f"D{order}")
         x = _contact(db_session, group_id, dealership_id, f"X{order}")
         d_rate = _agreement(db_session, dealership_id, category, d, amount="80.00", valid_from=NEXT_MONTH)
-        _agreement(db_session, dealership_id, category, d, valid_from=NEXT_MONTH + dt.timedelta(days=14),
-                   kind=LabourRateAgreementKind.END)
+        d_end = _agreement(db_session, dealership_id, category, d, valid_from=NEXT_MONTH + dt.timedelta(days=14),
+                           kind=LabourRateAgreementKind.END)
         rates.withdraw_agreement(db_session, dealership_id=dealership_id, agreement_id=d_rate.id,
                                  expected_version=d_rate.version, actor_id=None, on=TODAY,
-                                 withdraw_end=False)  # KAN-856: the end stays (a lone end)
+                                 withdraw_end=False, end_id=d_end.id)  # KAN-856: the end stays (a lone end)
         db_session.commit()
         _agreement(db_session, dealership_id, category, x, amount="90.00")
         x_into_d = _merge(db_session, duplicate_id=x.id, survivor_id=d.id, group_id=group_id)
@@ -337,11 +337,11 @@ def test_a_survivor_holding_only_an_end_holds_no_agreement_so_the_duplicates_rat
     survivor = _contact(db_session, group_id, dealership_id, "Survivor")
     duplicate = _contact(db_session, group_id, dealership_id, "Duplicate")
     survivor_rate = _agreement(db_session, dealership_id, category, survivor, amount="110.00", valid_from=NEXT_MONTH)
-    _agreement(db_session, dealership_id, category, survivor, valid_from=NEXT_MONTH + dt.timedelta(days=14),
-               kind=LabourRateAgreementKind.END)
+    survivor_end = _agreement(db_session, dealership_id, category, survivor,
+                              valid_from=NEXT_MONTH + dt.timedelta(days=14), kind=LabourRateAgreementKind.END)
     rates.withdraw_agreement(db_session, dealership_id=dealership_id, agreement_id=survivor_rate.id,
                              expected_version=survivor_rate.version, actor_id=None, on=TODAY,
-                             withdraw_end=False)  # KAN-856: the end stays (a lone end)
+                             withdraw_end=False, end_id=survivor_end.id)  # KAN-856: the end stays (a lone end)
     db_session.commit()
     duplicate_rate = _agreement(db_session, dealership_id, category, duplicate, amount="90.00")
     message = _merge(db_session, duplicate_id=duplicate.id, survivor_id=survivor.id, group_id=group_id)
