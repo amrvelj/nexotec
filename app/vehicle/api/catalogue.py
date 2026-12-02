@@ -19,8 +19,10 @@ Bounded by `tests/architecture/test_catalogue_browse_is_a_bounded_live_query.py`
 and vehicle type, never in a loop, never by a job).
 """
 
+import re
 import uuid
 from decimal import Decimal
+from typing import Final
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
@@ -54,7 +56,7 @@ from app.vehicle.schemas.vehicle_mdm import (
     CatalogueSpecificationRead,
     CatalogueTyreSpecRead,
 )
-from app.vehicle.services import catalogue_browse, catalogue_details, catalogue_entitlements
+from app.vehicle.services import catalogue_browse, catalogue_details, catalogue_entitlements, catalogue_tree
 from app.vehicle.services.catalogue_browse import (
     CODED_FIELDS,
     DEFAULT_VEHICLE_KIND,
@@ -133,13 +135,25 @@ def _parse_sort(sort: str | None) -> list[BrowseSort]:
     return parsed
 
 
+# KAN-900: the highest page whose OFFSET `(page - 1) * PAGE_SIZE` still fits
+# Postgres' bigint — a larger one would be a 500 from the database.
+_MAX_PAGE: Final = (2**63 - 1) // catalogue_tree.PAGE_SIZE
+_PAGE_NUMBER: Final = re.compile(r"[0-9]{1,19}")
+
+
 def _page(cursor: str | None) -> int:
     """`cursor` is the page number (the first page when absent) — the name the
-    grid's cursor paging already sends; since KAN-892 a page of the stored tree."""
+    grid's cursor paging already sends; since KAN-892 a page of the stored tree.
+
+    Only ASCII digits (KAN-900: `str.isdigit()` also accepts `²`, which
+    `int()` refuses), at most 19 of them (so `int()` never meets its
+    digit limit), from 1 to `_MAX_PAGE`; anything else is the 422
+    `cursor_invalid`. A page past the total within that range is an empty
+    page, as before."""
 
     if cursor is None or cursor == "":
         return 1
-    if not cursor.isdigit() or int(cursor) < 1:
+    if _PAGE_NUMBER.fullmatch(cursor) is None or not 1 <= int(cursor) <= _MAX_PAGE:
         raise UnprocessableEntityError("cursor must be a page number from 1.", details={"reason": "cursor_invalid"})
     return int(cursor)
 

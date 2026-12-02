@@ -100,6 +100,9 @@ export function ContactsListPage() {
   const locale = toSwissLocale(i18n.language as SupportedLanguage)
   // KAN-464 Q3: whether the row menu offers the customer role's actions.
   const mayWriteCustomerRole = useCanWrite('contact_customer_role')
+  // KAN-884 (ADR-104): the row menu offers «Neue Offerte» / «Neuer Vertrag» only to a role that may write them.
+  const canCreateOffer = useCanWrite('sales_offers')
+  const canCreateContract = useCanWrite('sales_contracts')
   useSetBreadcrumb([t('shell.nav.masterData'), t('shell.nav.contacts')])
   const navigate = useNavigate()
   // KAN-377 (D-A-04): "New offer" / "New contract" only for a Betrieb that
@@ -845,8 +848,9 @@ export function ContactsListPage() {
             // drift between the two surfaces. Link-vehicle and merge are
             // modal-heavy and stay on the detail screen.
             const menu = buildContactRowMenu(t, row, {
-              onNewOffer: salesEntitled ? () => void createOfferForContact(row.id) : undefined,
-              onNewContract: salesEntitled ? () => void createContractForContact(row.id) : undefined,
+              onNewOffer: salesEntitled && canCreateOffer ? () => void createOfferForContact(row.id) : undefined,
+              onNewContract:
+                salesEntitled && canCreateContract ? () => void createContractForContact(row.id) : undefined,
               onCopyContactNumber: () => void navigator.clipboard.writeText(row.contactNumber),
               onToggleDoNotContact: () => void toggleDoNotContact(row),
               onManageCreditBlock: () => setBlockDialog({ contact: row, kind: 'credit' }),

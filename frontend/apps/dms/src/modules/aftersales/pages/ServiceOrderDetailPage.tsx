@@ -11,7 +11,7 @@ import { useCanWrite } from '../../../auth/useCanWrite'
 import { useIdempotencyKey } from '../../../hooks/useIdempotencyKey'
 import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
 import { apiRefusalText } from '../../../utils/apiRefusal'
-import { formatDateTime } from '../../../utils/format'
+import { clockDateTime } from '../phone/workshopTime'
 import { CancelServiceOrderDialog } from '../components/CancelServiceOrderDialog'
 import { AnswerDialog } from '../components/order-detail/AnswerDialog'
 import { AppointmentDialog, type AppointmentKind } from '../components/order-detail/AppointmentDialog'
@@ -221,7 +221,7 @@ export function ServiceOrderDetailPage() {
         <Alert color="red" icon={<Ban size={18} />} title={t('serviceOrder.cancel.bannerTitle')} data-testid="cancellation">
           {t('serviceOrder.cancel.bannerBody', {
             who: cancellation.cancelledBy ? (cancellation.cancelledByLabel ?? t('serviceOrder.history.unknownUser')) : t('serviceOrder.history.system'),
-            when: formatDateTime(cancellation.cancelledAt, locale),
+            when: clockDateTime(cancellation.cancelledAt, locale),
             reason: cancellation.reason,
           })}
         </Alert>

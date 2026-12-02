@@ -225,13 +225,13 @@ export function WorkshopJobPage() {
           ) : (
             myToday.map((clock) => (
               <Group key={clock.id} justify="space-between" wrap="nowrap" data-testid="workshop-my-clock">
-                <Text size="sm">
+                <Text size="sm" style={{ flex: 1, minWidth: 0 }}>
                   {clock.positionText} · {clockTime(clock.startedAt)}–
                   {clock.stoppedAt ? clockTime(clock.stoppedAt) : t('workshop.myTimes.running')}
                   {clock.stoppedAt ? ` · ${clockDuration(t, clock.clockedMinutes)}` : ''}
                 </Text>
                 {clock.stoppedAt && (
-                  <Button size="xs" variant="default" onClick={() => setCorrecting(clock)}>
+                  <Button size="xs" variant="default" style={{ flexShrink: 0 }} onClick={() => setCorrecting(clock)}>
                     {t('workshop.myTimes.correct')}
                   </Button>
                 )}
@@ -323,14 +323,22 @@ function PositionCard({
           </Text>
         )}
         {isDone ? (
+          // KAN-894: the label must never be clipped at phone width (ADR-245): the button keeps
+          // its own width and the «Erledigt von …» line wraps beside it.
           <Group justify="space-between" wrap="nowrap" mt={4}>
-            <Text size="sm">
+            <Text size="sm" style={{ flex: 1, minWidth: 0 }} data-testid="workshop-done-by">
               {t('workshop.job.doneBy', {
                 name: position.doneByLabel ?? '',
                 time: position.doneAt ? clockTime(position.doneAt) : '',
               })}
             </Text>
-            <Button size="sm" variant="default" loading={busy === `reopen:${position.id}`} onClick={onReopen}>
+            <Button
+              size="sm"
+              variant="default"
+              style={{ flexShrink: 0 }}
+              loading={busy === `reopen:${position.id}`}
+              onClick={onReopen}
+            >
               {t('workshop.job.reopen')}
             </Button>
           </Group>

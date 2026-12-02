@@ -11,7 +11,8 @@ import type {
   ServiceOrderRead,
 } from '../../../../api/types'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
-import { formatCurrencyChf, formatDateTime } from '../../../../utils/format'
+import { formatCurrencyChf } from '../../../../utils/format'
+import { clockDateTime } from '../../phone/workshopTime'
 import { decimal, formatLabourTime } from '../../serviceOrderOptions'
 import { ConfirmDeleteDialog, JobNameDialog } from './OrderDialogs'
 import { OrderTotalsCard } from './OrderTotalsCard'
@@ -96,7 +97,7 @@ export function PositionsTab({ order, canWrite, frozen, onOrder, onReload, onAdd
       result: t(`serviceOrder.answer.result.${answer.result}`),
       channel: t(`serviceOrder.answer.channel.${answer.channel}`),
       who: answer.recordedByLabel ?? t('serviceOrder.history.unknownUser'),
-      when: formatDateTime(answer.recordedAt, locale),
+      when: clockDateTime(answer.recordedAt, locale),
     })
   }
 
@@ -105,7 +106,7 @@ export function PositionsTab({ order, canWrite, frozen, onOrder, onReload, onAdd
     position.pricedAt
       ? t('serviceOrder.answer.pricedBy', {
           who: position.pricedByLabel ?? t('serviceOrder.history.unknownUser'),
-          when: formatDateTime(position.pricedAt, locale),
+          when: clockDateTime(position.pricedAt, locale),
         })
       : null
 

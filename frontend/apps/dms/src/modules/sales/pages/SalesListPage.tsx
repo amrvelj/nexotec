@@ -34,6 +34,7 @@ import { translatedSalesDealStatusLabel, translatedSalesEntityTypeLabel } from '
 import { formatDate, formatCurrencyChf } from '../../../utils/format'
 import type { SalesDealPage, SalesDealRead } from '../../../api/types'
 import { useActionBarLabels } from '../../../hooks/useActionBarLabels'
+import { useCanWrite } from '../../../auth/useCanWrite'
 import { useDataGridLabels } from '../../../hooks/useDataGridLabels'
 import { buildDealTakeOverAction, useTakeOverDeal } from '../components/dealRowMenu'
 
@@ -43,6 +44,8 @@ const DEFAULT_SORT: SortSpec[] = [{ field: 'updatedAt', direction: 'desc' }]
 type DealTypeFilter = 'all' | 'offer' | 'contract'
 
 export function SalesListPage() {
+  // KAN-884 (ADR-104): «Neue Offerte» only for a role that may write offers.
+  const canCreateOffer = useCanWrite('sales_offers')
   const { t, i18n } = useTranslation()
   const dataGridLabels = useDataGridLabels()
   const locale = toSwissLocale(i18n.language as SupportedLanguage)
@@ -256,9 +259,11 @@ export function SalesListPage() {
     <Stack gap="md">
       <Group justify="space-between">
         <Title order={2}>{t('salesList.title')}</Title>
-        <Button component={Link} to="/sales/offers/new">
-          {t('salesList.newOffer')}
-        </Button>
+        {canCreateOffer && (
+          <Button component={Link} to="/sales/offers/new">
+            {t('salesList.newOffer')}
+          </Button>
+        )}
       </Group>
 
       {takeOver.error && (
@@ -394,11 +399,11 @@ export function SalesListPage() {
             icon: <Handshake size={24} />,
             title: t('salesList.emptyState.title'),
             description: t('salesList.emptyState.description'),
-            action: (
+            action: canCreateOffer ? (
               <Button component={Link} to="/sales/offers/new">
                 {t('salesList.newOffer')}
               </Button>
-            ),
+            ) : undefined,
           }}
           emptyFilteredState={{
             icon: <Handshake size={24} />,
