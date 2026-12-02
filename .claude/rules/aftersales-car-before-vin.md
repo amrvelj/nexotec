@@ -32,7 +32,7 @@ paths:
 - **Nothing done or billed before the VIN** (ADR-242 (5), T9): no clock start and no «done» on a position (409
   `service_order_vin_missing`, `clocks.refuse_vin_missing`; `work_follows` asserts it), and «Rechnungsbereit» stops
   first with `service_order_billing_vin_missing` (`billing._review`). «VIN fehlt» is a warning badge in D3's header, on
-  the overview beside the car and in D1's column «VIN» (`vinMissing`). The planner's
+  the overview beside the car and in D1's column and filter «VIN fehlt» (`vinMissing`; its label is the filter's too). The planner's
   bookings carry the configuration's id as their opaque car (`planner_car_id`); PR-3 moves them to the record.
 - **A configuration host like Stock** (KAN-270, KAN-633): `aftersales.service_order.configuration_attached`
   (`configurationId`) → `vehicle.configuration_taken_by_service_order`; `aftersales.public.referenced_configuration_ids`

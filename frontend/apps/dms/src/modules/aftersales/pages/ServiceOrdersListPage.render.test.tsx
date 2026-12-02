@@ -9,6 +9,7 @@ import { ALL_ENTITLEMENTS, ALL_GATED_CAPABILITIES, installFakeBackend, status } 
 import { ServiceOrdersListPage } from './ServiceOrdersListPage'
 import { summary } from '../test/serviceOrderFixtures'
 import type { ServiceOrderSummary } from '../../../api/types'
+import gridSchemas from '../../../api/gridSchemas.json'
 
 // KAN-810 criterion 6 (D1): the workshop orders — a search and a state filter, both sent to
 // the server (Anto, 2026-11-26: no chips yet), every row opening its order.
@@ -90,11 +91,23 @@ describe('the workshop order list (KAN-810, D1)', () => {
       }),
     ])
     renderList()
-    const marked = await screen.findAllByText(i18n.t('serviceOrders.vinMissing.badge'))
+    await screen.findByText('WA-2026-0408')
+    // The column's header reads the same words (they also label its filter, «VIN fehlt: ja»): count the rows' badges.
+    const marked = screen
+      .getAllByText(i18n.t('serviceOrders.vinMissing.badge'))
+      .filter((element) => element.closest('[role="columnheader"]') === null)
     expect(marked).toHaveLength(1)
     const row = marked[0].closest('[role="row"]')
     expect(row!.textContent).toContain('WA-2026-0408')
     expect(row!.textContent).toContain('ZH 862 001 · VW Golf')
+  })
+
+  it('KAN-862: the «VIN» filter names the missing VIN, so «ja» means the VIN is missing, in every language', () => {
+    const field = gridSchemas['/v1/service-orders'].fields.find((f) => f.field === 'vinMissing')
+    expect(field).toBeDefined()
+    for (const lng of ['de', 'fr', 'it', 'en']) {
+      expect(i18n.t(field!.labelKey, { lng })).toBe(i18n.t('serviceOrders.vinMissing.badge', { lng }))
+    }
   })
 
   it('shows each order: number, vehicle · ordering party, state, date and location', async () => {

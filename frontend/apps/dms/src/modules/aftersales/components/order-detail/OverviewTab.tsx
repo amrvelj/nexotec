@@ -128,17 +128,18 @@ export function OverviewTab({
         </OverviewCard>
         <OverviewCard title={t('serviceOrder.overview.vehicleCard')}>
           <Row label={t('serviceOrder.overview.vehicle')}>
-            {order.vehicleId ? (
-              <Anchor component={Link} to={`/vehicles/${order.vehicleId}`} size="sm">
-                {order.vehicleLabel}
-              </Anchor>
-            ) : (
-              // KAN-862: a car before its VIN has no vehicle record to open yet.
-              <Group gap={6} wrap="nowrap">
+            <Group gap={6} wrap="nowrap">
+              {order.vehicleId ? (
+                <Anchor component={Link} to={`/vehicles/${order.vehicleId}`} size="sm">
+                  {order.vehicleLabel}
+                </Anchor>
+              ) : (
+                // KAN-862: a car before its VIN has no vehicle record to open yet.
                 <Text size="sm">{order.vehicleLabel}</Text>
-                <Badge tone="warning">{t('serviceOrders.vinMissing.badge')}</Badge>
-              </Group>
-            )}
+              )}
+              {/* The server's mark, as in the header (ADR-242). */}
+              {order.vinMissing && <Badge tone="warning">{t('serviceOrders.vinMissing.badge')}</Badge>}
+            </Group>
           </Row>
         </OverviewCard>
         <OverviewCard title={t('serviceOrder.overview.orderCard')}>
