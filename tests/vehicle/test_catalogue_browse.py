@@ -326,6 +326,54 @@ def test_facets_are_the_stored_trees_codes_in_scope_resolved_to_canonical_values
     assert len(_tree_requests(s)) == 1, "the panel reads the stored tree: no request per field"
 
 
+def _motorcycle_tree() -> dict:
+    """A motorcycle brand's tree (`vehicleType` moto, `typeNr` 03): its `drive`
+    is a stroke count — 2, 4, 9 (R-C-5) — never a drive layout."""
+
+    brand = fix.tree_brand(
+        models=[
+            {
+                "model": "Zweirad", "modelFr": None, "modelGroupKey": fix.DEMO_MODEL_GROUP_KEY,
+                "productionYearFrom": "2021", "productionYearTo": "0000",
+                "versions": [
+                    _v("03911001", "125 Zweitakt", drive="2", fuel="1", body="1", gearbox="1"),
+                    _v("03911002", "690 Viertakt", drive="4", fuel="1", body="1", gearbox="1"),
+                    _v("03911003", "E-Antrieb", drive="9", fuel="9", body="1", gearbox="1"),
+                ],
+            }
+        ]
+    )
+    brand["vehicleTypes"][0].update(type="moto", typeNr="03")
+    return fix.tree_body(brand)
+
+
+def test_a_motorcycles_drive_is_no_drivetrain_facet_and_files_no_drivetrain_gap(client, db_session, monkeypatch):
+    """KAN-899: the panel routes the tree's `drive` by the kind browsed, as
+    `catalogue_sync` does by the resolved kind — for a motorcycle it is the
+    engine cycle, so codes 2/4/9 are never resolved (nor filed as gaps) under
+    `drivetrain`, the facet is offered empty, and a `drivetrain` filter is the
+    user's 422 before the tree is read, like any value the map lacks."""
+
+    s = _connected(db_session, monkeypatch, FakeAutoi(api_bodies={TREE_PATH: _motorcycle_tree()}))
+    scope = {"tenant_id": s.connection.tenant_id, "actor_id": s.user.id, "vehicle_kind": "motorcycle", "brand": BRAND}
+
+    facets = catalogue_browse.compute_facets(db_session, model_group_key=None, **scope)
+
+    assert facets.state is CatalogueBrowseState.OK
+    assert facets.coded["drivetrain"] == [], "a motorcycle has no drive layout to offer"
+    assert sorted(facets.coded["fuelType"]) == ["electric", "petrol"], "the other facets still resolve by kind 03"
+    drivetrain_gaps = db_session.scalars(select(MappingGap).where(MappingGap.code_group == "drivetrain")).all()
+    assert drivetrain_gaps == [], [(g.vehicle_kind, g.provider_code) for g in drivetrain_gaps]
+
+    headers = _bearer(s.connection.tenant_id, s.user.id)
+    filtered = client.get(
+        "/v1/catalogue/variants", params={"vehicleKind": "motorcycle", "brand": BRAND, "drivetrain": "awd"}, headers=headers
+    )
+    assert filtered.status_code == 422, filtered.text
+    assert filtered.json()["error"]["details"]["reason"] == "catalogue_filter_value_unknown"
+    assert len(_tree_requests(s)) == 1, "the filter is refused before the tree is read again"
+
+
 # --- states, never errors --------------------------------------------------------------
 
 
