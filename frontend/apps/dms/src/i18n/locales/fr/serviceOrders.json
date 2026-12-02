@@ -72,5 +72,5 @@
   "qualityCheck": {
     "failed": "Contrôle non réussi"
   },
-  "carStillHere": "Annulé : le véhicule est encore chez nous"
+  "carStillHere": "véhicule encore chez nous"
 }

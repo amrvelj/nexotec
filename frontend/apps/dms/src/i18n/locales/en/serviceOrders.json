@@ -72,5 +72,5 @@
   "qualityCheck": {
     "failed": "Quality check failed"
   },
-  "carStillHere": "Cancelled: the car is still here"
+  "carStillHere": "car still here"
 }

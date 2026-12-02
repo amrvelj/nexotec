@@ -162,7 +162,9 @@ export function ServiceOrdersListPage() {
       {
         id: 'state',
         header: t('serviceOrders.columns.state'),
-        // KAN-817 (check 41): a cancelled order whose car is still here stays on the list, marked.
+        // KAN-817 (check 41): a cancelled order whose car is still here stays on the list, marked
+        // «Storniert» · «Fahrzeug steht noch bei uns» — wide enough for both badges.
+        meta: { width: 300 },
         cell: ({ row }) => (
           <Group gap={4} wrap="nowrap">
             <OrderStateBadge state={row.original.state} />
