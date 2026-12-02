@@ -10,6 +10,10 @@ import { ServiceOrdersListPage } from './ServiceOrdersListPage'
 import { summary } from '../test/serviceOrderFixtures'
 import type { ServiceOrderSummary } from '../../../api/types'
 import gridSchemas from '../../../api/gridSchemas.json'
+import deOrders from '../../../i18n/locales/de/serviceOrders.json'
+import enOrders from '../../../i18n/locales/en/serviceOrders.json'
+import frOrders from '../../../i18n/locales/fr/serviceOrders.json'
+import itOrders from '../../../i18n/locales/it/serviceOrders.json'
 
 // KAN-810 criterion 6 (D1): the workshop orders — a search and a state filter, both sent to
 // the server (Anto, 2026-11-26: no chips yet), every row opening its order.
@@ -102,11 +106,12 @@ describe('the workshop order list (KAN-810, D1)', () => {
     expect(row!.textContent).toContain('ZH 862 001 · VW Golf')
   })
 
-  it('KAN-862: the «VIN» filter names the missing VIN, so «ja» means the VIN is missing, in every language', () => {
+  it('KAN-862: the «VIN fehlt» filter names the missing VIN, so «ja» means the VIN is missing, in every language', () => {
     const field = gridSchemas['/v1/service-orders'].fields.find((f) => f.field === 'vinMissing')
-    expect(field).toBeDefined()
-    for (const lng of ['de', 'fr', 'it', 'en']) {
-      expect(i18n.t(field!.labelKey, { lng })).toBe(i18n.t('serviceOrders.vinMissing.badge', { lng }))
+    expect(field!.labelKey).toBe('serviceOrders.columns.vinMissing')
+    // The bundles themselves: the test setup loads German only (English the fallback).
+    for (const [lng, bundle] of Object.entries({ de: deOrders, fr: frOrders, it: itOrders, en: enOrders })) {
+      expect(bundle.columns.vinMissing, lng).toBe(bundle.vinMissing.badge)
     }
   })
 
