@@ -274,8 +274,9 @@ def _provider_codes_for(
 
 
 def _in_production(mode: CatalogueBrowseMode) -> bool:
-    """PRD `NurNeue`: `build` lists the models still produced, `record`
-    everything — on the model-group list; a variants page is not narrowed."""
+    """PRD `NurNeue`: `build` lists what is still produced, `record`
+    everything — the model groups, a variants page and its facets alike
+    (KAN-917: «Neuwagen» listed a Skoda 105 of 1982)."""
 
     return mode == CatalogueBrowseMode.BUILD
 
@@ -345,10 +346,11 @@ def browse_variants(
     filters: VariantFilters,
     sort: list[BrowseSort],
     page: int,
+    mode: CatalogueBrowseMode = CatalogueBrowseMode.BUILD,
 ) -> VariantsResult:
     """One page (`catalogue_tree.PAGE_SIZE`) of the brand's stored tree,
     filtered and sorted, `total` its count; every variant on it stored once.
-    A query needs a brand or a model group — refused here, before anything is
+    `build` keeps the versions still produced (`_in_production`). A query needs a brand or a model group — refused here, before anything is
     sent (ADR-112 (4)); a model group alone finds its brand's stored tree."""
 
     brand, model_group_key = _check_scope(brand=brand, model_group_key=model_group_key)
@@ -372,6 +374,7 @@ def browse_variants(
     kind_code = _vehicle_kind_code(db, provider_code=provider.provider_code, vehicle_kind=vehicle_kind)
     query = catalogue_tree.TreeQuery(
         model_group_key=model_group_key,
+        in_production=_in_production(mode),
         coded={
             CODED_FIELDS[api_field].tree_column: _provider_codes_for(
                 db,
@@ -422,6 +425,7 @@ def compute_facets(
     vehicle_kind: str,
     brand: str | None,
     model_group_key: str | None,
+    mode: CatalogueBrowseMode = CatalogueBrowseMode.BUILD,
 ) -> VariantFacets:
     """The values the brand's stored tree holds for each facet field in the
     drill-down scope — read from our tables, at most one provider request
@@ -452,7 +456,8 @@ def compute_facets(
             coded[api_field] = values
             continue
         raws = catalogue_tree.facet_codes(
-            db, snapshot_id=outcome.snapshot_id, model_group_key=model_group_key, column=coded_field.tree_column
+            db, snapshot_id=outcome.snapshot_id, model_group_key=model_group_key, column=coded_field.tree_column,
+            in_production=_in_production(mode),
         )
         for raw in raws:
             canonical = resolve_provider_code(

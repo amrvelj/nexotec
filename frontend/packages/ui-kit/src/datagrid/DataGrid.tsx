@@ -61,6 +61,7 @@ export interface DataGridSelectionProps<T = unknown> {
 export interface DataGridLabels {
   showing: (shown: number) => string;
   showingOfTotal: (shown: number, total: string) => string;
+  /** Shown while a page loads — the first one (in the footer, KAN-917) or a further one. */
   loadingMore: string;
   retry: string;
   rowActionsLabel: string;
@@ -412,9 +413,15 @@ export function DataGrid<T>({
               </div>
             ))}
           </div>
-          <div role="rowgroup" style={{ height: virtualizer.getTotalSize(), position: "relative" }}>
+          {/* KAN-917: while loading, the rowgroup is as tall as its skeleton rows — at the
+           * virtualizer's 0 px they hung in an empty band the user read as a blank grid. */}
+          <div
+            role="rowgroup"
+            aria-busy={loading || undefined}
+            style={{ height: loading ? SKELETON_ROWS * rowHeight : virtualizer.getTotalSize(), position: "relative" }}
+          >
             {loading
-              ? Array.from({ length: 8 }).map((_, i) => (
+              ? Array.from({ length: SKELETON_ROWS }).map((_, i) => (
                   <SkeletonRow key={`initial-skeleton-${i}`} height={rowHeight} top={i * rowHeight} columns={allColumns.length} />
                 ))
               : virtualItems.map((virtualRow) => {
@@ -559,9 +566,12 @@ export function DataGrid<T>({
         }}
       >
         <span>
-          {total === null
-            ? L.showing(rows.length)
-            : L.showingOfTotal(rows.length, `${formatNumber(total)}${totalIsEstimate ? "+" : ""}`)}
+          {/* KAN-917: no «0 shown» while the first page is still coming. */}
+          {loading
+            ? L.loadingMore
+            : total === null
+              ? L.showing(rows.length)
+              : L.showingOfTotal(rows.length, `${formatNumber(total)}${totalIsEstimate ? "+" : ""}`)}
         </span>
         {fetchingNextPage && <span>{L.loadingMore}</span>}
       </div>
@@ -944,9 +954,12 @@ function Cell({
   );
 }
 
+const SKELETON_ROWS = 8;
+
 function SkeletonRow({ height, top, columns }: { height: number; top: number; columns: number }) {
   return (
     <div
+      data-testid="datagrid-skeleton-row"
       style={{
         position: "absolute",
         top,
@@ -968,7 +981,8 @@ function SkeletonRow({ height, top, columns }: { height: number; top: number; co
             flex: 1,
             maxWidth: 160,
             borderRadius: radius.sm,
-            backgroundColor: slate[1],
+            // KAN-917: slate[1] on the grid's white was not seen as anything at all.
+            backgroundColor: slate[2],
           }}
         />
       ))}

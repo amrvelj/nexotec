@@ -97,6 +97,69 @@ def test_brands_and_model_groups_come_from_the_provider_for_the_vehicle_kind(db_
     assert ("brand", BRAND) in request.query, "one tree request for both modes: the second reads the stored tree"
 
 
+def _keyless_tree() -> dict:
+    """The answer staging stored (KAN-917): models without a model-group key
+    and without production years — only the versions carry their production."""
+
+    def model(name: str, versions: list[dict]) -> dict:
+        return {"model": name, "modelFr": None, "modelGroupKey": None, "productionYearFrom": None,
+                "productionYearTo": None, "versions": versions}
+
+    return fix.tree_body(fix.tree_brand(models=[
+        model("Prüfling", [
+            _v("01911001", "85 Selection", productionFrom="202104", productionTo="000000"),
+            _v("01911002", "60 Loft", productionFrom="202003", productionTo="202312"),
+        ]),
+        model("Oldie", [_v("01912001", "105 S", productionFrom="198201", productionTo="198812")]),
+    ]))
+
+
+def test_kan917_models_without_a_provider_key_are_model_groups_under_a_key_of_ours(db_session, monkeypatch):
+    s = _connected(db_session, monkeypatch, FakeAutoi(api_bodies={TREE_PATH: _keyless_tree()}))
+    scope = {"tenant_id": s.connection.tenant_id, "actor_id": s.user.id, "vehicle_kind": KIND, "brand": BRAND}
+
+    every = catalogue_browse.list_model_groups(db_session, mode=CatalogueBrowseMode.RECORD, **scope)
+    assert [(g.description, g.production_year_from, g.production_year_to) for g in every.items] == [
+        ("Oldie (1982-1988)", 1982, 1988), ("Prüfling (2020-)", 2020, None),
+    ], "the years are the versions': the first start, and no end while one is still built"
+    keys = [g.model_group_key for g in every.items]
+    assert all(key.startswith("m-") and len(key) <= 32 for key in keys), "a key of ours, in the browse's key shape"
+    built = catalogue_browse.list_model_groups(db_session, mode=CatalogueBrowseMode.BUILD, **scope)
+    assert [g.description for g in built.items] == ["Prüfling (2020-)"], "«Neuwagen» offers the model still produced"
+
+    prüfling = keys[1]
+    assert [v.name for v in _browse(db_session, s, model_group_key=prüfling, mode=CatalogueBrowseMode.RECORD).rows] == [
+        "60 Loft", "85 Selection",
+    ], "the key of ours scopes the page to the model's versions"
+    assert [v.name for v in _browse(db_session, s, model_group_key=prüfling).rows] == ["85 Selection"]
+    assert _browse(db_session, s, model_group_key="m-" + "0" * 20, mode=CatalogueBrowseMode.RECORD).rows == [], (
+        "a key of ours no stored model gives: nothing"
+    )
+    assert len(_tree_requests(s)) == 1
+
+
+def test_kan917_two_generations_under_one_name_without_a_key_stay_two_model_groups(db_session, monkeypatch):
+    def generation(year_from: str, year_to: str, versions: list[dict]) -> dict:
+        return {"model": "Prüfling", "modelFr": None, "modelGroupKey": None, "productionYearFrom": year_from,
+                "productionYearTo": year_to, "versions": versions}
+
+    tree = fix.tree_body(fix.tree_brand(models=[
+        generation("2012", "2019", [_v("01913001", "1.4 alt", productionFrom="201203", productionTo="201911")]),
+        generation("2020", "0000", [_v("01913002", "1.5 neu", productionFrom="202001", productionTo="000000")]),
+    ]))
+    s = _connected(db_session, monkeypatch, FakeAutoi(api_bodies={TREE_PATH: tree}))
+    scope = {"tenant_id": s.connection.tenant_id, "actor_id": s.user.id, "vehicle_kind": KIND, "brand": BRAND}
+
+    groups = catalogue_browse.list_model_groups(db_session, mode=CatalogueBrowseMode.RECORD, **scope).items
+
+    assert sorted(g.description for g in groups) == ["Prüfling (2012-2019)", "Prüfling (2020-)"]
+    assert len({g.model_group_key for g in groups}) == 2, "one name, two generations: two keys of ours"
+    for group in groups:
+        rows = _browse(db_session, s, model_group_key=group.model_group_key, mode=CatalogueBrowseMode.RECORD).rows
+        expected = "1.5 neu" if group.production_year_to is None else "1.4 alt"
+        assert [v.name for v in rows] == [expected], "each key scopes the page to its own generation"
+
+
 def test_a_vehicle_kind_the_provider_map_does_not_know_is_422_and_nothing_is_sent(db_session, monkeypatch):
     from app.core.errors import UnprocessableEntityError
 
@@ -227,9 +290,52 @@ def test_each_filter_reads_the_stored_codes_and_figures(db_session, monkeypatch)
     assert names(q="avant") == ["2.0 TDI Avant", "2.0 TDI Avant quattro", "Sport Avant"], "free text over the version"
     assert names(q="muster") == ["Basis", "Sport Avant"], "… and over the model"
     assert names(q="1.5") == ["1.5 TSI"]
+    assert names(q="Prüfling avant") == ["2.0 TDI Avant", "2.0 TDI Avant quattro"], (
+        "KAN-917: each word matches the model or the version — «Enyaq 85» finds the Enyaq 85"
+    )
+    assert names(q="  avant   QUATTRO ") == ["2.0 TDI Avant quattro"], "words in any case, spacing aside"
+    assert names(q="muster tsi") == [], "every word must match: no model Muster has a TSI"
     assert names(q="1_5") == [], "«_» is matched as itself, never as any one character (KAN-901)"
     assert names(q="1.5%TSI") == [], "«%» is matched as itself, never as any run of characters"
     assert len(_tree_requests(s)) == 1, "every filter reads the one stored tree"
+
+
+def _production_tree() -> dict:
+    """Three versions of one model: two still built, one whose production ended in 1988."""
+
+    return _versions_tree(
+        ("Prüfling", fix.DEMO_MODEL_GROUP_KEY, [
+            _v("01911001", "Neu Diesel", fuel="3", productionFrom="202103", productionTo="000000"),
+            _v("01911002", "Neu Benzin", fuel="1", productionFrom="202401", productionTo="000000"),
+            _v("01911003", "Alt", fuel="4", body="9", productionFrom="198201", productionTo="198812"),
+        ]),
+    )
+
+
+def test_kan917_build_mode_pages_only_the_versions_still_produced_and_record_mode_all(db_session, monkeypatch):
+    s = _connected(db_session, monkeypatch, FakeAutoi(api_bodies={TREE_PATH: _production_tree()}))
+
+    built = _browse(db_session, s, mode=CatalogueBrowseMode.BUILD)
+    assert ([v.name for v in built.rows], built.total) == (["Neu Benzin", "Neu Diesel"], 2), (
+        "«Neuwagen» lists what is in production on the page itself, not only on the model-group list"
+    )
+    recorded = _browse(db_session, s, mode=CatalogueBrowseMode.RECORD)
+    assert ([v.name for v in recorded.rows], recorded.total) == (["Alt", "Neu Benzin", "Neu Diesel"], 3), (
+        "«Gebrauchtwagen» lists every version"
+    )
+    assert [v.name for v in _browse(db_session, s).rows] == ["Neu Benzin", "Neu Diesel"], "build is the default, as for model groups"
+    assert len(_tree_requests(s)) == 1, "both modes read the one stored tree"
+
+
+def test_kan917_build_mode_facets_offer_only_the_values_of_versions_still_produced(db_session, monkeypatch):
+    s = _connected(db_session, monkeypatch, FakeAutoi(api_bodies={TREE_PATH: _production_tree()}))
+    scope = {"tenant_id": s.connection.tenant_id, "actor_id": s.user.id, "vehicle_kind": KIND, "brand": BRAND, "model_group_key": None}
+
+    built = catalogue_browse.compute_facets(db_session, mode=CatalogueBrowseMode.BUILD, **scope)
+    recorded = catalogue_browse.compute_facets(db_session, mode=CatalogueBrowseMode.RECORD, **scope)
+
+    assert built.coded["bodyStyle"] == ["estate"], "the 1988 version's body is no «Neuwagen» value"
+    assert sorted(recorded.coded["bodyStyle"]) == ["convertible", "estate"]
 
 
 def test_the_sort_runs_over_the_figures_with_unknowns_last(db_session, monkeypatch):
@@ -505,6 +611,24 @@ def test_endpoints_return_the_brands_the_grid_the_facets_and_the_model_groups(cl
 
     co2 = client.get(f"/v1/catalogue/variants?brand={BRAND}&co2GkmMax=120", headers=headers)
     assert co2.status_code == 200 and co2.json()["total"] == 5, "the CO₂ filter is gone: the parameter is not read"
+
+
+def test_kan917_the_variants_and_facets_endpoints_take_the_mode(client, db_session, monkeypatch):
+    s = _connected(db_session, monkeypatch, FakeAutoi(api_bodies={TREE_PATH: _production_tree()}))
+    headers = _bearer(s.connection.tenant_id, s.user.id)
+
+    def variants(query: str) -> list[str]:
+        answer = client.get(f"/v1/catalogue/variants?brand={BRAND}{query}", headers=headers)
+        assert answer.status_code == 200, answer.text
+        return [v["variantName"] for v in answer.json()["items"]]
+
+    assert variants("&mode=build") == ["Neu Benzin", "Neu Diesel"]
+    assert variants("&mode=record") == ["Alt", "Neu Benzin", "Neu Diesel"]
+    assert variants("") == ["Neu Benzin", "Neu Diesel"], "build by default, as /catalogue/model-groups"
+    assert client.get(f"/v1/catalogue/variants?brand={BRAND}&mode=everything", headers=headers).status_code == 422
+
+    facets = client.get(f"/v1/catalogue/facets?brand={BRAND}&mode=record", headers=headers)
+    assert sorted(f["valueCode"] for f in facets.json()["coded"]["bodyStyle"]) == ["convertible", "estate"]
 
 
 def test_the_endpoint_states_are_200_answers(client, db_session, monkeypatch):

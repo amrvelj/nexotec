@@ -59,6 +59,8 @@ import { useFieldHint } from '../../../../hooks/useFieldHint'
 import {
   CODED_FIELDS,
   SPEC_FIELD_GROUPS,
+  formatYearMonth,
+  parseYearMonth,
   specFieldLabelKey,
   type CodedFieldKey,
   type ConfiguratorMode,
@@ -519,7 +521,8 @@ export function ConfiguratorOverlay({
     <Stack gap="md" p="xl" maw={900} mx="auto" pb={96}>
       <Group justify="space-between">
         <Title order={3}>
-          {[draft.brandDisplayName, draft.variantName].filter(Boolean).join(' ') ||
+          {/* KAN-917: the configuration's own label — brand, model, variant — as the saved car is named. */}
+          {[draft.brandDisplayName, draft.modelGroupName, draft.variantName].filter(Boolean).join(' ') ||
             t('configurator.configure.title')}
         </Title>
         <Group gap="xs">
@@ -804,6 +807,45 @@ function specFieldGroupPropsEqual(prev: SpecFieldGroupProps, next: SpecFieldGrou
   )
 }
 
+/** KAN-917: a `YYYYMM` production month entered and shown as `MM.JJJJ` —
+ * the grid shows its year (2026), the form once showed `202604` under the
+ * same «Baujahr von». A text that is no month is said so and not sent. */
+function YearMonthInput({
+  label,
+  value,
+  onChange,
+}: {
+  label: string
+  value: number | null
+  onChange: (value: number | null) => void
+}) {
+  const { t } = useTranslation()
+  const shown = value == null ? '' : formatYearMonth(value)
+  const [text, setText] = useState(shown)
+  const [invalid, setInvalid] = useState(false)
+  const [lastShown, setLastShown] = useState(shown)
+  if (shown !== lastShown) {
+    // A new value from outside (a re-sync, another variant): show it.
+    setLastShown(shown)
+    setText(shown)
+    setInvalid(false)
+  }
+  return (
+    <TextInput
+      label={label}
+      value={text}
+      onChange={(e) => setText(e.currentTarget.value)}
+      onBlur={() => {
+        const parsed = parseYearMonth(text)
+        setInvalid(parsed === undefined)
+        if (parsed !== undefined && parsed !== value) onChange(parsed)
+      }}
+      error={invalid ? t('configurator.spec.yearMonthInvalid') : undefined}
+      w={200}
+    />
+  )
+}
+
 const SpecFieldGroup = memo(function SpecFieldGroup({
   group,
   spec,
@@ -866,6 +908,16 @@ const SpecFieldGroup = memo(function SpecFieldGroup({
                 // A decimal string, never a JSON number: a number passes through a float (KAN-827).
                 onChange={(v) => onSpecChange(f.key, v === '' ? null : String(v))}
                 w={200}
+              />
+            )
+          }
+          if (f.display === 'yearMonth') {
+            return (
+              <YearMonthInput
+                key={f.key as string}
+                label={withMark}
+                value={value === '' ? null : Number(value)}
+                onChange={(v) => onSpecChange(f.key, v)}
               />
             )
           }

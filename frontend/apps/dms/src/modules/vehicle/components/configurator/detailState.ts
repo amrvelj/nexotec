@@ -23,6 +23,8 @@ export const DETAIL_NOTE_I18N_KEY: Record<string, string> = {
   variant_unknown_at_provider: 'configurator.details.notes.variantUnknownAtProvider',
   energy_label_ambiguous: 'configurator.details.notes.energyLabelAmbiguous',
   ProviderRequestError: 'configurator.details.notes.providerRequestRefused',
+  // KAN-917: a 200 whose rows carry no row of the FzKey asked — not a vanished key.
+  ProviderAnswerOutOfScopeError: 'configurator.details.notes.providerAnswerOutOfScope',
 }
 
 /** Whether a loaded (`present`) detail carries a note worth a line on

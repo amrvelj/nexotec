@@ -20,6 +20,7 @@ from __future__ import annotations
 import datetime as dt
 import re
 from collections.abc import Mapping
+from dataclasses import replace
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
@@ -206,7 +207,7 @@ def parse_variant(item: Mapping[str, Any]) -> VariantMasterData | None:
     `VehicleSpecificationData`) as master data. A row without an FzKey
     describes no catalogue variant and reads as `None`."""
 
-    fz_key = _text(item.get("fzkey"))
+    fz_key = _text(item.get("fzkey")) or _text(item.get("fzKey"))
     if fz_key is None:
         return None
     production_from = _yyyymm(item.get("productionStart"))
@@ -503,13 +504,23 @@ def parse_colours(item: Mapping[str, Any]) -> list[VariantColourData]:
 
 def parse_variant_with_colours(body: Mapping[str, Any], *, fz_key: str) -> VariantColoursData | None:
     """The one `GET /vehiclecatalog/autoi/{fzKey}` answer as master data plus
-    colours; `None` when no row carries that FzKey."""
+    colours; `None` when no row carries that FzKey. The keys are compared as
+    the same number (KAN-917): `0177829` and `177829` name one variant, and
+    a key may arrive as a JSON number; the master data keeps the key asked."""
 
+    wanted = _fz_key_number(fz_key)
     for item in data_items(body):
         variant = parse_variant(item)
-        if variant is not None and variant.fz_key == fz_key:
+        if variant is not None and _fz_key_number(variant.fz_key) == wanted:
+            if variant.fz_key != fz_key:
+                variant = replace(variant, fz_key=fz_key)
             return VariantColoursData(master=variant, colours=parse_colours(item))
     return None
+
+
+def _fz_key_number(fz_key: str) -> str:
+    key = fz_key.strip()
+    return key.lstrip("0") or key if key.isdigit() else key
 
 
 def _option_keys(values: Any) -> list[str]:

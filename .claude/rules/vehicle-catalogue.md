@@ -63,14 +63,19 @@ Last verified against main@2b15507 (2026-11-30). -->
   open, never by a job, after 30 days again; claim and store under an advisory lock, fetch with no
   transaction open; any failure ends the claim, old data serves (15 min without asking); a 403'd
   fetch is `notInContract`; an empty tree or list is never stored. `fetch_catalogue_tree`: ONE
-  brand and ONE vehicle type, one request; never without a brand, `extended` or a loop (guard 5).
+  brand and ONE vehicle type, one request, with `modelGeneration=true` (KAN-917, Anto 2026-12-02,
+  ADR-112 amended); never without a brand, `extended` or a loop (guard 5). A tree stored under an
+  older request shape (`tree_shape` < `TREE_SHAPE`) is stale whatever its age, still served while
+  its re-fetch fails.
 - A sync visit fills a variant's NULL fields and never overwrites a set one; resolving a mapping
   gap fills what the gap left NULL — on variants, provider configurations (never an advisor's value
   or an override, never a host's frozen snapshot), options, colours and tyres, per tenant.
 
 ## Browse reads the stored brand tree (ADR-112 as amended, KAN-892)
-- `services/catalogue_browse.py` answers brands, model groups (`build`: models still produced),
-  a page of variants (25, ours) and facet values from the cache above: zero provider requests while
+- `services/catalogue_browse.py` answers brands, model groups, a page of variants (25, ours) and
+  facet values from the cache above — `build` (PRD NurNeue) narrows all three to what is still
+  produced (KAN-917); a model without the provider's group key is one group per name and first
+  year under a key of ours (`m-…`, `derived_model_group_key`; never stored on master data): zero provider requests while
   fresh, one when absent or stale (`test_catalogue_browse_asks_the_provider_at_most_once.py`).
   The filtered list, model-group list and distinct facets (refused to external clients) are retired. A shown row is stored once (`store_seen_variants`, fill-NULL, **no
   price**: the tree's latest list price is shown, `isNet` null, stored on open — Anto).
@@ -121,7 +126,10 @@ Last verified against main@2b15507 (2026-11-30). -->
   (`DetailStateNotice`); a detail the provider refused (400/422 — `present`, note
   `ProviderRequestError`) reads as one translated line, «auto-i-dat hat die Anfrage abgelehnt;
   «Neu laden» fragt erneut», on the options, colours, tyre, images and summary notices, never as a
-  clean empty load (Anto, 2026-11-11, KAN-598 option A).
+  clean empty load (Anto, 2026-11-11, KAN-598 option A). A colour answer with rows, none of them
+  the FzKey asked (matched as a number, either spelling), is `present` with
+  `ProviderAnswerOutOfScopeError` — never «variant unknown», which only an empty answer or a 404 is
+  (KAN-917).
 
 ## Codes (ADR-044)
 - Provider codes never appear in application code: canonical taxonomy + `ProviderCodeMap`, keyed
