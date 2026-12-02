@@ -63,6 +63,9 @@ export function HandoverDialog({
   const missing = useMissingFields({
     otherName: takenBy === 'other' && !otherName.trim() ? t('serviceOrder.handover.otherNameMissing') : undefined,
     mileage: mileage === '' ? t('serviceOrder.handover.mileageMissing') : undefined,
+    // KAN-847: a confirmation tick not set is said beside it, and nothing is sent.
+    key: keyHandedOver ? undefined : t('serviceOrder.handover.keyMissing'),
+    payment: needsPayment && !paymentReceived ? t('serviceOrder.handover.paymentMissing') : undefined,
   })
 
   const billingQuery = useQuery({
@@ -169,6 +172,7 @@ export function HandoverDialog({
           label={stay.keyTag ? t('serviceOrder.handover.keyWithTag', { tag: stay.keyTag }) : t('serviceOrder.handover.key')}
           checked={keyHandedOver}
           onChange={(e) => setKeyHandedOver(e.currentTarget.checked)}
+          error={missing.error('key')}
         />
         <NumberInput
           label={t('serviceOrder.handover.mileage')}
@@ -200,6 +204,7 @@ export function HandoverDialog({
                 label={t('serviceOrder.handover.paymentReceived')}
                 checked={paymentReceived}
                 onChange={(e) => setPaymentReceived(e.currentTarget.checked)}
+                error={missing.error('payment')}
               />
             </Stack>
           </Alert>

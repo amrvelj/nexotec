@@ -14,8 +14,10 @@ import uuid
 import psycopg
 import pytest
 from sqlalchemy import create_engine, text
+from sqlalchemy.orm import Session
 
 from scripts.check_concurrent_alembic_upgrade import UPGRADE_TIMEOUT_S, libpq_url, sqlalchemy_url_for
+from tests.aftersales.service_order_support import insert_order
 
 _REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 _BEFORE = "126e0dd0693e"  # the aftersales head before KAN-817
@@ -85,13 +87,24 @@ def test_the_departure_columns_come_and_go_and_a_round_trip_keeps_the_check(scra
         assert "departure_kind" not in _columns(engine)
         departed = _insert_stay(engine, departed=True)
         running = _insert_stay(engine, departed=False)
+        festhalten = _insert_stay(engine, departed=True)
+        with Session(engine) as session:
+            order_id = insert_order(session, tenant_id=uuid.uuid4(), contact_id=uuid.uuid4(), vehicle_id=uuid.uuid4())
+        with engine.begin() as conn:
+            conn.execute(text("UPDATE service_order SET state = 'cancelled' WHERE id = :id"), {"id": order_id})
+            conn.execute(
+                text("INSERT INTO service_order_stay (id, tenant_id, service_order_id, stay_id, joined_at, created_at, "
+                     "updated_at) VALUES (:id, :tenant, :order, :stay, now(), now(), now())"),
+                {"id": uuid.uuid4(), "tenant": uuid.uuid4(), "order": order_id, "stay": festhalten},
+            )
 
         _alembic(scratch_url, "upgrade", f"aftersales@{_AFTER}")
         assert {"departure_kind", "taken_by_kind", "taken_by_name", "departure_record"} <= _columns(engine)
         with engine.connect() as conn:
             kinds = dict(conn.execute(text("SELECT id, departure_kind FROM service_stay")).all())
-        # A departure that lost its kind in the downgrade is a handover; a running stay has none.
-        assert kinds == {departed: "handover", running: None}
+        # A departure that lost its kind in the downgrade gets it back: a stay all of whose orders
+        # are cancelled left by «festhalten», any other by a handover; a running stay has none.
+        assert kinds == {departed: "handover", running: None, festhalten: "cancelled_order"}
         with engine.begin() as conn, pytest.raises(Exception, match="ck_service_stay_departure_kind"):
             conn.execute(text("UPDATE service_stay SET departed_at = now() WHERE id = :id"), {"id": running})
     finally:

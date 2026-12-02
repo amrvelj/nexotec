@@ -2,7 +2,7 @@
 section 3.4).
 
 A stay is one presence of a car at a Betrieb: the arrival («Fahrzeug ist
-da»), later the departure (KAN-817). Presence is a Betrieb's fact, so it is
+da»), and the departure (KAN-817: the handover, «Fahrzeug geht: festhalten»). Presence is a Betrieb's fact, so it is
 Aftersales' own — never a field of the shared vehicle record, never a field
 of an order: two orders for one car share one stay (decision 61, check 23).
 

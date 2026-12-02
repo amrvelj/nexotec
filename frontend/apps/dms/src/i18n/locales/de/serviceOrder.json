@@ -435,7 +435,9 @@
     "noSignature": "Keine Unterschrift nötig.",
     "notReady": "Übergabe erst, wenn jeder Auftrag dieses Fahrzeugs rechnungsbereit ist.",
     "error": "Das Fahrzeug konnte nicht übergeben werden.",
-    "alreadyLeft": "Das Fahrzeug ist schon gegangen."
+    "alreadyLeft": "Das Fahrzeug ist schon gegangen.",
+    "keyMissing": "Bestätigen Sie, dass der Schlüssel übergeben wurde.",
+    "paymentMissing": "Bestätigen Sie, dass die Zahlung erhalten ist."
   },
   "carLeaves": {
     "bannerTitle": "Storniert: Fahrzeug steht noch bei uns",

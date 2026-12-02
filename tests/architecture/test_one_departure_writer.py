@@ -17,7 +17,8 @@ The scan reads the source of `app/` as Python and fails on any other write of `d
   `UPDATE` or `INSERT` — a literal or a concatenation of literals. Docstrings are prose, not SQL.
 
 Not caught, because the column's name never appears where the write is: a name built at run time
-(an f-string over a constant, `**{CONST: …}`, `table.c[...]`, `dict(zip(…))`). The review keeps
+(an f-string over a constant, `**{CONST: …}`, `table.c[...]`, `dict(zip(…))`, a key from
+`getattr(ServiceStay, "departed_at")`). The review keeps
 those out; ADR-247 names `_depart` the one writer.
 
 Reading the column (filters, comparisons, `stay.departed_at is None`) is not a write.

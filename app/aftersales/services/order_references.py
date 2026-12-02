@@ -136,6 +136,11 @@ def repoint_orders_on_contact_merge(
             db, order, action="service_order_contact_merged", actor_id=None, before=before, after=snapshot(order),
             reason=f"contact {duplicate_id} merged into {target_id}",
         )
+    # KAN-817: who took a car follows the merge too; the name stays as D12 showed it (criterion 7).
+    for stay in db.scalars(
+        select(ServiceStay).where(ServiceStay.taken_by_contact_id == duplicate_id).order_by(ServiceStay.id).with_for_update()
+    ):
+        stay.taken_by_contact_id = target_id
     db.flush()
     return [order.id for order in orders]
 

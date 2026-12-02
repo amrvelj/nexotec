@@ -4,8 +4,8 @@ Table 3.4, checks 38-41: on `service_stay` how the car left (`departure_kind`), 
 (the kind, the contact, the name as shown), the key, the mileage with the car's last reading,
 the payment tick and the record as the dialog showed it. Nullable columns on a table whose
 `departed_at` no code wrote before this ticket, so a live database has nothing to backfill; a
-stay that departed and lost its kind in this migration's own downgrade is marked a handover
-before the check that holds a departure and its kind together. The downgrade drops them.
+stay that departed and lost its kind in this migration's own downgrade gets it back (a stay
+whose orders are all cancelled left by «festhalten», any other by a handover) before the check that holds a departure and its kind together. The downgrade drops them.
 
 Revision ID: 5b1e9c7d2a40
 Revises: 126e0dd0693e
@@ -44,13 +44,18 @@ def upgrade() -> None:
     op.add_column('service_stay', sa.Column('departure_record', sa.JSON(), nullable=True))
     # No code wrote `departed_at` before KAN-817, so a live database holds no departed stay. One
     # can exist only after this migration's own downgrade (which keeps `departed_at` and drops the
-    # kind): those departures were handovers or «festhalten», and the kind is not recoverable, so
-    # they are marked as handovers, which every departure but a cancelled order's is.
+    # kind): a stay all of whose orders are cancelled left by «Fahrzeug geht: festhalten», any
+    # other by a handover — the gate allows nothing else.
     if context.is_offline_mode():
         op.execute("-- departure_kind backfill skipped: it reads rows and needs a live database")
     else:
         op.execute(
-            "UPDATE service_stay SET departure_kind = 'handover' "
+            "UPDATE service_stay SET departure_kind = CASE WHEN EXISTS ("
+            " SELECT 1 FROM service_order_stay l JOIN service_order o ON o.id = l.service_order_id"
+            " WHERE l.stay_id = service_stay.id) AND NOT EXISTS ("
+            " SELECT 1 FROM service_order_stay l JOIN service_order o ON o.id = l.service_order_id"
+            " WHERE l.stay_id = service_stay.id AND o.state <> 'cancelled')"
+            " THEN 'cancelled_order' ELSE 'handover' END "
             "WHERE departed_at IS NOT NULL AND departure_kind IS NULL"
         )
     op.create_check_constraint(

@@ -140,6 +140,18 @@ describe('D12 «Fahrzeug übergeben» (KAN-817)', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 
+  it('an unticked key or payment is said beside its tick, and nothing is sent (KAN-847)', async () => {
+    const backend = install(ready({ stay: { ...STAY, handoverNeedsPayment: true } }))
+    const user = userEvent.setup()
+    renderPage('?dialog=handover')
+    const dialog = await screen.findByRole('dialog')
+    await user.type(within(dialog).getByRole('textbox', { name: (n) => n.startsWith(t('serviceOrder.handover.mileage')) }), '63200')
+    await user.click(within(dialog).getByRole('button', { name: t('serviceOrder.handover.submit') }))
+    expect(await within(dialog).findByText(t('serviceOrder.handover.keyMissing'))).toBeInTheDocument()
+    expect(within(dialog).getByText(t('serviceOrder.handover.paymentMissing'))).toBeInTheDocument()
+    expect(backend.callsTo(/\/handover$/, 'POST')).toHaveLength(0)
+  })
+
   it('with a Kreditsperre the dialog asks for «Zahlung erhalten» and sends it (check 38)', async () => {
     const backend = install(ready({ stay: { ...STAY, handoverNeedsPayment: true } }), [
       { method: 'POST', match: /\/handover$/, handler: () => ready() },

@@ -425,3 +425,21 @@ def test_the_read_says_which_party_is_a_company(client, db_session, betrieb, tec
     assert order["stay"]["driverIsBusiness"] is False
     person = _ready_here(client, db_session, betrieb, tech)
     assert person["stay"]["contactIsBusiness"] is False
+
+
+def test_who_took_the_car_follows_a_contact_merge_and_keeps_the_name_shown(client, db_session, betrieb, tech):
+    """The taker is a contact id (rule 2): a merge moves it like the orders (KAN-837); the name
+    stays as D12 showed it (criterion 7)."""
+
+    from app.aftersales.services.order_references import repoint_orders_on_contact_merge
+
+    duplicate = _person(db_session, betrieb, first="Nicola", last="Croci")
+    survivor = _person(db_session, betrieb, first="Nicola", last="Croci-Meier")
+    after = _ok(_hand_over(client, betrieb, _ready_here(client, db_session, betrieb, tech, contact=duplicate)), 201)
+
+    repoint_orders_on_contact_merge(db_session, duplicate_id=duplicate.id, target_id=survivor.id,
+                                    target_label="Nicola Croci-Meier")
+    db_session.commit()
+    stay = _stay(db_session, after)
+    assert stay.taken_by_contact_id == survivor.id
+    assert stay.taken_by_name == "Nicola Croci"

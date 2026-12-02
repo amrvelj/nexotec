@@ -435,7 +435,9 @@
     "noSignature": "No signature needed.",
     "notReady": "Handover only once every order of this car is ready for billing.",
     "error": "The car could not be handed over.",
-    "alreadyLeft": "The car has already left."
+    "alreadyLeft": "The car has already left.",
+    "keyMissing": "Confirm that the key was handed over.",
+    "paymentMissing": "Confirm that the payment was received."
   },
   "carLeaves": {
     "bannerTitle": "Cancelled: the car is still here",

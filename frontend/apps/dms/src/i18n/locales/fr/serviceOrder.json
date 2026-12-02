@@ -435,7 +435,9 @@
     "noSignature": "Aucune signature nécessaire.",
     "notReady": "Remise seulement quand chaque ordre de ce véhicule est prêt à facturer.",
     "error": "Le véhicule n'a pas pu être remis.",
-    "alreadyLeft": "Le véhicule est déjà parti."
+    "alreadyLeft": "Le véhicule est déjà parti.",
+    "keyMissing": "Confirmez que la clé a été remise.",
+    "paymentMissing": "Confirmez que le paiement a été reçu."
   },
   "carLeaves": {
     "bannerTitle": "Annulé : le véhicule est encore chez nous",

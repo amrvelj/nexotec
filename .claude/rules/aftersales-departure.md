@@ -21,4 +21,5 @@ https://app.notion.com/p/4223e79334dd81d8b83bc1fbf4376c74 (version 0.6); ADR-213
   flagged); a Kreditsperre needs `paymentReceived` (check 38). `POST …/cancelled-departure` («Fahrzeug geht: festhalten»):
   a cancelled order, no live order on the stay (409 `service_stay_held_by_other_order`), name and time ≥ arrival, ≤ now
   (check 41). The record is stored as shown (`departure_record`); `aftersales.service_stay.departed` carries the mileage to
-  `vehicle`. D1's `carStillHere` marks a cancelled order whose car is here. The 49 checks: `test_slice1_acceptance_checks.py`.
+  `vehicle`. `taken_by_contact_id` follows a contact merge (`order_references.py`) and is reconciled; its name stays as
+  shown. D1's `carStillHere` marks a cancelled order whose car is here. The 49 checks: `test_slice1_acceptance_checks.py`.
