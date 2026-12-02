@@ -91,7 +91,7 @@ SERVICE_ORDER_EXCLUDED_COLUMNS: dict[str, str] = {
     "ready_for_billing_by": "a user id with no label column; the order's history names who confirmed",
     "payment_terms": (
         "only the terms typed on the order; empty means they are read from the invoice recipient or the "
-        "Betrieb's default (ruling 186), and a Kreditsperre overrides them — a column would show the "
+        "business's default (ruling 186), and a Kreditsperre overrides them — a column would show the "
         "override, not the terms in force; the order's billing view shows those"
     ),
 }
