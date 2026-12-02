@@ -192,3 +192,68 @@ describe('Contacts list row menu for a Betrieb without sales (KAN-377)', () => {
     expect(backend.calls.filter((call) => call.pathname.includes('/sales/'))).toEqual([])
   })
 })
+
+describe('A role that may not write offers or contracts (KAN-884, ADR-104)', () => {
+  // The technician or an aftersales user in a Betrieb with the sales module: every
+  // capability but the two the server refuses them (KAN-869's matrix).
+  const withoutDealWrites = ALL_GATED_CAPABILITIES.filter((c) => c !== 'sales_offers' && c !== 'sales_contracts')
+  const restrictedSession: FakeRoute = {
+    method: 'GET',
+    match: /\/auth\/me$/,
+    handler: () => ({
+      user: { id: 'user-1', firstName: 'Test', lastName: 'User', email: 'test@example.ch', accessRoles: [] },
+      activeDealership: { id: 'd-1', legalName: 'Garage Nord AG' },
+      memberships: [{ id: 'd-1', legalName: 'Garage Nord AG' }],
+      entitlements: ['sales', 'aftersales'],
+      writableCapabilities: withoutDealWrites,
+    }),
+  }
+
+  it('is offered neither «Neue Offerte» nor «Neuer Vertrag» on the contact header, overflow or empty tab', async () => {
+    const user = userEvent.setup()
+    installFakeBackend([
+      restrictedSession,
+      { match: /^\/contacts\/c1$/, handler: () => contact({ id: 'c1', contactNumber: 'K-1001', lastName: 'Aebi' }) },
+      { match: /^\/contacts\/c1\/phones$/, handler: () => ({ items: [] }) },
+      { match: /^\/contacts\/c1\/emails$/, handler: () => ({ items: [] }) },
+      { match: /^\/contacts\/c1\/vehicles$/, handler: () => ({ items: [], nextCursor: null }) },
+      { match: /^\/contacts\/c1\/external-ids$/, handler: () => ({ items: [], nextCursor: null }) },
+      { match: /^\/contacts\/c1\/audit-log$/, handler: () => ({ items: [], nextCursor: null }) },
+      { match: /^\/sales\/offers$/, handler: () => ({ items: [], nextCursor: null }) },
+      { match: /^\/sales\/contracts$/, handler: () => ({ items: [], nextCursor: null }) },
+    ])
+    renderDetail()
+
+    // «Fahrzeug verknüpfen» becomes the primary, as without the sales module.
+    expect(await screen.findByRole('button', { name: i18n.t('contactRowMenu.linkVehicle') })).toHaveAttribute(
+      'data-variant',
+      'filled',
+    )
+    expect(screen.queryByRole('button', { name: newOffer() })).toBeNull()
+    await user.click(screen.getByRole('button', { name: i18n.t('common.moreActions') }))
+    expect(await screen.findByRole('menuitem', { name: new RegExp(i18n.t('contactRowMenu.mergeInto')) })).toBeInTheDocument()
+    expect(screen.queryByRole('menuitem', { name: newOffer() })).toBeNull()
+    expect(screen.queryByRole('menuitem', { name: newContract() })).toBeNull()
+    await user.keyboard('{Escape}')
+
+    await user.click(screen.getByRole('tab', { name: new RegExp(offersTab()) }))
+    expect(await screen.findByText(i18n.t('contactDetail.offersContracts.emptyState.title'))).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: i18n.t('salesList.newOffer') })).toBeNull()
+    expect(screen.queryByRole('button', { name: newContract() })).toBeNull()
+  })
+
+  it('is offered neither in the contacts list row menu', async () => {
+    const user = userEvent.setup()
+    installFakeBackend([
+      restrictedSession,
+      { method: 'GET', match: /^\/contacts$/, handler: () => contactPage([contact({ id: 'c1', lastName: 'Aebi' })]) },
+    ])
+    renderWithProviders(<ContactsListPage />, { route: '/contacts' })
+
+    const [menuButton] = await screen.findAllByRole('button', { name: i18n.t('common.rowActionsLabel') })
+    await user.click(menuButton)
+    expect(await screen.findByRole('menuitem', { name: new RegExp(i18n.t('contactsList.rowActions.open')) })).toBeInTheDocument()
+    expect(screen.queryByRole('menuitem', { name: newOffer() })).toBeNull()
+    expect(screen.queryByRole('menuitem', { name: newContract() })).toBeNull()
+  })
+})

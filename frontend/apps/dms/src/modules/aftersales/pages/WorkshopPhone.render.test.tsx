@@ -345,6 +345,27 @@ describe('P2, the rest of the job (KAN-814 part 4b, review)', () => {
     expect(backend.callsTo(/\/reopen$/, 'POST')[0].headers.get('If-Match')).toBe('7')
   })
 
+  it('KAN-894: «Wieder öffnen» keeps its width beside a long «Erledigt von …»; the line wraps instead', async () => {
+    // jsdom has no layout: this pins the flex contract the phone-width screenshot checks by eye.
+    installFakeBackend([
+      me,
+      {
+        method: 'GET',
+        match: JOB_PATH,
+        handler: () =>
+          job({ positions: [position({ state: 'done', doneAt: at('10:15'), doneByLabel: 'Anna-Lena Müller-Hofstetter' })] }),
+      },
+      { method: 'GET', match: /\/technician\/today$/, handler: () => myDay() },
+    ])
+    renderAt(`/workshop/jobs/${JOB_A}`)
+    const reopen = await screen.findByRole('button', { name: t('workshop.job.reopen') })
+    expect(reopen.style.flexShrink).toBe('0')
+    const doneBy = screen.getByTestId('workshop-done-by')
+    expect(doneBy).toHaveTextContent('Anna-Lena Müller-Hofstetter')
+    expect(doneBy.style.minWidth).toBe('0px')
+    expect(doneBy.style.flex).toMatch(/^1/)
+  })
+
   it('says a cancelled order is cancelled, not ready for billing', async () => {
     installFakeBackend([me, { method: 'GET', match: JOB_PATH, handler: () => job({ orderState: 'cancelled' }) }])
     renderAt(`/workshop/jobs/${JOB_A}`)

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { Route, Routes } from 'react-router-dom'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -463,5 +463,34 @@ describe('cancelling the order (KAN-810 criterion 5, D16)', () => {
     expect(screen.queryByRole('button', { name: t('serviceOrder.actions.addJob') })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: t('common.moreActions') })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: t('serviceOrder.jobs.addPosition') })).not.toBeInTheDocument()
+  })
+})
+
+describe('the order page reads every time in the Betrieb\'s zone (KAN-898)', () => {
+  // A browser off Swiss time, whatever the machine's own zone (ui-formats.md's pattern).
+  let tz: string | undefined
+  beforeEach(() => {
+    tz = process.env.TZ
+    process.env.TZ = 'America/New_York'
+  })
+  afterEach(() => {
+    if (tz === undefined) delete process.env.TZ
+    else process.env.TZ = tz
+  })
+
+  it('the history shows Zurich wall-clock times, like the clocks', async () => {
+    install()
+    renderPage('?tab=history')
+    // 08:10Z and 09:30Z on 26 November (CET, UTC+1; 03:10 and 04:30 in New York).
+    expect(await screen.findByText('26.11.2026, 09:10')).toBeInTheDocument()
+    expect(screen.getByText('26.11.2026, 10:30')).toBeInTheDocument()
+    expect(screen.queryByText('26.11.2026, 03:10')).toBeNull()
+  })
+
+  it('the overview shows when the order was created in Zurich time', async () => {
+    install()
+    renderPage('?tab=overview')
+    expect(await screen.findByText('26.11.2026, 09:10')).toBeInTheDocument()
+    expect(screen.queryByText('26.11.2026, 03:10')).toBeNull()
   })
 })
