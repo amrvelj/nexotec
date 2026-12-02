@@ -11,9 +11,14 @@ The scan reads the source of `app/` as Python and fails on any other write of `d
 - `setattr(…, "departed_at", …)` or `obj.__setattr__("departed_at", …)`;
 - a `setattr` whose name is not a literal, in a module that names the column — it could be this
   one (`for column in ("departed_at", …)`, a module constant); the label refreshes that set other
-  columns this way are listed by function in `_INDIRECT_ALLOWED`, each with its reason;
+  columns this way are listed by function in `_INDIRECT_ALLOWED`, each with its reason, and lose
+  the allowance the moment their function names the column anywhere;
 - raw SQL: a string naming the column in a function (or at module level) whose strings hold an
-  `UPDATE` or `INSERT`, however the text is put together. Docstrings are prose, not SQL.
+  `UPDATE` or `INSERT` — a literal or a concatenation of literals. Docstrings are prose, not SQL.
+
+Not caught, because the column's name never appears where the write is: a name built at run time
+(an f-string over a constant, `**{CONST: …}`, `table.c[...]`, `dict(zip(…))`). The review keeps
+those out; ADR-247 names `_depart` the one writer.
 
 Reading the column (filters, comparisons, `stay.departed_at is None`) is not a write.
 """
@@ -120,6 +125,18 @@ def _writes(tree: ast.Module) -> list[tuple[int, str | None]]:
     return sorted(found, key=lambda item: (item[0], item[1] or ""))
 
 
+def _names(tree: ast.Module, function: str | None) -> bool:
+    """Whether the named function holds the column's name in any string — then an indirect
+    `setattr` there may write it, and the allowance no longer holds."""
+
+    skip = _docstrings(tree)
+    return any(
+        isinstance(node, _FUNCTIONS) and node.name == function
+        and any(COLUMN in s.value for s in _strings([node], skip))
+        for node in ast.walk(tree)
+    )
+
+
 def _is_model_declaration(path: str, line: str) -> bool:
     # `departed_at: Mapped[…] = mapped_column(…)` declares the column; it writes nothing.
     return path == "app/aftersales/models/service_stay.py" and line.lstrip().startswith(f"{COLUMN}:")
@@ -134,12 +151,13 @@ def test_only_the_departure_service_writes_a_stays_end():
         if COLUMN not in source:
             continue
         lines = source.splitlines()
-        for lineno, function in _writes(ast.parse(source)):
+        tree = ast.parse(source)
+        for lineno, function in _writes(tree):
             line = lines[lineno - 1]
             if (relative, function) == WRITER:
                 writer_seen = True
                 continue
-            if (relative, function) in _INDIRECT_ALLOWED and "setattr(" in line and COLUMN not in line:
+            if (relative, function) in _INDIRECT_ALLOWED and "setattr(" in line and not _names(tree, function):
                 continue
             if _is_model_declaration(relative, line):
                 continue

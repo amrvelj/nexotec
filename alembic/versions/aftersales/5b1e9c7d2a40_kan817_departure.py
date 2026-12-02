@@ -31,7 +31,7 @@ def upgrade() -> None:
     )
     op.add_column('service_stay', sa.Column('taken_by_kind', sa.String(length=16), nullable=True))
     op.create_check_constraint(
-        'ck_service_stay_taken_by_kind_enum', 'service_stay', "\"taken_by_kind\" IN ('customer', 'driver', 'other')"
+        'ck_service_stay_taken_by_kind_enum', 'service_stay', "\"taken_by_kind\" IN ('contact', 'driver', 'other')"
     )
     op.add_column('service_stay', sa.Column('taken_by_contact_id', app.core.types.GUID(), nullable=True,
                                             comment='Owned by the contact context (group-scoped). No DB-level FK.'))

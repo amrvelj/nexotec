@@ -140,7 +140,7 @@ class ArrivalCreate(CamelModel):
 
 
 class HandoverCreate(CamelModel):
-    """D12 «Fahrzeug übergeben» (KAN-817, table 3.4): who takes the car — the customer, the
+    """D12 «Fahrzeug übergeben» (KAN-817, table 3.4): who takes the car — the order's contact, the
     driver, or another person by name (`takenByName`) —, that the key was handed over, the
     mileage, and with a Kreditsperre the tick «payment received» (check 38)."""
 
@@ -404,8 +404,8 @@ class StayRead(CamelModel):
     payment_received: bool | None = None
     # KAN-817 (ruling 63, check 38): a running stay whose handover needs the tick «payment received».
     handover_needs_payment: bool = False
-    # KAN-817 (criterion 3): the order's customer or driver is a company — never offered as who takes the car.
-    customer_is_business: bool = False
+    # KAN-817 (criterion 3): the order's contact or driver is a company — never offered as who takes the car.
+    contact_is_business: bool = False
     driver_is_business: bool = False
 
 

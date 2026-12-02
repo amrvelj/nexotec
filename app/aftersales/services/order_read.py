@@ -244,7 +244,7 @@ def _stay_read(db: Session, *, order: ServiceOrder, group_id: uuid.UUID) -> Stay
         payment_received=stay.payment_received,
         handover_needs_payment=stay.departed_at is None
         and departure.credit_blocked(db, group_id=group_id, held=_held_orders(db, stay.id)),
-        customer_is_business=businesses[0],
+        contact_is_business=businesses[0],
         driver_is_business=businesses[1],
     )
 

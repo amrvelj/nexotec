@@ -54,10 +54,10 @@ class DepartureKind(str, enum.Enum):
 
 
 class TakerKind(str, enum.Enum):
-    """Who took the car (KAN-817, criterion 3): the customer, the driver, or another person
-    by name — never a company."""
+    """Who took the car (KAN-817, criterion 3): the order's contact («Auftraggeber»), the
+    driver, or another person by name — never a company."""
 
-    CUSTOMER = "customer"
+    CONTACT = "contact"
     DRIVER = "driver"
     OTHER = "other"
 

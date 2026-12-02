@@ -153,7 +153,7 @@ describe('D12 «Fahrzeug übergeben» (KAN-817)', () => {
     await user.type(within(dialog).getByRole('textbox', { name: (n) => n.startsWith(t('serviceOrder.handover.mileage')) }), '63200')
     await user.click(within(dialog).getByRole('button', { name: t('serviceOrder.handover.submit') }))
     await waitFor(() => expect(backend.callsTo(/\/handover$/, 'POST')).toHaveLength(1))
-    expect(backend.callsTo(/\/handover$/, 'POST')[0].body).toMatchObject({ takenBy: 'customer', paymentReceived: true })
+    expect(backend.callsTo(/\/handover$/, 'POST')[0].body).toMatchObject({ takenBy: 'contact', paymentReceived: true })
   })
 
   it("the gate's refusal is said in one sentence, naming the order that is not ready (check 39)", async () => {
@@ -184,16 +184,16 @@ describe('D12 «Fahrzeug übergeben» (KAN-817)', () => {
     expect(await screen.findByRole('button', { name: t('serviceOrder.handover.title') })).toBeDisabled()
   })
 
-  it('a company customer is never offered as who takes the car; the driver is chosen first (criterion 3)', async () => {
+  it('a company as the order\'s contact is never offered as who takes the car; the driver is chosen first (criterion 3)', async () => {
     install(
       ready({
         driver: { contactId: 'driver-1', label: 'Lisa Fahrer' },
-        stay: { ...STAY, customerIsBusiness: true, driverIsBusiness: false },
+        stay: { ...STAY, contactIsBusiness: true, driverIsBusiness: false },
       }),
     )
     renderPage('?dialog=handover')
     const dialog = await screen.findByRole('dialog')
-    expect(within(dialog).queryByRole('radio', { name: t('serviceOrder.handover.customer', { name: order().contact.label }) })).toBeNull()
+    expect(within(dialog).queryByRole('radio', { name: t('serviceOrder.handover.contact', { name: order().contact.label }) })).toBeNull()
     expect(within(dialog).getByRole('radio', { name: t('serviceOrder.handover.driver', { name: 'Lisa Fahrer' }) })).toBeChecked()
   })
 
@@ -216,7 +216,7 @@ describe('D12 «Fahrzeug übergeben» (KAN-817)', () => {
           departureKind: 'handover',
           departedBy: 'user-1',
           departedByLabel: 'Sandra Keller',
-          takenByKind: 'customer',
+          takenByKind: 'contact',
           takenByName: 'Nicola Croci',
           keyHandedOver: true,
           departureMileage: 63100,
@@ -230,7 +230,7 @@ describe('D12 «Fahrzeug übergeben» (KAN-817)', () => {
     const reception = await screen.findByTestId('reception')
     expect(within(reception).getByTestId('departure-left')).toHaveTextContent(`Sandra Keller · ${t('serviceOrder.departure.kind.handover')}`)
     expect(within(reception).getByTestId('departure-taken-by')).toHaveTextContent(
-      `Nicola Croci · ${t('serviceOrder.departure.takerKind.customer')}`,
+      `Nicola Croci · ${t('serviceOrder.departure.takerKind.contact')}`,
     )
     expect(within(reception).getByTestId('departure-mileage')).toHaveTextContent("63'100 km")
     expect(within(reception).getByTestId('departure-mileage')).toHaveTextContent(t('serviceOrder.reception.belowPrevious', { km: "63'160" }))

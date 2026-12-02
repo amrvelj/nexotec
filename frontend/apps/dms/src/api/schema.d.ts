@@ -11885,7 +11885,7 @@ export interface components {
         };
         /**
          * HandoverCreate
-         * @description D12 «Fahrzeug übergeben» (KAN-817, table 3.4): who takes the car — the customer, the
+         * @description D12 «Fahrzeug übergeben» (KAN-817, table 3.4): who takes the car — the order's contact, the
          *     driver, or another person by name (`takenByName`) —, that the key was handed over, the
          *     mileage, and with a Kreditsperre the tick «payment received» (check 38).
          */
@@ -17558,10 +17558,10 @@ export interface components {
             /** Arrivedbylabel */
             arrivedByLabel: string | null;
             /**
-             * Customerisbusiness
+             * Contactisbusiness
              * @default false
              */
-            customerIsBusiness?: boolean;
+            contactIsBusiness?: boolean;
             /** Departedat */
             departedAt: string | null;
             /** Departedby */
@@ -18069,11 +18069,11 @@ export interface components {
         };
         /**
          * TakerKind
-         * @description Who took the car (KAN-817, criterion 3): the customer, the driver, or another person
-         *     by name — never a company.
+         * @description Who took the car (KAN-817, criterion 3): the order's contact («Auftraggeber»), the
+         *     driver, or another person by name — never a company.
          * @enum {string}
          */
-        TakerKind: "customer" | "driver" | "other";
+        TakerKind: "contact" | "driver" | "other";
         /** TechnicianTypeCreate */
         TechnicianTypeCreate: {
             /** Countedtimefactor */

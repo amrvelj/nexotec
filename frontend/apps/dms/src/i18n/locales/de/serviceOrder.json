@@ -418,7 +418,7 @@
     "paymentTerms": "Zahlungskondition",
     "alsoLeaving": "Mit dem Fahrzeug gehen auch: {{orders}}",
     "takenBy": "Abgeholt von",
-    "customer": "{{name}} · Kunde",
+    "contact": "{{name}} · Auftraggeber",
     "driver": "{{name}} · Fahrer",
     "other": "Andere Person",
     "otherName": "Name der Person",
@@ -463,7 +463,7 @@
       "cancelled_order": "Fahrzeug geht: festhalten"
     },
     "takerKind": {
-      "customer": "Kunde",
+      "contact": "Auftraggeber",
       "driver": "Fahrer",
       "other": "Andere Person"
     }

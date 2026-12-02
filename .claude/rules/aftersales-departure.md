@@ -14,10 +14,10 @@ https://app.notion.com/p/4223e79334dd81d8b83bc1fbf4376c74 (version 0.6); ADR-213
 
 # Aftersales: the car leaves
 
-- **The car leaves (KAN-817; table 3.4, D12; `services/departure.py`).** `_gate` (orders, time; later «nicht verkehrssicher»)
+- **The car leaves (KAN-817, ADR-247; table 3.4, D12; `services/departure.py`).** `_gate` (orders, time; later «nicht verkehrssicher»)
   then `_depart`, the one writer of a stay's end (`test_one_departure_writer.py`). `POST …/handover`: every live order of the
   stay ready for billing (409 `service_stay_order_not_ready_for_billing`, check 39), one step for all (check 40); taker
-  customer · driver · other by name, never a company (422 `service_stay_taker_is_company`); key ticked; mileage (lower kept,
+  contact («Auftraggeber») · driver · other by name, never a company (422 `service_stay_taker_is_company`); key ticked; mileage (lower kept,
   flagged); a Kreditsperre needs `paymentReceived` (check 38). `POST …/cancelled-departure` («Fahrzeug geht: festhalten»):
   a cancelled order, no live order on the stay (409 `service_stay_held_by_other_order`), name and time ≥ arrival, ≤ now
   (check 41). The record is stored as shown (`departure_record`); `aftersales.service_stay.departed` carries the mileage to

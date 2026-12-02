@@ -108,7 +108,7 @@ def _ready_here(client, db, betrieb, tech, **kwargs) -> dict:
 
 
 def _hand_over(client, betrieb, order: dict, *, request_headers=None, **body):
-    payload = {"takenBy": "customer", "keyHandedOver": True, "mileage": 42_100, **body}
+    payload = {"takenBy": "contact", "keyHandedOver": True, "mileage": 42_100, **body}
     return client.post(f"/v1/service-orders/{order['id']}/handover", json=payload,
                        headers=request_headers or headers(betrieb, if_match=order["version"]))
 
@@ -147,13 +147,13 @@ def test_handover_lets_the_car_go_and_stores_the_record_as_shown(client, db_sess
     stay = after["stay"]
     assert stay["departedAt"] is not None
     assert stay["departureKind"] == "handover"
-    assert stay["takenByKind"] == "customer"
+    assert stay["takenByKind"] == "contact"
     assert stay["takenByName"] == "Nicola Croci"
     assert stay["keyHandedOver"] is True
     assert stay["departureMileage"] == 42_100
     assert stay["departedByLabel"] == "Sandra Kundendienst"
     record = _stay(db_session, after).departure_record
-    assert record["takenBy"] == {"kind": "customer", "contactId": order["contact"]["contactId"], "name": "Nicola Croci"}
+    assert record["takenBy"] == {"kind": "contact", "contactId": order["contact"]["contactId"], "name": "Nicola Croci"}
     assert [line["orderNumber"] for line in record["orders"]] == [order["orderNumber"]]
     assert record["orders"][0]["total"] == "129.70"
     assert record["mileage"] == 42_100 and record["keyHandedOver"] is True
@@ -421,7 +421,7 @@ def test_the_read_says_which_party_is_a_company(client, db_session, betrieb, tec
     driver = _person(db_session, betrieb, first="Lisa", last="Fahrer")
     order = _ready_here(client, db_session, betrieb, tech, contact=make_contact(db_session, betrieb, name="Flotten AG"),
                         driverContactId=str(driver.id))
-    assert order["stay"]["customerIsBusiness"] is True
+    assert order["stay"]["contactIsBusiness"] is True
     assert order["stay"]["driverIsBusiness"] is False
     person = _ready_here(client, db_session, betrieb, tech)
-    assert person["stay"]["customerIsBusiness"] is False
+    assert person["stay"]["contactIsBusiness"] is False

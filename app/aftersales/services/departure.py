@@ -1,5 +1,5 @@
 """The car leaves: the handover (D12) and «Fahrzeug geht: festhalten» — the one gate of a
-stay's departure (KAN-817, AS1-14; build slice 1, table 3.4; ADR-213, Decision C;
+stay's departure (KAN-817, AS1-14; build slice 1, table 3.4; ADR-213, Decision C; ADR-247;
 decisions 77, 318; ruling 63; checks 38-42).
 
 | What happens | In state | Result | Refused when |
@@ -14,7 +14,7 @@ round it.
 
 The departure is a fact of the stay: one step for the car, however many orders it holds
 (check 40). Every order of the stay gets its history row and its workshop status worked out
-again (handed over). Who took the car is never a company (criterion 3): «the customer» or
+again (handed over). Who took the car is never a company (criterion 3): the order's contact or
 «the driver» is refused for a business contact, and another person is named. The name is
 stored as it was shown, with the key, the mileage, the payment tick and the orders with their
 totals and terms (criterion 7). The mileage reaches `vehicle` through
@@ -232,14 +232,14 @@ def _depart(db: Session, *, stay: ServiceStay, held: list[ServiceOrder], actor_i
 
 
 def business_parties(db: Session, *, group_id: uuid.UUID, order: ServiceOrder) -> tuple[bool, bool]:
-    """D12's choices (criterion 3): whether the order's customer and its driver are companies,
+    """D12's choices (criterion 3): whether the order's contact and its driver are companies,
     read live — a company is never offered as who takes the car."""
 
-    customer = get_contact_or_404(db, group_id, order.contact_id).is_business
+    contact = get_contact_or_404(db, group_id, order.contact_id).is_business
     driver = (
         get_contact_or_404(db, group_id, order.driver_contact_id).is_business if order.driver_contact_id else False
     )
-    return customer, driver
+    return contact, driver
 
 
 def credit_blocked(db: Session, *, group_id: uuid.UUID, held: list[ServiceOrder]) -> bool:
@@ -271,7 +271,8 @@ def _order_line(db: Session, order: ServiceOrder) -> dict[str, Any]:
 
 def _taker(db: Session, *, group_id: uuid.UUID, order: ServiceOrder, kind: TakerKind,
            name: str | None) -> tuple[uuid.UUID | None, str]:
-    """Criterion 3: the customer, the driver, or another person by name — never a company."""
+    """Criterion 3: the order's contact («Auftraggeber»), the driver, or another person by name —
+    never a company."""
 
     if kind is TakerKind.OTHER:
         text = (name or "").strip()
@@ -285,10 +286,10 @@ def _taker(db: Session, *, group_id: uuid.UUID, order: ServiceOrder, kind: Taker
                 details={"reason": "service_stay_text_too_long", "field": "takenByName", "maxLength": _NAME_LENGTH},
             )
         return None, text
-    contact_id = order.contact_id if kind is TakerKind.CUSTOMER else order.driver_contact_id
+    contact_id = order.contact_id if kind is TakerKind.CONTACT else order.driver_contact_id
     # The name as D12 shows it: the order's own label (rule 2's copy), never a newer one the desk
     # did not see (criterion 7). The live contact only answers whether it is a company.
-    shown = order.contact_label if kind is TakerKind.CUSTOMER else order.driver_label
+    shown = order.contact_label if kind is TakerKind.CONTACT else order.driver_label
     if contact_id is None:
         raise UnprocessableEntityError(
             f"Service order {order.order_number} has no driver — name the person who takes the car.",

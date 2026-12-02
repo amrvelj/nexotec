@@ -25,8 +25,8 @@ function termsText(
 
 /**
  * D12 «Fahrzeug übergeben» (KAN-817; the slice page, table 3.4): the package's total and
- * terms as «Rechnungsbereit» made them, who takes the car — the customer, the driver, or
- * another person by name (never a company: the server refuses it and says why) —, the key, the
+ * terms as «Rechnungsbereit» made them, who takes the car — the order's contact («Auftraggeber»), the driver,
+ * or another person by name (never a company: the server refuses it and says why) —, the key, the
  * mileage beside the car's last reading (a lower one is taken and flagged), and with a
  * Kreditsperre the tick «Zahlung erhalten» (ruling 63, check 38). The car leaves with every
  * order of its stay (check 40); the gate is the server's.
@@ -47,7 +47,7 @@ export function HandoverDialog({
   const { t, i18n } = useTranslation()
   const locale = toSwissLocale(i18n.language as SupportedLanguage)
   const idempotency = useIdempotencyKey()
-  const [takenBy, setTakenBy] = useState<TakerKind>('customer')
+  const [takenBy, setTakenBy] = useState<TakerKind>('contact')
   const [otherName, setOtherName] = useState('')
   const [keyHandedOver, setKeyHandedOver] = useState(false)
   const [mileage, setMileage] = useState<number | ''>('')
@@ -57,9 +57,9 @@ export function HandoverDialog({
   const stay = order.stay
   const needsPayment = Boolean(stay?.handoverNeedsPayment)
   // Criterion 3: a company never takes a car, so it is never offered (the server refuses it too).
-  const customerOffered = !stay?.customerIsBusiness
+  const contactOffered = !stay?.contactIsBusiness
   const driverOffered = Boolean(order.driver) && !stay?.driverIsBusiness
-  const firstTaker: TakerKind = customerOffered ? 'customer' : driverOffered ? 'driver' : 'other'
+  const firstTaker: TakerKind = contactOffered ? 'contact' : driverOffered ? 'driver' : 'other'
   const missing = useMissingFields({
     otherName: takenBy === 'other' && !otherName.trim() ? t('serviceOrder.handover.otherNameMissing') : undefined,
     mileage: mileage === '' ? t('serviceOrder.handover.mileageMissing') : undefined,
@@ -146,8 +146,8 @@ export function HandoverDialog({
           required
         >
           <Stack gap={6} mt={6}>
-            {customerOffered && (
-              <Radio value="customer" label={t('serviceOrder.handover.customer', { name: order.contact.label })} />
+            {contactOffered && (
+              <Radio value="contact" label={t('serviceOrder.handover.contact', { name: order.contact.label })} />
             )}
             {driverOffered && order.driver && (
               <Radio value="driver" label={t('serviceOrder.handover.driver', { name: order.driver.label })} />

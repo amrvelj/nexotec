@@ -418,7 +418,7 @@
     "paymentTerms": "Payment terms",
     "alsoLeaving": "Leaving with the car as well: {{orders}}",
     "takenBy": "Collected by",
-    "customer": "{{name}} · customer",
+    "contact": "{{name}} · ordering party",
     "driver": "{{name}} · driver",
     "other": "Another person",
     "otherName": "Name of the person",
@@ -463,7 +463,7 @@
       "cancelled_order": "Car leaves: record it"
     },
     "takerKind": {
-      "customer": "Customer",
+      "contact": "Ordering party",
       "driver": "Driver",
       "other": "Another person"
     }
