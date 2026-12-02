@@ -543,9 +543,9 @@ def test_the_job_is_registered_last():
 
 
 def test_the_worker_hands_every_host_context_to_the_purge():
+    from app.aftersales.public import referenced_configuration_ids as workshop
     from app.inventory.public import referenced_configuration_ids as stock
     from app.sales.public import referenced_configuration_ids as sales
-    from app.aftersales.public import referenced_configuration_ids as workshop
     from app.valuation.public import referenced_configuration_ids as valuations
 
     # KAN-862 (ADR-242): the workshop order naming a car before its VIN is a host too.
