@@ -13,6 +13,7 @@ from sqlalchemy.exc import IntegrityError
 from app.aftersales.models.service_order import ServiceOrderState
 from app.aftersales.models.service_stay import (
     ArrivalChannel,
+    DepartureKind,
     ServiceOrderWorkshopStatus,
     ServiceStay,
     WorkshopStatus,
@@ -70,7 +71,8 @@ def test_check_22_the_arrival_records_who_when_how_and_what_was_taken_in(client,
     )
     assert stay["arrivedAt"]
     assert stay["departedAt"] is None
-    assert stay["orders"] == [{"id": order["id"], "orderNumber": order["orderNumber"]}]
+    # KAN-817: each held order carries its state (the handover waits for every live one, check 39).
+    assert stay["orders"] == [{"id": order["id"], "orderNumber": order["orderNumber"], "state": order["state"]}]
 
 
 def test_check_22_a_mileage_is_required_and_a_whole_number_from_0(client, db_session, betrieb):
@@ -164,6 +166,8 @@ def test_one_running_stay_per_car_and_betrieb_is_held_by_the_database(db_session
             tenant_id=tenant_id, vehicle_id=vehicle_id, vehicle_label="VW", vehicle_label_refreshed_at=now,
             location_id=uuid.uuid4(), location_label="Aarau", location_label_refreshed_at=now, arrived_at=now,
             arrival_channel=ArrivalChannel.DESK, arrival_mileage=1, departed_at=departed,
+            # KAN-817: a departure is always recorded with how the car left (ck_service_stay_departure_kind).
+            departure_kind=DepartureKind.HANDOVER if departed else None,
         )
 
     db_session.add_all([stay(departed=now), stay()])  # a stay that ended and a running one: fine

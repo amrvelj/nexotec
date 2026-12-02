@@ -118,7 +118,9 @@ CHECKS: dict[int, list[str]] = {
          A + "test_kan810_positions.py::test_check_47_the_same_position_in_a_betrieb_on_hours_shows_hours"],
     48: [A + "test_kan810_positions.py::test_check_48_changing_the_unit_or_the_work_units_per_hour_changes_no_position"],
     49: [PL + "test_kan806_labour_rates.py::test_check_49_work_units_need_work_units_per_hour",
-         # «The clock shows hours and minutes in both cases»: the desk's «Arbeit & Zeit» (vitest).
+         # «The clock shows hours and minutes in both cases» (vitest): a Betrieb on hours (the phone's
+         # P2, «1 h 53 min» beside «1.5 h») and one on work units (the desk's «Arbeit & Zeit», AW).
+         F + "pages/WorkshopPhone.render.test.tsx::heads with the plate and the job, shows the times per position",
          F + "components/order-detail/WorkTimeTab.render.test.tsx::shows each labour position with its offered time in AW"],
 }
 
