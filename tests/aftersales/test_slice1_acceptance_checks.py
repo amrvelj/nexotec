@@ -1,0 +1,138 @@
+"""KAN-817, criterion 8: the 49 checks of Aftersales build slice 1 (section 7) as automated tests.
+
+Each check of the slice page is a sentence that is true or false on the finished product. This
+index names, per check, the tests that prove it; the suite runs them (`scripts/dev/check`
+runs every test of `tests/`). The index fails when a check has no test, or when a named test no
+longer exists — a renamed or deleted test cannot drop a check silently. The hand-over lists
+the run; the run by hand on staging, in German, follows the merge (staging deploys from
+`main`).
+"""
+
+from __future__ import annotations
+
+import ast
+from functools import cache
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+
+A = "tests/aftersales/"
+P = "tests/planning/"
+PL = "tests/platform/"
+
+CHECKS: dict[int, list[str]] = {
+    # Order and answer
+    1: [A + "test_kan810_service_order.py::test_check_1_a_new_order_has_its_number_from_the_range_and_is_a_draft"],
+    2: [A + "test_kan810_service_order.py::test_check_2_a_blocked_contact_or_invoice_recipient_is_refused_with_the_reason"],
+    3: [A + "test_kan811_answers.py::test_check_3_a_job_accepted_without_a_price_keeps_its_yes_however_many_positions_follow"],
+    4: [A + "test_kan811_answers.py::test_check_4_the_first_accepted_job_accepts_the_order_and_the_answer_says_who_how_when"],
+    5: [A + "test_kan811_answers.py::test_check_5_a_changed_amount_makes_the_job_wait_and_keeps_accepted_before",
+        A + "test_kan811_answers.py::test_check_5_correcting_the_text_changes_nothing"],
+    6: [A + "test_kan811_answers.py::test_check_6_changing_an_accepted_job_while_a_clock_runs_asks_first_and_names_the_person"],
+    7: [A + "test_kan811_answers.py::test_check_7_a_job_with_clocked_time_cannot_be_deleted_but_can_be_declined"],
+    8: [A + "test_kan811_answers.py::test_check_8_declining_an_accepted_job_with_clocked_time_asks_hours_billed_and_stops_its_clocks",
+        A + "test_kan811_answers.py::test_check_8_a_stopped_job_is_not_changed_or_answered_again"],
+    9: [A + "test_kan810_service_order.py::test_check_9_an_order_with_a_clock_that_has_run_cannot_be_cancelled"],
+    10: [A + "test_kan810_service_order.py::test_check_10_a_cancelled_order_shows_who_when_and_why",
+         A + "test_kan812_order_in_planner.py::test_check_10_a_cancelled_order_releases_all_its_bookings_and_shows_who_when_why"],
+    # Money
+    11: [A + "test_kan810_positions.py::test_check_11_labour_by_time_takes_the_category_rate_and_names_its_source",
+         A + "test_kan810_positions.py::test_check_11_a_rate_agreed_with_the_invoice_recipient_comes_first"],
+    12: [A + "test_kan810_positions.py::test_check_12_typed_net_the_gross_follows_and_typed_gross_the_net_follows",
+         A + "test_kan810_positions.py::test_check_12_a_rate_typed_with_vat_is_read_with_vat"],
+    13: ["tests/core/test_kan807_money.py::test_check_13_net_vat_rounding_and_total"],
+    14: [A + "test_kan816_ready_for_billing.py::test_check_14_the_order_and_the_package_show_the_same_total_once_a_time_is_chosen"],
+    15: [PL + "test_kan806_labour_rates.py::test_check_15_a_new_rate_starts_on_a_date_and_earlier_days_keep_theirs",
+         PL + "test_kan806_labour_rates_api.py::test_check_15_through_the_api_a_rate_in_use_stays_one_to_come_is_withdrawn"],
+    # Planning
+    16: [A + "test_kan812_order_in_planner.py::test_check_16_the_car_of_the_order_cannot_stand_at_two_workplaces_and_the_refusal_leaves_the_order",
+         P + "test_kan808_booking_rules.py::test_another_car_on_a_taken_workplace_is_refused"],
+    17: [P + "test_kan808_booking_rules.py::test_two_people_on_one_job_are_booked_and_one_person_twice_on_it_is_refused"],
+    18: [P + "test_kan808_booking_rules.py::test_outside_working_hours_warns_and_writes_nothing",
+         P + "test_kan808_booking_rules.py::test_a_booking_made_against_the_warning_keeps_the_code_the_name_and_the_time"],
+    19: [A + "test_kan812_order_in_planner.py::test_check_19_moving_the_pick_up_moves_its_slot_and_marks_the_work_left_behind_it"],
+    20: [A + "test_kan812_order_in_planner.py::test_check_20_declining_a_job_releases_its_work_not_started_and_keeps_what_started"],
+    21: [A + "test_kan812_order_in_planner.py::test_check_21_no_show_is_not_offered_before_the_drop_off_time",
+         A + "test_kan812_order_in_planner.py::test_check_21_no_show_after_the_drop_off_releases_the_bookings_and_ends_with_a_new_date"],
+    # The car
+    22: [A + "test_kan813_stay.py::test_check_22_a_mileage_is_required_and_a_whole_number_from_0",
+         A + "test_kan813_stay.py::test_check_22_a_lower_mileage_than_the_last_is_taken_and_flagged"],
+    23: [A + "test_kan813_stay.py::test_check_23_a_car_that_is_here_cannot_be_received_a_second_time",
+         A + "test_kan813_stay.py::test_check_23_a_second_order_for_a_car_that_is_here_joins_the_stay_and_shows_it"],
+    24: [A + "test_kan813_stay.py::test_check_24_the_mileage_of_the_reception_is_on_the_cars_record"],
+    # The technician
+    25: [A + "test_kan814_clock.py::test_check_25_the_technicians_own_routes_carry_no_money"],
+    26: [A + "test_kan814_clock.py::test_check_26_no_clock_before_the_car_is_received",
+         A + "test_kan814_clock.py::test_check_26_no_clock_on_a_job_the_customer_has_not_accepted",
+         A + "test_kan814_clock.py::test_check_26_no_clock_on_a_frozen_order"],
+    27: [A + "test_kan814_clock.py::test_check_27_a_second_start_stops_the_first_at_the_same_instant_and_names_it"],
+    28: [A + "test_kan814_clock.py::test_check_28_done_ends_his_own_clock_and_records_who_and_when",
+         A + "test_kan814_clock.py::test_check_28_with_a_colleague_clocked_done_asks_first_and_names_him"],
+    29: [A + "test_kan814_clock.py::test_check_29_open_again_until_ready_for_billing"],
+    30: [A + "test_kan814_clock_corrections.py::test_check_30_a_longer_time_needs_a_reason",
+         A + "test_kan814_clock_corrections.py::test_check_30_yesterdays_clock_he_cannot_change"],
+    31: [A + "test_kan814_clock_corrections.py::test_check_31_the_desk_corrects_any_clock_with_a_reason_and_the_old_value_stays",
+         A + "test_kan814_clock_corrections.py::test_check_31_two_clocks_of_one_person_never_overlap"],
+    # Check, billing, handover
+    32: [A + "test_kan815_quality_check.py::test_check_32_without_check_needed_all_work_done_is_checked_and_no_check_is_offered"],
+    33: [A + "test_kan815_quality_check.py::test_check_33_somebody_who_clocked_on_the_order_cannot_check_it"],
+    34: [A + "test_kan815_quality_check.py::test_check_34_a_failed_check_needs_a_note",
+         A + "test_kan815_quality_check.py::test_check_34_a_fail_is_back_in_work_marked_and_still_listed_after_a_later_pass"],
+    # One test per reason of section 3.7. The eighth, «VIN fehlt» (ruling 185), is KAN-862's.
+    35: [A + "test_kan816_ready_for_billing.py::test_refused_while_no_job_is_accepted",
+         A + "test_kan816_ready_for_billing.py::test_refused_while_a_job_waits_for_the_answer",
+         A + "test_kan816_ready_for_billing.py::test_refused_while_the_hours_of_a_stopped_job_are_not_decided",
+         A + "test_kan816_ready_for_billing.py::test_refused_while_a_clock_runs",
+         A + "test_kan816_ready_for_billing.py::test_refused_while_the_car_is_not_received",
+         A + "test_kan816_ready_for_billing.py::test_refused_while_work_is_not_done",
+         A + "test_kan816_ready_for_billing.py::test_refused_while_the_check_is_open",
+         A + "test_kan816_ready_for_billing.py::test_refused_while_a_position_by_time_has_no_chosen_time"],
+    36: [A + "test_kan816_ready_for_billing.py::test_counted_time_above_the_offered_time_warns_and_does_not_stop"],
+    37: [A + "test_kan816_ready_for_billing.py::test_ready_for_billing_makes_the_package_freezes_the_order_and_states_the_fact"],
+    38: [A + "test_kan816_ready_for_billing.py::test_with_a_kreditsperre_the_terms_are_at_pick_up_and_locked",
+         A + "test_kan817_departure.py::test_check_38_with_a_kreditsperre_the_handover_needs_payment_received"],
+    39: [A + "test_kan817_departure.py::test_check_39_handover_refused_while_the_order_is_not_ready_for_billing"],
+    40: [A + "test_kan817_departure.py::test_check_40_two_orders_on_one_car_leave_in_one_step"],
+    41: [A + "test_kan817_departure.py::test_check_41_a_cancelled_order_with_the_car_here_stays_listed_until_festhalten",
+         A + "test_kan817_departure.py::test_check_41_festhalten_refused_while_another_order_holds_the_stay"],
+    42: [A + "test_kan810_service_order.py::test_check_42_a_role_without_service_orders_cannot_open_the_list",
+         A + "test_kan810_service_order.py::test_check_42_a_betrieb_without_the_module_gets_not_found",
+         A + "test_kan816_ready_for_billing.py::test_a_technician_cannot_confirm_ready_for_billing",
+         A + "test_kan817_departure.py::test_check_42_a_technician_cannot_cancel",
+         A + "test_kan814_clock_corrections.py::test_check_42_a_technician_cannot_correct_another_persons_clock",
+         A + "test_kan817_departure.py::test_check_42_a_technician_cannot_hand_over_or_record_a_departure"],
+    43: [A + "test_kan816_ready_for_billing.py::test_with_a_step_of_15_minutes_37_counted_minutes_are_proposed_as_45",
+         A + "test_kan816_ready_for_billing.py::test_without_a_step_37_counted_minutes_are_proposed_as_37"],
+    # Catalogue and work units
+    44: [A + "test_kan818_service_catalogue.py::test_check_44_a_package_brings_its_positions_times_and_check_needed_priced_at_the_rate_of_the_day"],
+    45: [A + "test_kan818_service_catalogue.py::test_check_45_changing_or_deactivating_a_package_changes_no_order_and_an_inactive_one_is_not_offered"],
+    46: [A + "test_kan818_service_catalogue.py::test_check_46_a_name_per_language_and_as_typed_where_there_is_none"],
+    47: [A + "test_kan810_positions.py::test_check_47_nine_work_units_at_twelve_per_hour_and_chf_100_are_chf_75",
+         A + "test_kan810_positions.py::test_check_47_the_same_position_in_a_betrieb_on_hours_shows_hours"],
+    48: [A + "test_kan810_positions.py::test_check_48_changing_the_unit_or_the_work_units_per_hour_changes_no_position"],
+    49: [PL + "test_kan806_labour_rates.py::test_check_49_work_units_need_work_units_per_hour"],
+}
+
+
+@cache
+def _tests_in(path: str) -> frozenset[str]:
+    tree = ast.parse((ROOT / path).read_text(encoding="utf-8"))
+    return frozenset(
+        node.name for node in ast.walk(tree)
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef) and node.name.startswith("test_")
+    )
+
+
+def test_every_check_of_section_7_has_its_tests():
+    assert sorted(CHECKS) == list(range(1, 50))
+    assert all(CHECKS[n] for n in CHECKS)
+
+
+def test_every_named_test_exists():
+    missing = []
+    for number, node_ids in CHECKS.items():
+        for node_id in node_ids:
+            path, name = node_id.split("::")
+            if not (ROOT / path).is_file() or name not in _tests_in(path):
+                missing.append(f"check {number}: {node_id}")
+    assert not missing, "A test the slice's checks name is gone:\n" + "\n".join(missing)

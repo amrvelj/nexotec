@@ -22,7 +22,7 @@ from app.aftersales.models.service_order import (
     RateSource,
     ServiceOrderState,
 )
-from app.aftersales.models.service_stay import ArrivalChannel, WorkshopStatus
+from app.aftersales.models.service_stay import ArrivalChannel, DepartureKind, TakerKind, WorkshopStatus
 from app.core.money import PriceEntry
 from app.core.schemas import CamelModel
 from app.core.validators import DecimalStr
@@ -137,6 +137,26 @@ class ArrivalCreate(CamelModel):
     key_tag: str | None = Field(default=None, max_length=50)
     parking_place: str | None = Field(default=None, max_length=100)
     remark: str | None = Field(default=None, max_length=1000)
+
+
+class HandoverCreate(CamelModel):
+    """D12 «Fahrzeug übergeben» (KAN-817, table 3.4): who takes the car — the customer, the
+    driver, or another person by name (`takenByName`) —, that the key was handed over, the
+    mileage, and with a Kreditsperre the tick «payment received» (check 38)."""
+
+    taken_by: TakerKind
+    taken_by_name: str | None = Field(default=None, max_length=200)
+    key_handed_over: bool
+    mileage: int
+    payment_received: bool = False
+
+
+class CancelledDepartureCreate(CamelModel):
+    """«Fahrzeug geht: festhalten» on a cancelled order (KAN-817, check 41): who took the car,
+    and when."""
+
+    taken_by_name: str = Field(max_length=200)
+    departed_at: dt.datetime
 
 
 # --- reads ------------------------------------------------------------------------------
@@ -309,6 +329,9 @@ class ServiceOrderSummary(CamelModel):
     # KAN-815, KAN-891 (section 3.9): «Kontrolle nicht bestanden» — a fail still open (the latest check failed and
     # work it judged still needs it), read from the workshop-status projection.
     quality_check_failed: bool = False
+    # KAN-817 (check 41): «Storniert: Fahrzeug steht noch bei uns» — a cancelled order whose car is
+    # still in the house, until «Fahrzeug geht: festhalten» records who took it.
+    car_still_here: bool = False
     # KAN-858 (ADR-060): the order's other facts, so each registry column has its value on the row.
     invoice_recipient: PartyRead
     driver: PartyRead | None = None
@@ -344,6 +367,8 @@ class QualityCheckRead(CamelModel):
 class StayOrderRead(CamelModel):
     id: uuid.UUID
     order_number: str
+    # KAN-817: the handover waits for every live order of the stay to be ready for billing (check 39).
+    state: ServiceOrderState | None = None
 
 
 class StayRead(CamelModel):
@@ -365,6 +390,20 @@ class StayRead(CamelModel):
     departed_at: dt.datetime | None
     # Every order the stay holds (check 23: a second order joins it).
     orders: list[StayOrderRead]
+    # KAN-817 (D12): how the car left, who recorded it, who took it, the key, the mileage (a lower
+    # one kept with its flag) and the payment tick, as stored (criterion 7).
+    departure_kind: DepartureKind | None = None
+    departed_by: uuid.UUID | None = None
+    departed_by_label: str | None = None
+    taken_by_kind: TakerKind | None = None
+    taken_by_name: str | None = None
+    key_handed_over: bool | None = None
+    departure_mileage: int | None = None
+    departure_previous_mileage: int | None = None
+    departure_mileage_below_previous: bool = False
+    payment_received: bool | None = None
+    # KAN-817 (ruling 63, check 38): a running stay whose handover needs the tick «payment received».
+    handover_needs_payment: bool = False
 
 
 # --- the order in the planner (KAN-812) ------------------------------------------------------
