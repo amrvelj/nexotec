@@ -57,7 +57,7 @@ Last verified against main@2b15507 (2026-11-30). -->
   `narrowPredicates`). **A field holds one filter**, ranges included (the builder replaces it,
   offers no «duplicate»; a link or view with two keeps the first). A field offers only the
   conditions its endpoint applies exactly: inclusive `…Min`/`…Max` are «mindestens»/«höchstens», a
-  select's «ist nicht» is its endpoint's exclusion, the live catalogue offers «ist» only; a record
+  select's «ist nicht» is its endpoint's exclusion, the catalogue (stored brand tree, KAN-892) offers «ist» only; a record
   without a value is kept. An N-days count is a whole number within `MIN_FILTER_DAYS`…
   `MAX_FILTER_DAYS` (the builder refuses another and holds Save back; a link or view drops it).
   `src/architecture/grid-filters-are-applied.test.ts` checks each grid's mapper against its

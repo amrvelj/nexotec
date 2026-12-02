@@ -43,8 +43,9 @@ Filters, saved views, URL state and the list-query layer: `ui-grid-filters.md`.
 
 - **Every grid** (UI/UX Core Principles): every column sortable server-side (the short administration lists sort in the browser: kit `sortRowsInBrowser`, sort in the URL via `useSortInUrl`; ADR-158, KAN-516); column order,
   visibility, width and pinning configurable and persisted per user; a three-dots row menu on every
-  row; cursor-based lazy loading; maximum density; Shift + wheel scrolls horizontally. The live
-  catalogue grid sorts only on the fields the identAPI sorts; a stored sort on another field is
+  row; cursor-based lazy loading; maximum density; Shift + wheel scrolls horizontally. The
+  catalogue grid sorts only on the numbers the stored brand tree carries (kW, displacement, doors,
+  seats; KAN-892); a stored sort on another field (`variantName`, `ps`, `basePrice`, `co2Gkm`) is
   narrowed away like an unoffered predicate, never sent.
 - **ADR-060** — every persisted field is available as a column; a documented subset is visible by
   default; a stored field that cannot be put on screen is a defect. A grid with a Columns panel
