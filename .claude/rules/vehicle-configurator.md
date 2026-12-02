@@ -50,9 +50,10 @@ to the invariants. Last verified against main@2b15507 (2026-11-30). -->
   A field on one and not the others is a defect (`test_spec_block_carriers_do_not_drift.py`).
 - **ADR-072** — packages, exclusions and extra conditions are stored and shown, never enforced: a
   conflict warns, never blocks.
-- The configurator is a Sales-module surface: every route of `api/configuration.py` and
-  `api/identification.py` is behind the router-level `sales` entitlement (404 without it;
-  `test_sales_routers_carry_entitlement_gate.py`).
+- The configurator is a Sales **and Aftersales** surface: every route of `api/configuration.py` and
+  `api/identification.py` is behind the router-level gate «Sales or Aftersales»
+  (`require_any_entitlement`; 404 with neither; `test_sales_routers_carry_entitlement_gate.py`) —
+  the workshop order identifies a car without its VIN through it (KAN-862; Anto, 2026-12-02).
 
 ## Retention (Anto)
 A configuration no host ever took is deleted 30 days after creation; one a host took is kept for

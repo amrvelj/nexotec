@@ -13,6 +13,11 @@ workshop order's routers (`app.aftersales.api`) and the planning context's route
 route, and no other module's gate. When Sales books through the planner, a
 two-module gate needs its own ADR.
 
+KAN-862 (Anto, 2026-12-02, option 1; ADR-242 amended): the configurator — configuration and
+identification — is the first two-module gate, «Sales or Aftersales»
+(`require_any_entitlement`): the workshop order identifies a car without its VIN through it.
+Every other route keeps its one module.
+
 The walk uses tests.route_walk (KAN-241): under FastAPI 0.141 `app.routes`
 and `api_v1_router.routes` hold `_IncludedRouter` objects, not APIRoutes, so a
 naive loop sees nothing and passes vacuously. The counts below pin that the
@@ -32,7 +37,11 @@ from tests.route_walk import api_routes
 
 _GATED_PACKAGES = ("app.sales.api.", "app.inventory.api.", "app.valuation.api.")
 _GATED_MODULES = {"app.vehicle.api.configuration", "app.vehicle.api.identification"}
-_GATED_ROUTERS = 13  # KAN-555: the legacy transactions router is gone
+_GATED_ROUTERS = 13  # KAN-555: the legacy transactions router is gone; the configurator's two among them
+_SALES = frozenset({ModuleCode.SALES})
+_AFTERSALES = frozenset({ModuleCode.AFTERSALES})
+# KAN-862: the configurator's gate — Sales or Aftersales.
+_CONFIGURATOR = frozenset({ModuleCode.SALES, ModuleCode.AFTERSALES})
 # KAN-810: the service orders; KAN-808: the planning context's routers — both behind `aftersales`.
 # Each package keeps its own floor of routes and its own router count, as each side had alone.
 # KAN-818 adds Aftersales' second router, the service catalogue — behind the same gate.
@@ -55,18 +64,28 @@ def _is_aftersales_module(module: str) -> bool:
     return module.startswith(_AFTERSALES_PACKAGES)
 
 
-def _entitlement_of(dependency) -> ModuleCode | None:
-    """The module a `require_entitlement(...)` dependency closes over, else None."""
+def _entitlement_of(dependency) -> frozenset[ModuleCode] | None:
+    """The modules a `require_entitlement(...)` or `require_any_entitlement(...)` dependency
+    closes over (any one of them opens the route), else None."""
 
     # A resolved Dependant (route.dependant.dependencies) or a bare
     # `Depends(...)` marker (router.dependencies): both carry the callable.
     call = getattr(dependency, "call", None) or getattr(dependency, "dependency", None)
-    if getattr(call, "__qualname__", "").startswith("require_entitlement.") and inspect.isfunction(call):
-        return inspect.getclosurevars(call).nonlocals.get("module")
+    if not inspect.isfunction(call):
+        return None
+    qualname = getattr(call, "__qualname__", "")
+    if qualname.startswith("require_entitlement."):
+        return frozenset({inspect.getclosurevars(call).nonlocals["module"]})
+    if qualname.startswith("require_any_entitlement."):
+        return frozenset(inspect.getclosurevars(call).nonlocals["modules"])
     return None
 
 
-def _gate_of(route: APIRoute) -> ModuleCode | None:
+def _expected_gate(module: str) -> frozenset[ModuleCode]:
+    return _CONFIGURATOR if module in _GATED_MODULES else _SALES
+
+
+def _gate_of(route: APIRoute) -> frozenset[ModuleCode] | None:
     for dependency in route.dependant.dependencies:
         module = _entitlement_of(dependency)
         if module is not None:
@@ -84,7 +103,9 @@ def test_every_route_of_a_sales_module_router_is_gated_with_sales():
     gated_routes = [(path, route) for path, route in _walk() if _is_gated_module(route.endpoint.__module__)]
     assert len(gated_routes) >= 70, len(gated_routes)
     ungated = [
-        f"{sorted(route.methods)} {path}" for path, route in gated_routes if _gate_of(route) is not ModuleCode.SALES
+        f"{sorted(route.methods)} {path}"
+        for path, route in gated_routes
+        if _gate_of(route) != _expected_gate(route.endpoint.__module__)
     ]
     assert ungated == [], ungated
 
@@ -96,7 +117,7 @@ def test_every_route_of_an_aftersales_or_planning_router_is_gated_with_aftersale
     ungated = [
         f"{sorted(route.methods)} {path}"
         for path, route in gated_routes
-        if _gate_of(route) is not ModuleCode.AFTERSALES
+        if _gate_of(route) != _AFTERSALES
     ]
     assert ungated == [], ungated
 
@@ -124,11 +145,11 @@ def test_the_gate_is_a_router_level_dependency():
             continue
         module = router.routes[0].endpoint.__module__ if router.routes else ""
         if _is_gated_module(module):
-            assert any(_entitlement_of(d) is ModuleCode.SALES for d in router.dependencies), name
+            assert any(_entitlement_of(d) == _expected_gate(module) for d in router.dependencies), name
             checked += 1
         for package in _AFTERSALES_GATED:
             if module.startswith(package):
-                assert any(_entitlement_of(d) is ModuleCode.AFTERSALES for d in router.dependencies), name
+                assert any(_entitlement_of(d) == _AFTERSALES for d in router.dependencies), name
                 aftersales[package] += 1
     assert checked == _GATED_ROUTERS, checked
     assert aftersales == {package: routers for package, (_, routers) in _AFTERSALES_GATED.items()}, aftersales

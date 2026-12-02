@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 from app.core.auth import Principal, get_current_principal
 from app.core.concurrency import check_version, require_if_match
 from app.core.idempotent_route import IdempotentRoute
-from app.core.permissions import ModuleCode, require_entitlement, require_write
+from app.core.permissions import ModuleCode, require_any_entitlement, require_write
 from app.db import get_db
 from app.vehicle.schemas.configuration import (
     ConfigurationCreate,
@@ -41,7 +41,7 @@ from app.vehicle.services.energy_rating import energy_labels_for_configuration, 
 
 # KAN-198 (D-A-04): the entitlement gate runs before any role check; an
 # unlicensed module is 404 for everyone (router-level, so every route).
-router = APIRouter(tags=["configuration"], route_class=IdempotentRoute, dependencies=[Depends(require_entitlement(ModuleCode.SALES))])
+router = APIRouter(tags=["configuration"], route_class=IdempotentRoute, dependencies=[Depends(require_any_entitlement(ModuleCode.SALES, ModuleCode.AFTERSALES))])
 
 
 def _energy_rating(db: Session, config) -> ConfigurationEnergyRatingRead | None:

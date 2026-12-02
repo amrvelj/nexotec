@@ -530,11 +530,12 @@
       "manager_can_write": false
     },
     {
-      "label": "Configurations (Configurator PRD, KAN-41; row added to the Notion matrix 2026-10-17)",
+      "label": "Configurations (Configurator PRD, KAN-41; row added to the Notion matrix 2026-10-17; aftersales writes since KAN-862, Anto 2026-12-02)",
       "key": "configurations",
       "read": null,
       "write": [
         "sales",
+        "aftersales",
         "inventory"
       ]
     }
