@@ -21,6 +21,10 @@ from app.vehicle.models.spec_block import (
     spec_block_as_dict,
     spec_block_field_names,
 )
+from app.vehicle.services.configuration_vin_arrival import ConfigurationVinAssigned
+from app.vehicle.services.configuration_vin_arrival import (
+    assign_vin_to_record_configuration as _assign_vin_to_record_configuration,
+)
 from app.vehicle.services.data_export import VehicleExporter
 from app.vehicle.services.host_configuration import BUILD as CONFIGURATION_MODE_BUILD
 from app.vehicle.services.host_configuration import RECORD as CONFIGURATION_MODE_RECORD
@@ -189,6 +193,21 @@ def create_or_get_vehicle_mdm(
     )
     # KAN-123 step 6 (ADR-162): plain data, never the row.
     return ResolvedVehicleMdm(id=record.id, vin=record.vin), created
+
+
+def assign_vin_to_record_configuration(
+    db: Session, *, tenant_id: uuid.UUID, configuration_id: uuid.UUID, vin: str, actor_id: uuid.UUID | None
+) -> ConfigurationVinAssigned:
+    """KAN-862 (ADR-242 (4)): a car before its VIN gets its VIN — the `record` configuration a
+    workshop order names takes the VIN (normalised; an ISO 3779 VIN) and is linked to the car's
+    record, found or created through `resolve_vehicle_mdm_by_vin`. On Vehicle's own sessions,
+    committed before this returns; idempotent for the same VIN. 404 another Betrieb's
+    configuration; 422 `vin_invalid`, `configuration_mode_not_allowed` (another mode),
+    `configuration_vin_differs` (it carries another VIN); 409 `vin_names_merged_vehicle`."""
+
+    return _assign_vin_to_record_configuration(
+        db, tenant_id=tenant_id, configuration_id=configuration_id, vin=vin, actor_id=actor_id
+    )
 
 
 def resolve_vehicle_mdm_by_vin(
@@ -553,6 +572,7 @@ __all__ = [
     "ConfigurationLabel",
     "ConfigurationModeNotAllowedError",
     "ConfigurationPriceLine",
+    "ConfigurationVinAssigned",
     "CorrectedVehicleVin",
     "HostConfiguration",
     "NoCatalogueVariantError",
@@ -564,6 +584,7 @@ __all__ = [
     "VehicleMatch",
     "VehicleSummary",
     "apply_backfilled_holding",
+    "assign_vin_to_record_configuration",
     "check_plate_handover",
     "configuration_exists",
     "configuration_held_by_another_host",
