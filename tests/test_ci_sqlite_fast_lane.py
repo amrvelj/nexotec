@@ -1,7 +1,11 @@
-"""KAN-661: the nightly run (test.yml) runs the full SQLite fast lane without a test
+"""KAN-661: the nightly workflow (test.yml) runs the full SQLite fast lane without a test
 database URL, and a red fast lane opens the nightly-red issue like any other job. It never
 gates a merge (ADR-011): no pull-request or push workflow runs it. Pinned so a workflow
 edit cannot drop it silently.
+
+KAN-908 (ADR-248): it runs once a week - on the night Sunday's cron entry fires, even when
+that night's head is already green, or on a dispatch that asks for it. When is pinned by
+tests/test_ci_billed_minutes.py, which runs the workflow's own rule.
 """
 
 from pathlib import Path
@@ -29,8 +33,11 @@ def test_the_nightly_run_runs_the_full_sqlite_fast_lane():
     assert "services" not in job
     assert "DMS_TEST_DATABASE_URL" not in str(job.get("env", {}))
     assert all("DMS_TEST_DATABASE_URL" not in str(step.get("env", {})) for step in job["steps"])
-    # Skipped with the rest of a night that is already green, and a red lane is alerted.
+    # Run when `freshness` says it is the fast lane's night (not tied to `skip`: a green
+    # Sunday still runs it), and a red lane is alerted.
     assert job["needs"] == "freshness"
+    assert job["if"] == "${{ needs.freshness.outputs.sqlite == 'true' }}"
+    assert "sqlite" in jobs["freshness"]["outputs"]
     assert "sqlite-fast-lane" in jobs["alert"]["needs"]
 
 

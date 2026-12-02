@@ -5,17 +5,31 @@ name: test
 # own `scripts/dev/check` is the merge gate. What each job below proves is unchanged.
 # A night whose main head already has a green run is skipped (`freshness`); a red night
 # opens a GitHub issue labelled `nightly-red`, or comments on the open one (`alert`).
-# There is no `push` trigger. The job names stay as they were (none is a required
-# check: once KAN-626's protection on main is set, it requires only `pr-light` and `nexotec/check`).
+# There is no `push` trigger. None of these jobs is a required check (once KAN-626's protection
+# on main is set, it requires only `pr-light` and `nexotec/check`).
+#
+# Billed minutes (KAN-908, ADR-248): GitHub bills every job rounded up to a whole minute, on a
+# private repository against a 3,000-minute month. So the light checks share one job (`static`),
+# the three Postgres smoke tests share one job (`postgres-smoke`), the SQLite fast lane runs once
+# a week (Sunday's night, or a dispatch that asks for it), and every Python job caches pip.
+# The caches are written here, on main, where every pull request's pr-light can read them.
+# Nothing is skipped: each check below still runs every night, the fast lane every week.
 
 on:
   schedule:
-    # 02:17 UTC every night (03:17 / 04:17 in Zurich), off the busy full hour.
-    - cron: "17 2 * * *"
+    # 02:17 UTC every night (03:17 / 04:17 in Zurich), off the busy full hour. Sunday's night
+    # has its own entry (KAN-908): it is the night that also runs the SQLite fast lane. A run
+    # names the entry that fired it, so a late start cannot move the lane to another day.
+    - cron: "17 2 * * 1-6"
+    - cron: "17 2 * * 0"
   workflow_dispatch:
     inputs:
       force:
         description: Run even when this commit already has a green nightly run
+        type: boolean
+        default: false
+      sqlite_fast_lane:
+        description: Also run the SQLite fast lane (otherwise it runs on Sunday's night only)
         type: boolean
         default: false
 
@@ -30,20 +44,33 @@ permissions:
 jobs:
   # A green nightly run (scheduled or dispatched) for this exact commit already proves
   # it: skip the night. `previous` is the newest commit with a green nightly run - the
-  # starting point of migration-upgrade-from-previous.
+  # starting point of the upgrade-from-previous step in postgres-smoke.
+  # `sqlite` (KAN-908): the weekly SQLite fast lane runs on the night Sunday's cron entry
+  # fires, or on a dispatch that asks for it. It does not depend on `skip`: a Sunday whose
+  # head is already green still runs the fast lane, so a week without a merge still runs it.
   freshness:
     name: skip when this commit already has a green nightly run
     runs-on: ubuntu-latest
+    # KAN-908: a hung job would bill up to 360 minutes.
+    timeout-minutes: 5
     outputs:
       skip: ${{ steps.look.outputs.skip }}
       previous: ${{ steps.look.outputs.previous }}
+      sqlite: ${{ steps.look.outputs.sqlite }}
     steps:
       - id: look
         env:
           GH_TOKEN: ${{ github.token }}
           FORCE: ${{ inputs.force }}
+          SQLITE_ASKED: ${{ inputs.sqlite_fast_lane }}
+          SCHEDULE: ${{ github.event.schedule }}
         run: |
           set -euo pipefail
+          if [ "$SQLITE_ASKED" = "true" ] || [ "$SCHEDULE" = "17 2 * * 0" ]; then
+            echo "sqlite=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "sqlite=false" >> "$GITHUB_OUTPUT"
+          fi
           green=$(gh api "repos/${{ github.repository }}/actions/workflows/test.yml/runs?branch=${{ github.ref_name }}&status=success&per_page=50" \
             --jq '[.workflow_runs[] | select(.event == "schedule" or .event == "workflow_dispatch") | select(.id != ${{ github.run_id }}) | .head_sha]')
           previous=$(jq -r '.[0] // ""' <<<"$green")
@@ -55,78 +82,82 @@ jobs:
           fi
           echo "previous=$previous" >> "$GITHUB_OUTPUT"
 
-  secret-scan:
-    name: secret scan (WP-2 PR-4, closes G-10)
+  # KAN-908: the light checks share one job, as in pr.yml's pr-light - five jobs each billed
+  # at a whole minute cost five minutes a night; one costs about three. Every step runs even
+  # when an earlier one failed (`!cancelled()`), so one red night names every problem, and the
+  # job is red if any step is. The step names are the old job names. On main these steps also
+  # write the caches pr-light reads (pip, mypy's incremental cache, the image's layers).
+  static:
+    name: static checks (secret scan, import-linter, ruff, mypy, render.yaml, docker build)
     needs: freshness
     if: ${{ needs.freshness.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: TruffleHog OSS
+      - name: secret scan (WP-2 PR-4, closes G-10)
         uses: trufflesecurity/trufflehog@main
         with:
           extra_args: --only-verified
-
-  import-linter:
-    name: import-linter (context seams)
-    needs: freshness
-    if: ${{ needs.freshness.outputs.skip != 'true' }}
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
-        with:
-          python-version: "3.13"
-      - run: pip install -e ".[dev]"
-      - run: lint-imports
-
-  ruff:
-    # Covers scripts/ too since KAN-184. The name is kept from before Route B (KAN-624), when
-    # it was a PR check; nothing requires it by name now (KAN-626's protection, once set, requires
-    # only `pr-light` and `nexotec/check`).
-    name: ruff (app/, tests/)
-    needs: freshness
-    if: ${{ needs.freshness.outputs.skip != 'true' }}
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.13"
-      - run: pip install -e ".[dev]"
-      - run: ruff check app tests scripts
-
-  mypy:
-    # Covers scripts/ too since KAN-142. The name is kept from before Route B (KAN-624), when
-    # it was a PR check; nothing requires it by name now (KAN-626's protection, once set, requires
-    # only `pr-light` and `nexotec/check`).
-    name: mypy (app/)
-    needs: freshness
-    if: ${{ needs.freshness.outputs.skip != 'true' }}
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.13"
-      - run: pip install -e ".[dev]"
-      # scripts/ too (KAN-142): seed_staging_demo.py runs on every deploy, and a
-      # service signature change once broke it with nothing to notice.
-      - run: mypy app scripts
-      # KAN-236: render.yaml validated against the vendored copy of Render's Blueprint
-      # schema — the same script scripts/dev/check's `deploy` lane runs, and per PR pr.yml's
-      # pr-light. `!cancelled()` (KAN-281): it still reports when mypy above fails; the job is
-      # red either way.
-      - run: python scripts/check_render_yaml.py
         if: ${{ !cancelled() }}
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: pip install -e ".[dev]"
+        if: ${{ !cancelled() }}
+        run: pip install -e ".[dev]"
+      - name: import-linter (context seams)
+        if: ${{ !cancelled() }}
+        run: lint-imports
+      # Covers scripts/ too since KAN-184.
+      - name: ruff (app/, tests/, scripts/)
+        if: ${{ !cancelled() }}
+        run: ruff check app tests scripts
+      # scripts/ too (KAN-142): seed_staging_demo.py runs on every deploy, and a
+      # service signature change once broke it with nothing to notice. The night's mypy runs
+      # from scratch (no cache restored); its cache is then saved for pr-light to restore.
+      - name: mypy (app/, scripts/)
+        if: ${{ !cancelled() }}
+        run: mypy app scripts
+      - uses: actions/cache/save@v4
+        if: ${{ !cancelled() }}
+        with:
+          path: .mypy_cache
+          key: mypy-${{ hashFiles('pyproject.toml') }}-${{ github.sha }}
+      # KAN-236: render.yaml validated against the vendored copy of Render's Blueprint
+      # schema - the same script scripts/dev/check's `deploy` lane runs, and per PR pr.yml's
+      # pr-light.
+      - name: render.yaml matches Render's Blueprint schema
+        if: ${{ !cancelled() }}
+        run: python scripts/check_render_yaml.py
+      - uses: docker/setup-buildx-action@v3
+        if: ${{ !cancelled() }}
+      # The same build as `docker build -t dms-platform:ci .`; its layers go to the Actions
+      # cache (main's scope), where every pull request's pr-light finds them.
+      - name: docker image builds (WP-2 PR-3)
+        if: ${{ !cancelled() }}
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          tags: dms-platform:ci
+          push: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+        env:
+          # No build-record artifact or job summary per build: nothing reads them.
+          DOCKER_BUILD_RECORD_UPLOAD: "false"
+          DOCKER_BUILD_SUMMARY: "false"
 
   frontend:
     name: frontend (oxlint, tsc, vitest, build)
     needs: freshness
     if: ${{ needs.freshness.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -159,21 +190,17 @@ jobs:
         working-directory: frontend/apps/dms
         run: npx vite build
 
-  docker-build:
-    name: docker image builds (WP-2 PR-3)
+  # KAN-908: the three Postgres smoke tests share one job and one Postgres service - three
+  # jobs cost three pip installs and at least three billed minutes. Each part has a database of
+  # its own (the service's, and two created below), as each had its own service before, and
+  # every step runs even when an earlier one failed (`!cancelled()`), so a red night names
+  # every part that broke. The step names are the old jobs' step names.
+  postgres-smoke:
+    name: postgres smoke tests (alembic round trip, upgrade from previous, outbox worker)
     needs: freshness
     if: ${{ needs.freshness.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: docker build
-        run: docker build -t dms-platform:ci .
-
-  migration-smoke-test:
-    name: alembic migration smoke test (postgres)
-    needs: freshness
-    if: ${{ needs.freshness.outputs.skip != 'true' }}
-    runs-on: ubuntu-latest
+    timeout-minutes: 30
     services:
       postgres:
         image: postgres:16-alpine
@@ -229,17 +256,34 @@ jobs:
         -----END PRIVATE KEY-----
     steps:
       - uses: actions/checkout@v4
+        with:
+          # upgrade-from-previous checks out the previously proven commit.
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
+          cache: pip
+          cache-dependency-path: pyproject.toml
       - run: pip install -e ".[dev]"
+      - name: create the databases of the upgrade and outbox parts
+        run: |
+          python - <<'PY'
+          import psycopg
+          with psycopg.connect("postgresql://dms:dms@localhost:5432/dms_platform_migration_smoke", autocommit=True) as conn:
+              for name in ("dms_platform_migration_upgrade", "dms_platform_outbox_smoke"):
+                  conn.execute(f'CREATE DATABASE "{name}"')
+          PY
+
+      # --- alembic migration smoke test (from empty, round trip over seeded rows) ---
       - name: alembic upgrade heads (from empty)
+        if: ${{ !cancelled() }}
         run: alembic upgrade heads
       # Since KAN-79 the seed writes dealership, user, contact-chain and
       # catalogue rows only: no vehicle_party, transaction or legacy vehicle
       # row (the downgrade below recreates `vehicle` empty and re-adds FKs onto
       # it, which such a row would break - see the seed's docstring).
       - name: seed rows (dealership, user, contact chain, catalogue)
+        if: ${{ !cancelled() }}
         run: python scripts/seed_migration_smoke_test.py
       # Targets an explicit revision (d2f7b0e9c453, the last trunk revision
       # before PR-2's FK-drop migration), never `alembic downgrade -1`.
@@ -252,14 +296,17 @@ jobs:
       # seeded above — the actual point of this step. Those onto the legacy
       # `vehicle` table (recreated empty since KAN-79) carry no rows.
       - name: alembic downgrade to d2f7b0e9c453 (re-adds PR-2's FKs over the seeded rows)
+        if: ${{ !cancelled() }}
         run: alembic downgrade d2f7b0e9c453
       - name: alembic upgrade heads (again)
+        if: ${{ !cancelled() }}
         run: alembic upgrade heads
       # KAN-251: the migrated schema and the models are identical, with no
       # allowlist. The same comparison tests/test_migrated_schema_matches_models.py
       # runs on a throwaway database; here it runs on this job's freshly
       # migrated one and fails the job on any difference.
       - name: the migrated schema matches the models (KAN-251)
+        if: ${{ !cancelled() }}
         run: python -m tests.schema_diff_support "$DMS_DATABASE_URL" --fail
       # KAN-92: the web service, the outbox worker and every web replica all
       # migrate on start. Two overlapping `alembic upgrade heads` runs (empty
@@ -267,75 +314,11 @@ jobs:
       # exit 0 and leave every head and mapped table in place. Each trial uses
       # its own throwaway database on this job's Postgres.
       - name: concurrent alembic upgrade heads (two processes, 0.2 s apart)
+        if: ${{ !cancelled() }}
         run: python scripts/check_concurrent_alembic_upgrade.py --repeat 3
 
-  migration-upgrade-from-previous:
-    name: alembic upgrade from previously-deployed revision (postgres)
-    needs: freshness
-    if: ${{ needs.freshness.outputs.skip != 'true' }}
-    runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:16-alpine
-        env:
-          POSTGRES_USER: dms
-          POSTGRES_PASSWORD: dms
-          POSTGRES_DB: dms_platform_migration_upgrade
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-    env:
-      DMS_DATABASE_URL: postgresql+psycopg://dms:dms@localhost:5432/dms_platform_migration_upgrade
-      # CI-only dummy key, not a secret — EncryptedString just needs a
-      # structurally valid Fernet key to construct itself at settings load.
-      DMS_TAX_ID_ENCRYPTION_KEY: d4Z9UU9FYX5HeORG4D0xtQy1AIAVBjGV08XGS06x4q8=
-      # CI-only dummy RS256 key pair, not a secret — every job here imports
-      # app.core.auth transitively (via app.model_registry, app.main, or
-      # both), and Settings.jwt_private_key has no default (ADR-007, WP-2
-      # PR-1), same reasoning as the Fernet key above. No token minted with
-      # this key is ever verified against a real deployment's JWKS.
-      DMS_JWT_PRIVATE_KEY: |
-        -----BEGIN PRIVATE KEY-----
-        MIIEvAIBADANBgkqhkiG9w0BAQEFAASCBKYwggSiAgEAAoIBAQC3sYZ37Y3g7Jj2
-        ij3zg/8TZzkza46sLqmXLzn11lWt6Xoao9WotGuHpPVO6lu96/SFxWH7xiuoZB8L
-        g4kE85yswvZqV7LMg7RJzt7ECCzgzLKX1r9riu0zAuChXoiOp7P5AyhDujMkyGVz
-        TXrU33dr27jOT4Njit4izaDjyFItv5iTRcmOriEGnjnlWoZAjZmLL8OTK/g4lm2H
-        R+dWu9DheLrbI/A5UBnVvQe8J57DaT8OONK1ApAv84M4U403KBQYQJHoGomCwVb0
-        MIMsoNXHNcsUCbZ0m9NlSRuRAZAauLKfCkf/NslJ3ApIOIAoy5oHT83GfrJ6x0kk
-        jdKM5RYxAgMBAAECggEARTxauAooHz5eGxKY7hdyxV/zLd/c2yYNUsgAmxnJmm61
-        UKQuzFMQcoRo13E62fc850yxtUGIxAPUtbTCqMSfaXhkg0mBwVbk1arsyMtiCurs
-        Z5GP/ZtT8xWjD/9/DfHEwlb/zqM4UqVbo51w7ho6O0OKQOy0U4kMV+bUPPaMjuQT
-        QYhyQsCWVxygDbSImKs5cbEwoHI5o2xy5KFBz/8CiJKeup4hBBXGAv8BLmzh++4y
-        kguZCKNRsUQkmmuqaCSDPhg/SlGWgOSxpkcwQb4v71ff1lMmHDRmuwG4Vk/4DTH3
-        EJYfc4OkkvXrfz+P2FlJOWVkbCT3tcNrao4Jft2mHwKBgQDyiPpqDmG9/ewyjTXw
-        SlBblm13r73N+W6iCA6d4XRsSloDVVCf73c13305fcqoPQHoaNuhpiRL7dBpuY9R
-        E09k9/4/hQiujAYrMZqJxu8mH5IEl8SCxmKUiXhrKaRSk1W1kltaT4eEKCzm6Gqq
-        ty4xpfML39sNq+sNv0Xi1t498wKBgQDB5EM4C1mtaZjGlUHK+bp96rMW6vtax1A7
-        H8BdBwVW3Nh9MXIAevFFKnTYbpByIVBXX8O6zNZQcKa7GKunZs1eObu2qneCi7Pl
-        KErHmvgwWKeKakTFv6kWJ+/5QV9sXwuufekS5/69Agc0W9GNqlrh0h5f7/Eb7TA9
-        GHXSQh9QSwJ/dXnj0Xsl3OEhh1rexYU5ZyN14oM9bIdlDxbX/aE2wz1AXFz2sIFN
-        PMsD3NURVGw4gFpKCAJxklWenZdD1AGGc2GrxRirG+C3HDTqpdG2BMFF+POKO83b
-        8hakPUPuVBEJculxVk0vVtQe67mn8QjJV0MKdrX3ZKfhMsdzEm0BOQKBgQCeHs8K
-        t4bsuv8Sg8piA4KpCWv/tqZBg+XUMbKoqv8ZtYT/pAE6jwiPxW4AyzoVOUHR35E5
-        l673bscqMZZbMKUuwJpq/13zIocUzOUfHyxkEQihAsUPF5yHKw6zETMGqARYyun2
-        tyexcCP7+R1OEK2JF9gZmQ3iHm6GhJohXDc5PQKBgQDf4j+EUVyQ29SMm4+gbCdQ
-        PQOiyyjy+uRDLZAmCLjEx2dgnXqpRNGhtr5GQ2LwmxQm/OSZ1RwRwHhBLVfj0v9G
-        qREA6IGDUrJHGuPMyd8hy2qAU0cNxkyIlkgzZZkJtXcQupjshyH7ud1BCyq4GOm6
-        m5mglGO7fs09fMV5n0qtEg==
-        -----END PRIVATE KEY-----
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.13"
-      - run: pip install -e ".[dev]"
-      # An upgrade from empty (see migration-smoke-test above) proves the
+      # --- alembic upgrade from the previously-deployed revision ---
+      # An upgrade from empty (the round-trip part above) proves the
       # DDL is syntactically valid; it never proves anything about the path
       # a real deploy actually takes, which starts from whatever's already
       # applied. Before Route B this job ran on every PR and started from
@@ -352,8 +335,10 @@ jobs:
       # from this job's own editable install regardless of which directory
       # it's run from, so this doesn't need its own dependency install.
       - name: determine the previously-proven commit's alembic heads (the previously-deployed revision(s))
+        if: ${{ !cancelled() }}
         id: previous
         env:
+          DMS_DATABASE_URL: postgresql+psycopg://dms:dms@localhost:5432/dms_platform_migration_upgrade
           PREVIOUS: ${{ needs.freshness.outputs.previous }}
         run: |
           base="$PREVIOUS"
@@ -375,6 +360,9 @@ jobs:
       # that revision belongs to, so this correctly reaches every one of
       # main's heads regardless of how many there are today.
       - name: alembic upgrade to the previously-deployed revision(s)
+        if: ${{ !cancelled() }}
+        env:
+          DMS_DATABASE_URL: postgresql+psycopg://dms:dms@localhost:5432/dms_platform_migration_upgrade
         run: |
           while IFS= read -r rev; do
             [ -n "$rev" ] && alembic upgrade "$rev"
@@ -383,82 +371,35 @@ jobs:
       # vehicle_party row on it. This job never downgrades, so the row is safe
       # here; the round trip above seeds without the flag.
       - name: seed rows (dealership, user, contact chain, catalogue, vehicle party)
+        if: ${{ !cancelled() }}
+        env:
+          DMS_DATABASE_URL: postgresql+psycopg://dms:dms@localhost:5432/dms_platform_migration_upgrade
         run: python scripts/seed_migration_smoke_test.py --upgrade-from-main
       - name: alembic upgrade heads (this PR's migrations)
+        if: ${{ !cancelled() }}
+        env:
+          DMS_DATABASE_URL: postgresql+psycopg://dms:dms@localhost:5432/dms_platform_migration_upgrade
         run: alembic upgrade heads
       - name: verify the seeded rows survived untouched
+        if: ${{ !cancelled() }}
+        env:
+          DMS_DATABASE_URL: postgresql+psycopg://dms:dms@localhost:5432/dms_platform_migration_upgrade
         run: python scripts/verify_migration_smoke_test_seed.py
 
-  outbox-worker-smoke-test:
-    name: outbox worker entrypoint smoke test (postgres)
-    needs: freshness
-    if: ${{ needs.freshness.outputs.skip != 'true' }}
-    runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:16-alpine
+      # --- outbox worker entrypoint smoke test ---
+      # KAN-499: the worker (python -m app.worker) runs with no .env, so this part names its
+      # environment; unset refuses to start outside pytest.
+      - name: alembic upgrade heads (the outbox part's database)
+        if: ${{ !cancelled() }}
         env:
-          POSTGRES_USER: dms
-          POSTGRES_PASSWORD: dms
-          POSTGRES_DB: dms_platform_outbox_smoke
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-    env:
-      DMS_DATABASE_URL: postgresql+psycopg://dms:dms@localhost:5432/dms_platform_outbox_smoke
-      # KAN-499: this job starts the worker (python -m app.worker) with no .env,
-      # so it names its environment; unset refuses to start outside pytest.
-      DMS_ENVIRONMENT: development
-      # CI-only dummy key, not a secret — EncryptedString just needs a
-      # structurally valid Fernet key to construct itself at settings load.
-      DMS_TAX_ID_ENCRYPTION_KEY: d4Z9UU9FYX5HeORG4D0xtQy1AIAVBjGV08XGS06x4q8=
-      # CI-only dummy RS256 key pair, not a secret — every job here imports
-      # app.core.auth transitively (via app.model_registry, app.main, or
-      # both), and Settings.jwt_private_key has no default (ADR-007, WP-2
-      # PR-1), same reasoning as the Fernet key above. No token minted with
-      # this key is ever verified against a real deployment's JWKS.
-      DMS_JWT_PRIVATE_KEY: |
-        -----BEGIN PRIVATE KEY-----
-        MIIEvAIBADANBgkqhkiG9w0BAQEFAASCBKYwggSiAgEAAoIBAQC3sYZ37Y3g7Jj2
-        ij3zg/8TZzkza46sLqmXLzn11lWt6Xoao9WotGuHpPVO6lu96/SFxWH7xiuoZB8L
-        g4kE85yswvZqV7LMg7RJzt7ECCzgzLKX1r9riu0zAuChXoiOp7P5AyhDujMkyGVz
-        TXrU33dr27jOT4Njit4izaDjyFItv5iTRcmOriEGnjnlWoZAjZmLL8OTK/g4lm2H
-        R+dWu9DheLrbI/A5UBnVvQe8J57DaT8OONK1ApAv84M4U403KBQYQJHoGomCwVb0
-        MIMsoNXHNcsUCbZ0m9NlSRuRAZAauLKfCkf/NslJ3ApIOIAoy5oHT83GfrJ6x0kk
-        jdKM5RYxAgMBAAECggEARTxauAooHz5eGxKY7hdyxV/zLd/c2yYNUsgAmxnJmm61
-        UKQuzFMQcoRo13E62fc850yxtUGIxAPUtbTCqMSfaXhkg0mBwVbk1arsyMtiCurs
-        Z5GP/ZtT8xWjD/9/DfHEwlb/zqM4UqVbo51w7ho6O0OKQOy0U4kMV+bUPPaMjuQT
-        QYhyQsCWVxygDbSImKs5cbEwoHI5o2xy5KFBz/8CiJKeup4hBBXGAv8BLmzh++4y
-        kguZCKNRsUQkmmuqaCSDPhg/SlGWgOSxpkcwQb4v71ff1lMmHDRmuwG4Vk/4DTH3
-        EJYfc4OkkvXrfz+P2FlJOWVkbCT3tcNrao4Jft2mHwKBgQDyiPpqDmG9/ewyjTXw
-        SlBblm13r73N+W6iCA6d4XRsSloDVVCf73c13305fcqoPQHoaNuhpiRL7dBpuY9R
-        E09k9/4/hQiujAYrMZqJxu8mH5IEl8SCxmKUiXhrKaRSk1W1kltaT4eEKCzm6Gqq
-        ty4xpfML39sNq+sNv0Xi1t498wKBgQDB5EM4C1mtaZjGlUHK+bp96rMW6vtax1A7
-        H8BdBwVW3Nh9MXIAevFFKnTYbpByIVBXX8O6zNZQcKa7GKunZs1eObu2qneCi7Pl
-        KErHmvgwWKeKakTFv6kWJ+/5QV9sXwuufekS5/69Agc0W9GNqlrh0h5f7/Eb7TA9
-        GHXSQh9QSwJ/dXnj0Xsl3OEhh1rexYU5ZyN14oM9bIdlDxbX/aE2wz1AXFz2sIFN
-        PMsD3NURVGw4gFpKCAJxklWenZdD1AGGc2GrxRirG+C3HDTqpdG2BMFF+POKO83b
-        8hakPUPuVBEJculxVk0vVtQe67mn8QjJV0MKdrX3ZKfhMsdzEm0BOQKBgQCeHs8K
-        t4bsuv8Sg8piA4KpCWv/tqZBg+XUMbKoqv8ZtYT/pAE6jwiPxW4AyzoVOUHR35E5
-        l673bscqMZZbMKUuwJpq/13zIocUzOUfHyxkEQihAsUPF5yHKw6zETMGqARYyun2
-        tyexcCP7+R1OEK2JF9gZmQ3iHm6GhJohXDc5PQKBgQDf4j+EUVyQ29SMm4+gbCdQ
-        PQOiyyjy+uRDLZAmCLjEx2dgnXqpRNGhtr5GQ2LwmxQm/OSZ1RwRwHhBLVfj0v9G
-        qREA6IGDUrJHGuPMyd8hy2qAU0cNxkyIlkgzZZkJtXcQupjshyH7ud1BCyq4GOm6
-        m5mglGO7fs09fMV5n0qtEg==
-        -----END PRIVATE KEY-----
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.13"
-      - run: pip install -e ".[dev]"
-      - name: alembic upgrade heads
+          DMS_DATABASE_URL: postgresql+psycopg://dms:dms@localhost:5432/dms_platform_outbox_smoke
+          DMS_ENVIRONMENT: development
         run: alembic upgrade heads
       - name: publish a probe event
+        if: ${{ !cancelled() }}
+        env:
+          DMS_DATABASE_URL: postgresql+psycopg://dms:dms@localhost:5432/dms_platform_outbox_smoke
+          DMS_ENVIRONMENT: development
         id: publish
         run: echo "message_id=$(python scripts/publish_outbox_ci_probe.py)" >> "$GITHUB_OUTPUT"
       # This is deliberately the REAL entrypoint (`python -m app.worker`),
@@ -471,11 +412,18 @@ jobs:
       # terminates instead of running forever, which is what a real
       # deployment's worker does.
       - name: run the real worker entrypoint
+        if: ${{ !cancelled() }}
         env:
+          DMS_ENVIRONMENT: development
+          DMS_DATABASE_URL: postgresql+psycopg://dms:dms@localhost:5432/dms_platform_outbox_smoke
           DMS_OUTBOX_WORKER_CI_SMOKE_TEST_PROBE: "1"
           DMS_OUTBOX_WORKER_MAX_ITERATIONS: "5"
         run: python -m app.worker
       - name: verify the probe was claimed, dispatched and published by that process
+        if: ${{ !cancelled() }}
+        env:
+          DMS_DATABASE_URL: postgresql+psycopg://dms:dms@localhost:5432/dms_platform_outbox_smoke
+          DMS_ENVIRONMENT: development
         run: python scripts/verify_outbox_ci_probe.py "${{ steps.publish.outputs.message_id }}"
 
   # WP-2 PR-4 (ADR-011): SQLite never gates a merge. It is a fast, opt-in
@@ -489,6 +437,7 @@ jobs:
     needs: freshness
     if: ${{ needs.freshness.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     services:
       postgres:
         image: postgres:16-alpine
@@ -514,6 +463,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
+          cache: pip
+          cache-dependency-path: pyproject.toml
       # WeasyPrint (WP-6b's PDF backend, app/platform/services/
       # document_render.py) is a pure-Python wheel but dlopen()s these at
       # import time — same package list as the Dockerfile's runtime stage,
@@ -536,16 +487,25 @@ jobs:
   # No DMS_TEST_DATABASE_URL and no Postgres service: tests/conftest.py then
   # runs every test on in-memory SQLite: the tests of `scripts/dev/check --fast`'s
   # pytest step, spread over one worker per core.
+  # KAN-908 (ADR-248): once a week, not every night - it cost 12-21 billed minutes a night, most
+  # of the growth from about 35 to 64. A Postgres-only test without its mark is now found within
+  # a week instead of a night; the lane still gates nothing. `freshness` says when: Sunday's
+  # cron entry, even when that head is already green, or a dispatch with `sqlite_fast_lane`.
+  # A red lane stays red until it runs again: the nights between skip it, so a fix is proved
+  # by a dispatch with `sqlite_fast_lane`, not by a green night (the alert says so).
   sqlite-fast-lane:
     name: pytest (sqlite fast lane — never verification, ADR-011)
     needs: freshness
-    if: ${{ needs.freshness.outputs.skip != 'true' }}
+    if: ${{ needs.freshness.outputs.sqlite == 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
+          cache: pip
+          cache-dependency-path: pyproject.toml
       # Same WeasyPrint libraries as the postgres job: the suite imports the
       # PDF backend whichever database it runs on.
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends
@@ -562,12 +522,13 @@ jobs:
   # WeasyPrint apt packages as the postgres job above because app.main
   # still imports that whole module graph, and the same CI-dummy Settings
   # env every other job here uses, for the same reason (see the comments
-  # on migration-smoke-test).
+  # on postgres-smoke).
   frontend-openapi-drift:
     name: frontend API types match the backend schema (KAN-35)
     needs: freshness
     if: ${{ needs.freshness.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     env:
       # KAN-499: importing app.main checks DMS_ENVIRONMENT; CI has no .env.
       DMS_ENVIRONMENT: development
@@ -606,6 +567,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
+          cache: pip
+          cache-dependency-path: pyproject.toml
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends
           libglib2.0-0 libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz0b libfontconfig1 fonts-dejavu-core
       - run: pip install -e ".[dev]"
@@ -631,11 +594,10 @@ jobs:
   # night (freshness) is not a failure. The issue is closed by hand once main is green.
   alert:
     name: open an issue when the nightly run is red
-    needs: [freshness, secret-scan, import-linter, ruff, mypy, frontend, docker-build, migration-smoke-test,
-            migration-upgrade-from-previous, outbox-worker-smoke-test, postgres, sqlite-fast-lane,
-            frontend-openapi-drift]
+    needs: [freshness, static, frontend, postgres-smoke, postgres, sqlite-fast-lane, frontend-openapi-drift]
     if: ${{ failure() }}
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       issues: write
     steps:
@@ -655,7 +617,7 @@ jobs:
 
           Run: ${RUN_URL}
 
-          Route B (KAN-610): main is only fully tested at night, so this break may have landed with any merge since the last green nightly run. File a Bug ticket on the Kanban board naming the failing job, fix it on a branch, and close this issue once a nightly run is green again."
+          Route B (KAN-610): main is only fully tested at night, so this break may have landed with any merge since the last green nightly run. File a Bug ticket on the Kanban board naming the failing job, fix it on a branch, and close this issue once a nightly run is green again. A red \`sqlite-fast-lane\` runs only on Sunday's night (KAN-908): the nights between skip it, so prove its fix with a dispatch of test.yml with \`sqlite_fast_lane\` ticked, not with a green night."
           gh api "repos/${REPO}/labels" -f name=nightly-red -f color=B60205 \
             -f description="The nightly full CI run on main is red (KAN-624)" >/dev/null 2>&1 || true
           open=$(gh api "repos/${REPO}/issues?labels=nightly-red&state=open&per_page=1" --jq '.[0].number // empty')

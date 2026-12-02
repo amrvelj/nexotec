@@ -241,8 +241,8 @@ worker gets a database of its own beside the one named above (`dms_test_root_gw0
 `scripts/dev/check` and the nightly job run the lane this way.
 
 **SQLite is a fast, optional convenience** (ADR-011): it never gates a merge
-and never counts as verification. Since KAN-661 the nightly run's
-`sqlite-fast-lane` job runs it only to keep it green; locally it is
+and never counts as verification. Since KAN-661 the nightly workflow's
+`sqlite-fast-lane` job runs it once a week (Sunday's night, KAN-908) only to keep it green; locally it is
 `scripts/dev/check --fast`, or a `pre-commit` hook you can opt into:
 
 ```bash

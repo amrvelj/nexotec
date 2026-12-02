@@ -4,7 +4,10 @@ name: pr
 # GitHub runs only this one light, independent job per pull request; the full suite
 # (Postgres pytest, migrations, outbox smoke, frontend, API-types drift) runs nightly
 # on main in test.yml. One job, one checkout, one cached pip install: target under
-# five billed minutes. Draft PRs run it too (KAN-653; Anto, 2026-11-11: the result is on
+# five billed minutes. KAN-908: it reads the caches the nightly run writes on main - pip,
+# mypy's incremental cache and the image's layers - and adds none (a pull request's cache
+# is visible to that pull request only, and would crowd main's out); only setup-python saves
+# a pip cache of its own when a PR changes pyproject.toml. Draft PRs run it too (KAN-653; Anto, 2026-11-11: the result is on
 # the PR before it is marked ready), so `ready_for_review` is not a trigger - the head
 # already has its run, and marking a draft ready would only repeat it. A newer push to
 # the same PR cancels the run still going.
@@ -59,6 +62,12 @@ jobs:
       - name: every .claude/rules glob matches a tracked file (KAN-721)
         if: ${{ !cancelled() }}
         run: python -m pytest --noconftest -p no:cacheprovider tests/architecture/test_rule_globs_match_a_file.py
+      - uses: actions/cache/restore@v4
+        if: ${{ !cancelled() }}
+        with:
+          path: .mypy_cache
+          key: mypy-${{ hashFiles('pyproject.toml') }}-${{ github.sha }}
+          restore-keys: mypy-${{ hashFiles('pyproject.toml') }}-
       - name: mypy app scripts
         if: ${{ !cancelled() }}
         run: mypy app scripts
@@ -69,6 +78,18 @@ jobs:
       - name: import-linter (context seams)
         if: ${{ !cancelled() }}
         run: lint-imports
+      - uses: docker/setup-buildx-action@v3
+        if: ${{ !cancelled() }}
+      # The same build as `docker build -t dms-platform:ci .`, starting from the layers the
+      # nightly run cached on main (KAN-908); a layer the PR changes is rebuilt.
       - name: docker build
         if: ${{ !cancelled() }}
-        run: docker build -t dms-platform:ci .
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          tags: dms-platform:ci
+          push: false
+          cache-from: type=gha
+        env:
+          DOCKER_BUILD_RECORD_UPLOAD: "false"
+          DOCKER_BUILD_SUMMARY: "false"
