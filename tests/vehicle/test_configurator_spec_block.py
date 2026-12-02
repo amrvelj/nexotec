@@ -4,8 +4,8 @@ extension, and the three new canonical lists.
 
 Model-level / migration-data-shape tests only (SQLite fast lane never runs
 Alembic — same convention as ``test_vehicle_catalogue.py``). The seed
-data's own application is covered by the Postgres migration-smoke-test CI
-job; the drift invariant lives in
+data's own application is covered by the round trip of CI's Postgres
+postgres-smoke job; the drift invariant lives in
 ``tests/architecture/test_spec_block_carriers_do_not_drift.py``.
 """
 

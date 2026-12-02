@@ -49,7 +49,7 @@ def seed_catalogue_type_approval(db: Session) -> None:
          schema lacks (KAN-587's `homologation_class`), so the test is
          "does the table hold every column the class maps";
       3. post-C-A (this PR's own heads) — schema and code agree, full ORM.
-    `migration-upgrade-from-previous` hits state 2; `migration-smoke-test`
+    postgres-smoke's upgrade-from-previous part hits state 2; its round trip
     hits state 3.
     """
 

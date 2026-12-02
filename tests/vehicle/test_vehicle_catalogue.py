@@ -1,7 +1,7 @@
 """WP-5 PR-1: the catalogue layer + canonical taxonomy.
 
 Model-level tests only here (SQLite fast lane never runs Alembic — see the
-migration-smoke-test CI job for the seed data's own verification, and the
+round trip of CI's postgres-smoke job for the seed data's own verification, and the
 WP-3 postmortem this project already learned that lesson from). The
 migration's seed-data shape (every new list has exactly 4 non-null labels
 per value) is asserted directly against the NEW_LISTS data structure so it
@@ -211,7 +211,7 @@ def test_migration_seed_data_has_four_labels_per_value():
     four mandatory labels — the literal rule CLAUDE.md states for reference
     data ("all four mandatory"). Runs against the migration module's own
     NEW_LISTS constant so it's covered by the fast SQLite lane, not only by
-    the Postgres migration-smoke-test job.
+    the round trip of CI's Postgres postgres-smoke job.
     """
 
     module = _load_migration_module()
