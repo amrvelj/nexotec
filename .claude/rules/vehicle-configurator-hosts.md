@@ -35,7 +35,12 @@ vehicle-configurator.md by KAN-615 (2026-11-13). Last verified against main@2b15
 - Hosts read only through `vehicle.public.get_configuration_for_host` (Stock's label refresh through
   `get_configuration_labels`, labels only, in the stock item's Betrieb); a host copying itself gets
   `copy_configuration_for_host`, undone by `discard_configuration_copy`.
-- The configuration PATCH does not check its host on the server. On a bought stock car (it has a
+- **The fence around the role aftersales** (KAN-862; Anto, «record only»): a user who writes `record` configurations
+  only never writes one Sales, Stock or Valuation holds (403 `configuration_held_by_another_host`,
+  `services/record_writer_fence.py`, hosts handed in by `app/configuration_host_registry.py`), nor anything `build` (403
+  `configuration_build_not_permitted`); the workshop's own host is never fenced. A Betrieb without Sales reads and writes
+  neither those nor anything `build` (404 to every user who writes record configurations; Vehicle 360's tab 404 too).
+- For a full writer the configuration PATCH does not check its host on the server. On a bought stock car (it has a
   vehicle-mdm record) the overlay leaves `vin` out of its PATCH and hands a changed VIN to the host,
   which corrects it through Stock's «VIN korrigieren» (KAN-557; the stock item, the record and the
   configuration together, `inventory-vin-correction.md`); a pipeline car's VIN is still written by the PATCH (it wins at

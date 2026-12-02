@@ -211,6 +211,8 @@ const REASON_KEYS: Record<string, string> = {
       'coded_fields_required',
       'colleague_cannot_act_there',
       'configuration_already_linked',
+      'configuration_build_not_permitted',
+      'configuration_held_by_another_host',
       'configuration_held_by_stock_item',
       'configuration_mode_fixed',
       'configuration_mode_not_allowed',
