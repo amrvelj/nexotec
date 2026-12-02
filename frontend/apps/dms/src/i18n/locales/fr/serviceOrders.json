@@ -16,7 +16,7 @@
     "workshopStatus": "Statut atelier",
     "advisor": "Conseiller de service",
     "qualityCheckFailed": "Contrôle",
-    "vinMissing": "VIN manquant",
+    "vinMissing": "VIN",
     "invoiceRecipient": "Facture à",
     "driver": "Conducteur",
     "dropOffAt": "Réception",
@@ -73,5 +73,8 @@
   "qualityCheck": {
     "failed": "Contrôle non réussi"
   },
-  "carStillHere": "véhicule encore chez nous"
+  "carStillHere": "véhicule encore chez nous",
+  "vinMissing": {
+    "badge": "VIN manquant"
+  }
 }

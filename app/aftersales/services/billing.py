@@ -82,6 +82,7 @@ _MINUTES = Decimal("0.01")
 _MAX_TYPED_MINUTES = Decimal(100000)
 
 # The stops of section 3.7, in the order the dialog lists them.
+STOP_VIN_MISSING = "service_order_billing_vin_missing"
 STOP_NO_JOB_ACCEPTED = "service_order_billing_no_job_accepted"
 STOP_JOB_WAITS = "service_order_billing_job_waits_for_answer"
 STOP_STOPPED_HOURS_OPEN = "service_order_billing_stopped_hours_not_decided"
@@ -96,6 +97,7 @@ WARN_ABOVE_COST_CEILING = "service_order_billing_above_cost_ceiling"
 WARN_JOB_WITHOUT_POSITION = "service_order_billing_job_without_position"
 
 _SENTENCES = {
+    STOP_VIN_MISSING: "The car's VIN is missing.",
     STOP_NO_JOB_ACCEPTED: "No job of the order is accepted.",
     STOP_JOB_WAITS: "A job waits for the customer's answer.",
     STOP_STOPPED_HOURS_OPEN: "Whether the hours of a stopped job are billed is not decided.",
@@ -572,6 +574,9 @@ def _review(
 ) -> Review:
     stops: list[Finding] = []
     warnings: list[Finding] = []
+    # KAN-862 (ADR-242 (5), ruling 185): no order is billed for a car without its VIN.
+    if order.vehicle_id is None:
+        stops.append(_finding(STOP_VIN_MISSING))
     if not any(job.answer_state is JobAnswerState.ACCEPTED for job in jobs):
         stops.append(_finding(STOP_NO_JOB_ACCEPTED))
     waiting = [job.id for job in jobs if job.answer_state is JobAnswerState.WAITING]

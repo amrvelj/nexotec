@@ -58,7 +58,8 @@ Last verified against main@2b15507 (2026-11-30). -->
   relabelled (ADR-226). Every audit row of the order, its jobs and positions is written against the order's
   id, so `GET …/history` is one audit read, open with `service_orders` (ADR-227).
 - **A car before its VIN** (ADR-242, ruling 185; KAN-862): the order and stay name a `record` configuration with
-  the plate, no vehicle-mdm record before the VIN; «VIN fehlt»; no clock before it — `aftersales-car-before-vin.md`.
+  the plate, no vehicle-mdm record before the VIN; «VIN fehlt»; no clock, «done» or «Rechnungsbereit» before it —
+  `aftersales-car-before-vin.md`.
 - **The car leaves** (KAN-817; the handover, «Fahrzeug geht: festhalten», the one gate): `aftersales-departure.md`.
 - **One running stay per car and Betrieb** is also the partial unique index `uq_service_stay_running_vehicle`
   (refused first as `service_stay_car_already_here`). A write that begins or joins a stay locks the car's

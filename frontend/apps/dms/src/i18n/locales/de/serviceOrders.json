@@ -16,7 +16,7 @@
     "workshopStatus": "Werkstattstatus",
     "advisor": "Serviceberater",
     "qualityCheckFailed": "Kontrolle",
-    "vinMissing": "VIN fehlt",
+    "vinMissing": "VIN",
     "invoiceRecipient": "Rechnung an",
     "driver": "Fahrer",
     "dropOffAt": "Annahme",
@@ -73,5 +73,8 @@
   "qualityCheck": {
     "failed": "Kontrolle nicht bestanden"
   },
-  "carStillHere": "Fahrzeug steht noch bei uns"
+  "carStillHere": "Fahrzeug steht noch bei uns",
+  "vinMissing": {
+    "badge": "VIN fehlt"
+  }
 }

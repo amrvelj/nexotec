@@ -7,6 +7,7 @@
     "title": "Avertissements – ils n'empêchent rien"
   },
   "reasons": {
+    "service_order_billing_vin_missing": "Le VIN du véhicule manque.",
     "service_order_billing_no_job_accepted": "Aucun groupe n'est accepté.",
     "service_order_billing_job_waits_for_answer": "Un groupe attend la réponse.",
     "service_order_billing_stopped_hours_not_decided": "Pour un groupe arrêté, il n'est pas décidé si les heures sont facturées.",

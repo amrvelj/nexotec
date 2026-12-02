@@ -16,7 +16,7 @@
     "workshopStatus": "Workshop status",
     "advisor": "Service advisor",
     "qualityCheckFailed": "Check",
-    "vinMissing": "VIN missing",
+    "vinMissing": "VIN",
     "invoiceRecipient": "Invoice to",
     "driver": "Driver",
     "dropOffAt": "Drop-off",
@@ -73,5 +73,8 @@
   "qualityCheck": {
     "failed": "Quality check failed"
   },
-  "carStillHere": "car still here"
+  "carStillHere": "car still here",
+  "vinMissing": {
+    "badge": "VIN missing"
+  }
 }
