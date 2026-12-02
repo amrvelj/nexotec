@@ -38,7 +38,7 @@ consumers (`app/vehicle/consumers.py`) stamp it (`mark_configuration_taken`).
 
 **The safety net:** every run asks each host context, through its read-only
 `referenced_configuration_ids` on its `public` module — handed in by the
-composition root (`app.daily_job_registry.CONFIGURATION_HOSTS`; vehicle sits below its
+composition root (`app.configuration_host_registry.CONFIGURATION_HOSTS`, KAN-862; vehicle sits below its
 hosts and names none, KAN-633, ADR-131) — which of the unstamped
 configurations it references now, and stamps those, as it does the ones a
 vehicle record links. That covers a fact not consumed yet (the worker is

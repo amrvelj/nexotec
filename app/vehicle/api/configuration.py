@@ -17,9 +17,11 @@ from sqlalchemy.orm import Session
 
 from app.core.auth import Principal, get_current_principal
 from app.core.concurrency import check_version, require_if_match
+from app.core.errors import ForbiddenError, NotFoundError
 from app.core.idempotent_route import IdempotentRoute
-from app.core.permissions import ModuleCode, require_entitlement, require_write
+from app.core.permissions import ModuleCode, may_write, require_any_entitlement, require_write
 from app.db import get_db
+from app.vehicle.models.configuration import ConfigurationMode
 from app.vehicle.schemas.configuration import (
     ConfigurationCreate,
     ConfigurationEnergyLabelRead,
@@ -38,10 +40,68 @@ from app.vehicle.services import configuration as configuration_service
 from app.vehicle.services import configuration_host
 from app.vehicle.services.catalogue_entitlements import stored_tyre_specs
 from app.vehicle.services.energy_rating import energy_labels_for_configuration, energy_rating_for_configuration
+from app.vehicle.services.record_writer_fence import held_by_another_host
 
 # KAN-198 (D-A-04): the entitlement gate runs before any role check; an
 # unlicensed module is 404 for everyone (router-level, so every route).
-router = APIRouter(tags=["configuration"], route_class=IdempotentRoute, dependencies=[Depends(require_entitlement(ModuleCode.SALES))])
+router = APIRouter(tags=["configuration"], route_class=IdempotentRoute, dependencies=[Depends(require_any_entitlement(ModuleCode.SALES, ModuleCode.AFTERSALES))])
+
+# KAN-862 (Anto, 2026-12-02, «record only»): two matrix rows. Every write route lets in whoever
+# writes `record` configurations (sales, aftersales, inventory, the manager), then asks the row of
+# the configuration's mode — a `build` configuration needs «configurations» (not aftersales).
+_RECORD_WRITE = "record_configurations"
+
+
+def _holds_sales(principal: Principal) -> bool:
+    return ModuleCode.SALES.value in principal.entitlements
+
+
+def _require_visible(principal: Principal, config, db: Session) -> None:
+    """KAN-862 (Anto, 2026-12-02, option 1): a Betrieb without Sales reaches the identification
+    and the `record` configuration only. A `build` configuration (Sales' new-car path) and one
+    Sales, Stock or Valuation hold are modules it does not hold: 404, confirming nothing (D-A-04)."""
+
+    if _holds_sales(principal):
+        return
+    if config.mode is ConfigurationMode.BUILD or held_by_another_host(db, config.id):
+        raise NotFoundError("Not found.")
+
+
+def _require_mode_write(
+    principal: Principal, *modes: ConfigurationMode | None, db: Session | None = None,
+    configuration_id: uuid.UUID | None = None,
+) -> None:
+    """The configurator's write, by what the Betrieb holds and what the user writes (KAN-862;
+    Anto, 2026-12-02: option 1 opens the identification and the `record` configuration to a
+    Betrieb with Aftersales — «record only» for the role aftersales). Runs after the route's
+    `require_write("record_configurations")`.
+
+    - A Betrieb without Sales: anything `build`, and a configuration Sales, Stock or Valuation
+      hold, is 404 for every user who writes record configurations — modules it does not hold
+      (D-A-04).
+    - A Betrieb with Sales, a user who writes `record` configurations only (the role aftersales):
+      `build` is 403 `configuration_build_not_permitted`, a configuration another host holds 403
+      `configuration_held_by_another_host` — no «Konfiguration bearbeiten» on stock or deals, and
+      the PATCH does not check its host, so the fence is here."""
+
+    holds_sales = _holds_sales(principal)
+    if holds_sales and may_write(
+        "configurations", roles=principal.roles, is_dealer_manager=principal.is_dealer_manager
+    ):
+        return
+    held = db is not None and configuration_id is not None and held_by_another_host(db, configuration_id)
+    if not holds_sales and (ConfigurationMode.BUILD in modes or held):
+        raise NotFoundError("Not found.")
+    if ConfigurationMode.BUILD in modes:
+        raise ForbiddenError(
+            "Your role writes configurations of a used car as it is (mode record) only.",
+            details={"reason": "configuration_build_not_permitted"},
+        )
+    if held:
+        raise ForbiddenError(
+            "This configuration belongs to a stock car, a deal or a valuation; your role does not change it.",
+            details={"reason": "configuration_held_by_another_host"},
+        )
 
 
 def _energy_rating(db: Session, config) -> ConfigurationEnergyRatingRead | None:
@@ -119,9 +179,10 @@ def _read(config, db: Session | None = None) -> ConfigurationRead:
 @router.post("/configurations", response_model=ConfigurationRead, status_code=201)
 def create_configuration(
     body: ConfigurationCreate,
-    principal: Principal = Depends(require_write("configurations")),
+    principal: Principal = Depends(require_write(_RECORD_WRITE)),
     db: Session = Depends(get_db),
 ):
+    _require_mode_write(principal, body.mode)
     config = configuration_service.create_configuration(
         db, tenant_id=principal.tenant_id, actor_id=principal.user_id, data=body
     )
@@ -137,6 +198,7 @@ def get_configuration(
     config = configuration_service.get_configuration_or_404(
         db, tenant_id=principal.tenant_id, configuration_id=configuration_id
     )
+    _require_visible(principal, config, db)
     return _read(config, db)
 
 
@@ -145,12 +207,13 @@ def update_configuration(
     configuration_id: uuid.UUID,
     body: ConfigurationUpdate,
     if_match: int = Depends(require_if_match),
-    principal: Principal = Depends(require_write("configurations")),
+    principal: Principal = Depends(require_write(_RECORD_WRITE)),
     db: Session = Depends(get_db),
 ):
     config = configuration_service.get_configuration_or_404(
         db, tenant_id=principal.tenant_id, configuration_id=configuration_id
     )
+    _require_mode_write(principal, config.mode, body.mode, db=db, configuration_id=config.id)
     check_version(config.version, if_match, entity_name="VehicleConfiguration")
     config = configuration_service.update_configuration(
         db, configuration=config, actor_id=principal.user_id, data=body
@@ -161,12 +224,15 @@ def update_configuration(
 @router.post("/configurations/{configuration_id}/copy", response_model=ConfigurationRead, status_code=201)
 def copy_configuration(
     configuration_id: uuid.UUID,
-    principal: Principal = Depends(require_write("configurations")),
+    principal: Principal = Depends(require_write(_RECORD_WRITE)),
     db: Session = Depends(get_db),
 ):
     source = configuration_service.get_configuration_or_404(
         db, tenant_id=principal.tenant_id, configuration_id=configuration_id
     )
+    # A copy carries the source's whole content: what the Betrieb may not read, it may not copy.
+    _require_visible(principal, source, db)
+    _require_mode_write(principal, source.mode)
     copy = configuration_service.copy_configuration(db, source=source, actor_id=principal.user_id)
     return _read(copy, db)
 
@@ -176,12 +242,13 @@ def replace_options(
     configuration_id: uuid.UUID,
     body: ConfigurationOptionsReplace,
     if_match: int = Depends(require_if_match),
-    principal: Principal = Depends(require_write("configurations")),
+    principal: Principal = Depends(require_write(_RECORD_WRITE)),
     db: Session = Depends(get_db),
 ):
     config = configuration_service.get_configuration_or_404(
         db, tenant_id=principal.tenant_id, configuration_id=configuration_id
     )
+    _require_mode_write(principal, config.mode, db=db, configuration_id=config.id)
     check_version(config.version, if_match, entity_name="VehicleConfiguration")
     config = configuration_service.replace_options(
         db, configuration=config, actor_id=principal.user_id, options=body.options
@@ -202,8 +269,11 @@ def get_vehicle_configuration(
     configuration linked to the vehicle, read-only. Contact 360 reaches it
     through the vehicle (this route), never through a contact: a
     configuration has no contact, and giving it one would compete with
-    `VehicleParty`. 404 when this tenant holds none."""
+    `VehicleParty`. 404 when this tenant holds none — and in a Betrieb without Sales (KAN-862:
+    option 1 opened the identification and the record configuration, not Vehicle 360's tab)."""
 
+    if not _holds_sales(principal):
+        raise NotFoundError("Not found.")
     config = configuration_host.find_configuration_for_vehicle(
         db, tenant_id=principal.tenant_id, vehicle_id=vehicle_id
     )
@@ -213,7 +283,7 @@ def get_vehicle_configuration(
 @router.get("/configurations/{configuration_id}/resync", response_model=list[ResyncFieldRead])
 def preview_resync(
     configuration_id: uuid.UUID,
-    principal: Principal = Depends(require_write("configurations")),
+    principal: Principal = Depends(require_write(_RECORD_WRITE)),
     db: Session = Depends(get_db),
 ):
     """FR-C-16 — what re-syncing from the catalogue would change, field by
@@ -222,6 +292,7 @@ def preview_resync(
     config = configuration_service.get_configuration_or_404(
         db, tenant_id=principal.tenant_id, configuration_id=configuration_id
     )
+    _require_mode_write(principal, config.mode, db=db, configuration_id=config.id)
     return [ResyncFieldRead.model_validate(dataclasses.asdict(f)) for f in configuration_host.preview_resync(db, configuration=config)]
 
 
@@ -230,7 +301,7 @@ def apply_resync(
     configuration_id: uuid.UUID,
     body: ResyncRequest,
     if_match: int = Depends(require_if_match),
-    principal: Principal = Depends(require_write("configurations")),
+    principal: Principal = Depends(require_write(_RECORD_WRITE)),
     db: Session = Depends(get_db),
 ):
     """FR-C-16 — applies exactly the fields the advisor chose. Never
@@ -239,6 +310,7 @@ def apply_resync(
     config = configuration_service.get_configuration_or_404(
         db, tenant_id=principal.tenant_id, configuration_id=configuration_id
     )
+    _require_mode_write(principal, config.mode, db=db, configuration_id=config.id)
     check_version(config.version, if_match, entity_name="VehicleConfiguration")
     config = configuration_host.apply_resync(db, configuration=config, actor_id=principal.user_id, fields=body.fields)
     return _read(config, db)

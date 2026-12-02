@@ -1,0 +1,42 @@
+"""KAN-862 (Anto, 2026-12-02, «record only»): the fence around a user who writes `record`
+configurations only — the role `aftersales`, which the workshop desk identifies a car without
+its VIN with.
+
+That role never writes a configuration another host holds: a stock item's, an offer's or a
+contract's (its car or its trade-in), a valuation's. Its «Konfiguration bearbeiten» exists on
+no such screen, and the configuration PATCH does not check its host
+(`vehicle-configurator-hosts.md`), so the server refuses it here (403
+`configuration_held_by_another_host`).
+
+Vehicle sits below those hosts and names none (ADR-131): the composition root
+`app/configuration_host_registry.py` hands their read-only `referenced_configuration_ids` in at
+start-up — the same readers the daily purge of untaken configurations asks. The workshop's own
+host (the service order) is not among them: the desk writes the configuration its order holds.
+Unregistered, the fence refuses to answer rather than let a write through.
+"""
+
+from __future__ import annotations
+
+import uuid
+from collections.abc import Callable, Iterable, Sequence
+
+from sqlalchemy.orm import Session
+
+HeldByHost = Callable[[Session, Iterable[uuid.UUID]], set[uuid.UUID]]
+
+_hosts: tuple[HeldByHost, ...] | None = None
+
+
+def register_hosts_fencing_record_writers(hosts: Sequence[HeldByHost]) -> None:
+    """The composition root's door. Registering again replaces the set (harmless)."""
+
+    global _hosts
+    _hosts = tuple(hosts)
+
+
+def held_by_another_host(db: Session, configuration_id: uuid.UUID) -> bool:
+    """Whether a host outside the workshop holds the configuration. A SELECT per host."""
+
+    if _hosts is None:
+        raise RuntimeError("record_writer_fence: no configuration hosts registered (app.main not loaded)")
+    return any(configuration_id in held(db, [configuration_id]) for held in _hosts)

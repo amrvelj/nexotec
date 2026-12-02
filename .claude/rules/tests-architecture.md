@@ -32,8 +32,9 @@ the names do not say:
   spaces or a separator 422 `decimal_string_format`; «12.» and «.5» are accepted. Query parameters are not walked: a URL is text and
   reaches `Decimal(str)` exactly. A request reusing a read model redeclares its decimals as
   `DecimalStr` (`VehicleSpecBlockInput`); the read model keeps `Decimal`.
-- `test_sales_routers_carry_entitlement_gate.py`: every route of a sales, inventory, valuation
-  or configurator router behind the `sales` gate, every planning route behind `aftersales`
+- `test_sales_routers_carry_entitlement_gate.py`: every route of a sales, inventory or valuation
+  router behind the `sales` gate, the configurator's two behind «Sales or Aftersales»
+  (`require_any_entitlement`, KAN-862), every planning route behind `aftersales`
   (ADR-221), every `app.aftersales.api` route behind `aftersales` (KAN-810) — and no other route.
 - `test_standard_texts_write_honours_delegations.py`: no standard-text write behind the plain
   `require_write`; the delegation-aware gate only on a route whose path carries `{category}`.

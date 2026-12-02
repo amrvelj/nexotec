@@ -6977,7 +6977,8 @@ export interface paths {
          *     configuration linked to the vehicle, read-only. Contact 360 reaches it
          *     through the vehicle (this route), never through a contact: a
          *     configuration has no contact, and giving it one would compete with
-         *     `VehicleParty`. 404 when this tenant holds none.
+         *     `VehicleParty`. 404 when this tenant holds none — and in a Betrieb without Sales (KAN-862:
+         *     option 1 opened the identification and the record configuration, not Vehicle 360's tab).
          */
         get: operations["get_vehicle_configuration_v1_vehicle_mdm__vehicle_id__configuration_get"];
         put?: never;

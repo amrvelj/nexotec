@@ -146,6 +146,11 @@ CAPABILITY_MATRIX: dict[str, Capability] = {
     # C-C / KAN-41 — the configurator's entity, reached from every
     # commercial process: both Sales and Inventory write.
     "configurations": Capability(read_roles=_ANY, write_roles=frozenset({_S, _I})),
+    # KAN-862 (Anto, 2026-12-02, «record only»): the workshop desk identifies a car without its VIN
+    # in the configurator, so the role `aftersales` writes configurations in mode `record` — a used
+    # car as it is — and never a `build` one. The configurator's routes ask this row for a
+    # `record` configuration and «configurations» for a `build` one (`app/vehicle/api/configuration.py`).
+    "record_configurations": Capability(read_roles=_ANY, write_roles=frozenset({_S, _AS, _I})),
     "audit_logs": Capability(read_roles=frozenset({_AU}), write_roles=_MANAGER_ONLY, manager_can_write=False),
     # --- dealer administration (D-A-01…D-A-41) -----------------------------
     "dealership_settings": Capability(read_roles=_ANY, write_roles=_MANAGER_ONLY),  # Dealership master data
@@ -368,6 +373,32 @@ def require_entitlement(module: ModuleCode):
         if current is not None and current != principal.entitlements_version:
             raise UnauthorizedError("Your session is out of date — sign in again.")
         if module.value not in principal.entitlements:
+            raise NotFoundError("Not found.")
+        return principal
+
+    return _check
+
+
+def require_any_entitlement(*modules: ModuleCode):
+    """`require_entitlement` for a surface two modules share: the route opens when the Betrieb
+    holds **any** of `modules`, and is 404 for everyone otherwise — the same gate, the same
+    stale-token 401, run before any role check (D-A-04).
+
+    KAN-862 (Anto, 2026-12-02, option 1; ADR-242 amended): the configurator — configuration and
+    identification — opens to Sales or Aftersales, because a workshop order identifies a car
+    without its VIN through it. A new two-module surface is an ADR, never a habit
+    (tests/architecture/test_sales_routers_carry_entitlement_gate.py names each one)."""
+
+    if len(modules) < 2:
+        raise ValueError("require_any_entitlement names two modules or more; one is require_entitlement.")
+
+    def _check(principal: Principal = Depends(get_current_principal), db: Session = Depends(get_db)) -> Principal:
+        if _entitlement_version_reader is None:
+            raise RuntimeError("require_any_entitlement: no entitlement version reader registered (platform not loaded)")
+        current = _entitlement_version_reader(db, principal.tenant_id)
+        if current is not None and current != principal.entitlements_version:
+            raise UnauthorizedError("Your session is out of date — sign in again.")
+        if not any(module.value in principal.entitlements for module in modules):
             raise NotFoundError("Not found.")
         return principal
 
