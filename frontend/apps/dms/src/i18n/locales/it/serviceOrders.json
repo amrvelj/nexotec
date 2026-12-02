@@ -71,5 +71,6 @@
   },
   "qualityCheck": {
     "failed": "Controllo non superato"
-  }
+  },
+  "carStillHere": "veicolo ancora da noi"
 }

@@ -19,7 +19,7 @@ type Snapshot = Record<string, unknown> | null
 
 // Every action the order's service writes to its audit trail
 // (app/aftersales/services/service_order.py, positions.py, answers.py, stays.py, appointment.py, clocks.py,
-// clock_corrections.py, quality_checks.py, billing.py); another reads as `otherAction`.
+// clock_corrections.py, quality_checks.py, billing.py, departure.py); another reads as `otherAction`.
 const KNOWN_ACTIONS = new Set([
   'service_order_created',
   'service_order_cancelled',
@@ -56,6 +56,9 @@ const KNOWN_ACTIONS = new Set([
   'service_order_bill_time_reopened',
   'service_order_billing_terms_set',
   'service_order_ready_for_billing',
+  // KAN-817 (departure.py): the car left — handed over, or «Fahrzeug geht: festhalten» on a cancelled order.
+  'service_order_handed_over',
+  'service_order_car_left',
 ])
 
 /** KAN-816: the time to bill chosen or reopened (its choice and minutes), the cost ceiling and the

@@ -18,7 +18,7 @@ lower reading than the last is taken and flagged by vehicle's own rule
 (check 22); the stay keeps the last reading it saw, so the reception shows
 «lower than the last» as it was then.
 
-The departure and its one gate are KAN-817's.
+The departure and its one gate are `departure.py`'s (KAN-817).
 """
 
 from __future__ import annotations
@@ -70,8 +70,9 @@ def _text(value: str | None, length: int, field: str) -> str | None:
     return text or None
 
 
-def _payload(stay: ServiceStay) -> dict:
-    """One payload shape for every event of the stay (ADR-202)."""
+def stay_payload(stay: ServiceStay) -> dict:
+    """One payload shape for every event of the stay (ADR-202): the arrival's, and the departure's
+    (KAN-817) with its mileage — null when nobody read it (a cancelled order's car)."""
 
     return {
         "stayId": str(stay.id),
@@ -83,6 +84,11 @@ def _payload(stay: ServiceStay) -> dict:
         "arrivalMileage": stay.arrival_mileage,
         "arrivedBy": str(stay.arrived_by) if stay.arrived_by else None,
         "departedAt": stay.departed_at.isoformat() if stay.departed_at else None,
+        # The Swiss day of the departure: the day of its odometer reading.
+        "departedOn": stay.departed_at.astimezone(session_zone()).date().isoformat() if stay.departed_at else None,
+        "departureKind": stay.departure_kind.value if stay.departure_kind else None,
+        "departureMileage": stay.departure_mileage,
+        "departedBy": str(stay.departed_by) if stay.departed_by else None,
     }
 
 
@@ -205,7 +211,7 @@ def receive_car(
             producer=orders.PRODUCER,
             aggregate_type=ENTITY_TYPE,
             aggregate_id=stay.id,
-            payload=_payload(stay),
+            payload=stay_payload(stay),
         ),
     )
     db.commit()

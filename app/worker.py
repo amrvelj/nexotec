@@ -147,6 +147,7 @@ from app.vehicle.consumers import (
     handle_configuration_taken_message,
     handle_invoice_requested_message,
     handle_stay_arrived_message,
+    handle_stay_departed_message,
     handle_stock_holding_message,
 )
 from app.vehicle.public import STOCK_HOLDING_CONSUMERS
@@ -329,6 +330,12 @@ def register_handlers(transport: InProcessTransport) -> None:
         "aftersales.service_stay.arrived",
         consumer_name="vehicle.odometer_from_service_visit",
         handler=handle_stay_arrived_message,
+    )
+    # KAN-817 — the mileage of the handover reaches the car's record the same way.
+    transport.register(
+        "aftersales.service_stay.departed",
+        consumer_name="vehicle.odometer_from_service_departure",
+        handler=handle_stay_departed_message,
     )
     # KAN-186 — a vehicle's changed label (a VIN correction, a new first
     # registration) reaches every party row naming it when the event is

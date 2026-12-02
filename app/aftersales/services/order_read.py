@@ -20,7 +20,13 @@ from app.aftersales.models.order_planning import (
     ServiceOrderBooking,
     ServiceOrderNoShow,
 )
-from app.aftersales.models.service_order import JobAnswerState, ServiceOrder, ServiceOrderJob, ServiceOrderPosition
+from app.aftersales.models.service_order import (
+    JobAnswerState,
+    ServiceOrder,
+    ServiceOrderJob,
+    ServiceOrderPosition,
+    ServiceOrderState,
+)
 from app.aftersales.models.service_stay import ServiceOrderStay, ServiceStay, WorkshopStatus
 from app.aftersales.schemas.service_order import (
     AmountRead,
@@ -54,6 +60,7 @@ from app.aftersales.services import answers as answer_service
 from app.aftersales.services import (
     appointment,
     billing,
+    departure,
     no_shows,
     order_bookings,
     order_money,
@@ -168,6 +175,9 @@ def summary(order: ServiceOrder, *, waiting: bool, no_show_refusal: NoShowMenuRe
         no_show_refusal=no_show_refusal,
         # KAN-815: the order's read-only expression over its latest check.
         quality_check_failed=bool(order.quality_check_failed),  # type: ignore[attr-defined]
+        # KAN-817 (check 41): a cancelled order whose car the projection still sees in the house.
+        car_still_here=order.state is ServiceOrderState.CANCELLED
+        and order.workshop_status not in (None, WorkshopStatus.PLANNED, WorkshopStatus.HANDED_OVER),  # type: ignore[attr-defined]
         invoice_recipient=PartyRead(contact_id=order.invoice_recipient_contact_id, label=order.invoice_recipient_label),
         driver=(
             PartyRead(contact_id=order.driver_contact_id, label=order.driver_label or "")
@@ -194,9 +204,12 @@ def _stay_read(db: Session, *, order: ServiceOrder, group_id: uuid.UUID) -> Stay
     stay: ServiceStay | None = running[-1] if running else (stays[-1] if stays else None)
     if stay is None:
         return None
-    labels = _user_labels(db, order=order, group_id=group_id, user_ids={stay.arrived_by} if stay.arrived_by else set())
+    labels = _user_labels(
+        db, order=order, group_id=group_id, user_ids={u for u in (stay.arrived_by, stay.departed_by) if u}
+    )
+    businesses = departure.business_parties(db, group_id=group_id, order=order) if stay.departed_at is None else (False, False)
     held = db.execute(
-        select(ServiceOrder.id, ServiceOrder.order_number)
+        select(ServiceOrder.id, ServiceOrder.order_number, ServiceOrder.state)
         .join(ServiceOrderStay, ServiceOrderStay.service_order_id == ServiceOrder.id)
         .where(ServiceOrderStay.stay_id == stay.id)
         .order_by(ServiceOrder.order_number)
@@ -214,7 +227,36 @@ def _stay_read(db: Session, *, order: ServiceOrder, group_id: uuid.UUID) -> Stay
         parking_place=stay.parking_place,
         remark=stay.arrival_remark,
         departed_at=stay.departed_at,
-        orders=[StayOrderRead(id=row.id, order_number=row.order_number) for row in held],
+        orders=[StayOrderRead(id=row.id, order_number=row.order_number, state=row.state) for row in held],
+        departure_kind=stay.departure_kind,
+        departed_by=stay.departed_by,
+        departed_by_label=labels.get(stay.departed_by) if stay.departed_by else None,
+        taken_by_kind=stay.taken_by_kind,
+        taken_by_name=stay.taken_by_name,
+        key_handed_over=stay.key_handed_over,
+        departure_mileage=stay.departure_mileage,
+        departure_previous_mileage=stay.departure_previous_mileage,
+        departure_mileage_below_previous=(
+            stay.departure_mileage is not None
+            and stay.departure_previous_mileage is not None
+            and stay.departure_mileage < stay.departure_previous_mileage
+        ),
+        payment_received=stay.payment_received,
+        handover_needs_payment=stay.departed_at is None
+        and departure.credit_blocked(db, group_id=group_id, held=_held_orders(db, stay.id)),
+        contact_is_business=businesses[0],
+        driver_is_business=businesses[1],
+    )
+
+
+def _held_orders(db: Session, stay_id: uuid.UUID) -> list[ServiceOrder]:
+    return list(
+        db.scalars(
+            select(ServiceOrder)
+            .join(ServiceOrderStay, ServiceOrderStay.service_order_id == ServiceOrder.id)
+            .where(ServiceOrderStay.stay_id == stay_id)
+            .order_by(ServiceOrder.id)
+        )
     )
 
 

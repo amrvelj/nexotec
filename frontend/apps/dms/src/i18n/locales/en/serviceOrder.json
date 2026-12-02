@@ -216,7 +216,9 @@
       "service_order_bill_time_chosen": "Time to bill chosen",
       "service_order_bill_time_reopened": "Choice of the time to bill reopened",
       "service_order_billing_terms_set": "Cost ceiling or payment terms changed",
-      "service_order_ready_for_billing": "Ready for billing"
+      "service_order_ready_for_billing": "Ready for billing",
+      "service_order_handed_over": "Car handed over",
+      "service_order_car_left": "Car left (recorded)"
     },
     "fields": {
       "contactLabel": "Ordering party",
@@ -408,6 +410,66 @@
       "service_order_check_work_not_done": "The check is possible once all work is done.",
       "service_order_check_not_needed": "No position needs a check: with the work done, the car counts as checked.",
       "service_order_check_passed_holds": "The check passed; a new one is possible once work is done again."
+    }
+  },
+  "handover": {
+    "title": "Hand over the car",
+    "submit": "Confirm handover",
+    "readySince": "Ready for billing since {{when}}",
+    "total": "Total incl. VAT",
+    "paymentTerms": "Payment terms",
+    "alsoLeaving": "Leaving with the car as well: {{orders}}",
+    "takenBy": "Collected by",
+    "contact": "{{name}} · ordering party",
+    "driver": "{{name}} · driver",
+    "other": "Another person",
+    "otherName": "Name of the person",
+    "otherNameMissing": "Name the person who collects the car.",
+    "key": "Key handed over",
+    "keyWithTag": "Key handed over ({{tag}})",
+    "mileage": "Mileage",
+    "lastMileage": "Last reading: {{km}} km",
+    "noLastMileage": "No mileage recorded yet.",
+    "mileageMissing": "Enter the mileage.",
+    "belowLast": "Lower than the last reading: it is taken and flagged on the car.",
+    "creditBlock": "Credit block: payment at pick-up. The car leaves only once the payment is received.",
+    "paymentReceived": "Payment received",
+    "noSignature": "No signature needed.",
+    "notReady": "Handover only once every order of this car is ready for billing.",
+    "error": "The car could not be handed over.",
+    "alreadyLeft": "The car has already left.",
+    "keyMissing": "Confirm that the key was handed over.",
+    "paymentMissing": "Confirm that the payment was received."
+  },
+  "carLeaves": {
+    "bannerTitle": "Cancelled: the car is still here",
+    "bannerBody": "The order is cancelled and the car is still here. When it leaves, record who took it and when.",
+    "action": "Car leaves: record it",
+    "title": "Car leaves: record it",
+    "intro": "The car of this cancelled order leaves the dealership. No signature is needed.",
+    "who": "Who took the car",
+    "whoMissing": "Name the person who took the car.",
+    "date": "Date",
+    "time": "Time",
+    "timeMissing": "Say when the car left.",
+    "submit": "Save",
+    "error": "The departure could not be recorded."
+  },
+  "departure": {
+    "left": "Left",
+    "takenBy": "Collected by",
+    "key": "Key handed over",
+    "yes": "Yes",
+    "mileage": "Mileage at departure",
+    "paymentReceived": "Payment received",
+    "kind": {
+      "handover": "Handover",
+      "cancelled_order": "Car leaves: record it"
+    },
+    "takerKind": {
+      "contact": "Ordering party",
+      "driver": "Driver",
+      "other": "Another person"
     }
   }
 }

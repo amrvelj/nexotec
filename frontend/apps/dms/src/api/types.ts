@@ -639,6 +639,9 @@ export type ServiceOrderAnswersCreate = Schemas['ServiceOrderAnswersCreate']
 export type ServiceOrderJobAnswerRead = Schemas['JobAnswerRead']
 // KAN-813 — the stay of the car, D14 «Fahrzeug ist da», the workshop status
 export type ArrivalCreate = Schemas['ArrivalCreate']
+export type HandoverCreate = Schemas['HandoverCreate']
+export type CancelledDepartureCreate = Schemas['CancelledDepartureCreate']
+export type TakerKind = Schemas['TakerKind']
 export type StayRead = Schemas['StayRead']
 export type WorkshopStatus = Schemas['WorkshopStatus']
 // KAN-814 — the technician's phone (P1, P2): money-free reads and his clock
