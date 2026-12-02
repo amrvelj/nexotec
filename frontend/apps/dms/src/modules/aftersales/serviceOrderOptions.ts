@@ -1,5 +1,6 @@
 import type { FilterFieldDef, FilterPredicate } from '@nexotec/ui-kit'
-import type { LabourTimeUnit, ServiceOrderState } from '../../api/types'
+import type { GridSchemaRead, LabourTimeUnit, ServiceOrderState } from '../../api/types'
+import { filterFieldsFromGridSchema, listQueryFilter } from '../../shared/gridSchema'
 import { formatNumber } from '../../utils/format'
 
 type Translate = (key: string, options?: Record<string, unknown>) => string
@@ -14,40 +15,25 @@ export const SERVICE_ORDER_STATES: ServiceOrderState[] = ['draft', 'accepted', '
  * A mirror of the server's `refuse_frozen`, for disabling an action with its reason — the server decides. */
 export const OPEN_STATES: ReadonlySet<ServiceOrderState> = new Set(['draft', 'accepted'])
 
-/** The list's state filter (Anto, 2026-11-26): Entwurf, Angenommen, Storniert. «Rechnungsbereit»
- * joins it with KAN-816, which builds the state and its chip. */
-export const FILTER_STATES: ServiceOrderState[] = ['draft', 'accepted', 'cancelled']
-
-export function translatedStateOptions(t: Translate): { value: string; label: string }[] {
-  return FILTER_STATES.map((state) => ({ value: state, label: t(`serviceOrder.state.${state}`) }))
-}
-
-/** KAN-815, KAN-891: the list's «Kontrolle nicht bestanden» filter — a failed check still open, or not. */
-export function qualityCheckOptions(t: Translate): { value: string; label: string }[] {
-  return [
-    { value: 'true', label: t('serviceOrders.qualityCheck.failed') },
-    { value: 'false', label: t('serviceOrders.qualityCheck.notFailed') },
-  ]
+/** The order list's filter fields (KAN-858): every field of the served grid schema
+ * (`GET /v1/service-orders/grid-schema`), with the conditions the endpoint applies —
+ * the state with every state the order has (Anto, 2026-11-26; «Rechnungsbereit»
+ * since KAN-816). Empty until the schema has arrived: a predicate from a link then
+ * waits, it is not dropped (the page sends nothing before the schema). */
+export function buildServiceOrderFilterFields(t: Translate, schema: GridSchemaRead | undefined): FilterFieldDef[] {
+  return schema ? filterFieldsFromGridSchema(schema, t) : []
 }
 
 /**
- * The order list's filters as `GET /v1/service-orders` takes them (KAN-458:
- * every offered predicate is sent; `architecture/grid-filters-are-applied.test.ts`
- * runs this). The list offers two filters, each with «ist» only: the state (the
- * endpoint filters on one state and has no exclusion) and, KAN-815, «Kontrolle
- * nicht bestanden», sent through the list-query layer as `filter=<field>:is:<value>`
- * (a field whose `param` is `filter`). The page passes only offered predicates
- * (`offeredPredicates`).
+ * The order list's filters as `GET /v1/service-orders` takes them: one `filter`
+ * parameter per predicate, `field:condition[:value]` (KAN-858, as Stock's KAN-461).
+ * Every offered field and condition is sent; `architecture/grid-filters-are-applied.test.ts`
+ * fails if one is not. The page passes only offered predicates (`offeredPredicates`).
  */
 export function applyServiceOrderFilters(params: URLSearchParams, predicates: FilterPredicate[], fields: FilterFieldDef[]): void {
-  const fieldById = new Map(fields.map((f) => [f.id, f]))
   for (const predicate of predicates) {
-    const field = fieldById.get(predicate.fieldId)
-    const paramName = field ? (field.param ?? field.id) : undefined
-    if (paramName !== undefined && predicate.condition === 'is' && typeof predicate.value === 'string') {
-      if (paramName === 'filter') params.append('filter', `${predicate.fieldId}:is:${predicate.value}`)
-      else params.set(paramName, predicate.value)
-    }
+    const filter = listQueryFilter(predicate, fields)
+    if (filter !== null) params.append('filter', filter)
   }
 }
 

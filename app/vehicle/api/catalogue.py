@@ -13,7 +13,7 @@ Betrieb without a connection, a refused fetch and a provider outage with
 nothing stored are **states** on a 200 answer (`notConfigured`,
 `notInContract`, `unavailable`), never a 500 or a 503 (Anto, 2026-11-07).
 
-Bounded by `tests/architecture/test_catalogue_browse_is_a_bounded_live_query.py`
+Bounded by `tests/architecture/test_catalogue_browse_asks_the_provider_at_most_once.py`
 (a fresh tree sends nothing, an absent or stale one one request) and
 `tests/architecture/test_no_bulk_catalogue_retrieval.py` (one tree per brand
 and vehicle type, never in a loop, never by a job).

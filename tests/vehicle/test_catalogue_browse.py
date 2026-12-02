@@ -1,14 +1,14 @@
-"""FR-C-01 catalogue browse as **live identAPI queries** (ADR-112, KAN-548;
-exit criterion 2) through the real registered adapter over the fake
-transport (`tests/identapi_support.py`, bodies from `tests/identapi_fixtures.py`).
+"""FR-C-01 catalogue browse, **read from the shared brand tree** (ADR-112 as
+amended 2026-12-01, KAN-892) through the real registered adapter over the
+fake transport (`tests/identapi_support.py`, bodies from `tests/identapi_fixtures.py`).
 
-Drill-down (vehicle kind → brand → model group → variant), paging (page 2
-is a new request with `page[number]=2`), facets scoped to the brand, the
-user's filters as `exfilter` expressions on the provider's own codes, a
-403 → `notInContract`, an outage → `unavailable`, a Betrieb without a
-connection → `notConfigured` — each a 200 with the state, never an error.
-Every variant a page returns is stored once; a second browse of the page
-asks the provider again and duplicates nothing.
+Drill-down (vehicle kind → brand → model group → variant), our own pages of
+25 over the stored tree, the filters, the sort and the facets read from our
+tables, a 403 → `notInContract`, an outage → `unavailable`, a Betrieb
+without a connection → `notConfigured` — each a 200 with the state, never an
+error. Every variant a page shows is stored once; a fresh tree is asked for
+nothing again. The tree's list price is shown on a row and never stored
+(Anto, 2026-12-01; KAN-901).
 """
 
 import uuid
@@ -49,10 +49,6 @@ def _connected(db_session, monkeypatch, fake: FakeAutoi | None = None):
     _seed_migration()._seed(db_session.connection())
     db_session.commit()
     return s
-
-
-def _two_variants():
-    return fix.body([fix.catalog_variant(), fix.catalog_variant(fzkey="01911002", version="2.0 TDI Avant", edition=None, fuel="1")])
 
 
 def _browse(db_session, s, **over):
@@ -230,7 +226,9 @@ def test_each_filter_reads_the_stored_codes_and_figures(db_session, monkeypatch)
     ]
     assert names(q="avant") == ["2.0 TDI Avant", "2.0 TDI Avant quattro", "Sport Avant"], "free text over the version"
     assert names(q="muster") == ["Basis", "Sport Avant"], "… and over the model"
-    assert names(q="100%") == [], "a wildcard character is matched as itself"
+    assert names(q="1.5") == ["1.5 TSI"]
+    assert names(q="1_5") == [], "«_» is matched as itself, never as any one character (KAN-901)"
+    assert names(q="1.5%TSI") == [], "«%» is matched as itself, never as any run of characters"
     assert len(_tree_requests(s)) == 1, "every filter reads the one stored tree"
 
 
@@ -639,3 +637,46 @@ def test_kan767_the_refused_tree_call_log_row_holds_the_403_and_its_purpose(db_s
     assert (row.capability, row.purpose, row.http_status, row.provider_error) == (
         "vehiclecatalog_brands", "catalogue_tree", 403, "Forbidden",
     )
+
+
+# --- the tree's list price: shown, never stored (Anto, 2026-12-01; KAN-901) -----------------
+
+
+def test_a_browsed_rows_tree_price_is_shown_with_no_net_flag_and_never_stored(client, db_session, monkeypatch):
+    s = _connected(db_session, monkeypatch, FakeAutoi(api_bodies={TREE_PATH: _browse_tree()}))
+    headers = _bearer(s.connection.tenant_id, s.user.id)
+
+    response = client.get(f"/v1/catalogue/variants?brand={BRAND}", headers=headers)
+    assert response.status_code == 200, response.text
+    items = response.json()["items"]
+    assert len(items) == 5
+    for item in items:
+        price = item["currentPrice"]
+        assert (Decimal(price["amount"]), price["year"], price["isNet"]) == (Decimal(58900), 2023, None), (
+            "the tree's latest priced model year, its net/gross flag unknown until the car is opened"
+        )
+
+    stored = db_session.scalars(select(ModelVariant).execution_options(populate_existing=True)).all()
+    assert len(stored) == 5
+    assert all(v.base_price is None and v.base_price_year is None and v.price_is_net is None for v in stored), (
+        "a browse stores no price: the tree's price is shown only"
+    )
+
+
+def test_a_stored_price_wins_over_the_tree_price_on_a_browsed_row(client, db_session, monkeypatch):
+    s = _connected(db_session, monkeypatch, FakeAutoi(api_bodies={TREE_PATH: _browse_tree()}))
+    headers = _bearer(s.connection.tenant_id, s.user.id)
+    assert client.get(f"/v1/catalogue/variants?brand={BRAND}", headers=headers).status_code == 200
+
+    opened = db_session.scalars(select(ModelVariant).where(ModelVariant.name == "Basis")).one()
+    opened.base_price, opened.base_price_year, opened.price_is_net = Decimal(31000), 2025, False
+    db_session.commit()
+
+    items = client.get(f"/v1/catalogue/variants?brand={BRAND}", headers=headers).json()["items"]
+    by_name = {item["variantName"]: item["currentPrice"] for item in items}
+    assert (Decimal(by_name["Basis"]["amount"]), by_name["Basis"]["year"], by_name["Basis"]["isNet"]) == (
+        Decimal(31000), 2025, False,
+    ), "the price stored when the car was opened, with its flag"
+    assert by_name["1.5 TSI"]["isNet"] is None, "an unopened row still shows the tree's price"
+    db_session.refresh(opened)
+    assert (opened.base_price, opened.base_price_year) == (Decimal(31000), 2025), "a browse never rewrites a stored price"

@@ -168,6 +168,17 @@ def summary(order: ServiceOrder, *, waiting: bool, no_show_refusal: NoShowMenuRe
         no_show_refusal=no_show_refusal,
         # KAN-815: the order's read-only expression over its latest check.
         quality_check_failed=bool(order.quality_check_failed),  # type: ignore[attr-defined]
+        invoice_recipient=PartyRead(contact_id=order.invoice_recipient_contact_id, label=order.invoice_recipient_label),
+        driver=(
+            PartyRead(contact_id=order.driver_contact_id, label=order.driver_label or "")
+            if order.driver_contact_id
+            else None
+        ),
+        cost_ceiling=order.cost_ceiling,
+        ready_for_billing_at=order.ready_for_billing_at,
+        cancelled_at=order.cancelled_at,
+        cancel_reason=order.cancel_reason,
+        updated_at=order.updated_at,
     )
 
 
@@ -290,12 +301,6 @@ def order_read(db: Session, *, order: ServiceOrder, group_id: uuid.UUID) -> Serv
     )
     return ServiceOrderRead(
         **base.model_dump(),
-        invoice_recipient=PartyRead(contact_id=order.invoice_recipient_contact_id, label=order.invoice_recipient_label),
-        driver=(
-            PartyRead(contact_id=order.driver_contact_id, label=order.driver_label or "")
-            if order.driver_contact_id
-            else None
-        ),
         jobs=[job_read(job) for job in jobs],
         totals=OrderTotalsRead(
             accepted=[_payer_total(t) for t in totals.accepted], open=[_payer_total(t) for t in totals.open]
@@ -311,7 +316,6 @@ def order_read(db: Session, *, order: ServiceOrder, group_id: uuid.UUID) -> Serv
             for c in quality_checks.checks_of(db, order.id)
         ],
         quality_check_refusal=_check_refusal(db, order),
-        updated_at=order.updated_at,
     )
 
 

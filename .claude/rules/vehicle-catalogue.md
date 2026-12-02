@@ -57,7 +57,7 @@ Last verified against main@2b15507 (2026-11-30). -->
   horizon push (KAN-798, ADR-205 amended); a connected-account grant revoker (KAN-559) is not a gateway provider. A variant enters only through identification or a browsed page;
   every variant either returns is stored through `upsert_model_variant` / `store_seen_variants`.
   `test_no_bulk_catalogue_retrieval.py` refuses `page[number]` outside the adapter and any
-  catalogue query inside a loop or comprehension (its allow-list is by name, with the bound pinned).
+  catalogue query inside a loop or comprehension (no loop is allow-listed since KAN-892).
 - **The brand tree and brand list** (KAN-892; auto-i-dat's mail, 2026-12-01; ADR-112/ADR-023
   amended) are stored once for every Betrieb (`catalogue_tree.py`, global): fetched on a user's
   open, never by a job, after 30 days again; claim and store under an advisory lock, fetch with no
