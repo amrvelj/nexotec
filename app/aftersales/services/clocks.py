@@ -225,6 +225,12 @@ def _refuse_start(db: Session, *, order: ServiceOrder, job: ServiceOrderJob, pos
             f"The car of service order {order.order_number} has not been received — no work starts before it is here.",
             details={"reason": "service_order_clock_car_not_here"},
         )
+    if order.vehicle_id is None:
+        # KAN-862 (ADR-242 (5), ruling 185): no work is clocked on a car whose VIN is missing.
+        raise ConflictError(
+            f"The VIN of the car on service order {order.order_number} is missing — enter it before work starts.",
+            details={"reason": "service_order_vin_missing"},
+        )
 
 
 def _position_with_job(

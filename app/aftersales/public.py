@@ -20,15 +20,24 @@ aftersales' daily work. KAN-816: `register_settings` declares O17
 `aftersales.billing_step_minutes` (the composition root `app/setting_registry.py`
 calls it), and `aftersales.service_order.ready_for_billing` names the order made
 ready for billing with its package; nothing consumes it yet (Finance later).
+KAN-862: `referenced_configuration_ids` is vehicle's — which of the configurations it
+names an order or a stay holds (a car before its VIN), for its daily purge of the
+configurations no host ever took; a SELECT only. `aftersales.service_order.configuration_attached`
+(`SERVICE_ORDER_CONFIGURATION_ATTACHED_EVENT`, the order's payload shape with `configurationId`)
+is the host's fact vehicle stamps the configuration taken from.
 """
 
 from app.aftersales.models.service_order import ServiceOrderState
 from app.aftersales.services.billing import READY_FOR_BILLING_EVENT as SERVICE_ORDER_READY_FOR_BILLING_EVENT
 from app.aftersales.services.billing_settings import register_settings
+from app.aftersales.services.configuration_reference import referenced_configuration_ids
 from app.aftersales.services.data_export import AftersalesExporter
 from app.aftersales.services.order_grid import service_order_grid_schema
 from app.aftersales.services.order_references import oldest_order_label_age_seconds
 from app.aftersales.services.service_order import CANCELLED_EVENT as SERVICE_ORDER_CANCELLED_EVENT
+from app.aftersales.services.service_order import (
+    CONFIGURATION_ATTACHED_EVENT as SERVICE_ORDER_CONFIGURATION_ATTACHED_EVENT,
+)
 from app.aftersales.services.service_order import CREATED_EVENT as SERVICE_ORDER_CREATED_EVENT
 from app.aftersales.services.service_packages import (
     ServiceCatalogueCopier,
@@ -37,6 +46,7 @@ from app.aftersales.services.service_packages import (
 
 __all__ = [
     "SERVICE_ORDER_CANCELLED_EVENT",
+    "SERVICE_ORDER_CONFIGURATION_ATTACHED_EVENT",
     "SERVICE_ORDER_CREATED_EVENT",
     "SERVICE_ORDER_READY_FOR_BILLING_EVENT",
     "AftersalesExporter",
@@ -44,6 +54,7 @@ __all__ = [
     "ServiceOrderState",
     "oldest_order_label_age_seconds",
     "oldest_package_label_age_seconds",
+    "referenced_configuration_ids",
     "register_settings",
     "service_order_grid_schema",
 ]

@@ -5903,6 +5903,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/service-orders/car-in-house": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Car In House
+         * @description KAN-862: the cars without their VIN in the house at the Betrieb whose plate is exactly `plate` (spaces and case ignored). The plate is the car's configuration's, the workshop's own data — no plate-register read.
+         */
+        get: operations["get_car_in_house_v1_service_orders_car_in_house_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/service-orders/grid-schema": {
         parameters: {
             query?: never;
@@ -8398,6 +8418,35 @@ export interface components {
             provider: string;
             /** Providername */
             providerName: string;
+        };
+        /**
+         * CarInHouseRead
+         * @description KAN-862 (ADR-242): a car without its VIN in the house (a running stay) whose plate is the one
+         *     asked — D2 offers it so a second order joins its stay; `vehicleConfigurationId` is what
+         *     `POST /service-orders` then takes.
+         */
+        CarInHouseRead: {
+            /**
+             * Arrivedat
+             * Format: date-time
+             */
+            arrivedAt: string;
+            /** Orders */
+            orders: components["schemas"]["StayOrderRead"][];
+            /** Plate */
+            plate: string;
+            /**
+             * Stayid
+             * Format: uuid
+             */
+            stayId: string;
+            /**
+             * Vehicleconfigurationid
+             * Format: uuid
+             */
+            vehicleConfigurationId: string;
+            /** Vehiclelabel */
+            vehicleLabel: string;
         };
         /** CatalogueBrandPage */
         CatalogueBrandPage: {
@@ -16626,6 +16675,8 @@ export interface components {
              * Format: uuid
              */
             locationId: string;
+            /** Vehicleconfigurationid */
+            vehicleConfigurationId?: string | null;
             /** Vehicleid */
             vehicleId?: string | null;
         };
@@ -16727,17 +16778,21 @@ export interface components {
              * Format: date-time
              */
             updatedAt: string;
-            /**
-             * Vehicleid
-             * Format: uuid
-             */
-            vehicleId: string;
+            /** Vehicleconfigurationid */
+            vehicleConfigurationId?: string | null;
+            /** Vehicleid */
+            vehicleId?: string | null;
             /** Vehiclelabel */
             vehicleLabel: string;
             /** Vehiclemileage */
             vehicleMileage?: number | null;
             /** Version */
             version: number;
+            /**
+             * Vinmissing
+             * @default false
+             */
+            vinMissing?: boolean;
             /** Waitingforanswer */
             waitingForAnswer: boolean;
             /**
@@ -16820,15 +16875,19 @@ export interface components {
              * Format: date-time
              */
             updatedAt: string;
-            /**
-             * Vehicleid
-             * Format: uuid
-             */
-            vehicleId: string;
+            /** Vehicleconfigurationid */
+            vehicleConfigurationId?: string | null;
+            /** Vehicleid */
+            vehicleId?: string | null;
             /** Vehiclelabel */
             vehicleLabel: string;
             /** Version */
             version: number;
+            /**
+             * Vinmissing
+             * @default false
+             */
+            vinMissing?: boolean;
             /** Waitingforanswer */
             waitingForAnswer: boolean;
             /** @default planned */
@@ -19904,11 +19963,8 @@ export interface components {
             serviceOrderId: string;
             /** Stopped */
             stopped: boolean;
-            /**
-             * Vehicleid
-             * Format: uuid
-             */
-            vehicleId: string;
+            /** Vehicleid */
+            vehicleId: string | null;
             /** Vehiclelabel */
             vehicleLabel: string;
         };
@@ -19947,11 +20003,8 @@ export interface components {
             serviceOrderId: string;
             /** Stopped */
             stopped: boolean;
-            /**
-             * Vehicleid
-             * Format: uuid
-             */
-            vehicleId: string;
+            /** Vehicleid */
+            vehicleId: string | null;
             /** Vehiclelabel */
             vehicleLabel: string;
         };
@@ -34975,6 +35028,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ServiceOrderRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_car_in_house_v1_service_orders_car_in_house_get: {
+        parameters: {
+            query: {
+                plate: string;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CarInHouseRead"][];
                 };
             };
             /** @description Validation Error */

@@ -32,7 +32,7 @@ import uuid
 from dataclasses import dataclass
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import and_, select
 from sqlalchemy.orm import Session
 
 from app.aftersales.models.service_billing import PaymentTermsSource
@@ -77,20 +77,29 @@ def _lock_stay(db: Session, *, tenant_id: uuid.UUID, order_id: uuid.UUID) -> tup
     409 `service_stay_car_not_here`."""
 
     for _ in range(3):
-        vehicle_id = db.scalar(
-            select(ServiceOrder.vehicle_id).where(ServiceOrder.id == order_id, ServiceOrder.tenant_id == tenant_id)
-        )
-        if vehicle_id is None:
+        row = db.execute(
+            select(ServiceOrder.vehicle_id, ServiceOrder.vehicle_configuration_id).where(
+                ServiceOrder.id == order_id, ServiceOrder.tenant_id == tenant_id
+            )
+        ).one_or_none()
+        if row is None:
             raise NotFoundError(f"Service order {order_id} was not found.")
-        orders.lock_order_vehicle(db, vehicle_id)
-        orders.lock_stay_car(db, tenant_id=tenant_id, vehicle_id=vehicle_id)
+        # KAN-862: a car before its VIN is named, locked and found by its configuration.
+        car = (
+            orders.CarRef(vehicle_id=row.vehicle_id)
+            if row.vehicle_id is not None
+            else orders.CarRef(configuration_id=row.vehicle_configuration_id)
+        )
+        orders.lock_car(db, car)
+        orders.lock_stay_car(db, tenant_id=tenant_id, car=car)
+        named = (
+            ServiceStay.vehicle_id == car.vehicle_id
+            if car.vehicle_id is not None
+            else and_(ServiceStay.vehicle_configuration_id == car.configuration_id, ServiceStay.vehicle_id.is_(None))
+        )
         stay = db.scalar(
             select(ServiceStay)
-            .where(
-                ServiceStay.tenant_id == tenant_id,
-                ServiceStay.vehicle_id == vehicle_id,
-                ServiceStay.departed_at.is_(None),
-            )
+            .where(ServiceStay.tenant_id == tenant_id, named, ServiceStay.departed_at.is_(None))
             .with_for_update()
             .execution_options(populate_existing=True)
         )
@@ -110,8 +119,12 @@ def _lock_stay(db: Session, *, tenant_id: uuid.UUID, order_id: uuid.UUID) -> tup
         )
         requested = next((o for o in held if o.id == order_id), None)
         if stay is None or requested is None:
-            current = db.scalar(select(ServiceOrder.vehicle_id).where(ServiceOrder.id == order_id))
-            if current != vehicle_id:
+            current = db.execute(
+                select(ServiceOrder.vehicle_id, ServiceOrder.vehicle_configuration_id).where(ServiceOrder.id == order_id)
+            ).one()
+            if (current.vehicle_id, current.vehicle_configuration_id if current.vehicle_id is None else None) != (
+                car.vehicle_id, car.configuration_id
+            ):
                 continue  # a merge moved the order to another car meanwhile: follow it
             raise ConflictError(
                 "The order's car is not in the house, so it cannot leave.",
@@ -337,7 +350,8 @@ def hand_over(
             details={"reason": "service_stay_payment_not_received"},
         )
     contact_id, name = _taker(db, group_id=group_id, order=order, kind=data.taken_by, name=data.taken_by_name)
-    previous = current_mileage(db, stay.vehicle_id)
+    # KAN-862: a car before its VIN has no record and no mileage of its own yet.
+    previous = current_mileage(db, stay.vehicle_id) if stay.vehicle_id is not None else None
     record = {
         "kind": DepartureKind.HANDOVER.value,
         "departedAt": at.isoformat(),

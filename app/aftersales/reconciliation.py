@@ -76,7 +76,12 @@ from app.platform.public import (
     user_is_deactivated,
     user_reference_check,
 )
-from app.vehicle.public import vehicle_is_merged, vehicle_reference_check
+from app.vehicle.public import (
+    configuration_reference_check,
+    configuration_untaken,
+    vehicle_is_merged,
+    vehicle_reference_check,
+)
 
 CONTEXT = "aftersales"
 
@@ -131,7 +136,28 @@ def _names_a_contact_outside_the_group(column: InstrumentedAttribute[Any]) -> St
         where=where,
     )
 
+# KAN-862: how long the order's `configuration_attached` fact may be in flight (Stock's grace, KAN-633).
+_OUTBOX_LAG_GRACE = dt.timedelta(hours=1)
+
+
+def _names_an_untaken_configuration() -> StateCheck:
+    """KAN-862 (KAN-633's rule for a host, rule 10): the order names a configuration vehicle still
+    counts as never taken (`first_taken_at` null) an hour after the order last changed — its
+    `aftersales.service_order.configuration_attached` fact was not consumed, so vehicle's purge
+    could delete the car's only identification the day its safety net misses it. Any state: a
+    reference is kept under its host. A configuration that is gone is the reference check's."""
+
+    return StateCheck(
+        label="service_order.vehicle_configuration_id names a configuration vehicle has not stamped as taken",
+        source_model=ServiceOrder,
+        source_row_id_column=ServiceOrder.id,
+        where=lambda: configuration_untaken(ServiceOrder.vehicle_configuration_id, correlate=ServiceOrder)
+        & (ServiceOrder.updated_at < utcnow() - _OUTBOX_LAG_GRACE),
+    )
+
+
 CHECKS: list[ReferenceCheck | StateCheck] = [
+    _names_an_untaken_configuration(),
     *(
         dealership_reference_check(
             label=f"{model.__tablename__}.tenant_id -> dealership.id",
@@ -171,6 +197,15 @@ CHECKS: list[ReferenceCheck | StateCheck] = [
         source_model=ServiceOrder,
         source_row_id_column=ServiceOrder.id,
         source_fk_column=ServiceOrder.vehicle_id,
+        nullable=True,  # KAN-862: a car before its VIN names its configuration (ck_service_order_names_a_car)
+    ),
+    # KAN-862 (ADR-242): the configuration in mode record that names a car before its VIN.
+    configuration_reference_check(
+        label="service_order.vehicle_configuration_id -> vehicle_configuration.id",
+        source_model=ServiceOrder,
+        source_row_id_column=ServiceOrder.id,
+        source_fk_column=ServiceOrder.vehicle_configuration_id,
+        nullable=True,
     ),
     # KAN-813: the stay's car and location (ADR-213).
     vehicle_reference_check(
@@ -178,6 +213,14 @@ CHECKS: list[ReferenceCheck | StateCheck] = [
         source_model=ServiceStay,
         source_row_id_column=ServiceStay.id,
         source_fk_column=ServiceStay.vehicle_id,
+        nullable=True,  # KAN-862: as the order's
+    ),
+    configuration_reference_check(
+        label="service_stay.vehicle_configuration_id -> vehicle_configuration.id",
+        source_model=ServiceStay,
+        source_row_id_column=ServiceStay.id,
+        source_fk_column=ServiceStay.vehicle_configuration_id,
+        nullable=True,
     ),
     location_reference_check(
         label="service_stay.location_id -> location.id",

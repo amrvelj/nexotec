@@ -527,6 +527,13 @@ const REASON_KEYS: Record<string, string> = {
       'service_order_answer_note_too_long',
       'service_order_job_clocked_confirm',
       'service_order_job_stopped',
+      // KAN-862 — a car before its VIN (ADR-242).
+      'service_order_car_twice',
+      'service_order_configuration_has_vin',
+      'service_order_configuration_held',
+      'service_order_configuration_not_identified',
+      'service_order_plate_required',
+      'service_order_vin_missing',
       // KAN-814 — the technician's clock and «done» on a position.
       'service_order_clock_car_not_here',
       'service_order_clock_job_not_accepted',

@@ -119,6 +119,8 @@ def decide(
 
     if not is_first_of_day(db, clock=clock):
         return None
+    # A clock never starts on a car without its VIN (`service_order_vin_missing`, KAN-862).
+    assert order.vehicle_id is not None, "a clock runs only on a car with its record"
     row = ServiceOrderWorkFollow(
         tenant_id=order.tenant_id,
         service_order_id=order.id,

@@ -76,7 +76,9 @@ def stay_payload(stay: ServiceStay) -> dict:
 
     return {
         "stayId": str(stay.id),
-        "vehicleId": str(stay.vehicle_id),
+        # Null for a car before its VIN (KAN-862): Vehicle records nothing until the VIN arrives.
+        "vehicleId": str(stay.vehicle_id) if stay.vehicle_id else None,
+        "vehicleConfigurationId": str(stay.vehicle_configuration_id) if stay.vehicle_configuration_id else None,
         "locationId": str(stay.location_id),
         "arrivedAt": stay.arrived_at.isoformat(),
         # The Swiss day of the arrival: the day of the odometer reading.
@@ -104,29 +106,41 @@ def _join(db: Session, *, order: ServiceOrder, stay: ServiceStay, actor_id: uuid
 
 def _lock_car_and_orders(
     db: Session, *, tenant_id: uuid.UUID, order_id: uuid.UUID
-) -> tuple[uuid.UUID, list[ServiceOrder]]:
+) -> tuple[orders.CarRef, list[ServiceOrder]]:
     """The locks of an arrival, in the order every writer takes them (KAN-837, KAN-813): the
-    car's merge lock, then its stay lock, then every order of the car the stay will hold —
-    the requested one included — in id order, read afresh (never a copy read before the
-    wait). A merge that moved the order to another car meanwhile is followed."""
+    car's merge lock (before its VIN: its configuration's lock, KAN-862), then its stay lock,
+    then every order of the car the stay will hold — the requested one included — in id order,
+    read afresh (never a copy read before the wait). A merge that moved the order to another
+    car meanwhile is followed."""
 
     for _ in range(3):
-        vehicle_id = db.scalar(
-            select(ServiceOrder.vehicle_id).where(ServiceOrder.id == order_id, ServiceOrder.tenant_id == tenant_id)
-        )
-        if vehicle_id is None:
+        row = db.execute(
+            select(ServiceOrder.vehicle_id, ServiceOrder.vehicle_configuration_id).where(
+                ServiceOrder.id == order_id, ServiceOrder.tenant_id == tenant_id
+            )
+        ).one_or_none()
+        if row is None:
             raise NotFoundError(f"Service order {order_id} was not found.")
-        orders.lock_order_vehicle(db, vehicle_id)
-        orders.lock_stay_car(db, tenant_id=tenant_id, vehicle_id=vehicle_id)
+        car = (
+            orders.CarRef(vehicle_id=row.vehicle_id)
+            if row.vehicle_id is not None
+            else orders.CarRef(configuration_id=row.vehicle_configuration_id)
+        )
+        orders.lock_car(db, car)
+        orders.lock_stay_car(db, tenant_id=tenant_id, car=car)
+        same_car = (
+            ServiceOrder.vehicle_id == car.vehicle_id
+            if car.vehicle_id is not None
+            else and_(
+                ServiceOrder.vehicle_configuration_id == car.configuration_id, ServiceOrder.vehicle_id.is_(None)
+            )
+        )
         held = list(
             db.scalars(
                 select(ServiceOrder)
                 .where(
                     ServiceOrder.tenant_id == tenant_id,
-                    or_(
-                        ServiceOrder.id == order_id,
-                        and_(ServiceOrder.vehicle_id == vehicle_id, ServiceOrder.state.in_(orders.OPEN_STATES)),
-                    ),
+                    or_(ServiceOrder.id == order_id, and_(same_car, ServiceOrder.state.in_(orders.OPEN_STATES))),
                 )
                 .order_by(ServiceOrder.id)
                 .with_for_update()
@@ -134,8 +148,8 @@ def _lock_car_and_orders(
             )
         )
         requested = next(o for o in held if o.id == order_id)
-        if requested.vehicle_id == vehicle_id:
-            return vehicle_id, held
+        if orders.car_of(requested) == car:
+            return car, held
     raise ConflictError(
         "The order's car changed while it was being received — reload it and try again.",
         details={"reason": "service_stay_car_changed"},
@@ -149,7 +163,7 @@ def receive_car(
     """D14 «Fahrzeug ist da» at the desk: takes its own locks (`_lock_car_and_orders`) and
     judges If-Match against the order as it stands after them. Commits."""
 
-    vehicle_id, held = _lock_car_and_orders(db, tenant_id=tenant_id, order_id=order_id)
+    car, held = _lock_car_and_orders(db, tenant_id=tenant_id, order_id=order_id)
     order = next(o for o in held if o.id == order_id)
     check_version(order.version, expected_version, entity_name="Service order")
     orders.refuse_frozen(order)
@@ -158,7 +172,7 @@ def receive_car(
             f"A mileage is a whole number from 0 to {MAX_MILEAGE:,}.".replace(",", "'"),
             details={"reason": "service_stay_mileage_invalid", "max": MAX_MILEAGE},
         )
-    if orders.running_stay(db, tenant_id=tenant_id, vehicle_id=vehicle_id) is not None:
+    if orders.running_stay(db, tenant_id=tenant_id, car=car) is not None:
         raise ConflictError(
             f"{order.vehicle_label} is here already and cannot be received a second time.",
             details={"reason": "service_stay_car_already_here"},
@@ -169,7 +183,8 @@ def receive_car(
     now = utcnow()
     stay = ServiceStay(
         tenant_id=tenant_id,
-        vehicle_id=vehicle_id,
+        vehicle_id=car.vehicle_id,
+        vehicle_configuration_id=car.configuration_id,
         vehicle_label=order.vehicle_label,
         vehicle_label_refreshed_at=order.vehicle_label_refreshed_at,
         location_id=order.location_id,
@@ -181,7 +196,8 @@ def receive_car(
         arrived_by=actor_id,
         arrival_channel=ArrivalChannel.DESK,
         arrival_mileage=data.mileage,
-        previous_mileage=current_mileage(db, vehicle_id),
+        # A car before its VIN has no reading yet (KAN-862); its mileage reaches it with the VIN (PR-3).
+        previous_mileage=current_mileage(db, car.vehicle_id) if car.vehicle_id is not None else None,
         arrival_remark=remark,
         created_by=actor_id,
         updated_by=actor_id,
