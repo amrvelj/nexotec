@@ -3,7 +3,7 @@ database URL, and a red fast lane opens the nightly-red issue like any other job
 gates a merge (ADR-011): no pull-request or push workflow runs it. Pinned so a workflow
 edit cannot drop it silently.
 
-KAN-908 (ADR-248): it runs once a week - on the scheduled night that is a Sunday, even when
+KAN-908 (ADR-248): it runs once a week - on the night Sunday's cron entry fires, even when
 that night's head is already green, or on a dispatch that asks for it. When is pinned by
 tests/test_ci_billed_minutes.py, which runs the workflow's own rule.
 """

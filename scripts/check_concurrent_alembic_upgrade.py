@@ -1,6 +1,6 @@
 """Two `alembic upgrade heads` at the same moment must both succeed (KAN-92).
 
-Runs in CI's migration-smoke-test and in the migrations lane of scripts/dev/check.
+Runs in CI's nightly postgres-smoke job (its round trip) and in the migrations lane of scripts/dev/check.
 
 Every service that starts from this codebase migrates first: the web service
 in render.yaml, both `app` and `worker` in docker-compose.yml, the
@@ -15,7 +15,7 @@ the database afterwards. Two scenarios per trial:
 
 - empty: a brand-new database (first deploy, `make up` cold start);
 - pending: a database first upgraded to d2f7b0e9c453 (the revision CI's
-  migration-smoke-test downgrades to), so the two processes race over real,
+  postgres-smoke round trip downgrades to), so the two processes race over real,
   not-yet-applied migrations (a deploy that ships one).
 
 Asserts schema state, not only exit codes: a lock taken in the wrong place

@@ -25,9 +25,9 @@ Inserts directly via the ORM, bypassing the service layer entirely — this
 only needs rows to exist with the right foreign keys, not the business
 validation those services also perform. The one exception is `user`, and
 now the whole dealer/dealership + customer/group chain too: this script
-runs against TWO different schema states depending on which CI job calls
-it — migration-smoke-test seeds AFTER upgrading to this PR's own heads,
-migration-upgrade-from-previous seeds against `main`'s CURRENT schema,
+runs against TWO different schema states depending on which part of CI's
+postgres-smoke job calls it — the round trip seeds AFTER upgrading to this PR's own heads,
+the upgrade-from-previous part seeds against `main`'s CURRENT schema,
 BEFORE this PR's migrations apply. The ORM classes in this PR's own code
 only know the newest shape, so any migration that renames a table or a
 column breaks the ORM insert in whichever job hasn't reached that

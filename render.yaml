@@ -320,7 +320,7 @@ services:
   # same moment: alembic/env.py takes a Postgres advisory lock inside the
   # migration transaction, so the second run waits for the first to commit
   # and then finds the schema already current (KAN-92; CI's
-  # migration-smoke-test runs two upgrades concurrently to prove it).
+  # nightly postgres-smoke job runs two upgrades concurrently to prove it).
   # - name: dms-staging-outbox-worker
   #   type: worker
   #   runtime: python

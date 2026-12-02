@@ -5,8 +5,9 @@ name: pr
 # (Postgres pytest, migrations, outbox smoke, frontend, API-types drift) runs nightly
 # on main in test.yml. One job, one checkout, one cached pip install: target under
 # five billed minutes. KAN-908: it reads the caches the nightly run writes on main - pip,
-# mypy's incremental cache and the image's layers - and writes none of its own (a pull
-# request's cache is visible to that pull request only, and would crowd main's out). Draft PRs run it too (KAN-653; Anto, 2026-11-11: the result is on
+# mypy's incremental cache and the image's layers - and adds none (a pull request's cache
+# is visible to that pull request only, and would crowd main's out); only setup-python saves
+# a pip cache of its own when a PR changes pyproject.toml. Draft PRs run it too (KAN-653; Anto, 2026-11-11: the result is on
 # the PR before it is marked ready), so `ready_for_review` is not a trigger - the head
 # already has its run, and marking a draft ready would only repeat it. A newer push to
 # the same PR cancels the run still going.
@@ -89,3 +90,6 @@ jobs:
           tags: dms-platform:ci
           push: false
           cache-from: type=gha
+        env:
+          DOCKER_BUILD_RECORD_UPLOAD: "false"
+          DOCKER_BUILD_SUMMARY: "false"

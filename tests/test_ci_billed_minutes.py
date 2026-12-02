@@ -133,8 +133,12 @@ def test_every_python_job_caches_pip():
 
 def test_main_writes_the_mypy_cache_and_pull_requests_only_read_it():
     static = _nightly_jobs()["static"]
-    writes = [step for step in static["steps"] if step.get("uses", "").startswith("actions/cache@")]
+    # The night's mypy runs from scratch: the job saves the cache and restores none.
+    assert not any(use.startswith(("actions/cache@", "actions/cache/restore@")) for use in _uses(static))
+    writes = [step for step in static["steps"] if step.get("uses", "").startswith("actions/cache/save@")]
     assert [step["with"]["path"] for step in writes] == [".mypy_cache"]
+    mypy = next(i for i, step in enumerate(static["steps"]) if step.get("run") == "mypy app scripts")
+    assert static["steps"].index(writes[0]) > mypy
 
     light = _workflow("pr.yml")["jobs"]["pr-light"]
     uses = _uses(light)
@@ -142,7 +146,8 @@ def test_main_writes_the_mypy_cache_and_pull_requests_only_read_it():
     restore = next(step for step in light["steps"] if step.get("uses", "").startswith("actions/cache/restore@"))
     assert restore["with"]["path"] == ".mypy_cache"
     # pr-light restores the newest cache main wrote under the same dependency set.
-    assert restore["with"]["restore-keys"] == writes[0]["with"]["restore-keys"]
+    prefix = writes[0]["with"]["key"].removesuffix("${{ github.sha }}")
+    assert restore["with"]["restore-keys"] == prefix
     docker = next(step for step in light["steps"] if step.get("uses", "").startswith("docker/build-push-action@"))
     assert docker["with"]["cache-from"] == "type=gha"
     assert "cache-to" not in docker["with"]
@@ -165,31 +170,31 @@ def _sqlite_rule() -> str:
     return match.group(0)
 
 
+def _crons() -> list[str]:
+    return [entry["cron"] for entry in _workflow("test.yml")[True]["schedule"]]
+
+
+def test_sundays_night_has_a_cron_entry_of_its_own():
+    """The run names the entry that fired it, so a late start cannot move the lane to another day."""
+
+    assert _crons() == ["17 2 * * 1-6", "17 2 * * 0"]
+
+
 @pytest.mark.parametrize(
-    ("event", "weekday", "asked", "expected"),
+    ("schedule", "asked", "expected"),
     [
-        ("schedule", "7", "", "true"),  # Sunday's night
-        ("schedule", "1", "", "false"),
-        ("schedule", "6", "", "false"),
-        ("workflow_dispatch", "3", "true", "true"),  # a dispatch that asks for it
-        ("workflow_dispatch", "3", "false", "false"),
-        ("workflow_dispatch", "7", "false", "false"),  # a Sunday dispatch only when asked
+        ("17 2 * * 0", "", "true"),  # Sunday's night, however late it starts
+        ("17 2 * * 1-6", "", "false"),
+        ("", "true", "true"),  # a dispatch that asks for it
+        ("", "false", "false"),
     ],
 )
-def test_the_fast_lane_runs_on_sundays_night_or_when_a_dispatch_asks(tmp_path, event, weekday, asked, expected):
-    shim = tmp_path / "bin"
-    shim.mkdir()
-    date = shim / "date"
-    date.write_text(f'#!/bin/sh\n[ "$*" = "-u +%u" ] && echo {weekday} && exit 0\nexit 9\n', encoding="utf-8")
-    date.chmod(0o755)
+def test_the_fast_lane_runs_on_sundays_night_or_when_a_dispatch_asks(tmp_path, schedule, asked, expected):
+    if schedule:
+        assert schedule in _crons()
     output = tmp_path / "output"
     output.write_text("", encoding="utf-8")
-    env = {
-        "PATH": f"{shim}{os.pathsep}{os.environ['PATH']}",
-        "GITHUB_EVENT_NAME": event,
-        "SQLITE_ASKED": asked,
-        "GITHUB_OUTPUT": str(output),
-    }
+    env = {"PATH": os.environ["PATH"], "SCHEDULE": schedule, "SQLITE_ASKED": asked, "GITHUB_OUTPUT": str(output)}
 
     subprocess.run(["bash", "-euo", "pipefail", "-c", _sqlite_rule()], env=env, check=True)
 
@@ -203,3 +208,24 @@ def test_a_dispatch_can_ask_for_the_fast_lane():
     assert option["default"] is False
     step = _nightly_jobs()["freshness"]["steps"][0]
     assert step["env"]["SQLITE_ASKED"] == "${{ inputs.sqlite_fast_lane }}"
+    assert step["env"]["SCHEDULE"] == "${{ github.event.schedule }}"
+
+
+def test_every_nightly_job_has_a_timeout():
+    """A hung job bills up to 360 minutes, a ninth of the month (KAN-908)."""
+
+    for name, job in _nightly_jobs().items():
+        assert 0 < job.get("timeout-minutes", 0) <= 60, name
+
+
+def test_the_alert_says_how_a_red_fast_lane_is_proved_fixed():
+    body = _nightly_jobs()["alert"]["steps"][0]["run"]
+    assert "sqlite_fast_lane" in body
+
+
+def test_no_docker_build_uploads_a_build_record():
+    for name in ("test.yml", "pr.yml"):
+        for job in _workflow(name)["jobs"].values():
+            for step in job.get("steps", []):
+                if step.get("uses", "").startswith("docker/build-push-action@"):
+                    assert step["env"]["DOCKER_BUILD_RECORD_UPLOAD"] == "false", name
