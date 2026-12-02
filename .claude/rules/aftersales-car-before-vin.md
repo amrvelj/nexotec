@@ -29,11 +29,14 @@ paths:
   unique index `uq_service_stay_running_configuration`); the arrival publishes `vehicleId: null` with
   `vehicleConfigurationId`, and Vehicle's odometer consumer skips it (no record; PR-3 carries the mileage). The one
   departure writer (`departure._lock_stay`, KAN-817) finds the stay the same way; Vehicle skips that mileage too.
-- **No clock before the VIN** (409 `service_order_vin_missing`; `work_follows` asserts it). The planner's
+- **Nothing done or billed before the VIN** (ADR-242 (5), T9): no clock start and no «done» on a position (409
+  `service_order_vin_missing`, `clocks.refuse_vin_missing`; `work_follows` asserts it), and «Rechnungsbereit» stops
+  first with `service_order_billing_vin_missing` (`billing._review`). «VIN fehlt» is a warning badge in D3's header, on
+  the overview beside the car and in D1's column and filter «VIN fehlt» (`vinMissing`; its label is the filter's too). The planner's
   bookings carry the configuration's id as their opaque car (`planner_car_id`); PR-3 moves them to the record.
 - **A configuration host like Stock** (KAN-270, KAN-633): `aftersales.service_order.configuration_attached`
   (`configurationId`) → `vehicle.configuration_taken_by_service_order`; `aftersales.public.referenced_configuration_ids`
   (orders and stays) in `CONFIGURATION_HOSTS`, never among the fenced hosts; reconciliation: both references
   and «names a configuration vehicle has not stamped as taken».
-- Still to come (KAN-862): D2 and the badges (PR-2c), the VIN arriving (PR-3), «Erledigt melden» and
-  «Rechnungsbereit» refused before it (PR-4).
+- Still to come (KAN-862): D2's «find the car» and the exact-plate offer (PR-2c-2), the VIN arriving (PR-3), the road
+  end to end (PR-4).

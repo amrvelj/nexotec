@@ -7,6 +7,7 @@
     "title": "Warnings – they stop nothing"
   },
   "reasons": {
+    "service_order_billing_vin_missing": "The car's VIN is missing.",
     "service_order_billing_no_job_accepted": "No job is accepted.",
     "service_order_billing_job_waits_for_answer": "A job waits for the answer.",
     "service_order_billing_stopped_hours_not_decided": "For a stopped job it is not decided whether the hours are billed.",

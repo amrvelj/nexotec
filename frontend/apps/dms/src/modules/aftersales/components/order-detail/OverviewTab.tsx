@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { Anchor, Button, Group, SimpleGrid, Stack, Text, Tooltip } from '@mantine/core'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { OverviewCard, slate } from '@nexotec/ui-kit'
+import { Badge, OverviewCard, slate } from '@nexotec/ui-kit'
 import { api } from '../../../../api/client'
 import type { ServiceOrderPartiesUpdate, ServiceOrderRead } from '../../../../api/types'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
@@ -128,14 +128,18 @@ export function OverviewTab({
         </OverviewCard>
         <OverviewCard title={t('serviceOrder.overview.vehicleCard')}>
           <Row label={t('serviceOrder.overview.vehicle')}>
-            {order.vehicleId ? (
-              <Anchor component={Link} to={`/vehicles/${order.vehicleId}`} size="sm">
-                {order.vehicleLabel}
-              </Anchor>
-            ) : (
-              // KAN-862: a car before its VIN has no vehicle record to open yet.
-              <Text size="sm">{order.vehicleLabel}</Text>
-            )}
+            <Group gap={6} wrap="nowrap">
+              {order.vehicleId ? (
+                <Anchor component={Link} to={`/vehicles/${order.vehicleId}`} size="sm">
+                  {order.vehicleLabel}
+                </Anchor>
+              ) : (
+                // KAN-862: a car before its VIN has no vehicle record to open yet.
+                <Text size="sm">{order.vehicleLabel}</Text>
+              )}
+              {/* The server's mark, as in the header (ADR-242). */}
+              {order.vinMissing && <Badge tone="warning">{t('serviceOrders.vinMissing.badge')}</Badge>}
+            </Group>
           </Row>
         </OverviewCard>
         <OverviewCard title={t('serviceOrder.overview.orderCard')}>

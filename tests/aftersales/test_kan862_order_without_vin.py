@@ -380,6 +380,44 @@ def test_no_clock_starts_on_a_car_whose_vin_is_missing(client, db_session, betri
     assert _reason(response) == "service_order_vin_missing"
 
 
+def test_no_position_is_reported_done_on_a_car_whose_vin_is_missing(client, db_session, betrieb):
+    order = _accepted_and_here(client, db_session, betrieb)
+    tech = _technician(client, betrieb)
+    position_id = order["jobs"][0]["positions"][0]["id"]
+
+    response = client.post(f"/v1/technician/positions/{position_id}/done", json={},
+                           headers=headers(betrieb, AccessRole.TECHNICIAN, user_id=tech, if_match=order["version"]))
+
+    assert response.status_code == 409
+    assert _reason(response) == "service_order_vin_missing"
+    position = _ok(client.get(f"/v1/service-orders/{order['id']}", headers=headers(betrieb)))["jobs"][0]["positions"][0]
+    assert position["state"] == "open"
+
+
+def test_rechnungsbereit_is_stopped_while_the_vin_is_missing(client, db_session, betrieb):
+    order = _accepted_and_here(client, db_session, betrieb)
+    billing = _ok(client.get(f"/v1/service-orders/{order['id']}/billing", headers=headers(betrieb)))
+    # The review lists it first, beside what else stops the order (the work is not done).
+    assert billing["stops"][0]["reason"] == "service_order_billing_vin_missing"
+
+    refused = client.post(f"/v1/service-orders/{order['id']}/ready-for-billing", json={},
+                          headers=headers(betrieb, if_match=billing["version"]))
+
+    assert refused.status_code == 409
+    details = refused.json()["error"]["details"]
+    assert details["reason"] == "service_order_not_ready_for_billing"
+    assert "service_order_billing_vin_missing" in {stop["reason"] for stop in details["stops"]}
+
+
+def test_an_order_for_a_car_with_its_record_has_no_vin_stop(client, db_session, betrieb):
+    contact = make_contact(db_session, betrieb)
+    order = _ok(create_order(client, betrieb, contact.id, make_vehicle(db_session)), 201)
+
+    billing = _ok(client.get(f"/v1/service-orders/{order['id']}/billing", headers=headers(betrieb)))
+
+    assert "service_order_billing_vin_missing" not in {stop["reason"] for stop in billing["stops"]}
+
+
 def test_the_phone_shows_and_finds_the_car_by_its_plate(client, db_session, betrieb):
     order = _accepted_and_here(client, db_session, betrieb)
     tech = _technician(client, betrieb)

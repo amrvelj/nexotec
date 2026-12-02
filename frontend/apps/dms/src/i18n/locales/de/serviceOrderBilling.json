@@ -7,6 +7,7 @@
     "title": "Hinweise – sie verhindern nichts"
   },
   "reasons": {
+    "service_order_billing_vin_missing": "Die VIN des Fahrzeugs fehlt.",
     "service_order_billing_no_job_accepted": "Keine Gruppe ist angenommen.",
     "service_order_billing_job_waits_for_answer": "Eine Gruppe wartet auf die Antwort.",
     "service_order_billing_stopped_hours_not_decided": "Bei einer gestoppten Gruppe ist nicht entschieden, ob die Stunden verrechnet werden.",
