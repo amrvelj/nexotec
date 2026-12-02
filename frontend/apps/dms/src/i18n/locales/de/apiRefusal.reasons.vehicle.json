@@ -38,5 +38,6 @@
   "vehicle_merge_same_record": "Ein Datensatz kann nicht mit sich selbst zusammengeführt werden.",
   "vehicle_merge_both_in_stock": "Ihr Betrieb führt beide Datensätze im Lager ({{duplicate}} und {{survivor}}). Verkaufen oder stornieren Sie zuerst eines der Lagerfahrzeuge.",
   "vehicle_merge_vin_into_chassis_number": "Ein Datensatz mit VIN kann nicht in einen mit Chassisnummer (vor 1981) zusammengeführt werden. Mit «Richtung tauschen» bleibt der Datensatz mit VIN bestehen.",
-  "configuration_build_not_permitted": "Ihre Rolle erfasst nur Konfigurationen eines Gebrauchtwagens, wie er ist (Modus «Erfassen»)."
+  "configuration_build_not_permitted": "Ihre Rolle erfasst nur Konfigurationen eines Gebrauchtwagens, wie er ist (Modus «Erfassen»).",
+  "configuration_held_by_another_host": "Diese Konfiguration gehört zu einem Lagerfahrzeug, einem Geschäft oder einer Bewertung; Ihre Rolle ändert sie nicht."
 }

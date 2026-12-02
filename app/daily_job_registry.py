@@ -19,6 +19,7 @@ from app.aftersales.daily_jobs import (
     run_daily_work_end_repair,
     run_daily_work_follow_repair,
 )
+from app.configuration_host_registry import CONFIGURATION_HOSTS
 from app.contact.public import (
     refresh_advisor_labels,
     refresh_vehicle_party_labels,
@@ -36,7 +37,6 @@ from app.integration.public import (
     refresh_location_labels,
 )
 from app.inventory.daily_jobs import run_daily_merged_record_repair, run_daily_reservation_sweep
-from app.inventory.public import referenced_configuration_ids as referenced_by_stock_items
 from app.inventory.public import (
     refresh_configuration_labels,
     refresh_stock_location_labels,
@@ -59,13 +59,11 @@ from app.platform.daily_jobs import (
     run_daily_user_expiry,
 )
 from app.reconciliation_runner import run_all_daily
-from app.sales.public import referenced_configuration_ids as referenced_by_offers_and_contracts
 from app.sales.public import (
     refresh_contact_labels,
     refresh_owner_labels,
 )
 from app.valuation.daily_jobs import run_daily_unused_provider_quote_purge
-from app.valuation.public import referenced_configuration_ids as referenced_by_valuations
 from app.vehicle.daily_jobs import run_daily_unattached_configuration_purge
 from app.vehicle.public import run_daily_plate_lookup_purge
 
@@ -73,16 +71,6 @@ from app.vehicle.public import run_daily_plate_lookup_purge
 logger = logging.getLogger("app.worker")
 
 
-# KAN-633 (ADR-131): every context whose rows store a configuration id, handed
-# to vehicle's purge — vehicle sits below them and names none. A new host
-# (aftersales, parts) adds its `referenced_configuration_ids` here, its
-# `configuration_attached` fact, and the reconciliation check that its rows
-# name no configuration vehicle has not stamped as taken.
-CONFIGURATION_HOSTS = (
-    referenced_by_offers_and_contracts,
-    referenced_by_stock_items,
-    referenced_by_valuations,
-)
 
 
 def _purge_unattached_configurations(db: Session) -> None:

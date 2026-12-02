@@ -40,6 +40,7 @@ from app.vehicle.services import configuration as configuration_service
 from app.vehicle.services import configuration_host
 from app.vehicle.services.catalogue_entitlements import stored_tyre_specs
 from app.vehicle.services.energy_rating import energy_labels_for_configuration, energy_rating_for_configuration
+from app.vehicle.services.record_writer_fence import held_by_another_host
 
 # KAN-198 (D-A-04): the entitlement gate runs before any role check; an
 # unlicensed module is 404 for everyone (router-level, so every route).
@@ -51,15 +52,26 @@ router = APIRouter(tags=["configuration"], route_class=IdempotentRoute, dependen
 _RECORD_WRITE = "record_configurations"
 
 
-def _require_mode_write(principal: Principal, *modes: ConfigurationMode | None) -> None:
-    """403 when a mode touched is `build` and the user writes `record` configurations only."""
+def _require_mode_write(
+    principal: Principal, *modes: ConfigurationMode | None, db: Session | None = None,
+    configuration_id: uuid.UUID | None = None,
+) -> None:
+    """A user who writes `record` configurations only (not «configurations»): 403 when a mode
+    touched is `build`, and 403 on a configuration another host holds — a stock item's, an
+    offer's or contract's, a valuation's (Anto, «record only»: no «Konfiguration bearbeiten» on
+    stock or offers; the PATCH does not check its host, so the fence is here)."""
 
-    if ConfigurationMode.BUILD in modes and not may_write(
-        "configurations", roles=principal.roles, is_dealer_manager=principal.is_dealer_manager
-    ):
+    if may_write("configurations", roles=principal.roles, is_dealer_manager=principal.is_dealer_manager):
+        return
+    if ConfigurationMode.BUILD in modes:
         raise ForbiddenError(
             "Your role writes configurations of a used car as it is (mode record) only.",
             details={"reason": "configuration_build_not_permitted"},
+        )
+    if db is not None and configuration_id is not None and held_by_another_host(db, configuration_id):
+        raise ForbiddenError(
+            "This configuration belongs to a stock car, a deal or a valuation; your role does not change it.",
+            details={"reason": "configuration_held_by_another_host"},
         )
 
 
@@ -171,7 +183,7 @@ def update_configuration(
     config = configuration_service.get_configuration_or_404(
         db, tenant_id=principal.tenant_id, configuration_id=configuration_id
     )
-    _require_mode_write(principal, config.mode, body.mode)
+    _require_mode_write(principal, config.mode, body.mode, db=db, configuration_id=config.id)
     check_version(config.version, if_match, entity_name="VehicleConfiguration")
     config = configuration_service.update_configuration(
         db, configuration=config, actor_id=principal.user_id, data=body
@@ -204,7 +216,7 @@ def replace_options(
     config = configuration_service.get_configuration_or_404(
         db, tenant_id=principal.tenant_id, configuration_id=configuration_id
     )
-    _require_mode_write(principal, config.mode)
+    _require_mode_write(principal, config.mode, db=db, configuration_id=config.id)
     check_version(config.version, if_match, entity_name="VehicleConfiguration")
     config = configuration_service.replace_options(
         db, configuration=config, actor_id=principal.user_id, options=body.options
@@ -245,7 +257,7 @@ def preview_resync(
     config = configuration_service.get_configuration_or_404(
         db, tenant_id=principal.tenant_id, configuration_id=configuration_id
     )
-    _require_mode_write(principal, config.mode)
+    _require_mode_write(principal, config.mode, db=db, configuration_id=config.id)
     return [ResyncFieldRead.model_validate(dataclasses.asdict(f)) for f in configuration_host.preview_resync(db, configuration=config)]
 
 
@@ -263,7 +275,7 @@ def apply_resync(
     config = configuration_service.get_configuration_or_404(
         db, tenant_id=principal.tenant_id, configuration_id=configuration_id
     )
-    _require_mode_write(principal, config.mode)
+    _require_mode_write(principal, config.mode, db=db, configuration_id=config.id)
     check_version(config.version, if_match, entity_name="VehicleConfiguration")
     config = configuration_host.apply_resync(db, configuration=config, actor_id=principal.user_id, fields=body.fields)
     return _read(config, db)

@@ -21,7 +21,7 @@ import pytest
 
 from app.core.auth import AccessRole, create_access_token
 from app.core.permissions import ModuleCode, require_any_entitlement
-from tests.configuration_test_support import MANUAL_CODED_JSON, seed_manual_coded_lists
+from tests.configuration_test_support import MANUAL_CODED_JSON, seed_manual_coded_lists, stock_configuration_id
 from tests.platform.test_entitlements import _create_dealership, _set
 
 
@@ -96,6 +96,44 @@ def test_the_aftersales_role_never_writes_a_build_configuration(client, coded):
     assert turned.status_code == 403 and _reason(turned) == "configuration_build_not_permitted"
 
 
+def test_the_aftersales_role_never_writes_a_configuration_another_host_holds(client, db_session, coded):
+    """Anto, «record only»: no «Konfiguration bearbeiten» on stock or deals — enforced on the
+    server, because the configuration PATCH does not check its host. A stock car's `record`
+    configuration is refused to the desk (403 `configuration_held_by_another_host`) and stays
+    open to Stock; a copy of it is a new configuration, the desk's own."""
+
+    tenant = uuid.uuid4()
+    entitlements = {"sales", "aftersales"}
+    inventory = _headers(tenant, AccessRole.INVENTORY, entitlements)
+    config_id = stock_configuration_id(db_session, inventory)
+    stock = client.post(
+        "/v1/inventory/stock-items", json={"vehicleLabel": "Škoda Octavia", "condition": "used", "configurationId": config_id},
+        headers=inventory,
+    )
+    assert stock.status_code == 201, stock.text
+    config = client.get(f"/v1/configurations/{config_id}", headers=inventory).json()
+
+    desk = _headers(tenant, AccessRole.AFTERSALES, entitlements)
+    path = f"/v1/configurations/{config_id}"
+    versioned = {**desk, "If-Match": str(config["version"])}
+    for response in (
+        client.patch(path, json={"licencePlate": "ZH 1"}, headers=versioned),
+        client.patch(f"{path}/options", json={"options": []}, headers=versioned),
+        client.get(f"{path}/resync", headers=desk),
+        client.patch(f"{path}/resync", json={"fields": ["ps"]}, headers=versioned),
+    ):
+        assert response.status_code == 403, response.text
+        assert _reason(response) == "configuration_held_by_another_host"
+
+    copy = client.post(f"{path}/copy", headers=desk)
+    assert copy.status_code == 201, copy.text
+    changed = client.patch(
+        path, json={"licencePlate": "ZH 2"},
+        headers={**_headers(tenant, AccessRole.INVENTORY, entitlements), "If-Match": str(config["version"])},
+    )
+    assert changed.status_code == 200, changed.text
+
+
 def test_an_aftersales_betrieb_reaches_the_identification(client):
     response = client.get(
         "/v1/vehicle-identification", params={"q": "123.456.789"},
@@ -138,6 +176,18 @@ def test_a_sales_betrieb_is_unchanged(client, coded):
     for mode in ("build", "record"):
         headers = _headers(tenant, AccessRole.SALES, {"sales"})
         assert client.post("/v1/configurations", json=_body(mode), headers=headers).status_code == 201
+
+
+def test_the_fence_names_sales_stock_and_valuation_and_never_the_workshop():
+    """The workshop's own host writes the configuration its order holds: never fenced."""
+
+    from app import configuration_host_registry as registry
+    from app.inventory.public import referenced_configuration_ids as stock
+    from app.sales.public import referenced_configuration_ids as sales
+    from app.valuation.public import referenced_configuration_ids as valuation
+
+    assert set(registry.HOSTS_FENCING_RECORD_WRITERS) == {sales, stock, valuation}
+    assert all("aftersales" not in host.__module__ for host in registry.HOSTS_FENCING_RECORD_WRITERS)
 
 
 def test_a_two_module_gate_names_two_modules():

@@ -38,5 +38,6 @@
   "vehicle_merge_same_record": "Una scheda non può essere unita a sé stessa.",
   "vehicle_merge_both_in_stock": "La vostra azienda ha entrambe le schede in magazzino ({{duplicate}} e {{survivor}}). Vendete o annullate prima uno dei veicoli in magazzino.",
   "vehicle_merge_vin_into_chassis_number": "Una scheda con VIN non può essere unita a una con numero di telaio (prima del 1981). Con «Inverti la direzione» rimane la scheda con VIN.",
-  "configuration_build_not_permitted": "Il suo ruolo registra solo configurazioni di un veicolo d'occasione così com'è (modalità «registrazione»)."
+  "configuration_build_not_permitted": "Il suo ruolo registra solo configurazioni di un veicolo d'occasione così com'è (modalità «registrazione»).",
+  "configuration_held_by_another_host": "Questa configurazione appartiene a un veicolo in stock, a un affare o a una valutazione; il suo ruolo non la modifica."
 }
