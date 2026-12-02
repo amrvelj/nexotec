@@ -23,7 +23,11 @@ from app.core.auth import AccessRole
 from app.core.consumer import consume_once
 from app.core.outbox_model import OutboxMessage
 from app.core.reconciliation import ReferenceCheck, StateCheck, find_orphans, find_rows_in_state
-from app.vehicle.consumers import handle_configuration_taken_message, handle_stay_arrived_message
+from app.vehicle.consumers import (
+    handle_configuration_taken_message,
+    handle_stay_arrived_message,
+    handle_stay_departed_message,
+)
 from app.vehicle.models.configuration import VehicleConfiguration
 from app.vehicle.models.vehicle_history import VehicleOdometerReading
 from tests.aftersales.service_order_support import (
@@ -248,6 +252,29 @@ def test_the_car_is_received_without_its_vin_and_vehicle_records_no_mileage(clie
     assert db_session.scalars(select(VehicleOdometerReading)).all() == []
 
 
+def test_a_car_before_its_vin_leaves_and_vehicle_records_nothing(client, db_session, betrieb):
+    """KAN-817's one departure writer finds the stay by the configuration («Fahrzeug geht: festhalten»
+    on a cancelled order; the handover waits for «Rechnungsbereit», PR-4)."""
+    order = _arrive(client, betrieb, _order_before_vin(client, db_session, betrieb))
+    order = _ok(client.post(f"/v1/service-orders/{order['id']}/cancel", json={"reason": "Kunde zieht zurück"},
+                            headers=headers(betrieb, if_match=order["version"])))
+    left = dt.datetime.now(dt.UTC)
+
+    response = client.post(f"/v1/service-orders/{order['id']}/cancelled-departure",
+                           json={"takenByName": "Chiara Lombardi", "departedAt": left.isoformat()},
+                           headers=headers(betrieb, if_match=order["version"]))
+
+    assert response.status_code == 201, response.text
+    stay = db_session.get(ServiceStay, uuid.UUID(order["stay"]["id"]))
+    db_session.refresh(stay)
+    assert stay.departed_at is not None
+    [departed] = _messages(db_session, "aftersales.service_stay.departed", stay.id)
+    assert departed.payload["vehicleId"] is None
+    consume_once(db_session, message=departed, consumer_name="vehicle.odometer_from_service_departure",
+                 handler=handle_stay_departed_message)
+    assert db_session.scalars(select(VehicleOdometerReading)).all() == []
+
+
 def test_a_second_order_for_the_car_in_the_house_joins_its_stay(client, db_session, betrieb):
     configuration_id = make_car_before_vin(db_session, betrieb, plate=PLATE)
     first = _arrive(client, betrieb, _order_before_vin(client, db_session, betrieb, configuration_id))
@@ -317,7 +344,7 @@ def test_the_desk_finds_the_car_in_the_house_by_its_exact_plate(client, db_sessi
     assert car["vehicleConfigurationId"] == str(configuration_id)
     assert car["plate"] == PLATE
     assert car["stayId"] == order["stay"]["id"]
-    assert car["orders"] == [{"id": order["id"], "orderNumber": order["orderNumber"]}]
+    assert car["orders"] == [{"id": order["id"], "orderNumber": order["orderNumber"], "state": "draft"}]
     assert found("ZH 862") == []
     assert found("ZH 862 999") == []
 

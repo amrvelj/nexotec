@@ -22,7 +22,9 @@ from app.aftersales.models.service_order import ServiceOrder, ServiceOrderState
 from app.aftersales.schemas.service_order import (
     AppointmentSet,
     ArrivalCreate,
+    CancelledDepartureCreate,
     CarInHouseRead,
+    HandoverCreate,
     HistoryRead,
     JobCreate,
     JobUpdate,
@@ -43,6 +45,7 @@ from app.aftersales.schemas.service_package import JobPackageCopy
 from app.aftersales.services import (
     answers,
     appointment,
+    departure,
     order_read,
     order_work,
     positions,
@@ -193,7 +196,9 @@ def get_car_in_house(
             plate=car.plate,
             stay_id=car.stay_id,
             arrived_at=car.arrived_at,
-            orders=[StayOrderRead(id=order_id, order_number=number) for order_id, number in car.orders],
+            orders=[
+                StayOrderRead(id=order_id, order_number=number, state=state) for order_id, number, state in car.orders
+            ],
         )
         for car in cars_in_house_by_plate(db, tenant_id=principal.tenant_id, plate=plate)
     ]
@@ -314,6 +319,49 @@ def receive_car(
         db, tenant_id=principal.tenant_id, order_id=order_id, expected_version=if_match, actor_id=principal.user_id,
         data=stays.ArrivalInput(mileage=body.mileage, key_tag=body.key_tag, parking_place=body.parking_place,
                                 remark=body.remark),
+    )
+    return _read(db, principal, order_id)
+
+
+# --- the car leaves (KAN-817) ---------------------------------------------------------------------
+
+
+@router.post("/service-orders/{order_id}/handover", response_model=ServiceOrderRead, status_code=201)
+def hand_over_car(
+    order_id: uuid.UUID,
+    body: HandoverCreate,
+    if_match: int = Depends(require_if_match),
+    principal: Principal = Depends(require_write(_READ)),
+    db: Session = Depends(get_db),
+):
+    """D12 «Fahrzeug übergeben» (table 3.4; checks 38-40, 42): the car leaves with every order of
+    its stay. The one gate is `departure.py`'s; a technician has no write here (ruling 180)."""
+
+    departure.hand_over(
+        db, tenant_id=principal.tenant_id, group_id=principal.group_id, order_id=order_id,
+        expected_version=if_match, actor_id=principal.user_id,
+        data=departure.HandoverInput(
+            taken_by=body.taken_by, taken_by_name=body.taken_by_name, key_handed_over=body.key_handed_over,
+            mileage=body.mileage, payment_received=body.payment_received,
+        ),
+    )
+    return _read(db, principal, order_id)
+
+
+@router.post("/service-orders/{order_id}/cancelled-departure", response_model=ServiceOrderRead, status_code=201)
+def record_cancelled_departure(
+    order_id: uuid.UUID,
+    body: CancelledDepartureCreate,
+    if_match: int = Depends(require_if_match),
+    principal: Principal = Depends(require_write(_READ)),
+    db: Session = Depends(get_db),
+):
+    """«Fahrzeug geht: festhalten» on a cancelled order whose car is still here (check 41)."""
+
+    departure.record_cancelled_departure(
+        db, tenant_id=principal.tenant_id, order_id=order_id, expected_version=if_match,
+        actor_id=principal.user_id,
+        data=departure.CancelledDepartureInput(taken_by_name=body.taken_by_name, departed_at=body.departed_at),
     )
     return _read(db, principal, order_id)
 

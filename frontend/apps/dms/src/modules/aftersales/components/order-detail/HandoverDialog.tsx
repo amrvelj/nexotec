@@ -1,0 +1,228 @@
+import { useEffect, useState } from 'react'
+import { Alert, Checkbox, NumberInput, Radio, Stack, Text, TextInput } from '@mantine/core'
+import { useQuery } from '@tanstack/react-query'
+import { Wallet } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
+import { FormDialog } from '@nexotec/ui-kit'
+import { api } from '../../../../api/client'
+import type { BillingRead, HandoverCreate, ServiceOrderRead, TakerKind } from '../../../../api/types'
+import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
+import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
+import { useMissingFields } from '../../../../shared/useMissingFields'
+import { formatCurrencyChf, formatNumber } from '../../../../utils/format'
+import { clockDateTime } from '../../phone/workshopTime'
+import { decimal } from '../../serviceOrderOptions'
+import { RefusalAlert } from './RefusalAlert'
+
+function termsText(
+  t: (key: string, options?: Record<string, unknown>) => string,
+  code: string | null | undefined,
+  days: number | null | undefined,
+): string {
+  if (code) return t(`serviceOrderBilling.terms.codes.${code}`)
+  return t('serviceOrderBilling.terms.days', { days: days ?? '—' })
+}
+
+/**
+ * D12 «Fahrzeug übergeben» (KAN-817; the slice page, table 3.4): the package's total and
+ * terms as «Rechnungsbereit» made them, who takes the car — the order's contact («Auftraggeber»), the driver,
+ * or another person by name (never a company: the server refuses it and says why) —, the key, the
+ * mileage beside the car's last reading (a lower one is taken and flagged), and with a
+ * Kreditsperre the tick «Zahlung erhalten» (ruling 63, check 38). The car leaves with every
+ * order of its stay (check 40); the gate is the server's.
+ */
+export function HandoverDialog({
+  opened,
+  order,
+  onClose,
+  onSaved,
+  onReload,
+}: {
+  opened: boolean
+  order: ServiceOrderRead
+  onClose: () => void
+  onSaved: (order: ServiceOrderRead) => void
+  onReload: () => void
+}) {
+  const { t, i18n } = useTranslation()
+  const locale = toSwissLocale(i18n.language as SupportedLanguage)
+  const idempotency = useIdempotencyKey()
+  const [takenBy, setTakenBy] = useState<TakerKind>('contact')
+  const [otherName, setOtherName] = useState('')
+  const [keyHandedOver, setKeyHandedOver] = useState(false)
+  const [mileage, setMileage] = useState<number | ''>('')
+  const [paymentReceived, setPaymentReceived] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState<unknown>(null)
+  const stay = order.stay
+  const needsPayment = Boolean(stay?.handoverNeedsPayment)
+  // Criterion 3: a company never takes a car, so it is never offered (the server refuses it too).
+  const contactOffered = !stay?.contactIsBusiness
+  const driverOffered = Boolean(order.driver) && !stay?.driverIsBusiness
+  const firstTaker: TakerKind = contactOffered ? 'contact' : driverOffered ? 'driver' : 'other'
+  const missing = useMissingFields({
+    otherName: takenBy === 'other' && !otherName.trim() ? t('serviceOrder.handover.otherNameMissing') : undefined,
+    mileage: mileage === '' ? t('serviceOrder.handover.mileageMissing') : undefined,
+    // KAN-847: a confirmation tick not set is said beside it, and nothing is sent.
+    key: keyHandedOver ? undefined : t('serviceOrder.handover.keyMissing'),
+    payment: needsPayment && !paymentReceived ? t('serviceOrder.handover.paymentMissing') : undefined,
+  })
+
+  const billingQuery = useQuery({
+    queryKey: ['service-order-billing', order.id, order.version],
+    queryFn: () => api.get<BillingRead>(`/service-orders/${order.id}/billing`),
+    enabled: opened,
+  })
+  const pkg = billingQuery.data?.package ?? null
+
+  useEffect(() => {
+    if (opened) {
+      setTakenBy(firstTaker)
+      setOtherName('')
+      setKeyHandedOver(false)
+      setMileage('')
+      setPaymentReceived(false)
+      setError(null)
+      missing.reset()
+    }
+  }, [opened, firstTaker, missing.reset])
+
+  if (!stay) return null
+  const last = order.vehicleMileage ?? null
+  const below = typeof mileage === 'number' && last !== null && mileage < last
+  const others = stay.orders.filter((held) => held.id !== order.id && held.state !== 'cancelled')
+
+  const submit = async () => {
+    if (!missing.guard() || mileage === '') return
+    setSubmitting(true)
+    setError(null)
+    try {
+      const body: HandoverCreate = { takenBy, keyHandedOver, mileage, paymentReceived: needsPayment && paymentReceived }
+      if (takenBy === 'other') body.takenByName = otherName.trim()
+      const path = `/service-orders/${order.id}/handover`
+      const updated = await api.post<ServiceOrderRead>(path, body, {
+        'If-Match': String(order.version),
+        ...idempotency.headers([path, body]),
+      })
+      idempotency.renew()
+      onSaved(updated)
+    } catch (err) {
+      setError(err)
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <FormDialog
+      opened={opened}
+      onClose={onClose}
+      title={t('serviceOrder.handover.title')}
+      onSubmit={submit}
+      submitLabel={t('serviceOrder.handover.submit')}
+      cancelLabel={t('common.cancel')}
+      submitting={submitting}
+      size="lg"
+    >
+      <Stack gap="sm">
+        {order.readyForBillingAt && (
+          <Text size="sm" c="dimmed" data-testid="handover-ready-since">
+            {t('serviceOrder.handover.readySince', { when: clockDateTime(order.readyForBillingAt, locale) })}
+          </Text>
+        )}
+        {pkg && (
+          <Text size="sm" data-testid="handover-package">
+            {t('serviceOrder.handover.total')} <b>{formatCurrencyChf(decimal(pkg.roundedTotal))}</b>
+            {' · '}
+            {t('serviceOrder.handover.paymentTerms')} <b>{termsText(t, pkg.paymentTerms, pkg.paymentTermsDays)}</b>
+          </Text>
+        )}
+        {others.length > 0 && (
+          <Text size="sm" data-testid="handover-also-leaving">
+            {t('serviceOrder.handover.alsoLeaving', { orders: others.map((held) => held.orderNumber).join(', ') })}
+          </Text>
+        )}
+        <Radio.Group
+          label={t('serviceOrder.handover.takenBy')}
+          value={takenBy}
+          onChange={(value) => setTakenBy(value as TakerKind)}
+          required
+        >
+          <Stack gap={6} mt={6}>
+            {contactOffered && (
+              <Radio value="contact" label={t('serviceOrder.handover.contact', { name: order.contact.label })} />
+            )}
+            {driverOffered && order.driver && (
+              <Radio value="driver" label={t('serviceOrder.handover.driver', { name: order.driver.label })} />
+            )}
+            <Radio value="other" label={t('serviceOrder.handover.other')} />
+          </Stack>
+        </Radio.Group>
+        {takenBy === 'other' && (
+          <TextInput
+            label={t('serviceOrder.handover.otherName')}
+            value={otherName}
+            onChange={(e) => setOtherName(e.currentTarget.value)}
+            maxLength={200}
+            required
+            error={missing.error('otherName')}
+          />
+        )}
+        <Checkbox
+          label={stay.keyTag ? t('serviceOrder.handover.keyWithTag', { tag: stay.keyTag }) : t('serviceOrder.handover.key')}
+          checked={keyHandedOver}
+          onChange={(e) => setKeyHandedOver(e.currentTarget.checked)}
+          error={missing.error('key')}
+        />
+        <NumberInput
+          label={t('serviceOrder.handover.mileage')}
+          value={mileage}
+          onChange={(value) => setMileage(typeof value === 'number' ? value : value === '' ? '' : Number(value))}
+          min={0}
+          max={9_999_999}
+          clampBehavior="strict"
+          allowNegative={false}
+          allowDecimal={false}
+          thousandSeparator="'"
+          suffix=" km"
+          required
+          error={missing.error('mileage')}
+        />
+        <Text size="sm" c="dimmed" data-testid="handover-last-mileage">
+          {last === null ? t('serviceOrder.handover.noLastMileage') : t('serviceOrder.handover.lastMileage', { km: formatNumber(last) })}
+        </Text>
+        {below && (
+          <Text size="sm" c="orange" data-testid="handover-below-last">
+            {t('serviceOrder.handover.belowLast')}
+          </Text>
+        )}
+        {needsPayment && (
+          <Alert color="orange" icon={<Wallet size={18} />} data-testid="handover-credit-block">
+            <Stack gap="xs">
+              <span>{t('serviceOrder.handover.creditBlock')}</span>
+              <Checkbox
+                label={t('serviceOrder.handover.paymentReceived')}
+                checked={paymentReceived}
+                onChange={(e) => setPaymentReceived(e.currentTarget.checked)}
+                error={missing.error('payment')}
+              />
+            </Stack>
+          </Alert>
+        )}
+        <Text size="sm" c="dimmed">
+          {t('serviceOrder.handover.noSignature')}
+        </Text>
+        {error !== null && (
+          <RefusalAlert
+            error={error}
+            fallbackKey="serviceOrder.handover.error"
+            onReload={() => {
+              onReload()
+              onClose()
+            }}
+          />
+        )}
+      </Stack>
+    </FormDialog>
+  )
+}

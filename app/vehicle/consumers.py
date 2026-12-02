@@ -125,3 +125,28 @@ def handle_stay_arrived_message(db: Session, message: OutboxMessage) -> None:
         recording_tenant_id=message.tenant_id,
         commit=False,
     )
+
+
+def handle_stay_departed_message(db: Session, message: OutboxMessage) -> None:
+    """KAN-817 — a car left Aftersales: the mileage read at the handover is recorded on the car's
+    record (section 6). A departure nobody read a mileage at («Fahrzeug geht: festhalten» on a
+    cancelled order) records nothing. Flushes only; the harness commits it with the
+    processed-event row, so a redelivery records nothing twice."""
+
+    if message.tenant_id is None:
+        raise ValueError(f"aftersales.service_stay.departed message {message.id} has no tenant_id.")
+    payload = message.payload or {}
+    if payload.get("departureMileage") is None:
+        return
+    if not payload.get("vehicleId"):
+        # KAN-862 (ADR-242 (4)): a car that leaves before its VIN has no record to read on.
+        return
+    record_odometer_reading(
+        db,
+        vehicle_id=resolve_merged_id(db, uuid.UUID(payload["vehicleId"])),
+        value=int(payload["departureMileage"]),
+        reading_date=dt.date.fromisoformat(payload["departedOn"]),
+        source=OdometerSource.SERVICE_VISIT,
+        recording_tenant_id=message.tenant_id,
+        commit=False,
+    )

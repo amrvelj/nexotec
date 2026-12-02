@@ -25,6 +25,7 @@ from app.aftersales.models.order_planning import (
     ServiceOrderNoShow,
 )
 from app.aftersales.models.service_order import ServiceOrder
+from app.aftersales.models.service_stay import DepartureKind
 from app.aftersales.services import appointment, booking_releases, planner_follow
 from app.core.outbox_model import OutboxMessage
 from app.core.relative_dates import session_zone
@@ -750,6 +751,8 @@ def test_pick_up_today_leaves_out_an_order_whose_car_has_left(client, db_session
 
     assert chip() == {order["id"]}
     # The departure is KAN-817's one gate; its fact is what the chip reads.
-    db_session.execute(update(ServiceStay).values(departed_at=_instant(at(0, 0))))
+    db_session.execute(
+        update(ServiceStay).values(departed_at=_instant(at(0, 0)), departure_kind=DepartureKind.HANDOVER)
+    )
     db_session.commit()
     assert chip() == set()

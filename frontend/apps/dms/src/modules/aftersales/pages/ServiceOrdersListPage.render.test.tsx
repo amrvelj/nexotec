@@ -35,7 +35,7 @@ function install(writable = ALL_GATED_CAPABILITIES) {
       method: 'GET',
       match: /^\/service-orders$/,
       handler: () => ({
-        items: [summary(), summary({ id: 'order-2', orderNumber: 'WA-2026-0407', state: 'cancelled', vehicleLabel: 'Audi Q5 · WAUZZZ8R0DA000001', contact: { contactId: 'c-2', label: 'Vreni Iseli' } })],
+        items: [summary(), summary({ id: 'order-2', orderNumber: 'WA-2026-0407', state: 'cancelled', carStillHere: true, vehicleLabel: 'Audi Q5 · WAUZZZ8R0DA000001', contact: { contactId: 'c-2', label: 'Vreni Iseli' } })],
         nextCursor: null,
         total: 2,
         totalIsEstimate: false,
@@ -70,6 +70,16 @@ function renderList(route = '/aftersales') {
 }
 
 describe('the workshop order list (KAN-810, D1)', () => {
+  it('a cancelled order whose car is still here stays listed with «Storniert: Fahrzeug steht noch bei uns» (KAN-817, check 41)', async () => {
+    install()
+    renderList()
+    const marked = await screen.findAllByText(i18n.t('serviceOrders.carStillHere'))
+    expect(marked).toHaveLength(1)
+    const row = marked[0].closest('[role="row"]')
+    expect(row).not.toBeNull()
+    expect(row!.textContent).toContain('WA-2026-0407')
+  })
+
   it('shows each order: number, vehicle · ordering party, state, date and location', async () => {
     install()
     renderList()

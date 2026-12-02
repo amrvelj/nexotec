@@ -8,7 +8,7 @@ stay names its car's record. The downgrade refuses while an order or a stay name
 record (it could not make `vehicle_id` required again without losing which car it was).
 
 Revision ID: ecc782a5d064
-Revises: 126e0dd0693e
+Revises: 5b1e9c7d2a40
 Create Date: 2026-12-02 18:39:01.402251
 
 """
@@ -22,7 +22,7 @@ import app.core.types
 
 # revision identifiers, used by Alembic.
 revision: str = 'ecc782a5d064'
-down_revision: Union[str, Sequence[str], None] = '126e0dd0693e'
+down_revision: Union[str, Sequence[str], None] = '5b1e9c7d2a40'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

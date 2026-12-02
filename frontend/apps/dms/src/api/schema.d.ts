@@ -6084,6 +6084,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/service-orders/{order_id}/cancelled-departure": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record Cancelled Departure
+         * @description «Fahrzeug geht: festhalten» on a cancelled order whose car is still here (check 41).
+         */
+        post: operations["record_cancelled_departure_v1_service_orders__order_id__cancelled_departure_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/service-orders/{order_id}/clocks": {
         parameters: {
             query?: never;
@@ -6120,6 +6140,27 @@ export interface paths {
          *     `reason`. The same refusals as on the phone but «another day».
          */
         post: operations["correct_clock_at_desk_v1_service_orders__order_id__clocks__clock_id__corrections_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/service-orders/{order_id}/handover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hand Over Car
+         * @description D12 «Fahrzeug übergeben» (table 3.4; checks 38-40, 42): the car leaves with every order of
+         *     its stay. The one gate is `departure.py`'s; a technician has no write here (ruling 180).
+         */
+        post: operations["hand_over_car_v1_service_orders__order_id__handover_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8329,6 +8370,20 @@ export interface components {
             cancelledByLabel: string | null;
             /** Reason */
             reason: string;
+        };
+        /**
+         * CancelledDepartureCreate
+         * @description «Fahrzeug geht: festhalten» on a cancelled order (KAN-817, check 41): who took the car,
+         *     and when.
+         */
+        CancelledDepartureCreate: {
+            /**
+             * Departedat
+             * Format: date-time
+             */
+            departedAt: string;
+            /** Takenbyname */
+            takenByName: string;
         };
         /**
          * CapabilityCheckRead
@@ -11367,6 +11422,13 @@ export interface components {
             confirm?: boolean;
         };
         /**
+         * DepartureKind
+         * @description How the car left (KAN-817, table 3.4): the handover of an order ready for billing,
+         *     or «Fahrzeug geht: festhalten» for a cancelled order whose car was still here.
+         * @enum {string}
+         */
+        DepartureKind: "handover" | "cancelled_order";
+        /**
          * DocumentDeliveryRead
          * @description KAN-217 PR-6: the newest send of a document (integration's delivery
          *     row, as values) — the delivery chip on the document (FR-A-51).
@@ -11870,6 +11932,26 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /**
+         * HandoverCreate
+         * @description D12 «Fahrzeug übergeben» (KAN-817, table 3.4): who takes the car — the order's contact, the
+         *     driver, or another person by name (`takenByName`) —, that the key was handed over, the
+         *     mileage, and with a Kreditsperre the tick «payment received» (check 38).
+         */
+        HandoverCreate: {
+            /** Keyhandedover */
+            keyHandedOver: boolean;
+            /** Mileage */
+            mileage: number;
+            /**
+             * Paymentreceived
+             * @default false
+             */
+            paymentReceived?: boolean;
+            takenBy: components["schemas"]["TakerKind"];
+            /** Takenbyname */
+            takenByName?: string | null;
         };
         /**
          * HeaderLayout
@@ -16636,6 +16718,11 @@ export interface components {
             cancellation: components["schemas"]["CancellationRead"] | null;
             /** Cancelledat */
             cancelledAt?: string | null;
+            /**
+             * Carstillhere
+             * @default false
+             */
+            carStillHere?: boolean;
             contact: components["schemas"]["PartyRead"];
             /** Costceiling */
             costCeiling?: string | null;
@@ -16736,6 +16823,11 @@ export interface components {
             cancelReason?: string | null;
             /** Cancelledat */
             cancelledAt?: string | null;
+            /**
+             * Carstillhere
+             * @default false
+             */
+            carStillHere?: boolean;
             contact: components["schemas"]["PartyRead"];
             /** Costceiling */
             costCeiling?: string | null;
@@ -17505,6 +17597,7 @@ export interface components {
             id: string;
             /** Ordernumber */
             orderNumber: string;
+            state?: components["schemas"]["ServiceOrderState"] | null;
         };
         /**
          * StayRead
@@ -17524,13 +17617,44 @@ export interface components {
             arrivedBy: string | null;
             /** Arrivedbylabel */
             arrivedByLabel: string | null;
+            /**
+             * Contactisbusiness
+             * @default false
+             */
+            contactIsBusiness?: boolean;
             /** Departedat */
             departedAt: string | null;
+            /** Departedby */
+            departedBy?: string | null;
+            /** Departedbylabel */
+            departedByLabel?: string | null;
+            departureKind?: components["schemas"]["DepartureKind"] | null;
+            /** Departuremileage */
+            departureMileage?: number | null;
+            /**
+             * Departuremileagebelowprevious
+             * @default false
+             */
+            departureMileageBelowPrevious?: boolean;
+            /** Departurepreviousmileage */
+            departurePreviousMileage?: number | null;
+            /**
+             * Driverisbusiness
+             * @default false
+             */
+            driverIsBusiness?: boolean;
+            /**
+             * Handoverneedspayment
+             * @default false
+             */
+            handoverNeedsPayment?: boolean;
             /**
              * Id
              * Format: uuid
              */
             id: string;
+            /** Keyhandedover */
+            keyHandedOver?: boolean | null;
             /** Keytag */
             keyTag: string | null;
             /** Mileagebelowprevious */
@@ -17539,10 +17663,15 @@ export interface components {
             orders: components["schemas"]["StayOrderRead"][];
             /** Parkingplace */
             parkingPlace: string | null;
+            /** Paymentreceived */
+            paymentReceived?: boolean | null;
             /** Previousmileage */
             previousMileage: number | null;
             /** Remark */
             remark: string | null;
+            takenByKind?: components["schemas"]["TakerKind"] | null;
+            /** Takenbyname */
+            takenByName?: string | null;
         };
         /**
          * StockItemCondition
@@ -17998,6 +18127,13 @@ export interface components {
              */
             dealershipId: string;
         };
+        /**
+         * TakerKind
+         * @description Who took the car (KAN-817, criterion 3): the order's contact («Auftraggeber»), the
+         *     driver, or another person by name — never a company.
+         * @enum {string}
+         */
+        TakerKind: "contact" | "driver" | "other";
         /** TechnicianTypeCreate */
         TechnicianTypeCreate: {
             /** Countedtimefactor */
@@ -35291,6 +35427,48 @@ export interface operations {
             };
         };
     };
+    record_cancelled_departure_v1_service_orders__order_id__cancelled_departure_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                order_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelledDepartureCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceOrderRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_order_clocks_v1_service_orders__order_id__clocks_get: {
         parameters: {
             query?: never;
@@ -35355,6 +35533,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OrderClockRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    hand_over_car_v1_service_orders__order_id__handover_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                order_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HandoverCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceOrderRead"];
                 };
             };
             /** @description Validation Error */

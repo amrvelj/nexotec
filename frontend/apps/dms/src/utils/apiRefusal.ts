@@ -569,6 +569,20 @@ const REASON_KEYS: Record<string, string> = {
       'service_stay_car_changed',
       'service_stay_mileage_invalid',
       'service_stay_text_too_long',
+      // KAN-817 — the one gate for «the car leaves»: the handover and «Fahrzeug geht: festhalten».
+      'service_stay_car_not_here',
+      'service_stay_departure_car_changed',
+      'service_stay_departure_before_arrival',
+      'service_stay_departure_in_future',
+      'service_stay_departure_time_without_zone',
+      'service_stay_held_by_other_order',
+      'service_stay_key_not_handed_over',
+      'service_stay_no_driver',
+      'service_stay_order_not_cancelled',
+      'service_stay_order_not_ready_for_billing',
+      'service_stay_payment_not_received',
+      'service_stay_taker_is_company',
+      'service_stay_taker_name_required',
       'service_order_job_name_required',
       'service_order_job_time_clocked',
       'service_order_labour_category_unknown',
@@ -623,6 +637,10 @@ const REASON_KEYS: Record<string, string> = {
   ),
 }
 
+function orderNumbersText(value: unknown): string {
+  return Array.isArray(value) && value.length > 0 ? value.map(String).join(', ') : '—'
+}
+
 // The few reasons whose sentence names a value the refusal carries — said
 // in the UI language too (a container's name, a date in the user's locale).
 const REASON_PARAMS: Record<string, (details: Details, t: TFunction) => Record<string, unknown>> = {
@@ -655,6 +673,9 @@ const REASON_PARAMS: Record<string, (details: Details, t: TFunction) => Record<s
   service_order_contact_blocked: (d) => ({ reason: String(d.blockedReason ?? '—') }),
   // KAN-813: a text's limit, as the API names it.
   service_stay_text_too_long: (d) => ({ maxLength: String(d.maxLength ?? '—') }),
+  // KAN-817: the orders that hold the car or are not ready, by their numbers.
+  service_stay_order_not_ready_for_billing: (d) => ({ orderNumbers: orderNumbersText(d.orderNumbers) }),
+  service_stay_held_by_other_order: (d) => ({ orderNumbers: orderNumbersText(d.orderNumbers) }),
   // KAN-811: the people clocked on the job, named before a change (ruling 49, check 6).
   service_order_job_clocked_confirm: (d) => ({
     names: Array.isArray(d.people) ? d.people.map((p) => String((p as { label?: unknown }).label ?? '—')).join(', ') : '—',

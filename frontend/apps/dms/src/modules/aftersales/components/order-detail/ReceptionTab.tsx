@@ -27,7 +27,8 @@ function Row({ label, children, testId }: { label: string; children: ReactNode; 
  * D3 «Annahme» (KAN-813 criterion 6): the arrival of the car — who received
  * it, when and how — the mileage (flagged when lower than the last, check
  * 22), key tag, parking place, the remark, and every order the stay holds
- * (check 23). Without a stay, the way to «Fahrzeug ist da».
+ * (check 23). Without a stay, the way to «Fahrzeug ist da». KAN-817: once the car left, the
+ * departure as stored — when, who recorded it, how, who took it, the key, the mileage, the payment.
  */
 export function ReceptionTab({
   order,
@@ -84,6 +85,41 @@ export function ReceptionTab({
         <Row label={t('serviceOrder.arrival.keyTag')}>{stay.keyTag ?? dash}</Row>
         <Row label={t('serviceOrder.arrival.parkingPlace')}>{stay.parkingPlace ?? dash}</Row>
         <Row label={t('serviceOrder.arrival.remark')}>{stay.remark ?? dash}</Row>
+        {stay.departedAt && (
+          <>
+            {/* KAN-817 (criterion 7): the departure as it was stored — how, when, who recorded it, who took the car. */}
+            <Row label={t('serviceOrder.departure.left')} testId="departure-left">
+              {[
+                clockDateTime(stay.departedAt, locale),
+                stay.departedByLabel ?? t('serviceOrder.history.unknownUser'),
+                stay.departureKind ? t(`serviceOrder.departure.kind.${stay.departureKind}`) : null,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </Row>
+            <Row label={t('serviceOrder.departure.takenBy')} testId="departure-taken-by">
+              {[stay.takenByName, stay.takenByKind && stay.departureKind === 'handover' ? t(`serviceOrder.departure.takerKind.${stay.takenByKind}`) : null]
+                .filter(Boolean)
+                .join(' · ') || dash}
+            </Row>
+            {stay.keyHandedOver != null && (
+              <Row label={t('serviceOrder.departure.key')}>{stay.keyHandedOver ? t('serviceOrder.departure.yes') : dash}</Row>
+            )}
+            {stay.departureMileage != null && (
+              <Row label={t('serviceOrder.departure.mileage')} testId="departure-mileage">
+                {`${formatNumber(stay.departureMileage)} km`}
+                {stay.departureMileageBelowPrevious && stay.departurePreviousMileage != null && (
+                  <Text component="span" size="sm" c="orange" ml="xs">
+                    {t('serviceOrder.reception.belowPrevious', { km: formatNumber(stay.departurePreviousMileage) })}
+                  </Text>
+                )}
+              </Row>
+            )}
+            {stay.paymentReceived != null && (
+              <Row label={t('serviceOrder.departure.paymentReceived')}>{stay.paymentReceived ? t('serviceOrder.departure.yes') : dash}</Row>
+            )}
+          </>
+        )}
         <Row label={t('serviceOrder.reception.orders')} testId="reception-orders">
           {stay.orders.map((held, index) => (
             <span key={held.id}>

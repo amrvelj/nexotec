@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.aftersales.models.service_order import ServiceOrder
+from app.aftersales.models.service_order import ServiceOrder, ServiceOrderState
 from app.aftersales.models.service_stay import ServiceOrderStay, ServiceStay
 from app.vehicle.public import get_configuration_labels
 
@@ -50,7 +50,7 @@ class CarInHouse:
     plate: str
     stay_id: uuid.UUID
     arrived_at: dt.datetime
-    orders: list[tuple[uuid.UUID, str]]
+    orders: list[tuple[uuid.UUID, str, ServiceOrderState]]
 
 
 def cars_in_house_by_plate(db: Session, *, tenant_id: uuid.UUID, plate: str) -> list[CarInHouse]:
@@ -81,14 +81,14 @@ def cars_in_house_by_plate(db: Session, *, tenant_id: uuid.UUID, plate: str) -> 
     ]
     if not matching:
         return []
-    orders: dict[uuid.UUID, list[tuple[uuid.UUID, str]]] = {}
-    for stay_id, order_id, order_number in db.execute(
-        select(ServiceOrderStay.stay_id, ServiceOrder.id, ServiceOrder.order_number)
+    orders: dict[uuid.UUID, list[tuple[uuid.UUID, str, ServiceOrderState]]] = {}
+    for stay_id, order_id, order_number, state in db.execute(
+        select(ServiceOrderStay.stay_id, ServiceOrder.id, ServiceOrder.order_number, ServiceOrder.state)
         .join(ServiceOrder, ServiceOrder.id == ServiceOrderStay.service_order_id)
         .where(ServiceOrderStay.stay_id.in_([s.id for s in matching]))
         .order_by(ServiceOrder.order_number)
     ):
-        orders.setdefault(stay_id, []).append((order_id, order_number))
+        orders.setdefault(stay_id, []).append((order_id, order_number, state))
     return [
         CarInHouse(
             configuration_id=s.vehicle_configuration_id,  # type: ignore[arg-type]

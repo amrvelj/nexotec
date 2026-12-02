@@ -97,5 +97,18 @@
   "service_order_configuration_not_identified": "Identify the car through «Find the car» – by Stammnummer, type approval or make, model and type. It cannot be typed by hand.",
   "service_order_plate_required": "A car without its VIN needs its licence plate.",
   "service_order_vin_missing": "The VIN is missing. Enter it before work starts.",
-  "service_order_configuration_held": "This identification belongs to a stock car, an offer or a valuation. Identify the car for this order."
+  "service_order_configuration_held": "This identification belongs to a stock car, an offer or a valuation. Identify the car for this order.",
+  "service_stay_car_not_here": "The order's car is not in the house, so it cannot leave.",
+  "service_stay_order_not_ready_for_billing": "The car cannot be handed over: order {{orderNumbers}} is not ready for billing.",
+  "service_stay_departure_before_arrival": "The car cannot leave before it arrived: the time lies before its arrival.",
+  "service_stay_departure_in_future": "A departure is recorded when it happened, never ahead of time.",
+  "service_stay_payment_not_received": "The invoice recipient has a credit block: the car leaves only once the payment is received. Tick «Payment received».",
+  "service_stay_taker_is_company": "A company cannot take a car. Name the person who takes it.",
+  "service_stay_no_driver": "The order has no driver. Name the person who takes the car.",
+  "service_stay_taker_name_required": "Name the person who takes the car.",
+  "service_stay_key_not_handed_over": "Confirm that the key was handed over.",
+  "service_stay_order_not_cancelled": "The order is not cancelled: its car leaves with the handover.",
+  "service_stay_held_by_other_order": "The car cannot leave: order {{orderNumbers}} still holds it.",
+  "service_stay_departure_time_without_zone": "A departure time names its time zone.",
+  "service_stay_departure_car_changed": "The order's car changed while it was leaving. Reload the order and try again."
 }

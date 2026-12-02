@@ -27,7 +27,8 @@ paths:
   joins its stay.
 - **The stay** is keyed by the configuration (lock `aftersales.stay:{tenant}:configuration:{id}`, the partial
   unique index `uq_service_stay_running_configuration`); the arrival publishes `vehicleId: null` with
-  `vehicleConfigurationId`, and Vehicle's odometer consumer skips it (no record; PR-3 carries the mileage).
+  `vehicleConfigurationId`, and Vehicle's odometer consumer skips it (no record; PR-3 carries the mileage). The one
+  departure writer (`departure._lock_stay`, KAN-817) finds the stay the same way; Vehicle skips that mileage too.
 - **No clock before the VIN** (409 `service_order_vin_missing`; `work_follows` asserts it). The planner's
   bookings carry the configuration's id as their opaque car (`planner_car_id`); PR-3 moves them to the record.
 - **A configuration host like Stock** (KAN-270, KAN-633): `aftersales.service_order.configuration_attached`

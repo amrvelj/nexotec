@@ -251,6 +251,15 @@ CHECKS: list[ReferenceCheck | StateCheck] = [
         where=lambda: _live()
         & vehicle_is_merged(ServiceOrder.vehicle_id, updated_before=utcnow() - _MERGE_GRACE, correlate=ServiceOrder),
     ),
+    # KAN-817: who took a car is a contact id (rule 2) and follows a contact merge like the orders.
+    StateCheck(
+        label="service_stay.taken_by_contact_id names a merged contact",
+        source_model=ServiceStay,
+        source_row_id_column=ServiceStay.id,
+        where=lambda: contact_is_merged(
+            ServiceStay.taken_by_contact_id, merged_before=utcnow() - _MERGE_GRACE
+        ).correlate(ServiceStay),
+    ),
     # KAN-813: a running stay follows a vehicle merge like its orders (ADR-213).
     StateCheck(
         label="service_stay.vehicle_id names a merged vehicle record",

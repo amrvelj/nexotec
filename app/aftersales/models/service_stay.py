@@ -2,13 +2,17 @@
 section 3.4).
 
 A stay is one presence of a car at a Betrieb: the arrival («Fahrzeug ist
-da»), later the departure (KAN-817). Presence is a Betrieb's fact, so it is
+da»), and the departure (KAN-817: the handover, «Fahrzeug geht: festhalten»). Presence is a Betrieb's fact, so it is
 Aftersales' own — never a field of the shared vehicle record, never a field
 of an order: two orders for one car share one stay (decision 61, check 23).
 
 - `service_stay` — the car and the location (each the three-column pattern,
   rule 2), the parking place and key tag, the arrival (who, when, how, the
-  mileage, a remark) and the departure, empty until KAN-817.
+  mileage, a remark) and the departure (KAN-817): when, who recorded it, how
+  (a handover, or «Fahrzeug geht: festhalten» on a cancelled order), who took
+  the car, the key, the mileage, the payment tick, and the record as it was
+  shown. Written by `services/departure.py::_depart` alone
+  (`tests/architecture/test_one_departure_writer.py`).
   **One running stay per car and Betrieb** is the partial unique index
   `uq_service_stay_running_vehicle` — enforced by the database, not only by
   the code.
@@ -23,7 +27,7 @@ import datetime as dt
 import enum
 import uuid
 
-from sqlalchemy import Boolean, CheckConstraint, ForeignKey, Index, Integer, String, UniqueConstraint, false, text
+from sqlalchemy import JSON, Boolean, CheckConstraint, ForeignKey, Index, Integer, String, UniqueConstraint, false, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.base import PrimaryKeyMixin, TenantScopedMixin, TimestampMixin
@@ -39,6 +43,23 @@ class ArrivalChannel(str, enum.Enum):
     «offer and answer» (section 2)."""
 
     DESK = "desk"
+
+
+class DepartureKind(str, enum.Enum):
+    """How the car left (KAN-817, table 3.4): the handover of an order ready for billing,
+    or «Fahrzeug geht: festhalten» for a cancelled order whose car was still here."""
+
+    HANDOVER = "handover"
+    CANCELLED_ORDER = "cancelled_order"
+
+
+class TakerKind(str, enum.Enum):
+    """Who took the car (KAN-817, criterion 3): the order's contact («Auftraggeber»), the
+    driver, or another person by name — never a company."""
+
+    CONTACT = "contact"
+    DRIVER = "driver"
+    OTHER = "other"
 
 
 class WorkshopStatus(str, enum.Enum):
@@ -78,6 +99,10 @@ class ServiceStay(PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, Base):
         CheckConstraint(
             "vehicle_id IS NOT NULL OR vehicle_configuration_id IS NOT NULL", name="ck_service_stay_names_a_car"
         ),
+        # KAN-817: a departure is always recorded with how the car left.
+        CheckConstraint(
+            "(departed_at IS NULL) = (departure_kind IS NULL)", name="ck_service_stay_departure_kind"
+        ),
     )
 
     # The car's record; empty while the car has no VIN (KAN-862, ADR-242): then the configuration names it.
@@ -109,9 +134,23 @@ class ServiceStay(PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, Base):
     previous_mileage: Mapped[int | None] = mapped_column(Integer, nullable=True)
     arrival_remark: Mapped[str | None] = mapped_column(String(1000), nullable=True)
 
-    # The departure: KAN-817's one gate writes it.
+    # The departure: KAN-817's one gate writes it (`services/departure.py::_depart`).
     departed_at: Mapped[dt.datetime | None] = mapped_column(UTCDateTime(), nullable=True)
     departed_by: Mapped[uuid.UUID | None] = mapped_column(GUID(), nullable=True)
+    departure_kind: Mapped[DepartureKind | None] = mapped_column(StoredEnum(DepartureKind, length=24), nullable=True)
+    taken_by_kind: Mapped[TakerKind | None] = mapped_column(StoredEnum(TakerKind, length=16), nullable=True)
+    taken_by_contact_id: Mapped[uuid.UUID | None] = mapped_column(
+        GUID(), nullable=True, comment="Owned by the contact context (group-scoped). No DB-level FK."
+    )
+    # The name as it was shown (criterion 7): frozen, never refreshed.
+    taken_by_name: Mapped[str | None] = mapped_column(String(LABEL_LENGTH), nullable=True)
+    key_handed_over: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    departure_mileage: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # The car's last reading at the departure (vehicle's): a lower mileage is kept with its flag.
+    departure_previous_mileage: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    payment_received: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    # The handover record as the dialog showed it (criterion 7): the orders, their totals and terms.
+    departure_record: Mapped[dict | None] = mapped_column(JSON, nullable=True)
 
 
 class ServiceOrderStay(PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, Base):

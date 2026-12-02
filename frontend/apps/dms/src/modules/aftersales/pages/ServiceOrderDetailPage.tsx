@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { Alert, Loader, Stack } from '@mantine/core'
+import { Alert, Button, Loader, Stack, Text } from '@mantine/core'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, Ban, CalendarCheck, Car, UserCheck, Wrench } from 'lucide-react'
+import { AlertTriangle, Ban, CalendarCheck, Car, CarFront, KeyRound, UserCheck, Wrench } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Badge, DetailHeader, DetailTabs, useSetBreadcrumb } from '@nexotec/ui-kit'
 import { api } from '../../../api/client'
@@ -17,6 +17,8 @@ import { AnswerDialog } from '../components/order-detail/AnswerDialog'
 import { AppointmentDialog, type AppointmentKind } from '../components/order-detail/AppointmentDialog'
 import { ArrivalDialog } from '../components/order-detail/ArrivalDialog'
 import { BookWorkDialog } from '../components/order-detail/BookWorkDialog'
+import { CarLeavesDialog } from '../components/order-detail/CarLeavesDialog'
+import { HandoverDialog } from '../components/order-detail/HandoverDialog'
 import { BillingTab } from '../components/order-detail/BillingTab'
 import { HistoryTab } from '../components/order-detail/HistoryTab'
 import { NoShowDialog } from '../components/order-detail/NoShowDialog'
@@ -100,7 +102,7 @@ export function ServiceOrderDetailPage() {
   const [checkOpen, setCheckOpen] = useState(false)
   const [releaseNotice, setReleaseNotice] = useState<{ released: number; kept: number } | null>(null)
   const dialog = searchParams.get('dialog')
-  const setDialog = (name: 'answer' | 'arrival' | 'no-show' | null) =>
+  const setDialog = (name: 'answer' | 'arrival' | 'no-show' | 'handover' | 'car-leaves' | null) =>
     setSearchParams(
       (prev) => {
         const params = new URLSearchParams(prev)
@@ -117,6 +119,11 @@ export function ServiceOrderDetailPage() {
   // KAN-812: D16 «Nicht erschienen», also opened from the list's row menu (`?dialog=no-show`).
   const noShowOpen = dialog === 'no-show'
   const setNoShowOpen = (open: boolean) => setDialog(open ? 'no-show' : null)
+  // KAN-817: D12 «Fahrzeug übergeben» and «Fahrzeug geht: festhalten», also from the list's row menu.
+  const handoverOpen = dialog === 'handover'
+  const setHandoverOpen = (open: boolean) => setDialog(open ? 'handover' : null)
+  const carLeavesOpen = dialog === 'car-leaves'
+  const setCarLeavesOpen = (open: boolean) => setDialog(open ? 'car-leaves' : null)
 
   const orderQuery = useQuery({
     queryKey: ['service-order', id],
@@ -162,6 +169,8 @@ export function ServiceOrderDetailPage() {
     onArrive: canWrite ? () => setArrivalOpen(true) : undefined,
     onPlan: canWrite ? () => showTab('planning') : undefined,
     onNoShow: canWrite ? () => setNoShowOpen(true) : undefined,
+    onHandOver: canWrite ? () => setHandoverOpen(true) : undefined,
+    onCarLeaves: canWrite ? () => setCarLeavesOpen(true) : undefined,
     onCancel: canWrite ? () => setCancelOpen(true) : undefined,
   })
   const frozenReason = frozen ? t('serviceOrder.actions.frozen') : undefined
@@ -169,6 +178,15 @@ export function ServiceOrderDetailPage() {
   const carHere = Boolean(order.stay && !order.stay.departedAt)
   const arrivalReason = frozenReason ?? (carHere ? t('serviceOrder.arrival.alreadyHere') : undefined)
   const cancellation = order.cancellation
+  // KAN-817 (D12): once the order is ready for billing, the alternative is the handover — the
+  // car's one way out; the server's gate waits for every order of its stay (check 39).
+  const handoverPhase = order.state === 'ready_for_billing'
+  const handoverReason =
+    order.workshopStatus === 'handed_over'
+      ? t('serviceOrder.handover.alreadyLeft')
+      : !carHere
+        ? t('serviceOrder.reception.notHere')
+        : undefined
 
   return (
     <Stack gap="lg">
@@ -202,7 +220,15 @@ export function ServiceOrderDetailPage() {
             : undefined
         }
         alternativeAction={
-          canWrite
+          canWrite && handoverPhase
+            ? {
+                label: t('serviceOrder.handover.title'),
+                icon: <KeyRound size={16} />,
+                onClick: () => setHandoverOpen(true),
+                disabled: handoverReason !== undefined,
+                disabledReason: handoverReason,
+              }
+            : canWrite
             ? {
                 label: t('serviceOrder.arrival.title'),
                 icon: <Car size={16} />,
@@ -224,6 +250,19 @@ export function ServiceOrderDetailPage() {
             when: clockDateTime(cancellation.cancelledAt, locale),
             reason: cancellation.reason,
           })}
+        </Alert>
+      )}
+
+      {order.carStillHere && (
+        <Alert color="orange" icon={<CarFront size={18} />} title={t('serviceOrder.carLeaves.bannerTitle')} data-testid="car-still-here">
+          <Stack gap="xs" align="flex-start">
+            <Text size="sm">{t('serviceOrder.carLeaves.bannerBody')}</Text>
+            {canWrite && (
+              <Button size="xs" variant="default" leftSection={<CarFront size={14} />} onClick={() => setCarLeavesOpen(true)}>
+                {t('serviceOrder.carLeaves.action')}
+              </Button>
+            )}
+          </Stack>
         </Alert>
       )}
 
@@ -382,6 +421,30 @@ export function ServiceOrderDetailPage() {
           onSaved={(updated) => {
             setOrder(updated)
             setCheckOpen(false)
+          }}
+          onReload={reload}
+        />
+      )}
+      {canWrite && (
+        <HandoverDialog
+          opened={handoverOpen && handoverPhase && handoverReason === undefined}
+          order={order}
+          onClose={() => setHandoverOpen(false)}
+          onSaved={(updated) => {
+            setOrder(updated)
+            setHandoverOpen(false)
+          }}
+          onReload={reload}
+        />
+      )}
+      {canWrite && (
+        <CarLeavesDialog
+          opened={carLeavesOpen && Boolean(order.carStillHere)}
+          order={order}
+          onClose={() => setCarLeavesOpen(false)}
+          onSaved={(updated) => {
+            setOrder(updated)
+            setCarLeavesOpen(false)
           }}
           onReload={reload}
         />
