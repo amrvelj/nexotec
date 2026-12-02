@@ -409,5 +409,64 @@
       "service_order_check_not_needed": "Nessuna posizione richiede un controllo: a lavoro terminato il veicolo è considerato controllato.",
       "service_order_check_passed_holds": "Il controllo è superato; uno nuovo è possibile non appena del lavoro è di nuovo terminato."
     }
+  },
+  "handover": {
+    "title": "Consegnare il veicolo",
+    "submit": "Confermare la consegna",
+    "readySince": "Pronto per la fatturazione dal {{when}}",
+    "total": "Totale IVA incl.",
+    "paymentTerms": "Condizione di pagamento",
+    "alsoLeaving": "Con il veicolo partono anche: {{orders}}",
+    "takenBy": "Ritirato da",
+    "customer": "{{name}} · cliente",
+    "driver": "{{name}} · conducente",
+    "other": "Altra persona",
+    "otherName": "Nome della persona",
+    "otherNameMissing": "Indichi la persona che ritira il veicolo.",
+    "key": "Chiave consegnata",
+    "keyWithTag": "Chiave consegnata ({{tag}})",
+    "mileage": "Chilometraggio",
+    "lastMileage": "Ultima lettura: {{km}} km",
+    "noLastMileage": "Nessun chilometraggio registrato.",
+    "mileageMissing": "Inserisca il chilometraggio.",
+    "belowLast": "Inferiore all'ultima lettura: viene ripreso e segnalato sul veicolo.",
+    "creditBlock": "Blocco del credito: pagamento al ritiro. Il veicolo parte solo a pagamento ricevuto.",
+    "paymentReceived": "Pagamento ricevuto",
+    "noSignature": "Nessuna firma necessaria: nulla da confermare.",
+    "notReady": "Consegna solo quando ogni ordine di questo veicolo è pronto per la fatturazione.",
+    "error": "Il veicolo non ha potuto essere consegnato.",
+    "alreadyLeft": "Il veicolo è già partito."
+  },
+  "carLeaves": {
+    "bannerTitle": "Annullato: il veicolo è ancora da noi",
+    "bannerBody": "L'ordine è annullato, il veicolo è ancora da noi. Quando parte, si registra chi l'ha ritirato e quando.",
+    "action": "Il veicolo parte: registrare",
+    "title": "Il veicolo parte: registrare",
+    "intro": "Il veicolo di questo ordine annullato lascia l'azienda. Non serve una firma.",
+    "who": "Chi ha ritirato il veicolo",
+    "whoMissing": "Indichi la persona che ha ritirato il veicolo.",
+    "date": "Data",
+    "time": "Ora",
+    "timeMissing": "Indichi quando il veicolo è partito.",
+    "submit": "Salvare",
+    "error": "La partenza non ha potuto essere registrata."
+  },
+  "departure": {
+    "title": "Partenza",
+    "left": "Partito",
+    "takenBy": "Ritirato da",
+    "key": "Chiave consegnata",
+    "yes": "Sì",
+    "mileage": "Chilometraggio alla partenza",
+    "paymentReceived": "Pagamento ricevuto",
+    "kind": {
+      "handover": "Consegna",
+      "cancelled_order": "Il veicolo parte: registrare"
+    },
+    "takerKind": {
+      "customer": "Cliente",
+      "driver": "Conducente",
+      "other": "Altra persona"
+    }
   }
 }

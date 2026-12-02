@@ -409,5 +409,64 @@
       "service_order_check_not_needed": "Aucune position ne demande de contrôle : une fois le travail terminé, le véhicule est considéré comme contrôlé.",
       "service_order_check_passed_holds": "Le contrôle est réussi ; un nouveau est possible dès que du travail est à nouveau terminé."
     }
+  },
+  "handover": {
+    "title": "Remettre le véhicule",
+    "submit": "Confirmer la remise",
+    "readySince": "Prêt à facturer depuis le {{when}}",
+    "total": "Total TVA incl.",
+    "paymentTerms": "Condition de paiement",
+    "alsoLeaving": "Partent aussi avec le véhicule : {{orders}}",
+    "takenBy": "Récupéré par",
+    "customer": "{{name}} · client",
+    "driver": "{{name}} · conducteur",
+    "other": "Autre personne",
+    "otherName": "Nom de la personne",
+    "otherNameMissing": "Indiquez la personne qui récupère le véhicule.",
+    "key": "Clé remise",
+    "keyWithTag": "Clé remise ({{tag}})",
+    "mileage": "Kilométrage",
+    "lastMileage": "Dernier relevé : {{km}} km",
+    "noLastMileage": "Aucun kilométrage enregistré.",
+    "mileageMissing": "Saisissez le kilométrage.",
+    "belowLast": "Inférieur au dernier relevé : il est repris et signalé sur le véhicule.",
+    "creditBlock": "Blocage de crédit : paiement au retrait. Le véhicule ne part qu'une fois le paiement reçu.",
+    "paymentReceived": "Paiement reçu",
+    "noSignature": "Aucune signature nécessaire : rien à confirmer.",
+    "notReady": "Remise seulement quand chaque ordre de ce véhicule est prêt à facturer.",
+    "error": "Le véhicule n'a pas pu être remis.",
+    "alreadyLeft": "Le véhicule est déjà parti."
+  },
+  "carLeaves": {
+    "bannerTitle": "Annulé : le véhicule est encore chez nous",
+    "bannerBody": "L'ordre est annulé, le véhicule est encore chez nous. Quand il part, on enregistre qui l'a emporté et quand.",
+    "action": "Le véhicule part : enregistrer",
+    "title": "Le véhicule part : enregistrer",
+    "intro": "Le véhicule de cet ordre annulé quitte l'entreprise. Aucune signature n'est nécessaire.",
+    "who": "Qui a emporté le véhicule",
+    "whoMissing": "Indiquez la personne qui a emporté le véhicule.",
+    "date": "Date",
+    "time": "Heure",
+    "timeMissing": "Indiquez quand le véhicule est parti.",
+    "submit": "Enregistrer",
+    "error": "Le départ n'a pas pu être enregistré."
+  },
+  "departure": {
+    "title": "Départ",
+    "left": "Parti",
+    "takenBy": "Récupéré par",
+    "key": "Clé remise",
+    "yes": "Oui",
+    "mileage": "Kilométrage au départ",
+    "paymentReceived": "Paiement reçu",
+    "kind": {
+      "handover": "Remise",
+      "cancelled_order": "Le véhicule part : enregistrer"
+    },
+    "takerKind": {
+      "customer": "Client",
+      "driver": "Conducteur",
+      "other": "Autre personne"
+    }
   }
 }

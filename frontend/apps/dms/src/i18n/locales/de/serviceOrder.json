@@ -409,5 +409,64 @@
       "service_order_check_not_needed": "Keine Position verlangt eine Prüfung: Mit erledigter Arbeit gilt das Fahrzeug als kontrolliert.",
       "service_order_check_passed_holds": "Die Kontrolle ist bestanden; eine neue ist möglich, sobald wieder Arbeit erledigt ist."
     }
+  },
+  "handover": {
+    "title": "Fahrzeug übergeben",
+    "submit": "Übergabe bestätigen",
+    "readySince": "Rechnungsbereit seit {{when}}",
+    "total": "Total inkl. MWST",
+    "paymentTerms": "Zahlungskondition",
+    "alsoLeaving": "Mit dem Fahrzeug gehen auch: {{orders}}",
+    "takenBy": "Abgeholt von",
+    "customer": "{{name}} · Kunde",
+    "driver": "{{name}} · Fahrer",
+    "other": "Andere Person",
+    "otherName": "Name der Person",
+    "otherNameMissing": "Nennen Sie die Person, die das Fahrzeug abholt.",
+    "key": "Schlüssel übergeben",
+    "keyWithTag": "Schlüssel übergeben ({{tag}})",
+    "mileage": "Kilometerstand",
+    "lastMileage": "Letzter Stand: {{km}} km",
+    "noLastMileage": "Noch kein Kilometerstand erfasst.",
+    "mileageMissing": "Geben Sie den Kilometerstand ein.",
+    "belowLast": "Tiefer als der letzte Stand: wird übernommen und beim Fahrzeug markiert.",
+    "creditBlock": "Kreditsperre: Zahlung bei Abholung. Das Fahrzeug geht erst, wenn die Zahlung erhalten ist.",
+    "paymentReceived": "Zahlung erhalten",
+    "noSignature": "Keine Unterschrift nötig: nichts zu bestätigen.",
+    "notReady": "Übergabe erst, wenn jeder Auftrag dieses Fahrzeugs rechnungsbereit ist.",
+    "error": "Das Fahrzeug konnte nicht übergeben werden.",
+    "alreadyLeft": "Das Fahrzeug ist schon gegangen."
+  },
+  "carLeaves": {
+    "bannerTitle": "Storniert: Fahrzeug steht noch bei uns",
+    "bannerBody": "Der Auftrag ist storniert, das Fahrzeug steht noch bei uns. Wenn es geht, wird festgehalten, wer es mitgenommen hat und wann.",
+    "action": "Fahrzeug geht: festhalten",
+    "title": "Fahrzeug geht: festhalten",
+    "intro": "Das Fahrzeug dieses stornierten Auftrags verlässt den Betrieb. Eine Unterschrift ist nicht nötig.",
+    "who": "Wer hat das Fahrzeug mitgenommen",
+    "whoMissing": "Nennen Sie die Person, die das Fahrzeug mitgenommen hat.",
+    "date": "Datum",
+    "time": "Uhrzeit",
+    "timeMissing": "Geben Sie an, wann das Fahrzeug gegangen ist.",
+    "submit": "Speichern",
+    "error": "Der Abgang konnte nicht festgehalten werden."
+  },
+  "departure": {
+    "title": "Abgang",
+    "left": "Gegangen",
+    "takenBy": "Abgeholt von",
+    "key": "Schlüssel übergeben",
+    "yes": "Ja",
+    "mileage": "Kilometerstand beim Abgang",
+    "paymentReceived": "Zahlung erhalten",
+    "kind": {
+      "handover": "Übergabe",
+      "cancelled_order": "Fahrzeug geht: festhalten"
+    },
+    "takerKind": {
+      "customer": "Kunde",
+      "driver": "Fahrer",
+      "other": "Andere Person"
+    }
   }
 }

@@ -71,5 +71,6 @@
   },
   "qualityCheck": {
     "failed": "Kontrolle nicht bestanden"
-  }
+  },
+  "carStillHere": "Storniert: Fahrzeug steht noch bei uns"
 }

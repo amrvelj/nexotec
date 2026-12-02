@@ -60,6 +60,7 @@ Last verified against main@2b15507 (2026-11-30). -->
 - **A car before its VIN** (ADR-242, ruling 185; **not built**, KAN-862): the order holds a configuration in mode
   `record` with the plate; no vehicle-mdm record exists before the VIN; the clock, «Erledigt melden» and
   «Rechnungsbereit» refuse while the VIN is missing. A second order for such a car in the house is open with Anto.
+- **The car leaves** (KAN-817; the handover, «Fahrzeug geht: festhalten», the one gate): `aftersales-departure.md`.
 - **One running stay per car and Betrieb** is also the partial unique index `uq_service_stay_running_vehicle`
   (refused first as `service_stay_car_already_here`). A write that begins or joins a stay locks the car's
   merge lock, then its stay lock, then the stay's orders in id order, read afresh (ADR-237).

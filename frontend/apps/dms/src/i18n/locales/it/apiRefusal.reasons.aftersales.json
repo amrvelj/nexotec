@@ -91,5 +91,17 @@
   "service_order_time_to_bill_no_failed_check": "Nessun controllo qualità dell'ordine è fallito; non c'è un tempo prima di esso.",
   "service_order_time_to_bill_not_by_time": "Solo un lavoro a tempo ha un tempo da fatturare.",
   "service_order_time_to_bill_not_chosen": "Il tempo da fatturare non è scelto.",
-  "service_order_time_to_bill_nothing_clocked": "Su questa posizione aperta non è ancora stato timbrato nulla; non c'è ancora un tempo da fatturare."
+  "service_order_time_to_bill_nothing_clocked": "Su questa posizione aperta non è ancora stato timbrato nulla; non c'è ancora un tempo da fatturare.",
+  "service_stay_car_not_here": "Il veicolo di questo ordine non è in sede e non può partire.",
+  "service_stay_order_not_ready_for_billing": "Il veicolo non può essere consegnato: l'ordine {{orderNumbers}} non è pronto per la fatturazione.",
+  "service_stay_departure_before_arrival": "Il veicolo non può partire prima di essere arrivato: l'ora è precedente all'accettazione.",
+  "service_stay_departure_in_future": "Una partenza si registra quando è avvenuta, mai in anticipo.",
+  "service_stay_payment_not_received": "Il destinatario della fattura ha un blocco del credito: il veicolo parte solo a pagamento ricevuto. Spunti «Pagamento ricevuto».",
+  "service_stay_taker_is_company": "Un'azienda non può ritirare un veicolo. Indichi la persona che lo ritira.",
+  "service_stay_no_driver": "L'ordine non ha un conducente. Indichi la persona che ritira il veicolo.",
+  "service_stay_taker_name_required": "Indichi la persona che ritira il veicolo.",
+  "service_stay_key_not_handed_over": "Confermi che la chiave è stata consegnata.",
+  "service_stay_order_not_cancelled": "L'ordine non è annullato: il suo veicolo parte con la consegna.",
+  "service_stay_held_by_other_order": "Il veicolo non può partire: l'ordine {{orderNumbers}} lo trattiene ancora.",
+  "service_stay_departure_time_without_zone": "L'ora della partenza deve indicare il suo fuso orario."
 }

@@ -162,7 +162,17 @@ export function ServiceOrdersListPage() {
       {
         id: 'state',
         header: t('serviceOrders.columns.state'),
-        cell: ({ row }) => <OrderStateBadge state={row.original.state} />,
+        // KAN-817 (check 41): a cancelled order whose car is still here stays on the list, marked.
+        cell: ({ row }) => (
+          <Group gap={4} wrap="nowrap">
+            <OrderStateBadge state={row.original.state} />
+            {row.original.carStillHere && (
+              <Badge tone="warning">
+                {t('serviceOrders.carStillHere')}
+              </Badge>
+            )}
+          </Group>
+        ),
       },
       {
         // KAN-813, criterion 5: read from the server's projection, worked out, never set.
@@ -436,6 +446,9 @@ export function ServiceOrdersListPage() {
               // KAN-812: PL3 and D16 open on the order page, which holds the order's planning.
               onPlan: canWrite ? () => navigate(`${serviceOrderHref(row.id)}?tab=planning`) : undefined,
               onNoShow: canWrite ? () => navigate(`${serviceOrderHref(row.id)}?dialog=no-show`) : undefined,
+              // KAN-817: D12 and «Fahrzeug geht: festhalten» open on the order page, which holds the stay.
+              onHandOver: canWrite ? () => navigate(`${serviceOrderHref(row.id)}?dialog=handover`) : undefined,
+              onCarLeaves: canWrite ? () => navigate(`${serviceOrderHref(row.id)}?dialog=car-leaves`) : undefined,
               onCancel: canWrite ? () => setCancelOf(row) : undefined,
             })
           }
