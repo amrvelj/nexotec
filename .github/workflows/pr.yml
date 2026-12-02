@@ -52,9 +52,9 @@ jobs:
         if: ${{ !cancelled() }}
         run: ruff check app tests scripts
       # KAN-731: the rule-glob guard (KAN-721) runs on every PR, whatever it changes.
-      # In scripts/dev/check it sits in the backend lane, which a rule-only or
-      # frontend-only diff does not run - exactly the diffs that move or delete the
-      # file a `.claude/rules` glob names. The guard reads only `git ls-files` and the
+      # scripts/dev/check runs it in its config lane (KAN-822), which a rule change,
+      # a deletion or a rename selects; this step is the independent copy, run
+      # whatever the diff and the local lanes chose. The guard reads only `git ls-files` and the
       # rule files, so it runs without the suite's conftest (no database, no settings).
       - name: every .claude/rules glob matches a tracked file (KAN-721)
         if: ${{ !cancelled() }}
