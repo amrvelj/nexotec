@@ -70,7 +70,6 @@
     "unassigned": "Ohne Berater"
   },
   "qualityCheck": {
-    "failed": "Kontrolle nicht bestanden",
-    "notFailed": "Nicht «Kontrolle nicht bestanden»"
+    "failed": "Kontrolle nicht bestanden"
   }
 }

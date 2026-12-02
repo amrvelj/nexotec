@@ -70,7 +70,6 @@
     "unassigned": "Sans conseiller"
   },
   "qualityCheck": {
-    "failed": "Contrôle non réussi",
-    "notFailed": "Pas « Contrôle non réussi »"
+    "failed": "Contrôle non réussi"
   }
 }

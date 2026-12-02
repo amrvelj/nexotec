@@ -137,7 +137,7 @@ describe('the workshop order list (KAN-810, D1)', () => {
     await waitFor(() => expect(backend.callsTo(/^\/service-orders$/, 'GET').at(-1)!.params.get('sort')).toBe('state:asc'))
   })
 
-  it('every field the schema serves is a column of the list; the order\'s other facts are one click away (KAN-858, ADR-060)', async () => {
+  it('the order\'s other facts are columns, hidden by default and offered in the column panel (KAN-858, ADR-060)', async () => {
     install()
     renderList()
     await screen.findByText('WA-2026-0406')

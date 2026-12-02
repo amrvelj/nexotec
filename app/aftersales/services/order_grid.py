@@ -6,7 +6,7 @@ reads which ones sort from `GET /v1/service-orders/grid-schema`.
 The registry holds the fields `ServiceOrderSummary` carries. Every persisted
 column of `ServiceOrder` is a registry column or on
 `SERVICE_ORDER_EXCLUDED_COLUMNS` with the reason it is not one (ADR-060,
-KAN-858); `tests/aftersales/test_order_grid_registry.py` holds the two lists to
+KAN-858); `tests/aftersales/test_kan858_order_grid_columns.py` holds the two lists to
 the model, so a new column fails until someone decides. The list's filter
 fields are the served schema's (`filterFieldsFromGridSchema` in the SPA).
 «Wartet auf Antwort» is no column of the order — it is worked out from the

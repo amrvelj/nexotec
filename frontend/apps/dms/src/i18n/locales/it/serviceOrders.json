@@ -70,7 +70,6 @@
     "unassigned": "Senza consulente"
   },
   "qualityCheck": {
-    "failed": "Controllo non superato",
-    "notFailed": "Non «Controllo non superato»"
+    "failed": "Controllo non superato"
   }
 }

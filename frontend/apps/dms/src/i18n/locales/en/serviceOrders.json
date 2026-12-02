@@ -70,7 +70,6 @@
     "unassigned": "No advisor"
   },
   "qualityCheck": {
-    "failed": "Quality check failed",
-    "notFailed": "Not «Quality check failed»"
+    "failed": "Quality check failed"
   }
 }
