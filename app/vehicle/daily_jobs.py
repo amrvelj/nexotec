@@ -10,8 +10,8 @@ services.
 Valuation, and whichever context takes configurations next — sit above
 vehicle in the layer order, so vehicle never imports them. Their read-only
 answers to "which of these configurations do you hold?" are handed in by the
-composition root that registers the job (`app/daily_job_registry.py`,
-`CONFIGURATION_HOSTS`); a new host is added there and in its own
+composition root `app/configuration_host_registry.py` (`CONFIGURATION_HOSTS`,
+KAN-862; registered by `app/daily_job_registry.py`); a new host is added there and in its own
 reconciliation (the check that its rows name no configuration vehicle has
 not stamped as taken), never here.
 

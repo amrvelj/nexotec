@@ -134,6 +134,50 @@ def test_the_aftersales_role_never_writes_a_configuration_another_host_holds(cli
     assert changed.status_code == 200, changed.text
 
 
+@pytest.mark.parametrize(
+    ("role", "manager"), [(AccessRole.SALES, False), (AccessRole.INVENTORY, False), (AccessRole.AFTERSALES, True)]
+)
+def test_a_betrieb_without_sales_has_no_build_path(client, db_session, coded, role, manager):
+    """Option 1 opened the identification and the `record` configuration to an Aftersales
+    Betrieb, not Sales' `build` path: without Sales, no role and not the manager creates, changes,
+    copies or re-syncs a `build` configuration — 404, as a module the Betrieb does not hold."""
+
+    from app.vehicle.models.configuration import ConfigurationMatchMethod, ConfigurationMode, ConfigurationSource
+    from app.vehicle.schemas.configuration import ConfigurationCreate
+    from app.vehicle.services import configuration as configuration_service
+    from tests.configuration_test_support import MANUAL_CODED
+
+    tenant = uuid.uuid4()
+    token = create_access_token(
+        user_id=uuid.uuid4(), tenant_id=tenant, group_id=uuid.uuid4(), roles=frozenset({role}),
+        is_dealer_manager=manager, entitlements=frozenset({"aftersales"}),
+    )
+    headers = {"Authorization": f"Bearer {token}", "Idempotency-Key": str(uuid.uuid4())}
+    assert client.post("/v1/configurations", json=_body("build"), headers=headers).status_code == 404
+    record = client.post("/v1/configurations", json=_body(), headers={**headers, "Idempotency-Key": str(uuid.uuid4())})
+    assert record.status_code == 201, record.text
+
+    # A build configuration left from a time the Betrieb held Sales.
+    old = configuration_service.create_configuration(
+        db_session, tenant_id=tenant, actor_id=None,
+        data=ConfigurationCreate(
+            source=ConfigurationSource.MANUAL, mode=ConfigurationMode.BUILD, **MANUAL_CODED,
+            match_method=ConfigurationMatchMethod.MANUAL, brand_display_name="VW", model_group_name="ID.4",
+            variant_name="Pro",
+        ),
+    )
+    db_session.commit()
+    path = f"/v1/configurations/{old.id}"
+    versioned = {**headers, "If-Match": str(old.version)}
+    for response in (
+        client.patch(path, json={"licencePlate": "ZH 1"}, headers=versioned),
+        client.patch(f"{path}/options", json={"options": []}, headers=versioned),
+        client.post(f"{path}/copy", headers={**headers, "Idempotency-Key": str(uuid.uuid4())}),
+        client.get(f"{path}/resync", headers=headers),
+    ):
+        assert response.status_code == 404, response.text
+
+
 def test_an_aftersales_betrieb_reaches_the_identification(client):
     response = client.get(
         "/v1/vehicle-identification", params={"q": "123.456.789"},

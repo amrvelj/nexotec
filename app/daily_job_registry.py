@@ -299,7 +299,7 @@ def register_daily_jobs() -> None:
        30 days after it was created, with an audit row and
        ``vehicle.configuration.discarded``; one a host holds is stamped taken
        and kept for good (app.vehicle.daily_jobs; the hosts it asks are
-       ``CONFIGURATION_HOSTS``, KAN-633). Retention, not a repair.
+       ``app.configuration_host_registry.CONFIGURATION_HOSTS``, KAN-633). Retention, not a repair.
     """
 
     register_daily_job("integration.daily_jobs", run_daily_integration_jobs)

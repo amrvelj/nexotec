@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 
 from app.core.auth import Principal, get_current_principal
 from app.core.concurrency import check_version, require_if_match
-from app.core.errors import ForbiddenError
+from app.core.errors import ForbiddenError, NotFoundError
 from app.core.idempotent_route import IdempotentRoute
 from app.core.permissions import ModuleCode, may_write, require_any_entitlement, require_write
 from app.db import get_db
@@ -56,14 +56,27 @@ def _require_mode_write(
     principal: Principal, *modes: ConfigurationMode | None, db: Session | None = None,
     configuration_id: uuid.UUID | None = None,
 ) -> None:
-    """A user who writes `record` configurations only (not «configurations»): 403 when a mode
-    touched is `build`, and 403 on a configuration another host holds — a stock item's, an
-    offer's or contract's, a valuation's (Anto, «record only»: no «Konfiguration bearbeiten» on
-    stock or offers; the PATCH does not check its host, so the fence is here)."""
+    """The configurator's write, by what the Betrieb holds and what the user writes (KAN-862;
+    Anto, 2026-12-02: option 1 opens the identification and the `record` configuration to a
+    Betrieb with Aftersales — «record only» for the role aftersales).
 
-    if may_write("configurations", roles=principal.roles, is_dealer_manager=principal.is_dealer_manager):
+    - `build` (a new car, a factory order) is Sales' path: a Betrieb without Sales has none —
+      404, as a module it does not hold (D-A-04) — and in a Betrieb with Sales it takes the row
+      «configurations» (403 `configuration_build_not_permitted` for a record-only writer).
+    - A user who writes `record` configurations only, and every user of a Betrieb without Sales,
+      is fenced out of a configuration Sales, Stock or Valuation holds (403
+      `configuration_held_by_another_host`): no «Konfiguration bearbeiten» on stock or deals, and
+      the PATCH does not check its host, so the fence is here."""
+
+    holds_sales = ModuleCode.SALES.value in principal.entitlements
+    full_writer = holds_sales and may_write(
+        "configurations", roles=principal.roles, is_dealer_manager=principal.is_dealer_manager
+    )
+    if full_writer:
         return
     if ConfigurationMode.BUILD in modes:
+        if not holds_sales:
+            raise NotFoundError("Not found.")
         raise ForbiddenError(
             "Your role writes configurations of a used car as it is (mode record) only.",
             details={"reason": "configuration_build_not_permitted"},
