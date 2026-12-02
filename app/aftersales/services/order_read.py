@@ -163,6 +163,8 @@ def summary(order: ServiceOrder, *, waiting: bool, no_show_refusal: NoShowMenuRe
         location_label=order.location_label,
         contact=PartyRead(contact_id=order.contact_id, label=order.contact_label),
         vehicle_id=order.vehicle_id,
+        vehicle_configuration_id=order.vehicle_configuration_id,
+        vin_missing=order.vehicle_id is None,
         vehicle_label=order.vehicle_label,
         advisor_user_id=order.advisor_user_id,
         advisor_label=order.advisor_label,
@@ -350,7 +352,8 @@ def order_read(db: Session, *, order: ServiceOrder, group_id: uuid.UUID) -> Serv
         cancellation=cancellation,
         work_without_answer=bool(without_answer),
         stay=_stay_read(db, order=order, group_id=group_id),
-        vehicle_mileage=current_mileage(db, order.vehicle_id),
+        # KAN-862: without its VIN the car has no record and no mileage of its own yet.
+        vehicle_mileage=current_mileage(db, order.vehicle_id) if order.vehicle_id is not None else None,
         planning=planning_read(db, order=order, group_id=group_id, jobs=jobs, positions=positions),
         quality_checks=[
             QualityCheckRead(id=c.id, passed=c.passed, note=c.note, checked_by=c.checked_by,

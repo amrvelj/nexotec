@@ -40,7 +40,9 @@ def test_the_grid_schema_serves_every_column_and_each_sorts(client, db_session, 
     fields = response.json()["fields"]
     assert [f["field"] for f in fields] == [spec.api_name for spec in SERVICE_ORDER_COLUMNS]
     assert [f["field"] for f in fields] == [
-        "orderNumber", "vehicleLabel", "contactLabel", "state", "workshopStatus", "qualityCheckFailed", "orderDate",
+        "orderNumber", "vehicleLabel", "contactLabel", "state", "workshopStatus", "qualityCheckFailed",
+        "vinMissing",  # KAN-862: «VIN fehlt», shown by default
+        "orderDate",
         "locationLabel", "advisorLabel", "createdAt",
         # KAN-858 (ADR-060): the order's other facts, hidden by default.
         "invoiceRecipientLabel", "driverLabel", "dropOffAt", "pickUpAt", "costCeiling", "readyForBillingAt",

@@ -62,8 +62,8 @@ to the invariants. Last verified against main@2b15507 (2026-11-30). -->
 A configuration no host ever took is deleted 30 days after creation; one a host took is kept for
 good. `first_taken_at` is stamped (never moved or cleared) by vehicle's consumers of the hosts' own
 facts (`sales.offer|contract.configuration_attached`, `inventory.stock_item.added` /
-`.configuration_attached`, `valuation.created`). The daily `vehicle.configurations.purge_unattached`
-also asks Sales, Stock and Valuation through their read-only `referenced_configuration_ids` — handed in
+`.configuration_attached`, `valuation.created`, `aftersales.service_order.configuration_attached`). The daily
+`vehicle.configurations.purge_unattached` also asks Sales, Stock, Valuation and the workshop through their read-only `referenced_configuration_ids` — handed in
 by `app.configuration_host_registry.CONFIGURATION_HOSTS`, never imported by vehicle (ADR-131, KAN-633) — counts
 one linked to a registered car as held, stamps every held one, and deletes the rest past 30 days —
 each in its own transaction, with an audit row and `vehicle.configuration.discarded` — then blanks

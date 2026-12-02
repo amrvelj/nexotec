@@ -128,9 +128,14 @@ export function OverviewTab({
         </OverviewCard>
         <OverviewCard title={t('serviceOrder.overview.vehicleCard')}>
           <Row label={t('serviceOrder.overview.vehicle')}>
-            <Anchor component={Link} to={`/vehicles/${order.vehicleId}`} size="sm">
-              {order.vehicleLabel}
-            </Anchor>
+            {order.vehicleId ? (
+              <Anchor component={Link} to={`/vehicles/${order.vehicleId}`} size="sm">
+                {order.vehicleLabel}
+              </Anchor>
+            ) : (
+              // KAN-862: a car before its VIN has no vehicle record to open yet.
+              <Text size="sm">{order.vehicleLabel}</Text>
+            )}
           </Row>
         </OverviewCard>
         <OverviewCard title={t('serviceOrder.overview.orderCard')}>

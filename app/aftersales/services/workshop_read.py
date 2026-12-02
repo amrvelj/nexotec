@@ -29,6 +29,7 @@ from app.aftersales.schemas.workshop import (
     WorkshopPositionRead,
 )
 from app.aftersales.services import clock_corrections, clocks, order_money, workshop_status
+from app.aftersales.services.car_before_vin import configuration_plates
 from app.aftersales.services.service_order import OPEN_STATES, get_order_or_404
 from app.core.base import utcnow
 from app.core.errors import NotFoundError
@@ -114,9 +115,15 @@ def job_read(
     car_here = any(stay.departed_at is None for stay in workshop_status.stays_of(db, order.id))
     plate = None
     if with_plate and car_here and order.state in OPEN_STATES:
-        plate = current_plates_in_house(
-            db, actor_id=user_id, tenant_id=tenant_id, group_id=group_id, vehicle_ids=[order.vehicle_id]
-        ).get(order.vehicle_id)
+        if order.vehicle_id is not None:
+            plate = current_plates_in_house(
+                db, actor_id=user_id, tenant_id=tenant_id, group_id=group_id, vehicle_ids=[order.vehicle_id]
+            ).get(order.vehicle_id)
+        else:
+            # KAN-862: a car before its VIN — its configuration's plate, the workshop's own data.
+            plate = configuration_plates(
+                db, tenant_id=tenant_id, configuration_ids=[order.vehicle_configuration_id]
+            ).get(order.vehicle_configuration_id)  # type: ignore[arg-type]
     return WorkshopJobRead(
         service_order_id=order.id,
         order_number=order.order_number,

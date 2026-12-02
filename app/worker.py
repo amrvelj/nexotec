@@ -25,6 +25,7 @@ from app.aftersales.consumers import handle_booking_fact_message as project_orde
 from app.aftersales.consumers import handle_contact_merged_message as move_workshop_orders_on_contact_merged
 from app.aftersales.consumers import handle_vehicle_merged_message as move_workshop_orders_on_vehicle_merged
 from app.aftersales.public import (
+    SERVICE_ORDER_CONFIGURATION_ATTACHED_EVENT,
     oldest_order_label_age_seconds,
     oldest_package_label_age_seconds,
 )
@@ -374,6 +375,8 @@ def register_handlers(transport: InProcessTransport) -> None:
         ("inventory.stock_item.added", "vehicle.configuration_taken_by_added_stock_item"),
         ("inventory.stock_item.configuration_attached", "vehicle.configuration_taken_by_stock_item"),
         ("valuation.created", "vehicle.configuration_taken_by_valuation"),
+        # KAN-862: a workshop order naming a car before its VIN.
+        (SERVICE_ORDER_CONFIGURATION_ATTACHED_EVENT, "vehicle.configuration_taken_by_service_order"),
     ):
         transport.register(event_type, consumer_name=consumer_name, handler=handle_configuration_taken_message)
     # KAN-667 (ADR-131) — Vehicle's projection of the records a Betrieb holds

@@ -181,3 +181,45 @@ def insert_order(db: Session, *, tenant_id: uuid.UUID, contact_id: uuid.UUID, ve
     db.add(order)
     db.commit()
     return order.id
+
+
+def make_car_before_vin(db: Session, betrieb: Betrieb, *, plate: str | None = "ZH 862 001",
+                        source: str = "provider") -> uuid.UUID:
+    """KAN-862: what the configurator's «find the car» step leaves — a configuration in mode
+    `record` identified from the catalogue (Stammnummer or type approval), with the plate and no
+    VIN. `source="manual"` makes the typed one the workshop refuses."""
+
+    from app.vehicle.models.catalogue import Brand, ModelGroup, ModelVariant
+    from app.vehicle.models.configuration import ConfigurationMatchMethod, ConfigurationMode, ConfigurationSource
+    from app.vehicle.schemas.configuration import ConfigurationCreate
+    from app.vehicle.services import configuration as configuration_service
+    from tests.configuration_test_support import MANUAL_CODED, seed_manual_coded_lists
+
+    if source == "manual":
+        seed_manual_coded_lists(db)
+        data = ConfigurationCreate(
+            source=ConfigurationSource.MANUAL, mode=ConfigurationMode.RECORD, **MANUAL_CODED,
+            match_method=ConfigurationMatchMethod.KONTROLLSCHILD, brand_display_name="Subaru",
+            model_group_name="Justy", variant_name="G3X", licence_plate=plate,
+        )
+    else:
+        brand = Brand(code=f"b-{uuid.uuid4().hex[:6]}", display_name="Volkswagen")
+        db.add(brand)
+        db.flush()
+        group = ModelGroup(brand_id=brand.id, name="Golf")
+        db.add(group)
+        db.flush()
+        variant = ModelVariant(model_group_id=group.id, name="1.5 TSI Life", model_year_from=2021,
+                               vehicle_kind="passenger_car", ps=150, kw=110)
+        db.add(variant)
+        db.flush()
+        data = ConfigurationCreate(
+            source=ConfigurationSource.PROVIDER, mode=ConfigurationMode.RECORD,
+            match_method=ConfigurationMatchMethod.KONTROLLSCHILD, catalogue_variant_id=variant.id,
+            licence_plate=plate,
+        )
+    configuration = configuration_service.create_configuration(
+        db, tenant_id=betrieb.id, actor_id=betrieb.user_id, data=data
+    )
+    db.commit()
+    return configuration.id

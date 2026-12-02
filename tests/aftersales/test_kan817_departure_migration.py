@@ -81,15 +81,17 @@ def _insert_stay(engine, *, departed: bool) -> uuid.UUID:
 
 def test_the_departure_columns_come_and_go_and_a_round_trip_keeps_the_check(scratch_url):
     _alembic(scratch_url, "upgrade", "heads")
-    _alembic(scratch_url, "downgrade", f"aftersales@{_BEFORE}")
     engine = create_engine(scratch_url)
     try:
+        # The order through today's model, at the heads (KAN-862's later migration adds a column of the
+        # order's); it has its record, so that migration's downgrade keeps it.
+        with Session(engine) as session:
+            order_id = insert_order(session, tenant_id=uuid.uuid4(), contact_id=uuid.uuid4(), vehicle_id=uuid.uuid4())
+        _alembic(scratch_url, "downgrade", f"aftersales@{_BEFORE}")
         assert "departure_kind" not in _columns(engine)
         departed = _insert_stay(engine, departed=True)
         running = _insert_stay(engine, departed=False)
         festhalten = _insert_stay(engine, departed=True)
-        with Session(engine) as session:
-            order_id = insert_order(session, tenant_id=uuid.uuid4(), contact_id=uuid.uuid4(), vehicle_id=uuid.uuid4())
         with engine.begin() as conn:
             conn.execute(text("UPDATE service_order SET state = 'cancelled' WHERE id = :id"), {"id": order_id})
             conn.execute(
