@@ -19,7 +19,7 @@ No provider, this one included, is asked for its whole catalogue (KAN-485).
 
 import datetime as dt
 import functools
-from collections.abc import Callable, Sequence
+from collections.abc import Callable
 from decimal import Decimal
 from typing import Any, TypeVar, cast
 from zoneinfo import ZoneInfo
@@ -43,7 +43,6 @@ from app.integration.adapters.base import (
     VariantImageData,
     VariantMasterData,
     VariantOptionData,
-    VariantSearchPage,
     VariantTyreSpecData,
     VehiclePriceData,
     VehicleValuationData,
@@ -542,63 +541,6 @@ class MockAutoIDatAdapter:
             if master.model_group_name not in brand.models:
                 brand.models.append(master.model_group_name)
         return list(brands.values())
-
-    @_request("vehiclecatalog")
-    def list_catalogue_model_groups(
-        self, *, vehicle_kind_code: str, brand: str, in_production: bool | None = None
-    ) -> list[CatalogueModelGroupData]:
-        groups: list[CatalogueModelGroupData] = []
-        for master in _MASTER_DATA.values():
-            if master.brand_display_name.lower() != brand.lower():
-                continue
-            if in_production and master.model_year_to is not None:
-                continue
-            groups.append(_MODEL_GROUPS[master.brand_code])
-        return groups
-
-    @_request("vehiclecatalog")
-    def search_catalogue_variants(
-        self,
-        *,
-        vehicle_kind_code: str,
-        brand: str | None = None,
-        model_group_key: str | None = None,
-        exfilters: Sequence[str] = (),
-        sort: str | None = None,
-        page_number: int = 1,
-    ) -> VariantSearchPage:
-        if not brand and not model_group_key:
-            raise KeyError("A catalogue query needs a brand or a model group (ADR-112 (4)).")
-        matches = [
-            m
-            for m in _MASTER_DATA.values()
-            if (brand is None or m.brand_display_name.lower() == brand.lower())
-            and (model_group_key is None or _MODEL_GROUPS[m.brand_code].model_group_key == model_group_key)
-        ]
-        page_size = 10
-        start = (page_number - 1) * page_size
-        return VariantSearchPage(
-            items=matches[start : start + page_size], page_number=page_number, page_size=page_size, total=len(matches)
-        )
-
-    @_request("vehiclecatalog")
-    def facet_values(
-        self, *, field: str, vehicle_kind_code: str, brand: str, model_group_key: str | None = None
-    ) -> list[str]:
-        attribute = {
-            "fuel": "fuel_type_code", "body": "body_style_code", "drive": "drivetrain_code",
-            "gearbox": "transmission_code", "type": "vehicle_kind_code",
-        }.get(field)
-        if attribute is None:
-            return []
-        values: list[str] = []
-        for m in _MASTER_DATA.values():
-            if m.brand_display_name.lower() != brand.lower():
-                continue
-            value = getattr(m, attribute)
-            if value is not None and value not in values:
-                values.append(value)
-        return values
 
     def fetch_catalogue_tree(self, *, vehicle_kind_code: str, brand: str) -> CatalogueTreeData:
         """KAN-892 — the brand tree's shape over the demo variants: ONE brand

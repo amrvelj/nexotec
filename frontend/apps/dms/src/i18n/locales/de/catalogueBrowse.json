@@ -1,6 +1,6 @@
 {
   "title": "Katalog",
-  "subtitle": "Fahrzeugvarianten durchsuchen — Fahrzeugart, Marke, Modell, Ausstattung. Live vom Anbieter, Seite für Seite.",
+  "subtitle": "Fahrzeugvarianten durchsuchen — Fahrzeugart, Marke, Modell, Ausstattung. Katalogdaten des Anbieters, je Marke gespeichert.",
   "tabs": {
     "browse": "Durchsuchen",
     "mappingGaps": "Zuordnungslücken",
@@ -65,13 +65,10 @@
     "bodyStyle": "Aufbau",
     "drivetrain": "Antrieb",
     "transmission": "Getriebe",
-    "vehicleClass": "Fahrzeugklasse",
-    "emissionStandard": "Abgasnorm",
     "kw": "kW",
     "displacementCcm": "Hubraum (cm³)",
     "doors": "Türen",
-    "seats": "Plätze",
-    "co2Gkm": "CO₂ (g/km)"
+    "seats": "Plätze"
   },
   "allVariantsView": "Alle Varianten",
   "loadError": "Der Katalog konnte nicht geladen werden.",
@@ -95,7 +92,7 @@
   },
   "needsBrand": {
     "title": "Marke wählen",
-    "description": "Fahrzeugart und Marke wählen — der Katalog wird live beim Anbieter abgefragt, Seite für Seite."
+    "description": "Fahrzeugart und Marke wählen — die Varianten der Marke kommen aus dem Katalog des Anbieters."
   },
   "notConfigured": {
     "title": "Kein auto-i-dat-Zugang",
@@ -111,7 +108,8 @@
       "brands": "Marken",
       "modelGroups": "Modellgruppen",
       "variants": "Varianten",
-      "facetValues": "Filterwerte"
+      "facetValues": "Filterwerte",
+      "catalogueTree": "Markenkatalog"
     }
   }
 }

@@ -231,7 +231,7 @@ def test_one_mock_request_is_one_row(db_session):
     connection = _make_connection(db_session, provider)
 
     with gateway.call_capability(db_session, connection=connection, capability="vehicle_data") as adapter:
-        adapter.list_catalogue_model_groups(vehicle_kind_code="01", brand="Alfa Romeo")
+        adapter.list_catalogue_brands(vehicle_kind_code="01")
 
     logs = db_session.query(IntegrationCallLog).filter_by(connection_id=connection.id).all()
     assert [log.capability for log in logs] == ["vehiclecatalog"]

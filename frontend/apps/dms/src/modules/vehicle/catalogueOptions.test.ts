@@ -15,12 +15,11 @@ describe('applyCatalogueFilters', () => {
     expect(paramsFor({ fieldId: 'kw', type: 'number', condition: 'atLeast', value: 110 })).toEqual({ kwMin: '110' })
   })
 
-  it('«CO₂ at most 120» is co2GkmMax=120; a field the identAPI does not filter (PS, price) is not sent (KAN-548)', () => {
+  it('a field the stored tree does not filter is not sent: PS, price (KAN-548), and since KAN-892 CO₂', () => {
     expect(paramsFor({ fieldId: 'ps', type: 'number', condition: 'atLeast', value: 150 })).toEqual({})
     expect(paramsFor({ fieldId: 'basePrice', type: 'number', condition: 'atMost', value: 40000 })).toEqual({})
-    expect(paramsFor({ fieldId: 'co2Gkm', type: 'number', condition: 'atMost', value: 120 })).toEqual({
-      co2GkmMax: '120',
-    })
+    expect(paramsFor({ fieldId: 'co2Gkm', type: 'number', condition: 'atMost', value: 120 })).toEqual({})
+    expect(paramsFor({ fieldId: 'vehicleClass', type: 'select', condition: 'is', value: 'compact' })).toEqual({})
   })
 
   it('«doors equals 5» is both bounds at 5', () => {

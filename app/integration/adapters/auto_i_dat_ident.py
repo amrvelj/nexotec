@@ -47,8 +47,9 @@ connection*, and the code vocabulary in four languages), the six entitlement
 probes (``services/entitlement_probes.py``), identification by Stammnummer,
 plate, VIN, Typenschein and Werkscode (Vehicle Build / Vehicle Catalog), one
 variant by FzKey, the Typenschein + Neupreis match (Vehicle Match), the
-catalogue browse operations (brands, model groups, one page of variants, facet
-values; KAN-892 the brand tree), the details loaded on open (the variant with
+catalogue's brand list and brand tree (KAN-548, KAN-892 — the filtered
+variant list, the model-group list and its distinct facets, which auto-i-dat
+refuses external clients, were retired in KAN-892 PR-3), the details loaded on open (the variant with
 its colours, options, tyres, images, the energy label — ADR-123) and the
 valuation (current value and the residual table). Every body is read by ``identapi_parse.py``; no code is
 interpreted here. This is the whole ``ProviderAdapter`` Protocol: the SOAP-era
@@ -86,7 +87,6 @@ from app.integration.adapters.base import (
     BuiltVehicleData,
     CaptionData,
     CatalogueBrandData,
-    CatalogueModelGroupData,
     CatalogueTreeData,
     EnergyLabelData,
     ResidualTableData,
@@ -94,7 +94,6 @@ from app.integration.adapters.base import (
     VariantImageData,
     VariantMasterData,
     VariantOptionData,
-    VariantSearchPage,
     VariantTyreSpecData,
     VehicleValuationData,
 )
@@ -499,77 +498,6 @@ class AutoIDatIdentAdapter:
     def list_catalogue_brands(self, *, vehicle_kind_code: str) -> list[CatalogueBrandData]:
         segment = self._vehicle_type_segment(vehicle_kind_code)
         return parse.parse_brands(self._request(OP_VEHICLECATALOG, "GET", f"/vehiclecatalog/brand/{segment}"))
-
-    def list_catalogue_model_groups(
-        self, *, vehicle_kind_code: str, brand: str, in_production: bool | None = None
-    ) -> list[CatalogueModelGroupData]:
-        segment = self._vehicle_type_segment(vehicle_kind_code)
-        params: list[tuple[str, str]] = []
-        if in_production:
-            params.append(("onlyInProduction", "true"))
-        # A brand is a path segment the user typed or picked: percent-encoded, so
-        # «../..» can never reach another identAPI path on the dealer's credentials.
-        return parse.parse_model_groups(
-            self._request(OP_VEHICLECATALOG, "GET", f"/vehiclecatalog/modelgroup/{segment}/{quote(brand, safe='')}", params)
-        )
-
-    def _scoped_catalog_query(
-        self, *, vehicle_kind_code: str, brand: str | None, model_group_key: str | None
-    ) -> tuple[str, list[tuple[str, str]]]:
-        """The path and the scope parameters of a catalogue query. **Never
-        unscoped**: a query with neither a brand nor a model group would walk
-        the catalogue, which the licence forbids (ADR-112 (4)) — refused here,
-        before anything is sent, as a request error."""
-
-        if model_group_key:
-            return f"/vehiclecatalog/modelgroup/{quote(model_group_key, safe='')}", [("filter[type]", vehicle_kind_code)]
-        if brand:
-            return "/vehiclecatalog", [("filter[type]", vehicle_kind_code), ("filter[brand]", brand)]
-        raise ProviderRequestError(
-            "A catalogue query needs a brand or a model group: the identAPI is never asked for its whole catalogue "
-            "(ADR-112 (4), KAN-485)."
-        )
-
-    def search_catalogue_variants(
-        self,
-        *,
-        vehicle_kind_code: str,
-        brand: str | None = None,
-        model_group_key: str | None = None,
-        exfilters: Sequence[str] = (),
-        sort: str | None = None,
-        page_number: int = 1,
-    ) -> VariantSearchPage:
-        if page_number < 1:
-            raise ProviderRequestError("page_number starts at 1.")
-        path, params = self._scoped_catalog_query(
-            vehicle_kind_code=vehicle_kind_code, brand=brand, model_group_key=model_group_key
-        )
-        params.extend(("exfilter", expression) for expression in exfilters if expression)
-        if sort:
-            params.append(("sort", sort))
-        params.extend(
-            [("includeCount", "true"), ("page[size]", str(PROVIDER_PAGE_SIZE)), ("page[number]", str(page_number))]
-        )
-        body = self._request(OP_VEHICLECATALOG, "GET", path, params, empty_on_404=True)
-        return VariantSearchPage(
-            items=parse.parse_variants(body),
-            page_number=page_number,
-            page_size=PROVIDER_PAGE_SIZE,
-            total=parse.total_count(body),
-        )
-
-    def facet_values(
-        self, *, field: str, vehicle_kind_code: str, brand: str, model_group_key: str | None = None
-    ) -> list[str]:
-        if not brand:
-            raise ProviderRequestError("Facet values are read for a brand at least (ADR-112 (4)).")
-        path, params = self._scoped_catalog_query(
-            vehicle_kind_code=vehicle_kind_code, brand=brand, model_group_key=model_group_key
-        )
-        params.append(("fields", f"{field} distinct"))
-        body = self._request(OP_VEHICLECATALOG, "GET", path, params, empty_on_404=True)
-        return parse.parse_distinct_values(body, field)
 
     def fetch_catalogue_tree(self, *, vehicle_kind_code: str, brand: str) -> CatalogueTreeData:
         """KAN-892 — the tree of ONE brand and ONE vehicle type, one request:

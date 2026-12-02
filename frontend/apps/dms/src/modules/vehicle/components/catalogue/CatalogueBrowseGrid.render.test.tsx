@@ -491,6 +491,19 @@ describe('CatalogueBrowseGrid names the refused query (KAN-767)', () => {
     ])
   }
 
+  it('a refused brand-tree fetch names the brand catalogue, with the neutral title (KAN-892)', async () => {
+    refusedOn({ operation: 'catalogueTree', licenceOption: null })
+
+    renderWithProviders(<CatalogueBrowseGrid mode="build" />, { route: SCOPED })
+
+    const alert = await screen.findByTestId('catalogue-state-notInContract')
+    expect(i18n.t('catalogueBrowse.notInContract.operation.catalogueTree')).toBe('Markenkatalog')
+    expect(alert).toHaveTextContent(
+      i18n.t('catalogueBrowse.notInContract.bodyRefused', { operation: 'Markenkatalog' }),
+    )
+    expect(alert).toHaveTextContent(i18n.t('catalogueBrowse.notInContract.refusedTitle'))
+  })
+
   it('a refused variants page names the variants query, the neutral title and no licence option', async () => {
     refusedOn({ operation: 'variants', licenceOption: null })
 
