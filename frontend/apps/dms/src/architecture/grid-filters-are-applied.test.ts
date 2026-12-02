@@ -9,7 +9,7 @@ import ts from 'typescript'
 import { conditionsForField, type FilterFieldDef, type FilterPredicate } from '@nexotec/ui-kit'
 import { applyGroupStockFilters, applyStockFilters, buildGroupStockFilterFields, buildStockFilterFields } from '../modules/stock/stockOptions'
 import { applyContactFilters } from '../modules/contact/contactOptions'
-import { applyServiceOrderFilters } from '../modules/aftersales/serviceOrderOptions'
+import { applyServiceOrderFilters, buildServiceOrderFilterFields } from '../modules/aftersales/serviceOrderOptions'
 import { applyCatalogueFilters, buildCatalogueFilterFields, CATALOGUE_FILTER_SCOPE, FACET_LIST_CODE } from '../modules/vehicle/catalogueOptions'
 import type { CatalogueFacetsRead, GridSchemaRead } from '../api/types'
 import gridSchemas from '../api/gridSchemas.json'
@@ -288,18 +288,37 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
     expect(unmapped(fields, apply, queryParamsOf(MAPPERS.applyContactFilters.endpoint))).toEqual([])
   })
 
-  it('Workshop orders: the state filter and «Kontrolle nicht bestanden» declare their param and conditions, and are sent (KAN-810, KAN-815)', () => {
-    const { fields, problems } = columnFilterFields(
-      'modules/aftersales/pages/ServiceOrdersListPage.tsx',
-      readFileSync(join(SRC_ROOT, 'modules/aftersales/pages/ServiceOrdersListPage.tsx'), 'utf8'),
-    )
-    expect(problems).toEqual([])
-    expect(fields.map((f) => [f.id, f.param, f.conditions])).toEqual([
-      ['state', 'state', ['is']],
-      ['qualityCheckFailed', 'filter', ['is']],
+  it('Workshop orders: every field and condition of the served grid schema is offered and sent (KAN-858)', () => {
+    const schema = (gridSchemas as Record<string, GridSchemaRead>)['/v1/service-orders']
+    const fields = buildServiceOrderFilterFields(t, schema)
+    expect(fields.map((f) => f.id)).toEqual(schema.fields.map((f) => f.field))
+    for (const field of schema.fields) {
+      const offered = conditionsForField(fields.find((f) => f.id === field.field)!)
+      expect([...offered].sort(), field.field).toEqual(field.operators.filter((op) => op !== 'in').sort())
+    }
+    // The state offers every state the order has: «Rechnungsbereit» joined with KAN-816 (Anto, 2026-11-26).
+    expect(fields.find((f) => f.id === 'state')!.options!.map((o) => o.value)).toEqual([
+      'draft', 'accepted', 'ready_for_billing', 'cancelled',
     ])
     const apply: Mapper = (params, predicates) => applyServiceOrderFilters(params, predicates, fields)
     expect(unmapped(fields, apply, queryParamsOf(MAPPERS.applyServiceOrderFilters.endpoint))).toEqual([])
+    const params = new URLSearchParams()
+    applyServiceOrderFilters(
+      params,
+      [
+        { id: 'a', fieldId: 'state', type: 'select', condition: 'is', value: 'ready_for_billing' },
+        { id: 'b', fieldId: 'qualityCheckFailed', type: 'boolean', condition: 'is', value: true },
+        { id: 'c', fieldId: 'costCeiling', type: 'number', condition: 'atLeast', value: 800 },
+        { id: 'd', fieldId: 'invoiceRecipientLabel', type: 'text', condition: 'contains', value: 'Leasing' },
+      ],
+      fields,
+    )
+    expect(params.getAll('filter')).toEqual([
+      'state:is:ready_for_billing',
+      'qualityCheckFailed:is:true',
+      'costCeiling:atLeast:800.00',
+      'invoiceRecipientLabel:contains:Leasing',
+    ])
   })
 
   it('Catalogue: every offered field and condition is sent, and the URL scope matches what is offered', () => {

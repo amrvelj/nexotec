@@ -15,7 +15,16 @@
     "createdAt": "Created",
     "workshopStatus": "Workshop status",
     "advisor": "Service advisor",
-    "qualityCheckFailed": "Check"
+    "qualityCheckFailed": "Check",
+    "invoiceRecipient": "Invoice to",
+    "driver": "Driver",
+    "dropOffAt": "Drop-off",
+    "pickUpAt": "Pick-up",
+    "costCeiling": "Cost ceiling",
+    "readyForBillingAt": "Ready for billing on",
+    "cancelledAt": "Cancelled on",
+    "cancelReason": "Reason for the cancellation",
+    "updatedAt": "Changed on"
   },
   "emptyState": {
     "title": "No workshop order yet",

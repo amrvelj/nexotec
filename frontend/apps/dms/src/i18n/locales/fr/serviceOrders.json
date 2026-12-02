@@ -15,7 +15,16 @@
     "createdAt": "Saisi le",
     "workshopStatus": "Statut atelier",
     "advisor": "Conseiller de service",
-    "qualityCheckFailed": "Contrôle"
+    "qualityCheckFailed": "Contrôle",
+    "invoiceRecipient": "Facture à",
+    "driver": "Conducteur",
+    "dropOffAt": "Réception",
+    "pickUpAt": "Retrait",
+    "costCeiling": "Plafond de coûts",
+    "readyForBillingAt": "Prêt à facturer le",
+    "cancelledAt": "Annulé le",
+    "cancelReason": "Motif de l'annulation",
+    "updatedAt": "Modifié le"
   },
   "emptyState": {
     "title": "Aucun ordre d'atelier pour l'instant",

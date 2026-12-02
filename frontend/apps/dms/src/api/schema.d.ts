@@ -16579,8 +16579,14 @@ export interface components {
             advisorLabel?: string | null;
             /** Advisoruserid */
             advisorUserId?: string | null;
+            /** Cancelreason */
+            cancelReason?: string | null;
             cancellation: components["schemas"]["CancellationRead"] | null;
+            /** Cancelledat */
+            cancelledAt?: string | null;
             contact: components["schemas"]["PartyRead"];
+            /** Costceiling */
+            costCeiling?: string | null;
             /**
              * Createdat
              * Format: date-time
@@ -16623,6 +16629,8 @@ export interface components {
             qualityCheckRefusal?: components["schemas"]["QualityCheckRefusal"] | null;
             /** Qualitychecks */
             qualityChecks?: components["schemas"]["QualityCheckRead"][];
+            /** Readyforbillingat */
+            readyForBillingAt?: string | null;
             state: components["schemas"]["ServiceOrderState"];
             stay?: components["schemas"]["StayRead"] | null;
             totals: components["schemas"]["OrderTotalsRead"];
@@ -16668,12 +16676,19 @@ export interface components {
             advisorLabel?: string | null;
             /** Advisoruserid */
             advisorUserId?: string | null;
+            /** Cancelreason */
+            cancelReason?: string | null;
+            /** Cancelledat */
+            cancelledAt?: string | null;
             contact: components["schemas"]["PartyRead"];
+            /** Costceiling */
+            costCeiling?: string | null;
             /**
              * Createdat
              * Format: date-time
              */
             createdAt: string;
+            driver?: components["schemas"]["PartyRead"] | null;
             /** Dropoffat */
             dropOffAt?: string | null;
             /**
@@ -16681,6 +16696,7 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            invoiceRecipient: components["schemas"]["PartyRead"];
             /**
              * Locationid
              * Format: uuid
@@ -16703,7 +16719,14 @@ export interface components {
              * @default false
              */
             qualityCheckFailed?: boolean;
+            /** Readyforbillingat */
+            readyForBillingAt?: string | null;
             state: components["schemas"]["ServiceOrderState"];
+            /**
+             * Updatedat
+             * Format: date-time
+             */
+            updatedAt: string;
             /**
              * Vehicleid
              * Format: uuid

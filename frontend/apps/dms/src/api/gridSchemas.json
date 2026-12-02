@@ -809,6 +809,156 @@
         "options": null,
         "sortable": true,
         "type": "datetime"
+      },
+      {
+        "defaultVisible": false,
+        "field": "invoiceRecipientLabel",
+        "labelKey": "serviceOrders.columns.invoiceRecipient",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": false,
+        "field": "driverLabel",
+        "labelKey": "serviceOrders.columns.driver",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": false,
+        "field": "dropOffAt",
+        "labelKey": "serviceOrders.columns.dropOffAt",
+        "operators": [
+          "today",
+          "thisWeek",
+          "thisMonth",
+          "thisYear",
+          "inTheLastDays",
+          "moreThanDaysAgo",
+          "on",
+          "before",
+          "after"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "datetime"
+      },
+      {
+        "defaultVisible": false,
+        "field": "pickUpAt",
+        "labelKey": "serviceOrders.columns.pickUpAt",
+        "operators": [
+          "today",
+          "thisWeek",
+          "thisMonth",
+          "thisYear",
+          "inTheLastDays",
+          "moreThanDaysAgo",
+          "on",
+          "before",
+          "after"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "datetime"
+      },
+      {
+        "defaultVisible": false,
+        "field": "costCeiling",
+        "labelKey": "serviceOrders.columns.costCeiling",
+        "operators": [
+          "equals",
+          "greaterThan",
+          "lessThan",
+          "atLeast",
+          "atMost",
+          "between"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "money"
+      },
+      {
+        "defaultVisible": false,
+        "field": "readyForBillingAt",
+        "labelKey": "serviceOrders.columns.readyForBillingAt",
+        "operators": [
+          "today",
+          "thisWeek",
+          "thisMonth",
+          "thisYear",
+          "inTheLastDays",
+          "moreThanDaysAgo",
+          "on",
+          "before",
+          "after"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "datetime"
+      },
+      {
+        "defaultVisible": false,
+        "field": "cancelledAt",
+        "labelKey": "serviceOrders.columns.cancelledAt",
+        "operators": [
+          "today",
+          "thisWeek",
+          "thisMonth",
+          "thisYear",
+          "inTheLastDays",
+          "moreThanDaysAgo",
+          "on",
+          "before",
+          "after"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "datetime"
+      },
+      {
+        "defaultVisible": false,
+        "field": "cancelReason",
+        "labelKey": "serviceOrders.columns.cancelReason",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": false,
+        "field": "updatedAt",
+        "labelKey": "serviceOrders.columns.updatedAt",
+        "operators": [
+          "today",
+          "thisWeek",
+          "thisMonth",
+          "thisYear",
+          "inTheLastDays",
+          "moreThanDaysAgo",
+          "on",
+          "before",
+          "after"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "datetime"
       }
     ]
   }

@@ -29,6 +29,8 @@ export function summary(overrides: Partial<ServiceOrderSummary> = {}): ServiceOr
     createdAt: '2026-11-26T08:10:00Z',
     workshopStatus: 'planned',
     noShowRefusal: 'service_order_no_show_no_appointment',
+    invoiceRecipient: { contactId: 'contact-1', label: 'Reto Wyss' },
+    updatedAt: '2026-11-26T09:30:00Z',
     ...overrides,
   }
 }

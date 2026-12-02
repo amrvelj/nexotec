@@ -309,6 +309,14 @@ class ServiceOrderSummary(CamelModel):
     # KAN-815, KAN-891 (section 3.9): «Kontrolle nicht bestanden» — a fail still open (the latest check failed and
     # work it judged still needs it), read from the workshop-status projection.
     quality_check_failed: bool = False
+    # KAN-858 (ADR-060): the order's other facts, so each registry column has its value on the row.
+    invoice_recipient: PartyRead
+    driver: PartyRead | None = None
+    cost_ceiling: Decimal | None = None
+    ready_for_billing_at: dt.datetime | None = None
+    cancelled_at: dt.datetime | None = None
+    cancel_reason: str | None = None
+    updated_at: dt.datetime
 
 
 class QualityCheckRefusal(str, enum.Enum):

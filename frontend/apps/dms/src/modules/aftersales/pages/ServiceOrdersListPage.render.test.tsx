@@ -93,20 +93,26 @@ describe('the workshop order list (KAN-810, D1)', () => {
     const filters = JSON.stringify([{ id: 'state:is', fieldId: 'state', type: 'select', condition: 'is', value: 'cancelled' }])
     renderList(`/aftersales?filters=${encodeURIComponent(filters)}`)
     await screen.findByText('WA-2026-0406')
-    expect(backend.callsTo(/^\/service-orders$/, 'GET').at(-1)!.params.get('state')).toBe('cancelled')
+    // KAN-858: the schema's filter field, sent through the list-query layer.
+    expect(backend.callsTo(/^\/service-orders$/, 'GET').at(-1)!.params.getAll('filter')).toEqual(['state:is:cancelled'])
 
     await user.type(screen.getByPlaceholderText(i18n.t('serviceOrders.searchPlaceholder')), 'Wyss')
     await waitFor(() => expect(backend.callsTo(/^\/service-orders$/, 'GET').at(-1)!.params.get('q')).toBe('Wyss'))
     const last = backend.callsTo(/^\/service-orders$/, 'GET').at(-1)!
-    expect(last.params.get('state')).toBe('cancelled')
+    expect(last.params.getAll('filter')).toEqual(['state:is:cancelled'])
   })
 
-  it('a state the filter does not offer is neither sent nor shown (KAN-458)', async () => {
+  it('«ist nicht» on the state is offered and sent since KAN-858; a field the schema does not serve is neither sent nor shown (KAN-458)', async () => {
     const backend = install()
-    const filters = JSON.stringify([{ id: 'state:isNot', fieldId: 'state', type: 'select', condition: 'isNot', value: 'cancelled' }])
+    const filters = JSON.stringify([
+      { id: 'state:isNot', fieldId: 'state', type: 'select', condition: 'isNot', value: 'cancelled' },
+      { id: 'paymentTerms:is', fieldId: 'paymentTerms', type: 'select', condition: 'is', value: 'at_pick_up' },
+    ])
     renderList(`/aftersales?filters=${encodeURIComponent(filters)}`)
     await screen.findByText('WA-2026-0406')
-    expect(backend.callsTo(/^\/service-orders$/, 'GET').every((call) => !call.params.has('state'))).toBe(true)
+    const calls = backend.callsTo(/^\/service-orders$/, 'GET')
+    expect(calls.at(-1)!.params.getAll('filter')).toEqual(['state:isNot:cancelled'])
+    expect(calls.every((call) => call.params.getAll('filter').every((f) => !f.startsWith('paymentTerms')))).toBe(true)
   })
 
   it('every visible column sorts server-side, as the served schema says (KAN-848)', async () => {
@@ -131,11 +137,25 @@ describe('the workshop order list (KAN-810, D1)', () => {
     await waitFor(() => expect(backend.callsTo(/^\/service-orders$/, 'GET').at(-1)!.params.get('sort')).toBe('state:asc'))
   })
 
+  it('every field the schema serves is a column of the list; the order\'s other facts are one click away (KAN-858, ADR-060)', async () => {
+    install()
+    renderList()
+    await screen.findByText('WA-2026-0406')
+    const shown = screen.getAllByRole('columnheader').map((h) => h.textContent ?? '')
+    for (const key of ['invoiceRecipient', 'driver', 'costCeiling', 'cancelReason', 'updatedAt']) {
+      expect(shown.some((text) => text.includes(i18n.t(`serviceOrders.columns.${key}`))), key).toBe(false)
+    }
+    await userEvent.click(screen.getByRole('button', { name: i18n.t('common.columnPanel.trigger') }))
+    for (const key of ['invoiceRecipient', 'driver', 'dropOffAt', 'pickUpAt', 'costCeiling', 'readyForBillingAt', 'cancelledAt', 'cancelReason', 'updatedAt']) {
+      expect(await screen.findByText(i18n.t(`serviceOrders.columns.${key}`)), key).toBeInTheDocument()
+    }
+  })
+
   it('a sort from the URL on a field the API does not sort by is not sent', async () => {
     const backend = install()
-    renderList('/aftersales?sort=invoiceRecipientLabel:asc')
+    renderList('/aftersales?sort=paymentTerms:asc')
     await screen.findByText('WA-2026-0406')
-    expect(backend.callsTo(/^\/service-orders$/, 'GET').every((call) => call.params.get('sort') !== 'invoiceRecipientLabel:asc')).toBe(true)
+    expect(backend.callsTo(/^\/service-orders$/, 'GET').every((call) => call.params.get('sort') !== 'paymentTerms:asc')).toBe(true)
   })
 
   it('a sort from the URL on a served field is sent: the ordering party (KAN-848)', async () => {

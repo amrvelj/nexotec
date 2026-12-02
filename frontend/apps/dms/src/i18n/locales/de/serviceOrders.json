@@ -15,7 +15,16 @@
     "createdAt": "Erfasst am",
     "workshopStatus": "Werkstattstatus",
     "advisor": "Serviceberater",
-    "qualityCheckFailed": "Kontrolle"
+    "qualityCheckFailed": "Kontrolle",
+    "invoiceRecipient": "Rechnung an",
+    "driver": "Fahrer",
+    "dropOffAt": "Annahme",
+    "pickUpAt": "Abholung",
+    "costCeiling": "Kostendach",
+    "readyForBillingAt": "Rechnungsbereit am",
+    "cancelledAt": "Storniert am",
+    "cancelReason": "Stornogrund",
+    "updatedAt": "Geändert am"
   },
   "emptyState": {
     "title": "Noch kein Werkstattauftrag",

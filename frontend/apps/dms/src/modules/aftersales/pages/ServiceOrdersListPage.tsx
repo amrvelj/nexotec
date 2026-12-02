@@ -12,7 +12,6 @@ import {
   type ColumnRegistryEntry,
   DataGrid,
   defaultColumnLayout,
-  deriveFilterFields,
   type FilterPredicate,
   type GridColumnDef,
   offeredPredicates,
@@ -36,13 +35,13 @@ import { useUiPreferencesContext } from '../../../hooks/UiPreferencesContext'
 import { useViewsAndFiltersLabels } from '../../../hooks/useViewsAndFiltersLabels'
 import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
 import { sortableFieldsOf } from '../../../shared/gridSchema'
-import { formatDateOnly, formatDateTime } from '../../../utils/format'
+import { formatCurrencyChf, formatDateOnly, formatDateTime } from '../../../utils/format'
 import { CancelServiceOrderDialog } from '../components/CancelServiceOrderDialog'
 import { OrderStateBadge } from '../components/OrderStateBadge'
 import { WorkshopStatusBadge } from '../components/WorkshopStatusBadge'
 import { ServiceOrderCreateDialog } from '../components/ServiceOrderCreateDialog'
 import { buildServiceOrderRowMenu } from '../components/serviceOrderRowMenu'
-import { applyServiceOrderFilters, qualityCheckOptions, serviceOrderHref, translatedStateOptions } from '../serviceOrderOptions'
+import { applyServiceOrderFilters, buildServiceOrderFilterFields, serviceOrderHref } from '../serviceOrderOptions'
 
 const GRID_KEY = 'serviceOrders.list'
 const DEFAULT_SORT: SortSpec[] = [{ field: 'createdAt', direction: 'desc' }]
@@ -71,8 +70,9 @@ type Chip = (typeof CHIPS)[number]
  * live in the URL (ADR-056). KAN-848: the list is on the list-query layer
  * (ADR-179) — every column sorts server-side, the sortable headers and the
  * default visibility are the served schema's (`…/service-orders/grid-schema`),
- * a column's id is its schema field. The filter stays the state alone, with
- * the options of Anto's ruling (`FILTER_STATES`), through `state`.
+ * a column's id is its schema field. KAN-858: the filter fields are the
+ * served schema's too (`filterFieldsFromGridSchema`), each sent as
+ * `filter=field:op[:value]`; every fact of the order is a column (ADR-060).
  */
 export function ServiceOrdersListPage() {
   const { t, i18n } = useTranslation()
@@ -163,7 +163,6 @@ export function ServiceOrdersListPage() {
         id: 'state',
         header: t('serviceOrders.columns.state'),
         cell: ({ row }) => <OrderStateBadge state={row.original.state} />,
-        meta: { filter: { type: 'select', param: 'state', options: translatedStateOptions(t), conditions: ['is'] } },
       },
       {
         // KAN-813, criterion 5: read from the server's projection, worked out, never set.
@@ -177,7 +176,6 @@ export function ServiceOrdersListPage() {
         header: t('serviceOrders.columns.qualityCheckFailed'),
         cell: ({ row }) =>
           row.original.qualityCheckFailed ? <Badge tone="destructive">{t('serviceOrders.qualityCheck.failed')}</Badge> : null,
-        meta: { filter: { type: 'select', param: 'filter', options: qualityCheckOptions(t), conditions: ['is'] } },
       },
       {
         id: 'orderDate',
@@ -202,11 +200,64 @@ export function ServiceOrdersListPage() {
         cell: ({ row }) => formatDateTime(row.original.createdAt, locale),
         meta: { align: 'right' },
       },
+      // KAN-858 (ADR-060): the order's other facts — the served schema hides them by default.
+      {
+        id: 'invoiceRecipientLabel',
+        header: t('serviceOrders.columns.invoiceRecipient'),
+        cell: ({ row }) => row.original.invoiceRecipient.label,
+      },
+      {
+        id: 'driverLabel',
+        header: t('serviceOrders.columns.driver'),
+        cell: ({ row }) => row.original.driver?.label ?? '',
+      },
+      {
+        id: 'dropOffAt',
+        header: t('serviceOrders.columns.dropOffAt'),
+        cell: ({ row }) => (row.original.dropOffAt ? formatDateTime(row.original.dropOffAt, locale) : ''),
+        meta: { align: 'right' },
+      },
+      {
+        id: 'pickUpAt',
+        header: t('serviceOrders.columns.pickUpAt'),
+        cell: ({ row }) => (row.original.pickUpAt ? formatDateTime(row.original.pickUpAt, locale) : ''),
+        meta: { align: 'right' },
+      },
+      {
+        id: 'costCeiling',
+        header: t('serviceOrders.columns.costCeiling'),
+        cell: ({ row }) => (row.original.costCeiling ? formatCurrencyChf(Number(row.original.costCeiling)) : ''),
+        meta: { align: 'right' },
+      },
+      {
+        id: 'readyForBillingAt',
+        header: t('serviceOrders.columns.readyForBillingAt'),
+        cell: ({ row }) => (row.original.readyForBillingAt ? formatDateTime(row.original.readyForBillingAt, locale) : ''),
+        meta: { align: 'right' },
+      },
+      {
+        id: 'cancelledAt',
+        header: t('serviceOrders.columns.cancelledAt'),
+        cell: ({ row }) => (row.original.cancelledAt ? formatDateTime(row.original.cancelledAt, locale) : ''),
+        meta: { align: 'right' },
+      },
+      {
+        id: 'cancelReason',
+        header: t('serviceOrders.columns.cancelReason'),
+        cell: ({ row }) => row.original.cancelReason ?? '',
+      },
+      {
+        id: 'updatedAt',
+        header: t('serviceOrders.columns.updatedAt'),
+        cell: ({ row }) => formatDateTime(row.original.updatedAt, locale),
+        meta: { align: 'right' },
+      },
     ],
     [t, locale],
   )
 
-  const filterFields = useMemo(() => deriveFilterFields(columns), [columns])
+  // KAN-858: the filter fields are the served schema's; empty until it has arrived (the list waits for it).
+  const filterFields = useMemo(() => buildServiceOrderFilterFields(t, gridSchema), [t, gridSchema])
   // KAN-458: a predicate from the URL or a saved view this grid does not offer is neither sent nor shown.
   const predicates = offeredPredicates(urlPredicates, filterFields)
 
