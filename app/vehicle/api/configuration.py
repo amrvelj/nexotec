@@ -230,6 +230,8 @@ def copy_configuration(
     source = configuration_service.get_configuration_or_404(
         db, tenant_id=principal.tenant_id, configuration_id=configuration_id
     )
+    # A copy carries the source's whole content: what the Betrieb may not read, it may not copy.
+    _require_visible(principal, source, db)
     _require_mode_write(principal, source.mode)
     copy = configuration_service.copy_configuration(db, source=source, actor_id=principal.user_id)
     return _read(copy, db)

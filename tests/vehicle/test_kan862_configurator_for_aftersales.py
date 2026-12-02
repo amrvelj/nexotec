@@ -209,8 +209,42 @@ def test_without_sales_a_held_configuration_is_404_to_every_writer(client, db_se
             f"/v1/configurations/{config_id}", json={"licencePlate": "ZH 9"}, headers={**headers, "If-Match": str(version)}
         )
         assert patched.status_code == 404, patched.text
+        copied = client.post(
+            f"/v1/configurations/{config_id}/copy", headers={**headers, "Idempotency-Key": str(uuid.uuid4())}
+        )
+        assert copied.status_code == 404, copied.text
         own = client.post("/v1/configurations", json=_body(), headers=headers).json()
         assert client.get(f"/v1/configurations/{own['id']}", headers=headers).status_code == 200
+
+
+def test_vehicle_360s_specification_tab_stays_sales(client, db_session, coded):
+    """The configuration linked to a car: 200 with Sales, 404 without (option 1 opened the
+    identification and the record configuration, not Vehicle 360's tab)."""
+
+    from app.vehicle.models.configuration import ConfigurationMatchMethod, ConfigurationMode, ConfigurationSource
+    from app.vehicle.schemas.configuration import ConfigurationCreate
+    from app.vehicle.services import configuration as configuration_service
+    from app.vehicle.services import vehicle_mdm as vehicle_mdm_service
+    from tests.configuration_test_support import MANUAL_CODED
+    from tests.vin_support import unique_vin
+
+    tenant = uuid.uuid4()
+    vin = unique_vin()
+    vehicle = vehicle_mdm_service.create_vehicle_mdm(db_session, vin=vin, catalogue_variant_id=None)
+    db_session.commit()
+    config = configuration_service.create_configuration(
+        db_session, tenant_id=tenant, actor_id=None,
+        data=ConfigurationCreate(
+            source=ConfigurationSource.MANUAL, mode=ConfigurationMode.RECORD, **MANUAL_CODED,
+            match_method=ConfigurationMatchMethod.MANUAL, brand_display_name="VW", model_group_name="Golf",
+            variant_name="1.5", vin=vin,
+        ),
+    )
+    db_session.commit()
+    assert config.vehicle_id == vehicle.id
+    path = f"/v1/vehicle-mdm/{vehicle.id}/configuration"
+    assert client.get(path, headers=_headers(tenant, AccessRole.SALES, {"sales"})).status_code == 200
+    assert client.get(path, headers=_headers(tenant, AccessRole.AFTERSALES, {"aftersales"})).status_code == 404
 
 
 def test_an_aftersales_betrieb_reaches_the_identification(client):
