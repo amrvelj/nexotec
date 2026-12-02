@@ -36,6 +36,7 @@ which files a mapping gap for a code it does not know (FR-C-10).
 import logging
 import re
 import uuid
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from decimal import Decimal
 
@@ -85,6 +86,18 @@ CODED_FIELDS: dict[str, CodedField] = {
 # The facet fields the panel shows once a brand is chosen — read from the
 # stored tree, no provider request each.
 FACET_FIELDS: tuple[str, ...] = ("fuelType", "bodyStyle", "drivetrain", "transmission")
+
+# KAN-899 (R-C-5): a motorcycle's tree `drive` is a stroke count (the seed's
+# group 112, `engine_cycle`), never a drive layout, so a motorcycle has no
+# `drivetrain` — routed by the canonical kind the user browses, as
+# `catalogue_sync` routes it by the resolved kind. The facet is offered empty
+# and its codes are never resolved under `drivetrain` (no wrong mapping gap);
+# a `drivetrain` filter is the user's 422, like any value the map lacks.
+_NOT_FOR_KIND: dict[str, frozenset[str]] = {"motorcycle": frozenset({"drivetrain"})}
+
+
+def _applies(api_field: str, *, vehicle_kind: str) -> bool:
+    return api_field not in _NOT_FOR_KIND.get(vehicle_kind, frozenset())
 
 # API field → tree column, for the numeric filters and the sort.
 NUMERIC_FIELDS: dict[str, str] = {
@@ -232,21 +245,26 @@ def _vehicle_kind_code(db: Session, *, provider_code: str, vehicle_kind: str) ->
     return row
 
 
-def _provider_codes_for(db: Session, *, provider_code: str, kind_code: str, api_field: str, value_code: str) -> list[str]:
+def _provider_codes_for(
+    db: Session, *, provider_code: str, vehicle_kind: str, kind_code: str, api_field: str, value_code: str
+) -> list[str]:
     """Every provider code a canonical value maps from (the seed maps diesel
     from two auto-i codes, say): a filter on the value matches each of them."""
 
     coded = CODED_FIELDS[api_field]
-    rows = db.scalars(
-        select(ProviderCodeMap.provider_code)
-        .where(
-            ProviderCodeMap.provider == provider_code,
-            ProviderCodeMap.vehicle_kind == kind_code,
-            ProviderCodeMap.code_group == coded.list_code,
-            ProviderCodeMap.canonical_value_code == value_code,
-        )
-        .order_by(ProviderCodeMap.provider_code)
-    ).all()
+    if not _applies(api_field, vehicle_kind=vehicle_kind):
+        rows: Sequence[str] = []
+    else:
+        rows = db.scalars(
+            select(ProviderCodeMap.provider_code)
+            .where(
+                ProviderCodeMap.provider == provider_code,
+                ProviderCodeMap.vehicle_kind == kind_code,
+                ProviderCodeMap.code_group == coded.list_code,
+                ProviderCodeMap.canonical_value_code == value_code,
+            )
+            .order_by(ProviderCodeMap.provider_code)
+        ).all()
     if not rows:
         raise UnprocessableEntityError(
             f"Not a value the provider filters on: {api_field}={value_code!r}.",
@@ -356,7 +374,12 @@ def browse_variants(
         model_group_key=model_group_key,
         coded={
             CODED_FIELDS[api_field].tree_column: _provider_codes_for(
-                db, provider_code=provider.provider_code, kind_code=kind_code, api_field=api_field, value_code=value_code
+                db,
+                provider_code=provider.provider_code,
+                vehicle_kind=vehicle_kind,
+                kind_code=kind_code,
+                api_field=api_field,
+                value_code=value_code,
             )
             for api_field, value_code in filters.coded.items()
             if api_field in CODED_FIELDS
@@ -425,6 +448,9 @@ def compute_facets(
     for api_field in FACET_FIELDS:
         coded_field = CODED_FIELDS[api_field]
         values: list[str] = []
+        if not _applies(api_field, vehicle_kind=vehicle_kind):
+            coded[api_field] = values
+            continue
         raws = catalogue_tree.facet_codes(
             db, snapshot_id=outcome.snapshot_id, model_group_key=model_group_key, column=coded_field.tree_column
         )

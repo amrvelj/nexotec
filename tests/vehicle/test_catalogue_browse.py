@@ -326,6 +326,54 @@ def test_facets_are_the_stored_trees_codes_in_scope_resolved_to_canonical_values
     assert len(_tree_requests(s)) == 1, "the panel reads the stored tree: no request per field"
 
 
+def _motorcycle_tree() -> dict:
+    """A motorcycle brand's tree (`vehicleType` moto, `typeNr` 03): its `drive`
+    is a stroke count — 2, 4, 9 (R-C-5) — never a drive layout."""
+
+    brand = fix.tree_brand(
+        models=[
+            {
+                "model": "Zweirad", "modelFr": None, "modelGroupKey": fix.DEMO_MODEL_GROUP_KEY,
+                "productionYearFrom": "2021", "productionYearTo": "0000",
+                "versions": [
+                    _v("03911001", "125 Zweitakt", drive="2", fuel="1", body="1", gearbox="1"),
+                    _v("03911002", "690 Viertakt", drive="4", fuel="1", body="1", gearbox="1"),
+                    _v("03911003", "E-Antrieb", drive="9", fuel="9", body="1", gearbox="1"),
+                ],
+            }
+        ]
+    )
+    brand["vehicleTypes"][0].update(type="moto", typeNr="03")
+    return fix.tree_body(brand)
+
+
+def test_a_motorcycles_drive_is_no_drivetrain_facet_and_files_no_drivetrain_gap(client, db_session, monkeypatch):
+    """KAN-899: the panel routes the tree's `drive` by the kind browsed, as
+    `catalogue_sync` does by the resolved kind — for a motorcycle it is the
+    engine cycle, so codes 2/4/9 are never resolved (nor filed as gaps) under
+    `drivetrain`, the facet is offered empty, and a `drivetrain` filter is the
+    user's 422 before the tree is read, like any value the map lacks."""
+
+    s = _connected(db_session, monkeypatch, FakeAutoi(api_bodies={TREE_PATH: _motorcycle_tree()}))
+    scope = {"tenant_id": s.connection.tenant_id, "actor_id": s.user.id, "vehicle_kind": "motorcycle", "brand": BRAND}
+
+    facets = catalogue_browse.compute_facets(db_session, model_group_key=None, **scope)
+
+    assert facets.state is CatalogueBrowseState.OK
+    assert facets.coded["drivetrain"] == [], "a motorcycle has no drive layout to offer"
+    assert sorted(facets.coded["fuelType"]) == ["electric", "petrol"], "the other facets still resolve by kind 03"
+    drivetrain_gaps = db_session.scalars(select(MappingGap).where(MappingGap.code_group == "drivetrain")).all()
+    assert drivetrain_gaps == [], [(g.vehicle_kind, g.provider_code) for g in drivetrain_gaps]
+
+    headers = _bearer(s.connection.tenant_id, s.user.id)
+    filtered = client.get(
+        "/v1/catalogue/variants", params={"vehicleKind": "motorcycle", "brand": BRAND, "drivetrain": "awd"}, headers=headers
+    )
+    assert filtered.status_code == 422, filtered.text
+    assert filtered.json()["error"]["details"]["reason"] == "catalogue_filter_value_unknown"
+    assert len(_tree_requests(s)) == 1, "the filter is refused before the tree is read again"
+
+
 # --- states, never errors --------------------------------------------------------------
 
 
@@ -482,6 +530,29 @@ def test_an_unscoped_query_an_unknown_sort_and_a_bad_cursor_are_422(client, db_s
         "the tree carries no CO₂ (KAN-892)"
     )
     assert s.fake.api_requests_to(TREE_PATH) == []
+
+
+def test_a_cursor_past_a_bigint_offset_or_in_non_ascii_digits_is_422_not_500(client, db_session, monkeypatch):
+    """KAN-900: `cursor` is user input. A page number whose OFFSET does not fit
+    Postgres' bigint, a cursor too long for `int()`, or a Unicode digit (`²`,
+    for which `str.isdigit()` is true but `int()` raises) is the 422
+    `cursor_invalid`, never a 500."""
+
+    s = _connected(db_session, monkeypatch, FakeAutoi(api_bodies={TREE_PATH: fix.tree_body()}))
+    headers = _bearer(s.connection.tenant_id, s.user.id)
+    for cursor in ("100000000000000000000", "9" * 5000, "\u00b2", "\u0663", "0", "-1", "+2", " 2"):
+        response = client.get("/v1/catalogue/variants", params={"brand": BRAND, "cursor": cursor}, headers=headers)
+        assert response.status_code == 422, (cursor[:30], response.status_code)
+        assert response.json()["error"]["details"]["reason"] == "cursor_invalid"
+
+    from app.vehicle.services.catalogue_tree import PAGE_SIZE
+
+    last = (2**63 - 1) // PAGE_SIZE
+    assert client.get(f"/v1/catalogue/variants?brand={BRAND}&cursor={last}", headers=headers).json()["items"] == [], (
+        "the highest page whose offset fits a bigint is an empty page past the total"
+    )
+    beyond = client.get(f"/v1/catalogue/variants?brand={BRAND}&cursor={last + 1}", headers=headers)
+    assert beyond.status_code == 422 and beyond.json()["error"]["details"]["reason"] == "cursor_invalid"
 
 
 def test_a_stored_variant_is_read_by_id_without_a_connection(client, db_session, monkeypatch):

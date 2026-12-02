@@ -7,7 +7,7 @@ import { api } from '../../../../api/client'
 import type { QualityCheckCreate, ServiceOrderRead } from '../../../../api/types'
 import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
-import { formatDateTime } from '../../../../utils/format'
+import { clockDateTime } from '../../phone/workshopTime'
 import { RefusalAlert } from './RefusalAlert'
 
 type Result = 'passed' | 'failed'
@@ -168,7 +168,7 @@ export function WorkTab({ order, onCheck }: { order: ServiceOrderRead; onCheck?:
               style={{ display: 'grid', gridTemplateColumns: '150px auto 1fr auto', gap: 16, padding: '8px 0', borderBottom: `1px solid ${slate[1]}` }}
             >
               <Text size="sm" ff="monospace" c="dimmed">
-                {formatDateTime(check.checkedAt, locale)}
+                {clockDateTime(check.checkedAt, locale)}
               </Text>
               <Badge tone={check.passed ? 'success' : 'destructive'}>
                 {t(check.passed ? 'serviceOrder.qualityCheck.passed' : 'serviceOrder.qualityCheck.failed')}

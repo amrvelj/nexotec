@@ -6,7 +6,8 @@ import { useTranslation } from 'react-i18next'
 import { slate } from '@nexotec/ui-kit'
 import type { ServiceOrderRead } from '../../../../api/types'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
-import { formatDateTime, formatNumber } from '../../../../utils/format'
+import { formatNumber } from '../../../../utils/format'
+import { clockDateTime } from '../../phone/workshopTime'
 import { serviceOrderHref } from '../../serviceOrderOptions'
 
 function Row({ label, children, testId }: { label: string; children: ReactNode; testId?: string }) {
@@ -67,7 +68,7 @@ export function ReceptionTab({
       <Stack gap={0} px="md" pb="sm">
         <Row label={t('serviceOrder.reception.received')} testId="reception-received">
           {[
-            formatDateTime(stay.arrivedAt, locale),
+            clockDateTime(stay.arrivedAt, locale),
             stay.arrivedByLabel ?? t('serviceOrder.history.unknownUser'),
             t(`serviceOrder.reception.channel.${stay.arrivalChannel}`),
           ].join(' · ')}
