@@ -134,7 +134,9 @@ Last verified against main@2b15507 (2026-11-30). -->
   whether it happens).
 - A motorcycle's `drive` is a stroke count, not a drivetrain: the sync routes it to `engine_cycle`
   by the **resolved** `vehicle_kind`, never a raw code; while the kind is a gap it is recorded as
-  `drivetrain`. The seeded map (`7c4e9a2b6d13`, asserted by `tests/vehicle/test_provider_code_map_seed.py`)
+  `drivetrain`. The browse panel routes it by the kind browsed: a motorcycle is offered no
+  `drivetrain` facet (no code resolved, no gap filed) and a `drivetrain` filter is 422 (KAN-899).
+  The seeded map (`7c4e9a2b6d13`, asserted by `tests/vehicle/test_provider_code_map_seed.py`)
   is the identAPI's live map. The spec block's reference fields are code-mapped too; `euronorm` has
   no seeded rows yet — a gap on every lookup until mapped. `category` is the **size class**
   (`vehicle_class`: micro … luxury, seeded for passenger cars by `8e2b6c4f1a97`; Anto, KAN-587); the

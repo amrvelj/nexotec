@@ -107,15 +107,21 @@ describe('D10 the quality check (KAN-815)', () => {
   })
 
   it('KAN-898: a check reads its time in the Betrieb\'s zone (Europe/Zurich), whatever the browser\'s', async () => {
-    // jsdom runs in the machine's zone (UTC here and in CI); the assertion is the Zurich wall clock.
-    expect(Intl.DateTimeFormat().resolvedOptions().timeZone).not.toBe('Europe/Zurich')
-    install(order({ workshopStatus: 'checked', qualityChecks: [PASS, FAIL], qualityCheckRefusal: null }))
-    renderPage()
-    const entries = await screen.findAllByTestId('quality-check-entry')
-    // 11:00Z and 09:00Z on 27 November (CET, UTC+1) are 12:00 and 10:00 in Zurich.
-    expect(entries[0]).toHaveTextContent('27.11.2026, 12:00')
-    expect(entries[1]).toHaveTextContent('27.11.2026, 10:00')
-    expect(entries[1]).not.toHaveTextContent('09:00')
+    // A browser off Swiss time, whatever the machine's own zone (ui-formats.md's pattern).
+    const tz = process.env.TZ
+    process.env.TZ = 'America/New_York'
+    try {
+      install(order({ workshopStatus: 'checked', qualityChecks: [PASS, FAIL], qualityCheckRefusal: null }))
+      renderPage()
+      const entries = await screen.findAllByTestId('quality-check-entry')
+      // 11:00Z and 09:00Z on 27 November (CET, UTC+1) are 12:00 and 10:00 in Zurich (06:00 and 04:00 in New York).
+      expect(entries[0]).toHaveTextContent('27.11.2026, 12:00')
+      expect(entries[1]).toHaveTextContent('27.11.2026, 10:00')
+      expect(entries[1]).not.toHaveTextContent('04:00')
+    } finally {
+      if (tz === undefined) delete process.env.TZ
+      else process.env.TZ = tz
+    }
   })
 
   it('while the work is not done, no check is offered and the tab says why', async () => {
