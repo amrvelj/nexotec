@@ -76,6 +76,10 @@
     "title": "Aucune variante",
     "description": "Le fournisseur ne liste aucune variante pour cette sélection."
   },
+  "emptyStateBuild": {
+    "title": "Aucune variante en production",
+    "description": "Plus aucune version n'est produite pour cette sélection. «Véhicule d'occasion» affiche toutes les versions."
+  },
   "emptyFilteredState": {
     "title": "Aucun résultat",
     "description": "Aucune variante ne correspond à ces filtres.",

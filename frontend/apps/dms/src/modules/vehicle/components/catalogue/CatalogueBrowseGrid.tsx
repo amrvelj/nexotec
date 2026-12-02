@@ -680,8 +680,12 @@ export function CatalogueBrowseGrid({ mode, onSelectVariant }: CatalogueBrowseGr
             (scoped
               ? {
                   icon: <Database size={24} />,
-                  title: t('catalogueBrowse.emptyState.title'),
-                  description: t('catalogueBrowse.emptyState.description'),
+                  // KAN-917: «Neuwagen» narrows the page to what is still built, so an empty
+                  // page there says so — the provider may well list older versions.
+                  title: t(mode === 'build' ? 'catalogueBrowse.emptyStateBuild.title' : 'catalogueBrowse.emptyState.title'),
+                  description: t(
+                    mode === 'build' ? 'catalogueBrowse.emptyStateBuild.description' : 'catalogueBrowse.emptyState.description',
+                  ),
                 }
               : {
                   icon: <Database size={24} />,

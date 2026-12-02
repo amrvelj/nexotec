@@ -76,6 +76,10 @@
     "title": "No variants",
     "description": "The provider lists no variant for this selection."
   },
+  "emptyStateBuild": {
+    "title": "No variant in production",
+    "description": "No version of this selection is still built. «Used vehicle» shows every version."
+  },
   "emptyFilteredState": {
     "title": "No results",
     "description": "No variant matches these filters.",

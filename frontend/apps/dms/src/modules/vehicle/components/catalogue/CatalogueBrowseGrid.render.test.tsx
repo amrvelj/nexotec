@@ -192,6 +192,23 @@ describe('CatalogueBrowseGrid reference labels (KAN-239)', () => {
     expect(screen.getByRole('textbox', { name: i18n.t('catalogueBrowse.drilldown.modelGroup') })).toHaveValue('')
   })
 
+  it.each([
+    ['build', 'catalogueBrowse.emptyStateBuild.description'],
+    ['record', 'catalogueBrowse.emptyState.description'],
+  ] as const)(
+    'KAN-917: an empty %s page says what the mode leaves out, never «the provider lists none» when it is the mode',
+    async (mode, key) => {
+      installFakeBackend([
+        { method: 'GET', match: /\/catalogue\/variants$/, handler: () => ({ ...PAGE(0), items: [] }) },
+        ...catalogueRoutes([]),
+      ])
+
+      renderWithProviders(<CatalogueBrowseGrid mode={mode} />, { route: SCOPED })
+
+      expect(await screen.findByText(i18n.t(key))).toBeInTheDocument()
+    },
+  )
+
   it('a list that fails to load marks its codes and says so, never showing them as labels', async () => {
     installFakeBackend(
       catalogueRoutes([
@@ -633,10 +650,12 @@ describe('CatalogueBrowseGrid empty state follows the provider state (KAN-768)',
     },
   )
 
+  // «Gebrauchtwagen»: the page is not narrowed, so «the provider lists none» is true
+  // (an empty «Neuwagen» page says what the mode leaves out — KAN-917, above).
   it('an ok answer with no rows keeps «Der Anbieter führt keine Variante für diese Auswahl»', async () => {
     answering('ok')
 
-    renderWithProviders(<CatalogueBrowseGrid mode="build" />, { route: SCOPED })
+    renderWithProviders(<CatalogueBrowseGrid mode="record" />, { route: SCOPED })
 
     expect(await screen.findByText('Der Anbieter führt keine Variante für diese Auswahl.')).toBeInTheDocument()
     expect(screen.getByText(i18n.t('catalogueBrowse.emptyState.title'))).toBeInTheDocument()

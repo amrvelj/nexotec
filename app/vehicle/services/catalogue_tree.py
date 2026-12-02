@@ -440,9 +440,11 @@ DERIVED_KEY_PREFIX: Final = "m-"
 
 def derived_model_group_key(model: str, year_from: int | None) -> str:
     """Our key for the model group of a model the provider gave no key —
-    its name and its first production year, so two generations sold under
-    one name stay two groups; stable across fetches, within
-    `catalogue_browse`'s key shape."""
+    its name and the model's own first production year: two generations
+    sold under one name stay two groups when the provider sends that year;
+    without it every version under the name is one group (its years the
+    versions' span). Stable across fetches, within `catalogue_browse`'s key
+    shape."""
 
     identity = f"{model}\x1f{year_from if year_from is not None else ''}"
     return DERIVED_KEY_PREFIX + hashlib.blake2s(identity.encode(), digest_size=10).hexdigest()
