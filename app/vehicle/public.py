@@ -48,6 +48,7 @@ from app.vehicle.services.reconciliation_targets import (
     vehicle_vin_differs,
     vehicle_vin_distinct_from,
 )
+from app.vehicle.services.record_writer_fence import register_hosts_fencing_record_writers
 from app.vehicle.services.stock_holding import CONSUMERS as STOCK_HOLDING_CONSUMERS
 from app.vehicle.services.stock_holding import apply_backfilled_holding
 from app.vehicle.services.vin_correction import VIN_CORRECTED_EVENT, CorrectedVehicleVin
@@ -573,6 +574,7 @@ __all__ = [
     "has_current_energy_rating",
     "match_vehicle",
     "merged_vehicle_chain",
+    "register_hosts_fencing_record_writers",
     "resolve_merged_vehicle_id",
     "resolve_vehicle_mdm_by_chassis_number",
     "resolve_vehicle_mdm_by_vin",

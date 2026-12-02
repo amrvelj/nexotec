@@ -6,7 +6,7 @@ Vehicle learns that a host took one from the host's own past-tense fact,
 delivered here the way production delivers it: the real outbox row, through
 `consume_once` with the handler and consumer name `app.worker` registers. The
 daily job runs as the worker runs it (`run_daily_unattached_configuration_purge`,
-with the host readers `app.daily_job_registry.CONFIGURATION_HOSTS` hands in — vehicle
+with the host readers `app.configuration_host_registry.CONFIGURATION_HOSTS` hands in — vehicle
 names no host itself, KAN-633, ADR-131).
 """
 

@@ -18,7 +18,7 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.core.auth import Principal
-from app.core.permissions import ModuleCode, require_entitlement, require_write
+from app.core.permissions import ModuleCode, require_any_entitlement, require_write
 from app.db import get_db
 from app.vehicle.schemas.identification import BestMatchProposalRead, IdentificationRead
 from app.vehicle.services import identification as identification_service
@@ -26,13 +26,13 @@ from app.vehicle.services.identification_types import NewPriceSource
 
 # KAN-198 (D-A-04): the entitlement gate runs before any role check; an
 # unlicensed module is 404 for everyone (router-level, so every route).
-router = APIRouter(tags=["configuration"], dependencies=[Depends(require_entitlement(ModuleCode.SALES))])
+router = APIRouter(tags=["configuration"], dependencies=[Depends(require_any_entitlement(ModuleCode.SALES, ModuleCode.AFTERSALES))])
 
 
 @router.get("/vehicle-identification", response_model=IdentificationRead)
 def identify_vehicle(
     q: str = Query(min_length=1, max_length=64),
-    principal: Principal = Depends(require_write("configurations")),
+    principal: Principal = Depends(require_write("record_configurations")),
     db: Session = Depends(get_db),
 ):
     result = identification_service.identify(
@@ -48,7 +48,7 @@ def propose_best_match(
     new_price_source: NewPriceSource = Query(alias="newPriceSource"),
     model_description: str | None = Query(default=None, alias="modelDescription", max_length=160),
     first_registration_date: dt.date | None = Query(default=None, alias="firstRegistrationDate"),
-    principal: Principal = Depends(require_write("configurations")),
+    principal: Principal = Depends(require_write("record_configurations")),
     db: Session = Depends(get_db),
 ):
     proposal = identification_service.propose_best_match(

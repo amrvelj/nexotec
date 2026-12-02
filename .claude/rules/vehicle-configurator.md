@@ -50,9 +50,13 @@ to the invariants. Last verified against main@2b15507 (2026-11-30). -->
   A field on one and not the others is a defect (`test_spec_block_carriers_do_not_drift.py`).
 - **ADR-072** — packages, exclusions and extra conditions are stored and shown, never enforced: a
   conflict warns, never blocks.
-- The configurator is a Sales-module surface: every route of `api/configuration.py` and
-  `api/identification.py` is behind the router-level `sales` entitlement (404 without it;
-  `test_sales_routers_carry_entitlement_gate.py`).
+- The configurator is a Sales **and Aftersales** surface: every route of `api/configuration.py` and
+  `api/identification.py` is behind the router-level gate «Sales or Aftersales»
+  (`require_any_entitlement`; 404 with neither; `test_sales_routers_carry_entitlement_gate.py`) —
+  the workshop order identifies a car without its VIN through it (KAN-862; Anto, 2026-12-02). Two
+  matrix rows: «record_configurations» (sales, aftersales, inventory) opens the write routes,
+  «configurations» (sales, inventory) is needed for anything `build` — the role aftersales writes
+  `record` only (403 `configuration_build_not_permitted`; Anto, «record only»).
 
 ## Retention (Anto)
 A configuration no host ever took is deleted 30 days after creation; one a host took is kept for
@@ -60,7 +64,7 @@ good. `first_taken_at` is stamped (never moved or cleared) by vehicle's consumer
 facts (`sales.offer|contract.configuration_attached`, `inventory.stock_item.added` /
 `.configuration_attached`, `valuation.created`). The daily `vehicle.configurations.purge_unattached`
 also asks Sales, Stock and Valuation through their read-only `referenced_configuration_ids` — handed in
-by `app.daily_job_registry.CONFIGURATION_HOSTS`, never imported by vehicle (ADR-131, KAN-633) — counts
+by `app.configuration_host_registry.CONFIGURATION_HOSTS`, never imported by vehicle (ADR-131, KAN-633) — counts
 one linked to a registered car as held, stamps every held one, and deletes the rest past 30 days —
 each in its own transaction, with an audit row and `vehicle.configuration.discarded` — then blanks
 the personal values earlier audit rows copied through `app.core.audit.redact_audit_values`, the
