@@ -17,9 +17,11 @@ from sqlalchemy.orm import Session
 
 from app.core.auth import Principal, get_current_principal
 from app.core.concurrency import check_version, require_if_match
+from app.core.errors import ForbiddenError
 from app.core.idempotent_route import IdempotentRoute
-from app.core.permissions import ModuleCode, require_any_entitlement, require_write
+from app.core.permissions import ModuleCode, may_write, require_any_entitlement, require_write
 from app.db import get_db
+from app.vehicle.models.configuration import ConfigurationMode
 from app.vehicle.schemas.configuration import (
     ConfigurationCreate,
     ConfigurationEnergyLabelRead,
@@ -42,6 +44,23 @@ from app.vehicle.services.energy_rating import energy_labels_for_configuration, 
 # KAN-198 (D-A-04): the entitlement gate runs before any role check; an
 # unlicensed module is 404 for everyone (router-level, so every route).
 router = APIRouter(tags=["configuration"], route_class=IdempotentRoute, dependencies=[Depends(require_any_entitlement(ModuleCode.SALES, ModuleCode.AFTERSALES))])
+
+# KAN-862 (Anto, 2026-12-02, «record only»): two matrix rows. Every write route lets in whoever
+# writes `record` configurations (sales, aftersales, inventory, the manager), then asks the row of
+# the configuration's mode — a `build` configuration needs «configurations» (not aftersales).
+_RECORD_WRITE = "record_configurations"
+
+
+def _require_mode_write(principal: Principal, *modes: ConfigurationMode | None) -> None:
+    """403 when a mode touched is `build` and the user writes `record` configurations only."""
+
+    if ConfigurationMode.BUILD in modes and not may_write(
+        "configurations", roles=principal.roles, is_dealer_manager=principal.is_dealer_manager
+    ):
+        raise ForbiddenError(
+            "Your role writes configurations of a used car as it is (mode record) only.",
+            details={"reason": "configuration_build_not_permitted"},
+        )
 
 
 def _energy_rating(db: Session, config) -> ConfigurationEnergyRatingRead | None:
@@ -119,9 +138,10 @@ def _read(config, db: Session | None = None) -> ConfigurationRead:
 @router.post("/configurations", response_model=ConfigurationRead, status_code=201)
 def create_configuration(
     body: ConfigurationCreate,
-    principal: Principal = Depends(require_write("configurations")),
+    principal: Principal = Depends(require_write(_RECORD_WRITE)),
     db: Session = Depends(get_db),
 ):
+    _require_mode_write(principal, body.mode)
     config = configuration_service.create_configuration(
         db, tenant_id=principal.tenant_id, actor_id=principal.user_id, data=body
     )
@@ -145,12 +165,13 @@ def update_configuration(
     configuration_id: uuid.UUID,
     body: ConfigurationUpdate,
     if_match: int = Depends(require_if_match),
-    principal: Principal = Depends(require_write("configurations")),
+    principal: Principal = Depends(require_write(_RECORD_WRITE)),
     db: Session = Depends(get_db),
 ):
     config = configuration_service.get_configuration_or_404(
         db, tenant_id=principal.tenant_id, configuration_id=configuration_id
     )
+    _require_mode_write(principal, config.mode, body.mode)
     check_version(config.version, if_match, entity_name="VehicleConfiguration")
     config = configuration_service.update_configuration(
         db, configuration=config, actor_id=principal.user_id, data=body
@@ -161,12 +182,13 @@ def update_configuration(
 @router.post("/configurations/{configuration_id}/copy", response_model=ConfigurationRead, status_code=201)
 def copy_configuration(
     configuration_id: uuid.UUID,
-    principal: Principal = Depends(require_write("configurations")),
+    principal: Principal = Depends(require_write(_RECORD_WRITE)),
     db: Session = Depends(get_db),
 ):
     source = configuration_service.get_configuration_or_404(
         db, tenant_id=principal.tenant_id, configuration_id=configuration_id
     )
+    _require_mode_write(principal, source.mode)
     copy = configuration_service.copy_configuration(db, source=source, actor_id=principal.user_id)
     return _read(copy, db)
 
@@ -176,12 +198,13 @@ def replace_options(
     configuration_id: uuid.UUID,
     body: ConfigurationOptionsReplace,
     if_match: int = Depends(require_if_match),
-    principal: Principal = Depends(require_write("configurations")),
+    principal: Principal = Depends(require_write(_RECORD_WRITE)),
     db: Session = Depends(get_db),
 ):
     config = configuration_service.get_configuration_or_404(
         db, tenant_id=principal.tenant_id, configuration_id=configuration_id
     )
+    _require_mode_write(principal, config.mode)
     check_version(config.version, if_match, entity_name="VehicleConfiguration")
     config = configuration_service.replace_options(
         db, configuration=config, actor_id=principal.user_id, options=body.options
@@ -213,7 +236,7 @@ def get_vehicle_configuration(
 @router.get("/configurations/{configuration_id}/resync", response_model=list[ResyncFieldRead])
 def preview_resync(
     configuration_id: uuid.UUID,
-    principal: Principal = Depends(require_write("configurations")),
+    principal: Principal = Depends(require_write(_RECORD_WRITE)),
     db: Session = Depends(get_db),
 ):
     """FR-C-16 — what re-syncing from the catalogue would change, field by
@@ -222,6 +245,7 @@ def preview_resync(
     config = configuration_service.get_configuration_or_404(
         db, tenant_id=principal.tenant_id, configuration_id=configuration_id
     )
+    _require_mode_write(principal, config.mode)
     return [ResyncFieldRead.model_validate(dataclasses.asdict(f)) for f in configuration_host.preview_resync(db, configuration=config)]
 
 
@@ -230,7 +254,7 @@ def apply_resync(
     configuration_id: uuid.UUID,
     body: ResyncRequest,
     if_match: int = Depends(require_if_match),
-    principal: Principal = Depends(require_write("configurations")),
+    principal: Principal = Depends(require_write(_RECORD_WRITE)),
     db: Session = Depends(get_db),
 ):
     """FR-C-16 — applies exactly the fields the advisor chose. Never
@@ -239,6 +263,7 @@ def apply_resync(
     config = configuration_service.get_configuration_or_404(
         db, tenant_id=principal.tenant_id, configuration_id=configuration_id
     )
+    _require_mode_write(principal, config.mode)
     check_version(config.version, if_match, entity_name="VehicleConfiguration")
     config = configuration_host.apply_resync(db, configuration=config, actor_id=principal.user_id, fields=body.fields)
     return _read(config, db)

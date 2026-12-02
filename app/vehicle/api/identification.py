@@ -32,7 +32,7 @@ router = APIRouter(tags=["configuration"], dependencies=[Depends(require_any_ent
 @router.get("/vehicle-identification", response_model=IdentificationRead)
 def identify_vehicle(
     q: str = Query(min_length=1, max_length=64),
-    principal: Principal = Depends(require_write("configurations")),
+    principal: Principal = Depends(require_write("record_configurations")),
     db: Session = Depends(get_db),
 ):
     result = identification_service.identify(
@@ -48,7 +48,7 @@ def propose_best_match(
     new_price_source: NewPriceSource = Query(alias="newPriceSource"),
     model_description: str | None = Query(default=None, alias="modelDescription", max_length=160),
     first_registration_date: dt.date | None = Query(default=None, alias="firstRegistrationDate"),
-    principal: Principal = Depends(require_write("configurations")),
+    principal: Principal = Depends(require_write("record_configurations")),
     db: Session = Depends(get_db),
 ):
     proposal = identification_service.propose_best_match(

@@ -1,11 +1,16 @@
-"""KAN-862 PR-2a (Anto, 2026-12-02, option 1; ADR-242 amended): the configurator opens to a
-Betrieb with Aftersales.
+"""KAN-862 PR-2a (Anto, 2026-12-02: option 1, and «record only»; ADR-242 amended): the
+configurator opens to a Betrieb with Aftersales, and the role `aftersales` writes `record`
+configurations only.
 
 A workshop order identifies a car without its VIN through the configurator's «find the car»
 step (a `record` configuration). Its two routers — configuration and identification — carry
-the gate «Sales or Aftersales» (`require_any_entitlement`), and the role `aftersales` writes
-configurations. A Betrieb holding neither module still gets 404 for everybody; a technician
-still cannot write; a Sales Betrieb is unchanged.
+the gate «Sales or Aftersales» (`require_any_entitlement`). Two matrix rows: «Record
+configurations» (sales, aftersales, inventory) lets a user into the write routes;
+«Configurations» (sales, inventory) is still needed for anything `build` — so the aftersales
+role never creates, changes, copies or re-syncs a `build` configuration (403
+`configuration_build_not_permitted`), and Stock's and the offer's screens, which ask
+«configurations», offer it nothing new. A Betrieb holding neither module gets 404 for everybody,
+before any role check; a stale token 401; a Sales Betrieb is unchanged.
 """
 
 from __future__ import annotations
@@ -17,33 +22,41 @@ import pytest
 from app.core.auth import AccessRole, create_access_token
 from app.core.permissions import ModuleCode, require_any_entitlement
 from tests.configuration_test_support import MANUAL_CODED_JSON, seed_manual_coded_lists
+from tests.platform.test_entitlements import _create_dealership, _set
 
 
-def _headers(tenant_id: uuid.UUID, role: AccessRole, entitlements: set[str]) -> dict[str, str]:
+def _headers(tenant_id: uuid.UUID, role: AccessRole, entitlements: set[str], *, version: int = 0, **extra: str) -> dict:
     token = create_access_token(
         user_id=uuid.uuid4(), tenant_id=tenant_id, group_id=uuid.uuid4(),
         roles=frozenset({role}), is_dealer_manager=False, entitlements=frozenset(entitlements),
+        entitlements_version=version,
     )
-    return {"Authorization": f"Bearer {token}", "Idempotency-Key": str(uuid.uuid4())}
+    return {"Authorization": f"Bearer {token}", "Idempotency-Key": str(uuid.uuid4()), **extra}
 
 
-def _record_body() -> dict:
+def _body(mode: str = "record") -> dict:
     return {
-        "source": "manual", "mode": "record", "matchMethod": "kontrollschild", **MANUAL_CODED_JSON,
+        "source": "manual", "mode": mode, "matchMethod": "kontrollschild", **MANUAL_CODED_JSON,
         "brandDisplayName": "Subaru", "modelGroupName": "Justy", "variantName": "G3X", "licencePlate": "ZH 12345",
     }
 
 
-def test_an_aftersales_betrieb_creates_and_changes_a_record_configuration(client, db_session):
-    seed_manual_coded_lists(db_session)
-    tenant = uuid.uuid4()
-    headers = _headers(tenant, AccessRole.AFTERSALES, {"aftersales"})
+def _reason(response) -> str:
+    return response.json()["error"]["details"]["reason"]
 
-    created = client.post("/v1/configurations", json=_record_body(), headers=headers)
+
+@pytest.fixture()
+def coded(db_session):
+    seed_manual_coded_lists(db_session)
+
+
+def test_an_aftersales_betrieb_creates_and_changes_a_record_configuration(client, coded):
+    headers = _headers(uuid.uuid4(), AccessRole.AFTERSALES, {"aftersales"})
+
+    created = client.post("/v1/configurations", json=_body(), headers=headers)
     assert created.status_code == 201, created.text
     config = created.json()
-    read = client.get(f"/v1/configurations/{config['id']}", headers=headers)
-    assert read.status_code == 200, read.text
+    assert client.get(f"/v1/configurations/{config['id']}", headers=headers).status_code == 200
     changed = client.patch(
         f"/v1/configurations/{config['id']}", json={"licencePlate": "ZH 54321"},
         headers={**headers, "If-Match": str(config["version"])},
@@ -51,38 +64,80 @@ def test_an_aftersales_betrieb_creates_and_changes_a_record_configuration(client
     assert changed.status_code == 200, changed.text
 
 
-def test_an_aftersales_betrieb_reaches_the_identification(client, db_session):
+def test_the_aftersales_role_never_writes_a_build_configuration(client, coded):
+    """Anto, 2026-12-02, «record only»: not created, not changed, not copied, its options and
+    re-sync not touched, and a record one not turned into build."""
+
     tenant = uuid.uuid4()
+    desk = _headers(tenant, AccessRole.AFTERSALES, {"sales", "aftersales"})
+    sales = _headers(tenant, AccessRole.SALES, {"sales", "aftersales"})
+
+    refused = client.post("/v1/configurations", json=_body("build"), headers=desk)
+    assert refused.status_code == 403 and _reason(refused) == "configuration_build_not_permitted"
+
+    build = client.post("/v1/configurations", json=_body("build"), headers=sales).json()
+    path = f"/v1/configurations/{build['id']}"
+    versioned = {**desk, "If-Match": str(build["version"])}
+    for response in (
+        client.patch(path, json={"licencePlate": "ZH 1"}, headers=versioned),
+        client.patch(f"{path}/options", json={"options": []}, headers=versioned),
+        client.post(f"{path}/copy", headers=desk),
+        client.get(f"{path}/resync", headers=desk),
+        client.patch(f"{path}/resync", json={"fields": ["ps"]}, headers=versioned),
+    ):
+        assert response.status_code == 403, response.text
+        assert _reason(response) == "configuration_build_not_permitted"
+
+    record = client.post("/v1/configurations", json=_body(), headers=desk).json()
+    turned = client.patch(
+        f"/v1/configurations/{record['id']}", json={"mode": "build"},
+        headers={**desk, "If-Match": str(record["version"])},
+    )
+    assert turned.status_code == 403 and _reason(turned) == "configuration_build_not_permitted"
+
+
+def test_an_aftersales_betrieb_reaches_the_identification(client):
     response = client.get(
         "/v1/vehicle-identification", params={"q": "123.456.789"},
-        headers=_headers(tenant, AccessRole.AFTERSALES, {"aftersales"}),
+        headers=_headers(uuid.uuid4(), AccessRole.AFTERSALES, {"aftersales"}),
     )
     assert response.status_code == 200, response.text
 
 
-def test_a_technician_still_cannot_write_a_configuration(client, db_session):
-    seed_manual_coded_lists(db_session)
+def test_a_technician_still_cannot_write_a_configuration(client, coded):
     response = client.post(
-        "/v1/configurations", json=_record_body(),
-        headers=_headers(uuid.uuid4(), AccessRole.TECHNICIAN, {"aftersales"}),
+        "/v1/configurations", json=_body(), headers=_headers(uuid.uuid4(), AccessRole.TECHNICIAN, {"aftersales"})
     )
     assert response.status_code == 403, response.text
 
 
 @pytest.mark.parametrize("entitlements", [set(), {"parts"}, {"finance", "reporting"}])
-def test_a_betrieb_with_neither_module_gets_404(client, db_session, entitlements):
+def test_a_betrieb_with_neither_module_gets_404_before_any_role_check(client, entitlements):
+    """A technician, who may not write, gets the 404 too: the gate runs first and confirms nothing."""
+
+    for role in (AccessRole.AFTERSALES, AccessRole.TECHNICIAN):
+        headers = _headers(uuid.uuid4(), role, entitlements)
+        assert client.post("/v1/configurations", json=_body(), headers=headers).status_code == 404
+        assert client.get("/v1/vehicle-identification", params={"q": "x"}, headers=headers).status_code == 404
+
+
+def test_a_token_minted_before_the_entitlements_changed_is_refused(client):
+    body = _create_dealership(client)
+    tenant = uuid.UUID(body["id"])
+    _set(client, body["id"], ["aftersales"], if_match=1)  # version 1
+    old = _headers(tenant, AccessRole.AFTERSALES, {"aftersales"}, version=1)
+    assert client.get("/v1/vehicle-identification", params={"q": "123.456.789"}, headers=old).status_code == 200
+
+    _set(client, body["id"], ["aftersales", "sales"], if_match=2)  # version 2: the token is stale
+    response = client.get("/v1/vehicle-identification", params={"q": "123.456.789"}, headers=old)
+    assert response.status_code == 401, response.text
+
+
+def test_a_sales_betrieb_is_unchanged(client, coded):
     tenant = uuid.uuid4()
-    headers = _headers(tenant, AccessRole.AFTERSALES, entitlements)
-    assert client.post("/v1/configurations", json=_record_body(), headers=headers).status_code == 404
-    assert client.get("/v1/vehicle-identification", params={"q": "x"}, headers=headers).status_code == 404
-
-
-def test_a_sales_betrieb_is_unchanged(client, db_session):
-    seed_manual_coded_lists(db_session)
-    response = client.post(
-        "/v1/configurations", json=_record_body(), headers=_headers(uuid.uuid4(), AccessRole.SALES, {"sales"})
-    )
-    assert response.status_code == 201, response.text
+    for mode in ("build", "record"):
+        headers = _headers(tenant, AccessRole.SALES, {"sales"})
+        assert client.post("/v1/configurations", json=_body(mode), headers=headers).status_code == 201
 
 
 def test_a_two_module_gate_names_two_modules():

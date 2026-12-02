@@ -53,7 +53,10 @@ to the invariants. Last verified against main@2b15507 (2026-11-30). -->
 - The configurator is a Sales **and Aftersales** surface: every route of `api/configuration.py` and
   `api/identification.py` is behind the router-level gate «Sales or Aftersales»
   (`require_any_entitlement`; 404 with neither; `test_sales_routers_carry_entitlement_gate.py`) —
-  the workshop order identifies a car without its VIN through it (KAN-862; Anto, 2026-12-02).
+  the workshop order identifies a car without its VIN through it (KAN-862; Anto, 2026-12-02). Two
+  matrix rows: «record_configurations» (sales, aftersales, inventory) opens the write routes,
+  «configurations» (sales, inventory) is needed for anything `build` — the role aftersales writes
+  `record` only (403 `configuration_build_not_permitted`; Anto, «record only»).
 
 ## Retention (Anto)
 A configuration no host ever took is deleted 30 days after creation; one a host took is kept for

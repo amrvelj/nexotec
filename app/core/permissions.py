@@ -145,9 +145,12 @@ CAPABILITY_MATRIX: dict[str, Capability] = {
     "valuation_use_reversal": Capability(read_roles=_NOT_TECHNICIAN, write_roles=_MANAGER_ONLY),
     # C-C / KAN-41 — the configurator's entity, reached from every
     # commercial process: both Sales and Inventory write.
-    # KAN-862 (Anto, 2026-12-02): the workshop desk identifies a car without its VIN in the
-    # configurator (mode `record`), so the role `aftersales` writes configurations too.
-    "configurations": Capability(read_roles=_ANY, write_roles=frozenset({_S, _AS, _I})),
+    "configurations": Capability(read_roles=_ANY, write_roles=frozenset({_S, _I})),
+    # KAN-862 (Anto, 2026-12-02, «record only»): the workshop desk identifies a car without its VIN
+    # in the configurator, so the role `aftersales` writes configurations in mode `record` — a used
+    # car as it is — and never a `build` one. The configurator's routes ask this row for a
+    # `record` configuration and «configurations» for a `build` one (`app/vehicle/api/configuration.py`).
+    "record_configurations": Capability(read_roles=_ANY, write_roles=frozenset({_S, _AS, _I})),
     "audit_logs": Capability(read_roles=frozenset({_AU}), write_roles=_MANAGER_ONLY, manager_can_write=False),
     # --- dealer administration (D-A-01…D-A-41) -----------------------------
     "dealership_settings": Capability(read_roles=_ANY, write_roles=_MANAGER_ONLY),  # Dealership master data

@@ -1,8 +1,9 @@
 """KAN-198 (D-A-04): every router of a licensed module carries the
 entitlement gate, and carries it router-level, so no route can forget it.
 
-The sales entitlement covers the sales, inventory and valuation contexts and
-the configurator (vehicle configuration + identification). A route added to
+The sales entitlement covers the sales, inventory and valuation contexts; the
+configurator (vehicle configuration + identification) is «Sales or Aftersales»
+since KAN-862 (below). A route added to
 one of those packages without the gate fails here; a route of another context
 that gains the gate by mistake fails too, because a gate on master data would
 hide contacts or vehicles from a service-only Betrieb (D-A-10).

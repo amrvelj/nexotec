@@ -530,8 +530,17 @@
       "manager_can_write": false
     },
     {
-      "label": "Configurations (Configurator PRD, KAN-41; row added to the Notion matrix 2026-10-17; aftersales writes since KAN-862, Anto 2026-12-02)",
+      "label": "Configurations (Configurator PRD, KAN-41; row added to the Notion matrix 2026-10-17)",
       "key": "configurations",
+      "read": null,
+      "write": [
+        "sales",
+        "inventory"
+      ]
+    },
+    {
+      "label": "Record configurations (KAN-862, Anto 2026-12-02: the workshop desk identifies a car without its VIN; mode record only)",
+      "key": "record_configurations",
       "read": null,
       "write": [
         "sales",
