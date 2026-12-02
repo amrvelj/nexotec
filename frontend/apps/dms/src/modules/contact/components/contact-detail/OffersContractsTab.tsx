@@ -105,13 +105,15 @@ export function OffersContractsTab({
   loading: boolean
   error: string | null
   locale: string
-  onNewOffer: () => void
+  /** Absent for a role that may not write offers (KAN-884, ADR-104): the button is hidden. */
+  onNewOffer?: () => void
   newOfferDisabled?: boolean
   newOfferDisabledReason?: string
   // KAN-58 — the empty-state's own "New contract" entry point, mirroring
   // "New offer" above (previously this tab's empty state had no contract
   // path at all — flagged during KAN-58's plan and folded into its scope).
-  onNewContract: () => void
+  /** Absent for a role that may not write contracts (KAN-884): the button is hidden. */
+  onNewContract?: () => void
   newContractDisabled?: boolean
   newContractDisabledReason?: string
 }) {
@@ -200,27 +202,32 @@ export function OffersContractsTab({
         icon: <Handshake size={24} />,
         title: t('contactDetail.offersContracts.emptyState.title'),
         description: t('contactDetail.offersContracts.emptyState.description'),
-        action: (
-          <Group gap="xs">
-            <Button
-              size="xs"
-              onClick={onNewOffer}
-              disabled={newOfferDisabled}
-              title={newOfferDisabled ? newOfferDisabledReason : undefined}
-            >
-              {t('salesList.newOffer')}
-            </Button>
-            <Button
-              size="xs"
-              variant="outline"
-              onClick={onNewContract}
-              disabled={newContractDisabled}
-              title={newContractDisabled ? newContractDisabledReason : undefined}
-            >
-              {t('contactRowMenu.newContract')}
-            </Button>
-          </Group>
-        ),
+        action:
+          onNewOffer || onNewContract ? (
+            <Group gap="xs">
+              {onNewOffer && (
+                <Button
+                  size="xs"
+                  onClick={onNewOffer}
+                  disabled={newOfferDisabled}
+                  title={newOfferDisabled ? newOfferDisabledReason : undefined}
+                >
+                  {t('salesList.newOffer')}
+                </Button>
+              )}
+              {onNewContract && (
+                <Button
+                  size="xs"
+                  variant="outline"
+                  onClick={onNewContract}
+                  disabled={newContractDisabled}
+                  title={newContractDisabled ? newContractDisabledReason : undefined}
+                >
+                  {t('contactRowMenu.newContract')}
+                </Button>
+              )}
+            </Group>
+          ) : undefined,
       }}
     />
   )

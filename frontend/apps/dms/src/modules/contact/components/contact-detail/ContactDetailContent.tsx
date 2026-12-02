@@ -170,6 +170,11 @@ export function ContactDetailContent({ contactId: id, embedded = false }: Contac
   // which ends a current entry now and cancels a planned one.
   const canEndVehicleEntry = useCanWrite('contact_vehicle_links')
   const mayWriteCustomerRole = useCanWrite('contact_customer_role')
+  // KAN-884 (ADR-104, KAN-430): a role that may not write offers or contracts
+  // (the technician, aftersales) is not offered «Neue Offerte» / «Neuer
+  // Vertrag» — the server's 403 stays the authority.
+  const canCreateOffer = useCanWrite('sales_offers')
+  const canCreateContract = useCanWrite('sales_contracts')
   const endVehicleEntry = async (row: ContactVehicleRead) => {
     await api.delete(`/contacts/${id}/vehicles/${row.id}`)
     void queryClient.invalidateQueries({ queryKey: ['contact', id, 'vehicles'] })
@@ -492,10 +497,10 @@ export function ContactDetailContent({ contactId: id, embedded = false }: Contac
   // "New offer" / "New contract" can never carry a different enabled state
   // or reason on the two surfaces. FR-14 anonymisation stays out (not
   // built). KAN-58 wires "New contract" for real, on both surfaces.
-  const onNewOffer = salesEntitled ? () => void createOfferForContact() : undefined
+  const onNewOffer = salesEntitled && canCreateOffer ? () => void createOfferForContact() : undefined
   const rowMenu = buildContactRowMenu(t, contact, {
     onNewOffer,
-    onNewContract: salesEntitled ? () => void createContractForContact() : undefined,
+    onNewContract: salesEntitled && canCreateContract ? () => void createContractForContact() : undefined,
     onCopyContactNumber: () => void navigator.clipboard.writeText(contact.contactNumber),
     onToggleDoNotContact: toggleDoNotContact,
     onManageCreditBlock: () => setCreditBlockOpen(true),
@@ -607,7 +612,7 @@ export function ContactDetailContent({ contactId: id, embedded = false }: Contac
                 : null
           }
           locale={locale}
-          onNewOffer={() => void createOfferForContact()}
+          onNewOffer={canCreateOffer ? () => void createOfferForContact() : undefined}
           newOfferDisabled={creatingOffer || contact.lifecycleStatus === 'do_not_contact'}
           newOfferDisabledReason={
             contact.lifecycleStatus === 'do_not_contact'
@@ -624,7 +629,7 @@ export function ContactDetailContent({ contactId: id, embedded = false }: Contac
           // definition, but the disabled reason text is shared via i18n
           // keys rather than routed through the builder itself, since this
           // tab isn't a row-menu render).
-          onNewContract={() => void createContractForContact()}
+          onNewContract={canCreateContract ? () => void createContractForContact() : undefined}
           newContractDisabled={creatingContract || contact.lifecycleStatus === 'do_not_contact' || contact.creditBlock}
           newContractDisabledReason={
             contact.lifecycleStatus === 'do_not_contact'
