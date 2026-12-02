@@ -231,6 +231,17 @@ def _depart(db: Session, *, stay: ServiceStay, held: list[ServiceOrder], actor_i
 # --- what the handover reads -----------------------------------------------------------------
 
 
+def business_parties(db: Session, *, group_id: uuid.UUID, order: ServiceOrder) -> tuple[bool, bool]:
+    """D12's choices (criterion 3): whether the order's customer and its driver are companies,
+    read live — a company is never offered as who takes the car."""
+
+    customer = get_contact_or_404(db, group_id, order.contact_id).is_business
+    driver = (
+        get_contact_or_404(db, group_id, order.driver_contact_id).is_business if order.driver_contact_id else False
+    )
+    return customer, driver
+
+
 def credit_blocked(db: Session, *, group_id: uuid.UUID, held: list[ServiceOrder]) -> bool:
     """Ruling 63 (check 38): an order of the stay is paid «at pick-up» because of a Kreditsperre —
     its package says so, or its invoice recipient has one now."""
@@ -275,6 +286,9 @@ def _taker(db: Session, *, group_id: uuid.UUID, order: ServiceOrder, kind: Taker
             )
         return None, text
     contact_id = order.contact_id if kind is TakerKind.CUSTOMER else order.driver_contact_id
+    # The name as D12 shows it: the order's own label (rule 2's copy), never a newer one the desk
+    # did not see (criterion 7). The live contact only answers whether it is a company.
+    shown = order.contact_label if kind is TakerKind.CUSTOMER else order.driver_label
     if contact_id is None:
         raise UnprocessableEntityError(
             f"Service order {order.order_number} has no driver — name the person who takes the car.",
@@ -283,11 +297,11 @@ def _taker(db: Session, *, group_id: uuid.UUID, order: ServiceOrder, kind: Taker
     contact = get_contact_or_404(db, group_id, contact_id)
     if contact.is_business:
         raise UnprocessableEntityError(
-            f"{contact_display_name(contact)} is a company, and a company cannot take a car — "
+            f"{shown or contact_display_name(contact)} is a company, and a company cannot take a car — "
             "name the person who takes it.",
             details={"reason": "service_stay_taker_is_company"},
         )
-    return contact.id, contact_display_name(contact)
+    return contact.id, shown or contact_display_name(contact)
 
 
 # --- the two screens -------------------------------------------------------------------------

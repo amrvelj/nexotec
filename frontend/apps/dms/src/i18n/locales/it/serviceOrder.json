@@ -432,7 +432,7 @@
     "belowLast": "Inferiore all'ultima lettura: viene ripreso e segnalato sul veicolo.",
     "creditBlock": "Blocco del credito: pagamento al ritiro. Il veicolo parte solo a pagamento ricevuto.",
     "paymentReceived": "Pagamento ricevuto",
-    "noSignature": "Nessuna firma necessaria: nulla da confermare.",
+    "noSignature": "Nessuna firma necessaria.",
     "notReady": "Consegna solo quando ogni ordine di questo veicolo è pronto per la fatturazione.",
     "error": "Il veicolo non ha potuto essere consegnato.",
     "alreadyLeft": "Il veicolo è già partito."
@@ -452,7 +452,6 @@
     "error": "La partenza non ha potuto essere registrata."
   },
   "departure": {
-    "title": "Partenza",
     "left": "Partito",
     "takenBy": "Ritirato da",
     "key": "Chiave consegnata",

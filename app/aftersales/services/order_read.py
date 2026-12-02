@@ -207,6 +207,7 @@ def _stay_read(db: Session, *, order: ServiceOrder, group_id: uuid.UUID) -> Stay
     labels = _user_labels(
         db, order=order, group_id=group_id, user_ids={u for u in (stay.arrived_by, stay.departed_by) if u}
     )
+    businesses = departure.business_parties(db, group_id=group_id, order=order) if stay.departed_at is None else (False, False)
     held = db.execute(
         select(ServiceOrder.id, ServiceOrder.order_number, ServiceOrder.state)
         .join(ServiceOrderStay, ServiceOrderStay.service_order_id == ServiceOrder.id)
@@ -243,6 +244,8 @@ def _stay_read(db: Session, *, order: ServiceOrder, group_id: uuid.UUID) -> Stay
         payment_received=stay.payment_received,
         handover_needs_payment=stay.departed_at is None
         and departure.credit_blocked(db, group_id=group_id, held=_held_orders(db, stay.id)),
+        customer_is_business=businesses[0],
+        driver_is_business=businesses[1],
     )
 
 

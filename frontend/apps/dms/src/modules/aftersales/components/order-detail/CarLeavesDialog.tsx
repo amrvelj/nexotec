@@ -45,14 +45,15 @@ export function CarLeavesDialog({
     if (opened) {
       const now = new Date().toISOString()
       const clock = wallClock(now)
-      setWho(order.contact.label)
+      // The customer's name as a start — never a company's: a company does not take a car.
+      setWho(order.stay?.customerIsBusiness ? '' : order.contact.label)
       setDate(clock.date)
       setTime(clock.time)
       setShown({ ...clock, at: now })
       setError(null)
       missing.reset()
     }
-  }, [opened, order.contact.label, missing.reset])
+  }, [opened, order.contact.label, order.stay?.customerIsBusiness, missing.reset])
 
   const submit = async () => {
     if (!missing.guard()) return

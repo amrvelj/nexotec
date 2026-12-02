@@ -17557,6 +17557,11 @@ export interface components {
             arrivedBy: string | null;
             /** Arrivedbylabel */
             arrivedByLabel: string | null;
+            /**
+             * Customerisbusiness
+             * @default false
+             */
+            customerIsBusiness?: boolean;
             /** Departedat */
             departedAt: string | null;
             /** Departedby */
@@ -17573,6 +17578,11 @@ export interface components {
             departureMileageBelowPrevious?: boolean;
             /** Departurepreviousmileage */
             departurePreviousMileage?: number | null;
+            /**
+             * Driverisbusiness
+             * @default false
+             */
+            driverIsBusiness?: boolean;
             /**
              * Handoverneedspayment
              * @default false

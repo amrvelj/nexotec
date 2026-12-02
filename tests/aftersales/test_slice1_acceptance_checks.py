@@ -11,6 +11,7 @@ the run; the run by hand on staging, in German, follows the merge (staging deplo
 from __future__ import annotations
 
 import ast
+import re
 from functools import cache
 from pathlib import Path
 
@@ -19,6 +20,11 @@ ROOT = Path(__file__).resolve().parents[2]
 A = "tests/aftersales/"
 P = "tests/planning/"
 PL = "tests/platform/"
+F = "frontend/apps/dms/src/modules/aftersales/"
+
+# Checks the slice cannot yet prove in full, with the ticket that closes them. Check 35's eighth
+# reason, «VIN fehlt» (ruling 185), is built by KAN-862; its seven other reasons are tested.
+OPEN: dict[int, str] = {35: "KAN-862 (the eighth reason, «VIN fehlt», ruling 185)"}
 
 CHECKS: dict[int, list[str]] = {
     # Order and answer
@@ -61,7 +67,8 @@ CHECKS: dict[int, list[str]] = {
          A + "test_kan813_stay.py::test_check_23_a_second_order_for_a_car_that_is_here_joins_the_stay_and_shows_it"],
     24: [A + "test_kan813_stay.py::test_check_24_the_mileage_of_the_reception_is_on_the_cars_record"],
     # The technician
-    25: [A + "test_kan814_clock.py::test_check_25_the_technicians_own_routes_carry_no_money"],
+    25: [A + "test_kan814_technician_day.py::test_my_day_lists_the_jobs_planned_for_him_today_with_time_workplace_and_plate",
+         A + "test_kan814_clock.py::test_check_25_the_technicians_own_routes_carry_no_money"],
     26: [A + "test_kan814_clock.py::test_check_26_no_clock_before_the_car_is_received",
          A + "test_kan814_clock.py::test_check_26_no_clock_on_a_job_the_customer_has_not_accepted",
          A + "test_kan814_clock.py::test_check_26_no_clock_on_a_frozen_order"],
@@ -110,12 +117,17 @@ CHECKS: dict[int, list[str]] = {
     47: [A + "test_kan810_positions.py::test_check_47_nine_work_units_at_twelve_per_hour_and_chf_100_are_chf_75",
          A + "test_kan810_positions.py::test_check_47_the_same_position_in_a_betrieb_on_hours_shows_hours"],
     48: [A + "test_kan810_positions.py::test_check_48_changing_the_unit_or_the_work_units_per_hour_changes_no_position"],
-    49: [PL + "test_kan806_labour_rates.py::test_check_49_work_units_need_work_units_per_hour"],
+    49: [PL + "test_kan806_labour_rates.py::test_check_49_work_units_need_work_units_per_hour",
+         # «The clock shows hours and minutes in both cases»: the desk's «Arbeit & Zeit» (vitest).
+         F + "components/order-detail/WorkTimeTab.render.test.tsx::shows each labour position with its offered time in AW"],
 }
 
 
 @cache
 def _tests_in(path: str) -> frozenset[str]:
+    if path.endswith(".tsx"):
+        # A vitest file: the names are the `it('…')` titles; a node id names a title's start.
+        return frozenset(re.findall(r"\bit\(\s*'((?:[^'\\]|\\.)*)'", (ROOT / path).read_text(encoding="utf-8")))
     tree = ast.parse((ROOT / path).read_text(encoding="utf-8"))
     return frozenset(
         node.name for node in ast.walk(tree)
@@ -128,11 +140,18 @@ def test_every_check_of_section_7_has_its_tests():
     assert all(CHECKS[n] for n in CHECKS)
 
 
+def test_the_checks_still_open_are_named_with_their_ticket():
+    """Never rounded up: a check the slice cannot prove in full yet is listed with what closes it."""
+
+    assert OPEN == {35: "KAN-862 (the eighth reason, «VIN fehlt», ruling 185)"}
+
+
 def test_every_named_test_exists():
     missing = []
     for number, node_ids in CHECKS.items():
         for node_id in node_ids:
             path, name = node_id.split("::")
-            if not (ROOT / path).is_file() or name not in _tests_in(path):
+            names = _tests_in(path) if (ROOT / path).is_file() else frozenset()
+            if not any(test == name or (path.endswith(".tsx") and test.startswith(name)) for test in names):
                 missing.append(f"check {number}: {node_id}")
     assert not missing, "A test the slice's checks name is gone:\n" + "\n".join(missing)

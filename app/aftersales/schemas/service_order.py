@@ -404,6 +404,9 @@ class StayRead(CamelModel):
     payment_received: bool | None = None
     # KAN-817 (ruling 63, check 38): a running stay whose handover needs the tick «payment received».
     handover_needs_payment: bool = False
+    # KAN-817 (criterion 3): the order's customer or driver is a company — never offered as who takes the car.
+    customer_is_business: bool = False
+    driver_is_business: bool = False
 
 
 # --- the order in the planner (KAN-812) ------------------------------------------------------

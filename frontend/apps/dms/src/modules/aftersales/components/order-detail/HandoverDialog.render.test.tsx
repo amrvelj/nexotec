@@ -184,6 +184,19 @@ describe('D12 «Fahrzeug übergeben» (KAN-817)', () => {
     expect(await screen.findByRole('button', { name: t('serviceOrder.handover.title') })).toBeDisabled()
   })
 
+  it('a company customer is never offered as who takes the car; the driver is chosen first (criterion 3)', async () => {
+    install(
+      ready({
+        driver: { contactId: 'driver-1', label: 'Lisa Fahrer' },
+        stay: { ...STAY, customerIsBusiness: true, driverIsBusiness: false },
+      }),
+    )
+    renderPage('?dialog=handover')
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).queryByRole('radio', { name: t('serviceOrder.handover.customer', { name: order().contact.label }) })).toBeNull()
+    expect(within(dialog).getByRole('radio', { name: t('serviceOrder.handover.driver', { name: 'Lisa Fahrer' }) })).toBeChecked()
+  })
+
   it('the row menu disables the handover with its reason until the order is ready for billing', () => {
     const menu = buildServiceOrderRowMenu(t, { state: 'accepted', workshopStatus: 'work_done' }, { onHandOver: () => undefined })
     const item = menu.edit!.find((entry) => entry.label === t('serviceOrder.handover.title'))!

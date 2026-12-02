@@ -56,6 +56,10 @@ export function HandoverDialog({
   const [error, setError] = useState<unknown>(null)
   const stay = order.stay
   const needsPayment = Boolean(stay?.handoverNeedsPayment)
+  // Criterion 3: a company never takes a car, so it is never offered (the server refuses it too).
+  const customerOffered = !stay?.customerIsBusiness
+  const driverOffered = Boolean(order.driver) && !stay?.driverIsBusiness
+  const firstTaker: TakerKind = customerOffered ? 'customer' : driverOffered ? 'driver' : 'other'
   const missing = useMissingFields({
     otherName: takenBy === 'other' && !otherName.trim() ? t('serviceOrder.handover.otherNameMissing') : undefined,
     mileage: mileage === '' ? t('serviceOrder.handover.mileageMissing') : undefined,
@@ -70,7 +74,7 @@ export function HandoverDialog({
 
   useEffect(() => {
     if (opened) {
-      setTakenBy('customer')
+      setTakenBy(firstTaker)
       setOtherName('')
       setKeyHandedOver(false)
       setMileage('')
@@ -78,7 +82,7 @@ export function HandoverDialog({
       setError(null)
       missing.reset()
     }
-  }, [opened, missing.reset])
+  }, [opened, firstTaker, missing.reset])
 
   if (!stay) return null
   const last = order.vehicleMileage ?? null
@@ -142,8 +146,10 @@ export function HandoverDialog({
           required
         >
           <Stack gap={6} mt={6}>
-            <Radio value="customer" label={t('serviceOrder.handover.customer', { name: order.contact.label })} />
-            {order.driver && (
+            {customerOffered && (
+              <Radio value="customer" label={t('serviceOrder.handover.customer', { name: order.contact.label })} />
+            )}
+            {driverOffered && order.driver && (
               <Radio value="driver" label={t('serviceOrder.handover.driver', { name: order.driver.label })} />
             )}
             <Radio value="other" label={t('serviceOrder.handover.other')} />

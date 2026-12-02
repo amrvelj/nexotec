@@ -432,7 +432,7 @@
     "belowLast": "Lower than the last reading: it is taken and flagged on the car.",
     "creditBlock": "Credit block: payment at pick-up. The car leaves only once the payment is received.",
     "paymentReceived": "Payment received",
-    "noSignature": "No signature needed: nothing to confirm.",
+    "noSignature": "No signature needed.",
     "notReady": "Handover only once every order of this car is ready for billing.",
     "error": "The car could not be handed over.",
     "alreadyLeft": "The car has already left."
@@ -452,7 +452,6 @@
     "error": "The departure could not be recorded."
   },
   "departure": {
-    "title": "Departure",
     "left": "Left",
     "takenBy": "Collected by",
     "key": "Key handed over",

@@ -432,7 +432,7 @@
     "belowLast": "Inférieur au dernier relevé : il est repris et signalé sur le véhicule.",
     "creditBlock": "Blocage de crédit : paiement au retrait. Le véhicule ne part qu'une fois le paiement reçu.",
     "paymentReceived": "Paiement reçu",
-    "noSignature": "Aucune signature nécessaire : rien à confirmer.",
+    "noSignature": "Aucune signature nécessaire.",
     "notReady": "Remise seulement quand chaque ordre de ce véhicule est prêt à facturer.",
     "error": "Le véhicule n'a pas pu être remis.",
     "alreadyLeft": "Le véhicule est déjà parti."
@@ -452,7 +452,6 @@
     "error": "Le départ n'a pas pu être enregistré."
   },
   "departure": {
-    "title": "Départ",
     "left": "Parti",
     "takenBy": "Récupéré par",
     "key": "Clé remise",

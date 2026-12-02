@@ -398,3 +398,30 @@ def test_check_42_a_technician_cannot_cancel(client, db_session, betrieb, tech):
                           headers=headers(betrieb, AccessRole.TECHNICIAN, user_id=tech, if_match=order["version"]))
     assert refused.status_code == 403
     assert _read(client, betrieb, order["id"])["state"] == "accepted"
+
+
+def test_criterion_7_the_name_stored_is_the_one_the_dialog_showed(client, db_session, betrieb, tech):
+    """The desk sees the order's label; a rename later that day reaches the order only with the
+    nightly label refresh, so the record keeps what was shown, never a name nobody saw."""
+
+    contact = _person(db_session, betrieb, first="Nicola", last="Croci")
+    order = _ready_here(client, db_session, betrieb, tech, contact=contact)
+    shown = order["contact"]["label"]
+    db_session.get(Contact, contact.id).last_name = "Croci-Meier"
+    db_session.commit()
+
+    after = _ok(_hand_over(client, betrieb, order), 201)
+    assert after["stay"]["takenByName"] == shown == "Nicola Croci"
+    assert _stay(db_session, after).departure_record["takenBy"]["name"] == shown
+
+
+def test_the_read_says_which_party_is_a_company(client, db_session, betrieb, tech):
+    """D12 offers neither a company customer nor a company driver (criterion 3)."""
+
+    driver = _person(db_session, betrieb, first="Lisa", last="Fahrer")
+    order = _ready_here(client, db_session, betrieb, tech, contact=make_contact(db_session, betrieb, name="Flotten AG"),
+                        driverContactId=str(driver.id))
+    assert order["stay"]["customerIsBusiness"] is True
+    assert order["stay"]["driverIsBusiness"] is False
+    person = _ready_here(client, db_session, betrieb, tech)
+    assert person["stay"]["customerIsBusiness"] is False

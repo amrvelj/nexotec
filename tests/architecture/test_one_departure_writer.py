@@ -5,13 +5,15 @@ that writes a stay's end; every screen that lets a car go calls it through the o
 The scan reads the source of `app/` as Python and fails on any other write of `departed_at`
 — an attribute assigned (`stay.departed_at = …`), a keyword argument (`ServiceStay(…,
 departed_at=…)`, `update(ServiceStay).values(departed_at=…)`), a dict key handed to an update
-(`{"departed_at": …}`, `{ServiceStay.departed_at: …}`) or a `setattr(…, "departed_at", …)`.
+(`{"departed_at": …}`, `{ServiceStay.departed_at: …}`), a `setattr(…, "departed_at", …)` or one whose
+name is not a literal, and raw SQL — an `UPDATE` or `INSERT` text that names the column.
 Reading the column (filters, comparisons, `stay.departed_at is None`) is not a write.
 """
 
 from __future__ import annotations
 
 import ast
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -20,7 +22,14 @@ WRITER = ("app/aftersales/services/departure.py", "_depart")
 COLUMN = "departed_at"
 # The calls whose keywords write a row: the model's constructor, an UPDATE's values, a bulk
 # update, a mapping of the row's attributes.
+_RAW_WRITE = re.compile(r"\b(UPDATE|INSERT)\b", re.IGNORECASE)
 _WRITING_CALLS = frozenset({"ServiceStay", "values", "update", "update_mappings", "bulk_update_mappings"})
+
+
+def _names_column(function_node: ast.AST) -> bool:
+    return any(
+        isinstance(part, ast.Constant) and part.value == COLUMN for part in ast.walk(function_node)
+    )
 
 
 def _writes(tree: ast.AST) -> list[tuple[int, str | None]]:
@@ -28,9 +37,9 @@ def _writes(tree: ast.AST) -> list[tuple[int, str | None]]:
 
     found: list[tuple[int, str | None]] = []
 
-    def visit(node: ast.AST, function: str | None) -> None:
+    def visit(node: ast.AST, function: str | None, function_node: ast.AST | None = None) -> None:
         if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
-            function = node.name
+            function, function_node = node.name, node
         targets: list[ast.expr] = []
         if isinstance(node, ast.Assign):
             targets = list(node.targets)
@@ -43,6 +52,16 @@ def _writes(tree: ast.AST) -> list[tuple[int, str | None]]:
         if isinstance(node, ast.Call):
             name = node.func.id if isinstance(node.func, ast.Name) else None
             method = node.func.attr if isinstance(node.func, ast.Attribute) else None
+            # A `setattr` whose attribute name is not a literal counts when its function names the
+            # column in a string (`for column in ("departed_at", …): setattr(stay, column, …)`).
+            if (
+                name == "setattr"
+                and len(node.args) >= 2
+                and not isinstance(node.args[1], ast.Constant)
+                and function_node is not None
+                and _names_column(function_node)
+            ):
+                found.append((node.lineno, function))
             # A keyword writes the column when it builds the row or an UPDATE; a read model or an
             # input dataclass that carries the value (`StayRead(departed_at=…)`) writes nothing.
             if (name in _WRITING_CALLS or method in _WRITING_CALLS) and any(
@@ -53,6 +72,14 @@ def _writes(tree: ast.AST) -> list[tuple[int, str | None]]:
                 arg = node.args[1]
                 if isinstance(arg, ast.Constant) and arg.value == COLUMN:
                     found.append((node.lineno, function))
+        # Raw SQL that writes the column: an UPDATE or INSERT whose text names it.
+        if (
+            isinstance(node, ast.Constant)
+            and isinstance(node.value, str)
+            and COLUMN in node.value
+            and _RAW_WRITE.search(node.value)
+        ):
+            found.append((node.lineno, function))
         if isinstance(node, ast.Dict):
             for key in node.keys:
                 if (isinstance(key, ast.Constant) and key.value == COLUMN) or (
@@ -60,7 +87,7 @@ def _writes(tree: ast.AST) -> list[tuple[int, str | None]]:
                 ):
                     found.append((node.lineno, function))
         for child in ast.iter_child_nodes(node):
-            visit(child, function)
+            visit(child, function, function_node)
 
     visit(tree, None)
     return found
@@ -108,6 +135,11 @@ def d(db):
     db.execute(update(ServiceStay).values({"departed_at": now}))
 def e(stay):
     setattr(stay, "departed_at", now)
+def h(db):
+    db.execute(text("UPDATE service_stay SET departed_at = now() WHERE id = :id"))
+def i(stay):
+    for column, value in (("departed_at", now),):
+        setattr(stay, column, value)
 def g(db):
     db.execute(update(ServiceStay).where(ServiceStay.id == 1).values(departed_at=now))
 def f(stay):
@@ -115,4 +147,4 @@ def f(stay):
     return stay.departed_at is None and select(ServiceStay).where(ServiceStay.departed_at.is_(None))
 """
     found = _writes(ast.parse(planted))
-    assert [function for _, function in found] == ["a", "b", "c", "d", "e", "g"]
+    assert [function for _, function in found] == ["a", "b", "c", "d", "e", "h", "i", "g"]

@@ -432,7 +432,7 @@
     "belowLast": "Tiefer als der letzte Stand: wird übernommen und beim Fahrzeug markiert.",
     "creditBlock": "Kreditsperre: Zahlung bei Abholung. Das Fahrzeug geht erst, wenn die Zahlung erhalten ist.",
     "paymentReceived": "Zahlung erhalten",
-    "noSignature": "Keine Unterschrift nötig: nichts zu bestätigen.",
+    "noSignature": "Keine Unterschrift nötig.",
     "notReady": "Übergabe erst, wenn jeder Auftrag dieses Fahrzeugs rechnungsbereit ist.",
     "error": "Das Fahrzeug konnte nicht übergeben werden.",
     "alreadyLeft": "Das Fahrzeug ist schon gegangen."
@@ -452,7 +452,6 @@
     "error": "Der Abgang konnte nicht festgehalten werden."
   },
   "departure": {
-    "title": "Abgang",
     "left": "Gegangen",
     "takenBy": "Abgeholt von",
     "key": "Schlüssel übergeben",
