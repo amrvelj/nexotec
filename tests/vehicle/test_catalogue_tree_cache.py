@@ -15,6 +15,7 @@ import datetime as dt
 import threading
 import uuid
 from dataclasses import dataclass, field
+from decimal import Decimal
 
 import httpx
 import pytest
@@ -507,3 +508,74 @@ def test_a_refused_fetch_holds_no_other_betrieb_back_and_nothing_stored_holds_no
     for _ in range(2):
         assert _ensure_tree(db_session, s, brand="Zweitmarke").state is CatalogueBrowseState.UNAVAILABLE
     assert len(_tree_requests(s.fake)) == 3 + 2 * 2, "nothing stored: each open asks (one request and its retry)"
+
+
+# -- the mapper: what a browsed row stores and shows (KAN-901) --------------------------------
+
+
+def _tree_row(**overrides) -> CatalogueTreeVersion:
+    values: dict = {
+        "fz_key": "01911001", "brand_nr": "019", "model": "Prüfling", "model_group_key": "104911",
+        "model_production_year_from": 2019, "version": "2.0 TDI", "production_from": 202103, "production_to": None,
+        "fuel_code": "3", "catalogue_prices": [],
+    }
+    values.update(overrides)
+    return CatalogueTreeVersion(**values)
+
+
+def test_to_master_stores_no_price_and_maps_the_years_and_the_asked_kind():
+    row = _tree_row(catalogue_prices=[{"year": 2023, "price": 58900}])
+    master = catalogue_tree.to_master(row, brand="Testmarke", vehicle_kind_code=KIND_CODE)
+
+    assert master.base_price is None, "the tree's price is shown, never stored (Anto, 2026-12-01)"
+    assert (master.model_year_from, master.model_year_to) == (2021, None), "YYYYMM → year; no end = in production"
+    assert (master.vehicle_kind_code, master.brand_display_name, master.brand_code) == (KIND_CODE, "Testmarke", "019")
+    assert (master.fz_key, master.model_group_name, master.variant_name) == ("01911001", "Prüfling", "2.0 TDI")
+
+    ended = catalogue_tree.to_master(_tree_row(production_to=202412), brand="Testmarke", vehicle_kind_code=KIND_CODE)
+    assert ended.model_year_to == 2024
+    no_start = catalogue_tree.to_master(_tree_row(production_from=None), brand="Testmarke", vehicle_kind_code=KIND_CODE)
+    assert no_start.model_year_from == 2019, "without a production start, the model's first year"
+
+
+def test_latest_price_is_the_latest_priced_year_and_ignores_zero_and_malformed_entries():
+    assert catalogue_tree.latest_price(_tree_row()) is None, "no prices: nothing shown"
+    assert catalogue_tree.latest_price(_tree_row(catalogue_prices=[{"year": 2024, "price": 0}])) is None, (
+        "a price of 0 is no price"
+    )
+    row = _tree_row(
+        catalogue_prices=[
+            {"year": 2022, "price": 51000},
+            {"year": 2023, "price": 58900},
+            {"year": 2024, "price": 0},
+            {"year": "2025", "price": 60000},
+            {"year": 2026},
+            "garbage",
+        ]
+    )
+    assert catalogue_tree.latest_price(row) == (Decimal(58900), 2023)
+
+
+def test_a_refused_store_logs_the_exception_class_only(db_session, monkeypatch, caplog):
+    """The database's error text carries the refused statement's parameters —
+    provider catalogue rows: the log names the class, never the text nor a
+    traceback (KAN-892 PR-2 review; KAN-901)."""
+
+    s = fx.connected(db_session, monkeypatch, fake=FakeAutoi(api_bodies={fix.TREE_PATH: fix.tree_body()}))
+    monkeypatch.setattr(catalogue_tree, "WAIT_FOR_OTHER", 0.2)
+    monkeypatch.setattr(catalogue_tree, "POLL_EVERY", 0.05)
+    marker = "PROVIDER-ROW-58900-Prüfling"
+
+    def refused(*_args, **_kwargs):
+        raise ValueError(f"the database refused the row: {marker}")
+
+    monkeypatch.setattr(catalogue_tree, "_version_row", refused)
+    with caplog.at_level("DEBUG", logger=catalogue_tree.logger.name):
+        _ensure_tree(db_session, s)
+
+    store_logs = [r for r in caplog.records if r.name == catalogue_tree.logger.name and "store failed" in r.getMessage()]
+    assert len(store_logs) == 1
+    (record,) = store_logs
+    assert record.getMessage().endswith(": ValueError")
+    assert record.exc_info is None and record.exc_text is None, "no traceback: it would carry the text"
+    assert all(marker not in r.getMessage() and not r.exc_info for r in caplog.records), "the text reaches no log line"

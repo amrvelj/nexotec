@@ -15,7 +15,16 @@
     "createdAt": "Registrato il",
     "workshopStatus": "Stato officina",
     "advisor": "Consulente di servizio",
-    "qualityCheckFailed": "Controllo"
+    "qualityCheckFailed": "Controllo",
+    "invoiceRecipient": "Fattura a",
+    "driver": "Conducente",
+    "dropOffAt": "Accettazione",
+    "pickUpAt": "Ritiro",
+    "costCeiling": "Tetto dei costi",
+    "readyForBillingAt": "Pronto per la fatturazione il",
+    "cancelledAt": "Annullato il",
+    "cancelReason": "Motivo dell'annullamento",
+    "updatedAt": "Modificato il"
   },
   "emptyState": {
     "title": "Ancora nessun ordine d'officina",
@@ -61,7 +70,6 @@
     "unassigned": "Senza consulente"
   },
   "qualityCheck": {
-    "failed": "Controllo non superato",
-    "notFailed": "Non «Controllo non superato»"
+    "failed": "Controllo non superato"
   }
 }

@@ -42,6 +42,9 @@ def test_the_grid_schema_serves_every_column_and_each_sorts(client, db_session, 
     assert [f["field"] for f in fields] == [
         "orderNumber", "vehicleLabel", "contactLabel", "state", "workshopStatus", "qualityCheckFailed", "orderDate",
         "locationLabel", "advisorLabel", "createdAt",
+        # KAN-858 (ADR-060): the order's other facts, hidden by default.
+        "invoiceRecipientLabel", "driverLabel", "dropOffAt", "pickUpAt", "costCeiling", "readyForBillingAt",
+        "cancelledAt", "cancelReason", "updatedAt",
     ]
     assert all(f["sortable"] for f in fields)
     state = next(f for f in fields if f["field"] == "state")
@@ -97,7 +100,7 @@ def test_filter_over_the_registry_and_the_state_parameter_agree(client, db_sessi
 @pytest.mark.parametrize(
     ("params", "reason"),
     [
-        ({"sort": "invoiceRecipientLabel:asc"}, "unknown_field"),
+        ({"sort": "paymentTerms:asc"}, "unknown_field"),
         ({"filter": "nope:is:x"}, "unknown_field"),
         ({"filter": "state:contains:x"}, "operator_not_allowed"),
         ({"filter": "state:is:lost"}, "invalid_filter_value"),
