@@ -3,8 +3,9 @@
 Table 3.4, checks 38-41: on `service_stay` how the car left (`departure_kind`), who took it
 (the kind, the contact, the name as shown), the key, the mileage with the car's last reading,
 the payment tick and the record as the dialog showed it. Nullable columns on a table whose
-`departed_at` no code wrote before this ticket: nothing to backfill. The check holds a
-departure and its kind together. The downgrade drops them.
+`departed_at` no code wrote before this ticket, so a live database has nothing to backfill; a
+stay that departed and lost its kind in this migration's own downgrade is marked a handover
+before the check that holds a departure and its kind together. The downgrade drops them.
 
 Revision ID: 5b1e9c7d2a40
 Revises: 126e0dd0693e
@@ -16,7 +17,7 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 
 import app.core.types
-from alembic import op
+from alembic import context, op
 
 revision: str = '5b1e9c7d2a40'
 down_revision: str | Sequence[str] | None = '126e0dd0693e'
@@ -41,6 +42,17 @@ def upgrade() -> None:
     op.add_column('service_stay', sa.Column('departure_previous_mileage', sa.Integer(), nullable=True))
     op.add_column('service_stay', sa.Column('payment_received', sa.Boolean(), nullable=True))
     op.add_column('service_stay', sa.Column('departure_record', sa.JSON(), nullable=True))
+    # No code wrote `departed_at` before KAN-817, so a live database holds no departed stay. One
+    # can exist only after this migration's own downgrade (which keeps `departed_at` and drops the
+    # kind): those departures were handovers or «festhalten», and the kind is not recoverable, so
+    # they are marked as handovers, which every departure but a cancelled order's is.
+    if context.is_offline_mode():
+        op.execute("-- departure_kind backfill skipped: it reads rows and needs a live database")
+    else:
+        op.execute(
+            "UPDATE service_stay SET departure_kind = 'handover' "
+            "WHERE departed_at IS NOT NULL AND departure_kind IS NULL"
+        )
     op.create_check_constraint(
         'ck_service_stay_departure_kind', 'service_stay', '(departed_at IS NULL) = (departure_kind IS NULL)'
     )
