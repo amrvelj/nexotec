@@ -49,7 +49,7 @@ def _states(engine) -> set[tuple[uuid.UUID, str, str, str | None]]:
 
 
 @_postgres_only
-def test_the_upgrade_deletes_only_the_colour_states_the_mismatch_left(db_session, engine):
+def test_the_upgrade_deletes_every_stored_colour_state_variant_unknown_and_nothing_else(db_session, engine):
     brand = Brand(code="t", display_name="Testmarke")
     db_session.add(brand)
     db_session.flush()

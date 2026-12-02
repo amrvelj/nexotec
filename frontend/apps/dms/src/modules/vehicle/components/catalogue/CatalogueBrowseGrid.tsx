@@ -436,7 +436,7 @@ export function CatalogueBrowseGrid({ mode, onSelectVariant }: CatalogueBrowseGr
         id: 'doors',
         header: t('catalogueBrowse.columns.doors'),
         cell: ({ row }) => row.original.spec.doors ?? '—',
-        // KAN-917: shown by default with body and gearbox — what tells a 3- from a 5-door Citigo apart.
+        // KAN-917: shown by default with body and gearbox — what tells two versions differing in doors alone apart.
         meta: { sortField: 'doors', align: 'right' },
       },
       {

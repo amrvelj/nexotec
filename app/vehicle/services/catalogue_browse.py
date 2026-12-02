@@ -276,7 +276,7 @@ def _provider_codes_for(
 def _in_production(mode: CatalogueBrowseMode) -> bool:
     """PRD `NurNeue`: `build` lists what is still produced, `record`
     everything — the model groups, a variants page and its facets alike
-    (KAN-917: «Neuwagen» listed a Skoda 105 of 1982)."""
+    (KAN-917)."""
 
     return mode == CatalogueBrowseMode.BUILD
 

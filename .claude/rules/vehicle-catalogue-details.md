@@ -14,7 +14,7 @@ paths:
 
 # Catalogue details: what a Betrieb loads when a car is opened
 
-Split from `vehicle-catalogue.md` (KAN-917, rule budget); the master data, browse and codes are there.
+The master data, browse and codes: `vehicle-catalogue.md`.
 
 ## Details load once per Betrieb when the car is opened (ADR-123)
 - `services/catalogue_details.py`: the specification read asks the Betrieb's provider for every

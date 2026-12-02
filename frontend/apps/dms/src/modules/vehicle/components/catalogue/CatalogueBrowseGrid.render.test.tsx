@@ -365,8 +365,7 @@ describe('CatalogueBrowseGrid is a live, bounded provider query (KAN-548)', () =
     expect(variants[0].params.get('vehicleKind')).toBe('light_commercial')
     expect(variants[0].params.get('brand')).toBe('Volkswagen')
     expect(variants[0].params.get('modelGroupKey')).toBe('104')
-    // KAN-917: the mode narrows the page, the facets and the model-group list alike —
-    // «Neuwagen» once listed a Skoda 105 of 1982
+    // KAN-917: the mode narrows the page, the facets and the model-group list alike
     expect(variants[0].params.get('mode')).toBe('build')
     expect(fake.callsTo(/\/catalogue\/facets$/)[0].params.get('brand')).toBe('Volkswagen')
     expect(fake.callsTo(/\/catalogue\/facets$/)[0].params.get('mode')).toBe('build')

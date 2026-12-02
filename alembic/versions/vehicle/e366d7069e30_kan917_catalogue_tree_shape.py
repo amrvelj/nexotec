@@ -9,11 +9,15 @@
    spelling as "the key is gone at the provider" and stored that as a
    finished state (`present`, `variant_unknown_at_provider`): the Betrieb then
    never saw the car's colours, and the master data riding on the same
-   request never filled. The matching is fixed; those states are deleted so
-   the next open asks once more — a state row's absence means "never asked".
-   Only colours: the other details are their own requests and never stored
-   that note. The colour rows themselves were never stored, so nothing else
-   goes.
+   request never filled. The matching is fixed; **every** colour state stored
+   as `present` + `variant_unknown_at_provider` is deleted, in every Betrieb,
+   so the next open asks once more — a state row's absence means "never
+   asked". A genuine 404 or empty answer was stored with the same note and no
+   query tells it apart, so those go too: each costs one more metered request
+   on its car's next open, once. That one-time re-ask is this migration's,
+   not a refresh («Neu laden» stays the one refresh). Only colours: the other
+   details are their own requests and never stored that note. The colour rows
+   themselves were never stored, so nothing else goes.
 
 The downgrade drops the column; the deleted states are not restored (the next
 open decides them again either way).

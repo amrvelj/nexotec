@@ -542,8 +542,8 @@ class TreeQuery:
     """A variants query over one stored tree, in its own columns: `coded`
     keeps a row whose code is any of the raw codes given; `numeric_min` /
     `numeric_max` are inclusive bounds; `text` is words, each of which must
-    match the model or the version name (KAN-917: «Enyaq 85» finds the
-    Enyaq 85 versions); `in_production` keeps the versions without a
+    match the model or the version name, in either (KAN-917);
+    `in_production` keeps the versions without a
     production end (`build`, PRD `NurNeue`, KAN-917); `sort` is (column,
     descending) before the default order (model, version, FzKey)."""
 

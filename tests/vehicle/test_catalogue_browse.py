@@ -291,7 +291,7 @@ def test_each_filter_reads_the_stored_codes_and_figures(db_session, monkeypatch)
     assert names(q="muster") == ["Basis", "Sport Avant"], "… and over the model"
     assert names(q="1.5") == ["1.5 TSI"]
     assert names(q="Prüfling avant") == ["2.0 TDI Avant", "2.0 TDI Avant quattro"], (
-        "KAN-917: each word matches the model or the version — «Enyaq 85» finds the Enyaq 85"
+        "KAN-917: each word matches the model or the version"
     )
     assert names(q="  avant   QUATTRO ") == ["2.0 TDI Avant quattro"], "words in any case, spacing aside"
     assert names(q="muster tsi") == [], "every word must match: no model Muster has a TSI"
