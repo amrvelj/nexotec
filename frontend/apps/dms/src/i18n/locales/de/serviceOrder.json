@@ -216,7 +216,9 @@
       "service_order_bill_time_chosen": "Zeit zum Verrechnen gewählt",
       "service_order_bill_time_reopened": "Wahl der Zeit zum Verrechnen geöffnet",
       "service_order_billing_terms_set": "Kostendach oder Zahlungsbedingungen geändert",
-      "service_order_ready_for_billing": "Rechnungsbereit"
+      "service_order_ready_for_billing": "Rechnungsbereit",
+      "service_order_handed_over": "Fahrzeug übergeben",
+      "service_order_car_left": "Fahrzeug gegangen (festgehalten)"
     },
     "fields": {
       "contactLabel": "Auftraggeber",

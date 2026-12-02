@@ -443,3 +443,26 @@ def test_who_took_the_car_follows_a_contact_merge_and_keeps_the_name_shown(clien
     stay = _stay(db_session, after)
     assert stay.taken_by_contact_id == survivor.id
     assert stay.taken_by_name == "Nicola Croci"
+
+
+def test_reconciliation_names_a_stay_whose_taker_was_merged(client, db_session, betrieb, tech):
+    """Rule 10: who took the car is a contact id like the order's, watched the same way."""
+
+    import datetime as _dt
+
+    from sqlalchemy import update
+
+    from app.aftersales import reconciliation
+    from app.contact.models.contact import ContactLifecycleStatus
+    from app.core.reconciliation import StateCheck, find_rows_in_state
+
+    label = "service_stay.taken_by_contact_id names a merged contact"
+    check = next(c for c in reconciliation.CHECKS if isinstance(c, StateCheck) and c.label == label)
+    contact = _person(db_session, betrieb)
+    after = _ok(_hand_over(client, betrieb, _ready_here(client, db_session, betrieb, tech, contact=contact)), 201)
+    assert find_rows_in_state(db_session, check) == []
+
+    db_session.execute(update(Contact).where(Contact.id == contact.id).values(
+        lifecycle_status=ContactLifecycleStatus.MERGED, updated_at=_dt.datetime(2026, 1, 1, tzinfo=_dt.UTC)))
+    db_session.commit()
+    assert [row for row, _ in find_rows_in_state(db_session, check)] == [uuid.UUID(after["stay"]["id"])]

@@ -216,7 +216,9 @@
       "service_order_bill_time_chosen": "Temps à facturer choisi",
       "service_order_bill_time_reopened": "Choix du temps à facturer rouvert",
       "service_order_billing_terms_set": "Plafond de coûts ou conditions de paiement modifiés",
-      "service_order_ready_for_billing": "Prêt à facturer"
+      "service_order_ready_for_billing": "Prêt à facturer",
+      "service_order_handed_over": "Véhicule remis",
+      "service_order_car_left": "Départ du véhicule enregistré"
     },
     "fields": {
       "contactLabel": "Donneur d'ordre",

@@ -218,6 +218,27 @@ describe('D12 «Fahrzeug übergeben» (KAN-817)', () => {
     expect(readyMenu.edit!.find((entry) => entry.label === t('serviceOrder.handover.title'))!.disabled).toBe(false)
   })
 
+  it('the history names the handover and «festhalten» (KAN-817)', async () => {
+    install(ready(), [
+      {
+        method: 'GET',
+        match: /\/history$/,
+        handler: () => ({
+          items: ['service_order_handed_over', 'service_order_car_left'].map((action, index) => ({
+            id: `h-${index}`, action, actorId: 'user-1', actorLabel: 'Sandra Keller', before: null,
+            after: { stayId: 'stay-1' }, reason: null, createdAt: '2026-11-27T10:00:00Z',
+          })),
+        }),
+      },
+    ])
+    renderPage('?tab=history')
+    const entries = await screen.findAllByTestId('history-entry')
+    expect(entries).toHaveLength(2)
+    expect(entries.map((entry) => entry.textContent).join(' | ')).toContain(t('serviceOrder.history.actions.service_order_handed_over'))
+    expect(entries.map((entry) => entry.textContent).join(' | ')).toContain(t('serviceOrder.history.actions.service_order_car_left'))
+    expect(entries.some((entry) => entry.textContent?.includes(t('serviceOrder.history.otherAction')))).toBe(false)
+  })
+
   it('the reception tab shows the departure as stored', async () => {
     install(
       ready({

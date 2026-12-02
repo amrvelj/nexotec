@@ -120,7 +120,7 @@ def _lock_stay(db: Session, *, tenant_id: uuid.UUID, order_id: uuid.UUID) -> tup
         return stay, held
     raise ConflictError(
         "The order's car changed while it was leaving — reload it and try again.",
-        details={"reason": "service_stay_car_changed"},
+        details={"reason": "service_stay_departure_car_changed"},
     )
 
 

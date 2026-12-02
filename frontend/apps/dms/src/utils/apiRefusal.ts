@@ -562,6 +562,7 @@ const REASON_KEYS: Record<string, string> = {
       'service_stay_text_too_long',
       // KAN-817 — the one gate for «the car leaves»: the handover and «Fahrzeug geht: festhalten».
       'service_stay_car_not_here',
+      'service_stay_departure_car_changed',
       'service_stay_departure_before_arrival',
       'service_stay_departure_in_future',
       'service_stay_departure_time_without_zone',

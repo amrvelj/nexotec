@@ -216,7 +216,9 @@
       "service_order_bill_time_chosen": "Tempo da fatturare scelto",
       "service_order_bill_time_reopened": "Scelta del tempo da fatturare riaperta",
       "service_order_billing_terms_set": "Tetto dei costi o condizioni di pagamento modificati",
-      "service_order_ready_for_billing": "Pronto per la fatturazione"
+      "service_order_ready_for_billing": "Pronto per la fatturazione",
+      "service_order_handed_over": "Veicolo consegnato",
+      "service_order_car_left": "Partenza del veicolo registrata"
     },
     "fields": {
       "contactLabel": "Committente",

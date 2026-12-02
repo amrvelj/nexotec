@@ -216,7 +216,9 @@
       "service_order_bill_time_chosen": "Time to bill chosen",
       "service_order_bill_time_reopened": "Choice of the time to bill reopened",
       "service_order_billing_terms_set": "Cost ceiling or payment terms changed",
-      "service_order_ready_for_billing": "Ready for billing"
+      "service_order_ready_for_billing": "Ready for billing",
+      "service_order_handed_over": "Car handed over",
+      "service_order_car_left": "Car left (recorded)"
     },
     "fields": {
       "contactLabel": "Ordering party",
