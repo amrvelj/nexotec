@@ -121,6 +121,7 @@ def test_a_car_is_still_required(client, db_session, betrieb):
     response = create_order(client, betrieb, contact.id, None)
 
     assert response.status_code == 422
+    assert _reason(response) == "service_order_vehicle_not_identified"
 
 
 def test_a_typed_configuration_is_refused(client, db_session, betrieb):
@@ -257,10 +258,53 @@ def test_a_second_order_for_the_car_in_the_house_joins_its_stay(client, db_sessi
     assert {o["orderNumber"] for o in second["stay"]["orders"]} == {first["orderNumber"], second["orderNumber"]}
 
 
+def test_one_running_stay_per_car_before_its_vin_is_also_the_database_s(client, db_session, betrieb):
+    order = _arrive(client, betrieb, _order_before_vin(client, db_session, betrieb))
+    stay = db_session.get(ServiceStay, uuid.UUID(order["stay"]["id"]))
+    second = ServiceStay(
+        tenant_id=stay.tenant_id, location_id=stay.location_id, location_label=stay.location_label,
+        location_label_refreshed_at=stay.location_label_refreshed_at, vehicle_id=None,
+        vehicle_configuration_id=stay.vehicle_configuration_id, vehicle_label=stay.vehicle_label,
+        vehicle_label_refreshed_at=stay.vehicle_label_refreshed_at, arrived_at=stay.arrived_at,
+        arrived_by=stay.arrived_by, arrival_channel=stay.arrival_channel, arrival_mileage=1,
+    )
+    db_session.add(second)
+    with pytest.raises(IntegrityError):
+        db_session.flush()
+    db_session.rollback()
+
+
+def test_work_is_booked_for_a_car_before_its_vin_under_its_configuration(client, db_session, betrieb):
+    from app.planning.models.booking import Booking
+    from tests.aftersales.planner_support import make_planner
+
+    planner = make_planner(client, db_session, betrieb)
+    order = add_job(client, betrieb, _order_before_vin(client, db_session, betrieb))
+    job_id = order["jobs"][0]["id"]
+    day = dt.datetime.now(dt.UTC).date() + dt.timedelta(days=3)
+    starts = dt.datetime.combine(day, dt.time(8, 0), tzinfo=dt.UTC).isoformat()
+    ends = dt.datetime.combine(day, dt.time(9, 0), tzinfo=dt.UTC).isoformat()
+
+    response = client.post(
+        f"/v1/service-orders/{order['id']}/jobs/{job_id}/bookings",
+        json={"workplaceId": str(planner.lift_1), "personIds": [str(planner.lea)], "startsAt": starts,
+              "endsAt": ends, "confirmedWarnings": []},
+        headers=headers(betrieb, if_match=order["version"]),
+    )
+
+    assert response.status_code == 201, response.text
+    booking = db_session.scalar(select(Booking).where(Booking.job_id == uuid.UUID(job_id)))
+    # ADR-242 (T3): the planner's opaque car is the configuration until PR-3 moves it to the record.
+    assert str(booking.vehicle_id) == order["vehicleConfigurationId"]
+    assert booking.vehicle_label.startswith(f"{PLATE} · ")
+
+
 def test_the_desk_finds_the_car_in_the_house_by_its_exact_plate(client, db_session, betrieb):
     configuration_id = make_car_before_vin(db_session, betrieb, plate=PLATE)
     order = _arrive(client, betrieb, _order_before_vin(client, db_session, betrieb, configuration_id))
     # A car of the house with its record, and one before its VIN not yet received, are not offered.
+    contact = make_contact(db_session, betrieb)
+    _arrive(client, betrieb, _ok(create_order(client, betrieb, contact.id, make_vehicle(db_session)), 201))
     _order_before_vin(client, db_session, betrieb, make_car_before_vin(db_session, betrieb, plate="ZH 862 999"))
     other = make_betrieb(client, db_session)
     _arrive(client, other, _order_before_vin(client, db_session, other,

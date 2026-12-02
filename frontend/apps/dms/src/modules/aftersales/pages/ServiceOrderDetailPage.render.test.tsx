@@ -259,6 +259,28 @@ describe('the workshop order page (KAN-810, D3)', () => {
     }
   })
 
+  it('KAN-862: a car before its VIN shows its plate-first name on the overview as text, not as a link to a record', async () => {
+    install({
+      current: order({
+        vehicleId: null,
+        vehicleConfigurationId: 'configuration-1',
+        vinMissing: true,
+        vehicleLabel: 'ZH 862 001 · Volkswagen Golf',
+      }),
+    })
+    renderPage('?tab=overview')
+    const names = await screen.findAllByText('ZH 862 001 · Volkswagen Golf')
+    expect(names.length).toBeGreaterThan(0)
+    expect(names.every((name) => name.closest('a') === null)).toBe(true)
+  })
+
+  it('a car with its record links to it from the overview', async () => {
+    install()
+    renderPage('?tab=overview')
+    const links = await screen.findAllByRole('link', { name: 'Mercedes-Benz GLC · W1KBMRB80MN6DTN3X' })
+    expect(links.some((link) => link.getAttribute('href') === '/vehicles/vehicle-1')).toBe(true)
+  })
+
   it('a frozen order shows the party changes disabled (ADR-061/104: a state disables, only a role hides)', async () => {
     install({ current: order({ version: 4, state: 'cancelled' }) })
     renderPage('?tab=overview')
