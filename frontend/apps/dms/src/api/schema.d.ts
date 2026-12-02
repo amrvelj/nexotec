@@ -8379,14 +8379,15 @@ export interface components {
         CatalogueBrowseOperation: "brands" | "modelGroups" | "variants" | "facetValues" | "catalogueTree";
         /**
          * CatalogueBrowseState
-         * @description What a live catalogue answer is (ADR-112; Anto, 2026-11-07: a normal
-         *     answer, never a 503). `ok` — the provider answered; `not_configured` —
+         * @description What a catalogue browse answer is (ADR-112 as amended, KAN-892; Anto,
+         *     2026-11-07: a normal answer, never a 503). `ok` — the stored tree or
+         *     brand list answered (fresh, or old data serving); `not_configured` —
          *     this Betrieb has no vehicle-data connection, the manual configuration is
          *     the path; `not_in_contract` — the provider refused the query (its 403),
          *     or the probe recorded the licence option behind it as not granted; the
          *     answer's `refusal` says which query and, only in the second case, which
          *     option (KAN-767); `unavailable` — the provider could not be reached or
-         *     failed.
+         *     failed and nothing is stored.
          * @enum {string}
          */
         CatalogueBrowseState: "ok" | "notConfigured" | "notInContract" | "unavailable";
