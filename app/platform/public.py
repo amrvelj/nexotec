@@ -137,6 +137,7 @@ from app.platform.organisation.services.organisation_refs import (
     get_dealer_group_or_404,
     get_dealership_cash_rounding,
     get_dealership_or_404,
+    get_dealership_payment_terms_days,
     get_location_or_404,
 )
 from app.platform.organisation.services.reconciliation_targets import (
@@ -277,6 +278,7 @@ from app.platform.reference.services.reference_data import get_active_reference_
 # KAN-810 (Aftersales' workshop order): labour_category_labels names a labour
 # position's category beside its id (LabourCategoryLabel, plain values);
 # get_dealership_cash_rounding is the step the order's total rounds to;
+# get_dealership_payment_terms_days the Betrieb's default terms (KAN-816);
 # labour_rate_category_reference_check is the category reference's nightly
 # check (reconciliation only). Plain reads.
 #
@@ -391,6 +393,7 @@ __all__ = [
     "get_dealership_cash_rounding",
     "get_dealership_default_correspondence_language",
     "get_dealership_or_404",
+    "get_dealership_payment_terms_days",
     "get_group_display_labels",
     "get_location_labels",
     "get_location_or_404",

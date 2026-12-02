@@ -398,6 +398,7 @@ _READS = {
     # rounds to, a labour category's name, «which labour rate applies here» and the unit
     # labour time is typed in (O18/O19); SELECTs only.
     "app.platform.public.get_dealership_cash_rounding",
+    "app.platform.public.get_dealership_payment_terms_days",
     "app.platform.public.labour_category_labels",
     "app.platform.public.labour_categories_of_dealership",
     "app.platform.public.labour_rate_for",

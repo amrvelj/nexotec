@@ -17,6 +17,7 @@ import { decimal, formatLabourTime } from '../../serviceOrderOptions'
 import { ConfirmDeleteDialog, JobNameDialog } from './OrderDialogs'
 import { OrderTotalsCard } from './OrderTotalsCard'
 import { PositionDialog } from './PositionDialog'
+import { formatBillMinutes } from './billingTime'
 
 const ANSWER_TONE: Record<JobAnswerState, BadgeTone> = {
   draft: 'slate',
@@ -226,7 +227,14 @@ export function PositionsTab({ order, canWrite, frozen, onOrder, onReload, onAdd
                     </Text>
                   )}
                 </Table.Td>
-                <Table.Td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>{quantity(position)}</Table.Td>
+                <Table.Td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                  {quantity(position)}
+                  {position.timeToBillMinutes != null && (
+                    <Text size="xs" c="dimmed" data-testid={`time-to-bill-${position.id}`}>
+                      {t('serviceOrderBilling.position.toBill', { time: formatBillMinutes(t, position.timeToBillMinutes) })}
+                    </Text>
+                  )}
+                </Table.Td>
                 <Table.Td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>{money(position.unitPrice?.net)}</Table.Td>
                 <Table.Td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>{money(position.lineNet)}</Table.Td>
                 <Table.Td style={{ textAlign: 'right', whiteSpace: 'nowrap', fontWeight: 600 }}>{money(position.lineGross)}</Table.Td>

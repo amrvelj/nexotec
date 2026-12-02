@@ -17,6 +17,7 @@ import { AnswerDialog } from '../components/order-detail/AnswerDialog'
 import { AppointmentDialog, type AppointmentKind } from '../components/order-detail/AppointmentDialog'
 import { ArrivalDialog } from '../components/order-detail/ArrivalDialog'
 import { BookWorkDialog } from '../components/order-detail/BookWorkDialog'
+import { BillingTab } from '../components/order-detail/BillingTab'
 import { HistoryTab } from '../components/order-detail/HistoryTab'
 import { NoShowDialog } from '../components/order-detail/NoShowDialog'
 import { OrderAdvisorSelect } from '../components/order-detail/OrderAdvisorSelect'
@@ -32,8 +33,8 @@ import { WorkshopStatusBadge } from '../components/WorkshopStatusBadge'
 import { buildServiceOrderRowMenu } from '../components/serviceOrderRowMenu'
 import { OPEN_STATES } from '../serviceOrderOptions'
 
-type Tab = 'positions' | 'overview' | 'planning' | 'reception' | 'work' | 'history'
-const TABS: Tab[] = ['positions', 'overview', 'planning', 'reception', 'work', 'history']
+type Tab = 'positions' | 'overview' | 'planning' | 'reception' | 'work' | 'billing' | 'history'
+const TABS: Tab[] = ['positions', 'overview', 'planning', 'reception', 'work', 'billing', 'history']
 
 /**
  * KAN-812 (criterion 3, check 20; «the advisor is told»): what a change of the order released
@@ -69,7 +70,8 @@ function releasedByChange(before: ServiceOrderRead, after: ServiceOrderRead): { 
  * «Fahrzeug ist da», «Auftrag stornieren»). «Gruppe hinzufügen» sits on the
  * positions tab, as the design draws it; «Position» on each job.
  * `?dialog=answer` opens D8, `?dialog=arrival` D14 and `?dialog=no-show` D16 (the list's row menu).
- * Tabs: Positionen, Übersicht, Planung (PL3, KAN-812), Annahme, Arbeit & Zeit (D10, KAN-815), Verlauf
+ * Tabs: Positionen, Übersicht, Planung (PL3, KAN-812), Annahme, Arbeit & Zeit (D10, KAN-815), Verrechnung
+ * (D11 «Rechnungsbereit», KAN-816), Verlauf
  * (the tab is in the URL). KAN-815, KAN-891: the header carries «Kontrolle nicht bestanden» (a failed check still open).
  * KAN-866: the responsible advisor under the header, changed in place (If-Match).
  * KAN-812: the header carries «Nicht erschienen», «Verspätet», «Abholung gefährdet» and «Abholung
@@ -264,6 +266,7 @@ export function ServiceOrderDetailPage() {
           { id: 'reception', label: t('serviceOrder.tabs.reception') },
           // KAN-814 part 4c: D3 «Arbeit & Zeit» — the clocks and their corrections (D21); KAN-815: D10 below them.
           { id: 'work', label: t('serviceOrder.tabs.work') },
+          { id: 'billing', label: t('serviceOrder.tabs.billing') },
           { id: 'history', label: t('serviceOrder.tabs.history') },
         ]}
         activeTab={tab}
@@ -286,6 +289,7 @@ export function ServiceOrderDetailPage() {
           <WorkTab order={order} onCheck={canWrite ? () => setCheckOpen(true) : undefined} />
         </Stack>
       )}
+      {tab === 'billing' && <BillingTab order={order} canWrite={canWrite} onChanged={reload} onReload={reload} />}
       {tab === 'history' && <HistoryTab orderId={order.id} version={order.version} />}
 
       <JobNameDialog

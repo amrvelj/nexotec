@@ -1,0 +1,468 @@
+import { useCallback, useEffect, useState } from 'react'
+import { Alert, Button, Group, List, NumberInput, Paper, Select, SimpleGrid, Stack, Table, Text } from '@mantine/core'
+import { CircleAlert, OctagonX, ReceiptText } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
+import { Badge, ChfInput, FormDialog, slate, typography } from '@nexotec/ui-kit'
+import { api } from '../../../../api/client'
+import type {
+  BillingFindingRead,
+  BillingRead,
+  BillingTermsUpdate,
+  OrderPaymentTerms,
+  ServiceOrderRead,
+  TimeToBillChoice,
+  TimeToBillChoose,
+  TimeToBillRead,
+} from '../../../../api/types'
+import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
+import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
+import { formatCurrencyChf, formatDateTime } from '../../../../utils/format'
+import { decimal, formatVatRate } from '../../serviceOrderOptions'
+import { RefusalAlert } from './RefusalAlert'
+import { formatBillMinutes } from './billingTime'
+
+const TERMS: OrderPaymentTerms[] = ['prepayment', 'net_10', 'net_30', 'net_60', 'on_delivery']
+
+function Line({ label, amount, strong, testId }: { label: string; amount: string; strong?: boolean; testId?: string }) {
+  return (
+    <div
+      data-testid={testId}
+      style={{ display: 'flex', justifyContent: 'space-between', gap: 24, fontWeight: strong ? 700 : 400, fontSize: 14 }}
+    >
+      <span>{label}</span>
+      <span style={{ fontFamily: typography.mono.family }}>{amount}</span>
+    </div>
+  )
+}
+
+function Findings({ kind, findings }: { kind: 'stops' | 'warnings'; findings: BillingFindingRead[] }) {
+  const { t } = useTranslation()
+  if (findings.length === 0) return null
+  const stop = kind === 'stops'
+  return (
+    <Alert
+      color={stop ? 'red' : 'yellow'}
+      icon={stop ? <OctagonX size={18} /> : <CircleAlert size={18} />}
+      title={t(`serviceOrderBilling.${kind}.title`)}
+      data-testid={`billing-${kind}`}
+    >
+      <List size="sm" spacing={2}>
+        {findings.map((finding) => (
+          <List.Item key={finding.reason} data-testid={`billing-${kind}-${finding.reason}`}>
+            {t(`serviceOrderBilling.reasons.${finding.reason}`)}
+          </List.Item>
+        ))}
+      </List>
+    </Alert>
+  )
+}
+
+function termsText(t: (key: string, options?: Record<string, unknown>) => string, code: OrderPaymentTerms | null | undefined, days: number | null | undefined): string {
+  if (code) return t(`serviceOrderBilling.terms.codes.${code}`)
+  return t('serviceOrderBilling.terms.days', { days: days ?? '—' })
+}
+
+/** One labour position by time: the choice of its time to bill (table 3.3), or the choice made. */
+function TimeRow({
+  time,
+  editable,
+  busy,
+  onChoose,
+  onReopen,
+}: {
+  time: TimeToBillRead
+  editable: boolean
+  busy: boolean
+  onChoose: (body: TimeToBillChoose) => void
+  onReopen: () => void
+}) {
+  const { t } = useTranslation()
+  const [choice, setChoice] = useState<TimeToBillChoice>('counted')
+  const [typed, setTyped] = useState<number | ''>('')
+  const [typedMissing, setTypedMissing] = useState(false)
+  const take = () => {
+    if (choice === 'typed' && typed === '') {
+      setTypedMissing(true)
+      return
+    }
+    onChoose(choice === 'typed' ? { choice, minutes: String(typed) } : { choice })
+  }
+  const options = [
+    { value: 'counted', label: t('serviceOrderBilling.time.choices.counted', { time: formatBillMinutes(t, time.proposalCountedMinutes) }) },
+    ...(time.proposalCountedBeforeFailMinutes != null
+      ? [{ value: 'counted_before_fail', label: t('serviceOrderBilling.time.choices.counted_before_fail', { time: formatBillMinutes(t, time.proposalCountedBeforeFailMinutes) }) }]
+      : []),
+    { value: 'offered', label: t('serviceOrderBilling.time.choices.offered', { time: formatBillMinutes(t, time.offeredMinutes) }) },
+    { value: 'typed', label: t('serviceOrderBilling.time.choices.typed') },
+  ]
+  return (
+    <Table.Tr data-testid={`billing-time-${time.positionId}`}>
+      <Table.Td>
+        <Text size="sm" fw={500}>
+          {time.text}
+        </Text>
+        <Text size="xs" c="dimmed">
+          {time.jobName}
+        </Text>
+      </Table.Td>
+      <Table.Td style={{ fontFamily: typography.mono.family }}>{formatBillMinutes(t, time.offeredMinutes)}</Table.Td>
+      <Table.Td style={{ fontFamily: typography.mono.family }}>
+        {formatBillMinutes(t, time.countedMinutes)}
+        {time.countedBeforeFailMinutes != null && (
+          <Text size="xs" c="dimmed">
+            {t('serviceOrderBilling.time.beforeFail', { time: formatBillMinutes(t, time.countedBeforeFailMinutes) })}
+          </Text>
+        )}
+      </Table.Td>
+      <Table.Td>
+        {time.chosen ? (
+          <Group gap="xs" wrap="nowrap">
+            <Badge tone="success">{t(`serviceOrderBilling.time.chosen.${time.chosen.choice}`)}</Badge>
+            <Text size="sm" fw={600} style={{ fontFamily: typography.mono.family }} data-testid={`billing-time-chosen-${time.positionId}`}>
+              {formatBillMinutes(t, time.chosen.minutes)}
+            </Text>
+            {editable && (
+              <Button size="xs" variant="subtle" onClick={onReopen} loading={busy}>
+                {t('serviceOrderBilling.time.reopen')}
+              </Button>
+            )}
+          </Group>
+        ) : editable ? (
+          <Group gap="xs" wrap="nowrap" align="flex-end">
+            <Select
+              aria-label={t('serviceOrderBilling.time.choiceLabel')}
+              data={options}
+              value={choice}
+              onChange={(value) => value && setChoice(value as TimeToBillChoice)}
+              allowDeselect={false}
+              size="xs"
+              w={240}
+              data-testid={`billing-time-choice-${time.positionId}`}
+            />
+            {choice === 'typed' && (
+              <NumberInput
+                aria-label={t('serviceOrderBilling.time.typedLabel')}
+                placeholder={t('serviceOrderBilling.time.typedLabel')}
+                value={typed}
+                onChange={(value) => {
+                  setTyped(typeof value === 'number' ? value : '')
+                  setTypedMissing(false)
+                }}
+                min={0}
+                decimalScale={2}
+                size="xs"
+                w={110}
+                error={typedMissing ? t('serviceOrderBilling.time.typedMissing') : undefined}
+              />
+            )}
+            <Button
+              size="xs"
+              loading={busy}
+              onClick={take}
+              data-testid={`billing-time-take-${time.positionId}`}
+            >
+              {t('serviceOrderBilling.time.take')}
+            </Button>
+          </Group>
+        ) : (
+          <Text size="sm" c="dimmed">
+            {t('serviceOrderBilling.time.notChosen')}
+          </Text>
+        )}
+      </Table.Td>
+    </Table.Tr>
+  )
+}
+
+/**
+ * With a stop open, «Rechnungsbereit» is still offered (KAN-847: never held back): it is sent,
+ * and the server's refusal says so beside the stops already listed.
+ *
+ * The tab «Verrechnung» with D11 «Rechnungsbereit» (KAN-816; the slice page, sections 3.3
+ * and 3.7). On top what stops (red) and what only warns (yellow) — the server's one review,
+ * the same the confirmation is refused with —, then the time to bill of each labour position
+ * by time, then the customer's total (net, VAT, «Rundung», total: the same figure the package
+ * keeps, check 14), the cost ceiling «Kostendach» and the payment terms. «Rechnungsbereit»
+ * asks once, naming the warnings; afterwards the package is shown as it was made.
+ */
+export function BillingTab({
+  order,
+  canWrite,
+  onChanged,
+  onReload,
+}: {
+  order: ServiceOrderRead
+  canWrite: boolean
+  onChanged: () => void
+  onReload: () => void
+}) {
+  const { t, i18n } = useTranslation()
+  const locale = toSwissLocale(i18n.language as SupportedLanguage)
+  const idempotency = useIdempotencyKey()
+  const [billing, setBilling] = useState<BillingRead | null>(null)
+  const [loadError, setLoadError] = useState<unknown>(null)
+  const [error, setError] = useState<unknown>(null)
+  const [busy, setBusy] = useState<string | null>(null)
+  const [confirmOpen, setConfirmOpen] = useState(false)
+  const [ceiling, setCeiling] = useState<number | ''>('')
+  const [terms, setTerms] = useState<string>('')
+
+  const load = useCallback(async () => {
+    try {
+      const read = await api.get<BillingRead>(`/service-orders/${order.id}/billing`)
+      setBilling(read)
+      setCeiling(read.costCeiling != null ? decimal(read.costCeiling) : '')
+      setTerms(read.paymentTerms.orderCode ?? '')
+      setLoadError(null)
+    } catch (err) {
+      setLoadError(err)
+    }
+  }, [order.id])
+
+  useEffect(() => {
+    void load()
+  }, [load, order.version])
+
+  const write = async (key: string, run: (version: number) => Promise<BillingRead>) => {
+    if (!billing) return
+    setBusy(key)
+    setError(null)
+    try {
+      const read = await run(billing.version)
+      setBilling(read)
+      setCeiling(read.costCeiling != null ? decimal(read.costCeiling) : '')
+      setTerms(read.paymentTerms.orderCode ?? '')
+      onChanged()
+      return true
+    } catch (err) {
+      setError(err)
+      return false
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  if (loadError !== null) {
+    return <RefusalAlert error={loadError} fallbackKey="serviceOrderBilling.loadError" onReload={() => void load()} />
+  }
+  if (!billing) return null
+
+  const editable = canWrite && !billing.readyForBilling
+  const totals = billing.totals
+  const ceilingChanged = (ceiling === '' ? null : ceiling) !== (billing.costCeiling != null ? decimal(billing.costCeiling) : null)
+  const termsChanged = (terms || null) !== (billing.paymentTerms.orderCode ?? null)
+  const sourceText = t(`serviceOrderBilling.terms.sources.${billing.paymentTerms.source}`)
+
+  // Nothing changed: nothing to send (the button is never held back, KAN-847).
+  const saveTerms = () =>
+    !ceilingChanged && !termsChanged
+      ? Promise.resolve(true)
+      : write('terms', (version) => {
+      const body: BillingTermsUpdate = {}
+      if (ceilingChanged) body.costCeiling = ceiling === '' ? null : ceiling.toFixed(2)
+      if (termsChanged) body.paymentTerms = (terms || null) as OrderPaymentTerms | null
+      return api.patch<BillingRead>(`/service-orders/${order.id}/billing-terms`, body, { 'If-Match': String(version) })
+    })
+
+  const confirm = async () => {
+    const path = `/service-orders/${order.id}/ready-for-billing`
+    const done = await write('ready', (version) =>
+      api.post<BillingRead>(path, {}, { 'If-Match': String(version), ...idempotency.headers([path, version]) }),
+    )
+    if (done) idempotency.renew()
+    setConfirmOpen(false)
+  }
+
+  const pkg = billing.package
+  return (
+    <Stack gap="md" data-testid="billing-tab">
+      {pkg ? (
+        <Alert color="green" icon={<ReceiptText size={18} />} title={t('serviceOrderBilling.ready.title')} data-testid="billing-ready">
+          {t('serviceOrderBilling.ready.body', { when: formatDateTime(pkg.madeAt, locale) })}
+        </Alert>
+      ) : (
+        <>
+          <Findings kind="stops" findings={billing.stops} />
+          <Findings kind="warnings" findings={billing.warnings} />
+        </>
+      )}
+      {error !== null && (
+        <RefusalAlert error={error} fallbackKey="serviceOrder.saveError" onReload={() => { onReload(); void load() }} onDismiss={() => setError(null)} />
+      )}
+
+      {!pkg && billing.times.length > 0 && (
+        <Paper withBorder radius="md" p="lg">
+          <Stack gap="xs">
+            <Text fw={600}>{t('serviceOrderBilling.time.title')}</Text>
+            <Text size="xs" c="dimmed">
+              {billing.stepMinutes != null
+                ? t('serviceOrderBilling.time.step', { minutes: billing.stepMinutes })
+                : t('serviceOrderBilling.time.noStep')}
+            </Text>
+            <Table verticalSpacing="xs" data-testid="billing-times">
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th>{t('serviceOrderBilling.time.position')}</Table.Th>
+                  <Table.Th>{t('serviceOrderBilling.time.offered')}</Table.Th>
+                  <Table.Th>{t('serviceOrderBilling.time.counted')}</Table.Th>
+                  <Table.Th>{t('serviceOrderBilling.time.toBill')}</Table.Th>
+                </Table.Tr>
+              </Table.Thead>
+              <Table.Tbody>
+                {billing.times.map((time) => (
+                  <TimeRow
+                    key={time.positionId}
+                    time={time}
+                    editable={editable}
+                    busy={busy === time.positionId}
+                    onChoose={(body) =>
+                      void write(time.positionId, (version) =>
+                        api.put<BillingRead>(`/service-orders/${order.id}/positions/${time.positionId}/time-to-bill`, body, {
+                          'If-Match': String(version),
+                        }),
+                      )
+                    }
+                    onReopen={() =>
+                      void write(time.positionId, (version) =>
+                        api.delete<BillingRead>(`/service-orders/${order.id}/positions/${time.positionId}/time-to-bill`, {
+                          'If-Match': String(version),
+                        }),
+                      )
+                    }
+                  />
+                ))}
+              </Table.Tbody>
+            </Table>
+          </Stack>
+        </Paper>
+      )}
+
+      <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">
+        <Paper withBorder radius="md" p="lg">
+          <Stack gap={4} data-testid="billing-totals">
+            <Text fw={600} mb={4}>
+              {t(pkg ? 'serviceOrderBilling.package.title' : 'serviceOrderBilling.totals.title')}
+            </Text>
+            {pkg ? (
+              <>
+                {pkg.lines.map((line, index) => (
+                  <Line
+                    key={String(line.positionId ?? index)}
+                    label={line.minutes != null ? `${String(line.text)} · ${formatBillMinutes(t, String(line.minutes))}` : String(line.text)}
+                    amount={line.net != null ? formatCurrencyChf(decimal(String(line.net))) : '—'}
+                  />
+                ))}
+                <div style={{ borderTop: `1px solid ${slate[3]}`, marginTop: 4 }} />
+              </>
+            ) : null}
+            {(pkg ?? totals) ? (
+              <>
+                <Line label={t('serviceOrder.totals.net')} amount={formatCurrencyChf(decimal((pkg ?? totals)!.net))} />
+                {(pkg ?? totals)!.vatLines.map((line) => (
+                  <Line
+                    key={line.rate}
+                    label={t('serviceOrder.totals.vatLine', { rate: formatVatRate(line.rate) })}
+                    amount={formatCurrencyChf(decimal(line.vat))}
+                  />
+                ))}
+                <Line label={t('serviceOrder.totals.rounding')} amount={formatCurrencyChf(decimal((pkg ?? totals)!.rounding))} />
+                <div style={{ borderTop: `1px solid ${slate[3]}`, marginTop: 2, paddingTop: 2 }}>
+                  <Line
+                    label={t('serviceOrder.totals.total')}
+                    amount={formatCurrencyChf(decimal((pkg ?? totals)!.roundedTotal))}
+                    strong
+                    testId="billing-total"
+                  />
+                </div>
+              </>
+            ) : (
+              <Text size="sm" c="dimmed">
+                {t('serviceOrderBilling.totals.none')}
+              </Text>
+            )}
+            <Text size="sm" mt="sm" data-testid="billing-terms">
+              {t('serviceOrderBilling.terms.label')}:{' '}
+              <b>{pkg ? termsText(t, pkg.paymentTerms, pkg.paymentTermsDays) : termsText(t, billing.paymentTerms.code, billing.paymentTerms.days)}</b>{' '}
+              <Text span size="xs" c="dimmed">
+                ({pkg ? t(`serviceOrderBilling.terms.sources.${pkg.paymentTermsSource}`) : sourceText})
+              </Text>
+            </Text>
+          </Stack>
+        </Paper>
+
+        {!pkg && (
+          <Paper withBorder radius="md" p="lg">
+            <Stack gap="sm">
+              <Text fw={600}>{t('serviceOrderBilling.terms.title')}</Text>
+              <ChfInput
+                label={t('serviceOrderBilling.costCeiling.label')}
+                description={t('serviceOrderBilling.costCeiling.hint')}
+                value={ceiling}
+                onChange={(value) => setCeiling(typeof value === 'number' ? value : '')}
+                min={0}
+                disabled={!editable}
+                data-testid="billing-cost-ceiling"
+              />
+              <Select
+                label={t('serviceOrderBilling.terms.label')}
+                description={
+                  billing.paymentTerms.locked
+                    ? t('serviceOrderBilling.terms.locked')
+                    : t('serviceOrderBilling.terms.fromRecipient', {
+                        terms: billing.paymentTerms.contactCode
+                          ? t(`serviceOrderBilling.terms.codes.${billing.paymentTerms.contactCode}`)
+                          : t('serviceOrderBilling.terms.dealershipDefault'),
+                      })
+                }
+                data={[
+                  { value: '', label: t('serviceOrderBilling.terms.fromRecipientOption') },
+                  ...TERMS.map((code) => ({ value: code, label: t(`serviceOrderBilling.terms.codes.${code}`) })),
+                ]}
+                value={billing.paymentTerms.locked ? 'on_delivery' : terms}
+                onChange={(value) => setTerms(value ?? '')}
+                allowDeselect={false}
+                disabled={!editable || billing.paymentTerms.locked}
+                data-testid="billing-payment-terms"
+              />
+              {editable && (
+                <Group justify="flex-end">
+                  <Button variant="default" loading={busy === 'terms'} onClick={() => void saveTerms()}>
+                    {t('serviceOrderBilling.terms.save')}
+                  </Button>
+                </Group>
+              )}
+            </Stack>
+          </Paper>
+        )}
+      </SimpleGrid>
+
+      {editable && (
+        <Group justify="flex-end">
+          <Button
+            leftSection={<ReceiptText size={16} />}
+            loading={busy === 'ready' && !confirmOpen}
+            onClick={() => (billing.stops.length > 0 ? void confirm() : setConfirmOpen(true))}
+            data-testid="billing-confirm"
+          >
+            {t('serviceOrderBilling.confirm.button')}
+          </Button>
+        </Group>
+      )}
+
+      <FormDialog
+        opened={confirmOpen}
+        onClose={() => setConfirmOpen(false)}
+        title={t('serviceOrderBilling.confirm.title')}
+        onSubmit={() => void confirm()}
+        submitLabel={t('serviceOrderBilling.confirm.submit')}
+        cancelLabel={t('common.cancel')}
+        submitting={busy === 'ready'}
+      >
+        <Stack gap="sm">
+          <Text size="sm">{t('serviceOrderBilling.confirm.body', { total: totals ? formatCurrencyChf(decimal(totals.roundedTotal)) : '—' })}</Text>
+          <Findings kind="warnings" findings={billing.warnings} />
+        </Stack>
+      </FormDialog>
+    </Stack>
+  )
+}

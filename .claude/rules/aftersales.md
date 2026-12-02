@@ -51,6 +51,7 @@ Last verified against main@2b15507 (2026-11-30). -->
 - **Planning (ADR-211).** Bookings, blocks and the overlap rule are `planning`'s (`planning.md`);
   Aftersales calls `planning.public` and keeps «neu einplanen» from planning's events.
 - **The order in the planner and the technician's clock** (KAN-812, KAN-814): `aftersales-planner-clock.md`.
+- **«Rechnungsbereit»** (KAN-816; the review, the time to bill, the terms, the package, the fact): `aftersales-billing.md`.
 - **The order is the aggregate** (ADR-224): only `service_order` carries a version (of the order, its jobs and positions); every change to a job or
   position takes the order's If-Match and answers the whole order, deletes included (200, never 204). A client
   sends the time unit it showed; another unit in force is 409 `service_order_time_unit_changed`, never

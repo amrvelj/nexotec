@@ -26,11 +26,17 @@
       "slot_minutes": {
         "label": "Length of a drop-off or pick-up slot"
       }
+    },
+    "aftersales": {
+      "billing_step_minutes": {
+        "label": "Rounding step of the time to bill"
+      }
     }
   },
   "areas": {
     "labour_rates": "Labour rates",
-    "planning": "Planner"
+    "planning": "Planner",
+    "aftersales": "Workshop"
   },
   "units": {
     "work_units_per_hour": "AW per hour",

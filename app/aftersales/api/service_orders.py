@@ -15,7 +15,7 @@ services.
 import uuid
 from collections.abc import Callable
 
-from fastapi import APIRouter, Depends, Path, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, Path, Query
 from sqlalchemy.orm import Session
 
 from app.aftersales.models.service_order import ServiceOrder, ServiceOrderState
@@ -47,6 +47,7 @@ from app.aftersales.services import (
     quality_checks,
     service_packages,
     stays,
+    work_ends,
 )
 from app.aftersales.services import service_order as service
 from app.aftersales.services.order_grid import (
@@ -522,13 +523,20 @@ def change_position(
 def delete_position(
     order_id: uuid.UUID,
     position_id: uuid.UUID,
+    background: BackgroundTasks,
     confirm_while_clocked: bool = _CONFIRM,
     if_match: int = Depends(require_if_match),
     principal: Principal = Depends(require_write(_READ)),
     db: Session = Depends(get_db),
+    session_factory: Callable[[], Session] = Depends(get_session_factory),
 ):
+    """The job's last open labour position deleted, the rest done, ends the job's work in the
+    planner like a «done» (KAN-876), after the answer is sent."""
+
     order = _locked(db, principal, order_id, if_match)
     position = positions.get_position_or_404(db, order=order, position_id=position_id)
-    positions.delete_position(db, order=order, position=position, actor_id=principal.user_id,
-                              confirmed=confirm_while_clocked)
+    work_end_id = positions.delete_position(db, order=order, position=position, actor_id=principal.user_id,
+                                            confirmed=confirm_while_clocked)
+    if work_end_id is not None:
+        background.add_task(work_ends.carry_out, session_factory, [work_end_id])
     return _read(db, principal, order_id)

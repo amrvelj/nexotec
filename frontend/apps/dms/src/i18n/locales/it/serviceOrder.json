@@ -45,7 +45,8 @@
     "history": "Cronologia",
     "reception": "Accettazione",
     "planning": "Pianificazione",
-    "work": "Lavoro e tempo"
+    "work": "Lavoro e tempo",
+    "billing": "Fatturazione"
   },
   "actions": {
     "open": "Apri",
@@ -211,7 +212,11 @@
       "service_order_clock_corrected": "Timbratura corretta",
       "service_order_position_done": "Posizione completata",
       "service_order_position_reopened": "Posizione riaperta",
-      "service_order_quality_checked": "Controllo qualità"
+      "service_order_quality_checked": "Controllo qualità",
+      "service_order_bill_time_chosen": "Tempo da fatturare scelto",
+      "service_order_bill_time_reopened": "Scelta del tempo da fatturare riaperta",
+      "service_order_billing_terms_set": "Tetto dei costi o condizioni di pagamento modificati",
+      "service_order_ready_for_billing": "Pronto per la fatturazione"
     },
     "fields": {
       "contactLabel": "Committente",

@@ -46,7 +46,7 @@ from sqlalchemy.orm import Session
 
 from app.aftersales.models.service_clock import ServiceOrderClock, ServiceOrderClockCorrection
 from app.aftersales.models.service_order import ServiceOrder, ServiceOrderJob, ServiceOrderPosition
-from app.aftersales.services import clocks, workshop_status
+from app.aftersales.services import billing, clocks, workshop_status
 from app.aftersales.services.service_order import ENTITY_TYPE, PRODUCER, refuse_frozen
 from app.core.audit import record_audit_event
 from app.core.base import utcnow
@@ -223,6 +223,8 @@ def _correct(
     )
     db.add(correction)
     db.flush()
+    # Decision 81 (KAN-816): the correction reopens the choice of the position's time to bill.
+    reopened = billing.reopen_after_correction(db, position_id=clock.position_id)
     # The order's history (D3) names it; like a no-show's end, without moving the version.
     record_audit_event(
         db,
@@ -235,7 +237,7 @@ def _correct(
                 "startedAt": clock.started_at.isoformat(), "stoppedAt": clock.stopped_at.isoformat()},
         after={"clockId": str(clock.id), "person": clock.user_label, "correctionId": str(correction.id),
                "startedAt": new.started_at.isoformat(), "stoppedAt": new.stopped_at.isoformat(),
-               "reason": new.reason, "byDesk": by_desk},
+               "reason": new.reason, "byDesk": by_desk, "timeToBillReopened": reopened},
     )
     _publish_corrected(db, order=order, clock=clock, correction=correction)
     clock.started_at, clock.stopped_at = new.started_at, new.stopped_at

@@ -45,7 +45,8 @@
     "history": "Historique",
     "reception": "Réception",
     "planning": "Planification",
-    "work": "Travail & temps"
+    "work": "Travail & temps",
+    "billing": "Facturation"
   },
   "actions": {
     "open": "Ouvrir",
@@ -211,7 +212,11 @@
       "service_order_clock_corrected": "Pointage corrigé",
       "service_order_position_done": "Position terminée",
       "service_order_position_reopened": "Position rouverte",
-      "service_order_quality_checked": "Contrôle qualité"
+      "service_order_quality_checked": "Contrôle qualité",
+      "service_order_bill_time_chosen": "Temps à facturer choisi",
+      "service_order_bill_time_reopened": "Choix du temps à facturer rouvert",
+      "service_order_billing_terms_set": "Plafond de coûts ou conditions de paiement modifiés",
+      "service_order_ready_for_billing": "Prêt à facturer"
     },
     "fields": {
       "contactLabel": "Donneur d'ordre",

@@ -80,5 +80,16 @@
   "service_order_checker_clocked": "Vous avez travaillé sur cet ordre ; une autre personne le contrôle.",
   "service_order_check_note_required": "Une remarque est nécessaire pour « Non réussi » : qu'est-ce qui ne va pas ?",
   "service_order_checker_not_acting": "Vous ne travaillez pas dans cette entreprise et ne pouvez pas contrôler de travail ici.",
-  "service_order_check_failed_open": "Un contrôle qualité non réussi est encore ouvert pour ce travail ; il reste jusqu'à ce qu'un contrôle soit réussi ou que le travail soit refusé."
+  "service_order_check_failed_open": "Un contrôle qualité non réussi est encore ouvert pour ce travail ; il reste jusqu'à ce qu'un contrôle soit réussi ou que le travail soit refusé.",
+  "service_order_not_ready_for_billing": "L'ordre n'est pas encore prêt à facturer. Les raisons figurent dans l'onglet «Facturation».",
+  "service_order_payment_terms_locked": "Le destinataire de la facture a un blocage de crédit : les conditions de paiement sont «À l'enlèvement» et non modifiables.",
+  "service_order_position_time_to_bill_chosen": "Le temps à facturer est choisi. Rouvrez le choix pour modifier le temps de la position.",
+  "service_order_time_to_bill_chosen": "Le temps à facturer est déjà choisi. Rouvrez d'abord le choix.",
+  "service_order_time_to_bill_job_not_billed": "Le groupe de cette position n'est pas accepté ; rien n'en est facturé.",
+  "service_order_time_to_bill_minutes_invalid": "Le temps à facturer est un nombre de minutes à partir de 0, avec au plus deux décimales.",
+  "service_order_time_to_bill_minutes_required": "Saisissez le temps à facturer.",
+  "service_order_time_to_bill_no_failed_check": "Aucun contrôle qualité de l'ordre n'a échoué ; il n'y a pas de temps avant celui-ci.",
+  "service_order_time_to_bill_not_by_time": "Seul un travail au temps a un temps à facturer.",
+  "service_order_time_to_bill_not_chosen": "Le temps à facturer n'est pas choisi.",
+  "service_order_time_to_bill_nothing_clocked": "Rien n'est encore pointé sur cette position ouverte ; il n'y a pas encore de temps à facturer."
 }

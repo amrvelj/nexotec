@@ -1,0 +1,105 @@
+{
+  "tab": "Verrechnung",
+  "stops": {
+    "title": "Das verhindert «Rechnungsbereit»"
+  },
+  "warnings": {
+    "title": "Hinweise – sie verhindern nichts"
+  },
+  "reasons": {
+    "service_order_billing_no_job_accepted": "Keine Gruppe ist angenommen.",
+    "service_order_billing_job_waits_for_answer": "Eine Gruppe wartet auf die Antwort.",
+    "service_order_billing_stopped_hours_not_decided": "Bei einer gestoppten Gruppe ist nicht entschieden, ob die Stunden verrechnet werden.",
+    "service_order_billing_clock_running": "Auf dem Auftrag läuft eine Stempeluhr.",
+    "service_order_billing_car_not_received": "Das Fahrzeug ist nicht angenommen.",
+    "service_order_billing_work_not_done": "Die Arbeit ist nicht fertig.",
+    "service_order_billing_check_open": "Die Qualitätskontrolle ist offen.",
+    "service_order_billing_time_not_chosen": "Bei einer Position nach Zeit ist die Zeit zum Verrechnen nicht gewählt.",
+    "service_order_billing_counted_above_offered": "Die angerechnete Zeit liegt über der offerierten Zeit.",
+    "service_order_billing_above_cost_ceiling": "Das Total liegt über dem Kostendach des Auftrags.",
+    "service_order_billing_job_without_position": "Eine angenommene Gruppe hat keine Position."
+  },
+  "time": {
+    "title": "Zeit zum Verrechnen",
+    "step": "Der Vorschlag wird auf {{minutes, number}} Minuten aufgerundet.",
+    "noStep": "Der Vorschlag ist genau (kein Rundungsschritt eingestellt).",
+    "position": "Position",
+    "offered": "Offeriert",
+    "counted": "Angerechnet",
+    "toBill": "Zu verrechnen",
+    "beforeFail": "vor der nicht bestandenen Kontrolle: {{time}}",
+    "choiceLabel": "Zeit zum Verrechnen wählen",
+    "typedLabel": "Minuten",
+    "take": "Übernehmen",
+    "reopen": "Wahl öffnen",
+    "notChosen": "Nicht gewählt",
+    "choices": {
+      "counted": "Angerechnete Zeit ({{time}})",
+      "counted_before_fail": "Angerechnet vor der Kontrolle ({{time}})",
+      "offered": "Offerierte Zeit ({{time}})",
+      "typed": "Eigene Zeit eingeben"
+    },
+    "chosen": {
+      "counted": "Angerechnet",
+      "counted_before_fail": "Vor der Kontrolle",
+      "offered": "Offeriert",
+      "typed": "Eingegeben"
+    },
+    "typedMissing": "Geben Sie die Minuten ein."
+  },
+  "totals": {
+    "title": "Zu verrechnen",
+    "none": "Noch nichts zu verrechnen."
+  },
+  "package": {
+    "title": "Paket zur Verrechnung"
+  },
+  "costCeiling": {
+    "label": "Kostendach (CHF inkl. MwSt.)",
+    "hint": "Leer: kein Kostendach. Ein höheres Total ist nur ein Hinweis."
+  },
+  "terms": {
+    "title": "Kostendach und Zahlungsbedingungen",
+    "label": "Zahlungsbedingungen",
+    "days": "{{days, number}} Tage netto",
+    "save": "Speichern",
+    "locked": "Kreditsperre: «Bei Abholung», nicht änderbar.",
+    "fromRecipient": "Vom Rechnungsempfänger: {{terms}}",
+    "fromRecipientOption": "Vom Rechnungsempfänger übernehmen",
+    "dealershipDefault": "keine – es gilt die Betriebsvorgabe",
+    "codes": {
+      "prepayment": "Vorauszahlung",
+      "net_10": "10 Tage netto",
+      "net_30": "30 Tage netto",
+      "net_60": "60 Tage netto",
+      "on_delivery": "Bei Abholung"
+    },
+    "sources": {
+      "contact": "vom Rechnungsempfänger",
+      "order": "auf dem Auftrag gesetzt",
+      "dealership_default": "aus Betriebsvorgabe",
+      "credit_block": "Kreditsperre"
+    }
+  },
+  "confirm": {
+    "button": "Rechnungsbereit",
+    "title": "Rechnungsbereit bestätigen",
+    "submit": "Rechnungsbereit",
+    "body": "Das Paket über {{total}} wird erstellt. Danach kann am Auftrag nichts mehr geändert werden."
+  },
+  "ready": {
+    "title": "Rechnungsbereit",
+    "body": "Seit {{when}}. Das Paket ist gespeichert und ändert sich nicht mehr."
+  },
+  "loadError": "Die Verrechnung konnte nicht geladen werden.",
+  "history": {
+    "time": "{{choice}}: {{time}}",
+    "costCeiling": "Kostendach: {{from}} → {{to}}",
+    "paymentTerms": "Zahlungsbedingungen: {{from}} → {{to}}",
+    "total": "Total des Pakets: {{total}}",
+    "reopenedByCorrection": "Die Wahl der Zeit zum Verrechnen ist wieder offen."
+  },
+  "position": {
+    "toBill": "Zu verrechnen: {{time}}"
+  }
+}

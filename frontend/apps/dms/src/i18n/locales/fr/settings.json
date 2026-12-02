@@ -26,11 +26,17 @@
       "slot_minutes": {
         "label": "Durée d'un créneau de dépôt ou de retrait"
       }
+    },
+    "aftersales": {
+      "billing_step_minutes": {
+        "label": "Pas d'arrondi du temps à facturer"
+      }
     }
   },
   "areas": {
     "labour_rates": "Taux horaires",
-    "planning": "Planning"
+    "planning": "Planning",
+    "aftersales": "Atelier"
   },
   "units": {
     "work_units_per_hour": "UT par heure",

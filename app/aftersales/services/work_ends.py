@@ -18,6 +18,13 @@ another context, so the call is never part of the «done»'s transaction (rule
    transaction, and the order's projection takes the bookings it ended and
    released. A failure is counted on the row and logged; the «done» stands.
 
+**Deleting the last open labour position** (KAN-876; Anto's answer A,
+2026-12-01) counts as that «done»: when the desk deletes an open labour
+position and the job's labour positions left are all done, `decide_on_delete`
+writes the same row in the deletion's transaction and the delete route carries
+it out after its answer. A job left with no labour position at all is not done:
+nothing is written.
+
 «Open again» changes nothing in the planner: a booking ended or released stays
 so, and the desk plans again if the work goes on. A later «done» that is again
 the job's last decides a new row.
@@ -57,7 +64,7 @@ SessionFactory = Callable[[], Session]
 # that decided it.
 REPAIR_AFTER = dt.timedelta(minutes=5)
 _ERROR_LENGTH = 200
-_LABOUR = (PositionKind.LABOUR_FIXED, PositionKind.LABOUR_TIME)
+LABOUR_KINDS = (PositionKind.LABOUR_FIXED, PositionKind.LABOUR_TIME)
 
 
 def job_work_is_done(db: Session, *, job_id: uuid.UUID) -> bool:
@@ -67,9 +74,17 @@ def job_work_is_done(db: Session, *, job_id: uuid.UUID) -> bool:
         select(
             exists().where(
                 ServiceOrderPosition.job_id == job_id,
-                ServiceOrderPosition.kind.in_(_LABOUR),
+                ServiceOrderPosition.kind.in_(LABOUR_KINDS),
                 ServiceOrderPosition.state != PositionState.DONE,
             )
+        )
+    )
+
+
+def _has_labour(db: Session, *, job_id: uuid.UUID) -> bool:
+    return bool(
+        db.scalar(
+            select(exists().where(ServiceOrderPosition.job_id == job_id, ServiceOrderPosition.kind.in_(LABOUR_KINDS)))
         )
     )
 
@@ -89,12 +104,46 @@ def decide(
     db.flush()
     if not job_work_is_done(db, job_id=job.id):
         return None
+    return _write(db, order=order, job=job, position_id=position.id, at=done_at, actor_id=actor_id)
+
+
+def decide_on_delete(
+    db: Session,
+    *,
+    order: ServiceOrder,
+    job: ServiceOrderJob,
+    position_id: uuid.UUID,
+    at: dt.datetime,
+    actor_id: uuid.UUID,
+) -> ServiceOrderWorkEnd | None:
+    """KAN-876 (Anto's answer A, 2026-12-01): the desk deleted an open labour position of the
+    job (the caller has deleted it, in its own transaction). When labour positions are left and
+    every one is done, the job's work is over as after a «done»: the same row is written, frozen
+    at the deletion's time, with the deleted position's id (a plain id, as for a position opened
+    again). A job left without any labour position is not «done»: nothing is written, and the
+    planner stays as it is (the desk may be replacing the position)."""
+
+    db.flush()
+    if not _has_labour(db, job_id=job.id) or not job_work_is_done(db, job_id=job.id):
+        return None
+    return _write(db, order=order, job=job, position_id=position_id, at=at, actor_id=actor_id)
+
+
+def _write(
+    db: Session,
+    *,
+    order: ServiceOrder,
+    job: ServiceOrderJob,
+    position_id: uuid.UUID,
+    at: dt.datetime,
+    actor_id: uuid.UUID,
+) -> ServiceOrderWorkEnd:
     row = ServiceOrderWorkEnd(
         tenant_id=order.tenant_id,
         service_order_id=order.id,
         job_id=job.id,
-        position_id=position.id,
-        done_at=done_at,
+        position_id=position_id,
+        done_at=at,
         done_by=actor_id,
         requested_at=utcnow(),
         attempts=0,

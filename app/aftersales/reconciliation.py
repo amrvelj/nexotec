@@ -51,6 +51,7 @@ from app.aftersales.models.order_planning import (
     ServiceOrderWorkEnd,
     ServiceOrderWorkFollow,
 )
+from app.aftersales.models.service_billing import ServiceOrderBillingPackage, ServiceOrderTimeToBill
 from app.aftersales.models.service_clock import ServiceOrderClock, ServiceOrderClockCorrection
 from app.aftersales.models.service_order import (
     ServiceOrder,
@@ -82,7 +83,8 @@ CONTEXT = "aftersales"
 ACTOR_TABLES = (ServiceOrder, ServiceOrderJob, ServiceOrderJobAnswer, ServiceOrderPosition, ServiceStay,
                 ServiceOrderStay, ServicePackage, ServicePackagePosition, ServiceOrderBooking, ServiceOrderNoShow,
                 ServiceOrderBookingRelease, ServiceOrderClock, ServiceOrderWorkFollow,
-                ServiceOrderWorkEnd, ServiceOrderClockCorrection, ServiceOrderQualityCheck)
+                ServiceOrderWorkEnd, ServiceOrderClockCorrection, ServiceOrderQualityCheck,
+                ServiceOrderTimeToBill, ServiceOrderBillingPackage)
 
 # A release decision still pending after this is a finding (the repair runs daily).
 _RELEASE_GRACE = dt.timedelta(days=1)
@@ -295,6 +297,32 @@ CHECKS: list[ReferenceCheck | StateCheck] = [
         source_model=ServiceOrderQualityCheck,
         source_row_id_column=ServiceOrderQualityCheck.id,
         source_fk_column=ServiceOrderQualityCheck.checked_by,
+    ),
+    # KAN-816: who chose a time to bill, who confirmed «Rechnungsbereit», the package's invoice recipient.
+    user_reference_check(
+        label="service_order_time_to_bill.chosen_by -> user.id",
+        source_model=ServiceOrderTimeToBill,
+        source_row_id_column=ServiceOrderTimeToBill.id,
+        source_fk_column=ServiceOrderTimeToBill.chosen_by,
+    ),
+    user_reference_check(
+        label="service_order.ready_for_billing_by -> user.id",
+        source_model=ServiceOrder,
+        source_row_id_column=ServiceOrder.id,
+        source_fk_column=ServiceOrder.ready_for_billing_by,
+        nullable=True,
+    ),
+    user_reference_check(
+        label="service_order_billing_package.made_by -> user.id",
+        source_model=ServiceOrderBillingPackage,
+        source_row_id_column=ServiceOrderBillingPackage.id,
+        source_fk_column=ServiceOrderBillingPackage.made_by,
+    ),
+    contact_reference_check(
+        label="service_order_billing_package.invoice_recipient_contact_id -> contact.id",
+        source_model=ServiceOrderBillingPackage,
+        source_row_id_column=ServiceOrderBillingPackage.id,
+        source_fk_column=ServiceOrderBillingPackage.invoice_recipient_contact_id,
     ),
     # KAN-814 part 2d: the planner's end of a job's work.
     user_reference_check(

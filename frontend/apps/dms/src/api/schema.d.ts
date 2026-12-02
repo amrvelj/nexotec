@@ -6004,6 +6004,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/service-orders/{order_id}/billing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Billing
+         * @description D11: every stop and every warning at once, the time to bill per position by time, the
+         *     customer's total (check 14: the package's, from the same function), the terms, the cost
+         *     ceiling; the package once made.
+         */
+        get: operations["get_billing_v1_service_orders__order_id__billing_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/service-orders/{order_id}/billing-terms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change Billing Terms
+         * @description The cost ceiling «Kostendach» and the payment terms of the order. 409
+         *     `service_order_payment_terms_locked` with a Kreditsperre (check 38).
+         */
+        patch: operations["change_billing_terms_v1_service_orders__order_id__billing_terms_patch"];
+        trace?: never;
+    };
     "/v1/service-orders/{order_id}/cancel": {
         parameters: {
             query?: never;
@@ -6225,12 +6268,42 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Delete Position */
+        /**
+         * Delete Position
+         * @description The job's last open labour position deleted, the rest done, ends the job's work in the
+         *     planner like a «done» (KAN-876), after the answer is sent.
+         */
         delete: operations["delete_position_v1_service_orders__order_id__positions__position_id__delete"];
         options?: never;
         head?: never;
         /** Change Position */
         patch: operations["change_position_v1_service_orders__order_id__positions__position_id__patch"];
+        trace?: never;
+    };
+    "/v1/service-orders/{order_id}/positions/{position_id}/time-to-bill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Choose Time To Bill
+         * @description Table 3.3 (check 43): the counted time or the counted time before the failed check —
+         *     each rounded up to O17's step —, the offered time, or a typed `minutes`. 409
+         *     `service_order_time_to_bill_chosen` while a choice stands (reopen it first).
+         */
+        put: operations["choose_time_to_bill_v1_service_orders__order_id__positions__position_id__time_to_bill_put"];
+        post?: never;
+        /**
+         * Reopen Time To Bill
+         * @description Table 3.3: the choice is reopened; the history keeps it.
+         */
+        delete: operations["reopen_time_to_bill_v1_service_orders__order_id__positions__position_id__time_to_bill_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/service-orders/{order_id}/quality-checks": {
@@ -6248,6 +6321,28 @@ export interface paths {
          *     note. Refused for somebody who clocked on the order (ruling 43, check 33).
          */
         post: operations["record_quality_check_v1_service_orders__order_id__quality_checks_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/service-orders/{order_id}/ready-for-billing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make Ready For Billing
+         * @description «Rechnungsbereit» (check 35): 409 `service_order_not_ready_for_billing` listing every
+         *     open stop (`details.stops`, each with its reason and sentence); else the package is made,
+         *     the order frozen (check 37) and `aftersales.service_order.ready_for_billing` stated.
+         */
+        post: operations["make_ready_for_billing_v1_service_orders__order_id__ready_for_billing_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7601,6 +7696,132 @@ export interface components {
          * @enum {string}
          */
         BillingCategory: "customer";
+        /** BillingFindingRead */
+        BillingFindingRead: {
+            /** Jobids */
+            jobIds: string[];
+            /** Message */
+            message: string;
+            /** Positionids */
+            positionIds: string[];
+            /** Reason */
+            reason: string;
+        };
+        /**
+         * BillingPackageRead
+         * @description The package as it was made; never changed.
+         */
+        BillingPackageRead: {
+            /**
+             * Invoicerecipientcontactid
+             * Format: uuid
+             */
+            invoiceRecipientContactId: string;
+            /** Invoicerecipientlabel */
+            invoiceRecipientLabel: string;
+            /** Lines */
+            lines: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * Madeat
+             * Format: date-time
+             */
+            madeAt: string;
+            /**
+             * Madeby
+             * Format: uuid
+             */
+            madeBy: string;
+            /** Net */
+            net: string;
+            /**
+             * Packageid
+             * Format: uuid
+             */
+            packageId: string;
+            /** Payer */
+            payer: string;
+            paymentTerms: components["schemas"]["OrderPaymentTerms"] | null;
+            /** Paymenttermsdays */
+            paymentTermsDays: number | null;
+            paymentTermsSource: components["schemas"]["PaymentTermsSource"];
+            /** Roundedtotal */
+            roundedTotal: string;
+            /** Rounding */
+            rounding: string;
+            /** Total */
+            total: string;
+            /** Vat */
+            vat: string;
+            /** Vatlines */
+            vatLines: components["schemas"]["BillingVatLineRead"][];
+        };
+        /**
+         * BillingRead
+         * @description D11 and the tab «Verrechnung»: the review (every stop, every warning), the time to bill
+         *     per position by time, the customer's total, the terms, the cost ceiling — and the package
+         *     once the order is ready for billing. `version` is the order's (If-Match).
+         */
+        BillingRead: {
+            /** Costceiling */
+            costCeiling: string | null;
+            /**
+             * Orderid
+             * Format: uuid
+             */
+            orderId: string;
+            package: components["schemas"]["BillingPackageRead"] | null;
+            paymentTerms: components["schemas"]["PaymentTermsRead"];
+            /** Readyforbilling */
+            readyForBilling: boolean;
+            /** Stepminutes */
+            stepMinutes: number | null;
+            /** Stops */
+            stops: components["schemas"]["BillingFindingRead"][];
+            /** Times */
+            times: components["schemas"]["TimeToBillRead"][];
+            totals: components["schemas"]["BillingTotalsRead"] | null;
+            /** Version */
+            version: number;
+            /** Warnings */
+            warnings: components["schemas"]["BillingFindingRead"][];
+        };
+        /**
+         * BillingTermsUpdate
+         * @description The order's cost ceiling «Kostendach» (CHF incl. VAT; null: none) and payment terms
+         *     (null: read from the invoice recipient, else the Betrieb's default). A field left out
+         *     stays as it is.
+         */
+        BillingTermsUpdate: {
+            /** Costceiling */
+            costCeiling?: string | null;
+            paymentTerms?: components["schemas"]["OrderPaymentTerms"] | null;
+        };
+        /** BillingTotalsRead */
+        BillingTotalsRead: {
+            /** Net */
+            net: string;
+            /** Roundedtotal */
+            roundedTotal: string;
+            /** Rounding */
+            rounding: string;
+            /** Total */
+            total: string;
+            /** Vat */
+            vat: string;
+            /** Vatlines */
+            vatLines: components["schemas"]["BillingVatLineRead"][];
+        };
+        /** BillingVatLineRead */
+        BillingVatLineRead: {
+            /** Net */
+            net: string;
+            /** Rate */
+            rate: string;
+            /** Vat */
+            vat: string;
+        };
         /**
          * BlockCreate
          * @description Block people and/or workplaces, with an optional note (Anto, 2026-11-25).
@@ -14313,6 +14534,14 @@ export interface components {
             userLabel: string;
         };
         /**
+         * OrderPaymentTerms
+         * @description The payment terms of a workshop order (decision 74; KAN-816): the contact's vocabulary
+         *     (`contact.public`'s `PaymentTerms`, FR-17), so Finance reads one set of values. «At
+         *     pick-up» is `on_delivery`, shown in the workshop as «Bei Abholung» (KAN-816 Q2).
+         * @enum {string}
+         */
+        OrderPaymentTerms: "prepayment" | "net_10" | "net_30" | "net_60" | "on_delivery";
+        /**
          * OrderPlanningRead
          * @description PL3, the planning tab, and the marks of section 3.9 — worked out on read.
          */
@@ -14675,6 +14904,27 @@ export interface components {
          */
         PaymentTerms: "prepayment" | "net_10" | "net_30" | "net_60" | "on_delivery";
         /**
+         * PaymentTermsRead
+         * @description Decision 74: the terms that apply, where they come from, and whether they are locked
+         *     (a Kreditsperre). `code` or `days` (the Betrieb's default, «aus Betriebsvorgabe»).
+         */
+        PaymentTermsRead: {
+            code: components["schemas"]["OrderPaymentTerms"] | null;
+            contactCode: components["schemas"]["OrderPaymentTerms"] | null;
+            /** Days */
+            days: number | null;
+            /** Locked */
+            locked: boolean;
+            orderCode: components["schemas"]["OrderPaymentTerms"] | null;
+            source: components["schemas"]["PaymentTermsSource"];
+        };
+        /**
+         * PaymentTermsSource
+         * @description Where the package's payment terms came from (decision 74, rulings 1 and 186).
+         * @enum {string}
+         */
+        PaymentTermsSource: "contact" | "order" | "dealership_default" | "credit_block";
+        /**
          * PeriodLockPolicy
          * @enum {string}
          */
@@ -15017,6 +15267,8 @@ export interface components {
             /** Text */
             text: string;
             time: components["schemas"]["LabourTimeRead"] | null;
+            /** Timetobillminutes */
+            timeToBillMinutes?: string | null;
             unitPrice: components["schemas"]["UnitPriceRead"] | null;
         };
         /**
@@ -17755,6 +18007,71 @@ export interface components {
             translations?: {
                 [key: string]: string;
             };
+        };
+        /**
+         * TimeToBillChoice
+         * @description Table 3.3, «choose the time to bill» (decisions 68, 73; ruling 179).
+         * @enum {string}
+         */
+        TimeToBillChoice: "counted" | "counted_before_fail" | "offered" | "typed";
+        /**
+         * TimeToBillChoose
+         * @description Table 3.3: the advisor's choice; `minutes` only with `typed` (whole minutes or two decimals).
+         */
+        TimeToBillChoose: {
+            choice: components["schemas"]["TimeToBillChoice"];
+            /** Minutes */
+            minutes?: string | null;
+        };
+        /** TimeToBillChosenRead */
+        TimeToBillChosenRead: {
+            choice: components["schemas"]["TimeToBillChoice"];
+            /**
+             * Chosenat
+             * Format: date-time
+             */
+            chosenAt: string;
+            /**
+             * Chosenby
+             * Format: uuid
+             */
+            chosenBy: string;
+            /** Minutes */
+            minutes: string;
+        };
+        /**
+         * TimeToBillRead
+         * @description A labour position by time of a billed job: what can be chosen, in minutes.
+         */
+        TimeToBillRead: {
+            chosen: components["schemas"]["TimeToBillChosenRead"] | null;
+            /** Countedbeforefailminutes */
+            countedBeforeFailMinutes: string | null;
+            /** Countedminutes */
+            countedMinutes: string;
+            /** Done */
+            done: boolean;
+            /**
+             * Jobid
+             * Format: uuid
+             */
+            jobId: string;
+            /** Jobname */
+            jobName: string;
+            /** Offeredminutes */
+            offeredMinutes: string;
+            /**
+             * Positionid
+             * Format: uuid
+             */
+            positionId: string;
+            /** Proposalcountedbeforefailminutes */
+            proposalCountedBeforeFailMinutes: string | null;
+            /** Proposalcountedminutes */
+            proposalCountedMinutes: string;
+            /** Text */
+            text: string;
+            timeUnit: components["schemas"]["LabourTimeUnit"] | null;
         };
         /** TotpConfirmRequest */
         TotpConfirmRequest: {
@@ -34744,6 +35061,81 @@ export interface operations {
             };
         };
     };
+    get_billing_v1_service_orders__order_id__billing_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                order_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_billing_terms_v1_service_orders__order_id__billing_terms_patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+            };
+            path: {
+                order_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BillingTermsUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     cancel_service_order_v1_service_orders__order_id__cancel_post: {
         parameters: {
             query?: never;
@@ -35302,6 +35694,84 @@ export interface operations {
             };
         };
     };
+    choose_time_to_bill_v1_service_orders__order_id__positions__position_id__time_to_bill_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+            };
+            path: {
+                order_id: string;
+                position_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TimeToBillChoose"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reopen_time_to_bill_v1_service_orders__order_id__positions__position_id__time_to_bill_delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+            };
+            path: {
+                order_id: string;
+                position_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     record_quality_check_v1_service_orders__order_id__quality_checks_post: {
         parameters: {
             query?: never;
@@ -35331,6 +35801,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ServiceOrderRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    make_ready_for_billing_v1_service_orders__order_id__ready_for_billing_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                order_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingRead"];
                 };
             };
             /** @description Validation Error */

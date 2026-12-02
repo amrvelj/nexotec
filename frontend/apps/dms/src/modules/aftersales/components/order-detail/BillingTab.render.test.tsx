@@ -1,0 +1,181 @@
+// @vitest-environment jsdom
+import { describe, expect, it } from 'vitest'
+import { Route, Routes } from 'react-router-dom'
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import i18n from '../../../../i18n'
+import { renderWithProviders } from '../../../../test/renderWithProviders'
+import { ALL_ENTITLEMENTS, ALL_GATED_CAPABILITIES, installFakeBackend, status, type FakeRoute } from '../../../../test/fakeBackend'
+import type { BillingRead } from '../../../../api/types'
+import { ServiceOrderDetailPage } from '../../pages/ServiceOrderDetailPage'
+import { HISTORY, ORDER_ID, order } from '../../test/serviceOrderFixtures'
+import { formatBillMinutes } from './billingTime'
+
+// KAN-816 (AS1-13): D11 «Rechnungsbereit» on the tab «Verrechnung» — the server's one review (red
+// stops, yellow warnings), the time to bill per position by time, the customer's total, the cost
+// ceiling and the terms; «Rechnungsbereit» is offered only without a stop, asks once naming the
+// warnings, and is sent under If-Match; afterwards the package is shown as it was made.
+
+const t = (key: string, options?: Record<string, unknown>) => i18n.t(key, options)
+const ORDER_PATH = new RegExp(`^/service-orders/${ORDER_ID}$`)
+const BILLING_PATH = new RegExp(`^/service-orders/${ORDER_ID}/billing$`)
+
+const me: FakeRoute = {
+  method: 'GET',
+  match: /\/auth\/me$/,
+  handler: () => ({
+    user: {
+      id: 'user-1', dealershipId: 'dealership-1', firstName: 'Sandra', lastName: 'Keller', email: 'sk@example.ch', phone: null,
+      role: 'service_advisor', accessRoles: ['aftersales'], isDealerManager: false, employmentStatus: 'active',
+      authIdentityId: 'auth-1', status: 'active', version: 1, createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z',
+    },
+    activeDealership: { id: 'dealership-1', legalName: 'Garage Muster AG', status: 'active' },
+    memberships: [{ id: 'dealership-1', legalName: 'Garage Muster AG' }],
+    entitlements: ALL_ENTITLEMENTS,
+    writableCapabilities: ALL_GATED_CAPABILITIES,
+  }),
+}
+
+function billing(overrides: Partial<BillingRead> = {}): BillingRead {
+  return {
+    orderId: ORDER_ID,
+    version: 7,
+    readyForBilling: false,
+    stops: [],
+    warnings: [],
+    times: [
+      {
+        positionId: 'pos-1', jobId: 'job-1', jobName: 'Service', text: 'Bremsen', done: true, timeUnit: 'hours',
+        offeredMinutes: '90.00', countedMinutes: '37.00', countedBeforeFailMinutes: null,
+        proposalCountedMinutes: '45.00', proposalCountedBeforeFailMinutes: null, chosen: null,
+      },
+    ],
+    stepMinutes: 15,
+    totals: {
+      net: '225.00', vatLines: [{ rate: '8.10', net: '225.00', vat: '18.23' }], vat: '18.23', total: '243.23',
+      rounding: '0.02', roundedTotal: '243.25',
+    },
+    costCeiling: null,
+    paymentTerms: { code: null, days: 30, source: 'dealership_default', locked: false, contactCode: null, orderCode: null },
+    package: null,
+    ...overrides,
+  }
+}
+
+function renderTab(current: BillingRead, extra: FakeRoute[] = []) {
+  const backend = installFakeBackend([
+    ...extra,
+    me,
+    { method: 'GET', match: BILLING_PATH, handler: () => current },
+    { method: 'GET', match: ORDER_PATH, handler: () => order({ version: 7 }) },
+    { method: 'GET', match: /\/history$/, handler: () => HISTORY },
+  ])
+  renderWithProviders(
+    <Routes>
+      <Route path="/aftersales/orders/:id" element={<ServiceOrderDetailPage />} />
+    </Routes>,
+    { route: `/aftersales/orders/${ORDER_ID}?tab=billing` },
+  )
+  return backend
+}
+
+describe('D11 «Rechnungsbereit» (KAN-816)', () => {
+  it('lists every stop in red and every warning in yellow; «Rechnungsbereit» with a stop open is sent and refused', async () => {
+    const backend = renderTab(
+      billing({
+        stops: [{ reason: 'service_order_billing_time_not_chosen', message: 'x', jobIds: [], positionIds: ['pos-1'] }],
+        warnings: [{ reason: 'service_order_billing_counted_above_offered', message: 'x', jobIds: [], positionIds: ['pos-1'] }],
+      }),
+      [
+        {
+          method: 'POST',
+          match: /\/ready-for-billing$/,
+          handler: () => status(409, { error: { code: 'conflict', message: 'x', details: { reason: 'service_order_not_ready_for_billing', stops: [] } } }),
+        },
+      ],
+    )
+
+    const stops = await screen.findByTestId('billing-stops')
+    expect(within(stops).getByText(t('serviceOrderBilling.reasons.service_order_billing_time_not_chosen'))).toBeInTheDocument()
+    const warnings = screen.getByTestId('billing-warnings')
+    expect(within(warnings).getByText(t('serviceOrderBilling.reasons.service_order_billing_counted_above_offered'))).toBeInTheDocument()
+    expect(screen.getByTestId('billing-total')).toHaveTextContent("243.25")
+    expect(screen.getByTestId('billing-terms')).toHaveTextContent(t('serviceOrderBilling.terms.sources.dealership_default'))
+
+    // Never held back (KAN-847): sent at once, no dialog; the refusal is said in the UI language.
+    await userEvent.setup().click(screen.getByTestId('billing-confirm'))
+    expect(await screen.findByText(t('apiRefusal.reasons.service_order_not_ready_for_billing'))).toBeInTheDocument()
+    expect(backend.calls.filter((c) => c.method === 'POST')).toHaveLength(1)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('a typed time without minutes says so beside the field and sends nothing', async () => {
+    const backend = renderTab(billing())
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByTestId('billing-time-choice-pos-1'))
+    await user.click(await screen.findByRole('option', { name: t('serviceOrderBilling.time.choices.typed') }))
+    await user.click(screen.getByTestId('billing-time-take-pos-1'))
+
+    expect(await screen.findByText(t('serviceOrderBilling.time.typedMissing'))).toBeInTheDocument()
+    expect(backend.calls.some((c) => c.method === 'PUT')).toBe(false)
+  })
+
+  it('takes the proposed counted time under If-Match', async () => {
+    const chosen = billing({
+      version: 8,
+      times: [{ ...billing().times[0], chosen: { choice: 'counted', minutes: '45.00', chosenAt: '2026-12-01T10:00:00Z', chosenBy: 'user-1' } }],
+    })
+    const backend = renderTab(billing(), [
+      { method: 'PUT', match: /\/positions\/pos-1\/time-to-bill$/, handler: () => chosen },
+    ])
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByTestId('billing-time-take-pos-1'))
+
+    await waitFor(() => expect(backend.calls.some((c) => c.method === 'PUT')).toBe(true))
+    const call = backend.calls.find((c) => c.method === 'PUT')!
+    expect(call.body).toEqual({ choice: 'counted' })
+    expect(call.headers.get('If-Match')).toBe('7')
+    expect(await screen.findByTestId('billing-time-chosen-pos-1')).toHaveTextContent(formatBillMinutes(t, '45.00'))
+  })
+
+  it('confirms once, naming the warnings, and then shows the package as it was made', async () => {
+    const ready = billing({
+      version: 9,
+      readyForBilling: true,
+      package: {
+        packageId: 'pkg-1', payer: 'customer', madeAt: '2026-12-01T10:00:00Z', madeBy: 'user-1',
+        invoiceRecipientContactId: 'contact-1', invoiceRecipientLabel: 'Muster AG',
+        lines: [{ positionId: 'pos-1', kind: 'labour_time', text: 'Bremsen', minutes: '45.00', net: '112.50' }],
+        vatLines: [{ rate: '8.10', net: '112.50', vat: '9.11' }], net: '112.50', vat: '9.11', total: '121.61',
+        rounding: '-0.01', roundedTotal: '121.60', paymentTerms: 'on_delivery', paymentTermsDays: null,
+        paymentTermsSource: 'credit_block',
+      },
+    })
+    const backend = renderTab(
+      billing({ warnings: [{ reason: 'service_order_billing_above_cost_ceiling', message: 'x', jobIds: [], positionIds: [] }] }),
+      [{ method: 'POST', match: /\/ready-for-billing$/, handler: () => ready }],
+    )
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByTestId('billing-confirm'))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText(t('serviceOrderBilling.reasons.service_order_billing_above_cost_ceiling'))).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: t('serviceOrderBilling.confirm.submit') }))
+
+    await waitFor(() => expect(backend.calls.some((c) => c.method === 'POST')).toBe(true))
+    expect(backend.calls.find((c) => c.method === 'POST')!.headers.get('If-Match')).toBe('7')
+    expect(await screen.findByTestId('billing-ready')).toBeInTheDocument()
+    expect(screen.getByTestId('billing-total')).toHaveTextContent('121.60')
+    expect(screen.getByTestId('billing-terms')).toHaveTextContent(t('serviceOrderBilling.terms.codes.on_delivery'))
+    expect(screen.queryByTestId('billing-confirm')).not.toBeInTheDocument()
+  })
+
+  it('shows the terms locked under a credit block', async () => {
+    renderTab(billing({ paymentTerms: { code: 'on_delivery', days: null, source: 'credit_block', locked: true, contactCode: 'net_30', orderCode: null } }))
+
+    expect(await screen.findByText(t('serviceOrderBilling.terms.locked'))).toBeInTheDocument()
+    expect(screen.getByTestId('billing-payment-terms')).toBeDisabled()
+  })
+})
