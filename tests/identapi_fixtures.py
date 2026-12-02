@@ -140,27 +140,6 @@ def brands_body() -> dict[str, Any]:
     )
 
 
-def model_groups_body() -> dict[str, Any]:
-    return body(
-        [
-            {
-                "modelGroupKey": DEMO_MODEL_GROUP_KEY,
-                "productionYearStart": "2021",
-                "productionYearEnd": "0000",
-                "modelSearch": "PRUEFLING",
-                "description": "Prüfling (2021-)",
-            },
-            {
-                "modelGroupKey": "104912",
-                "productionYearStart": "2015",
-                "productionYearEnd": "2020",
-                "modelSearch": "MUSTER",
-                "description": "Muster (2015-2020)",
-            },
-        ]
-    )
-
-
 TREE_PATH = "/vehiclecatalog/brands"
 DEMO_FZ_KEY_2 = "01911002"
 DEMO_FZ_KEY_3 = "01912001"

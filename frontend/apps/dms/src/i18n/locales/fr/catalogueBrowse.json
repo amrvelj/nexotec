@@ -1,6 +1,6 @@
 {
   "title": "Catalogue",
-  "subtitle": "Parcourir les variantes — genre de véhicule, marque, modèle, finition. En direct chez le fournisseur, page par page.",
+  "subtitle": "Parcourir les variantes — genre de véhicule, marque, modèle, finition. Données de catalogue du fournisseur, enregistrées par marque.",
   "tabs": {
     "browse": "Parcourir",
     "mappingGaps": "Lacunes de correspondance",
@@ -65,13 +65,10 @@
     "bodyStyle": "Carrosserie",
     "drivetrain": "Transmission",
     "transmission": "Boîte de vitesses",
-    "vehicleClass": "Classe de véhicule",
-    "emissionStandard": "Norme d'émission",
     "kw": "kW",
     "displacementCcm": "Cylindrée (cm³)",
     "doors": "Portes",
-    "seats": "Places",
-    "co2Gkm": "CO₂ (g/km)"
+    "seats": "Places"
   },
   "allVariantsView": "Toutes les variantes",
   "loadError": "Le catalogue n'a pas pu être chargé.",
@@ -95,7 +92,7 @@
   },
   "needsBrand": {
     "title": "Choisir une marque",
-    "description": "Choisir un genre de véhicule et une marque — le catalogue est interrogé en direct chez le fournisseur, page par page."
+    "description": "Choisir un genre de véhicule et une marque — les variantes de la marque viennent du catalogue du fournisseur."
   },
   "notConfigured": {
     "title": "Pas d’accès auto-i-dat",
@@ -111,7 +108,8 @@
       "brands": "Marques",
       "modelGroups": "Groupes de modèles",
       "variants": "Variantes",
-      "facetValues": "Valeurs de filtre"
+      "facetValues": "Valeurs de filtre",
+      "catalogueTree": "Catalogue de la marque"
     }
   }
 }

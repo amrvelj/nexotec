@@ -59,7 +59,7 @@ read-only check of a connection's `vin` licence option (KAN-549): the
 row is written only by integration's own "Test connection" probes —
 ADR-047 keeps that write out of another context's transaction.
 
-KAN-547 / KAN-548: `BuiltVehicleData`, `VariantSearchPage` and the catalogue
+KAN-547 / KAN-548: `BuiltVehicleData` and the catalogue
 browse shapes (KAN-892: the brand tree, `CatalogueTreeData`) are the
 identAPI operations' return vocabulary;
 `get_captions` reads the provider caption store
@@ -111,7 +111,6 @@ from app.integration.adapters.base import (
     VariantImageData,
     VariantMasterData,
     VariantOptionData,
-    VariantSearchPage,
     VariantTyreSpecData,
     VehiclePriceData,
 )
@@ -231,7 +230,6 @@ __all__ = [
     "VariantImageData",
     "VariantMasterData",
     "VariantOptionData",
-    "VariantSearchPage",
     "VariantTyreSpecData",
     "VehiclePriceData",
     "WhatsAppTemplate",

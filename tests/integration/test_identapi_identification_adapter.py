@@ -281,103 +281,15 @@ def test_captions_are_read_per_language_as_group_kind_code(db_session, monkeypat
 # --- catalogue browse operations (KAN-548) ------------------------------------------------
 
 
-def test_brands_and_model_groups_are_read_per_vehicle_type(db_session, monkeypatch):
-    fake = FakeAutoi(
-        api_bodies={
-            "/vehiclecatalog/brand/passenger": fix.brands_body(),
-            "/vehiclecatalog/modelgroup/passenger/Testmarke": fix.model_groups_body(),
-        }
-    )
+def test_brands_are_read_per_vehicle_type(db_session, monkeypatch):
+    fake = FakeAutoi(api_bodies={"/vehiclecatalog/brand/passenger": fix.brands_body()})
     s = fx.connected(db_session, monkeypatch, fake=fake)
 
     brands = _call(db_session, s, "catalogue", lambda a: a.list_catalogue_brands(vehicle_kind_code="01"))
-    groups = _call(
-        db_session, s, "catalogue",
-        lambda a: a.list_catalogue_model_groups(vehicle_kind_code="01", brand="Testmarke", in_production=True),
-    )
 
     assert [(b.name, b.brand_nr, b.models) for b in brands] == [("Testmarke", "911", ["Prüfling", "Muster"]), ("Zweitmarke", "912", ["Beispiel"])]
-    assert [(g.model_group_key, g.production_year_from, g.production_year_to) for g in groups] == [
-        (fix.DEMO_MODEL_GROUP_KEY, 2021, None), ("104912", 2015, 2020),
-    ]
-    (request,) = fake.api_requests_to("/vehiclecatalog/modelgroup/passenger/Testmarke")
-    assert ("onlyInProduction", "true") in request.query
-
-    # The brand is a path segment here: percent-encoded, so «../..» never reaches another identAPI
-    # path (asserted on the browse before KAN-892 PR-2 moved the browse to the tree; kept on the adapter).
-    from app.integration.adapters.auto_i_dat_ident import AutoIDatIdentAdapter
-
-    sent_paths: list[str] = []
-    original_request = AutoIDatIdentAdapter._request
-
-    def _recording_request(self, operation, method, path, *args, **kwargs):
-        sent_paths.append(path)
-        return original_request(self, operation, method, path, *args, **kwargs)
-
-    monkeypatch.setattr(AutoIDatIdentAdapter, "_request", _recording_request)
-    _call(db_session, s, "catalogue", lambda a: a.list_catalogue_model_groups(vehicle_kind_code="01", brand="Alfa Romeo/.."))
-    assert sent_paths == ["/vehiclecatalog/modelgroup/passenger/Alfa%20Romeo%2F.."]
     with pytest.raises(ProviderRequestError):
         _call(db_session, s, "catalogue", lambda a: a.list_catalogue_brands(vehicle_kind_code="09"))
-
-
-def test_a_variant_search_is_exactly_the_page_asked_for_with_its_count(db_session, monkeypatch):
-    fake = FakeAutoi(api_bodies={"/vehiclecatalog": fix.body([fix.catalog_variant()], total=23)})
-    s = fx.connected(db_session, monkeypatch, fake=fake)
-
-    page = _call(
-        db_session, s, "catalogue",
-        lambda a: a.search_catalogue_variants(
-            vehicle_kind_code="01", brand="Testmarke", exfilters=["eq(fuel,'3')", "ge(kw,'100')"], sort="kw desc", page_number=3,
-        ),
-    )
-
-    assert (page.page_number, page.page_size, page.total) == (3, PROVIDER_PAGE_SIZE, 23)
-    assert [v.fz_key for v in page.items] == [fix.DEMO_FZ_KEY]
-    (request,) = fake.api_requests_to("/vehiclecatalog")
-    assert ("filter[type]", "01") in request.query and ("filter[brand]", "Testmarke") in request.query
-    assert [v for k, v in request.query if k == "exfilter"] == ["eq(fuel,'3')", "ge(kw,'100')"]
-    assert ("sort", "kw desc") in request.query and ("includeCount", "true") in request.query
-    assert ("page[number]", "3") in request.query and ("page[size]", str(PROVIDER_PAGE_SIZE)) in request.query
-    assert len(fake.api_requests_to("/vehiclecatalog")) == 1, "one page, one request (ADR-112 (4))"
-
-
-def test_a_model_group_scope_uses_the_model_group_path(db_session, monkeypatch):
-    path = f"/vehiclecatalog/modelgroup/{fix.DEMO_MODEL_GROUP_KEY}"
-    fake = FakeAutoi(api_bodies={path: fix.body([fix.catalog_variant()])})
-    s = fx.connected(db_session, monkeypatch, fake=fake)
-
-    page = _call(
-        db_session, s, "catalogue",
-        lambda a: a.search_catalogue_variants(vehicle_kind_code="01", model_group_key=fix.DEMO_MODEL_GROUP_KEY),
-    )
-
-    assert [v.fz_key for v in page.items] == [fix.DEMO_FZ_KEY] and page.total == 1
-    assert len(fake.api_requests_to(path)) == 1
-
-
-def test_an_unscoped_search_or_facet_is_refused_before_anything_is_sent(db_session, monkeypatch):
-    s = fx.connected(db_session, monkeypatch)
-    sent_before = len(s.fake.api_requests())
-
-    with pytest.raises(ProviderRequestError, match="brand or a model group"):
-        _call(db_session, s, "catalogue", lambda a: a.search_catalogue_variants(vehicle_kind_code="01"))
-    with pytest.raises(ProviderRequestError):
-        _call(db_session, s, "catalogue", lambda a: a.facet_values(field="fuel", vehicle_kind_code="01", brand=""))
-
-    assert len(s.fake.api_requests()) == sent_before
-    assert _rows(db_session, s.connection, OP_VEHICLECATALOG) == []
-
-
-def test_facet_values_are_one_distinct_request_scoped_to_the_brand(db_session, monkeypatch):
-    fake = FakeAutoi(api_bodies={"/vehiclecatalog": {"data": [{"fuel": "3"}, {"fuel": "4"}, {"fuel": "3"}], "meta": {}}})
-    s = fx.connected(db_session, monkeypatch, fake=fake)
-
-    values = _call(db_session, s, "catalogue", lambda a: a.facet_values(field="fuel", vehicle_kind_code="01", brand="Testmarke"))
-
-    assert values == ["3", "4"]
-    (request,) = fake.api_requests_to("/vehiclecatalog")
-    assert ("fields", "fuel distinct") in request.query and ("filter[brand]", "Testmarke") in request.query
 
 
 # --- KAN-892: the brand tree ------------------------------------------------------------

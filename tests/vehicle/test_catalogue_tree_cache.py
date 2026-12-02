@@ -82,6 +82,18 @@ def _age(db: Session, model, *, days: int) -> None:
     for row in db.scalars(select(model)).all():
         row.fetched_at = utcnow() - dt.timedelta(days=days)
         row.last_attempt_at = row.fetched_at
+        if row.last_failed_at is not None:
+            row.last_failed_at = row.fetched_at
+    db.commit()
+
+
+def _end_back_off(db: Session, model) -> None:
+    """Time passes beyond `RETRY_AFTER_FAILURE` since the last failure."""
+
+    for row in db.scalars(select(model).execution_options(populate_existing=True)).all():
+        if row.last_failed_at is not None:
+            row.last_failed_at -= catalogue_tree.RETRY_AFTER_FAILURE + dt.timedelta(seconds=1)
+            row.last_attempt_at = row.last_failed_at
     db.commit()
 
 
@@ -172,10 +184,14 @@ def test_a_failed_re_fetch_serves_the_old_tree_and_with_nothing_stored_is_unavai
     assert snapshot.last_failure == "ProviderTransportError" and snapshot.last_failed_at is not None
     assert utcnow() - snapshot.fetched_at > dt.timedelta(days=30), "still stale: the next open asks again"
 
-    # the claim ended with the failure: the next open asks again at once, not after the lease
+    # KAN-892 PR-3: for RETRY_AFTER_FAILURE the old tree serves without asking again
+    backed_off = _ensure_tree(db_session, s)
+    assert (backed_off.state, backed_off.snapshot_id) == (CatalogueBrowseState.OK, first.snapshot_id)
+    assert len(_tree_requests(s.fake)) == 1 + 2, "the failed open was one request and its one retry; none since"
+    _end_back_off(db_session, CatalogueTreeSnapshot)
     stale_again = _ensure_tree(db_session, s)
     assert stale_again.snapshot_id == first.snapshot_id
-    assert len(_tree_requests(s.fake)) == 1 + 2 * 2, "each failed open is one request and its one retry"
+    assert len(_tree_requests(s.fake)) == 1 + 2 * 2, "after the back-off the next open asks again"
 
     nothing = _ensure_tree(db_session, s, brand="Zweitmarke")
     assert (nothing.state, nothing.snapshot_id) == (CatalogueBrowseState.UNAVAILABLE, None)
@@ -364,6 +380,8 @@ def test_a_stale_brand_list_is_fetched_again_and_a_failed_re_fetch_serves_the_ol
     assert stale.state is CatalogueBrowseState.OK and [b.name for b in stale.items] == ["Testmarke", "Zweitmarke"]
     s.fake.api_status.pop(BRANDS_PATH)
     s.fake.api_bodies[BRANDS_PATH] = fix.body([{"brand": "Drittmarke", "brandNr": "913", "models": []}])
+    assert [b.name for b in _brands(db_session, s).items] == ["Testmarke", "Zweitmarke"], "backing off: the old list"
+    _end_back_off(db_session, CatalogueBrandList)
     fresh = _brands(db_session, s)
     assert [b.name for b in fresh.items] == ["Drittmarke"]
 
@@ -418,7 +436,10 @@ def test_a_store_that_fails_ends_the_claim_and_the_old_tree_serves(db_session, m
     monkeypatch.undo()
     fx.install(monkeypatch, s.fake, s.secrets)
     assert _ensure_tree(db_session, s).snapshot_id == first.snapshot_id
-    assert len(_tree_requests(s.fake)) == 3, "the claim ended: the next open asked again at once"
+    assert len(_tree_requests(s.fake)) == 2, "the claim ended; backing off, the old tree serves without a request"
+    _end_back_off(db_session, CatalogueTreeSnapshot)
+    assert _ensure_tree(db_session, s).snapshot_id == first.snapshot_id
+    assert len(_tree_requests(s.fake)) == 3, "after the back-off the next open asks again"
 
 
 def test_with_nothing_stored_a_failed_store_or_an_unexpected_answer_is_unavailable_and_ends_the_claim(
@@ -465,3 +486,24 @@ def test_an_empty_brand_list_is_never_stored_and_the_old_list_serves(db_session,
 
     assert [b.name for b in stale.items] == ["Testmarke", "Zweitmarke"], "an empty answer never replaces a stored list"
     assert len(s.fake.api_requests_to(BRANDS_PATH)) == 3
+
+
+# -- the back-off after a failed re-fetch (KAN-892 PR-3) --------------------------------------------
+
+
+def test_a_refused_fetch_holds_no_other_betrieb_back_and_nothing_stored_holds_nothing_back(db_session, monkeypatch):
+    """A 403 is one Betrieb's licence answer: the back-off never follows it.
+    With nothing stored there is no back-off either: asking is the only way."""
+
+    s = fx.connected(db_session, monkeypatch, fake=FakeAutoi(api_bodies={fix.TREE_PATH: fix.tree_body()}))
+    _ensure_tree(db_session, s)
+    _age(db_session, CatalogueTreeSnapshot, days=31)
+    s.fake.api_status[fix.TREE_PATH] = 403
+    assert _ensure_tree(db_session, s).state is CatalogueBrowseState.NOT_IN_CONTRACT
+    assert _ensure_tree(db_session, s).state is CatalogueBrowseState.NOT_IN_CONTRACT, "asked again: no back-off after a 403"
+    assert len(_tree_requests(s.fake)) == 3
+
+    s.fake.api_status[fix.TREE_PATH] = 503
+    for _ in range(2):
+        assert _ensure_tree(db_session, s, brand="Zweitmarke").state is CatalogueBrowseState.UNAVAILABLE
+    assert len(_tree_requests(s.fake)) == 3 + 2 * 2, "nothing stored: each open asks (one request and its retry)"

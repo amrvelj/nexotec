@@ -27,7 +27,8 @@ the HTTP call (the gateway rule, `vehicle-gateway.md`):
 
 A request that finds another one fetching serves what is stored (stale or
 not); with nothing stored it polls for up to `WAIT_FOR_OTHER` and then answers
-`unavailable`. **A failed re-fetch keeps serving the old data as `ok`** — the
+`unavailable`. **A failed re-fetch keeps serving the old data as `ok`** — for
+`RETRY_AFTER_FAILURE` without asking again (KAN-892 PR-3) — the
 provider's 403 aside: the cache is no way around the licence, so the open
 whose fetch is refused gets `not_in_contract` whatever is stored (another
 Betrieb's open of a fresh tree reads it: the cache is shared, and that
@@ -48,10 +49,11 @@ import logging
 import time
 import uuid
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from decimal import Decimal
 from typing import Final, TypeVar
 
-from sqlalchemy import delete, insert, select, text
+from sqlalchemy import ColumnElement, delete, func, insert, or_, select, text
 from sqlalchemy.orm import Session
 
 from app.core.base import utcnow
@@ -66,6 +68,7 @@ from app.integration.public import (
     ProviderAdapter,
     ProviderGatewayError,
     ProviderNotEntitledError,
+    VariantMasterData,
     call_capability,
 )
 from app.vehicle.models.catalogue_tree import CatalogueBrandList, CatalogueTreeSnapshot, CatalogueTreeVersion
@@ -82,6 +85,12 @@ LEASE: Final = dt.timedelta(seconds=60)
 # How long a request with nothing stored waits for another one's fetch, and
 # how often it looks. Never a provider request: only the row is re-read.
 WAIT_FOR_OTHER: Final = 25.0
+# KAN-892 PR-3: after a failed re-fetch, stored data serves for this long
+# without asking again — while the provider is down, an open would otherwise
+# wait through its timeout and retry only to be served the same old data. Not
+# after a 403 (another Betrieb's licence is its own), never with nothing
+# stored (asking is then the only way to get anything; the breaker bounds it).
+RETRY_AFTER_FAILURE: Final = dt.timedelta(minutes=15)
 POLL_EVERY: Final = 0.5
 
 TREE_PURPOSE: Final = "catalogue_tree"
@@ -142,6 +151,20 @@ def _fresh(row: _FetchStateRow, now: dt.datetime) -> bool:
     return row.fetched_at is not None and now - row.fetched_at < FRESH_FOR
 
 
+def _backing_off(row: _FetchStateRow, now: dt.datetime) -> bool:
+    """Stored data, and a failure younger than `RETRY_AFTER_FAILURE` that
+    ended the last claim — not a 403."""
+
+    failed = row.last_failed_at
+    return (
+        row.fetched_at is not None
+        and failed is not None
+        and now - failed < RETRY_AFTER_FAILURE
+        and (row.last_attempt_at is None or failed >= row.last_attempt_at)
+        and row.last_failure != ProviderNotEntitledError.__name__
+    )
+
+
 def _claimed_by_another(row: _FetchStateRow, now: dt.datetime) -> bool:
     """A claim younger than `LEASE` that has not ended — neither stored
     (`fetched_at`) nor failed (`last_failed_at`) since it was made."""
@@ -194,14 +217,14 @@ def _ensure(
 
     row = find()
     now = utcnow()
-    if row is not None and _fresh(row, now):
+    if row is not None and (_fresh(row, now) or _backing_off(row, now)):
         return _Ensured(CatalogueBrowseState.OK, row.id, True)
 
     # 1. claim
     _lock(db, key)
     row = find() or create()
     now = utcnow()
-    if _fresh(row, now):
+    if _fresh(row, now) or _backing_off(row, now):
         db.commit()
         return _Ensured(CatalogueBrowseState.OK, row.id, True)
     if _claimed_by_another(row, now):
@@ -243,9 +266,11 @@ def _ensure(
         held_data = row.fetched_at is not None
         row_id = row.id
         db.commit()
-    except Exception as exc:  # a refused store must still end the claim
+    except Exception as exc:  # noqa: BLE001 - a refused store must still end the claim
         db.rollback()
-        logger.exception("catalogue %s store failed", purpose)
+        # The class name only: a database error's text carries the refused
+        # statement's parameters — provider catalogue rows, never for a log.
+        logger.error("catalogue %s store failed: %s", purpose, type(exc).__name__)
         return _failed(db, key=key, find=find, failure=type(exc).__name__)
     return _Ensured(CatalogueBrowseState.OK, row_id if held_data else None, held_data)
 
@@ -398,8 +423,8 @@ def model_groups(db: Session, *, snapshot_id: uuid.UUID, in_production: bool) ->
     named as the provider's own list names them («Prüfling (2021-)»), the
     production years the model's. `in_production` (the `build` mode, PRD
     `NurNeue`) keeps the models still produced. A model the provider gave no
-    key is left out here: a browse page is scoped by the key until it reads
-    the tree too (KAN-892 PR-3)."""
+    key is left out of the list — it cannot be chosen as a scope; its
+    versions are on the brand's pages all the same."""
 
     rows = db.execute(
         select(
@@ -422,6 +447,182 @@ def model_groups(db: Session, *, snapshot_id: uuid.UUID, in_production: bool) ->
             production_year_from=year_from, production_year_to=year_to,
         )
     return list(groups.values())
+
+
+# -- reading a stored tree (KAN-892 PR-3) ---------------------------------------------------
+
+# Our page size, a constant: the tree is stored, so a page is ours to cut.
+PAGE_SIZE: Final = 25
+
+# Columns a browse filters, sorts and facets on — raw codes and figures as delivered.
+CODED_COLUMNS: Final = {
+    "fuel_code": CatalogueTreeVersion.fuel_code,
+    "body_code": CatalogueTreeVersion.body_code,
+    "drive_code": CatalogueTreeVersion.drive_code,
+    "gearbox_code": CatalogueTreeVersion.gearbox_code,
+}
+NUMERIC_COLUMNS: Final = {
+    "kw": CatalogueTreeVersion.kw,
+    "displacement_ccm": CatalogueTreeVersion.displacement_ccm,
+    "doors": CatalogueTreeVersion.doors,
+    "seats": CatalogueTreeVersion.seats,
+}
+
+
+@dataclass(frozen=True)
+class TreeQuery:
+    """A variants query over one stored tree, in its own columns: `coded`
+    keeps a row whose code is any of the raw codes given; `numeric_min` /
+    `numeric_max` are inclusive bounds; `text` matches the model or the
+    version name; `sort` is (column, descending) before the default order
+    (model, version, FzKey)."""
+
+    model_group_key: str | None = None
+    coded: dict[str, list[str]] = field(default_factory=dict)
+    numeric_min: dict[str, Decimal] = field(default_factory=dict)
+    numeric_max: dict[str, Decimal] = field(default_factory=dict)
+    text: str | None = None
+    sort: list[tuple[str, bool]] = field(default_factory=list)
+
+
+def _scoped(snapshot_id: uuid.UUID, query: TreeQuery) -> list[ColumnElement[bool]]:
+    conditions: list[ColumnElement[bool]] = [CatalogueTreeVersion.snapshot_id == snapshot_id]
+    if query.model_group_key is not None:
+        conditions.append(CatalogueTreeVersion.model_group_key == query.model_group_key)
+    for column, codes in query.coded.items():
+        conditions.append(CODED_COLUMNS[column].in_(codes))
+    for column, lower in query.numeric_min.items():
+        conditions.append(NUMERIC_COLUMNS[column] >= lower)
+    for column, upper in query.numeric_max.items():
+        conditions.append(NUMERIC_COLUMNS[column] <= upper)
+    if query.text and query.text.strip():
+        pattern = "%" + query.text.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+        conditions.append(
+            or_(
+                CatalogueTreeVersion.model.ilike(pattern, escape="\\"),
+                CatalogueTreeVersion.version.ilike(pattern, escape="\\"),
+            )
+        )
+    return conditions
+
+
+def variant_page(
+    db: Session, *, snapshot_id: uuid.UUID, query: TreeQuery, page: int
+) -> tuple[list[CatalogueTreeVersion], int]:
+    """One page (`PAGE_SIZE`) of a stored tree's versions and the count of
+    all that match — a read of our own tables, no provider request."""
+
+    conditions = _scoped(snapshot_id, query)
+    total = db.scalar(select(func.count()).select_from(CatalogueTreeVersion).where(*conditions)) or 0
+    ordering = [
+        (NUMERIC_COLUMNS[column].desc() if descending else NUMERIC_COLUMNS[column].asc()).nulls_last()
+        for column, descending in query.sort
+    ]
+    rows = db.scalars(
+        select(CatalogueTreeVersion)
+        .where(*conditions)
+        .order_by(
+            *ordering,
+            TextSortKey(CatalogueTreeVersion.model),
+            TextSortKey(CatalogueTreeVersion.version),
+            CatalogueTreeVersion.fz_key,
+            CatalogueTreeVersion.id,
+        )
+        .offset((page - 1) * PAGE_SIZE)
+        .limit(PAGE_SIZE)
+    ).all()
+    return list(rows), int(total)
+
+
+def facet_codes(db: Session, *, snapshot_id: uuid.UUID, model_group_key: str | None, column: str) -> list[str]:
+    """The raw codes a stored tree holds for one coded column in the scope —
+    the facet values before the code map resolves them."""
+
+    target = CODED_COLUMNS[column]
+    conditions = _scoped(snapshot_id, TreeQuery(model_group_key=model_group_key))
+    codes = db.scalars(select(target).where(*conditions, target.is_not(None)).distinct().order_by(target)).all()
+    return [code for code in codes if code is not None]
+
+
+def brand_for_model_group(
+    db: Session, *, provider_code: str, vehicle_kind_code: str, model_group_key: str
+) -> str | None:
+    """The brand whose stored tree holds a model-group key — for a query
+    scoped by the key alone (the tree is kept per brand)."""
+
+    return db.scalar(
+        select(CatalogueTreeSnapshot.brand)
+        .join(CatalogueTreeVersion, CatalogueTreeVersion.snapshot_id == CatalogueTreeSnapshot.id)
+        .where(
+            CatalogueTreeSnapshot.provider_code == provider_code,
+            CatalogueTreeSnapshot.vehicle_kind_code == vehicle_kind_code,
+            CatalogueTreeVersion.model_group_key == model_group_key,
+        )
+        .order_by(CatalogueTreeSnapshot.fetched_at.desc().nulls_last())
+        .limit(1)
+    )
+
+
+def snapshot_brand(db: Session, *, snapshot_id: uuid.UUID) -> str:
+    return db.scalar(select(CatalogueTreeSnapshot.brand).where(CatalogueTreeSnapshot.id == snapshot_id)) or ""
+
+
+def latest_price(row: CatalogueTreeVersion) -> tuple[Decimal, int] | None:
+    """The latest model year's list price the tree carries for a version, as
+    (amount, year) — **shown, never stored** (Anto, 2026-12-01): the tree has
+    no net/gross flag, and a stored year is never rewritten; the price with
+    its flag is stored when the car is opened (ADR-123)."""
+
+    prices = [
+        (int(p["year"]), int(p["price"]))
+        for p in (row.catalogue_prices or [])
+        if isinstance(p, dict) and isinstance(p.get("year"), int) and isinstance(p.get("price"), int) and p["price"] > 0
+    ]
+    if not prices:
+        return None
+    year, price = max(prices)
+    return Decimal(price), year
+
+
+def to_master(row: CatalogueTreeVersion, *, brand: str, vehicle_kind_code: str) -> VariantMasterData:
+    """A tree row as the master data `store_seen_variants` keeps (fill-NULL):
+    what the tree carries, nothing it does not — no trim, CO₂ or euro norm,
+    and **no price** (`latest_price` is shown, not stored). The licensed
+    details and the full master record load on open, unchanged (ADR-123).
+    `vehicle_kind_code` is the asked raw code the code map keys on."""
+
+    year_from = row.production_from // 100 if row.production_from else row.model_production_year_from
+    year_to = row.production_to // 100 if row.production_to else None
+    return VariantMasterData(
+        fz_key=row.fz_key,
+        brand_code=row.brand_nr or "",
+        brand_display_name=brand,
+        model_group_name=row.model,
+        variant_name=row.version,
+        model_year_from=year_from or 0,
+        model_year_to=year_to,
+        vehicle_kind_code=vehicle_kind_code,
+        fuel_type_code=row.fuel_code,
+        body_style_code=row.body_code,
+        drivetrain_code=row.drive_code,
+        transmission_code=row.gearbox_code,
+        base_price=None,
+        type_approval_numbers=list(row.type_approval_numbers or []),
+        displacement_ccm=row.displacement_ccm,
+        cylinders=row.cylinders,
+        gears=row.gears,
+        ps=row.ps,
+        kw=row.kw,
+        total_ps=row.total_ps,
+        total_kw=row.total_kw,
+        doors=row.doors,
+        seats=row.seats,
+        weight_empty_kg=row.weight_empty_kg,
+        weight_total_kg=row.weight_total_kg,
+        production_from=row.production_from,
+        production_to=row.production_to,
+        model_group_key=row.model_group_key,
+    )
 
 
 # -- the brand list ----------------------------------------------------------------------
