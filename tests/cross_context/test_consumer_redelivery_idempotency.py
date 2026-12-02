@@ -21,6 +21,7 @@ import datetime as dt
 import uuid
 from collections.abc import Callable
 from decimal import Decimal
+from types import SimpleNamespace
 
 import pytest
 from sqlalchemy import func, select
@@ -1065,6 +1066,33 @@ def _valuation_takes(db_session, dealership):
     return config.id, _valuation(db_session, dealership.id, config.id).id
 
 
+def _service_order_takes(db_session, dealership):
+    """KAN-862 — a workshop order for a car before its VIN, through the real `create_order`."""
+
+    from app.aftersales.services.service_order import create_order
+    from app.contact.models.contact import Contact, ContactLifecycleStatus
+    from app.platform.organisation.models.dealership import Location
+    from tests.aftersales.service_order_support import make_car_before_vin
+
+    location = Location(tenant_id=dealership.id, name="Werkstatt")
+    contact = Contact(
+        group_id=dealership.dealer_group_id, contact_number=f"K-{uuid.uuid4().hex[:10]}", contact_type="business",
+        company_name="Muster AG", language="de", lifecycle_status=ContactLifecycleStatus.ACTIVE,
+    )
+    db_session.add_all([location, contact])
+    db_session.commit()
+    actor_id = uuid.uuid4()
+    configuration_id = make_car_before_vin(
+        db_session, SimpleNamespace(id=dealership.id, user_id=actor_id), plate="ZH 862 270"
+    )
+    order = create_order(
+        db_session, tenant_id=dealership.id, group_id=dealership.dealer_group_id, actor_id=actor_id,
+        location_id=location.id, contact_id=contact.id, invoice_recipient_contact_id=None, driver_contact_id=None,
+        vehicle_id=None, vehicle_configuration_id=configuration_id,
+    )
+    return configuration_id, order.id
+
+
 def _stock_holding_item(db_session) -> StockItem:
     """KAN-667 — a car bought into stock through the production path (the
     booking promotes it: `vin_assigned`)."""
@@ -1446,6 +1474,9 @@ _FIXTURES: dict[str, Fixture] = {
         "inventory.stock_item.configuration_attached", _stock_item_attach_takes
     ),
     "vehicle.configuration_taken_by_valuation": _configuration_taken("valuation.created", _valuation_takes),
+    "vehicle.configuration_taken_by_service_order": _configuration_taken(
+        "aftersales.service_order.configuration_attached", _service_order_takes
+    ),
     "vehicle.stock_holding_on_vin_assigned": _stock_holding_on_vin_assigned,
     "vehicle.stock_holding_on_sold": _stock_holding_on_sold,
     "planning.starting_sets_on_module_granted": _starting_sets_on_module_granted,

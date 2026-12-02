@@ -48,6 +48,7 @@ from app.vehicle.services.reconciliation_targets import (
     vehicle_vin_differs,
     vehicle_vin_distinct_from,
 )
+from app.vehicle.services.record_writer_fence import held_by_another_host as configuration_held_by_another_host
 from app.vehicle.services.record_writer_fence import register_hosts_fencing_record_writers
 from app.vehicle.services.stock_holding import CONSUMERS as STOCK_HOLDING_CONSUMERS
 from app.vehicle.services.stock_holding import apply_backfilled_holding
@@ -553,6 +554,7 @@ __all__ = [
     "apply_backfilled_holding",
     "check_plate_handover",
     "configuration_exists",
+    "configuration_held_by_another_host",
     "configuration_reference_check",
     "configuration_untaken",
     "configuration_vin_distinct_from",

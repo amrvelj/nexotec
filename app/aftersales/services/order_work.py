@@ -30,7 +30,7 @@ from sqlalchemy.orm import Session
 
 from app.aftersales.models.service_order import JobAnswerState, ServiceOrder, ServiceOrderJob
 from app.aftersales.services import appointment, order_bookings
-from app.aftersales.services.service_order import record_order_change, refuse_frozen
+from app.aftersales.services.service_order import planner_car_id, record_order_change, refuse_frozen
 from app.core.errors import ConflictError, UnprocessableEntityError
 from app.planning.public import (
     BookingKind,
@@ -103,7 +103,7 @@ def book_work(
                 resource_ids=[workplace_id, *people],
                 reference=appointment.reference_of(order),
                 job=LabelledId(id=job.id, label=job.name),
-                vehicle=LabelledId(id=order.vehicle_id, label=order.vehicle_label),
+                vehicle=LabelledId(id=planner_car_id(order), label=order.vehicle_label),
                 confirmed_warnings=confirmed_warnings,
                 idempotency_key=idempotency_key,
             )

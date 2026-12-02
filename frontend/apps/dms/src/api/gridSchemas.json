@@ -748,6 +748,17 @@
       },
       {
         "defaultVisible": true,
+        "field": "vinMissing",
+        "labelKey": "serviceOrders.columns.vinMissing",
+        "operators": [
+          "is"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "boolean"
+      },
+      {
+        "defaultVisible": true,
         "field": "orderDate",
         "labelKey": "serviceOrders.columns.orderDate",
         "operators": [

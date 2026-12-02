@@ -24,6 +24,9 @@ from app.core.list_query import ColumnSpec, GridSchemaRead, Registry, grid_schem
 # KAN-815, KAN-891: «Kontrolle nicht bestanden» — a fail still open, read from the workshop-status projection.
 _QUALITY_CHECK_FAILED = ServiceOrder.quality_check_failed  # type: ignore[attr-defined]
 
+# KAN-862 (ADR-242): «VIN fehlt» — the order names no vehicle record yet, only its configuration.
+_VIN_MISSING = ServiceOrder.vin_missing  # type: ignore[attr-defined]
+
 # KAN-813, criterion 5: the workshop status the list shows, sorts and filters is the
 # projection's, read through the order's read-only `workshop_status` expression.
 _WORKSHOP_STATUS = ServiceOrder.workshop_status  # type: ignore[attr-defined]
@@ -47,6 +50,8 @@ SERVICE_ORDER_COLUMNS: Registry = (
     ColumnSpec(
         "qualityCheckFailed", _QUALITY_CHECK_FAILED, "boolean", _L + "qualityCheckFailed", default_visible=True
     ),
+    # KAN-862: «VIN fehlt», a mark of the list shown by default and a filter (criterion 2).
+    ColumnSpec("vinMissing", _VIN_MISSING, "boolean", _L + "vinMissing", default_visible=True),
     ColumnSpec("orderDate", ServiceOrder.order_date, "date", _L + "orderDate", default_visible=True),
     ColumnSpec("locationLabel", ServiceOrder.location_label, "text", _L + "location", default_visible=True),
     # KAN-866: the responsible advisor, an optional column of D1.
@@ -81,6 +86,10 @@ SERVICE_ORDER_EXCLUDED_COLUMNS: dict[str, str] = {
     "driver_label_refreshed_at": "label-refresh bookkeeping (the three-column pattern)",
     "vehicle_id": "the vehicle record's id; shown by `vehicleLabel`",
     "vehicle_label_refreshed_at": "label-refresh bookkeeping (the three-column pattern)",
+    "vehicle_configuration_id": (
+        "the configuration's id while the car has no VIN (ADR-242); shown by `vehicleLabel`, its absence of a "
+        "record by `vinMissing`"
+    ),
     "advisor_user_id": "the advisor's user id; shown by `advisorLabel`",
     "advisor_label_refreshed_at": "label-refresh bookkeeping (the three-column pattern)",
     "drop_off_booking_id": "the planner booking's id; the drop-off time is `dropOffAt`",

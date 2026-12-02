@@ -78,7 +78,9 @@ def get_configuration_labels(
         select(VehicleConfiguration).where(VehicleConfiguration.id.in_(list(tenant_by_configuration)))
     ).all()
     return {
-        row.id: ConfigurationLabel(tenant_id=row.tenant_id, label=configuration_label(row))
+        row.id: ConfigurationLabel(
+            tenant_id=row.tenant_id, label=configuration_label(row), licence_plate=row.licence_plate
+        )
         for row in rows
         if tenant_by_configuration.get(row.id) == row.tenant_id
     }

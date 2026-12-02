@@ -16,6 +16,7 @@
     "workshopStatus": "Stato officina",
     "advisor": "Consulente di servizio",
     "qualityCheckFailed": "Controllo",
+    "vinMissing": "VIN mancante",
     "invoiceRecipient": "Fattura a",
     "driver": "Conducente",
     "dropOffAt": "Accettazione",

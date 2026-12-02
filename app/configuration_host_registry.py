@@ -3,8 +3,9 @@ vehicle sits below them and names none). A composition root directly under app/,
 app.setting_registry.
 
 - `CONFIGURATION_HOSTS` — every host's read-only `referenced_configuration_ids`: the daily purge
-  of configurations no host ever took asks them all (`app/daily_job_registry.py`). A new host
-  (aftersales, parts) adds its reader here, its `configuration_attached` fact, and the
+  of configurations no host ever took asks them all (`app/daily_job_registry.py`). The workshop
+  (aftersales, KAN-862: an order or a stay naming a car before its VIN) is one. A new host
+  (parts) adds its reader here, its `configuration_attached` fact, and the
   reconciliation check that its rows name no configuration vehicle has not stamped as taken.
 - `HOSTS_FENCING_RECORD_WRITERS` — KAN-862 (Anto, 2026-12-02, «record only»): the hosts whose
   configurations a user who writes `record` configurations only (the role aftersales) may not
@@ -14,6 +15,7 @@ app.setting_registry.
 Imported by app.main (the API) and app.daily_job_registry (the worker).
 """
 
+from app.aftersales.public import referenced_configuration_ids as referenced_by_workshop_orders
 from app.inventory.public import referenced_configuration_ids as referenced_by_stock_items
 from app.sales.public import referenced_configuration_ids as referenced_by_offers_and_contracts
 from app.valuation.public import referenced_configuration_ids as referenced_by_valuations
@@ -22,6 +24,7 @@ CONFIGURATION_HOSTS = (
     referenced_by_offers_and_contracts,
     referenced_by_stock_items,
     referenced_by_valuations,
+    referenced_by_workshop_orders,
 )
 
 HOSTS_FENCING_RECORD_WRITERS = (

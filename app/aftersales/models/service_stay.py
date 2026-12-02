@@ -23,7 +23,7 @@ import datetime as dt
 import enum
 import uuid
 
-from sqlalchemy import Boolean, ForeignKey, Index, Integer, String, UniqueConstraint, false, text
+from sqlalchemy import Boolean, CheckConstraint, ForeignKey, Index, Integer, String, UniqueConstraint, false, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.base import PrimaryKeyMixin, TenantScopedMixin, TimestampMixin
@@ -65,10 +65,28 @@ class ServiceStay(PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, Base):
             postgresql_where=text("departed_at IS NULL"),
             sqlite_where=text("departed_at IS NULL"),
         ),
+        # KAN-862 (ADR-242 (2)): a car before its VIN has one running stay per Betrieb too, keyed on
+        # the configuration that names it until the VIN arrives.
+        Index(
+            "uq_service_stay_running_configuration",
+            "tenant_id",
+            "vehicle_configuration_id",
+            unique=True,
+            postgresql_where=text("departed_at IS NULL"),
+            sqlite_where=text("departed_at IS NULL"),
+        ),
+        CheckConstraint(
+            "vehicle_id IS NOT NULL OR vehicle_configuration_id IS NOT NULL", name="ck_service_stay_names_a_car"
+        ),
     )
 
-    vehicle_id: Mapped[uuid.UUID] = mapped_column(
-        GUID(), nullable=False, index=True, comment="Owned by the vehicle context (VehicleMdm.id). No DB-level FK."
+    # The car's record; empty while the car has no VIN (KAN-862, ADR-242): then the configuration names it.
+    vehicle_id: Mapped[uuid.UUID | None] = mapped_column(
+        GUID(), nullable=True, index=True, comment="Owned by the vehicle context (VehicleMdm.id). No DB-level FK."
+    )
+    vehicle_configuration_id: Mapped[uuid.UUID | None] = mapped_column(
+        GUID(), nullable=True, index=True,
+        comment="Owned by the vehicle context (VehicleConfiguration.id, mode record). No DB-level FK.",
     )
     vehicle_label: Mapped[str] = mapped_column(String(LABEL_LENGTH), nullable=False)
     vehicle_label_refreshed_at: Mapped[dt.datetime] = mapped_column(UTCDateTime(), nullable=False)

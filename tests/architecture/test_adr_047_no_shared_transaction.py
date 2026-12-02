@@ -533,6 +533,7 @@ _READS = {
     # KAN-123 step 6: what reconciliation checks against `vehicle_mdm` and
     # `vehicle_configuration`, built by their owner; each reads nothing itself.
     "app.vehicle.public.configuration_exists",
+    "app.vehicle.public.configuration_held_by_another_host",  # KAN-862: which hosts hold it, SELECTs only
     "app.vehicle.public.configuration_reference_check",
     "app.vehicle.public.configuration_untaken",
     "app.vehicle.public.configuration_vin_distinct_from",

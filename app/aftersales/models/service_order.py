@@ -180,6 +180,10 @@ class ServiceOrder(PrimaryKeyMixin, TenantScopedMixin, VersionedMixin, Timestamp
             "drop_off_at IS NULL OR pick_up_at IS NULL OR drop_off_at < pick_up_at",
             name="ck_service_order_appointment_order",
         ),
+        # KAN-862 (ADR-242 (2)): an order names its car by its record, or before the VIN by its configuration.
+        CheckConstraint(
+            "vehicle_id IS NOT NULL OR vehicle_configuration_id IS NOT NULL", name="ck_service_order_names_a_car"
+        ),
     )
 
     order_number: Mapped[str] = mapped_column(String(16), nullable=False, info=IDENTIFIER_TEXT)
@@ -215,8 +219,15 @@ class ServiceOrder(PrimaryKeyMixin, TenantScopedMixin, VersionedMixin, Timestamp
     driver_label: Mapped[str | None] = mapped_column(String(LABEL_LENGTH), nullable=True)
     driver_label_refreshed_at: Mapped[dt.datetime | None] = mapped_column(UTCDateTime(), nullable=True)
 
-    vehicle_id: Mapped[uuid.UUID] = mapped_column(
-        GUID(), nullable=False, index=True, comment="Owned by the vehicle context (VehicleMdm.id). No DB-level FK."
+    # The car's record; empty while the car has no VIN (KAN-862, ADR-242): «VIN fehlt» is
+    # `vehicle_id IS NULL`, worked out, never stored. Then the configuration in mode record names
+    # the car (Stammnummer, type approval or brand, model and type, and its plate).
+    vehicle_id: Mapped[uuid.UUID | None] = mapped_column(
+        GUID(), nullable=True, index=True, comment="Owned by the vehicle context (VehicleMdm.id). No DB-level FK."
+    )
+    vehicle_configuration_id: Mapped[uuid.UUID | None] = mapped_column(
+        GUID(), nullable=True, index=True,
+        comment="Owned by the vehicle context (VehicleConfiguration.id, mode record). No DB-level FK.",
     )
     vehicle_label: Mapped[str] = mapped_column(String(LABEL_LENGTH), nullable=False)
     vehicle_label_refreshed_at: Mapped[dt.datetime] = mapped_column(UTCDateTime(), nullable=False)
@@ -270,6 +281,14 @@ class ServiceOrder(PrimaryKeyMixin, TenantScopedMixin, VersionedMixin, Timestamp
 # read-only expression over its projection (`service_order_workshop_status`, one row per order,
 # written by `services/workshop_status.refresh` alone). Not a column of the order: nothing can set
 # it through the order (ADR-213: «never a status column on the order»).
+# KAN-862 (ADR-242 (3)): «VIN fehlt» — the order names a car that has no record yet. Worked out
+# on read, never stored; mapped so the list-query layer sorts, filters and pages it like a column.
+ServiceOrder.vin_missing = column_property(  # type: ignore[attr-defined]
+    ServiceOrder.vehicle_id.is_(None).label("vin_missing"),
+    deferred=False,
+)
+
+
 ServiceOrder.workshop_status = column_property(  # type: ignore[attr-defined]
     select(ServiceOrderWorkshopStatus.status)
     .where(ServiceOrderWorkshopStatus.service_order_id == ServiceOrder.id)

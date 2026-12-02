@@ -112,6 +112,10 @@ def handle_stay_arrived_message(db: Session, message: OutboxMessage) -> None:
     if message.tenant_id is None:
         raise ValueError(f"aftersales.service_stay.arrived message {message.id} has no tenant_id.")
     payload = message.payload or {}
+    if not payload.get("vehicleId"):
+        # KAN-862 (ADR-242 (4)): a car received before its VIN has no record to read on; its
+        # mileage reaches the record when the VIN arrives, with the arrival's day.
+        return
     record_odometer_reading(
         db,
         vehicle_id=resolve_merged_id(db, uuid.UUID(payload["vehicleId"])),

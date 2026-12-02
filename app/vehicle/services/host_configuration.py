@@ -58,6 +58,9 @@ class ConfigurationLabel:
 
     tenant_id: uuid.UUID
     label: str
+    # KAN-862 (ADR-242): the plate as the configuration holds it — the workshop's car before its VIN is
+    # known by it, so its label leads with it. The host's own data, read without a plate-register audit.
+    licence_plate: str | None = None
 
 
 @dataclasses.dataclass(frozen=True)

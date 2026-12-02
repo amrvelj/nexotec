@@ -22,6 +22,7 @@ from app.aftersales.models.service_order import ServiceOrder, ServiceOrderState
 from app.aftersales.schemas.service_order import (
     AppointmentSet,
     ArrivalCreate,
+    CarInHouseRead,
     HistoryRead,
     JobCreate,
     JobUpdate,
@@ -35,6 +36,7 @@ from app.aftersales.schemas.service_order import (
     ServiceOrderPage,
     ServiceOrderPartiesUpdate,
     ServiceOrderRead,
+    StayOrderRead,
     WorkBookingCreate,
 )
 from app.aftersales.schemas.service_package import JobPackageCopy
@@ -50,6 +52,7 @@ from app.aftersales.services import (
     work_ends,
 )
 from app.aftersales.services import service_order as service
+from app.aftersales.services.car_before_vin import cars_in_house_by_plate
 from app.aftersales.services.order_grid import (
     DEFAULT_SERVICE_ORDER_SORT,
     SERVICE_ORDER_COLUMNS,
@@ -165,8 +168,35 @@ def create_service_order(
         invoice_recipient_contact_id=body.invoice_recipient_contact_id,
         driver_contact_id=body.driver_contact_id,
         vehicle_id=body.vehicle_id,
+        vehicle_configuration_id=body.vehicle_configuration_id,
     )
     return order_read.order_read(db, order=order, group_id=principal.group_id)
+
+
+@router.get(
+    "/service-orders/car-in-house",
+    response_model=list[CarInHouseRead],
+    description=(
+        "KAN-862: the cars without their VIN in the house at the Betrieb whose plate is exactly `plate` (spaces "
+        "and case ignored). The plate is the car's configuration's, the workshop's own data — no plate-register read."
+    ),
+)
+def get_car_in_house(
+    plate: str = Query(min_length=1, max_length=32),
+    principal: Principal = Depends(require_read(_READ)),
+    db: Session = Depends(get_db),
+):
+    return [
+        CarInHouseRead(
+            vehicle_configuration_id=car.configuration_id,
+            vehicle_label=car.vehicle_label,
+            plate=car.plate,
+            stay_id=car.stay_id,
+            arrived_at=car.arrived_at,
+            orders=[StayOrderRead(id=order_id, order_number=number) for order_id, number in car.orders],
+        )
+        for car in cars_in_house_by_plate(db, tenant_id=principal.tenant_id, plate=plate)
+    ]
 
 
 @router.get("/service-orders/{order_id}", response_model=ServiceOrderRead)

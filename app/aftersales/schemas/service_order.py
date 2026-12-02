@@ -40,6 +40,9 @@ class ServiceOrderCreate(CamelModel):
     driver_contact_id: uuid.UUID | None = None
     # Required by the rule «the car is identified» (ruling 36), which the service states.
     vehicle_id: uuid.UUID | None = None
+    # KAN-862 (ADR-242): or the car before its VIN — a configuration in mode `record` with the plate,
+    # made by the configurator's «find the car» step. Never both (422 `service_order_car_twice`).
+    vehicle_configuration_id: uuid.UUID | None = None
 
 
 class ServiceOrderPartiesUpdate(CamelModel):
@@ -291,7 +294,11 @@ class ServiceOrderSummary(CamelModel):
     location_id: uuid.UUID
     location_label: str
     contact: PartyRead
-    vehicle_id: uuid.UUID
+    # KAN-862 (ADR-242): null while the car has no VIN; the order then names its configuration.
+    vehicle_id: uuid.UUID | None = None
+    vehicle_configuration_id: uuid.UUID | None = None
+    # «VIN fehlt»: the order names no vehicle record yet (D1's column and filter).
+    vin_missing: bool = False
     vehicle_label: str
     # KAN-866: the responsible advisor (platform's user, rule 2's copy of the name); null = nobody.
     advisor_user_id: uuid.UUID | None = None
@@ -364,6 +371,19 @@ class StayRead(CamelModel):
     remark: str | None
     departed_at: dt.datetime | None
     # Every order the stay holds (check 23: a second order joins it).
+    orders: list[StayOrderRead]
+
+
+class CarInHouseRead(CamelModel):
+    """KAN-862 (ADR-242): a car without its VIN in the house (a running stay) whose plate is the one
+    asked — D2 offers it so a second order joins its stay; `vehicleConfigurationId` is what
+    `POST /service-orders` then takes."""
+
+    vehicle_configuration_id: uuid.UUID
+    vehicle_label: str
+    plate: str
+    stay_id: uuid.UUID
+    arrived_at: dt.datetime
     orders: list[StayOrderRead]
 
 

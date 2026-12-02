@@ -57,9 +57,8 @@ Last verified against main@2b15507 (2026-11-30). -->
   sends the time unit it showed; another unit in force is 409 `service_order_time_unit_changed`, never
   relabelled (ADR-226). Every audit row of the order, its jobs and positions is written against the order's
   id, so `GET …/history` is one audit read, open with `service_orders` (ADR-227).
-- **A car before its VIN** (ADR-242, ruling 185; **not built**, KAN-862): the order holds a configuration in mode
-  `record` with the plate; no vehicle-mdm record exists before the VIN; the clock, «Erledigt melden» and
-  «Rechnungsbereit» refuse while the VIN is missing. A second order for such a car in the house is open with Anto.
+- **A car before its VIN** (ADR-242, ruling 185; KAN-862): the order and stay name a `record` configuration with
+  the plate, no vehicle-mdm record before the VIN; «VIN fehlt»; no clock before it — `aftersales-car-before-vin.md`.
 - **One running stay per car and Betrieb** is also the partial unique index `uq_service_stay_running_vehicle`
   (refused first as `service_stay_car_already_here`). A write that begins or joins a stay locks the car's
   merge lock, then its stay lock, then the stay's orders in id order, read afresh (ADR-237).

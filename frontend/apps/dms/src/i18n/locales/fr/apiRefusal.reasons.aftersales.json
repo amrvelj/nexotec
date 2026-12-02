@@ -91,5 +91,11 @@
   "service_order_time_to_bill_no_failed_check": "Aucun contrôle qualité de l'ordre n'a échoué ; il n'y a pas de temps avant celui-ci.",
   "service_order_time_to_bill_not_by_time": "Seul un travail au temps a un temps à facturer.",
   "service_order_time_to_bill_not_chosen": "Le temps à facturer n'est pas choisi.",
-  "service_order_time_to_bill_nothing_clocked": "Rien n'est encore pointé sur cette position ouverte ; il n'y a pas encore de temps à facturer."
+  "service_order_time_to_bill_nothing_clocked": "Rien n'est encore pointé sur cette position ouverte ; il n'y a pas encore de temps à facturer.",
+  "service_order_car_twice": "Un ordre nomme son véhicule une seule fois : soit le véhicule enregistré, soit le véhicule sans VIN.",
+  "service_order_configuration_has_vin": "Ce véhicule a son VIN. Choisissez-le parmi les véhicules.",
+  "service_order_configuration_not_identified": "Identifiez le véhicule via «Trouver le véhicule» – par numéro matricule, réception par type ou marque, modèle et type. Une saisie manuelle n'est pas possible.",
+  "service_order_plate_required": "Un véhicule sans VIN a besoin de sa plaque d'immatriculation.",
+  "service_order_vin_missing": "Le VIN manque. Saisissez-le avant que le travail ne commence.",
+  "service_order_configuration_held": "Cette identification appartient à un véhicule en stock, à une offre ou à une évaluation. Identifiez le véhicule pour cet ordre."
 }
