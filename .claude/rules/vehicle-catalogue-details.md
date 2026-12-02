@@ -1,0 +1,53 @@
+---
+paths:
+  - "app/vehicle/services/catalogue_details.py"
+  - "app/vehicle/services/catalogue_sync.py"
+  - "app/vehicle/models/catalogue_mirror.py"
+  - "app/vehicle/services/energy_rating.py"
+  - "app/integration/adapters/auto_i_dat_ident.py"
+  - "app/integration/adapters/identapi_parse.py"
+  - "tests/vehicle/test_catalogue_details*.py"
+  - "tests/vehicle/test_kan917_*.py"
+  - "frontend/apps/dms/src/modules/vehicle/components/configurator/detailState.ts"
+  - "frontend/apps/dms/src/modules/vehicle/components/configurator/*Detail*"
+---
+
+# Catalogue details: what a Betrieb loads when a car is opened
+
+Split from `vehicle-catalogue.md` (KAN-917, rule budget); the master data, browse and codes are there.
+
+## Details load once per Betrieb when the car is opened (ADR-123)
+- `services/catalogue_details.py`: the specification read asks the Betrieb's provider for every
+  detail it has not stored — colours (with the variant), options, tyres, images, energy label — each
+  its own `call_capability` block, savepoint **and commit**, each ending in a `VariantDetailState`:
+  `present` (possibly empty, also the provider's coherent "nothing") · `not_in_contract` (403, or a
+  probed option absent — then nothing is sent) · `unavailable` (asked again next open) · no row =
+  never asked. A failed detail never discards the car or the others.
+- An advisory lock on (Betrieb, variant), per detail on the request's own connection, serialises two
+  opens of the same car; the load holds no other connection; a shared-row unique violation is never
+  a 500 (the loser re-reads the winner's row).
+- **No automatic refresh of any kind**: «Neu laden» (`POST …/details/reload`, dealer manager or
+  staff, audited) is the one refresh. The spec query neither refetches on focus nor retries.
+- The energy label is stored once for every Betrieb as that year's `ModelVariantEnergyRating`
+  (`source = auto_i_dat`), filling an absence only, never over a held row (a BFE row included), and
+  only when every gearbox row agrees on the class (ADR-042 as ruled). A later BFE import rewrites
+  value and source. **Each gearbox's own label is stored beside it** (KAN-597; Anto, option A;
+  ADR-142): `vehicle_model_variant_energy_label`, one global row per (variant, year, gearbox) with
+  its class and the provider's https PDF link (`label_url`), fill-if-absent, stored even for a year
+  whose gearboxes disagree; `ConfigurationRead.energyLabels` carries the car's year to the seller
+  (the configuration summary, wherever a host shows it), printed on no contact document.
+- **Tyre rows are one per approved wheel** (KAN-596, ADR-141): key (Betrieb, variant, axle code,
+  season code, size, rims), with the rim as delivered (`rims`, `rim_width`, `rim_size`,
+  `rim_offset`) and `is_standard`; rows differing by gearbox alone are one row.
+  `ConfigurationRead.catalogueTyreSpecs` reads the configuration's own Betrieb's rows.
+- Options carry the manufacturer code beside auto-i's key; relations (`contains` / `excludes` /
+  `price_in_combination_with`) are stored and shown, **never enforced** (ADR-072). The colour's
+  name is shown as delivered; its type is the advisor's pick from the `colour_type` /
+  `interior_colour_type` lists. A failure's class name never reaches the screen
+  (`DetailStateNotice`); a detail the provider refused (400/422 — `present`, note
+  `ProviderRequestError`) reads as one translated line, «auto-i-dat hat die Anfrage abgelehnt;
+  «Neu laden» fragt erneut», on the options, colours, tyre, images and summary notices, never as a
+  clean empty load (Anto, 2026-11-11, KAN-598 option A). A colour answer with rows, none of them
+  the FzKey asked (matched as a number, either spelling), is `present` with
+  `ProviderAnswerOutOfScopeError` — never «variant unknown», which only an empty answer or a 404 is
+  (KAN-917).
