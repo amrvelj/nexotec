@@ -111,6 +111,9 @@ _TOP_LEVEL: dict[str, int] = {
     # KAN-865: names every context's daily job for app.core.daily_scheduler's
     # registry, in order; left app/worker.py along that seam.
     "daily_job_registry": _COMPOSITION_ROOT_RANK,
+    # KAN-862: names every context's configuration reader for Vehicle's purge and for the fence
+    # around a user who writes `record` configurations only; left daily_job_registry for it.
+    "configuration_host_registry": _COMPOSITION_ROOT_RANK,
 }
 
 # The upward imports that exist today, each with the ticket that removes it

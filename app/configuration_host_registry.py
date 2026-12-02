@@ -1,0 +1,40 @@
+"""Names every context whose rows hold a configuration id, for Vehicle (KAN-633, ADR-131:
+vehicle sits below them and names none). A composition root directly under app/, like
+app.setting_registry.
+
+- `CONFIGURATION_HOSTS` — every host's read-only `referenced_configuration_ids`: the daily purge
+  of configurations no host ever took asks them all (`app/daily_job_registry.py`). A new host
+  (aftersales, parts) adds its reader here, its `configuration_attached` fact, and the
+  reconciliation check that its rows name no configuration vehicle has not stamped as taken.
+- `HOSTS_FENCING_RECORD_WRITERS` — KAN-862 (Anto, 2026-12-02, «record only»): the hosts whose
+  configurations a user who writes `record` configurations only (the role aftersales) may not
+  write — Sales, Stock, Valuation. The workshop's own host is never among them
+  (`vehicle/services/record_writer_fence.py`).
+
+Imported by app.main (the API) and app.daily_job_registry (the worker).
+"""
+
+from app.inventory.public import referenced_configuration_ids as referenced_by_stock_items
+from app.sales.public import referenced_configuration_ids as referenced_by_offers_and_contracts
+from app.valuation.public import referenced_configuration_ids as referenced_by_valuations
+
+CONFIGURATION_HOSTS = (
+    referenced_by_offers_and_contracts,
+    referenced_by_stock_items,
+    referenced_by_valuations,
+)
+
+HOSTS_FENCING_RECORD_WRITERS = (
+    referenced_by_offers_and_contracts,
+    referenced_by_stock_items,
+    referenced_by_valuations,
+)
+
+
+def register_configuration_hosts() -> None:
+    from app.vehicle import public as vehicle
+
+    vehicle.register_hosts_fencing_record_writers(HOSTS_FENCING_RECORD_WRITERS)
+
+
+register_configuration_hosts()
