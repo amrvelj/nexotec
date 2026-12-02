@@ -254,7 +254,7 @@ describe('CatalogueBrowseGrid filters are sent as offered (KAN-458)', () => {
       {
         id: 'v2',
         name: 'Ohne Diesel',
-        // «ist nicht» is no condition the live catalogue sends (the identAPI has none, KAN-548).
+        // «ist nicht» is no condition the catalogue sends (`/catalogue/variants` filters one coded value per field, KAN-458/KAN-892).
         snapshot: { filters: [{ id: 'c', fieldId: 'fuelType', type: 'select', condition: 'isNot', value: 'diesel' }] },
       },
     ]

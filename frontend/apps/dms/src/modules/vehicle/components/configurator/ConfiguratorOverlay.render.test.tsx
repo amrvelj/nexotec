@@ -234,7 +234,7 @@ async function openOverlay(user: ReturnType<typeof userEvent.setup>) {
   return screen.findByText(i18n.t('configurator.find.title'))
 }
 
-/** The live catalogue grid shows variants only once a brand is chosen
+/** The catalogue grid shows variants only once a brand is chosen
  * (KAN-548): pick Volkswagen in the embedded grid, then the Golf GTI row. The
  * option is found inside the dialog only because `renderWithProviders` mounts
  * Mantine with `env="test"`, which turns portals off; in the app the dropdown
