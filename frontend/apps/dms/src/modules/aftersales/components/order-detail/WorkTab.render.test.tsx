@@ -106,6 +106,18 @@ describe('D10 the quality check (KAN-815)', () => {
     expect(screen.queryByText(t('serviceOrders.qualityCheck.failed'))).not.toBeInTheDocument()
   })
 
+  it('KAN-898: a check reads its time in the Betrieb\'s zone (Europe/Zurich), whatever the browser\'s', async () => {
+    // jsdom runs in the machine's zone (UTC here and in CI); the assertion is the Zurich wall clock.
+    expect(Intl.DateTimeFormat().resolvedOptions().timeZone).not.toBe('Europe/Zurich')
+    install(order({ workshopStatus: 'checked', qualityChecks: [PASS, FAIL], qualityCheckRefusal: null }))
+    renderPage()
+    const entries = await screen.findAllByTestId('quality-check-entry')
+    // 11:00Z and 09:00Z on 27 November (CET, UTC+1) are 12:00 and 10:00 in Zurich.
+    expect(entries[0]).toHaveTextContent('27.11.2026, 12:00')
+    expect(entries[1]).toHaveTextContent('27.11.2026, 10:00')
+    expect(entries[1]).not.toHaveTextContent('09:00')
+  })
+
   it('while the work is not done, no check is offered and the tab says why', async () => {
     install(order({ qualityCheckRefusal: 'service_order_check_work_not_done' }))
     renderPage()

@@ -7,7 +7,8 @@ import { slate } from '@nexotec/ui-kit'
 import { api } from '../../../../api/client'
 import type { LabourTimeUnit, ServiceOrderHistoryEntryRead, ServiceOrderHistoryRead } from '../../../../api/types'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
-import { formatCurrencyChf, formatDateTime } from '../../../../utils/format'
+import { formatCurrencyChf } from '../../../../utils/format'
+import { clockDateTime } from '../../phone/workshopTime'
 import { apiRefusalText } from '../../../../utils/apiRefusal'
 import { wallClock, zurichDateTime } from '../../../planning'
 import { formatLabourTime } from '../../serviceOrderOptions'
@@ -161,7 +162,7 @@ function Entry({ entry, locale }: { entry: ServiceOrderHistoryEntryRead; locale:
       style={{ display: 'grid', gridTemplateColumns: '150px 1fr auto', gap: 16, padding: '8px 0', borderBottom: `1px solid ${slate[1]}` }}
     >
       <Text size="sm" ff="monospace" c="dimmed">
-        {formatDateTime(entry.createdAt, locale)}
+        {clockDateTime(entry.createdAt, locale)}
       </Text>
       <Stack gap={2}>
         <Text size="sm">{headline}</Text>

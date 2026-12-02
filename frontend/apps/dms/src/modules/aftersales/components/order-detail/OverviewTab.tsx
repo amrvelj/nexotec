@@ -6,7 +6,8 @@ import { OverviewCard, slate } from '@nexotec/ui-kit'
 import { api } from '../../../../api/client'
 import type { ServiceOrderPartiesUpdate, ServiceOrderRead } from '../../../../api/types'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
-import { formatDateOnly, formatDateTime } from '../../../../utils/format'
+import { formatDateOnly } from '../../../../utils/format'
+import { clockDateTime } from '../../phone/workshopTime'
 import { ContactChooseDialog } from '../ContactChooseDialog'
 import { RefusalAlert } from './RefusalAlert'
 
@@ -145,7 +146,7 @@ export function OverviewTab({
             <Text size="sm">{formatDateOnly(order.orderDate, locale)}</Text>
           </Row>
           <Row label={t('serviceOrder.overview.createdAt')}>
-            <Text size="sm">{formatDateTime(order.createdAt, locale)}</Text>
+            <Text size="sm">{clockDateTime(order.createdAt, locale)}</Text>
           </Row>
         </OverviewCard>
       </SimpleGrid>
