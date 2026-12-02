@@ -1,4 +1,4 @@
-import { Ban, CalendarPlus, Car, ExternalLink, UserCheck, UserX } from 'lucide-react'
+import { Ban, CalendarPlus, Car, CarFront, ExternalLink, KeyRound, UserCheck, UserX } from 'lucide-react'
 import type { RowMenuGroups } from '@nexotec/ui-kit'
 import type { NoShowMenuRefusal, ServiceOrderState, WorkshopStatus } from '../../../api/types'
 import { OPEN_STATES } from '../serviceOrderOptions'
@@ -10,6 +10,8 @@ interface RowMenuOrder {
   workshopStatus?: WorkshopStatus
   /** KAN-812: why «Nicht erschienen» cannot be marked now (the server's, on the list and the order page), or null. */
   noShowRefusal?: NoShowMenuRefusal | null
+  /** KAN-817 (check 41): a cancelled order whose car is still here — «Fahrzeug geht: festhalten». */
+  carStillHere?: boolean
 }
 
 /**
@@ -39,6 +41,10 @@ export interface ServiceOrderRowMenuHandlers {
   onPlan?: () => void
   /** KAN-812: D16 «Nicht erschienen» (decision 323). Omitted when the role may not write `service_orders`. */
   onNoShow?: () => void
+  /** KAN-817: D12 «Fahrzeug übergeben». Omitted when the role may not write `service_orders`. */
+  onHandOver?: () => void
+  /** KAN-817: «Fahrzeug geht: festhalten», offered for a cancelled order whose car is still here. */
+  onCarLeaves?: () => void
   /** Omitted when the role may not write `service_orders`: the action is hidden (ADR-104). */
   onCancel?: () => void
 }
@@ -47,7 +53,8 @@ export interface ServiceOrderRowMenuHandlers {
  * ADR-061 — the workshop order's row menu, the one definition the list's
  * rows and the order page's overflow both render. In this slice it carries
  * «Öffnen», «Antwort erfassen» (KAN-811), «Fahrzeug ist da» (KAN-813), «Einplanen» and «Nicht erschienen»
- * (KAN-812; disabled with the server's reason) and
+ * (KAN-812; disabled with the server's reason), «Fahrzeug übergeben» and, for a cancelled order whose car is
+ * still here, «Fahrzeug geht: festhalten» (KAN-817) and
  * «Auftrag stornieren» (the menu entries from «An Kunden senden» down are
  * later tickets). Cancelling is open in «Entwurf» and
  * «Angenommen» (table 3.1); in another state the entry is disabled with its
@@ -99,6 +106,29 @@ export function buildServiceOrderRowMenu(t: Translate, order: RowMenuOrder, hand
       disabled: refusal !== null,
       disabledReason: refusal ? t(NO_SHOW_REFUSAL_KEYS[refusal]) : undefined,
     })
+  }
+  if (handlers.onHandOver && order.state !== 'cancelled') {
+    // KAN-817 (check 39): the car of an order ready for billing, while it is here; the server
+    // also waits for every other order of its stay and says which.
+    const here = order.workshopStatus !== undefined && CAR_HERE.has(order.workshopStatus)
+    const reason =
+      order.workshopStatus === 'handed_over'
+        ? t('serviceOrder.handover.alreadyLeft')
+        : order.state !== 'ready_for_billing'
+          ? t('serviceOrder.handover.notReady')
+          : !here
+            ? t('serviceOrder.reception.notHere')
+            : undefined
+    edit.push({
+      label: t('serviceOrder.handover.title'),
+      icon: <KeyRound size={16} />,
+      onClick: handlers.onHandOver,
+      disabled: reason !== undefined,
+      disabledReason: reason,
+    })
+  }
+  if (handlers.onCarLeaves && order.carStillHere) {
+    edit.push({ label: t('serviceOrder.carLeaves.action'), icon: <CarFront size={16} />, onClick: handlers.onCarLeaves })
   }
   if (edit.length) groups.edit = edit
   if (handlers.onCancel) {

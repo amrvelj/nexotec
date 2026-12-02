@@ -486,6 +486,52 @@ def _odometer_from_service_visit(db_session, engine, monkeypatch):
     return message, readings
 
 
+def _odometer_from_service_departure(db_session, engine, monkeypatch):
+    """KAN-817 — «Fahrzeug übergeben», from the real producer: vehicle records the mileage read
+    at the handover as a reading with the source «service visit», once."""
+
+    from sqlalchemy import update as sql_update
+
+    from app.aftersales.models.service_order import ServiceOrder, ServiceOrderState
+    from app.aftersales.models.service_stay import TakerKind
+    from app.aftersales.services import departure, stays
+    from app.vehicle.models.vehicle_history import VehicleOdometerReading
+    from app.vehicle.services.vehicle_mdm import create_vehicle_mdm
+    from tests.aftersales.service_order_support import insert_order
+
+    car = create_vehicle_mdm(db_session, vin="WVWZZZ1KZAW817001", catalogue_variant_id=None)
+    db_session.commit()
+    order_id = insert_order(db_session, tenant_id=uuid.uuid4(), contact_id=uuid.uuid4(), vehicle_id=car.id)
+    order = db_session.get(ServiceOrder, order_id)
+    stays.receive_car(
+        db_session, tenant_id=order.tenant_id, order_id=order.id, expected_version=order.version,
+        actor_id=uuid.uuid4(), data=stays.ArrivalInput(mileage=42_000),
+    )
+    db_session.execute(sql_update(ServiceOrder).where(ServiceOrder.id == order_id)
+                       .values(state=ServiceOrderState.READY_FOR_BILLING))
+    db_session.commit()
+    # The fixture's contact is no row of the contact register; its credit block is not the point here.
+    monkeypatch.setattr(departure, "credit_blocked", lambda db, *, group_id, held: False)
+    order = db_session.get(ServiceOrder, order_id)
+    db_session.refresh(order)
+    stay = departure.hand_over(
+        db_session, tenant_id=order.tenant_id, group_id=uuid.uuid4(), order_id=order.id,
+        expected_version=order.version, actor_id=uuid.uuid4(),
+        data=departure.HandoverInput(taken_by=TakerKind.OTHER, taken_by_name="Anna Muster", key_handed_over=True,
+                                     mileage=42_150),
+    )
+    message = _message(db_session, departure.DEPARTED_EVENT, stay.id)
+
+    def readings(db: Session) -> int:
+        return db.scalar(
+            select(func.count()).select_from(VehicleOdometerReading).where(
+                VehicleOdometerReading.vehicle_id == car.id, VehicleOdometerReading.value == 42_150
+            )
+        )
+
+    return message, readings
+
+
 def _labour_rate_agreements_on_contact_merged(db_session, engine, monkeypatch):
     """KAN-831 — a contact merge: platform moves the duplicate's labour-rate
     agreement to the survivor once (the measure counts the agreements on the survivor)."""
@@ -1424,6 +1470,7 @@ _FIXTURES: dict[str, Fixture] = {
         "planning.booking.marked_for_replanning", "booked", 2
     ),
     "vehicle.odometer_from_service_visit": _odometer_from_service_visit,
+    "vehicle.odometer_from_service_departure": _odometer_from_service_departure,
     "platform.labour_rate_agreements_on_contact_merged": _labour_rate_agreements_on_contact_merged,
     "sales.stock_item_reassigned": _stock_item_reassigned,
     "inventory.marketplace_transmission_on_publish": _stock_item_published,

@@ -30,6 +30,7 @@ const NOT_MONEY_LABELS = new Set([
   "t('configurator.summary.mileage')", // kilometres
   "t('vehicleDetail.odometer.value')", // kilometres
   "t('serviceOrder.arrival.mileage')", // kilometres, «Fahrzeug ist da» (KAN-813)
+  "t('serviceOrder.handover.mileage')", // kilometres, «Fahrzeug übergeben» (KAN-817)
   "t('serviceOrderBilling.time.typedLabel')", // minutes to bill, D11 (KAN-816)
   "t('business.fiscal.paymentTerms')", // days (KAN-203)
   "t('business.fiscal.vatRate')", // a percentage (KAN-203)
