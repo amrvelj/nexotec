@@ -364,6 +364,7 @@ describe('ConfiguratorOverlay', () => {
     await user.type(month, '202605')
     await user.tab()
     expect(await screen.findByText(i18n.t('configurator.spec.yearMonthInvalid'))).toBeInTheDocument()
+    expect(month).toHaveValue('04.2026') // never kept on screen: back to what a save sends
 
     await user.clear(month)
     await user.type(month, '05.2026')

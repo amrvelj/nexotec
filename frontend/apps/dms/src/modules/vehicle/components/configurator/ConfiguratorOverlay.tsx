@@ -834,11 +834,21 @@ function YearMonthInput({
     <TextInput
       label={label}
       value={text}
-      onChange={(e) => setText(e.currentTarget.value)}
+      onChange={(e) => {
+        setText(e.currentTarget.value)
+        setInvalid(false)
+      }}
       onBlur={() => {
         const parsed = parseYearMonth(text)
-        setInvalid(parsed === undefined)
-        if (parsed !== undefined && parsed !== value) onChange(parsed)
+        // A month that does not parse is never kept on screen: the field goes
+        // back to the stored value (what a save sends) and says why.
+        if (parsed === undefined) {
+          setText(shown)
+          setInvalid(true)
+          return
+        }
+        setInvalid(false)
+        if (parsed !== value) onChange(parsed)
       }}
       error={invalid ? t('configurator.spec.yearMonthInvalid') : undefined}
       w={200}

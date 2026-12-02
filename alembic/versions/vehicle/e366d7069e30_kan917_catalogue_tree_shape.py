@@ -48,11 +48,21 @@ def upgrade() -> None:
             comment="the request shape the stored tree answers (KAN-917); an older shape is stale",
         ),
     )
-    # Written out rather than imported: a migration keeps the statements it ran.
-    op.execute(
-        "DELETE FROM vehicle_variant_detail_state "
-        "WHERE detail = 'colours' AND state = 'present' AND error = 'variant_unknown_at_provider'"
-    )
+    delete_mismatched_colour_states()
+
+
+# Written out rather than imported: a migration keeps the statements it ran.
+_DELETE_MISMATCHED_COLOUR_STATES = (
+    "DELETE FROM vehicle_variant_detail_state "
+    "WHERE detail = 'colours' AND state = 'present' AND error = 'variant_unknown_at_provider'"
+)
+
+
+def delete_mismatched_colour_states() -> None:
+    """Step 2 of the module docstring, on its own so a test runs it against
+    seeded rows (the tests build the schema without Alembic)."""
+
+    op.execute(_DELETE_MISMATCHED_COLOUR_STATES)
 
 
 def downgrade() -> None:

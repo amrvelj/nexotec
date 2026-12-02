@@ -410,7 +410,7 @@ export function CatalogueBrowseGrid({ mode, onSelectVariant }: CatalogueBrowseGr
         header: t('catalogueBrowse.columns.basePrice'),
         cell: ({ row }) =>
           row.original.currentPrice ? formatChf(row.original.currentPrice.amount) : '—',
-        // KAN-917: the brand tree delivers no list price (none on staging's 7'505 rows); a car opened shows its own.
+        // KAN-917: the brand tree delivers no list price (the evidence is on KAN-917); a car opened shows its own.
         meta: { align: 'right', defaultVisible: false },
       },
       {

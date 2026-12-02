@@ -558,8 +558,9 @@ class AutoIDatIdentAdapter:
         a missing key, raised as the loader expects (`KeyError`).
 
         KAN-917: an answer **with** rows, none of them carrying the FzKey
-        asked, is not a missing key — on staging all five cars opened read
-        «auto-i-dat führt diese Variante nicht mehr» after a 200. It is judged
+        asked, is not a missing key: reading it as one told the dealer
+        «auto-i-dat führt diese Variante nicht mehr» after a 200 (the ticket
+        has the evidence). It is judged
         inside the request's block as `ProviderAnswerOutOfScopeError` (the
         row `ERROR`, the breaker not charged), and the log names the first
         row's field names only — never a value — so the shape can be read; an

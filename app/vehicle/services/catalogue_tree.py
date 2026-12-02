@@ -431,8 +431,8 @@ def _version_row(snapshot_id: uuid.UUID, version: CatalogueTreeVersionData) -> d
 
 
 # A model the provider sent without a model-group key is grouped by its name
-# under a key of ours (KAN-917): on staging no stored model carried one, so
-# the browse had no model group at all. The prefix keeps it apart from the
+# under a key of ours (KAN-917): a tree whose models carry none would
+# otherwise give the browse no model group at all. The prefix keeps it apart from the
 # provider's keys (digits); the key never leaves the browse — master data
 # keeps the provider's key, NULL here (`to_master`).
 DERIVED_KEY_PREFIX: Final = "m-"

@@ -98,7 +98,7 @@ def test_brands_and_model_groups_come_from_the_provider_for_the_vehicle_kind(db_
 
 
 def _keyless_tree() -> dict:
-    """The answer staging stored (KAN-917): models without a model-group key
+    """A tree shaped as KAN-917 found it: models without a model-group key
     and without production years — only the versions carry their production."""
 
     def model(name: str, versions: list[dict]) -> dict:

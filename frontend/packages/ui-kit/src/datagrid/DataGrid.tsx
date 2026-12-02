@@ -8,6 +8,7 @@ import { formatNumber } from "../format/swissNumber";
 import { cycleSort } from "./sorting";
 import { GridCellContext } from "./cellContainment";
 import { resizeColumn, resolveColumnLayout, type ColumnLayoutState, type ColumnRegistryEntry } from "./columnLayout";
+import { EmptyState, SkeletonRow, SKELETON_ROWS } from "./DataGridPlaceholders";
 import "./datagrid.css";
 import { ROW_HEIGHT, type Density, type EmptyStateConfig, type GridColumnDef, type GridColumnMeta, type SortSpec } from "./types";
 
@@ -953,60 +954,3 @@ function Cell({
     </div>
   );
 }
-
-const SKELETON_ROWS = 8;
-
-function SkeletonRow({ height, top, columns }: { height: number; top: number; columns: number }) {
-  return (
-    <div
-      data-testid="datagrid-skeleton-row"
-      style={{
-        position: "absolute",
-        top,
-        left: 0,
-        width: "100%",
-        height,
-        display: "flex",
-        alignItems: "center",
-        gap: spacing.md,
-        padding: `0 ${spacing.md}`,
-        borderBottom: `1px solid ${slate[1]}`,
-      }}
-    >
-      {Array.from({ length: Math.min(columns, 5) }).map((_, i) => (
-        <div
-          key={i}
-          style={{
-            height: 12,
-            flex: 1,
-            maxWidth: 160,
-            borderRadius: radius.sm,
-            // KAN-917: slate[1] on the grid's white was not seen as anything at all.
-            backgroundColor: slate[2],
-          }}
-        />
-      ))}
-    </div>
-  );
-}
-
-function EmptyState({ config }: { config: EmptyStateConfig }) {
-  return (
-    <div
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        gap: spacing.sm,
-        padding: `${spacing.xl} ${spacing.xl} 60px`,
-        textAlign: "center",
-      }}
-    >
-      <div style={{ color: slate[4] }}>{config.icon}</div>
-      <div style={{ fontSize: 16, fontWeight: 600, color: slate[9] }}>{config.title}</div>
-      <div style={{ fontSize: 14, color: slate[5], maxWidth: 360 }}>{config.description}</div>
-      {config.action}
-    </div>
-  );
-}
-
