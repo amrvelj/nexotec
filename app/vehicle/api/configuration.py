@@ -52,36 +52,52 @@ router = APIRouter(tags=["configuration"], route_class=IdempotentRoute, dependen
 _RECORD_WRITE = "record_configurations"
 
 
+def _holds_sales(principal: Principal) -> bool:
+    return ModuleCode.SALES.value in principal.entitlements
+
+
+def _require_visible(principal: Principal, config, db: Session) -> None:
+    """KAN-862 (Anto, 2026-12-02, option 1): a Betrieb without Sales reaches the identification
+    and the `record` configuration only. A `build` configuration (Sales' new-car path) and one
+    Sales, Stock or Valuation hold are modules it does not hold: 404, confirming nothing (D-A-04)."""
+
+    if _holds_sales(principal):
+        return
+    if config.mode is ConfigurationMode.BUILD or held_by_another_host(db, config.id):
+        raise NotFoundError("Not found.")
+
+
 def _require_mode_write(
     principal: Principal, *modes: ConfigurationMode | None, db: Session | None = None,
     configuration_id: uuid.UUID | None = None,
 ) -> None:
     """The configurator's write, by what the Betrieb holds and what the user writes (KAN-862;
     Anto, 2026-12-02: option 1 opens the identification and the `record` configuration to a
-    Betrieb with Aftersales — «record only» for the role aftersales).
+    Betrieb with Aftersales — «record only» for the role aftersales). Runs after the route's
+    `require_write("record_configurations")`.
 
-    - `build` (a new car, a factory order) is Sales' path: a Betrieb without Sales has none —
-      404, as a module it does not hold (D-A-04) — and in a Betrieb with Sales it takes the row
-      «configurations» (403 `configuration_build_not_permitted` for a record-only writer).
-    - A user who writes `record` configurations only, and every user of a Betrieb without Sales,
-      is fenced out of a configuration Sales, Stock or Valuation holds (403
-      `configuration_held_by_another_host`): no «Konfiguration bearbeiten» on stock or deals, and
+    - A Betrieb without Sales: anything `build`, and a configuration Sales, Stock or Valuation
+      hold, is 404 for every user who writes record configurations — modules it does not hold
+      (D-A-04).
+    - A Betrieb with Sales, a user who writes `record` configurations only (the role aftersales):
+      `build` is 403 `configuration_build_not_permitted`, a configuration another host holds 403
+      `configuration_held_by_another_host` — no «Konfiguration bearbeiten» on stock or deals, and
       the PATCH does not check its host, so the fence is here."""
 
-    holds_sales = ModuleCode.SALES.value in principal.entitlements
-    full_writer = holds_sales and may_write(
+    holds_sales = _holds_sales(principal)
+    if holds_sales and may_write(
         "configurations", roles=principal.roles, is_dealer_manager=principal.is_dealer_manager
-    )
-    if full_writer:
+    ):
         return
+    held = db is not None and configuration_id is not None and held_by_another_host(db, configuration_id)
+    if not holds_sales and (ConfigurationMode.BUILD in modes or held):
+        raise NotFoundError("Not found.")
     if ConfigurationMode.BUILD in modes:
-        if not holds_sales:
-            raise NotFoundError("Not found.")
         raise ForbiddenError(
             "Your role writes configurations of a used car as it is (mode record) only.",
             details={"reason": "configuration_build_not_permitted"},
         )
-    if db is not None and configuration_id is not None and held_by_another_host(db, configuration_id):
+    if held:
         raise ForbiddenError(
             "This configuration belongs to a stock car, a deal or a valuation; your role does not change it.",
             details={"reason": "configuration_held_by_another_host"},
@@ -182,6 +198,7 @@ def get_configuration(
     config = configuration_service.get_configuration_or_404(
         db, tenant_id=principal.tenant_id, configuration_id=configuration_id
     )
+    _require_visible(principal, config, db)
     return _read(config, db)
 
 
@@ -250,8 +267,11 @@ def get_vehicle_configuration(
     configuration linked to the vehicle, read-only. Contact 360 reaches it
     through the vehicle (this route), never through a contact: a
     configuration has no contact, and giving it one would compete with
-    `VehicleParty`. 404 when this tenant holds none."""
+    `VehicleParty`. 404 when this tenant holds none — and in a Betrieb without Sales (KAN-862:
+    option 1 opened the identification and the record configuration, not Vehicle 360's tab)."""
 
+    if not _holds_sales(principal):
+        raise NotFoundError("Not found.")
     config = configuration_host.find_configuration_for_vehicle(
         db, tenant_id=principal.tenant_id, vehicle_id=vehicle_id
     )

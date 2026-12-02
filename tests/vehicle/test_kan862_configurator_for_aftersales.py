@@ -139,8 +139,10 @@ def test_the_aftersales_role_never_writes_a_configuration_another_host_holds(cli
 )
 def test_a_betrieb_without_sales_has_no_build_path(client, db_session, coded, role, manager):
     """Option 1 opened the identification and the `record` configuration to an Aftersales
-    Betrieb, not Sales' `build` path: without Sales, no role and not the manager creates, changes,
-    copies or re-syncs a `build` configuration — 404, as a module the Betrieb does not hold."""
+    Betrieb, not Sales' `build` path: without Sales, no user who writes record configurations —
+    the roles sales and inventory, the manager — reads, creates, changes, copies or re-syncs a
+    `build` configuration: 404, as a module the Betrieb does not hold. Vehicle 360's tab stays
+    Sales'."""
 
     from app.vehicle.models.configuration import ConfigurationMatchMethod, ConfigurationMode, ConfigurationSource
     from app.vehicle.schemas.configuration import ConfigurationCreate
@@ -174,8 +176,41 @@ def test_a_betrieb_without_sales_has_no_build_path(client, db_session, coded, ro
         client.patch(f"{path}/options", json={"options": []}, headers=versioned),
         client.post(f"{path}/copy", headers={**headers, "Idempotency-Key": str(uuid.uuid4())}),
         client.get(f"{path}/resync", headers=headers),
+        client.patch(f"{path}/resync", json={"fields": ["ps"]}, headers=versioned),
+        client.get(path, headers=headers),
+        client.get(f"/v1/vehicle-mdm/{uuid.uuid4()}/configuration", headers=headers),
     ):
         assert response.status_code == 404, response.text
+
+
+def test_without_sales_a_held_configuration_is_404_to_every_writer(client, db_session, coded):
+    """A Betrieb that held Sales once and holds only Aftersales now: its stock car's configuration
+    is a module it does not hold — 404 to read and to write, the manager included; its own record
+    configuration it reads."""
+
+    tenant = uuid.uuid4()
+    inventory = _headers(tenant, AccessRole.INVENTORY, {"sales", "aftersales"})
+    config_id = stock_configuration_id(db_session, inventory)
+    created = client.post(
+        "/v1/inventory/stock-items", json={"vehicleLabel": "Škoda Octavia", "condition": "used", "configurationId": config_id},
+        headers=inventory,
+    )
+    assert created.status_code == 201, created.text
+    version = client.get(f"/v1/configurations/{config_id}", headers=inventory).json()["version"]
+
+    for role, manager in ((AccessRole.SALES, False), (AccessRole.AFTERSALES, True)):
+        token = create_access_token(
+            user_id=uuid.uuid4(), tenant_id=tenant, group_id=uuid.uuid4(), roles=frozenset({role}),
+            is_dealer_manager=manager, entitlements=frozenset({"aftersales"}),
+        )
+        headers = {"Authorization": f"Bearer {token}", "Idempotency-Key": str(uuid.uuid4())}
+        assert client.get(f"/v1/configurations/{config_id}", headers=headers).status_code == 404
+        patched = client.patch(
+            f"/v1/configurations/{config_id}", json={"licencePlate": "ZH 9"}, headers={**headers, "If-Match": str(version)}
+        )
+        assert patched.status_code == 404, patched.text
+        own = client.post("/v1/configurations", json=_body(), headers=headers).json()
+        assert client.get(f"/v1/configurations/{own['id']}", headers=headers).status_code == 200
 
 
 def test_an_aftersales_betrieb_reaches_the_identification(client):
