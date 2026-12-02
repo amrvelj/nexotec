@@ -78,7 +78,8 @@
   },
   "emptyStateBuild": {
     "title": "Keine Variante in Produktion",
-    "description": "Für diese Auswahl wird keine Version mehr gebaut. «Gebrauchtwagen» zeigt alle Versionen."
+    "description": "Für diese Auswahl wird keine Version gebaut.",
+    "recordHint": "«Gebrauchtwagen» zeigt alle Versionen."
   },
   "emptyFilteredState": {
     "title": "Keine Treffer",

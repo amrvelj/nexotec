@@ -138,6 +138,9 @@ export interface CatalogueBrowseGridProps {
    * pick a variant. Unset on the standalone `/catalogue` page: selection
    * only, no row navigation (a variant detail screen is C-E). */
   onSelectVariant?: (variant: CatalogueVariantRead) => void
+  /** The host shows the mode switch with «Gebrauchtwagen» on it: only then does an
+   * empty «Neuwagen» page point to it (KAN-917; the offer workspace offers `build` alone). */
+  recordModeOffered?: boolean
 }
 
 /** What this grid applies of stored predicates (a link, a saved view): the
@@ -170,7 +173,7 @@ const REFUSED_OPERATION_KEYS: Record<CatalogueBrowseOperation, string> = {
  * broken grid. Standalone on `/catalogue`, and embedded in the configurator
  * overlay's "Find the car" phase (C-C).
  */
-export function CatalogueBrowseGrid({ mode, onSelectVariant }: CatalogueBrowseGridProps) {
+export function CatalogueBrowseGrid({ mode, onSelectVariant, recordModeOffered = false }: CatalogueBrowseGridProps) {
   const { t } = useTranslation()
   const dataGridLabels = useDataGridLabels()
   const { density, setDensity } = useUiPreferencesContext()
@@ -683,9 +686,12 @@ export function CatalogueBrowseGrid({ mode, onSelectVariant }: CatalogueBrowseGr
                   // KAN-917: «Neuwagen» narrows the page to what is still built, so an empty
                   // page there says so — the provider may well list older versions.
                   title: t(mode === 'build' ? 'catalogueBrowse.emptyStateBuild.title' : 'catalogueBrowse.emptyState.title'),
-                  description: t(
-                    mode === 'build' ? 'catalogueBrowse.emptyStateBuild.description' : 'catalogueBrowse.emptyState.description',
-                  ),
+                  description:
+                    mode === 'build'
+                      ? [t('catalogueBrowse.emptyStateBuild.description'), recordModeOffered ? t('catalogueBrowse.emptyStateBuild.recordHint') : null]
+                          .filter(Boolean)
+                          .join(' ')
+                      : t('catalogueBrowse.emptyState.description'),
                 }
               : {
                   icon: <Database size={24} />,

@@ -78,7 +78,8 @@
   },
   "emptyStateBuild": {
     "title": "No variant in production",
-    "description": "No version of this selection is still built. «Used vehicle» shows every version."
+    "description": "No version of this selection is being built.",
+    "recordHint": "«Used vehicle» shows every version."
   },
   "emptyFilteredState": {
     "title": "No results",

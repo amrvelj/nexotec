@@ -192,22 +192,38 @@ describe('CatalogueBrowseGrid reference labels (KAN-239)', () => {
     expect(screen.getByRole('textbox', { name: i18n.t('catalogueBrowse.drilldown.modelGroup') })).toHaveValue('')
   })
 
-  it.each([
-    ['build', 'catalogueBrowse.emptyStateBuild.description'],
-    ['record', 'catalogueBrowse.emptyState.description'],
-  ] as const)(
-    'KAN-917: an empty %s page says what the mode leaves out, never «the provider lists none» when it is the mode',
-    async (mode, key) => {
-      installFakeBackend([
-        { method: 'GET', match: /\/catalogue\/variants$/, handler: () => ({ ...PAGE(0), items: [] }) },
-        ...catalogueRoutes([]),
-      ])
+  const emptyPage = () =>
+    installFakeBackend([
+      { method: 'GET', match: /\/catalogue\/variants$/, handler: () => ({ ...PAGE(0), items: [] }) },
+      ...catalogueRoutes([]),
+    ])
 
-      renderWithProviders(<CatalogueBrowseGrid mode={mode} />, { route: SCOPED })
+  it('KAN-917: an empty «Neuwagen» page says no version is built, never «the provider lists none», and points to «Gebrauchtwagen» where the host offers it', async () => {
+    emptyPage()
 
-      expect(await screen.findByText(i18n.t(key))).toBeInTheDocument()
-    },
-  )
+    renderWithProviders(<CatalogueBrowseGrid mode="build" recordModeOffered />, { route: SCOPED })
+
+    const text = `${i18n.t('catalogueBrowse.emptyStateBuild.description')} ${i18n.t('catalogueBrowse.emptyStateBuild.recordHint')}`
+    expect(await screen.findByText(text)).toBeInTheDocument()
+    expect(screen.queryByText(i18n.t('catalogueBrowse.emptyState.description'))).not.toBeInTheDocument()
+  })
+
+  it('KAN-917: a host offering «Neuwagen» alone (the offer workspace) gets no hint to a switch it does not show', async () => {
+    emptyPage()
+
+    renderWithProviders(<CatalogueBrowseGrid mode="build" />, { route: SCOPED })
+
+    expect(await screen.findByText(i18n.t('catalogueBrowse.emptyStateBuild.description'))).toBeInTheDocument()
+    expect(screen.queryByText(new RegExp(i18n.t('catalogueBrowse.emptyStateBuild.recordHint')))).not.toBeInTheDocument()
+  })
+
+  it('KAN-917: an empty «Gebrauchtwagen» page keeps «the provider lists none»', async () => {
+    emptyPage()
+
+    renderWithProviders(<CatalogueBrowseGrid mode="record" recordModeOffered />, { route: SCOPED })
+
+    expect(await screen.findByText(i18n.t('catalogueBrowse.emptyState.description'))).toBeInTheDocument()
+  })
 
   it('a list that fails to load marks its codes and says so, never showing them as labels', async () => {
     installFakeBackend(

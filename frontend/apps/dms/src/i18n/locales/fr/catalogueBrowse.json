@@ -78,7 +78,8 @@
   },
   "emptyStateBuild": {
     "title": "Aucune variante en production",
-    "description": "Plus aucune version n'est produite pour cette sélection. «Véhicule d'occasion» affiche toutes les versions."
+    "description": "Aucune version n'est produite pour cette sélection.",
+    "recordHint": "«Véhicule d'occasion» affiche toutes les versions."
   },
   "emptyFilteredState": {
     "title": "Aucun résultat",
