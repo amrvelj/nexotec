@@ -9,7 +9,8 @@
     "details": "Dettagli",
     "wagenbuch": "Registro veicolo",
     "publishing": "Pubblicazione",
-    "evaluation": "Valutazione"
+    "evaluation": "Valutazione",
+    "offersContracts": "Offerte e contratti"
   },
   "actions": {
     "createOffer": "Crea offerta",
@@ -42,7 +43,9 @@
     "failedToLoad": "Caricamento non riuscito",
     "somethingWentWrong": "Qualcosa è andato storto.",
     "createOfferFailed": "Non è stato possibile creare l’offerta. Riprovare.",
-    "createContractFailed": "Non è stato possibile creare il contratto. Riprovare."
+    "createContractFailed": "Non è stato possibile creare il contratto. Riprovare.",
+    "failedToLoadOffersContracts": "Impossibile caricare offerte e contratti.",
+    "offersContractsNotPermitted": "Offerte e contratti non sono visibili per il Suo ruolo."
   },
   "purchase": {
     "title": "Acquisto",
@@ -299,5 +302,11 @@
     "reservedBy": "Questo veicolo è riservato dal contratto {{contract}}. Il contratto mantiene il suo prezzo.",
     "reservedByUnnamed": "Questo veicolo è riservato da un contratto. Il contratto mantiene il suo prezzo.",
     "notConfirmed": "Non salvato — il prezzo non è stato confermato."
+  },
+  "offersContracts": {
+    "emptyState": {
+      "title": "Ancora nessuna offerta o contratto",
+      "description": "Questa azienda non ha ancora offerte o contratti per questo veicolo."
+    }
   }
 }

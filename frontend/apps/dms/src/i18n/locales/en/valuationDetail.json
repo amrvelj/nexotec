@@ -24,7 +24,9 @@
     "createOfferUsed": "Not possible: the valuation is already marked as used.",
     "createOfferNoSales": "Not possible: this business does not have the Sales module.",
     "createOfferNoVin": "Not possible: the valuation names no car with a VIN that can be taken in trade.",
-    "createOfferChassisNeedsConfiguration": "Not possible: the valuation names a chassis number but has no configuration. A trade-in with a chassis number needs the configuration with its make and first registration."
+    "createOfferChassisNeedsConfiguration": "Not possible: the valuation names a chassis number but has no configuration. A trade-in with a chassis number needs the configuration with its make and first registration.",
+    "attachContact": "Assign contact",
+    "attachContactUsed": "Not possible: the valuation is used; a signed contract carries it."
   },
   "expiredBanner": {
     "title": "Valuation expired",
@@ -60,5 +62,13 @@
     "submit": "Clear use",
     "cancel": "Cancel",
     "failed": "The use could not be cleared. Please try again."
+  },
+  "attachContactDialog": {
+    "title": "Assign contact",
+    "body": "Valuation {{number}} names no contact yet. Choose the contact it belongs to; «Create offer from this valuation» then takes over contact and trade-in.",
+    "search": "Search contact",
+    "createContact": "Capture new contact",
+    "cancel": "Cancel",
+    "failed": "The contact could not be assigned. Please try again."
   }
 }

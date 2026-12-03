@@ -205,3 +205,12 @@ class ValuationRevertUse(CamelModel):
         if not value.strip():
             raise ValueError("Clearing a valuation's use needs a stated reason.")
         return value.strip()
+
+
+class ValuationContactAttach(CamelModel):
+    """«Kontakt zuordnen» (KAN-928): the contact a valuation made without one
+    is given afterwards. Its label is resolved server-side, never sent."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    contact_id: uuid.UUID

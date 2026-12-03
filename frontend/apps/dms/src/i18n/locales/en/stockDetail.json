@@ -9,7 +9,8 @@
     "details": "Details",
     "wagenbuch": "Vehicle ledger",
     "publishing": "Publishing",
-    "evaluation": "Valuation"
+    "evaluation": "Valuation",
+    "offersContracts": "Offers & contracts"
   },
   "actions": {
     "createOffer": "Create offer",
@@ -42,7 +43,9 @@
     "failedToLoad": "Failed to load",
     "somethingWentWrong": "Something went wrong.",
     "createOfferFailed": "The offer could not be created. Please try again.",
-    "createContractFailed": "The contract could not be created. Please try again."
+    "createContractFailed": "The contract could not be created. Please try again.",
+    "failedToLoadOffersContracts": "Failed to load offers and contracts.",
+    "offersContractsNotPermitted": "Offers and contracts are not visible to your role."
   },
   "purchase": {
     "title": "Purchase",
@@ -299,5 +302,11 @@
     "reservedBy": "This car is reserved by contract {{contract}}. The contract keeps its price.",
     "reservedByUnnamed": "This car is reserved by a contract. The contract keeps its price.",
     "notConfirmed": "Not saved — the price was not confirmed."
+  },
+  "offersContracts": {
+    "emptyState": {
+      "title": "No offers or contracts yet",
+      "description": "This dealership has no offers or contracts for this vehicle yet."
+    }
   }
 }

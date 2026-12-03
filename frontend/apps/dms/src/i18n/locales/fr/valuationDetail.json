@@ -24,7 +24,9 @@
     "createOfferUsed": "Impossible : l’évaluation est déjà marquée comme utilisée.",
     "createOfferNoSales": "Impossible : cette entreprise ne dispose pas du module Vente.",
     "createOfferNoVin": "Impossible : l’évaluation ne nomme aucun véhicule avec un VIN qui puisse être repris.",
-    "createOfferChassisNeedsConfiguration": "Impossible : l’évaluation indique un numéro de châssis mais aucune configuration. Une reprise avec numéro de châssis nécessite la configuration avec la marque et la première mise en circulation."
+    "createOfferChassisNeedsConfiguration": "Impossible : l’évaluation indique un numéro de châssis mais aucune configuration. Une reprise avec numéro de châssis nécessite la configuration avec la marque et la première mise en circulation.",
+    "attachContact": "Associer un contact",
+    "attachContactUsed": "Impossible : l’évaluation est utilisée ; un contrat signé la porte."
   },
   "expiredBanner": {
     "title": "Évaluation expirée",
@@ -60,5 +62,13 @@
     "submit": "Annuler l'utilisation",
     "cancel": "Annuler",
     "failed": "L'utilisation n'a pas pu être annulée. Veuillez réessayer."
+  },
+  "attachContactDialog": {
+    "title": "Associer un contact",
+    "body": "L'évaluation {{number}} ne nomme encore aucun contact. Choisissez le contact auquel elle appartient ; « Créer une offre à partir de cette évaluation » reprendra ensuite le contact et la reprise.",
+    "search": "Rechercher un contact",
+    "createContact": "Saisir un nouveau contact",
+    "cancel": "Annuler",
+    "failed": "Le contact n'a pas pu être associé. Veuillez réessayer."
   }
 }

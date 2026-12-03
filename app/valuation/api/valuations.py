@@ -18,6 +18,7 @@ from app.valuation.schemas.valuation import (
     DeductionRead,
     ProviderQuoteRead,
     ProviderQuoteRequest,
+    ValuationContactAttach,
     ValuationCreate,
     ValuationPage,
     ValuationRead,
@@ -206,5 +207,26 @@ def revert_valuation_use(
     check_version(valuation.version, if_match, entity_name="Valuation")
     valuation = valuation_service.revert_use_by_hand(
         db, valuation=valuation, actor_id=principal.user_id, reason=body.reason
+    )
+    return _valuation_reads(db, principal.tenant_id, [valuation])[0]
+
+
+@router.post("/valuations/{valuation_id}/contact", response_model=ValuationRead)
+def attach_valuation_contact(
+    valuation_id: uuid.UUID,
+    body: ValuationContactAttach,
+    if_match: int = Depends(require_if_match),
+    principal: Principal = Depends(require_write("valuations")),
+    db: Session = Depends(get_db),
+):
+    """«Kontakt zuordnen» (KAN-928) — gives a valuation made without a contact
+    its customer. 409 `valuation_has_contact` when it already names one, `valuation_used` when it is used,
+    `contact_do_not_contact` / `contact_merged` as on the offer; a contact
+    outside the caller's group is 404. If-Match, audited."""
+
+    valuation = valuation_service.get_valuation_or_404(db, principal.tenant_id, valuation_id)
+    check_version(valuation.version, if_match, entity_name="Valuation")
+    valuation = valuation_service.attach_contact(
+        db, valuation=valuation, group_id=principal.group_id, contact_id=body.contact_id, actor_id=principal.user_id
     )
     return _valuation_reads(db, principal.tenant_id, [valuation])[0]

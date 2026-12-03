@@ -9,7 +9,8 @@
     "details": "Details",
     "wagenbuch": "Wagenbuch",
     "publishing": "Publikation",
-    "evaluation": "Bewertung"
+    "evaluation": "Bewertung",
+    "offersContracts": "Offerten & Verträge"
   },
   "actions": {
     "createOffer": "Offerte erstellen",
@@ -42,7 +43,9 @@
     "failedToLoad": "Laden fehlgeschlagen",
     "somethingWentWrong": "Etwas ist schiefgelaufen.",
     "createOfferFailed": "Die Offerte konnte nicht angelegt werden. Bitte erneut versuchen.",
-    "createContractFailed": "Der Vertrag konnte nicht angelegt werden. Bitte erneut versuchen."
+    "createContractFailed": "Der Vertrag konnte nicht angelegt werden. Bitte erneut versuchen.",
+    "failedToLoadOffersContracts": "Offerten und Verträge konnten nicht geladen werden.",
+    "offersContractsNotPermitted": "Offerten und Verträge sind für Ihre Rolle nicht sichtbar."
   },
   "purchase": {
     "title": "Einkauf",
@@ -299,5 +302,11 @@
     "reservedBy": "Dieses Fahrzeug ist durch den Vertrag {{contract}} reserviert. Der Vertrag behält seinen Preis.",
     "reservedByUnnamed": "Dieses Fahrzeug ist durch einen Vertrag reserviert. Der Vertrag behält seinen Preis.",
     "notConfirmed": "Nicht gespeichert — der Preis wurde nicht bestätigt."
+  },
+  "offersContracts": {
+    "emptyState": {
+      "title": "Noch keine Offerten oder Verträge",
+      "description": "Für dieses Fahrzeug gibt es bei diesem Betrieb noch keine Offerten oder Verträge."
+    }
   }
 }
