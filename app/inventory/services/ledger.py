@@ -11,7 +11,7 @@ import datetime as dt
 import uuid
 from decimal import Decimal
 
-from sqlalchemy import select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.errors import UnprocessableEntityError
@@ -136,21 +136,29 @@ def _add_entry(
 
 
 def post_purchase_entries(
-    db: Session, *, item: StockItem, occurred_at: dt.datetime, actor_id: uuid.UUID | None
+    db: Session,
+    *,
+    item: StockItem,
+    occurred_at: dt.datetime,
+    actor_id: uuid.UUID | None,
+    additional_costs: Decimal | None = None,
 ) -> list[StockItemLedger]:
     """KAN-146 (FR-I-15a: the Einstandspreis is an automatic position): the
     purchase booking posts the purchase price as `einstandspreis`, tagged
-    automatic, in the booking's own transaction. One key per booking
+    automatic, in the booking's own transaction. One key per entry
     (`purchase:<uuid7>`), so a car bought, stornoed and bought again has one
-    entry per booking and its storno reverses exactly the one it undoes.
-    Landed cost is not posted here: Zoll / Steuern / Transport stay the
-    hand-bookable `landed_cost` category (FR-I-15a), and the stock item's own
-    `landed_cost` figure is the margin's cost basis (Sales' pricing), not a
-    Wagenbuch line."""
+    entry per booking and its storno reverses exactly the ones it undoes.
+
+    KAN-920 (Anto, 2026-12-03, Q2 = B; ADR-PH920): the dialog's «Nebenkosten»
+    (Zoll, Transport, …) are posted with it as one `landed_cost` line, tagged
+    automatic like the Einstandspreis, so its storno reverses it too. Every
+    other `landed_cost` line stays hand-bookable (FR-I-15a). Together they
+    are the margin's cost basis (`landed_cost_total`); there is no
+    landed-cost figure on the stock item any more."""
 
     if item.purchase_price is None:
         return []
-    return [
+    entries = [
         _add_entry(
             db,
             item=item,
@@ -162,6 +170,36 @@ def post_purchase_entries(
             is_auto=True,
         )
     ]
+    if additional_costs is not None and additional_costs > 0:
+        entries.append(
+            _add_entry(
+                db,
+                item=item,
+                category=LedgerCategory.LANDED_COST,
+                amount=additional_costs,
+                occurred_at=occurred_at,
+                source_ref=f"{PURCHASE_SOURCE_REF_PREFIX}{uuid7()}",
+                actor_id=actor_id,
+                is_auto=True,
+            )
+        )
+    return entries
+
+
+def landed_cost_total(db: Session, *, item: StockItem) -> Decimal:
+    """KAN-920 (ADR-PH920): what the car cost to acquire beyond its
+    Einstandspreis — the sum of its Wagenbuch `landed_cost` lines, counter-
+    entries included (a storno nets the purchase's own out). CHF 0 when
+    there is none."""
+
+    total = db.scalar(
+        select(func.coalesce(func.sum(StockItemLedger.amount), 0)).where(
+            StockItemLedger.tenant_id == item.tenant_id,
+            StockItemLedger.stock_item_id == item.id,
+            StockItemLedger.category == LedgerCategory.LANDED_COST,
+        )
+    )
+    return Decimal(total or 0)
 
 
 def reverse_purchase_entries(
@@ -169,7 +207,10 @@ def reverse_purchase_entries(
 ) -> list[StockItemLedger]:
     """KAN-146 (FR-I-05: the acquisition entries are reversed by append, never
     edited): one counter-entry — same category, negated amount — for every
-    `einstandspreis` entry of this item not reversed yet, keyed
+    `einstandspreis` entry of this item not reversed yet, and (KAN-920) every
+    `landed_cost` line a purchase booking posted (its «Nebenkosten», key
+    `purchase:…`; a hand-booked one stays — it was paid whatever happens to the
+    purchase), keyed
     `storno:<the reversed entry's id>`, so the counter-entry names the entry
     it reverses and a second reversal of it cannot be written (an id, not the
     entry's own key: a hand-booked key may already use the column's 200
@@ -185,7 +226,13 @@ def reverse_purchase_entries(
             .where(
                 StockItemLedger.tenant_id == item.tenant_id,
                 StockItemLedger.stock_item_id == item.id,
-                StockItemLedger.category == LedgerCategory.EINSTANDSPREIS,
+                or_(
+                    StockItemLedger.category == LedgerCategory.EINSTANDSPREIS,
+                    and_(
+                        StockItemLedger.category == LedgerCategory.LANDED_COST,
+                        StockItemLedger.source_ref.startswith(PURCHASE_SOURCE_REF_PREFIX, autoescape=True),
+                    ),
+                ),
                 ~StockItemLedger.source_ref.startswith(STORNO_SOURCE_REF_PREFIX, autoescape=True),
             )
             .order_by(StockItemLedger.created_at, StockItemLedger.id)

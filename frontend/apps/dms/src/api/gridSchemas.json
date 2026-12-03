@@ -274,22 +274,6 @@
       },
       {
         "defaultVisible": false,
-        "field": "landedCost",
-        "labelKey": "stockList.columns.landedCost",
-        "operators": [
-          "equals",
-          "greaterThan",
-          "lessThan",
-          "atLeast",
-          "atMost",
-          "between"
-        ],
-        "options": null,
-        "sortable": true,
-        "type": "money"
-      },
-      {
-        "defaultVisible": false,
         "field": "notionalInputTaxAmount",
         "labelKey": "stockList.columns.notionalInputTaxAmount",
         "operators": [

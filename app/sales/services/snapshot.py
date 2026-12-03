@@ -142,8 +142,11 @@ def freeze_vehicle_snapshot(db: Session, *, deal: PricedDeal, force: bool = Fals
             # — a later purchase-booking correction never changes an
             # already-generated offer. notionalInputTaxAmount stays a
             # positive credit here too; build_up() is where it gets
-            # subtracted.
-            "landedCost": str(pricing["landedCost"]) if pricing["landedCost"] is not None else None,
+            # subtracted. KAN-920 (ADR-PH920): the sum of the car's Wagenbuch
+            # `landed_cost` lines, which replaced the item's `landedCost`
+            # figure — a snapshot frozen before keeps that key, and build_up()
+            # reads it as it always did.
+            "landedCostTotal": str(pricing["landedCostTotal"]) if pricing["landedCostTotal"] is not None else None,
             "notionalInputTaxApplicable": pricing["notionalInputTaxApplicable"],
             "notionalInputTaxRate": (
                 str(pricing["notionalInputTaxRate"]) if pricing["notionalInputTaxRate"] is not None else None
@@ -189,7 +192,7 @@ def freeze_vehicle_snapshot(db: Session, *, deal: PricedDeal, force: bool = Fals
             "basePrice": None,
             "basePriceYear": configuration.base_price_year,
             "purchasePrice": None,
-            "landedCost": None,
+            "landedCostTotal": None,
             "notionalInputTaxApplicable": None,
             "notionalInputTaxRate": None,
             "notionalInputTaxAmount": None,
@@ -222,7 +225,7 @@ def freeze_vehicle_snapshot(db: Session, *, deal: PricedDeal, force: bool = Fals
             "condition": deal.manual_vehicle_condition,
             "basePrice": None,
             "purchasePrice": None,
-            "landedCost": None,
+            "landedCostTotal": None,
             "notionalInputTaxApplicable": None,
             "notionalInputTaxRate": None,
             "notionalInputTaxAmount": None,

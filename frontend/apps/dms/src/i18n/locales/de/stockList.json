@@ -22,7 +22,6 @@
     "ageingBucket": "Standtage-Ampel",
     "basePrice": "Basispreis",
     "purchasePrice": "Einkaufspreis",
-    "landedCost": "Landed Cost",
     "notionalInputTaxAmount": "Fiktiver Vorsteuerabzug",
     "isInvoiceable": "Fakturierbar",
     "supplierName": "Lieferant",

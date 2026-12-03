@@ -27,5 +27,7 @@
   "supplier_role_missing": "This contact does not hold the «Supplier» role — give it the role first.",
   "condition_unchanged": "The vehicle already has this condition.",
   "condition_change_not_allowed": "This change of condition is not possible. Only new → demo vehicle, new → day registration and demo vehicle ↔ day registration are allowed.",
-  "condition_change_needs_reason": "The condition is changed through «Change condition», with a reason."
+  "condition_change_needs_reason": "The condition is changed through «Change condition», with a reason.",
+  "price_not_positive": "The price must be above CHF 0.",
+  "amount_negative": "The amount must not be below CHF 0."
 }

@@ -219,6 +219,7 @@ export function DealContactContainer<D extends SalesPricedDealRead>({
           loading={search.isFetching}
           placeholder={t('offerWorkspace.contact.search')}
           emptyLabel={t('common.noMatches')}
+          promptLabel={t('common.typeToSearch')}
         />
       </Modal>
 
@@ -320,6 +321,7 @@ export function DealVehicleContainer<D extends SalesPricedDealRead>({
             loading={vehicleSearch.isFetching}
             placeholder={t('offerWorkspace.vehicle.searchPlaceholder')}
             emptyLabel={t('common.noMatches')}
+            promptLabel={t('common.typeToSearch')}
           />
         </LockedWhile>
       ) : (

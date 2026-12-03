@@ -27,5 +27,7 @@
   "supplier_role_missing": "Questo contatto non ha il ruolo «Fornitore» — assegnateglielo prima.",
   "condition_unchanged": "Il veicolo ha già questo stato.",
   "condition_change_not_allowed": "Questo cambio di stato non è previsto. Sono possibili solo nuovo → vettura dimostrativa, nuovo → immatricolazione giornaliera e vettura dimostrativa ↔ immatricolazione giornaliera.",
-  "condition_change_needs_reason": "Lo stato si modifica tramite «Modifica stato», con un motivo."
+  "condition_change_needs_reason": "Lo stato si modifica tramite «Modifica stato», con un motivo.",
+  "price_not_positive": "Il prezzo deve essere superiore a CHF 0.",
+  "amount_negative": "L'importo non può essere inferiore a CHF 0."
 }

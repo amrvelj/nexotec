@@ -8,6 +8,7 @@ import { ApiError } from '../../../../api/client'
 import { BlockingConditionBanner } from './BlockingConditionBanner'
 import { RecordPurchaseDialog } from './RecordPurchaseDialog'
 import { pickSupplier, SUPPLIER, supplierSearchRoute } from '../../../../test/purchaseSupplier'
+import { configurationRead } from '../../../vehicle/test/configuratorFixtures'
 
 // KAN-358 — the purchase date drives the Wagenbuch and the fiktiver
 // Vorsteuerabzug booking date. It was pre-filled with the UTC day, so a
@@ -141,7 +142,9 @@ describe('RecordPurchaseDialog — a pipeline item is bought with its VIN (KAN-4
     expect(screen.queryByText(/English text/)).not.toBeInTheDocument()
   })
   // KAN-535: a pre-1981 car is bought under its chassis number; what its
-  // configuration lacks is said in the UI language.
+  // configuration lacks is said in the UI language. KAN-920: the dialog sends
+  // a chassis number only as its configuration's own, first registered
+  // before 1981 — the server judges the rest.
   it.each([
     ['chassis_number_requires_configuration', 'apiRefusal.reasons.chassis_number_requires_configuration'],
     ['chassis_number_requires_make', 'apiRefusal.reasons.chassis_number_requires_make'],
@@ -150,17 +153,21 @@ describe('RecordPurchaseDialog — a pipeline item is bought with its VIN (KAN-4
     await i18n.changeLanguage('it')
     const refused = new ApiError(422, 'unprocessable_entity', 'English text for logs only.', { field: 'vin', reason })
     const onSubmit = vi.fn().mockRejectedValue(refused)
-    renderWithProviders(<RecordPurchaseDialog opened requiresVin onClose={() => {}} onSubmit={onSubmit} />)
+    installFakeBackend([
+      supplierSearchRoute(),
+      { method: 'GET', match: /^\/configurations\/cfg-1$/, handler: () => configurationRead({ vin: '1130101234567', firstRegistrationDate: '1975-04-01' }) },
+    ])
+    renderWithProviders(<RecordPurchaseDialog opened requiresVin configurationId="cfg-1" onClose={() => {}} onSubmit={onSubmit} />)
 
+    await vi.waitFor(() => expect((field('stockDetail.purchase.fields.vin') as HTMLInputElement).value).toBe('1130101234567'))
     await fillPurchase()
-    fireEvent.change(field('stockDetail.purchase.fields.vin'), { target: { value: '1130101234567' } })
     fireEvent.click(submitButton())
 
     expect((await screen.findByRole('alert')).textContent).toBe(i18n.t(key))
     expect(onSubmit.mock.calls[0][0]).toMatchObject({ vin: '1130101234567' })
     expect(screen.queryByText(/English text/)).not.toBeInTheDocument()
   })
-  it('names a malformed VIN by its rule — the route\'s schema 422 on `vin` — not as «some entries are invalid»', async () => {
+  it('names a VIN the API would refuse (KAN-351) by its rule — the route\'s schema 422 on `vin` — not as «some entries are invalid»', async () => {
     await i18n.changeLanguage('fr')
     // What POST …/purchase answers for `WVWZZZ1KZAW00446O` (NormalisedVin refuses it first).
     const refused = new ApiError(422, 'unprocessable_entity', 'Request validation failed.', {
@@ -169,10 +176,140 @@ describe('RecordPurchaseDialog — a pipeline item is bought with its VIN (KAN-4
     renderWithProviders(<RecordPurchaseDialog opened requiresVin onClose={() => {}} onSubmit={() => Promise.reject(refused)} />)
 
     await fillPurchase()
-    fireEvent.change(field('stockDetail.purchase.fields.vin'), { target: { value: 'WVWZZZ1KZAW00446O' } })
+    fireEvent.change(field('stockDetail.purchase.fields.vin'), { target: { value: 'WVWZZZ1KZAW004461' } })
     fireEvent.click(submitButton())
 
     expect((await screen.findByRole('alert')).textContent).toBe(i18n.t('common.invalidVin'))
+  })
+})
+
+// KAN-920 — «ABC» raised no message and «-500» silently became CHF 0.00. The
+// dialog checks the VIN and the price as the server does, with a message at
+// the field, and sends nothing until they hold.
+describe('RecordPurchaseDialog — the VIN and the price are checked at the field (KAN-920)', () => {
+  const field = (key: string) => screen.getByRole('textbox', { name: (n) => n.startsWith(i18n.t(key)) })
+  const submitButton = () => screen.getByRole('button', { name: i18n.t('stockDetail.purchase.submit') })
+
+  it.each(['ABC', 'WVWZZZ1KZAW00446O', '1130101234567'])('says at the field that %s is no VIN and sends nothing', async (typed) => {
+    const onSubmit = vi.fn().mockResolvedValue(undefined)
+    renderWithProviders(<RecordPurchaseDialog opened requiresVin onClose={() => {}} onSubmit={onSubmit} />)
+
+    await pickSupplier()
+    fireEvent.change(field('stockDetail.purchase.fields.purchasePrice'), { target: { value: '8000' } })
+    fireEvent.change(field('stockDetail.purchase.fields.vin'), { target: { value: typed } })
+    fireEvent.click(submitButton())
+
+    expect(await screen.findByText(i18n.t('stockDetail.purchase.invalid.vin'))).toBeInTheDocument()
+    expect(onSubmit).not.toHaveBeenCalled()
+  })
+
+  it.each(['-500', '0'])('says at the field that a price of %s is not above zero, keeps it as typed and sends nothing', async (typed) => {
+    const onSubmit = vi.fn().mockResolvedValue(undefined)
+    renderWithProviders(<RecordPurchaseDialog opened onClose={() => {}} onSubmit={onSubmit} />)
+
+    await pickSupplier()
+    const price = field('stockDetail.purchase.fields.purchasePrice') as HTMLInputElement
+    fireEvent.change(price, { target: { value: typed } })
+    fireEvent.blur(price)
+    fireEvent.click(submitButton())
+
+    expect(await screen.findByText(i18n.t('stockDetail.purchase.invalid.purchasePrice'))).toBeInTheDocument()
+    // Before KAN-920 the field's `min={0}` clamped «-500» to CHF 0.00 on blur.
+    if (typed === '-500') expect(price.value).toContain('500')
+    expect(onSubmit).not.toHaveBeenCalled()
+  })
+
+  it('sends the «Nebenkosten» as a decimal string, and none when left empty', async () => {
+    const onSubmit = vi.fn().mockResolvedValue(undefined)
+    renderWithProviders(<RecordPurchaseDialog opened onClose={() => {}} onSubmit={onSubmit} />)
+
+    await pickSupplier()
+    fireEvent.change(field('stockDetail.purchase.fields.purchasePrice'), { target: { value: '8000' } })
+    fireEvent.change(field('stockDetail.purchase.fields.additionalCosts'), { target: { value: '650' } })
+    fireEvent.click(submitButton())
+
+    await vi.waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1))
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({ purchasePrice: '8000', additionalCosts: '650' })
+  })
+
+  it('refuses negative «Nebenkosten» at the field', async () => {
+    const onSubmit = vi.fn().mockResolvedValue(undefined)
+    renderWithProviders(<RecordPurchaseDialog opened onClose={() => {}} onSubmit={onSubmit} />)
+
+    await pickSupplier()
+    fireEvent.change(field('stockDetail.purchase.fields.purchasePrice'), { target: { value: '8000' } })
+    fireEvent.change(field('stockDetail.purchase.fields.additionalCosts'), { target: { value: '-50' } })
+    fireEvent.click(submitButton())
+
+    expect(await screen.findByText(i18n.t('stockDetail.purchase.invalid.additionalCosts'))).toBeInTheDocument()
+    expect(onSubmit).not.toHaveBeenCalled()
+  })
+})
+
+// KAN-920 (Anto, 2026-12-03, Q1) — a purchase price more than 3× or less than
+// ⅓ of the list price (with none: outside CHF 500 – 1'000'000) is asked
+// about; the dealer can always save it.
+describe('RecordPurchaseDialog — an implausible price asks for confirmation (KAN-920)', () => {
+  const field = (key: string) => screen.getByRole('textbox', { name: (n) => n.startsWith(i18n.t(key)) })
+  const submitButton = () => screen.getByRole('button', { name: i18n.t('stockDetail.purchase.submit') })
+
+  it('asks about a price far above the list price; «Zurück» sends nothing, «Trotzdem speichern» sends it', async () => {
+    const onSubmit = vi.fn().mockResolvedValue(undefined)
+    renderWithProviders(<RecordPurchaseDialog opened listPrice="25000.00" onClose={() => {}} onSubmit={onSubmit} />)
+
+    await pickSupplier()
+    fireEvent.change(field('stockDetail.purchase.fields.purchasePrice'), { target: { value: '5490055900' } })
+    fireEvent.click(submitButton())
+
+    const question = await screen.findByTestId('price-check')
+    expect(question.textContent).toBe(
+      i18n.t('stockDetail.priceCheck.farFrom.listPrice', { price: "CHF 5'490'055'900.00", reference: "CHF 25'000.00" }),
+    )
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('stockDetail.priceCheck.back') }))
+    await vi.waitFor(() => expect(screen.queryByTestId('price-check')).toBeNull())
+    expect(onSubmit).not.toHaveBeenCalled()
+
+    fireEvent.click(submitButton())
+    await screen.findByTestId('price-check')
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('stockDetail.priceCheck.confirm') }))
+    await vi.waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1))
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({ purchasePrice: '5490055900' })
+  })
+
+  it('without a list price, asks about a price below CHF 500', async () => {
+    renderWithProviders(<RecordPurchaseDialog opened onClose={() => {}} onSubmit={async () => {}} />)
+
+    await pickSupplier()
+    fireEvent.change(field('stockDetail.purchase.fields.purchasePrice'), { target: { value: '120' } })
+    fireEvent.click(submitButton())
+
+    expect((await screen.findByTestId('price-check')).textContent).toBe(
+      i18n.t('stockDetail.priceCheck.outsideRange', { price: 'CHF 120.00', floor: 'CHF 500.00', ceiling: "CHF 1'000'000.00" }),
+    )
+  })
+
+  it('asks nothing about a price within a third and three times the list price', async () => {
+    const onSubmit = vi.fn().mockResolvedValue(undefined)
+    renderWithProviders(<RecordPurchaseDialog opened listPrice="25000.00" onClose={() => {}} onSubmit={onSubmit} />)
+
+    await pickSupplier()
+    fireEvent.change(field('stockDetail.purchase.fields.purchasePrice'), { target: { value: '9000' } })
+    fireEvent.click(submitButton())
+
+    await vi.waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1))
+    expect(screen.queryByTestId('price-check')).toBeNull()
+  })
+})
+
+// KAN-920 — the supplier picker opened with «Keine Treffer» before anything was typed.
+describe('RecordPurchaseDialog — the supplier picker asks for a search term first (KAN-920)', () => {
+  it('says «Suchbegriff eingeben», not «Keine Treffer», before a search', async () => {
+    renderWithProviders(<RecordPurchaseDialog opened onClose={() => {}} onSubmit={async () => {}} />)
+
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('stockDetail.purchase.supplier.search') }))
+
+    expect(await screen.findByText(i18n.t('common.typeToSearch'))).toBeInTheDocument()
+    expect(screen.queryByText(i18n.t('common.noMatches'))).toBeNull()
   })
 })
 

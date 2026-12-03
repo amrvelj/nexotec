@@ -337,7 +337,10 @@ class StockItem(PrimaryKeyMixin, TenantScopedMixin, VersionedMixin, TimestampMix
     purchase_date: Mapped[dt.date | None] = mapped_column(Date(), nullable=True)
     purchase_price: Mapped[Decimal | None] = mapped_column(DECIMAL(12, 2), nullable=True)
     purchase_invoice_ref: Mapped[str | None] = mapped_column(String(120), nullable=True, info=IDENTIFIER_TEXT)
-    landed_cost: Mapped[Decimal | None] = mapped_column(DECIMAL(12, 2), nullable=True)
+    # KAN-920 (ADR-PH920): no landed-cost figure here. The costs of acquiring
+    # the car are Wagenbuch `landed_cost` lines (stock_item_ledger), the
+    # purchase dialog's «Nebenkosten» among them; the margin's cost basis sums
+    # them (services/pricing.py::get_stock_item_pricing, `landedCostTotal`).
     # Prefilled automatically from supplier_is_vat_registered (false for a
     # VAT-registered business, true for a private individual) — an admin
     # override is permitted but always produces its own audit entry

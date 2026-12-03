@@ -13,6 +13,8 @@ from app.core.list_query import GridSchemaRead, parse_list_query
 from app.core.permissions import ModuleCode, require_entitlement, require_read, require_write
 from app.core.sorting import SortField
 from app.db import get_db
+from app.inventory.api.stock_item_read import stock_item_read as _stock_item_read
+from app.inventory.api.stock_item_read import stock_item_reads as _stock_item_reads
 from app.inventory.models.stock_item import LifecycleStatus, StockItem, StockItemCondition
 from app.inventory.schemas.purchase import NotionalInputTaxOverrideRequest, PurchaseStornoRequest, RecordPurchaseRequest
 from app.inventory.schemas.stock_item import (
@@ -33,7 +35,11 @@ from app.inventory.services.supplier_lock import lock_supplier_contact
 # KAN-198 (D-A-04): the entitlement gate runs before any role check; an
 # unlicensed module is 404 for everyone (router-level, so every route).
 # KAN-869: every route reads the «stock_items» row first — every role but the technician (decision 7).
-router = APIRouter(tags=["inventory"], route_class=IdempotentRoute, dependencies=[Depends(require_entitlement(ModuleCode.SALES)), Depends(require_read("stock_items"))])
+router = APIRouter(
+    tags=["inventory"],
+    route_class=IdempotentRoute,
+    dependencies=[Depends(require_entitlement(ModuleCode.SALES)), Depends(require_read("stock_items"))],
+)
 settings = get_settings()
 
 # KAN-461: every column sorts and filters through the one registry
@@ -42,16 +48,6 @@ settings = get_settings()
 _DEFAULT_STOCK_ITEM_SORT = [
     SortField(api_name="updatedAt", column=StockItem.updated_at, direction="desc", nullable=False)
 ]
-
-
-def _stock_item_read(item: StockItem) -> StockItemRead:
-    """ageingBucket is computed here (PR-7), never stored — every endpoint
-    that returns a StockItemRead goes through this one place so it can't
-    be forgotten on a new call site.
-    """
-
-    base = StockItemRead.model_validate(item, from_attributes=True)
-    return base.model_copy(update=stock_item_service.derived_read_fields(item))
 
 
 @router.post(
@@ -71,8 +67,10 @@ def create_stock_item(
     principal: Principal = Depends(require_write("stock_items")),
     db: Session = Depends(get_db),
 ):
-    item = stock_item_service.create_stock_item(db, tenant_id=principal.tenant_id, data=body, actor_id=principal.user_id)
-    return _stock_item_read(item)
+    item = stock_item_service.create_stock_item(
+        db, tenant_id=principal.tenant_id, data=body, actor_id=principal.user_id
+    )
+    return _stock_item_read(db, item)
 
 
 @router.get(
@@ -129,11 +127,13 @@ def list_stock_items(
         default=None, deprecated=True, description="Before KAN-461; use `filter=condition:is:<code>`."
     ),
     lifecycle_status_not: LifecycleStatus | None = Query(
-        default=None, deprecated=True,
+        default=None,
+        deprecated=True,
         description="KAN-476's «ist nicht», before KAN-461; use `filter=lifecycleStatus:isNot:<code>`.",
     ),
     condition_not: StockItemCondition | None = Query(
-        default=None, deprecated=True,
+        default=None,
+        deprecated=True,
         description="KAN-476's «ist nicht», before KAN-461; use `filter=condition:isNot:<code>`.",
     ),
     sort: str | None = Query(
@@ -156,7 +156,7 @@ def list_stock_items(
         db, tenant_id=principal.tenant_id, q=q, query=query
     )
     return StockItemPage(
-        items=[_stock_item_read(r) for r in rows],
+        items=_stock_item_reads(db, list(rows)),
         next_cursor=next_cursor,
         total=total,
         total_is_estimate=total_is_estimate,
@@ -170,7 +170,7 @@ def get_stock_item(
     db: Session = Depends(get_db),
 ):
     item = stock_item_service.get_stock_item_or_404(db, principal.tenant_id, stock_item_id)
-    return _stock_item_read(item)
+    return _stock_item_read(db, item)
 
 
 @router.patch("/inventory/stock-items/{stock_item_id}", response_model=StockItemRead)
@@ -184,7 +184,7 @@ def update_stock_item(
     item = stock_item_service.get_stock_item_for_update_or_404(db, principal.tenant_id, stock_item_id)
     check_version(item.version, if_match, entity_name="StockItem")
     item = stock_item_service.update_stock_item(db, item=item, data=body, actor_id=principal.user_id)
-    return _stock_item_read(item)
+    return _stock_item_read(db, item)
 
 
 @router.post("/inventory/stock-items/{stock_item_id}/configuration", response_model=StockItemRead)
@@ -202,7 +202,7 @@ def attach_configuration(
     item = stock_item_service.attach_configuration(
         db, item=item, configuration_id=body.configuration_id, actor_id=principal.user_id
     )
-    return _stock_item_read(item)
+    return _stock_item_read(db, item)
 
 
 @router.post(
@@ -226,7 +226,7 @@ def change_condition(
     item = stock_item_condition.change_condition(
         db, item=item, condition=body.condition, reason=body.reason, actor_id=principal.user_id
     )
-    return _stock_item_read(item)
+    return _stock_item_read(db, item)
 
 
 @router.post(
@@ -257,7 +257,7 @@ def correct_vin(
     item = stock_item_service.get_stock_item_for_update_or_404(db, principal.tenant_id, stock_item_id)
     check_version(item.version, if_match, entity_name="StockItem")
     item = stock_item_service.correct_vin(db, item=item, data=body, actor_id=principal.user_id)
-    return _stock_item_read(item)
+    return _stock_item_read(db, item)
 
 
 @router.post("/inventory/stock-items/{stock_item_id}/purchase", response_model=StockItemRead)
@@ -272,7 +272,7 @@ def record_purchase(
     item = stock_item_service.get_stock_item_for_update_or_404(db, principal.tenant_id, stock_item_id)
     check_version(item.version, if_match, entity_name="StockItem")
     item = purchase_service.record_purchase(db, item=item, data=body, actor_id=principal.user_id)
-    return _stock_item_read(item)
+    return _stock_item_read(db, item)
 
 
 @router.post("/inventory/stock-items/{stock_item_id}/purchase/storno", response_model=StockItemRead)
@@ -289,7 +289,7 @@ def storno_purchase(
     item = stock_item_service.get_stock_item_for_update_or_404(db, principal.tenant_id, stock_item_id)
     check_version(item.version, if_match, entity_name="StockItem")
     item = purchase_service.storno_purchase(db, item=item, data=body, actor_id=principal.user_id)
-    return _stock_item_read(item)
+    return _stock_item_read(db, item)
 
 
 @router.patch("/inventory/stock-items/{stock_item_id}/purchase/notional-input-tax", response_model=StockItemRead)
@@ -303,4 +303,4 @@ def override_notional_input_tax(
     item = stock_item_service.get_stock_item_for_update_or_404(db, principal.tenant_id, stock_item_id)
     check_version(item.version, if_match, entity_name="StockItem")
     item = purchase_service.override_notional_input_tax(db, item=item, data=body, actor_id=principal.user_id)
-    return _stock_item_read(item)
+    return _stock_item_read(db, item)

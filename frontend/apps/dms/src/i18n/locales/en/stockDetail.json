@@ -56,7 +56,9 @@
       "purchaseDate": "Purchase date",
       "purchaseInvoiceRef": "Invoice reference",
       "vin": "VIN",
-      "vinHint": "A pipeline vehicle is purchased with its VIN, which puts it on stock."
+      "vinHint": "A pipeline vehicle is purchased with its VIN, which puts it on stock.",
+      "additionalCosts": "Additional costs",
+      "additionalCostsHint": "Customs, transport and other costs of acquiring the car. They are booked in the Wagenbuch as «Landed cost» and count towards the margin's cost basis."
     },
     "supplier": {
       "search": "Search contacts",
@@ -95,6 +97,11 @@
       "supplier": "Choose a supplier.",
       "purchasePrice": "Enter the purchase price.",
       "vin": "Enter the VIN."
+    },
+    "invalid": {
+      "vin": "Not a valid VIN: 17 characters, letters and digits only, never I, O or Q. A car first registered before 1981 is bought under its chassis number through its configuration.",
+      "purchasePrice": "The purchase price must be above CHF 0.",
+      "additionalCosts": "Additional costs must not be below CHF 0."
     }
   },
   "wagenbuch": {
@@ -276,5 +283,18 @@
     "configuratorClearRefused": "On a bought vehicle the VIN is changed with «Correct VIN» and cannot be cleared.",
     "configuratorReadOnly": "Only the business's manager corrects a bought vehicle's VIN, with «Correct VIN».",
     "notCorrected": "The VIN was not corrected. The other changes are saved."
+  },
+  "priceCheck": {
+    "title": "Confirm the price",
+    "confirm": "Save anyway",
+    "back": "Back",
+    "outsideRange": "{{price}} is outside the usual range of {{floor}} to {{ceiling}}.",
+    "farFrom": {
+      "listPrice": "{{price}} is far from the list price ({{reference}}): more than three times or less than a third.",
+      "purchasePrice": "{{price}} is far from the purchase price ({{reference}}): more than three times or less than a third."
+    },
+    "reservedBy": "This car is reserved by contract {{contract}}. The contract keeps its price.",
+    "reservedByUnnamed": "This car is reserved by a contract. The contract keeps its price.",
+    "notConfirmed": "Not saved — the price was not confirmed."
   }
 }

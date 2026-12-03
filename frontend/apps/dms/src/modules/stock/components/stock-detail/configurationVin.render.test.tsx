@@ -34,7 +34,7 @@ const PIPELINE_ITEM: StockItemRead = {
   condition: 'used', conditionChangeTargets: [], lifecycleStatus: 'pipeline', reservationState: 'none', ageingBucket: 'green',
   odometerKm: null, listPrice: null, effectivePrice: null, basePrice: null, bodyStyle: null,
   exteriorColour: null, firstRegistrationDate: null, inStockAt: null, leftStockAt: null, isInvoiceable: false,
-  landedCost: null, locationId: null, locationLabel: null, notionalInputTaxAmount: null, notionalInputTaxApplicable: null,
+  locationId: null, locationLabel: null, notionalInputTaxAmount: null, notionalInputTaxApplicable: null,
   notionalInputTaxOverridden: false, notionalInputTaxRate: null, orderDate: null, expectedDelivery: null,
   pipelineRef: null, purchaseDate: null, purchaseInvoiceRef: null, purchasePrice: null, supplierIsVatRegistered: null,
   supplierContactId: null, supplierLabel: null, tradeInContactId: null, valuationRefAmount: null, valuationRefId: null, valuationRefSource: null,

@@ -24,7 +24,7 @@ from app.inventory.models.stock_item import (
     StockNumberSequence,
 )
 from app.inventory.schemas.stock_item import StockItemCreate, StockItemUpdate, StockItemVinCorrectionRequest
-from app.inventory.services import commercial_change, website_listing
+from app.inventory.services import commercial_change, price_rules, website_listing
 from app.inventory.services.location_labels import location_label_for, set_location
 from app.inventory.services.stock_item_events import stock_item_event
 from app.vehicle.public import (
@@ -516,6 +516,7 @@ def trade_in_seller_fields(item: StockItem) -> dict[str, str]:
 def create_stock_item(
     db: Session, *, tenant_id: uuid.UUID, data: StockItemCreate, actor_id: uuid.UUID | None
 ) -> StockItem:
+    price_rules.refuse_stock_prices_not_positive(data.model_dump())  # KAN-920
     configuration_label = None
     if data.configuration_id is not None:
         # FR-C-13: both modes are legitimate here — `build` for a factory
@@ -569,6 +570,7 @@ def update_stock_item(
     db: Session, *, item: StockItem, data: StockItemUpdate, actor_id: uuid.UUID | None
 ) -> StockItem:
     changes = data.model_dump(exclude_unset=True)
+    price_rules.refuse_stock_prices_not_positive(changes)  # KAN-920: implausible is asked on screen, never refused
     # ADR-117 (2), KAN-556: a configured car's name is its configuration's
     # label and follows it; a PATCH may resend it unchanged, never set another.
     if (

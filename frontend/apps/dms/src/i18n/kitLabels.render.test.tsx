@@ -70,7 +70,7 @@ const STOCK_PAGE = {
     condition: 'used', conditionChangeTargets: [], lifecycleStatus: 'in_stock', reservationState: 'none', ageingBucket: 'green',
     odometerKm: 12500, listPrice: '42500.00', effectivePrice: '42500.00', basePrice: null, bodyStyle: null,
     exteriorColour: null, firstRegistrationDate: '2021-04-01', inStockAt: NOW, leftStockAt: null, isInvoiceable: true,
-    landedCost: null, locationId: null, notionalInputTaxAmount: null, notionalInputTaxApplicable: null,
+    locationId: null, notionalInputTaxAmount: null, notionalInputTaxApplicable: null,
     notionalInputTaxOverridden: false, notionalInputTaxRate: null, orderDate: null, expectedDelivery: null,
     pipelineRef: null, purchaseDate: null, purchaseInvoiceRef: null, purchasePrice: null,
     supplierIsVatRegistered: null, supplierContactId: null, supplierLabel: null, valuationRefAmount: null, valuationRefId: null,

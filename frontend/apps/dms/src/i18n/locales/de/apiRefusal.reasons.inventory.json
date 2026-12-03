@@ -27,5 +27,7 @@
   "supplier_role_missing": "Dieser Kontakt hat die Rolle «Lieferant» nicht — geben Sie sie ihm zuerst.",
   "condition_unchanged": "Das Fahrzeug hat diesen Zustand bereits.",
   "condition_change_not_allowed": "Dieser Zustandswechsel ist nicht vorgesehen. Möglich sind nur Neu → Vorführwagen, Neu → Tageszulassung und Vorführwagen ↔ Tageszulassung.",
-  "condition_change_needs_reason": "Der Zustand wird über «Zustand ändern» mit einer Begründung geändert."
+  "condition_change_needs_reason": "Der Zustand wird über «Zustand ändern» mit einer Begründung geändert.",
+  "price_not_positive": "Der Preis muss über CHF 0 liegen.",
+  "amount_negative": "Der Betrag darf nicht unter CHF 0 liegen."
 }

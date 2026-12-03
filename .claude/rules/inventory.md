@@ -86,7 +86,16 @@ inventory-screens.md. Last verified against main@2b15507 (2026-11-30). -->
   (`valuation-trade-in.md`).
 - **Fiktiver Vorsteuerabzug** (Art. 28a MWSTG) is recorded at purchase booking
   (`services/purchase.py::record_purchase`) from the purchase price and the dealership's `vat_rate`,
-  independent of `landed_cost`, and can be overridden (audited). Stock owns it; Sales only reads it.
+  independent of any landed cost, and can be overridden (audited). Stock owns it; Sales only reads it.
+- **Landed cost is Wagenbuch lines** (ADR-PH920, KAN-920): no landed-cost figure on the stock item.
+  The purchase dialog's «Nebenkosten» (`additionalCosts`) book an automatic `landed_cost` line with
+  the booking (key `purchase:…`, reversed by its storno); any other is booked by hand. The margin's
+  cost basis is Einstandspreis + every `landed_cost` line − fiktiver Vorsteuerabzug
+  (`get_stock_item_pricing` → `landedCostTotal`).
+- **Prices** (Anto, 2026-12-03, KAN-920): the server refuses only a price at or below zero (422
+  `price_not_positive`, naming the field). Plausibility — more than 3× or less than ⅓ of the list or
+  purchase price, with neither outside CHF 500 – 1'000'000 — and a reserved car's price change are
+  asked on screen (`pricePlausibility.ts`, `usePriceConfirmation`), never refused.
   **There is no `vatTreatment`** (ADR-057; `test_no_vat_treatment_field.py`, and by name on the
   stock-item schemas in `tests/inventory/test_inventory_purchase.py`).
 

@@ -9,6 +9,7 @@ from app.core.auth import Principal, get_current_principal
 from app.core.concurrency import check_version, require_if_match
 from app.core.permissions import ModuleCode, require_entitlement, require_read, require_write
 from app.db import get_db
+from app.inventory.api.stock_item_read import stock_item_read
 from app.inventory.schemas.pricing import OptionRead, SetOptionsRequest
 from app.inventory.schemas.stock_item import StockItemRead
 from app.inventory.schemas.valuation import ValuationRefRead
@@ -19,7 +20,10 @@ from app.inventory.services import valuation as valuation_service
 # KAN-198 (D-A-04): the entitlement gate runs before any role check; an
 # unlicensed module is 404 for everyone (router-level, so every route).
 # KAN-869: every route reads the «stock_items» row first — every role but the technician (decision 7).
-router = APIRouter(tags=["inventory"], dependencies=[Depends(require_entitlement(ModuleCode.SALES)), Depends(require_read("stock_items"))])
+router = APIRouter(
+    tags=["inventory"],
+    dependencies=[Depends(require_entitlement(ModuleCode.SALES)), Depends(require_read("stock_items"))],
+)
 
 
 @router.get("/inventory/stock-items/{stock_item_id}/options", response_model=list[OptionRead])
@@ -48,8 +52,7 @@ def set_options(
     item = pricing_service.set_options(
         db, item=item, base_price=body.base_price, options=body.options, actor_id=principal.user_id
     )
-    base = StockItemRead.model_validate(item, from_attributes=True)
-    return base.model_copy(update=stock_item_service.derived_read_fields(item))
+    return stock_item_read(db, item)
 
 
 @router.get("/inventory/stock-items/{stock_item_id}/valuation", response_model=ValuationRefRead)

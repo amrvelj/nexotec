@@ -196,6 +196,7 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
     purchaseDate: string
     purchaseInvoiceRef?: string
     vin?: string
+    additionalCosts?: string
   }) => {
     const item = itemQuery.data
     if (!item) return

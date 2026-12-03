@@ -171,6 +171,21 @@ class StockItemRead(CamelModel):
     vehicle_label: str
     lifecycle_status: LifecycleStatus
     reservation_state: ReservationState
+    reserved_by_contract_id: uuid.UUID | None = Field(
+        default=None,
+        description=(
+            "KAN-920: the Sales contract holding this car's reservation (Sales' id, rule 2). Null when the car is "
+            "not reserved."
+        ),
+    )
+    reserved_by_contract_number: str | None = Field(
+        default=None,
+        description=(
+            "KAN-920: that contract's number, from Stock's own projection of Sales' contracts (ADR-145) — what the "
+            "stock screen names when a price change is asked on a reserved car. Null when the car is not reserved, "
+            "or while the projection has not learnt the number yet."
+        ),
+    )
     condition: StockItemCondition
     location_id: uuid.UUID | None
     # KAN-739: the location's name (rule 2's copy, platform's), «Standort».
@@ -225,7 +240,6 @@ class StockItemRead(CamelModel):
     purchase_date: dt.date | None
     purchase_price: Decimal | None
     purchase_invoice_ref: str | None
-    landed_cost: Decimal | None
     notional_input_tax_applicable: bool | None
     notional_input_tax_rate: Decimal | None
     notional_input_tax_amount: Decimal | None

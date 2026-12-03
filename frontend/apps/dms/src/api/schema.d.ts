@@ -16143,8 +16143,11 @@ export interface components {
         };
         /** RecordPurchaseRequest */
         RecordPurchaseRequest: {
-            /** Landedcost */
-            landedCost?: string | null;
+            /**
+             * Additionalcosts
+             * @description KAN-920 (Anto, 2026-12-03, Q2 = B; ADR-PH920): «Nebenkosten» — Zoll, Transport and the like paid to acquire the car. Optional; booked as one Wagenbuch `landed_cost` line with the purchase (automatic, key `purchase:…`, reversed by «Einkauf stornieren»). Zero books nothing; below zero is 422 `amount_negative`. Replaces `landedCost`, the stock item's single landed-cost figure, which is retired: the margin's cost basis is the Einstandspreis plus every Wagenbuch `landed_cost` line, net of the fiktiver Vorsteuerabzug.
+             */
+            additionalCosts?: string | null;
             /**
              * Purchasedate
              * Format: date
@@ -16155,6 +16158,7 @@ export interface components {
             /**
              * Purchaseprice
              * Format: decimal
+             * @description The Einstandspreis, gross CHF. KAN-920: above zero (422 `price_not_positive`, `field: purchasePrice`).
              */
             purchasePrice: string;
             /**
@@ -17854,8 +17858,6 @@ export interface components {
             inStockAt: string | null;
             /** Isinvoiceable */
             isInvoiceable: boolean;
-            /** Landedcost */
-            landedCost: string | null;
             /** Leftstockat */
             leftStockAt: string | null;
             lifecycleStatus: components["schemas"]["LifecycleStatus"];
@@ -17886,6 +17888,16 @@ export interface components {
             /** Purchaseprice */
             purchasePrice: string | null;
             reservationState: components["schemas"]["ReservationState"];
+            /**
+             * Reservedbycontractid
+             * @description KAN-920: the Sales contract holding this car's reservation (Sales' id, rule 2). Null when the car is not reserved.
+             */
+            reservedByContractId?: string | null;
+            /**
+             * Reservedbycontractnumber
+             * @description KAN-920: that contract's number, from Stock's own projection of Sales' contracts (ADR-145) — what the stock screen names when a price change is asked on a reserved car. Null when the car is not reserved, or while the projection has not learnt the number yet.
+             */
+            reservedByContractNumber?: string | null;
             /** Stocknumber */
             stockNumber: string;
             /**
