@@ -7,7 +7,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { api } from '../../../../api/client'
 import { useInlineEditRefusal } from '../../../../hooks/useInlineEditRefusal'
 import { isStaleVersion } from '../../../../utils/apiRefusal'
-import { formatCurrencyChf, formatDateOnly, formatNumber } from '../../../../utils/format'
+import { formatCurrencyChf, formatDateOnly, formatKilometres } from '../../../../utils/format'
 import { isChassisNumber } from '../../../../utils/vin'
 import { AttachConfigurationButton } from './AttachConfigurationButton'
 import { useAttachConfiguration } from './useAttachConfiguration'
@@ -171,7 +171,7 @@ export function DetailsTab({
         columns={4}
         items={[
           { label: t('stockDetail.spec.firstRegistrationDate'), value: item.firstRegistrationDate ? formatDateOnly(item.firstRegistrationDate, locale) : '—' },
-          { label: t('stockDetail.spec.odometerKm'), value: item.odometerKm != null ? `${formatNumber(item.odometerKm)} km` : '—' },
+          { label: t('stockDetail.spec.odometerKm'), value: item.odometerKm != null ? formatKilometres(item.odometerKm) : '—' },
           { label: t('stockDetail.spec.stockNumber'), value: item.stockNumber },
           { label: t(isChassisNumber(item.vin) ? 'stockDetail.spec.chassisNumber' : 'stockDetail.spec.vin'), value: item.vin ?? t('common.notSet') },
         ]}
@@ -219,7 +219,7 @@ export function DetailsTab({
         <OverviewCard title={t('stockDetail.commercial.title')}>
           <KeyValueRow label={t('stockDetail.commercial.odometerKm')}>
             <InlineEditField
-              value={item.odometerKm != null ? formatNumber(item.odometerKm) : ''}
+              value={item.odometerKm != null ? formatKilometres(item.odometerKm) : ''}
               editValue={item.odometerKm != null ? String(item.odometerKm) : ''}
               isEmpty={item.odometerKm == null}
               emptyLabel={t('common.notSet')}

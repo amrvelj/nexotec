@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { StrictMode } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { act, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -46,7 +47,7 @@ describe('useReferenceLabelLookup across a language switch', () => {
     it(`resolves every label after a switch to ${lng}`, async () => {
       await i18n.loadLanguages(lng)
       backend(false)
-      render(<QueryClientProvider client={new QueryClient()}><Probe /></QueryClientProvider>)
+      render(<StrictMode><QueryClientProvider client={new QueryClient()}><Probe /></QueryClientProvider></StrictMode>)
       await waitFor(() => expect(screen.getByTestId('vehicle_kind')).toHaveTextContent('Personenwagen'))
       await act(() => i18n.changeLanguage(lng))
       for (const c of CODES) await waitFor(() => expect(screen.getByTestId(c)).toHaveTextContent(LISTS[c][column]))
@@ -54,7 +55,7 @@ describe('useReferenceLabelLookup across a language switch', () => {
     it(`resolves every label when the switch to ${lng} lands mid-request`, async () => {
       await i18n.loadLanguages(lng)
       backend(true)
-      render(<QueryClientProvider client={new QueryClient()}><Probe /></QueryClientProvider>)
+      render(<StrictMode><QueryClientProvider client={new QueryClient()}><Probe /></QueryClientProvider></StrictMode>)
       await waitFor(() => expect(release.length).toBe(CODES.length))
       await act(() => i18n.changeLanguage(lng))
       act(() => { release.forEach((r) => r()); release = [] })

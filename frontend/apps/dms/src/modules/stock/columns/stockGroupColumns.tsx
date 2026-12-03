@@ -9,7 +9,7 @@ import {
   translatedStockLifecycleLabel,
   translatedStockReservationLabel,
 } from '../stockOptions'
-import { formatCurrencyChf, formatDate, formatDateOnly, formatNumber } from '../../../utils/format'
+import { formatCurrencyChf, formatDate, formatDateOnly, formatKilometres } from '../../../utils/format'
 import type { StockItemGroupRead } from '../../../api/types'
 import { STOCK_VEHICLE_COLUMN_WIDTH } from './stockVehicleColumn'
 
@@ -88,7 +88,7 @@ export function buildStockGroupColumns(t: Translate, locale: string): GridColumn
     {
       id: 'odometerKm',
       header: t('stockList.columns.odometerKm'),
-      cell: ({ row }) => (row.original.odometerKm != null ? formatNumber(row.original.odometerKm) : '—'),
+      cell: ({ row }) => (row.original.odometerKm != null ? formatKilometres(row.original.odometerKm) : '—'),
       meta: { align: 'right', defaultVisible: false },
     },
     {

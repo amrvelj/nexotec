@@ -40,7 +40,7 @@ import {
   translatedStockLifecycleLabel,
   translatedStockReservationLabel,
 } from '../stockOptions'
-import { formatCurrencyChf, formatDate, formatDateOnly, formatNumber } from '../../../utils/format'
+import { formatCurrencyChf, formatDate, formatDateOnly, formatNumber, formatKilometres } from '../../../utils/format'
 import { GroupStockGrid } from '../components/GroupStockGrid'
 import { buildStockGroupColumns } from '../columns/stockGroupColumns'
 import { STOCK_VEHICLE_COLUMN_WIDTH } from '../columns/stockVehicleColumn'
@@ -221,7 +221,7 @@ export function StockListPage() {
       {
         id: 'odometerKm',
         header: t('stockList.columns.odometerKm'),
-        cell: ({ row }) => (row.original.odometerKm != null ? formatNumber(row.original.odometerKm) : '—'),
+        cell: ({ row }) => (row.original.odometerKm != null ? formatKilometres(row.original.odometerKm) : '—'),
         meta: { align: 'right' },
       },
       {

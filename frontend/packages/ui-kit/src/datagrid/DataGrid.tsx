@@ -173,6 +173,28 @@ export function DataGrid<T>({
   const scrollRef = useRef<HTMLDivElement>(null);
   const rowHeight = ROW_HEIGHT[density];
 
+  // KAN-924 — which sides of the grid have columns scrolled out of view. A
+  // pinned column then draws its edge and fades what passes beneath it
+  // (datagrid.css), so a value half under the row menu («48'5…») reads as
+  // covered, not as the value itself.
+  const [hiddenSides, setHiddenSides] = useState({ left: false, right: false });
+  const measureHiddenSides = useCallback(() => {
+    const element = scrollRef.current;
+    if (!element) return;
+    const left = element.scrollLeft > 0;
+    const right = Math.ceil(element.scrollLeft + element.clientWidth) < element.scrollWidth;
+    setHiddenSides((previous) => (previous.left === left && previous.right === right ? previous : { left, right }));
+  }, []);
+  useLayoutEffect(() => {
+    measureHiddenSides();
+    const element = scrollRef.current;
+    if (!element || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measureHiddenSides);
+    observer.observe(element);
+    if (element.firstElementChild) observer.observe(element.firstElementChild);
+    return () => observer.disconnect();
+  }, [measureHiddenSides]);
+
   // § Columns (ADR-060) — reorder/hide/resize/pin only ever applies on top
   // of the caller's own `columns`; a grid with no `columnLayout` renders
   // them exactly as given, unchanged from before this existed.
@@ -355,7 +377,15 @@ export function DataGrid<T>({
       }}
     >
       {refetching && <div className="dg-refetch-bar" aria-hidden="true" />}
-      <div ref={scrollRef} onWheel={onWheel} onKeyDown={onGridKeyDown} style={{ overflow: "auto", maxHeight: "70vh" }}>
+      <div
+        ref={scrollRef}
+        onWheel={onWheel}
+        onKeyDown={onGridKeyDown}
+        onScroll={measureHiddenSides}
+        data-hidden-left={hiddenSides.left || undefined}
+        data-hidden-right={hiddenSides.right || undefined}
+        style={{ overflow: "auto", maxHeight: "70vh" }}
+      >
         {/* Virtualized rows are absolutely positioned, which real <table>
             elements can't host correctly (the browser's table layout
             algorithm fights it, and <div>/<a> aren't valid <tbody>
@@ -651,6 +681,7 @@ function HeaderCell({
       ref={cellRef}
       role="columnheader"
       aria-sort={ariaSort}
+      data-pinned={pinned}
       style={{
         position: pinned ? "sticky" : "relative",
         left: pinned === "left" ? (stickyLeft ?? 0) : undefined,
@@ -921,6 +952,7 @@ function Cell({
   return (
     <div
       role="cell"
+      data-pinned={pinned}
       style={{
         position: pinned ? "sticky" : undefined,
         left: pinned === "left" ? (stickyLeft ?? 0) : undefined,
