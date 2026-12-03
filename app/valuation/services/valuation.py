@@ -625,6 +625,9 @@ def list_valuations(
                 Valuation.vehicle_vin.ilike(like),
                 Valuation.vehicle_plate.ilike(like),
                 Valuation.contact_label.ilike(like),
+                # KAN-922: ⌘K finds a valuation by its car too (make or model).
+                Valuation.vehicle_make.ilike(like),
+                Valuation.vehicle_model.ilike(like),
             )
         )
 

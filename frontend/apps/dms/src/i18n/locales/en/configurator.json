@@ -214,6 +214,7 @@
     "pickerEmpty": "No candidates",
     "productionYears": "{{from}}–{{to}}",
     "inProduction": "since {{from}}",
+    "listPriceOfYear": "List price {{year}}: {{price}}",
     "notes": {
       "vin_decode_not_entitled": "VIN lookup not in the contract – identify the vehicle by plate, Stammnummer or Typenschein.",
       "no_provider_connection": "No vehicle-data provider is connected — browse the catalogue or configure manually.",
