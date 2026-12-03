@@ -167,6 +167,8 @@ describe('D11 «Rechnungsbereit» (KAN-816)', () => {
     await waitFor(() => expect(backend.calls.some((c) => c.method === 'POST')).toBe(true))
     expect(backend.calls.find((c) => c.method === 'POST')!.headers.get('If-Match')).toBe('7')
     expect(await screen.findByTestId('billing-ready')).toBeInTheDocument()
+    // KAN-902: when it was made, on the Betrieb's clock (10:00Z is 11:00 in Zurich), whatever the browser's zone.
+    expect(screen.getByTestId('billing-ready')).toHaveTextContent('01.12.2026, 11:00')
     expect(screen.getByTestId('billing-total')).toHaveTextContent('121.60')
     expect(screen.getByTestId('billing-terms')).toHaveTextContent(t('serviceOrderBilling.terms.codes.on_delivery'))
     expect(screen.queryByTestId('billing-confirm')).not.toBeInTheDocument()

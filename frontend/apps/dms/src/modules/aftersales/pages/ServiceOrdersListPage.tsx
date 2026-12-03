@@ -35,7 +35,8 @@ import { useUiPreferencesContext } from '../../../hooks/UiPreferencesContext'
 import { useViewsAndFiltersLabels } from '../../../hooks/useViewsAndFiltersLabels'
 import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
 import { sortableFieldsOf } from '../../../shared/gridSchema'
-import { formatCurrencyChf, formatDateOnly, formatDateTime } from '../../../utils/format'
+import { formatCurrencyChf, formatDateOnly } from '../../../utils/format'
+import { clockDateTime } from '../phone/workshopTime'
 import { CancelServiceOrderDialog } from '../components/CancelServiceOrderDialog'
 import { OrderStateBadge } from '../components/OrderStateBadge'
 import { WorkshopStatusBadge } from '../components/WorkshopStatusBadge'
@@ -216,7 +217,7 @@ export function ServiceOrdersListPage() {
       {
         id: 'createdAt',
         header: t('serviceOrders.columns.createdAt'),
-        cell: ({ row }) => formatDateTime(row.original.createdAt, locale),
+        cell: ({ row }) => clockDateTime(row.original.createdAt, locale),
         meta: { align: 'right' },
       },
       // KAN-858 (ADR-060): the order's other facts — the served schema hides them by default.
@@ -233,13 +234,13 @@ export function ServiceOrdersListPage() {
       {
         id: 'dropOffAt',
         header: t('serviceOrders.columns.dropOffAt'),
-        cell: ({ row }) => (row.original.dropOffAt ? formatDateTime(row.original.dropOffAt, locale) : ''),
+        cell: ({ row }) => (row.original.dropOffAt ? clockDateTime(row.original.dropOffAt, locale) : ''),
         meta: { align: 'right' },
       },
       {
         id: 'pickUpAt',
         header: t('serviceOrders.columns.pickUpAt'),
-        cell: ({ row }) => (row.original.pickUpAt ? formatDateTime(row.original.pickUpAt, locale) : ''),
+        cell: ({ row }) => (row.original.pickUpAt ? clockDateTime(row.original.pickUpAt, locale) : ''),
         meta: { align: 'right' },
       },
       {
@@ -251,13 +252,13 @@ export function ServiceOrdersListPage() {
       {
         id: 'readyForBillingAt',
         header: t('serviceOrders.columns.readyForBillingAt'),
-        cell: ({ row }) => (row.original.readyForBillingAt ? formatDateTime(row.original.readyForBillingAt, locale) : ''),
+        cell: ({ row }) => (row.original.readyForBillingAt ? clockDateTime(row.original.readyForBillingAt, locale) : ''),
         meta: { align: 'right' },
       },
       {
         id: 'cancelledAt',
         header: t('serviceOrders.columns.cancelledAt'),
-        cell: ({ row }) => (row.original.cancelledAt ? formatDateTime(row.original.cancelledAt, locale) : ''),
+        cell: ({ row }) => (row.original.cancelledAt ? clockDateTime(row.original.cancelledAt, locale) : ''),
         meta: { align: 'right' },
       },
       {
@@ -268,7 +269,7 @@ export function ServiceOrdersListPage() {
       {
         id: 'updatedAt',
         header: t('serviceOrders.columns.updatedAt'),
-        cell: ({ row }) => formatDateTime(row.original.updatedAt, locale),
+        cell: ({ row }) => clockDateTime(row.original.updatedAt, locale),
         meta: { align: 'right' },
       },
     ],
