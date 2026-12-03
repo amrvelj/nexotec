@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Star } from "lucide-react";
 import { purple, radius, semantic, slate, spacing, white } from "../tokens";
 import { FieldLabel, VISUALLY_HIDDEN } from "./FieldHint";
@@ -92,6 +92,11 @@ export interface RepeatableRowGroupProps {
    * write shows `labels.genericError` — never the error's own `message`,
    * which for an API refusal is English (KAN-473). */
   describeError?: (err: unknown) => string;
+  /** KAN-924 — the add row's typed-but-unsaved draft, reported on every
+   * change (`null` once the add row closes, saved or cancelled). A create
+   * form counts it at its own submit, so a value typed without the row's
+   * «Speichern» is not lost. */
+  onDraftChange?: (draft: { type: string; value: string } | null) => void;
 }
 
 /** Every string the group shows or announces, translated by the caller —
@@ -201,6 +206,7 @@ export function RepeatableRowGroup({
   consentSourceOptions,
   defaultConsentScope = "marketing",
   describeError,
+  onDraftChange,
 }: RepeatableRowGroupProps) {
   const L = labels;
   const hintIdBase = useId();
@@ -537,6 +543,7 @@ export function RepeatableRowGroup({
           errorText={errorText}
           onCreate={onCreate}
           onClose={() => setAdding(false)}
+          onDraftChange={onDraftChange}
         />
       ) : (
         <button type="button" onClick={() => setAdding(true)} style={addButtonStyle}>
@@ -572,6 +579,7 @@ interface AddRowProps {
   errorText: (err: unknown) => string;
   onCreate: RepeatableRowGroupProps["onCreate"];
   onClose: () => void;
+  onDraftChange?: RepeatableRowGroupProps["onDraftChange"];
 }
 
 /**
@@ -593,9 +601,19 @@ function AddRow({
   errorText,
   onCreate,
   onClose,
+  onDraftChange,
 }: AddRowProps) {
   const [draftType, setDraftType] = useState(defaultType);
   const [draftValue, setDraftValue] = useState("");
+  // The latest callback, so a new closure each render reports nothing twice.
+  const reportDraft = useRef(onDraftChange);
+  useEffect(() => {
+    reportDraft.current = onDraftChange;
+  });
+  useEffect(() => {
+    reportDraft.current?.({ type: draftType, value: draftValue });
+  }, [draftType, draftValue]);
+  useEffect(() => () => reportDraft.current?.(null), []);
   const [addError, setAddError] = useState<string | null>(null);
   const [addSaving, setAddSaving] = useState(false);
 

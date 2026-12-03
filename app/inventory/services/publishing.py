@@ -18,7 +18,6 @@ from sqlalchemy.orm import Session
 
 from app.core.base import utcnow
 from app.core.errors import BadRequestError, ConflictError
-from app.core.outbox import OutboxEvent
 from app.core.outbox import publish as publish_event
 from app.integration.public import get_enabled_connection
 from app.inventory.models.stock_item import StockItem
@@ -32,9 +31,8 @@ from app.inventory.models.stock_item_publishing import (
 from app.inventory.schemas.publishing import ListingTextUpdate
 from app.inventory.services import website_listing
 from app.inventory.services.listing_conditions import compute_blocking_conditions
+from app.inventory.services.stock_item_events import stock_item_event
 from app.platform.public import SetupBlockedAction, require_setup_item_for
-
-_EVENT_PRODUCER = "inventory"
 
 __all__ = ["compute_blocking_conditions"]  # moved to listing_conditions (KAN-225); its callers name it here
 
@@ -113,7 +111,9 @@ def update_listing_text(
     return row
 
 
-def publish(db: Session, *, item: StockItem, channel: MarketplaceChannel, actor_id: uuid.UUID | None) -> StockItemPublishing:
+def publish(
+    db: Session, *, item: StockItem, channel: MarketplaceChannel, actor_id: uuid.UUID | None
+) -> StockItemPublishing:
     # KAN-214 (FR-A-26): a setup-checklist item marketplace publishing needs
     # (a location with opening hours) refuses it, naming the item — 409
     # `setup_checklist_item_missing`, checked before the listing's own rules.
@@ -134,14 +134,7 @@ def publish(db: Session, *, item: StockItem, channel: MarketplaceChannel, actor_
 
     publish_event(
         db,
-        OutboxEvent(
-            event_type="inventory.stock_item.published",
-            tenant_id=item.tenant_id,
-            producer=_EVENT_PRODUCER,
-            aggregate_type="stock_item",
-            aggregate_id=item.id,
-            payload={"channel": channel.value},
-        ),
+        stock_item_event(item, "inventory.stock_item.published", {"channel": channel.value}),
     )
     db.commit()
     db.refresh(row)
@@ -219,14 +212,7 @@ def record_unpublished(
 
     publish_event(
         db,
-        OutboxEvent(
-            event_type="inventory.stock_item.unpublished",
-            tenant_id=item.tenant_id,
-            producer=_EVENT_PRODUCER,
-            aggregate_type="stock_item",
-            aggregate_id=item.id,
-            payload={"channel": channel.value},
-        ),
+        stock_item_event(item, "inventory.stock_item.unpublished", {"channel": channel.value}),
     )
     return row
 

@@ -41,32 +41,41 @@ def resolve_discount(discount_type: str | None, discount_value: Decimal | None, 
 
 
 def _cost_basis_from_snapshot(snapshot: dict) -> Decimal | None:
-    """KAN-25: the true acquisition cost feeding margin is landed cost
-    NET of the fiktiver Vorsteuerabzug (Art. 28a MWSTG) — a credit the
-    dealer reclaims on their VAT return, so it REDUCES the effective
-    cost. notionalInputTaxAmount is frozen as a positive amount
-    (app.inventory.services.pricing.get_stock_item_pricing's own
-    contract); subtracting it here, never adding it, is the sign this
-    ticket exists to get right.
+    """The car's acquisition cost feeding the margin, NET of the fiktiver
+    Vorsteuerabzug (Art. 28a MWSTG; KAN-25) — a credit the dealer reclaims
+    on their VAT return, so it REDUCES the effective cost.
+    notionalInputTaxAmount is frozen as a positive amount
+    (app.inventory.services.pricing.get_stock_item_pricing's own contract);
+    subtracting it here, never adding it, is the sign KAN-25 got right.
 
-    Falls back to purchasePrice alone when no landed cost was ever
-    recorded (WP-7 PR-3 predates this and plenty of stock items were
-    priced before it — the old, less-precise cost basis, not a missing
-    one). KAN-71: that fallback still owes the same credit — landed_cost
-    and notionalInputTaxAmount are computed independently
-    (app.inventory.services.purchase.record_purchase derives the credit
-    from purchase_price and the dealer's vat_rate alone), so a purchase
-    with no landed cost recorded can still carry a real credit, and
-    dropping it here silently overstated cost / understated margin.
+    KAN-920 (Anto, 2026-12-03, Q2 = B; ADR-254): the cost is the
+    Einstandspreis plus every Wagenbuch `landed_cost` line (frozen as
+    `landedCostTotal`) — the purchase dialog's «Nebenkosten» and every cost
+    line booked by hand — so the margin is no longer computed on the purchase
+    price alone. No purchase booked: no cost basis, as before.
+
+    A snapshot frozen before KAN-920 carries `landedCost`, the stock item's
+    single figure (the whole acquisition cost, purchase price included) and
+    no `landedCostTotal`: it keeps the basis it was frozen with — that figure
+    when one was recorded, else the purchase price — so no frozen offer or
+    contract changes its margin (ADR-041). KAN-71: either way the credit is
+    owed, whether or not a landed cost was recorded.
     """
 
     notional_input_tax = snapshot.get("notionalInputTaxAmount")
     credit = Decimal(notional_input_tax) if notional_input_tax is not None else Decimal(0)
-
-    landed_cost = snapshot.get("landedCost")
-    if landed_cost is not None:
-        return Decimal(landed_cost) - credit
     purchase_price = snapshot.get("purchasePrice")
+
+    if "landedCostTotal" in snapshot:
+        if purchase_price is None:
+            return None
+        landed_cost_total = snapshot.get("landedCostTotal")
+        extra = Decimal(landed_cost_total) if landed_cost_total is not None else Decimal(0)
+        return Decimal(purchase_price) + extra - credit
+
+    legacy_landed_cost = snapshot.get("landedCost")
+    if legacy_landed_cost is not None:
+        return Decimal(legacy_landed_cost) - credit
     return Decimal(purchase_price) - credit if purchase_price is not None else None
 
 

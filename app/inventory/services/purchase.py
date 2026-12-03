@@ -1,5 +1,5 @@
-"""Purchase, landed cost, fiktiver Vorsteuerabzug (WP-7 PR-3, Art. 28a
-MWSTG). ADR-057: there is NO vatTreatment field anywhere in this module —
+"""Purchase, its «Nebenkosten» (KAN-920: Wagenbuch `landed_cost` lines),
+fiktiver Vorsteuerabzug (WP-7 PR-3, Art. 28a MWSTG). ADR-057: there is NO vatTreatment field anywhere in this module —
 notional_input_tax_* is a purchase-side fact belonging to Stock's own
 acquisition booking, never shown on a contact document, never read or
 written by Sales.
@@ -19,7 +19,7 @@ from app.core.audit import record_audit_event
 from app.core.base import utcnow
 from app.core.config import get_settings
 from app.core.errors import ConflictError, UnprocessableEntityError
-from app.core.outbox import OutboxEvent, publish
+from app.core.outbox import publish
 from app.core.validators import is_chassis_number
 from app.inventory.models.stock_item import LifecycleStatus, StockItem
 from app.inventory.models.stock_item_publishing import PublishingState, StockItemPublishing
@@ -30,6 +30,7 @@ from app.inventory.schemas.purchase import (
 )
 from app.inventory.services.ledger import post_purchase_entries, reverse_purchase_entries
 from app.inventory.services.pipeline import promote_and_flush
+from app.inventory.services.price_rules import refuse_amount_negative, refuse_price_not_positive
 from app.inventory.services.sales_contract import contract_with_invoice_requested
 from app.inventory.services.stock_item import (
     configuration_vin_differs,
@@ -40,11 +41,10 @@ from app.inventory.services.stock_item import (
     trade_in_vin_differs,
     trade_in_vin_differs_error,
 )
+from app.inventory.services.stock_item_events import stock_item_event
 from app.inventory.services.supplier_lock import lock_supplier_contact
 from app.platform.public import DealershipSummary, get_dealership_or_404
 from app.vehicle.public import get_configuration_for_host
-
-_EVENT_PRODUCER = "inventory"
 
 
 def _compute_notional_input_tax(*, purchase_price: Decimal, rate: Decimal | None) -> Decimal | None:
@@ -87,6 +87,12 @@ def record_purchase(
             f"The purchase of stock item {item.stock_number} is already booked — storno it before booking again.",
             details={"reason": "purchase_already_booked", "stockItemId": str(item.id)},
         )
+
+    # KAN-920: the price and the «Nebenkosten» are judged before anything is
+    # read or written — only a price at or below zero (and a negative cost) is
+    # refused; an implausible one is the dealer's to confirm on screen.
+    refuse_price_not_positive(data.purchase_price, field="purchasePrice")
+    refuse_amount_negative(data.additional_costs, field="additionalCosts")
 
     # KAN-465: the supplier is judged before anything is written — the VIN
     # rules below promote the item.
@@ -173,14 +179,23 @@ def record_purchase(
                     "A car with a chassis number instead of a VIN is bought under its configuration: attach "
                     "its configuration («Konfiguration zuordnen») with the chassis number, the make and the "
                     "first registration.",
-                    details={"field": "vin", "reason": "chassis_number_requires_configuration", "stockItemId": str(item.id)},
+                    details={
+                        "field": "vin",
+                        "reason": "chassis_number_requires_configuration",
+                        "stockItemId": str(item.id),
+                    },
                 )
             chassis_make = configuration.brand_display_name or ""
             first_registration = configuration.first_registration_date
         vin_before = item.vin
         item = promote_and_flush(
-            db, item=item, vin=vin, actor_id=actor_id, correct_vin=corrects_item_vin,
-            chassis_make=chassis_make, first_registration_date=first_registration,
+            db,
+            item=item,
+            vin=vin,
+            actor_id=actor_id,
+            correct_vin=corrects_item_vin,
+            chassis_make=chassis_make,
+            first_registration_date=first_registration,
         )
         if corrects_item_vin:
             record_audit_event(
@@ -209,7 +224,6 @@ def record_purchase(
     item.purchase_price = data.purchase_price
     item.purchase_date = data.purchase_date
     item.purchase_invoice_ref = data.purchase_invoice_ref
-    item.landed_cost = data.landed_cost
     item.notional_input_tax_applicable = applicable
     item.notional_input_tax_rate = dealership.vat_rate if applicable else None
     item.notional_input_tax_amount = (
@@ -225,7 +239,15 @@ def record_purchase(
     # (FR-I-15a), posted with the booking, dated the purchase date's start
     # in Switzerland; the booking is audited like every other purchase-side
     # write.
-    post_purchase_entries(db, item=item, occurred_at=_start_of_swiss_day(data.purchase_date), actor_id=actor_id)
+    # KAN-920 (ADR-254): the «Nebenkosten» are a `landed_cost` line posted
+    # with it, the same way.
+    post_purchase_entries(
+        db,
+        item=item,
+        occurred_at=_start_of_swiss_day(data.purchase_date),
+        actor_id=actor_id,
+        additional_costs=data.additional_costs,
+    )
     record_audit_event(
         db,
         entity_type="stock_item",
@@ -233,12 +255,18 @@ def record_purchase(
         tenant_id=item.tenant_id,
         action="purchase_booked",
         actor_id=actor_id,
-        after=_purchase_facts(item),
+        after={
+            **_purchase_facts(item),
+            "additionalCosts": str(data.additional_costs) if data.additional_costs else None,
+        },
     )
     # KAN-465 (PRD-Stock, fiktiver Vorsteuerabzug): the contact's own VAT
     # status prefills the dialog; a booking that says otherwise is audited
     # as an override — prefilled value, chosen value, actor.
-    if supplier.vat_registered_prefill is not None and supplier.vat_registered_prefill != data.supplier_is_vat_registered:
+    if (
+        supplier.vat_registered_prefill is not None
+        and supplier.vat_registered_prefill != data.supplier_is_vat_registered
+    ):
         record_audit_event(
             db,
             entity_type="stock_item",
@@ -300,7 +328,6 @@ def _purchase_facts(item: StockItem) -> dict[str, Any]:
         "purchasePrice": text(item.purchase_price),
         "purchaseDate": item.purchase_date.isoformat() if item.purchase_date else None,
         "purchaseInvoiceRef": item.purchase_invoice_ref,
-        "landedCost": text(item.landed_cost),
         "notionalInputTaxApplicable": item.notional_input_tax_applicable,
         "notionalInputTaxRate": text(item.notional_input_tax_rate),
         "notionalInputTaxAmount": text(item.notional_input_tax_amount),
@@ -370,7 +397,11 @@ def storno_purchase(
         raise ConflictError(
             f"Contract {invoiced_by} has requested the invoice for stock item {item.stock_number} — "
             "its purchase can no longer be stornoed.",
-            details={"reason": "purchase_storno_invoice_requested", "contractNumber": invoiced_by, "stockItemId": str(item.id)},
+            details={
+                "reason": "purchase_storno_invoice_requested",
+                "contractNumber": invoiced_by,
+                "stockItemId": str(item.id),
+            },
         )
     published_on = sorted(
         channel.value
@@ -400,7 +431,6 @@ def storno_purchase(
     item.purchase_price = None
     item.purchase_date = None
     item.purchase_invoice_ref = None
-    item.landed_cost = None
     item.notional_input_tax_applicable = None
     item.notional_input_tax_rate = None
     item.notional_input_tax_amount = None
@@ -427,13 +457,10 @@ def storno_purchase(
     )
     publish(
         db,
-        OutboxEvent(
-            event_type="inventory.stock_item.storno",
-            tenant_id=item.tenant_id,
-            producer=_EVENT_PRODUCER,
-            aggregate_type="stock_item",
-            aggregate_id=item.id,
-            payload={
+        stock_item_event(
+            item,
+            "inventory.stock_item.storno",
+            {
                 "stockNumber": item.stock_number,
                 "vehicleId": str(item.vehicle_id) if item.vehicle_id else None,
                 "stornoedBy": str(actor_id) if actor_id else None,

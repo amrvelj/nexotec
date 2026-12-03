@@ -59,3 +59,4 @@ Last verified against main@2b15507 (2026-11-30). -->
   storno keeps the hold. The identity PATCH and the detail read count it plus unapplied `vin_assigned`
   facts (outbox first), on the record and every record merged into it (KAN-706). Inventory reports a stock
   item naming a merged record an hour after the merge. Reconciliation reports a differing row, a held item missing, dangling references.
+- **One envelope per aggregate** (ADR-253, KAN-926): every `inventory.stock_item.*` payload carries `stockItemId` and `stockNumber`, built only by `services/stock_item_events.py::stock_item_event` (`tests/cross_context/test_kan926_event_envelope.py` refuses another constructor); `reserved` and `released` both carry `reservationId` and `contractId`; every `sales.contract.*` payload carries `contractId` and `contractNumber`, `confirmed` and `invoice_requested` also `stockItemId` and `stockNumber`. Additive only: consumers never require the new keys (older rows lack them).

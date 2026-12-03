@@ -5,6 +5,7 @@ paths:
   - "frontend/apps/dms/src/main.tsx"
   - "frontend/apps/dms/src/layout/**"
   - "frontend/apps/dms/src/shared/PhoneStart*"
+  - "frontend/apps/dms/src/shared/documentTitle*"
   - "frontend/apps/dms/src/config/**"
   - "frontend/apps/dms/src/pages/Dashboard*"
   - "frontend/apps/dms/src/pages/Legal*"
@@ -66,3 +67,8 @@ of ui.md by KAN-615 (2026-11-13). Last verified against main@2b15507 (2026-11-30
   below the card; signed in, they sit at the foot of the sidebar's account menu
   (`Sidebar.footerLinks`, labels from the app, new tab). Every section is a marked draft until
   counsel reviews it (A-5) — **never remove the draft banner by hand**.
+- **The browser tab names the screen and «Nexotec»** (KAN-924): `shared/documentTitle.ts`
+  (`shell.documentTitle`, «Lagerbestand · Nexotec») is the one formatter. `AppShell` and `PhoneShell`
+  take it as `documentTitle` (the kit ships no string) and title the tab with the breadcrumb's last
+  segment — so a page's breadcrumb names it as its heading does; the sign-in screens (`AuthScreen`)
+  and the legal pages call `useDocumentTitle`. `index.html` says «Nexotec» until the app paints.

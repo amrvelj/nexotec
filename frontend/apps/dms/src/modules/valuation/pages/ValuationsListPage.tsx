@@ -36,7 +36,7 @@ import { useIdempotencyKey } from '../../../hooks/useIdempotencyKey'
 import { useSavedViews } from '../../../hooks/useSavedViews'
 import { useUiPreferencesContext } from '../../../hooks/UiPreferencesContext'
 import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
-import { formatCurrencyChf, formatDate, formatNumber } from '../../../utils/format'
+import { formatCurrencyChf, formatDate, formatKilometres } from '../../../utils/format'
 import { translatedValuationStatusLabel } from '../valuationOptions'
 import type { ValuationPage, ValuationRead } from '../../../api/types'
 import { useActionBarLabels } from '../../../hooks/useActionBarLabels'
@@ -148,7 +148,7 @@ export function ValuationsListPage() {
       {
         id: 'mileage',
         header: t('valuationsList.columns.mileage'),
-        cell: ({ row }) => (row.original.mileage != null ? formatNumber(row.original.mileage) : '—'),
+        cell: ({ row }) => (row.original.mileage != null ? formatKilometres(row.original.mileage) : '—'),
         meta: { sortField: 'mileage', align: 'right' },
       },
       {

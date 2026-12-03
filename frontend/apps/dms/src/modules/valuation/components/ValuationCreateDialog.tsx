@@ -457,6 +457,7 @@ export function ValuationCreateDialog({
           loading={contactSearch.isFetching}
           placeholder={t('valuationCreate.searchContact')}
           emptyLabel={t('common.noMatches')}
+          promptLabel={t('common.typeToSearch')}
         />
       </Modal>
 
