@@ -53,6 +53,26 @@ class StockItemCondition(str, enum.Enum):
     TAGESZ = "tagesz"
 
 
+# PRD-Stock K-11 (D-09 resolved; FR-I-21, KAN-926): the one path a condition
+# changes along — new → Vorführwagen (demo), new → Tageszulassung (tagesz), and
+# demo ↔ tagesz. A used car never changes, and nothing goes back to new. No
+# mileage or age limit (dealer discretion). «Zustand ändern» enforces it
+# (`services/stock_item.py::change_condition`); every read names the car's
+# targets (`StockItemRead.conditionChangeTargets`), so the dialog offers only these.
+CONDITION_CHANGES: dict[StockItemCondition, frozenset[StockItemCondition]] = {
+    StockItemCondition.NEW: frozenset({StockItemCondition.DEMO, StockItemCondition.TAGESZ}),
+    StockItemCondition.DEMO: frozenset({StockItemCondition.TAGESZ}),
+    StockItemCondition.TAGESZ: frozenset({StockItemCondition.DEMO}),
+    StockItemCondition.USED: frozenset(),
+}
+
+
+def condition_change_targets(condition: StockItemCondition) -> list[StockItemCondition]:
+    """K-11's targets from `condition`, in a stable order (by value)."""
+
+    return sorted(CONDITION_CHANGES[condition], key=lambda c: c.value)
+
+
 class AgeingBucket(str, enum.Enum):
     """WP-7 PR-7. Fixed, NOT dealer-configurable — "a configurable
     threshold is a settings screen, a migration and a per-tenant answer to

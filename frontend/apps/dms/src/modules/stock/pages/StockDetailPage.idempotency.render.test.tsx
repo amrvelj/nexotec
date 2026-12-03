@@ -18,7 +18,7 @@ import { pickSupplier, supplierSearchRoute } from '../../../test/purchaseSupplie
 
 const ID = 'st-1'
 const ITEM: StockItemRead = {
-  id: ID, stockNumber: 'S-000002', vehicleLabel: 'VW Golf 2019', vin: null, vehicleId: null, condition: 'used',
+  id: ID, stockNumber: 'S-000002', vehicleLabel: 'VW Golf 2019', vin: null, vehicleId: null, condition: 'used', conditionChangeTargets: [],
   lifecycleStatus: 'in_stock', reservationState: 'none', bodyStyle: null, exteriorColour: null, odometerKm: null,
   firstRegistrationDate: null, basePrice: null, listPrice: null, effectivePrice: null, landedCost: null,
   notionalInputTaxApplicable: null, notionalInputTaxRate: null, notionalInputTaxAmount: null,

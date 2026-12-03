@@ -26,6 +26,7 @@ from app.inventory.schemas.stock_item import (
 )
 from app.inventory.services import purchase as purchase_service
 from app.inventory.services import stock_item as stock_item_service
+from app.inventory.services import stock_item_condition
 from app.inventory.services.stock_grid import DEFAULT_STOCK_ITEM_SORT, STOCK_ITEM_COLUMNS, stock_item_grid_schema
 from app.inventory.services.supplier_lock import lock_supplier_contact
 
@@ -204,7 +205,15 @@ def attach_configuration(
     return _stock_item_read(item)
 
 
-@router.post("/inventory/stock-items/{stock_item_id}/condition", response_model=StockItemRead)
+@router.post(
+    "/inventory/stock-items/{stock_item_id}/condition",
+    response_model=StockItemRead,
+    description=(
+        "FR-I-21 «Zustand ändern» (KAN-926): along PRD-Stock K-11's path only — new → demo, new → tagesz, "
+        "demo ↔ tagesz (the read's `conditionChangeTargets`). `reason` is required (since KAN-926) and audited. "
+        "422 `condition_unchanged`, `condition_change_not_allowed` (`details.allowed`)."
+    ),
+)
 def change_condition(
     stock_item_id: uuid.UUID,
     body: StockItemConditionChange,
@@ -214,7 +223,9 @@ def change_condition(
 ):
     item = stock_item_service.get_stock_item_for_update_or_404(db, principal.tenant_id, stock_item_id)
     check_version(item.version, if_match, entity_name="StockItem")
-    item = stock_item_service.change_condition(db, item=item, condition=body.condition, actor_id=principal.user_id)
+    item = stock_item_condition.change_condition(
+        db, item=item, condition=body.condition, reason=body.reason, actor_id=principal.user_id
+    )
     return _stock_item_read(item)
 
 

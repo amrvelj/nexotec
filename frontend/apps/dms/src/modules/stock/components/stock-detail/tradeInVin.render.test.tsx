@@ -30,7 +30,7 @@ const NOW = '2026-11-12T09:00:00Z'
 
 const TRADE_IN_ITEM: StockItemRead = {
   id: 's1', stockNumber: 'S-000536', vehicleLabel: 'Seat Leon', vin: null, vehicleId: null,
-  condition: 'used', lifecycleStatus: 'pipeline', reservationState: 'none', ageingBucket: 'green',
+  condition: 'used', conditionChangeTargets: [], lifecycleStatus: 'pipeline', reservationState: 'none', ageingBucket: 'green',
   odometerKm: null, listPrice: null, effectivePrice: null, basePrice: null, bodyStyle: null,
   exteriorColour: null, firstRegistrationDate: null, inStockAt: null, leftStockAt: null, isInvoiceable: false,
   landedCost: null, locationId: null, locationLabel: null, notionalInputTaxAmount: null, notionalInputTaxApplicable: null,

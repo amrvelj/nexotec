@@ -453,6 +453,10 @@ const REASON_KEYS: Record<string, string> = {
       'source_ref_reserved',
       // KAN-572 — only a trade-in's car can go back to its contact.
       'storno_return_not_trade_in',
+      // KAN-926 — «Zustand ändern» along PRD-Stock K-11 only, with a reason.
+      'condition_change_needs_reason',
+      'condition_change_not_allowed',
+      'condition_unchanged',
       // KAN-536 — a trade-in is bought under the VIN its contract holds.
       'trade_in_vin_differs',
       'vehicle_merge_in_progress',

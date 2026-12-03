@@ -20,13 +20,19 @@ import uuid
 from decimal import Decimal
 from typing import Any
 
-from pydantic import Field, ValidationInfo, field_validator, model_validator
+from pydantic import Field, ValidationInfo, computed_field, field_validator, model_validator
 from pydantic.alias_generators import to_camel
 from pydantic_core import PydanticCustomError
 
 from app.core.schemas import CamelModel
 from app.core.validators import DecimalStr, NormalisedVin, NormalisedVinOrChassisNumber
-from app.inventory.models.stock_item import AgeingBucket, LifecycleStatus, ReservationState, StockItemCondition
+from app.inventory.models.stock_item import (
+    AgeingBucket,
+    LifecycleStatus,
+    ReservationState,
+    StockItemCondition,
+    condition_change_targets,
+)
 
 
 class StockItemCreate(CamelModel):
@@ -244,9 +250,32 @@ class StockItemRead(CamelModel):
     created_at: dt.datetime
     updated_at: dt.datetime
 
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def condition_change_targets(self) -> list[StockItemCondition]:
+        """KAN-926 (PRD-Stock K-11): the conditions «Zustand ändern» may set
+        from the one the car has — the dialog offers only these."""
+
+        return condition_change_targets(self.condition)
+
 
 class StockItemConditionChange(CamelModel):
+    """FR-I-21 «Zustand ändern» (KAN-926): the target condition — on K-11's
+    path only (`models/stock_item.py::CONDITION_CHANGES`) — and the reason,
+    required (FR-I-21 rule 1) and kept in the audit row. Before KAN-926 the
+    request had no reason: a newly required field, the explicit contract
+    change the ticket's exit criterion asks for."""
+
     condition: StockItemCondition
+    reason: str = Field(min_length=1, max_length=500)
+
+    @field_validator("reason")
+    @classmethod
+    def _reason_not_blank(cls, value: str) -> str:
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("reason must not be blank")
+        return stripped
 
 
 class StockItemVinCorrectionRequest(CamelModel):

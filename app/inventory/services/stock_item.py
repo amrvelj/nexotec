@@ -21,7 +21,6 @@ from app.inventory.models.stock_item import (
     AgeingBucket,
     LifecycleStatus,
     StockItem,
-    StockItemCondition,
     StockNumberSequence,
 )
 from app.inventory.schemas.stock_item import StockItemCreate, StockItemUpdate, StockItemVinCorrectionRequest
@@ -589,10 +588,16 @@ def update_stock_item(
             "This car's name is its configuration's label and follows it; change the configuration instead.",
             details={"reason": "vehicle_label_follows_configuration", "field": "vehicleLabel"},
         )
-    # KAN-432 (rule 4): a condition sent on the PATCH is the same fact as
-    # `change_condition`'s, so it publishes the same event, in this
-    # transaction — consumers never miss a change made by either route.
-    previous_condition = item.condition
+    # KAN-926 (FR-I-21, K-11): a condition changes only through «Zustand
+    # ändern», which takes the reason, keeps K-11's path and audits it. The
+    # PATCH may resend the condition the car has, never another (it carried
+    # one since KAN-432, a way round all three).
+    if "condition" in changes and changes["condition"] != item.condition:
+        raise UnprocessableEntityError(
+            "A condition changes through «Zustand ändern», with a reason.",
+            details={"reason": "condition_change_needs_reason", "field": "condition"},
+        )
+    changes.pop("condition", None)
     # KAN-553 (ADR-115): a price, colour or odometer change reaches the open
     # offers and pending contracts on this car.
     commercial_before = commercial_change.commercial_state(db, item)
@@ -606,7 +611,6 @@ def update_stock_item(
     item.updated_by = actor_id
     item.version += 1
     db.flush()
-    _publish_condition_changed(db, item=item, previous=previous_condition)
     commercial_change.publish_if_changed(db, item=item, before=commercial_before, actor_id=actor_id)
     website_listing.restate_if_listed(db, item)
     db.commit()
@@ -690,40 +694,6 @@ def attach_configuration(
     db.commit()
     db.refresh(item)
     return item
-
-
-def change_condition(
-    db: Session, *, item: StockItem, condition: StockItemCondition, actor_id: uuid.UUID | None
-) -> StockItem:
-    previous = item.condition
-    item.condition = condition
-    item.updated_by = actor_id
-    item.version += 1
-    db.flush()
-    _publish_condition_changed(db, item=item, previous=previous)
-    website_listing.restate_if_listed(db, item)
-    db.commit()
-    db.refresh(item)
-    return item
-
-
-def _publish_condition_changed(db: Session, *, item: StockItem, previous: StockItemCondition) -> None:
-    """The one writer of `inventory.stock_item.condition_changed`, for both
-    routes that change a condition; the same value again is no change."""
-
-    if previous == item.condition:
-        return
-    publish(
-        db,
-        OutboxEvent(
-            event_type="inventory.stock_item.condition_changed",
-            tenant_id=item.tenant_id,
-            producer=_EVENT_PRODUCER,
-            aggregate_type="stock_item",
-            aggregate_id=item.id,
-            payload={"previousCondition": previous.value, "condition": item.condition.value},
-        ),
-    )
 
 
 def list_stock_items(

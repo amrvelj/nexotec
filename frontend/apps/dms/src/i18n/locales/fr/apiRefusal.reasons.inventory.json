@@ -24,5 +24,8 @@
   "chassis_number_requires_configuration": "Un véhicule avec un numéro de châssis au lieu d'un VIN est acheté via sa configuration : attribuez la configuration avec le numéro de châssis, la marque et la première mise en circulation («Attribuer une configuration»).",
   "supplier_contact_unknown": "Le fournisseur n'est pas un contact de cette entreprise — choisissez-le via la recherche de contacts.",
   "supplier_contact_merged": "Ce fournisseur a été fusionné avec un autre contact — choisissez celui-ci.",
-  "supplier_role_missing": "Ce contact n'a pas le rôle «Fournisseur» — attribuez-le-lui d'abord."
+  "supplier_role_missing": "Ce contact n'a pas le rôle «Fournisseur» — attribuez-le-lui d'abord.",
+  "condition_unchanged": "Le véhicule a déjà cet état.",
+  "condition_change_not_allowed": "Ce changement d'état n'est pas prévu. Seuls neuf → véhicule de démonstration, neuf → immatriculation journalière et véhicule de démonstration ↔ immatriculation journalière sont possibles.",
+  "condition_change_needs_reason": "L'état se modifie via «Modifier l'état», avec un motif."
 }

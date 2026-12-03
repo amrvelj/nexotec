@@ -238,16 +238,19 @@
     "changeCondition": "Zustand ändern",
     "purchaseAlreadyBooked": "Der Einkauf ist bereits erfasst.",
     "purchaseNotBooked": "Noch kein Einkauf erfasst.",
-    "creatingDeal": "Wird gerade erstellt …"
+    "creatingDeal": "Wird gerade erstellt …",
+    "conditionFinal": "Ein Occasionsfahrzeug wechselt seinen Zustand nicht."
   },
   "condition": {
     "title": "Zustand ändern",
-    "body": "Neuer Zustand für {{stockNumber}}:",
-    "label": "Zustand",
+    "label": "Neuer Zustand",
     "submit": "Speichern",
     "cancel": "Abbrechen",
     "failed": "Der Zustand konnte nicht geändert werden.",
-    "unchanged": "Der Zustand ist unverändert."
+    "current": "{{stockNumber}} ist heute «{{condition}}».",
+    "chooseTarget": "Bitte den neuen Zustand wählen.",
+    "reasonLabel": "Begründung",
+    "reasonRequired": "Bitte eine Begründung angeben."
   },
   "vinCorrection": {
     "action": "VIN korrigieren",

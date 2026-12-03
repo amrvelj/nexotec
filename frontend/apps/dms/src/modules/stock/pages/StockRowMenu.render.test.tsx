@@ -33,7 +33,7 @@ const ID = 'st-571'
 const NOW = '2026-11-07T09:00:00Z'
 const ITEM: StockItemRead = {
   id: ID, stockNumber: 'S-000571', vehicleLabel: 'Škoda Octavia Combi 2.0 TDI RS 4x4', vin: 'TMBJJ7NX5MY012345',
-  vehicleId: 'v-1', condition: 'used', lifecycleStatus: 'in_stock', reservationState: 'none', ageingBucket: 'green',
+  vehicleId: 'v-1', condition: 'used', conditionChangeTargets: [], lifecycleStatus: 'in_stock', reservationState: 'none', ageingBucket: 'green',
   bodyStyle: null, exteriorColour: null, odometerKm: 23000, firstRegistrationDate: null, basePrice: null,
   listPrice: null, effectivePrice: null, landedCost: null, notionalInputTaxApplicable: false,
   notionalInputTaxRate: null, notionalInputTaxAmount: null, notionalInputTaxOverridden: false,
@@ -43,6 +43,8 @@ const ITEM: StockItemRead = {
   valuationRefValuedAt: null, isInvoiceable: true, version: 3, configurationId: null, configurationLabel: null,
   createdAt: NOW, updatedAt: NOW,
 }
+
+const NEW_CAR: StockItemRead = { ...ITEM, condition: 'new', conditionChangeTargets: ['demo', 'tagesz'] }
 
 function session(writableCapabilities: string[]): FakeRoute {
   return {
@@ -138,31 +140,51 @@ describe('Stock — one row menu for list and detail (KAN-571)', () => {
     expect(record.textContent).toContain(i18n.t('stockDetail.rowMenu.purchaseAlreadyBooked'))
   })
 
-  it('«Zustand ändern» from the list opens the car with its dialog; saving sends the condition with If-Match', async () => {
+  it('«Zustand ändern» from the list opens the car with its dialog; it offers K-11\'s targets only and sends them with the reason (KAN-926)', async () => {
     const user = userEvent.setup()
-    const backend = install()
+    const backend = install(undefined, NEW_CAR)
     render('/stock')
     const menu = await openListMenu(user)
     await user.click(within(menu).getByRole('menuitem', { name: new RegExp(i18n.t('stockDetail.rowMenu.changeCondition')) }))
 
     const dialog = await screen.findByRole('dialog')
-    expect(within(dialog).getByText(i18n.t('stockDetail.condition.body', { stockNumber: 'S-000571' }))).toBeInTheDocument()
+    expect(
+      within(dialog).getByText(
+        i18n.t('stockDetail.condition.current', { stockNumber: 'S-000571', condition: i18n.t('stockEnums.condition.new') }),
+      ),
+    ).toBeInTheDocument()
     // The list's action is used up: a reload or Back never runs it again.
     await waitFor(() => expect(screen.getByTestId('router-state').textContent).toBe('null'))
 
     const submit = within(dialog).getByRole('button', { name: i18n.t('stockDetail.condition.submit') })
-    // KAN-847 (Anto, 28.11.2026, option 1): the current condition, unchanged, is said and not sent.
+    // KAN-847: nothing chosen and no reason are said beside their fields, and nothing is sent.
     await user.click(submit)
-    expect(await within(dialog).findByText(i18n.t('stockDetail.condition.unchanged'))).toBeInTheDocument()
+    expect(await within(dialog).findByText(i18n.t('stockDetail.condition.chooseTarget'))).toBeInTheDocument()
+    expect(within(dialog).getByText(i18n.t('stockDetail.condition.reasonRequired'))).toBeInTheDocument()
     expect(backend.callsTo(/\/condition$/, 'POST')).toHaveLength(0)
+
     await user.click(within(dialog).getByRole('textbox', { name: (n) => n.startsWith(i18n.t('stockDetail.condition.label')) }))
-    await user.click(await screen.findByRole('option', { name: i18n.t('stockEnums.condition.demo') }))
+    const options = (await screen.findAllByRole('option')).map((o) => o.textContent)
+    expect(options).toEqual([i18n.t('stockEnums.condition.demo'), i18n.t('stockEnums.condition.tagesz')])
+    await user.click(screen.getByRole('option', { name: i18n.t('stockEnums.condition.demo') }))
+    await user.type(within(dialog).getByRole('textbox', { name: (n) => n.startsWith(i18n.t('stockDetail.condition.reasonLabel')) }), ' Vorführer ab Montag ')
     await user.click(submit)
 
     await waitFor(() => expect(backend.callsTo(/\/condition$/, 'POST')).toHaveLength(1))
     const [call] = backend.callsTo(/\/condition$/, 'POST')
-    expect(call.body).toEqual({ condition: 'demo' })
+    expect(call.body).toEqual({ condition: 'demo', reason: 'Vorführer ab Montag' })
     expect(call.headers.get('If-Match')).toBe('3')
+  })
+
+  it('«Zustand ändern» on a used car is shown disabled, with its reason (K-11)', async () => {
+    const user = userEvent.setup()
+    install()
+    render('/stock')
+    const menu = await openListMenu(user)
+
+    const change = within(menu).getByRole('menuitem', { name: new RegExp(i18n.t('stockDetail.rowMenu.changeCondition')) })
+    expect(change).toHaveAttribute('data-disabled')
+    expect(change.textContent).toContain(i18n.t('stockDetail.rowMenu.conditionFinal'))
   })
 
   it('«Einkauf stornieren» from the list opens the car with the storno dialog', async () => {

@@ -31,7 +31,7 @@ const LABEL = 'Škoda Octavia Combi 2.0 TDI'
 const page = <T,>(items: T[]) => ({ items, nextCursor: null, total: items.length, totalIsEstimate: false })
 
 const STOCK_ITEM = {
-  id: 's1', stockNumber: 'ST-0190', vehicleLabel: 'Škoda Octavia', vin: null, vehicleId: null, condition: 'new',
+  id: 's1', stockNumber: 'ST-0190', vehicleLabel: 'Škoda Octavia', vin: null, vehicleId: null, condition: 'new', conditionChangeTargets: ['demo', 'tagesz'],
   lifecycleStatus: 'pipeline', reservationState: 'none', ageingBucket: null, odometerKm: null, listPrice: null,
   effectivePrice: null, configurationId: 'cfg-1', configurationLabel: LABEL, createdAt: NOW, updatedAt: NOW, version: 1,
 } as unknown as StockItemRead
