@@ -94,7 +94,7 @@
   "service_order_time_to_bill_nothing_clocked": "Su questa posizione aperta non è ancora stato timbrato nulla; non c'è ancora un tempo da fatturare.",
   "service_order_car_twice": "Un ordine indica il veicolo una sola volta: il veicolo registrato oppure il veicolo senza VIN.",
   "service_order_configuration_has_vin": "Questo veicolo ha il suo VIN. Sceglietelo tra i veicoli.",
-  "service_order_configuration_not_identified": "Questa azienda è collegata ad auto-i-dat: identificate il veicolo tramite «Trova il veicolo» – con numero di matricola, targhetta del costruttore o marca, modello e tipo. Non è possibile inserirlo a mano.",
+  "service_order_configuration_not_identified": "Questa azienda è collegata ad auto-i-dat: identificate il veicolo tramite «Trova il veicolo» – con numero di matricola, approvazione del tipo o marca, modello e tipo. Non è possibile inserirlo a mano.",
   "service_order_plate_required": "Un veicolo senza VIN ha bisogno della sua targa.",
   "service_order_vin_missing": "Manca il VIN. Inseritelo prima che il lavoro inizi o venga segnalato come completato.",
   "service_order_configuration_held": "Questa identificazione appartiene a un veicolo in stock, a un'offerta o a una valutazione. Identificate il veicolo per questo ordine.",

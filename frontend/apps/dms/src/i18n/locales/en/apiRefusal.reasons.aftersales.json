@@ -94,7 +94,7 @@
   "service_order_time_to_bill_nothing_clocked": "Nothing has been clocked on this open position yet; there is no time to bill.",
   "service_order_car_twice": "An order names its car once: either the recorded vehicle or the car without its VIN.",
   "service_order_configuration_has_vin": "This car has its VIN. Choose it among the vehicles.",
-  "service_order_configuration_not_identified": "This business is connected to auto-i-dat: identify the car through «Find the car» – by Stammnummer, type plate or make, model and type. It cannot be typed by hand.",
+  "service_order_configuration_not_identified": "This business is connected to auto-i-dat: identify the car through «Find the car» – by Stammnummer, Typenschein or make, model and type. It cannot be typed by hand.",
   "service_order_plate_required": "A car without its VIN needs its licence plate.",
   "service_order_vin_missing": "The VIN is missing. Enter it before work starts or is reported done.",
   "service_order_configuration_held": "This identification belongs to a stock car, an offer or a valuation. Identify the car for this order.",

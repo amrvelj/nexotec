@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Alert, Anchor, Button, Group, Select, Stack, Text, TextInput, UnstyledButton } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Car, Plus, ScanSearch, User } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Badge, FormDialog, Picker, radius, slate, spacing, useOverlay, type PickerRow } from '@nexotec/ui-kit'
@@ -101,6 +101,7 @@ export function ServiceOrderCreateDialog({ opened, onClose, onCreated }: Service
   const idempotency = useIdempotencyKey()
   const overlay = useOverlay()
   const hint = useFieldHint()
+  const queryClient = useQueryClient()
 
   const [query, setQuery] = useState('')
   const [debouncedQuery] = useDebouncedValue(query, 250)
@@ -171,15 +172,20 @@ export function ServiceOrderCreateDialog({ opened, onClose, onCreated }: Service
   // The cars without their VIN in the house under the plate the desk gave «find the car»'s car (ADR-242
   // T7: the exact plate; the desk confirms). Keyed by the car and the plate, so a late answer never
   // lands on a newer choice.
+  const offerQuery = (configurationId: string | undefined, normalised: string) => ({
+    queryKey: ['service-order-create', 'car-in-house-offer', configurationId, normalised],
+    queryFn: () => api.get<CarInHouseRead[]>(`/service-orders/car-in-house?${new URLSearchParams({ plate: normalised }).toString()}`),
+  })
   const offerPlate = normalisedPlate(debouncedPlate)
   const inHouseOffer = useQuery({
-    queryKey: ['service-order-create', 'car-in-house-offer', found?.configurationId, offerPlate],
-    queryFn: () => api.get<CarInHouseRead[]>(`/service-orders/car-in-house?${new URLSearchParams({ plate: offerPlate }).toString()}`),
+    ...offerQuery(found?.configurationId, offerPlate),
     enabled: opened && found !== null && offerPlate.length >= MIN_PLATE,
   })
-  const offers = (found !== null && offerPlate === normalisedPlate(plate) ? (inHouseOffer.data ?? []) : []).filter(
-    (car) => car.vehicleConfigurationId !== found?.configurationId && !notThisCar.includes(car.vehicleConfigurationId),
-  )
+  const openOffers = (cars: CarInHouseRead[]) =>
+    cars.filter(
+      (car) => car.vehicleConfigurationId !== found?.configurationId && !notThisCar.includes(car.vehicleConfigurationId),
+    )
+  const offers = openOffers(found !== null && offerPlate === normalisedPlate(plate) ? (inHouseOffer.data ?? []) : [])
   const contactVehicles = useQuery({
     queryKey: ['service-order-create', 'contact-vehicles', contact?.id],
     queryFn: () => api.get<ContactVehiclePage>(`/contacts/${contact!.id}/vehicles`),
@@ -356,6 +362,16 @@ export function ServiceOrderCreateDialog({ opened, onClose, onCreated }: Service
     setSubmitting(true)
     setError(null)
     try {
+      // ADR-242 T12: an offer is answered before the order — also one whose lookup has not answered
+      // yet (a submit right after typing the plate): the plate as it stands now is asked first.
+      const typed = found !== null ? normalisedPlate(plate) : ''
+      if (found !== null && typed.length >= MIN_PLATE) {
+        const cars = await queryClient.fetchQuery(offerQuery(found.configurationId, typed))
+        if (openOffers(cars).length > 0) {
+          setMissing(true)
+          return
+        }
+      }
       // KAN-862: the plate the desk gave is the configuration's (the car's name leads with it); written
       // first, under the configuration's version. A retry after a refused order finds it saved.
       if (found !== null && plate.trim() !== found.savedPlate) {

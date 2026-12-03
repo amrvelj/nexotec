@@ -369,6 +369,25 @@ describe('«Neuer Auftrag» for a car before its VIN (KAN-862, ADR-242)', () => 
     expect(post.body).toEqual({ locationId: 'loc-1', contactId: 'contact-9', vehicleConfigurationId: 'configuration-7' })
   })
 
+  it('a submit right after the plate is typed still asks the house first (ADR-242 T12)', async () => {
+    const user = userEvent.setup()
+    const backend = install([
+      options(false), inHouse([CAR_IN_HOUSE]), created,
+      { method: 'PATCH', match: /^\/configurations\/configuration-1$/, handler: () => ({ ...FOUND, version: 2 }) },
+    ])
+    renderDialog()
+
+    await searchAndPick(user, 'Croci', /Croci/)
+    await findTheCar(user, 'commit without plate')
+    // Typed and submitted at once — before the debounced lookup could answer.
+    await user.type(plateField(), 'ZH 862 001')
+    await user.click(screen.getByRole('button', { name: i18n.t('serviceOrders.create.submit') }))
+
+    expect(await screen.findByTestId('car-in-house-offer')).toHaveTextContent('SA-2026-00007')
+    expect(backend.callsTo(/^\/service-orders$/, 'POST')).toHaveLength(0)
+    expect(backend.callsTo(/^\/configurations\//, 'PATCH')).toHaveLength(0)
+  })
+
   it('«Nein, ein anderes» keeps the car just identified', async () => {
     const user = userEvent.setup()
     const backend = install([options(false), inHouse([CAR_IN_HOUSE]), created])
