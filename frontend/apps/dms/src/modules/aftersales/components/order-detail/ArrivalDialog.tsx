@@ -178,7 +178,7 @@ export function ArrivalDialog({
             failed={others.query.isError}
             ticked={others.ticked}
             onToggle={others.toggle}
-          onRetry={others.reread}
+            onRetry={others.reread}
           />
         </Stack>
       )}

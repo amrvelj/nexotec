@@ -10,7 +10,7 @@ import type { ServiceOrderRead, VinOtherOrderRead } from '../../../../api/types'
  * which says so, or a failed read); the list is not refetched on focus or reconnect, and whatever reads
  * it, an order the desk unticked stays unticked while it is listed. The dialog sends the ticked ids and,
  * as `shownOrderIds`, the list on screen: the server refuses any other list (ADR-242 T22). `ticked` and
- * `shown` are null until the list is there.
+ * `shown` are null until the list is there, and while a read failed (the old list is no longer on screen).
  */
 export function useVinOtherOrders(order: ServiceOrderRead, enabled: boolean) {
   const query = useQuery({
@@ -25,11 +25,12 @@ export function useVinOtherOrders(order: ServiceOrderRead, enabled: boolean) {
   useEffect(() => {
     if (enabled) setUnticked(new Set()) // opened (again): every order ticked
   }, [enabled])
+  const listed = query.isError ? undefined : query.data
   const ticked = useMemo(
-    () => (query.data ? new Set(query.data.filter((other) => !unticked.has(other.id)).map((other) => other.id)) : null),
-    [query.data, unticked],
+    () => (listed ? new Set(listed.filter((other) => !unticked.has(other.id)).map((other) => other.id)) : null),
+    [listed, unticked],
   )
-  const shown = useMemo(() => (query.data ? query.data.map((other) => other.id) : null), [query.data])
+  const shown = useMemo(() => (listed ? listed.map((other) => other.id) : null), [listed])
   const toggle = (id: string) =>
     setUnticked((before) => {
       const next = new Set(before)

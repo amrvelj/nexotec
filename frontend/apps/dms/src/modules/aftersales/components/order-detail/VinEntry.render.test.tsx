@@ -175,6 +175,34 @@ describe('«VIN eintragen» on the overview (KAN-862 PR-3b)', () => {
     expect(await within(dialog).findByTestId('vin-other-orders')).toBeInTheDocument()
   })
 
+  it('sends nothing once a re-read failed, the old list no longer on screen', async () => {
+    let reads = 0
+    const backend = install(BEFORE_VIN, [
+      {
+        method: 'GET',
+        match: OTHERS_PATH,
+        handler: () => (++reads === 1 ? OTHERS : status(500, { error: { code: 'internal', message: 'x' } })),
+      },
+      {
+        method: 'POST',
+        match: /\/vin$/,
+        handler: () => status(409, { error: { code: 'conflict', message: 'x', details: { reason: 'service_order_vin_orders_changed' } } }),
+      },
+    ])
+    const user = userEvent.setup()
+    renderPage('?tab=overview')
+
+    await user.click(await screen.findByRole('button', { name: t('serviceOrder.vin.enter') }))
+    const dialog = await screen.findByRole('dialog')
+    await within(dialog).findByTestId('vin-other-orders')
+    await user.type(vinField(dialog, 'serviceOrder.vin.field'), 'WVWZZZCDZMW862002')
+    await user.click(within(dialog).getByRole('button', { name: t('serviceOrder.vin.submit') }))
+    expect(await within(dialog).findByText(t('serviceOrder.vin.others.loadError'))).toBeInTheDocument()
+
+    await user.click(within(dialog).getByRole('button', { name: t('serviceOrder.vin.submit') }))
+    expect(backend.callsTo(/\/vin$/, 'POST')).toHaveLength(1)
+  })
+
   it('opened again, lists every order ticked again', async () => {
     install(BEFORE_VIN)
     const user = userEvent.setup()
