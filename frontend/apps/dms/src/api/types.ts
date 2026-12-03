@@ -641,6 +641,9 @@ export type ServiceOrderAnswersCreate = Schemas['ServiceOrderAnswersCreate']
 export type ServiceOrderJobAnswerRead = Schemas['JobAnswerRead']
 // KAN-813 — the stay of the car, D14 «Fahrzeug ist da», the workshop status
 export type ArrivalCreate = Schemas['ArrivalCreate']
+// KAN-862 PR-3b — «VIN eintragen»: the entry and the car's other orders before its VIN
+export type VinEntry = Schemas['VinEntry']
+export type VinOtherOrderRead = Schemas['VinOtherOrderRead']
 export type HandoverCreate = Schemas['HandoverCreate']
 export type CancelledDepartureCreate = Schemas['CancelledDepartureCreate']
 export type TakerKind = Schemas['TakerKind']

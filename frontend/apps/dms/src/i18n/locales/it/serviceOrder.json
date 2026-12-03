@@ -218,7 +218,9 @@
       "service_order_billing_terms_set": "Tetto dei costi o condizioni di pagamento modificati",
       "service_order_ready_for_billing": "Pronto per la fatturazione",
       "service_order_handed_over": "Veicolo consegnato",
-      "service_order_car_left": "Partenza del veicolo registrata"
+      "service_order_car_left": "Partenza del veicolo registrata",
+      "service_order_vin_entered": "VIN inserito",
+      "service_order_left_stay": "Staccato dal soggiorno"
     },
     "fields": {
       "contactLabel": "Committente",
@@ -248,6 +250,10 @@
     "clock": {
       "times": "{{person}}: {{from}} → {{to}}",
       "ended": "Timbratura fermata: {{people}}"
+    },
+    "vin": {
+      "enteredOn": "VIN inserito sull'ordine {{order}}",
+      "toldApart": "Un altro veicolo rispetto all'ordine {{order}}, dove è stato inserito il VIN"
     }
   },
   "answer": {
@@ -470,6 +476,26 @@
       "contact": "Committente",
       "driver": "Conducente",
       "other": "Altra persona"
+    }
+  },
+  "vin": {
+    "enter": "Inserire il VIN",
+    "title": "Inserire il VIN",
+    "submit": "Inserire il VIN",
+    "field": "VIN",
+    "fieldHint": "17 caratteri. Con prima messa in circolazione prima del 1981, anche il numero di telaio.",
+    "missing": "Inserite il VIN.",
+    "invalid": "Solo lettere e cifre, al massimo 17 caratteri.",
+    "arrivalField": "VIN (se disponibile)",
+    "arrivalFieldHint": "Lasciare vuoto se il VIN manca ancora: il veicolo viene accettato senza.",
+    "others": {
+      "title": "Altri ordini di questo veicolo",
+      "hint": "Gli ordini spuntati ricevono anche il VIN. Un ordine non spuntato è considerato un altro veicolo.",
+      "sameStay": "Stessa permanenza",
+      "apart": "Altro veicolo: mantiene «VIN mancante».",
+      "apartLeavesStay": "Altro veicolo: mantiene «VIN mancante» e lascia questa permanenza.",
+      "loading": "Caricamento degli altri ordini",
+      "loadError": "Non è stato possibile caricare gli altri ordini di questo veicolo."
     }
   }
 }

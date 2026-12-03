@@ -218,7 +218,9 @@
       "service_order_billing_terms_set": "Plafond de coûts ou conditions de paiement modifiés",
       "service_order_ready_for_billing": "Prêt à facturer",
       "service_order_handed_over": "Véhicule remis",
-      "service_order_car_left": "Départ du véhicule enregistré"
+      "service_order_car_left": "Départ du véhicule enregistré",
+      "service_order_vin_entered": "VIN saisi",
+      "service_order_left_stay": "Détaché du séjour"
     },
     "fields": {
       "contactLabel": "Donneur d'ordre",
@@ -248,6 +250,10 @@
     "clock": {
       "times": "{{person}} : {{from}} → {{to}}",
       "ended": "Pointage arrêté : {{people}}"
+    },
+    "vin": {
+      "enteredOn": "VIN saisi sur l'ordre {{order}}",
+      "toldApart": "Un autre véhicule que celui de l'ordre {{order}}, où le VIN a été saisi"
     }
   },
   "answer": {
@@ -470,6 +476,26 @@
       "contact": "Donneur d'ordre",
       "driver": "Conducteur",
       "other": "Autre personne"
+    }
+  },
+  "vin": {
+    "enter": "Saisir le VIN",
+    "title": "Saisir le VIN",
+    "submit": "Saisir le VIN",
+    "field": "VIN",
+    "fieldHint": "17 caractères. Pour une première mise en circulation avant 1981, aussi le numéro de châssis.",
+    "missing": "Saisissez le VIN.",
+    "invalid": "Uniquement des lettres et des chiffres, 17 caractères au plus.",
+    "arrivalField": "VIN (si disponible)",
+    "arrivalFieldHint": "Laisser vide si le VIN manque encore : le véhicule est réceptionné sans lui.",
+    "others": {
+      "title": "Autres ordres de ce véhicule",
+      "hint": "Les ordres cochés reçoivent aussi le VIN. Un ordre non coché est considéré comme un autre véhicule.",
+      "sameStay": "Même séjour",
+      "apart": "Autre véhicule : garde «VIN manquant».",
+      "apartLeavesStay": "Autre véhicule : garde «VIN manquant» et quitte ce séjour.",
+      "loading": "Chargement des autres ordres",
+      "loadError": "Les autres ordres de ce véhicule n'ont pas pu être chargés."
     }
   }
 }

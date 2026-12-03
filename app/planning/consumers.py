@@ -19,16 +19,26 @@
   is re-read through `platform.public`, and a sample already in it is left
   alone, so a redelivery or an older fact arriving late renames nothing wrong.
 
+- the workshop's `aftersales.service_order.vehicle_identified` (the event name handed in by the
+  composition root, `app/worker.py`; planning names no context above it) ->
+  `planning.order_bookings_on_vehicle_identified` (`handle_order_vehicle_identified_message`,
+  KAN-862, ADR-242 T3): the order's bookings that carry the configuration as their car move to the
+  car's record, with its label (`services/bookings.py::move_order_bookings_to_vehicle`). Idempotent
+  by `eventId` and by itself: a booking already on the record is not touched.
+
 The module grant is acted on as stated, without re-reading the entitlement: a Betrieb
 that held Aftersales for a moment got its starting sets, which stay inert
 without the module (delivery is unordered; the sets are copied once whatever
 arrives later).
 """
 
+import uuid
+
 from sqlalchemy.orm import Session
 
 from app.core.outbox_model import OutboxMessage
 from app.core.permissions import ModuleCode
+from app.planning.services.bookings import move_order_bookings_to_vehicle
 from app.planning.services.starting_sets import copy_starting_sets, rename_samples
 from app.platform.public import DEALERSHIP_UPDATED_EVENT, MODULE_ENTITLEMENT_GRANTED_EVENT
 
@@ -37,6 +47,7 @@ STARTING_SETS_EVENT_TYPE = MODULE_ENTITLEMENT_GRANTED_EVENT
 SAMPLE_NAMES_CONSUMER_NAME = "planning.sample_names_on_dealership_updated"
 SAMPLE_NAMES_EVENT_TYPE = DEALERSHIP_UPDATED_EVENT
 _LANGUAGE_FIELD = "defaultCorrespondenceLanguage"
+ORDER_VEHICLE_IDENTIFIED_CONSUMER_NAME = "planning.order_bookings_on_vehicle_identified"
 
 
 def handle_module_entitlement_granted_message(db: Session, message: OutboxMessage) -> None:
@@ -53,3 +64,18 @@ def handle_dealership_updated_message(db: Session, message: OutboxMessage) -> No
     if message.tenant_id is None:
         raise ValueError(f"{message.event_type} message {message.id} has no tenant_id.")
     rename_samples(db, dealership_id=message.tenant_id, source_event_id=message.id)
+
+
+def handle_order_vehicle_identified_message(db: Session, message: OutboxMessage) -> None:
+    payload = message.payload or {}
+    if message.tenant_id is None:
+        raise ValueError(f"{message.event_type} message {message.id} has no tenant_id.")
+    if not payload.get("vehicleId"):
+        raise ValueError(f"{message.event_type} message {message.id} names no vehicleId.")
+    move_order_bookings_to_vehicle(
+        db,
+        dealership_id=message.tenant_id,
+        reference_id=message.aggregate_id,
+        to_vehicle_id=uuid.UUID(payload["vehicleId"]),
+        vehicle_label=payload.get("vehicleLabel"),
+    )
