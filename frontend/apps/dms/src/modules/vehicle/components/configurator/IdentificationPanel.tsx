@@ -275,7 +275,7 @@ export function IdentificationPanel({
               }
             >
               <Picker
-                rows={result.variants.map((v) => variantRow(t, v))}
+                rows={result.variants.map((v) => variantRow(t, v, registrationYear(observed?.firstRegistrationDate)))}
                 query=""
                 onQueryChange={() => {}}
                 onSelect={(row) => void startFromCandidate(row.id)}
@@ -302,7 +302,25 @@ export function IdentificationPanel({
   )
 }
 
-function variantRow(t: (k: string, o?: Record<string, unknown>) => string, v: VariantCandidateRead): PickerRow {
+function registrationYear(date: string | null | undefined): number | null {
+  return date ? Number(date.slice(0, 4)) : null
+}
+
+/** KAN-937 (Anto, 2026-12-03, option A): a variant not built when the car was first registered
+ * gets a quiet note under its name; nothing is hidden or reordered, the advisor still picks
+ * (FR-C-02). Production runs in model years, and a model year starts the autumn before and is
+ * still registered the year after its run ends, so one year either side still fits. */
+function fitsRegistration(v: VariantCandidateRead, year: number | null): boolean {
+  if (year == null) return true
+  if (year < v.modelYearFrom - 1) return false
+  return v.modelYearTo == null || year <= v.modelYearTo + 1
+}
+
+function variantRow(
+  t: (k: string, o?: Record<string, unknown>) => string,
+  v: VariantCandidateRead,
+  firstRegistrationYear: number | null,
+): PickerRow {
   const psUnit = t('catalogueBrowse.columns.ps')
   const years =
     v.modelYearTo != null
@@ -313,7 +331,16 @@ function variantRow(t: (k: string, o?: Record<string, unknown>) => string, v: Va
     id: v.catalogueVariantId,
     identifier: years,
     label: [v.brandDisplayName, v.modelGroupName, v.variantName].filter(Boolean).join(' '),
-    sublabel: [v.trimName, v.ps != null ? `${v.ps} ${psUnit}` : null, variantPrice(t, v)].filter(Boolean).join(' · '),
+    sublabel: [
+      v.trimName,
+      v.ps != null ? `${v.ps} ${psUnit}` : null,
+      variantPrice(t, v),
+      fitsRegistration(v, firstRegistrationYear)
+        ? null
+        : t('configurator.identify.notFittingRegistration', { year: firstRegistrationYear }),
+    ]
+      .filter(Boolean)
+      .join(' · '),
   }
 }
 
