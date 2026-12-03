@@ -56,4 +56,6 @@ vehicle-configurator.md by KAN-615 (2026-11-13). Last verified against main@2b15
   configuration's make (KAN-535; `chassis_number_requires_make`), and the link is set to that record — the configurator
   never derives one from the number alone (ADR-242 T17). A VIN resolves through `resolve_vehicle_mdm_by_vin` and links as the
   configurator links it. Audit `vin_assigned`, on Vehicle's own sessions, idempotent for the same number. Its one caller
-  is Aftersales' «the VIN arrives» (`aftersales-car-before-vin.md`).
+  is Aftersales' «the VIN arrives» (`aftersales-car-before-vin.md`). `find_record_for_configuration_vin` is its read: the
+  record it would link, or None, with the same refusals (`vin_names_merged_vehicle` and `chassis_number_requires_make`
+  included; only a configuration already linked follows a merge to the survivor, as the retry does) and no write (ADR-242 T20).

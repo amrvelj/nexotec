@@ -114,5 +114,6 @@
   "service_order_vin_present": "Das Fahrzeug dieses Auftrags hat seine VIN schon.",
   "service_order_vin_orders_changed": "Die Aufträge dieses Fahrzeugs haben sich geändert, während die VIN eingetragen wurde. Laden Sie sie neu und versuchen Sie es nochmals.",
   "service_order_vin_entry_unfinished": "Die VIN dieses Fahrzeugs wurde schon einmal eingetragen, aber nicht fertig übernommen. Tragen Sie sie nochmals ein, mit allen Aufträgen dieses Fahrzeugs.",
-  "service_order_car_changed": "Der Fahrzeugdatensatz hat sich geändert, während die VIN eingetragen wurde. Versuchen Sie es nochmals."
+  "service_order_car_changed": "Der Fahrzeugdatensatz hat sich geändert, während die VIN eingetragen wurde. Versuchen Sie es nochmals.",
+  "service_order_vin_car_here": "Das Fahrzeug mit dieser VIN ist schon da, angenommen mit einem anderen Auftrag. Tragen Sie die VIN mit «VIN eintragen» ein: der Auftrag kommt dann zu seinem Aufenthalt."
 }

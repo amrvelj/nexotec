@@ -477,5 +477,25 @@
       "driver": "Fahrer",
       "other": "Andere Person"
     }
+  },
+  "vin": {
+    "enter": "VIN eintragen",
+    "title": "VIN eintragen",
+    "submit": "VIN eintragen",
+    "field": "VIN",
+    "fieldHint": "17 Zeichen. Bei erster Inverkehrsetzung vor 1981 auch die Fahrgestellnummer.",
+    "missing": "Geben Sie die VIN ein.",
+    "invalid": "Nur Buchstaben und Ziffern, höchstens 17 Zeichen.",
+    "arrivalField": "VIN (falls zur Hand)",
+    "arrivalFieldHint": "Leer lassen, wenn die VIN noch fehlt: das Fahrzeug wird ohne sie angenommen.",
+    "others": {
+      "title": "Weitere Aufträge dieses Fahrzeugs",
+      "hint": "Angehakte Aufträge erhalten die VIN mit. Ohne Haken gilt ein Auftrag als anderes Fahrzeug.",
+      "sameStay": "Im selben Aufenthalt",
+      "apart": "Anderes Fahrzeug: behält «VIN fehlt».",
+      "apartLeavesStay": "Anderes Fahrzeug: behält «VIN fehlt» und verlässt diesen Aufenthalt.",
+      "loading": "Weitere Aufträge werden geladen",
+      "loadError": "Die weiteren Aufträge dieses Fahrzeugs konnten nicht geladen werden."
+    }
   }
 }

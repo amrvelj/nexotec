@@ -477,5 +477,25 @@
       "driver": "Driver",
       "other": "Another person"
     }
+  },
+  "vin": {
+    "enter": "Enter VIN",
+    "title": "Enter VIN",
+    "submit": "Enter VIN",
+    "field": "VIN",
+    "fieldHint": "17 characters. For a car first registered before 1981, its chassis number too.",
+    "missing": "Enter the VIN.",
+    "invalid": "Letters and digits only, 17 characters at most.",
+    "arrivalField": "VIN (if at hand)",
+    "arrivalFieldHint": "Leave empty while the VIN is still missing: the car is received without it.",
+    "others": {
+      "title": "Other orders of this car",
+      "hint": "Ticked orders take the VIN too. An unticked order counts as another car.",
+      "sameStay": "Same stay",
+      "apart": "Another car: keeps «VIN missing».",
+      "apartLeavesStay": "Another car: keeps «VIN missing» and leaves this stay.",
+      "loading": "Loading the other orders",
+      "loadError": "The other orders of this car could not be loaded."
+    }
   }
 }

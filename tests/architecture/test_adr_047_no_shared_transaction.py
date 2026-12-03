@@ -518,6 +518,8 @@ _READS = {
     "app.vehicle.public.find_merged_vehicle_ids",
     # KAN-535: promotion asks whether a pre-1981 car already has its record before it writes; a SELECT only.
     "app.vehicle.public.find_vehicle_mdm_by_chassis_number",
+    # KAN-862 PR-3b: «Fahrzeug ist da» with the VIN asks which record the VIN names before it writes; a SELECT only.
+    "app.vehicle.public.find_record_for_configuration_vin",
     # KAN-535: «VIN korrigieren» asks which record a corrected chassis number would collide with; a SELECT only.
     "app.vehicle.public.find_vehicle_mdm_carrying_corrected_vin",
     # KAN-534: Stock's nightly refresh reads its configurations' labels; a SELECT only.
