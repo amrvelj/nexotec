@@ -9,7 +9,7 @@ import { useIdempotencyKey } from '../hooks/useIdempotencyKey'
 import { translatedConnectionStatusLabel } from '../integrationOptions'
 import { apiRefusalText } from '../utils/apiRefusal'
 
-type Probe = IntegrationConnectionRead['entitlementProbes'][number]
+type Probe = NonNullable<IntegrationConnectionRead['entitlementProbes']>[number]
 
 /** The identAPI's licence options in the order the card lists them; another code follows, by name. */
 const OPTION_ORDER = ['ident_basis', 'ausstattung', 'bewertung', 'vin', 'pneu', 'energielabel']
