@@ -41,6 +41,7 @@ from app.aftersales.schemas.service_order import (
     ServiceOrderRead,
     StayOrderRead,
     VinEntry,
+    VinOtherOrderRead,
     WorkBookingCreate,
 )
 from app.aftersales.schemas.service_package import JobPackageCopy
@@ -342,6 +343,7 @@ def receive_car(
         expected = vin_arrival.enter_vin_on_arrival(
             db, tenant_id=principal.tenant_id, order_id=order_id, expected_version=if_match, vin=body.vin,
             actor_id=principal.user_id, also_order_ids=body.also_order_ids,
+            shown_order_ids=body.shown_order_ids,
         )
     if expected is not None:
         # The arrival takes its own locks (the car's merge and stay locks, then every order the
@@ -351,6 +353,28 @@ def receive_car(
             actor_id=principal.user_id, data=data,
         )
     return _read(db, principal, order_id)
+
+
+@router.get("/service-orders/{order_id}/vin/other-orders", response_model=list[VinOtherOrderRead])
+def get_vin_other_orders(
+    order_id: uuid.UUID,
+    principal: Principal = Depends(require_read(_READ)),
+    db: Session = Depends(get_db),
+):
+    """KAN-862 PR-3b: the other orders of this car before its VIN — the list `alsoOrderIds` is judged
+    against, sent back as `shownOrderIds` — by order number; empty once the order has its record."""
+
+    return [
+        VinOtherOrderRead(
+            id=other.id,
+            order_number=other.order_number,
+            state=other.state,
+            contact_label=other.contact_label,
+            order_date=other.order_date,
+            same_stay=other.same_stay,
+        )
+        for other in vin_arrival.other_orders_before_vin(db, tenant_id=principal.tenant_id, order_id=order_id)
+    ]
 
 
 @router.post("/service-orders/{order_id}/vin", response_model=ServiceOrderRead)
@@ -368,6 +392,7 @@ def enter_vin(
     vin_arrival.enter_vin(
         db, tenant_id=principal.tenant_id, order_id=order_id, expected_version=if_match, vin=body.vin,
         actor_id=principal.user_id, also_order_ids=body.also_order_ids,
+        shown_order_ids=body.shown_order_ids,
     )
     return _read(db, principal, order_id)
 

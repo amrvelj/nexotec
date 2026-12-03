@@ -6453,6 +6453,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/service-orders/{order_id}/vin/other-orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Vin Other Orders
+         * @description KAN-862 PR-3b: the other orders of this car before its VIN — the list `alsoOrderIds` is judged
+         *     against, sent back as `shownOrderIds` — by order number; empty once the order has its record.
+         */
+        get: operations["get_vin_other_orders_v1_service_orders__order_id__vin_other_orders_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/standard-text-registry": {
         parameters: {
             query?: never;
@@ -7567,6 +7588,8 @@ export interface components {
             parkingPlace?: string | null;
             /** Remark */
             remark?: string | null;
+            /** Shownorderids */
+            shownOrderIds?: string[] | null;
             /** Vin */
             vin?: string | null;
         };
@@ -19812,12 +19835,41 @@ export interface components {
          *     (17 letters and digits, never I, O or Q; a chassis number for a car first registered before 1981).
          *     `alsoOrderIds`: the other orders of this car before its VIN that the desk confirmed are the same car
          *     (Anto, 2026-12-03); the others are told apart and keep «VIN fehlt». Absent: all of them follow.
+         *     `shownOrderIds`: the list the screen showed (`GET …/vin/other-orders`); any other list of the car's
+         *     orders now is 409 `service_order_vin_orders_changed`, so no order is told apart unseen (ADR-242 T22).
          */
         VinEntry: {
             /** Alsoorderids */
             alsoOrderIds?: string[] | null;
+            /** Shownorderids */
+            shownOrderIds?: string[] | null;
             /** Vin */
             vin: string;
+        };
+        /**
+         * VinOtherOrderRead
+         * @description KAN-862 PR-3b: another order of the same car before its VIN, as «VIN eintragen» and «Fahrzeug ist
+         *     da» list it, ticked (Anto, 2026-12-03: the desk sees and confirms). The ticked ids are what
+         *     `alsoOrderIds` sends; an unticked order is another car.
+         */
+        VinOtherOrderRead: {
+            /** Contactlabel */
+            contactLabel: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Orderdate
+             * Format: date
+             */
+            orderDate: string;
+            /** Ordernumber */
+            orderNumber: string;
+            /** Samestay */
+            sameStay: boolean;
+            state: components["schemas"]["ServiceOrderState"];
         };
         /**
          * WarningCode
@@ -36319,6 +36371,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ServiceOrderRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_vin_other_orders_v1_service_orders__order_id__vin_other_orders_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                order_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VinOtherOrderRead"][];
                 };
             };
             /** @description Validation Error */

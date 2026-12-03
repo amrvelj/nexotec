@@ -9,6 +9,7 @@ sessions. The host `service_order` takes `record` only. Idempotent for the same 
 
 from __future__ import annotations
 
+import datetime as dt
 import uuid
 
 import pytest
@@ -244,3 +245,124 @@ def test_a_vin_naming_a_merged_record_is_refused(db_session):
     assert refused.value.details["reason"] == "vin_names_merged_vehicle"
     db_session.expire_all()
     assert db_session.get(VehicleConfiguration, config.id).vin is None
+
+
+# --- PR-3b (ADR-242 T20): the record a VIN would name, asked before the workshop writes ---------------
+
+
+def test_the_finder_names_a_registered_cars_record_and_creates_nothing(db_session):
+    dealership = _dealership(db_session)
+    vin = unique_vin()
+    existing = vehicle_mdm_service.create_vehicle_mdm(db_session, vin=vin, catalogue_variant_id=None)
+    db_session.commit()
+    config = _record_configuration(db_session, dealership.id)
+    unknown = unique_vin()
+
+    assert (
+        public.find_record_for_configuration_vin(
+            db_session, tenant_id=dealership.id, configuration_id=config.id, vin=vin.lower()
+        )
+        == existing.id
+    )
+    assert (
+        public.find_record_for_configuration_vin(
+            db_session, tenant_id=dealership.id, configuration_id=config.id, vin=unknown
+        )
+        is None
+    )
+    db_session.expire_all()
+    assert _records(db_session, unknown) == 0
+    assert db_session.get(VehicleConfiguration, config.id).vin is None
+
+
+def _merged(db_session) -> tuple[VehicleMdm, str]:
+    """A survivor and the VIN of the duplicate merged into it."""
+
+    survivor = vehicle_mdm_service.create_vehicle_mdm(db_session, vin=unique_vin(), catalogue_variant_id=None)
+    duplicate_vin = unique_vin()
+    duplicate = vehicle_mdm_service.create_vehicle_mdm(db_session, vin=duplicate_vin, catalogue_variant_id=None)
+    db_session.flush()
+    db_session.get(VehicleMdm, duplicate.id).merged_into_vehicle_id = survivor.id
+    db_session.commit()
+    return survivor, duplicate_vin
+
+
+def test_the_finder_refuses_a_vin_naming_a_merged_record_as_the_assignment_does(db_session):
+    # The assignment refuses it (`test_a_vin_naming_a_merged_record_is_refused`); so does its read,
+    # naming the survivor and its VIN — never «the car is here» on the survivor's stay.
+    dealership = _dealership(db_session)
+    survivor, duplicate_vin = _merged(db_session)
+    config = _record_configuration(db_session, dealership.id)
+
+    with pytest.raises(ConflictError) as refused:
+        public.find_record_for_configuration_vin(
+            db_session, tenant_id=dealership.id, configuration_id=config.id, vin=duplicate_vin
+        )
+
+    assert refused.value.details["reason"] == "vin_names_merged_vehicle"
+    assert refused.value.details["vehicleId"] == str(survivor.id)
+
+
+def test_the_finder_follows_a_link_made_before_a_merge_to_the_survivor(db_session):
+    # The assignment's retry answers the configuration's link; a merge since then left one record alive.
+    dealership = _dealership(db_session)
+    config = _record_configuration(db_session, dealership.id)
+    vin = unique_vin()
+    linked = public.assign_vin_to_record_configuration(
+        db_session, tenant_id=dealership.id, configuration_id=config.id, vin=vin, actor_id=None
+    )
+    survivor = vehicle_mdm_service.create_vehicle_mdm(db_session, vin=unique_vin(), catalogue_variant_id=None)
+    db_session.flush()
+    db_session.get(VehicleMdm, linked.vehicle_id).merged_into_vehicle_id = survivor.id
+    db_session.commit()
+
+    assert (
+        public.find_record_for_configuration_vin(
+            db_session, tenant_id=dealership.id, configuration_id=config.id, vin=vin
+        )
+        == survivor.id
+    )
+
+
+def test_the_finder_refuses_a_chassis_number_without_a_make(db_session):
+    dealership = _dealership(db_session)
+    config = _record_configuration(db_session, dealership.id)
+    row = db_session.get(VehicleConfiguration, config.id)
+    row.first_registration_date = dt.date(1975, 5, 1)
+    row.brand_display_name = None
+    db_session.commit()
+
+    with pytest.raises(UnprocessableEntityError) as refused:
+        public.find_record_for_configuration_vin(
+            db_session, tenant_id=dealership.id, configuration_id=config.id, vin="112345678"
+        )
+
+    assert refused.value.details["reason"] == "chassis_number_requires_make"
+
+
+@pytest.mark.parametrize(
+    ("vin", "error", "reason"),
+    [
+        ("WVWZZZ1KZAW-0000", UnprocessableEntityError, "vin_invalid"),
+        ("112345678", UnprocessableEntityError, "chassis_number_requires_pre_1981_registration"),
+    ],
+)
+def test_the_finder_refuses_what_the_assignment_refuses(db_session, vin, error, reason):
+    dealership = _dealership(db_session)
+    config = _record_configuration(db_session, dealership.id)
+
+    with pytest.raises(error) as refused:
+        public.find_record_for_configuration_vin(
+            db_session, tenant_id=dealership.id, configuration_id=config.id, vin=vin
+        )
+
+    assert refused.value.details["reason"] == reason
+
+
+def test_the_finder_does_not_see_another_betriebs_configuration(db_session):
+    config = _record_configuration(db_session, _dealership(db_session).id)
+
+    with pytest.raises(NotFoundError):
+        public.find_record_for_configuration_vin(
+            db_session, tenant_id=_dealership(db_session).id, configuration_id=config.id, vin=unique_vin()
+        )
