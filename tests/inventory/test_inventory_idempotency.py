@@ -126,7 +126,7 @@ def test_a_retried_condition_change_replays_its_success_instead_of_a_version_con
     item = _item(client, db_session, token)
 
     _, body = _twice(
-        client, f"/v1/inventory/stock-items/{item['id']}/condition", token, {"condition": "demo"}, **{"If-Match": "1"}
+        client, f"/v1/inventory/stock-items/{item['id']}/condition", token, {"condition": "demo", "reason": "Vorführwagen"}, **{"If-Match": "1"}
     )
 
     assert body["condition"] == "demo"
@@ -138,10 +138,10 @@ def test_condition_change_with_a_reused_key_and_another_condition_is_a_409(clien
     token = _token()
     item = _item(client, db_session, token)
     path = f"/v1/inventory/stock-items/{item['id']}/condition"
-    key, body = _twice(client, path, token, {"condition": "demo"}, **{"If-Match": "1"})
+    key, body = _twice(client, path, token, {"condition": "demo", "reason": "Vorführwagen"}, **{"If-Match": "1"})
 
     response = client.post(
-        path, json={"condition": "used"}, headers=_headers(token, key, **{"If-Match": str(body["version"])})
+        path, json={"condition": "tagesz", "reason": "Vorführwagen"}, headers=_headers(token, key, **{"If-Match": str(body["version"])})
     )
 
     _assert_key_conflict(response, key)

@@ -13,7 +13,7 @@
     "condition": "Condition",
     "lifecycleStatus": "Stock status",
     "reservationState": "Reservation",
-    "odometerKm": "Odometer",
+    "odometerKm": "Mileage",
     "effectivePrice": "Effective price",
     "changed": "Changed",
     "location": "Location",
@@ -23,7 +23,6 @@
     "ageingBucket": "Ageing indicator",
     "basePrice": "Base price",
     "purchasePrice": "Purchase price",
-    "landedCost": "Landed cost",
     "notionalInputTaxAmount": "Notional input tax",
     "isInvoiceable": "Invoiceable",
     "supplierName": "Supplier",
@@ -46,7 +45,8 @@
     "valuationRefAmount": "Valuation amount",
     "valuationRefValuedAt": "Valued on",
     "valuationRefSource": "Valuation source",
-    "createdAt": "Created"
+    "createdAt": "Created",
+    "daysInStock": "Days in stock"
   },
   "emptyState": {
     "title": "No vehicles in stock",

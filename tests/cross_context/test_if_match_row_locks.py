@@ -141,7 +141,7 @@ _PURCHASE = {
 
 _ROUTES: dict[str, Callable] = {
     "stock_item_patch": lambda db: _stock_item_case(db, "patch", "", {"odometerKm": 12000}),
-    "stock_item_condition": lambda db: _stock_item_case(db, "post", "/condition", {"condition": "demo"}),
+    "stock_item_condition": lambda db: _stock_item_case(db, "post", "/condition", {"condition": "demo", "reason": "Vorführwagen"}),
     "stock_item_purchase": lambda db: _stock_item_case(db, "post", "/purchase", _PURCHASE),
     "stock_item_notional_input_tax": lambda db: _stock_item_case(
         db, "patch", "/purchase/notional-input-tax", {"applicable": False, "reason": "Händler ist Margenbesteuerer"}

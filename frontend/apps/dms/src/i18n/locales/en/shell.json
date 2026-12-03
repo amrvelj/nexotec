@@ -8,7 +8,7 @@
     "modules": "Modules",
     "sales": "Sales",
     "orders": "Orders",
-    "inventory": "Inventory",
+    "inventory": "Stock",
     "parts": "Parts",
     "finance": "Finance",
     "reporting": "Reporting",
@@ -73,5 +73,7 @@
     "notAMember": "Switch refused: you are no longer a member of this business. You remain in the current business.",
     "failed": "The business could not be switched. You remain in the current business. Please try again.",
     "dismiss": "Dismiss message"
-  }
+  },
+  "documentTitle": "{{page}} · Nexotec",
+  "productName": "Nexotec"
 }

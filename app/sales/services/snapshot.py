@@ -47,7 +47,10 @@ def _frozen_labels(labels: dict[str, str]) -> dict[str, str | None]:
     """KAN-595 — a price line's provider texts as the line's four label
     columns, cut to the column like `label`."""
 
-    return {f"label_{language}": (labels.get(language) or None) and labels[language][:200] for language in ("de", "fr", "it", "en")}
+    return {
+        f"label_{language}": (labels.get(language) or None) and labels[language][:200]
+        for language in ("de", "fr", "it", "en")
+    }
 
 
 def _vehicle_identity(deal: PricedDeal, configuration: HostConfiguration | None) -> str | None:
@@ -84,9 +87,7 @@ def freeze_vehicle_snapshot(db: Session, *, deal: PricedDeal, force: bool = Fals
 
     configuration = None
     if deal.vehicle_source == "manual" and deal.configuration_id is not None:
-        configuration = get_configuration_for_host(
-            db, tenant_id=deal.tenant_id, configuration_id=deal.configuration_id
-        )
+        configuration = get_configuration_for_host(db, tenant_id=deal.tenant_id, configuration_id=deal.configuration_id)
     identity = _vehicle_identity(deal, configuration)
     if identity is None:
         return False
@@ -142,8 +143,11 @@ def freeze_vehicle_snapshot(db: Session, *, deal: PricedDeal, force: bool = Fals
             # — a later purchase-booking correction never changes an
             # already-generated offer. notionalInputTaxAmount stays a
             # positive credit here too; build_up() is where it gets
-            # subtracted.
-            "landedCost": str(pricing["landedCost"]) if pricing["landedCost"] is not None else None,
+            # subtracted. KAN-920 (ADR-254): the sum of the car's Wagenbuch
+            # `landed_cost` lines, which replaced the item's `landedCost`
+            # figure — a snapshot frozen before keeps that key, and build_up()
+            # reads it as it always did.
+            "landedCostTotal": str(pricing["landedCostTotal"]) if pricing["landedCostTotal"] is not None else None,
             "notionalInputTaxApplicable": pricing["notionalInputTaxApplicable"],
             "notionalInputTaxRate": (
                 str(pricing["notionalInputTaxRate"]) if pricing["notionalInputTaxRate"] is not None else None
@@ -189,7 +193,7 @@ def freeze_vehicle_snapshot(db: Session, *, deal: PricedDeal, force: bool = Fals
             "basePrice": None,
             "basePriceYear": configuration.base_price_year,
             "purchasePrice": None,
-            "landedCost": None,
+            "landedCostTotal": None,
             "notionalInputTaxApplicable": None,
             "notionalInputTaxRate": None,
             "notionalInputTaxAmount": None,
@@ -222,7 +226,7 @@ def freeze_vehicle_snapshot(db: Session, *, deal: PricedDeal, force: bool = Fals
             "condition": deal.manual_vehicle_condition,
             "basePrice": None,
             "purchasePrice": None,
-            "landedCost": None,
+            "landedCostTotal": None,
             "notionalInputTaxApplicable": None,
             "notionalInputTaxRate": None,
             "notionalInputTaxAmount": None,

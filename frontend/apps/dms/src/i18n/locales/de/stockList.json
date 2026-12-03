@@ -23,7 +23,6 @@
     "ageingBucket": "Standtage-Ampel",
     "basePrice": "Basispreis",
     "purchasePrice": "Einkaufspreis",
-    "landedCost": "Landed Cost",
     "notionalInputTaxAmount": "Fiktiver Vorsteuerabzug",
     "isInvoiceable": "Fakturierbar",
     "supplierName": "Lieferant",
@@ -46,7 +45,8 @@
     "valuationRefAmount": "Bewertungsbetrag",
     "valuationRefValuedAt": "Bewertet am",
     "valuationRefSource": "Bewertungsquelle",
-    "createdAt": "Erfasst"
+    "createdAt": "Erfasst",
+    "daysInStock": "Standtage"
   },
   "emptyState": {
     "title": "Kein Fahrzeug im Lager",

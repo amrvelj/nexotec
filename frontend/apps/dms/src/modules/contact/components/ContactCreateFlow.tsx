@@ -161,6 +161,15 @@ export function ContactCreateFlow({ onSuccess, onCancel, initialContactType, onO
   const [emails, setEmails] = useState<RepeatableRowValue[]>([])
   const phoneRowGroup = useMemo(() => controlledRowGroup(setPhones), [])
   const emailRowGroup = useMemo(() => controlledRowGroup(setEmails), [])
+  // KAN-924: a value typed into an add row and not yet saved with that row's
+  // «Speichern» still counts at «Kontakt erstellen» — it is sent with the
+  // saved rows, as if the row had been saved.
+  const [phoneDraft, setPhoneDraft] = useState<ContactPointDraft | null>(null)
+  const [emailDraft, setEmailDraft] = useState<ContactPointDraft | null>(null)
+  const phonesToSend = withDraft(phones, phoneDraft)
+  const emailsToSend = withDraft(emails, emailDraft)
+  // Shown beside the channel groups once a submit lacked both (KAN-924).
+  const [contactPointMissing, setContactPointMissing] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [duplicates, setDuplicates] = useState<ContactDuplicateCandidate[]>([])
@@ -193,8 +202,8 @@ export function ContactCreateFlow({ onSuccess, onCancel, initialContactType, onO
   // contact's name").
   const dedupeSignal =
     (contactType === 'individual' ? form.values.lastName : form.values.companyName).trim() ||
-    emails[0]?.value.trim() ||
-    phones[0]?.value.trim() ||
+    emailsToSend[0]?.value.trim() ||
+    phonesToSend[0]?.value.trim() ||
     ''
   const [debouncedDedupeSignal] = useDebouncedValue(dedupeSignal, 350)
 
@@ -241,7 +250,8 @@ export function ContactCreateFlow({ onSuccess, onCancel, initialContactType, onO
       setError(t('contactCreate.validation.roleRequired'))
       return
     }
-    const hasContactPoint = phones.some((p) => p.value) || emails.some((e) => e.value)
+    const hasContactPoint = phonesToSend.length > 0 || emailsToSend.length > 0
+    setContactPointMissing(!hasContactPoint)
     if (!hasContactPoint) {
       setError(t('contactCreate.validation.contactPointRequired'))
       return
@@ -254,11 +264,9 @@ export function ContactCreateFlow({ onSuccess, onCancel, initialContactType, onO
         language: values.language,
         salutation: values.salutation || null,
         preferredChannel: values.preferredChannel || null,
-        phones: phones
-          .filter((p) => p.value.trim())
+        phones: phonesToSend
           .map((p) => ({ phoneType: p.type as PhoneType, phoneE164: p.value, isPrimary: p.isPrimary, label: p.label ?? null })),
-        emails: emails
-          .filter((e) => e.value.trim())
+        emails: emailsToSend
           .map((e) => ({ emailType: e.type as EmailType, emailAddress: e.value, isPrimary: e.isPrimary, label: e.label ?? null })),
         // KAN-30: ContactCreate expects addresses: ContactAddressCreate[]
         // (ADR-067 child rows), never a flat `address` field.
@@ -370,6 +378,7 @@ export function ContactCreateFlow({ onSuccess, onCancel, initialContactType, onO
             defaultType="mobile"
             rows={phones}
             handlers={phoneRowGroup}
+            onDraftChange={setPhoneDraft}
             valueLabel={t('contactDetail.contactPoints.phoneValueColumn')}
             renderValueEditor={(value, onChange) => (
               // KAN-460 (option A): the dialog is too narrow for the full country select.
@@ -385,6 +394,7 @@ export function ContactCreateFlow({ onSuccess, onCancel, initialContactType, onO
             defaultType="personal"
             rows={emails}
             handlers={emailRowGroup}
+            onDraftChange={setEmailDraft}
             valueLabel={t('contactDetail.contactPoints.emailValueColumn')}
             renderValueEditor={(value, onChange, autoFocus, name) => (
               <TextInput size="xs" type="email" aria-label={name} value={value} autoFocus={autoFocus} onChange={(e) => onChange(e.currentTarget.value)} />
@@ -393,6 +403,18 @@ export function ContactCreateFlow({ onSuccess, onCancel, initialContactType, onO
             valueEditorMinWidth={COMPACT_PHONE_INPUT_MIN_WIDTH}
             t={t}
           />
+          {/* KAN-924: the rule is said at the field before the submit, and
+              marked there once a submit lacked both. */}
+          <Text
+            size="xs"
+            c={contactPointMissing && phonesToSend.length === 0 && emailsToSend.length === 0 ? 'red' : 'dimmed'}
+            role={contactPointMissing && phonesToSend.length === 0 && emailsToSend.length === 0 ? 'alert' : undefined}
+            data-testid="contact-point-rule"
+          >
+            {contactPointMissing && phonesToSend.length === 0 && emailsToSend.length === 0
+              ? t('contactCreate.validation.contactPointRequired')
+              : t('contactCreate.contactPointRule')}
+          </Text>
 
           {onOpenExisting && <DuplicateWarningPanel candidates={duplicates} onOpenExisting={onOpenExisting} />}
 
@@ -463,6 +485,29 @@ interface RowGroupHandlers {
  * type in the same update — the exact ADR-067 invariant
  * `RepeatableRowGroup` delegates to its caller.
  */
+interface ContactPointDraft {
+  type: string
+  value: string
+}
+
+/** The saved rows with a value, plus the add row's unsaved draft when it has
+ * one (KAN-924) — primary when no saved row of its type is. */
+function withDraft(rows: RepeatableRowValue[], draft: ContactPointDraft | null): RepeatableRowValue[] {
+  const saved = rows.filter((r) => r.value.trim())
+  if (!draft || !draft.value.trim()) return saved
+  return [
+    ...saved,
+    {
+      id: 'draft',
+      type: draft.type,
+      value: draft.value.trim(),
+      label: null,
+      isPrimary: !saved.some((r) => r.type === draft.type && r.isPrimary),
+      consentGranted: false,
+    },
+  ]
+}
+
 function controlledRowGroup(setRows: Dispatch<SetStateAction<RepeatableRowValue[]>>): RowGroupHandlers {
   return {
     onCreate: async ({ type, value }) => {
@@ -504,6 +549,7 @@ function ContactRowGroup({
   handlers,
   renderValueEditor,
   valueEditorMinWidth,
+  onDraftChange,
   t,
 }: {
   label: string
@@ -515,6 +561,7 @@ function ContactRowGroup({
   valueLabel: string
   renderValueEditor: (value: string, onChange: (v: string) => void, autoFocus: boolean, accessibleName: string) => ReactNode
   valueEditorMinWidth?: number
+  onDraftChange: (draft: ContactPointDraft | null) => void
   t: (key: string, options?: Record<string, unknown>) => string
 }) {
   return (
@@ -537,6 +584,7 @@ function ContactRowGroup({
         onUpdate={handlers.onUpdate}
         onDelete={handlers.onDelete}
         labels={contactPointRowLabels(t)}
+        onDraftChange={onDraftChange}
       />
     </Stack>
   )

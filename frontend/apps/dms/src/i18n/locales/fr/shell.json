@@ -8,7 +8,7 @@
     "modules": "Modules",
     "sales": "Ventes",
     "orders": "Ordres",
-    "inventory": "Inventaire",
+    "inventory": "Stock",
     "parts": "Pièces",
     "finance": "Finances",
     "reporting": "Rapports",
@@ -73,5 +73,7 @@
     "notAMember": "Changement refusé : vous n'êtes plus rattaché à cette entreprise. Vous restez dans l'entreprise actuelle.",
     "failed": "Impossible de changer d'entreprise. Vous restez dans l'entreprise actuelle. Veuillez réessayer.",
     "dismiss": "Fermer le message"
-  }
+  },
+  "documentTitle": "{{page}} · Nexotec",
+  "productName": "Nexotec"
 }
