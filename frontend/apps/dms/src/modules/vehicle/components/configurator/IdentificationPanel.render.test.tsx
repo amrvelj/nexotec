@@ -442,3 +442,26 @@ describe('IdentificationPanel — the live rungs (KAN-547)', () => {
     expect(screen.getByText(/GTI · 245 PS/)).toBeInTheDocument()
   })
 })
+
+describe('IdentificationPanel — a list price names its year unless it is the car\'s (KAN-937)', () => {
+  const variantsAnswer = (candidate: Partial<typeof GOLF_CANDIDATE> & { newPriceForYear: string | null }) =>
+    identification({ ...ONE_VARIANT, variants: [{ ...GOLF_CANDIDATE, ...candidate }] })
+
+  async function sublabelFor(answer: ReturnType<typeof identification>): Promise<string> {
+    const user = userEvent.setup()
+    setup([{ method: 'GET', match: /^\/vehicle-identification$/, handler: () => answer }])
+    await identify(user, '2CD456')
+    return (await screen.findByText(/GTI · 245 PS/)).textContent ?? ''
+  }
+
+  it('the newest list price, when the car\'s year has none, says which year it is', async () => {
+    const text = await sublabelFor(variantsAnswer({ basePrice: '42500.00', basePriceYear: 2023, newPriceForYear: null }))
+    expect(text).toContain(i18n.t('configurator.identify.listPriceOfYear', { year: 2023, price: "CHF 42'500.00" }))
+  })
+
+  it('the price for the car\'s first-registration year is shown as it is', async () => {
+    const text = await sublabelFor(variantsAnswer({ basePrice: '42500.00', basePriceYear: 2023, newPriceForYear: '39900.00' }))
+    expect(text).toContain("CHF 39'900.00")
+    expect(text).not.toContain('2023')
+  })
+})
