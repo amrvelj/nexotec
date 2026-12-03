@@ -515,6 +515,12 @@ def test_the_options_walk_is_bounded_by_the_page_cap():
             continue
         for loop in (n for n in ast.walk(function) if isinstance(n, _LOOPS)):
             assert not _page_parameter_mentions(ast.unparse(loop)), f"{name} pages inside a loop"
+            # KAN-918: the page request is `_options_page` (the probe sends its page 1);
+            # only `fetch_options` may call it more than once.
+            assert not any(
+                isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "_options_page"
+                for n in ast.walk(loop)
+            ), f"{name} walks the option pages inside a loop"
 
 
 # -- guard 5: the brand tree (KAN-892) ----------------------------------------

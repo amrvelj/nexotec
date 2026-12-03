@@ -34,8 +34,7 @@ paths:
 ---
 <!-- Maintainer note (stripped before Claude sees it). Summarises ADR-013 as amended by ADR-075,
 ADR-042, ADR-044, ADR-072, ADR-111, ADR-112, ADR-123 and the identAPI test agreement's single-lookup
-rule (KAN-485, ADR-023 as amended). Cut from vehicle.md by KAN-614 (2026-11-10) to the invariants.
-Last verified against main@2b15507 (2026-11-30). -->
+rule (KAN-485, ADR-023 as amended), cut from vehicle.md by KAN-614. Last verified against main@2b15507 (2026-11-30). -->
 
 # The catalogue: master data, browse, details, codes
 
@@ -57,7 +56,7 @@ Last verified against main@2b15507 (2026-11-30). -->
   horizon push (KAN-798, ADR-205 amended); a connected-account grant revoker (KAN-559) is not a gateway provider. A variant enters only through identification or a browsed page;
   every variant either returns is stored through `upsert_model_variant` / `store_seen_variants`.
   `test_no_bulk_catalogue_retrieval.py` refuses `page[number]` outside the adapter and any
-  catalogue query inside a loop or comprehension (no loop is allow-listed since KAN-892).
+  catalogue query inside a loop or comprehension (none allow-listed since KAN-892).
 - **The brand tree and brand list** (KAN-892; auto-i-dat's mail, 2026-12-01; ADR-112/ADR-023
   amended) are stored once for every Betrieb (`catalogue_tree.py`, global): fetched on a user's
   open, never by a job, after 30 days again; claim and store under an advisory lock, fetch with no
@@ -82,8 +81,7 @@ Last verified against main@2b15507 (2026-11-30). -->
 - **States, never errors** (Anto): no connection → `notConfigured`, a 403 or `ident_basis` not
   granted → `notInContract`, failure or timeout with nothing stored → `unavailable` — each a 200 with
   `state`. A `notInContract` answer carries `refusal {operation, licenceOption}` (KAN-767; a refused
-  tree is `catalogueTree`): the query refused;
-  the option only when the probe recorded it as not granted (title «Katalog nicht im Vertrag»), else
+  tree is `catalogueTree`): the query refused; the option only when recorded as not granted (title «Katalog nicht im Vertrag»), else
   none and the neutral title «Abfrage vom Anbieter abgelehnt» (Anto, 2026-11-19).
 - The demo provider needs the real code map copied (`scripts/seed_demo_provider_code_map.py`) or
   every code is a gap. The script then resolves each open demo gap it has just mapped through
@@ -94,9 +92,10 @@ Last verified against main@2b15507 (2026-11-30). -->
 - `services/catalogue_details.py`: the specification read asks the Betrieb's provider for every
   detail it has not stored — colours (with the variant), options, tyres, images, energy label — each
   its own `call_capability` block, savepoint **and commit**, each ending in a `VariantDetailState`:
-  `present` (possibly empty, also the provider's coherent "nothing") · `not_in_contract` (403, or a
-  probed option absent — then nothing is sent) · `unavailable` (asked again next open) · no row =
-  never asked. A failed detail never discards the car or the others.
+  `present` (also an empty answer) · `not_in_contract` (403, or the option recorded as not granted:
+  nothing sent; re-asked once it goes) · `unavailable` (re-asked next open) · no row = never
+  asked. A failure spares the car and other details. Tyres and energy label need a Typenschein
+  (the colour request may link one first); else nothing is sent or stored (ADR-249).
 - An advisory lock on (Betrieb, variant), per detail on the request's own connection, serialises two
   opens of the same car; the load holds no other connection; a shared-row unique violation is never
   a 500 (the loser re-reads the winner's row).
@@ -104,7 +103,7 @@ Last verified against main@2b15507 (2026-11-30). -->
   staff, audited) is the one refresh. The spec query neither refetches on focus nor retries.
 - The energy label is stored once for every Betrieb as that year's `ModelVariantEnergyRating`
   (`source = auto_i_dat`), filling an absence only, never over a held row (a BFE row included), and
-  only when every gearbox row agrees on the class (ADR-042 as ruled). A later BFE import rewrites
+  only when every gearbox row agrees on the class (ADR-042). A later BFE import rewrites
   value and source. **Each gearbox's own label is stored beside it** (KAN-597; Anto, option A;
   ADR-142): `vehicle_model_variant_energy_label`, one global row per (variant, year, gearbox) with
   its class and the provider's https PDF link (`label_url`), fill-if-absent, stored even for a year
@@ -130,8 +129,7 @@ Last verified against main@2b15507 (2026-11-30). -->
   adapters decode nothing: colour area, axle and tyre type arrive raw and resolve through the map.
 - An unmapped code of a code-mapped field becomes a `mapping_gap` (FR-C-10), never a silent
   default. **A code the provider did not send is no value and no gap** (Anto): a colour without one
-  is hidden, a tyre without an axle reads «Nicht zugeordnet» (to revisit once a real account shows
-  whether it happens).
+  is hidden, a tyre without an axle reads «Nicht zugeordnet» (revisit with real data).
 - A motorcycle's `drive` is a stroke count, not a drivetrain: sync routes it to `engine_cycle`
   by the **resolved** `vehicle_kind`, never a raw code (unmapped kind: `drivetrain`); browse shows
   motorcycles none (KAN-899). The seeded map (`7c4e9a2b6d13`, asserted by `tests/vehicle/test_provider_code_map_seed.py`)

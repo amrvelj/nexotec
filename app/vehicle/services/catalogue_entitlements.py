@@ -13,7 +13,7 @@ immediately — no code change needed here.
 **`images` and `packages` follow one identAPI licence option, `ausstattung`**
 (KAN-488): the identAPI licenses equipment data — options with prices,
 package contents, images — as one option, probed on "Test connection" with
-`GET /vehicleoption/catalog/autoi/{fzKey}` (a 403 writes `granted = False`).
+the options tab's own first page (KAN-918; a refusal leaves the row as it was).
 The two feature names stay because FR-C-06 specifies the degradation and the
 frontend renders it; both read the same row.
 

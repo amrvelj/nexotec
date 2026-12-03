@@ -32,6 +32,7 @@ from app.integration.schemas.connection import (
     ConnectionRead,
     ConnectionUpdate,
     DeleteConnectionRequest,
+    EntitlementProbeRead,
     EntitlementRead,
     SecretSlotRead,
     SecretWriteRequest,
@@ -68,6 +69,7 @@ def _connection_read(db: Session, connection: IntegrationConnection) -> Connecti
     provider = provider_service.get_provider_or_404(db, connection.provider_id)
     secret_slots = connection_service.list_secret_slots(db, connection_id=connection.id)
     entitlements = connection_service.list_entitlements(db, connection_id=connection.id)
+    probes = connection_service.list_probe_outcomes(db, connection_id=connection.id)
     return ConnectionRead(
         id=connection.id,
         provider_id=connection.provider_id,
@@ -89,6 +91,7 @@ def _connection_read(db: Session, connection: IntegrationConnection) -> Connecti
         location_bindable=connection_service.is_location_bindable(provider) and connection.tenant_id is not None,
         secret_slots=[SecretSlotRead.model_validate(s, from_attributes=True) for s in secret_slots],
         entitlements=[EntitlementRead.model_validate(e, from_attributes=True) for e in entitlements],
+        entitlement_probes=[EntitlementProbeRead.model_validate(p, from_attributes=True) for p in probes],
         version=connection.version,
         created_at=connection.created_at,
         updated_at=connection.updated_at,

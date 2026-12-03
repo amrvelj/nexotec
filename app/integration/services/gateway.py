@@ -57,6 +57,7 @@ from app.integration.errors import (
 from app.integration.models.call_log import CallStatus, IntegrationCallLog
 from app.integration.models.call_payload import PayloadKind
 from app.integration.models.connection import ConnectionEnvironment, ConnectionStatus, IntegrationConnection
+from app.integration.models.entitlement import ProbeOutcome
 from app.integration.services import captions as captions_service
 from app.integration.services import connections as connection_service
 from app.integration.services import entitlement_probes, metering, resilience
@@ -660,18 +661,17 @@ def _probe_entitlements(
     """A refusal is caught *inside* the `call_capability` block, so the
     block succeeds and the connection's circuit breaker is not charged; the
     refused request itself is logged as `ERROR` under its operation's own
-    name (KAN-486) — the provider did refuse it: the provider answered coherently, and what it
-    said was "not this capability". That is the per-capability degradation
-    the per-connection breaker would otherwise defeat — one un-entitled
-    capability must not take the connection's other capabilities offline.
-    (Within `test_connection` alone the breaker could not accumulate anyway,
-    since each click's successful access check resets it; the rule matters
-    for a probe run outside that reset.)
+    name (KAN-486) — the provider answered coherently. That is the
+    per-capability degradation the per-connection breaker would otherwise
+    defeat — one declined option must not take the connection's other
+    capabilities offline.
 
-    Anything other than a refusal (maintenance, transport, a bug) leaves the
-    existing entitlement row exactly as it was: an outage says nothing about
-    what the account is entitled to, and a probe failing must never fail
-    "Test connection" itself.
+    Only a granted probe writes the entitlement (`granted = True`). A
+    declined one (403, 400, 422 — no licence statement, KAN-918) and a
+    failed one (maintenance, transport, a bug) leave the entitlement row
+    exactly as it was; a probe failing must never fail "Test connection"
+    itself. Every outcome is recorded for the card
+    (`record_probe_outcome`), with the provider's status and title.
     """
 
     provider = provider_service.get_provider_or_404(db, connection.provider_id)
@@ -684,7 +684,7 @@ def _probe_entitlements(
                 actor_id=actor_id,
                 purpose=f"entitlement_probe:{probe.capability_code}",
             ) as adapter:
-                granted = entitlement_probes.run_probe(probe, adapter)
+                result = entitlement_probes.run_probe(probe, adapter)
         except ProviderRejectedError:
             # KAN-488: the login was refused under the probes (the access check
             # had passed). The block charged the breaker once, as a refused
@@ -704,7 +704,15 @@ def _probe_entitlements(
                 "entitlement probe for %s failed on connection %s; entitlement left unchanged",
                 probe.capability_code, connection.id, exc_info=True,
             )
+            connection_service.record_probe_outcome(
+                db, connection_id=connection.id, capability_code=probe.capability_code, outcome=ProbeOutcome.FAILED
+            )
             continue
-        connection_service.record_probed_entitlement(
-            db, connection_id=connection.id, capability_code=probe.capability_code, granted=granted
+        if result.outcome is ProbeOutcome.GRANTED:
+            connection_service.record_probed_entitlement(
+                db, connection_id=connection.id, capability_code=probe.capability_code, granted=True
+            )
+        connection_service.record_probe_outcome(
+            db, connection_id=connection.id, capability_code=probe.capability_code, outcome=result.outcome,
+            http_status=result.http_status, provider_error=_bounded_provider_error(result.provider_error),
         )

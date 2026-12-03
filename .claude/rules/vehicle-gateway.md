@@ -44,8 +44,8 @@ Last verified against main@2b15507 (2026-11-30). -->
 ## auto-i-dat is the identAPI (ADR-111)
 - `auto_i_dat` resolves to `adapters/auto_i_dat_ident.py` (json:api over `httpx`), one choke point
   `_request`: one call-log row per attempt under the operation's own name; a timeout or 5xx retried
-  once, a 4xx never; 401 → the token dropped and asked once more; 403 → `ProviderNotEntitledError`;
-  400/422 → `ProviderRequestError`. A list call asks the first page only, never a second (the one
+  once, a 4xx never; 401 → the token dropped and asked once more; 403 → `ProviderNotEntitledError`
+  (the request declined, not a licence verdict; KAN-918); 400/422 → `ProviderRequestError`. A list call asks the first page only, never a second (the one
   bounded walk is the options of the one car opened, `OPTIONS_PAGE_CAP`).
 - **Login** (`adapters/autoi_oauth.py`): the connection's `environment` picks authority, identAPI
   host and grant from one table of provider constants (`ENVIRONMENTS`, KAN-765). Both: metadata
@@ -68,8 +68,12 @@ Last verified against main@2b15507 (2026-11-30). -->
   `ProviderUserQuotaExceededError`, KAN-586: that user's answer, not the connection's); a transport
   failure, a 5xx and any other refused login (a wrong client secret) charge it.
 - **«Test connection»** = discovery + token + captions + one documented probe per licence option
-  (`ident_basis`, `ausstattung`, `bewertung`, `vin`, `pneu`, `energielabel`; 403 = not granted,
-  200/404 = granted, anything else leaves the row), the clicking user as the actor; a refused login
+  (`ident_basis`, `ausstattung`, `bewertung`, `vin`, `pneu`, `energielabel`), each **the request its
+  feature sends** with auto-i's public OpenAPI try-me example (KAN-918, ADR-249): 200/404 = granted; **a refusal
+  (403, 400, 422) is no licence statement** — that document calls no 403 «not licensed» — so it, like a
+  failure, leaves the entitlement row as it was; every outcome (granted / declined / failed, status,
+  title) lands in `integration_entitlement_probe` and shows on the card as «Im Vertrag» / «Nicht
+  prüfbar» / «Prüfung fehlgeschlagen». The clicking user is the actor; a refused login
   stops the probes and charges the breaker once (an over-quota user's does not). It is the identAPI's go-live check.
 - What has run against the **real** service account (2026-11-07, outside the app): discovery, one
   token request, one caption call (production credentials, since deactivated). Nothing has run against
@@ -95,7 +99,8 @@ to show a provider's wording beside an unmapped code, **never to fill a referenc
 - **Every provider request is counted** (§6): one `integration_call_log` row per request (a retry is
   a second row), the provider's operation name as `capability`, `cost_units = 1` — an adapter wraps
   each in `services/metering.py::provider_request`; the breaker stays per `call_capability` block.
-  Each row also holds the attempt's `http_status`, the caller's `purpose` and `provider_error` — an
+  Usage counts those rows only (`cost_units` set); a `call_capability` block that sent nothing keeps
+  its own row, uncounted (KAN-918). Each row also holds the attempt's `http_status`, the caller's `purpose` and `provider_error` — an
   **identifier only** (json:api `title`, OAuth `error` code; never `detail`/`error_description`, a URL
   or a token), noted by the method that touches the HTTP client (`note_response`, `test_provider_http_answers_are_noted.py`,
   ADR-191), bounded in `gateway.record_call` (KAN-767).

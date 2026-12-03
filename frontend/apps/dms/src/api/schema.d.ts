@@ -9680,6 +9680,8 @@ export interface components {
             displayName: string;
             /** Enabled */
             enabled: boolean;
+            /** Entitlementprobes */
+            entitlementProbes?: components["schemas"]["EntitlementProbeRead"][];
             /** Entitlements */
             entitlements?: components["schemas"]["EntitlementRead"][];
             environment: components["schemas"]["ConnectionEnvironment"];
@@ -11680,6 +11682,27 @@ export interface components {
          * @enum {string}
          */
         EmploymentStatus: "active" | "on_leave" | "terminated";
+        /**
+         * EntitlementProbeRead
+         * @description KAN-918: what the last «Test connection» probe of one licence option
+         *     came to — `granted`, `declined` (the provider refused the request: «could
+         *     not be checked», never «not licensed») or `failed`. `providerError` is
+         *     the provider's identifier (json:api `title`), never its free text.
+         */
+        EntitlementProbeRead: {
+            /** Capabilitycode */
+            capabilityCode: string;
+            /** Httpstatus */
+            httpStatus: number | null;
+            outcome: components["schemas"]["ProbeOutcome"];
+            /**
+             * Probedat
+             * Format: date-time
+             */
+            probedAt: string;
+            /** Providererror */
+            providerError: string | null;
+        };
         /** EntitlementRead */
         EntitlementRead: {
             /** Capabilitycode */
@@ -15464,6 +15487,15 @@ export interface components {
          * @enum {string}
          */
         PriceEntry: "net" | "gross";
+        /**
+         * ProbeOutcome
+         * @description What one licence-option probe of «Test connection» came to (KAN-918).
+         *     `declined` is the provider refusing the request (403, 400, 422): the
+         *     identAPI documents no refusal as "not licensed", so it is "could not be
+         *     checked", never `granted = False`.
+         * @enum {string}
+         */
+        ProbeOutcome: "granted" | "declined" | "failed";
         /** ProfileValidationRead */
         ProfileValidationRead: {
             /**
