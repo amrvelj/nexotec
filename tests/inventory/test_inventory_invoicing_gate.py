@@ -15,7 +15,8 @@ from app.inventory.schemas.purchase import RecordPurchaseRequest
 from app.inventory.schemas.stock_item import StockItemCreate
 from app.inventory.services.invoicing_gate import apply_finance_invoice_issued
 from app.inventory.services.purchase import record_purchase
-from app.inventory.services.stock_item import create_stock_item, list_stock_items
+from app.inventory.services.stock_item import create_stock_item
+from app.inventory.services.stock_list import list_stock_items
 from app.platform.organisation.models.dealership import DealerGroup, Dealership, FranchiseType
 from tests.dealership_support import valid_uid
 from tests.stock_support import supplier_contact
@@ -84,7 +85,7 @@ def test_legitimate_invoice_removes_item_from_active_list_and_emits_sold(db_sess
     )
     assert message is not None
 
-    rows, _, _, _ = list_stock_items(db_session, tenant_id=dealership.id, group_id=dealership.dealer_group_id, q=None, query=_stock_grid_query(50))
+    rows, _, _, _ = list_stock_items(db_session, actor_id=uuid.uuid4(), tenant_id=dealership.id, group_id=dealership.dealer_group_id, q=None, query=_stock_grid_query(50))
     assert item.id not in {r.id for r in rows}
 
 

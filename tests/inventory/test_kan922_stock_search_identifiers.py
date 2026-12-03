@@ -6,7 +6,11 @@ item matches by its `vehicle_id` or `configuration_id`."""
 
 import uuid
 
+from sqlalchemy import select
+
+from app.core.audit_model import AuditEvent
 from app.core.auth import AccessRole, create_access_token, decode_token_claims
+from app.core.config import get_settings
 from app.vehicle.models.configuration import VehicleConfiguration
 from app.vehicle.models.vehicle_mdm import VehicleMdm
 from tests.configuration_test_support import stock_configuration_id
@@ -18,10 +22,12 @@ STAMMNUMMER = "683535588"
 PRINTED = "683.535.588"
 
 
-def _token(role: AccessRole = AccessRole.INVENTORY, tenant_id: uuid.UUID | None = None) -> str:
+def _token(
+    role: AccessRole = AccessRole.INVENTORY, tenant_id: uuid.UUID | None = None, user_id: uuid.UUID | None = None
+) -> str:
     tid = tenant_id or uuid.uuid4()
     return create_access_token(
-        user_id=uuid.uuid4(), tenant_id=tid, group_id=dealer_group_of(str(tid)),
+        user_id=user_id or uuid.uuid4(), tenant_id=tid, group_id=dealer_group_of(str(tid)),
         roles=frozenset({role}), is_dealer_manager=False,
     )
 
@@ -116,3 +122,73 @@ def test_the_technician_reads_no_stock_list(client, db_session):
     token = _token(role=AccessRole.TECHNICIAN)
     response = client.get("/v1/inventory/stock-items", params={"q": PRINTED}, headers=_headers(token))
     assert response.status_code == 403, response.text
+
+
+def _plate_reads(db_session, actor_id: uuid.UUID) -> list[tuple[str, str | None]]:
+    rows = db_session.execute(
+        select(AuditEvent.action, AuditEvent.reason).where(
+            AuditEvent.entity_type == "vehicle_plate_history", AuditEvent.actor_id == actor_id
+        )
+    ).all()
+    return [(action, reason) for action, reason in rows]
+
+
+def _stock_car_with_plate(client, db_session, token: str, vin: str, plate: str) -> dict:
+    created = _create(client, db_session, token, "Kia Ceed", vin=vin)
+    item = promote_created_item(db_session, stock_item_id=created["id"])
+    group_id = uuid.UUID(decode_token_claims(token)["group_id"])
+    seed_plate(db_session, vehicle_id=item.vehicle_id, group_id=group_id, plate=plate)
+    return created
+
+
+def test_a_plate_that_names_a_car_is_an_audited_plate_read(client, db_session):
+    """ADR-085: naming the car a plate is on is a plate read — audited and counted per user."""
+
+    tenant, actor = uuid.uuid4(), uuid.uuid4()
+    setup_token = _token(tenant_id=tenant)
+    created = _stock_car_with_plate(client, db_session, setup_token, "KNAFX411BH5123458", "ZH 498606")
+    token = _token(tenant_id=tenant, user_id=actor)
+
+    assert _search(client, token, "ZH 498606") == [created["stockNumber"]]
+
+    db_session.expire_all()
+    assert _plate_reads(db_session, actor) == [("plate_read", "stock_search")]
+
+
+def test_a_plate_matching_no_car_reads_nothing(client, db_session):
+    actor = uuid.uuid4()
+    token = _token(user_id=actor)
+    _create(client, db_session, token, "Kia Ceed")
+
+    assert _search(client, token, "ZH 1") == []
+    assert _plate_reads(db_session, actor) == []
+
+
+def test_past_the_plate_read_limit_a_plate_finds_no_stock_car(client, db_session, monkeypatch):
+    tenant, actor = uuid.uuid4(), uuid.uuid4()
+    setup_token = _token(tenant_id=tenant)
+    created = _stock_car_with_plate(client, db_session, setup_token, "KNAFX411BH5123459", "ZH 498607")
+    monkeypatch.setattr(get_settings(), "plate_read_limit", 0)
+    token = _token(tenant_id=tenant, user_id=actor)
+
+    assert _search(client, token, "ZH 498607") == []
+    # The stock number still finds it: only the plate's naming is withheld.
+    assert _search(client, token, created["stockNumber"]) == [created["stockNumber"]]
+    db_session.expire_all()
+    assert [action for action, _ in _plate_reads(db_session, actor)] == ["plate_read_refused"]
+
+
+def test_a_stammnummer_left_on_a_merged_duplicate_finds_the_survivors_stock_car(client, db_session):
+    """FR-V-12: a merge moves the stock car onto the survivor; the duplicate may keep its Stammnummer."""
+
+    from app.vehicle.services.vehicle_mdm import create_vehicle_mdm
+
+    token = _token()
+    created = _create(client, db_session, token, "Kia Ceed", vin="KNAFX411BH5123460")
+    item = promote_created_item(db_session, stock_item_id=created["id"])
+    duplicate = create_vehicle_mdm(db_session, vin="KNAFX411BH5123461", catalogue_variant_id=None)
+    duplicate.stammnummer = STAMMNUMMER
+    duplicate.merged_into_vehicle_id = item.vehicle_id
+    db_session.commit()
+
+    assert _search(client, token, PRINTED) == [created["stockNumber"]]

@@ -11,7 +11,8 @@ name: test
 # Billed minutes (KAN-908, ADR-248): GitHub bills every job rounded up to a whole minute, on a
 # private repository against a 3,000-minute month. So the light checks share one job (`static`),
 # the three Postgres smoke tests share one job (`postgres-smoke`), the SQLite fast lane runs once
-# a week (Sunday's night, or a dispatch that asks for it), and every Python job caches pip.
+# a week (Sunday's night, a dispatch that asks for it, or the next night after a dropped Sunday -
+# ADR-256), and every Python job caches pip.
 # The caches are written here, on main, where every pull request's pr-light can read them.
 # Nothing is skipped: each check below still runs every night, the fast lane every week.
 
@@ -29,7 +30,7 @@ on:
         type: boolean
         default: false
       sqlite_fast_lane:
-        description: Also run the SQLite fast lane (otherwise it runs on Sunday's night only)
+        description: Also run the SQLite fast lane (otherwise once a week, on Sunday's night)
         type: boolean
         default: false
 
@@ -46,7 +47,8 @@ jobs:
   # it: skip the night. `previous` is the newest commit with a green nightly run - the
   # starting point of the upgrade-from-previous step in postgres-smoke.
   # `sqlite` (KAN-908): the weekly SQLite fast lane runs on the night Sunday's cron entry
-  # fires, or on a dispatch that asks for it. It does not depend on `skip`: a Sunday whose
+  # fires, on a dispatch that asks for it, or on any night when no nightly run of the last 7 days
+  # ran it (a dropped Sunday, KAN-908 step 3, ADR-256). It does not depend on `skip`: a Sunday whose
   # head is already green still runs the fast lane, so a week without a merge still runs it.
   freshness:
     name: skip when this commit already has a green nightly run
@@ -514,7 +516,8 @@ jobs:
   # KAN-908 (ADR-248): once a week, not every night - it cost 12-21 billed minutes a night, most
   # of the growth from about 35 to 64. A Postgres-only test without its mark is now found within
   # a week instead of a night; the lane still gates nothing. `freshness` says when: Sunday's
-  # cron entry, even when that head is already green, or a dispatch with `sqlite_fast_lane`.
+  # cron entry, even when that head is already green, a dispatch with `sqlite_fast_lane`, or the
+  # first night after a week in which it did not run (ADR-256).
   # A red lane stays red until it runs again: the nights between skip it, so a fix is proved
   # by a dispatch with `sqlite_fast_lane`, not by a green night (the alert says so).
   sqlite-fast-lane:
@@ -644,7 +647,7 @@ jobs:
 
           Run: ${RUN_URL}
 
-          Route B (KAN-610): main is only fully tested at night, so this break may have landed with any merge since the last green nightly run. File a Bug ticket on the Kanban board naming the failing job, fix it on a branch, and close this issue once a nightly run is green again. A red \`sqlite-fast-lane\` runs only on Sunday's night (KAN-908): the nights between skip it, so prove its fix with a dispatch of test.yml with \`sqlite_fast_lane\` ticked, not with a green night."
+          Route B (KAN-610): main is only fully tested at night, so this break may have landed with any merge since the last green nightly run. File a Bug ticket on the Kanban board naming the failing job, fix it on a branch, and close this issue once a nightly run is green again. A red \`sqlite-fast-lane\` runs only once a week (Sunday's night, KAN-908): the nights between skip it, so prove its fix with a dispatch of test.yml with \`sqlite_fast_lane\` ticked, not with a green night."
           gh api "repos/${REPO}/labels" -f name=nightly-red -f color=B60205 \
             -f description="The nightly full CI run on main is red (KAN-624)" >/dev/null 2>&1 || true
           open=$(gh api "repos/${REPO}/issues?labels=nightly-red&state=open&per_page=1" --jq '.[0].number // empty')

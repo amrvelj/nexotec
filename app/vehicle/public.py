@@ -332,16 +332,20 @@ class SearchTargets:
     configuration_ids: frozenset[uuid.UUID]
 
 
-def search_targets(db: Session, query: str, *, tenant_id: uuid.UUID, group_id: uuid.UUID) -> SearchTargets:
+def search_targets(
+    db: Session, query: str, *, actor_id: uuid.UUID, tenant_id: uuid.UUID, group_id: uuid.UUID
+) -> SearchTargets:
     """KAN-922 — for another context's search box: the vehicle-mdm records and
     the caller's configurations a Stammnummer names (as stored or printed with
     dots), or the cars a Kontrollschild is current on in the caller's group's
-    register. Empty for any other string. `tenant_id` and `group_id` come from
-    the token."""
+    register. Empty for any other string. `actor_id`, `tenant_id` and
+    `group_id` come from the token. A plate that names cars is a plate read
+    (ADR-085): authorised, audited and counted for `actor_id`, its audit rows
+    committed on Vehicle's own session; past the limit it names none."""
 
     from app.vehicle.services.search import identifier_targets
 
-    found = identifier_targets(db, query, tenant_id=tenant_id, group_id=group_id)
+    found = identifier_targets(db, query, actor_id=actor_id, tenant_id=tenant_id, group_id=group_id)
     return SearchTargets(vehicle_ids=found.vehicle_ids, configuration_ids=found.configuration_ids)
 
 

@@ -24,7 +24,8 @@ from app.core.outbox_model import OutboxMessage
 from app.inventory.consumers import handle_sales_contract_confirmed_message
 from app.inventory.models.stock_item import LifecycleStatus, StockItem, StockItemCondition
 from app.inventory.schemas.stock_item import StockItemCreate
-from app.inventory.services.stock_item import create_stock_item, list_stock_items
+from app.inventory.services.stock_item import create_stock_item
+from app.inventory.services.stock_list import list_stock_items
 from app.platform.documents.schemas.document_content import LineItemsBlock
 from app.platform.organisation.models.dealership import DealerGroup, Dealership, FranchiseType
 from app.sales.models.line_item import LineItemKind, SalesLineItem
@@ -420,7 +421,7 @@ def test_a_used_car_bought_in_reaches_a_contract_without_ever_being_configured_i
     # Path A: the offer workspace's stock search
     from tests.inventory.test_inventory_invoicing_gate import _stock_grid_query
 
-    found, *_ = list_stock_items(db_session, tenant_id=dealership.id, group_id=dealership.dealer_group_id, q="Justy", query=_stock_grid_query(20))
+    found, *_ = list_stock_items(db_session, actor_id=uuid.uuid4(), tenant_id=dealership.id, group_id=dealership.dealer_group_id, q="Justy", query=_stock_grid_query(20))
     assert [i.id for i in found] == [item.id]
 
     offer = create_offer(db_session, tenant_id=dealership.id, actor_id=uuid.uuid4())

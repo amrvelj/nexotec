@@ -444,7 +444,7 @@ describe('IdentificationPanel — the live rungs (KAN-547)', () => {
 })
 
 describe('IdentificationPanel — a list price names its year unless it is the car\'s (KAN-937)', () => {
-  const variantsAnswer = (candidate: Partial<typeof GOLF_CANDIDATE> & { newPriceForYear: string | null }) =>
+  const variantsAnswer = (candidate: Omit<Partial<typeof GOLF_CANDIDATE>, 'newPriceForYear'> & { newPriceForYear: string | null }) =>
     identification({ ...ONE_VARIANT, variants: [{ ...GOLF_CANDIDATE, ...candidate }] })
 
   async function sublabelFor(answer: ReturnType<typeof identification>): Promise<string> {

@@ -280,10 +280,11 @@ async function readable<T>(read: () => Promise<T>): Promise<T | null> {
   try {
     return await read()
   } catch (err) {
-    // A role whose matrix row refuses the list (403, e.g. the technician on
-    // stock, offers and valuations — KAN-869) or a module the Betrieb is not
-    // licensed for (404, D-A-04) simply has no group: presentation only, the
-    // API stays the boundary. Anything else is a failed search.
+    // For stock, offers and contracts, and valuations: a role whose matrix row
+    // refuses the list (403, e.g. the technician — KAN-869) or a module the
+    // Betrieb is not licensed for (404, D-A-04) simply has no group:
+    // presentation only, the API stays the boundary. Anything else is a
+    // failed search.
     if (err instanceof ApiError && (err.status === 403 || err.status === 404)) return null
     throw err
   }
@@ -314,8 +315,9 @@ function buildGlobalSearch(
       const q = encodeURIComponent(query)
       const limit = GLOBAL_SEARCH_LIMIT_PER_ENTITY
       const [contacts, vehicles, stock, deals, valuations] = await Promise.all([
-        readable(() => api.get<ContactPage>(`/contacts?q=${q}&limit=${limit}`)),
-        readable(() => api.get<VehicleSearchResult>(`/vehicle-mdm/search?q=${q}`)),
+        // Contacts and vehicles are every role's and every Betrieb's: any refusal there is a failed search.
+        api.get<ContactPage>(`/contacts?q=${q}&limit=${limit}`),
+        api.get<VehicleSearchResult>(`/vehicle-mdm/search?q=${q}`),
         withSales ? readable(() => api.get<StockItemPage>(`/inventory/stock-items?q=${q}&limit=${limit}`)) : null,
         withSales ? readable(() => api.get<SalesDealPage>(`/sales/deals?q=${q}&limit=${limit}`)) : null,
         withSales ? readable(() => api.get<ValuationPage>(`/valuations?q=${q}&limit=${limit}`)) : null,
@@ -323,7 +325,7 @@ function buildGlobalSearch(
       const contactGroup: GlobalSearchGroup = {
         key: 'contacts',
         label: t('shell.nav.contacts'),
-        items: (contacts?.items ?? []).map((c) => ({
+        items: contacts.items.map((c) => ({
           id: c.id,
           identifier: c.contactNumber,
           label: contactName(c),
@@ -331,12 +333,12 @@ function buildGlobalSearch(
           href: `/contacts/${c.id}`,
         })),
       }
-      const vehicleGroup = vehicles ? buildVehicleGroup(t, vehicles) : null
+      const vehicleGroup = buildVehicleGroup(t, vehicles)
       // § FR-UI-08 — identifiers first, best group first: a plate or VIN
       // that resolved is the exact answer, so its group leads.
-      const groups: GlobalSearchGroup[] = vehicleGroup?.isIdentifierAnswer
+      const groups: GlobalSearchGroup[] = vehicleGroup.isIdentifierAnswer
         ? [vehicleGroup.group, contactGroup]
-        : [contactGroup, ...(vehicleGroup ? [vehicleGroup.group] : [])]
+        : [contactGroup, vehicleGroup.group]
       if (stock) {
         groups.push({
           key: 'stock',
