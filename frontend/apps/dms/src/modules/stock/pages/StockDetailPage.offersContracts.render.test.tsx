@@ -18,7 +18,7 @@ import { StockDetailPage } from './StockDetailPage'
 const ID = 'st-1'
 const ITEM = {
   id: ID, stockNumber: 'S-000042', vehicleLabel: 'VW Golf GTI', vin: 'WVWZZZ1KZAW927001', vehicleId: null,
-  condition: 'used', lifecycleStatus: 'in_stock', reservationState: 'none', leftStockAt: null,
+  condition: 'used', lifecycleStatus: 'in_stock', reservationState: 'none', leftStockAt: null, conditionChangeTargets: [],
   inStockAt: '2026-03-02T10:00:00Z', version: 1, createdAt: '2026-03-01T00:00:00Z', updatedAt: '2026-03-01T00:00:00Z',
 } as unknown as StockItemRead
 
