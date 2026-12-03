@@ -26,7 +26,7 @@ context that was never group-scoped to begin with.
 import uuid
 from collections.abc import Callable, Collection
 
-from sqlalchemy import or_, select
+from sqlalchemy import ColumnElement, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.auth import Principal
@@ -120,7 +120,7 @@ def list_group_stock_items(
     stmt = select(StockItem).where(StockItem.tenant_id.in_(sorted(selected)), StockItem.left_stock_at.is_(None))
     if q:
         like = f"%{q}%"
-        matches = [
+        matches: list[ColumnElement[bool]] = [
             StockItem.stock_number.ilike(like),
             StockItem.vin.ilike(like),
             StockItem.vehicle_label.ilike(like),
