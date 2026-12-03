@@ -132,14 +132,18 @@ def record_signed_after_commit(
     contract_label: str,
     signed_at: dt.datetime,
     actor_id: uuid.UUID | None,
+    buyer_contact_id: uuid.UUID | None = None,
+    buyer_contact_label: str | None = None,
 ) -> None:
-    """After the signing committed: the contract is signed on the valuation."""
+    """After the signing committed: the contract is signed on the valuation,
+    and its buyer becomes the contact of a valuation naming none (KAN-928)."""
 
     session = session_factory()
     try:
         record_contract_carry_signed(
             session, tenant_id=tenant_id, valuation_id=valuation_id, contract_id=contract_id,
             signed_at=signed_at, contract_label=contract_label, actor_id=actor_id,
+            buyer_contact_id=buyer_contact_id, buyer_contact_label=buyer_contact_label,
         )
     except Exception:
         logger.exception(
@@ -181,6 +185,10 @@ class ContractValuationCarry:
     valuation_id: uuid.UUID | None
     carry: str
     signed_at: dt.datetime | None
+    # KAN-928: the buyer, so a valuation used before the signing handed it
+    # over can take it (scripts/backfill_valuation_contact_from_signed_contract.py).
+    contact_id: uuid.UUID | None = None
+    contact_label: str | None = None
 
 
 def trade_in_valuation_carries(
@@ -196,6 +204,8 @@ def trade_in_valuation_carries(
         SalesContract.trade_in_valuation_id,
         SalesContract.status,
         SalesContract.signed_at,
+        SalesContract.contact_id,
+        SalesContract.contact_label,
     ).order_by(SalesContract.id)
     if contract_ids is None:
         stmt = stmt.where(SalesContract.trade_in_valuation_id.is_not(None))
@@ -211,6 +221,10 @@ def trade_in_valuation_carries(
             valuation_id=valuation_id,
             carry="signed" if signed_at is not None else "pending" if status == ContractStatus.PENDING else "released",
             signed_at=signed_at,
+            contact_id=contact_id,
+            contact_label=contact_label,
         )
-        for contract_id, tenant_id, number, valuation_id, status, signed_at in db.execute(stmt).all()
+        for contract_id, tenant_id, number, valuation_id, status, signed_at, contact_id, contact_label in db.execute(
+            stmt
+        ).all()
     ]

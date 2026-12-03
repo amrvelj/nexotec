@@ -701,6 +701,9 @@ def confirm_contract(
             contract_label=contract.contract_number,
             signed_at=contract.signed_at,
             actor_id=actor_id,
+            # KAN-928: a signed contract always has its buyer (missing_contact).
+            buyer_contact_id=contract.contact_id,
+            buyer_contact_label=contract.contact_label,
         )
     db.refresh(contract)
     return contract
