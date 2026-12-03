@@ -264,10 +264,14 @@ def _follow(
             row.vehicle_label, row.vehicle_label_refreshed_at = label, now
         db.flush()
         joined = _hold_in_running_stay(db, row, vehicle_id=vehicle_id, actor_id=actor_id)
+        # The history names the other order as data (`vinEnteredOn`), phrased by the screen in its language.
         orders.record_order_change(
             db, row, action="service_order_vin_entered", actor_id=actor_id, before=before,
-            after={**orders.snapshot(row), **({"stayId": str(joined)} if joined else {})},
-            reason=None if row.id == order.id else f"the VIN was entered on service order {order.order_number}",
+            after={
+                **orders.snapshot(row),
+                **({"stayId": str(joined)} if joined else {}),
+                **({} if row.id == order.id else {"vinEnteredOn": order.order_number}),
+            },
         )
         orders.publish_order_fact(db, row, VEHICLE_IDENTIFIED_EVENT)
         if copy_id is not None:
@@ -278,14 +282,14 @@ def _follow(
             joined = _hold_in_running_stay(db, row, vehicle_id=vehicle_id, actor_id=actor_id)
             if joined:
                 orders.record_order_change(
-                    db, row, action="service_order_joined_stay", actor_id=actor_id, after={"stayId": str(joined)},
-                    reason=f"the VIN was entered on service order {order.order_number}",
+                    db, row, action="service_order_joined_stay", actor_id=actor_id,
+                    after={"stayId": str(joined), "vinEnteredOn": order.order_number},
                 )
     for row in before_vin:
         if row.id in left:
             orders.record_order_change(
                 db, row, action="service_order_left_stay", actor_id=actor_id, before={"stayId": str(left[row.id])},
-                reason=f"another car than service order {order.order_number} (the VIN was entered there)",
+                after={"toldApartFrom": order.order_number},
             )
     db.commit()
     db.refresh(order)

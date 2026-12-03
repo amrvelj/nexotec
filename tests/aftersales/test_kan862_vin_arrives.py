@@ -109,7 +109,7 @@ def test_every_order_of_that_car_in_the_betrieb_follows(client, db_session, betr
     assert other["vinMissing"] is False
     history = _ok(client.get(f"/v1/service-orders/{second['id']}/history", headers=headers(betrieb)))
     [row] = [r for r in history["items"] if r["action"] == "service_order_vin_entered"]
-    assert first["orderNumber"] in (row.get("reason") or "")
+    assert row["after"]["vinEnteredOn"] == first["orderNumber"]  # data, phrased by the screen
 
 
 @pytest.mark.parametrize(
@@ -357,7 +357,7 @@ def test_an_order_the_desk_unticked_is_another_car_keeps_the_configuration_and_l
     assert apart["stay"] is None  # it was never this car's order: it left the stay
     history = _ok(client.get(f"/v1/service-orders/{other_car['id']}/history", headers=headers(betrieb)))
     [left] = [row for row in history["items"] if row["action"] == "service_order_left_stay"]
-    assert first["orderNumber"] in left["reason"]
+    assert left["after"] == {"toldApartFrom": first["orderNumber"]}
     assert _messages(db_session, "aftersales.service_order.vehicle_identified", other_car["id"]) == []
     # Vehicle stamps the copy taken by the order (KAN-270).
     attached = _messages(db_session, "aftersales.service_order.configuration_attached", first["id"])

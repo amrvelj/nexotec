@@ -218,7 +218,9 @@
       "service_order_billing_terms_set": "Cost ceiling or payment terms changed",
       "service_order_ready_for_billing": "Ready for billing",
       "service_order_handed_over": "Car handed over",
-      "service_order_car_left": "Car left (recorded)"
+      "service_order_car_left": "Car left (recorded)",
+      "service_order_vin_entered": "VIN entered",
+      "service_order_left_stay": "Left the stay"
     },
     "fields": {
       "contactLabel": "Ordering party",
@@ -248,6 +250,10 @@
     "clock": {
       "times": "{{person}}: {{from}} → {{to}}",
       "ended": "Clock stopped: {{people}}"
+    },
+    "vin": {
+      "enteredOn": "VIN entered on order {{order}}",
+      "toldApart": "Another car than on order {{order}}, where the VIN was entered"
     }
   },
   "answer": {
