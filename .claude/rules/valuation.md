@@ -26,7 +26,8 @@ valuation is valuation-trade-in.md. Last verified against main@2b15507 (2026-11-
   register; it carries a **validity period**. Licensed with `sales` (router-level gate, 404).
 - **A vehicle carries a LIST of valuations** (ADR-048 as amended, ADR-066): the newest is current;
   older ones stay readable and are never edited or deleted (only `used_at` changes, and a contact
-  is set once on a valuation naming none and not used: «Kontakt zuordnen», KAN-928). «Neu
+  is set once on a valuation naming none: by «Kontakt zuordnen» while unused, or by the signing,
+  which hands the contract's buyer over — KAN-928, `valuation-trade-in.md`). «Neu
   bewerten» creates a new row whose `supersedesValuationId` names the old one (no read marks the
   old one superseded yet). A manual figure is **marked manual everywhere it renders**.
 - **Status `draft → valid → expired`** (plus `used`) is **derived on read** from `is_draft`,

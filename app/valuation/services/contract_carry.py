@@ -23,6 +23,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.audit import record_audit_event
 from app.core.base import utcnow
 from app.valuation.models.contract_carry import ContractCarryState, ValuationContractCarry
 from app.valuation.models.valuation import Valuation
@@ -212,14 +213,81 @@ def record_signed(
     signed_at: dt.datetime,
     contract_label: str | None,
     actor_id: uuid.UUID | None,
+    buyer_contact_id: uuid.UUID | None = None,
+    buyer_contact_label: str | None = None,
 ) -> None:
-    """`mark_signed`, then its own commit (ADR-047 Pattern B)."""
+    """`mark_signed`, then its own commit (ADR-047 Pattern B); then — when
+    the signed contract names its buyer — `take_buyer_as_contact` in a
+    commit of its own, so a failure there never costs the signed row (it is
+    logged; the backfill script repairs it)."""
 
     mark_signed(
         db, tenant_id=tenant_id, valuation_id=valuation_id, contract_id=contract_id,
         signed_at=signed_at, contract_label=contract_label, actor_id=actor_id,
     )
     db.commit()
+    if buyer_contact_id is None:
+        return
+    try:
+        take_buyer_as_contact(
+            db, tenant_id=tenant_id, valuation_id=valuation_id, contact_id=buyer_contact_id,
+            contact_label=buyer_contact_label, contract_label=contract_label, actor_id=actor_id,
+        )
+        db.commit()
+    except Exception:
+        db.rollback()
+        logger.exception(
+            "valuation_contact_from_contract_failed",
+            extra={"valuationId": str(valuation_id), "contractId": str(contract_id)},
+        )
+
+
+def take_buyer_as_contact(
+    db: Session,
+    *,
+    tenant_id: uuid.UUID,
+    valuation_id: uuid.UUID,
+    contact_id: uuid.UUID,
+    contact_label: str | None,
+    contract_label: str | None,
+    actor_id: uuid.UUID | None,
+) -> bool:
+    """KAN-928 (Anto, 2026-12-03: «if a valuation is tied to a contract then
+    we have a contact behind it — we should map once it's here»): a signed
+    contract's buyer becomes the contact of its trade-in valuation when the
+    valuation names none. One that names a contact keeps it — whether a
+    valuation may follow the car to another contact is KAN-929 Q1. Only a
+    signed contract hands its buyer over: signing is final (ADR-066), so a
+    confirmation that fails never leaves a contact behind. The label is
+    Sales' denormalised buyer name (rule 2), never re-read from contact.
+    Audited (`valuation_contact_from_contract`, the contract named in
+    the reason). Locks the row; flushes, never commits. True when it set
+    the contact."""
+
+    valuation = db.scalar(
+        select(Valuation)
+        .where(Valuation.id == valuation_id, Valuation.tenant_id == tenant_id)
+        .with_for_update()
+    )
+    if valuation is None or valuation.contact_id is not None:
+        return False
+    valuation.contact_id = contact_id
+    valuation.contact_label = contact_label
+    valuation.updated_by = actor_id
+    valuation.version += 1
+    record_audit_event(
+        db,
+        entity_type="valuation",
+        entity_id=valuation.id,
+        tenant_id=valuation.tenant_id,
+        action="valuation_contact_from_contract",
+        actor_id=actor_id,
+        before={"contactId": None},
+        after={"contactId": str(contact_id)},
+        reason=f"signed contract {contract_label}" if contract_label else "signed contract",
+    )
+    db.flush()
+    return True
 
 
 def record_released(

@@ -562,8 +562,8 @@ def attach_contact(
     car to another contact is Anto's open question (KAN-929, Q1), so nothing
     here moves one. A **used** valuation is refused too (409
     `valuation_used`): a signed contract carries it, and a contact set now
-    could differ from that contract's buyer — whether it should take the
-    buyer instead is asked on KAN-928. The contact is read in the caller's group (another
+    could differ from that contract's buyer; the signing hands the buyer over
+    itself (Anto, KAN-928: `contract_carry.take_buyer_as_contact`). The contact is read in the caller's group (another
     group's is 404, rule 7) and refused as on the offer (ADR-065/S-D19,
     KAN-656): do-not-contact is 409 `contact_do_not_contact`, a merged one
     409 `contact_merged`, naming the contact the merge ended at. The label is
@@ -587,7 +587,7 @@ def attach_contact(
     if valuation.used_at is not None:
         db.rollback()
         raise ConflictError(
-            f"Valuation {valuation.valuation_number} is used by a signed contract; its contact is not set afterwards.",
+            f"Valuation {valuation.valuation_number} is used by a signed contract; its contact comes from that contract.",
             details={"reason": "valuation_used", "valuationId": str(valuation.id)},
         )
     contact = get_contact_or_404(db, group_id, contact_id)
