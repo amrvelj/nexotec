@@ -382,6 +382,15 @@ def check_plate_handover(
     )
 
 
+def has_vehicle_data_connection(db: Session, *, tenant_id: uuid.UUID) -> bool:
+    """KAN-862 (Anto, 2026-12-03) — whether the Betrieb has an enabled vehicle-data (auto-i-dat)
+    connection, through which «find the car» identifies a car. A read; deferred import as above."""
+
+    from app.vehicle.services.catalogue_sync import find_enabled_vehicle_data_connection
+
+    return find_enabled_vehicle_data_connection(db, tenant_id=tenant_id) is not None
+
+
 def get_configuration_for_host(
     db: Session, *, tenant_id: uuid.UUID, configuration_id: uuid.UUID
 ) -> HostConfiguration:
@@ -574,6 +583,7 @@ __all__ = [
     "get_vehicle_mdm_or_404",
     "get_vehicle_summaries",
     "has_current_energy_rating",
+    "has_vehicle_data_connection",
     "match_vehicle",
     "merged_vehicle_chain",
     "register_hosts_fencing_record_writers",

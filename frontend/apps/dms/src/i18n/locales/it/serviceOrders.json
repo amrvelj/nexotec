@@ -60,15 +60,17 @@
     "missing": {
       "vehicle": "Scegliete un veicolo.",
       "contact": "Scegliete il committente.",
-      "location": "Scegliete la sede."
+      "location": "Scegliete la sede.",
+      "plate": "Inserite la targa.",
+      "inHouseAnswer": "Indicate se si tratta del veicolo in officina."
     },
     "unnamedContact": "Contatto senza nome",
     "withoutVin": "Veicolo senza VIN",
-    "withoutVinHint": "Identificatelo con numero di matricola, omologazione o marca, modello e tipo; la targa è obbligatoria.",
     "inHouseRow": "In officina senza VIN · ordine {{orders}}",
     "beforeVin": {
-      "plateRequired": "Un veicolo senza VIN ha bisogno della sua targa. Inseritela.",
-      "hasVin": "Questo veicolo ha un VIN. Cercatelo o registratelo tra i veicoli."
+      "hasVin": "Questo veicolo ha un VIN. Cercatelo o registratelo tra i veicoli.",
+      "plate": "Targa",
+      "plateHint": "Un veicolo senza VIN è seguito tramite la targa; essa apre il nome del veicolo."
     },
     "inHouse": {
       "offer": "{{plate}} è in officina senza VIN: {{label}} (ordine {{orders}}). È questo veicolo?",

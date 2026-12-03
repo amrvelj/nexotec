@@ -38,7 +38,7 @@ vi.mock('../../vehicle', async (importOriginal) => {
 })
 
 const FOUND = {
-  id: 'configuration-1', mode: 'record', source: 'provider', licencePlate: 'ZH 862 001', vin: null, vehicleId: null,
+  id: 'configuration-1', version: 1, mode: 'record', source: 'provider', licencePlate: 'ZH 862 001', vin: null, vehicleId: null,
   brandDisplayName: 'Volkswagen', modelGroupName: 'Golf', variantName: '1.5 eTSI Life', catalogueVariantLabel: null,
 } as unknown as ConfigurationRead
 
@@ -236,72 +236,159 @@ describe('«Neuer Auftrag» for a car before its VIN (KAN-862, ADR-242)', () => 
     vehicleConfigurationId: 'configuration-7', vehicleLabel: 'ZH 862 001 · Volkswagen Golf', plate: 'ZH 862 001',
     stayId: 'stay-7', arrivedAt: '2026-12-02T07:30:00Z', orders: [{ id: 'order-7', orderNumber: 'SA-2026-00007', state: 'accepted' }],
   }
+  const options = (typedCarAllowed: boolean): FakeRoute => ({
+    method: 'GET', match: /^\/service-orders\/car-before-vin$/, handler: () => ({ typedCarAllowed }),
+  })
+  const inHouse = (cars: unknown[]): FakeRoute => ({ method: 'GET', match: /^\/service-orders\/car-in-house$/, handler: () => cars })
+  const created: FakeRoute = { method: 'POST', match: /^\/service-orders$/, handler: () => order() }
 
-  it('«Fahrzeug ohne VIN» identifies the car in record mode only, never typed; the order names the configuration, plate first', async () => {
+  async function findTheCar(user: ReturnType<typeof userEvent.setup>, commit = 'commit found car') {
+    await user.click(await screen.findByRole('button', { name: i18n.t('serviceOrders.create.withoutVin') }))
+    await user.click(await screen.findByRole('button', { name: commit }))
+  }
+
+  function plateField() {
+    const label = i18n.t('serviceOrders.create.beforeVin.plate')
+    return screen.getByRole('textbox', { name: (name) => name.startsWith(label) })
+  }
+
+  it('«Fahrzeug ohne VIN» identifies the car in record mode, no typed car with auto-i-dat; the order names the configuration', async () => {
     const user = userEvent.setup()
-    const backend = install([
-      { method: 'GET', match: /^\/service-orders\/car-in-house$/, handler: () => [] },
-      { method: 'POST', match: /^\/service-orders$/, handler: () => order() },
-    ])
+    const backend = install([options(false), inHouse([]), created])
     const { onCreated } = renderDialog()
 
     // The ordering party first; her vehicles are offered, and beside them «Fahrzeug ohne VIN».
     await searchAndPick(user, 'Croci', /Croci/)
-    await user.click(await screen.findByRole('button', { name: i18n.t('serviceOrders.create.withoutVin') }))
+    await waitFor(() => expect(backend.callsTo(/car-before-vin$/, 'GET')).toHaveLength(1))
+    await findTheCar(user)
     expect(overlayProps.last).toEqual({ allowedModes: ['record'], allowManual: false })
-    await user.click(await screen.findByRole('button', { name: 'commit found car' }))
 
-    expect(await screen.findByTestId('head-vehicle')).toHaveTextContent('ZH 862 001 · Volkswagen Golf 1.5 eTSI Life')
+    expect(await screen.findByTestId('head-vehicle')).toHaveTextContent('Volkswagen Golf 1.5 eTSI Life')
     expect(screen.getByText(i18n.t('serviceOrders.vinMissing.badge'))).toBeInTheDocument()
-    expect(screen.getByTestId('head-contact')).toHaveTextContent('Marta Croci')
-    // The plate is asked of the house, exactly.
-    expect(backend.callsTo(/^\/service-orders\/car-in-house$/, 'GET').at(-1)!.params.get('plate')).toBe('ZH 862 001')
-    // No keeper is read: a car before its VIN has no record.
+    // The plate the identification brought, the desk's to give or correct.
+    expect(plateField()).toHaveValue('ZH 862 001')
+    // The plate is asked of the house exactly (spaces and case ignored); no keeper is read.
+    await waitFor(() =>
+      expect(backend.callsTo(/^\/service-orders\/car-in-house$/, 'GET').at(-1)!.params.get('plate')).toBe('ZH862001'),
+    )
     expect(backend.callsTo(/party-roles$/, 'GET')).toHaveLength(0)
 
     await user.click(screen.getByRole('button', { name: i18n.t('serviceOrders.create.submit') }))
     await waitFor(() => expect(onCreated).toHaveBeenCalled())
+    // The plate was already the configuration's: nothing to write there.
+    expect(backend.callsTo(/^\/configurations\//, 'PATCH')).toHaveLength(0)
     const [post] = backend.callsTo(/^\/service-orders$/, 'POST')
     expect(post.body).toEqual({ locationId: 'loc-1', contactId: 'contact-9', vehicleConfigurationId: 'configuration-1' })
   })
 
-  it('the plate is required and a car with its VIN goes to the vehicles: the overlay stays open and says why', async () => {
+  it('a Betrieb without auto-i-dat may type the car (Anto, 2026-12-03)', async () => {
     const user = userEvent.setup()
-    install([{ method: 'GET', match: /^\/service-orders\/car-in-house$/, handler: () => [] }])
+    const backend = install([options(true), inHouse([])])
     renderDialog()
 
+    await waitFor(() => expect(backend.callsTo(/car-before-vin$/, 'GET')).toHaveLength(1))
     await user.click(await screen.findByRole('button', { name: i18n.t('serviceOrders.create.withoutVin') }))
-    await user.click(await screen.findByRole('button', { name: 'commit without plate' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent(i18n.t('serviceOrders.create.beforeVin.plateRequired'))
-    await user.click(screen.getByRole('button', { name: 'commit with vin' }))
-    await waitFor(() =>
-      expect(screen.getByRole('alert')).toHaveTextContent(i18n.t('serviceOrders.create.beforeVin.hasVin')),
-    )
+
+    expect(overlayProps.last).toEqual({ allowedModes: ['record'], allowManual: true })
+  })
+
+  it('a car identified without its plate gets it from the desk: required, then written to the configuration under its version', async () => {
+    const user = userEvent.setup()
+    const backend = install([
+      options(false), inHouse([]), created,
+      {
+        method: 'PATCH', match: /^\/configurations\/configuration-1$/,
+        handler: () => ({ ...FOUND, version: 2, licencePlate: 'ZH 862 002' }),
+      },
+    ])
+    const { onCreated } = renderDialog()
+
+    await searchAndPick(user, 'Croci', /Croci/)
+    await findTheCar(user, 'commit without plate')
+    expect(plateField()).toHaveValue('')
+
+    await user.click(screen.getByRole('button', { name: i18n.t('serviceOrders.create.submit') }))
+    expect((await screen.findAllByText(i18n.t('serviceOrders.create.missing.plate'))).length).toBeGreaterThan(0)
+    expect(backend.callsTo(/^\/service-orders$/, 'POST')).toHaveLength(0)
+
+    await user.type(plateField(), 'ZH 862 002')
+    await user.click(screen.getByRole('button', { name: i18n.t('serviceOrders.create.submit') }))
+    await waitFor(() => expect(onCreated).toHaveBeenCalled())
+    const [patch] = backend.callsTo(/^\/configurations\/configuration-1$/, 'PATCH')
+    expect(patch.body).toEqual({ licencePlate: 'ZH 862 002' })
+    expect(patch.headers.get('If-Match')).toBe('1')
+    const [post] = backend.callsTo(/^\/service-orders$/, 'POST')
+    expect(post.body).toEqual({ locationId: 'loc-1', contactId: 'contact-9', vehicleConfigurationId: 'configuration-1' })
+  })
+
+  it('a car with its VIN goes to the vehicles: the overlay stays open and says why', async () => {
+    const user = userEvent.setup()
+    install([options(false), inHouse([])])
+    renderDialog()
+
+    await findTheCar(user, 'commit with vin')
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(i18n.t('serviceOrders.create.beforeVin.hasVin'))
     expect(screen.getByRole('dialog', { name: 'configurator' })).toBeInTheDocument()
   })
 
-  it('a car without its VIN already in the house is offered after «find the car»; taken, the order joins its stay', async () => {
+  it('Escape closes the configurator and gives the dialog back', async () => {
     const user = userEvent.setup()
-    const backend = install([
-      { method: 'GET', match: /^\/service-orders\/car-in-house$/, handler: () => [CAR_IN_HOUSE] },
-      { method: 'POST', match: /^\/service-orders$/, handler: () => order() },
-    ])
+    install([options(false), inHouse([])])
     renderDialog()
 
     await user.click(await screen.findByRole('button', { name: i18n.t('serviceOrders.create.withoutVin') }))
-    await user.click(await screen.findByRole('button', { name: 'commit found car' }))
-    const offer = await screen.findByTestId('car-in-house-offer')
-    expect(offer).toHaveTextContent('SA-2026-00007')
-    await user.click(screen.getByRole('button', { name: i18n.t('serviceOrders.create.inHouse.use') }))
+    await screen.findByRole('dialog', { name: 'configurator' })
+    await user.keyboard('{Escape}')
 
-    expect(screen.getByTestId('head-vehicle')).toHaveTextContent('ZH 862 001 · Volkswagen Golf')
-    expect(screen.queryByTestId('car-in-house-offer')).not.toBeInTheDocument()
-    expect(backend.callsTo(/^\/service-orders$/, 'POST')).toHaveLength(0)
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'configurator' })).not.toBeInTheDocument())
+    expect(await screen.findByRole('textbox', { name: i18n.t('serviceOrders.create.searchLabel') })).toBeInTheDocument()
   })
 
-  it('the search offers a car without its VIN in the house by its exact plate', async () => {
+  it('a car without its VIN in the house under that plate must be answered; taken, the order names it and joins its stay', async () => {
+    const user = userEvent.setup()
+    const backend = install([options(false), inHouse([CAR_IN_HOUSE]), created])
+    const { onCreated } = renderDialog()
+
+    await searchAndPick(user, 'Croci', /Croci/)
+    await findTheCar(user)
+    const offer = await screen.findByTestId('car-in-house-offer')
+    expect(offer).toHaveTextContent('SA-2026-00007')
+
+    // Unanswered, the order is not posted: it says what is missing.
+    await user.click(screen.getByRole('button', { name: i18n.t('serviceOrders.create.submit') }))
+    expect(await screen.findByText(i18n.t('serviceOrders.create.missing.inHouseAnswer'))).toBeInTheDocument()
+    expect(backend.callsTo(/^\/service-orders$/, 'POST')).toHaveLength(0)
+
+    await user.click(screen.getByRole('button', { name: i18n.t('serviceOrders.create.inHouse.use') }))
+    expect(screen.getByTestId('head-vehicle')).toHaveTextContent('ZH 862 001 · Volkswagen Golf')
+    expect(screen.queryByTestId('car-in-house-offer')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: i18n.t('serviceOrders.create.submit') }))
+    await waitFor(() => expect(onCreated).toHaveBeenCalled())
+    const [post] = backend.callsTo(/^\/service-orders$/, 'POST')
+    expect(post.body).toEqual({ locationId: 'loc-1', contactId: 'contact-9', vehicleConfigurationId: 'configuration-7' })
+  })
+
+  it('«Nein, ein anderes» keeps the car just identified', async () => {
+    const user = userEvent.setup()
+    const backend = install([options(false), inHouse([CAR_IN_HOUSE]), created])
+    const { onCreated } = renderDialog()
+
+    await searchAndPick(user, 'Croci', /Croci/)
+    await findTheCar(user)
+    await screen.findByTestId('car-in-house-offer')
+    await user.click(screen.getByRole('button', { name: i18n.t('serviceOrders.create.inHouse.keep') }))
+    expect(screen.queryByTestId('car-in-house-offer')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: i18n.t('serviceOrders.create.submit') }))
+    await waitFor(() => expect(onCreated).toHaveBeenCalled())
+    expect(backend.callsTo(/^\/service-orders$/, 'POST')[0].body).toMatchObject({ vehicleConfigurationId: 'configuration-1' })
+  })
+
+  it('the search offers a car without its VIN in the house by its exact plate, the plate shown once', async () => {
     const user = userEvent.setup()
     install([
+      options(false),
       {
         method: 'GET',
         match: /^\/service-orders\/car-in-house$/,
@@ -310,9 +397,14 @@ describe('«Neuer Auftrag» for a car before its VIN (KAN-862, ADR-242)', () => 
     ])
     renderDialog()
 
-    await searchAndPick(user, 'ZH 862 001', /ZH 862 001/)
+    const input = await screen.findByRole('textbox', { name: i18n.t('serviceOrders.create.searchLabel') })
+    await user.type(input, 'ZH 862 001')
+    const row = await screen.findByRole('option', { name: /ZH 862 001/ })
+    expect(row.textContent!.match(/ZH 862 001/g)).toHaveLength(1)
+    await user.click(row)
 
     expect(screen.getByTestId('head-vehicle')).toHaveTextContent('ZH 862 001 · Volkswagen Golf')
     expect(screen.getByText(i18n.t('serviceOrders.vinMissing.badge'))).toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: (n) => n.startsWith(i18n.t('serviceOrders.create.beforeVin.plate')) })).not.toBeInTheDocument()
   })
 })

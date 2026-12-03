@@ -60,15 +60,17 @@
     "missing": {
       "vehicle": "Choose a vehicle.",
       "contact": "Choose the ordering party.",
-      "location": "Choose the location."
+      "location": "Choose the location.",
+      "plate": "Enter the licence plate.",
+      "inHouseAnswer": "Say whether it is the car in the house."
     },
     "unnamedContact": "Contact without a name",
     "withoutVin": "Car without VIN",
-    "withoutVinHint": "Identify it by Stammnummer, type approval or make, model and type; the licence plate is required.",
     "inHouseRow": "In the house without VIN · order {{orders}}",
     "beforeVin": {
-      "plateRequired": "A car without its VIN needs its licence plate. Enter it.",
-      "hasVin": "This car has a VIN. Search for it or record it among the vehicles."
+      "hasVin": "This car has a VIN. Search for it or record it among the vehicles.",
+      "plate": "Licence plate",
+      "plateHint": "A car without its VIN is known by its licence plate; it leads the car's name."
     },
     "inHouse": {
       "offer": "{{plate}} is in the house without its VIN: {{label}} (order {{orders}}). Is it this car?",

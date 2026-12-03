@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Alert, Anchor, Button, Group, Select, Stack, Text, UnstyledButton } from '@mantine/core'
+import { Alert, Anchor, Button, Group, Select, Stack, Text, TextInput, UnstyledButton } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { useQuery } from '@tanstack/react-query'
 import { Car, Plus, ScanSearch, User } from 'lucide-react'
@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next'
 import { Badge, FormDialog, Picker, radius, slate, spacing, useOverlay, type PickerRow } from '@nexotec/ui-kit'
 import { api } from '../../../api/client'
 import type {
+  CarBeforeVinOptionsRead,
   CarInHouseRead,
   ConfigurationRead,
   ContactPage,
@@ -19,6 +20,7 @@ import type {
   VehicleSearchResult,
 } from '../../../api/types'
 import { useAuth } from '../../../auth/AuthContext'
+import { useFieldHint } from '../../../hooks/useFieldHint'
 import { useIdempotencyKey } from '../../../hooks/useIdempotencyKey'
 import { contactName } from '../../../shared/displayNames'
 import { apiRefusalText } from '../../../utils/apiRefusal'
@@ -44,12 +46,26 @@ const SEARCH_LIMIT = '8'
 // The shortest plate the exact «car in the house» lookup is asked for.
 const MIN_PLATE = 2
 
-/** A car before its VIN as the order will name it: the plate first (Anto, 2026-12-02). */
-function beforeVinLabel(configuration: ConfigurationRead): string {
+/** A car before its VIN as the configurator named it (brand, model, type); the plate stands beside it. */
+function configurationName(configuration: ConfigurationRead): string {
   const name = [configuration.brandDisplayName, configuration.modelGroupName, configuration.variantName]
     .filter(Boolean)
     .join(' ')
-  return vehicleText([configuration.licencePlate, name || configuration.catalogueVariantLabel])
+  return name || configuration.catalogueVariantLabel || ''
+}
+
+/** Spaces and case ignored, as the server compares plates. */
+function normalisedPlate(plate: string): string {
+  return plate.replace(/\s+/g, '').toUpperCase()
+}
+
+/** A car before its VIN found by «find the car»: its configuration, whose plate the desk gives (the
+ * configurator has no plate field; only a plate lookup fills it). */
+interface FoundCar {
+  configurationId: string
+  version: number
+  savedPlate: string
+  name: string
 }
 
 function vehicleText(parts: (string | null | undefined)[]): string {
@@ -84,6 +100,7 @@ export function ServiceOrderCreateDialog({ opened, onClose, onCreated }: Service
   const dealershipId = activeDealership?.id ?? ''
   const idempotency = useIdempotencyKey()
   const overlay = useOverlay()
+  const hint = useFieldHint()
 
   const [query, setQuery] = useState('')
   const [debouncedQuery] = useDebouncedValue(query, 250)
@@ -95,10 +112,13 @@ export function ServiceOrderCreateDialog({ opened, onClose, onCreated }: Service
   const [holderNote, setHolderNote] = useState<'proposed' | 'none' | 'error' | null>(null)
   const [choosing, setChoosing] = useState<PartyRole | null>(null)
   const [vehicleCreateOpen, setVehicleCreateOpen] = useState(false)
-  // KAN-862: the configurator is open over the dialog; and a car without its VIN found in the house
-  // by the plate «find the car» gave, offered to the desk.
+  // KAN-862: the configurator is open over the dialog; the car «find the car» gave and its plate (the
+  // desk's to give); the cars without their VIN in the house the desk said are not this one.
   const [configuring, setConfiguring] = useState(false)
-  const [inHouseOffer, setInHouseOffer] = useState<CarInHouseRead[]>([])
+  const [found, setFound] = useState<FoundCar | null>(null)
+  const [plate, setPlate] = useState('')
+  const [debouncedPlate] = useDebouncedValue(plate, 300)
+  const [notThisCar, setNotThisCar] = useState<string[]>([])
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<unknown>(null)
   const [missing, setMissing] = useState(false)
@@ -117,7 +137,10 @@ export function ServiceOrderCreateDialog({ opened, onClose, onCreated }: Service
     setHolderNote(null)
     setError(null)
     setMissing(false)
-    setInHouseOffer([])
+    setConfiguring(false)
+    setFound(null)
+    setPlate('')
+    setNotThisCar([])
     proposalFor.current = null
   }, [opened, idempotency])
 
@@ -139,6 +162,24 @@ export function ServiceOrderCreateDialog({ opened, onClose, onCreated }: Service
     queryFn: () => api.get<CarInHouseRead[]>(`/service-orders/car-in-house?${new URLSearchParams({ plate: q }).toString()}`),
     enabled: searching && q.length >= MIN_PLATE,
   })
+  // KAN-862 (Anto, 2026-12-03): a typed car before its VIN only where the Betrieb has no auto-i-dat.
+  const carBeforeVinOptions = useQuery({
+    queryKey: ['service-order-create', 'car-before-vin'],
+    queryFn: () => api.get<CarBeforeVinOptionsRead>('/service-orders/car-before-vin'),
+    enabled: opened,
+  })
+  // The cars without their VIN in the house under the plate the desk gave «find the car»'s car (ADR-242
+  // T7: the exact plate; the desk confirms). Keyed by the car and the plate, so a late answer never
+  // lands on a newer choice.
+  const offerPlate = normalisedPlate(debouncedPlate)
+  const inHouseOffer = useQuery({
+    queryKey: ['service-order-create', 'car-in-house-offer', found?.configurationId, offerPlate],
+    queryFn: () => api.get<CarInHouseRead[]>(`/service-orders/car-in-house?${new URLSearchParams({ plate: offerPlate }).toString()}`),
+    enabled: opened && found !== null && offerPlate.length >= MIN_PLATE,
+  })
+  const offers = (found !== null && offerPlate === normalisedPlate(plate) ? (inHouseOffer.data ?? []) : []).filter(
+    (car) => car.vehicleConfigurationId !== found?.configurationId && !notThisCar.includes(car.vehicleConfigurationId),
+  )
   const contactVehicles = useQuery({
     queryKey: ['service-order-create', 'contact-vehicles', contact?.id],
     queryFn: () => api.get<ContactVehiclePage>(`/contacts/${contact!.id}/vehicles`),
@@ -156,10 +197,12 @@ export function ServiceOrderCreateDialog({ opened, onClose, onCreated }: Service
   const searchRows = useMemo((): PickerRow[] => {
     const rows: PickerRow[] = []
     for (const car of inHouseSearch.data ?? []) {
+      // The car's name leads with its plate (the order's label): shown once, as the identifier.
+      const prefix = `${car.plate} · `
       rows.push({
         id: `h:${car.vehicleConfigurationId}`,
         identifier: car.plate,
-        label: car.vehicleLabel,
+        label: car.vehicleLabel.startsWith(prefix) ? car.vehicleLabel.slice(prefix.length) : car.vehicleLabel,
         sublabel: t('serviceOrders.create.inHouseRow', { orders: car.orders.map((o) => o.orderNumber).join(', ') }),
       })
     }
@@ -223,7 +266,7 @@ export function ServiceOrderCreateDialog({ opened, onClose, onCreated }: Service
     } else if (kind === 'h') {
       // A car without its VIN in the house: the order joins its stay; it has no keeper on record.
       proposalFor.current = null
-      setVehicle({ id, label: row.label, beforeVin: true })
+      setVehicle({ id, label: vehicleText([row.identifier, row.label]), beforeVin: true })
     } else {
       proposalFor.current = null
       setContact({ id, label: row.label })
@@ -235,43 +278,39 @@ export function ServiceOrderCreateDialog({ opened, onClose, onCreated }: Service
     else setVehicle(picked)
   }
 
-  // KAN-862: «find the car» — the configurator in mode record, never a typed configuration.
+  // KAN-862: «find the car» — the configurator in mode record; typed only where the Betrieb has no
+  // auto-i-dat (Anto, 2026-12-03). A car with its VIN is chosen among the vehicles (ADR-242 (1)).
+  // Async: a refusal is a rejected promise, as every path of the overlay expects (its reuse path wraps the call).
   const commitFoundCar = async (configuration: ConfigurationRead) => {
     if (configuration.vin || configuration.vehicleId) {
       throw new HostCommitError(t('serviceOrders.create.beforeVin.hasVin'))
     }
-    if (!configuration.licencePlate?.trim()) {
-      throw new HostCommitError(t('serviceOrders.create.beforeVin.plateRequired'))
-    }
-    overlay.pop()
-    setConfiguring(false)
+    overlay.pop() // the entry's onClose ends `configuring`
     proposalFor.current = null
-    setVehicle({ id: configuration.id, label: beforeVinLabel(configuration), beforeVin: true })
+    setVehicle({ id: configuration.id, label: configurationName(configuration), beforeVin: true })
+    setFound({
+      configurationId: configuration.id,
+      version: configuration.version,
+      savedPlate: configuration.licencePlate?.trim() ?? '',
+      name: configurationName(configuration),
+    })
+    setPlate(configuration.licencePlate?.trim() ?? '')
+    setNotThisCar([])
     setError(null)
-    try {
-      const found = await api.get<CarInHouseRead[]>(
-        `/service-orders/car-in-house?${new URLSearchParams({ plate: configuration.licencePlate }).toString()}`,
-      )
-      setInHouseOffer(found.filter((car) => car.vehicleConfigurationId !== configuration.id))
-    } catch {
-      // The offer is a help, not a step: without it the order names the car just identified.
-      setInHouseOffer([])
-    }
   }
 
   const findTheCar = () => {
     setConfiguring(true)
     overlay.push({
       key: 'configurator-service-order',
+      // The kit's close button and Escape pop the entry: this is where the dialog comes back.
+      onClose: () => setConfiguring(false),
       content: (
         <ConfiguratorOverlay
           allowedModes={['record']}
-          allowManual={false}
+          allowManual={carBeforeVinOptions.data?.typedCarAllowed ?? false}
           onCommitted={commitFoundCar}
-          onClose={() => {
-            overlay.pop()
-            setConfiguring(false)
-          }}
+          onClose={() => overlay.pop()}
         />
       ),
     })
@@ -279,7 +318,9 @@ export function ServiceOrderCreateDialog({ opened, onClose, onCreated }: Service
 
   const takeCarInHouse = (car: CarInHouseRead) => {
     setVehicle({ id: car.vehicleConfigurationId, label: car.vehicleLabel, beforeVin: true })
-    setInHouseOffer([])
+    setFound(null)
+    setPlate('')
+    setNotThisCar([])
   }
 
   const withoutVinButton = (
@@ -298,11 +339,16 @@ export function ServiceOrderCreateDialog({ opened, onClose, onCreated }: Service
     setHolderNote(null)
     setError(null)
     setMissing(false)
-    setInHouseOffer([])
+    setFound(null)
+    setPlate('')
+    setNotThisCar([])
   }
 
+  const plateMissing = found !== null && plate.trim() === ''
+  const offerOpen = offers.length > 0
+
   const submit = async () => {
-    if (!vehicle || !contact || !effectiveLocationId) {
+    if (!vehicle || !contact || !effectiveLocationId || plateMissing || offerOpen) {
       setMissing(true)
       return
     }
@@ -310,6 +356,16 @@ export function ServiceOrderCreateDialog({ opened, onClose, onCreated }: Service
     setSubmitting(true)
     setError(null)
     try {
+      // KAN-862: the plate the desk gave is the configuration's (the car's name leads with it); written
+      // first, under the configuration's version. A retry after a refused order finds it saved.
+      if (found !== null && plate.trim() !== found.savedPlate) {
+        const saved = await api.patch<ConfigurationRead>(
+          `/configurations/${found.configurationId}`,
+          { licencePlate: plate.trim() },
+          { 'If-Match': String(found.version) },
+        )
+        setFound({ ...found, version: saved.version, savedPlate: saved.licencePlate?.trim() ?? '' })
+      }
       const body: ServiceOrderCreate = {
         locationId: effectiveLocationId,
         contactId: contact.id,
@@ -354,7 +410,7 @@ export function ServiceOrderCreateDialog({ opened, onClose, onCreated }: Service
     </Group>
   )
 
-  const searchFailed = vehicleSearch.isError || contactSearch.isError
+  const searchFailed = vehicleSearch.isError || contactSearch.isError || inHouseSearch.isError
 
   return (
     <>
@@ -385,12 +441,7 @@ export function ServiceOrderCreateDialog({ opened, onClose, onCreated }: Service
               onCreateNew={() => setVehicleCreateOpen(true)}
               createLabel={t('serviceOrders.create.createVehicle')}
             />
-            <Group gap="xs">
-              {withoutVinButton}
-              <Text size="xs" c="dimmed">
-                {t('serviceOrders.create.withoutVinHint')}
-              </Text>
-            </Group>
+            <Group gap="xs">{withoutVinButton}</Group>
             {searchFailed && (
               <Text size="sm" c="red" role="alert">
                 {t('serviceOrders.create.searchError')}
@@ -460,7 +511,17 @@ export function ServiceOrderCreateDialog({ opened, onClose, onCreated }: Service
                 {t('serviceOrders.create.otherVehicle')}
               </Anchor>
             </Group>
-            {inHouseOffer.map((car) => (
+            {found !== null && (
+              <TextInput
+                {...hint(t('serviceOrders.create.beforeVin.plate'), t('serviceOrders.create.beforeVin.plateHint'))}
+                value={plate}
+                onChange={(event) => setPlate(event.currentTarget.value)}
+                required
+                maxLength={16}
+                error={missing && plateMissing ? t('serviceOrders.create.missing.plate') : undefined}
+              />
+            )}
+            {offers.map((car) => (
               <Alert key={car.vehicleConfigurationId} color="yellow" data-testid="car-in-house-offer">
                 <Stack gap="xs">
                   <Text size="sm">
@@ -474,7 +535,11 @@ export function ServiceOrderCreateDialog({ opened, onClose, onCreated }: Service
                     <Button size="xs" onClick={() => takeCarInHouse(car)}>
                       {t('serviceOrders.create.inHouse.use')}
                     </Button>
-                    <Button size="xs" variant="default" onClick={() => setInHouseOffer([])}>
+                    <Button
+                      size="xs"
+                      variant="default"
+                      onClick={() => setNotThisCar((ids) => [...ids, car.vehicleConfigurationId])}
+                    >
                       {t('serviceOrders.create.inHouse.keep')}
                     </Button>
                   </Group>
@@ -535,6 +600,8 @@ export function ServiceOrderCreateDialog({ opened, onClose, onCreated }: Service
               !vehicle && t('serviceOrders.create.missing.vehicle'),
               !contact && t('serviceOrders.create.missing.contact'),
               !effectiveLocationId && t('serviceOrders.create.missing.location'),
+              plateMissing && t('serviceOrders.create.missing.plate'),
+              offerOpen && t('serviceOrders.create.missing.inHouseAnswer'),
             ]
               .filter(Boolean)
               .join(' ')}

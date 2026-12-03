@@ -27,8 +27,8 @@ vehicle-configurator.md by KAN-615 (2026-11-13). Last verified against main@2b15
   bearbeiten» on every item with one that no contract reserves: its own mode only, its PATCH the only
   write (a reserved item shows «Vertrag bearbeiten» disabled: a signed contract is frozen) · Offer
   and pending contract → new configuration: `build` only; → trade-in: `record`, via the valuation
-  path · Valuation → `record` only · Aftersales → order without VIN: `record` only, no manual configuration
-  (`allowManual={false}`; ADR-242: `aftersales-car-before-vin.md`).
+  path · Valuation → `record` only · Aftersales → order without VIN: `record` only, a manual configuration only without a vehicle-data
+  connection (`allowManual`; ADR-242: `aftersales-car-before-vin.md`).
 - The entity supports both modes; **the host decides** — never bake a mode switch into the offer
   overlay. Each host enforces it at its API (422 `configuration_mode_not_allowed`) and the overlay
   takes `allowedModes`.

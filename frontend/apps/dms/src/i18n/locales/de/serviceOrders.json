@@ -60,15 +60,17 @@
     "missing": {
       "vehicle": "Wählen Sie ein Fahrzeug.",
       "contact": "Wählen Sie den Auftraggeber.",
-      "location": "Wählen Sie den Standort."
+      "location": "Wählen Sie den Standort.",
+      "plate": "Geben Sie das Kontrollschild ein.",
+      "inHouseAnswer": "Sagen Sie, ob es das Fahrzeug im Haus ist."
     },
     "unnamedContact": "Kontakt ohne Namen",
     "withoutVin": "Fahrzeug ohne VIN",
-    "withoutVinHint": "Mit Stammnummer, Typengenehmigung oder Marke, Modell und Typ bestimmen; das Kontrollschild ist nötig.",
     "inHouseRow": "Im Haus ohne VIN · Auftrag {{orders}}",
     "beforeVin": {
-      "plateRequired": "Ein Fahrzeug ohne VIN braucht sein Kontrollschild. Tragen Sie es ein.",
-      "hasVin": "Dieses Fahrzeug hat eine VIN. Suchen oder erfassen Sie es unter den Fahrzeugen."
+      "hasVin": "Dieses Fahrzeug hat eine VIN. Suchen oder erfassen Sie es unter den Fahrzeugen.",
+      "plate": "Kontrollschild",
+      "plateHint": "Ein Fahrzeug ohne VIN wird über sein Kontrollschild geführt; es steht vorne im Namen des Fahrzeugs."
     },
     "inHouse": {
       "offer": "{{plate}} ist ohne VIN im Haus: {{label}} (Auftrag {{orders}}). Ist es dieses Fahrzeug?",

@@ -14,8 +14,10 @@ paths:
   (422 `service_order_car_twice`). In code the pair is `CarRef` / `car_of(row)` (`services/service_order.py`);
   «VIN fehlt» is `vehicle_id IS NULL`, read as `ServiceOrder.vin_missing` (D1's column and filter
   `vinMissing`, the summary's `vinMissing`) — never stored.
-- **Creating** (`POST /service-orders` with `vehicleConfigurationId`): only what «find the car» made —
-  a manual configuration 422 `service_order_configuration_not_identified`; one with a VIN or a record
+- **Creating** (`POST /service-orders` with `vehicleConfigurationId`): what «find the car» made — a manual
+  (typed) configuration only where the Betrieb has no vehicle-data connection (Anto, 2026-12-03;
+  `vehicle.public.has_vehicle_data_connection`, `GET /service-orders/car-before-vin` → `typedCarAllowed`), else 422
+  `service_order_configuration_not_identified`; one with a VIN or a record
   `…_configuration_has_vin`; no plate `…_plate_required`; `build` `configuration_mode_not_allowed`; one Sales,
   Stock or Valuation holds `…_configuration_held` (shared, an edit would change their car); another Betrieb's 404.
 - **The plate first** (Anto, 2026-12-02: Aftersales works with the plate): the car's label is
@@ -38,8 +40,11 @@ paths:
   (`configurationId`) → `vehicle.configuration_taken_by_service_order`; `aftersales.public.referenced_configuration_ids`
   (orders and stays) in `CONFIGURATION_HOSTS`, never among the fenced hosts; reconciliation: both references
   and «names a configuration vehicle has not stamped as taken».
-- **D2** (`ServiceOrderCreateDialog`): «Fahrzeug ohne VIN» opens the configurator in `record` only with
-  `allowManual={false}`; the host refuses a commit without a plate or with a VIN in place (`HostCommitError`). The
-  search offers a car without its VIN in the house by its exact plate (`car-in-house`), and so does the step after
-  «find the car» — the desk confirms («Dieses Fahrzeug übernehmen»), the order then names that configuration.
+- **D2** (`ServiceOrderCreateDialog`): «Fahrzeug ohne VIN» opens the configurator in `record` only,
+  `allowManual` = `typedCarAllowed`; a configuration with a VIN is refused in place (`HostCommitError`). **The plate is
+  the host's** (the configurator has no plate field; only a plate lookup fills one): D2's required «Kontrollschild»,
+  prefilled, PATCHed onto the configuration (If-Match) before the order is posted. The overlay entry's `onClose` gives
+  the dialog back (kit close button, Escape). The search offers a car without its VIN in the house by its exact
+  plate (`car-in-house`), and so does the plate field — an offer must be answered before the submit («Dieses
+  Fahrzeug übernehmen» / «Nein, ein anderes»); taken, the order names that configuration and joins its stay.
 - Still to come (KAN-862): the VIN arriving (PR-3), the road end to end (PR-4).

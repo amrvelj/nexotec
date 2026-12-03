@@ -128,7 +128,12 @@ def test_a_car_is_still_required(client, db_session, betrieb):
     assert _reason(response) == "service_order_vehicle_not_identified"
 
 
-def test_a_typed_configuration_is_refused(client, db_session, betrieb):
+def test_a_typed_configuration_is_refused_where_the_betrieb_identifies_through_auto_i_dat(
+    client, db_session, betrieb, monkeypatch
+):
+    from tests.identapi_support import connected
+
+    connected(db_session, monkeypatch, tenant_id=betrieb.id)
     contact = make_contact(db_session, betrieb)
     configuration_id = make_car_before_vin(db_session, betrieb, source="manual")
 
@@ -136,6 +141,28 @@ def test_a_typed_configuration_is_refused(client, db_session, betrieb):
 
     assert response.status_code == 422
     assert _reason(response) == "service_order_configuration_not_identified"
+    options = _ok(client.get("/v1/service-orders/car-before-vin", headers=headers(betrieb)))
+    assert options == {"typedCarAllowed": False}
+
+
+def test_a_betrieb_without_auto_i_dat_may_type_the_car_plate_required(client, db_session, betrieb):
+    """Anto, 2026-12-03 (KAN-862): «find the car» identifies nothing without a vehicle-data
+    connection, so such a Betrieb types the car — brand, model and type, and its plate."""
+    options = _ok(client.get("/v1/service-orders/car-before-vin", headers=headers(betrieb)))
+    assert options == {"typedCarAllowed": True}
+    contact = make_contact(db_session, betrieb)
+
+    order = _ok(create_order(client, betrieb, contact.id, None, vehicleConfigurationId=str(
+        make_car_before_vin(db_session, betrieb, source="manual", plate="ZH 862 101")
+    )), 201)
+    without_plate = create_order(client, betrieb, contact.id, None, vehicleConfigurationId=str(
+        make_car_before_vin(db_session, betrieb, source="manual", plate=None)
+    ))
+
+    assert order["vinMissing"] is True
+    assert order["vehicleLabel"] == "ZH 862 101 · Subaru Justy G3X"
+    assert without_plate.status_code == 422
+    assert _reason(without_plate) == "service_order_plate_required"
 
 
 def test_the_plate_is_required(client, db_session, betrieb):

@@ -60,15 +60,17 @@
     "missing": {
       "vehicle": "Choisissez un véhicule.",
       "contact": "Choisissez le donneur d’ordre.",
-      "location": "Choisissez le site."
+      "location": "Choisissez le site.",
+      "plate": "Saisissez la plaque d'immatriculation.",
+      "inHouseAnswer": "Indiquez s'il s'agit du véhicule au garage."
     },
     "unnamedContact": "Contact sans nom",
     "withoutVin": "Véhicule sans VIN",
-    "withoutVinHint": "L'identifier par numéro matricule, réception par type ou marque, modèle et type ; la plaque est obligatoire.",
     "inHouseRow": "Au garage sans VIN · ordre {{orders}}",
     "beforeVin": {
-      "plateRequired": "Un véhicule sans VIN a besoin de sa plaque d'immatriculation. Saisissez-la.",
-      "hasVin": "Ce véhicule a un VIN. Recherchez-le ou saisissez-le parmi les véhicules."
+      "hasVin": "Ce véhicule a un VIN. Recherchez-le ou saisissez-le parmi les véhicules.",
+      "plate": "Plaque d'immatriculation",
+      "plateHint": "Un véhicule sans VIN est suivi par sa plaque ; elle figure en tête du nom du véhicule."
     },
     "inHouse": {
       "offer": "{{plate}} est au garage sans VIN : {{label}} (ordre {{orders}}). Est-ce ce véhicule ?",
