@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { Route, Routes } from 'react-router-dom'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -80,6 +80,17 @@ function renderTab(current: BillingRead, extra: FakeRoute[] = []) {
 }
 
 describe('D11 «Rechnungsbereit» (KAN-816)', () => {
+  // KAN-902: the package's time reads on the Betrieb's clock whatever the browser's zone — pinned off Zurich.
+  let tz: string | undefined
+  beforeAll(() => {
+    tz = process.env.TZ
+    process.env.TZ = 'America/New_York'
+  })
+  afterAll(() => {
+    if (tz === undefined) delete process.env.TZ
+    else process.env.TZ = tz
+  })
+
   it('lists every stop in red and every warning in yellow; «Rechnungsbereit» with a stop open is sent and refused', async () => {
     const backend = renderTab(
       billing({
