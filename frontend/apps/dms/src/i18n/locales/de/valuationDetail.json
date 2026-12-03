@@ -26,7 +26,8 @@
     "createOfferNoVin": "Nicht möglich: Die Bewertung nennt kein Fahrzeug mit VIN, das als Eintausch übernommen werden kann.",
     "createOfferChassisNeedsConfiguration": "Nicht möglich: Die Bewertung nennt eine Fahrgestellnummer, aber keine Konfiguration. Ein Eintausch mit Fahrgestellnummer braucht die Konfiguration mit Marke und Erstzulassung.",
     "attachContact": "Kontakt zuordnen",
-    "attachContactUsed": "Nicht möglich: Die Bewertung ist verwendet; ihr Kontakt kommt vom unterzeichneten Vertrag."
+    "attachContactUsed": "Nicht möglich: Die Bewertung ist verwendet; ihr Kontakt kommt vom unterzeichneten Vertrag.",
+    "attachContactOpenContract": "Nicht möglich: Ein offener Vertrag führt diese Bewertung als Eintausch; ihr Kontakt kommt bei der Unterzeichnung von diesem Vertrag."
   },
   "expiredBanner": {
     "title": "Bewertung abgelaufen",

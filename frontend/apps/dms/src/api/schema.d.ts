@@ -19110,6 +19110,11 @@ export interface components {
             deductions?: components["schemas"]["DeductionRead"][];
             /** Finaloffer */
             finalOffer: string;
+            /**
+             * Haspendingcontract
+             * @default false
+             */
+            hasPendingContract?: boolean;
             /** Hassignedcontract */
             hasSignedContract: boolean;
             /**
