@@ -48,12 +48,13 @@ describe('DetailsTab commercial card', () => {
       </MantineProvider>,
     )
 
-    expect(screen.getByText('12\'500')).toBeInTheDocument() // commercial card odometer
-    expect(screen.getByText("12'500 km")).toBeInTheDocument() // spec grid
+    // KAN-924: the spec grid and the commercial card both carry the unit.
+    const mileages = screen.getAllByText("12'500 km")
+    expect(mileages).toHaveLength(2)
     expect(screen.getAllByText("CHF 42'500.00").length).toBeGreaterThan(0)
     expect(screen.getAllByText("CHF 41'900.50").length).toBeGreaterThan(0)
 
-    await user.click(screen.getByText("12'500"))
+    await user.click(mileages[1]) // the commercial card's inline edit
     expect(screen.getByDisplayValue('12500')).toBeInTheDocument()
   })
 })
