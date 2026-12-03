@@ -35,7 +35,7 @@ const ITEM: StockItemRead = {
   id: ID, stockNumber: 'S-000571', vehicleLabel: 'Škoda Octavia Combi 2.0 TDI RS 4x4', vin: 'TMBJJ7NX5MY012345',
   vehicleId: 'v-1', condition: 'used', lifecycleStatus: 'in_stock', reservationState: 'none', ageingBucket: 'green',
   bodyStyle: null, exteriorColour: null, odometerKm: 23000, firstRegistrationDate: null, basePrice: null,
-  listPrice: null, effectivePrice: null, landedCost: null, notionalInputTaxApplicable: false,
+  listPrice: null, effectivePrice: null, notionalInputTaxApplicable: false,
   notionalInputTaxRate: null, notionalInputTaxAmount: null, notionalInputTaxOverridden: false,
   purchasePrice: '20000.00', purchaseDate: '2026-10-20', purchaseInvoiceRef: null, supplierContactId: null, supplierLabel: 'Privat',
   supplierIsVatRegistered: false, orderDate: null, expectedDelivery: null, inStockAt: NOW, leftStockAt: null,

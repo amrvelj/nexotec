@@ -56,7 +56,9 @@
       "purchaseDate": "Date d'achat",
       "purchaseInvoiceRef": "Référence de facture",
       "vin": "VIN",
-      "vinHint": "Un véhicule du pipeline est acheté avec son VIN, ce qui le met en stock."
+      "vinHint": "Un véhicule du pipeline est acheté avec son VIN, ce qui le met en stock.",
+      "additionalCosts": "Frais annexes",
+      "additionalCostsHint": "Douane, transport et autres frais d'acquisition du véhicule. Ils sont comptabilisés dans le livre de bord comme «Coûts d'acheminement» et entrent dans le prix de revient de la marge."
     },
     "supplier": {
       "search": "Rechercher un contact",
@@ -95,6 +97,11 @@
       "supplier": "Choisissez un fournisseur.",
       "purchasePrice": "Saisissez le prix d'achat.",
       "vin": "Saisissez le VIN."
+    },
+    "invalid": {
+      "vin": "VIN non valide : 17 caractères, uniquement des lettres et des chiffres, sans I, O ni Q. Un véhicule mis en circulation avant 1981 est acheté avec son numéro de châssis via sa configuration.",
+      "purchasePrice": "Le prix d'achat doit être supérieur à CHF 0.",
+      "additionalCosts": "Les frais annexes ne peuvent pas être inférieurs à CHF 0."
     }
   },
   "wagenbuch": {
@@ -273,5 +280,18 @@
     "configuratorClearRefused": "Sur un véhicule acheté, le VIN se modifie avec « Corriger le VIN » et ne peut pas être vidé.",
     "configuratorReadOnly": "Seul le manager de l'entreprise corrige le VIN d'un véhicule acheté, avec « Corriger le VIN ».",
     "notCorrected": "Le VIN n'a pas été corrigé. Les autres modifications sont enregistrées."
+  },
+  "priceCheck": {
+    "title": "Confirmer le prix",
+    "confirm": "Enregistrer quand même",
+    "back": "Retour",
+    "outsideRange": "{{price}} se situe hors de la fourchette habituelle de {{floor}} à {{ceiling}}.",
+    "farFrom": {
+      "listPrice": "{{price}} s'écarte fortement du prix catalogue ({{reference}}) : plus du triple ou moins du tiers.",
+      "purchasePrice": "{{price}} s'écarte fortement du prix d'achat ({{reference}}) : plus du triple ou moins du tiers."
+    },
+    "reservedBy": "Ce véhicule est réservé par le contrat {{contract}}. Le contrat conserve son prix.",
+    "reservedByUnnamed": "Ce véhicule est réservé par un contrat. Le contrat conserve son prix.",
+    "notConfirmed": "Non enregistré — le prix n'a pas été confirmé."
   }
 }

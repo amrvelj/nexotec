@@ -297,12 +297,6 @@ export function StockListPage() {
         meta: { align: 'right' },
       },
       {
-        id: 'landedCost',
-        header: t('stockList.columns.landedCost'),
-        cell: ({ row }) => (row.original.landedCost != null ? formatCurrencyChf(Number(row.original.landedCost)) : '—'),
-        meta: { align: 'right' },
-      },
-      {
         id: 'notionalInputTaxAmount',
         header: t('stockList.columns.notionalInputTaxAmount'),
         cell: ({ row }) => (row.original.notionalInputTaxAmount != null ? formatCurrencyChf(Number(row.original.notionalInputTaxAmount)) : '—'),

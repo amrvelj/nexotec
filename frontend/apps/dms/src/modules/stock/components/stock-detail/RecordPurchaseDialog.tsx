@@ -10,7 +10,9 @@ import { ContactCreateDialog } from '../../../contact'
 import { supplierLabel, supplierVatPrefill } from './supplierContact'
 import { todayLocalIsoDate } from '../../../../utils/format'
 import { apiRefusalText } from '../../../../utils/apiRefusal'
-import { vinRefusalKey } from '../../../../utils/vin'
+import { normalisedVin, normalisedVinOrChassisNumber, vinRefusalKey } from '../../../../utils/vin'
+import { priceReference } from '../../pricePlausibility'
+import { usePriceConfirmation } from './usePriceConfirmation'
 import { useFieldHint } from '../../../../hooks/useFieldHint'
 import { useMissingFields } from '../../../../shared/useMissingFields'
 
@@ -36,6 +38,9 @@ interface RecordPurchaseDialogProps {
    * editing, where a wrong VIN is corrected. Omitted when the user's role
    * may not write configurations. */
   onEditConfiguration?: (configuration: ConfigurationRead) => void
+  /** KAN-920: the car's list price — what the purchase price is judged
+   * against (more than 3× or less than ⅓ asks the dealer to confirm). */
+  listPrice?: string | null
   onSubmit: (data: {
     supplierContactId: string
     supplierIsVatRegistered: boolean
@@ -43,6 +48,7 @@ interface RecordPurchaseDialogProps {
     purchaseDate: string
     purchaseInvoiceRef?: string
     vin?: string
+    additionalCosts?: string
   }) => Promise<void>
 }
 
@@ -83,6 +89,16 @@ interface RecordPurchaseDialogProps {
  * VAT status prefills «Lieferant ist MWST-pflichtig» (`supplierVatPrefill`,
  * the server's rule); the user may change it, and the server audits the
  * override.
+ *
+ * KAN-920: the VIN and the price are checked here, with a message at the
+ * field, as the server checks them (422): a VIN is 17 characters
+ * (`normalisedVin`), or the chassis number of a pre-1981 car, which is bought
+ * under its configuration (`chassis_number_requires_configuration`) — so a
+ * chassis number is accepted only as the configuration's own, with a first
+ * registration before 1981. The price is above zero; a price far from the
+ * car's list price asks for confirmation, never refuses (Anto, Q1). The
+ * optional «Nebenkosten» (Zoll, Transport, …) are booked as a Wagenbuch
+ * `landed_cost` line with the purchase (Anto, Q2; ADR-PH920).
  */
 export function RecordPurchaseDialog({
   opened,
@@ -92,9 +108,11 @@ export function RecordPurchaseDialog({
   tradeInVin = null,
   tradeInContactId = null,
   onEditConfiguration,
+  listPrice = null,
   onSubmit,
 }: RecordPurchaseDialogProps) {
   const { t } = useTranslation()
+  const priceConfirmation = usePriceConfirmation()
   const hint = useFieldHint()
   const [supplier, setSupplier] = useState<ContactRead | null>(null)
   const [supplierIsVatRegistered, setSupplierIsVatRegistered] = useState(false)
@@ -123,6 +141,7 @@ export function RecordPurchaseDialog({
   const [purchasePrice, setPurchasePrice] = useState<number | ''>('')
   const [purchaseDate, setPurchaseDate] = useState(() => todayLocalIsoDate())
   const [purchaseInvoiceRef, setPurchaseInvoiceRef] = useState('')
+  const [additionalCosts, setAdditionalCosts] = useState<number | ''>('')
   const [vin, setVin] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -142,11 +161,36 @@ export function RecordPurchaseDialog({
     if (knownVin) setVin(knownVin)
   }, [knownVin])
 
+  // KAN-920: the VIN the server would take — a VIN, or the configuration's
+  // own pre-1981 chassis number — or null when it would refuse it.
+  const vinToSend = (() => {
+    const asVin = normalisedVin(vin)
+    if (asVin) return asVin
+    const asChassis = normalisedVinOrChassisNumber(vin)
+    const firstRegistration = configuration?.firstRegistrationDate ?? null
+    return asChassis != null && asChassis === configurationVin && firstRegistration != null && firstRegistration < '1981-01-01'
+      ? asChassis
+      : null
+  })()
+
   // KAN-847: the submit is never held back; it says what is missing and sends nothing.
   const missing = useMissingFields({
-    vin: requiresVin && !vin.trim() ? t('stockDetail.purchase.missing.vin') : undefined,
+    vin: !requiresVin
+      ? undefined
+      : !vin.trim()
+        ? t('stockDetail.purchase.missing.vin')
+        : vinToSend == null
+          ? t('stockDetail.purchase.invalid.vin')
+          : undefined,
     supplier: supplier == null ? t('stockDetail.purchase.missing.supplier') : undefined,
-    purchasePrice: purchasePrice === '' ? t('stockDetail.purchase.missing.purchasePrice') : undefined,
+    purchasePrice:
+      purchasePrice === ''
+        ? t('stockDetail.purchase.missing.purchasePrice')
+        : purchasePrice <= 0
+          ? t('stockDetail.purchase.invalid.purchasePrice')
+          : undefined,
+    additionalCosts:
+      additionalCosts !== '' && additionalCosts < 0 ? t('stockDetail.purchase.invalid.additionalCosts') : undefined,
   })
   const resetMissing = missing.reset
 
@@ -160,6 +204,13 @@ export function RecordPurchaseDialog({
 
   const submit = async () => {
     if (!missing.guard()) return
+    // KAN-920 (Anto, Q1): asked, never refused — the dealer can always save.
+    if (
+      purchasePrice !== '' &&
+      !(await priceConfirmation.check({ price: purchasePrice, reference: priceReference([['listPrice', listPrice]]) }))
+    ) {
+      return
+    }
     setSubmitting(true)
     setError(null)
     setVinDiffers(false)
@@ -197,7 +248,8 @@ export function RecordPurchaseDialog({
         purchasePrice: String(purchasePrice),
         purchaseDate,
         purchaseInvoiceRef: purchaseInvoiceRef || undefined,
-        ...(requiresVin ? { vin: vin.trim() } : {}),
+        ...(requiresVin && vinToSend ? { vin: vinToSend } : {}),
+        ...(additionalCosts !== '' && additionalCosts > 0 ? { additionalCosts: String(additionalCosts) } : {}),
       })
       onClose()
     } catch (err) {
@@ -313,9 +365,14 @@ export function RecordPurchaseDialog({
             label={t('stockDetail.purchase.fields.purchasePrice')}
             value={purchasePrice}
             onChange={(v) => setPurchasePrice(typeof v === 'number' ? v : '')}
-            min={0}
             error={missing.error('purchasePrice')}
             required
+          />
+          <ChfInput
+            {...hint(t('stockDetail.purchase.fields.additionalCosts'), t('stockDetail.purchase.fields.additionalCostsHint'))}
+            value={additionalCosts}
+            onChange={(v) => setAdditionalCosts(typeof v === 'number' ? v : '')}
+            error={missing.error('additionalCosts')}
           />
           <TextInput
             type="date"
@@ -364,8 +421,10 @@ export function RecordPurchaseDialog({
           placeholder={t('stockDetail.purchase.supplier.search')}
           inputLabel={t('stockDetail.purchase.supplier.search')}
           emptyLabel={t('common.noMatches')}
+          promptLabel={t('common.typeToSearch')}
         />
       </Modal>
+      {priceConfirmation.dialog}
       <ContactCreateDialog
         opened={createOpen}
         onClose={() => setCreateOpen(false)}

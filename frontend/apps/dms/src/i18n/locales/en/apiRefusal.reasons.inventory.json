@@ -24,5 +24,7 @@
   "chassis_number_requires_configuration": "A vehicle with a chassis number instead of a VIN is bought through its configuration: assign the configuration with the chassis number, make and first registration («Assign configuration»).",
   "supplier_contact_unknown": "The supplier is not a contact of this business — pick it with the contact search.",
   "supplier_contact_merged": "This supplier was merged into another contact — pick that one.",
-  "supplier_role_missing": "This contact does not hold the «Supplier» role — give it the role first."
+  "supplier_role_missing": "This contact does not hold the «Supplier» role — give it the role first.",
+  "price_not_positive": "The price must be above CHF 0.",
+  "amount_negative": "The amount must not be below CHF 0."
 }

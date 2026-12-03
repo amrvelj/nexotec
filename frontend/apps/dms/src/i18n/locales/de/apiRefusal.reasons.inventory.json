@@ -24,5 +24,7 @@
   "chassis_number_requires_configuration": "Ein Fahrzeug mit Chassisnummer statt VIN wird über seine Konfiguration eingekauft: Ordnen Sie die Konfiguration mit Chassisnummer, Marke und Erstzulassung zu («Konfiguration zuordnen»).",
   "supplier_contact_unknown": "Der Lieferant ist kein Kontakt dieses Betriebs — wählen Sie ihn über die Kontaktsuche.",
   "supplier_contact_merged": "Dieser Lieferant wurde mit einem anderen Kontakt zusammengeführt — wählen Sie diesen.",
-  "supplier_role_missing": "Dieser Kontakt hat die Rolle «Lieferant» nicht — geben Sie sie ihm zuerst."
+  "supplier_role_missing": "Dieser Kontakt hat die Rolle «Lieferant» nicht — geben Sie sie ihm zuerst.",
+  "price_not_positive": "Der Preis muss über CHF 0 liegen.",
+  "amount_negative": "Der Betrag darf nicht unter CHF 0 liegen."
 }

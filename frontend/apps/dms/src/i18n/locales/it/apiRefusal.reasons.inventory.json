@@ -24,5 +24,7 @@
   "chassis_number_requires_configuration": "Un veicolo con un numero di telaio al posto del VIN viene acquistato tramite la sua configurazione: assegni la configurazione con numero di telaio, marca e prima immatricolazione («Assegna configurazione»).",
   "supplier_contact_unknown": "Il fornitore non è un contatto di questa azienda — sceglietelo con la ricerca contatti.",
   "supplier_contact_merged": "Questo fornitore è stato unito a un altro contatto — scegliete quello.",
-  "supplier_role_missing": "Questo contatto non ha il ruolo «Fornitore» — assegnateglielo prima."
+  "supplier_role_missing": "Questo contatto non ha il ruolo «Fornitore» — assegnateglielo prima.",
+  "price_not_positive": "Il prezzo deve essere superiore a CHF 0.",
+  "amount_negative": "L'importo non può essere inferiore a CHF 0."
 }
