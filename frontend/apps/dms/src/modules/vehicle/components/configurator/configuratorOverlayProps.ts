@@ -30,6 +30,10 @@ export interface ConfiguratorOverlayProps {
    * `['build']`, valuation and the offer's trade-in `['record']`, the stock
    * pipeline both. With one mode there is **no mode switch at all**. */
   allowedModes?: ConfiguratorMode[]
+  /** KAN-862 — whether phase 1 offers a manual (typed) configuration. A host
+   * that takes only an identified car (the workshop's car before its VIN)
+   * passes `false`. Default `true`. */
+  allowManual?: boolean
   /** Prefilled from the host, changeable in phase 1 among `allowedModes`. */
   initialMode?: ConfiguratorMode
   /** C-F — reopen a saved configuration in phase 2 (edit, re-sync). */

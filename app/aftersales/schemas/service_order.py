@@ -416,6 +416,13 @@ class StayRead(CamelModel):
     driver_is_business: bool = False
 
 
+class CarBeforeVinOptionsRead(CamelModel):
+    """KAN-862 (Anto, 2026-12-03): whether D2 may offer a typed car before its VIN — only where the
+    Betrieb has no vehicle-data (auto-i-dat) connection; with one, the car is identified."""
+
+    typed_car_allowed: bool
+
+
 class CarInHouseRead(CamelModel):
     """KAN-862 (ADR-242): a car without its VIN in the house (a running stay) whose plate is the one
     asked — D2 offers it so a second order joins its stay; `vehicleConfigurationId` is what
