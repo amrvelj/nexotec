@@ -48,6 +48,34 @@ class MarketplaceListing:
     first_registration_date: dt.date | None
     model_year: int | None
     image_urls: list[str] = field(default_factory=list)
+    # KAN-925 — from the car's configuration (else its vehicle record):
+    # the variant as the additional model designation, and the canonical
+    # vehicle-kind code (`passenger_car`, `light_commercial`, `motorcycle`;
+    # None when unknown) the adapter maps to its own vehicle type.
+    model_detail: str | None = None
+    vehicle_kind: str | None = None
+    # KAN-925 — the channel's own public listing texts the dealer typed on
+    # the publishing row. The dealers-only remark is never handed over.
+    title: str | None = None
+    description: str | None = None
+    condition_text: str | None = None
+    # KAN-925 — canonical equipment-feature codes (sorted, distinct) of the
+    # configuration's selected options; mapped to a channel's codes by the
+    # adapter (PR-2), not yet sent.
+    equipment_features: tuple[str, ...] = ()
+
+
+# KAN-925 — the canonical vehicle kinds a channel does not take, by
+# provider code: Stock asks before it publishes (a blocking condition), the
+# adapter refuses again when it builds the feed. AutoScout24 lists
+# motorcycles on MotoScout24, not connected (Anto, 2026-12-03).
+_REFUSED_VEHICLE_KINDS: dict[str, frozenset[str]] = {"autoscout24": frozenset({"motorcycle"})}
+
+
+def marketplace_refuses_vehicle_kind(provider_code: str, vehicle_kind: str | None) -> bool:
+    """Whether the channel refuses a car of this canonical kind."""
+
+    return vehicle_kind is not None and vehicle_kind in _REFUSED_VEHICLE_KINDS.get(provider_code, frozenset())
 
 
 @dataclass(frozen=True)

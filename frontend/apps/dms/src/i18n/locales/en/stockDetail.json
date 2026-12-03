@@ -141,6 +141,9 @@
       "Kilometer": "No mileage set.",
       "InvSetzJahr": "No first registration set.",
       "Energieetikette": "The energy label is missing for a new car under 2'000 km.",
+      "Marke": "No make recorded.",
+      "Typ": "No model recorded.",
+      "VehicleType": "AutoScout24 takes no motorcycles; MotoScout24 is not connected yet.",
       "other": "This is missing for the marketplace."
     },
     "channelsTitle": "Channels",

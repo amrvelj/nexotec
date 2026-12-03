@@ -31,10 +31,11 @@ from app.inventory.models.stock_item_publishing import (
 from app.inventory.schemas.publishing import ListingTextUpdate
 from app.inventory.services import website_listing
 from app.inventory.services.listing_conditions import compute_blocking_conditions
+from app.inventory.services.listing_identity import marketplace_blocking_conditions
 from app.inventory.services.stock_item_events import stock_item_event
 from app.platform.public import SetupBlockedAction, require_setup_item_for
 
-__all__ = ["compute_blocking_conditions"]  # moved to listing_conditions (KAN-225); its callers name it here
+__all__ = ["compute_blocking_conditions", "marketplace_blocking_conditions"]  # moved to listing_conditions (KAN-225); its callers name it here
 
 
 _UNIQUE_CHANNEL_ROW_CONSTRAINT = "uq_stock_item_publishing_stock_item_id_channel"
@@ -118,7 +119,9 @@ def publish(
     # (a location with opening hours) refuses it, naming the item — 409
     # `setup_checklist_item_missing`, checked before the listing's own rules.
     require_setup_item_for(db, item.tenant_id, SetupBlockedAction.MARKETPLACE_PUBLISHING)
-    conditions = compute_blocking_conditions(db, item)
+    # KAN-925: what any listing needs, then what this channel's file needs
+    # (a make, a model, a vehicle kind the channel takes).
+    conditions = marketplace_blocking_conditions(db, item, channel)
     if conditions:
         raise ConflictError(
             "Publication is blocked.",

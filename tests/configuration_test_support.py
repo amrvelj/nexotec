@@ -83,3 +83,35 @@ def stock_configuration_id(
     )
     db.commit()
     return str(config.id)
+
+
+def listing_configuration_id(
+    db: Session,
+    tenant_id: uuid.UUID,
+    *,
+    brand: str | None = "Škoda",
+    model: str | None = "Octavia",
+    variant: str | None = "Combi",
+    vehicle_kind: str = "passenger_car",
+    model_year: int | None = None,
+) -> uuid.UUID:
+    """KAN-925: a manual configuration naming the car a marketplace listing
+    names — make, model, variant, vehicle kind — for a stock item a test
+    publishes. The vehicle-kind list holds the three kinds the platform
+    ships, so a test may name any of them."""
+
+    seed_reference_list(db, "vehicle_kind", "passenger_car", "light_commercial", "motorcycle")
+    seed_manual_coded_lists(db)
+    coded = {**MANUAL_CODED, "vehicle_kind": vehicle_kind}
+    config = configuration_service.create_configuration(
+        db, tenant_id=tenant_id, actor_id=uuid.uuid4(),
+        data=ConfigurationCreate(
+            source=ConfigurationSource.MANUAL, mode=ConfigurationMode.RECORD,
+            match_method=ConfigurationMatchMethod.MANUAL,
+            brand_display_name=brand, model_group_name=model, variant_name=variant, **coded,
+        ),
+    )
+    if model_year is not None:
+        config.model_year = model_year
+    db.commit()
+    return config.id

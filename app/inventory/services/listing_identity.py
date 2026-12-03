@@ -1,0 +1,118 @@
+"""What a marketplace listing names about the car (KAN-925): make, model,
+the additional model designation, the vehicle kind, the model year and the
+equipment features — from the car's configuration, else from its vehicle
+record. Never from splitting `vehicle_label`, which broke every multi-word
+make («Alfa Romeo», «Land Rover»).
+
+**Which source** (all or nothing, so a make and a model never come from two
+different cars): the configuration when it names both a make and a model
+(its brand, model group and variant); else the vehicle record when it names
+both (make, model, trim); else what the configuration names, so a blocking
+condition says which of the two is missing. The vehicle kind, the model year
+and the equipment features are the configuration's whichever source names
+the car — a vehicle record carries none of them.
+
+Both readers are batched: one configuration read and one vehicle read for
+however many cars a feed holds.
+
+`marketplace_blocking_conditions` is what publishing to one channel needs on
+top of what any listing needs (`listing_conditions.compute_blocking_conditions`):
+a make, a model, and a vehicle kind the channel takes (Anto, 2026-12-03: a
+motorcycle is refused on AutoScout24 until MotoScout24 is connected). The
+adapter refuses the same listing again when it builds the feed.
+"""
+
+import dataclasses
+import uuid
+from collections.abc import Iterable
+
+from sqlalchemy.orm import Session
+
+from app.integration.public import marketplace_refuses_vehicle_kind
+from app.inventory.models.stock_item import StockItem
+from app.inventory.models.stock_item_publishing import MarketplaceChannel
+from app.inventory.schemas.publishing import BlockingCondition
+from app.inventory.services.listing_conditions import compute_blocking_conditions
+from app.vehicle.public import get_configuration_listing_facts, get_vehicle_summaries
+
+
+@dataclasses.dataclass(frozen=True)
+class ListingIdentity:
+    make: str | None
+    model: str | None
+    model_detail: str | None
+    vehicle_kind: str | None
+    model_year: int | None
+    equipment_features: tuple[str, ...] = ()
+
+
+_UNNAMED = ListingIdentity(make=None, model=None, model_detail=None, vehicle_kind=None, model_year=None)
+
+
+def listing_identities(db: Session, items: Iterable[StockItem]) -> dict[uuid.UUID, ListingIdentity]:
+    """Each stock item's listing identity, by stock item id."""
+
+    items = list(items)
+    facts = get_configuration_listing_facts(
+        db, {item.configuration_id: item.tenant_id for item in items if item.configuration_id is not None}
+    )
+
+    def configuration_names_car(item: StockItem) -> bool:
+        fact = facts.get(item.configuration_id) if item.configuration_id is not None else None
+        return fact is not None and bool(fact.brand) and bool(fact.model)
+
+    summaries = get_vehicle_summaries(
+        db, [item.vehicle_id for item in items if item.vehicle_id is not None and not configuration_names_car(item)]
+    )
+
+    identities: dict[uuid.UUID, ListingIdentity] = {}
+    for item in items:
+        fact = facts.get(item.configuration_id) if item.configuration_id is not None else None
+        kind = fact.vehicle_kind if fact else None
+        model_year = fact.model_year if fact else None
+        features = fact.equipment_features if fact else ()
+        summary = summaries.get(item.vehicle_id) if item.vehicle_id is not None else None
+        if fact is not None and configuration_names_car(item):
+            make, model, detail = fact.brand, fact.model, fact.variant
+        elif summary is not None and summary.make and summary.model:
+            make, model, detail = summary.make, summary.model, summary.trim
+        elif fact is not None:
+            make, model, detail = fact.brand, fact.model, fact.variant
+        else:
+            identities[item.id] = _UNNAMED
+            continue
+        identities[item.id] = ListingIdentity(
+            make=make,
+            model=model,
+            model_detail=detail,
+            vehicle_kind=kind,
+            model_year=model_year,
+            equipment_features=features,
+        )
+    return identities
+
+
+def identity_blocking_conditions(identity: ListingIdentity, channel: MarketplaceChannel) -> list[BlockingCondition]:
+    """What the listing's identity lacks for this channel, by the field the
+    channel's file names (AS24i's, which drives the canonical mapping)."""
+
+    conditions: list[BlockingCondition] = []
+    if not identity.make:
+        conditions.append(BlockingCondition(field="Marke", message="Keine Marke hinterlegt."))
+    if not identity.model:
+        conditions.append(BlockingCondition(field="Typ", message="Kein Modell hinterlegt."))
+    if marketplace_refuses_vehicle_kind(channel.value, identity.vehicle_kind):
+        conditions.append(
+            BlockingCondition(field="VehicleType", message="Dieser Marktplatz nimmt diese Fahrzeugart nicht an.")
+        )
+    return conditions
+
+
+def marketplace_blocking_conditions(
+    db: Session, item: StockItem, channel: MarketplaceChannel
+) -> list[BlockingCondition]:
+    """Everything that blocks publishing the item to this channel: what
+    any listing needs, then what this channel's file needs."""
+
+    identity = listing_identities(db, [item])[item.id]
+    return [*compute_blocking_conditions(db, item), *identity_blocking_conditions(identity, channel)]

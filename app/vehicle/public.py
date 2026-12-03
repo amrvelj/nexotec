@@ -33,6 +33,7 @@ from app.vehicle.services.host_configuration import BUILD as CONFIGURATION_MODE_
 from app.vehicle.services.host_configuration import RECORD as CONFIGURATION_MODE_RECORD
 from app.vehicle.services.host_configuration import (
     ConfigurationLabel,
+    ConfigurationListingFacts,
     ConfigurationModeNotAllowedError,
     ConfigurationPriceLine,
     HostConfiguration,
@@ -510,6 +511,19 @@ def get_configuration_labels(
     return _labels(db, tenant_by_configuration)
 
 
+def get_configuration_listing_facts(
+    db: Session, tenant_by_configuration: dict[uuid.UUID, uuid.UUID]
+) -> dict[uuid.UUID, ConfigurationListingFacts]:
+    """KAN-925 — make, model, variant, vehicle kind, model year and the
+    selected options' equipment features of each configuration, for Stock's
+    marketplace feed; read only in the Betrieb each host row names
+    (configuration id -> tenant id). A read; deferred import as above."""
+
+    from app.vehicle.services.configuration_host import get_configuration_listing_facts as _facts
+
+    return _facts(db, tenant_by_configuration)
+
+
 def copy_configuration_for_host(
     db: Session, *, tenant_id: uuid.UUID, configuration_id: uuid.UUID, actor_id: uuid.UUID | None
 ) -> HostConfiguration:
@@ -626,6 +640,7 @@ __all__ = [
     "VEHICLE_MERGED_EVENT",
     "VIN_CORRECTED_EVENT",
     "ConfigurationLabel",
+    "ConfigurationListingFacts",
     "ConfigurationModeNotAllowedError",
     "ConfigurationPriceLine",
     "ConfigurationVinAssigned",
@@ -660,6 +675,7 @@ __all__ = [
     "follow_vehicle_merge_on_configuration",
     "get_configuration_for_host",
     "get_configuration_labels",
+    "get_configuration_listing_facts",
     "get_provider_valuation_input",
     "get_vehicle_equipment",
     "get_vehicle_mdm_or_404",

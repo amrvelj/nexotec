@@ -121,6 +121,7 @@ from app.integration.adapters.marketplace_base import (
     MarketplaceListingError,
     MarketplaceTransmissionError,
     TransmissionResult,
+    marketplace_refuses_vehicle_kind,
 )
 from app.integration.errors import (
     ProviderConfigurationError,
@@ -242,6 +243,7 @@ __all__ = [
     "get_enabled_connection",
     "get_entitlement",
     "latest_deliveries",
+    "marketplace_refuses_vehicle_kind",
     "message_delivery_recipient_reference_check",
     "oldest_location_label_age_seconds",
     "refresh_location_labels",

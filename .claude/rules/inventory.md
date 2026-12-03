@@ -117,6 +117,16 @@ inventory-screens.md. Last verified against main@2b15507 (2026-11-30). -->
   AutoScout24 transmits; Carmarket and Autolina have no provider specification (KAN-72).
   **The dealer's unpublish is refused while the channel has no enabled connection** and the marketplace
   holds the listing (409 `marketplace_connection_disabled`, KAN-735); offboarding's withdrawal is not.
+- **What a listing names about the car** (KAN-925, `services/listing_identity.py`): make, model and
+  `ModellBez` from the configuration (brand, model group, variant), else the vehicle record (make,
+  model, trim) — all from one source, **never a split `vehicle_label`**; kind, model year and
+  equipment features are the configuration's (`vehicle.public.get_configuration_listing_facts`,
+  batched). Blocking conditions are **per channel** (`marketplace_blocking_conditions`): any
+  listing's, then `Marke`/`Typ` when nothing names them and, on AutoScout24, `VehicleType` for a
+  motorcycle (Anto, 2026-12-03: until MotoScout24 is connected); the adapter refuses the same
+  listing again in the feed. The file carries `Zusatztitel`, `Bemerkungen` and
+  `Zustandsbeschreibung`; `Händlerbemerkungen` never leaves. Its column order is final (§4.3):
+  `Ausstattung` stays empty until KAN-925 PR-2, `Hauptbild`/`Zusatzbilder` until PR-3b.
 - **The Betrieb's website is stated, never transmitted** (KAN-225, ADR-174;
   `services/website_listing.py`): `reporting`'s public projection reads only the allow-listed
   snapshot; a write that changes a public field calls `restate_if_listed` in its transaction.
