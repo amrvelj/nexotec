@@ -6,7 +6,9 @@ refused here: the screen asks the dealer to confirm it (warn, never block),
 so a dealer can always save what they mean.
 """
 
+from collections.abc import Mapping
 from decimal import Decimal
+from typing import Any
 
 from app.core.errors import UnprocessableEntityError
 
@@ -20,6 +22,14 @@ def refuse_price_not_positive(value: Decimal | None, *, field: str) -> None:
             f"'{field}' must be above zero.",
             details={"reason": "price_not_positive", "field": field},
         )
+
+
+def refuse_stock_prices_not_positive(values: Mapping[str, Any]) -> None:
+    """A stock item's create or PATCH (snake_case field names, as dumped):
+    its list and effective price, when given, are above zero."""
+
+    refuse_price_not_positive(values.get("list_price"), field="listPrice")
+    refuse_price_not_positive(values.get("effective_price"), field="effectivePrice")
 
 
 def refuse_amount_negative(value: Decimal | None, *, field: str) -> None:
