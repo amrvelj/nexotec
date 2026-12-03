@@ -116,7 +116,7 @@ def get_stock_item_pricing(db: Session, *, tenant_id: uuid.UUID, stock_item_id: 
 
     KAN-25: the `notionalInputTax*` fields (Art. 28a MWSTG) are read
     straight off the stock item, unchanged — no sign applied here.
-    KAN-920 (Anto, 2026-12-03, Q2 = B; ADR-PH920): `landedCostTotal` is the
+    KAN-920 (Anto, 2026-12-03, Q2 = B; ADR-254): `landedCostTotal` is the
     sum of the car's Wagenbuch `landed_cost` lines (the purchase dialog's
     «Nebenkosten» and every one booked by hand; a storno's counter-entries
     net theirs out), CHF 0 when there is none. It replaces `landedCost`,

@@ -142,7 +142,7 @@ def freeze_vehicle_snapshot(db: Session, *, deal: PricedDeal, force: bool = Fals
             # — a later purchase-booking correction never changes an
             # already-generated offer. notionalInputTaxAmount stays a
             # positive credit here too; build_up() is where it gets
-            # subtracted. KAN-920 (ADR-PH920): the sum of the car's Wagenbuch
+            # subtracted. KAN-920 (ADR-254): the sum of the car's Wagenbuch
             # `landed_cost` lines, which replaced the item's `landedCost`
             # figure — a snapshot frozen before keeps that key, and build_up()
             # reads it as it always did.

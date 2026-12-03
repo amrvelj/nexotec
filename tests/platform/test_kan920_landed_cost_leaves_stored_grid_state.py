@@ -1,4 +1,4 @@
-"""KAN-920 (ADR-PH920): platform migration `b7d2e4f6a920` drops the retired
+"""KAN-920 (ADR-254): platform migration `b7d2e4f6a920` drops the retired
 `landedCost` column from the stock list's stored layout and saved views — a
 stored sort on it would have the list refuse every request (422
 `unknown_field`). Other columns, other grids and other users stay as they are.

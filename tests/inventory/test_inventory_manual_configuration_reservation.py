@@ -177,7 +177,7 @@ def test_the_manual_configurations_pipeline_item_is_created_reserved_for_its_con
     assert item.reserved_by_contract_id == contract.id
     assert item.active_reservation_id is not None
     reserved = _message(db_session, "inventory.stock_item.reserved", item.id)
-    # ADR-PH926 (KAN-926): the stock item's common envelope first.
+    # ADR-253 (KAN-926): the stock item's common envelope first.
     assert reserved.payload == {
         "stockItemId": str(item.id), "stockNumber": item.stock_number,
         "reservationId": str(item.active_reservation_id), "contractId": str(contract.id),
@@ -238,7 +238,7 @@ def test_cancelling_the_contract_releases_its_pipeline_item(db_session, engine):
     assert item.reserved_by_contract_id is None
     assert item.active_reservation_id is None
     released = _message(db_session, "inventory.stock_item.released", item.id)
-    # ADR-PH926 (KAN-926): the envelope, and the contract whose reservation ended.
+    # ADR-253 (KAN-926): the envelope, and the contract whose reservation ended.
     assert released.payload == {
         "stockItemId": str(item.id), "stockNumber": item.stock_number,
         "reservationId": str(reservation_id), "contractId": str(contract.id),

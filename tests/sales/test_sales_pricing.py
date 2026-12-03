@@ -105,7 +105,7 @@ def _priced_stock_item_with_landed_cost(db_session, tenant_id):
     """KAN-25 fixture: a used car bought from a private individual (no
     real input VAT paid), so the fiktiver Vorsteuerabzug applies and
     the acquisition cost genuinely differs from the raw purchase price.
-    KAN-920 (ADR-PH920): what it cost beyond the purchase price is the
+    KAN-920 (ADR-254): what it cost beyond the purchase price is the
     dialog's «Nebenkosten», booked as a Wagenbuch `landed_cost` line.
     """
 

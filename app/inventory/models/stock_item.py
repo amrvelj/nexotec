@@ -337,7 +337,7 @@ class StockItem(PrimaryKeyMixin, TenantScopedMixin, VersionedMixin, TimestampMix
     purchase_date: Mapped[dt.date | None] = mapped_column(Date(), nullable=True)
     purchase_price: Mapped[Decimal | None] = mapped_column(DECIMAL(12, 2), nullable=True)
     purchase_invoice_ref: Mapped[str | None] = mapped_column(String(120), nullable=True, info=IDENTIFIER_TEXT)
-    # KAN-920 (ADR-PH920): no landed-cost figure here. The costs of acquiring
+    # KAN-920 (ADR-254): no landed-cost figure here. The costs of acquiring
     # the car are Wagenbuch `landed_cost` lines (stock_item_ledger), the
     # purchase dialog's «Nebenkosten» among them; the margin's cost basis sums
     # them (services/pricing.py::get_stock_item_pricing, `landedCostTotal`).

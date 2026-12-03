@@ -48,7 +48,7 @@ def _cost_basis_from_snapshot(snapshot: dict) -> Decimal | None:
     (app.inventory.services.pricing.get_stock_item_pricing's own contract);
     subtracting it here, never adding it, is the sign KAN-25 got right.
 
-    KAN-920 (Anto, 2026-12-03, Q2 = B; ADR-PH920): the cost is the
+    KAN-920 (Anto, 2026-12-03, Q2 = B; ADR-254): the cost is the
     Einstandspreis plus every Wagenbuch `landed_cost` line (frozen as
     `landedCostTotal`) — the purchase dialog's «Nebenkosten» and every cost
     line booked by hand — so the margin is no longer computed on the purchase

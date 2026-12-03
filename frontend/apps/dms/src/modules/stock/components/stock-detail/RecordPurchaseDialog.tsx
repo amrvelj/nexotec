@@ -106,7 +106,7 @@ interface RecordPurchaseDialogProps {
  * registration before 1981. The price is above zero; a price far from the
  * car's list price asks for confirmation, never refuses (Anto, Q1). The
  * optional «Nebenkosten» (Zoll, Transport, …) are booked as a Wagenbuch
- * `landed_cost` line with the purchase (Anto, Q2; ADR-PH920).
+ * `landed_cost` line with the purchase (Anto, Q2; ADR-254).
  */
 export function RecordPurchaseDialog({
   opened,

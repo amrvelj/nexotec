@@ -266,4 +266,4 @@ def test_a_stock_item_added_directly_carries_no_origin(db_session):
         data=StockItemCreate(vehicle_label="Seat Leon", condition=StockItemCondition.USED, vin="1HGCM82633A004352"),
         actor_id=uuid.uuid4(),
     )
-    assert set(_added_payload(db_session, item.id)) == {"stockItemId", "stockNumber", "vehicleLabel"}  # ADR-PH926
+    assert set(_added_payload(db_session, item.id)) == {"stockItemId", "stockNumber", "vehicleLabel"}  # ADR-253

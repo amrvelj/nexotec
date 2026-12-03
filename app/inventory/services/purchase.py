@@ -232,7 +232,7 @@ def record_purchase(
     # (FR-I-15a), posted with the booking, dated the purchase date's start
     # in Switzerland; the booking is audited like every other purchase-side
     # write.
-    # KAN-920 (ADR-PH920): the «Nebenkosten» are a `landed_cost` line posted
+    # KAN-920 (ADR-254): the «Nebenkosten» are a `landed_cost` line posted
     # with it, the same way.
     post_purchase_entries(
         db,

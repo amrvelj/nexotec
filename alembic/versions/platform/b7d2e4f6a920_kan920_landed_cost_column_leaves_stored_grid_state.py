@@ -1,6 +1,6 @@
 """KAN-920: the stock list's `landedCost` column leaves stored grid state
 
-ADR-PH920 retires the stock item's single landed-cost figure (the inventory
+ADR-254 retires the stock item's single landed-cost figure (the inventory
 chain's `5080210c58cf` turns it into Wagenbuch `landed_cost` lines), and with
 it the stock list's `landedCost` column. `user_preference` holds a user's grid
 layout and saved views for that list (`grid:inventory.stock.list`,

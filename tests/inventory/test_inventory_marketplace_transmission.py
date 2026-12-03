@@ -345,7 +345,7 @@ def test_unpublish_actually_emits_the_outbox_event_it_promises(db_session):
         )
     ).one()
     assert message.tenant_id == tenant_id
-    # ADR-PH926 (KAN-926): the stock item's common envelope, then the fact's own key.
+    # ADR-253 (KAN-926): the stock item's common envelope, then the fact's own key.
     assert message.payload == {"stockItemId": str(item.id), "stockNumber": item.stock_number, "channel": "autoscout24"}
 
 

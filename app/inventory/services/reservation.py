@@ -260,7 +260,7 @@ def release_and_flush(db: Session, *, item: StockItem) -> None:
     `sales.contract.cancelled` consumer (KAN-158) for the same reason."""
 
     reservation_id = item.active_reservation_id
-    # ADR-PH926 (KAN-926): `released` names the contract whose reservation
+    # ADR-253 (KAN-926): `released` names the contract whose reservation
     # ended, as `reserved` names the one that took it.
     contract_id = item.reserved_by_contract_id
     item.reservation_state = ReservationState.NONE

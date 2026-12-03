@@ -1,4 +1,4 @@
-"""KAN-926 (5/5), ADR-PH926: the common envelope of the stock item's and the
+"""KAN-926 (5/5), ADR-253: the common envelope of the stock item's and the
 sales contract's facts (ADR-202: one entity's events share a payload shape).
 
 - every `inventory.stock_item.*` payload carries `stockItemId` and `stockNumber`;
@@ -53,7 +53,7 @@ def _stock_item_outbox_constructors() -> list[str]:
 
 def test_a_stock_item_fact_is_built_only_by_the_envelope_helper():
     assert _stock_item_outbox_constructors() == [], (
-        "build a stock item's OutboxEvent with services/stock_item_events.py::stock_item_event (ADR-PH926)"
+        "build a stock item's OutboxEvent with services/stock_item_events.py::stock_item_event (ADR-253)"
     )
 
 

@@ -152,7 +152,7 @@ def test_confirm_contract_emits_the_exact_expected_payload(db_session, engine):
     ).one()
     assert set(message.payload.keys()) == {
         "contractId", "contactId", "signedAt", "vehicleSource", "manualConfiguration", "tradeIn", "pricingSnapshot",
-        # ADR-PH926 (KAN-926, additive): the contract's number and the stock item it reserves.
+        # ADR-253 (KAN-926, additive): the contract's number and the stock item it reserves.
         "contractNumber", "stockItemId", "stockNumber",
     }
     db_session.refresh(contract)

@@ -1,4 +1,4 @@
-"""KAN-920 (ADR-PH920): the stock item's landed-cost figure becomes a Wagenbuch line
+"""KAN-920 (ADR-254): the stock item's landed-cost figure becomes a Wagenbuch line
 
 Anto, 2026-12-03, Q2 = B: the margin's cost basis is the Einstandspreis plus
 every Wagenbuch `landed_cost` line, net of the fiktiver Vorsteuerabzug; the

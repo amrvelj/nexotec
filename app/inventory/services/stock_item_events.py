@@ -1,4 +1,4 @@
-"""The stock item's events share one envelope (ADR-PH926, KAN-926; ADR-202).
+"""The stock item's events share one envelope (ADR-253, KAN-926; ADR-202).
 
 Every `inventory.stock_item.*` fact names the car it is about in its payload —
 `stockItemId` (the envelope's aggregate id, as a string) and `stockNumber`

@@ -1,4 +1,4 @@
-"""KAN-920 (Anto, 2026-12-03, Q2; ADR-PH920): inventory migration
+"""KAN-920 (Anto, 2026-12-03, Q2; ADR-254): inventory migration
 `5080210c58cf` turns the stock item's single `landed_cost` figure into a
 Wagenbuch `landed_cost` line and drops the column.
 

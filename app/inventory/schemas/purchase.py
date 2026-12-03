@@ -34,7 +34,7 @@ class RecordPurchaseRequest(CamelModel):
     additional_costs: DecimalStr | None = Field(
         default=None,
         description=(
-            "KAN-920 (Anto, 2026-12-03, Q2 = B; ADR-PH920): «Nebenkosten» — Zoll, Transport and the like paid to "
+            "KAN-920 (Anto, 2026-12-03, Q2 = B; ADR-254): «Nebenkosten» — Zoll, Transport and the like paid to "
             "acquire the car. Optional; booked as one Wagenbuch `landed_cost` line with the purchase (automatic, "
             "key `purchase:…`, reversed by «Einkauf stornieren»). Zero books nothing; below zero is 422 "
             "`amount_negative`. Replaces `landedCost`, the stock item's single landed-cost figure, which is "

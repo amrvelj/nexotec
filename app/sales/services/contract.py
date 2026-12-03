@@ -425,13 +425,13 @@ def _pricing_snapshot(contract: SalesContract) -> dict:
 
 
 def contract_envelope(contract: SalesContract) -> dict[str, str]:
-    """ADR-PH926 (KAN-926): the keys every `sales.contract.*` fact carries."""
+    """ADR-253 (KAN-926): the keys every `sales.contract.*` fact carries."""
 
     return {"contractId": str(contract.id), "contractNumber": contract.contract_number}
 
 
 def _stock_item_named(contract: SalesContract) -> dict[str, str | None]:
-    """ADR-PH926: the stock item a contract on a stock car names, by id and by
+    """ADR-253: the stock item a contract on a stock car names, by id and by
     its stock number (the contract's three-column copy); null otherwise."""
 
     return {
@@ -483,7 +483,7 @@ def _confirmed_event_payload(contract: SalesContract) -> dict:
             trade_in["vin"] = contract.trade_in_vin
 
     return {
-        # ADR-PH926 (KAN-926, additive): the contract's number and the stock
+        # ADR-253 (KAN-926, additive): the contract's number and the stock
         # item it reserves, by id and stock number — null for a manual
         # configuration, whose pipeline item Stock creates from this fact.
         **contract_envelope(contract),

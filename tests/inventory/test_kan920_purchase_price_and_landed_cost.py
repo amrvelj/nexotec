@@ -8,7 +8,7 @@ plausibility, and landed cost as Wagenbuch lines. Over HTTP, on Postgres.
   has its price changed all the same; its read names the contract.
 - A VIN neither 17 characters nor a pre-1981 chassis number its configuration
   carries is refused at purchase (422).
-- Q2 (ADR-PH920): «Nebenkosten» at purchase book a Wagenbuch `landed_cost`
+- Q2 (ADR-254): «Nebenkosten» at purchase book a Wagenbuch `landed_cost`
   line, which the storno reverses; the stock item's `landedCost` figure is
   gone from the API.
 """

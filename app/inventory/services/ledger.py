@@ -149,7 +149,7 @@ def post_purchase_entries(
     (`purchase:<uuid7>`), so a car bought, stornoed and bought again has one
     entry per booking and its storno reverses exactly the ones it undoes.
 
-    KAN-920 (Anto, 2026-12-03, Q2 = B; ADR-PH920): the dialog's «Nebenkosten»
+    KAN-920 (Anto, 2026-12-03, Q2 = B; ADR-254): the dialog's «Nebenkosten»
     (Zoll, Transport, …) are posted with it as one `landed_cost` line, tagged
     automatic like the Einstandspreis, so its storno reverses it too. Every
     other `landed_cost` line stays hand-bookable (FR-I-15a). Together they
@@ -187,7 +187,7 @@ def post_purchase_entries(
 
 
 def landed_cost_total(db: Session, *, item: StockItem) -> Decimal:
-    """KAN-920 (ADR-PH920): what the car cost to acquire beyond its
+    """KAN-920 (ADR-254): what the car cost to acquire beyond its
     Einstandspreis — the sum of its Wagenbuch `landed_cost` lines, counter-
     entries included (a storno nets the purchase's own out). CHF 0 when
     there is none."""
