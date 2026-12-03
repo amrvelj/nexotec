@@ -63,5 +63,6 @@
   },
   "errors": {
     "createFailed": "Impossibile creare il contatto. Controlla il modulo e riprova."
-  }
+  },
+  "contactPointRule": "È necessario almeno un numero di telefono o un indirizzo e-mail."
 }
