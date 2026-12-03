@@ -13,6 +13,7 @@ from app.core.pagination import SortPageParams
 from app.core.permissions import ModuleCode, require_entitlement, require_read, require_write
 from app.core.sorting import SortField, decode_cursor_for_sort, parse_sort
 from app.db import get_db
+from app.valuation.models.contract_carry import ContractCarryState
 from app.valuation.models.valuation import Valuation, ValuationProviderQuote
 from app.valuation.schemas.valuation import (
     DeductionRead,
@@ -26,7 +27,7 @@ from app.valuation.schemas.valuation import (
 )
 from app.valuation.services import provider_quote as provider_quote_service
 from app.valuation.services import valuation as valuation_service
-from app.valuation.services.contract_carry import valuations_carried_by_signed_contracts
+from app.valuation.services.contract_carry import carry_states
 
 # KAN-198 (D-A-04): the entitlement gate runs before any role check; an
 # unlicensed module is 404 for everyone (router-level, so every route).
@@ -53,6 +54,7 @@ def _valuation_read(
     valuation: Valuation,
     *,
     has_signed_contract: bool,
+    has_pending_contract: bool = False,
     quotes: dict[uuid.UUID, ValuationProviderQuote],
 ) -> ValuationRead:
     """`status` is derived, never a column on `Valuation` (ADR-066) — so it
@@ -66,11 +68,12 @@ def _valuation_read(
     """
 
     deductions = valuation_service.get_deductions(db, valuation.id)
-    derived = ("status", "deductions", "has_signed_contract", "provider_quote")
+    derived = ("status", "deductions", "has_signed_contract", "has_pending_contract", "provider_quote")
     fields = {name: getattr(valuation, name) for name in ValuationRead.model_fields if name not in derived}
     fields["status"] = valuation_service.derive_status(valuation)
     fields["deductions"] = [DeductionRead.model_validate(d, from_attributes=True) for d in deductions]
     fields["has_signed_contract"] = has_signed_contract
+    fields["has_pending_contract"] = has_pending_contract
     fields["provider_quote"] = (
         _quote_read(quotes.get(valuation.provider_quote_id)) if valuation.provider_quote_id is not None else None
     )
@@ -85,14 +88,20 @@ def _valuation_reads(db: Session, tenant_id: uuid.UUID, valuations: list[Valuati
     """KAN-115 — one read for the whole page, not one per row; valuation's
     own carry rows since KAN-631 (ADR-131), never a call into Sales."""
 
-    carried = valuations_carried_by_signed_contracts(
-        db, tenant_id=tenant_id, valuation_ids=[valuation.id for valuation in valuations]
-    )
+    # One snapshot of the carry rows for the page: signed (KAN-115) and
+    # pending (KAN-928's «Kontakt zuordnen» waits for the signing).
+    states = carry_states(db, tenant_id=tenant_id, valuation_ids=[valuation.id for valuation in valuations])
     # KAN-552: the page's provider quotes in one read, not one per row.
     quote_ids = {v.provider_quote_id for v in valuations if v.provider_quote_id is not None}
     quotes = provider_quote_service.quotes_by_id(db, tenant_id=tenant_id, quote_ids=quote_ids)
     return [
-        _valuation_read(db, valuation, has_signed_contract=valuation.id in carried, quotes=quotes)
+        _valuation_read(
+            db,
+            valuation,
+            has_signed_contract=ContractCarryState.SIGNED in states.get(valuation.id, set()),
+            has_pending_contract=ContractCarryState.PENDING in states.get(valuation.id, set()),
+            quotes=quotes,
+        )
         for valuation in valuations
     ]
 
