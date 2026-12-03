@@ -515,6 +515,7 @@ _READS = {
     "app.vehicle.public.find_vehicle_mdm_carrying_corrected_vin",
     # KAN-534: Stock's nightly refresh reads its configurations' labels; a SELECT only.
     "app.vehicle.public.get_configuration_labels",
+    "app.vehicle.public.has_vehicle_data_connection",  # KAN-862: is a vehicle-data connection enabled, a read
     # KAN-552: the valuation's provider quote reads the car's FzKey, OptKeys and connection; a SELECT only.
     "app.vehicle.public.get_provider_valuation_input",
     "app.vehicle.public.get_vehicle_equipment",

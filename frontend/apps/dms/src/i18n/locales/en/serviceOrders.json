@@ -60,9 +60,23 @@
     "missing": {
       "vehicle": "Choose a vehicle.",
       "contact": "Choose the ordering party.",
-      "location": "Choose the location."
+      "location": "Choose the location.",
+      "plate": "Enter the licence plate.",
+      "inHouseAnswer": "Say whether it is the car in the house."
     },
-    "unnamedContact": "Contact without a name"
+    "unnamedContact": "Contact without a name",
+    "withoutVin": "Car without VIN",
+    "inHouseRow": "In the house without VIN · order {{orders}}",
+    "beforeVin": {
+      "hasVin": "This car has a VIN. Search for it or record it among the vehicles.",
+      "plate": "Licence plate",
+      "plateHint": "A car without its VIN is known by its licence plate; it leads the car's name."
+    },
+    "inHouse": {
+      "offer": "{{plate}} is in the house without its VIN: {{label}} (order {{orders}}). Is it this car?",
+      "use": "Take this car",
+      "keep": "No, another one"
+    }
   },
   "chips": {
     "all": "All",
