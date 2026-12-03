@@ -39,6 +39,7 @@ from sqlalchemy.orm import Session
 
 from app.core.audit import record_audit_event
 from app.core.errors import NotFoundError, UnprocessableEntityError
+from app.core.own_session import own_session
 from app.core.validators import normalise_vin
 from app.vehicle.models.configuration import ConfigurationMode, VehicleConfiguration
 from app.vehicle.services.configuration import _ENTITY_TYPE, _link_vehicle_if_vin_resolves, _publish
@@ -101,7 +102,7 @@ def assign_vin_to_record_configuration(
     before this returns."""
 
     value = _vin(vin)
-    with Session(bind=db.get_bind(), autoflush=False, expire_on_commit=False) as own:
+    with own_session(db) as own:
         config = _locked(own, tenant_id=tenant_id, configuration_id=configuration_id)
         _refuse(config, value)
         catalogue_variant_id = config.catalogue_variant_id
@@ -116,7 +117,7 @@ def assign_vin_to_record_configuration(
     # Vehicle's one door from a VIN to its record, on a session of its own (FR-V-15).
     resolve_vehicle_mdm_by_vin(db, vin=value, actor_id=actor_id, catalogue_variant_id=catalogue_variant_id)
 
-    with Session(bind=db.get_bind(), autoflush=False, expire_on_commit=False) as own:
+    with own_session(db) as own:
         config = _locked(own, tenant_id=tenant_id, configuration_id=configuration_id)
         _refuse(config, value)  # judged again: the row may have moved while the lock was let go
         before = {"vin": config.vin, "vehicleId": str(config.vehicle_id) if config.vehicle_id else None}
