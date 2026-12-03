@@ -3,9 +3,10 @@
 A Betrieb with no vehicle-data connection types the car — brand, model, type and its plate — in the
 configurator's «find the car» step; the desk opens a workshop order on it, the customer says yes, the work
 is booked in the planner, the car is received («Fahrzeug ist da»). Before its VIN the technician's
-«Fertig» (the phone's «Erledigt melden») and clock are refused, and so is «Rechnungsbereit». The desk
-enters the VIN («VIN eintragen»): the car gets its record in Vehicles, the planner's booking and the
-arrival's mileage follow it there, and the clock starts.
+«Fertig» (`POST /technician/positions/{id}/done`, the only «done» the code has, standing for the desk's
+«Erledigt melden» of criterion 5) and clock are refused, and so is «Rechnungsbereit». The desk enters the
+VIN («VIN eintragen»): the car gets its record in Vehicles, the planner's booking and the arrival's
+mileage follow it there, and the clock starts.
 
 Every fact along the road is delivered by the worker's own registry (`app.worker.register_handlers`
 through `poll_once`), so a consumer missing from the worker, or failing on the road, fails this test —
@@ -88,7 +89,7 @@ def test_the_road_from_the_plate_to_the_running_clock(client, db_session, engine
             json={
                 "source": "manual",
                 "mode": "record",
-                "matchMethod": "kontrollschild",
+                "matchMethod": "manual",
                 **MANUAL_CODED_JSON,
                 "brandDisplayName": "Subaru",
                 "modelGroupName": "Justy",
@@ -213,15 +214,14 @@ def test_the_road_from_the_plate_to_the_running_clock(client, db_session, engine
     )
     billing = _ok(client.get(f"/v1/service-orders/{order['id']}/billing", headers=desk))
     assert billing["stops"][0]["reason"] == "service_order_billing_vin_missing"
-    _refused(
-        client.post(
-            f"/v1/service-orders/{order['id']}/ready-for-billing",
-            json={},
-            headers=headers(betrieb, if_match=billing["version"]),
-        ),
-        409,
-        "service_order_not_ready_for_billing",
+    ready = client.post(
+        f"/v1/service-orders/{order['id']}/ready-for-billing",
+        json={},
+        headers=headers(betrieb, if_match=billing["version"]),
     )
+    _refused(ready, 409, "service_order_not_ready_for_billing")
+    # The work is not done either: the refusal is pinned to the VIN by its own stops.
+    assert "service_order_billing_vin_missing" in {stop["reason"] for stop in ready.json()["error"]["details"]["stops"]}
 
     # 5. «VIN eintragen»: the car has no other order, so the list shown is empty.
     assert _ok(client.get(f"/v1/service-orders/{order['id']}/vin/other-orders", headers=desk)) == []

@@ -4,6 +4,7 @@ paths:
   - "app/aftersales/services/configuration_reference.py"
   - "alembic/versions/aftersales/ecc782a5d064_kan862_car_before_its_vin.py"
   - "tests/aftersales/test_kan862_*.py"
+  - "tests/cross_context/test_kan862_*.py"
   - "app/aftersales/services/vin_arrival.py"
   - "frontend/apps/dms/src/modules/aftersales/components/order-detail/Vin*.tsx"
   - "frontend/apps/dms/src/modules/aftersales/components/order-detail/useVinOtherOrders.ts"
