@@ -14,8 +14,9 @@ import { useVinOtherOrders } from './useVinOtherOrders'
  * KAN-862 (criterion 3) «VIN eintragen» on the overview: the VIN — or a pre-1981 car's chassis
  * number — finds or creates the car's record, and the order and the other orders of the car the
  * desk leaves ticked point to it (`POST /service-orders/{id}/vin`, If-Match; `alsoOrderIds` always
- * sent, so the server judges exactly the list shown). The server judges the number; the dialog only
- * says an empty field or a shape no VIN or chassis number has.
+ * sent, with the list shown as `shownOrderIds`: the server refuses any other list, so no order is told
+ * apart unseen — ADR-242 T22). The server judges the number; the dialog only says an empty field or a
+ * shape no VIN or chassis number has.
  */
 export function VinEntryDialog({
   opened,
@@ -56,11 +57,11 @@ export function VinEntryDialog({
       setFieldError(t('serviceOrder.vin.invalid'))
       return
     }
-    if (others.ticked === null) return // the list is not there yet: nothing is sent unseen
+    if (others.ticked === null || others.shown === null) return // the list is not there yet: nothing is sent unseen
     setSubmitting(true)
     setError(null)
     try {
-      const body: VinEntry = { vin: value, alsoOrderIds: [...others.ticked] }
+      const body: VinEntry = { vin: value, alsoOrderIds: [...others.ticked], shownOrderIds: others.shown }
       const updated = await api.post<ServiceOrderRead>(`/service-orders/${order.id}/vin`, body, {
         'If-Match': String(order.version),
       })

@@ -222,10 +222,12 @@ def find_record_for_configuration_vin(
     db: Session, *, tenant_id: uuid.UUID, configuration_id: uuid.UUID, vin: str
 ) -> uuid.UUID | None:
     """KAN-862 PR-3b (ADR-242 T20): the record `assign_vin_to_record_configuration` would link
-    this `record` configuration to for `vin`, if it exists already (a merge's survivor for a merged
-    one), else None — a SELECT that writes nothing, with the assignment's own refusals (404, 422
-    `vin_invalid`, `chassis_number_requires_pre_1981_registration`, `configuration_mode_not_allowed`,
-    `configuration_vin_differs`). «Fahrzeug ist da» asks it before anything is written."""
+    this `record` configuration to for `vin`, if it exists already, else None — a SELECT that writes
+    nothing, with the assignment's own refusals (404, 422 `vin_invalid`,
+    `chassis_number_requires_pre_1981_registration`, `chassis_number_requires_make`,
+    `configuration_mode_not_allowed`, `configuration_vin_differs`, 409 `vin_names_merged_vehicle`).
+    Only a configuration an earlier assignment linked follows its record to a merge's survivor, as
+    the assignment's retry does. «Fahrzeug ist da» asks it before anything is written."""
 
     return _find_record_for_configuration_vin(db, tenant_id=tenant_id, configuration_id=configuration_id, vin=vin)
 

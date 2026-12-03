@@ -709,6 +709,42 @@ def test_the_arrival_with_the_vin_of_a_car_in_the_house_is_refused_before_anythi
     assert len(db_session.scalars(select(ServiceStay).where(ServiceStay.tenant_id == betrieb.id)).all()) == 1
 
 
+def test_the_arrival_with_the_vin_of_a_record_not_here_is_received_on_that_record(client, db_session, betrieb):
+    # The pre-check refuses only a record that is here: a registered car not in the house is received on it.
+    from tests.aftersales.service_order_support import make_vehicle
+
+    record = db_session.get(VehicleMdm, make_vehicle(db_session))
+    order = _order_before_vin(client, db_session, betrieb)
+
+    received = _ok(_arrive_with_vin(client, betrieb, order, record.vin), 201)
+
+    assert received["vehicleId"] == str(record.id)
+    assert received["stay"]["arrivalMileage"] == 51_000
+
+
+def test_the_arrival_with_a_vin_refuses_a_stale_version_or_a_frozen_order_first(client, db_session, betrieb):
+    # As «VIN eintragen» refuses (review hygiene): the version and the frozen order before the car's VIN.
+    from tests.aftersales.service_order_support import make_vehicle
+
+    record_id = make_vehicle(db_session)
+    record = db_session.get(VehicleMdm, record_id)
+    _arrive(client, betrieb, _ok(create_order(client, betrieb, make_contact(db_session, betrieb).id, record_id), 201))
+    order = _order_before_vin(client, db_session, betrieb)
+
+    stale = _arrive_with_vin(client, betrieb, {**order, "version": order["version"] + 5}, record.vin)
+    assert stale.status_code == 409
+    assert "reason" not in stale.json()["error"].get("details", {})  # the If-Match conflict, not «car here»
+
+    cancelled = _ok(
+        client.post(
+            f"/v1/service-orders/{order['id']}/cancel",
+            json={"reason": "Kunde zieht zurück"},
+            headers=headers(betrieb, if_match=order["version"]),
+        )
+    )
+    assert _reason(_arrive_with_vin(client, betrieb, cancelled, record.vin)) == "service_order_frozen"
+
+
 def test_the_arrival_with_a_chassis_number_after_1981_is_refused_before_anything_is_written(
     client, db_session, betrieb
 ):
@@ -757,6 +793,58 @@ def test_another_betriebs_order_has_no_list(client, db_session, betrieb):
     other = make_betrieb(client, db_session)
 
     assert _other_orders(client, other, order).status_code == 404
+
+
+def _enter_vin_seen(client, betrieb, order: dict, vin: str, also: list[str], shown: list[str]):
+    return client.post(
+        f"/v1/service-orders/{order['id']}/vin",
+        json={"vin": vin, "alsoOrderIds": also, "shownOrderIds": shown},
+        headers=headers(betrieb, if_match=order["version"]),
+    )
+
+
+def test_an_order_written_after_the_list_was_shown_is_never_told_apart_unseen(client, db_session, betrieb):
+    """ADR-242 T22 (PR-3b review): the screen sends the list it showed; an order of the car written since
+    is refused as a changed list — it is neither told apart nor taken along without the desk seeing it."""
+    configuration_id = make_car_before_vin(db_session, betrieb, plate=PLATE)
+    order = _order_before_vin(client, db_session, betrieb, configuration_id)
+    shown = _ok(_other_orders(client, betrieb, order))
+    assert shown == []
+    meanwhile = _order_before_vin(client, db_session, betrieb, configuration_id)
+    configurations = _configurations(db_session)
+    vin = unique_vin()
+
+    refused = _enter_vin_seen(client, betrieb, order, vin, [], [])
+
+    assert refused.status_code == 409
+    assert _reason(refused) == "service_order_vin_orders_changed"
+    assert _read(client, betrieb, meanwhile)["vinMissing"] is True
+    assert _read(client, betrieb, order)["vinMissing"] is True
+    assert _configurations(db_session) == configurations  # no copy made
+    assert db_session.get(VehicleConfiguration, configuration_id).vin is None
+    # The list read again shows it; confirmed, it follows.
+    listed = [row["id"] for row in _ok(_other_orders(client, betrieb, order))]
+    assert listed == [meanwhile["id"]]
+    entered = _ok(_enter_vin_seen(client, betrieb, order, vin, listed, listed))
+    assert _read(client, betrieb, meanwhile)["vehicleId"] == entered["vehicleId"]
+
+
+def test_the_arrival_judges_the_list_shown_too(client, db_session, betrieb):
+    configuration_id = make_car_before_vin(db_session, betrieb, plate=PLATE)
+    order = _order_before_vin(client, db_session, betrieb, configuration_id)
+    meanwhile = _order_before_vin(client, db_session, betrieb, configuration_id)
+
+    refused = client.post(
+        f"/v1/service-orders/{order['id']}/arrival",
+        json={"mileage": 51_000, "vin": unique_vin(), "alsoOrderIds": [], "shownOrderIds": []},
+        headers=headers(betrieb, if_match=order["version"]),
+    )
+
+    assert _reason(refused) == "service_order_vin_orders_changed"
+    assert _read(client, betrieb, order)["stay"] is None
+    assert _read(client, betrieb, meanwhile)["vinMissing"] is True
+    db_session.expire_all()
+    assert db_session.get(VehicleConfiguration, configuration_id).vin is None
 
 
 # --- criterion 4: a departure's mileage reaches the record too (review hygiene) ---------------------------

@@ -141,10 +141,12 @@ class ArrivalCreate(CamelModel):
     parking_place: str | None = Field(default=None, max_length=100)
     remark: str | None = Field(default=None, max_length=1000)
     # KAN-862 (criterion 3): the car's VIN, when it comes with the car — entered first, so the arrival
-    # lands on the car's record (and joins its running stay, check 23). Only for an order whose VIN is
-    # missing, or the VIN its record already has (a retry). `alsoOrderIds` as on «VIN eintragen».
+    # lands on the car's record. Only for an order whose VIN is missing, or the VIN its record already
+    # has (a retry); a record the VIN names that is here already is refused (`service_order_vin_car_here`,
+    # ADR-242 T20). `alsoOrderIds` and `shownOrderIds` as on «VIN eintragen».
     vin: str | None = Field(default=None, max_length=32)
     also_order_ids: list[uuid.UUID] | None = Field(default=None, max_length=200)
+    shown_order_ids: list[uuid.UUID] | None = Field(default=None, max_length=200)
 
 
 class HandoverCreate(CamelModel):
@@ -425,10 +427,13 @@ class VinEntry(CamelModel):
     """KAN-862 (criterion 3): «VIN eintragen» — the car's VIN, normalised and checked by Vehicle
     (17 letters and digits, never I, O or Q; a chassis number for a car first registered before 1981).
     `alsoOrderIds`: the other orders of this car before its VIN that the desk confirmed are the same car
-    (Anto, 2026-12-03); the others are told apart and keep «VIN fehlt». Absent: all of them follow."""
+    (Anto, 2026-12-03); the others are told apart and keep «VIN fehlt». Absent: all of them follow.
+    `shownOrderIds`: the list the screen showed (`GET …/vin/other-orders`); any other list of the car's
+    orders now is 409 `service_order_vin_orders_changed`, so no order is told apart unseen (ADR-242 T22)."""
 
     vin: str = Field(max_length=32)
     also_order_ids: list[uuid.UUID] | None = Field(default=None, max_length=200)
+    shown_order_ids: list[uuid.UUID] | None = Field(default=None, max_length=200)
 
 
 class CarBeforeVinOptionsRead(CamelModel):

@@ -343,6 +343,7 @@ def receive_car(
         expected = vin_arrival.enter_vin_on_arrival(
             db, tenant_id=principal.tenant_id, order_id=order_id, expected_version=if_match, vin=body.vin,
             actor_id=principal.user_id, also_order_ids=body.also_order_ids,
+            shown_order_ids=body.shown_order_ids,
         )
     if expected is not None:
         # The arrival takes its own locks (the car's merge and stay locks, then every order the
@@ -361,7 +362,7 @@ def get_vin_other_orders(
     db: Session = Depends(get_db),
 ):
     """KAN-862 PR-3b: the other orders of this car before its VIN — the list `alsoOrderIds` is judged
-    against — by order number; empty once the order has its record."""
+    against, sent back as `shownOrderIds` — by order number; empty once the order has its record."""
 
     return [
         VinOtherOrderRead(
@@ -391,6 +392,7 @@ def enter_vin(
     vin_arrival.enter_vin(
         db, tenant_id=principal.tenant_id, order_id=order_id, expected_version=if_match, vin=body.vin,
         actor_id=principal.user_id, also_order_ids=body.also_order_ids,
+            shown_order_ids=body.shown_order_ids,
     )
     return _read(db, principal, order_id)
 

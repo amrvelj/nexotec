@@ -60,14 +60,15 @@ from app.vehicle.models.vehicle_mdm import VehicleMdm
 from app.vehicle.services.configuration import _ENTITY_TYPE, _link_vehicle_if_vin_resolves, _publish
 from app.vehicle.services.host_configuration import RECORD, ConfigurationModeNotAllowedError
 from app.vehicle.services.vehicle_mdm import (
-    chassis_make_key,
     get_vehicle_mdm_by_chassis_number,
     get_vehicle_mdm_by_vin,
     get_vehicle_mdm_or_404,
     live_vehicle_mdm,
+    require_chassis_number_identity,
 )
 from app.vehicle.services.vin_resolution import (
     ResolvedVehicleMdm,
+    refusal_naming_merged_record,
     resolve_vehicle_mdm_by_chassis_number,
     resolve_vehicle_mdm_by_vin,
 )
@@ -207,29 +208,34 @@ def find_record_for_configuration_vin(
     db: Session, *, tenant_id: uuid.UUID, configuration_id: uuid.UUID, vin: str
 ) -> uuid.UUID | None:
     """The record `assign_vin_to_record_configuration` would link this configuration to, if it
-    exists already — a merge's survivor for a merged one — or None; a read that writes nothing
-    (KAN-862 PR-3b, ADR-242 T20). The same refusals as the assignment, so a VIN that would be
-    refused is refused before the host writes anything: 404 another Betrieb's configuration, 422
-    `vin_invalid`, `chassis_number_requires_pre_1981_registration`, `configuration_mode_not_allowed`,
-    `configuration_vin_differs`."""
+    exists already, or None; a read that writes nothing (KAN-862 PR-3b, ADR-242 T20). The same
+    refusals as the assignment, so a VIN that would be refused is refused before the host writes
+    anything: 404 another Betrieb's configuration, 422 `vin_invalid`,
+    `chassis_number_requires_pre_1981_registration`, `chassis_number_requires_make`,
+    `configuration_mode_not_allowed`, `configuration_vin_differs`, 409 `vin_names_merged_vehicle`
+    (a number naming a merged duplicate). Only a configuration already linked by an earlier
+    assignment follows its record to a merge's survivor, as the assignment's retry answers it."""
 
     value = _vin(vin)
     config = db.scalar(
-        select(VehicleConfiguration).where(
-            VehicleConfiguration.id == configuration_id, VehicleConfiguration.tenant_id == tenant_id
-        )
+        select(VehicleConfiguration)
+        .where(VehicleConfiguration.id == configuration_id, VehicleConfiguration.tenant_id == tenant_id)
+        # read afresh: the assignment writes on Vehicle's own sessions, never through the caller's
+        .execution_options(populate_existing=True)
     )
     if config is None:
         raise NotFoundError(f"Configuration {configuration_id} was not found.")
     _refuse(config, value)
-    found: VehicleMdm | None
     if config.vin is not None and config.vehicle_id is not None:
-        found = get_vehicle_mdm_or_404(db, config.vehicle_id)
-    elif is_chassis_number(value):
-        make_key = chassis_make_key(config.brand_display_name)
-        found = (
-            None if make_key is None else get_vehicle_mdm_by_chassis_number(db, chassis_number=value, make_key=make_key)
+        return live_vehicle_mdm(db, get_vehicle_mdm_or_404(db, config.vehicle_id)).id
+    found: VehicleMdm | None
+    if is_chassis_number(value):
+        make_key = require_chassis_number_identity(
+            chassis_number=value, make=config.brand_display_name, first_registration_date=config.first_registration_date
         )
+        found = get_vehicle_mdm_by_chassis_number(db, chassis_number=value, make_key=make_key)
     else:
         found = get_vehicle_mdm_by_vin(db, value)
-    return None if found is None else live_vehicle_mdm(db, found).id
+    if found is not None and found.merged_into_vehicle_id is not None:
+        raise refusal_naming_merged_record(db, found)
+    return None if found is None else found.id

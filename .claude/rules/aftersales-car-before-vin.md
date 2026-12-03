@@ -6,6 +6,7 @@ paths:
   - "tests/aftersales/test_kan862_*.py"
   - "app/aftersales/services/vin_arrival.py"
   - "frontend/apps/dms/src/modules/aftersales/components/order-detail/Vin*.tsx"
+  - "frontend/apps/dms/src/modules/aftersales/components/order-detail/useVinOtherOrders.ts"
 ---
 
 # Aftersales: a car before its VIN (KAN-862; ADR-242, ruling 185)
@@ -56,7 +57,7 @@ paths:
 - **The VIN arrives** (`services/vin_arrival.py::enter_vin`; criteria 3, 4): `POST /service-orders/{id}/vin` (If-Match),
   or `vin` on «Fahrzeug ist da» (`enter_vin_on_arrival`: what the desk typed, a car already here and — through Vehicle's
   read `find_record_for_configuration_vin` — a record the VIN names that is here already (409 `service_order_vin_car_here`:
-  «VIN eintragen» joins its stay; Anto, 2026-12-03; ADR-242 T20) are refused before the VIN is written; a VIN its record
+  «VIN eintragen» joins its stay; Anto, 2026-12-03; ADR-242 T20) are refused before the VIN is written, after the frozen order and If-Match as «VIN eintragen» refuses them; a VIN its record
   already has is a retry; only a race still joins a stay there, with no second arrival). A pre-1981 chassis number is taken (`vehicle-configurator-hosts.md`). Vehicle's half first, on its own
   sessions and idempotent (`assign_vin_to_record_configuration`); then one transaction: the order and **the other orders of
   the car the desk confirmed** (`alsoOrderIds`; absent = all; Anto, 2026-12-03) take the record (history
@@ -76,6 +77,7 @@ paths:
 - **The screens** (PR-3b): D3 «Übersicht» offers «VIN eintragen» beside «VIN fehlt» (`VinEntryDialog`), and D14 «Fahrzeug
   ist da» an optional VIN field (`ArrivalDialog`); both list the car's other orders before its VIN, each ticked
   (`GET /service-orders/{id}/vin/other-orders` = `vin_arrival.other_orders_before_vin`, the very list `alsoOrderIds` is
-  judged against; `useVinOtherOrders`, `VinOtherOrdersChecklist`), and always send the ticked ids. A 409
-  `…_vin_orders_changed` reads the list again.
+  judged against; `useVinOtherOrders`, `VinOtherOrdersChecklist`; ticked afresh on every opening, never refetched on
+  focus), and always send the ticked ids and the list shown (`shownOrderIds`): any other list of the car's orders now is
+  409 `…_vin_orders_changed`, so no order is told apart or taken along unseen (ADR-242 T22). That 409 reads the list again.
 - Still to come (KAN-862): the road end to end (PR-4).

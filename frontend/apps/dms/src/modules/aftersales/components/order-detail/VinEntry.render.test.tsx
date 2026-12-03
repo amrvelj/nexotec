@@ -107,7 +107,8 @@ describe('«VIN eintragen» on the overview (KAN-862 PR-3b)', () => {
 
     await waitFor(() => expect(backend.callsTo(/\/vin$/, 'POST')).toHaveLength(1))
     const [call] = backend.callsTo(/\/vin$/, 'POST')
-    expect(call.body).toEqual({ vin: 'WVWZZZCDZMW862002', alsoOrderIds: ['order-3'] })
+    // The list shown goes with it: the server refuses any other list (ADR-242 T22).
+    expect(call.body).toEqual({ vin: 'WVWZZZCDZMW862002', alsoOrderIds: ['order-3'], shownOrderIds: ['order-2', 'order-3'] })
     expect(call.headers.get('If-Match')).toBe(String(BEFORE_VIN.version))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(screen.queryByRole('button', { name: t('serviceOrder.vin.enter') })).toBeNull()
@@ -134,6 +135,25 @@ describe('«VIN eintragen» on the overview (KAN-862 PR-3b)', () => {
       await within(dialog).findByText(t('apiRefusal.reasons.service_order_vin_orders_changed')),
     ).toBeInTheDocument()
     await waitFor(() => expect(backend.callsTo(OTHERS_PATH, 'GET').length).toBeGreaterThanOrEqual(2))
+  })
+
+  it('opened again, lists every order ticked again', async () => {
+    install(BEFORE_VIN)
+    const user = userEvent.setup()
+    renderPage('?tab=overview')
+
+    await user.click(await screen.findByRole('button', { name: t('serviceOrder.vin.enter') }))
+    let dialog = await screen.findByRole('dialog')
+    await user.click(within(await within(dialog).findByTestId('vin-other-orders')).getAllByRole('checkbox')[0])
+    expect(within(dialog).getByTestId('vin-other-order-apart')).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: t('common.cancel') }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+
+    await user.click(screen.getByRole('button', { name: t('serviceOrder.vin.enter') }))
+    dialog = await screen.findByRole('dialog')
+    const boxes = within(await within(dialog).findByTestId('vin-other-orders')).getAllByRole('checkbox')
+    boxes.forEach((box) => expect(box).toBeChecked())
+    expect(within(dialog).queryByTestId('vin-other-order-apart')).toBeNull()
   })
 
   it('offers no «VIN eintragen» for a car that has its VIN', async () => {
@@ -165,6 +185,7 @@ describe('the VIN in «Fahrzeug ist da» (KAN-862 PR-3b)', () => {
       mileage: 51000,
       vin: 'WVWZZZCDZMW862002',
       alsoOrderIds: ['order-2'],
+      shownOrderIds: ['order-2', 'order-3'],
     })
   })
 

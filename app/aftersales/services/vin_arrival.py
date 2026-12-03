@@ -108,11 +108,20 @@ def _before_vin(db: Session, *, tenant_id: uuid.UUID, configuration_id: uuid.UUI
     return list(db.scalars(query))
 
 
-def _split(order_id: uuid.UUID, candidates: Collection[uuid.UUID], also: Collection[uuid.UUID] | None):
+def _split(
+    order_id: uuid.UUID,
+    candidates: Collection[uuid.UUID],
+    also: Collection[uuid.UUID] | None,
+    shown: Collection[uuid.UUID] | None = None,
+):
     """The other orders of the car that follow and those told apart. An id the desk confirmed that
-    is no longer another order of this car before its VIN: 409, the desk saw another list."""
+    is no longer another order of this car before its VIN: 409, the desk saw another list. With
+    `shown` (the list the screen showed, ADR-242 T22), any difference is 409: an order created
+    meanwhile is never told apart, or followed, unseen."""
 
     others = set(candidates) - {order_id}
+    if shown is not None and set(shown) - {order_id} != others:
+        raise _orders_changed()
     if also is None:
         return others, set()
     confirmed = set(also) - {order_id}
@@ -130,6 +139,7 @@ def enter_vin(
     vin: str,
     actor_id: uuid.UUID,
     also_order_ids: Collection[uuid.UUID] | None = None,
+    shown_order_ids: Collection[uuid.UUID] | None = None,
 ) -> ServiceOrder:
     """Criterion 3: the order's car gets its VIN, finds or creates its record, and the orders and
     stays of that car (this Betrieb) the desk confirmed point to it from now on. Commits."""
@@ -138,7 +148,7 @@ def enter_vin(
     configuration_id = _refuse(order)
     check_version(order.version, expected_version, entity_name="Service order")
     candidates = [row.id for row in _before_vin(db, tenant_id=tenant_id, configuration_id=configuration_id)]
-    _follows, apart = _split(order.id, candidates, also_order_ids)
+    _follows, apart = _split(order.id, candidates, also_order_ids, shown_order_ids)
     if apart and get_configuration_for_host(db, tenant_id=tenant_id, configuration_id=configuration_id).vin:
         # An earlier entry wrote the VIN and did not finish (reconciliation reports it): every order
         # naming the configuration is that car's now; the entry is finished with all of them.
@@ -171,6 +181,7 @@ def enter_vin(
             copy_id=copy_id,
             vehicle_id=assigned.vehicle_id,
             also_order_ids=also_order_ids,
+            shown_order_ids=shown_order_ids,
             actor_id=actor_id,
         )
     except BaseException:
@@ -221,6 +232,7 @@ def _follow(
     copy_id: uuid.UUID | None,
     vehicle_id: uuid.UUID,
     also_order_ids: Collection[uuid.UUID] | None,
+    shown_order_ids: Collection[uuid.UUID] | None,
     actor_id: uuid.UUID,
 ) -> ServiceOrder:
     """Aftersales' half under its locks. Flushes only: `enter_vin` commits, outside the copy's
@@ -260,7 +272,7 @@ def _follow(
         raise _orders_changed()
     check_version(order.version, expected_version, entity_name="Service order")
     before_vin = [row for row in locked if row.vehicle_id is None and row.vehicle_configuration_id == configuration_id]
-    follows, apart = _split(order.id, [row.id for row in before_vin], also_order_ids)
+    follows, apart = _split(order.id, [row.id for row in before_vin], also_order_ids, shown_order_ids)
     if bool(apart) != (copy_id is not None):
         raise _orders_changed()  # the copy was decided on another list of the car's orders
     if (
@@ -464,13 +476,16 @@ def enter_vin_on_arrival(
     vin: str,
     actor_id: uuid.UUID,
     also_order_ids: Collection[uuid.UUID] | None,
+    shown_order_ids: Collection[uuid.UUID] | None = None,
 ) -> int | None:
     """«Fahrzeug ist da» with the VIN that came with the car (finding: the two halves are two
-    commits). Before anything is written: a car here already is refused as the arrival refuses it.
-    Retry-safe: an order whose record already has this VIN is received without entering it again.
-    Returns the order's version the arrival judges If-Match against — or None when, with its VIN,
-    the order joined the stay its car already has here (received through another order): it is
-    received, and no second arrival is recorded."""
+    commits). Before anything is written, in the order «VIN eintragen» refuses (frozen, If-Match):
+    a car here already is refused as the arrival refuses it, and so is a record the VIN names that
+    is here already, received through another order (409 `service_order_vin_car_here`, ADR-242 T20 —
+    «VIN eintragen» joins its stay). Retry-safe: an order whose record already has this VIN is
+    received without entering it again. Returns the order's version the arrival judges If-Match
+    against — or None when a race joined the order to such a stay after that check: it is received
+    then, and no second arrival is recorded."""
 
     order = orders.get_order_or_404(db, tenant_id=tenant_id, order_id=order_id)
     if order.vehicle_id is not None:
@@ -478,6 +493,8 @@ def enter_vin_on_arrival(
         if summary is None or summary.vin != normalise_vin(vin):
             raise _vin_present(order)
         return expected_version
+    _refuse(order)
+    check_version(order.version, expected_version, entity_name="Service order")
     if orders.running_stay(db, tenant_id=tenant_id, car=orders.car_of(order)) is not None:
         raise ConflictError(
             f"{order.vehicle_label} is here already and cannot be received a second time.",
@@ -508,6 +525,7 @@ def enter_vin_on_arrival(
         vin=vin,
         actor_id=actor_id,
         also_order_ids=also_order_ids,
+        shown_order_ids=shown_order_ids,
     )
     # Only a race joins a stay here now (the record received through another order between the read
     # above and the workshop's half): the order is then held by that stay, and no arrival is recorded.

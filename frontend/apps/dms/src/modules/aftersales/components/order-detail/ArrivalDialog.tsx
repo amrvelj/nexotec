@@ -19,7 +19,8 @@ import { useVinOtherOrders } from './useVinOtherOrders'
  * last is taken — Vehicles flags it (check 22). For a car before its VIN
  * (KAN-862, criterion 3) the VIN that came with the car may be typed too: it
  * is entered first, with the car's other orders the desk leaves ticked
- * (`alsoOrderIds`), and the car is received on its record. Empty, the car is
+ * (`alsoOrderIds`, with the list shown as `shownOrderIds`, ADR-242 T22), and
+ * the car is received on its record. Empty, the car is
  * received without it and stays «VIN fehlt».
  */
 export function ArrivalDialog({
@@ -79,7 +80,7 @@ export function ArrivalDialog({
         setVinError(t('serviceOrder.vin.invalid'))
         return
       }
-      if (others.ticked === null) return // the car's other orders are not there yet: nothing is sent unseen
+      if (others.ticked === null || others.shown === null) return // the car's other orders are not there yet: nothing is sent unseen
     }
     setSubmitting(true)
     setError(null)
@@ -88,9 +89,10 @@ export function ArrivalDialog({
       if (keyTag.trim()) body.keyTag = keyTag.trim()
       if (parkingPlace.trim()) body.parkingPlace = parkingPlace.trim()
       if (remark.trim()) body.remark = remark.trim()
-      if (value !== null && others.ticked !== null) {
+      if (value !== null && others.ticked !== null && others.shown !== null) {
         body.vin = value
         body.alsoOrderIds = [...others.ticked]
+        body.shownOrderIds = others.shown
       }
       const path = `/service-orders/${order.id}/arrival`
       const updated = await api.post<ServiceOrderRead>(path, body, {

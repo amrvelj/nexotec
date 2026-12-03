@@ -6462,7 +6462,7 @@ export interface paths {
         /**
          * Get Vin Other Orders
          * @description KAN-862 PR-3b: the other orders of this car before its VIN — the list `alsoOrderIds` is judged
-         *     against — by order number; empty once the order has its record.
+         *     against, sent back as `shownOrderIds` — by order number; empty once the order has its record.
          */
         get: operations["get_vin_other_orders_v1_service_orders__order_id__vin_other_orders_get"];
         put?: never;
@@ -7587,6 +7587,8 @@ export interface components {
             parkingPlace?: string | null;
             /** Remark */
             remark?: string | null;
+            /** Shownorderids */
+            shownOrderIds?: string[] | null;
             /** Vin */
             vin?: string | null;
         };
@@ -19831,10 +19833,14 @@ export interface components {
          *     (17 letters and digits, never I, O or Q; a chassis number for a car first registered before 1981).
          *     `alsoOrderIds`: the other orders of this car before its VIN that the desk confirmed are the same car
          *     (Anto, 2026-12-03); the others are told apart and keep «VIN fehlt». Absent: all of them follow.
+         *     `shownOrderIds`: the list the screen showed (`GET …/vin/other-orders`); any other list of the car's
+         *     orders now is 409 `service_order_vin_orders_changed`, so no order is told apart unseen (ADR-242 T22).
          */
         VinEntry: {
             /** Alsoorderids */
             alsoOrderIds?: string[] | null;
+            /** Shownorderids */
+            shownOrderIds?: string[] | null;
             /** Vin */
             vin: string;
         };
