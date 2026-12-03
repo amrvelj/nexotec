@@ -101,8 +101,11 @@ class ProviderNotEntitledError(ProviderGatewayError):
     request declined. For the identAPI that is no licence statement (KAN-918):
     its public OpenAPI document describes every 403 as "request was declined"
     — never "not licensed" — so `gateway.test_connection`'s probes record it
-    as "could not be checked" and leave the entitlement as it was. A caller
-    treats it like any other refusal. `operation` is the provider's own name
+    as "could not be checked" and leave the entitlement as it was. The
+    features' own readings of it (a detail's `not_in_contract`, the
+    valuation's `not_entitled`, identification, captions) still word it as
+    "not in the contract" — their wording is Anto's, open in KAN-933.
+    `operation` is the provider's own name
     for what was asked; `provider_error` the provider's identifier for the
     refusal (json:api `title`), never its free text.
     """
