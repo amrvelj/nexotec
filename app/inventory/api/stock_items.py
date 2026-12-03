@@ -110,7 +110,13 @@ def _legacy_filters(
 
 @router.get("/inventory/stock-items", response_model=StockItemPage)
 def list_stock_items(
-    q: str | None = None,
+    q: str | None = Query(
+        default=None,
+        description=(
+            "Free text over the stock number, the VIN and the car's name; a Stammnummer (as stored or as "
+            "`683.535.588`) or a Kontrollschild current in the caller's group also finds its car (KAN-922)."
+        ),
+    ),
     filter: list[str] | None = Query(
         default=None,
         description=(
@@ -152,7 +158,7 @@ def list_stock_items(
         cursor=cursor,
     )
     rows, next_cursor, total, total_is_estimate = stock_item_service.list_stock_items(
-        db, tenant_id=principal.tenant_id, q=q, query=query
+        db, tenant_id=principal.tenant_id, group_id=principal.group_id, q=q, query=query
     )
     return StockItemPage(
         items=[_stock_item_read(r) for r in rows],

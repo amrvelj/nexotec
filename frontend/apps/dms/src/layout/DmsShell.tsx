@@ -62,7 +62,15 @@ import { LEGAL_PRIVACY_PATH, LEGAL_TERMS_PATH } from '../config/legalPages'
 import { UiPreferencesProvider, useUiPreferencesContext } from '../hooks/UiPreferencesContext'
 import { api, ApiError } from '../api/client'
 import { contactName } from '../shared/displayNames'
-import type { ContactPage, StatusState, VehicleSearchResult } from '../api/types'
+import type {
+  ContactPage,
+  SalesDealPage,
+  StatusState,
+  StockItemPage,
+  ValuationPage,
+  VehicleSearchResult,
+} from '../api/types'
+import { translatedSalesEntityTypeLabel } from '../modules/sales'
 import { filterNavGroupsByEntitlements } from './navEntitlements'
 import { useUnreadNotificationCount } from '../hooks/useNotifications'
 import { useApplyUiLanguage, useRebindPush, useSessionNotice } from '../shared/sessionDuties'
@@ -267,31 +275,55 @@ function useStatusIndicator(
 
 const GLOBAL_SEARCH_LIMIT_PER_ENTITY = 5
 
+/** The answer of one source, or nothing when the session may not read it. */
+async function readable<T>(read: () => Promise<T>): Promise<T | null> {
+  try {
+    return await read()
+  } catch (err) {
+    // A role whose matrix row refuses the list (403, e.g. the technician on
+    // stock, offers and valuations — KAN-869) or a module the Betrieb is not
+    // licensed for (404, D-A-04) simply has no group: presentation only, the
+    // API stays the boundary. Anything else is a failed search.
+    if (err instanceof ApiError && (err.status === 403 || err.status === 404)) return null
+    throw err
+  }
+}
+
 /**
- * § FR-UI-08 — cross-entity search over the two entities that exist today
- * (contacts, vehicles). Both `/contacts?q=` and `/vehicle-mdm/search?q=`
- * already exist as ordinary read endpoints; this composes their existing
- * results for display and does not add any new backend behaviour — no
- * dedicated cross-entity search endpoint exists yet, and building one is
- * out of this package's scope (WP-6c owns presentation, not new APIs).
- * Each future module (sales, aftersales, ...) adds its own branch here
- * once it has something worth finding.
+ * § FR-UI-08 — cross-entity search (KAN-922, ADR-255: «it should cover
+ * all», Anto). Each kind is read from its own context's list endpoint, in
+ * parallel: one hop each, no endpoint that joins contexts, so rule 11 holds
+ * and every source applies its own tenant scope and matrix row. Contacts and
+ * vehicles always; stock cars, offers and contracts, and valuations when the
+ * Betrieb is licensed for `sales` (navEntitlements' rule). Stock's search
+ * finds a car by its Stammnummer and Kontrollschild too (Vehicle names the
+ * car, `vehicle.public.search_targets`).
  */
-function buildGlobalSearch(t: (key: string) => string, navigate: (path: string) => void): GlobalSearchProps {
+function buildGlobalSearch(
+  t: (key: string) => string,
+  navigate: (path: string) => void,
+  entitlements: readonly string[],
+): GlobalSearchProps {
+  const withSales = entitlements.includes('sales')
   return {
     placeholder: t('shell.globalSearch.placeholder'),
     recentsLabel: t('shell.globalSearch.recents'),
     noResultsLabel: t('shell.globalSearch.noResults'),
     errorLabel: t('shell.globalSearch.error'),
     onSearch: async (query) => {
-      const [contacts, vehicles] = await Promise.all([
-        api.get<ContactPage>(`/contacts?q=${encodeURIComponent(query)}&limit=${GLOBAL_SEARCH_LIMIT_PER_ENTITY}`),
-        api.get<VehicleSearchResult>(`/vehicle-mdm/search?q=${encodeURIComponent(query)}`),
+      const q = encodeURIComponent(query)
+      const limit = GLOBAL_SEARCH_LIMIT_PER_ENTITY
+      const [contacts, vehicles, stock, deals, valuations] = await Promise.all([
+        readable(() => api.get<ContactPage>(`/contacts?q=${q}&limit=${limit}`)),
+        readable(() => api.get<VehicleSearchResult>(`/vehicle-mdm/search?q=${q}`)),
+        withSales ? readable(() => api.get<StockItemPage>(`/inventory/stock-items?q=${q}&limit=${limit}`)) : null,
+        withSales ? readable(() => api.get<SalesDealPage>(`/sales/deals?q=${q}&limit=${limit}`)) : null,
+        withSales ? readable(() => api.get<ValuationPage>(`/valuations?q=${q}&limit=${limit}`)) : null,
       ])
       const contactGroup: GlobalSearchGroup = {
         key: 'contacts',
         label: t('shell.nav.contacts'),
-        items: contacts.items.map((c) => ({
+        items: (contacts?.items ?? []).map((c) => ({
           id: c.id,
           identifier: c.contactNumber,
           label: contactName(c),
@@ -299,10 +331,53 @@ function buildGlobalSearch(t: (key: string) => string, navigate: (path: string) 
           href: `/contacts/${c.id}`,
         })),
       }
-      const vehicleGroup = buildVehicleGroup(t, vehicles)
+      const vehicleGroup = vehicles ? buildVehicleGroup(t, vehicles) : null
       // § FR-UI-08 — identifiers first, best group first: a plate or VIN
       // that resolved is the exact answer, so its group leads.
-      const groups = vehicleGroup.isIdentifierAnswer ? [vehicleGroup.group, contactGroup] : [contactGroup, vehicleGroup.group]
+      const groups: GlobalSearchGroup[] = vehicleGroup?.isIdentifierAnswer
+        ? [vehicleGroup.group, contactGroup]
+        : [contactGroup, ...(vehicleGroup ? [vehicleGroup.group] : [])]
+      if (stock) {
+        groups.push({
+          key: 'stock',
+          label: t('shell.nav.inventory'),
+          items: stock.items.map((s) => ({
+            id: s.id,
+            identifier: s.stockNumber,
+            label: s.vehicleLabel,
+            sublabel: s.vin ?? undefined,
+            href: `/stock/${s.id}`,
+          })),
+        })
+      }
+      if (deals) {
+        groups.push({
+          key: 'deals',
+          label: t('shell.nav.sales'),
+          items: deals.items.map((d) => ({
+            id: d.id,
+            identifier: d.number,
+            label: d.contactLabel ?? d.vehicleLabel ?? d.number,
+            sublabel: [translatedSalesEntityTypeLabel(t, d.entityType), d.contactLabel ? d.vehicleLabel : null]
+              .filter(Boolean)
+              .join(' · '),
+            href: d.entityType === 'contract' ? `/sales/contracts/${d.contractId ?? d.id}` : `/sales/offers/${d.offerId ?? d.id}`,
+          })),
+        })
+      }
+      if (valuations) {
+        groups.push({
+          key: 'valuations',
+          label: t('shell.nav.valuations'),
+          items: valuations.items.map((v) => ({
+            id: v.id,
+            identifier: v.valuationNumber,
+            label: [v.vehicleMake, v.vehicleModel].filter(Boolean).join(' ') || v.vehicleVin || v.valuationNumber,
+            sublabel: v.contactLabel ?? undefined,
+            href: `/valuations/${v.id}`,
+          })),
+        })
+      }
       return groups.filter((group) => group.items.length > 0)
     },
     onSelect: (item) => navigate(item.href),
@@ -557,7 +632,7 @@ function DmsShellInner({ children }: { children: ReactNode }) {
       // KAN-104 item 1 (FR-UI-07): the dashboard is the breadcrumb's root,
       // a link on every other screen.
       topbar={{
-        search: buildGlobalSearch(t, navigate),
+        search: buildGlobalSearch(t, navigate, entitlements),
         breadcrumbRoot: { label: t('shell.nav.dashboard'), href: '/', icon: <LayoutDashboard size={14} /> },
         linkComponent: Link,
       }}

@@ -323,6 +323,28 @@ def match_vehicle(
     )
 
 
+@dataclasses.dataclass(frozen=True)
+class SearchTargets:
+    """KAN-922 (ADR-255) — the cars a search string names by a Stammnummer or a
+    Kontrollschild: plain ids, never a plate or any other value (ADR-162)."""
+
+    vehicle_ids: frozenset[uuid.UUID]
+    configuration_ids: frozenset[uuid.UUID]
+
+
+def search_targets(db: Session, query: str, *, tenant_id: uuid.UUID, group_id: uuid.UUID) -> SearchTargets:
+    """KAN-922 — for another context's search box: the vehicle-mdm records and
+    the caller's configurations a Stammnummer names (as stored or printed with
+    dots), or the cars a Kontrollschild is current on in the caller's group's
+    register. Empty for any other string. `tenant_id` and `group_id` come from
+    the token."""
+
+    from app.vehicle.services.search import identifier_targets
+
+    found = identifier_targets(db, query, tenant_id=tenant_id, group_id=group_id)
+    return SearchTargets(vehicle_ids=found.vehicle_ids, configuration_ids=found.configuration_ids)
+
+
 def current_plates_in_house(
     db: Session,
     *,
@@ -561,6 +583,7 @@ __all__ = [
     "ProviderValuationInput",
     "ResolvedVehicleMdm",
     "VehicleExporter",
+    "SearchTargets",
     "VehicleMatch",
     "VehicleSummary",
     "apply_backfilled_holding",
@@ -588,6 +611,7 @@ __all__ = [
     "has_current_energy_rating",
     "has_vehicle_data_connection",
     "match_vehicle",
+    "search_targets",
     "merged_vehicle_chain",
     "register_hosts_fencing_record_writers",
     "register_hosts_keeping_car_identity",

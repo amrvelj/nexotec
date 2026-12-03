@@ -84,7 +84,7 @@ def test_legitimate_invoice_removes_item_from_active_list_and_emits_sold(db_sess
     )
     assert message is not None
 
-    rows, _, _, _ = list_stock_items(db_session, tenant_id=dealership.id, q=None, query=_stock_grid_query(50))
+    rows, _, _, _ = list_stock_items(db_session, tenant_id=dealership.id, group_id=dealership.dealer_group_id, q=None, query=_stock_grid_query(50))
     assert item.id not in {r.id for r in rows}
 
 

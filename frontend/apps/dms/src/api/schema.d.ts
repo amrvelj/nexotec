@@ -30172,6 +30172,7 @@ export interface operations {
     list_stock_items_v1_inventory_stock_items_get: {
         parameters: {
             query?: {
+                /** @description Free text over the stock number, the VIN and the car's name; a Stammnummer (as stored or as `683.535.588`) or a Kontrollschild current in the caller's group also finds its car (KAN-922). */
                 q?: string | null;
                 /** @description KAN-461: one predicate per parameter, `field:operator[:value]`, repeatable (ANDed). Fields, operators and enum values come from `GET /v1/inventory/stock-items/grid-schema`; anything else is 422 (`details.reason`: unknown_field, operator_not_allowed, filter_malformed, invalid_filter_value). `in` and `between` take comma-separated values; dates are YYYY-MM-DD, money CHF with up to two decimals, day counts 0–36500; relative dates resolve in Europe/Zurich. */
                 filter?: string[] | null;

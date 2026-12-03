@@ -6,7 +6,7 @@ import logging
 import uuid
 from collections.abc import Iterable
 
-from sqlalchemy import select, text
+from sqlalchemy import or_, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -33,6 +33,7 @@ from app.vehicle.public import (
     correct_vehicle_vin,
     find_vehicle_mdm_carrying_corrected_vin,
     get_configuration_for_host,
+    search_targets,
 )
 
 _EVENT_PRODUCER = "inventory"
@@ -727,11 +728,17 @@ def _publish_condition_changed(db: Session, *, item: StockItem, previous: StockI
 
 
 def list_stock_items(
-    db: Session, *, tenant_id: uuid.UUID, q: str | None, query: ListQuery
+    db: Session, *, tenant_id: uuid.UUID, group_id: uuid.UUID, q: str | None, query: ListQuery
 ) -> tuple[list[StockItem], str | None, int, bool]:
     """The Betrieb's stock grid: its own items not yet out of stock, the
     free-text search, and the grid's filters and sort over the column
-    registry (KAN-461, `services/stock_grid.py`)."""
+    registry (KAN-461, `services/stock_grid.py`).
+
+    The search matches the stock number, the VIN and the car's name, and
+    (KAN-922) a Stammnummer or a Kontrollschild, which Stock does not hold:
+    Vehicle names the records and configurations they belong to
+    (`vehicle.public.search_targets`, ids only) and the item matches by its
+    `vehicle_id` or `configuration_id`."""
 
     # FR-I-12 (PR-5): a sold (invoiced) item is absent from the active
     # list — enforced here, never a 4th lifecycle_status value. Still
@@ -739,11 +746,17 @@ def list_stock_items(
     # whoever holds a historical link to it.
     stmt = select(StockItem).where(StockItem.left_stock_at.is_(None))
     if q:
-        stmt = stmt.where(
-            StockItem.stock_number.icontains(q, autoescape=True)
-            | StockItem.vin.icontains(q, autoescape=True)
-            | StockItem.vehicle_label.icontains(q, autoescape=True)
-        )
+        targets = search_targets(db, q, tenant_id=tenant_id, group_id=group_id)
+        matches = [
+            StockItem.stock_number.icontains(q, autoescape=True),
+            StockItem.vin.icontains(q, autoescape=True),
+            StockItem.vehicle_label.icontains(q, autoescape=True),
+        ]
+        if targets.vehicle_ids:
+            matches.append(StockItem.vehicle_id.in_(targets.vehicle_ids))
+        if targets.configuration_ids:
+            matches.append(StockItem.configuration_id.in_(targets.configuration_ids))
+        stmt = stmt.where(or_(*matches))
     return run_list_query(
         db,
         stmt,
