@@ -158,7 +158,7 @@ export function GroupStockGrid({
           labels={actionBarLabels}
           searchValue={query}
           onSearchChange={onQueryChange}
-          searchPlaceholder={t('stockList.searchPlaceholder')}
+          searchPlaceholder={t('stockList.groupSearchPlaceholder')}
           density={density}
           onDensityChange={setDensity}
           onRefresh={() => groupQuery.refetch()}

@@ -12,9 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.core.audit import record_audit_event
 from app.core.base import utcnow
-from app.core.config import get_settings
 from app.core.errors import ConflictError, NotFoundError, UnprocessableEntityError
-from app.core.list_query import ListQuery, run_list_query
 from app.core.outbox import publish
 from app.core.validators import is_chassis_number_spelling, is_valid_vin, normalise_vin
 from app.inventory.models.stock_item import (
@@ -690,34 +688,6 @@ def attach_configuration(
     db.commit()
     db.refresh(item)
     return item
-
-
-def list_stock_items(
-    db: Session, *, tenant_id: uuid.UUID, q: str | None, query: ListQuery
-) -> tuple[list[StockItem], str | None, int, bool]:
-    """The Betrieb's stock grid: its own items not yet out of stock, the
-    free-text search, and the grid's filters and sort over the column
-    registry (KAN-461, `services/stock_grid.py`)."""
-
-    # FR-I-12 (PR-5): a sold (invoiced) item is absent from the active
-    # list — enforced here, never a 4th lifecycle_status value. Still
-    # directly fetchable by id (get_stock_item_or_404 is unaffected) for
-    # whoever holds a historical link to it.
-    stmt = select(StockItem).where(StockItem.left_stock_at.is_(None))
-    if q:
-        stmt = stmt.where(
-            StockItem.stock_number.icontains(q, autoescape=True)
-            | StockItem.vin.icontains(q, autoescape=True)
-            | StockItem.vehicle_label.icontains(q, autoescape=True)
-        )
-    return run_list_query(
-        db,
-        stmt,
-        model=StockItem,
-        scope=[StockItem.tenant_id == tenant_id],
-        query=query,
-        count_threshold=get_settings().count_exact_threshold,
-    )
 
 
 def correct_vin(
