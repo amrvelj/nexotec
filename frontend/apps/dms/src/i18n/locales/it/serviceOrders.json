@@ -62,7 +62,19 @@
       "contact": "Scegliete il committente.",
       "location": "Scegliete la sede."
     },
-    "unnamedContact": "Contatto senza nome"
+    "unnamedContact": "Contatto senza nome",
+    "withoutVin": "Veicolo senza VIN",
+    "withoutVinHint": "Identificatelo con numero di matricola, omologazione o marca, modello e tipo; la targa è obbligatoria.",
+    "inHouseRow": "In officina senza VIN · ordine {{orders}}",
+    "beforeVin": {
+      "plateRequired": "Un veicolo senza VIN ha bisogno della sua targa. Inseritela.",
+      "hasVin": "Questo veicolo ha un VIN. Cercatelo o registratelo tra i veicoli."
+    },
+    "inHouse": {
+      "offer": "{{plate}} è in officina senza VIN: {{label}} (ordine {{orders}}). È questo veicolo?",
+      "use": "Riprendere questo veicolo",
+      "keep": "No, un altro"
+    }
   },
   "chips": {
     "all": "Tutti",

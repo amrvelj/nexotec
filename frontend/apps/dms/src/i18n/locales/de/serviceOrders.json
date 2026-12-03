@@ -62,7 +62,19 @@
       "contact": "Wählen Sie den Auftraggeber.",
       "location": "Wählen Sie den Standort."
     },
-    "unnamedContact": "Kontakt ohne Namen"
+    "unnamedContact": "Kontakt ohne Namen",
+    "withoutVin": "Fahrzeug ohne VIN",
+    "withoutVinHint": "Mit Stammnummer, Typengenehmigung oder Marke, Modell und Typ bestimmen; das Kontrollschild ist nötig.",
+    "inHouseRow": "Im Haus ohne VIN · Auftrag {{orders}}",
+    "beforeVin": {
+      "plateRequired": "Ein Fahrzeug ohne VIN braucht sein Kontrollschild. Tragen Sie es ein.",
+      "hasVin": "Dieses Fahrzeug hat eine VIN. Suchen oder erfassen Sie es unter den Fahrzeugen."
+    },
+    "inHouse": {
+      "offer": "{{plate}} ist ohne VIN im Haus: {{label}} (Auftrag {{orders}}). Ist es dieses Fahrzeug?",
+      "use": "Dieses Fahrzeug übernehmen",
+      "keep": "Nein, ein anderes"
+    }
   },
   "chips": {
     "all": "Alle",

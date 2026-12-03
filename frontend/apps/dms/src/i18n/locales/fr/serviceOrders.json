@@ -62,7 +62,19 @@
       "contact": "Choisissez le donneur d’ordre.",
       "location": "Choisissez le site."
     },
-    "unnamedContact": "Contact sans nom"
+    "unnamedContact": "Contact sans nom",
+    "withoutVin": "Véhicule sans VIN",
+    "withoutVinHint": "L'identifier par numéro matricule, réception par type ou marque, modèle et type ; la plaque est obligatoire.",
+    "inHouseRow": "Au garage sans VIN · ordre {{orders}}",
+    "beforeVin": {
+      "plateRequired": "Un véhicule sans VIN a besoin de sa plaque d'immatriculation. Saisissez-la.",
+      "hasVin": "Ce véhicule a un VIN. Recherchez-le ou saisissez-le parmi les véhicules."
+    },
+    "inHouse": {
+      "offer": "{{plate}} est au garage sans VIN : {{label}} (ordre {{orders}}). Est-ce ce véhicule ?",
+      "use": "Reprendre ce véhicule",
+      "keep": "Non, un autre"
+    }
   },
   "chips": {
     "all": "Tous",

@@ -38,5 +38,8 @@ paths:
   (`configurationId`) → `vehicle.configuration_taken_by_service_order`; `aftersales.public.referenced_configuration_ids`
   (orders and stays) in `CONFIGURATION_HOSTS`, never among the fenced hosts; reconciliation: both references
   and «names a configuration vehicle has not stamped as taken».
-- Still to come (KAN-862): D2's «find the car» and the exact-plate offer (PR-2c-2), the VIN arriving (PR-3), the road
-  end to end (PR-4).
+- **D2** (`ServiceOrderCreateDialog`): «Fahrzeug ohne VIN» opens the configurator in `record` only with
+  `allowManual={false}`; the host refuses a commit without a plate or with a VIN in place (`HostCommitError`). The
+  search offers a car without its VIN in the house by its exact plate (`car-in-house`), and so does the step after
+  «find the car» — the desk confirms («Dieses Fahrzeug übernehmen»), the order then names that configuration.
+- Still to come (KAN-862): the VIN arriving (PR-3), the road end to end (PR-4).

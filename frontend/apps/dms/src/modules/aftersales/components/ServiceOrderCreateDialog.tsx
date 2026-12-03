@@ -2,11 +2,13 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Alert, Anchor, Button, Group, Select, Stack, Text, UnstyledButton } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { useQuery } from '@tanstack/react-query'
-import { Car, Plus, User } from 'lucide-react'
+import { Car, Plus, ScanSearch, User } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { FormDialog, Picker, radius, slate, spacing, type PickerRow } from '@nexotec/ui-kit'
+import { Badge, FormDialog, Picker, radius, slate, spacing, useOverlay, type PickerRow } from '@nexotec/ui-kit'
 import { api } from '../../../api/client'
 import type {
+  CarInHouseRead,
+  ConfigurationRead,
   ContactPage,
   ContactVehiclePage,
   LocationList,
@@ -20,7 +22,7 @@ import { useAuth } from '../../../auth/AuthContext'
 import { useIdempotencyKey } from '../../../hooks/useIdempotencyKey'
 import { contactName } from '../../../shared/displayNames'
 import { apiRefusalText } from '../../../utils/apiRefusal'
-import { VehicleCreateDialog } from '../../vehicle'
+import { ConfiguratorOverlay, HostCommitError, VehicleCreateDialog } from '../../vehicle'
 import { ContactChooseDialog, type ChosenContact } from './ContactChooseDialog'
 
 interface ServiceOrderCreateDialogProps {
@@ -30,13 +32,25 @@ interface ServiceOrderCreateDialogProps {
 }
 
 interface ChosenVehicle {
+  /** The vehicle record's id, or — before the car's VIN (KAN-862) — its configuration's. */
   id: string
   label: string
+  beforeVin?: boolean
 }
 
 type PartyRole = 'contact' | 'invoiceRecipient' | 'driver'
 
 const SEARCH_LIMIT = '8'
+// The shortest plate the exact «car in the house» lookup is asked for.
+const MIN_PLATE = 2
+
+/** A car before its VIN as the order will name it: the plate first (Anto, 2026-12-02). */
+function beforeVinLabel(configuration: ConfigurationRead): string {
+  const name = [configuration.brandDisplayName, configuration.modelGroupName, configuration.variantName]
+    .filter(Boolean)
+    .join(' ')
+  return vehicleText([configuration.licencePlate, name || configuration.catalogueVariantLabel])
+}
 
 function vehicleText(parts: (string | null | undefined)[]): string {
   return parts.filter((part): part is string => Boolean(part)).join(' · ')
@@ -53,6 +67,12 @@ function vehicleText(parts: (string | null | undefined)[]): string {
  * invoice recipient (the ordering party unless changed), driver (optional) and
  * the location (a choice only when the Betrieb has more than one active one).
  *
+ * KAN-862 (ADR-242): a car whose VIN is not known yet is identified through the
+ * configurator's «find the car» (`record` only, never typed by hand), its plate
+ * required; the order then names that configuration. A car without its VIN that
+ * is already in the house is offered by its exact plate — in the search, and
+ * again after «find the car» — so a second order joins its stay (the desk confirms).
+ *
  * The server decides every rule: a «Gesperrt» contact (check 2), a car that is
  * not identified (ruling 36), a merged contact — each refusal is shown as its
  * sentence (`apiRefusalText`). One Idempotency-Key per submission: a retry
@@ -63,6 +83,7 @@ export function ServiceOrderCreateDialog({ opened, onClose, onCreated }: Service
   const { activeDealership } = useAuth()
   const dealershipId = activeDealership?.id ?? ''
   const idempotency = useIdempotencyKey()
+  const overlay = useOverlay()
 
   const [query, setQuery] = useState('')
   const [debouncedQuery] = useDebouncedValue(query, 250)
@@ -74,6 +95,10 @@ export function ServiceOrderCreateDialog({ opened, onClose, onCreated }: Service
   const [holderNote, setHolderNote] = useState<'proposed' | 'none' | 'error' | null>(null)
   const [choosing, setChoosing] = useState<PartyRole | null>(null)
   const [vehicleCreateOpen, setVehicleCreateOpen] = useState(false)
+  // KAN-862: the configurator is open over the dialog; and a car without its VIN found in the house
+  // by the plate «find the car» gave, offered to the desk.
+  const [configuring, setConfiguring] = useState(false)
+  const [inHouseOffer, setInHouseOffer] = useState<CarInHouseRead[]>([])
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<unknown>(null)
   const [missing, setMissing] = useState(false)
@@ -92,6 +117,7 @@ export function ServiceOrderCreateDialog({ opened, onClose, onCreated }: Service
     setHolderNote(null)
     setError(null)
     setMissing(false)
+    setInHouseOffer([])
     proposalFor.current = null
   }, [opened, idempotency])
 
@@ -106,6 +132,12 @@ export function ServiceOrderCreateDialog({ opened, onClose, onCreated }: Service
     queryKey: ['service-order-create', 'contacts', q],
     queryFn: () => api.get<ContactPage>(`/contacts?${new URLSearchParams({ q, limit: SEARCH_LIMIT }).toString()}`),
     enabled: searching && q.length > 0,
+  })
+  // KAN-862: a car without its VIN in the house, by the exact plate typed (the workshop's own data).
+  const inHouseSearch = useQuery({
+    queryKey: ['service-order-create', 'car-in-house', q],
+    queryFn: () => api.get<CarInHouseRead[]>(`/service-orders/car-in-house?${new URLSearchParams({ plate: q }).toString()}`),
+    enabled: searching && q.length >= MIN_PLATE,
   })
   const contactVehicles = useQuery({
     queryKey: ['service-order-create', 'contact-vehicles', contact?.id],
@@ -123,6 +155,14 @@ export function ServiceOrderCreateDialog({ opened, onClose, onCreated }: Service
 
   const searchRows = useMemo((): PickerRow[] => {
     const rows: PickerRow[] = []
+    for (const car of inHouseSearch.data ?? []) {
+      rows.push({
+        id: `h:${car.vehicleConfigurationId}`,
+        identifier: car.plate,
+        label: car.vehicleLabel,
+        sublabel: t('serviceOrders.create.inHouseRow', { orders: car.orders.map((o) => o.orderNumber).join(', ') }),
+      })
+    }
     const result = vehicleSearch.data
     if (result?.resolved) {
       const hit = result.resolved
@@ -152,7 +192,7 @@ export function ServiceOrderCreateDialog({ opened, onClose, onCreated }: Service
       })
     }
     return rows
-  }, [vehicleSearch.data, contactSearch.data, t])
+  }, [inHouseSearch.data, vehicleSearch.data, contactSearch.data, t])
 
   // A picked vehicle proposes its current keeper («Halter») as the ordering party — unless the
   // advisor chose one, or started over, while the keeper was being read.
@@ -180,6 +220,10 @@ export function ServiceOrderCreateDialog({ opened, onClose, onCreated }: Service
     if (kind === 'v') {
       setVehicle({ id, label: vehicleText([row.identifier, row.label]) })
       void proposeHolder(id)
+    } else if (kind === 'h') {
+      // A car without its VIN in the house: the order joins its stay; it has no keeper on record.
+      proposalFor.current = null
+      setVehicle({ id, label: row.label, beforeVin: true })
     } else {
       proposalFor.current = null
       setContact({ id, label: row.label })
@@ -191,6 +235,59 @@ export function ServiceOrderCreateDialog({ opened, onClose, onCreated }: Service
     else setVehicle(picked)
   }
 
+  // KAN-862: «find the car» — the configurator in mode record, never a typed configuration.
+  const commitFoundCar = async (configuration: ConfigurationRead) => {
+    if (configuration.vin || configuration.vehicleId) {
+      throw new HostCommitError(t('serviceOrders.create.beforeVin.hasVin'))
+    }
+    if (!configuration.licencePlate?.trim()) {
+      throw new HostCommitError(t('serviceOrders.create.beforeVin.plateRequired'))
+    }
+    overlay.pop()
+    setConfiguring(false)
+    proposalFor.current = null
+    setVehicle({ id: configuration.id, label: beforeVinLabel(configuration), beforeVin: true })
+    setError(null)
+    try {
+      const found = await api.get<CarInHouseRead[]>(
+        `/service-orders/car-in-house?${new URLSearchParams({ plate: configuration.licencePlate }).toString()}`,
+      )
+      setInHouseOffer(found.filter((car) => car.vehicleConfigurationId !== configuration.id))
+    } catch {
+      // The offer is a help, not a step: without it the order names the car just identified.
+      setInHouseOffer([])
+    }
+  }
+
+  const findTheCar = () => {
+    setConfiguring(true)
+    overlay.push({
+      key: 'configurator-service-order',
+      content: (
+        <ConfiguratorOverlay
+          allowedModes={['record']}
+          allowManual={false}
+          onCommitted={commitFoundCar}
+          onClose={() => {
+            overlay.pop()
+            setConfiguring(false)
+          }}
+        />
+      ),
+    })
+  }
+
+  const takeCarInHouse = (car: CarInHouseRead) => {
+    setVehicle({ id: car.vehicleConfigurationId, label: car.vehicleLabel, beforeVin: true })
+    setInHouseOffer([])
+  }
+
+  const withoutVinButton = (
+    <Button size="xs" variant="default" leftSection={<ScanSearch size={14} />} onClick={findTheCar}>
+      {t('serviceOrders.create.withoutVin')}
+    </Button>
+  )
+
   const startOver = () => {
     proposalFor.current = null
     setQuery('')
@@ -201,6 +298,7 @@ export function ServiceOrderCreateDialog({ opened, onClose, onCreated }: Service
     setHolderNote(null)
     setError(null)
     setMissing(false)
+    setInHouseOffer([])
   }
 
   const submit = async () => {
@@ -215,7 +313,8 @@ export function ServiceOrderCreateDialog({ opened, onClose, onCreated }: Service
       const body: ServiceOrderCreate = {
         locationId: effectiveLocationId,
         contactId: contact.id,
-        vehicleId: vehicle.id,
+        // KAN-862: a car before its VIN is named by its configuration.
+        ...(vehicle.beforeVin ? { vehicleConfigurationId: vehicle.id } : { vehicleId: vehicle.id }),
         // Left out, the invoice recipient is the ordering party (the server's default).
         ...(invoiceRecipient ? { invoiceRecipientContactId: invoiceRecipient.id } : {}),
         ...(driver ? { driverContactId: driver.id } : {}),
@@ -260,7 +359,7 @@ export function ServiceOrderCreateDialog({ opened, onClose, onCreated }: Service
   return (
     <>
       <FormDialog
-        opened={opened && choosing === null && !vehicleCreateOpen}
+        opened={opened && choosing === null && !vehicleCreateOpen && !configuring}
         onClose={onClose}
         title={t('serviceOrders.create.title')}
         onSubmit={submit}
@@ -279,13 +378,19 @@ export function ServiceOrderCreateDialog({ opened, onClose, onCreated }: Service
               query={query}
               onQueryChange={setQuery}
               onSelect={pickRow}
-              loading={vehicleSearch.isFetching || contactSearch.isFetching}
+              loading={vehicleSearch.isFetching || contactSearch.isFetching || inHouseSearch.isFetching}
               inputLabel={t('serviceOrders.create.searchLabel')}
               placeholder={t('serviceOrders.create.searchPlaceholder')}
               emptyLabel={q ? t('serviceOrders.create.noMatches') : t('serviceOrders.create.typeToSearch')}
               onCreateNew={() => setVehicleCreateOpen(true)}
               createLabel={t('serviceOrders.create.createVehicle')}
             />
+            <Group gap="xs">
+              {withoutVinButton}
+              <Text size="xs" c="dimmed">
+                {t('serviceOrders.create.withoutVinHint')}
+              </Text>
+            </Group>
             {searchFailed && (
               <Text size="sm" c="red" role="alert">
                 {t('serviceOrders.create.searchError')}
@@ -326,6 +431,7 @@ export function ServiceOrderCreateDialog({ opened, onClose, onCreated }: Service
               <Button size="xs" variant="default" leftSection={<Plus size={14} />} onClick={() => setVehicleCreateOpen(true)}>
                 {t('serviceOrders.create.createVehicle')}
               </Button>
+              {withoutVinButton}
               <Anchor component="button" type="button" size="sm" onClick={startOver}>
                 {t('serviceOrders.create.otherVehicle')}
               </Anchor>
@@ -342,15 +448,39 @@ export function ServiceOrderCreateDialog({ opened, onClose, onCreated }: Service
                   <Text size="xs" c="dimmed">
                     {t('serviceOrders.create.vehicle')}
                   </Text>
-                  <Text size="sm" fw={500} data-testid="head-vehicle">
-                    {vehicle.label}
-                  </Text>
+                  <Group gap={6} wrap="nowrap">
+                    <Text size="sm" fw={500} data-testid="head-vehicle">
+                      {vehicle.label}
+                    </Text>
+                    {vehicle.beforeVin && <Badge tone="warning">{t('serviceOrders.vinMissing.badge')}</Badge>}
+                  </Group>
                 </Stack>
               </Group>
               <Anchor component="button" type="button" size="sm" onClick={startOver}>
                 {t('serviceOrders.create.otherVehicle')}
               </Anchor>
             </Group>
+            {inHouseOffer.map((car) => (
+              <Alert key={car.vehicleConfigurationId} color="yellow" data-testid="car-in-house-offer">
+                <Stack gap="xs">
+                  <Text size="sm">
+                    {t('serviceOrders.create.inHouse.offer', {
+                      plate: car.plate,
+                      label: car.vehicleLabel,
+                      orders: car.orders.map((o) => o.orderNumber).join(', '),
+                    })}
+                  </Text>
+                  <Group gap="xs">
+                    <Button size="xs" onClick={() => takeCarInHouse(car)}>
+                      {t('serviceOrders.create.inHouse.use')}
+                    </Button>
+                    <Button size="xs" variant="default" onClick={() => setInHouseOffer([])}>
+                      {t('serviceOrders.create.inHouse.keep')}
+                    </Button>
+                  </Group>
+                </Stack>
+              </Alert>
+            ))}
             {holderNote === 'proposed' && (
               <Group gap={4}>
                 <User size={14} color={slate[5]} />

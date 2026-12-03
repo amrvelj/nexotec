@@ -15,7 +15,8 @@ interface ConfiguratorFindPhaseProps {
   onReuse: (configuration: ConfigurationRead) => void
   setVinInput: (query: string) => void
   identificationPrefill: string
-  startManual: () => void
+  /** Absent when the host takes no manual configuration (KAN-862). */
+  startManual?: () => void
   startFromVariant: (variant: CatalogueVariantRead) => void
   onClose: () => void
 }
@@ -65,15 +66,17 @@ export function ConfiguratorFindPhase({
         initialQuery={identificationPrefill}
       />
 
-      <Group>
-        <Button
-          variant="light"
-          leftSection={<PencilRuler size={16} />}
-          onClick={startManual}
-        >
-          {t('configurator.find.manual')}
-        </Button>
-      </Group>
+      {startManual && (
+        <Group>
+          <Button
+            variant="light"
+            leftSection={<PencilRuler size={16} />}
+            onClick={startManual}
+          >
+            {t('configurator.find.manual')}
+          </Button>
+        </Group>
+      )}
 
       <Text fw={600} size="sm">
         {t('configurator.find.browse')}
