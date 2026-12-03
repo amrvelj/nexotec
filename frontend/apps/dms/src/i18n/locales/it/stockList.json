@@ -2,6 +2,7 @@
   "title": "Magazzino",
   "newStockItem": "Aggiungi veicolo",
   "searchPlaceholder": "N. di magazzino, VIN, veicolo, numero di matricola, targa…",
+  "groupSearchPlaceholder": "N. di magazzino, VIN, veicolo…",
   "loadError": "Impossibile caricare lo stock.",
   "groupLoadError": "Impossibile caricare lo stock del gruppo.",
   "allStockView": "Tutti i veicoli",

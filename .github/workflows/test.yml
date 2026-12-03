@@ -72,7 +72,8 @@ jobs:
         run: |
           set -euo pipefail
           # KAN-908 step 3: GitHub may drop a scheduled run, and a missed Sunday would leave the fast
-          # lane unrun for two weeks. So any night runs it when no nightly run of the last 7 days ran
+          # lane unrun for two weeks. So any scheduled night (never a dispatch that did not ask for it,
+          # whatever its branch) runs it when no nightly run of the last 7 days ran
           # it to an end (green or red - a red lane is not re-run every night; its fix is proved by a
           # dispatch, as the alert says). A failed look-up counts as overdue: the lane runs.
           fast_lane_overdue() {
@@ -91,7 +92,7 @@ jobs:
           }
           if [ "$SQLITE_ASKED" = "true" ] || [ "$SCHEDULE" = "17 2 * * 0" ]; then
             echo "sqlite=true" >> "$GITHUB_OUTPUT"
-          elif fast_lane_overdue; then
+          elif [ -n "$SCHEDULE" ] && fast_lane_overdue; then
             echo "sqlite=true" >> "$GITHUB_OUTPUT"
             echo "The SQLite fast lane has not run for 7 days (a dropped Sunday?) - it runs tonight."
           else

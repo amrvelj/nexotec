@@ -28,8 +28,9 @@ of ui.md by KAN-615 (2026-11-13). Last verified against main@2b15507 (2026-11-30
   when collapsed — because the top bar stays breadcrumb and search only.
 - **Global search (⌘K) covers every kind** (KAN-922, ADR-255): `layout/DmsShell.tsx::buildGlobalSearch` asks
   each context's own list read in parallel — contacts, `/vehicle-mdm/search`, and with `sales`
-  `/inventory/stock-items`, `/sales/deals`, `/valuations` — one group per kind, each item opening its record. A 403
-  (the role, KAN-869) or 404 (the module) drops that group; any other failure fails the search. No search endpoint or
+  `/inventory/stock-items`, `/sales/deals`, `/valuations` — one group per kind, each item opening its record. For
+  those three sales kinds a 403 (the role, KAN-869) or 404 (the module) drops the group; any other failure, and any
+  failure of contacts or vehicles, fails the search. No search endpoint or
   projection joins contexts; a new kind is one more branch there. Stock's search finds a Stammnummer (as
   `683.535.588` too) and a Kontrollschild through `vehicle.public.search_targets` (ids only); naming a plate's car
   is a plate read, audited and counted (purpose `stock_search`, ADR-085) — past the limit the plate finds nothing.

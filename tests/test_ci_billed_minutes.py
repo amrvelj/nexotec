@@ -252,6 +252,15 @@ def test_a_missed_sunday_is_caught_up_the_next_night(tmp_path, runs, lane_ran_in
     assert _decide(tmp_path, schedule="17 2 * * 1-6", asked="", bin_dir=bin_dir) == f"sqlite={expected}\n"
 
 
+def test_a_dispatch_that_did_not_ask_never_runs_the_lane_by_catch_up(tmp_path):
+    """A dispatch on a branch with no nightly run in the week stays a dispatch without the lane."""
+
+    bin_dir = _fake_gh(tmp_path, runs=[], lane_ran_in=set())
+
+    assert _decide(tmp_path, schedule="", asked="false", bin_dir=bin_dir) == "sqlite=false\n"
+    assert not (tmp_path / "gh-calls").exists()
+
+
 def test_the_catch_up_looks_only_at_the_last_seven_days_of_nightly_runs(tmp_path):
     bin_dir = _fake_gh(tmp_path, runs=[41], lane_ran_in={41})
     _decide(tmp_path, schedule="17 2 * * 1-6", asked="", bin_dir=bin_dir)

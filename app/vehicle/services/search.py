@@ -91,13 +91,13 @@ def identifier_targets(
         found = db.scalars(select(VehicleMdm.id).where(VehicleMdm.stammnummer == stammnummer)).all()
         # A merged duplicate may keep its Stammnummer; its stock cars moved to the survivor
         # (FR-V-12), so the survivor is named too.
-        vehicle_ids = {*found, *(resolve_merged_id(db, vehicle_id) for vehicle_id in found)}
+        named = {*found, *(resolve_merged_id(db, vehicle_id) for vehicle_id in found)}
         configuration_ids = db.scalars(
             select(VehicleConfiguration.id).where(
                 VehicleConfiguration.tenant_id == tenant_id, VehicleConfiguration.stammnummer == stammnummer
             )
         ).all()
-        return IdentifierTargets(vehicle_ids=frozenset(vehicle_ids), configuration_ids=frozenset(configuration_ids))
+        return IdentifierTargets(vehicle_ids=frozenset(named), configuration_ids=frozenset(configuration_ids))
 
     plate_match = _PLATE_RE.fullmatch(q)
     if plate_match:

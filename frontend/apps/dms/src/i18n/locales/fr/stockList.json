@@ -2,6 +2,7 @@
   "title": "Stock",
   "newStockItem": "Ajouter un véhicule",
   "searchPlaceholder": "N° de stock, VIN, véhicule, numéro matricule, plaque…",
+  "groupSearchPlaceholder": "N° de stock, VIN, véhicule…",
   "loadError": "Impossible de charger le stock.",
   "groupLoadError": "Impossible de charger le stock du groupe.",
   "allStockView": "Tous les véhicules",

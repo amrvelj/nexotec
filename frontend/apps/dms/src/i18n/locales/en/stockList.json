@@ -2,6 +2,7 @@
   "title": "Stock",
   "newStockItem": "Add vehicle",
   "searchPlaceholder": "Stock no., VIN, vehicle, Stammnummer, plate…",
+  "groupSearchPlaceholder": "Stock no., VIN, vehicle…",
   "loadError": "Failed to load stock.",
   "groupLoadError": "Failed to load group stock.",
   "allStockView": "All stock",

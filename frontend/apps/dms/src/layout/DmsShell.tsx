@@ -70,7 +70,6 @@ import type {
   ValuationPage,
   VehicleSearchResult,
 } from '../api/types'
-import { translatedSalesEntityTypeLabel } from '../modules/sales'
 import { filterNavGroupsByEntitlements } from './navEntitlements'
 import { useUnreadNotificationCount } from '../hooks/useNotifications'
 import { useApplyUiLanguage, useRebindPush, useSessionNotice } from '../shared/sessionDuties'
@@ -360,7 +359,8 @@ function buildGlobalSearch(
             id: d.id,
             identifier: d.number,
             label: d.contactLabel ?? d.vehicleLabel ?? d.number,
-            sublabel: [translatedSalesEntityTypeLabel(t, d.entityType), d.contactLabel ? d.vehicleLabel : null]
+            // The shell reaches no module (module-boundaries.test.ts): the entity type's label by its key.
+            sublabel: [t(`salesEnums.entityType.${d.entityType}`), d.contactLabel ? d.vehicleLabel : null]
               .filter(Boolean)
               .join(' · '),
             href: d.entityType === 'contract' ? `/sales/contracts/${d.contractId ?? d.id}` : `/sales/offers/${d.offerId ?? d.id}`,
