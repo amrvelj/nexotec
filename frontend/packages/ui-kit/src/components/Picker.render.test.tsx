@@ -11,10 +11,10 @@ import { testTheme } from "../test/testTheme";
 
 afterEach(cleanup);
 
-function renderPicker(query: string, rows: PickerRow[] = [], promptLabel: string | undefined = "Suchbegriff eingeben") {
+function renderPicker(query: string, rows: PickerRow[] = [], { prompt = true }: { prompt?: boolean } = {}) {
   render(
     <MantineProvider theme={testTheme}>
-      <Picker rows={rows} query={query} onQueryChange={() => {}} onSelect={() => {}} emptyLabel="Keine Treffer" promptLabel={promptLabel} />
+      <Picker rows={rows} query={query} onQueryChange={() => {}} onSelect={() => {}} emptyLabel="Keine Treffer" promptLabel={prompt ? "Suchbegriff eingeben" : undefined} />
     </MantineProvider>,
   );
 }
@@ -38,7 +38,7 @@ describe("Picker — the empty state before a search (KAN-920)", () => {
   });
 
   it("keeps the empty label for a fixed-list picker that has no prompt", () => {
-    renderPicker("", [], undefined);
+    renderPicker("", [], { prompt: false });
     expect(screen.getByText("Keine Treffer")).toBeInTheDocument();
   });
 

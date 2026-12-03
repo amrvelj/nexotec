@@ -16,6 +16,14 @@ import { usePriceConfirmation } from './usePriceConfirmation'
 import { useFieldHint } from '../../../../hooks/useFieldHint'
 import { useMissingFields } from '../../../../shared/useMissingFields'
 
+/** A ChfInput's value as a number, or '' while it holds none. Mantine hands
+ * some values over as text (KAN-920: «0» came as a string and read as empty). */
+function asAmount(value: string | number): number | '' {
+  if (typeof value === 'number') return value
+  const parsed = Number(value)
+  return value.trim() === '' || Number.isNaN(parsed) ? '' : parsed
+}
+
 interface RecordPurchaseDialogProps {
   opened: boolean
   onClose: () => void
@@ -364,14 +372,14 @@ export function RecordPurchaseDialog({
           <ChfInput
             label={t('stockDetail.purchase.fields.purchasePrice')}
             value={purchasePrice}
-            onChange={(v) => setPurchasePrice(typeof v === 'number' ? v : '')}
+            onChange={(v) => setPurchasePrice(asAmount(v))}
             error={missing.error('purchasePrice')}
             required
           />
           <ChfInput
             {...hint(t('stockDetail.purchase.fields.additionalCosts'), t('stockDetail.purchase.fields.additionalCostsHint'))}
             value={additionalCosts}
-            onChange={(v) => setAdditionalCosts(typeof v === 'number' ? v : '')}
+            onChange={(v) => setAdditionalCosts(asAmount(v))}
             error={missing.error('additionalCosts')}
           />
           <TextInput
