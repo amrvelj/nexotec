@@ -9,6 +9,8 @@ import { cycleSort } from "./sorting";
 import { GridCellContext } from "./cellContainment";
 import { resizeColumn, resolveColumnLayout, type ColumnLayoutState, type ColumnRegistryEntry } from "./columnLayout";
 import "./datagrid.css";
+import { useHiddenSides } from "./useHiddenSides";
+import { EmptyState, SkeletonRow } from "./GridStates";
 import { ROW_HEIGHT, type Density, type EmptyStateConfig, type GridColumnDef, type GridColumnMeta, type SortSpec } from "./types";
 
 type LinkLike = ComponentType<{ to: string; children?: ReactNode; style?: CSSProperties; className?: string }>;
@@ -173,27 +175,8 @@ export function DataGrid<T>({
   const scrollRef = useRef<HTMLDivElement>(null);
   const rowHeight = ROW_HEIGHT[density];
 
-  // KAN-924 — which sides of the grid have columns scrolled out of view. A
-  // pinned column then draws its edge and fades what passes beneath it
-  // (datagrid.css), so a value half under the row menu («48'5…») reads as
-  // covered, not as the value itself.
-  const [hiddenSides, setHiddenSides] = useState({ left: false, right: false });
-  const measureHiddenSides = useCallback(() => {
-    const element = scrollRef.current;
-    if (!element) return;
-    const left = element.scrollLeft > 0;
-    const right = Math.ceil(element.scrollLeft + element.clientWidth) < element.scrollWidth;
-    setHiddenSides((previous) => (previous.left === left && previous.right === right ? previous : { left, right }));
-  }, []);
-  useLayoutEffect(() => {
-    measureHiddenSides();
-    const element = scrollRef.current;
-    if (!element || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(measureHiddenSides);
-    observer.observe(element);
-    if (element.firstElementChild) observer.observe(element.firstElementChild);
-    return () => observer.disconnect();
-  }, [measureHiddenSides]);
+  // KAN-924 — which sides hide scrolled-out columns (useHiddenSides.ts).
+  const { hiddenSides, measureHiddenSides } = useHiddenSides(scrollRef);
 
   // § Columns (ADR-060) — reorder/hide/resize/pin only ever applies on top
   // of the caller's own `columns`; a grid with no `columnLayout` renders
@@ -975,56 +958,3 @@ function Cell({
     </div>
   );
 }
-
-function SkeletonRow({ height, top, columns }: { height: number; top: number; columns: number }) {
-  return (
-    <div
-      style={{
-        position: "absolute",
-        top,
-        left: 0,
-        width: "100%",
-        height,
-        display: "flex",
-        alignItems: "center",
-        gap: spacing.md,
-        padding: `0 ${spacing.md}`,
-        borderBottom: `1px solid ${slate[1]}`,
-      }}
-    >
-      {Array.from({ length: Math.min(columns, 5) }).map((_, i) => (
-        <div
-          key={i}
-          style={{
-            height: 12,
-            flex: 1,
-            maxWidth: 160,
-            borderRadius: radius.sm,
-            backgroundColor: slate[1],
-          }}
-        />
-      ))}
-    </div>
-  );
-}
-
-function EmptyState({ config }: { config: EmptyStateConfig }) {
-  return (
-    <div
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        gap: spacing.sm,
-        padding: `${spacing.xl} ${spacing.xl} 60px`,
-        textAlign: "center",
-      }}
-    >
-      <div style={{ color: slate[4] }}>{config.icon}</div>
-      <div style={{ fontSize: 16, fontWeight: 600, color: slate[9] }}>{config.title}</div>
-      <div style={{ fontSize: 14, color: slate[5], maxWidth: 360 }}>{config.description}</div>
-      {config.action}
-    </div>
-  );
-}
-
