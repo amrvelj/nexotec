@@ -77,7 +77,7 @@ paths:
 - **The screens** (PR-3b): D3 «Übersicht» offers «VIN eintragen» beside «VIN fehlt» (`VinEntryDialog`), and D14 «Fahrzeug
   ist da» an optional VIN field (`ArrivalDialog`); both list the car's other orders before its VIN, each ticked
   (`GET /service-orders/{id}/vin/other-orders` = `vin_arrival.other_orders_before_vin`, the very list `alsoOrderIds` is
-  judged against; `useVinOtherOrders`, `VinOtherOrdersChecklist`; ticked afresh on every opening, never refetched on
-  focus), and always send the ticked ids and the list shown (`shownOrderIds`): any other list of the car's orders now is
+  judged against; `useVinOtherOrders`, `VinOtherOrdersChecklist`; ticked afresh on every opening and on a re-read after
+  that 409 or a failed read, never refetched on focus or reconnect; an unticked order stays unticked while listed), and always send the ticked ids and the list shown (`shownOrderIds`): any other list of the car's orders now is
   409 `…_vin_orders_changed`, so no order is told apart or taken along unseen (ADR-242 T22). That 409 reads the list again.
 - Still to come (KAN-862): the road end to end (PR-4).

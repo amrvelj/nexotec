@@ -392,7 +392,7 @@ def enter_vin(
     vin_arrival.enter_vin(
         db, tenant_id=principal.tenant_id, order_id=order_id, expected_version=if_match, vin=body.vin,
         actor_id=principal.user_id, also_order_ids=body.also_order_ids,
-            shown_order_ids=body.shown_order_ids,
+        shown_order_ids=body.shown_order_ids,
     )
     return _read(db, principal, order_id)
 

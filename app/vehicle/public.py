@@ -227,7 +227,9 @@ def find_record_for_configuration_vin(
     `chassis_number_requires_pre_1981_registration`, `chassis_number_requires_make`,
     `configuration_mode_not_allowed`, `configuration_vin_differs`, 409 `vin_names_merged_vehicle`).
     Only a configuration an earlier assignment linked follows its record to a merge's survivor, as
-    the assignment's retry does. «Fahrzeug ist da» asks it before anything is written."""
+    the assignment's retry does. «Fahrzeug ist da» asks it before anything is written. It reads the
+    configuration afresh (the assignment writes on Vehicle's own sessions), so a copy of that row on
+    `db` is refreshed — a caller never holds unflushed changes to it (rule 1: Vehicle's row)."""
 
     return _find_record_for_configuration_vin(db, tenant_id=tenant_id, configuration_id=configuration_id, vin=vin)
 

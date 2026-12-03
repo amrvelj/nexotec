@@ -105,7 +105,7 @@ export function ArrivalDialog({
       setError(err)
       // The car's orders changed meanwhile: the list is read again, ticked afresh, before another try.
       if (err instanceof ApiError && err.details?.reason === 'service_order_vin_orders_changed') {
-        void others.query.refetch()
+        others.reread()
       }
     } finally {
       setSubmitting(false)
@@ -178,6 +178,7 @@ export function ArrivalDialog({
             failed={others.query.isError}
             ticked={others.ticked}
             onToggle={others.toggle}
+          onRetry={others.reread}
           />
         </Stack>
       )}

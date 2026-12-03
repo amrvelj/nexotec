@@ -1,4 +1,4 @@
-import { Alert, Checkbox, Group, Loader, Stack, Text } from '@mantine/core'
+import { Alert, Button, Checkbox, Group, Loader, Stack, Text } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { Badge } from '@nexotec/ui-kit'
 import type { VinOtherOrderRead } from '../../../../api/types'
@@ -16,12 +16,14 @@ export function VinOtherOrdersChecklist({
   failed,
   ticked,
   onToggle,
+  onRetry,
 }: {
   others: VinOtherOrderRead[] | undefined
   loading: boolean
   failed: boolean
   ticked: Set<string> | null
   onToggle: (id: string) => void
+  onRetry: () => void
 }) {
   const { t, i18n } = useTranslation()
   const locale = toSwissLocale(i18n.language as SupportedLanguage)
@@ -29,7 +31,12 @@ export function VinOtherOrdersChecklist({
   if (failed) {
     return (
       <Alert color="red" role="alert">
-        {t('serviceOrder.vin.others.loadError')}
+        <Stack gap="xs" align="flex-start">
+          <Text size="sm">{t('serviceOrder.vin.others.loadError')}</Text>
+          <Button size="xs" variant="light" onClick={onRetry}>
+            {t('common.retry')}
+          </Button>
+        </Stack>
       </Alert>
     )
   }

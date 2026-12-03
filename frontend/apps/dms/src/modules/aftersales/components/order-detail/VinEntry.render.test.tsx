@@ -114,8 +114,13 @@ describe('«VIN eintragen» on the overview (KAN-862 PR-3b)', () => {
     expect(screen.queryByRole('button', { name: t('serviceOrder.vin.enter') })).toBeNull()
   })
 
-  it('reads the list again when the car\'s orders changed meanwhile, and says so', async () => {
+  it('reads the list again when the car\'s orders changed meanwhile, says so, and sends the new list', async () => {
+    const LATER: VinOtherOrderRead = {
+      id: 'order-4', orderNumber: 'SA-2026-00004', state: 'draft', contactLabel: 'Sina Keller', orderDate: '2026-12-03', sameStay: false,
+    }
+    let reads = 0
     const backend = install(BEFORE_VIN, [
+      { method: 'GET', match: OTHERS_PATH, handler: () => (++reads === 1 ? OTHERS : [...OTHERS, LATER]) },
       {
         method: 'POST',
         match: /\/vin$/,
@@ -127,14 +132,47 @@ describe('«VIN eintragen» on the overview (KAN-862 PR-3b)', () => {
 
     await user.click(await screen.findByRole('button', { name: t('serviceOrder.vin.enter') }))
     const dialog = await screen.findByRole('dialog')
-    await within(dialog).findByTestId('vin-other-orders')
+    await user.click(within(await within(dialog).findByTestId('vin-other-orders')).getAllByRole('checkbox')[0])
     await user.type(vinField(dialog, 'serviceOrder.vin.field'), 'WVWZZZCDZMW862002')
     await user.click(within(dialog).getByRole('button', { name: t('serviceOrder.vin.submit') }))
 
     expect(
       await within(dialog).findByText(t('apiRefusal.reasons.service_order_vin_orders_changed')),
     ).toBeInTheDocument()
-    await waitFor(() => expect(backend.callsTo(OTHERS_PATH, 'GET').length).toBeGreaterThanOrEqual(2))
+    // The new list, every order ticked afresh — the order written meanwhile among them.
+    await waitFor(() => expect(within(within(dialog).getByTestId('vin-other-orders')).getAllByRole('checkbox')).toHaveLength(3))
+    within(within(dialog).getByTestId('vin-other-orders')).getAllByRole('checkbox').forEach((box) => expect(box).toBeChecked())
+    await user.click(within(dialog).getByRole('button', { name: t('serviceOrder.vin.submit') }))
+    await waitFor(() => expect(backend.callsTo(/\/vin$/, 'POST')).toHaveLength(2))
+    expect(backend.callsTo(/\/vin$/, 'POST')[1].body).toEqual({
+      vin: 'WVWZZZCDZMW862002',
+      alsoOrderIds: ['order-2', 'order-3', 'order-4'],
+      shownOrderIds: ['order-2', 'order-3', 'order-4'],
+    })
+  })
+
+  it('sends nothing while the list could not be read, and reads it again on request', async () => {
+    let reads = 0
+    const backend = install(BEFORE_VIN, [
+      {
+        method: 'GET',
+        match: OTHERS_PATH,
+        handler: () => (++reads === 1 ? status(500, { error: { code: 'internal', message: 'x' } }) : OTHERS),
+      },
+      { method: 'POST', match: /\/vin$/, handler: () => order({ vinMissing: false }) },
+    ])
+    const user = userEvent.setup()
+    renderPage('?tab=overview')
+
+    await user.click(await screen.findByRole('button', { name: t('serviceOrder.vin.enter') }))
+    const dialog = await screen.findByRole('dialog')
+    expect(await within(dialog).findByText(t('serviceOrder.vin.others.loadError'))).toBeInTheDocument()
+    await user.type(vinField(dialog, 'serviceOrder.vin.field'), 'WVWZZZCDZMW862002')
+    await user.click(within(dialog).getByRole('button', { name: t('serviceOrder.vin.submit') }))
+    expect(backend.callsTo(/\/vin$/, 'POST')).toHaveLength(0)
+
+    await user.click(within(dialog).getByRole('button', { name: t('common.retry') }))
+    expect(await within(dialog).findByTestId('vin-other-orders')).toBeInTheDocument()
   })
 
   it('opened again, lists every order ticked again', async () => {
