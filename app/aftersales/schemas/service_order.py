@@ -451,6 +451,20 @@ class CarInHouseRead(CamelModel):
     orders: list[StayOrderRead]
 
 
+class VinOtherOrderRead(CamelModel):
+    """KAN-862 PR-3b: another order of the same car before its VIN, as «VIN eintragen» and «Fahrzeug ist
+    da» list it, ticked (Anto, 2026-12-03: the desk sees and confirms). The ticked ids are what
+    `alsoOrderIds` sends; an unticked order is another car."""
+
+    id: uuid.UUID
+    order_number: str
+    state: ServiceOrderState
+    contact_label: str
+    order_date: dt.date
+    # Held by the same running stay as the order the VIN is entered on: unticked, it leaves that stay.
+    same_stay: bool
+
+
 # --- the order in the planner (KAN-812) ------------------------------------------------------
 
 

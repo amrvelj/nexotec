@@ -477,5 +477,25 @@
       "driver": "Conducente",
       "other": "Altra persona"
     }
+  },
+  "vin": {
+    "enter": "Inserire il VIN",
+    "title": "Inserire il VIN",
+    "submit": "Inserire il VIN",
+    "field": "VIN",
+    "fieldHint": "17 caratteri. Con prima messa in circolazione prima del 1981, anche il numero di telaio.",
+    "missing": "Inserite il VIN.",
+    "invalid": "Solo lettere e cifre, al massimo 17 caratteri.",
+    "arrivalField": "VIN (se disponibile)",
+    "arrivalFieldHint": "Lasciare vuoto se il VIN manca ancora: il veicolo viene accettato senza.",
+    "others": {
+      "title": "Altri ordini di questo veicolo",
+      "hint": "Gli ordini spuntati ricevono anche il VIN. Un ordine non spuntato è considerato un altro veicolo.",
+      "sameStay": "Stessa permanenza",
+      "apart": "Altro veicolo: mantiene «VIN mancante».",
+      "apartLeavesStay": "Altro veicolo: mantiene «VIN mancante» e lascia questa permanenza.",
+      "loading": "Caricamento degli altri ordini",
+      "loadError": "Non è stato possibile caricare gli altri ordini di questo veicolo."
+    }
   }
 }

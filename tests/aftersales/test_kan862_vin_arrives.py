@@ -678,7 +678,12 @@ def test_the_arrival_with_the_vin_its_record_has_is_received_retry(client, db_se
     assert received["stay"]["arrivalMileage"] == 51_000
 
 
-def test_the_arrival_with_the_vin_of_a_car_in_the_house_joins_its_stay(client, db_session, betrieb):
+def test_the_arrival_with_the_vin_of_a_car_in_the_house_is_refused_before_anything_is_written(
+    client, db_session, betrieb
+):
+    """Anto, 2026-12-03 (PR-3b): the car the VIN names is here already, received through another order —
+    the arrival would record nothing and lose what the desk typed, so it is refused before the VIN is
+    written (ADR-242 T20); «VIN eintragen» enters it and the order joins that stay."""
     from tests.aftersales.service_order_support import make_vehicle
 
     record_id = make_vehicle(db_session)
@@ -686,14 +691,72 @@ def test_the_arrival_with_the_vin_of_a_car_in_the_house_joins_its_stay(client, d
     by_record = _arrive(
         client, betrieb, _ok(create_order(client, betrieb, make_contact(db_session, betrieb).id, record_id), 201)
     )
-    before_vin = _order_before_vin(client, db_session, betrieb)
+    configuration_id = make_car_before_vin(db_session, betrieb, plate=PLATE)
+    before_vin = _order_before_vin(client, db_session, betrieb, configuration_id)
 
-    received = _ok(_arrive_with_vin(client, betrieb, before_vin, record.vin), 201)
+    response = _arrive_with_vin(client, betrieb, before_vin, record.vin)
 
-    assert received["stay"]["id"] == by_record["stay"]["id"]
-    assert received["stay"]["arrivalMileage"] == 42_000  # the car's arrival, not received a second time
+    assert response.status_code == 409
+    assert _reason(response) == "service_order_vin_car_here"
+    unchanged = _read(client, betrieb, before_vin)
+    assert (unchanged["vinMissing"], unchanged["version"], unchanged["stay"]) == (True, before_vin["version"], None)
     db_session.expire_all()
+    assert db_session.get(VehicleConfiguration, configuration_id).vin is None  # Vehicle's half never ran
+    # «VIN eintragen» is the way: the order joins the stay its car has here.
+    entered = _ok(_enter_vin(client, betrieb, unchanged, record.vin))
+    assert entered["stay"]["id"] == by_record["stay"]["id"]
+    assert entered["stay"]["arrivalMileage"] == 42_000
     assert len(db_session.scalars(select(ServiceStay).where(ServiceStay.tenant_id == betrieb.id)).all()) == 1
+
+
+def test_the_arrival_with_a_chassis_number_after_1981_is_refused_before_anything_is_written(
+    client, db_session, betrieb
+):
+    configuration_id = make_car_before_vin(db_session, betrieb, plate=PLATE)
+    order = _order_before_vin(client, db_session, betrieb, configuration_id)
+
+    response = _arrive_with_vin(client, betrieb, order, "112345678")
+
+    assert _reason(response) == "chassis_number_requires_pre_1981_registration"
+    assert _read(client, betrieb, order)["stay"] is None
+    db_session.expire_all()
+    assert db_session.get(VehicleConfiguration, configuration_id).vin is None
+
+
+# --- PR-3b: the list «VIN eintragen» shows, ticked (Anto, 2026-12-03: the desk sees and confirms) ---------
+
+
+def _other_orders(client, betrieb, order: dict):
+    return client.get(f"/v1/service-orders/{order['id']}/vin/other-orders", headers=headers(betrieb))
+
+
+def test_the_other_orders_of_the_car_are_listed_by_number_with_their_stay(client, db_session, betrieb):
+    configuration_id = make_car_before_vin(db_session, betrieb, plate=PLATE)
+    here = _arrive(client, betrieb, _order_before_vin(client, db_session, betrieb, configuration_id))
+    joined = _order_before_vin(client, db_session, betrieb, configuration_id)  # a second order joins the stay
+    apart = _order_before_vin(client, db_session, betrieb)  # another car: never listed
+
+    listed = _ok(_other_orders(client, betrieb, here))
+
+    assert [row["orderNumber"] for row in listed] == [joined["orderNumber"]]
+    [row] = listed
+    assert row["id"] == joined["id"]
+    assert row["contactLabel"] == joined["contact"]["label"]
+    assert (row["state"], row["orderDate"]) == (joined["state"], joined["orderDate"])
+    assert _read(client, betrieb, joined)["stay"]["id"] == here["stay"]["id"]
+    assert row["sameStay"] is True
+    assert apart["id"] not in {r["id"] for r in listed}
+    # What the list shows is what «VIN eintragen» takes as `alsoOrderIds`.
+    entered = _ok(_enter_vin_with(client, betrieb, here, unique_vin(), [row["id"] for row in listed]))
+    assert _read(client, betrieb, joined)["vehicleId"] == entered["vehicleId"]
+    assert _ok(_other_orders(client, betrieb, entered)) == []  # the car has its record: nothing to confirm
+
+
+def test_another_betriebs_order_has_no_list(client, db_session, betrieb):
+    order = _order_before_vin(client, db_session, betrieb)
+    other = make_betrieb(client, db_session)
+
+    assert _other_orders(client, other, order).status_code == 404
 
 
 # --- criterion 4: a departure's mileage reaches the record too (review hygiene) ---------------------------

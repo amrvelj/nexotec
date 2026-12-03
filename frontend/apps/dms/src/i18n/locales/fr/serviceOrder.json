@@ -477,5 +477,25 @@
       "driver": "Conducteur",
       "other": "Autre personne"
     }
+  },
+  "vin": {
+    "enter": "Saisir le VIN",
+    "title": "Saisir le VIN",
+    "submit": "Saisir le VIN",
+    "field": "VIN",
+    "fieldHint": "17 caractères. Pour une première mise en circulation avant 1981, aussi le numéro de châssis.",
+    "missing": "Saisissez le VIN.",
+    "invalid": "Uniquement des lettres et des chiffres, 17 caractères au plus.",
+    "arrivalField": "VIN (si disponible)",
+    "arrivalFieldHint": "Laisser vide si le VIN manque encore : le véhicule est réceptionné sans lui.",
+    "others": {
+      "title": "Autres ordres de ce véhicule",
+      "hint": "Les ordres cochés reçoivent aussi le VIN. Un ordre non coché est considéré comme un autre véhicule.",
+      "sameStay": "Même séjour",
+      "apart": "Autre véhicule : garde «VIN manquant».",
+      "apartLeavesStay": "Autre véhicule : garde «VIN manquant» et quitte ce séjour.",
+      "loading": "Chargement des autres ordres",
+      "loadError": "Les autres ordres de ce véhicule n'ont pas pu être chargés."
+    }
   }
 }

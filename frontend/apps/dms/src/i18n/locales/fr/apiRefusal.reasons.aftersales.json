@@ -114,5 +114,6 @@
   "service_order_vin_present": "Le véhicule de cet ordre a déjà son VIN.",
   "service_order_vin_orders_changed": "Les ordres de ce véhicule ont changé pendant la saisie du VIN. Rechargez-les et réessayez.",
   "service_order_vin_entry_unfinished": "Le VIN de ce véhicule a déjà été saisi, mais la reprise n'a pas abouti. Saisissez-le à nouveau, avec tous les ordres de ce véhicule.",
-  "service_order_car_changed": "La fiche du véhicule a changé pendant la saisie du VIN. Réessayez."
+  "service_order_car_changed": "La fiche du véhicule a changé pendant la saisie du VIN. Réessayez.",
+  "service_order_vin_car_here": "Le véhicule portant ce VIN est déjà là, réceptionné avec un autre ordre. Saisissez le VIN avec «Saisir le VIN» : l'ordre rejoint alors son séjour."
 }

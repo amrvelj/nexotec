@@ -6452,6 +6452,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/service-orders/{order_id}/vin/other-orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Vin Other Orders
+         * @description KAN-862 PR-3b: the other orders of this car before its VIN — the list `alsoOrderIds` is judged
+         *     against — by order number; empty once the order has its record.
+         */
+        get: operations["get_vin_other_orders_v1_service_orders__order_id__vin_other_orders_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/standard-text-registry": {
         parameters: {
             query?: never;
@@ -19816,6 +19837,31 @@ export interface components {
             alsoOrderIds?: string[] | null;
             /** Vin */
             vin: string;
+        };
+        /**
+         * VinOtherOrderRead
+         * @description KAN-862 PR-3b: another order of the same car before its VIN, as «VIN eintragen» and «Fahrzeug ist
+         *     da» list it, ticked (Anto, 2026-12-03: the desk sees and confirms). The ticked ids are what
+         *     `alsoOrderIds` sends; an unticked order is another car.
+         */
+        VinOtherOrderRead: {
+            /** Contactlabel */
+            contactLabel: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Orderdate
+             * Format: date
+             */
+            orderDate: string;
+            /** Ordernumber */
+            orderNumber: string;
+            /** Samestay */
+            sameStay: boolean;
+            state: components["schemas"]["ServiceOrderState"];
         };
         /**
          * WarningCode
@@ -36315,6 +36361,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ServiceOrderRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_vin_other_orders_v1_service_orders__order_id__vin_other_orders_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                order_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VinOtherOrderRead"][];
                 };
             };
             /** @description Validation Error */

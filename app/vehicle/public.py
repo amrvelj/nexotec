@@ -25,6 +25,9 @@ from app.vehicle.services.configuration_vin_arrival import ConfigurationVinAssig
 from app.vehicle.services.configuration_vin_arrival import (
     assign_vin_to_record_configuration as _assign_vin_to_record_configuration,
 )
+from app.vehicle.services.configuration_vin_arrival import (
+    find_record_for_configuration_vin as _find_record_for_configuration_vin,
+)
 from app.vehicle.services.data_export import VehicleExporter
 from app.vehicle.services.host_configuration import BUILD as CONFIGURATION_MODE_BUILD
 from app.vehicle.services.host_configuration import RECORD as CONFIGURATION_MODE_RECORD
@@ -213,6 +216,18 @@ def assign_vin_to_record_configuration(
     return _assign_vin_to_record_configuration(
         db, tenant_id=tenant_id, configuration_id=configuration_id, vin=vin, actor_id=actor_id
     )
+
+
+def find_record_for_configuration_vin(
+    db: Session, *, tenant_id: uuid.UUID, configuration_id: uuid.UUID, vin: str
+) -> uuid.UUID | None:
+    """KAN-862 PR-3b (ADR-242 T20): the record `assign_vin_to_record_configuration` would link
+    this `record` configuration to for `vin`, if it exists already (a merge's survivor for a merged
+    one), else None — a SELECT that writes nothing, with the assignment's own refusals (404, 422
+    `vin_invalid`, `chassis_number_requires_pre_1981_registration`, `configuration_mode_not_allowed`,
+    `configuration_vin_differs`). «Fahrzeug ist da» asks it before anything is written."""
+
+    return _find_record_for_configuration_vin(db, tenant_id=tenant_id, configuration_id=configuration_id, vin=vin)
 
 
 def resolve_vehicle_mdm_by_vin(

@@ -56,9 +56,16 @@ from app.core.validators import (
     require_vin_or_pre_1981_chassis_number,
 )
 from app.vehicle.models.configuration import ConfigurationMode, VehicleConfiguration
+from app.vehicle.models.vehicle_mdm import VehicleMdm
 from app.vehicle.services.configuration import _ENTITY_TYPE, _link_vehicle_if_vin_resolves, _publish
 from app.vehicle.services.host_configuration import RECORD, ConfigurationModeNotAllowedError
-from app.vehicle.services.vehicle_mdm import get_vehicle_mdm_or_404, live_vehicle_mdm
+from app.vehicle.services.vehicle_mdm import (
+    chassis_make_key,
+    get_vehicle_mdm_by_chassis_number,
+    get_vehicle_mdm_by_vin,
+    get_vehicle_mdm_or_404,
+    live_vehicle_mdm,
+)
 from app.vehicle.services.vin_resolution import (
     ResolvedVehicleMdm,
     resolve_vehicle_mdm_by_chassis_number,
@@ -194,3 +201,35 @@ def assign_vin_to_record_configuration(
             configuration_id=config.id, vin=value, vehicle_id=config.vehicle_id,
             vehicle_label=config.vehicle_label or "", written=written,
         )
+
+
+def find_record_for_configuration_vin(
+    db: Session, *, tenant_id: uuid.UUID, configuration_id: uuid.UUID, vin: str
+) -> uuid.UUID | None:
+    """The record `assign_vin_to_record_configuration` would link this configuration to, if it
+    exists already — a merge's survivor for a merged one — or None; a read that writes nothing
+    (KAN-862 PR-3b, ADR-242 T20). The same refusals as the assignment, so a VIN that would be
+    refused is refused before the host writes anything: 404 another Betrieb's configuration, 422
+    `vin_invalid`, `chassis_number_requires_pre_1981_registration`, `configuration_mode_not_allowed`,
+    `configuration_vin_differs`."""
+
+    value = _vin(vin)
+    config = db.scalar(
+        select(VehicleConfiguration).where(
+            VehicleConfiguration.id == configuration_id, VehicleConfiguration.tenant_id == tenant_id
+        )
+    )
+    if config is None:
+        raise NotFoundError(f"Configuration {configuration_id} was not found.")
+    _refuse(config, value)
+    found: VehicleMdm | None
+    if config.vin is not None and config.vehicle_id is not None:
+        found = get_vehicle_mdm_or_404(db, config.vehicle_id)
+    elif is_chassis_number(value):
+        make_key = chassis_make_key(config.brand_display_name)
+        found = (
+            None if make_key is None else get_vehicle_mdm_by_chassis_number(db, chassis_number=value, make_key=make_key)
+        )
+    else:
+        found = get_vehicle_mdm_by_vin(db, value)
+    return None if found is None else live_vehicle_mdm(db, found).id
