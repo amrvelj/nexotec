@@ -65,15 +65,21 @@ def publish_if_changed(
         return []
     publish(
         db,
-        stock_item_event(item, EVENT_TYPE, {
+        stock_item_event(
+            item,
+            EVENT_TYPE,
+            {
                 "stockNumber": item.stock_number,
                 "vehicleLabel": item.vehicle_label,
                 "changedFields": changed,
                 "prices": {
-                    field: {"old": before.get(field), "new": after[field]} for field in _PRICE_FIELDS if field in changed
+                    field: {"old": before.get(field), "new": after[field]}
+                    for field in _PRICE_FIELDS
+                    if field in changed
                 },
                 "changedAt": utcnow().isoformat(),
                 "changedBy": str(actor_id) if actor_id is not None else None,
-            }),
+            },
+        ),
     )
     return changed

@@ -34,8 +34,6 @@ from app.inventory.services.listing_conditions import compute_blocking_condition
 from app.inventory.services.stock_item_events import stock_item_event
 from app.platform.public import SetupBlockedAction, require_setup_item_for
 
-_EVENT_PRODUCER = "inventory"
-
 __all__ = ["compute_blocking_conditions"]  # moved to listing_conditions (KAN-225); its callers name it here
 
 
@@ -113,7 +111,9 @@ def update_listing_text(
     return row
 
 
-def publish(db: Session, *, item: StockItem, channel: MarketplaceChannel, actor_id: uuid.UUID | None) -> StockItemPublishing:
+def publish(
+    db: Session, *, item: StockItem, channel: MarketplaceChannel, actor_id: uuid.UUID | None
+) -> StockItemPublishing:
     # KAN-214 (FR-A-26): a setup-checklist item marketplace publishing needs
     # (a location with opening hours) refuses it, naming the item — 409
     # `setup_checklist_item_missing`, checked before the listing's own rules.

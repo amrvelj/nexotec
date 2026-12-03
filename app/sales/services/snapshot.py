@@ -47,7 +47,10 @@ def _frozen_labels(labels: dict[str, str]) -> dict[str, str | None]:
     """KAN-595 — a price line's provider texts as the line's four label
     columns, cut to the column like `label`."""
 
-    return {f"label_{language}": (labels.get(language) or None) and labels[language][:200] for language in ("de", "fr", "it", "en")}
+    return {
+        f"label_{language}": (labels.get(language) or None) and labels[language][:200]
+        for language in ("de", "fr", "it", "en")
+    }
 
 
 def _vehicle_identity(deal: PricedDeal, configuration: HostConfiguration | None) -> str | None:
@@ -84,9 +87,7 @@ def freeze_vehicle_snapshot(db: Session, *, deal: PricedDeal, force: bool = Fals
 
     configuration = None
     if deal.vehicle_source == "manual" and deal.configuration_id is not None:
-        configuration = get_configuration_for_host(
-            db, tenant_id=deal.tenant_id, configuration_id=deal.configuration_id
-        )
+        configuration = get_configuration_for_host(db, tenant_id=deal.tenant_id, configuration_id=deal.configuration_id)
     identity = _vehicle_identity(deal, configuration)
     if identity is None:
         return False

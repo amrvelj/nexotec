@@ -18,9 +18,7 @@ from app.vehicle.public import get_configuration_for_host
 
 # Itemised only where condition is new/tagesz/demo — never a used car
 # (avoids inviting per-line discount negotiation on a used-car deal).
-ITEMIZABLE_CONDITIONS = frozenset(
-    {StockItemCondition.NEW, StockItemCondition.TAGESZ, StockItemCondition.DEMO}
-)
+ITEMIZABLE_CONDITIONS = frozenset({StockItemCondition.NEW, StockItemCondition.TAGESZ, StockItemCondition.DEMO})
 
 
 def list_options(db: Session, *, tenant_id: uuid.UUID, stock_item_id: uuid.UUID) -> list[StockItemOption]:
@@ -99,7 +97,9 @@ def _option_texts_by_code(db: Session, item: StockItem) -> dict[str, dict[str, s
         # The reconciliation check reports a stock item naming no configuration;
         # its price still reads, in one text.
         return {}
-    return {line.code: dict(line.labels) for line in host.price_lines if line.kind == "option" and line.code and line.labels}
+    return {
+        line.code: dict(line.labels) for line in host.price_lines if line.kind == "option" and line.code and line.labels
+    }
 
 
 def get_stock_item_pricing(db: Session, *, tenant_id: uuid.UUID, stock_item_id: uuid.UUID) -> dict:

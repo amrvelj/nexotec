@@ -46,8 +46,6 @@ from app.inventory.services.supplier_lock import lock_supplier_contact
 from app.platform.public import DealershipSummary, get_dealership_or_404
 from app.vehicle.public import get_configuration_for_host
 
-_EVENT_PRODUCER = "inventory"
-
 
 def _compute_notional_input_tax(*, purchase_price: Decimal, rate: Decimal | None) -> Decimal | None:
     """Art. 28a MWSTG: amount = rate / (100 + rate) * purchase price. None
@@ -181,14 +179,23 @@ def record_purchase(
                     "A car with a chassis number instead of a VIN is bought under its configuration: attach "
                     "its configuration («Konfiguration zuordnen») with the chassis number, the make and the "
                     "first registration.",
-                    details={"field": "vin", "reason": "chassis_number_requires_configuration", "stockItemId": str(item.id)},
+                    details={
+                        "field": "vin",
+                        "reason": "chassis_number_requires_configuration",
+                        "stockItemId": str(item.id),
+                    },
                 )
             chassis_make = configuration.brand_display_name or ""
             first_registration = configuration.first_registration_date
         vin_before = item.vin
         item = promote_and_flush(
-            db, item=item, vin=vin, actor_id=actor_id, correct_vin=corrects_item_vin,
-            chassis_make=chassis_make, first_registration_date=first_registration,
+            db,
+            item=item,
+            vin=vin,
+            actor_id=actor_id,
+            correct_vin=corrects_item_vin,
+            chassis_make=chassis_make,
+            first_registration_date=first_registration,
         )
         if corrects_item_vin:
             record_audit_event(
@@ -256,7 +263,10 @@ def record_purchase(
     # KAN-465 (PRD-Stock, fiktiver Vorsteuerabzug): the contact's own VAT
     # status prefills the dialog; a booking that says otherwise is audited
     # as an override — prefilled value, chosen value, actor.
-    if supplier.vat_registered_prefill is not None and supplier.vat_registered_prefill != data.supplier_is_vat_registered:
+    if (
+        supplier.vat_registered_prefill is not None
+        and supplier.vat_registered_prefill != data.supplier_is_vat_registered
+    ):
         record_audit_event(
             db,
             entity_type="stock_item",
@@ -387,7 +397,11 @@ def storno_purchase(
         raise ConflictError(
             f"Contract {invoiced_by} has requested the invoice for stock item {item.stock_number} — "
             "its purchase can no longer be stornoed.",
-            details={"reason": "purchase_storno_invoice_requested", "contractNumber": invoiced_by, "stockItemId": str(item.id)},
+            details={
+                "reason": "purchase_storno_invoice_requested",
+                "contractNumber": invoiced_by,
+                "stockItemId": str(item.id),
+            },
         )
     published_on = sorted(
         channel.value
@@ -443,7 +457,10 @@ def storno_purchase(
     )
     publish(
         db,
-        stock_item_event(item, "inventory.stock_item.storno", {
+        stock_item_event(
+            item,
+            "inventory.stock_item.storno",
+            {
                 "stockNumber": item.stock_number,
                 "vehicleId": str(item.vehicle_id) if item.vehicle_id else None,
                 "stornoedBy": str(actor_id) if actor_id else None,
@@ -458,7 +475,8 @@ def storno_purchase(
                 "purchaseDate": stornoed_purchase_date.isoformat() if stornoed_purchase_date else None,
                 **origin,
                 **trade_in_seller_fields(item),
-            }),
+            },
+        ),
     )
     db.commit()
     db.refresh(item)

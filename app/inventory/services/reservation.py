@@ -45,8 +45,6 @@ from app.inventory.models.stock_item import ReservationState, StockItem
 from app.inventory.services import website_listing
 from app.inventory.services.stock_item_events import stock_item_event
 
-_EVENT_PRODUCER = "inventory"
-
 
 def reserve(
     db: Session, *, tenant_id: uuid.UUID, stock_item_id: uuid.UUID, contract_id: uuid.UUID, idempotency_key: str
@@ -67,9 +65,7 @@ def reserve(
     )
 
 
-def reserve_without_key(
-    db: Session, *, tenant_id: uuid.UUID, stock_item_id: uuid.UUID, contract_id: uuid.UUID
-) -> dict:
+def reserve_without_key(db: Session, *, tenant_id: uuid.UUID, stock_item_id: uuid.UUID, contract_id: uuid.UUID) -> dict:
     """reserve() for the HTTP endpoint (KAN-266): its IdempotentRoute holds
     the client's key, and a second record under that key would collide with
     the route's claim, so nothing is stored here."""
@@ -110,7 +106,12 @@ def _reserve(
     response_body = {"reservationId": str(reservation_id), "stockItemId": str(item.id)}
     if idempotency_key is not None:
         store_response(
-            db, tenant_id=tenant_id, key=idempotency_key, path=path, body=body, response_status=201,
+            db,
+            tenant_id=tenant_id,
+            key=idempotency_key,
+            path=path,
+            body=body,
+            response_status=201,
             response_body=response_body,
         )
     db.commit()
@@ -170,7 +171,12 @@ def reserve_for_contract(
     response_body = {"reservationId": str(reservation_id), "stockItemId": str(item.id)}
     if cached is None:
         store_response(
-            db, tenant_id=tenant_id, key=idempotency_key, path=path, body=body, response_status=201,
+            db,
+            tenant_id=tenant_id,
+            key=idempotency_key,
+            path=path,
+            body=body,
+            response_status=201,
             response_body=response_body,
         )
     db.commit()
@@ -213,7 +219,12 @@ def _release(db: Session, *, tenant_id: uuid.UUID, reservation_id: uuid.UUID, id
     response_body = {"stockItemId": str(item.id)}
     if idempotency_key is not None:
         store_response(
-            db, tenant_id=tenant_id, key=idempotency_key, path=path, body=body, response_status=200,
+            db,
+            tenant_id=tenant_id,
+            key=idempotency_key,
+            path=path,
+            body=body,
+            response_status=200,
             response_body=response_body,
         )
     db.commit()
@@ -249,7 +260,11 @@ def reserve_and_flush(db: Session, *, item: StockItem, contract_id: uuid.UUID) -
 
     publish(
         db,
-        stock_item_event(item, "inventory.stock_item.reserved", {"reservationId": str(reservation_id), "contractId": str(contract_id)}),
+        stock_item_event(
+            item,
+            "inventory.stock_item.reserved",
+            {"reservationId": str(reservation_id), "contractId": str(contract_id)},
+        ),
     )
     website_listing.restate_if_listed(db, item)  # KAN-225: the website shows «reserviert»
     return reservation_id

@@ -131,11 +131,13 @@ def create_contract(
         db.flush()
         db.refresh(offer, with_for_update=True)
         live = db.scalar(
-            select(SalesContract.contract_number).where(
+            select(SalesContract.contract_number)
+            .where(
                 SalesContract.tenant_id == tenant_id,
                 SalesContract.offer_id == offer.id,
                 SalesContract.status != ContractStatus.CANCELLED,
-            ).limit(1)
+            )
+            .limit(1)
         )
         if live is not None:
             raise ConflictError(
@@ -158,18 +160,10 @@ def create_contract(
         ),
         contact_locality=offer.contact_locality if offer is not None else None,
         contact_denorm_refreshed_at=(
-            offer.contact_denorm_refreshed_at
-            if offer is not None
-            else utcnow()
-            if contact is not None
-            else None
+            offer.contact_denorm_refreshed_at if offer is not None else utcnow() if contact is not None else None
         ),
         contact_language=(
-            offer.contact_language
-            if offer is not None
-            else contact.language.value
-            if contact is not None
-            else None
+            offer.contact_language if offer is not None else contact.language.value if contact is not None else None
         ),
         vehicle_source=offer.vehicle_source if offer is not None else None,
         stock_item_id=offer.stock_item_id if offer is not None else None,
@@ -187,7 +181,9 @@ def create_contract(
         vehicle_changed_fields=list(offer.vehicle_changed_fields or []) or None if offer is not None else None,
         vehicle_change_dismissed_at=offer.vehicle_change_dismissed_at if offer is not None else None,
         vehicle_change_dismissed_prices=(
-            dict(offer.vehicle_change_dismissed_prices) if offer is not None and offer.vehicle_change_dismissed_prices else None
+            dict(offer.vehicle_change_dismissed_prices)
+            if offer is not None and offer.vehicle_change_dismissed_prices
+            else None
         ),
         discount_type=offer.discount_type if offer is not None else None,
         discount_value=offer.discount_value if offer is not None else None,
@@ -215,9 +211,7 @@ def create_contract(
         trade_in_purchase_price=offer.trade_in_purchase_price if offer is not None else None,
         payable=offer.payable if offer is not None else None,
         financing=(
-            FinancingKind.LEASING
-            if offer is not None and offer.leasing_term_months is not None
-            else FinancingKind.CASH
+            FinancingKind.LEASING if offer is not None and offer.leasing_term_months is not None else FinancingKind.CASH
         ),
         created_by=actor_id,
         updated_by=actor_id,
@@ -263,7 +257,9 @@ def create_contract(
     upsert_deal_projection(db, contract=contract)
     # KAN-631: a contract from an offer carries the offer's trade-in
     # valuation — valuation records it before this commit.
-    commit_carrying(db, contract=contract, previous_valuation_id=None, actor_id=actor_id, session_factory=session_factory)
+    commit_carrying(
+        db, contract=contract, previous_valuation_id=None, actor_id=actor_id, session_factory=session_factory
+    )
     db.refresh(contract)
     return contract
 
@@ -353,9 +349,7 @@ def update_contract(
         return contract
     if _gives_a_buyer_only(contract, changes):
         require_pending(contract)
-        apply_contact_change(
-            db, deal=contract, group_id=group_id, contact_id=changes["contact_id"], host="a contract"
-        )
+        apply_contact_change(db, deal=contract, group_id=group_id, contact_id=changes["contact_id"], host="a contract")
         contract.updated_by = actor_id
         contract.version += 1
         upsert_deal_projection(db, contract=contract)
@@ -373,7 +367,9 @@ def update_contract(
         # KAN-200: the responsible seller, as on the offer.
         ownership.apply_owner(
             contract,
-            ownership.resolve_owner_change(db, tenant_id=contract.tenant_id, owner_user_id=changes.pop("owner_user_id")),
+            ownership.resolve_owner_change(
+                db, tenant_id=contract.tenant_id, owner_user_id=changes.pop("owner_user_id")
+            ),
         )
     apply_vehicle_and_pricing_changes(db, deal=contract, changes=changes, actor_id=actor_id, host="contract")
     upsert_deal_projection(db, contract=contract)
@@ -621,7 +617,10 @@ def confirm_contract(
                     f"The trade-in valuation of contract {contract.contract_number} has expired, so the "
                     f"contract cannot be confirmed. Cancel it and create a new contract from an offer with a "
                     f"current valuation.",
-                    details={"reason": "trade_in_valuation_expired", "valuationId": str(contract.trade_in_valuation_id)},
+                    details={
+                        "reason": "trade_in_valuation_expired",
+                        "valuationId": str(contract.trade_in_valuation_id),
+                    },
                 ) from exc
             raise
         finally:
@@ -649,8 +648,11 @@ def confirm_contract(
             short_lived.close()
             db.rollback()
             compensate_confirmation(
-                ids, reservation_id=None, valuation_newly_used=valuation_newly_used,
-                actor_id=actor_id, session_factory=session_factory,
+                ids,
+                reservation_id=None,
+                valuation_newly_used=valuation_newly_used,
+                actor_id=actor_id,
+                session_factory=session_factory,
             )
             raise
         finally:
@@ -681,16 +683,24 @@ def confirm_contract(
     except Exception:
         db.rollback()
         compensate_confirmation(
-            ids, reservation_id=reservation_id, valuation_newly_used=valuation_newly_used,
-            actor_id=actor_id, session_factory=session_factory,
+            ids,
+            reservation_id=reservation_id,
+            valuation_newly_used=valuation_newly_used,
+            actor_id=actor_id,
+            session_factory=session_factory,
         )
         raise
 
     if ids.valuation_id is not None and contract.signed_at is not None:
         # KAN-631: signed on its valuation — told after the signing committed.
         record_signed_after_commit(
-            session_factory, tenant_id=ids.tenant_id, valuation_id=ids.valuation_id, contract_id=ids.contract_id,
-            contract_label=contract.contract_number, signed_at=contract.signed_at, actor_id=actor_id,
+            session_factory,
+            tenant_id=ids.tenant_id,
+            valuation_id=ids.valuation_id,
+            contract_id=ids.contract_id,
+            contract_label=contract.contract_number,
+            signed_at=contract.signed_at,
+            actor_id=actor_id,
         )
     db.refresh(contract)
     return contract
@@ -743,8 +753,7 @@ def request_invoice(
 
     if contract.status != ContractStatus.CONFIRMED:
         raise ConflictError(
-            f"Contract {contract.contract_number} cannot request invoicing from status "
-            f"'{contract.status.value}'."
+            f"Contract {contract.contract_number} cannot request invoicing from status '{contract.status.value}'."
         )
     if contract.invoice_requested_at is not None:
         raise ConflictError(
@@ -895,8 +904,11 @@ def cancel_contract(
     db.commit()
     if released_valuation_id is not None:
         release_after_cancel(
-            session_factory, tenant_id=contract.tenant_id, valuation_id=released_valuation_id,
-            contract_id=contract.id, actor_id=actor_id,
+            session_factory,
+            tenant_id=contract.tenant_id,
+            valuation_id=released_valuation_id,
+            contract_id=contract.id,
+            actor_id=actor_id,
         )
     db.refresh(contract)
     return contract

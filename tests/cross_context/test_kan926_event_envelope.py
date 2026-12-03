@@ -31,16 +31,28 @@ APP = pathlib.Path(__file__).resolve().parents[2] / "app"
 HELPER = APP / "inventory" / "services" / "stock_item_events.py"
 # `inventory.pipeline_vehicle.vin_assigned` is filed under the stock item's
 # aggregate id but is the pipeline vehicle's fact (its own name and shape).
-NOT_A_STOCK_ITEM_FACT = {APP / "inventory" / "services" / "pipeline.py"}
+# Exempt by (file, event type), never the whole file: any other stock item
+# fact written in pipeline.py still has to go through the helper.
+NOT_A_STOCK_ITEM_FACT = {(APP / "inventory" / "services" / "pipeline.py", "inventory.pipeline_vehicle.vin_assigned")}
 
 
 def _stock_item_outbox_constructors() -> list[str]:
     found = []
     for path in sorted(APP.rglob("*.py")):
-        if path == HELPER or path in NOT_A_STOCK_ITEM_FACT:
+        if path == HELPER:
             continue
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             if isinstance(node, ast.Call) and getattr(node.func, "id", None) == "OutboxEvent":
+                event_type = next(
+                    (
+                        k.value.value
+                        for k in node.keywords
+                        if k.arg == "event_type" and isinstance(k.value, ast.Constant)
+                    ),
+                    None,
+                )
+                if (path, event_type) in NOT_A_STOCK_ITEM_FACT:
+                    continue
                 for keyword in node.keywords:
                     if (
                         keyword.arg == "aggregate_type"
@@ -82,10 +94,14 @@ def test_every_stock_item_fact_names_the_car_and_released_names_the_contract(cli
 
     version = client.get(base, headers=headers).json()["version"]
     changed = client.post(
-        f"{base}/condition", json={"condition": "demo", "reason": "Vorführer"}, headers={**headers, "If-Match": str(version)}
+        f"{base}/condition",
+        json={"condition": "demo", "reason": "Vorführer"},
+        headers={**headers, "If-Match": str(version)},
     )
     assert changed.status_code == 200, changed.text
-    patched = client.patch(base, json={"odometerKm": 1500}, headers={**headers, "If-Match": str(changed.json()["version"])})
+    patched = client.patch(
+        base, json={"odometerKm": 1500}, headers={**headers, "If-Match": str(changed.json()["version"])}
+    )
     assert patched.status_code == 200, patched.text
     contract_id = str(uuid.uuid4())
     reserved = client.post(f"{base}/reservations", json={"contractId": contract_id}, headers=admin)

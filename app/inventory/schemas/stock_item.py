@@ -141,7 +141,14 @@ class StockItemConfigurationAttach(CamelModel):
 
 class StockItemUpdate(CamelModel):
     vehicle_label: str | None = None
-    condition: StockItemCondition | None = None
+    condition: StockItemCondition | None = Field(
+        default=None,
+        description=(
+            "Only the current condition may be resent (KAN-926): a different one is 422 "
+            "`condition_change_needs_reason` — the condition changes through "
+            "`POST …/condition` with a reason, along K-11's path."
+        ),
+    )
     location_id: uuid.UUID | None = None
     odometer_km: int | None = None
     exterior_colour: str | None = None

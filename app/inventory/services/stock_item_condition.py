@@ -20,8 +20,6 @@ from app.inventory.models.stock_item import (
 from app.inventory.services import website_listing
 from app.inventory.services.stock_item_events import stock_item_event
 
-_EVENT_PRODUCER = "inventory"
-
 
 def change_condition(
     db: Session, *, item: StockItem, condition: StockItemCondition, reason: str, actor_id: uuid.UUID | None
@@ -77,5 +75,9 @@ def _publish_condition_changed(db: Session, *, item: StockItem, previous: StockI
 
     publish(
         db,
-        stock_item_event(item, "inventory.stock_item.condition_changed", {"previousCondition": previous.value, "condition": item.condition.value}),
+        stock_item_event(
+            item,
+            "inventory.stock_item.condition_changed",
+            {"previousCondition": previous.value, "condition": item.condition.value},
+        ),
     )

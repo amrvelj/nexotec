@@ -26,7 +26,7 @@ const ITEM: StockItemRead = {
   condition: 'used', conditionChangeTargets: [], lifecycleStatus: 'in_stock', reservationState: 'none', ageingBucket: 'amber',
   daysInStock: 1234, odometerKm: 12500, listPrice: null, effectivePrice: null, basePrice: null, bodyStyle: null,
   exteriorColour: null, firstRegistrationDate: null, inStockAt: NOW, leftStockAt: null, isInvoiceable: true,
-  landedCost: null, locationId: null, locationLabel: null, notionalInputTaxAmount: null, notionalInputTaxApplicable: null,
+  locationId: null, locationLabel: null, notionalInputTaxAmount: null, notionalInputTaxApplicable: null,
   notionalInputTaxOverridden: false, notionalInputTaxRate: null, orderDate: null,
   expectedDelivery: null, pipelineRef: null, purchaseDate: null, purchaseInvoiceRef: null,
   purchasePrice: null, supplierIsVatRegistered: null, supplierContactId: null, supplierLabel: null, valuationRefAmount: null,

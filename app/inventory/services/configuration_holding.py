@@ -132,11 +132,15 @@ def publish_reassigned(db: Session, *, item: StockItem, contract_id: uuid.UUID) 
 
     publish(
         db,
-        stock_item_event(item, REASSIGNED_EVENT, {
+        stock_item_event(
+            item,
+            REASSIGNED_EVENT,
+            {
                 "stockNumber": item.stock_number,
                 "vehicleLabel": item.vehicle_label,
                 "configurationId": str(item.configuration_id),
                 "contractId": str(contract_id),
                 "originRole": "manual_configuration",
-            }),
+            },
+        ),
     )

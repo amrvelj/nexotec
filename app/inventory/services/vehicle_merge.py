@@ -67,7 +67,9 @@ logger = logging.getLogger(__name__)
 CONSUMER_NAME = "inventory.stock_items_on_vehicle_merged"
 
 
-def move_stock_items_on_vehicle_merge(db: Session, *, duplicate_vehicle_id: uuid.UUID, survivor_vehicle_id: uuid.UUID) -> int:
+def move_stock_items_on_vehicle_merge(
+    db: Session, *, duplicate_vehicle_id: uuid.UUID, survivor_vehicle_id: uuid.UUID
+) -> int:
     """Moves every stock item naming `duplicate_vehicle_id` onto the record
     `survivor_vehicle_id` lives on now. Returns how many moved."""
 
@@ -94,7 +96,11 @@ def move_stock_items_on_vehicle_merge(db: Session, *, duplicate_vehicle_id: uuid
             # duplicate, and inventory's nightly check «stock_item.vehicle_id
             # names a merged vehicle_mdm record» names it to its Betrieb, whose
             # manager cancels one of the two (Q4 A's double booking).
-            logger.warning("stock item %s stays on merged record %s: its business holds the survivor (KAN-524)", item.id, duplicate_vehicle_id)
+            logger.warning(
+                "stock item %s stays on merged record %s: its business holds the survivor (KAN-524)",
+                item.id,
+                duplicate_vehicle_id,
+            )
             continue
         moved += 1
         before = {"vehicleId": str(item.vehicle_id), "vin": item.vin}
@@ -167,12 +173,14 @@ def _betrieb_holds_the_survivor(db: Session, *, item: StockItem, survivor_id: uu
 
     return (
         db.scalar(
-            select(StockItem.id).where(
+            select(StockItem.id)
+            .where(
                 StockItem.tenant_id == item.tenant_id,
                 StockItem.id != item.id,
                 StockItem.left_stock_at.is_(None),
                 or_(StockItem.vehicle_id == survivor_id, StockItem.vin == survivor_vin),
-            ).limit(1)
+            )
+            .limit(1)
         )
         is not None
     )

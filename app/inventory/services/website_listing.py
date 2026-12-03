@@ -47,7 +47,6 @@ from app.platform.public import publishing_profile_missing_items
 
 EVENT_TYPE = "inventory.stock_item.website_listing_changed"
 _CENTS = Decimal("0.01")
-_EVENT_PRODUCER = "inventory"
 
 # The only fields of a stock item the public may see (ADR-029). A field is
 # added here on purpose, never by a snapshot that grew: the reporting
@@ -121,14 +120,18 @@ def _state(db: Session, item: StockItem, row: StockItemWebsiteListing) -> None:
     db.flush()
     publish(
         db,
-        stock_item_event(item, EVENT_TYPE, {
+        stock_item_event(
+            item,
+            EVENT_TYPE,
+            {
                 "stockItemId": str(item.id),
                 "listed": row.is_listed,
                 "revision": row.revision,
                 "locationId": str(item.location_id) if item.location_id else None,
                 "listedAt": row.listed_at.isoformat() if row.listed_at and row.is_listed else None,
                 "listing": snapshot,
-            }),
+            },
+        ),
     )
 
 
@@ -229,8 +232,11 @@ def withdraw_all(db: Session, *, tenant_id: uuid.UUID) -> int:
 
 
 def count_listed(db: Session, *, tenant_id: uuid.UUID) -> int:
-    return db.scalar(
-        select(func.count())
-        .select_from(StockItemWebsiteListing)
-        .where(StockItemWebsiteListing.tenant_id == tenant_id, StockItemWebsiteListing.is_listed.is_(True))
-    ) or 0
+    return (
+        db.scalar(
+            select(func.count())
+            .select_from(StockItemWebsiteListing)
+            .where(StockItemWebsiteListing.tenant_id == tenant_id, StockItemWebsiteListing.is_listed.is_(True))
+        )
+        or 0
+    )

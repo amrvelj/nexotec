@@ -35,7 +35,6 @@ from app.vehicle.public import (
     get_configuration_for_host,
 )
 
-_EVENT_PRODUCER = "inventory"
 logger = logging.getLogger(__name__)
 
 
@@ -111,9 +110,7 @@ def allocate_stock_number(db: Session, tenant_id: uuid.UUID) -> str:
 
 
 def get_stock_item_or_404(db: Session, tenant_id: uuid.UUID, stock_item_id: uuid.UUID) -> StockItem:
-    item = db.scalar(
-        select(StockItem).where(StockItem.id == stock_item_id, StockItem.tenant_id == tenant_id)
-    )
+    item = db.scalar(select(StockItem).where(StockItem.id == stock_item_id, StockItem.tenant_id == tenant_id))
     if item is None:
         raise NotFoundError(f"Stock item {stock_item_id} was not found.")
     return item
@@ -274,7 +271,9 @@ def _raise_if_configuration_taken(
     if configuration_id is None or CONFIGURATION_INDEX not in str(exc.orig):
         return
     holder = db.scalar(
-        select(StockItem).where(StockItem.tenant_id == tenant_id, StockItem.configuration_id == configuration_id).limit(1)
+        select(StockItem)
+        .where(StockItem.tenant_id == tenant_id, StockItem.configuration_id == configuration_id)
+        .limit(1)
     )
     if holder is not None:
         raise configuration_held_conflict(holder) from None
@@ -311,9 +310,7 @@ def configuration_held_conflict(held_by: StockItem) -> ConflictError:
     )
 
 
-def _check_vin_not_in_stock(
-    db: Session, *, tenant_id: uuid.UUID, vin: str, excluding: uuid.UUID | None = None
-) -> None:
+def _check_vin_not_in_stock(db: Session, *, tenant_id: uuid.UUID, vin: str, excluding: uuid.UUID | None = None) -> None:
     """Refuse before writing, so the ordinary duplicate is a 409 with a
     reason. Two writers can still race past it; the unique index then
     refuses, and the callers map that to the same 409."""
@@ -387,12 +384,16 @@ def _build_and_flush_stock_item(
 
     publish(
         db,
-        stock_item_event(item, "inventory.stock_item.added", {
+        stock_item_event(
+            item,
+            "inventory.stock_item.added",
+            {
                 "stockNumber": item.stock_number,
                 "vehicleLabel": item.vehicle_label,
                 **({"configurationId": str(item.configuration_id)} if item.configuration_id is not None else {}),
                 **(origin or {}),
-            }),
+            },
+        ),
     )
     return item
 
@@ -419,14 +420,18 @@ def mark_purchased_if_ready(db: Session, item: StockItem) -> bool:
     db.flush()
     publish(
         db,
-        stock_item_event(item, "inventory.stock_item.purchased", {
+        stock_item_event(
+            item,
+            "inventory.stock_item.purchased",
+            {
                 "stockNumber": item.stock_number,
                 "vehicleId": str(item.vehicle_id) if item.vehicle_id else None,
                 "purchaseDate": item.purchase_date.isoformat() if item.purchase_date else None,
                 "purchasedBy": str(item.updated_by) if item.updated_by else None,
                 **pipeline_origin(item.pipeline_ref),
                 **trade_in_seller_fields(item),
-            }),
+            },
+        ),
     )
     return True
 
@@ -525,9 +530,7 @@ def create_stock_item(
         # bought but not yet received is this pipeline item, which Path A
         # finds. 404 for another tenant's configuration.
         configuration = get_configuration_for_host(db, tenant_id=tenant_id, configuration_id=data.configuration_id)
-        configuration.require_mode(
-            host="stock pipeline", allowed=(CONFIGURATION_MODE_BUILD, CONFIGURATION_MODE_RECORD)
-        )
+        configuration.require_mode(host="stock pipeline", allowed=(CONFIGURATION_MODE_BUILD, CONFIGURATION_MODE_RECORD))
         # KAN-463: the configuration is the car's technical data, so one
         # that names another car is refused, as on «Konfiguration zuordnen».
         if configuration_vin_differs(configuration.vin, data.vin):
@@ -549,7 +552,11 @@ def create_stock_item(
     data = data.model_copy(update={"vehicle_id": None})
     try:
         item = _build_and_flush_stock_item(
-            db, tenant_id=tenant_id, data=data, actor_id=actor_id, pipeline_ref=None,
+            db,
+            tenant_id=tenant_id,
+            data=data,
+            actor_id=actor_id,
+            pipeline_ref=None,
             configuration_label=configuration_label,
         )
     except IntegrityError as exc:
@@ -566,9 +573,7 @@ def create_stock_item(
     return item
 
 
-def update_stock_item(
-    db: Session, *, item: StockItem, data: StockItemUpdate, actor_id: uuid.UUID | None
-) -> StockItem:
+def update_stock_item(db: Session, *, item: StockItem, data: StockItemUpdate, actor_id: uuid.UUID | None) -> StockItem:
     changes = data.model_dump(exclude_unset=True)
     price_rules.refuse_stock_prices_not_positive(changes)  # KAN-920: implausible is asked on screen, never refused
     # ADR-117 (2), KAN-556: a configured car's name is its configuration's
@@ -674,7 +679,11 @@ def attach_configuration(
     # KAN-270: the fact vehicle keeps a configuration a host took for good by.
     publish(
         db,
-        stock_item_event(item, "inventory.stock_item.configuration_attached", {"stockNumber": item.stock_number, "configurationId": str(configuration.id)}),
+        stock_item_event(
+            item,
+            "inventory.stock_item.configuration_attached",
+            {"stockNumber": item.stock_number, "configurationId": str(configuration.id)},
+        ),
     )
     commercial_change.publish_if_changed(db, item=item, before=commercial_before, actor_id=actor_id)
     website_listing.restate_if_listed(db, item)

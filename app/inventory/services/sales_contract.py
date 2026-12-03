@@ -128,7 +128,9 @@ def apply_contract_fact(db: Session, fact: ContractFact, *, observed_at: dt.date
 
     row = db.scalars(
         select(InventorySalesContract)
-        .where(InventorySalesContract.tenant_id == fact.tenant_id, InventorySalesContract.contract_id == fact.contract_id)
+        .where(
+            InventorySalesContract.tenant_id == fact.tenant_id, InventorySalesContract.contract_id == fact.contract_id
+        )
         .with_for_update()
         .execution_options(populate_existing=True)
     ).one()

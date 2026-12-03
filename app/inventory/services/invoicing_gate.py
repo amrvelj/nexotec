@@ -34,8 +34,6 @@ from app.inventory.services import website_listing
 from app.inventory.services.stock_item import get_stock_item_or_404
 from app.inventory.services.stock_item_events import stock_item_event
 
-_EVENT_PRODUCER = "inventory"
-
 
 def apply_finance_invoice_issued(
     db: Session, *, tenant_id: uuid.UUID, stock_item_id: uuid.UUID, invoice_ref: str

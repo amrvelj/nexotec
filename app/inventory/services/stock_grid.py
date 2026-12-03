@@ -110,16 +110,31 @@ STOCK_ITEM_COLUMNS: Registry = (
     ColumnSpec("stockNumber", StockItem.stock_number, "text", _L + "stockNumber", default_visible=True),
     ColumnSpec("vehicleLabel", StockItem.vehicle_label, "text", _L + "vehicle", default_visible=True),
     ColumnSpec(
-        "condition", StockItem.condition, "enum", _L + "condition", default_visible=True,
-        enum=StockItemCondition, enum_label_prefix="stockEnums.condition",
+        "condition",
+        StockItem.condition,
+        "enum",
+        _L + "condition",
+        default_visible=True,
+        enum=StockItemCondition,
+        enum_label_prefix="stockEnums.condition",
     ),
     ColumnSpec(
-        "lifecycleStatus", StockItem.lifecycle_status, "enum", _L + "lifecycleStatus", default_visible=True,
-        enum=LifecycleStatus, enum_label_prefix="stockEnums.lifecycleStatus",
+        "lifecycleStatus",
+        StockItem.lifecycle_status,
+        "enum",
+        _L + "lifecycleStatus",
+        default_visible=True,
+        enum=LifecycleStatus,
+        enum_label_prefix="stockEnums.lifecycleStatus",
     ),
     ColumnSpec(
-        "reservationState", StockItem.reservation_state, "enum", _L + "reservationState", default_visible=True,
-        enum=ReservationState, enum_label_prefix="stockEnums.reservationState",
+        "reservationState",
+        StockItem.reservation_state,
+        "enum",
+        _L + "reservationState",
+        default_visible=True,
+        enum=ReservationState,
+        enum_label_prefix="stockEnums.reservationState",
     ),
     ColumnSpec("odometerKm", StockItem.odometer_km, "number", _L + "odometerKm", default_visible=True),
     ColumnSpec("effectivePrice", StockItem.effective_price, "money", _L + "effectivePrice", default_visible=True),
@@ -131,24 +146,33 @@ STOCK_ITEM_COLUMNS: Registry = (
     ColumnSpec("vin", StockItem.vin, "text", _L + "vin"),
     ColumnSpec("listPrice", StockItem.list_price, "money", _L + "listPrice"),
     ColumnSpec(
-        "ageingBucket", None, "enum", _L + "ageingBucket",
-        enum=AgeingBucket, enum_label_prefix="stockEnums.ageingBucket",
+        "ageingBucket",
+        None,
+        "enum",
+        _L + "ageingBucket",
+        enum=AgeingBucket,
+        enum_label_prefix="stockEnums.ageingBucket",
         # Derived on read from in_stock_at (never stored): green first means
         # the most recent arrival first.
-        sort_column=StockItem.in_stock_at, sort_inverted=True, filter_builder=_ageing_bucket_filter,
+        sort_column=StockItem.in_stock_at,
+        sort_inverted=True,
+        filter_builder=_ageing_bucket_filter,
     ),
     # KAN-926 (FR-I-14): whole days on the lot, derived on read. Sorted by
     # arrival (the most recent first when ascending) — exact, as the list holds
     # only cars that have not left stock (`left_stock_at` is excluded below).
     ColumnSpec(
-        "daysInStock", None, "number", _L + "daysInStock",
-        sort_column=StockItem.in_stock_at, sort_inverted=True, filter_builder=_days_in_stock_filter,
+        "daysInStock",
+        None,
+        "number",
+        _L + "daysInStock",
+        sort_column=StockItem.in_stock_at,
+        sort_inverted=True,
+        filter_builder=_days_in_stock_filter,
     ),
     ColumnSpec("basePrice", StockItem.base_price, "money", _L + "basePrice"),
     ColumnSpec("purchasePrice", StockItem.purchase_price, "money", _L + "purchasePrice"),
-    ColumnSpec(
-        "notionalInputTaxAmount", StockItem.notional_input_tax_amount, "money", _L + "notionalInputTaxAmount"
-    ),
+    ColumnSpec("notionalInputTaxAmount", StockItem.notional_input_tax_amount, "money", _L + "notionalInputTaxAmount"),
     ColumnSpec("isInvoiceable", StockItem.is_invoiceable, "boolean", _L + "isInvoiceable"),
     # KAN-465: the supplier contact's name (rule 2's copy) — `supplierLabel`, a
     # field of the read like every column; its header keeps the «Lieferant» key.
@@ -165,15 +189,21 @@ STOCK_ITEM_COLUMNS: Registry = (
     ColumnSpec("inStockAt", StockItem.in_stock_at, "datetime", _L + "inStockAt"),
     ColumnSpec("tradeInVin", StockItem.trade_in_vin, "text", _L + "tradeInVin"),
     ColumnSpec("tradeInSignedAt", StockItem.trade_in_signed_at, "datetime", _L + "tradeInSignedAt"),
-    ColumnSpec("supplierIsVatRegistered", StockItem.supplier_is_vat_registered, "boolean", _L + "supplierIsVatRegistered"),
+    ColumnSpec(
+        "supplierIsVatRegistered", StockItem.supplier_is_vat_registered, "boolean", _L + "supplierIsVatRegistered"
+    ),
     ColumnSpec("purchaseInvoiceRef", StockItem.purchase_invoice_ref, "text", _L + "purchaseInvoiceRef"),
     ColumnSpec(
-        "notionalInputTaxApplicable", StockItem.notional_input_tax_applicable, "boolean",
+        "notionalInputTaxApplicable",
+        StockItem.notional_input_tax_applicable,
+        "boolean",
         _L + "notionalInputTaxApplicable",
     ),
     ColumnSpec("notionalInputTaxRate", StockItem.notional_input_tax_rate, "number", _L + "notionalInputTaxRate"),
     ColumnSpec(
-        "notionalInputTaxOverridden", StockItem.notional_input_tax_overridden, "boolean",
+        "notionalInputTaxOverridden",
+        StockItem.notional_input_tax_overridden,
+        "boolean",
         _L + "notionalInputTaxOverridden",
     ),
     ColumnSpec("valuationRefAmount", StockItem.valuation_ref_amount, "money", _L + "valuationRefAmount"),

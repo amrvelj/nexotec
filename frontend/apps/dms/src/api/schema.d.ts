@@ -17953,6 +17953,7 @@ export interface components {
         StockItemUpdate: {
             /** Bodystyle */
             bodyStyle?: string | null;
+            /** @description Only the current condition may be resent (KAN-926): a different one is 422 `condition_change_needs_reason` — the condition changes through `POST …/condition` with a reason, along K-11's path. */
             condition?: components["schemas"]["StockItemCondition"] | null;
             /** Effectiveprice */
             effectivePrice?: string | null;

@@ -28,8 +28,8 @@ vi.mock('@tanstack/react-virtual', () => ({
 const ID = 'st-1'
 const ITEM: StockItemRead = {
   id: ID, stockNumber: 'S-000001', vehicleLabel: 'Skoda Octavia 2020', vin: 'TMBJJ7NE5L0123456', vehicleId: null,
-  condition: 'used', lifecycleStatus: 'in_stock', reservationState: 'none', bodyStyle: null, exteriorColour: null,
-  odometerKm: 48500, firstRegistrationDate: null, basePrice: null, listPrice: null, effectivePrice: null, landedCost: null,
+  condition: 'used', conditionChangeTargets: [], lifecycleStatus: 'in_stock', reservationState: 'none', bodyStyle: null, exteriorColour: null,
+  odometerKm: 48500, firstRegistrationDate: null, basePrice: null, listPrice: null, effectivePrice: null,
   notionalInputTaxApplicable: null, notionalInputTaxRate: null, notionalInputTaxAmount: null,
   notionalInputTaxOverridden: false, purchasePrice: null, purchaseDate: null, purchaseInvoiceRef: null,
   supplierContactId: null, supplierLabel: null, supplierIsVatRegistered: null, orderDate: null, expectedDelivery: null,
