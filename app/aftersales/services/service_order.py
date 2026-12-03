@@ -405,7 +405,7 @@ def _configuration(db: Session, *, tenant_id: uuid.UUID, configuration_id: uuid.
         # Ruling 36: the car is identified. A Betrieb without a vehicle-data connection identifies
         # nothing through «find the car», so it may type the car (Anto, 2026-12-03, KAN-862).
         raise UnprocessableEntityError(
-            "This Betrieb identifies cars through auto-i-dat — identify the car through «find the car» by "
+            "This business identifies cars through auto-i-dat — identify the car through «find the car» by "
             "Stammnummer, type approval or brand, model and type; it cannot be typed.",
             details={"reason": "service_order_configuration_not_identified"},
         )
