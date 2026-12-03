@@ -306,14 +306,13 @@ function registrationYear(date: string | null | undefined): number | null {
   return date ? Number(date.slice(0, 4)) : null
 }
 
-/** KAN-937 (Anto, 2026-12-03, option A): a variant not built when the car was first registered
- * gets a quiet note under its name; nothing is hidden or reordered, the advisor still picks
- * (FR-C-02). Production runs in model years, and a model year starts the autumn before and is
- * still registered the year after its run ends, so one year either side still fits. */
+/** KAN-937 (Anto, 2026-12-03, option A): a variant whose production years do not include the
+ * car's first-registration year gets a quiet note under its name; nothing is hidden or reordered,
+ * the advisor still picks (FR-C-02). `modelYearFrom`/`modelYearTo` are the provider's production
+ * start and end years (`productionStart`/`productionEnd`, identapi_parse.py), compared as they are. */
 function fitsRegistration(v: VariantCandidateRead, year: number | null): boolean {
   if (year == null) return true
-  if (year < v.modelYearFrom - 1) return false
-  return v.modelYearTo == null || year <= v.modelYearTo + 1
+  return year >= v.modelYearFrom && (v.modelYearTo == null || year <= v.modelYearTo)
 }
 
 function variantRow(

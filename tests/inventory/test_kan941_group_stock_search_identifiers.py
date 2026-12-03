@@ -141,3 +141,13 @@ def test_a_refused_group_reads_no_plate(db_session):
     else:
         raise AssertionError("another group's listing must be 404")
     assert db_session.scalars(select(AuditEvent).where(AuditEvent.actor_id == actor)).all() == []
+
+
+def test_a_typed_percent_or_underscore_is_a_character_not_a_wildcard(db_session):
+    """The group view escapes the search as the own view does (icontains, autoescape)."""
+
+    group, own, sister = _group(db_session)
+    _in_stock(db_session, sister, "KNAFX411BH5223461")
+
+    assert _search(db_session, group, own, "%") == []
+    assert _search(db_session, group, own, "_") == []

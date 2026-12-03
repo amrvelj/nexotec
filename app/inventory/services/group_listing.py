@@ -119,13 +119,13 @@ def list_group_stock_items(
 
     stmt = select(StockItem).where(StockItem.tenant_id.in_(sorted(selected)), StockItem.left_stock_at.is_(None))
     if q:
-        like = f"%{q}%"
+        # `icontains(autoescape=True)` as the own view: a typed % or _ is a character, not a wildcard.
         matches: list[ColumnElement[bool]] = [
-            StockItem.stock_number.ilike(like),
-            StockItem.vin.ilike(like),
-            StockItem.vehicle_label.ilike(like),
+            StockItem.stock_number.icontains(q, autoescape=True),
+            StockItem.vin.icontains(q, autoescape=True),
+            StockItem.vehicle_label.icontains(q, autoescape=True),
         ]
-        # KAN-941 (Anto, 2026-12-03, option A): a Stammnummer or a current Kontrollschild finds a
+        # KAN-941 (option A, recorded on Anto's «for all your recommendation», 2026-12-03): a Stammnummer or a current Kontrollschild finds a
         # car by its vehicle-mdm record (vehicle identity is global), in every Betrieb of the
         # group; asked only after the roster check, so a refused group reads no plate. A pipeline
         # car is found through its configuration only in the caller's own Betrieb: Vehicle names

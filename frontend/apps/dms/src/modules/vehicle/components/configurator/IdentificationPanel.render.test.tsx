@@ -497,9 +497,19 @@ describe('IdentificationPanel — a variant not built at the first registration 
     expect(within(options[1]).queryByText(new RegExp(note))).not.toBeInTheDocument()
   })
 
-  it('a registration in the year before the first model year still fits', async () => {
+  it('a registration the year before production started is marked: the variant did not exist yet', async () => {
     const options = await rows('2020-11-02')
-    expect(options[0].textContent).not.toContain(i18n.t('configurator.identify.notFittingRegistration', { year: 2020 }))
+    expect(options[0].textContent).toContain(i18n.t('configurator.identify.notFittingRegistration', { year: 2020 }))
+  })
+
+  it('a registration after production ended is marked', async () => {
+    const after = await rows('2020-03-01')
+    expect(after[1].textContent).toContain(i18n.t('configurator.identify.notFittingRegistration', { year: 2020 }))
+  })
+
+  it('the last production year fits', async () => {
+    const last = await rows('2019-12-20')
+    expect(last[1].textContent).not.toContain(i18n.t('configurator.identify.notFittingRegistration', { year: 2019 }))
   })
 
   it('without a first registration nothing is marked', async () => {
