@@ -9,5 +9,6 @@
   "provider_quote_required": "Ein auto-i-dat-Wert kommt vom Anbieter — zuerst «Bewertung von auto-i-dat holen».",
   "provider_quote_mismatch": "Diese auto-i-dat-Bewertung gehört zu einer anderen Konfiguration.",
   "provider_quote_stale": "Erstinverkehrsetzung oder Kilometerstand weichen von der auto-i-dat-Bewertung ab. Bitte erneut holen.",
-  "provider_quote_inputs_missing": "Für die auto-i-dat-Bewertung braucht es Erstinverkehrsetzung und Kilometerstand."
+  "provider_quote_inputs_missing": "Für die auto-i-dat-Bewertung braucht es Erstinverkehrsetzung und Kilometerstand.",
+  "valuation_has_contact": "Diese Bewertung nennt bereits einen Kunden; ein anderer kann ihr nicht zugeordnet werden."
 }

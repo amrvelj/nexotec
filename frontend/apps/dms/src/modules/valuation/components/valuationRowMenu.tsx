@@ -1,4 +1,4 @@
-import { Car, CheckCircle, Handshake, RefreshCw, Undo2, User } from 'lucide-react'
+import { Car, CheckCircle, Handshake, RefreshCw, Undo2, User, UserPlus } from 'lucide-react'
 import type { DetailHeaderAction, RowMenuAction, RowMenuGroups } from '@nexotec/ui-kit'
 import type { ValuationRead } from '../../../api/types'
 import { normalisedVin, normalisedVinOrChassisNumber } from '../../../utils/vin'
@@ -16,6 +16,11 @@ export interface ValuationRowMenuActions {
    * entry is hidden, never disabled (KAN-430). */
   onRevertUse?: () => void
   onOpenContact?: () => void
+  /** KAN-928 — «Kunde zuordnen». Passed only when the session may write
+   * `valuations`; otherwise hidden, never disabled (KAN-430). Offered only
+   * for a valuation without a contact: one that names a contact keeps it
+   * (whether it may follow the car to another is Anto's open question). */
+  onAttachContact?: () => void
   onOpenVehicle?: () => void
   /** KAN-569 (ADR-061; Anto's answer A on KAN-528) — «Offerte aus dieser
    * Bewertung erstellen». Passed only when the session may write offers
@@ -123,6 +128,9 @@ export function buildValuationRowMenu(
         : []),
     ],
     edit: [
+      ...(!valuation.contactId && actions.onAttachContact
+        ? [{ label: t('valuationDetail.actions.attachContact'), icon: <UserPlus size={16} />, onClick: actions.onAttachContact }]
+        : []),
       {
         label: t('valuationDetail.actions.markUsed'),
         icon: <CheckCircle size={16} />,
