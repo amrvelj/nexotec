@@ -74,7 +74,7 @@ def _make_ready_item(db_session, tenant_id, *, vin):
     item = create_stock_item(
         db_session, tenant_id=tenant_id,
         data=StockItemCreate(
-            vehicle_label="Škoda Octavia Combi", condition=StockItemCondition.USED,
+            vehicle_label="Škoda Octavia", condition=StockItemCondition.USED,
             # KAN-925: a listing names the car its configuration names.
             configuration_id=listing_configuration_id(db_session, tenant_id),
         ),

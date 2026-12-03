@@ -91,7 +91,7 @@ def listing_configuration_id(
     *,
     brand: str | None = "Škoda",
     model: str | None = "Octavia",
-    variant: str | None = "Combi",
+    variant: str | None = None,
     vehicle_kind: str = "passenger_car",
     model_year: int | None = None,
 ) -> uuid.UUID:

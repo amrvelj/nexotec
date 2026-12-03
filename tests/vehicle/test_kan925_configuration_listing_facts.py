@@ -12,7 +12,12 @@ from app.vehicle.models.configuration import (
     VehicleConfigurationOption,
     VehicleConfigurationOptionFeature,
 )
-from app.vehicle.public import ConfigurationListingFacts, get_configuration_listing_facts
+from app.vehicle.public import (
+    ConfigurationListingFacts,
+    VehicleListingFacts,
+    get_configuration_listing_facts,
+    get_vehicle_listing_facts,
+)
 from tests.configuration_test_support import listing_configuration_id
 
 
@@ -95,3 +100,27 @@ def test_reading_the_facts_writes_nothing(db_session):
     assert not db_session.dirty and not db_session.new
     db_session.expire_all()
     assert db_session.get(VehicleConfiguration, config_id).version == before
+
+
+def test_a_vehicle_records_listing_facts_are_its_catalogue_matchs_including_the_kind(db_session):
+    from app.vehicle.models.catalogue import Brand, ModelGroup, ModelVariant
+    from app.vehicle.public import create_or_get_vehicle_mdm
+
+    brand = Brand(code=f"b-{uuid.uuid4().hex[:6]}", display_name="Ducati")
+    db_session.add(brand)
+    db_session.flush()
+    group = ModelGroup(brand_id=brand.id, name="Monster")
+    db_session.add(group)
+    db_session.flush()
+    variant = ModelVariant(model_group_id=group.id, name="937 Plus", model_year_from=2023, vehicle_kind="motorcycle")
+    db_session.add(variant)
+    db_session.commit()
+    matched, _ = create_or_get_vehicle_mdm(db_session, vin="ZDMH400AAPB000930", catalogue_variant_id=variant.id)
+    bare, _ = create_or_get_vehicle_mdm(db_session, vin="ZDMH400AAPB000931")
+
+    facts = get_vehicle_listing_facts(db_session, [matched.id, bare.id, uuid.uuid4()])
+
+    assert facts == {
+        matched.id: VehicleListingFacts(make="Ducati", model="Monster", trim="937 Plus", vehicle_kind="motorcycle"),
+        bare.id: VehicleListingFacts(make=None, model=None, trim=None, vehicle_kind=None),
+    }

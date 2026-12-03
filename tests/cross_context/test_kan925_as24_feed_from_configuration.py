@@ -143,16 +143,18 @@ def test_the_file_names_the_configurations_car_whole_with_its_kind_and_the_publi
         assert get_or_create_publishing(db_session, item, _AS24).transmission_status == TransmissionStatus.TRANSMITTED
 
 
-def _catalogue_variant(db) -> uuid.UUID:
-    brand = Brand(code=f"b-{uuid.uuid4().hex[:6]}", display_name="Land Rover")
+def _catalogue_variant(
+    db, *, brand_name: str = "Land Rover", model: str = "Defender", name: str = "110 D250 SE",
+    kind: str = "passenger_car",
+) -> uuid.UUID:
+    brand = Brand(code=f"b-{uuid.uuid4().hex[:6]}", display_name=brand_name)
     db.add(brand)
     db.flush()
-    group = ModelGroup(brand_id=brand.id, name="Defender")
+    group = ModelGroup(brand_id=brand.id, name=model)
     db.add(group)
     db.flush()
     variant = ModelVariant(
-        model_group_id=group.id, name="110 D250 SE", model_year_from=2022, vehicle_kind="passenger_car",
-        fuel_type="diesel", ps=249,
+        model_group_id=group.id, name=name, model_year_from=2022, vehicle_kind=kind, fuel_type="diesel", ps=249,
     )
     db.add(variant)
     db.commit()
@@ -257,3 +259,42 @@ def test_the_publishing_read_names_each_channels_own_conditions(client, db_sessi
 
     assert fields("autoscout24") == ["VehicleType"]
     assert fields("carmarket") == []
+
+
+def _match(db, item, variant_id: uuid.UUID) -> None:
+    vehicle = db.get(VehicleMdm, item.vehicle_id)
+    vehicle.catalogue_variant_id = variant_id
+    db.commit()
+
+
+def test_a_motorcycle_without_a_configuration_is_known_by_its_vehicle_records_catalogue_kind(db_session, ftp):
+    tenant_id = uuid.uuid4()
+    _make_connection(db_session, _make_provider(db_session), tenant_id=tenant_id)
+    moto = _item(db_session, tenant_id, vin="ZDMH400AAPB000928", configuration_id=None, label="Ducati Monster")
+    _match(db_session, moto, _catalogue_variant(
+        db_session, brand_name="Ducati", model="Monster", name="937 Plus", kind="motorcycle"
+    ))
+
+    assert [c.field for c in marketplace_blocking_conditions(db_session, moto, _AS24)] == ["VehicleType"]
+    row = get_or_create_publishing(db_session, moto, _AS24)
+    row.state = PublishingState.PUBLISHED
+    db_session.commit()
+    marketplace_transmission.assemble_and_transmit(db_session, tenant_id=tenant_id, channel=_AS24)
+    assert ftp.files == []
+    assert get_or_create_publishing(db_session, moto, _AS24).last_transmission_error.startswith("VehicleType:")
+
+
+def test_a_configuration_naming_no_kind_takes_the_vehicle_records_kind(db_session):
+    from app.vehicle.models.configuration import VehicleConfiguration
+
+    tenant_id = uuid.uuid4()
+    config_id = listing_configuration_id(db_session, tenant_id, brand="Ducati", model="Monster")
+    config = db_session.get(VehicleConfiguration, config_id)
+    config.vehicle_kind = None  # an older configuration, before the five coded fields were required
+    db_session.commit()
+    moto = _item(db_session, tenant_id, vin="ZDMH400AAPB000929", configuration_id=config_id)
+    _match(db_session, moto, _catalogue_variant(
+        db_session, brand_name="Ducati", model="Monster", name="937", kind="motorcycle"
+    ))
+
+    assert [c.field for c in marketplace_blocking_conditions(db_session, moto, _AS24)] == ["VehicleType"]

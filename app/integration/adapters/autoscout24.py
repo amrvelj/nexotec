@@ -1,8 +1,8 @@
 """AutoScout24Adapter (KAN-27, WP-7, ADR-062; KAN-925) — the AS24i
 interface, version 34.0, the only one of the three marketplace channels
-with a specification on file (Anto's Drive; it is never quoted here, only
-its field names and the Anhang 5.2 code table are committed — Anto,
-KAN-925). Carmarket and Autolina have no specification: no
+with a specification on file (Anto's Drive). The repository is public: the
+specification is never quoted here — only its field names, codes and
+section numbers, and (KAN-925 PR-2, Anto) its Anhang 5.2 code table. Carmarket and Autolina have no specification: no
 `IntegrationProvider` row is seeded for them, so
 `services.connections.get_enabled_connection` never resolves one and the
 transmission service's own "no connection configured" path says so.
@@ -17,19 +17,22 @@ set would unpublish everything it left out.
 `validate_listing` does no I/O: it needs only `self._connection.config`.
 Resolving the adapter to validate must never open a socket or a secret.
 
-**The columns** (`_FIELD_ORDER`, §4.3 and §4.8): the specification lets
-the sender choose the order once and asks that it not change afterwards,
-so the list is fixed here, final from KAN-925 on — the picture columns
-included, sent empty until the picture delivery lands (KAN-925 PR-3b).
-- `Marke` / `Typ` / `ModellBez` (KAN-925): the make, the model and the
-  additional model designation as text, non-Eurotax mode. They come from
+**The columns** (`_FIELD_ORDER`; names from §4.8.1 and §4.8.2): the
+specification lets the sender choose the order once and asks that it not
+change afterwards (§4.3 rules 1 and 6), so the list is fixed here, final
+from KAN-925 on — the picture columns `Hauptbild` and `Zusatzbilder`
+(§4.8.2, §4.5) included, sent empty until the picture delivery lands
+(KAN-925 PR-3b).
+- `Marke` / `Typ` (§4.8.1) / `ModellBez` (§4.8.2) (KAN-925): the make,
+  the model and the additional model designation as text, non-Eurotax mode. They come from
   the car's configuration — its brand, model group and variant — else from
   its vehicle record; never from splitting the stock item's label (which
   broke every multi-word make). Stock refuses to publish a car naming no
-  make or model (`publishing.channel_blocking_conditions`).
-- `VehicleType` (KAN-925): from the configuration's canonical
-  `vehicle_kind` — a car 10, a light commercial vehicle 20; unknown reads
-  as a car, the only shape a configuration-less stock item has. **A
+  make or model (`listing_identity.marketplace_blocking_conditions`).
+- `VehicleType` (KAN-925): from the canonical `vehicle_kind` — the
+  configuration's, else the vehicle record's catalogue variant's: a car 10,
+  a light commercial vehicle 20; unknown reads as a car, the shape of every
+  stock item before the configurator. **A
   motorcycle is refused** (Anto, 2026-12-03): AutoScout24 lists motorcycles
   on MotoScout24, which has its own mandatory fields and is not connected.
 - `Zusatztitel`, `Bemerkungen`, `Zustandsbeschreibung` (KAN-925): the
@@ -46,8 +49,8 @@ included, sent empty until the picture delivery lands (KAN-925 PR-3b).
 **Free text in a `;`-separated file** (§4.3 rule 3; `_sanitise`): the
 separator may not appear inside a value and the format has no quoting, so
 `;` becomes `,`; every line break (CR, LF, NEL, U+2028, U+2029) becomes
-`TEXT_NEWLINE_REPLACEMENT`, because one record is one line; other control
-characters are dropped. Encoding and line ending are not specified: UTF-8
+`TEXT_NEWLINE_REPLACEMENT`, because one record is one line; a tab becomes a
+space; every other control character (C0, DEL, C1) is dropped. Encoding and line ending are not specified: UTF-8
 and CRLF (`FEED_ENCODING`, `FEED_LINE_ENDING`), to be confirmed with
 AutoScout24 at onboarding.
 """
@@ -120,8 +123,9 @@ _LINE_BREAKS = ("\r\n", "\r", "\n", "\x85", "\u2028", "\u2029")
 
 def _sanitise(value: str | None) -> str:
     """One value made safe for one field of one record: the separator
-    replaced, every line break turned into `TEXT_NEWLINE_REPLACEMENT`, any
-    other control character dropped, the ends trimmed."""
+    replaced, every line break turned into `TEXT_NEWLINE_REPLACEMENT`, a tab
+    into a space, any other control character (C0, DEL, C1) dropped, the
+    ends trimmed."""
 
     if not value:
         return ""
@@ -129,7 +133,11 @@ def _sanitise(value: str | None) -> str:
     for line_break in _LINE_BREAKS:
         text = text.replace(line_break, TEXT_NEWLINE_REPLACEMENT)
     text = text.replace("\t", " ")
-    return "".join(ch for ch in text if ch >= " " and ch != "\x7f").strip()
+    return "".join(ch for ch in text if not _is_control(ch)).strip()
+
+
+def _is_control(ch: str) -> bool:
+    return ch < " " or "\x7f" <= ch <= "\x9f"
 
 
 def vehicle_type_for(listing: MarketplaceListing) -> str:

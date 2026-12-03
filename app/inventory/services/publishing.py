@@ -35,7 +35,10 @@ from app.inventory.services.listing_identity import marketplace_blocking_conditi
 from app.inventory.services.stock_item_events import stock_item_event
 from app.platform.public import SetupBlockedAction, require_setup_item_for
 
-__all__ = ["compute_blocking_conditions", "marketplace_blocking_conditions"]  # moved to listing_conditions (KAN-225); its callers name it here
+# Defined elsewhere, named here by their callers: compute_blocking_conditions
+# moved to listing_conditions (KAN-225); marketplace_blocking_conditions is
+# listing_identity's (KAN-925).
+__all__ = ["compute_blocking_conditions", "marketplace_blocking_conditions"]
 
 
 _UNIQUE_CHANNEL_ROW_CONSTRAINT = "uq_stock_item_publishing_stock_item_id_channel"

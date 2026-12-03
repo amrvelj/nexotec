@@ -6,11 +6,15 @@ make («Alfa Romeo», «Land Rover»).
 
 **Which source** (all or nothing, so a make and a model never come from two
 different cars): the configuration when it names both a make and a model
-(its brand, model group and variant); else the vehicle record when it names
-both (make, model, trim); else what the configuration names, so a blocking
-condition says which of the two is missing. The vehicle kind, the model year
-and the equipment features are the configuration's whichever source names
-the car — a vehicle record carries none of them.
+(its brand, model group and variant); else the vehicle record when its
+catalogue match names both (make, model, variant); else what the
+configuration names, so a blocking condition says which of the two is
+missing. **The vehicle kind** is the configuration's, else the vehicle
+record's catalogue variant's — so a motorcycle without a configuration is
+still known as one; unknown when neither says (the adapter then sends a
+car, the shape of every stock item before the configurator). The model year
+and the equipment features are the configuration's only: a vehicle record
+carries no options, and its own year is its first registration's.
 
 Both readers are batched: one configuration read and one vehicle read for
 however many cars a feed holds.
@@ -33,7 +37,11 @@ from app.inventory.models.stock_item import StockItem
 from app.inventory.models.stock_item_publishing import MarketplaceChannel
 from app.inventory.schemas.publishing import BlockingCondition
 from app.inventory.services.listing_conditions import compute_blocking_conditions
-from app.vehicle.public import get_configuration_listing_facts, get_vehicle_summaries
+from app.vehicle.public import (
+    ConfigurationListingFacts,
+    get_configuration_listing_facts,
+    get_vehicle_listing_facts,
+)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -46,9 +54,6 @@ class ListingIdentity:
     equipment_features: tuple[str, ...] = ()
 
 
-_UNNAMED = ListingIdentity(make=None, model=None, model_detail=None, vehicle_kind=None, model_year=None)
-
-
 def listing_identities(db: Session, items: Iterable[StockItem]) -> dict[uuid.UUID, ListingIdentity]:
     """Each stock item's listing identity, by stock item id."""
 
@@ -57,37 +62,40 @@ def listing_identities(db: Session, items: Iterable[StockItem]) -> dict[uuid.UUI
         db, {item.configuration_id: item.tenant_id for item in items if item.configuration_id is not None}
     )
 
+    def fact_of(item: StockItem) -> ConfigurationListingFacts | None:
+        return facts.get(item.configuration_id) if item.configuration_id is not None else None
+
     def configuration_names_car(item: StockItem) -> bool:
-        fact = facts.get(item.configuration_id) if item.configuration_id is not None else None
+        fact = fact_of(item)
         return fact is not None and bool(fact.brand) and bool(fact.model)
 
-    summaries = get_vehicle_summaries(
-        db, [item.vehicle_id for item in items if item.vehicle_id is not None and not configuration_names_car(item)]
+    def needs_vehicle_record(item: StockItem) -> bool:
+        fact = fact_of(item)
+        return not configuration_names_car(item) or fact is None or fact.vehicle_kind is None
+
+    records = get_vehicle_listing_facts(
+        db, [item.vehicle_id for item in items if item.vehicle_id is not None and needs_vehicle_record(item)]
     )
 
     identities: dict[uuid.UUID, ListingIdentity] = {}
     for item in items:
-        fact = facts.get(item.configuration_id) if item.configuration_id is not None else None
-        kind = fact.vehicle_kind if fact else None
-        model_year = fact.model_year if fact else None
-        features = fact.equipment_features if fact else ()
-        summary = summaries.get(item.vehicle_id) if item.vehicle_id is not None else None
+        fact = fact_of(item)
+        record = records.get(item.vehicle_id) if item.vehicle_id is not None else None
         if fact is not None and configuration_names_car(item):
             make, model, detail = fact.brand, fact.model, fact.variant
-        elif summary is not None and summary.make and summary.model:
-            make, model, detail = summary.make, summary.model, summary.trim
+        elif record is not None and record.make and record.model:
+            make, model, detail = record.make, record.model, record.trim
         elif fact is not None:
             make, model, detail = fact.brand, fact.model, fact.variant
         else:
-            identities[item.id] = _UNNAMED
-            continue
+            make = model = detail = None
         identities[item.id] = ListingIdentity(
             make=make,
             model=model,
             model_detail=detail,
-            vehicle_kind=kind,
-            model_year=model_year,
-            equipment_features=features,
+            vehicle_kind=(fact.vehicle_kind if fact else None) or (record.vehicle_kind if record else None),
+            model_year=fact.model_year if fact else None,
+            equipment_features=fact.equipment_features if fact else (),
         )
     return identities
 

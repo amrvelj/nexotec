@@ -139,7 +139,7 @@ def test_every_line_break_in_a_text_becomes_a_space_so_one_car_stays_one_line(li
 
 
 def test_a_separator_in_a_text_never_shifts_the_columns_and_control_characters_are_dropped():
-    listing = _listing(title="Top; Zustand\x07", description="A\tB; C\x00")
+    listing = _listing(title="Top; Zustand\x07\x7f", description="A\tB; C\x00\x9b\x80")
     row = _field_row(listing, kundennummer="EFAG-042")
     assert row["Zusatztitel"] == "Top, Zustand"
     assert row["Bemerkungen"] == "A B, C"
