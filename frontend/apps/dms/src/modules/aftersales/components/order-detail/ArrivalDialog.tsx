@@ -164,7 +164,7 @@ export function ArrivalDialog({
           }}
           maxLength={40}
           error={vinError ?? undefined}
-          ff="monospace"
+          styles={{ input: { fontFamily: 'var(--mantine-font-family-monospace)' } }}
           data-testid="arrival-vin"
         />
       )}

@@ -100,7 +100,7 @@ export function VinEntryDialog({
           required
           data-autofocus
           error={fieldError ?? undefined}
-          ff="monospace"
+          styles={{ input: { fontFamily: 'var(--mantine-font-family-monospace)' } }}
         />
         <VinOtherOrdersChecklist
           others={others.query.data}
