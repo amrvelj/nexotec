@@ -312,7 +312,11 @@ def test_the_stock_and_valuation_facts_carry_the_configuration_id(db_session):
     linked = _record_configuration(db_session, dealership.id)
     attach_configuration(db_session, item=without, configuration_id=linked.id, actor_id=uuid.uuid4())
     [attached] = _messages(db_session, "inventory.stock_item.configuration_attached", without.id)
-    assert attached.payload == {"stockNumber": without.stock_number, "configurationId": str(linked.id)}
+    assert attached.payload == {
+        "stockItemId": str(without.id),  # ADR-253 (KAN-926)
+        "stockNumber": without.stock_number,
+        "configurationId": str(linked.id),
+    }
 
     valuation = _valuation(db_session, dealership.id, config.id)
     [created] = _messages(db_session, "valuation.created", valuation.id)

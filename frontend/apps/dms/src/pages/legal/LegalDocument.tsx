@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { Alert, Anchor, Container, Group, Paper, SegmentedControl, Stack, Text, Title } from '@mantine/core'
 import { Trans, useTranslation } from 'react-i18next'
 import { SUPPORTED_LANGUAGES, type SupportedLanguage } from '../../i18n'
+import { useDocumentTitle } from '../../shared/documentTitle'
 import { GOOGLE_PRIVACY_URL, GOOGLE_TERMS_URL, LEGAL_PRIVACY_PATH, LEGAL_TERMS_PATH } from '../../config/legalPages'
 
 // KAN-452: the layout the two public legal pages share — Terms of Use and
@@ -53,6 +54,8 @@ export function LegalDocument({ title, sections }: { title: string; sections: Le
   const { t, i18n } = useTranslation()
   const [params, setParams] = useSearchParams()
   const requested = params.get('lang')
+  // KAN-924: the browser tab names the document and «Nexotec».
+  useDocumentTitle(title)
 
   // A public page has no user preference to read: `?lang=` makes a link in
   // one language shareable, and the switch below writes it. Nothing is

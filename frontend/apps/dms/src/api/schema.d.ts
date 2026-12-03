@@ -3997,7 +3997,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Change Condition */
+        /**
+         * Change Condition
+         * @description FR-I-21 «Zustand ändern» (KAN-926): along PRD-Stock K-11's path only — new → demo, new → tagesz, demo ↔ tagesz (the read's `conditionChangeTargets`). `reason` is required (since KAN-926) and audited. 422 `condition_unchanged`, `condition_change_not_allowed` (`details.allowed`).
+         */
         post: operations["change_condition_v1_inventory_stock_items__stock_item_id__condition_post"];
         delete?: never;
         options?: never;
@@ -16241,8 +16244,11 @@ export interface components {
         };
         /** RecordPurchaseRequest */
         RecordPurchaseRequest: {
-            /** Landedcost */
-            landedCost?: string | null;
+            /**
+             * Additionalcosts
+             * @description KAN-920 (Anto, 2026-12-03, Q2 = B; ADR-254): «Nebenkosten» — Zoll, Transport and the like paid to acquire the car. Optional; booked as one Wagenbuch `landed_cost` line with the purchase (automatic, key `purchase:…`, reversed by «Einkauf stornieren»). Zero books nothing; below zero is 422 `amount_negative`. Replaces `landedCost`, the stock item's single landed-cost figure, which is retired: the margin's cost basis is the Einstandspreis plus every Wagenbuch `landed_cost` line, net of the fiktiver Vorsteuerabzug.
+             */
+            additionalCosts?: string | null;
             /**
              * Purchasedate
              * Format: date
@@ -16253,6 +16259,7 @@ export interface components {
             /**
              * Purchaseprice
              * Format: decimal
+             * @description The Einstandspreis, gross CHF. KAN-920: above zero (422 `price_not_positive`, `field: purchasePrice`).
              */
             purchasePrice: string;
             /**
@@ -17779,9 +17786,18 @@ export interface components {
          * @enum {string}
          */
         StockItemCondition: "new" | "used" | "demo" | "tagesz";
-        /** StockItemConditionChange */
+        /**
+         * StockItemConditionChange
+         * @description FR-I-21 «Zustand ändern» (KAN-926): the target condition — on K-11's
+         *     path only (`models/stock_item.py::CONDITION_CHANGES`) — and the reason,
+         *     required (FR-I-21 rule 1) and kept in the audit row. Before KAN-926 the
+         *     request had no reason: a newly required field, the explicit contract
+         *     change the ticket's exit criterion asks for.
+         */
         StockItemConditionChange: {
             condition: components["schemas"]["StockItemCondition"];
+            /** Reason */
+            reason: string;
         };
         /**
          * StockItemConfigurationAttach
@@ -17909,6 +17925,12 @@ export interface components {
             /** Bodystyle */
             bodyStyle: string | null;
             condition: components["schemas"]["StockItemCondition"];
+            /**
+             * Conditionchangetargets
+             * @description KAN-926 (PRD-Stock K-11): the conditions «Zustand ändern» may set
+             *     from the one the car has — the dialog offers only these.
+             */
+            readonly conditionChangeTargets: components["schemas"]["StockItemCondition"][];
             /** Configurationid */
             configurationId?: string | null;
             /** Configurationlabel */
@@ -17918,6 +17940,8 @@ export interface components {
              * Format: date-time
              */
             createdAt: string;
+            /** Daysinstock */
+            daysInStock?: number | null;
             /** Effectiveprice */
             effectivePrice: string | null;
             /** Expecteddelivery */
@@ -17935,8 +17959,6 @@ export interface components {
             inStockAt: string | null;
             /** Isinvoiceable */
             isInvoiceable: boolean;
-            /** Landedcost */
-            landedCost: string | null;
             /** Leftstockat */
             leftStockAt: string | null;
             lifecycleStatus: components["schemas"]["LifecycleStatus"];
@@ -17967,6 +17989,16 @@ export interface components {
             /** Purchaseprice */
             purchasePrice: string | null;
             reservationState: components["schemas"]["ReservationState"];
+            /**
+             * Reservedbycontractid
+             * @description KAN-920: the Sales contract holding this car's reservation (Sales' id, rule 2). Null when the car is not reserved.
+             */
+            reservedByContractId?: string | null;
+            /**
+             * Reservedbycontractnumber
+             * @description KAN-920: that contract's number, from Stock's own projection of Sales' contracts (ADR-145) — what the stock screen names when a price change is asked on a reserved car. Null when the car is not reserved, or while the projection has not learnt the number yet.
+             */
+            reservedByContractNumber?: string | null;
             /** Stocknumber */
             stockNumber: string;
             /**
@@ -18022,6 +18054,7 @@ export interface components {
         StockItemUpdate: {
             /** Bodystyle */
             bodyStyle?: string | null;
+            /** @description Only the current condition may be resent (KAN-926): a different one is 422 `condition_change_needs_reason` — the condition changes through `POST …/condition` with a reason, along K-11's path. */
             condition?: components["schemas"]["StockItemCondition"] | null;
             /** Effectiveprice */
             effectivePrice?: string | null;
@@ -30298,6 +30331,7 @@ export interface operations {
     list_stock_items_v1_inventory_stock_items_get: {
         parameters: {
             query?: {
+                /** @description Free text over the stock number, the VIN and the car's name; a Stammnummer (as stored or as `683.535.588`) or a Kontrollschild current in the caller's group also finds its car (KAN-922). */
                 q?: string | null;
                 /** @description KAN-461: one predicate per parameter, `field:operator[:value]`, repeatable (ANDed). Fields, operators and enum values come from `GET /v1/inventory/stock-items/grid-schema`; anything else is 422 (`details.reason`: unknown_field, operator_not_allowed, filter_malformed, invalid_filter_value). `in` and `between` take comma-separated values; dates are YYYY-MM-DD, money CHF with up to two decimals, day counts 0–36500; relative dates resolve in Europe/Zurich. */
                 filter?: string[] | null;

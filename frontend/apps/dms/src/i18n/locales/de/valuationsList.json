@@ -1,7 +1,7 @@
 {
   "title": "Bewertungen",
   "newValuation": "Bewertung erstellen",
-  "searchPlaceholder": "Bewertungsnummer, VIN, Kontrollschild, Kontakt …",
+  "searchPlaceholder": "Bewertungsnummer, VIN, Fahrzeug, Kontrollschild, Kontakt …",
   "allView": "Alle Bewertungen",
   "noContact": "Ohne Kontakt",
   "loadError": "Bewertungen konnten nicht geladen werden.",

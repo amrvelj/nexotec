@@ -12,6 +12,7 @@ import { JobCard } from '../phone/JobCard'
 import { PhoneMenu } from '../phone/PhoneMenu'
 import { clockTime, MIN_SEARCH, workshopKeys } from '../phone/workshopTime'
 import { useSessionNotice } from '../../../shared/sessionDuties'
+import { formatDocumentTitle } from '../../../shared/documentTitle'
 
 /** The search waits this long after the last key: each search is an audited plate read. */
 const SEARCH_DEBOUNCE_MS = 400
@@ -58,7 +59,7 @@ export function WorkshopMyDayPage() {
   const name = user ? [user.firstName, user.lastName].filter(Boolean).join(' ') : ''
 
   return (
-    <PhoneShell title={t('workshop.title')} actions={<PhoneMenu />} notice={notice}>
+    <PhoneShell title={t('workshop.title')} documentTitle={formatDocumentTitle(t, t('workshop.title'))} actions={<PhoneMenu />} notice={notice}>
       <Stack gap="md">
         {name && (
           <Text fw={600} data-testid="workshop-me">

@@ -11,7 +11,8 @@ name: test
 # Billed minutes (KAN-908, ADR-248): GitHub bills every job rounded up to a whole minute, on a
 # private repository against a 3,000-minute month. So the light checks share one job (`static`),
 # the three Postgres smoke tests share one job (`postgres-smoke`), the SQLite fast lane runs once
-# a week (Sunday's night, or a dispatch that asks for it), and every Python job caches pip.
+# a week (Sunday's night, a dispatch that asks for it, or the next night after a dropped Sunday -
+# ADR-256), and every Python job caches pip.
 # The caches are written here, on main, where every pull request's pr-light can read them.
 # Nothing is skipped: each check below still runs every night, the fast lane every week.
 
@@ -29,7 +30,7 @@ on:
         type: boolean
         default: false
       sqlite_fast_lane:
-        description: Also run the SQLite fast lane (otherwise it runs on Sunday's night only)
+        description: Also run the SQLite fast lane (otherwise once a week, on Sunday's night)
         type: boolean
         default: false
 
@@ -46,7 +47,8 @@ jobs:
   # it: skip the night. `previous` is the newest commit with a green nightly run - the
   # starting point of the upgrade-from-previous step in postgres-smoke.
   # `sqlite` (KAN-908): the weekly SQLite fast lane runs on the night Sunday's cron entry
-  # fires, or on a dispatch that asks for it. It does not depend on `skip`: a Sunday whose
+  # fires, on a dispatch that asks for it, or on any night when no nightly run of the last 7 days
+  # ran it (a dropped Sunday, KAN-908 step 3, ADR-256). It does not depend on `skip`: a Sunday whose
   # head is already green still runs the fast lane, so a week without a merge still runs it.
   freshness:
     name: skip when this commit already has a green nightly run
@@ -64,10 +66,35 @@ jobs:
           FORCE: ${{ inputs.force }}
           SQLITE_ASKED: ${{ inputs.sqlite_fast_lane }}
           SCHEDULE: ${{ github.event.schedule }}
+          REPO: ${{ github.repository }}
+          BRANCH: ${{ github.ref_name }}
+          RUN_ID: ${{ github.run_id }}
         run: |
           set -euo pipefail
+          # KAN-908 step 3: GitHub may drop a scheduled run, and a missed Sunday would leave the fast
+          # lane unrun for two weeks. So any scheduled night (never a dispatch that did not ask for it,
+          # whatever its branch) runs it when no nightly run of the last 7 days ran
+          # it to an end (green or red - a red lane is not re-run every night; its fix is proved by a
+          # dispatch, as the alert says). A failed look-up counts as overdue: the lane runs.
+          fast_lane_overdue() {
+            local since ids id ran
+            since=$(date -u -d '7 days ago' +%Y-%m-%dT%H:%M:%SZ)
+            ids=$(gh api "repos/${REPO}/actions/workflows/test.yml/runs?branch=${BRANCH}&created=%3E%3D${since}&per_page=50" \
+              --jq ".workflow_runs[] | select(.event == \"schedule\" or .event == \"workflow_dispatch\") | select(.id != ${RUN_ID}) | .id") || return 0
+            for id in $ids; do
+              ran=$(gh api "repos/${REPO}/actions/runs/${id}/jobs?per_page=50" \
+                --jq '[.jobs[] | select(.name | startswith("pytest (sqlite fast lane")) | select(.conclusion == "success" or .conclusion == "failure")] | length') || continue
+              if [ "$ran" -gt 0 ]; then
+                return 1
+              fi
+            done
+            return 0
+          }
           if [ "$SQLITE_ASKED" = "true" ] || [ "$SCHEDULE" = "17 2 * * 0" ]; then
             echo "sqlite=true" >> "$GITHUB_OUTPUT"
+          elif [ -n "$SCHEDULE" ] && fast_lane_overdue; then
+            echo "sqlite=true" >> "$GITHUB_OUTPUT"
+            echo "The SQLite fast lane has not run for 7 days (a dropped Sunday?) - it runs tonight."
           else
             echo "sqlite=false" >> "$GITHUB_OUTPUT"
           fi
@@ -490,7 +517,8 @@ jobs:
   # KAN-908 (ADR-248): once a week, not every night - it cost 12-21 billed minutes a night, most
   # of the growth from about 35 to 64. A Postgres-only test without its mark is now found within
   # a week instead of a night; the lane still gates nothing. `freshness` says when: Sunday's
-  # cron entry, even when that head is already green, or a dispatch with `sqlite_fast_lane`.
+  # cron entry, even when that head is already green, a dispatch with `sqlite_fast_lane`, or the
+  # first night after a week in which it did not run (ADR-256).
   # A red lane stays red until it runs again: the nights between skip it, so a fix is proved
   # by a dispatch with `sqlite_fast_lane`, not by a green night (the alert says so).
   sqlite-fast-lane:
@@ -592,10 +620,13 @@ jobs:
   # jobs, or comments on the one still open (label `nightly-red`), with the
   # workflow's own token. `failure()` is true when any job above failed; a skipped
   # night (freshness) is not a failure. The issue is closed by hand once main is green.
+  # KAN-908 step 3: a job that hits its `timeout-minutes` ends `cancelled`, which `failure()`
+  # does not see - so a cancelled job raises the alert too, named as timed out. A run someone
+  # cancelled by hand (`cancelled()`) raises nothing.
   alert:
     name: open an issue when the nightly run is red
     needs: [freshness, static, frontend, postgres-smoke, postgres, sqlite-fast-lane, frontend-openapi-drift]
-    if: ${{ failure() }}
+    if: ${{ !cancelled() && (failure() || contains(needs.*.result, 'cancelled')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -608,7 +639,7 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
-          failed=$(jq -r '[to_entries[] | select(.value.result == "failure") | .key] | join(", ")' <<<"$NEEDS")
+          failed=$(jq -r '[to_entries[] | select(.value.result == "failure" or .value.result == "cancelled") | .key + (if .value.result == "cancelled" then " (timed out)" else "" end)] | join(", ")' <<<"$NEEDS")
           day=$(date -u +%F)
           where=""
           [ "$GITHUB_REF_NAME" = "main" ] || where=" (${GITHUB_REF_NAME}, dispatched)"
@@ -617,7 +648,7 @@ jobs:
 
           Run: ${RUN_URL}
 
-          Route B (KAN-610): main is only fully tested at night, so this break may have landed with any merge since the last green nightly run. File a Bug ticket on the Kanban board naming the failing job, fix it on a branch, and close this issue once a nightly run is green again. A red \`sqlite-fast-lane\` runs only on Sunday's night (KAN-908): the nights between skip it, so prove its fix with a dispatch of test.yml with \`sqlite_fast_lane\` ticked, not with a green night."
+          Route B (KAN-610): main is only fully tested at night, so this break may have landed with any merge since the last green nightly run. File a Bug ticket on the Kanban board naming the failing job, fix it on a branch, and close this issue once a nightly run is green again. A red \`sqlite-fast-lane\` runs only once a week (Sunday's night, KAN-908): the nights between skip it, so prove its fix with a dispatch of test.yml with \`sqlite_fast_lane\` ticked, not with a green night."
           gh api "repos/${REPO}/labels" -f name=nightly-red -f color=B60205 \
             -f description="The nightly full CI run on main is red (KAN-624)" >/dev/null 2>&1 || true
           open=$(gh api "repos/${REPO}/issues?labels=nightly-red&state=open&per_page=1" --jq '.[0].number // empty')

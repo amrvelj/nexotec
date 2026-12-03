@@ -7,9 +7,9 @@
   },
   "tabs": {
     "details": "Details",
-    "wagenbuch": "Wagenbuch",
+    "wagenbuch": "Vehicle ledger",
     "publishing": "Publishing",
-    "evaluation": "Evaluation",
+    "evaluation": "Valuation",
     "offersContracts": "Offers & contracts"
   },
   "actions": {
@@ -22,14 +22,14 @@
   },
   "spec": {
     "firstRegistrationDate": "First registration",
-    "odometerKm": "Odometer",
+    "odometerKm": "Mileage",
     "stockNumber": "Stock number",
     "chassisNumber": "Chassis number",
     "vin": "VIN"
   },
   "commercial": {
     "title": "Commercial",
-    "odometerKm": "Odometer",
+    "odometerKm": "Mileage",
     "listPrice": "List price",
     "effectivePrice": "Effective price"
   },
@@ -59,7 +59,9 @@
       "purchaseDate": "Purchase date",
       "purchaseInvoiceRef": "Invoice reference",
       "vin": "VIN",
-      "vinHint": "A pipeline vehicle is purchased with its VIN, which puts it on stock."
+      "vinHint": "A pipeline vehicle is purchased with its VIN, which puts it on stock.",
+      "additionalCosts": "Additional costs",
+      "additionalCostsHint": "Customs, transport and other costs of acquiring the car. They are booked in the Wagenbuch as «Landed cost» and count towards the margin's cost basis."
     },
     "supplier": {
       "search": "Search contacts",
@@ -84,7 +86,7 @@
     "storno": {
       "button": "Cancel purchase",
       "title": "Cancel purchase",
-      "body": "The purchase of {{stockNumber}} is reversed: the acquisition cost is posted back in the Wagenbuch, the vehicle returns to the pipeline with its VIN and can be invoiced again only after a new purchase. A reservation stays.",
+      "body": "The purchase of {{stockNumber}} is reversed: the acquisition cost is posted back in the vehicle ledger, the vehicle returns to the pipeline with its VIN and can be invoiced again only after a new purchase. A reservation stays.",
       "reasonLabel": "Reason",
       "reasonRequired": "Please give a reason.",
       "submit": "Cancel purchase",
@@ -98,6 +100,11 @@
       "supplier": "Choose a supplier.",
       "purchasePrice": "Enter the purchase price.",
       "vin": "Enter the VIN."
+    },
+    "invalid": {
+      "vin": "Not a valid VIN: 17 characters, letters and digits only, never I, O or Q. A car first registered before 1981 is bought under its chassis number through its configuration.",
+      "purchasePrice": "The purchase price must be above CHF 0.",
+      "additionalCosts": "Additional costs must not be below CHF 0."
     }
   },
   "wagenbuch": {
@@ -120,7 +127,7 @@
     "auto": "Automatic",
     "manual": "Manual",
     "error": "The cost could not be recorded. Please try again.",
-    "closed": "Wagenbuch closed since {{date}}: the vehicle has left stock.",
+    "closed": "Vehicle ledger closed since {{date}}: the vehicle has left stock.",
     "missing": {
       "category": "Choose a category.",
       "amount": "Enter an amount."
@@ -134,7 +141,7 @@
       "Preis": "No effective price set.",
       "Aussenfarbe": "No colour set.",
       "Aufbau": "No body style set.",
-      "Kilometer": "No odometer reading set.",
+      "Kilometer": "No mileage set.",
       "InvSetzJahr": "No first registration set.",
       "Energieetikette": "The energy label is missing for a new car under 2'000 km.",
       "other": "This is missing for the marketplace."
@@ -217,7 +224,7 @@
     }
   },
   "evaluation": {
-    "title": "Evaluation",
+    "title": "Valuation",
     "empty": "No valuation available.",
     "amount": "Amount",
     "valuedAt": "Valued at",
@@ -241,16 +248,19 @@
     "changeCondition": "Change condition",
     "purchaseAlreadyBooked": "The purchase is already recorded.",
     "purchaseNotBooked": "No purchase recorded yet.",
-    "creatingDeal": "Being created …"
+    "creatingDeal": "Being created …",
+    "conditionFinal": "A used vehicle does not change its condition."
   },
   "condition": {
     "title": "Change condition",
-    "body": "New condition for {{stockNumber}}:",
-    "label": "Condition",
+    "label": "New condition",
     "submit": "Save",
     "cancel": "Cancel",
     "failed": "The condition could not be changed.",
-    "unchanged": "The condition is unchanged."
+    "current": "{{stockNumber}} is currently «{{condition}}».",
+    "chooseTarget": "Please choose the new condition.",
+    "reasonLabel": "Reason",
+    "reasonRequired": "Please give a reason."
   },
   "vinCorrection": {
     "action": "Correct VIN",
@@ -276,6 +286,19 @@
     "configuratorClearRefused": "On a bought vehicle the VIN is changed with «Correct VIN» and cannot be cleared.",
     "configuratorReadOnly": "Only the business's manager corrects a bought vehicle's VIN, with «Correct VIN».",
     "notCorrected": "The VIN was not corrected. The other changes are saved."
+  },
+  "priceCheck": {
+    "title": "Confirm the price",
+    "confirm": "Save anyway",
+    "back": "Back",
+    "outsideRange": "{{price}} is outside the usual range of {{floor}} to {{ceiling}}.",
+    "farFrom": {
+      "listPrice": "{{price}} is far from the list price ({{reference}}): more than three times or less than a third.",
+      "purchasePrice": "{{price}} is far from the purchase price ({{reference}}): more than three times or less than a third."
+    },
+    "reservedBy": "This car is reserved by contract {{contract}}. The contract keeps its price.",
+    "reservedByUnnamed": "This car is reserved by a contract. The contract keeps its price.",
+    "notConfirmed": "Not saved — the price was not confirmed."
   },
   "offersContracts": {
     "emptyState": {

@@ -267,6 +267,7 @@ def test_the_purchased_event_names_the_vehicle_the_contract_and_the_date(db_sess
     contract, item, message = _bought_trade_in(db_session, engine)
 
     assert message.payload == {
+        "stockItemId": str(item.id),  # ADR-253 (KAN-926)
         "stockNumber": item.stock_number,
         "vehicleId": str(item.vehicle_id),
         "purchaseDate": "2026-10-20",

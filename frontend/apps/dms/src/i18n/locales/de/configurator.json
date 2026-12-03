@@ -214,6 +214,7 @@
     "pickerEmpty": "Keine Kandidaten",
     "productionYears": "{{from}}–{{to}}",
     "inProduction": "seit {{from}}",
+    "listPriceOfYear": "Listenpreis {{year}}: {{price}}",
     "notes": {
       "vin_decode_not_entitled": "VIN-Abfrage nicht im Vertrag – Fahrzeug über Kennzeichen, Stammnummer oder Typenschein identifizieren.",
       "no_provider_connection": "Kein Fahrzeugdaten-Anbieter verbunden — im Katalog suchen oder manuell konfigurieren.",

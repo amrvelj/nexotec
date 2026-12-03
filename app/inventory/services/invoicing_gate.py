@@ -28,12 +28,11 @@ from sqlalchemy.orm import Session
 from app.core.audit import record_audit_event
 from app.core.base import utcnow
 from app.core.errors import ConflictError
-from app.core.outbox import OutboxEvent, publish
+from app.core.outbox import publish
 from app.inventory.models.stock_item import LifecycleStatus, StockItem
 from app.inventory.services import website_listing
 from app.inventory.services.stock_item import get_stock_item_or_404
-
-_EVENT_PRODUCER = "inventory"
+from app.inventory.services.stock_item_events import stock_item_event
 
 
 def apply_finance_invoice_issued(
@@ -71,14 +70,7 @@ def apply_finance_invoice_issued(
 
     publish(
         db,
-        OutboxEvent(
-            event_type="inventory.stock_item.sold",
-            tenant_id=item.tenant_id,
-            producer=_EVENT_PRODUCER,
-            aggregate_type="stock_item",
-            aggregate_id=item.id,
-            payload={"invoiceRef": invoice_ref},
-        ),
+        stock_item_event(item, "inventory.stock_item.sold", {"invoiceRef": invoice_ref}),
     )
     website_listing.restate_if_listed(db, item)  # KAN-225: a car that left stock leaves the website
     db.commit()

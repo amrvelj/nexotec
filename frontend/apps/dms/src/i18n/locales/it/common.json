@@ -128,5 +128,6 @@
   },
   "notYetANumber": "Non è ancora un numero valido",
   "notNegative": "Non può essere negativo",
-  "noMatches": "Nessun risultato"
+  "noMatches": "Nessun risultato",
+  "typeToSearch": "Inserite un termine di ricerca"
 }

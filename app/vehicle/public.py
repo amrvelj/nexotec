@@ -369,6 +369,32 @@ def match_vehicle(
     )
 
 
+@dataclasses.dataclass(frozen=True)
+class SearchTargets:
+    """KAN-922 (ADR-255) — the cars a search string names by a Stammnummer or a
+    Kontrollschild: plain ids, never a plate or any other value (ADR-162)."""
+
+    vehicle_ids: frozenset[uuid.UUID]
+    configuration_ids: frozenset[uuid.UUID]
+
+
+def search_targets(
+    db: Session, query: str, *, actor_id: uuid.UUID, tenant_id: uuid.UUID, group_id: uuid.UUID
+) -> SearchTargets:
+    """KAN-922 — for another context's search box: the vehicle-mdm records and
+    the caller's configurations a Stammnummer names (as stored or printed with
+    dots), or the cars a Kontrollschild is current on in the caller's group's
+    register. Empty for any other string. `actor_id`, `tenant_id` and
+    `group_id` come from the token. A plate that names cars is a plate read
+    (ADR-085): authorised, audited and counted for `actor_id`, its audit rows
+    committed on Vehicle's own session; past the limit it names none."""
+
+    from app.vehicle.services.search import identifier_targets
+
+    found = identifier_targets(db, query, actor_id=actor_id, tenant_id=tenant_id, group_id=group_id)
+    return SearchTargets(vehicle_ids=found.vehicle_ids, configuration_ids=found.configuration_ids)
+
+
 def current_plates_in_house(
     db: Session,
     *,
@@ -610,6 +636,7 @@ __all__ = [
     "PlateVersionRef",
     "ProviderValuationInput",
     "ResolvedVehicleMdm",
+    "SearchTargets",
     "VehicleExporter",
     "VehicleMatch",
     "VehicleSummary",
@@ -647,6 +674,7 @@ __all__ = [
     "resolve_vehicle_mdm_by_chassis_number",
     "resolve_vehicle_mdm_by_vin",
     "run_daily_plate_lookup_purge",
+    "search_targets",
     "spec_block_as_dict",
     "spec_block_field_names",
     "vehicle_is_merged",

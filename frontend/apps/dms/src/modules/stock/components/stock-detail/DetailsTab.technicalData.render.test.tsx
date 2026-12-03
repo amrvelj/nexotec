@@ -25,10 +25,10 @@ afterEach(async () => {
 const NOW = '2026-10-01T09:00:00Z'
 const ITEM: StockItemRead = {
   id: 's1', stockNumber: 'S-000002', vehicleLabel: 'VW Golf 8 GTI', vin: 'WVWZZZ1KZ00000001', vehicleId: null,
-  condition: 'used', lifecycleStatus: 'in_stock', reservationState: 'none', ageingBucket: 'green',
+  condition: 'used', conditionChangeTargets: [], lifecycleStatus: 'in_stock', reservationState: 'none', ageingBucket: 'green',
   odometerKm: 12500, listPrice: '42500.00', effectivePrice: null, basePrice: null, bodyStyle: null,
   exteriorColour: null, firstRegistrationDate: '2021-04-01', inStockAt: NOW, leftStockAt: null, isInvoiceable: true,
-  landedCost: null, locationId: null, locationLabel: null, notionalInputTaxAmount: null, notionalInputTaxApplicable: null,
+  locationId: null, locationLabel: null, notionalInputTaxAmount: null, notionalInputTaxApplicable: null,
   notionalInputTaxOverridden: false, notionalInputTaxRate: null, orderDate: null, expectedDelivery: null,
   pipelineRef: null, purchaseDate: null, purchaseInvoiceRef: null, purchasePrice: null, supplierIsVatRegistered: null,
   supplierContactId: null, supplierLabel: null, valuationRefAmount: null, valuationRefId: null, valuationRefSource: null,

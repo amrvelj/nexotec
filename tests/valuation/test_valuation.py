@@ -426,3 +426,21 @@ def test_mark_used_over_http_stamps_an_expired_valuation_a_signed_contract_carri
 
     assert response.status_code == 200, response.text
     assert response.json()["status"] == "used"
+
+
+def test_the_list_search_finds_a_valuation_by_its_cars_make_or_model(client):
+    """KAN-922: ⌘K's valuations group reads this search; «Niro» or «Kia» find the car's valuation."""
+
+    token = _sales_token()
+    for make, model in (("Kia", "Niro"), ("VW", "Golf")):
+        created = client.post(
+            "/v1/valuations",
+            json={"vin": unique_vin(), "vehicleMake": make, "vehicleModel": model, "finalOffer": "500.00", "source": "manual", "validForDays": 30},
+            headers=_bearer(token),
+        )
+        assert created.status_code == 201, created.text
+
+    for q in ("niro", "Kia"):
+        response = client.get("/v1/valuations", params={"q": q}, headers=_bearer(token))
+        assert response.status_code == 200, response.text
+        assert [(v["vehicleMake"], v["vehicleModel"]) for v in response.json()["items"]] == [("Kia", "Niro")], q

@@ -73,5 +73,7 @@
     "notAMember": "Wechsel nicht möglich: Sie sind diesem Betrieb nicht mehr zugeordnet. Sie bleiben im aktuellen Betrieb.",
     "failed": "Der Betrieb konnte nicht gewechselt werden. Sie bleiben im aktuellen Betrieb. Bitte versuchen Sie es erneut.",
     "dismiss": "Meldung schliessen"
-  }
+  },
+  "documentTitle": "{{page}} · Nexotec",
+  "productName": "Nexotec"
 }

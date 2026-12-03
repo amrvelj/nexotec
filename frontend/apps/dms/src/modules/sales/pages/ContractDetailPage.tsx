@@ -292,6 +292,11 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
   // server's `missing_contact` refusal.
   const hasNoBuyer = contract.contactId == null
   const buyerDoNotContact = buyer?.lifecycleStatus === 'do_not_contact'
+  // KAN-924 — D-20: the server refuses a buyer without a usable domicile
+  // address (`missing_address`); the button says so first (ADR-061). The
+  // record's `address` is that very address (`has_usable_domicile_address`
+  // is "`ContactRead.address is not None`"). Unknown while the record loads.
+  const buyerMissingAddress = buyer != null && buyer.address == null
   // A contract priced before contracts kept their pricing inputs: its
   // figures stand, but the server refuses to rebuild them (409
   // contract_priced_without_inputs) — say so instead of offering editors;
@@ -304,7 +309,9 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
       ? t('contractDetail.actions.confirmDisabledReasonNoBuyer')
       : buyerDoNotContact
         ? t('contractDetail.errors.confirmRefused.doNotContact')
-        : isEmpty
+        : buyerMissingAddress
+          ? t('contractDetail.errors.confirmRefused.missingAddress')
+          : isEmpty
           ? t('contractDetail.actions.confirmDisabledReasonEmpty')
           : isSaving
             ? t('contractDetail.actions.confirmDisabledReasonSaving')
@@ -428,7 +435,7 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
           onClick: runPrimaryAction,
           disabled: isConfirmed
             ? requestInvoiceDisabledReason !== undefined
-            : !isPending || hasNoBuyer || buyerDoNotContact || isEmpty || isSaving,
+            : !isPending || hasNoBuyer || buyerDoNotContact || buyerMissingAddress || isEmpty || isSaving,
           disabledReason: isConfirmed ? requestInvoiceDisabledReason : confirmDisabledReason,
         }}
         overflowActions={overflowActions}

@@ -104,7 +104,9 @@ def test_selecting_a_stock_vehicle_freezes_snapshot_and_builds_pricing(db_sessio
 def _priced_stock_item_with_landed_cost(db_session, tenant_id):
     """KAN-25 fixture: a used car bought from a private individual (no
     real input VAT paid), so the fiktiver Vorsteuerabzug applies and
-    landed cost genuinely differs from the raw purchase price.
+    the acquisition cost genuinely differs from the raw purchase price.
+    KAN-920 (ADR-254): what it cost beyond the purchase price is the
+    dialog's «Nebenkosten», booked as a Wagenbuch `landed_cost` line.
     """
 
     item = create_stock_item(
@@ -121,7 +123,7 @@ def _priced_stock_item_with_landed_cost(db_session, tenant_id):
             supplier_is_vat_registered=False,
             purchase_price=Decimal("30000.00"),
             purchase_date="2026-01-01", vin=unique_vin(),
-            landed_cost=Decimal("30800.00"),  # purchase price + prep/transport
+            additional_costs=Decimal("800.00"),  # prep/transport
         ),
         actor_id=uuid.uuid4(),
     )
@@ -129,19 +131,20 @@ def _priced_stock_item_with_landed_cost(db_session, tenant_id):
 
 
 def test_stock_item_pricing_returns_landed_cost_and_notional_input_tax(db_session):
-    """KAN-25 exit criterion 1: get_stock_item_pricing returns landed cost
-    and the notional input tax fields, correctly signed — read straight
-    off the stock item, no sign applied at this layer.
+    """KAN-25 exit criterion 1: get_stock_item_pricing returns the landed
+    cost and the notional input tax fields, correctly signed — no sign
+    applied at this layer. KAN-920: the landed cost is the sum of the car's
+    Wagenbuch `landed_cost` lines (`landedCostTotal`); `landedCost` is gone.
     """
-
-    from app.inventory.services.pricing import get_stock_item_pricing
 
     dealership = _make_dealership(db_session)
     item = _priced_stock_item_with_landed_cost(db_session, dealership.id)
 
     pricing = get_stock_item_pricing(db_session, tenant_id=dealership.id, stock_item_id=item.id)
 
-    assert pricing["landedCost"] == item.landed_cost == Decimal("30800.00")
+    assert pricing["landedCostTotal"] == Decimal("800.00")
+    assert "landedCost" not in pricing
+    assert pricing["purchasePrice"] == Decimal("30000.00")
     assert pricing["notionalInputTaxApplicable"] is True
     assert pricing["notionalInputTaxRate"] == dealership.vat_rate
     assert pricing["notionalInputTaxAmount"] == item.notional_input_tax_amount
@@ -166,7 +169,8 @@ def test_landed_cost_and_notional_input_tax_survive_acquisition_to_offer(db_sess
     )
 
     snapshot = updated.vehicle_snapshot
-    assert Decimal(snapshot["landedCost"]) == item.landed_cost
+    assert Decimal(snapshot["landedCostTotal"]) == Decimal("800.00")
+    assert "landedCost" not in snapshot
     assert snapshot["notionalInputTaxApplicable"] == item.notional_input_tax_applicable
     assert Decimal(snapshot["notionalInputTaxRate"]) == item.notional_input_tax_rate
     assert Decimal(snapshot["notionalInputTaxAmount"]) == item.notional_input_tax_amount
@@ -176,7 +180,8 @@ def test_margin_uses_landed_cost_net_of_the_notional_input_tax_credit(db_session
     """KAN-25's sign test: the credit REDUCES cost basis. A sign error
     (adding instead of subtracting) would silently overstate cost and
     understate margin by twice the credit — invisible until it's on a
-    VAT return, per the ticket's own warning.
+    VAT return, per the ticket's own warning. KAN-920 (Anto, Q2): the basis
+    is the Einstandspreis plus every Wagenbuch `landed_cost` line, net of it.
     """
 
     dealership = _make_dealership(db_session)
@@ -189,23 +194,73 @@ def test_margin_uses_landed_cost_net_of_the_notional_input_tax_credit(db_session
         actor_id=uuid.uuid4(),
     )
 
-    expected_cost_basis = item.landed_cost - item.notional_input_tax_amount
+    expected_cost_basis = Decimal("30800.00") - item.notional_input_tax_amount
     assert updated.cost_basis == expected_cost_basis
-    assert updated.cost_basis < item.landed_cost  # the credit reduced it, not inflated it
+    assert updated.cost_basis < Decimal("30800.00")  # the credit reduced it, not inflated it
     assert updated.margin == updated.gross_price - expected_cost_basis
 
 
+def test_every_wagenbuch_landed_cost_line_counts_towards_the_cost_basis(db_session):
+    """KAN-920 (Anto, 2026-12-03, Q2): a landed cost booked by hand in the
+    Wagenbuch counts as the dialog's «Nebenkosten» do — before KAN-920 the
+    margin read only the stock item's own figure and ignored every line."""
+
+    import datetime as dt
+
+    from app.inventory.models.stock_item_ledger import LedgerCategory
+    from app.inventory.services.ledger import record_cost
+
+    dealership = _make_dealership(db_session)
+    item = _priced_stock_item_with_landed_cost(db_session, dealership.id)
+    record_cost(
+        db_session, item=item, category=LedgerCategory.LANDED_COST, amount=Decimal("450.00"),
+        occurred_at=dt.datetime(2026, 1, 5, tzinfo=dt.UTC), source_ref="zoll-2026-01", actor_id=uuid.uuid4(),
+    )
+    # Another category is no landed cost: the margin's basis leaves it out (FR-I-15a).
+    record_cost(
+        db_session, item=item, category=LedgerCategory.AUFBEREITUNG, amount=Decimal("300.00"),
+        occurred_at=dt.datetime(2026, 1, 6, tzinfo=dt.UTC), source_ref="prep-2026-01", actor_id=uuid.uuid4(),
+    )
+    db_session.commit()
+    offer = create_offer(db_session, tenant_id=dealership.id, actor_id=uuid.uuid4())
+
+    updated = update_offer(
+        db_session, offer=offer, group_id=uuid.uuid4(),
+        data=OfferUpdate(vehicle_source="stock", stock_item_id=item.id, vehicle_label=item.vehicle_label),
+        actor_id=uuid.uuid4(),
+    )
+
+    assert Decimal(updated.vehicle_snapshot["landedCostTotal"]) == Decimal("1250.00")
+    assert updated.cost_basis == Decimal("31250.00") - item.notional_input_tax_amount
+
+
+def test_a_snapshot_frozen_before_kan920_keeps_its_cost_basis():
+    """ADR-041: a frozen offer never changes. A snapshot frozen before
+    KAN-920 carries the item's `landedCost` figure (the whole acquisition
+    cost) and no `landedCostTotal`; it keeps the basis it was frozen with."""
+
+    from app.sales.services.pricing import _cost_basis_from_snapshot
+
+    legacy = {"purchasePrice": "30000.00", "landedCost": "30800.00", "notionalInputTaxAmount": "100.00"}
+    assert _cost_basis_from_snapshot(legacy) == Decimal("30700.00")
+    legacy_without_figure = {"purchasePrice": "30000.00", "landedCost": None, "notionalInputTaxAmount": "100.00"}
+    assert _cost_basis_from_snapshot(legacy_without_figure) == Decimal("29900.00")
+    current = {"purchasePrice": "30000.00", "landedCostTotal": "800.00", "notionalInputTaxAmount": "100.00"}
+    assert _cost_basis_from_snapshot(current) == Decimal("30700.00")
+    not_bought = {"purchasePrice": None, "landedCostTotal": "800.00", "notionalInputTaxAmount": None}
+    assert _cost_basis_from_snapshot(not_bought) is None
+
+
 def test_cost_basis_falls_back_to_purchase_price_when_no_landed_cost_recorded(db_session):
-    """Backward compatible: WP-7 PR-3 predates this fix, and plenty of
-    stock items were priced before landed_cost was ever entered. Same
-    fixture and assertion as
-    test_selecting_a_stock_vehicle_freezes_snapshot_and_builds_pricing —
-    proving this fix did not change that behaviour.
+    """Backward compatible: a car bought with no «Nebenkosten» and no
+    landed-cost line in its Wagenbuch has the purchase price as its basis.
+    Same fixture and assertion as
+    test_selecting_a_stock_vehicle_freezes_snapshot_and_builds_pricing.
     """
 
     dealership = _make_dealership(db_session)
     item = _priced_stock_item(db_session, dealership.id)
-    assert item.landed_cost is None
+    assert get_stock_item_pricing(db_session, tenant_id=dealership.id, stock_item_id=item.id)["landedCostTotal"] == 0
     offer = create_offer(db_session, tenant_id=dealership.id, actor_id=uuid.uuid4())
 
     updated = update_offer(
@@ -256,7 +311,7 @@ def test_cost_basis_nets_the_notional_credit_off_purchase_price_when_no_landed_c
 
     dealership = _make_dealership(db_session)
     item = _priced_stock_item_no_landed_cost_but_vat_free_supplier(db_session, dealership.id)
-    assert item.landed_cost is None
+    assert get_stock_item_pricing(db_session, tenant_id=dealership.id, stock_item_id=item.id)["landedCostTotal"] == 0
     assert item.notional_input_tax_applicable is True
     assert item.notional_input_tax_amount > 0  # a credit exists to lose
     offer = create_offer(db_session, tenant_id=dealership.id, actor_id=uuid.uuid4())

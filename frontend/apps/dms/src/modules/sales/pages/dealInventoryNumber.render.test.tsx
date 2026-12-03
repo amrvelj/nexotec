@@ -97,6 +97,18 @@ describe('the vehicle container shows the stock number beside the car (KAN-570)'
     expect(screen.getByRole('button', { name: i18n.t('offerWorkspace.vehicle.configure') })).toBeDisabled()
   })
 
+  // KAN-920 — the vehicle search opened with «Keine Treffer» before anything was typed.
+  it('the vehicle search asks for a search term before a search, not «Keine Treffer»', async () => {
+    installFakeBackend([])
+    const empty = { ...OFFER, vehicleSource: null, stockItemId: null, stockItemLabel: null, vehicleLabel: null } as unknown as SalesOfferRead
+    renderWithProviders(<DealVehicleContainer ownerType="offer" deal={empty} patch={async () => {}} save={vi.fn()} />)
+
+    await userEvent.setup().click(screen.getByRole('button', { name: i18n.t('offerWorkspace.vehicle.search') }))
+
+    expect(await screen.findByText(i18n.t('common.typeToSearch'))).toBeInTheDocument()
+    expect(screen.queryByText(i18n.t('common.noMatches'))).toBeNull()
+  })
+
   for (const ownerType of ['offer', 'contract'] as const) {
     it(`${ownerType === 'offer' ? 'offer workspace' : 'pending contract'}: «Lagernummer» beside the car, opening the stock detail`, async () => {
       const onOpenStockItem = vi.fn()

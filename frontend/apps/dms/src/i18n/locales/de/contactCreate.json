@@ -63,5 +63,6 @@
   },
   "errors": {
     "createFailed": "Der Kontakt konnte nicht erstellt werden. Prüfen Sie das Formular und versuchen Sie es erneut."
-  }
+  },
+  "contactPointRule": "Mindestens eine Telefonnummer oder E-Mail-Adresse ist nötig."
 }
