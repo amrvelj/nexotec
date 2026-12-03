@@ -4,6 +4,7 @@ paths:
   - "app/aftersales/services/configuration_reference.py"
   - "alembic/versions/aftersales/ecc782a5d064_kan862_car_before_its_vin.py"
   - "tests/aftersales/test_kan862_*.py"
+  - "tests/cross_context/test_kan862_*.py"
   - "app/aftersales/services/vin_arrival.py"
   - "frontend/apps/dms/src/modules/aftersales/components/order-detail/Vin*.tsx"
   - "frontend/apps/dms/src/modules/aftersales/components/order-detail/useVinOtherOrders.ts"
@@ -80,4 +81,6 @@ paths:
   judged against; `useVinOtherOrders`, `VinOtherOrdersChecklist`; ticked afresh on every opening and on a re-read after
   that 409 or a failed read, never refetched on focus or reconnect; an unticked order stays unticked while listed), and always send the ticked ids and the list shown (`shownOrderIds`): any other list of the car's orders now is
   409 `…_vin_orders_changed`, so no order is told apart or taken along unseen (ADR-242 T22). That 409 reads the list again.
-- Still to come (KAN-862): the road end to end (PR-4).
+- **The road end to end** (criterion 6, PR-4): `tests/cross_context/test_kan862_the_road.py` — typed car by plate and
+  model, order, booking, «Fahrzeug ist da», «Fertig», clock and «Rechnungsbereit» refused, «VIN eintragen», the clock
+  started — every fact delivered by the worker's own registry (`register_handlers` + `poll_once`), none retried or dead.
