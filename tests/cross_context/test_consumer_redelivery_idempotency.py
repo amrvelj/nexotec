@@ -1139,6 +1139,87 @@ def _service_order_takes(db_session, dealership):
     return configuration_id, order.id
 
 
+def _vin_entered(db_session, *, arrive: bool):
+    """KAN-862 PR-3 — a workshop order for a car before its VIN (the real `create_order`), its car
+    received when asked, then its VIN entered through the real producer `enter_vin`."""
+
+    from app.aftersales.models.service_order import ServiceOrder
+    from app.aftersales.services import stays, vin_arrival
+    from tests.cross_context.test_configurator_hosts import _dealership as _hosts_dealership
+
+    dealership = _hosts_dealership(db_session)
+    configuration_id, order_id = _service_order_takes(db_session, dealership)
+    order = db_session.get(ServiceOrder, order_id)
+    stay = None
+    if arrive:
+        stay = stays.receive_car(
+            db_session, tenant_id=order.tenant_id, order_id=order.id, expected_version=order.version,
+            actor_id=uuid.uuid4(), data=stays.ArrivalInput(mileage=61_200),
+        )
+        db_session.refresh(order)
+    order = vin_arrival.enter_vin(
+        db_session, tenant_id=order.tenant_id, order_id=order.id, expected_version=order.version,
+        vin="WVWZZZ1KZAW862301", actor_id=uuid.uuid4(),
+    )
+    return configuration_id, order, stay
+
+
+def _odometer_on_vin_entered(db_session, engine, monkeypatch):
+    """KAN-862 PR-3 — the VIN arrives for a car received before it: vehicle records the arrival's
+    mileage on the record, once."""
+
+    from app.aftersales.services import vin_arrival
+    from app.vehicle.models.vehicle_history import VehicleOdometerReading
+
+    _, order, stay = _vin_entered(db_session, arrive=True)
+
+    def readings(db: Session) -> int:
+        return db.scalar(
+            select(func.count()).select_from(VehicleOdometerReading)
+            .where(VehicleOdometerReading.vehicle_id == order.vehicle_id)
+        )
+
+    return _message(db_session, vin_arrival.STAY_VEHICLE_IDENTIFIED_EVENT, stay.id), readings
+
+
+def _order_bookings_on_vehicle_identified(db_session, engine, monkeypatch):
+    """KAN-862 PR-3 (ADR-242 T3) — the VIN arrives: planning moves the order's booking that carried
+    the configuration as its car to the record, once."""
+
+    import datetime as dt_
+
+    from app.aftersales.models.service_order import ServiceOrder
+    from app.aftersales.services import vin_arrival
+    from app.planning.models.booking import Booking, BookingKind, BookingStatus
+
+    def booked(configuration_id: uuid.UUID, order: ServiceOrder) -> None:
+        now = dt_.datetime.now(dt_.UTC)
+        db_session.add(Booking(
+            tenant_id=order.tenant_id, kind=BookingKind.DROP_OFF, status=BookingStatus.BOOKED,
+            starts_at=now + dt_.timedelta(days=2), ends_at=now + dt_.timedelta(days=2, minutes=30),
+            reference_type="aftersales.order", reference_id=order.id, reference_label=order.order_number,
+            reference_label_refreshed_at=now, vehicle_id=configuration_id, vehicle_label=order.vehicle_label,
+            vehicle_label_refreshed_at=now,
+        ))
+        db_session.commit()
+
+    from tests.cross_context.test_configurator_hosts import _dealership as _hosts_dealership
+
+    dealership = _hosts_dealership(db_session)
+    configuration_id, order_id = _service_order_takes(db_session, dealership)
+    order = db_session.get(ServiceOrder, order_id)
+    booked(configuration_id, order)
+    order = vin_arrival.enter_vin(
+        db_session, tenant_id=order.tenant_id, order_id=order.id, expected_version=order.version,
+        vin="WVWZZZ1KZAW862302", actor_id=uuid.uuid4(),
+    )
+
+    def on_record(db: Session) -> int:
+        return db.scalar(select(func.count()).select_from(Booking).where(Booking.vehicle_id == order.vehicle_id))
+
+    return _message(db_session, vin_arrival.VEHICLE_IDENTIFIED_EVENT, order.id), on_record
+
+
 def _stock_holding_item(db_session) -> StockItem:
     """KAN-667 — a car bought into stock through the production path (the
     booking promotes it: `vin_assigned`)."""
@@ -1521,6 +1602,8 @@ _FIXTURES: dict[str, Fixture] = {
         "inventory.stock_item.configuration_attached", _stock_item_attach_takes
     ),
     "vehicle.configuration_taken_by_valuation": _configuration_taken("valuation.created", _valuation_takes),
+    "vehicle.odometer_on_vin_entered": _odometer_on_vin_entered,
+    "planning.order_bookings_on_vehicle_identified": _order_bookings_on_vehicle_identified,
     "vehicle.configuration_taken_by_service_order": _configuration_taken(
         "aftersales.service_order.configuration_attached", _service_order_takes
     ),

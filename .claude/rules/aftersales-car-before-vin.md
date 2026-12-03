@@ -4,6 +4,7 @@ paths:
   - "app/aftersales/services/configuration_reference.py"
   - "alembic/versions/aftersales/ecc782a5d064_kan862_car_before_its_vin.py"
   - "tests/aftersales/test_kan862_*.py"
+  - "app/aftersales/services/vin_arrival.py"
 ---
 
 # Aftersales: a car before its VIN (KAN-862; ADR-242, ruling 185)
@@ -51,4 +52,14 @@ paths:
   a workshop order or stay names refuses an empty plate (422 `configuration_plate_required`) and any VIN (409
   `configuration_vin_through_workshop`: the VIN arrives through the workshop, PR-3) — `HOSTS_KEEPING_CAR_IDENTITY` in
   `app/configuration_host_registry.py`, `record_writer_fence.car_identity_kept_by_host`.
-- Still to come (KAN-862): the VIN arriving (PR-3), the road end to end (PR-4).
+- **The VIN arrives** (`services/vin_arrival.py::enter_vin`; criteria 3, 4): `POST /service-orders/{id}/vin` (If-Match),
+  or `vin` on «Fahrzeug ist da» (entered first, the arrival then lands on the record). Vehicle's half first, on its own
+  sessions and idempotent (`assign_vin_to_record_configuration`); then one transaction: every order and stay of the
+  Betrieb naming the configuration and no record takes the record (the configuration id stays; history
+  `service_order_vin_entered`), a running stay meeting the record's running stay joins it (KAN-860's rule, check 23; the
+  row is merged, never re-keyed). Locks: configuration, record's merge lock, both stay locks, orders. Facts:
+  `aftersales.service_order.vehicle_identified` → `planning.order_bookings_on_vehicle_identified` (the order's bookings
+  move to the record, no version, the event name handed in by `app/worker.py`), `aftersales.service_stay.vehicle_identified`
+  → `vehicle.odometer_on_vin_entered` (arrival and departure mileage, each with its day). 409 `service_order_vin_present`,
+  `service_order_frozen`; reconciliation reports a row still before its VIN whose configuration has its record.
+- Still to come (KAN-862): the screens of «VIN eintragen» (PR-3b), the road end to end (PR-4).

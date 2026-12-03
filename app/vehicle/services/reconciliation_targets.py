@@ -160,6 +160,17 @@ def configuration_untaken(configuration_id: _Column, *, correlate: type[Declarat
     )
 
 
+def configuration_has_record(configuration_id: _Column, *, correlate: type[DeclarativeBase] | None = None) -> Exists:
+    """KAN-862: the configuration `configuration_id` names is linked to a vehicle-mdm record (its VIN arrived)."""
+
+    return _exists(
+        select(VehicleConfiguration.id).where(
+            VehicleConfiguration.id == configuration_id, VehicleConfiguration.vehicle_id.is_not(None)
+        ),
+        correlate,
+    )
+
+
 def configuration_vin_distinct_from(
     configuration_id: _Column, vin: _Column, *, correlate: type[DeclarativeBase] | None = None
 ) -> Exists:

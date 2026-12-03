@@ -216,6 +216,8 @@ const REASON_KEYS: Record<string, string> = {
       'configuration_held_by_stock_item',
       'configuration_mode_fixed',
       'configuration_mode_not_allowed',
+      // KAN-862 PR-3: «VIN eintragen» — Vehicle checks the VIN it is given.
+      'vin_invalid',
       'configuration_plate_required',
       'configuration_vin_differs',
       'configuration_vin_through_workshop',
@@ -536,6 +538,7 @@ const REASON_KEYS: Record<string, string> = {
       'service_order_configuration_not_identified',
       'service_order_plate_required',
       'service_order_vin_missing',
+      'service_order_vin_present',
       // KAN-814 — the technician's clock and «done» on a position.
       'service_order_clock_car_not_here',
       'service_order_clock_job_not_accepted',

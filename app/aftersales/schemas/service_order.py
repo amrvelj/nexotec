@@ -140,6 +140,9 @@ class ArrivalCreate(CamelModel):
     key_tag: str | None = Field(default=None, max_length=50)
     parking_place: str | None = Field(default=None, max_length=100)
     remark: str | None = Field(default=None, max_length=1000)
+    # KAN-862 (criterion 3): the car's VIN, when it comes with the car — entered first, so the arrival
+    # lands on the car's record (and joins its running stay, check 23). Only for an order whose VIN is missing.
+    vin: str | None = Field(default=None, max_length=32)
 
 
 class HandoverCreate(CamelModel):
@@ -414,6 +417,13 @@ class StayRead(CamelModel):
     # KAN-817 (criterion 3): the order's contact or driver is a company — never offered as who takes the car.
     contact_is_business: bool = False
     driver_is_business: bool = False
+
+
+class VinEntry(CamelModel):
+    """KAN-862 (criterion 3): «VIN eintragen» — the car's VIN, normalised and checked by Vehicle
+    (17 letters and digits, never I, O or Q)."""
+
+    vin: str = Field(max_length=32)
 
 
 class CarBeforeVinOptionsRead(CamelModel):

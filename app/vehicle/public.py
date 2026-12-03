@@ -44,6 +44,7 @@ from app.vehicle.services.plate import PlateRecordingCheck, PlateVersionRef
 from app.vehicle.services.plate_lookup_cache import purge_expired_plate_lookups
 from app.vehicle.services.reconciliation_targets import (
     configuration_exists,
+    configuration_has_record,
     configuration_reference_check,
     configuration_untaken,
     configuration_vin_distinct_from,
@@ -587,6 +588,7 @@ __all__ = [
     "assign_vin_to_record_configuration",
     "check_plate_handover",
     "configuration_exists",
+    "configuration_has_record",
     "configuration_held_by_another_host",
     "configuration_reference_check",
     "configuration_untaken",

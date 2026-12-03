@@ -48,3 +48,9 @@ vehicle-configurator.md by KAN-615 (2026-11-13). Last verified against main@2b15
   configuration together, `inventory-vin-correction.md`); a pipeline car's VIN is still written by the PATCH (it wins at
   booking, KAN-575). A VIN edited away from the car by any other path is reported by Stock's nightly
   reconciliation.
+- **The VIN arrives on a `record` configuration** (KAN-862, ADR-242 (4)): `vehicle.public.assign_vin_to_record_configuration`
+  (`services/configuration_vin_arrival.py`) normalises the VIN, refuses another mode (`configuration_mode_not_allowed`,
+  host «service order»), a configuration carrying another VIN (`configuration_vin_differs`) and a non-ISO VIN
+  (`vin_invalid`), resolves the record through `resolve_vehicle_mdm_by_vin` and links the configuration (audit
+  `vin_assigned`) — on Vehicle's own sessions, idempotent for the same VIN. Its one caller is Aftersales' «the VIN
+  arrives» (`aftersales-car-before-vin.md`).

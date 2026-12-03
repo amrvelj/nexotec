@@ -6430,6 +6430,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/service-orders/{order_id}/vin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enter Vin
+         * @description KAN-862 (criterion 3) «VIN eintragen»: the car finds or gets its record in Vehicles, and every
+         *     order and stay of that car in this Betrieb points to it; a running stay joins the record's (check 23).
+         */
+        post: operations["enter_vin_v1_service_orders__order_id__vin_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/standard-text-registry": {
         parameters: {
             query?: never;
@@ -7542,6 +7563,8 @@ export interface components {
             parkingPlace?: string | null;
             /** Remark */
             remark?: string | null;
+            /** Vin */
+            vin?: string | null;
         };
         /** AttachValuationRequest */
         AttachValuationRequest: {
@@ -19777,6 +19800,15 @@ export interface components {
             id: string;
             /** Stocknumber */
             stockNumber: string;
+        };
+        /**
+         * VinEntry
+         * @description KAN-862 (criterion 3): «VIN eintragen» — the car's VIN, normalised and checked by Vehicle
+         *     (17 letters and digits, never I, O or Q).
+         */
+        VinEntry: {
+            /** Vin */
+            vin: string;
         };
         /**
          * WarningCode
@@ -36234,6 +36266,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BillingRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    enter_vin_v1_service_orders__order_id__vin_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                order_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VinEntry"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceOrderRead"];
                 };
             };
             /** @description Validation Error */

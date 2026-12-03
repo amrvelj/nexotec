@@ -856,3 +856,39 @@ def release(
     publish_booking_fact(db, event_type=BOOKING_RELEASED_EVENT, record=record)
     outcome = BookingOutcome(booking=record, marked_for_replanning=())
     return _finish(db, dealership_id=dealership_id, idempotency_key=idempotency_key, path=path, body=body, outcome=outcome).booking
+
+
+def move_order_bookings_to_vehicle(
+    db: Session,
+    *,
+    dealership_id: uuid.UUID,
+    reference_id: uuid.UUID,
+    from_vehicle_id: uuid.UUID,
+    to_vehicle_id: uuid.UUID,
+    vehicle_label: str | None,
+) -> int:
+    """KAN-862 (ADR-242 T3): a workshop order's car got its VIN — its bookings that carried the
+    configuration as their (opaque) car now carry the car's record, so the same-car rule sees one
+    car. A reference, not a change of the booking: no version, no fact, no history (as a label
+    refresh). Flushes only (a consumer's harness commits). Returns the bookings moved."""
+
+    now = utcnow()
+    rows = list(
+        db.scalars(
+            select(Booking)
+            .where(
+                Booking.tenant_id == dealership_id,
+                Booking.reference_id == reference_id,
+                Booking.vehicle_id == from_vehicle_id,
+            )
+            .order_by(Booking.id)
+            .with_for_update()
+        )
+    )
+    for booking in rows:
+        booking.vehicle_id = to_vehicle_id
+        if vehicle_label:
+            booking.vehicle_label = vehicle_label[:LABEL_LENGTH]
+            booking.vehicle_label_refreshed_at = now
+    db.flush()
+    return len(rows)
