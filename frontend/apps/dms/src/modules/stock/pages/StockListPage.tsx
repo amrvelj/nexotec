@@ -284,6 +284,14 @@ export function StockListPage() {
             '—'
           ),
       },
+      // KAN-926 (PRD-Stock FR-I-14): whole days on the lot, derived on read —
+      // to today, or to the day the car left stock; «—» for a pipeline car.
+      {
+        id: 'daysInStock',
+        header: t('stockList.columns.daysInStock'),
+        cell: ({ row }) => (row.original.daysInStock != null ? formatNumber(row.original.daysInStock) : '—'),
+        meta: { align: 'right' },
+      },
       {
         id: 'basePrice',
         header: t('stockList.columns.basePrice'),

@@ -246,6 +246,10 @@ class StockItemRead(CamelModel):
     # at this default, same pattern as contact's own computed
     # projections (contact/api/contacts.py::_contact_read).
     ageing_bucket: AgeingBucket | None = None
+    # KAN-926 (FR-I-14): whole days on the lot, to today or to the day the car
+    # left stock; null for a pipeline car. Computed on read like `ageingBucket`
+    # (services/stock_item.py::compute_days_in_stock).
+    days_in_stock: int | None = None
     version: int
     created_at: dt.datetime
     updated_at: dt.datetime

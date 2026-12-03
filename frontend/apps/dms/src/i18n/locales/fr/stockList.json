@@ -45,7 +45,8 @@
     "valuationRefAmount": "Montant de l'évaluation",
     "valuationRefValuedAt": "Évalué le",
     "valuationRefSource": "Source de l'évaluation",
-    "createdAt": "Créé"
+    "createdAt": "Créé",
+    "daysInStock": "Jours en stock"
   },
   "emptyState": {
     "title": "Aucun véhicule en stock",

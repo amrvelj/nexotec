@@ -44,20 +44,38 @@ AGEING_GREEN_MAX_DAYS = 60
 AGEING_AMBER_MAX_DAYS = 120
 
 
-def compute_ageing_bucket(item: StockItem) -> AgeingBucket | None:
-    """None while the item has never been in_stock (pipeline) — ageing is
-    "days on the lot," not "days since this row was created" (a factory
-    order's time in the pipeline doesn't count).
+def compute_days_in_stock(item: StockItem) -> int | None:
+    """PRD-Stock FR-I-14 / data model `daysInStock` (KAN-926): whole days on
+    the lot, from `in_stock_at` to today — or to `left_stock_at` once the car
+    has left stock, where the count stops. None while the item has never been
+    in_stock (pipeline): a factory order's time in the pipeline doesn't count.
     """
 
     if item.in_stock_at is None:
         return None
-    days = (utcnow() - item.in_stock_at).days
+    until = item.left_stock_at if item.left_stock_at is not None else utcnow()
+    return max((until - item.in_stock_at).days, 0)
+
+
+def compute_ageing_bucket(item: StockItem) -> AgeingBucket | None:
+    """The fixed colour cue (AgeingBucket; PRD-Stock data model, revised
+    2026-08-16) over `compute_days_in_stock` — None for a pipeline car."""
+
+    days = compute_days_in_stock(item)
+    if days is None:
+        return None
     if days <= AGEING_GREEN_MAX_DAYS:
         return AgeingBucket.GREEN
     if days <= AGEING_AMBER_MAX_DAYS:
         return AgeingBucket.AMBER
     return AgeingBucket.RED
+
+
+def derived_read_fields(item: StockItem) -> dict[str, object]:
+    """The read's fields computed on read, never stored — every route that
+    answers a `StockItemRead` copies these onto it."""
+
+    return {"ageing_bucket": compute_ageing_bucket(item), "days_in_stock": compute_days_in_stock(item)}
 
 
 def allocate_stock_number(db: Session, tenant_id: uuid.UUID) -> str:

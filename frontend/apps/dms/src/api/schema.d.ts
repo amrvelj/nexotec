@@ -17684,7 +17684,7 @@ export interface components {
         /**
          * StockItemConditionChange
          * @description FR-I-21 «Zustand ändern» (KAN-926): the target condition — on K-11's
-         *     path only (`services/stock_item.py::CONDITION_CHANGES`) — and the reason,
+         *     path only (`models/stock_item.py::CONDITION_CHANGES`) — and the reason,
          *     required (FR-I-21 rule 1) and kept in the audit row. Before KAN-926 the
          *     request had no reason: a newly required field, the explicit contract
          *     change the ticket's exit criterion asks for.
@@ -17835,6 +17835,8 @@ export interface components {
              * Format: date-time
              */
             createdAt: string;
+            /** Daysinstock */
+            daysInStock?: number | null;
             /** Effectiveprice */
             effectivePrice: string | null;
             /** Expecteddelivery */

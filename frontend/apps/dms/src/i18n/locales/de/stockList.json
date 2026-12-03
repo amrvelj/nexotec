@@ -45,7 +45,8 @@
     "valuationRefAmount": "Bewertungsbetrag",
     "valuationRefValuedAt": "Bewertet am",
     "valuationRefSource": "Bewertungsquelle",
-    "createdAt": "Erfasst"
+    "createdAt": "Erfasst",
+    "daysInStock": "Standtage"
   },
   "emptyState": {
     "title": "Kein Fahrzeug im Lager",

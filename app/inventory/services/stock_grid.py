@@ -10,6 +10,8 @@ inventory's own specification snapshot (a separate ticket) — Stock never
 reads vehicle-mdm's tables (rule 2)."""
 
 import datetime as dt
+import math
+from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import ColumnElement, and_, false, or_
@@ -28,18 +30,26 @@ from app.inventory.services.stock_item import AGEING_AMBER_MAX_DAYS, AGEING_GREE
 _L = "stockList.columns."
 
 
-def _bucket_clause(bucket: str, now: dt.datetime) -> ColumnElement[bool]:
-    """The `in_stock_at` range `compute_ageing_bucket` reads as `bucket`:
-    whole days on the lot, ≤ 60 green, ≤ 120 amber, else red."""
+def _on_lot_for_at_least(days: int, now: dt.datetime) -> ColumnElement[bool]:
+    """`compute_days_in_stock(item) >= days` for the cars this list holds —
+    never one that left stock (`left_stock_at` is excluded below), so the
+    count runs to today: the car came in at least `days` whole days ago.
+    False for a pipeline car (no `in_stock_at`)."""
 
-    column = StockItem.in_stock_at
-    green_from = now - dt.timedelta(days=AGEING_GREEN_MAX_DAYS + 1)
-    amber_from = now - dt.timedelta(days=AGEING_AMBER_MAX_DAYS + 1)
+    return and_(StockItem.in_stock_at.is_not(None), StockItem.in_stock_at <= now - dt.timedelta(days=days))
+
+
+def _bucket_clause(bucket: str, now: dt.datetime) -> ColumnElement[bool]:
+    """The days on the lot `compute_ageing_bucket` reads as `bucket`:
+    ≤ 60 green, ≤ 120 amber, else red."""
+
+    past_green = _on_lot_for_at_least(AGEING_GREEN_MAX_DAYS + 1, now)
+    past_amber = _on_lot_for_at_least(AGEING_AMBER_MAX_DAYS + 1, now)
     if bucket == AgeingBucket.GREEN.value:
-        return column > green_from
+        return and_(StockItem.in_stock_at.is_not(None), ~past_green)
     if bucket == AgeingBucket.AMBER.value:
-        return and_(column > amber_from, column <= green_from)
-    return column <= amber_from
+        return and_(past_green, ~past_amber)
+    return past_amber
 
 
 def _ageing_bucket_filter(operator: str, value: Any) -> ColumnElement[bool]:
@@ -51,6 +61,48 @@ def _ageing_bucket_filter(operator: str, value: Any) -> ColumnElement[bool]:
         return clause
     # «ist nicht»: a pipeline car (no bucket) is kept (ADR-102).
     return or_(StockItem.in_stock_at.is_(None), ~clause)
+
+
+_MAX_FILTER_DAYS = 36_500  # a century on the lot: any larger count matches the same cars
+
+
+def _days_in_stock_filter(operator: str, value: Any) -> ColumnElement[bool]:
+    """KAN-926: the number filter over `daysInStock` (whole days, derived on
+    read). A pipeline car has no days on the lot and matches no comparison; a
+    fractional bound is read against whole days (≥ 30.5 is ≥ 31)."""
+
+    now = utcnow()
+    on_lot = StockItem.in_stock_at.is_not(None)
+
+    def at_least(days: int) -> ColumnElement[bool]:
+        if days <= 0:
+            return on_lot
+        return _on_lot_for_at_least(min(days, _MAX_FILTER_DAYS + 1), now)
+
+    def at_most(days: int) -> ColumnElement[bool]:
+        if days < 0:
+            return false()
+        if days >= _MAX_FILTER_DAYS:
+            return on_lot
+        return and_(on_lot, ~_on_lot_for_at_least(days + 1, now))
+
+    if operator == "between":
+        low, high = value
+        return and_(at_least(math.ceil(low)), at_most(math.floor(high)))
+    number = Decimal(value)
+    if operator == "atLeast":
+        return at_least(math.ceil(number))
+    if operator == "greaterThan":
+        return at_least(math.floor(number) + 1)
+    if operator == "atMost":
+        return at_most(math.floor(number))
+    if operator == "lessThan":
+        return at_most(math.ceil(number) - 1)
+    if operator == "equals":
+        if number != number.to_integral_value():
+            return false()
+        return and_(at_least(int(number)), at_most(int(number)))
+    raise ValueError(f"daysInStock does not filter by {operator!r}")
 
 
 STOCK_ITEM_COLUMNS: Registry = (
@@ -84,6 +136,13 @@ STOCK_ITEM_COLUMNS: Registry = (
         # Derived on read from in_stock_at (never stored): green first means
         # the most recent arrival first.
         sort_column=StockItem.in_stock_at, sort_inverted=True, filter_builder=_ageing_bucket_filter,
+    ),
+    # KAN-926 (FR-I-14): whole days on the lot, derived on read. Sorted by
+    # arrival (the most recent first when ascending) — exact, as the list holds
+    # only cars that have not left stock (`left_stock_at` is excluded below).
+    ColumnSpec(
+        "daysInStock", None, "number", _L + "daysInStock",
+        sort_column=StockItem.in_stock_at, sort_inverted=True, filter_builder=_days_in_stock_filter,
     ),
     ColumnSpec("basePrice", StockItem.base_price, "money", _L + "basePrice"),
     ColumnSpec("purchasePrice", StockItem.purchase_price, "money", _L + "purchasePrice"),

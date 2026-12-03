@@ -51,7 +51,7 @@ def _stock_item_read(item: StockItem) -> StockItemRead:
     """
 
     base = StockItemRead.model_validate(item, from_attributes=True)
-    return base.model_copy(update={"ageing_bucket": stock_item_service.compute_ageing_bucket(item)})
+    return base.model_copy(update=stock_item_service.derived_read_fields(item))
 
 
 @router.post(
