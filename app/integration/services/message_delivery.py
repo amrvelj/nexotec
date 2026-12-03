@@ -42,6 +42,7 @@ from sqlalchemy.orm import Session
 
 from app.core.base import utcnow
 from app.core.errors import ConflictError, UnprocessableEntityError
+from app.core.own_session import own_session
 from app.integration.adapters.mail_base import MailAttachment
 from app.integration.adapters.messaging_base import (
     MessagingChannel,
@@ -276,7 +277,7 @@ def _send_on_own_session(
     message: OutboundMessage,
     text: str,
 ) -> DeliveryRecord:
-    with Session(bind=db.get_bind(), autoflush=False, expire_on_commit=False) as own:
+    with own_session(db) as own:
         connection = messaging.connection_for(own, tenant_id, channel)
         if connection is None:  # switched off between the check and now
             raise messaging.not_connected(channel)

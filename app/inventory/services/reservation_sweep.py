@@ -69,6 +69,7 @@ from sqlalchemy.orm import Session
 
 from app.core.base import utcnow
 from app.core.errors import NotFoundError
+from app.core.own_session import own_bind
 from app.inventory.models.sales_contract import ProjectedContractStatus
 from app.inventory.models.stock_item import ReservationState, StockItem
 from app.inventory.services.reservation import release
@@ -117,7 +118,7 @@ def release_orphaned_reservations(db: Session, *, now: dt.datetime | None = None
     read or written on `db` itself."""
 
     now = now or utcnow()
-    bind = db.get_bind()
+    bind = own_bind(db)
     result = SweepResult()
 
     with Session(bind=bind, autoflush=False, expire_on_commit=False) as stock_db:

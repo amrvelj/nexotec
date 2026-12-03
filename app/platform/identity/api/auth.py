@@ -31,6 +31,7 @@ from app.core.config import get_settings
 from app.core.errors import ForbiddenError, NotFoundError, UnauthorizedError
 from app.core.idempotent_route import IdempotentRoute
 from app.core.impersonation import refuse_under_impersonation
+from app.core.own_session import own_bind
 from app.core.permissions import ModuleCode, writable_capabilities
 from app.db import get_db
 from app.platform.identity.models.auth_event import AuthEventKind
@@ -468,7 +469,7 @@ def password_reset_request(
     ip = client_ip(request)
     pending = identity.request_password_reset(db, email=body.email, ip_address=ip)
     db.commit()
-    background.add_task(identity.send_pending_mail, mailer, pending, bind=db.get_bind(), ip_address=ip)
+    background.add_task(identity.send_pending_mail, mailer, pending, bind=own_bind(db), ip_address=ip)
 
 
 @router.post("/auth/password-reset/confirm", status_code=204)

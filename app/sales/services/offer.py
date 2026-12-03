@@ -14,6 +14,7 @@ from app.core.base import utcnow
 from app.core.config import get_settings
 from app.core.errors import ConflictError, NotFoundError
 from app.core.outbox import OutboxEvent, publish
+from app.core.own_session import own_session
 from app.core.pagination import SortPageParams, count_capped, paginate_query_sorted
 from app.core.sorting import build_page_for_sort
 from app.sales.models.offer import OfferStatus, SalesOffer
@@ -226,7 +227,7 @@ def _copy_configuration(db: Session, *, source: SalesOffer, actor_id: uuid.UUID 
 
     if source.configuration_id is None:
         return None
-    with Session(bind=db.get_bind(), autoflush=False, expire_on_commit=False) as own:
+    with own_session(db) as own:
         return copy_configuration_for_host(
             own, tenant_id=source.tenant_id, configuration_id=source.configuration_id, actor_id=actor_id
         )
@@ -245,7 +246,7 @@ def _discard_configuration(
     territory) and must not hide the original error, so it is logged."""
 
     try:
-        with Session(bind=db.get_bind(), autoflush=False, expire_on_commit=False) as own:
+        with own_session(db) as own:
             discard_configuration_copy(own, tenant_id=tenant_id, configuration_id=configuration_id, actor_id=actor_id)
     except Exception:
         logger.exception(
