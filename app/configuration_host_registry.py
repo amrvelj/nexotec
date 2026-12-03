@@ -11,6 +11,9 @@ app.setting_registry.
   configurations a user who writes `record` configurations only (the role aftersales) may not
   write — Sales, Stock, Valuation. The workshop's own host is never among them
   (`vehicle/services/record_writer_fence.py`).
+- `HOSTS_KEEPING_CAR_IDENTITY` — KAN-916 (ADR-242 (1), (4)): the hosts whose configurations' VIN and
+  plate the configurator's PATCH does not write — the workshop (a car before its VIN: its plate stays,
+  its VIN arrives through the workshop's «the VIN arrives»).
 
 Imported by app.main (the API) and app.daily_job_registry (the worker).
 """
@@ -33,11 +36,14 @@ HOSTS_FENCING_RECORD_WRITERS = (
     referenced_by_valuations,
 )
 
+HOSTS_KEEPING_CAR_IDENTITY = (referenced_by_workshop_orders,)
+
 
 def register_configuration_hosts() -> None:
     from app.vehicle import public as vehicle
 
     vehicle.register_hosts_fencing_record_writers(HOSTS_FENCING_RECORD_WRITERS)
+    vehicle.register_hosts_keeping_car_identity(HOSTS_KEEPING_CAR_IDENTITY)
 
 
 register_configuration_hosts()
