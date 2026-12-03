@@ -6744,8 +6744,8 @@ export interface paths {
         put?: never;
         /**
          * Attach Valuation Contact
-         * @description «Kunde zuordnen» (KAN-928) — gives a valuation made without a contact
-         *     its customer. 409 `valuation_has_contact` when it already names one,
+         * @description «Kontakt zuordnen» (KAN-928) — gives a valuation made without a contact
+         *     its customer. 409 `valuation_has_contact` when it already names one, `valuation_used` when it is used,
          *     `contact_do_not_contact` / `contact_merged` as on the offer; a contact
          *     outside the caller's group is 404. If-Match, audited.
          */
@@ -18974,7 +18974,7 @@ export interface components {
         };
         /**
          * ValuationContactAttach
-         * @description «Kunde zuordnen» (KAN-928): the contact a valuation made without one
+         * @description «Kontakt zuordnen» (KAN-928): the contact a valuation made without one
          *     is given afterwards. Its label is resolved server-side, never sent.
          */
         ValuationContactAttach: {

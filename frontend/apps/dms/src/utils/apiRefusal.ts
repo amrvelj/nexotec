@@ -328,6 +328,8 @@ const REASON_KEYS: Record<string, string> = {
       // KAN-928 — «Kontakt zuordnen» on a valuation that names one.
       'valuation_has_contact',
       'valuation_names_no_car',
+      // KAN-928 — «Kontakt zuordnen» on a used valuation.
+      'valuation_used',
       // KAN-253 — «Verwendung aufheben».
       'valuation_not_used',
       'vehicle_label_follows_configuration',

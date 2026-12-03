@@ -220,7 +220,7 @@ def attach_valuation_contact(
     db: Session = Depends(get_db),
 ):
     """«Kontakt zuordnen» (KAN-928) — gives a valuation made without a contact
-    its customer. 409 `valuation_has_contact` when it already names one,
+    its customer. 409 `valuation_has_contact` when it already names one, `valuation_used` when it is used,
     `contact_do_not_contact` / `contact_merged` as on the offer; a contact
     outside the caller's group is 404. If-Match, audited."""
 

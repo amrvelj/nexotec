@@ -130,4 +130,16 @@ describe('ValuationDetailPage — «Kontakt zuordnen» (KAN-928)', () => {
     expect(screen.getByRole('menuitem', { name: new RegExp(i18n.t('valuationDetail.actions.openContact')) })).toBeTruthy()
     expect(screen.queryByRole('menuitem', attachItem())).toBeNull()
   })
+
+  it('a used valuation lists it disabled, with the reason', async () => {
+    const user = userEvent.setup()
+    const backend = install(['valuations'], { ...WALK_IN, status: 'used', usedAt: '2026-11-01T08:00:00Z' } as ValuationRead)
+    renderPage()
+
+    await openMenu(user)
+    const entry = await screen.findByRole('menuitem', attachItem())
+    expect(entry.hasAttribute('disabled') || entry.getAttribute('data-disabled') === 'true' || entry.getAttribute('aria-disabled') === 'true').toBe(true)
+    expect(entry.textContent).toContain(i18n.t('valuationDetail.actions.attachContactUsed'))
+    expect(backend.callsTo(/\/valuations\/val-1\/contact$/, 'POST')).toHaveLength(0)
+  })
 })

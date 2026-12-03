@@ -19,7 +19,8 @@ export interface ValuationRowMenuActions {
   /** KAN-928 — «Kontakt zuordnen». Passed only when the session may write
    * `valuations`; otherwise hidden, never disabled (KAN-430). Offered only
    * for a valuation without a contact: one that names a contact keeps it
-   * (whether it may follow the car to another is Anto's open question). */
+   * (whether it may follow the car to another is Anto's open question, KAN-929
+   * Q1). A used valuation is listed disabled with its reason (409 `valuation_used`). */
   onAttachContact?: () => void
   onOpenVehicle?: () => void
   /** KAN-569 (ADR-061; Anto's answer A on KAN-528) — «Offerte aus dieser
@@ -129,7 +130,15 @@ export function buildValuationRowMenu(
     ],
     edit: [
       ...(!valuation.contactId && actions.onAttachContact
-        ? [{ label: t('valuationDetail.actions.attachContact'), icon: <UserPlus size={16} />, onClick: actions.onAttachContact }]
+        ? [
+            {
+              label: t('valuationDetail.actions.attachContact'),
+              icon: <UserPlus size={16} />,
+              onClick: actions.onAttachContact,
+              disabled: valuation.status === 'used',
+              disabledReason: valuation.status === 'used' ? t('valuationDetail.actions.attachContactUsed') : undefined,
+            },
+          ]
         : []),
       {
         label: t('valuationDetail.actions.markUsed'),

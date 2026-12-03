@@ -15,6 +15,7 @@ from sqlalchemy import select
 from app.contact.models.contact import ContactLifecycleStatus
 from app.core.audit_model import AuditEvent
 from app.core.auth import AccessRole, create_access_token
+from app.core.base import utcnow
 from app.valuation.models.valuation import Valuation, ValuationSource
 from app.valuation.schemas.valuation import ValuationCreate
 from app.valuation.services.valuation import create_valuation
@@ -107,7 +108,7 @@ def test_a_walk_in_valuation_gets_its_contact_and_the_offer_from_it_carries_cont
 
 def test_a_valuation_that_names_a_contact_keeps_it(client, db_session):
     """Whether a valuation may follow the car to another contact is Anto's
-    open question on KAN-928: until he rules, nothing moves one."""
+    open question on KAN-929 (Q1): until he rules, nothing moves one."""
 
     tenant_id = uuid.uuid4()
     token, _ = _token(tenant_id)
@@ -202,5 +203,25 @@ def test_a_technician_cannot_attach(client, db_session):
     response = _attach(client, token, valuation, contact.id)
 
     assert response.status_code == 403, response.text  # the «valuations» read gate refuses the technician first
+    db_session.expire_all()
+    assert db_session.get(Valuation, valuation.id).contact_id is None
+
+
+def test_a_used_valuation_is_refused(client, db_session):
+    """A signed contract carries a used valuation; a contact set afterwards
+    could differ from that contract's buyer, so none is set (the question
+    whether it should take the buyer is Anto's, on KAN-928)."""
+
+    tenant_id = uuid.uuid4()
+    token, _ = _token(tenant_id)
+    valuation = _walk_in_valuation(db_session, tenant_id)
+    valuation.used_at = utcnow()
+    db_session.commit()
+    contact = _contact(db_session, dealer_group_of(str(tenant_id)))
+
+    response = _attach(client, token, valuation, contact.id)
+
+    assert response.status_code == 409, response.text
+    assert response.json()["error"]["details"]["reason"] == "valuation_used"
     db_session.expire_all()
     assert db_session.get(Valuation, valuation.id).contact_id is None

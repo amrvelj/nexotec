@@ -208,7 +208,7 @@ class ValuationRevertUse(CamelModel):
 
 
 class ValuationContactAttach(CamelModel):
-    """«Kunde zuordnen» (KAN-928): the contact a valuation made without one
+    """«Kontakt zuordnen» (KAN-928): the contact a valuation made without one
     is given afterwards. Its label is resolved server-side, never sent."""
 
     model_config = ConfigDict(extra="forbid")

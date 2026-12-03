@@ -559,15 +559,19 @@ def attach_contact(
 
     Only a valuation **without** a contact takes one (409
     `valuation_has_contact` otherwise): whether a valuation may follow the
-    car to another contact is Anto's open question (KAN-928), so nothing
-    here moves one. The contact is read in the caller's group (another
+    car to another contact is Anto's open question (KAN-929, Q1), so nothing
+    here moves one. A **used** valuation is refused too (409
+    `valuation_used`): a signed contract carries it, and a contact set now
+    could differ from that contract's buyer — whether it should take the
+    buyer instead is asked on KAN-928. The contact is read in the caller's group (another
     group's is 404, rule 7) and refused as on the offer (ADR-065/S-D19,
     KAN-656): do-not-contact is 409 `contact_do_not_contact`, a merged one
     409 `contact_merged`, naming the contact the merge ended at. The label is
     resolved here, as `create_valuation` resolves it, never taken from the
-    client. Status does not matter: a used or expired
-    valuation is still the record of what the car was worth to this
-    customer, and attaching changes no figure. Audited
+    client. Otherwise status does not matter: a draft or
+    an expired valuation is still the record of what the car was worth, and
+    attaching changes no figure (the one edit beside `used_at` that
+    valuation.md allows). Audited
     (`valuation_contact_attached`, before/after `contactId`); one commit.
     """
 
@@ -579,6 +583,12 @@ def attach_contact(
         raise ConflictError(
             f"Valuation {valuation.valuation_number} already names a contact.",
             details={"reason": "valuation_has_contact", "valuationId": str(valuation.id)},
+        )
+    if valuation.used_at is not None:
+        db.rollback()
+        raise ConflictError(
+            f"Valuation {valuation.valuation_number} is used by a signed contract; its contact is not set afterwards.",
+            details={"reason": "valuation_used", "valuationId": str(valuation.id)},
         )
     contact = get_contact_or_404(db, group_id, contact_id)
     if contact.lifecycle_status == ContactLifecycleStatus.DO_NOT_CONTACT:
