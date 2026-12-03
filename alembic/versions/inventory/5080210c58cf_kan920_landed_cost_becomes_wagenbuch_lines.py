@@ -15,8 +15,9 @@ figure). A difference of zero books nothing. Dated the purchase date's start
 in Switzerland (the booking's own date), else the migration's run. Then the
 column is dropped.
 
-Downgrade restores the column from the migrated lines of items still bought
-whose line was not reversed, and deletes those lines and their counter-entries.
+Downgrade restores the figure — purchase price (0 when none) plus the line —
+on every item whose migrated line was not reversed (a storno reversed it, as it
+cleared the figure before), and deletes those lines and their counter-entries.
 A `landed_cost` line booked after the upgrade (the purchase dialog's
 «Nebenkosten», or by hand) stays a Wagenbuch line: the old model had no
 place for it in the margin.
@@ -102,17 +103,16 @@ def move_landed_cost_to_wagenbuch(bind: sa.engine.Connection) -> int:
 
 
 def restore_landed_cost_figure(bind: sa.engine.Connection) -> None:
-    """Downgrade's data step: the figure back on items still bought whose
-    migrated line stands, then the migrated lines and their counter-entries
-    gone."""
+    """Downgrade's data step: the figure back on every item whose migrated
+    line stands (not reversed), then the migrated lines and their
+    counter-entries gone."""
 
     bind.execute(
         sa.text(
-            "UPDATE stock_item s SET landed_cost = s.purchase_price + l.amount"
+            "UPDATE stock_item s SET landed_cost = COALESCE(s.purchase_price, 0) + l.amount"
             " FROM stock_item_ledger l"
             " WHERE l.tenant_id = s.tenant_id AND l.stock_item_id = s.id"
             f" AND l.source_ref = '{SOURCE_REF_PREFIX}' || s.id::text"
-            " AND s.purchase_price IS NOT NULL"
             " AND NOT EXISTS (SELECT 1 FROM stock_item_ledger r WHERE r.tenant_id = l.tenant_id"
             " AND r.source_ref = 'storno:' || l.id::text)"
         )
