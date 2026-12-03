@@ -9,6 +9,7 @@ from app.core.auth import Principal, get_current_principal
 from app.core.concurrency import check_version, require_if_match
 from app.core.permissions import ModuleCode, require_entitlement, require_read, require_write
 from app.db import get_db
+from app.inventory.api.stock_item_read import stock_item_read
 from app.inventory.schemas.pricing import OptionRead, SetOptionsRequest
 from app.inventory.schemas.stock_item import StockItemRead
 from app.inventory.schemas.valuation import ValuationRefRead
@@ -48,8 +49,7 @@ def set_options(
     item = pricing_service.set_options(
         db, item=item, base_price=body.base_price, options=body.options, actor_id=principal.user_id
     )
-    base = StockItemRead.model_validate(item, from_attributes=True)
-    return base.model_copy(update={"ageing_bucket": stock_item_service.compute_ageing_bucket(item)})
+    return stock_item_read(db, item)
 
 
 @router.get("/inventory/stock-items/{stock_item_id}/valuation", response_model=ValuationRefRead)

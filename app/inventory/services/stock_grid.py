@@ -87,7 +87,6 @@ STOCK_ITEM_COLUMNS: Registry = (
     ),
     ColumnSpec("basePrice", StockItem.base_price, "money", _L + "basePrice"),
     ColumnSpec("purchasePrice", StockItem.purchase_price, "money", _L + "purchasePrice"),
-    ColumnSpec("landedCost", StockItem.landed_cost, "money", _L + "landedCost"),
     ColumnSpec(
         "notionalInputTaxAmount", StockItem.notional_input_tax_amount, "money", _L + "notionalInputTaxAmount"
     ),

@@ -11,6 +11,8 @@ from app.inventory.models.stock_item import StockItem, StockItemCondition
 from app.inventory.models.stock_item_option import StockItemOption
 from app.inventory.schemas.pricing import OptionInput
 from app.inventory.services import commercial_change
+from app.inventory.services.ledger import landed_cost_total
+from app.inventory.services.price_rules import refuse_price_not_positive
 from app.inventory.services.stock_item import get_stock_item_or_404
 from app.vehicle.public import get_configuration_for_host
 
@@ -40,6 +42,8 @@ def set_options(
             details={"stockItemId": str(item.id), "condition": item.condition.value},
         )
 
+    # KAN-920: the base price is the list price's foundation — above zero.
+    refuse_price_not_positive(base_price, field="basePrice")
     # KAN-553 (ADR-115): the pricing dialog's change reaches open offers.
     commercial_before = commercial_change.commercial_state(db, item)
     existing = list_options(db, tenant_id=item.tenant_id, stock_item_id=item.id)
@@ -110,9 +114,14 @@ def get_stock_item_pricing(db: Session, *, tenant_id: uuid.UUID, stock_item_id: 
     never surface to a contact — it feeds only the seller-only margin
     calculation (ADR-049/029), never the printed price build-up.
 
-    KAN-25: `landedCost` and the `notionalInputTax*` fields (Art. 28a
-    MWSTG) are read straight off the stock item, unchanged — no sign
-    applied here. `notionalInputTaxAmount` is stored as a positive CREDIT
+    KAN-25: the `notionalInputTax*` fields (Art. 28a MWSTG) are read
+    straight off the stock item, unchanged — no sign applied here.
+    KAN-920 (Anto, 2026-12-03, Q2 = B; ADR-PH920): `landedCostTotal` is the
+    sum of the car's Wagenbuch `landed_cost` lines (the purchase dialog's
+    «Nebenkosten» and every one booked by hand; a storno's counter-entries
+    net theirs out), CHF 0 when there is none. It replaces `landedCost`,
+    the stock item's single figure, now retired. Sales' margin takes
+    Einstandspreis + landedCostTotal − credit as its cost basis. `notionalInputTaxAmount` is stored as a positive CREDIT
     amount; it is the caller's job (app.sales.services.pricing.build_up)
     to subtract it from landed cost, never add it. Same visibility
     posture as purchasePrice: entity-private (ADR-029), absent from
@@ -148,7 +157,7 @@ def get_stock_item_pricing(db: Session, *, tenant_id: uuid.UUID, stock_item_id: 
         "listPrice": item.list_price,
         "effectivePrice": item.effective_price,
         "purchasePrice": item.purchase_price,
-        "landedCost": item.landed_cost,
+        "landedCostTotal": landed_cost_total(db, item=item),
         "notionalInputTaxApplicable": item.notional_input_tax_applicable,
         "notionalInputTaxRate": item.notional_input_tax_rate,
         "notionalInputTaxAmount": item.notional_input_tax_amount,

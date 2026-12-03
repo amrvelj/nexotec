@@ -27,6 +27,7 @@ from app.inventory.models.stock_item import (
 from app.inventory.schemas.stock_item import StockItemCreate, StockItemUpdate, StockItemVinCorrectionRequest
 from app.inventory.services import commercial_change, website_listing
 from app.inventory.services.location_labels import location_label_for, set_location
+from app.inventory.services.price_rules import refuse_price_not_positive
 from app.vehicle.public import (
     CONFIGURATION_MODE_BUILD,
     CONFIGURATION_MODE_RECORD,
@@ -525,6 +526,10 @@ def trade_in_seller_fields(item: StockItem) -> dict[str, str]:
 def create_stock_item(
     db: Session, *, tenant_id: uuid.UUID, data: StockItemCreate, actor_id: uuid.UUID | None
 ) -> StockItem:
+    # KAN-920: a price at or below zero is refused before anything is read
+    # or written; a high or low one is only questioned, on screen.
+    refuse_price_not_positive(data.list_price, field="listPrice")
+    refuse_price_not_positive(data.effective_price, field="effectivePrice")
     configuration_label = None
     if data.configuration_id is not None:
         # FR-C-13: both modes are legitimate here — `build` for a factory
@@ -578,6 +583,11 @@ def update_stock_item(
     db: Session, *, item: StockItem, data: StockItemUpdate, actor_id: uuid.UUID | None
 ) -> StockItem:
     changes = data.model_dump(exclude_unset=True)
+    # KAN-920 (Anto, 2026-12-03, Q1 = B): only a price at or below zero is
+    # refused. A price far from the car's list or purchase price, or on a car
+    # a contract reserves, is the dealer's to confirm on screen — never refused.
+    refuse_price_not_positive(changes.get("list_price"), field="listPrice")
+    refuse_price_not_positive(changes.get("effective_price"), field="effectivePrice")
     # ADR-117 (2), KAN-556: a configured car's name is its configuration's
     # label and follows it; a PATCH may resend it unchanged, never set another.
     if (
