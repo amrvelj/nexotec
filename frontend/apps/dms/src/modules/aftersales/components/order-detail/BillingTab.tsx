@@ -16,7 +16,8 @@ import type {
 } from '../../../../api/types'
 import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
-import { formatCurrencyChf, formatDateTime } from '../../../../utils/format'
+import { formatCurrencyChf } from '../../../../utils/format'
+import { clockDateTime } from '../../phone/workshopTime'
 import { decimal, formatVatRate } from '../../serviceOrderOptions'
 import { RefusalAlert } from './RefusalAlert'
 import { formatBillMinutes } from './billingTime'
@@ -278,7 +279,7 @@ export function BillingTab({
     <Stack gap="md" data-testid="billing-tab">
       {pkg ? (
         <Alert color="green" icon={<ReceiptText size={18} />} title={t('serviceOrderBilling.ready.title')} data-testid="billing-ready">
-          {t('serviceOrderBilling.ready.body', { when: formatDateTime(pkg.madeAt, locale) })}
+          {t('serviceOrderBilling.ready.body', { when: clockDateTime(pkg.madeAt, locale) })}
         </Alert>
       ) : (
         <>

@@ -30,8 +30,9 @@ from collections.abc import Callable, Collection
 from dataclasses import dataclass
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.orm import Session
 
+from app.core.own_session import own_session_factory as _engine_session_factory
 from app.sales.models.contract import ContractStatus, SalesContract
 from app.valuation.public import (
     record_contract_carry_pending,
@@ -50,7 +51,7 @@ def own_session_factory(db: Session, session_factory: SessionFactory | None) -> 
 
     if session_factory is not None:
         return session_factory
-    return sessionmaker(bind=db.get_bind(), autoflush=False, autocommit=False, expire_on_commit=False)
+    return _engine_session_factory(db)
 
 
 def _release(

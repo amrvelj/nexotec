@@ -40,7 +40,7 @@ from collections.abc import Callable, Sequence
 from fractions import Fraction
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.orm import Session
 
 from app.aftersales.models.order_planning import ServiceOrderWorkFollow, WorkFollowResult
 from app.aftersales.models.service_clock import ServiceOrderClock
@@ -49,6 +49,7 @@ from app.aftersales.services import order_bookings
 from app.aftersales.services.appointment import reference_of
 from app.aftersales.services.order_money import position_hours
 from app.core.base import utcnow
+from app.core.own_session import own_session_factory
 from app.core.relative_dates import session_zone
 from app.planning.public import BookingRecord, LabelledId, WorkStartOutcome, follow_work_start
 
@@ -258,7 +259,7 @@ def run_daily_repair(db: Session) -> None:
     """The daily job `aftersales.work_follows` (ADR-047 addendum): each pending follow
     on a session of its own, bound where the scheduler's is."""
 
-    factory = sessionmaker(bind=db.get_bind(), autoflush=False, autocommit=False, expire_on_commit=False)
+    factory = own_session_factory(db)
     followed, pending = repair_pending(factory)
     log = logger.error if followed < pending else logger.info
     log(

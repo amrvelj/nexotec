@@ -47,6 +47,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.outbox import OutboxEvent, publish
+from app.core.own_session import own_session
 from app.inventory.models.stock_item import StockItem
 from app.inventory.services.stock_item import _EVENT_PRODUCER, _lock_configuration
 from app.vehicle.public import copy_configuration_for_host, discard_configuration_copy
@@ -102,7 +103,7 @@ def settle_ordered_configuration(
         return Settled(reuse=None, configuration_id=configuration_id)
     if may_reuse and (holder.reserved_by_contract_id == contract_id or _is_free_ordered_car(holder)):
         return Settled(reuse=holder, configuration_id=configuration_id)
-    with Session(bind=db.get_bind(), autoflush=False, expire_on_commit=False) as own:
+    with own_session(db) as own:
         copy = copy_configuration_for_host(own, tenant_id=tenant_id, configuration_id=configuration_id, actor_id=None)
     return Settled(reuse=None, configuration_id=copy.id, copied=True)
 
@@ -113,7 +114,7 @@ def discard_copies(db: Session, *, tenant_id: uuid.UUID, configuration_ids: list
     30-day purge of untaken configurations."""
 
     for configuration_id in configuration_ids:
-        with Session(bind=db.get_bind(), autoflush=False, expire_on_commit=False) as own:
+        with own_session(db) as own:
             try:
                 discard_configuration_copy(own, tenant_id=tenant_id, configuration_id=configuration_id, actor_id=None)
             except Exception:  # noqa: BLE001 — the handler's own failure is the one re-raised

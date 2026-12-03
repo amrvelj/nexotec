@@ -38,5 +38,9 @@ paths:
   (`configurationId`) → `vehicle.configuration_taken_by_service_order`; `aftersales.public.referenced_configuration_ids`
   (orders and stays) in `CONFIGURATION_HOSTS`, never among the fenced hosts; reconciliation: both references
   and «names a configuration vehicle has not stamped as taken».
+- **The configurator keeps that car's identity** (KAN-916): whoever writes, `PATCH /configurations/{id}` on a configuration
+  a workshop order or stay names refuses an empty plate (422 `configuration_plate_required`) and any VIN (409
+  `configuration_vin_through_workshop`: the VIN arrives through the workshop, PR-3) — `HOSTS_KEEPING_CAR_IDENTITY` in
+  `app/configuration_host_registry.py`, `record_writer_fence.car_identity_kept_by_host`.
 - Still to come (KAN-862): D2's «find the car» and the exact-plate offer (PR-2c-2), the VIN arriving (PR-3), the road
   end to end (PR-4).

@@ -89,6 +89,7 @@ from app.core.errors import ConflictError
 # compares a later request against — both from the one function.
 from app.core.idempotency import _hash_request, find_cached_response
 from app.core.idempotency_model import IdempotencyRecord
+from app.core.own_session import own_bind
 from app.db import get_db
 
 logger = logging.getLogger("app.core.idempotent_route")
@@ -272,7 +273,7 @@ async def _keyed_request(
         # A route without a body parameter never parses what was sent; hash it as text.
         body = raw.decode("utf-8", "replace")
     keyed = _KeyedRequest(
-        key=idempotency_key, tenant_id=principal.tenant_id, path=request.url.path, body=body, bind=db.get_bind()
+        key=idempotency_key, tenant_id=principal.tenant_id, path=request.url.path, body=body, bind=own_bind(db)
     )
     setattr(request.state, _STATE_ATTR, keyed)
     return keyed
