@@ -205,6 +205,11 @@
     "reuseModeMismatch": "This configuration is in “{{mode}}” mode and cannot be used here.",
     "variantsTitle": "Which variant is it?",
     "variantTitle": "Catalogue match",
+    "trimTitle": "Choose the trim — several variants match this vehicle.",
+    "car": {
+      "stammnummer": "Stammnummer {{value}}",
+      "firstRegistration": "First registration {{value}}"
+    },
     "plateRecords": {
       "wechselschild": "Interchangeable plate — the plate is assigned to several vehicles. Pick the one in front of you.",
       "conflict": "The register reports conflicting data for this plate. Pick the right vehicle; the conflict has been reported.",

@@ -42,10 +42,8 @@ from app.vehicle.services.identification_types import (
     IdentificationResult,
     IdentifierKind,
     ObservedIdentity,
-    PlateRecord,
     VariantCandidate,
 )
-from app.vehicle.services.plate_lookup_cache import CachedPlateRecord
 
 logger = logging.getLogger(__name__)
 
@@ -83,21 +81,6 @@ def _named_candidate(
 
     variant = db.get(ModelVariant, model_variant_id) if model_variant_id is not None else None
     return _candidate(db, variant, first_registration_date=first_registration_date) if variant is not None else None
-
-
-def _plate_record(db: Session, cached: CachedPlateRecord) -> PlateRecord:
-    record = cached.info
-    return PlateRecord(
-        vehicle_kind_code=record.vehicle_kind_code,
-        brand_name=record.brand_name,
-        model_description=record.model_description,
-        production_from=record.production_from,
-        production_to=record.production_to,
-        type_approval_number=record.type_approval_number,
-        first_registration_date=record.first_registration_date,
-        stammnummer=record.stammnummer,
-        variant=_named_candidate(db, cached.model_variant_id, first_registration_date=record.first_registration_date),
-    )
 
 
 def _reusable_configuration_id(db: Session, *, tenant_id: uuid.UUID, vehicle_id: uuid.UUID) -> uuid.UUID | None:

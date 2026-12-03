@@ -143,7 +143,7 @@ describe('ConfigurationSummaryCard', () => {
     const outputs = hosts.map((h) => card(h).textContent)
     // one component → identical output in all four hosts
     expect(new Set(outputs).size).toBe(1)
-    expect(outputs[0]).toContain('Volkswagen · Golf · Golf GTI · GTI')
+    expect(outputs[0]).toContain('Volkswagen · Golf · GTI')
     expect(outputs[0]).toContain('Sunroof')
     // the lookup is shared and cached: four cards, one request per list
     for (const f of CODED_FIELDS) {

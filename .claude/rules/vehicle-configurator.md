@@ -81,14 +81,16 @@ Which host offers which mode, and how a host reads and copies a configuration: `
   connection's probed `vin` row is granted (no row is not granted; not in the test licence) — else
   the note `vin_decode_not_entitled` and no call. **Kontrollschild** → the provider first (ADR-114,
   never vehicle-mdm's plate register) behind the per-tenant plate-lookup cache (30-day TTL, daily
-  purge, never enumerable); one registered car is one candidate, several the picker. **Stammnummer**
+  purge, never enumerable). A Vehicle Build answer is read **by car** (ADR-252: key Stammnummer, else VIN,
+  else Typenschein + first registration): one car's named variants are its candidates — several are
+  «Ausstattung wählen», never a Wechselschild; several cars the picker, each with its variants and VIN;
+  a conflict stays every record. **Stammnummer**
   → vehicle-mdm, `identify_by_vrn`, then the cache. **Typenschein / Werkscode** → one provider page
   merged with the stored variants.
 - The cache is filled by a plate lookup only, **whole or not at all** — a part would later read as
   the whole truth about the plate; a `vrn` answer never fills it. Each row keeps the stored variant
-  the answer named (`model_variant_id`, KAN-592): a hit on one such record is that one candidate, as
-  live, and the picker's records carry it as their one candidate, so picking one offers that variant
-  to confirm without a `vehiclecatalog` call. A row without one (older, or a variant no longer stored) answers from the
+  the answer named (`model_variant_id`, KAN-592) and the VIN (KAN-919, Anto): a hit reads as the live
+  answer did, and picking a record offers its variants without a `vehiclecatalog` call. A row without one (older, or a variant no longer stored) answers from the
   stored variants at its Typenschein and calls only when none are stored.
 - Every variant a rung returns is stored (master data, each upsert in a savepoint, a lost race
   re-read in a fresh savepoint up to four attempts — KAN-593); the stored rows are a cache of

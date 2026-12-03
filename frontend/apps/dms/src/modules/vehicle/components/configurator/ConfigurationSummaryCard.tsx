@@ -16,6 +16,7 @@ import {
 import { useReferenceLabelLookup } from '../../hooks/useReferenceLabelLookup'
 import { providerText } from '../../../../utils/providerText'
 import { axleLabel, rimLabel } from './wheelLabels'
+import { vehicleLabelParts, withoutLeadingWords } from '../../vehicleLabels'
 
 /** KAN-211 — the lists behind `exteriorColourType` / `interiorColourType`. */
 const COLOUR_TYPE_LIST_CODES = ['colour_type', 'interior_colour_type']
@@ -84,7 +85,8 @@ export function ConfigurationSummaryCard({ configuration, onOpenConfigurator, op
   // Absent values are "not set" in italic — never zero, never guessed (FR-I-07).
   const notSet = <span style={{ fontStyle: 'italic', color: slate[4] }}>{t('common.notSet')}</span>
 
-  const heroParts = [c.brandDisplayName, c.modelGroupName, c.variantName, s.trimName].filter(Boolean)
+  // KAN-919: brand, model, variant and trim each once — auto-i's variant name often ends with the trim.
+  const heroParts = vehicleLabelParts([c.brandDisplayName, c.modelGroupName, c.variantName, s.trimName])
   const colourLine = (colour: string | null, type: string | null, listCode: string): string | null => {
     const parts = [colour, type ? colourTypeLabels.label(listCode, type) : null].filter(Boolean)
     return parts.length ? parts.join(' · ') : null
@@ -128,7 +130,9 @@ export function ConfigurationSummaryCard({ configuration, onOpenConfigurator, op
           title: t(group.titleKey),
           items: [
             ...group.fields.map((f) => {
-              const value = s[f.key]
+              const raw = s[f.key]
+              // KAN-919: auto-i's Modelltyp starts with the brand the card already names.
+              const value = f.key === 'modelTypeName' && typeof raw === 'string' ? withoutLeadingWords(c.brandDisplayName, raw) || raw : raw
               const absent = value == null || value === ''
               return {
                 label: withoutUnitSuffix(t(specFieldLabelKey(f.key as string)), f.unit),

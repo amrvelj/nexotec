@@ -113,7 +113,7 @@ describe('ConfiguratorOverlay — identification feeds the configuration', () =>
     await user.type(await screen.findByLabelText(i18n.t('configurator.find.idLabel'), { exact: false }), 'BE 123 456')
     await user.click(screen.getByRole('button', { name: i18n.t('configurator.identify.submit') }))
     expect(await screen.findByText(i18n.t('configurator.identify.notes.plate_cache_hit'))).toBeInTheDocument()
-    await user.click(screen.getByText('Volkswagen Golf Golf GTI'))
+    await user.click(screen.getByText('Volkswagen Golf GTI'))
     await screen.findByText(i18n.t('configurator.spec.groups.powertrain'))
     await user.click(screen.getByRole('button', { name: i18n.t('configurator.saveNew') }))
 

@@ -82,3 +82,10 @@ export function formatLongDateOnly(isoDate: string, locale = 'de-CH'): string {
 // separators), because the kit's DataGrid needs them too; this module
 // re-exports them so every screen keeps importing its formatting from here.
 export { formatCurrencyChf, formatNumber } from '@nexotec/ui-kit'
+
+// KAN-919 — a Swiss Stammnummer is nine digits, written 123.456.789 (as on
+// the Fahrzeugausweis); anything else is shown as stored.
+export function formatStammnummer(value: string): string {
+  const digits = value.replace(/\./g, '')
+  return /^\d{9}$/.test(digits) ? `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6)}` : value
+}

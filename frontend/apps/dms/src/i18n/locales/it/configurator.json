@@ -205,6 +205,11 @@
     "reuseModeMismatch": "Questa configurazione è in modalità «{{mode}}» e non può essere usata qui.",
     "variantsTitle": "Di quale variante si tratta?",
     "variantTitle": "Corrispondenza a catalogo",
+    "trimTitle": "Scegliere l'allestimento — più varianti corrispondono a questo veicolo.",
+    "car": {
+      "stammnummer": "Numero di matricola {{value}}",
+      "firstRegistration": "Prima immatricolazione {{value}}"
+    },
     "plateRecords": {
       "wechselschild": "Targa intercambiabile — la targa è attribuita a più veicoli. Scegliere quello presente.",
       "conflict": "Il registro segnala dati contraddittori per questa targa. Scegliere il veicolo giusto; la contraddizione è stata segnalata.",
