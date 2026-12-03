@@ -158,11 +158,17 @@ def enter_vin(
         assigned = assign_vin_to_record_configuration(
             db, tenant_id=tenant_id, configuration_id=copy_id or configuration_id, vin=vin, actor_id=actor_id
         )
-        # 2. Aftersales' half.
-        return _follow(
-            db, tenant_id=tenant_id, order_id=order_id, expected_version=expected_version,
-            configuration_id=configuration_id, copy_id=copy_id, vehicle_id=assigned.vehicle_id,
-            also_order_ids=also_order_ids, actor_id=actor_id,
+        # 2. Aftersales' half, flushed, not yet committed.
+        order = _follow(
+            db,
+            tenant_id=tenant_id,
+            order_id=order_id,
+            expected_version=expected_version,
+            configuration_id=configuration_id,
+            copy_id=copy_id,
+            vehicle_id=assigned.vehicle_id,
+            also_order_ids=also_order_ids,
+            actor_id=actor_id,
         )
     except BaseException:
         db.rollback()
@@ -173,11 +179,15 @@ def enter_vin(
             except Exception:  # the original error is the one to report; the copy is held by nobody
                 logger.exception("KAN-862: the configuration copy %s could not be discarded", copy_id)
         raise
+    # Outside the compensation on purpose: once the commit may have landed, the orders and stays may
+    # name the copy, so it is never discarded from here on. A commit that truly failed leaves the copy
+    # held by nobody (harmless; an entry again makes a new one).
+    db.commit()
+    db.refresh(order)
+    return order
 
 
-def _lock_cars(
-    db: Session, *, configuration_ids: set[uuid.UUID], vehicle_id: uuid.UUID
-) -> uuid.UUID:
+def _lock_cars(db: Session, *, configuration_ids: set[uuid.UUID], vehicle_id: uuid.UUID) -> uuid.UUID:
     """The configurations' locks and the record's merge lock; a record merged meanwhile is
     followed to the one alive (KAN-837's consumer moves the orders under the same lock)."""
 
@@ -208,6 +218,9 @@ def _follow(
     also_order_ids: Collection[uuid.UUID] | None,
     actor_id: uuid.UUID,
 ) -> ServiceOrder:
+    """Aftersales' half under its locks. Flushes only: `enter_vin` commits, outside the copy's
+    compensation."""
+
     target_id = copy_id or configuration_id
     vehicle_id = _lock_cars(db, configuration_ids={configuration_id, target_id}, vehicle_id=vehicle_id)
     orders.lock_stay_car(db, tenant_id=tenant_id, car=orders.CarRef(configuration_id=configuration_id))
@@ -245,6 +258,13 @@ def _follow(
     follows, apart = _split(order.id, [row.id for row in before_vin], also_order_ids)
     if bool(apart) != (copy_id is not None):
         raise _orders_changed()  # the copy was decided on another list of the car's orders
+    if (
+        copy_id is not None
+        and get_configuration_for_host(db, tenant_id=tenant_id, configuration_id=configuration_id).vin
+    ):
+        # Another desk entered the VIN on this car meanwhile, all of its orders following: the orders
+        # told apart here would keep a configuration carrying that VIN. The desk reloads and sees it.
+        raise _orders_changed()
     moving = [row for row in before_vin if row.id == order.id or row.id in follows]
     moving_ids = {row.id for row in moving}
 
@@ -253,8 +273,14 @@ def _follow(
     now = utcnow()
 
     left = _rekey_stays(
-        db, tenant_id=tenant_id, configuration_id=configuration_id, target_id=target_id, vehicle_id=vehicle_id,
-        label=label, moving_ids=moving_ids, apart_ids=apart,
+        db,
+        tenant_id=tenant_id,
+        configuration_id=configuration_id,
+        target_id=target_id,
+        vehicle_id=vehicle_id,
+        label=label,
+        moving_ids=moving_ids,
+        apart_ids=apart,
     )
     for row in moving:
         before = orders.snapshot(row)
@@ -266,7 +292,11 @@ def _follow(
         joined = _hold_in_running_stay(db, row, vehicle_id=vehicle_id, actor_id=actor_id)
         # The history names the other order as data (`vinEnteredOn`), phrased by the screen in its language.
         orders.record_order_change(
-            db, row, action="service_order_vin_entered", actor_id=actor_id, before=before,
+            db,
+            row,
+            action="service_order_vin_entered",
+            actor_id=actor_id,
+            before=before,
             after={
                 **orders.snapshot(row),
                 **({"stayId": str(joined)} if joined else {}),
@@ -282,17 +312,23 @@ def _follow(
             joined = _hold_in_running_stay(db, row, vehicle_id=vehicle_id, actor_id=actor_id)
             if joined:
                 orders.record_order_change(
-                    db, row, action="service_order_joined_stay", actor_id=actor_id,
+                    db,
+                    row,
+                    action="service_order_joined_stay",
+                    actor_id=actor_id,
                     after={"stayId": str(joined), "vinEnteredOn": order.order_number},
                 )
     for row in before_vin:
         if row.id in left:
             orders.record_order_change(
-                db, row, action="service_order_left_stay", actor_id=actor_id, before={"stayId": str(left[row.id])},
+                db,
+                row,
+                action="service_order_left_stay",
+                actor_id=actor_id,
+                before={"stayId": str(left[row.id])},
                 after={"toldApartFrom": order.order_number},
             )
-    db.commit()
-    db.refresh(order)
+    db.flush()
     return order
 
 
@@ -308,13 +344,19 @@ def _hold_in_running_stay(
     if running is None:
         return None
     if db.scalar(
-        select(ServiceOrderStay.id).where(ServiceOrderStay.stay_id == running.id, ServiceOrderStay.service_order_id == row.id)
+        select(ServiceOrderStay.id).where(
+            ServiceOrderStay.stay_id == running.id, ServiceOrderStay.service_order_id == row.id
+        )
     ):
         return None
     db.add(
         ServiceOrderStay(
-            tenant_id=row.tenant_id, service_order_id=row.id, stay_id=running.id, joined_at=utcnow(),
-            created_by=actor_id, updated_by=actor_id,
+            tenant_id=row.tenant_id,
+            service_order_id=row.id,
+            stay_id=running.id,
+            joined_at=utcnow(),
+            created_by=actor_id,
+            updated_by=actor_id,
         )
     )
     db.flush()
@@ -343,7 +385,9 @@ def _rekey_stays(
     left: dict[uuid.UUID, uuid.UUID] = {}
     kept = db.scalar(
         select(ServiceStay)
-        .where(ServiceStay.tenant_id == tenant_id, ServiceStay.vehicle_id == vehicle_id, ServiceStay.departed_at.is_(None))
+        .where(
+            ServiceStay.tenant_id == tenant_id, ServiceStay.vehicle_id == vehicle_id, ServiceStay.departed_at.is_(None)
+        )
         .with_for_update()
     )
     for stay in db.scalars(
@@ -435,7 +479,12 @@ def enter_vin_on_arrival(
             details={"reason": "service_stay_car_already_here"},
         )
     entered = enter_vin(
-        db, tenant_id=tenant_id, order_id=order_id, expected_version=expected_version, vin=vin, actor_id=actor_id,
+        db,
+        tenant_id=tenant_id,
+        order_id=order_id,
+        expected_version=expected_version,
+        vin=vin,
+        actor_id=actor_id,
         also_order_ids=also_order_ids,
     )
     held = db.scalar(
@@ -444,4 +493,3 @@ def enter_vin_on_arrival(
         .where(ServiceOrderStay.service_order_id == entered.id, ServiceStay.departed_at.is_(None))
     )
     return None if held is not None else entered.version
-

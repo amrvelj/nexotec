@@ -1,9 +1,10 @@
 """KAN-862 PR-1 (ADR-242 (1), (4)): a car before its VIN gets its VIN.
 
 `vehicle.public.assign_vin_to_record_configuration` — the `record` configuration a workshop
-order names takes the VIN (normalised; ISO 3779) and is linked to the car's record, found or
-created through `resolve_vehicle_mdm_by_vin`, on Vehicle's own sessions. The host
-`service_order` takes `record` only. Idempotent for the same VIN.
+order names takes the VIN (normalised; ISO 3779, or a pre-1981 chassis number under KAN-353's rule)
+and is linked to the car's record, found or created through `resolve_vehicle_mdm_by_vin` (a chassis
+number's by number and make, KAN-535; the workshop's own tests cover that path), on Vehicle's own
+sessions. The host `service_order` takes `record` only. Idempotent for the same number.
 """
 
 from __future__ import annotations
@@ -56,14 +57,22 @@ def test_the_vin_creates_the_record_and_links_the_configuration(db_session):
     row = db_session.get(VehicleConfiguration, config.id)
     assert (assigned.vehicle_id, assigned.vin, assigned.written) == (record.id, vin, True)
     assert assigned.vehicle_label == record.vehicle_number
-    assert (row.vin, row.vehicle_id, row.vehicle_label, row.licence_plate) == (vin, record.id, record.vehicle_number, "ZH123456")
+    assert (row.vin, row.vehicle_id, row.vehicle_label, row.licence_plate) == (
+        vin,
+        record.id,
+        record.vehicle_number,
+        "ZH123456",
+    )
     assert row.version == version + 1
     assert _audits(db_session, config.id)[-1] == "vin_assigned"
-    assert db_session.scalar(
-        select(func.count()).select_from(OutboxMessage).where(
-            OutboxMessage.event_type == "configuration.updated", OutboxMessage.aggregate_id == config.id
+    assert (
+        db_session.scalar(
+            select(func.count())
+            .select_from(OutboxMessage)
+            .where(OutboxMessage.event_type == "configuration.updated", OutboxMessage.aggregate_id == config.id)
         )
-    ) >= 1
+        >= 1
+    )
 
 
 def test_a_typed_vin_is_normalised(db_session):

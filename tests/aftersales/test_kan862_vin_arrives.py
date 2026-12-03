@@ -50,8 +50,9 @@ def betrieb(client, db_session):
 
 
 def _enter_vin(client, betrieb, order: dict, vin: str):
-    return client.post(f"/v1/service-orders/{order['id']}/vin", json={"vin": vin},
-                       headers=headers(betrieb, if_match=order["version"]))
+    return client.post(
+        f"/v1/service-orders/{order['id']}/vin", json={"vin": vin}, headers=headers(betrieb, if_match=order["version"])
+    )
 
 
 def _record(db_session, vin: str) -> VehicleMdm:
@@ -143,8 +144,13 @@ def test_the_vin_is_entered_once_a_stale_version_or_a_cancelled_order_is_refused
     assert _reason(again) == "service_order_vin_present"
 
     cancelled = _order_before_vin(client, db_session, betrieb)
-    cancelled = _ok(client.post(f"/v1/service-orders/{cancelled['id']}/cancel", json={"reason": "Kunde zieht zurück"},
-                                headers=headers(betrieb, if_match=cancelled["version"])))
+    cancelled = _ok(
+        client.post(
+            f"/v1/service-orders/{cancelled['id']}/cancel",
+            json={"reason": "Kunde zieht zurück"},
+            headers=headers(betrieb, if_match=cancelled["version"]),
+        )
+    )
     frozen = _enter_vin(client, betrieb, cancelled, unique_vin())
     assert frozen.status_code == 409
     assert _reason(frozen) == "service_order_frozen"
@@ -154,8 +160,11 @@ def test_another_betriebs_order_is_not_found(client, db_session, betrieb):
     other = make_betrieb(client, db_session)
     order = _order_before_vin(client, db_session, other)
 
-    response = client.post(f"/v1/service-orders/{order['id']}/vin", json={"vin": unique_vin()},
-                           headers=headers(betrieb, if_match=order["version"]))
+    response = client.post(
+        f"/v1/service-orders/{order['id']}/vin",
+        json={"vin": unique_vin()},
+        headers=headers(betrieb, if_match=order["version"]),
+    )
 
     assert response.status_code == 404
 
@@ -175,8 +184,12 @@ def test_the_stay_follows_and_the_arrivals_mileage_reaches_the_record_with_its_d
     assert stay.vehicle_id == record.id
     assert entered["stay"]["id"] == order["stay"]["id"]
     [fact] = _messages(db_session, "aftersales.service_stay.vehicle_identified", stay.id)
-    consume_once(db_session, message=fact, consumer_name="vehicle.odometer_on_vin_entered",
-                 handler=handle_stay_vehicle_identified_message)
+    consume_once(
+        db_session,
+        message=fact,
+        consumer_name="vehicle.odometer_on_vin_entered",
+        handler=handle_stay_vehicle_identified_message,
+    )
     [reading] = db_session.scalars(select(VehicleOdometerReading).where(VehicleOdometerReading.vehicle_id == record.id))
     assert (reading.value, reading.reading_date.isoformat()) == (42_000, fact.payload["arrivedOn"])
 
@@ -194,7 +207,10 @@ def test_a_running_stay_joins_the_records_running_stay_check_23(client, db_sessi
     entered = _ok(_enter_vin(client, betrieb, before_vin, record.vin))
 
     assert entered["stay"]["id"] == by_record["stay"]["id"]
-    assert {o["orderNumber"] for o in entered["stay"]["orders"]} == {by_record["orderNumber"], before_vin["orderNumber"]}
+    assert {o["orderNumber"] for o in entered["stay"]["orders"]} == {
+        by_record["orderNumber"],
+        before_vin["orderNumber"],
+    }
     db_session.expire_all()
     running = db_session.scalars(
         select(ServiceStay).where(ServiceStay.tenant_id == betrieb.id, ServiceStay.departed_at.is_(None))
@@ -204,8 +220,9 @@ def test_a_running_stay_joins_the_records_running_stay_check_23(client, db_sessi
     # The second arrival's mileage still reaches the record, with its own day.
     [fact] = _messages(db_session, "aftersales.service_stay.vehicle_identified", before_vin["stay"]["id"])
     assert fact.payload["vehicleId"] == str(record_id)
-    links = db_session.scalars(select(ServiceOrderStay.stay_id).where(
-        ServiceOrderStay.service_order_id == uuid.UUID(before_vin["id"]))).all()
+    links = db_session.scalars(
+        select(ServiceOrderStay.stay_id).where(ServiceOrderStay.service_order_id == uuid.UUID(before_vin["id"]))
+    ).all()
     assert links == [uuid.UUID(by_record["stay"]["id"])]
 
 
@@ -213,8 +230,14 @@ def test_fahrzeug_ist_da_with_the_vin_enters_it_first_and_receives_the_car_on_it
     order = _order_before_vin(client, db_session, betrieb)
     vin = unique_vin()
 
-    received = _ok(client.post(f"/v1/service-orders/{order['id']}/arrival", json={"mileage": 51_000, "vin": vin},
-                               headers=headers(betrieb, if_match=order["version"])), 201)
+    received = _ok(
+        client.post(
+            f"/v1/service-orders/{order['id']}/arrival",
+            json={"mileage": 51_000, "vin": vin},
+            headers=headers(betrieb, if_match=order["version"]),
+        ),
+        201,
+    )
 
     record = _record(db_session, vin)
     assert received["vehicleId"] == str(record.id)
@@ -230,8 +253,11 @@ def test_the_clock_starts_once_the_vin_is_entered(client, db_session, betrieb):
     order = _accepted_and_here(client, db_session, betrieb)
     tech = _technician(client, betrieb)
     position_id = order["jobs"][0]["positions"][0]["id"]
-    start = lambda: client.post(f"/v1/technician/positions/{position_id}/clock", json={},
-                                headers=headers(betrieb, AccessRole.TECHNICIAN, user_id=tech))
+    start = lambda: client.post(
+        f"/v1/technician/positions/{position_id}/clock",
+        json={},
+        headers=headers(betrieb, AccessRole.TECHNICIAN, user_id=tech),
+    )
     assert _reason(start()) == "service_order_vin_missing"
 
     _ok(_enter_vin(client, betrieb, order, unique_vin()))
@@ -248,22 +274,40 @@ def test_the_orders_bookings_move_from_the_configuration_to_the_record(client, d
 
     planner = make_planner(client, db_session, betrieb)
     order = _order_before_vin(client, db_session, betrieb)
-    order = _ok(client.post(f"/v1/service-orders/{order['id']}/jobs", json={"name": "Service"},
-                            headers=headers(betrieb, if_match=order["version"])), 201)
+    order = _ok(
+        client.post(
+            f"/v1/service-orders/{order['id']}/jobs",
+            json={"name": "Service"},
+            headers=headers(betrieb, if_match=order["version"]),
+        ),
+        201,
+    )
     job_id = order["jobs"][0]["id"]
     day = dt.datetime.now(dt.UTC).date() + dt.timedelta(days=3)
-    order = _ok(client.post(
-        f"/v1/service-orders/{order['id']}/jobs/{job_id}/bookings",
-        json={"workplaceId": str(planner.lift_1), "personIds": [str(planner.lea)],
-              "startsAt": dt.datetime.combine(day, dt.time(8), tzinfo=dt.UTC).isoformat(),
-              "endsAt": dt.datetime.combine(day, dt.time(9), tzinfo=dt.UTC).isoformat(), "confirmedWarnings": []},
-        headers=headers(betrieb, if_match=order["version"])), 201)
+    order = _ok(
+        client.post(
+            f"/v1/service-orders/{order['id']}/jobs/{job_id}/bookings",
+            json={
+                "workplaceId": str(planner.lift_1),
+                "personIds": [str(planner.lea)],
+                "startsAt": dt.datetime.combine(day, dt.time(8), tzinfo=dt.UTC).isoformat(),
+                "endsAt": dt.datetime.combine(day, dt.time(9), tzinfo=dt.UTC).isoformat(),
+                "confirmedWarnings": [],
+            },
+            headers=headers(betrieb, if_match=order["version"]),
+        ),
+        201,
+    )
     vin = unique_vin()
 
     entered = _ok(_enter_vin(client, betrieb, order, vin))
     [fact] = _messages(db_session, "aftersales.service_order.vehicle_identified", order["id"])
-    consume_once(db_session, message=fact, consumer_name="planning.order_bookings_on_vehicle_identified",
-                 handler=handle_order_vehicle_identified_message)
+    consume_once(
+        db_session,
+        message=fact,
+        consumer_name="planning.order_bookings_on_vehicle_identified",
+        handler=handle_order_vehicle_identified_message,
+    )
 
     db_session.expire_all()
     booking = db_session.scalars(select(Booking).where(Booking.job_id == uuid.UUID(job_id))).one()
@@ -289,16 +333,18 @@ def test_vehicles_half_without_the_workshops_is_reported_and_entering_again_fini
     order = _arrive(client, betrieb, _order_before_vin(client, db_session, betrieb, configuration_id))
     vin = unique_vin()
     # Vehicle's half ran, the workshop's did not (the request failed between them).
-    assign_vin_to_record_configuration(db_session, tenant_id=betrieb.id, configuration_id=configuration_id, vin=vin,
-                                       actor_id=None)
+    assign_vin_to_record_configuration(
+        db_session, tenant_id=betrieb.id, configuration_id=configuration_id, vin=vin, actor_id=None
+    )
     two_hours_ago = dt.datetime.now(dt.UTC) - dt.timedelta(hours=2)
     db_session.execute(update(ServiceOrder).values(updated_at=two_hours_ago))  # an order of the day before…
     db_session.execute(update(ServiceStay).values(updated_at=two_hours_ago))
     db_session.commit()
     assert _half_done(db_session) == set()  # …whose VIN went in just now: the workshop's half may be running
     # The grace runs from the configuration's link, not from the rows' last change.
-    db_session.execute(update(VehicleConfiguration).where(VehicleConfiguration.id == configuration_id)
-                       .values(updated_at=two_hours_ago))
+    db_session.execute(
+        update(VehicleConfiguration).where(VehicleConfiguration.id == configuration_id).values(updated_at=two_hours_ago)
+    )
     db_session.commit()
     assert _half_done(db_session) == {
         "service_order names a car before its VIN whose configuration has its record",
@@ -315,8 +361,11 @@ def test_vehicles_half_without_the_workshops_is_reported_and_entering_again_fini
 
 
 def _enter_vin_with(client, betrieb, order: dict, vin: str, also: list[str]):
-    return client.post(f"/v1/service-orders/{order['id']}/vin", json={"vin": vin, "alsoOrderIds": also},
-                       headers=headers(betrieb, if_match=order["version"]))
+    return client.post(
+        f"/v1/service-orders/{order['id']}/vin",
+        json={"vin": vin, "alsoOrderIds": also},
+        headers=headers(betrieb, if_match=order["version"]),
+    )
 
 
 def _read(client, betrieb, order: dict) -> dict:
@@ -383,7 +432,9 @@ def test_a_ticked_order_follows_and_an_unticked_one_stays(client, db_session, be
 
     followed = _read(client, betrieb, same_car)
     assert (followed["vehicleId"], followed["vehicleConfigurationId"]) == (
-        entered["vehicleId"], entered["vehicleConfigurationId"])
+        entered["vehicleId"],
+        entered["vehicleConfigurationId"],
+    )
     assert _read(client, betrieb, other_car)["vinMissing"] is True
 
 
@@ -393,8 +444,11 @@ def test_a_stay_holding_only_orders_told_apart_is_the_other_cars_and_keeps_the_c
     configuration_id = make_car_before_vin(db_session, betrieb, plate=PLATE)
     other_car = _arrive(client, betrieb, _order_before_vin(client, db_session, betrieb, configuration_id))
     # That car left before this order was written (a departure as KAN-817 records it).
-    db_session.execute(update(ServiceStay).values(
-        departed_at=dt.datetime.now(dt.UTC), departure_kind="cancelled_order", departed_by=betrieb.user_id))
+    db_session.execute(
+        update(ServiceStay).values(
+            departed_at=dt.datetime.now(dt.UTC), departure_kind="cancelled_order", departed_by=betrieb.user_id
+        )
+    )
     db_session.commit()
     order = _order_before_vin(client, db_session, betrieb, configuration_id)
 
@@ -433,9 +487,15 @@ def test_a_failed_workshop_half_discards_the_copy_it_made(client, db_session, be
 
     monkeypatch.setattr(vin_arrival, "_follow", broken)
     with pytest.raises(RuntimeError):
-        vin_arrival.enter_vin(db_session, tenant_id=betrieb.id, order_id=uuid.UUID(order["id"]),
-                              expected_version=order["version"], vin=unique_vin(), actor_id=betrieb.user_id,
-                              also_order_ids=[])
+        vin_arrival.enter_vin(
+            db_session,
+            tenant_id=betrieb.id,
+            order_id=uuid.UUID(order["id"]),
+            expected_version=order["version"],
+            vin=unique_vin(),
+            actor_id=betrieb.user_id,
+            also_order_ids=[],
+        )
 
     assert _configurations(db_session) == known
     assert _read(client, betrieb, order)["vinMissing"] is True
@@ -445,8 +505,9 @@ def test_an_unfinished_entry_cannot_tell_an_order_apart(client, db_session, betr
     configuration_id = make_car_before_vin(db_session, betrieb, plate=PLATE)
     order = _order_before_vin(client, db_session, betrieb, configuration_id)
     _order_before_vin(client, db_session, betrieb, configuration_id)
-    assign_vin_to_record_configuration(db_session, tenant_id=betrieb.id, configuration_id=configuration_id,
-                                       vin=unique_vin(), actor_id=None)
+    assign_vin_to_record_configuration(
+        db_session, tenant_id=betrieb.id, configuration_id=configuration_id, vin=unique_vin(), actor_id=None
+    )
 
     response = _enter_vin_with(client, betrieb, order, unique_vin(), also=[])
 
@@ -460,7 +521,8 @@ def _half_done_now(db_session) -> set[str]:
 
     db_session.expire_all()
     return {
-        str(row) for row in db_session.scalars(
+        str(row)
+        for row in db_session.scalars(
             select(ServiceOrder.id).where(
                 ServiceOrder.vehicle_id.is_(None),
                 configuration_has_record(ServiceOrder.vehicle_configuration_id, correlate=ServiceOrder),
@@ -477,8 +539,9 @@ def test_an_order_not_received_joins_the_stay_its_record_has_here(client, db_ses
 
     record_id = make_vehicle(db_session)
     record = db_session.get(VehicleMdm, record_id)
-    by_record = _arrive(client, betrieb, _ok(create_order(client, betrieb, make_contact(db_session, betrieb).id,
-                                                          record_id), 201))
+    by_record = _arrive(
+        client, betrieb, _ok(create_order(client, betrieb, make_contact(db_session, betrieb).id, record_id), 201)
+    )
     before_vin = _order_before_vin(client, db_session, betrieb)  # not received: the car came under the other order
 
     entered = _ok(_enter_vin(client, betrieb, before_vin, record.vin))
@@ -513,8 +576,9 @@ def test_a_record_merged_meanwhile_is_followed_to_the_one_alive(client, db_sessi
     order = _order_before_vin(client, db_session, betrieb, configuration_id)
     vin = unique_vin()
     # Vehicle's half ran; then the record was merged into another before the workshop's half ran again.
-    assign_vin_to_record_configuration(db_session, tenant_id=betrieb.id, configuration_id=configuration_id, vin=vin,
-                                       actor_id=None)
+    assign_vin_to_record_configuration(
+        db_session, tenant_id=betrieb.id, configuration_id=configuration_id, vin=vin, actor_id=None
+    )
     survivor = make_vehicle(db_session)
     db_session.execute(update(VehicleMdm).where(VehicleMdm.vin == vin).values(merged_into_vehicle_id=survivor))
     db_session.commit()
@@ -531,8 +595,11 @@ def test_a_pre_1981_cars_chassis_number_is_its_vin_here(client, db_session, betr
     from app.vehicle.models.vehicle_mdm import VehicleIdentifierKind
 
     configuration_id = make_car_before_vin(db_session, betrieb, plate=PLATE)
-    db_session.execute(update(VehicleConfiguration).where(VehicleConfiguration.id == configuration_id).values(
-        first_registration_date=dt.date(1972, 5, 1), brand_display_name="Volkswagen"))
+    db_session.execute(
+        update(VehicleConfiguration)
+        .where(VehicleConfiguration.id == configuration_id)
+        .values(first_registration_date=dt.date(1972, 5, 1), brand_display_name="Volkswagen")
+    )
     db_session.commit()
     order = _order_before_vin(client, db_session, betrieb, configuration_id)
 
@@ -544,14 +611,21 @@ def test_a_pre_1981_cars_chassis_number_is_its_vin_here(client, db_session, betr
     configuration = db_session.get(VehicleConfiguration, configuration_id)
     assert (configuration.vin, configuration.vehicle_id) == ("112345678", record.id)
     # Entered again (a retry), the same record answers.
-    assert assign_vin_to_record_configuration(db_session, tenant_id=betrieb.id, configuration_id=configuration_id,
-                                              vin="112345678", actor_id=None).vehicle_id == record.id
+    assert (
+        assign_vin_to_record_configuration(
+            db_session, tenant_id=betrieb.id, configuration_id=configuration_id, vin="112345678", actor_id=None
+        ).vehicle_id
+        == record.id
+    )
 
 
 def test_a_chassis_number_without_the_make_is_refused(client, db_session, betrieb):
     configuration_id = make_car_before_vin(db_session, betrieb, plate=PLATE)
-    db_session.execute(update(VehicleConfiguration).where(VehicleConfiguration.id == configuration_id).values(
-        first_registration_date=dt.date(1972, 5, 1), brand_display_name=None))
+    db_session.execute(
+        update(VehicleConfiguration)
+        .where(VehicleConfiguration.id == configuration_id)
+        .values(first_registration_date=dt.date(1972, 5, 1), brand_display_name=None)
+    )
     db_session.commit()
     order = _order_before_vin(client, db_session, betrieb, configuration_id)
 
@@ -565,8 +639,11 @@ def test_a_chassis_number_without_the_make_is_refused(client, db_session, betrie
 
 
 def _arrive_with_vin(client, betrieb, order: dict, vin: str, mileage: int = 51_000):
-    return client.post(f"/v1/service-orders/{order['id']}/arrival", json={"mileage": mileage, "vin": vin},
-                       headers=headers(betrieb, if_match=order["version"]))
+    return client.post(
+        f"/v1/service-orders/{order['id']}/arrival",
+        json={"mileage": mileage, "vin": vin},
+        headers=headers(betrieb, if_match=order["version"]),
+    )
 
 
 def test_a_mileage_typed_wrong_is_refused_before_the_vin_is_entered(client, db_session, betrieb):
@@ -606,8 +683,9 @@ def test_the_arrival_with_the_vin_of_a_car_in_the_house_joins_its_stay(client, d
 
     record_id = make_vehicle(db_session)
     record = db_session.get(VehicleMdm, record_id)
-    by_record = _arrive(client, betrieb, _ok(create_order(client, betrieb, make_contact(db_session, betrieb).id,
-                                                          record_id), 201))
+    by_record = _arrive(
+        client, betrieb, _ok(create_order(client, betrieb, make_contact(db_session, betrieb).id, record_id), 201)
+    )
     before_vin = _order_before_vin(client, db_session, betrieb)
 
     received = _ok(_arrive_with_vin(client, betrieb, before_vin, record.vin), 201)
@@ -624,8 +702,11 @@ def test_the_arrival_with_the_vin_of_a_car_in_the_house_joins_its_stay(client, d
 def test_a_car_that_already_left_brings_its_departure_mileage_with_its_day(client, db_session, betrieb):
     order = _arrive(client, betrieb, _order_before_vin(client, db_session, betrieb))
     left_on = dt.datetime.now(dt.UTC) - dt.timedelta(days=2)
-    db_session.execute(update(ServiceStay).values(departed_at=left_on, departure_kind="cancelled_order",
-                                                  departed_by=betrieb.user_id, departure_mileage=42_120))
+    db_session.execute(
+        update(ServiceStay).values(
+            departed_at=left_on, departure_kind="cancelled_order", departed_by=betrieb.user_id, departure_mileage=42_120
+        )
+    )
     db_session.commit()
     vin = unique_vin()
 
@@ -633,8 +714,108 @@ def test_a_car_that_already_left_brings_its_departure_mileage_with_its_day(clien
 
     record = _record(db_session, vin)
     [fact] = _messages(db_session, "aftersales.service_stay.vehicle_identified", order["stay"]["id"])
-    consume_once(db_session, message=fact, consumer_name="vehicle.odometer_on_vin_entered",
-                 handler=handle_stay_vehicle_identified_message)
+    consume_once(
+        db_session,
+        message=fact,
+        consumer_name="vehicle.odometer_on_vin_entered",
+        handler=handle_stay_vehicle_identified_message,
+    )
     readings = db_session.scalars(select(VehicleOdometerReading).where(VehicleOdometerReading.vehicle_id == record.id))
     assert sorted((r.value, r.reading_date.isoformat()) for r in readings) == [
-        (42_000, fact.payload["arrivedOn"]), (42_120, fact.payload["departedOn"])]
+        (42_000, fact.payload["arrivedOn"]),
+        (42_120, fact.payload["departedOn"]),
+    ]
+
+
+# --- the re-checks under the locks (review of PR-3a, second round) -------------------------------------
+
+
+def _enter_directly(db_session, betrieb, order: dict, vin: str, also: list[str]):
+    from app.aftersales.services import vin_arrival
+
+    return vin_arrival.enter_vin(
+        db_session,
+        tenant_id=betrieb.id,
+        order_id=uuid.UUID(order["id"]),
+        expected_version=order["version"],
+        vin=vin,
+        actor_id=betrieb.user_id,
+        also_order_ids=[uuid.UUID(i) for i in also],
+    )
+
+
+def test_an_order_written_for_the_car_while_the_vin_was_entered_is_refused_under_the_locks(
+    client, db_session, betrieb, monkeypatch
+):
+    from app.aftersales.services import vin_arrival
+    from app.core.errors import ConflictError
+
+    configuration_id = make_car_before_vin(db_session, betrieb, plate=PLATE)
+    order = _order_before_vin(client, db_session, betrieb, configuration_id)
+    same_car = _order_before_vin(client, db_session, betrieb, configuration_id)
+    real = vin_arrival.assign_vin_to_record_configuration
+
+    def meanwhile(db, **kwargs):
+        _order_before_vin(client, db_session, betrieb, configuration_id)  # a second desk, the same plate
+        return real(db, **kwargs)
+
+    monkeypatch.setattr(vin_arrival, "assign_vin_to_record_configuration", meanwhile)
+    # The desk ticked every order it saw, so no copy was made; the new one would be told apart under the locks.
+    with pytest.raises(ConflictError) as refused:
+        _enter_directly(db_session, betrieb, order, unique_vin(), also=[same_car["id"]])
+
+    assert refused.value.details["reason"] == "service_order_vin_orders_changed"
+    assert _read(client, betrieb, order)["vinMissing"] is True
+
+
+def test_a_vin_another_desk_entered_meanwhile_refuses_telling_an_order_apart_and_discards_the_copy(
+    client, db_session, betrieb, monkeypatch
+):
+    from app.aftersales.services import vin_arrival
+    from app.core.errors import ConflictError
+
+    configuration_id = make_car_before_vin(db_session, betrieb, plate=PLATE)
+    order = _order_before_vin(client, db_session, betrieb, configuration_id)
+    _order_before_vin(client, db_session, betrieb, configuration_id)
+    known = _configurations(db_session)
+    real = vin_arrival.assign_vin_to_record_configuration
+    other_desks_vin = unique_vin()
+
+    def meanwhile(db, **kwargs):
+        # The other desk's Vehicle half, all orders following: the VIN lands on the configuration itself.
+        real(db, tenant_id=betrieb.id, configuration_id=configuration_id, vin=other_desks_vin, actor_id=None)
+        return real(db, **kwargs)
+
+    monkeypatch.setattr(vin_arrival, "assign_vin_to_record_configuration", meanwhile)
+    with pytest.raises(ConflictError) as refused:
+        _enter_directly(db_session, betrieb, order, other_desks_vin, also=[])
+
+    assert refused.value.details["reason"] == "service_order_vin_orders_changed"
+    assert _configurations(db_session) == known  # the copy is gone again
+    assert _read(client, betrieb, order)["vinMissing"] is True
+
+
+def test_the_copy_is_never_discarded_once_the_commit_may_have_landed(client, db_session, betrieb, monkeypatch):
+    from app.aftersales.services import vin_arrival
+
+    configuration_id = make_car_before_vin(db_session, betrieb, plate=PLATE)
+    order = _order_before_vin(client, db_session, betrieb, configuration_id)
+    _order_before_vin(client, db_session, betrieb, configuration_id)
+    discarded = []
+    monkeypatch.setattr(vin_arrival, "discard_configuration_copy", lambda *a, **k: discarded.append(k))
+    real_refresh = db_session.refresh
+
+    def lost_connection(instance, *args, **kwargs):
+        if isinstance(instance, ServiceOrder):
+            raise ConnectionResetError("the acknowledgement was lost")
+        return real_refresh(instance, *args, **kwargs)
+
+    monkeypatch.setattr(db_session, "refresh", lost_connection)
+    with pytest.raises(ConnectionResetError):
+        _enter_directly(db_session, betrieb, order, unique_vin(), also=[])
+    monkeypatch.setattr(db_session, "refresh", real_refresh)
+
+    assert discarded == []
+    entered = _read(client, betrieb, order)
+    assert entered["vinMissing"] is False
+    assert uuid.UUID(entered["vehicleConfigurationId"]) in _configurations(db_session)
