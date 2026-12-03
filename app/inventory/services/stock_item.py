@@ -15,7 +15,7 @@ from app.core.base import utcnow
 from app.core.config import get_settings
 from app.core.errors import ConflictError, NotFoundError, UnprocessableEntityError
 from app.core.list_query import ListQuery, run_list_query
-from app.core.outbox import OutboxEvent, publish
+from app.core.outbox import publish
 from app.core.validators import is_chassis_number_spelling, is_valid_vin, normalise_vin
 from app.inventory.models.stock_item import (
     AgeingBucket,
@@ -26,6 +26,7 @@ from app.inventory.models.stock_item import (
 from app.inventory.schemas.stock_item import StockItemCreate, StockItemUpdate, StockItemVinCorrectionRequest
 from app.inventory.services import commercial_change, website_listing
 from app.inventory.services.location_labels import location_label_for, set_location
+from app.inventory.services.stock_item_events import stock_item_event
 from app.vehicle.public import (
     CONFIGURATION_MODE_BUILD,
     CONFIGURATION_MODE_RECORD,
@@ -386,25 +387,12 @@ def _build_and_flush_stock_item(
 
     publish(
         db,
-        OutboxEvent(
-            event_type="inventory.stock_item.added",
-            tenant_id=tenant_id,
-            producer=_EVENT_PRODUCER,
-            aggregate_type="stock_item",
-            aggregate_id=item.id,
-            # KAN-144 — `origin` (originContractId, originRole) is added only
-            # when a contract's confirmation created the item, so Sales can
-            # link a manual configuration to it. Additive: a consumer that
-            # ignores unknown keys is unaffected. KAN-270: `configurationId`,
-            # likewise only when the item has one — vehicle keeps a
-            # configuration a host took for good.
-            payload={
+        stock_item_event(item, "inventory.stock_item.added", {
                 "stockNumber": item.stock_number,
                 "vehicleLabel": item.vehicle_label,
                 **({"configurationId": str(item.configuration_id)} if item.configuration_id is not None else {}),
                 **(origin or {}),
-            },
-        ),
+            }),
     )
     return item
 
@@ -431,28 +419,14 @@ def mark_purchased_if_ready(db: Session, item: StockItem) -> bool:
     db.flush()
     publish(
         db,
-        OutboxEvent(
-            event_type="inventory.stock_item.purchased",
-            tenant_id=item.tenant_id,
-            producer=_EVENT_PRODUCER,
-            aggregate_type="stock_item",
-            aggregate_id=item.id,
-            # KAN-189 (Anto, 2026-11-02, option A) — additive: the car's
-            # vehicle-mdm record (promotion set it), the purchase date, who
-            # booked it and, for an item a contract's confirmation created,
-            # that contract and its role. The contact context records a bought
-            # trade-in's contact as its former owner from these; a consumer that
-            # ignores unknown keys is unaffected. KAN-632 (additive): a
-            # trade-in's seller and signature (`trade_in_seller_fields`).
-            payload={
+        stock_item_event(item, "inventory.stock_item.purchased", {
                 "stockNumber": item.stock_number,
                 "vehicleId": str(item.vehicle_id) if item.vehicle_id else None,
                 "purchaseDate": item.purchase_date.isoformat() if item.purchase_date else None,
                 "purchasedBy": str(item.updated_by) if item.updated_by else None,
                 **pipeline_origin(item.pipeline_ref),
                 **trade_in_seller_fields(item),
-            },
-        ),
+            }),
     )
     return True
 
@@ -698,14 +672,7 @@ def attach_configuration(
     # KAN-270: the fact vehicle keeps a configuration a host took for good by.
     publish(
         db,
-        OutboxEvent(
-            event_type="inventory.stock_item.configuration_attached",
-            tenant_id=item.tenant_id,
-            producer=_EVENT_PRODUCER,
-            aggregate_type="stock_item",
-            aggregate_id=item.id,
-            payload={"stockNumber": item.stock_number, "configurationId": str(configuration.id)},
-        ),
+        stock_item_event(item, "inventory.stock_item.configuration_attached", {"stockNumber": item.stock_number, "configurationId": str(configuration.id)}),
     )
     commercial_change.publish_if_changed(db, item=item, before=commercial_before, actor_id=actor_id)
     website_listing.restate_if_listed(db, item)
@@ -922,14 +889,7 @@ def _write_corrected_vin(
             )
             publish(
                 db,
-                OutboxEvent(
-                    event_type="inventory.stock_item.vin_corrected",
-                    tenant_id=item.tenant_id,
-                    producer=_EVENT_PRODUCER,
-                    aggregate_type="stock_item",
-                    aggregate_id=item.id,
-                    payload=payload,
-                ),
+                stock_item_event(item, "inventory.stock_item.vin_corrected", payload),
             )
             db.flush()
     except IntegrityError:

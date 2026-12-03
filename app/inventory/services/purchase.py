@@ -19,7 +19,7 @@ from app.core.audit import record_audit_event
 from app.core.base import utcnow
 from app.core.config import get_settings
 from app.core.errors import ConflictError, UnprocessableEntityError
-from app.core.outbox import OutboxEvent, publish
+from app.core.outbox import publish
 from app.core.validators import is_chassis_number
 from app.inventory.models.stock_item import LifecycleStatus, StockItem
 from app.inventory.models.stock_item_publishing import PublishingState, StockItemPublishing
@@ -40,6 +40,7 @@ from app.inventory.services.stock_item import (
     trade_in_vin_differs,
     trade_in_vin_differs_error,
 )
+from app.inventory.services.stock_item_events import stock_item_event
 from app.inventory.services.supplier_lock import lock_supplier_contact
 from app.platform.public import DealershipSummary, get_dealership_or_404
 from app.vehicle.public import get_configuration_for_host
@@ -427,13 +428,7 @@ def storno_purchase(
     )
     publish(
         db,
-        OutboxEvent(
-            event_type="inventory.stock_item.storno",
-            tenant_id=item.tenant_id,
-            producer=_EVENT_PRODUCER,
-            aggregate_type="stock_item",
-            aggregate_id=item.id,
-            payload={
+        stock_item_event(item, "inventory.stock_item.storno", {
                 "stockNumber": item.stock_number,
                 "vehicleId": str(item.vehicle_id) if item.vehicle_id else None,
                 "stornoedBy": str(actor_id) if actor_id else None,
@@ -448,8 +443,7 @@ def storno_purchase(
                 "purchaseDate": stornoed_purchase_date.isoformat() if stornoed_purchase_date else None,
                 **origin,
                 **trade_in_seller_fields(item),
-            },
-        ),
+            }),
     )
     db.commit()
     db.refresh(item)

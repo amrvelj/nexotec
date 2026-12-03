@@ -50,10 +50,11 @@ from sqlalchemy.orm import Session
 
 from app.core.audit import record_audit_event
 from app.core.errors import UnprocessableEntityError
-from app.core.outbox import OutboxEvent, publish
+from app.core.outbox import publish
 from app.core.outbox_model import OutboxMessage
 from app.core.validators import normalise_vin
 from app.inventory.models.stock_item import ISO_VIN_PATTERN, StockItem
+from app.inventory.services.stock_item_events import stock_item_event
 from app.vehicle.public import (
     find_merged_vehicle_ids,
     follow_vehicle_merge_on_configuration,
@@ -134,14 +135,7 @@ def move_stock_items_on_vehicle_merge(db: Session, *, duplicate_vehicle_id: uuid
                 payload["configurationId"] = str(item.configuration_id)
             publish(
                 db,
-                OutboxEvent(
-                    event_type="inventory.stock_item.vin_corrected",
-                    tenant_id=item.tenant_id,
-                    producer="inventory",
-                    aggregate_type="stock_item",
-                    aggregate_id=item.id,
-                    payload=payload,
-                ),
+                stock_item_event(item, "inventory.stock_item.vin_corrected", payload),
             )
     db.flush()
     return moved

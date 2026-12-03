@@ -49,7 +49,8 @@ def publish_configuration_attached(
         event_type, aggregate_type, number = (
             "sales.contract.configuration_attached",
             "sales_contract",
-            {"contractNumber": deal.contract_number},
+            # ADR-PH926 (KAN-926): the contract's common envelope.
+            {"contractId": str(deal.id), "contractNumber": deal.contract_number},
         )
     else:
         event_type, aggregate_type, number = (

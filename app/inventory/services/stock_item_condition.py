@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.core.audit import record_audit_event
 from app.core.errors import UnprocessableEntityError
-from app.core.outbox import OutboxEvent, publish
+from app.core.outbox import publish
 from app.inventory.models.stock_item import (
     CONDITION_CHANGES,
     StockItem,
@@ -18,6 +18,7 @@ from app.inventory.models.stock_item import (
     condition_change_targets,
 )
 from app.inventory.services import website_listing
+from app.inventory.services.stock_item_events import stock_item_event
 
 _EVENT_PRODUCER = "inventory"
 
@@ -76,12 +77,5 @@ def _publish_condition_changed(db: Session, *, item: StockItem, previous: StockI
 
     publish(
         db,
-        OutboxEvent(
-            event_type="inventory.stock_item.condition_changed",
-            tenant_id=item.tenant_id,
-            producer=_EVENT_PRODUCER,
-            aggregate_type="stock_item",
-            aggregate_id=item.id,
-            payload={"previousCondition": previous.value, "condition": item.condition.value},
-        ),
+        stock_item_event(item, "inventory.stock_item.condition_changed", {"previousCondition": previous.value, "condition": item.condition.value}),
     )

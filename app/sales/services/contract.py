@@ -252,7 +252,7 @@ def create_contract(
             aggregate_type="sales_contract",
             aggregate_id=contract.id,
             payload={
-                "contractNumber": contract.contract_number,
+                **contract_envelope(contract),
                 "offerId": str(offer.id) if offer is not None else None,
                 "contactId": str(contract.contact_id) if contract.contact_id is not None else None,
             },
@@ -424,6 +424,22 @@ def _pricing_snapshot(contract: SalesContract) -> dict:
     }
 
 
+def contract_envelope(contract: SalesContract) -> dict[str, str]:
+    """ADR-PH926 (KAN-926): the keys every `sales.contract.*` fact carries."""
+
+    return {"contractId": str(contract.id), "contractNumber": contract.contract_number}
+
+
+def _stock_item_named(contract: SalesContract) -> dict[str, str | None]:
+    """ADR-PH926: the stock item a contract on a stock car names, by id and by
+    its stock number (the contract's three-column copy); null otherwise."""
+
+    return {
+        "stockItemId": str(contract.stock_item_id) if contract.stock_item_id else None,
+        "stockNumber": contract.stock_item_label if contract.stock_item_id else None,
+    }
+
+
 def _confirmed_event_payload(contract: SalesContract) -> dict:
     """The four keys inventory's handle_sales_contract_confirmed reads
     (WP-7, plus `tradeIn.valuationId` since KAN-101) — "existing"/"manual" (not "stock"/"manual", SalesContract's own
@@ -467,7 +483,11 @@ def _confirmed_event_payload(contract: SalesContract) -> dict:
             trade_in["vin"] = contract.trade_in_vin
 
     return {
-        "contractId": str(contract.id),
+        # ADR-PH926 (KAN-926, additive): the contract's number and the stock
+        # item it reserves, by id and stock number — null for a manual
+        # configuration, whose pipeline item Stock creates from this fact.
+        **contract_envelope(contract),
+        **_stock_item_named(contract),
         # KAN-632 (additive): the buyer — the contact who traded the car in,
         # when there is a trade-in — named as `sales.contract.created` names
         # it, and the signature. Stock keeps both on a trade-in's pipeline item
@@ -785,8 +805,8 @@ def request_invoice(
             aggregate_type="sales_contract",
             aggregate_id=contract.id,
             payload={
-                "contractNumber": contract.contract_number,
-                "stockItemId": str(contract.stock_item_id) if contract.stock_item_id else None,
+                **contract_envelope(contract),
+                **_stock_item_named(contract),
                 "grossPrice": str(contract.gross_price) if contract.gross_price is not None else None,
                 "deliveryDate": contract.delivery_date.isoformat() if contract.delivery_date else None,
                 **handover,
@@ -868,7 +888,7 @@ def cancel_contract(
             producer=_EVENT_PRODUCER,
             aggregate_type="sales_contract",
             aggregate_id=contract.id,
-            payload={"contractNumber": contract.contract_number, "reason": reason},
+            payload={**contract_envelope(contract), "reason": reason},
         ),
     )
     upsert_deal_projection(db, contract=contract)

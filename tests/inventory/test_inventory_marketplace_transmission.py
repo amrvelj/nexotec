@@ -345,7 +345,8 @@ def test_unpublish_actually_emits_the_outbox_event_it_promises(db_session):
         )
     ).one()
     assert message.tenant_id == tenant_id
-    assert message.payload == {"channel": "autoscout24"}
+    # ADR-PH926 (KAN-926): the stock item's common envelope, then the fact's own key.
+    assert message.payload == {"stockItemId": str(item.id), "stockNumber": item.stock_number, "channel": "autoscout24"}
 
 
 def test_a_validation_failure_never_touches_the_call_log_or_circuit_breaker(db_session, monkeypatch):
