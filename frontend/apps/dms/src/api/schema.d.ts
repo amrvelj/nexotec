@@ -33810,6 +33810,7 @@ export interface operations {
                 limit?: number;
                 cursor?: string | null;
                 contactId?: string | null;
+                stockItemId?: string | null;
             };
             header?: {
                 authorization?: string | null;
@@ -34547,6 +34548,7 @@ export interface operations {
                 limit?: number;
                 cursor?: string | null;
                 contactId?: string | null;
+                stockItemId?: string | null;
             };
             header?: {
                 authorization?: string | null;

@@ -9,7 +9,8 @@
     "details": "Details",
     "wagenbuch": "Wagenbuch",
     "publishing": "Publikation",
-    "evaluation": "Bewertung"
+    "evaluation": "Bewertung",
+    "offersContracts": "Offerten & Verträge"
   },
   "actions": {
     "createOffer": "Offerte erstellen",
@@ -42,7 +43,9 @@
     "failedToLoad": "Laden fehlgeschlagen",
     "somethingWentWrong": "Etwas ist schiefgelaufen.",
     "createOfferFailed": "Die Offerte konnte nicht angelegt werden. Bitte erneut versuchen.",
-    "createContractFailed": "Der Vertrag konnte nicht angelegt werden. Bitte erneut versuchen."
+    "createContractFailed": "Der Vertrag konnte nicht angelegt werden. Bitte erneut versuchen.",
+    "failedToLoadOffersContracts": "Offerten und Verträge konnten nicht geladen werden.",
+    "offersContractsNotPermitted": "Offerten und Verträge sind für Ihre Rolle nicht sichtbar."
   },
   "purchase": {
     "title": "Einkauf",
@@ -273,5 +276,11 @@
     "configuratorClearRefused": "Bei einem gekauften Fahrzeug wird die VIN mit «VIN korrigieren» geändert und kann nicht geleert werden.",
     "configuratorReadOnly": "Die VIN eines gekauften Fahrzeugs korrigiert nur der Manager des Betriebs, mit «VIN korrigieren».",
     "notCorrected": "Die VIN wurde nicht korrigiert. Die übrigen Änderungen sind gespeichert."
+  },
+  "offersContracts": {
+    "emptyState": {
+      "title": "Noch keine Offerten oder Verträge",
+      "description": "Für dieses Fahrzeug gibt es bei diesem Betrieb noch keine Offerten oder Verträge."
+    }
   }
 }

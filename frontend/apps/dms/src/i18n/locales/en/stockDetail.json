@@ -9,7 +9,8 @@
     "details": "Details",
     "wagenbuch": "Wagenbuch",
     "publishing": "Publishing",
-    "evaluation": "Evaluation"
+    "evaluation": "Evaluation",
+    "offersContracts": "Offers & contracts"
   },
   "actions": {
     "createOffer": "Create offer",
@@ -42,7 +43,9 @@
     "failedToLoad": "Failed to load",
     "somethingWentWrong": "Something went wrong.",
     "createOfferFailed": "The offer could not be created. Please try again.",
-    "createContractFailed": "The contract could not be created. Please try again."
+    "createContractFailed": "The contract could not be created. Please try again.",
+    "failedToLoadOffersContracts": "Failed to load offers and contracts.",
+    "offersContractsNotPermitted": "Offers and contracts are not visible to your role."
   },
   "purchase": {
     "title": "Purchase",
@@ -273,5 +276,11 @@
     "configuratorClearRefused": "On a bought vehicle the VIN is changed with «Correct VIN» and cannot be cleared.",
     "configuratorReadOnly": "Only the business's manager corrects a bought vehicle's VIN, with «Correct VIN».",
     "notCorrected": "The VIN was not corrected. The other changes are saved."
+  },
+  "offersContracts": {
+    "emptyState": {
+      "title": "No offers or contracts yet",
+      "description": "This dealership has no offers or contracts for this vehicle yet."
+    }
   }
 }

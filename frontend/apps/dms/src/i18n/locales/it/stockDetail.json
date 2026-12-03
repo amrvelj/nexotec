@@ -9,7 +9,8 @@
     "details": "Dettagli",
     "wagenbuch": "Registro veicolo",
     "publishing": "Pubblicazione",
-    "evaluation": "Valutazione"
+    "evaluation": "Valutazione",
+    "offersContracts": "Offerte e contratti"
   },
   "actions": {
     "createOffer": "Crea offerta",
@@ -42,7 +43,9 @@
     "failedToLoad": "Caricamento non riuscito",
     "somethingWentWrong": "Qualcosa è andato storto.",
     "createOfferFailed": "Non è stato possibile creare l’offerta. Riprovare.",
-    "createContractFailed": "Non è stato possibile creare il contratto. Riprovare."
+    "createContractFailed": "Non è stato possibile creare il contratto. Riprovare.",
+    "failedToLoadOffersContracts": "Impossibile caricare offerte e contratti.",
+    "offersContractsNotPermitted": "Offerte e contratti non sono visibili per il Suo ruolo."
   },
   "purchase": {
     "title": "Acquisto",
@@ -273,5 +276,11 @@
     "configuratorClearRefused": "Su un veicolo acquistato il VIN si modifica con «Correggere il VIN» e non può essere svuotato.",
     "configuratorReadOnly": "Solo il manager dell'azienda corregge il VIN di un veicolo acquistato, con «Correggere il VIN».",
     "notCorrected": "Il VIN non è stato corretto. Le altre modifiche sono salvate."
+  },
+  "offersContracts": {
+    "emptyState": {
+      "title": "Ancora nessuna offerta o contratto",
+      "description": "Questa azienda non ha ancora offerte o contratti per questo veicolo."
+    }
   }
 }

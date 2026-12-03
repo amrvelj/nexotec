@@ -9,7 +9,8 @@
     "details": "Détails",
     "wagenbuch": "Livre de bord",
     "publishing": "Publication",
-    "evaluation": "Évaluation"
+    "evaluation": "Évaluation",
+    "offersContracts": "Offres et contrats"
   },
   "actions": {
     "createOffer": "Créer une offre",
@@ -42,7 +43,9 @@
     "failedToLoad": "Échec du chargement",
     "somethingWentWrong": "Une erreur s'est produite.",
     "createOfferFailed": "L’offre n’a pas pu être créée. Veuillez réessayer.",
-    "createContractFailed": "Le contrat n’a pas pu être créé. Veuillez réessayer."
+    "createContractFailed": "Le contrat n’a pas pu être créé. Veuillez réessayer.",
+    "failedToLoadOffersContracts": "Échec du chargement des offres et contrats.",
+    "offersContractsNotPermitted": "Les offres et les contrats ne sont pas visibles pour votre rôle."
   },
   "purchase": {
     "title": "Achat",
@@ -273,5 +276,11 @@
     "configuratorClearRefused": "Sur un véhicule acheté, le VIN se modifie avec « Corriger le VIN » et ne peut pas être vidé.",
     "configuratorReadOnly": "Seul le manager de l'entreprise corrige le VIN d'un véhicule acheté, avec « Corriger le VIN ».",
     "notCorrected": "Le VIN n'a pas été corrigé. Les autres modifications sont enregistrées."
+  },
+  "offersContracts": {
+    "emptyState": {
+      "title": "Aucune offre ni aucun contrat",
+      "description": "Ce garage n'a encore aucune offre ni aucun contrat pour ce véhicule."
+    }
   }
 }

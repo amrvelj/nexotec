@@ -8,7 +8,7 @@ import { Alert, Loader } from '@mantine/core'
 import { Warehouse } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Badge, DetailHeader, DetailTabs, StockConditionBadge, StockLifecycleBadge, StockReservationBadge, useSetBreadcrumb, type DetailTab } from '@nexotec/ui-kit'
-import { api } from '../../../../api/client'
+import { ApiError, api } from '../../../../api/client'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
 import { translatedStockConditionLabel, translatedStockLifecycleLabel, translatedStockReservationLabel } from '../../stockOptions'
 import { DetailsTab, type DetailsTabAction } from './DetailsTab'
@@ -18,7 +18,8 @@ import { buildStockRowMenu, readStockOpenAction, type StockRowMenuItem } from '.
 import { EvaluationTab } from './EvaluationTab'
 import { PublishingTab } from './PublishingTab'
 import { WagenbuchTab } from './WagenbuchTab'
-import type { LedgerCategory, LedgerEntryPage, SalesContractRead, SalesOfferRead, StockItemRead } from '../../../../api/types'
+import { OffersContractsTab, toContactDealRows } from '../../../contact'
+import type { LedgerCategory, LedgerEntryPage, SalesContractPage, SalesContractRead, SalesOfferPage, SalesOfferRead, StockItemRead } from '../../../../api/types'
 import { useAuth } from '../../../../auth/AuthContext'
 import { useCanWrite } from '../../../../auth/useCanWrite'
 import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
@@ -286,12 +287,33 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openAction, menuReady])
 
+  // KAN-927 (FR-I-10, FR-S-14) — «Offerten & Verträge»: the Betrieb's offers
+  // and contracts on this car, the same grid Contact 360 shows. Only with the
+  // Betrieb's `sales` module (the tab is not shown otherwise); a role that may
+  // not read sales is refused with a 403, final, so not retried.
+  const salesEntitled = useAuth().entitlements.includes('sales')
+  const offersQuery = useQuery({
+    queryKey: ['stock-item', id, 'offers'],
+    queryFn: () => api.get<SalesOfferPage>(`/sales/offers?stockItemId=${id}&limit=100`),
+    enabled: Boolean(id) && salesEntitled,
+    retry: retryUnlessRefused,
+  })
+  const contractsQuery = useQuery({
+    queryKey: ['stock-item', id, 'contracts'],
+    queryFn: () => api.get<SalesContractPage>(`/sales/contracts?stockItemId=${id}&limit=100`),
+    enabled: Boolean(id) && salesEntitled,
+    retry: retryUnlessRefused,
+  })
+  const dealCount =
+    offersQuery.data && contractsQuery.data ? toContactDealRows(offersQuery.data.items, contractsQuery.data.items).length : undefined
+
   const ledgerEntries = ledgerQuery.data?.items ?? []
   const tabs: DetailTab[] = [
     { id: 'details', label: t('stockDetail.tabs.details') },
     { id: 'publishing', label: t('stockDetail.tabs.publishing') },
     { id: 'wagenbuch', label: t('stockDetail.tabs.wagenbuch'), count: ledgerEntries.length },
     { id: 'evaluation', label: t('stockDetail.tabs.evaluation') },
+    ...(salesEntitled ? [{ id: 'offersContracts', label: t('stockDetail.tabs.offersContracts'), count: dealCount }] : []),
   ]
 
   if (itemQuery.isLoading) return <Loader />
@@ -378,6 +400,31 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
         />
       )}
       {activeTab === 'evaluation' && <EvaluationTab stockItemId={item.id} locale={locale} />}
+      {activeTab === 'offersContracts' && salesEntitled && (
+        <OffersContractsTab
+          offers={offersQuery.data?.items ?? []}
+          contracts={contractsQuery.data?.items ?? []}
+          loading={offersQuery.isLoading || contractsQuery.isLoading}
+          error={
+            [offersQuery.error, contractsQuery.error].some(isRefusal)
+              ? t('stockDetail.errors.offersContractsNotPermitted')
+              : offersQuery.isError || contractsQuery.isError
+                ? t('stockDetail.errors.failedToLoadOffersContracts')
+                : null
+          }
+          locale={locale}
+          emptyStateText={{
+            title: t('stockDetail.offersContracts.emptyState.title'),
+            description: t('stockDetail.offersContracts.emptyState.description'),
+          }}
+        />
+      )}
     </div>
   )
+}
+
+const isRefusal = (error: unknown) => error instanceof ApiError && error.status === 403
+
+function retryUnlessRefused(failureCount: number, error: unknown) {
+  return !isRefusal(error) && failureCount < 3
 }
