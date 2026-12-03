@@ -162,12 +162,49 @@ def test_the_postgres_lane_still_runs_the_whole_suite():
 
 
 def _sqlite_rule() -> str:
-    """The workflow's own shell rule that decides the fast lane's night, cut from `freshness`."""
+    """The workflow's own shell rule that decides the fast lane's night, cut from `freshness`: the
+    look-up of the last run of the lane, then the decision."""
 
     script = _nightly_jobs()["freshness"]["steps"][0]["run"]
-    match = re.search(r'^if \[ "\$SQLITE_ASKED".*?^fi$', script, re.MULTILINE | re.DOTALL)
-    assert match, "freshness no longer decides the SQLite fast lane's night"
-    return match.group(0)
+    lookup = re.search(r"^fast_lane_overdue\(\) \{.*?^\}$", script, re.MULTILINE | re.DOTALL)
+    rule = re.search(r'^if \[ "\$SQLITE_ASKED".*?^fi$', script, re.MULTILINE | re.DOTALL)
+    assert lookup, "freshness no longer looks up when the fast lane last ran (KAN-908 step 3)"
+    assert rule, "freshness no longer decides the SQLite fast lane's night"
+    return lookup.group(0) + "\n" + rule.group(0)
+
+
+def _fake_gh(tmp_path: Path, *, runs: list[int], lane_ran_in: set[int], fails: bool = False) -> Path:
+    """A `gh` that answers the two look-ups as `--jq` would have cut them: the ids of the nightly
+    runs of the last 7 days, then per run how many fast-lane jobs ran to an end."""
+
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    calls = tmp_path / "gh-calls"
+    lines = [
+        "#!/usr/bin/env bash",
+        f'echo "$2" >> "{calls}"',
+        "exit 1" if fails else "",
+        'case "$2" in',
+        "  */workflows/test.yml/runs*) printf '%s\\n' " + " ".join(str(r) for r in runs) + " ;;",
+    ]
+    for run in runs:
+        lines.append(f"  */runs/{run}/jobs*) echo {1 if run in lane_ran_in else 0} ;;")
+    lines += ["esac", ""]
+    gh = bin_dir / "gh"
+    gh.write_text("\n".join(lines), encoding="utf-8")
+    gh.chmod(0o755)
+    return bin_dir
+
+
+def _decide(tmp_path: Path, *, schedule: str, asked: str, bin_dir: Path) -> str:
+    output = tmp_path / "output"
+    output.write_text("", encoding="utf-8")
+    env = {
+        "PATH": f"{bin_dir}:{os.environ['PATH']}", "SCHEDULE": schedule, "SQLITE_ASKED": asked,
+        "GITHUB_OUTPUT": str(output), "REPO": "owner/repo", "BRANCH": "main", "RUN_ID": "999",
+    }
+    subprocess.run(["bash", "-euo", "pipefail", "-c", _sqlite_rule()], env=env, check=True, capture_output=True)
+    return output.read_text(encoding="utf-8")
 
 
 def _crons() -> list[str]:
@@ -192,13 +229,57 @@ def test_sundays_night_has_a_cron_entry_of_its_own():
 def test_the_fast_lane_runs_on_sundays_night_or_when_a_dispatch_asks(tmp_path, schedule, asked, expected):
     if schedule:
         assert schedule in _crons()
-    output = tmp_path / "output"
-    output.write_text("", encoding="utf-8")
-    env = {"PATH": os.environ["PATH"], "SCHEDULE": schedule, "SQLITE_ASKED": asked, "GITHUB_OUTPUT": str(output)}
+    # The lane ran last Sunday: no catch-up is due.
+    bin_dir = _fake_gh(tmp_path, runs=[41, 40], lane_ran_in={40})
 
-    subprocess.run(["bash", "-euo", "pipefail", "-c", _sqlite_rule()], env=env, check=True)
+    assert _decide(tmp_path, schedule=schedule, asked=asked, bin_dir=bin_dir) == f"sqlite={expected}\n"
 
-    assert output.read_text(encoding="utf-8") == f"sqlite={expected}\n"
+
+@pytest.mark.parametrize(
+    ("runs", "lane_ran_in", "fails", "expected"),
+    [
+        ([41, 40], {40}, False, "false"),  # it ran within the week (green or red)
+        ([41, 40], set(), False, "true"),  # Sunday's run was dropped: the lane is a week overdue
+        ([], set(), False, "true"),  # no nightly run at all in the week
+        ([41], set(), True, "true"),  # the look-up failed: run rather than leave it unrun
+    ],
+)
+def test_a_missed_sunday_is_caught_up_the_next_night(tmp_path, runs, lane_ran_in, fails, expected):
+    """KAN-908 step 3: GitHub may drop a scheduled run; the lane must not wait two weeks for it."""
+
+    bin_dir = _fake_gh(tmp_path, runs=runs, lane_ran_in=lane_ran_in, fails=fails)
+
+    assert _decide(tmp_path, schedule="17 2 * * 1-6", asked="", bin_dir=bin_dir) == f"sqlite={expected}\n"
+
+
+def test_the_catch_up_looks_only_at_the_last_seven_days_of_nightly_runs(tmp_path):
+    bin_dir = _fake_gh(tmp_path, runs=[41], lane_ran_in={41})
+    _decide(tmp_path, schedule="17 2 * * 1-6", asked="", bin_dir=bin_dir)
+
+    asked = (tmp_path / "gh-calls").read_text(encoding="utf-8").splitlines()
+    assert asked[0].startswith("repos/owner/repo/actions/workflows/test.yml/runs?branch=main&created=%3E%3D")
+    assert asked[1] == "repos/owner/repo/actions/runs/41/jobs?per_page=50"
+    step = _nightly_jobs()["freshness"]["steps"][0]
+    assert step["env"]["RUN_ID"] == "${{ github.run_id }}"
+    assert step["env"]["BRANCH"] == "${{ github.ref_name }}"
+
+
+def test_a_timed_out_job_raises_the_alert_and_a_run_cancelled_by_hand_does_not():
+    """KAN-908 step 3: a job past its `timeout-minutes` ends `cancelled`, which `failure()` misses."""
+
+    alert = _nightly_jobs()["alert"]
+    assert alert["if"] == "${{ !cancelled() && (failure() || contains(needs.*.result, 'cancelled')) }}"
+
+
+def test_the_alert_names_a_timed_out_job(tmp_path):
+    body = _nightly_jobs()["alert"]["steps"][0]["run"]
+    line = next(line.strip() for line in body.splitlines() if line.strip().startswith("failed=$(jq"))
+    needs = '{"static": {"result": "success"}, "postgres": {"result": "cancelled"}, "frontend": {"result": "failure"}}'
+    script = f"NEEDS='{needs}'\n{line}\necho \"$failed\""
+
+    out = subprocess.run(["bash", "-euo", "pipefail", "-c", script], check=True, capture_output=True, text=True)
+
+    assert out.stdout.strip() == "postgres (timed out), frontend"
 
 
 def test_a_dispatch_can_ask_for_the_fast_lane():
