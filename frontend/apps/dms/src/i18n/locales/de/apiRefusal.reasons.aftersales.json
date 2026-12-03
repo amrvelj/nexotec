@@ -94,7 +94,7 @@
   "service_order_time_to_bill_nothing_clocked": "Auf dieser offenen Position ist noch nichts gestempelt; es gibt noch keine Zeit zum Verrechnen.",
   "service_order_car_twice": "Ein Auftrag nennt das Fahrzeug einmal: entweder das erfasste Fahrzeug oder das Fahrzeug ohne VIN.",
   "service_order_configuration_has_vin": "Dieses Fahrzeug hat seine VIN. Wählen Sie es unter den Fahrzeugen.",
-  "service_order_configuration_not_identified": "Bestimmen Sie das Fahrzeug über «Fahrzeug finden» – mit Stammnummer, Typengenehmigung oder Marke, Modell und Typ. Von Hand erfasst geht es nicht.",
+  "service_order_configuration_not_identified": "Dieser Betrieb ist mit auto-i-dat verbunden: Bestimmen Sie das Fahrzeug über «Fahrzeug finden» – mit Stammnummer, Typenschein oder Marke, Modell und Typ. Von Hand erfasst geht es nicht.",
   "service_order_plate_required": "Ein Fahrzeug ohne VIN braucht sein Kontrollschild.",
   "service_order_vin_missing": "Die VIN fehlt. Erfassen Sie sie, bevor die Arbeit beginnt oder fertig gemeldet wird.",
   "service_order_configuration_held": "Diese Bestimmung gehört zu einem Lagerfahrzeug, einer Offerte oder einer Bewertung. Bestimmen Sie das Fahrzeug für diesen Auftrag.",
@@ -110,5 +110,9 @@
   "service_stay_order_not_cancelled": "Der Auftrag ist nicht storniert: Sein Fahrzeug geht mit der Übergabe.",
   "service_stay_held_by_other_order": "Das Fahrzeug kann nicht gehen: Auftrag {{orderNumbers}} hält es noch.",
   "service_stay_departure_time_without_zone": "Die Zeit des Abgangs braucht ihre Zeitzone.",
-  "service_stay_departure_car_changed": "Das Fahrzeug des Auftrags hat sich geändert, während es gehen sollte. Laden Sie den Auftrag neu und versuchen Sie es nochmals."
+  "service_stay_departure_car_changed": "Das Fahrzeug des Auftrags hat sich geändert, während es gehen sollte. Laden Sie den Auftrag neu und versuchen Sie es nochmals.",
+  "service_order_vin_present": "Das Fahrzeug dieses Auftrags hat seine VIN schon.",
+  "service_order_vin_orders_changed": "Die Aufträge dieses Fahrzeugs haben sich geändert, während die VIN eingetragen wurde. Laden Sie sie neu und versuchen Sie es nochmals.",
+  "service_order_vin_entry_unfinished": "Die VIN dieses Fahrzeugs wurde schon einmal eingetragen, aber nicht fertig übernommen. Tragen Sie sie nochmals ein, mit allen Aufträgen dieses Fahrzeugs.",
+  "service_order_car_changed": "Der Fahrzeugdatensatz hat sich geändert, während die VIN eingetragen wurde. Versuchen Sie es nochmals."
 }

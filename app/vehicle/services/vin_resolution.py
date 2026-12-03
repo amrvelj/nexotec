@@ -21,6 +21,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy.orm import Session
 
 from app.core.errors import ConflictError
+from app.core.own_session import own_session
 
 if TYPE_CHECKING:
     from app.vehicle.models.vehicle_mdm import VehicleMdm
@@ -109,7 +110,7 @@ def resolve_vehicle_mdm_by_vin(
 
     from app.vehicle.services.vehicle_mdm import create_or_get_vehicle_mdm
 
-    with Session(bind=db.get_bind(), autoflush=False, expire_on_commit=False) as own:
+    with own_session(db) as own:
         try:
             vehicle, _created = create_or_get_vehicle_mdm(
                 own, vin=vin, catalogue_variant_id=catalogue_variant_id, actor_id=actor_id
@@ -168,7 +169,7 @@ def resolve_vehicle_mdm_by_chassis_number(
         _refuse_a_merged_record(own, vehicle)
         return ResolvedVehicleMdm(id=vehicle.id, vin=vehicle.vin)
 
-    with Session(bind=db.get_bind(), autoflush=False, expire_on_commit=False) as own:
+    with own_session(db) as own:
         try:
             return resolve(own)
         except ConflictError as exc:

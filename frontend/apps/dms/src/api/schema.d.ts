@@ -5904,6 +5904,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/service-orders/car-before-vin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Car Before Vin Options
+         * @description KAN-862: whether «Fahrzeug ohne VIN» may offer a typed car — only where the Betrieb has no vehicle-data (auto-i-dat) connection; with one, the car is identified through «find the car».
+         */
+        get: operations["get_car_before_vin_options_v1_service_orders_car_before_vin_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/service-orders/car-in-house": {
         parameters: {
             query?: never;
@@ -6405,6 +6425,28 @@ export interface paths {
          *     the order frozen (check 37) and `aftersales.service_order.ready_for_billing` stated.
          */
         post: operations["make_ready_for_billing_v1_service_orders__order_id__ready_for_billing_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/service-orders/{order_id}/vin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enter Vin
+         * @description KAN-862 (criterion 3) «VIN eintragen»: the car finds or gets its record in Vehicles, and the order
+         *     and the other orders of that car the desk confirmed (`alsoOrderIds`), with their stays, point to it;
+         *     a running stay joins the record's (check 23).
+         */
+        post: operations["enter_vin_v1_service_orders__order_id__vin_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7515,6 +7557,8 @@ export interface components {
          *     the key tag, the parking place and a remark.
          */
         ArrivalCreate: {
+            /** Alsoorderids */
+            alsoOrderIds?: string[] | null;
             /** Keytag */
             keyTag?: string | null;
             /** Mileage */
@@ -7523,6 +7567,8 @@ export interface components {
             parkingPlace?: string | null;
             /** Remark */
             remark?: string | null;
+            /** Vin */
+            vin?: string | null;
         };
         /** AttachValuationRequest */
         AttachValuationRequest: {
@@ -8419,6 +8465,15 @@ export interface components {
             provider: string;
             /** Providername */
             providerName: string;
+        };
+        /**
+         * CarBeforeVinOptionsRead
+         * @description KAN-862 (Anto, 2026-12-03): whether D2 may offer a typed car before its VIN — only where the
+         *     Betrieb has no vehicle-data (auto-i-dat) connection; with one, the car is identified.
+         */
+        CarBeforeVinOptionsRead: {
+            /** Typedcarallowed */
+            typedCarAllowed: boolean;
         };
         /**
          * CarInHouseRead
@@ -19750,6 +19805,19 @@ export interface components {
             id: string;
             /** Stocknumber */
             stockNumber: string;
+        };
+        /**
+         * VinEntry
+         * @description KAN-862 (criterion 3): «VIN eintragen» — the car's VIN, normalised and checked by Vehicle
+         *     (17 letters and digits, never I, O or Q; a chassis number for a car first registered before 1981).
+         *     `alsoOrderIds`: the other orders of this car before its VIN that the desk confirmed are the same car
+         *     (Anto, 2026-12-03); the others are told apart and keep «VIN fehlt». Absent: all of them follow.
+         */
+        VinEntry: {
+            /** Alsoorderids */
+            alsoOrderIds?: string[] | null;
+            /** Vin */
+            vin: string;
         };
         /**
          * WarningCode
@@ -35045,6 +35113,39 @@ export interface operations {
             };
         };
     };
+    get_car_before_vin_options_v1_service_orders_car_before_vin_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CarBeforeVinOptionsRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_car_in_house_v1_service_orders_car_in_house_get: {
         parameters: {
             query: {
@@ -36176,6 +36277,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BillingRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    enter_vin_v1_service_orders__order_id__vin_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                order_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VinEntry"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceOrderRead"];
                 };
             };
             /** @description Validation Error */

@@ -77,6 +77,7 @@ from app.platform.public import (
     user_reference_check,
 )
 from app.vehicle.public import (
+    configuration_has_record,
     configuration_reference_check,
     configuration_untaken,
     vehicle_is_merged,
@@ -156,8 +157,29 @@ def _names_an_untaken_configuration() -> StateCheck:
     )
 
 
+def _vin_entered_but_not_followed(model: type[ServiceOrder] | type[ServiceStay]) -> StateCheck:
+    """KAN-862 (ADR-242 (4)): the row still names a car before its VIN although Vehicle linked that
+    configuration to the car's record — and has not written it since, for the outbox grace or longer
+    (the grace runs from the configuration's write, never the row's: an old order whose VIN is being
+    entered right now is no alarm) — «the VIN arrives» ran its Vehicle half and not the workshop's (the
+    request failed between them). Entering the VIN again finishes it (Vehicle's half is idempotent).
+    Monitors, never repairs."""
+
+    return StateCheck(
+        label=f"{model.__tablename__} names a car before its VIN whose configuration has its record",
+        source_model=model,
+        source_row_id_column=model.id,
+        where=lambda: model.vehicle_id.is_(None)
+        & configuration_has_record(
+            model.vehicle_configuration_id, correlate=model, unchanged_since=utcnow() - _OUTBOX_LAG_GRACE
+        ),
+    )
+
+
 CHECKS: list[ReferenceCheck | StateCheck] = [
     _names_an_untaken_configuration(),
+    _vin_entered_but_not_followed(ServiceOrder),
+    _vin_entered_but_not_followed(ServiceStay),
     *(
         dealership_reference_check(
             label=f"{model.__tablename__}.tenant_id -> dealership.id",

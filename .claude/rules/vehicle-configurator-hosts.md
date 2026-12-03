@@ -27,8 +27,8 @@ vehicle-configurator.md by KAN-615 (2026-11-13). Last verified against main@2b15
   bearbeiten» on every item with one that no contract reserves: its own mode only, its PATCH the only
   write (a reserved item shows «Vertrag bearbeiten» disabled: a signed contract is frozen) · Offer
   and pending contract → new configuration: `build` only; → trade-in: `record`, via the valuation
-  path · Valuation → `record` only · Aftersales → order without VIN: `record` only
-  (ADR-242: `aftersales-car-before-vin.md`).
+  path · Valuation → `record` only · Aftersales → order without VIN: `record` only, a manual configuration only without a vehicle-data
+  connection (`allowManual`; ADR-242: `aftersales-car-before-vin.md`).
 - The entity supports both modes; **the host decides** — never bake a mode switch into the offer
   overlay. Each host enforces it at its API (422 `configuration_mode_not_allowed`) and the overlay
   takes `allowedModes`.
@@ -40,9 +40,20 @@ vehicle-configurator.md by KAN-615 (2026-11-13). Last verified against main@2b15
   `services/record_writer_fence.py`, hosts handed in by `app/configuration_host_registry.py`), nor anything `build` (403
   `configuration_build_not_permitted`); the workshop's own host is never fenced. A Betrieb without Sales reads and writes
   neither those nor anything `build` (404 to every user who writes record configurations; Vehicle 360's tab 404 too).
-- For a full writer the configuration PATCH does not check its host on the server. On a bought stock car (it has a
+- For a full writer the configuration PATCH does not check its host on the server — except the workshop's (KAN-916,
+  ADR-250): on a configuration a workshop order or stay names it refuses an emptied plate and any VIN, whoever writes
+  (`car_identity_kept_by_host`, `aftersales-car-before-vin.md`). On a bought stock car (it has a
   vehicle-mdm record) the overlay leaves `vin` out of its PATCH and hands a changed VIN to the host,
   which corrects it through Stock's «VIN korrigieren» (KAN-557; the stock item, the record and the
   configuration together, `inventory-vin-correction.md`); a pipeline car's VIN is still written by the PATCH (it wins at
   booking, KAN-575). A VIN edited away from the car by any other path is reported by Stock's nightly
   reconciliation.
+- **The VIN arrives on a `record` configuration** (KAN-862, ADR-242 (4)): `vehicle.public.assign_vin_to_record_configuration`
+  (`services/configuration_vin_arrival.py`) normalises the VIN, refuses another mode (`configuration_mode_not_allowed`,
+  host «service order»), a configuration carrying another VIN (`configuration_vin_differs`) and what is neither a VIN
+  nor a chassis number's shape (`vin_invalid`). A pre-1981 car's chassis number is taken (Anto, 2026-12-03; KAN-353's rule
+  against the configuration's first registration): its record is `resolve_vehicle_mdm_by_chassis_number` with the
+  configuration's make (KAN-535; `chassis_number_requires_make`), and the link is set to that record — the configurator
+  never derives one from the number alone (ADR-242 T17). A VIN resolves through `resolve_vehicle_mdm_by_vin` and links as the
+  configurator links it. Audit `vin_assigned`, on Vehicle's own sessions, idempotent for the same number. Its one caller
+  is Aftersales' «the VIN arrives» (`aftersales-car-before-vin.md`).

@@ -73,6 +73,7 @@ from app.vehicle.public import (
     get_configuration_for_host,
     get_vehicle_mdm_or_404,
     get_vehicle_summaries,
+    has_vehicle_data_connection,
     resolve_merged_vehicle_id,
 )
 
@@ -392,18 +393,20 @@ def configuration_car_label(*, plate: str | None, label: str) -> str:
 
 def _configuration(db: Session, *, tenant_id: uuid.UUID, configuration_id: uuid.UUID) -> _Party:
     """A car before its VIN (KAN-862, ADR-242 (1)): the configuration in mode record the
-    configurator's «find the car» step made — never typed: a manual configuration is refused,
-    and the plate is required. A configuration that already carries a VIN names a car that has
+    configurator's «find the car» step made — typed (manual) only where the Betrieb has no
+    vehicle-data connection (Anto, 2026-12-03), else refused; the plate is required. A configuration that already carries a VIN names a car that has
     or gets its record: it is chosen among the vehicles (its VIN arriving on an order comes with
     PR-3). Another Betrieb's configuration is a 404 (rule 7)."""
 
     lock_order_configuration(db, configuration_id)
     configuration = get_configuration_for_host(db, tenant_id=tenant_id, configuration_id=configuration_id)
     configuration.require_mode(host="service order", allowed=(CONFIGURATION_MODE_RECORD,))
-    if configuration.source == "manual":
+    if configuration.source == "manual" and has_vehicle_data_connection(db, tenant_id=tenant_id):
+        # Ruling 36: the car is identified. A Betrieb without a vehicle-data connection identifies
+        # nothing through «find the car», so it may type the car (Anto, 2026-12-03, KAN-862).
         raise UnprocessableEntityError(
-            "Identify the car through «find the car» — by Stammnummer, type approval or brand, model and type; "
-            "it cannot be typed.",
+            "This business identifies cars through auto-i-dat — identify the car through «find the car» by "
+            "Stammnummer, type approval or brand, model and type; it cannot be typed.",
             details={"reason": "service_order_configuration_not_identified"},
         )
     if configuration.vin or configuration.vehicle_id is not None:
@@ -465,6 +468,8 @@ def _event_payload(order: ServiceOrder, billing_package: dict | None = None) -> 
         "vehicleId": str(order.vehicle_id) if order.vehicle_id else None,
         # KAN-862: a car before its VIN; the key vehicle's «configuration taken» consumer reads.
         "configurationId": str(order.vehicle_configuration_id) if order.vehicle_configuration_id else None,
+        # KAN-862: the car's name as the order holds it (Planning's bookings follow it when the VIN arrives).
+        "vehicleLabel": order.vehicle_label,
         "cancelledAt": order.cancelled_at.isoformat() if order.cancelled_at else None,
         "cancelledBy": str(order.cancelled_by) if order.cancelled_by else None,
         "cancelReason": order.cancel_reason,

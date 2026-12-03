@@ -39,6 +39,7 @@ from app.core.base import utcnow
 from app.core.correlation import current_correlation_id
 from app.core.deployment_environment import DeploymentEnvironment, current_deployment_environment
 from app.core.errors import ConflictError
+from app.core.own_session import own_session
 from app.integration.adapters.ai_base import AI_CATEGORY
 from app.integration.adapters.auto_i_dat_mock import MockAutoIDatAdapter
 from app.integration.adapters.base import ProviderAdapter
@@ -354,7 +355,7 @@ def call_capability(
     connection = _connection_row(db, connection)
     # One block, one correlation: every row it writes carries the same id.
     correlation_id = _correlation_id_for(correlation_id)
-    with Session(bind=db.get_bind(), autoflush=False, expire_on_commit=False) as gateway_db:
+    with own_session(db) as gateway_db:
         factory = _adapter_factory(gateway_db, connection)
         _refuse_sandbox_on_production(gateway_db, connection, actor_id=actor_id, purpose=purpose or capability)
         # The provider lookup was a read: end its transaction so the

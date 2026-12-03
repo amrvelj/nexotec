@@ -91,6 +91,7 @@ const ALL_MODES: ConfiguratorMode[] = ['build', 'record']
  */
 export function ConfiguratorOverlay({
   allowedModes = ALL_MODES,
+  allowManual = true,
   initialMode,
   existing = null,
   initialVin = '',
@@ -508,7 +509,7 @@ export function ConfiguratorOverlay({
         }}
         setVinInput={setVinInput}
         identificationPrefill={identificationPrefill}
-        startManual={startManual}
+        startManual={allowManual ? startManual : undefined}
         startFromVariant={startFromVariant}
         onClose={onClose}
       />

@@ -318,3 +318,33 @@ describe('the order date is a calendar day (KAN-810, ui-formats.md)', () => {
     expect(screen.queryByText('25.11.2026')).not.toBeInTheDocument()
   })
 })
+
+// KAN-902: D1 reads an order's instants on the Betrieb's clock (Europe/Zurich), as the order page
+// does since KAN-898 — never in the browser's zone.
+describe('the order list reads its times in Zurich (KAN-902)', () => {
+  let tz: string | undefined
+  beforeAll(() => {
+    tz = process.env.TZ
+    process.env.TZ = 'America/New_York'
+  })
+  afterAll(() => {
+    if (tz === undefined) delete process.env.TZ
+    else process.env.TZ = tz
+  })
+
+  it('«Angelegt» and the other instant columns show the Zurich wall clock under America/New_York', async () => {
+    install(ALL_GATED_CAPABILITIES, [summary({ dropOffAt: '2026-11-27T06:30:00Z' })])
+    const user = userEvent.setup()
+    renderList()
+    await screen.findByText('WA-2026-0406')
+    await user.click(screen.getByRole('button', { name: i18n.t('common.columnPanel.trigger') }))
+    for (const key of ['createdAt', 'dropOffAt', 'updatedAt']) {
+      await user.click(screen.getByRole('checkbox', { name: new RegExp(`^${i18n.t(`serviceOrders.columns.${key}`)}$`) }))
+    }
+    // 08:10Z is 09:10 in Zurich (03:10 in New York); 06:30Z is 07:30; 09:30Z is 10:30.
+    expect(await screen.findByText('26.11.2026, 09:10')).toBeInTheDocument()
+    expect(screen.getByText('27.11.2026, 07:30')).toBeInTheDocument()
+    expect(screen.getByText('26.11.2026, 10:30')).toBeInTheDocument()
+    expect(screen.queryByText(/03:10/)).not.toBeInTheDocument()
+  })
+})

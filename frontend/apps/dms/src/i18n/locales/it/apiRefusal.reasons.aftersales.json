@@ -94,7 +94,7 @@
   "service_order_time_to_bill_nothing_clocked": "Su questa posizione aperta non è ancora stato timbrato nulla; non c'è ancora un tempo da fatturare.",
   "service_order_car_twice": "Un ordine indica il veicolo una sola volta: il veicolo registrato oppure il veicolo senza VIN.",
   "service_order_configuration_has_vin": "Questo veicolo ha il suo VIN. Sceglietelo tra i veicoli.",
-  "service_order_configuration_not_identified": "Identificate il veicolo tramite «Trova il veicolo» – con numero di matricola, omologazione o marca, modello e tipo. Non è possibile inserirlo a mano.",
+  "service_order_configuration_not_identified": "Questa azienda è collegata ad auto-i-dat: identificate il veicolo tramite «Trova il veicolo» – con numero di matricola, approvazione del tipo o marca, modello e tipo. Non è possibile inserirlo a mano.",
   "service_order_plate_required": "Un veicolo senza VIN ha bisogno della sua targa.",
   "service_order_vin_missing": "Manca il VIN. Inseritelo prima che il lavoro inizi o venga segnalato come completato.",
   "service_order_configuration_held": "Questa identificazione appartiene a un veicolo in stock, a un'offerta o a una valutazione. Identificate il veicolo per questo ordine.",
@@ -110,5 +110,9 @@
   "service_stay_order_not_cancelled": "L'ordine non è annullato: il suo veicolo parte con la consegna.",
   "service_stay_held_by_other_order": "Il veicolo non può partire: l'ordine {{orderNumbers}} lo trattiene ancora.",
   "service_stay_departure_time_without_zone": "L'ora della partenza deve indicare il suo fuso orario.",
-  "service_stay_departure_car_changed": "Il veicolo dell'ordine è cambiato durante la partenza. Ricarichi l'ordine e riprovi."
+  "service_stay_departure_car_changed": "Il veicolo dell'ordine è cambiato durante la partenza. Ricarichi l'ordine e riprovi.",
+  "service_order_vin_present": "Il veicolo di questo ordine ha già il suo VIN.",
+  "service_order_vin_orders_changed": "Gli ordini di questo veicolo sono cambiati durante l'inserimento del VIN. Ricaricateli e riprovate.",
+  "service_order_vin_entry_unfinished": "Il VIN di questo veicolo è già stato inserito, ma la ripresa non è stata completata. Inseritelo di nuovo, con tutti gli ordini di questo veicolo.",
+  "service_order_car_changed": "La scheda del veicolo è cambiata durante l'inserimento del VIN. Riprovate."
 }

@@ -34,6 +34,7 @@ from sqlalchemy.orm import Session
 from app.core.base import utcnow
 from app.core.config import get_settings
 from app.core.object_store import ObjectStore, StoredObject, get_object_store
+from app.core.own_session import own_session
 from app.platform.documents.models.document_link import (
     LINK_VALID_DAYS,
     OPEN_WINDOW,
@@ -165,7 +166,7 @@ def issue_document_link(
         created_by=actor_id,
         updated_by=actor_id,
     )
-    with Session(bind=db.get_bind(), autoflush=False, expire_on_commit=False) as own:
+    with own_session(db) as own:
         own.add(link)
         own.commit()
     return IssuedDocumentLink(link_id=link.id, token=raw, url=link_url(raw, language), expires_at=link.expires_at)

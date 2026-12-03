@@ -45,7 +45,7 @@ import uuid
 from collections.abc import Callable, Sequence
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.orm import Session
 
 from app.aftersales.models.order_planning import ReleaseCause, ReleaseOutcome, ServiceOrderBookingRelease
 from app.aftersales.models.service_order import ServiceOrder, ServiceOrderJob
@@ -53,6 +53,7 @@ from app.aftersales.services import order_bookings
 from app.core.base import utcnow
 from app.core.errors import ConflictError
 from app.core.outbox import OutboxEvent, publish
+from app.core.own_session import own_session_factory
 from app.planning.public import BookingKind, BookingRecord, BookingStatus, bookings_of_reference, release
 
 logger = logging.getLogger(__name__)
@@ -302,7 +303,7 @@ def run_daily_repair(db: Session) -> None:
     """The daily job `aftersales.booking_releases` (ADR-047 addendum): each
     pending release on a session of its own, bound where the scheduler's is."""
 
-    factory = sessionmaker(bind=db.get_bind(), autoflush=False, autocommit=False, expire_on_commit=False)
+    factory = own_session_factory(db)
     released, pending = repair_pending(factory)
     log = logger.error if released < pending else logger.info
     log(

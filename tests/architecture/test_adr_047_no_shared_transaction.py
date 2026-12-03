@@ -221,6 +221,13 @@ _OWN_COMMIT_WRITES = {
             "since KAN-189 neither the trade-in nor a valuation creates a record"
         ),
     ),
+    # KAN-862 PR-3 (ADR-242 (4)): «the VIN arrives» — Vehicle gives the workshop's configuration its
+    # VIN and links it to the record found or created, on Vehicle's own sessions, committed before
+    # the workshop re-keys its orders in its own transaction (idempotent, no compensation needed).
+    "app.vehicle.public.assign_vin_to_record_configuration": (
+        "app.vehicle.services.configuration_vin_arrival.assign_vin_to_record_configuration",
+        "aftersales: «VIN eintragen» and «Fahrzeug ist da» with the VIN (KAN-862), Vehicle's own sessions",
+    ),
     # KAN-535 (ADR-103 as amended): the same for a pre-1981 car's chassis number.
     "app.vehicle.public.resolve_vehicle_mdm_by_chassis_number": (
         "app.vehicle.services.vehicle_mdm.create_vehicle_mdm",
@@ -250,7 +257,7 @@ _OWN_COMMIT_WRITES = {
     # the compensation when the copy offer's write fails.
     "app.vehicle.public.copy_configuration_for_host": (
         "app.vehicle.services.configuration.copy_configuration",
-        "sales: copy_offer, on its own session",
+        "sales: copy_offer; aftersales: enter_vin's copy for the car the VIN names (KAN-862); each on its own session",
     ),
     # KAN-523 — «Rechnung anfordern» asks whether the sold car's plate can be
     # recorded; a refusal naming the group's other car is an audited plate
@@ -268,7 +275,7 @@ _OWN_COMMIT_WRITES = {
     ),
     "app.vehicle.public.discard_configuration_copy": (
         "app.vehicle.services.configuration.discard_configuration_copy",
-        "sales: copy_offer's compensation, on its own session",
+        "sales: copy_offer's compensation; aftersales: enter_vin's (KAN-862); each on its own session",
     ),
     # Every provider call writes exactly one integration_call_log row,
     # committed in record_call on the gateway's OWN session, never the
@@ -515,6 +522,7 @@ _READS = {
     "app.vehicle.public.find_vehicle_mdm_carrying_corrected_vin",
     # KAN-534: Stock's nightly refresh reads its configurations' labels; a SELECT only.
     "app.vehicle.public.get_configuration_labels",
+    "app.vehicle.public.has_vehicle_data_connection",  # KAN-862: is a vehicle-data connection enabled, a read
     # KAN-552: the valuation's provider quote reads the car's FzKey, OptKeys and connection; a SELECT only.
     "app.vehicle.public.get_provider_valuation_input",
     "app.vehicle.public.get_vehicle_equipment",
@@ -533,6 +541,7 @@ _READS = {
     # KAN-123 step 6: what reconciliation checks against `vehicle_mdm` and
     # `vehicle_configuration`, built by their owner; each reads nothing itself.
     "app.vehicle.public.configuration_exists",
+    "app.vehicle.public.configuration_has_record",
     "app.vehicle.public.configuration_held_by_another_host",  # KAN-862: which hosts hold it, SELECTs only
     "app.vehicle.public.configuration_reference_check",
     "app.vehicle.public.configuration_untaken",

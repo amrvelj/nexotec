@@ -13,6 +13,13 @@ Vehicle sits below those hosts and names none (ADR-131): the composition root
 start-up — the same readers the daily purge of untaken configurations asks. The workshop's own
 host (the service order) is not among them: the desk writes the configuration its order holds.
 Unregistered, the fence refuses to answer rather than let a write through.
+
+KAN-916 (ADR-242 (1), (4)): the workshop's own host fences something else — the car's identity. A
+configuration a workshop order or stay names is a car before its VIN, known by its plate: the
+configurator's PATCH never empties that plate (the order was created only with one, and the desk and
+the phone find the car by it) and never writes its VIN, which arrives through the workshop's one
+service function «the VIN arrives». The composition root hands in the workshop's reader as
+`register_hosts_keeping_car_identity`; whoever writes, the PATCH refuses.
 """
 
 from __future__ import annotations
@@ -25,6 +32,7 @@ from sqlalchemy.orm import Session
 HeldByHost = Callable[[Session, Iterable[uuid.UUID]], set[uuid.UUID]]
 
 _hosts: tuple[HeldByHost, ...] | None = None
+_identity_keepers: tuple[HeldByHost, ...] | None = None
 
 
 def register_hosts_fencing_record_writers(hosts: Sequence[HeldByHost]) -> None:
@@ -40,3 +48,18 @@ def held_by_another_host(db: Session, configuration_id: uuid.UUID) -> bool:
     if _hosts is None:
         raise RuntimeError("record_writer_fence: no configuration hosts registered (app.main not loaded)")
     return any(configuration_id in held(db, [configuration_id]) for held in _hosts)
+
+
+def register_hosts_keeping_car_identity(hosts: Sequence[HeldByHost]) -> None:
+    """The composition root's door for KAN-916. Registering again replaces the set (harmless)."""
+
+    global _identity_keepers
+    _identity_keepers = tuple(hosts)
+
+
+def car_identity_kept_by_host(db: Session, configuration_id: uuid.UUID) -> bool:
+    """Whether a host (the workshop) keeps the configuration's VIN and plate. A SELECT per host."""
+
+    if _identity_keepers is None:
+        raise RuntimeError("record_writer_fence: no identity-keeping hosts registered (app.main not loaded)")
+    return any(configuration_id in held(db, [configuration_id]) for held in _identity_keepers)

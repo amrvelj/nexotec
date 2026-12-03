@@ -26,6 +26,8 @@ from app.aftersales.consumers import handle_contact_merged_message as move_works
 from app.aftersales.consumers import handle_vehicle_merged_message as move_workshop_orders_on_vehicle_merged
 from app.aftersales.public import (
     SERVICE_ORDER_CONFIGURATION_ATTACHED_EVENT,
+    SERVICE_ORDER_VEHICLE_IDENTIFIED_EVENT,
+    SERVICE_STAY_VEHICLE_IDENTIFIED_EVENT,
     oldest_order_label_age_seconds,
     oldest_package_label_age_seconds,
 )
@@ -101,6 +103,7 @@ from app.labour_rate_agreement_merge import (
 )
 from app.message_type_registry import register_message_types
 from app.ownership_registry import register_ownership_providers
+from app.planning.consumers import ORDER_VEHICLE_IDENTIFIED_CONSUMER_NAME as PLANNING_ORDER_VEHICLE_IDENTIFIED_CONSUMER
 from app.planning.consumers import SAMPLE_NAMES_CONSUMER_NAME as PLANNING_SAMPLE_NAMES_CONSUMER
 from app.planning.consumers import SAMPLE_NAMES_EVENT_TYPE as PLANNING_SAMPLE_NAMES_EVENT
 from app.planning.consumers import STARTING_SETS_CONSUMER_NAME as PLANNING_STARTING_SETS_CONSUMER
@@ -110,6 +113,9 @@ from app.planning.consumers import (
 )
 from app.planning.consumers import (
     handle_module_entitlement_granted_message as copy_starting_sets_on_module_granted,
+)
+from app.planning.consumers import (
+    handle_order_vehicle_identified_message as move_bookings_on_order_vehicle_identified,
 )
 from app.planning.public import oldest_location_label_age_seconds as oldest_planning_location_label_age_seconds
 from app.planning.public import (
@@ -149,6 +155,7 @@ from app.vehicle.consumers import (
     handle_invoice_requested_message,
     handle_stay_arrived_message,
     handle_stay_departed_message,
+    handle_stay_vehicle_identified_message,
     handle_stock_holding_message,
 )
 from app.vehicle.public import STOCK_HOLDING_CONSUMERS
@@ -338,6 +345,13 @@ def register_handlers(transport: InProcessTransport) -> None:
         consumer_name="vehicle.odometer_from_service_departure",
         handler=handle_stay_departed_message,
     )
+    # KAN-862 (ADR-242 (4)) — a stay received before its VIN got the car's record: its arrival's
+    # mileage (and a departure's) reaches the record, each with its own day.
+    transport.register(
+        SERVICE_STAY_VEHICLE_IDENTIFIED_EVENT,
+        consumer_name="vehicle.odometer_on_vin_entered",
+        handler=handle_stay_vehicle_identified_message,
+    )
     # KAN-186 — a vehicle's changed label (a VIN correction, a new first
     # registration) reaches every party row naming it when the event is
     # delivered; the nightly contact.vehicle_party_labels stays the backstop.
@@ -515,6 +529,13 @@ def register_handlers(transport: InProcessTransport) -> None:
         PLANNING_SAMPLE_NAMES_EVENT,
         consumer_name=PLANNING_SAMPLE_NAMES_CONSUMER,
         handler=rename_planner_samples_on_dealership_updated,
+    )
+    # KAN-862 (ADR-242 T3) — the workshop order's car got its VIN: its bookings move from the
+    # configuration to the record (planning names no context above it; the event is handed in here).
+    transport.register(
+        SERVICE_ORDER_VEHICLE_IDENTIFIED_EVENT,
+        consumer_name=PLANNING_ORDER_VEHICLE_IDENTIFIED_CONSUMER,
+        handler=move_bookings_on_order_vehicle_identified,
     )
 
     if os.environ.get("DMS_OUTBOX_WORKER_CI_SMOKE_TEST_PROBE") == "1":

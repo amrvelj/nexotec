@@ -99,6 +99,7 @@ from app.core.auth import Principal
 from app.core.configuration_copy import configuration_copier
 from app.core.errors import AppError, ConflictError, NotFoundError
 from app.core.i18n import SwissLanguage
+from app.core.own_session import own_bind
 from app.core.permissions import ModuleCode
 from app.core.text_collation import sort_by_text
 from app.platform.documents.models.document_template import DocumentTemplate
@@ -701,7 +702,7 @@ def _copy_registered(
         module = ModuleCode(copier.module)
         if module not in _target_modules(db, target) or module not in _target_modules(db, source):
             return [CopyItem(subset=subset, key=subset.value, outcome=CopyOutcome.SKIPPED, reason="module_not_held")]
-    bind = db.get_bind()
+    bind = own_bind(db)
     return [
         CopyItem(subset=subset, key=item.key, outcome=CopyOutcome(item.outcome), label=item.label, reason=item.reason)
         for item in copier.copy(

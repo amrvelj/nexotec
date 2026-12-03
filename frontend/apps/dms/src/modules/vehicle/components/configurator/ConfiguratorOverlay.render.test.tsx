@@ -203,7 +203,7 @@ function install(over: FakeRoute[] = []): Ctx {
 
 /** A minimal host: an input whose value must survive, plus a button that
  * pushes the overlay onto the stack (the real hosts in C-F do this). */
-function Host({ onCommitted }: { onCommitted: (c: unknown) => void }) {
+function Host({ onCommitted, allowManual }: { onCommitted: (c: unknown) => void; allowManual?: boolean }) {
   const overlay = useOverlay()
   return (
     <div>
@@ -216,6 +216,7 @@ function Host({ onCommitted }: { onCommitted: (c: unknown) => void }) {
             content: (
               <ConfiguratorOverlay
                 initialMode="build"
+                allowManual={allowManual}
                 onCommitted={(c) => onCommitted(c)}
                 onClose={() => overlay.pop()}
               />
@@ -298,6 +299,17 @@ describe('ConfiguratorOverlay', () => {
     expect(body.catalogueVariantId).toBeNull()
     expect(body).toMatchObject(PICKED_CODED_VALUES)
     await waitFor(() => expect(onCommitted).toHaveBeenCalled())
+  })
+
+  it('KAN-862 — a host that takes only an identified car offers no manual configuration', async () => {
+    const user = userEvent.setup()
+    install()
+    renderWithProviders(<Host onCommitted={vi.fn()} allowManual={false} />)
+    await openOverlay(user)
+
+    expect(screen.queryByRole('button', { name: i18n.t('configurator.find.manual') })).not.toBeInTheDocument()
+    // Identification and the catalogue stay.
+    expect(screen.getByText(i18n.t('configurator.find.browse'))).toBeInTheDocument()
   })
 
   it('mode drives the record-only prompts (mileage + first registration)', async () => {
