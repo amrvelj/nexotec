@@ -74,6 +74,7 @@
       "energyLabel": "Étiquette-énergie"
     },
     "retired": "N'est plus disponible — choisissez une valeur actuelle",
+    "yearMonthInvalid": "Saisir le mois au format MM.AAAA, p. ex. 04.2026.",
     "retiredSaveError": "N'est plus disponible : {{fields}}. Choisissez une valeur actuelle avant d'enregistrer.",
     "codedRequiredSaveError": "À choisir avant d'enregistrer : {{fields}}.",
     "codedLocked": "Repris du catalogue — non modifiable.",
@@ -303,7 +304,8 @@
       "entitlementAbsent": "Le test de la connexion a constaté que cette option n'est pas sous licence ; auto-i-dat n'a pas été interrogé.",
       "variantUnknownAtProvider": "auto-i-dat ne répertorie plus cette variante ; il n'y a rien à charger.",
       "energyLabelAmbiguous": "auto-i-dat indique pour cette année des classes différentes selon la boîte de vitesses ; aucune n'a été reprise.",
-      "providerRequestRefused": "auto-i-dat a refusé la requête ; « Recharger » la renvoie."
+      "providerRequestRefused": "auto-i-dat a refusé la requête ; « Recharger » la renvoie.",
+      "providerAnswerOutOfScope": "auto-i-dat a répondu sans cette variante ; « Recharger » la redemande."
     }
   }
 }

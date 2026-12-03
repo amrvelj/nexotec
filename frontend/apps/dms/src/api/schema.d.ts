@@ -428,7 +428,8 @@ export interface paths {
          * Catalogue Facets
          * @description The values the brand's stored tree holds per facet field in the
          *     drill-down scope, only once a brand is chosen (before that: nothing
-         *     asked, nothing offered) — no request per field (KAN-892).
+         *     asked, nothing offered) — no request per field (KAN-892); in `build`
+         *     mode those of the versions still produced, as the page (KAN-917).
          */
         get: operations["catalogue_facets_v1_catalogue_facets_get"];
         put?: never;
@@ -471,9 +472,9 @@ export interface paths {
          * Browse Variants
          * @description One page (25) of the brand's stored tree for the drill-down and the
          *     filters (KAN-892): zero provider requests while the tree is fresh, one
-         *     when it is absent or stale; every variant on the page stored once. The
-         *     mode's production default (PRD `NurNeue`) applies to the model-group
-         *     list, never to a page.
+         *     when it is absent or stale; every variant on the page stored once. In
+         *     `build` mode only the versions still produced (PRD `NurNeue`; KAN-917),
+         *     as on the model-group list; `record` lists every version.
          */
         get: operations["browse_variants_v1_catalogue_variants_get"];
         put?: never;
@@ -8621,8 +8622,9 @@ export interface components {
          *     `note` says why a state is what it is where that matters: the failure's
          *     class name on `unavailable` / `notInContract`, `entitlement_absent` when
          *     the probe decided, and on `present` the provider's coherent "nothing" —
-         *     `variant_unknown_at_provider`, `ProviderRequestError` (a 400/422) or
-         *     `energy_label_ambiguous` — which looks like a clean empty load otherwise.
+         *     `variant_unknown_at_provider`, `ProviderRequestError` (a 400/422),
+         *     `ProviderAnswerOutOfScopeError` (a 200 without the variant asked, KAN-917)
+         *     or `energy_label_ambiguous` — which looks like a clean empty load otherwise.
          */
         CatalogueDetailStateRead: {
             /** Loadedat */
@@ -20949,6 +20951,7 @@ export interface operations {
                 vehicleKind?: string;
                 brand?: string | null;
                 modelGroupKey?: string | null;
+                mode?: components["schemas"]["CatalogueBrowseMode"];
             };
             header?: {
                 authorization?: string | null;
@@ -21027,6 +21030,7 @@ export interface operations {
                 sort?: string | null;
                 /** @description the page number; absent = page 1 */
                 cursor?: string | null;
+                mode?: components["schemas"]["CatalogueBrowseMode"];
                 fuelType?: string | null;
                 bodyStyle?: string | null;
                 drivetrain?: string | null;

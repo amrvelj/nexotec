@@ -86,6 +86,7 @@ function parseFiltersParam(raw: string): FilterPredicate[] {
 function useReferenceLabels(): {
   labelFor: (listCode: string, valueCode: string) => string
   activeValuesOf: (listCode: string) => string[]
+  labelsLoaded: boolean
   labelsFailed: boolean
 } {
   const { i18n } = useTranslation()
@@ -125,6 +126,7 @@ function useReferenceLabels(): {
   return {
     labelFor,
     activeValuesOf,
+    labelsLoaded: results.data !== undefined,
     labelsFailed: results.data ? Object.values(results.data).some((rows) => rows === null) : false,
   }
 }
@@ -136,6 +138,9 @@ export interface CatalogueBrowseGridProps {
    * pick a variant. Unset on the standalone `/catalogue` page: selection
    * only, no row navigation (a variant detail screen is C-E). */
   onSelectVariant?: (variant: CatalogueVariantRead) => void
+  /** The host shows the mode switch with «Gebrauchtwagen» on it: only then does an
+   * empty «Neuwagen» page point to it (KAN-917; the offer workspace offers `build` alone). */
+  recordModeOffered?: boolean
 }
 
 /** What this grid applies of stored predicates (a link, a saved view): the
@@ -168,14 +173,14 @@ const REFUSED_OPERATION_KEYS: Record<CatalogueBrowseOperation, string> = {
  * broken grid. Standalone on `/catalogue`, and embedded in the configurator
  * overlay's "Find the car" phase (C-C).
  */
-export function CatalogueBrowseGrid({ mode, onSelectVariant }: CatalogueBrowseGridProps) {
+export function CatalogueBrowseGrid({ mode, onSelectVariant, recordModeOffered = false }: CatalogueBrowseGridProps) {
   const { t } = useTranslation()
   const dataGridLabels = useDataGridLabels()
   const { density, setDensity } = useUiPreferencesContext()
   const gridPrefs = useGridPreferences(GRID_KEY, { sort: DEFAULT_SORT })
   const savedViews = useSavedViews(GRID_KEY)
   const [searchParams, setSearchParams] = useSearchParams()
-  const { labelFor, activeValuesOf, labelsFailed } = useReferenceLabels()
+  const { labelFor, activeValuesOf, labelsLoaded, labelsFailed } = useReferenceLabels()
 
   const vehicleKind = searchParams.get('kind') || DEFAULT_VEHICLE_KIND
   const brand = searchParams.get('brand') || null
@@ -233,14 +238,24 @@ export function CatalogueBrowseGrid({ mode, onSelectVariant }: CatalogueBrowseGr
     queryFn: () => api.get<CatalogueBrandPage>(`/catalogue/brands?vehicleKind=${encodeURIComponent(vehicleKind)}`),
     ...PROVIDER_QUERY,
   })
-  // The mode's production-year default (PRD NurNeue) narrows the model groups;
-  // the identAPI's variant rows carry no filterable production end.
+  // The mode's production default (PRD NurNeue) narrows the model groups, the
+  // variant page and the facets alike (KAN-917).
   const modelGroupsQuery = useQuery({
     queryKey: ['catalogue-model-groups', vehicleKind, brand, mode],
     queryFn: () => api.get<CatalogueModelGroupPage>(`/catalogue/model-groups?${scopeParams({ mode }).toString()}`),
     enabled: brand !== null,
     ...PROVIDER_QUERY,
   })
+  // KAN-917: a model group the mode does not offer (one no longer built, after
+  // a switch to «Neuwagen», or from an old link) is let go, never kept as a
+  // scope the picker cannot show.
+  const offeredGroups = modelGroupsQuery.data?.state === 'ok' ? modelGroupsQuery.data.items : null
+  useEffect(() => {
+    if (modelGroupKey !== null && offeredGroups !== null && !offeredGroups.some((g) => g.key === modelGroupKey)) {
+      updateUrl({ modelGroup: null })
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [modelGroupKey, offeredGroups])
   // One request per facet field, only once a brand is chosen **and the user
   // opened the views-and-filters control in this scope** (ADR-112 (4)): a
   // scope change — kind, brand, model group — costs its page and its model
@@ -257,17 +272,18 @@ export function CatalogueBrowseGrid({ mode, onSelectVariant }: CatalogueBrowseGr
     setFacetsOpenedFor(null)
   }
   const facetsQuery = useQuery({
-    queryKey: ['catalogue-facets', vehicleKind, brand, modelGroupKey],
-    queryFn: () => api.get<CatalogueFacetsRead>(`/catalogue/facets?${scopeParams().toString()}`),
+    queryKey: ['catalogue-facets', vehicleKind, brand, modelGroupKey, mode],
+    queryFn: () => api.get<CatalogueFacetsRead>(`/catalogue/facets?${scopeParams({ mode }).toString()}`),
     enabled: brand !== null && facetsOpenedFor === facetsScope,
     ...PROVIDER_QUERY,
   })
 
   const sortParam = sortSpecToQueryParam(sort)
   const variantsQuery = useInfiniteQuery({
-    queryKey: ['catalogue-variants', vehicleKind, brand, modelGroupKey, debouncedQuery, sortParam, predicates],
+    queryKey: ['catalogue-variants', vehicleKind, brand, modelGroupKey, mode, debouncedQuery, sortParam, predicates],
     queryFn: async ({ pageParam }: { pageParam: string | null }) => {
-      const params = scopeParams({ q: debouncedQuery, sort: sortParam })
+      // KAN-917: the mode narrows the page too — «Neuwagen» lists only versions still produced.
+      const params = scopeParams({ mode, q: debouncedQuery, sort: sortParam })
       applyCatalogueFilters(params, predicates)
       // `cursor` is the provider page number: the page the user moved the grid to.
       if (pageParam) params.set('cursor', pageParam)
@@ -292,7 +308,7 @@ export function CatalogueBrowseGrid({ mode, onSelectVariant }: CatalogueBrowseGr
   }
   // A movement counts for the query it happened in: a new brand, model group,
   // filter, sort or search, and every page that arrives, start from "not moved".
-  const variantsKey = JSON.stringify([vehicleKind, brand, modelGroupKey, debouncedQuery, sortParam, predicates])
+  const variantsKey = JSON.stringify([vehicleKind, brand, modelGroupKey, mode, debouncedQuery, sortParam, predicates])
   const loadedPages = variantsQuery.data?.pages.length ?? 0
   useEffect(() => {
     setScrolledSinceLastPage(false)
@@ -349,6 +365,8 @@ export function CatalogueBrowseGrid({ mode, onSelectVariant }: CatalogueBrowseGr
         id: 'trim',
         header: t('catalogueBrowse.columns.trim'),
         cell: ({ row }) => row.original.spec.trimName ?? '—',
+        // KAN-917: the brand tree carries no trim — «—» on every browsed row; it shows once a car is opened.
+        meta: { defaultVisible: false },
       },
       {
         id: 'fuelType',
@@ -359,7 +377,6 @@ export function CatalogueBrowseGrid({ mode, onSelectVariant }: CatalogueBrowseGr
         id: 'bodyStyle',
         header: t('catalogueBrowse.columns.bodyStyle'),
         cell: ({ row }) => codeLabel(labelFor, 'body_style', row.original.bodyStyle),
-        meta: { defaultVisible: false },
       },
       {
         id: 'drivetrain',
@@ -371,7 +388,6 @@ export function CatalogueBrowseGrid({ mode, onSelectVariant }: CatalogueBrowseGr
         id: 'transmission',
         header: t('catalogueBrowse.columns.transmission'),
         cell: ({ row }) => codeLabel(labelFor, 'transmission', row.original.transmission),
-        meta: { defaultVisible: false },
       },
       {
         id: 'ps',
@@ -397,12 +413,14 @@ export function CatalogueBrowseGrid({ mode, onSelectVariant }: CatalogueBrowseGr
         header: t('catalogueBrowse.columns.basePrice'),
         cell: ({ row }) =>
           row.original.currentPrice ? formatChf(row.original.currentPrice.amount) : '—',
-        meta: { align: 'right' },
+        // KAN-917: the brand tree delivers no list price (the evidence is on KAN-917); a car opened shows its own.
+        meta: { align: 'right', defaultVisible: false },
       },
       {
         id: 'productionFrom',
         header: t('catalogueBrowse.columns.productionFrom'),
-        cell: ({ row }) => row.original.modelYearFrom,
+        // KAN-917: a version without a production start has no year, never «0».
+        cell: ({ row }) => (row.original.modelYearFrom ? row.original.modelYearFrom : '—'),
         meta: { align: 'right' },
       },
       {
@@ -421,7 +439,8 @@ export function CatalogueBrowseGrid({ mode, onSelectVariant }: CatalogueBrowseGr
         id: 'doors',
         header: t('catalogueBrowse.columns.doors'),
         cell: ({ row }) => row.original.spec.doors ?? '—',
-        meta: { sortField: 'doors', align: 'right', defaultVisible: false },
+        // KAN-917: shown by default with body and gearbox — what tells two versions differing in doors alone apart.
+        meta: { sortField: 'doors', align: 'right' },
       },
       {
         id: 'seats',
@@ -474,7 +493,12 @@ export function CatalogueBrowseGrid({ mode, onSelectVariant }: CatalogueBrowseGr
     if (view.snapshot.filters) setPredicates(view.snapshot.filters)
   }
 
-  const kindOptions = activeValuesOf('vehicle_kind').map((code) => ({ value: code, label: labelFor('vehicle_kind', code) }))
+  // KAN-917: until the lists arrive the kind offers no option, so the field
+  // stays empty rather than showing the raw key (`labelFor`'s stand-in); a
+  // list that failed shows the kind as `⚠ <code>`, never as a label.
+  const activeKinds = activeValuesOf('vehicle_kind').map((code) => ({ value: code, label: labelFor('vehicle_kind', code) }))
+  const kindOptions =
+    activeKinds.length > 0 ? activeKinds : labelsLoaded ? [{ value: vehicleKind, label: labelFor('vehicle_kind', vehicleKind) }] : []
   const brandOptions = (brandsQuery.data?.items ?? []).map((b) => ({ value: b.name, label: b.name }))
   const modelGroupOptions = (modelGroupsQuery.data?.items ?? []).map((g) => ({ value: g.key, label: g.name }))
 
@@ -513,7 +537,7 @@ export function CatalogueBrowseGrid({ mode, onSelectVariant }: CatalogueBrowseGr
       <Group gap="sm" wrap="wrap">
         <Select
           aria-label={t('catalogueBrowse.drilldown.vehicleKind')}
-          data={kindOptions.length > 0 ? kindOptions : [{ value: vehicleKind, label: labelFor('vehicle_kind', vehicleKind) }]}
+          data={kindOptions}
           value={vehicleKind}
           onChange={(value) => updateUrl({ kind: value && value !== DEFAULT_VEHICLE_KIND ? value : null, brand: null, modelGroup: null })}
           allowDeselect={false}
@@ -659,8 +683,15 @@ export function CatalogueBrowseGrid({ mode, onSelectVariant }: CatalogueBrowseGr
             (scoped
               ? {
                   icon: <Database size={24} />,
-                  title: t('catalogueBrowse.emptyState.title'),
-                  description: t('catalogueBrowse.emptyState.description'),
+                  // KAN-917: «Neuwagen» narrows the page to what is still built, so an empty
+                  // page there says so — the provider may well list older versions.
+                  title: t(mode === 'build' ? 'catalogueBrowse.emptyStateBuild.title' : 'catalogueBrowse.emptyState.title'),
+                  description:
+                    mode === 'build'
+                      ? [t('catalogueBrowse.emptyStateBuild.description'), recordModeOffered ? t('catalogueBrowse.emptyStateBuild.recordHint') : null]
+                          .filter(Boolean)
+                          .join(' ')
+                      : t('catalogueBrowse.emptyState.description'),
                 }
               : {
                   icon: <Database size={24} />,

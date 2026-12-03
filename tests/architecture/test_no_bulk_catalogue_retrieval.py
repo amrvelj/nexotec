@@ -60,7 +60,9 @@ removed; this guard keeps them out:
      value cannot be spelled anywhere); `extended` is no string anywhere
      under `app/` or `scripts/`; and both adapters refuse a blank brand
      before anything is sent, sending exactly one request with exactly the
-     brand, the vehicle type and the language otherwise.
+     brand, the vehicle type, the language and the model-generation flag
+     otherwise (the flag since KAN-917, Anto's ruling of 2026-12-02 amending
+     ADR-112: without it the tree carries no model group for most models).
 
 Self-tests prove the scanner catches each shape.
 """
@@ -598,8 +600,9 @@ def test_extended_is_never_sent():
 def test_the_tree_is_one_brand_one_type_one_request_and_never_blank(db_session, monkeypatch):
     """Behaviour, through the real identAPI adapter over the fake transport and
     the demo provider: a blank brand is refused before anything is sent; a
-    brand is exactly one request carrying exactly the brand, the vehicle type
-    and the language — no `extended`, no paging."""
+    brand is exactly one request carrying exactly the brand, the vehicle type,
+    the language and the model-generation flag (KAN-917) — no `extended`, no
+    paging."""
 
     from app.integration.errors import ProviderRequestError
     from app.integration.services import resilience
@@ -622,7 +625,9 @@ def test_the_tree_is_one_brand_one_type_one_request_and_never_blank(db_session, 
             adapter.fetch_catalogue_tree(vehicle_kind_code="01", brand="Testmarke")
         (request,) = fake.api_requests()
         assert request.path == _TREE_PATH
-        assert sorted(request.query) == sorted([("brand", "Testmarke"), ("vehicleType", "passenger"), ("lang", "de")])
+        assert sorted(request.query) == sorted(
+            [("brand", "Testmarke"), ("vehicleType", "passenger"), ("lang", "de"), ("modelGeneration", "true")]
+        )
     finally:
         fx.uninstall()
         for connection_id in list(resilience._CIRCUITS):

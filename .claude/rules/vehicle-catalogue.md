@@ -63,14 +63,19 @@ Last verified against main@2b15507 (2026-11-30). -->
   open, never by a job, after 30 days again; claim and store under an advisory lock, fetch with no
   transaction open; any failure ends the claim, old data serves (15 min without asking); a 403'd
   fetch is `notInContract`; an empty tree or list is never stored. `fetch_catalogue_tree`: ONE
-  brand and ONE vehicle type, one request; never without a brand, `extended` or a loop (guard 5).
+  brand and ONE vehicle type, one request, with `modelGeneration=true` (KAN-917, Anto 2026-12-02,
+  ADR-112 amended); never without a brand, `extended` or a loop (guard 5). A tree stored under an
+  older request shape (`tree_shape` < `TREE_SHAPE`) is stale whatever its age, still served while
+  its re-fetch fails.
 - A sync visit fills a variant's NULL fields and never overwrites a set one; resolving a mapping
   gap fills what the gap left NULL — on variants, provider configurations (never an advisor's value
   or an override, never a host's frozen snapshot), options, colours and tyres, per tenant.
 
 ## Browse reads the stored brand tree (ADR-112 as amended, KAN-892)
-- `services/catalogue_browse.py` answers brands, model groups (`build`: models still produced),
-  a page of variants (25, ours) and facet values from the cache above: zero provider requests while
+- `services/catalogue_browse.py` answers brands, model groups, a page of variants (25, ours) and
+  facet values from the cache above — `build` (PRD NurNeue) narrows all three to what is still
+  produced (KAN-917); a model without the provider's group key is one group per name and first
+  year under a key of ours (`m-…`, `derived_model_group_key`; never stored on master data): zero provider requests while
   fresh, one when absent or stale (`test_catalogue_browse_asks_the_provider_at_most_once.py`).
   The filtered list, model-group list and distinct facets (refused to external clients) are retired. A shown row is stored once (`store_seen_variants`, fill-NULL, **no
   price**: the tree's latest list price is shown, `isNet` null, stored on open — Anto).
@@ -91,37 +96,8 @@ Last verified against main@2b15507 (2026-11-30). -->
   NULL; re-run it after a deploy that seeds new `auto_i_dat` mappings.
 
 ## Details load once per Betrieb when the car is opened (ADR-123)
-- `services/catalogue_details.py`: the specification read asks the Betrieb's provider for every
-  detail it has not stored — colours (with the variant), options, tyres, images, energy label — each
-  its own `call_capability` block, savepoint **and commit**, each ending in a `VariantDetailState`:
-  `present` (possibly empty, also the provider's coherent "nothing") · `not_in_contract` (403, or a
-  probed option absent — then nothing is sent) · `unavailable` (asked again next open) · no row =
-  never asked. A failed detail never discards the car or the others.
-- An advisory lock on (Betrieb, variant), per detail on the request's own connection, serialises two
-  opens of the same car; the load holds no other connection; a shared-row unique violation is never
-  a 500 (the loser re-reads the winner's row).
-- **No automatic refresh of any kind**: «Neu laden» (`POST …/details/reload`, dealer manager or
-  staff, audited) is the one refresh. The spec query neither refetches on focus nor retries.
-- The energy label is stored once for every Betrieb as that year's `ModelVariantEnergyRating`
-  (`source = auto_i_dat`), filling an absence only, never over a held row (a BFE row included), and
-  only when every gearbox row agrees on the class (ADR-042 as ruled). A later BFE import rewrites
-  value and source. **Each gearbox's own label is stored beside it** (KAN-597; Anto, option A;
-  ADR-142): `vehicle_model_variant_energy_label`, one global row per (variant, year, gearbox) with
-  its class and the provider's https PDF link (`label_url`), fill-if-absent, stored even for a year
-  whose gearboxes disagree; `ConfigurationRead.energyLabels` carries the car's year to the seller
-  (the configuration summary, wherever a host shows it), printed on no contact document.
-- **Tyre rows are one per approved wheel** (KAN-596, ADR-141): key (Betrieb, variant, axle code,
-  season code, size, rims), with the rim as delivered (`rims`, `rim_width`, `rim_size`,
-  `rim_offset`) and `is_standard`; rows differing by gearbox alone are one row.
-  `ConfigurationRead.catalogueTyreSpecs` reads the configuration's own Betrieb's rows.
-- Options carry the manufacturer code beside auto-i's key; relations (`contains` / `excludes` /
-  `price_in_combination_with`) are stored and shown, **never enforced** (ADR-072). The colour's
-  name is shown as delivered; its type is the advisor's pick from the `colour_type` /
-  `interior_colour_type` lists. A failure's class name never reaches the screen
-  (`DetailStateNotice`); a detail the provider refused (400/422 — `present`, note
-  `ProviderRequestError`) reads as one translated line, «auto-i-dat hat die Anfrage abgelehnt;
-  «Neu laden» fragt erneut», on the options, colours, tyre, images and summary notices, never as a
-  clean empty load (Anto, 2026-11-11, KAN-598 option A).
+Detail states, the open's locks, «Neu laden», the energy label, tyres, options and colours:
+`vehicle-catalogue-details.md`.
 
 ## Codes (ADR-044)
 - Provider codes never appear in application code: canonical taxonomy + `ProviderCodeMap`, keyed
