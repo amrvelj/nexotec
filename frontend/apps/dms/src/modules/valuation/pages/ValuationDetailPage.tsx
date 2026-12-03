@@ -8,6 +8,7 @@ import { DetailHeader, OverviewCard, SpecGrid, ValuationStatusBadge, useOverlay,
 import { api } from '../../../api/client'
 import { buildValuationRowMenu } from '../components/valuationRowMenu'
 import { ValuationRevertUseDialog } from '../components/ValuationRevertUseDialog'
+import { ValuationAttachContactDialog } from '../components/ValuationAttachContactDialog'
 import { useCanWrite } from '../../../auth/useCanWrite'
 import { useAuth } from '../../../auth/AuthContext'
 import { useCreateOfferFromValuation } from '../hooks/useCreateOfferFromValuation'
@@ -58,6 +59,9 @@ export function ValuationDetailContent({ valuationId: id, embedded = false }: Va
   // KAN-253 — «Verwendung aufheben», the dealer manager's correction.
   const canRevertUse = useCanWrite('valuation_use_reversal')
   const [revertUseOpen, setRevertUseOpen] = useState(false)
+  // KAN-928 — «Kontakt zuordnen», for a walk-in's valuation.
+  const canWriteValuations = useCanWrite('valuations')
+  const [attachContactOpen, setAttachContactOpen] = useState(false)
   // KAN-569 — «Offerte aus dieser Bewertung erstellen»: hidden without the
   // right to write offers (KAN-430), disabled with its reason without the
   // Betrieb's `sales` module (KAN-377).
@@ -117,6 +121,7 @@ export function ValuationDetailContent({ valuationId: id, embedded = false }: Va
     onMarkUsed: () => void markUsed(),
     onRevertUse: canRevertUse ? () => setRevertUseOpen(true) : undefined,
     onOpenContact: valuation.contactId ? () => openContactOverlay(valuation.contactId!) : undefined,
+    onAttachContact: canWriteValuations ? () => setAttachContactOpen(true) : undefined,
     onOpenVehicle: valuation.vehicleId ? () => navigate(`/vehicles/${valuation.vehicleId}`) : undefined,
     createOffer: canWriteOffers
       ? { onClick: () => void createOffer.run(valuation), salesEntitled }
@@ -148,6 +153,16 @@ export function ValuationDetailContent({ valuationId: id, embedded = false }: Va
       <ValuationRevertUseDialog
         opened={revertUseOpen}
         onClose={() => setRevertUseOpen(false)}
+        valuation={valuation}
+        onSaved={(updated) => {
+          queryClient.setQueryData(['valuation', id], updated)
+          void queryClient.invalidateQueries({ queryKey: ['valuations'] })
+        }}
+      />
+
+      <ValuationAttachContactDialog
+        opened={attachContactOpen}
+        onClose={() => setAttachContactOpen(false)}
         valuation={valuation}
         onSaved={(updated) => {
           queryClient.setQueryData(['valuation', id], updated)

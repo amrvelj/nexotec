@@ -6737,6 +6737,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/valuations/{valuation_id}/contact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Attach Valuation Contact
+         * @description «Kontakt zuordnen» (KAN-928) — gives a valuation made without a contact
+         *     its customer. 409 `valuation_has_contact` when it already names one, `valuation_used` when it is used,
+         *     `contact_do_not_contact` / `contact_merged` as on the offer; a contact
+         *     outside the caller's group is 404. If-Match, audited.
+         */
+        post: operations["attach_valuation_contact_v1_valuations__valuation_id__contact_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/valuations/{valuation_id}/mark-used": {
         parameters: {
             query?: never;
@@ -18983,6 +19006,18 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /**
+         * ValuationContactAttach
+         * @description «Kontakt zuordnen» (KAN-928): the contact a valuation made without one
+         *     is given afterwards. Its label is resolved server-side, never sent.
+         */
+        ValuationContactAttach: {
+            /**
+             * Contactid
+             * Format: uuid
+             */
+            contactId: string;
         };
         /**
          * ValuationCreate
@@ -33813,6 +33848,7 @@ export interface operations {
                 limit?: number;
                 cursor?: string | null;
                 contactId?: string | null;
+                stockItemId?: string | null;
             };
             header?: {
                 authorization?: string | null;
@@ -34550,6 +34586,7 @@ export interface operations {
                 limit?: number;
                 cursor?: string | null;
                 contactId?: string | null;
+                stockItemId?: string | null;
             };
             header?: {
                 authorization?: string | null;
@@ -36916,6 +36953,48 @@ export interface operations {
             };
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValuationRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    attach_valuation_contact_v1_valuations__valuation_id__contact_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                valuation_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ValuationContactAttach"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
