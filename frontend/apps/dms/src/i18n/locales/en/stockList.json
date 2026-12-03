@@ -12,7 +12,7 @@
     "condition": "Condition",
     "lifecycleStatus": "Stock status",
     "reservationState": "Reservation",
-    "odometerKm": "Odometer",
+    "odometerKm": "Mileage",
     "effectivePrice": "Effective price",
     "changed": "Changed",
     "location": "Location",

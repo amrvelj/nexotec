@@ -7,9 +7,9 @@
   },
   "tabs": {
     "details": "Details",
-    "wagenbuch": "Wagenbuch",
+    "wagenbuch": "Vehicle ledger",
     "publishing": "Publishing",
-    "evaluation": "Evaluation"
+    "evaluation": "Valuation"
   },
   "actions": {
     "createOffer": "Create offer",
@@ -21,14 +21,14 @@
   },
   "spec": {
     "firstRegistrationDate": "First registration",
-    "odometerKm": "Odometer",
+    "odometerKm": "Mileage",
     "stockNumber": "Stock number",
     "chassisNumber": "Chassis number",
     "vin": "VIN"
   },
   "commercial": {
     "title": "Commercial",
-    "odometerKm": "Odometer",
+    "odometerKm": "Mileage",
     "listPrice": "List price",
     "effectivePrice": "Effective price"
   },
@@ -81,7 +81,7 @@
     "storno": {
       "button": "Cancel purchase",
       "title": "Cancel purchase",
-      "body": "The purchase of {{stockNumber}} is reversed: the acquisition cost is posted back in the Wagenbuch, the vehicle returns to the pipeline with its VIN and can be invoiced again only after a new purchase. A reservation stays.",
+      "body": "The purchase of {{stockNumber}} is reversed: the acquisition cost is posted back in the vehicle ledger, the vehicle returns to the pipeline with its VIN and can be invoiced again only after a new purchase. A reservation stays.",
       "reasonLabel": "Reason",
       "reasonRequired": "Please give a reason.",
       "submit": "Cancel purchase",
@@ -117,7 +117,7 @@
     "auto": "Automatic",
     "manual": "Manual",
     "error": "The cost could not be recorded. Please try again.",
-    "closed": "Wagenbuch closed since {{date}}: the vehicle has left stock.",
+    "closed": "Vehicle ledger closed since {{date}}: the vehicle has left stock.",
     "missing": {
       "category": "Choose a category.",
       "amount": "Enter an amount."
@@ -131,7 +131,7 @@
       "Preis": "No effective price set.",
       "Aussenfarbe": "No colour set.",
       "Aufbau": "No body style set.",
-      "Kilometer": "No odometer reading set.",
+      "Kilometer": "No mileage set.",
       "InvSetzJahr": "No first registration set.",
       "Energieetikette": "The energy label is missing for a new car under 2'000 km.",
       "other": "This is missing for the marketplace."
@@ -214,7 +214,7 @@
     }
   },
   "evaluation": {
-    "title": "Evaluation",
+    "title": "Valuation",
     "empty": "No valuation available.",
     "amount": "Amount",
     "valuedAt": "Valued at",

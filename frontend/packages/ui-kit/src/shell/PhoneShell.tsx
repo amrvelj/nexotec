@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { ChevronLeft } from "lucide-react";
 import { radius, slate, spacing, typography, white, zIndex } from "../tokens";
 
@@ -21,13 +21,19 @@ export interface PhoneShellProps {
   actions?: ReactNode;
   /** The notice slot (ADR-084), as `AppShell`'s: omitted when there is nothing to say. */
   notice?: ReactNode;
+  /** KAN-924 — the browser tab's title, as `AppShell`'s: the app turns the
+   * screen's name into it («Mein Tag · Nexotec»); unset, the title is left alone. */
+  documentTitle?: string;
   children: ReactNode;
 }
 
 /** The column's widest: a large phone held upright. On a desktop the column stays centred. */
 export const PHONE_COLUMN_MAX_WIDTH = 560;
 
-export function PhoneShell({ title, back, actions, notice, children }: PhoneShellProps) {
+export function PhoneShell({ title, back, actions, notice, documentTitle, children }: PhoneShellProps) {
+  useEffect(() => {
+    if (documentTitle) document.title = documentTitle;
+  }, [documentTitle]);
   return (
     <div
       data-testid="phone-shell"

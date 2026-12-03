@@ -66,6 +66,7 @@ import type { ContactPage, StatusState, VehicleSearchResult } from '../api/types
 import { filterNavGroupsByEntitlements } from './navEntitlements'
 import { useUnreadNotificationCount } from '../hooks/useNotifications'
 import { useApplyUiLanguage, useRebindPush, useSessionNotice } from '../shared/sessionDuties'
+import { formatDocumentTitle } from '../shared/documentTitle'
 
 // Translated at render time (not a module-level constant) — labels must
 // re-render when the user switches UI language via the top bar.
@@ -486,6 +487,8 @@ function DmsShellInner({ children }: { children: ReactNode }) {
     <AppShell
       collapsed={sidebarCollapsed}
       onToggleCollapsed={() => setSidebarCollapsed(!sidebarCollapsed)}
+      // KAN-924: the browser tab names the screen and «Nexotec».
+      documentTitle={(page) => formatDocumentTitle(t, page)}
       sidebar={{
         brand: <BrandMark />,
         productName: 'Nexotec',

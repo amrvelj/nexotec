@@ -94,7 +94,7 @@ describe('StockDetailPage — the Wagenbuch of a car that has left stock (KAN-30
     de: 'Wagenbuch seit 08.10.2026 geschlossen: Das Fahrzeug hat den Bestand verlassen.',
     fr: 'Livre de bord clôturé depuis le 08.10.2026 : le véhicule a quitté le stock.',
     it: 'Registro veicolo chiuso dal 08.10.2026: il veicolo è uscito dallo stock.',
-    en: 'Wagenbuch closed since 08.10.2026: the vehicle has left stock.',
+    en: 'Vehicle ledger closed since 08.10.2026: the vehicle has left stock.',
   } as const
 
   function renderWagenbuch(item: StockItemRead) {
