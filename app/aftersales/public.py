@@ -24,7 +24,11 @@ KAN-862: `referenced_configuration_ids` is vehicle's — which of the configurat
 names an order or a stay holds (a car before its VIN), for its daily purge of the
 configurations no host ever took; a SELECT only. `aftersales.service_order.configuration_attached`
 (`SERVICE_ORDER_CONFIGURATION_ATTACHED_EVENT`, the order's payload shape with `configurationId`)
-is the host's fact vehicle stamps the configuration taken from.
+is the host's fact vehicle stamps the configuration taken from. KAN-862 PR-3 (the VIN arrives):
+`aftersales.service_order.vehicle_identified` (the order's shape, `vehicleId` now set beside
+`configurationId`, with `vehicleLabel`) — Planning moves the order's bookings to the record — and
+`aftersales.service_stay.vehicle_identified` (the stay's shape) — Vehicle records the stay's
+mileages on the record, each with its day.
 """
 
 from app.aftersales.models.service_order import ServiceOrderState
@@ -43,12 +47,16 @@ from app.aftersales.services.service_packages import (
     ServiceCatalogueCopier,
     oldest_package_label_age_seconds,
 )
+from app.aftersales.services.vin_arrival import STAY_VEHICLE_IDENTIFIED_EVENT as SERVICE_STAY_VEHICLE_IDENTIFIED_EVENT
+from app.aftersales.services.vin_arrival import VEHICLE_IDENTIFIED_EVENT as SERVICE_ORDER_VEHICLE_IDENTIFIED_EVENT
 
 __all__ = [
     "SERVICE_ORDER_CANCELLED_EVENT",
     "SERVICE_ORDER_CONFIGURATION_ATTACHED_EVENT",
     "SERVICE_ORDER_CREATED_EVENT",
     "SERVICE_ORDER_READY_FOR_BILLING_EVENT",
+    "SERVICE_ORDER_VEHICLE_IDENTIFIED_EVENT",
+    "SERVICE_STAY_VEHICLE_IDENTIFIED_EVENT",
     "AftersalesExporter",
     "ServiceCatalogueCopier",
     "ServiceOrderState",

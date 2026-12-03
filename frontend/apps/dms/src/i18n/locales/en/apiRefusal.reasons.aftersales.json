@@ -110,5 +110,10 @@
   "service_stay_order_not_cancelled": "The order is not cancelled: its car leaves with the handover.",
   "service_stay_held_by_other_order": "The car cannot leave: order {{orderNumbers}} still holds it.",
   "service_stay_departure_time_without_zone": "A departure time names its time zone.",
-  "service_stay_departure_car_changed": "The order's car changed while it was leaving. Reload the order and try again."
+  "service_stay_departure_car_changed": "The order's car changed while it was leaving. Reload the order and try again.",
+  "service_order_vin_present": "The car on this order already has its VIN.",
+  "service_order_vin_orders_changed": "The orders of this car changed while the VIN was being entered. Reload them and try again.",
+  "service_order_vin_entry_unfinished": "The VIN of this car was entered before and the change did not finish. Enter it again with every order of the car.",
+  "service_order_car_changed": "The car's record changed while the VIN was being entered. Try again.",
+  "service_order_vin_car_here": "The car with this VIN is here already, received with another order. Enter the VIN with «Enter VIN»: the order then joins its stay."
 }

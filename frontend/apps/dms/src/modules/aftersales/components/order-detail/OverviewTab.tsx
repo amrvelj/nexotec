@@ -10,6 +10,7 @@ import { formatDateOnly } from '../../../../utils/format'
 import { clockDateTime } from '../../phone/workshopTime'
 import { ContactChooseDialog } from '../ContactChooseDialog'
 import { RefusalAlert } from './RefusalAlert'
+import { VinEntryDialog } from './VinEntryDialog'
 
 type PartyRole = 'contact' | 'invoiceRecipient' | 'driver'
 
@@ -36,7 +37,8 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
  * D3 «Übersicht» (KAN-810): the parties — ordering party, invoice recipient
  * and driver, each changeable by contact search (`PATCH`, If-Match; table 3.1:
  * refused once the order is frozen, a «Gesperrt» contact refused with its
- * reason) — the vehicle, and the order's location, date and creation.
+ * reason) — the vehicle, with «VIN eintragen» while its VIN is missing
+ * (KAN-862), and the order's location, date and creation.
  */
 export function OverviewTab({
   order,
@@ -55,6 +57,7 @@ export function OverviewTab({
   const locale = toSwissLocale(i18n.language as SupportedLanguage)
   const [choosing, setChoosing] = useState<PartyRole | null>(null)
   const [error, setError] = useState<unknown>(null)
+  const [enteringVin, setEnteringVin] = useState(false)
   const editable = canWrite && !frozen
   // A missing role hides the actions; a frozen order shows them disabled with the reason.
   const frozenReason = frozen ? t('serviceOrder.actions.frozen') : null
@@ -139,6 +142,16 @@ export function OverviewTab({
               )}
               {/* The server's mark, as in the header (ADR-242). */}
               {order.vinMissing && <Badge tone="warning">{t('serviceOrders.vinMissing.badge')}</Badge>}
+              {/* KAN-862 (criterion 3): the VIN is entered here; a frozen order shows why not. */}
+              {order.vinMissing && canWrite && (
+                <Tooltip label={frozenReason} disabled={frozenReason === null}>
+                  <span>
+                    <Button size="compact-xs" variant="subtle" disabled={!editable} onClick={() => setEnteringVin(true)}>
+                      {t('serviceOrder.vin.enter')}
+                    </Button>
+                  </span>
+                </Tooltip>
+              )}
             </Group>
           </Row>
         </OverviewCard>
@@ -160,6 +173,18 @@ export function OverviewTab({
         </OverviewCard>
       </SimpleGrid>
 
+      {canWrite && order.vinMissing && (
+        <VinEntryDialog
+          opened={enteringVin}
+          order={order}
+          onClose={() => setEnteringVin(false)}
+          onSaved={(updated) => {
+            setEnteringVin(false)
+            onOrder(updated)
+          }}
+          onReload={onReload}
+        />
+      )}
       <ContactChooseDialog
         opened={choosing !== null}
         title={choosing ? t('serviceOrder.overview.changeTitle', { role: roleLabel[choosing] }) : ''}
