@@ -45,7 +45,7 @@ def test_signing_hands_the_buyer_to_a_walk_in_valuation(db_session, engine):
     stored = _reload(db_session, valuation.id)
     assert stored.contact_id == signed.contact_id
     assert stored.contact_label == signed.contact_label == "Didier Perrin"
-    assert stored.version > version
+    assert stored.version == version + 2  # mark_used, then the handover
     audit = db_session.scalars(
         select(AuditEvent).where(
             AuditEvent.entity_id == valuation.id, AuditEvent.action == "valuation_contact_from_contract"
@@ -158,3 +158,32 @@ def test_a_failing_handover_keeps_the_signed_row(db_session, engine):
     ).one()
     assert row.state == ContractCarryState.SIGNED
     assert _reload(db_session, valuation.id).contact_id is None
+
+
+def test_reconciliation_reports_a_signed_valuation_without_its_buyer(db_session, engine):
+    """Rule 10: a handover that failed (or a contract signed before KAN-928)
+    is reported, past the grace; a valuation with its buyer is not."""
+
+    import datetime as dt
+
+    from app.core.reconciliation import find_rows_in_state
+    from app.valuation import reconciliation as valuation_reconciliation
+    from app.valuation.models.contract_carry import ValuationContractCarry
+
+    check = next(
+        c for c in valuation_reconciliation.CHECKS
+        if getattr(c, "label", "") == "valuation naming no contact although a signed contract carries it"
+    )
+    dealership = _dealership(db_session)
+    group_id = uuid.uuid4()
+    handed = _valuation(db_session, dealership.id, group_id)
+    _confirm(db_session, engine, _trade_in_contract(db_session, dealership.id, group_id, handed)[0], group_id)
+    missed = _valuation(db_session, dealership.id, group_id)
+    _signed_without_handover(db_session, engine, dealership, group_id, missed)
+    assert find_rows_in_state(db_session, check) == []  # inside the grace
+
+    for row in db_session.scalars(select(ValuationContractCarry)):
+        row.updated_at = row.updated_at - dt.timedelta(hours=2)
+    db_session.commit()
+
+    assert find_rows_in_state(db_session, check) == [(missed.id, missed.id)]

@@ -137,6 +137,37 @@ def _carried_by_a_contract_valuation_does_not_know() -> StateCheck:
     )
 
 
+def _signed_without_its_buyer() -> StateCheck:
+    """KAN-928 (Anto, 2026-12-03; rule 10): the signing hands the buyer to a
+    trade-in valuation naming no contact (`take_buyer_as_contact`, its own
+    commit after the signed row). A valuation that still names nobody while
+    a signed carry row older than the grace backs it is a handover that
+    failed — or a contract signed before KAN-928 —, reported here and
+    repaired by `scripts/backfill_valuation_contact_from_signed_contract.py`.
+    A signed contract always has its buyer (Sales' `missing_contact` gate),
+    so valuation's own carry row is enough."""
+
+    def where() -> ColumnElement[bool]:
+        signed_carry = (
+            select(ValuationContractCarry.id)
+            .where(
+                ValuationContractCarry.valuation_id == Valuation.id,
+                ValuationContractCarry.state == ContractCarryState.SIGNED,
+                ValuationContractCarry.updated_at < utcnow() - _CARRY_GRACE,
+            )
+            .correlate(Valuation)
+            .exists()
+        )
+        return Valuation.contact_id.is_(None) & signed_carry
+
+    return StateCheck(
+        label="valuation naming no contact although a signed contract carries it",
+        source_model=Valuation,
+        source_row_id_column=Valuation.id,
+        where=where,
+    )
+
+
 def _names_an_untaken_configuration() -> StateCheck:
     """KAN-633 (ADR-131, rule 10): the row names a configuration vehicle
     still counts as never taken (`first_taken_at` null) an hour after the
@@ -180,6 +211,7 @@ def _vin_the_car_carried_before_a_correction() -> Exists:
 
 
 CHECKS: list[ReferenceCheck | StateCheck] = [
+    _signed_without_its_buyer(),
     _names_an_untaken_configuration(),
     _carry_disagrees_with_its_contract(),
     _carried_by_a_contract_valuation_does_not_know(),
