@@ -460,12 +460,12 @@ def _record_failed_call(
     breaker-charged call as a success. No extra row: nothing more was sent."""
 
     # KAN-488: a 400/422 (`ProviderRequestError`: an unknown key, a malformed
-    # filter) and a 403 (`ProviderNotEntitledError`: the licence lacks this
-    # option) are the provider's coherent answers to our request, not a
+    # filter) and a 403 (`ProviderNotEntitledError`: the request declined —
+    # no licence statement, KAN-918) are the provider's coherent answers to our request, not a
     # failure of the provider. The request's row reads ERROR (it was refused),
     # but five such answers must not take the connection offline: a user
     # typing a wrong Stammnummer five times is not an outage, and one
-    # un-entitled option must not switch off the others (the rule the probes
+    # declined option must not switch off the others (the rule the probes
     # already live by). KAN-586: auto-i refusing to enrol one more user
     # (`user_quota_exceeded`) is that user's answer, not the connection's —
     # five such users must not lock out everyone who holds a token. A refused

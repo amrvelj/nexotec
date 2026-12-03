@@ -16,8 +16,9 @@ status becomes
 ====== ==================================================================
 401    the token is dropped and requested once more; a second 401 is a
        ``ProviderRejectedError``
-403    ``ProviderNotEntitledError`` — the licence does not cover the
-       operation (the entitlement probes read this as ``granted = False``)
+403    ``ProviderNotEntitledError`` — the request was declined; auto-i's
+       public OpenAPI calls no 403 «not licensed», so the entitlement
+       probes record it as «could not be checked» (KAN-918, ADR-249)
 400    ``ProviderRequestError`` with the json:api ``title``
 422    ``ProviderRequestError`` — syntactically fine, not processable
 5xx    ``ProviderTransportError`` (retried once, then raised)
