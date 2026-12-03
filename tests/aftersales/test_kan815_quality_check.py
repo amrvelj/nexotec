@@ -29,6 +29,7 @@ from tests.aftersales.service_order_support import (
     new_order,
 )
 from tests.identity_support import create_user
+from tests.postgres_only import POSTGRES_SQL
 
 
 @pytest.fixture()
@@ -718,6 +719,7 @@ def test_kan891_work_the_fail_did_not_judge_stays_free(client, db_session, betri
                       headers=headers(betrieb, if_match=changed["version"])))
 
 
+@POSTGRES_SQL  # KAN-904: the migration's backfill runs DISTINCT ON
 def test_kan891_the_migrations_backfill_agrees_with_the_rule(client, db_session, betrieb, worked):
     """The one-time backfill of `170c05a055ee` writes the mark as `workshop_status.fail_positions`
     does: a fail held open, a fail the customer's stop ended, one a plain no ended, a pass, an order

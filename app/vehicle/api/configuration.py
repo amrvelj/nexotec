@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 
 from app.core.auth import Principal, get_current_principal
 from app.core.concurrency import check_version, require_if_match
-from app.core.errors import ForbiddenError, NotFoundError
+from app.core.errors import ConflictError, ForbiddenError, NotFoundError, UnprocessableEntityError
 from app.core.idempotent_route import IdempotentRoute
 from app.core.permissions import ModuleCode, may_write, require_any_entitlement, require_write
 from app.db import get_db
@@ -40,7 +40,7 @@ from app.vehicle.services import configuration as configuration_service
 from app.vehicle.services import configuration_host
 from app.vehicle.services.catalogue_entitlements import stored_tyre_specs
 from app.vehicle.services.energy_rating import energy_labels_for_configuration, energy_rating_for_configuration
-from app.vehicle.services.record_writer_fence import held_by_another_host
+from app.vehicle.services.record_writer_fence import car_identity_kept_by_host, held_by_another_host
 
 # KAN-198 (D-A-04): the entitlement gate runs before any role check; an
 # unlicensed module is 404 for everyone (router-level, so every route).
@@ -102,6 +102,28 @@ def _require_mode_write(
             "This configuration belongs to a stock car, a deal or a valuation; your role does not change it.",
             details={"reason": "configuration_held_by_another_host"},
         )
+
+
+def _refuse_identity_change(db: Session, config, body: ConfigurationUpdate) -> None:
+    """KAN-916 (ADR-242 (1), (4)): a configuration a workshop order or stay names is a car before
+    its VIN, known by its plate. The PATCH, whoever sends it, neither empties that plate (422
+    `configuration_plate_required`) nor writes a VIN on it (409 `configuration_vin_through_workshop`:
+    the VIN arrives through the workshop's own «VIN eintragen»). A changed plate is a plate."""
+
+    fields = body.model_fields_set
+    vin_written = "vin" in fields and (body.vin or None) != (config.vin or None)
+    plate_emptied = "licence_plate" in fields and not (body.licence_plate or "").strip()
+    if not (vin_written or plate_emptied) or not car_identity_kept_by_host(db, config.id):
+        return
+    if vin_written:
+        raise ConflictError(
+            "This car is in the workshop without its VIN; its VIN is entered on the workshop order.",
+            details={"reason": "configuration_vin_through_workshop", "field": "vin"},
+        )
+    raise UnprocessableEntityError(
+        "A car in the workshop without its VIN is known by its plate; the plate cannot be emptied.",
+        details={"reason": "configuration_plate_required", "field": "licencePlate"},
+    )
 
 
 def _energy_rating(db: Session, config) -> ConfigurationEnergyRatingRead | None:
@@ -215,6 +237,7 @@ def update_configuration(
     )
     _require_mode_write(principal, config.mode, body.mode, db=db, configuration_id=config.id)
     check_version(config.version, if_match, entity_name="VehicleConfiguration")
+    _refuse_identity_change(db, config, body)
     config = configuration_service.update_configuration(
         db, configuration=config, actor_id=principal.user_id, data=body
     )

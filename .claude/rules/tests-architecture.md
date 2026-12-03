@@ -18,6 +18,8 @@ the names do not say:
   cross-context write commits its own transaction. Exceptions by name only: number allocation
   (`platform.public.allocate_number`, ADR-109) and, in the separately scanned `scripts/`, the
   migration smoke test's two CI fixtures (ADR-140). A new one fails by name.
+- `test_own_sessions_bind_the_engine.py` (KAN-893): a session of its own opens on the Engine through
+  `app.core.own_session`, never on `db.get_bind()` (a Connection-bound caller's transaction would swallow its commit).
 - `test_every_post_accepts_idempotency_key.py`: the nine ratified exemptions are logout,
   switch-dealership and the seven unauthenticated front-door POSTs; a new one is Anto's ruling
   by name.

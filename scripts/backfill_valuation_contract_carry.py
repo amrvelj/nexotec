@@ -56,6 +56,7 @@ from sqlalchemy import event, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.base import utcnow
+from app.core.own_session import own_bind
 from app.db import SessionLocal
 from app.sales.public import ContractValuationCarry, trade_in_valuation_carries
 from app.valuation.models.contract_carry import ContractCarryState, ValuationContractCarry
@@ -157,7 +158,7 @@ def backfill(
 
     report = Report()
     as_of = as_of or utcnow()
-    factory = session_factory or sessionmaker(bind=db.get_bind(), autoflush=False, expire_on_commit=False)
+    factory = session_factory or sessionmaker(bind=own_bind(db), autoflush=False, expire_on_commit=False)
 
     def refuse(session: Session) -> None:
         # A savepoint's release (the insert race guard) fires before_commit

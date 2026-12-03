@@ -47,4 +47,8 @@ paths:
   the dialog back (kit close button, Escape). The search offers a car without its VIN in the house by its exact
   plate (`car-in-house`), and so does the plate field — an offer must be answered before the submit («Dieses
   Fahrzeug übernehmen» / «Nein, ein anderes»); taken, the order names that configuration and joins its stay.
+- **The configurator keeps that car's identity** (KAN-916): whoever writes, `PATCH /configurations/{id}` on a configuration
+  a workshop order or stay names refuses an empty plate (422 `configuration_plate_required`) and any VIN (409
+  `configuration_vin_through_workshop`: the VIN arrives through the workshop, PR-3) — `HOSTS_KEEPING_CAR_IDENTITY` in
+  `app/configuration_host_registry.py`, `record_writer_fence.car_identity_kept_by_host`.
 - Still to come (KAN-862): the VIN arriving (PR-3), the road end to end (PR-4).
