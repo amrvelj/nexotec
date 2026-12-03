@@ -11,5 +11,5 @@
   "provider_quote_stale": "La première mise en circulation ou le kilométrage diffèrent de l’évaluation auto-i-dat. Veuillez l’obtenir à nouveau.",
   "provider_quote_inputs_missing": "L’évaluation auto-i-dat requiert la première mise en circulation et le kilométrage.",
   "valuation_has_contact": "Cette évaluation nomme déjà un contact ; un autre ne peut pas lui être associé.",
-  "valuation_used": "Cette évaluation est utilisée par un contrat signé ; son contact n'est pas défini après coup."
+  "valuation_used": "Cette évaluation est utilisée par un contrat signé ; son contact vient de ce contrat."
 }

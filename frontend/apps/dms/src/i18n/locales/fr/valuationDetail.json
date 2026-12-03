@@ -26,7 +26,7 @@
     "createOfferNoVin": "Impossible : l’évaluation ne nomme aucun véhicule avec un VIN qui puisse être repris.",
     "createOfferChassisNeedsConfiguration": "Impossible : l’évaluation indique un numéro de châssis mais aucune configuration. Une reprise avec numéro de châssis nécessite la configuration avec la marque et la première mise en circulation.",
     "attachContact": "Associer un contact",
-    "attachContactUsed": "Impossible : l’évaluation est utilisée ; un contrat signé la porte."
+    "attachContactUsed": "Impossible : l’évaluation est utilisée ; son contact vient du contrat signé."
   },
   "expiredBanner": {
     "title": "Évaluation expirée",

@@ -62,6 +62,9 @@ KAN-615. Last verified against main@2b15507 (2026-11-30). -->
   (ADR-131): Sales' calls write them (`sales/services/valuation_carry.py`) — pending before a
   contract starting to carry it commits, signed after signing, released after a pending cancel or a
   replacement; signed is final (ADR-066).
+- **The signing hands the buyer over** (Anto, KAN-928): a signed contract's buyer becomes the contact of
+  its trade-in valuation when it names none (`contract_carry.take_buyer_as_contact`, its own commit after the
+  signed row, audited); one naming a contact keeps it (KAN-929 Q1). «Kontakt zuordnen» refuses a used one.
 - **Stock's `valuationRef`** (ADR-074) is set by inventory's own `sales.contract.confirmed`
   consumer when it creates the pipeline item, read through `valuation.public` in the same
   transaction — Sales never writes it (`inventory.public.set_valuation_ref` has no production

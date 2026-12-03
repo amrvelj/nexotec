@@ -11,5 +11,5 @@
   "provider_quote_stale": "The first registration or the mileage differ from the auto-i-dat valuation. Please get it again.",
   "provider_quote_inputs_missing": "The auto-i-dat valuation needs the first registration and the mileage.",
   "valuation_has_contact": "This valuation already names a contact; another cannot be assigned to it.",
-  "valuation_used": "This valuation is used by a signed contract; its contact is not set afterwards."
+  "valuation_used": "This valuation is used by a signed contract; its contact comes from that contract."
 }

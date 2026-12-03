@@ -117,13 +117,17 @@ def record_contract_carry_signed(
     signed_at: dt.datetime,
     contract_label: str | None,
     actor_id: uuid.UUID | None,
+    buyer_contact_id: uuid.UUID | None = None,
+    buyer_contact_label: str | None = None,
 ) -> None:
     """The contract was signed carrying the valuation — for good, cancelled
-    later or not (ADR-066). Own commit."""
+    later or not (ADR-066). With its buyer (KAN-928), a valuation naming no
+    contact takes that buyer as its contact. Own commit."""
 
     _record_signed(
         db, tenant_id=tenant_id, valuation_id=valuation_id, contract_id=contract_id,
         signed_at=signed_at, contract_label=contract_label, actor_id=actor_id,
+        buyer_contact_id=buyer_contact_id, buyer_contact_label=buyer_contact_label,
     )
 
 
