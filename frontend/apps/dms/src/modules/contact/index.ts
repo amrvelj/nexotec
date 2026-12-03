@@ -8,3 +8,5 @@
 // architecture/module-boundaries.test.ts enforces it.
 export { ContactCreateDialog } from './components/ContactCreateDialog'
 export { ContactDetailContent } from './components/contact-detail/ContactDetailContent'
+// KAN-927 — the deals grid Contact 360 shows, rendered by the Stock detail for one car.
+export { OffersContractsTab, toContactDealRows } from './components/contact-detail/OffersContractsTab'

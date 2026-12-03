@@ -24,7 +24,9 @@
     "createOfferUsed": "Non possibile: la valutazione è già segnata come utilizzata.",
     "createOfferNoSales": "Non possibile: questa azienda non dispone del modulo Vendita.",
     "createOfferNoVin": "Non possibile: la valutazione non indica un veicolo con VIN che possa essere ritirato in permuta.",
-    "createOfferChassisNeedsConfiguration": "Non possibile: la valutazione indica un numero di telaio ma nessuna configurazione. Una permuta con numero di telaio richiede la configurazione con marca e prima immatricolazione."
+    "createOfferChassisNeedsConfiguration": "Non possibile: la valutazione indica un numero di telaio ma nessuna configurazione. Una permuta con numero di telaio richiede la configurazione con marca e prima immatricolazione.",
+    "attachContact": "Assegna contatto",
+    "attachContactUsed": "Non possibile: la valutazione è utilizzata; un contratto firmato la riporta."
   },
   "expiredBanner": {
     "title": "Valutazione scaduta",
@@ -60,5 +62,13 @@
     "submit": "Annulla utilizzo",
     "cancel": "Annulla",
     "failed": "Non è stato possibile annullare l'utilizzo. Riprovare."
+  },
+  "attachContactDialog": {
+    "title": "Assegna contatto",
+    "body": "La valutazione {{number}} non indica ancora un contatto. Scegliere il contatto a cui appartiene; «Crea offerta da questa valutazione» riprenderà poi contatto e permuta.",
+    "search": "Cerca contatto",
+    "createContact": "Registra nuovo contatto",
+    "cancel": "Annulla",
+    "failed": "Non è stato possibile assegnare il contatto. Riprovare."
   }
 }
