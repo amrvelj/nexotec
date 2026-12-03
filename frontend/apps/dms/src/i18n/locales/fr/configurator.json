@@ -215,6 +215,7 @@
     "pickerEmpty": "Aucun candidat",
     "productionYears": "{{from}}–{{to}}",
     "inProduction": "depuis {{from}}",
+    "listPriceOfYear": "Prix catalogue {{year}} : {{price}}",
     "notes": {
       "vin_decode_not_entitled": "Requête VIN non comprise dans le contrat – identifier le véhicule par la plaque, le numéro matricule ou la réception par type.",
       "no_provider_connection": "Aucun fournisseur de données véhicule connecté — parcourez le catalogue ou configurez manuellement.",

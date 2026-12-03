@@ -273,6 +273,13 @@ _OWN_COMMIT_WRITES = {
         "app.vehicle.services.plate_read_guard.read_current_plates_in_house",
         "aftersales: the phone's reads (technician_day.py, workshop_read.py); Vehicle's own session",
     ),
+    # KAN-922 (ADR-255): Stock's search names the car a typed Kontrollschild is on; that is an
+    # audited, counted plate read (ADR-085) whose audit rows the guard commits on Vehicle's own
+    # session. The Stammnummer branch only reads.
+    "app.vehicle.public.search_targets": (
+        "app.vehicle.services.plate_read_guard._authorize",
+        "inventory: list_stock_items (services/stock_list.py); Vehicle's own session",
+    ),
     "app.vehicle.public.discard_configuration_copy": (
         "app.vehicle.services.configuration.discard_configuration_copy",
         "sales: copy_offer's compensation; aftersales: enter_vin's (KAN-862); each on its own session",
