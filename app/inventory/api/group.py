@@ -120,7 +120,7 @@ def list_my_group_stock(
     return _to_page(
         *list_group_stock_items(
             db, principal_group_id=principal.group_id, requested_group_id=principal.group_id,
-            is_authorized=lambda: _is_authorized(principal), q=q, params=params,
+            actor_id=principal.user_id, tenant_id=principal.tenant_id, is_authorized=lambda: _is_authorized(principal), q=q, params=params,
             dealership_ids=dealership_ids, dealership_ids_not=dealership_ids_not,
         )
     )
@@ -155,7 +155,7 @@ def list_group_stock(
     return _to_page(
         *list_group_stock_items(
             db, principal_group_id=principal.group_id, requested_group_id=group_id,
-            is_authorized=lambda: _is_authorized(principal), q=q, params=params,
+            actor_id=principal.user_id, tenant_id=principal.tenant_id, is_authorized=lambda: _is_authorized(principal), q=q, params=params,
             dealership_ids=dealership_ids, dealership_ids_not=dealership_ids_not,
         )
     )

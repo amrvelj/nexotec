@@ -26,7 +26,7 @@ context that was never group-scoped to begin with.
 import uuid
 from collections.abc import Callable, Collection
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.core.auth import Principal
@@ -37,6 +37,7 @@ from app.core.sorting import build_page_for_sort
 from app.core.text_collation import sort_by_text
 from app.inventory.models.stock_item import StockItem
 from app.platform.public import DealershipRef, list_group_read_dealerships
+from app.vehicle.public import search_targets
 
 
 def _group_roster(
@@ -82,6 +83,8 @@ def list_group_stock_items(
     *,
     principal_group_id: uuid.UUID,
     requested_group_id: uuid.UUID,
+    actor_id: uuid.UUID,
+    tenant_id: uuid.UUID,
     is_authorized: Callable[[], bool],
     q: str | None,
     params: SortPageParams,
@@ -117,11 +120,25 @@ def list_group_stock_items(
     stmt = select(StockItem).where(StockItem.tenant_id.in_(sorted(selected)), StockItem.left_stock_at.is_(None))
     if q:
         like = f"%{q}%"
-        stmt = stmt.where(
-            (StockItem.stock_number.ilike(like))
-            | (StockItem.vin.ilike(like))
-            | (StockItem.vehicle_label.ilike(like))
-        )
+        matches = [
+            StockItem.stock_number.ilike(like),
+            StockItem.vin.ilike(like),
+            StockItem.vehicle_label.ilike(like),
+        ]
+        # KAN-941 (Anto, 2026-12-03, option A): a Stammnummer or a current Kontrollschild finds a
+        # car by its vehicle-mdm record (vehicle identity is global), in every Betrieb of the
+        # group; asked only after the roster check, so a refused group reads no plate. A pipeline
+        # car is found through its configuration only in the caller's own Betrieb: Vehicle names
+        # the caller's configurations alone, a sister's stay private (no group read of them).
+        # A plate that names a car is an audited, counted plate read (ADR-085).
+        targets = search_targets(db, q, actor_id=actor_id, tenant_id=tenant_id, group_id=principal_group_id)
+        if targets.vehicle_ids:
+            matches.append(StockItem.vehicle_id.in_(targets.vehicle_ids))
+        if targets.configuration_ids:
+            matches.append(
+                (StockItem.tenant_id == tenant_id) & StockItem.configuration_id.in_(targets.configuration_ids)
+            )
+        stmt = stmt.where(or_(*matches))
 
     total, total_is_estimate = count_capped(db, stmt, threshold=get_settings().count_exact_threshold)
     rows = list(db.scalars(paginate_query_sorted(stmt, model=StockItem, params=params)).all())

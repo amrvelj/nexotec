@@ -10,7 +10,7 @@ from app.core.sorting import SortField
 from app.inventory.models.stock_item import StockItem, StockItemCondition
 from app.inventory.schemas.group_listing import StockItemGroupRead
 from app.inventory.schemas.stock_item import StockItemCreate, StockItemRead
-from app.inventory.services.group_listing import list_group_stock_items as _list_group_stock_items
+from app.inventory.services.group_listing import list_group_stock_items as _search_group_stock
 from app.inventory.services.stock_item import create_stock_item
 from app.platform.organisation.models.dealership import DealerGroup, Dealership, FranchiseType
 from tests.dealership_support import valid_uid
@@ -22,6 +22,16 @@ def _params(*, limit: int = 50, cursor: str | None = None, sort: list[SortField]
     return SortPageParams(
         limit=limit, cursor=decode_sort_cursor(cursor) if cursor else None, sort_fields=sort or _DEFAULT_SORT
     )
+
+
+def _list_group_stock_items(db_session, **kwargs):
+    """The service with a caller who is nobody in particular: these tests are about the roster,
+    the sort and the paging; a Stammnummer or a plate is KAN-941's
+    (`test_kan941_group_stock_search_identifiers.py`)."""
+
+    kwargs.setdefault("actor_id", uuid.uuid4())
+    kwargs.setdefault("tenant_id", uuid.uuid4())
+    return _search_group_stock(db_session, **kwargs)
 
 
 def list_group_stock_items(db_session, *, q: str | None = None, params: SortPageParams | None = None, **kwargs):
