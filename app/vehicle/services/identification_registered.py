@@ -183,7 +183,21 @@ def _cacheable(vehicle: BuiltVehicleData, *, model_variant_id: uuid.UUID | None)
         first_registration_date=vehicle.first_registration_date,
         stammnummer=vehicle.stammnummer,
     )
-    return CachedPlateRecord(info=info, model_variant_id=model_variant_id, vin=vehicle.vin)
+    return CachedPlateRecord(info=info, model_variant_id=model_variant_id, vin=_storable_vin(vehicle.vin))
+
+
+_VIN_MAX_LENGTH = 17  # `vehicle_plate_lookup_cache.vin`: no VIN is longer (ISO 3779)
+
+
+def _storable_vin(vin: str | None) -> str | None:
+    """The VIN the cache may keep. The provider's value arrives unchecked; one
+    longer than any VIN is not one, and storing it would fail the whole
+    answer's caching on every lookup — so the cache keeps the car without it."""
+
+    if vin is not None and len(vin) > _VIN_MAX_LENGTH:
+        logger.info("a Vehicle Build VIN of %d characters is not cached", len(vin))
+        return None
+    return vin
 
 
 def _named_variant_id(vehicle: BuiltVehicleData, by_fz_key: dict[str, ModelVariant]) -> uuid.UUID | None:
@@ -258,8 +272,9 @@ def _picker_result(
 ) -> IdentificationResult:
     """Several registered cars are the picker, never a choice: a Wechselschild
     is legitimate, a conflict is said and reported once per provider answer
-    (never again from the cache). `rows` are cars (KAN-919) — or, for a
-    conflict, the answer's every record, so nothing contradictory is merged."""
+    (never again from the cache). `rows` are cars (KAN-919); in a conflict,
+    the two sides of the contradiction are two of them, since every car key
+    carries the Typenschein — nothing contradictory is merged."""
 
     conflict = _is_conflict(rows)
     if conflict and conflict_plate is not None and IdentificationNote.PLATE_CACHE_HIT not in notes:
@@ -291,8 +306,10 @@ def _registered_result(
 ) -> IdentificationResult:
     """A Vehicle Build answer, live or cached, grouped by car (KAN-919):
 
-    - a **conflict** (one Stammnummer under two Typenscheine) is every record
-      as the picker, reported once per provider answer — never merged;
+    - a **conflict** (one Stammnummer under two Typenscheine) is the picker of
+      each Stammnummer–Typenschein pair, each with the variants its rows named,
+      reported once per provider answer: every car key carries the
+      Typenschein, so grouping never merges the two sides of a contradiction;
     - **one car** carries its identity (the VIN included) into the observed
       facts; the variants its rows named are its candidates — one is decisive,
       several are the choice of its trim, never a Wechselschild; none
@@ -301,12 +318,6 @@ def _registered_result(
       named variants and VIN — every car the answer names a Typenschein for,
       whether or not its Stammnummer is shown, and never one chosen."""
 
-    per_row = [_record(db, [row]) for row in rows if row.type_approval_number is not None]
-    if _is_conflict(per_row):
-        return _picker_result(
-            db, tenant_id=tenant_id, kind=kind, match_method=match_method, observed=observed,
-            rows=per_row, notes=notes, conflict_plate=conflict_plate,
-        )
     cars = _group_by_car(rows)
     if len(cars) == 1:
         (car,) = cars

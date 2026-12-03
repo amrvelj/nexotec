@@ -84,7 +84,7 @@ Which host offers which mode, and how a host reads and copies a configuration: `
   purge, never enumerable). A Vehicle Build answer is read **by car** (ADR-252: key Stammnummer, else VIN,
   else Typenschein + first registration): one car's named variants are its candidates — several are
   «Ausstattung wählen», never a Wechselschild; several cars the picker, each with its variants and VIN;
-  a conflict stays every record. **Stammnummer**
+  a conflict is each Stammnummer–Typenschein pair, so its two sides are never merged. **Stammnummer**
   → vehicle-mdm, `identify_by_vrn`, then the cache. **Typenschein / Werkscode** → one provider page
   merged with the stored variants.
 - The cache is filled by a plate lookup only, **whole or not at all** — a part would later read as

@@ -228,3 +228,35 @@ describe('IdentityTab — a refused allocation is translated (KAN-389)', () => {
     })
   }
 })
+
+describe('IdentityTab shows the Stammnummer grouped, edits it raw (KAN-919)', () => {
+  beforeEach(() => {
+    installFakeBackend([])
+  })
+
+  it('reads 123.456.789 and opens the editor on 123456789', () => {
+    void i18n.changeLanguage('de')
+    renderWithProviders(
+      <IdentityTab
+        vehicle={{ ...vehicle, stammnummer: '123456789' }}
+        parties={[]}
+        formerParties={[]}
+        onSaveField={async () => {}}
+        onReload={() => {}}
+        onAllocate={async () => {}}
+        allocating={false}
+        onAllocatingChange={() => {}}
+        contactCandidates={[]}
+        contactSearch=""
+        onContactSearchChange={() => {}}
+        onContactOverlayClose={() => {}}
+      />,
+    )
+
+    const shown = screen.getByText('123.456.789')
+    expect(screen.queryByText('123456789')).toBeNull()
+
+    fireEvent.click(shown)
+    expect(screen.getByDisplayValue('123456789')).toBeTruthy()
+  })
+})

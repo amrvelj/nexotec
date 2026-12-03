@@ -438,6 +438,32 @@ describe('IdentificationPanel trim choice (KAN-919)', () => {
     })
     expect(backend.calls.filter((c) => c.pathname === '/vehicle-identification')).toHaveLength(1)
   })
+
+  it('a car picked from a Wechselschild and continued at its Typenschein reads as the same trim choice', async () => {
+    const user = userEvent.setup()
+    const AT_TYPENSCHEIN = identification({
+      kind: 'typenschein',
+      matchMethod: 'typenschein',
+      outcome: 'variants',
+      observed: { ...identification().observed, typeApprovalNumber: '2CD456' },
+      variants: [TRIM_A, TRIM_B],
+    })
+    setup([
+      {
+        method: 'GET',
+        match: /^\/vehicle-identification$/,
+        handler: (req) => (req.params.get('q') === '2CD456' ? AT_TYPENSCHEIN : WECHSELSCHILD),
+      },
+    ])
+
+    await identify(user, 'ZH999999')
+    const records = await screen.findByTestId('plate-records-interchangeable')
+    await user.click(within(records).getByText('Volkswagen Golf GTI'))
+
+    const choice = await screen.findByTestId('trim-choice')
+    expect(within(choice).getByText(i18n.t('configurator.identify.trimTitle'))).toBeInTheDocument()
+    expect(within(choice).getByText('Stammnummer 444.555.666 · Erstinverkehrsetzung 01.03.2022')).toBeInTheDocument()
+  })
 })
 
 // KAN-333 — a plate record's first registration date is date-only: the

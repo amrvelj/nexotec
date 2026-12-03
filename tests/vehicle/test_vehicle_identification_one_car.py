@@ -170,18 +170,45 @@ def test_a_car_whose_rows_disagree_on_the_vin_carries_none(db_session, monkeypat
     assert result.outcome is IdentificationOutcome.VARIANTS and result.observed.vin is None
 
 
-def test_a_conflict_is_still_every_record_and_reported(db_session, monkeypatch):
-    """One Stammnummer under two Typenscheine stays the per-record picker
-    with its event (ADR-039) — grouping never hides a contradiction."""
+def test_a_conflict_offers_each_side_once_with_its_variants_and_is_reported(db_session, monkeypatch):
+    """One Stammnummer under two Typenscheine stays the picker with its event
+    (ADR-039) — grouping never hides a contradiction, and a side answered as
+    two rows is one record with two variants, not two identical rows."""
 
-    rows = [fix.built_vehicle(), fix.built_vehicle(fzkey="01911002", typeApprovalNr="1ZZ912", version="2.0 TDI Avant")]
+    rows = [
+        *_trims()[:2],
+        fix.built_vehicle(fzkey="01911009", typeApprovalNr="1ZZ912", version="1.5 TSI"),
+    ]
     s = _connected(db_session, monkeypatch, FakeAutoi(api_bodies={PLATE_PATH: fix.body(rows)}))
 
     result = _identify(db_session, s, PLATE)
 
     assert result.outcome is IdentificationOutcome.PLATE_RECORDS and result.plate_records_conflict is True
-    assert result.plate_records_interchangeable is False and len(result.plate_records) == 2
+    assert result.plate_records_interchangeable is False
+    one, two = result.plate_records
+    assert (one.type_approval_number, two.type_approval_number) == (fix.DEMO_TYPE_APPROVAL, "1ZZ912")
+    assert [v.variant_name for v in one.variants] == ["2.0 TDI Avant quattro", "2.0 TDI Avant"] and one.variant is None
+    assert [v.variant_name for v in two.variants] == ["1.5 TSI"]
     assert _conflict_events(db_session) == 1
+    (event,) = db_session.scalars(
+        select(OutboxMessage).where(OutboxMessage.event_type == "vehicle.plate_lookup.conflicted")
+    ).all()
+    assert event.payload["records"] == [
+        {"stammnummer": STAMMNUMMER, "typeApprovalNumber": fix.DEMO_TYPE_APPROVAL},
+        {"stammnummer": STAMMNUMMER, "typeApprovalNumber": "1ZZ912"},
+    ], "each side of the contradiction once"
+
+
+def test_a_vin_longer_than_any_vin_is_shown_but_never_breaks_the_cache(db_session, monkeypatch):
+    too_long = "TESTVIN00000009110"  # 18 characters: not a VIN
+    s = _connected(db_session, monkeypatch, FakeAutoi(api_bodies={PLATE_PATH: fix.body([fix.built_vehicle(vin=too_long)])}))
+
+    assert _identify(db_session, s, PLATE).observed.vin == too_long
+
+    (row,) = db_session.scalars(select(PlateLookupCacheEntry)).all()
+    assert row.vin is None, "the car is cached without it"
+    again = _identify(db_session, s, PLATE)
+    assert IdentificationNote.PLATE_CACHE_HIT in again.notes and len(s.fake.api_requests_to(PLATE_PATH)) == 1
 
 
 def test_the_api_carries_each_records_variants_and_vin(client, db_session, monkeypatch):

@@ -164,7 +164,10 @@ export function IdentificationPanel({
   const visibleNotes = result?.notes ?? []
   // KAN-919: several variants for one registered car are that car's trims —
   // «Ausstattung wählen» — never a Wechselschild; the car is named once above them.
-  const registered = result != null && result.kind !== 'typenschein' && result.kind !== 'werkscode'
+  // A car picked from a Wechselschild is continued at its Typenschein, but it is
+  // still that registered car (`carried`), so it reads the same way.
+  const registered =
+    result != null && (carried != null || (result.kind !== 'typenschein' && result.kind !== 'werkscode'))
   const trimChoice = registered && (result?.variants.length ?? 0) > 1
   const carLine = registered
     ? [
