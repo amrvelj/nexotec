@@ -56,7 +56,9 @@
       "purchaseDate": "Einkaufsdatum",
       "purchaseInvoiceRef": "Rechnungsreferenz",
       "vin": "VIN",
-      "vinHint": "Ein Fahrzeug in der Pipeline wird mit seiner VIN eingekauft und kommt damit an Lager."
+      "vinHint": "Ein Fahrzeug in der Pipeline wird mit seiner VIN eingekauft und kommt damit an Lager.",
+      "additionalCosts": "Nebenkosten",
+      "additionalCostsHint": "Zoll, Transport und weitere Kosten für den Erwerb des Fahrzeugs. Sie werden im Wagenbuch als «Landed Cost» gebucht und zählen zum Einstand für die Marge."
     },
     "supplier": {
       "search": "Kontakt suchen",
@@ -95,6 +97,11 @@
       "supplier": "Wählen Sie einen Lieferanten.",
       "purchasePrice": "Geben Sie den Einkaufspreis ein.",
       "vin": "Geben Sie die VIN ein."
+    },
+    "invalid": {
+      "vin": "Keine gültige VIN: 17 Zeichen, nur Buchstaben und Ziffern, ohne I, O und Q. Ein Fahrzeug mit erster Inverkehrsetzung vor 1981 wird mit seiner Fahrgestellnummer über die Konfiguration eingekauft.",
+      "purchasePrice": "Der Einkaufspreis muss über CHF 0 liegen.",
+      "additionalCosts": "Die Nebenkosten dürfen nicht unter CHF 0 liegen."
     }
   },
   "wagenbuch": {
@@ -238,16 +245,19 @@
     "changeCondition": "Zustand ändern",
     "purchaseAlreadyBooked": "Der Einkauf ist bereits erfasst.",
     "purchaseNotBooked": "Noch kein Einkauf erfasst.",
-    "creatingDeal": "Wird gerade erstellt …"
+    "creatingDeal": "Wird gerade erstellt …",
+    "conditionFinal": "Ein Occasionsfahrzeug wechselt seinen Zustand nicht."
   },
   "condition": {
     "title": "Zustand ändern",
-    "body": "Neuer Zustand für {{stockNumber}}:",
-    "label": "Zustand",
+    "label": "Neuer Zustand",
     "submit": "Speichern",
     "cancel": "Abbrechen",
     "failed": "Der Zustand konnte nicht geändert werden.",
-    "unchanged": "Der Zustand ist unverändert."
+    "current": "{{stockNumber}} ist heute «{{condition}}».",
+    "chooseTarget": "Bitte den neuen Zustand wählen.",
+    "reasonLabel": "Begründung",
+    "reasonRequired": "Bitte eine Begründung angeben."
   },
   "vinCorrection": {
     "action": "VIN korrigieren",
@@ -273,5 +283,18 @@
     "configuratorClearRefused": "Bei einem gekauften Fahrzeug wird die VIN mit «VIN korrigieren» geändert und kann nicht geleert werden.",
     "configuratorReadOnly": "Die VIN eines gekauften Fahrzeugs korrigiert nur der Manager des Betriebs, mit «VIN korrigieren».",
     "notCorrected": "Die VIN wurde nicht korrigiert. Die übrigen Änderungen sind gespeichert."
+  },
+  "priceCheck": {
+    "title": "Preis bestätigen",
+    "confirm": "Trotzdem speichern",
+    "back": "Zurück",
+    "outsideRange": "{{price}} liegt ausserhalb des üblichen Bereichs von {{floor}} bis {{ceiling}}.",
+    "farFrom": {
+      "listPrice": "{{price}} weicht stark vom Listenpreis ({{reference}}) ab: mehr als das Dreifache oder weniger als ein Drittel.",
+      "purchasePrice": "{{price}} weicht stark vom Einkaufspreis ({{reference}}) ab: mehr als das Dreifache oder weniger als ein Drittel."
+    },
+    "reservedBy": "Dieses Fahrzeug ist durch den Vertrag {{contract}} reserviert. Der Vertrag behält seinen Preis.",
+    "reservedByUnnamed": "Dieses Fahrzeug ist durch einen Vertrag reserviert. Der Vertrag behält seinen Preis.",
+    "notConfirmed": "Nicht gespeichert — der Preis wurde nicht bestätigt."
   }
 }

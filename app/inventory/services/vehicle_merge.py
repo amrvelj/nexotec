@@ -50,10 +50,11 @@ from sqlalchemy.orm import Session
 
 from app.core.audit import record_audit_event
 from app.core.errors import UnprocessableEntityError
-from app.core.outbox import OutboxEvent, publish
+from app.core.outbox import publish
 from app.core.outbox_model import OutboxMessage
 from app.core.validators import normalise_vin
 from app.inventory.models.stock_item import ISO_VIN_PATTERN, StockItem
+from app.inventory.services.stock_item_events import stock_item_event
 from app.vehicle.public import (
     find_merged_vehicle_ids,
     follow_vehicle_merge_on_configuration,
@@ -66,7 +67,9 @@ logger = logging.getLogger(__name__)
 CONSUMER_NAME = "inventory.stock_items_on_vehicle_merged"
 
 
-def move_stock_items_on_vehicle_merge(db: Session, *, duplicate_vehicle_id: uuid.UUID, survivor_vehicle_id: uuid.UUID) -> int:
+def move_stock_items_on_vehicle_merge(
+    db: Session, *, duplicate_vehicle_id: uuid.UUID, survivor_vehicle_id: uuid.UUID
+) -> int:
     """Moves every stock item naming `duplicate_vehicle_id` onto the record
     `survivor_vehicle_id` lives on now. Returns how many moved."""
 
@@ -93,7 +96,11 @@ def move_stock_items_on_vehicle_merge(db: Session, *, duplicate_vehicle_id: uuid
             # duplicate, and inventory's nightly check «stock_item.vehicle_id
             # names a merged vehicle_mdm record» names it to its Betrieb, whose
             # manager cancels one of the two (Q4 A's double booking).
-            logger.warning("stock item %s stays on merged record %s: its business holds the survivor (KAN-524)", item.id, duplicate_vehicle_id)
+            logger.warning(
+                "stock item %s stays on merged record %s: its business holds the survivor (KAN-524)",
+                item.id,
+                duplicate_vehicle_id,
+            )
             continue
         moved += 1
         before = {"vehicleId": str(item.vehicle_id), "vin": item.vin}
@@ -134,14 +141,7 @@ def move_stock_items_on_vehicle_merge(db: Session, *, duplicate_vehicle_id: uuid
                 payload["configurationId"] = str(item.configuration_id)
             publish(
                 db,
-                OutboxEvent(
-                    event_type="inventory.stock_item.vin_corrected",
-                    tenant_id=item.tenant_id,
-                    producer="inventory",
-                    aggregate_type="stock_item",
-                    aggregate_id=item.id,
-                    payload=payload,
-                ),
+                stock_item_event(item, "inventory.stock_item.vin_corrected", payload),
             )
     db.flush()
     return moved
@@ -173,12 +173,14 @@ def _betrieb_holds_the_survivor(db: Session, *, item: StockItem, survivor_id: uu
 
     return (
         db.scalar(
-            select(StockItem.id).where(
+            select(StockItem.id)
+            .where(
                 StockItem.tenant_id == item.tenant_id,
                 StockItem.id != item.id,
                 StockItem.left_stock_at.is_(None),
                 or_(StockItem.vehicle_id == survivor_id, StockItem.vin == survivor_vin),
-            ).limit(1)
+            )
+            .limit(1)
         )
         is not None
     )

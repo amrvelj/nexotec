@@ -13,7 +13,8 @@ import type { StockItemRead } from '../../../api/types'
  * - «Einkauf erfassen» and «Einkauf stornieren» are both always there (Anto,
  *   2026-11-07, KAN-571 2a option A): the one that does not apply is
  *   disabled with its reason, so the menu reads the same on every car.
- * - «Zustand ändern» (Anto, 2b option A) opens its own dialog.
+ * - «Zustand ändern» (Anto, 2b option A) opens its own dialog; disabled with
+ *   its reason on a car K-11 lets change to nothing (KAN-926).
  * - «Konfiguration bearbeiten» on a car with a configuration, «Konfiguration
  *   zuordnen» on one without (KAN-463, KAN-510).
  * - «VIN korrigieren» (KAN-557, ADR-116) for the dealer manager
@@ -64,7 +65,7 @@ export function readStockOpenAction(state: unknown): StockOpenAction | null {
 
 export type StockRowMenuItem = Pick<
   StockItemRead,
-  'purchasePrice' | 'leftStockAt' | 'reservationState' | 'configurationId' | 'vehicleId'
+  'purchasePrice' | 'leftStockAt' | 'reservationState' | 'configurationId' | 'vehicleId' | 'conditionChangeTargets'
 >
 
 export interface StockRowMenuPermissions {
@@ -149,12 +150,14 @@ export function buildStockRowMenu(
     }))
   }
   if (permissions.canChangeCondition) {
+    // KAN-926 (PRD-Stock K-11): a car with no condition to change to (a used one) says so.
+    const reason = leftStockReason ?? (item.conditionChangeTargets.length === 0 ? t('stockDetail.rowMenu.conditionFinal') : undefined)
     edit.push(register('changeCondition', {
       label: t('stockDetail.rowMenu.changeCondition'),
       icon: <RefreshCcw size={16} />,
       onClick: handlers.changeCondition,
-      disabled: left,
-      disabledReason: leftStockReason,
+      disabled: reason !== undefined,
+      disabledReason: reason,
     }))
   }
   if (item.configurationId) {

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { Anchor, Center, Group, Paper, Stack, Text, Title } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { LEGAL_PRIVACY_PATH, LEGAL_TERMS_PATH } from '../../config/legalPages'
+import { useDocumentTitle } from '../../shared/documentTitle'
 
 /** The layout every unauthenticated identity screen shares (KAN-196): one
  * card, centred, the product name above it. Layout only — the components
@@ -24,6 +25,8 @@ export function AuthScreen({
   children: ReactNode
 }) {
   const { t } = useTranslation()
+  // KAN-924: the browser tab names the screen and «Nexotec».
+  useDocumentTitle(title)
   return (
     <Center mih="100vh" p="md">
       <Stack w="100%" maw={420} gap="md">

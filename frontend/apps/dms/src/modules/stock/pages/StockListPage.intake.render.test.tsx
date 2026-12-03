@@ -26,7 +26,7 @@ vi.mock('@tanstack/react-virtual', () => ({
 }))
 
 const ITEM = {
-  id: 'si-1', stockNumber: 'S-000001', vehicleLabel: 'VW Golf 8 GTI', vin: null, vehicleId: null, condition: 'used',
+  id: 'si-1', stockNumber: 'S-000001', vehicleLabel: 'VW Golf 8 GTI', vin: null, vehicleId: null, condition: 'used', conditionChangeTargets: [],
   lifecycleStatus: 'pipeline', reservationState: 'none', ageingBucket: null, odometerKm: null, listPrice: null,
   effectivePrice: null, updatedAt: '2026-10-30T00:00:00Z', createdAt: '2026-10-30T00:00:00Z', version: 1,
 }

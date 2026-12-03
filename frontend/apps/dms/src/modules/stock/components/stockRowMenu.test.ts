@@ -33,7 +33,7 @@ const ALL: StockRowMenuPermissions = {
   canEditConfiguration: true,
   canCorrectVin: true,
 }
-const PIPELINE: StockRowMenuItem = { purchasePrice: null, leftStockAt: null, reservationState: 'none', configurationId: 'cfg-1', vehicleId: null }
+const PIPELINE: StockRowMenuItem = { purchasePrice: null, leftStockAt: null, reservationState: 'none', configurationId: 'cfg-1', vehicleId: null, conditionChangeTargets: ['demo', 'tagesz'] }
 const BOUGHT: StockRowMenuItem = { ...PIPELINE, purchasePrice: '20000.00', vehicleId: 'v-1' }
 
 const all = (menu: ReturnType<typeof buildStockRowMenu>) =>

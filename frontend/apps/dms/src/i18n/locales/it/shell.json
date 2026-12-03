@@ -73,5 +73,7 @@
     "notAMember": "Cambio rifiutato: non è più associato a questa azienda. Rimane nell’azienda attuale.",
     "failed": "Impossibile cambiare azienda. Rimane nell’azienda attuale. Riprovi.",
     "dismiss": "Chiudi messaggio"
-  }
+  },
+  "documentTitle": "{{page}} · Nexotec",
+  "productName": "Nexotec"
 }

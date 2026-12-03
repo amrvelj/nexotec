@@ -7,7 +7,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { api } from '../../../../api/client'
 import { useInlineEditRefusal } from '../../../../hooks/useInlineEditRefusal'
 import { isStaleVersion } from '../../../../utils/apiRefusal'
-import { formatCurrencyChf, formatDateOnly, formatNumber } from '../../../../utils/format'
+import { formatCurrencyChf, formatDateOnly, formatKilometres } from '../../../../utils/format'
 import { isChassisNumber } from '../../../../utils/vin'
 import { AttachConfigurationButton } from './AttachConfigurationButton'
 import { useAttachConfiguration } from './useAttachConfiguration'
@@ -15,6 +15,8 @@ import { PurchaseStornoDialog } from './PurchaseStornoDialog'
 import { Link } from 'react-router-dom'
 import { RecordPurchaseDialog } from './RecordPurchaseDialog'
 import { useStockConfigurationEditor } from './useStockConfigurationEditor'
+import { usePriceConfirmation } from './usePriceConfirmation'
+import { priceReference, type PriceReferenceKind } from '../../pricePlausibility'
 import type { ConfigurationRead, StockItemRead } from '../../../../api/types'
 
 export type DetailsTabAction = 'recordPurchase' | 'stornoPurchase' | 'attachConfiguration' | 'editConfiguration'
@@ -62,7 +64,17 @@ interface DetailsTabProps {
     purchaseDate: string
     purchaseInvoiceRef?: string
     vin?: string
+    additionalCosts?: string
   }) => Promise<void>
+}
+
+/** KAN-920: a price edit stopped on screen — its sentence is said at the field. */
+class PriceEditStopped extends Error {
+  readonly text: string
+  constructor(text: string) {
+    super(text)
+    this.text = text
+  }
 }
 
 /**
@@ -73,7 +85,9 @@ interface DetailsTabProps {
  * PR-8; the evaluation/valuation reader arrives with PR-9.
  */
 // KAN-168: the price editors open grouped, with CHF (CHF 42'500), never on the raw 42500.00.
-const chfEditor = chfInlineEditor({ min: 0 })
+// KAN-920: no `min` — it turned «-500» silently into CHF 0.00; a price at or
+// below zero is said at the field instead (and refused by the server, 422).
+const chfEditor = chfInlineEditor()
 
 export function DetailsTab({
   item,
@@ -91,7 +105,29 @@ export function DetailsTab({
   onRecordPurchase,
 }: DetailsTabProps) {
   const { t } = useTranslation()
-  const { describeError, reloadLabel } = useInlineEditRefusal()
+  const { describeError: describeRefusal, reloadLabel } = useInlineEditRefusal()
+  const describeError = (err: unknown) => (err instanceof PriceEditStopped ? err.text : describeRefusal(err))
+  const priceConfirmation = usePriceConfirmation()
+  // KAN-920 (Anto, 2026-12-03, Q1): a list or effective price far from the
+  // car's list or purchase price, or on a car a contract reserves, is asked
+  // about — warned, never refused; at or below zero it is said at the field.
+  const savePrice = (field: 'listPrice' | 'effectivePrice') => async (raw: string) => {
+    if (raw) {
+      const price = Number(raw)
+      if (!(price > 0)) throw new PriceEditStopped(t('apiRefusal.reasons.price_not_positive'))
+      const candidates: Array<[PriceReferenceKind, string | null]> =
+        field === 'listPrice'
+          ? [['purchasePrice', item.purchasePrice], ['listPrice', item.listPrice]]
+          : [['listPrice', item.listPrice], ['purchasePrice', item.purchasePrice]]
+      const confirmed = await priceConfirmation.check({
+        price,
+        reference: priceReference(candidates),
+        reservedByContract: item.reservationState === 'reserved' ? (item.reservedByContractNumber ?? '') : null,
+      })
+      if (!confirmed) throw new PriceEditStopped(t('stockDetail.priceCheck.notConfirmed'))
+    }
+    await onSaveField({ [field]: raw || null })
+  }
   const [purchaseDialogOpen, setPurchaseDialogOpen] = useState(false)
   const [stornoDialogOpen, setStornoDialogOpen] = useState(false)
   const stornoReasonId = useId()
@@ -171,7 +207,7 @@ export function DetailsTab({
         columns={4}
         items={[
           { label: t('stockDetail.spec.firstRegistrationDate'), value: item.firstRegistrationDate ? formatDateOnly(item.firstRegistrationDate, locale) : '—' },
-          { label: t('stockDetail.spec.odometerKm'), value: item.odometerKm != null ? `${formatNumber(item.odometerKm)} km` : '—' },
+          { label: t('stockDetail.spec.odometerKm'), value: item.odometerKm != null ? formatKilometres(item.odometerKm) : '—' },
           { label: t('stockDetail.spec.stockNumber'), value: item.stockNumber },
           { label: t(isChassisNumber(item.vin) ? 'stockDetail.spec.chassisNumber' : 'stockDetail.spec.vin'), value: item.vin ?? t('common.notSet') },
         ]}
@@ -219,7 +255,7 @@ export function DetailsTab({
         <OverviewCard title={t('stockDetail.commercial.title')}>
           <KeyValueRow label={t('stockDetail.commercial.odometerKm')}>
             <InlineEditField
-              value={item.odometerKm != null ? formatNumber(item.odometerKm) : ''}
+              value={item.odometerKm != null ? formatKilometres(item.odometerKm) : ''}
               editValue={item.odometerKm != null ? String(item.odometerKm) : ''}
               isEmpty={item.odometerKm == null}
               emptyLabel={t('common.notSet')}
@@ -236,7 +272,7 @@ export function DetailsTab({
               editValue={item.listPrice ?? ''}
               isEmpty={item.listPrice == null}
               emptyLabel={t('common.notSet')}
-              onSave={(v) => onSaveField({ listPrice: v || null })}
+              onSave={savePrice('listPrice')}
               renderEditor={chfEditor}
               describeError={describeError}
               isConflict={isStaleVersion}
@@ -250,7 +286,7 @@ export function DetailsTab({
               editValue={item.effectivePrice ?? ''}
               isEmpty={item.effectivePrice == null}
               emptyLabel={t('common.notSet')}
-              onSave={(v) => onSaveField({ effectivePrice: v || null })}
+              onSave={savePrice('effectivePrice')}
               renderEditor={chfEditor}
               describeError={describeError}
               isConflict={isStaleVersion}
@@ -372,8 +408,10 @@ export function DetailsTab({
         tradeInVin={item.tradeInVin ?? null}
         tradeInContactId={item.tradeInContactId ?? null}
         onEditConfiguration={mayEditConfiguration ? editConfigurationFromPurchase : undefined}
+        listPrice={item.listPrice ?? null}
         onSubmit={onRecordPurchase}
       />
+      {priceConfirmation.dialog}
     </div>
   )
 }

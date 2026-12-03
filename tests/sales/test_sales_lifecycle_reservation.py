@@ -151,7 +151,9 @@ def test_confirm_contract_emits_the_exact_expected_payload(db_session, engine):
         aggregate_id=contract.id, event_type="sales.contract.confirmed"
     ).one()
     assert set(message.payload.keys()) == {
-        "contractId", "contactId", "signedAt", "vehicleSource", "manualConfiguration", "tradeIn", "pricingSnapshot"
+        "contractId", "contactId", "signedAt", "vehicleSource", "manualConfiguration", "tradeIn", "pricingSnapshot",
+        # ADR-253 (KAN-926, additive): the contract's number and the stock item it reserves.
+        "contractNumber", "stockItemId", "stockNumber",
     }
     db_session.refresh(contract)
     assert message.payload["contactId"] == str(contract.contact_id)

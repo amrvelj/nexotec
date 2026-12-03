@@ -24,10 +24,10 @@ afterEach(async () => {
 const NOW = '2026-10-01T09:00:00Z'
 const ITEM: StockItemRead = {
   id: 's1', stockNumber: 'ST-1001', vehicleLabel: 'VW Golf GTI', vin: 'WVWZZZ1KZ00000001', vehicleId: null,
-  condition: 'used', lifecycleStatus: 'in_stock', reservationState: 'none', ageingBucket: 'green',
+  condition: 'used', conditionChangeTargets: [], lifecycleStatus: 'in_stock', reservationState: 'none', ageingBucket: 'green',
   odometerKm: 12500, listPrice: '42500.00', effectivePrice: '41900.50', basePrice: null, bodyStyle: null,
   exteriorColour: null, firstRegistrationDate: '2021-04-01', inStockAt: NOW, leftStockAt: null, isInvoiceable: true,
-  landedCost: null, locationId: null, locationLabel: null, notionalInputTaxAmount: null, notionalInputTaxApplicable: null,
+  locationId: null, locationLabel: null, notionalInputTaxAmount: null, notionalInputTaxApplicable: null,
   notionalInputTaxOverridden: false, notionalInputTaxRate: null, orderDate: null, expectedDelivery: null,
   pipelineRef: null, purchaseDate: null, purchaseInvoiceRef: null, purchasePrice: null, supplierIsVatRegistered: null,
   supplierContactId: null, supplierLabel: null, valuationRefAmount: null, valuationRefId: null, valuationRefSource: null,
@@ -48,12 +48,13 @@ describe('DetailsTab commercial card', () => {
       </MantineProvider>,
     )
 
-    expect(screen.getByText('12\'500')).toBeInTheDocument() // commercial card odometer
-    expect(screen.getByText("12'500 km")).toBeInTheDocument() // spec grid
+    // KAN-924: the spec grid and the commercial card both carry the unit.
+    const mileages = screen.getAllByText("12'500 km")
+    expect(mileages).toHaveLength(2)
     expect(screen.getAllByText("CHF 42'500.00").length).toBeGreaterThan(0)
     expect(screen.getAllByText("CHF 41'900.50").length).toBeGreaterThan(0)
 
-    await user.click(screen.getByText("12'500"))
+    await user.click(mileages[1]) // the commercial card's inline edit
     expect(screen.getByDisplayValue('12500')).toBeInTheDocument()
   })
 })

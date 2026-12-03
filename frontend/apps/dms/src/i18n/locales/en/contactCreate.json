@@ -63,5 +63,6 @@
   },
   "errors": {
     "createFailed": "The contact could not be created. Check the form and try again."
-  }
+  },
+  "contactPointRule": "At least one phone number or email address is required."
 }
