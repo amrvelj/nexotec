@@ -159,17 +159,20 @@ def _names_an_untaken_configuration() -> StateCheck:
 
 def _vin_entered_but_not_followed(model: type[ServiceOrder] | type[ServiceStay]) -> StateCheck:
     """KAN-862 (ADR-242 (4)): the row still names a car before its VIN although Vehicle linked that
-    configuration to the car's record an hour ago or more — «the VIN arrives» ran its Vehicle half and
-    not the workshop's (the request failed between them). Entering the VIN again finishes it
-    (Vehicle's half is idempotent). Monitors, never repairs."""
+    configuration to the car's record — and has not written it since, for the outbox grace or longer
+    (the grace runs from the configuration's write, never the row's: an old order whose VIN is being
+    entered right now is no alarm) — «the VIN arrives» ran its Vehicle half and not the workshop's (the
+    request failed between them). Entering the VIN again finishes it (Vehicle's half is idempotent).
+    Monitors, never repairs."""
 
     return StateCheck(
         label=f"{model.__tablename__} names a car before its VIN whose configuration has its record",
         source_model=model,
         source_row_id_column=model.id,
         where=lambda: model.vehicle_id.is_(None)
-        & configuration_has_record(model.vehicle_configuration_id, correlate=model)
-        & (model.updated_at < utcnow() - _OUTBOX_LAG_GRACE),
+        & configuration_has_record(
+            model.vehicle_configuration_id, correlate=model, unchanged_since=utcnow() - _OUTBOX_LAG_GRACE
+        ),
     )
 
 

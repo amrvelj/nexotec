@@ -332,20 +332,24 @@ def receive_car(
 ):
     """D14 «Fahrzeug ist da»: the car of the order is here (check 22-24)."""
 
-    expected = if_match
+    data = stays.ArrivalInput(mileage=body.mileage, key_tag=body.key_tag, parking_place=body.parking_place,
+                              remark=body.remark)
+    expected: int | None = if_match
     if body.vin:
         # KAN-862: the VIN that came with the car is entered first; the arrival then lands on the record.
-        expected = vin_arrival.enter_vin(
+        # What the desk typed is judged before the VIN is written; None: the order joined its car's stay.
+        stays.refuse_invalid_arrival(data)
+        expected = vin_arrival.enter_vin_on_arrival(
             db, tenant_id=principal.tenant_id, order_id=order_id, expected_version=if_match, vin=body.vin,
-            actor_id=principal.user_id,
-        ).version
-    # The arrival takes its own locks (the car's merge and stay locks, then every order the
-    # stay will hold in id order) and judges If-Match on the order as it stands after them.
-    stays.receive_car(
-        db, tenant_id=principal.tenant_id, order_id=order_id, expected_version=expected, actor_id=principal.user_id,
-        data=stays.ArrivalInput(mileage=body.mileage, key_tag=body.key_tag, parking_place=body.parking_place,
-                                remark=body.remark),
-    )
+            actor_id=principal.user_id, also_order_ids=body.also_order_ids,
+        )
+    if expected is not None:
+        # The arrival takes its own locks (the car's merge and stay locks, then every order the
+        # stay will hold in id order) and judges If-Match on the order as it stands after them.
+        stays.receive_car(
+            db, tenant_id=principal.tenant_id, order_id=order_id, expected_version=expected,
+            actor_id=principal.user_id, data=data,
+        )
     return _read(db, principal, order_id)
 
 
@@ -357,12 +361,13 @@ def enter_vin(
     principal: Principal = Depends(require_write(_READ)),
     db: Session = Depends(get_db),
 ):
-    """KAN-862 (criterion 3) «VIN eintragen»: the car finds or gets its record in Vehicles, and every
-    order and stay of that car in this Betrieb points to it; a running stay joins the record's (check 23)."""
+    """KAN-862 (criterion 3) «VIN eintragen»: the car finds or gets its record in Vehicles, and the order
+    and the other orders of that car the desk confirmed (`alsoOrderIds`), with their stays, point to it;
+    a running stay joins the record's (check 23)."""
 
     vin_arrival.enter_vin(
         db, tenant_id=principal.tenant_id, order_id=order_id, expected_version=if_match, vin=body.vin,
-        actor_id=principal.user_id,
+        actor_id=principal.user_id, also_order_ids=body.also_order_ids,
     )
     return _read(db, principal, order_id)
 

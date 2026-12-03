@@ -6,17 +6,24 @@ and an empty VIN. When the VIN arrives — on the order's overview or in «Fahrz
 Vehicle's half is this one function, offered as
 `app.vehicle.public.assign_vin_to_record_configuration`:
 
-1. the VIN is normalised (`normalise_vin`) and must be an ISO 3779 VIN (422 `vin_invalid`);
+1. the VIN is normalised (`normalise_vin`) and must be an ISO 3779 VIN (422 `vin_invalid`) — or,
+   for a car first registered before 1981, a chassis number (Anto, 2026-12-03: KAN-353's rule, as
+   Stock, the trade-in and «VIN korrigieren» take it; 422 `chassis_number_requires_pre_1981_registration`
+   against the configuration's first registration);
 2. the configuration (this Betrieb's, else 404, rule 7) must be in mode `record` — the host
    `service_order` takes no other (422 `configuration_mode_not_allowed`, PRD v1.4 matrix);
 3. a configuration that already carries **another** VIN is refused (422
    `configuration_vin_differs`): it describes another car, and a typo is corrected by
    «VIN korrigieren», not here;
 4. `resolve_vehicle_mdm_by_vin` finds the car's record or creates it (FR-V-15: one VIN, one
-   car), on its own session;
+   car), on its own session; a chassis number's record is that number together with the
+   configuration's make and first registration (`resolve_vehicle_mdm_by_chassis_number`, KAN-535,
+   as a purchase booking makes it; 422 `chassis_number_requires_make` without a make);
 5. the configuration takes the VIN and is linked to that record (the three-column link the
-   configurator itself derives from a VIN, `_link_vehicle_if_vin_resolves`), audited
-   (`vin_assigned`), and `configuration.updated` is stated.
+   configurator itself derives from a VIN, `_link_vehicle_if_vin_resolves`; a chassis number's,
+   which the configurator never derives from the number alone, is set to the record just
+   resolved by number and make — ADR-242 T17), audited (`vin_assigned`), and
+   `configuration.updated` is stated.
 
 **On a session of its own**, like `resolve_vehicle_mdm_by_vin` (ADR-047, rule 12): the
 caller's transaction is never touched, and Vehicle commits its own work before Aftersales
@@ -38,16 +45,26 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.audit import record_audit_event
+from app.core.base import utcnow
 from app.core.errors import NotFoundError, UnprocessableEntityError
 from app.core.own_session import own_session
-from app.core.validators import normalise_vin
+from app.core.validators import (
+    is_chassis_number,
+    is_chassis_number_spelling,
+    is_valid_vin,
+    normalise_vin,
+    require_vin_or_pre_1981_chassis_number,
+)
 from app.vehicle.models.configuration import ConfigurationMode, VehicleConfiguration
 from app.vehicle.services.configuration import _ENTITY_TYPE, _link_vehicle_if_vin_resolves, _publish
 from app.vehicle.services.host_configuration import RECORD, ConfigurationModeNotAllowedError
-from app.vehicle.services.vin_resolution import resolve_vehicle_mdm_by_vin
+from app.vehicle.services.vehicle_mdm import get_vehicle_mdm_or_404, live_vehicle_mdm
+from app.vehicle.services.vin_resolution import (
+    ResolvedVehicleMdm,
+    resolve_vehicle_mdm_by_chassis_number,
+    resolve_vehicle_mdm_by_vin,
+)
 
-# ISO 3779: 17 characters, letters and digits, never I, O or Q — vehicle-mdm's own rule.
-_ISO_VIN_LETTERS = frozenset("ABCDEFGHJKLMNPRSTUVWXYZ0123456789")
 HOST = "service order"
 
 
@@ -65,10 +82,15 @@ class ConfigurationVinAssigned:
 
 
 def _vin(value: str) -> str:
+    """The one spelling (`normalise_vin`); a VIN by vehicle-mdm's own rule (`is_valid_vin`) or the
+    shape of a chassis number, which `_refuse` then judges against the first registration."""
+
     vin = normalise_vin(value)
-    if len(vin) != 17 or not set(vin) <= _ISO_VIN_LETTERS:
+    if not is_valid_vin(vin) and not is_chassis_number_spelling(vin):
         raise UnprocessableEntityError(
-            "A VIN is 17 letters and digits, never I, O or Q.", details={"reason": "vin_invalid", "field": "vin"}
+            "A VIN is 17 letters and digits, never I, O or Q; a car first registered before 1981 may carry a "
+            "chassis number of 1 to 17 letters and digits.",
+            details={"reason": "vin_invalid", "field": "vin"},
         )
     return vin
 
@@ -92,6 +114,33 @@ def _refuse(config: VehicleConfiguration, vin: str) -> None:
             "This configuration already carries another VIN; it describes another car.",
             details={"reason": "configuration_vin_differs", "field": "vin"},
         )
+    # KAN-353's rule against the car's own first registration (a chassis number only before 1981).
+    require_vin_or_pre_1981_chassis_number(vin, config.first_registration_date)
+
+
+def _resolve(db: Session, *, vin: str, config_values: tuple, actor_id: uuid.UUID | None) -> ResolvedVehicleMdm:
+    """Vehicle's one door from the number to the car's record, on a session of its own (FR-V-15)."""
+
+    catalogue_variant_id, make, first_registration = config_values
+    if is_chassis_number(vin):
+        return resolve_vehicle_mdm_by_chassis_number(
+            db, chassis_number=vin, make=make, first_registration_date=first_registration, actor_id=actor_id
+        )
+    return resolve_vehicle_mdm_by_vin(db, vin=vin, actor_id=actor_id, catalogue_variant_id=catalogue_variant_id)
+
+
+def _link(own: Session, config: VehicleConfiguration, resolved: ResolvedVehicleMdm) -> None:
+    """The three-column link: derived from a VIN as the configurator derives it; for a chassis
+    number, the record resolved by number and make (its merge's survivor, if merged since)."""
+
+    if not is_chassis_number(config.vin):
+        _link_vehicle_if_vin_resolves(own, config)
+        return
+    vehicle = live_vehicle_mdm(own, get_vehicle_mdm_or_404(own, resolved.id))
+    if config.vehicle_id != vehicle.id:
+        config.vehicle_id = vehicle.id
+        config.vehicle_label = vehicle.vehicle_number
+        config.vehicle_label_refreshed_at = utcnow()
 
 
 def assign_vin_to_record_configuration(
@@ -105,7 +154,7 @@ def assign_vin_to_record_configuration(
     with own_session(db) as own:
         config = _locked(own, tenant_id=tenant_id, configuration_id=configuration_id)
         _refuse(config, value)
-        catalogue_variant_id = config.catalogue_variant_id
+        config_values = (config.catalogue_variant_id, config.brand_display_name, config.first_registration_date)
         if config.vin is not None and config.vehicle_id is not None:
             # A retried call: this VIN and its link stand (its record may be a merge's survivor).
             return ConfigurationVinAssigned(
@@ -114,15 +163,14 @@ def assign_vin_to_record_configuration(
             )
         own.rollback()  # the lock is taken again below, after the record exists
 
-    # Vehicle's one door from a VIN to its record, on a session of its own (FR-V-15).
-    resolve_vehicle_mdm_by_vin(db, vin=value, actor_id=actor_id, catalogue_variant_id=catalogue_variant_id)
+    resolved = _resolve(db, vin=value, config_values=config_values, actor_id=actor_id)
 
     with own_session(db) as own:
         config = _locked(own, tenant_id=tenant_id, configuration_id=configuration_id)
         _refuse(config, value)  # judged again: the row may have moved while the lock was let go
         before = {"vin": config.vin, "vehicleId": str(config.vehicle_id) if config.vehicle_id else None}
         config.vin = value
-        _link_vehicle_if_vin_resolves(own, config)
+        _link(own, config, resolved)
         assert config.vehicle_id is not None, "the record was resolved above"
         after = {"vin": config.vin, "vehicleId": str(config.vehicle_id)}
         written = before != after

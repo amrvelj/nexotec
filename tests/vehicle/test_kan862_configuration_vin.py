@@ -163,8 +163,18 @@ def test_another_vin_on_the_configuration_is_refused(db_session):
     assert _records(db_session, vin) == 0
 
 
-@pytest.mark.parametrize("vin", ["WVWZZZ1JZXW00000", "WVWZZZ1JZXW0000O1", "WVWZZZ1JZXW-00001"])
-def test_a_vin_that_is_no_iso_3779_vin_is_refused(db_session, vin):
+@pytest.mark.parametrize(
+    ("vin", "reason"),
+    [
+        # The shape of a chassis number: only for a car first registered before 1981 (Anto, 2026-12-03; KAN-353).
+        ("WVWZZZ1JZXW00000", "chassis_number_requires_pre_1981_registration"),
+        ("WVWZZZ1JZXW0000O1", "chassis_number_requires_pre_1981_registration"),
+        # Neither a VIN nor a chassis number.
+        ("WVWZZZ1JZXW-00001", "vin_invalid"),
+        ("WVWZZZ1JZXW00000123", "vin_invalid"),
+    ],
+)
+def test_a_vin_that_is_no_iso_3779_vin_is_refused(db_session, vin, reason):
     dealership = _dealership(db_session)
     config = _record_configuration(db_session, dealership.id)
 
@@ -173,7 +183,7 @@ def test_a_vin_that_is_no_iso_3779_vin_is_refused(db_session, vin):
             db_session, tenant_id=dealership.id, configuration_id=config.id, vin=vin, actor_id=None
         )
 
-    assert refused.value.details["reason"] == "vin_invalid"
+    assert refused.value.details["reason"] == reason
 
 
 def test_another_betriebs_configuration_is_a_404(db_session):

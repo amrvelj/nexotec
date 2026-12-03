@@ -863,15 +863,18 @@ def move_order_bookings_to_vehicle(
     *,
     dealership_id: uuid.UUID,
     reference_id: uuid.UUID,
-    from_vehicle_id: uuid.UUID,
     to_vehicle_id: uuid.UUID,
     vehicle_label: str | None,
 ) -> int:
-    """KAN-862 (ADR-242 T3): a workshop order's car got its VIN — its bookings that carried the
-    configuration as their (opaque) car now carry the car's record, so the same-car rule sees one
-    car. A reference, not a change of the booking: no version, no fact, no history (as a label
-    refresh). Flushes only (a consumer's harness commits). Returns the bookings moved."""
+    """KAN-862 (ADR-242 T3): a workshop order's car got its VIN — every booking of the order that
+    carries another car (before the VIN: the configuration, an opaque car here) now carries the car's
+    record, so the same-car rule sees one car. An order gets its record once and its bookings always
+    carry the order's car (decision 17), so no «from» is needed (ADR-242 T16: the order may name a
+    copy of its configuration by then). A reference, not a change of the booking: no version, no
+    fact, no history (as a label refresh). Under the Betrieb's booking lock, as every booking write.
+    Flushes only (a consumer's harness commits). Returns the bookings moved."""
 
+    lock_bookings(db, dealership_id)
     now = utcnow()
     rows = list(
         db.scalars(
@@ -879,7 +882,8 @@ def move_order_bookings_to_vehicle(
             .where(
                 Booking.tenant_id == dealership_id,
                 Booking.reference_id == reference_id,
-                Booking.vehicle_id == from_vehicle_id,
+                Booking.vehicle_id.is_not(None),
+                Booking.vehicle_id != to_vehicle_id,
             )
             .order_by(Booking.id)
             .with_for_update()

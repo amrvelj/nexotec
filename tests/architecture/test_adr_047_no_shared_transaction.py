@@ -257,7 +257,7 @@ _OWN_COMMIT_WRITES = {
     # the compensation when the copy offer's write fails.
     "app.vehicle.public.copy_configuration_for_host": (
         "app.vehicle.services.configuration.copy_configuration",
-        "sales: copy_offer, on its own session",
+        "sales: copy_offer; aftersales: enter_vin's copy for the car the VIN names (KAN-862); each on its own session",
     ),
     # KAN-523 — «Rechnung anfordern» asks whether the sold car's plate can be
     # recorded; a refusal naming the group's other car is an audited plate
@@ -275,7 +275,7 @@ _OWN_COMMIT_WRITES = {
     ),
     "app.vehicle.public.discard_configuration_copy": (
         "app.vehicle.services.configuration.discard_configuration_copy",
-        "sales: copy_offer's compensation, on its own session",
+        "sales: copy_offer's compensation; aftersales: enter_vin's (KAN-862); each on its own session",
     ),
     # Every provider call writes exactly one integration_call_log row,
     # committed in record_call on the gateway's OWN session, never the

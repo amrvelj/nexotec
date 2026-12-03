@@ -70,13 +70,12 @@ def handle_order_vehicle_identified_message(db: Session, message: OutboxMessage)
     payload = message.payload or {}
     if message.tenant_id is None:
         raise ValueError(f"{message.event_type} message {message.id} has no tenant_id.")
-    if not payload.get("configurationId") or not payload.get("vehicleId"):
-        raise ValueError(f"{message.event_type} message {message.id} names no configurationId or vehicleId.")
+    if not payload.get("vehicleId"):
+        raise ValueError(f"{message.event_type} message {message.id} names no vehicleId.")
     move_order_bookings_to_vehicle(
         db,
         dealership_id=message.tenant_id,
         reference_id=message.aggregate_id,
-        from_vehicle_id=uuid.UUID(payload["configurationId"]),
         to_vehicle_id=uuid.UUID(payload["vehicleId"]),
         vehicle_label=payload.get("vehicleLabel"),
     )

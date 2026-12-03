@@ -6441,8 +6441,9 @@ export interface paths {
         put?: never;
         /**
          * Enter Vin
-         * @description KAN-862 (criterion 3) «VIN eintragen»: the car finds or gets its record in Vehicles, and every
-         *     order and stay of that car in this Betrieb points to it; a running stay joins the record's (check 23).
+         * @description KAN-862 (criterion 3) «VIN eintragen»: the car finds or gets its record in Vehicles, and the order
+         *     and the other orders of that car the desk confirmed (`alsoOrderIds`), with their stays, point to it;
+         *     a running stay joins the record's (check 23).
          */
         post: operations["enter_vin_v1_service_orders__order_id__vin_post"];
         delete?: never;
@@ -7555,6 +7556,8 @@ export interface components {
          *     the key tag, the parking place and a remark.
          */
         ArrivalCreate: {
+            /** Alsoorderids */
+            alsoOrderIds?: string[] | null;
             /** Keytag */
             keyTag?: string | null;
             /** Mileage */
@@ -19804,9 +19807,13 @@ export interface components {
         /**
          * VinEntry
          * @description KAN-862 (criterion 3): «VIN eintragen» — the car's VIN, normalised and checked by Vehicle
-         *     (17 letters and digits, never I, O or Q).
+         *     (17 letters and digits, never I, O or Q; a chassis number for a car first registered before 1981).
+         *     `alsoOrderIds`: the other orders of this car before its VIN that the desk confirmed are the same car
+         *     (Anto, 2026-12-03); the others are told apart and keep «VIN fehlt». Absent: all of them follow.
          */
         VinEntry: {
+            /** Alsoorderids */
+            alsoOrderIds?: string[] | null;
             /** Vin */
             vin: string;
         };
