@@ -468,6 +468,8 @@ def _event_payload(order: ServiceOrder, billing_package: dict | None = None) -> 
         "vehicleId": str(order.vehicle_id) if order.vehicle_id else None,
         # KAN-862: a car before its VIN; the key vehicle's «configuration taken» consumer reads.
         "configurationId": str(order.vehicle_configuration_id) if order.vehicle_configuration_id else None,
+        # KAN-862: the car's name as the order holds it (Planning's bookings follow it when the VIN arrives).
+        "vehicleLabel": order.vehicle_label,
         "cancelledAt": order.cancelled_at.isoformat() if order.cancelled_at else None,
         "cancelledBy": str(order.cancelled_by) if order.cancelled_by else None,
         "cancelReason": order.cancel_reason,

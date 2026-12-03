@@ -6430,6 +6430,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/service-orders/{order_id}/vin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enter Vin
+         * @description KAN-862 (criterion 3) «VIN eintragen»: the car finds or gets its record in Vehicles, and the order
+         *     and the other orders of that car the desk confirmed (`alsoOrderIds`), with their stays, point to it;
+         *     a running stay joins the record's (check 23).
+         */
+        post: operations["enter_vin_v1_service_orders__order_id__vin_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/service-orders/{order_id}/vin/other-orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Vin Other Orders
+         * @description KAN-862 PR-3b: the other orders of this car before its VIN — the list `alsoOrderIds` is judged
+         *     against, sent back as `shownOrderIds` — by order number; empty once the order has its record.
+         */
+        get: operations["get_vin_other_orders_v1_service_orders__order_id__vin_other_orders_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/standard-text-registry": {
         parameters: {
             query?: never;
@@ -7534,6 +7577,8 @@ export interface components {
          *     the key tag, the parking place and a remark.
          */
         ArrivalCreate: {
+            /** Alsoorderids */
+            alsoOrderIds?: string[] | null;
             /** Keytag */
             keyTag?: string | null;
             /** Mileage */
@@ -7542,6 +7587,10 @@ export interface components {
             parkingPlace?: string | null;
             /** Remark */
             remark?: string | null;
+            /** Shownorderids */
+            shownOrderIds?: string[] | null;
+            /** Vin */
+            vin?: string | null;
         };
         /** AttachValuationRequest */
         AttachValuationRequest: {
@@ -19786,6 +19835,48 @@ export interface components {
             stockNumber: string;
         };
         /**
+         * VinEntry
+         * @description KAN-862 (criterion 3): «VIN eintragen» — the car's VIN, normalised and checked by Vehicle
+         *     (17 letters and digits, never I, O or Q; a chassis number for a car first registered before 1981).
+         *     `alsoOrderIds`: the other orders of this car before its VIN that the desk confirmed are the same car
+         *     (Anto, 2026-12-03); the others are told apart and keep «VIN fehlt». Absent: all of them follow.
+         *     `shownOrderIds`: the list the screen showed (`GET …/vin/other-orders`); any other list of the car's
+         *     orders now is 409 `service_order_vin_orders_changed`, so no order is told apart unseen (ADR-242 T22).
+         */
+        VinEntry: {
+            /** Alsoorderids */
+            alsoOrderIds?: string[] | null;
+            /** Shownorderids */
+            shownOrderIds?: string[] | null;
+            /** Vin */
+            vin: string;
+        };
+        /**
+         * VinOtherOrderRead
+         * @description KAN-862 PR-3b: another order of the same car before its VIN, as «VIN eintragen» and «Fahrzeug ist
+         *     da» list it, ticked (Anto, 2026-12-03: the desk sees and confirms). The ticked ids are what
+         *     `alsoOrderIds` sends; an unticked order is another car.
+         */
+        VinOtherOrderRead: {
+            /** Contactlabel */
+            contactLabel: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Orderdate
+             * Format: date
+             */
+            orderDate: string;
+            /** Ordernumber */
+            orderNumber: string;
+            /** Samestay */
+            sameStay: boolean;
+            state: components["schemas"]["ServiceOrderState"];
+        };
+        /**
          * WarningCode
          * @description What warns and stays bookable (check 18; Anto, 2026-11-25).
          * @enum {string}
@@ -30179,6 +30270,7 @@ export interface operations {
     list_stock_items_v1_inventory_stock_items_get: {
         parameters: {
             query?: {
+                /** @description Free text over the stock number, the VIN and the car's name; a Stammnummer (as stored or as `683.535.588`) or a Kontrollschild current in the caller's group also finds its car (KAN-922). */
                 q?: string | null;
                 /** @description KAN-461: one predicate per parameter, `field:operator[:value]`, repeatable (ANDed). Fields, operators and enum values come from `GET /v1/inventory/stock-items/grid-schema`; anything else is 422 (`details.reason`: unknown_field, operator_not_allowed, filter_malformed, invalid_filter_value). `in` and `between` take comma-separated values; dates are YYYY-MM-DD, money CHF with up to two decimals, day counts 0–36500; relative dates resolve in Europe/Zurich. */
                 filter?: string[] | null;
@@ -36241,6 +36333,83 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BillingRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    enter_vin_v1_service_orders__order_id__vin_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                order_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VinEntry"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceOrderRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_vin_other_orders_v1_service_orders__order_id__vin_other_orders_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                order_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VinOtherOrderRead"][];
                 };
             };
             /** @description Validation Error */

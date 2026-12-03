@@ -1,0 +1,127 @@
+import { useEffect, useState } from 'react'
+import { Stack, TextInput } from '@mantine/core'
+import { useTranslation } from 'react-i18next'
+import { FormDialog } from '@nexotec/ui-kit'
+import { ApiError, api } from '../../../../api/client'
+import type { ServiceOrderRead, VinEntry } from '../../../../api/types'
+import { useFieldHint } from '../../../../hooks/useFieldHint'
+import { normalisedVinOrChassisNumber } from '../../../../utils/vin'
+import { RefusalAlert } from './RefusalAlert'
+import { VinOtherOrdersChecklist } from './VinOtherOrders'
+import { useVinOtherOrders } from './useVinOtherOrders'
+
+/**
+ * KAN-862 (criterion 3) «VIN eintragen» on the overview: the VIN — or a pre-1981 car's chassis
+ * number — finds or creates the car's record, and the order and the other orders of the car the
+ * desk leaves ticked point to it (`POST /service-orders/{id}/vin`, If-Match; `alsoOrderIds` always
+ * sent, with the list shown as `shownOrderIds`: the server refuses any other list, so no order is told
+ * apart unseen — ADR-242 T22). The server judges the number; the dialog only says an empty field or a
+ * shape no VIN or chassis number has.
+ */
+export function VinEntryDialog({
+  opened,
+  order,
+  onClose,
+  onSaved,
+  onReload,
+}: {
+  opened: boolean
+  order: ServiceOrderRead
+  onClose: () => void
+  onSaved: (order: ServiceOrderRead) => void
+  onReload: () => void
+}) {
+  const { t } = useTranslation()
+  const hint = useFieldHint()
+  const [vin, setVin] = useState('')
+  const [fieldError, setFieldError] = useState<string | null>(null)
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState<unknown>(null)
+  const others = useVinOtherOrders(order, opened)
+
+  useEffect(() => {
+    if (opened) {
+      setVin('')
+      setFieldError(null)
+      setError(null)
+    }
+  }, [opened])
+
+  const submit = async () => {
+    if (vin.trim() === '') {
+      setFieldError(t('serviceOrder.vin.missing'))
+      return
+    }
+    const value = normalisedVinOrChassisNumber(vin)
+    if (value === null) {
+      setFieldError(t('serviceOrder.vin.invalid'))
+      return
+    }
+    if (others.ticked === null || others.shown === null) return // the list is not there yet: nothing is sent unseen
+    setSubmitting(true)
+    setError(null)
+    try {
+      const body: VinEntry = { vin: value, alsoOrderIds: [...others.ticked], shownOrderIds: others.shown }
+      const updated = await api.post<ServiceOrderRead>(`/service-orders/${order.id}/vin`, body, {
+        'If-Match': String(order.version),
+      })
+      onSaved(updated)
+    } catch (err) {
+      setError(err)
+      // The car's orders changed meanwhile: the list is read again, ticked afresh, before another try.
+      if (err instanceof ApiError && err.details?.reason === 'service_order_vin_orders_changed') {
+        others.reread()
+        onReload()
+      }
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <FormDialog
+      opened={opened}
+      onClose={onClose}
+      title={t('serviceOrder.vin.title')}
+      onSubmit={submit}
+      submitLabel={t('serviceOrder.vin.submit')}
+      cancelLabel={t('common.cancel')}
+      submitting={submitting}
+      size="lg"
+    >
+      <Stack gap="md">
+        <TextInput
+          {...hint(t('serviceOrder.vin.field'), t('serviceOrder.vin.fieldHint'))}
+          value={vin}
+          onChange={(e) => {
+            setVin(e.currentTarget.value)
+            setFieldError(null)
+          }}
+          maxLength={40}
+          required
+          data-autofocus
+          error={fieldError ?? undefined}
+          styles={{ input: { fontFamily: 'var(--mantine-font-family-monospace)' } }}
+        />
+        <VinOtherOrdersChecklist
+          others={others.query.data}
+          loading={others.query.isLoading}
+          failed={others.query.isError}
+          ticked={others.ticked}
+          onToggle={others.toggle}
+          onRetry={others.reread}
+        />
+        {error !== null && (
+          <RefusalAlert
+            error={error}
+            fallbackKey="serviceOrder.saveError"
+            onReload={() => {
+              onReload()
+              onClose()
+            }}
+          />
+        )}
+      </Stack>
+    </FormDialog>
+  )
+}

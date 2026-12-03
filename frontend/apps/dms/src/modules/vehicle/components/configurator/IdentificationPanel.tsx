@@ -339,7 +339,6 @@ function variantRow(t: (k: string, o?: Record<string, unknown>) => string, v: Va
     v.modelYearTo != null
       ? t('configurator.identify.productionYears', { from: v.modelYearFrom, to: v.modelYearTo })
       : t('configurator.identify.inProduction', { from: v.modelYearFrom })
-  const price = v.newPriceForYear ?? v.basePrice
   // KAN-547: name, trim, production years, power, list price (FR-C-02 step 4);
   // KAN-919: each said once — no model or trim the variant name repeats.
   const label = vehicleLabel([v.brandDisplayName, v.modelGroupName, v.variantName])
@@ -348,10 +347,19 @@ function variantRow(t: (k: string, o?: Record<string, unknown>) => string, v: Va
     id: v.catalogueVariantId,
     identifier: years,
     label,
-    sublabel: [trim, v.ps != null ? `${v.ps} ${psUnit}` : null, price != null ? formatCurrencyChf(Number(price)) : null]
-      .filter(Boolean)
-      .join(' · '),
+    sublabel: [trim, v.ps != null ? `${v.ps} ${psUnit}` : null, variantPrice(t, v)].filter(Boolean).join(' · '),
   }
+}
+
+/** The price for the car's first-registration year as it is; any other —
+ * the variant's newest list price, when it has none for that year or no
+ * year was given — names its year («Listenpreis 2023: CHF …», KAN-937), so a
+ * variant built after the car does not pass with a plausible price. */
+function variantPrice(t: (k: string, o?: Record<string, unknown>) => string, v: VariantCandidateRead): string | null {
+  if (v.newPriceForYear != null) return formatCurrencyChf(Number(v.newPriceForYear))
+  if (v.basePrice == null) return null
+  const price = formatCurrencyChf(Number(v.basePrice))
+  return v.basePriceYear != null ? t('configurator.identify.listPriceOfYear', { year: v.basePriceYear, price }) : price
 }
 
 interface BestMatchProps {
