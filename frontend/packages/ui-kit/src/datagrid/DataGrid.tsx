@@ -9,8 +9,6 @@ import { cycleSort } from "./sorting";
 import { GridCellContext } from "./cellContainment";
 import { resizeColumn, resolveColumnLayout, type ColumnLayoutState, type ColumnRegistryEntry } from "./columnLayout";
 import "./datagrid.css";
-import { useHiddenSides } from "./useHiddenSides";
-import { EmptyState, SkeletonRow } from "./GridStates";
 import { ROW_HEIGHT, type Density, type EmptyStateConfig, type GridColumnDef, type GridColumnMeta, type SortSpec } from "./types";
 
 type LinkLike = ComponentType<{ to: string; children?: ReactNode; style?: CSSProperties; className?: string }>;
@@ -174,9 +172,6 @@ export function DataGrid<T>({
   const Link = linkComponent;
   const scrollRef = useRef<HTMLDivElement>(null);
   const rowHeight = ROW_HEIGHT[density];
-
-  // KAN-924 — which sides hide scrolled-out columns (useHiddenSides.ts).
-  const { hiddenSides, measureHiddenSides } = useHiddenSides(scrollRef);
 
   // § Columns (ADR-060) — reorder/hide/resize/pin only ever applies on top
   // of the caller's own `columns`; a grid with no `columnLayout` renders
@@ -360,15 +355,7 @@ export function DataGrid<T>({
       }}
     >
       {refetching && <div className="dg-refetch-bar" aria-hidden="true" />}
-      <div
-        ref={scrollRef}
-        onWheel={onWheel}
-        onKeyDown={onGridKeyDown}
-        onScroll={measureHiddenSides}
-        data-hidden-left={hiddenSides.left || undefined}
-        data-hidden-right={hiddenSides.right || undefined}
-        style={{ overflow: "auto", maxHeight: "70vh" }}
-      >
+      <div ref={scrollRef} onWheel={onWheel} onKeyDown={onGridKeyDown} style={{ overflow: "auto", maxHeight: "70vh" }}>
         {/* Virtualized rows are absolutely positioned, which real <table>
             elements can't host correctly (the browser's table layout
             algorithm fights it, and <div>/<a> aren't valid <tbody>
@@ -664,7 +651,6 @@ function HeaderCell({
       ref={cellRef}
       role="columnheader"
       aria-sort={ariaSort}
-      data-pinned={pinned}
       style={{
         position: pinned ? "sticky" : "relative",
         left: pinned === "left" ? (stickyLeft ?? 0) : undefined,
@@ -935,7 +921,6 @@ function Cell({
   return (
     <div
       role="cell"
-      data-pinned={pinned}
       style={{
         position: pinned ? "sticky" : undefined,
         left: pinned === "left" ? (stickyLeft ?? 0) : undefined,
@@ -958,3 +943,56 @@ function Cell({
     </div>
   );
 }
+
+function SkeletonRow({ height, top, columns }: { height: number; top: number; columns: number }) {
+  return (
+    <div
+      style={{
+        position: "absolute",
+        top,
+        left: 0,
+        width: "100%",
+        height,
+        display: "flex",
+        alignItems: "center",
+        gap: spacing.md,
+        padding: `0 ${spacing.md}`,
+        borderBottom: `1px solid ${slate[1]}`,
+      }}
+    >
+      {Array.from({ length: Math.min(columns, 5) }).map((_, i) => (
+        <div
+          key={i}
+          style={{
+            height: 12,
+            flex: 1,
+            maxWidth: 160,
+            borderRadius: radius.sm,
+            backgroundColor: slate[1],
+          }}
+        />
+      ))}
+    </div>
+  );
+}
+
+function EmptyState({ config }: { config: EmptyStateConfig }) {
+  return (
+    <div
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        gap: spacing.sm,
+        padding: `${spacing.xl} ${spacing.xl} 60px`,
+        textAlign: "center",
+      }}
+    >
+      <div style={{ color: slate[4] }}>{config.icon}</div>
+      <div style={{ fontSize: 16, fontWeight: 600, color: slate[9] }}>{config.title}</div>
+      <div style={{ fontSize: 14, color: slate[5], maxWidth: 360 }}>{config.description}</div>
+      {config.action}
+    </div>
+  );
+}
+
