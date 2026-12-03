@@ -563,7 +563,9 @@ def attach_contact(
     here moves one. A **used** valuation is refused too (409
     `valuation_used`): a signed contract carries it, and a contact set now
     could differ from that contract's buyer; the signing hands the buyer over
-    itself (Anto, KAN-928: `contract_carry.take_buyer_as_contact`). The contact is read in the caller's group (another
+    itself (Anto, KAN-928: `contract_carry.take_buyer_as_contact`). So is one
+    an open (pending) contract carries (409 `open_contract_carries_it`, Anto
+    2026-12-03 option 1): its buyer arrives at signing. The contact is read in the caller's group (another
     group's is 404, rule 7) and refused as on the offer (ADR-065/S-D19,
     KAN-656): do-not-contact is 409 `contact_do_not_contact`, a merged one
     409 `contact_merged`, naming the contact the merge ended at. The label is
@@ -589,6 +591,20 @@ def attach_contact(
         raise ConflictError(
             f"Valuation {valuation.valuation_number} is used by a signed contract; its contact comes from that contract.",
             details={"reason": "valuation_used", "valuationId": str(valuation.id)},
+        )
+    # Anto, 2026-12-03 (option 1): an open contract carrying the valuation
+    # brings its buyer at signing (`contract_carry.take_buyer_as_contact`),
+    # so no contact is set by hand meanwhile — the two would disagree. Read
+    # from valuation's own carry rows under this row lock; a contract
+    # created after an attach is a valuation used for another contact's
+    # deal, KAN-929 Q1.
+    states = carry_states(db, tenant_id=valuation.tenant_id, valuation_ids=[valuation.id]).get(valuation.id, set())
+    if ContractCarryState.PENDING in states:
+        db.rollback()
+        raise ConflictError(
+            f"Valuation {valuation.valuation_number} is the trade-in of an open contract; its contact comes from "
+            "that contract when it is signed.",
+            details={"reason": "open_contract_carries_it", "valuationId": str(valuation.id)},
         )
     contact = get_contact_or_404(db, group_id, contact_id)
     if contact.lifecycle_status == ContactLifecycleStatus.DO_NOT_CONTACT:

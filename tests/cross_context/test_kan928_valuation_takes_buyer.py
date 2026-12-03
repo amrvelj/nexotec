@@ -187,3 +187,41 @@ def test_reconciliation_reports_a_signed_valuation_without_its_buyer(db_session,
     db_session.commit()
 
     assert find_rows_in_state(db_session, check) == [(missed.id, missed.id)]
+
+
+def test_kontakt_zuordnen_waits_for_an_open_contracts_signing(client, db_session, engine):
+    """Anto, 2026-12-03 (option 1): while an open contract carries the
+    valuation, «Kontakt zuordnen» is refused — its contact comes from that
+    contract at signing. The read says so first (`hasPendingContract`)."""
+
+    from app.core.auth import AccessRole, create_access_token
+
+    dealership = _dealership(db_session)
+    group_id = uuid.uuid4()
+    valuation = _valuation(db_session, dealership.id, group_id)
+    other = _contact(db_session, group_id)
+    contract, _item = _trade_in_contract(db_session, dealership.id, group_id, valuation)
+    headers = {
+        "Authorization": "Bearer "
+        + create_access_token(
+            user_id=uuid.uuid4(), tenant_id=dealership.id, group_id=group_id, roles=frozenset({AccessRole.SALES})
+        )
+    }
+
+    read = client.get(f"/v1/valuations/{valuation.id}", headers=headers).json()
+    assert read["hasPendingContract"] is True and read["hasSignedContract"] is False
+
+    refused = client.post(
+        f"/v1/valuations/{valuation.id}/contact",
+        json={"contactId": str(other.id)},
+        headers={**headers, "If-Match": str(read["version"])},
+    )
+    assert refused.status_code == 409, refused.text
+    assert refused.json()["error"]["details"]["reason"] == "open_contract_carries_it"
+    assert _reload(db_session, valuation.id).contact_id is None
+
+    # At signing the buyer arrives, as PR-1b hands it over.
+    signed = _confirm(db_session, engine, contract, group_id)
+    assert _reload(db_session, valuation.id).contact_id == signed.contact_id
+    after = client.get(f"/v1/valuations/{valuation.id}", headers=headers).json()
+    assert after["hasPendingContract"] is False and after["hasSignedContract"] is True
