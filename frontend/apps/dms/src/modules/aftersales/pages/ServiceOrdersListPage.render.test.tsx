@@ -8,6 +8,12 @@ import { renderWithProviders } from '../../../test/renderWithProviders'
 import { ALL_ENTITLEMENTS, ALL_GATED_CAPABILITIES, installFakeBackend, status } from '../../../test/fakeBackend'
 import { ServiceOrdersListPage } from './ServiceOrdersListPage'
 import { summary } from '../test/serviceOrderFixtures'
+import type { ServiceOrderSummary } from '../../../api/types'
+import gridSchemas from '../../../api/gridSchemas.json'
+import deOrders from '../../../i18n/locales/de/serviceOrders.json'
+import enOrders from '../../../i18n/locales/en/serviceOrders.json'
+import frOrders from '../../../i18n/locales/fr/serviceOrders.json'
+import itOrders from '../../../i18n/locales/it/serviceOrders.json'
 
 // KAN-810 criterion 6 (D1): the workshop orders — a search and a state filter, both sent to
 // the server (Anto, 2026-11-26: no chips yet), every row opening its order.
@@ -29,13 +35,13 @@ function OrderStandIn() {
   return <p>order page {id}</p>
 }
 
-function install(writable = ALL_GATED_CAPABILITIES) {
+function install(writable = ALL_GATED_CAPABILITIES, items?: ServiceOrderSummary[]) {
   return installFakeBackend([
     {
       method: 'GET',
       match: /^\/service-orders$/,
       handler: () => ({
-        items: [summary(), summary({ id: 'order-2', orderNumber: 'WA-2026-0407', state: 'cancelled', carStillHere: true, vehicleLabel: 'Audi Q5 · WAUZZZ8R0DA000001', contact: { contactId: 'c-2', label: 'Vreni Iseli' } })],
+        items: items ?? [summary(), summary({ id: 'order-2', orderNumber: 'WA-2026-0407', state: 'cancelled', carStillHere: true, vehicleLabel: 'Audi Q5 · WAUZZZ8R0DA000001', contact: { contactId: 'c-2', label: 'Vreni Iseli' } })],
         nextCursor: null,
         total: 2,
         totalIsEstimate: false,
@@ -78,6 +84,35 @@ describe('the workshop order list (KAN-810, D1)', () => {
     const row = marked[0].closest('[role="row"]')
     expect(row).not.toBeNull()
     expect(row!.textContent).toContain('WA-2026-0407')
+  })
+
+  it('KAN-862: an order for a car before its VIN carries «VIN fehlt» in its own column, the others none', async () => {
+    install(ALL_GATED_CAPABILITIES, [
+      summary(),
+      summary({
+        id: 'order-3', orderNumber: 'WA-2026-0408', vehicleId: null, vehicleConfigurationId: 'configuration-1',
+        vinMissing: true, vehicleLabel: 'ZH 862 001 · VW Golf', contact: { contactId: 'c-3', label: 'Laura Bernasconi' },
+      }),
+    ])
+    renderList()
+    await screen.findByText('WA-2026-0408')
+    // The column's header reads the same words (they also label its filter, «VIN fehlt: ja»): count the rows' badges.
+    const marked = screen
+      .getAllByText(i18n.t('serviceOrders.vinMissing.badge'))
+      .filter((element) => element.closest('[role="columnheader"]') === null)
+    expect(marked).toHaveLength(1)
+    const row = marked[0].closest('[role="row"]')
+    expect(row!.textContent).toContain('WA-2026-0408')
+    expect(row!.textContent).toContain('ZH 862 001 · VW Golf')
+  })
+
+  it('KAN-862: the «VIN fehlt» filter names the missing VIN, so «ja» means the VIN is missing, in every language', () => {
+    const field = gridSchemas['/v1/service-orders'].fields.find((f) => f.field === 'vinMissing')
+    expect(field!.labelKey).toBe('serviceOrders.columns.vinMissing')
+    // The bundles themselves: the test setup loads German only (English the fallback).
+    for (const [lng, bundle] of Object.entries({ de: deOrders, fr: frOrders, it: itOrders, en: enOrders })) {
+      expect(bundle.columns.vinMissing, lng).toBe(bundle.vinMissing.badge)
+    }
   })
 
   it('shows each order: number, vehicle · ordering party, state, date and location', async () => {
@@ -134,7 +169,7 @@ describe('the workshop order list (KAN-810, D1)', () => {
     // Visible by default: number, vehicle · ordering party, state, «Kontrolle» (KAN-815), order date,
     // location — each sorts.
     const headers = screen.getAllByRole('columnheader').filter((h) => h.textContent)
-    const labels = ['orderNumber', 'vehicleAndContact', 'state', 'qualityCheckFailed', 'orderDate', 'location'].map((key) => i18n.t(`serviceOrders.columns.${key}`))
+    const labels = ['orderNumber', 'vehicleAndContact', 'state', 'qualityCheckFailed', 'vinMissing', 'orderDate', 'location'].map((key) => i18n.t(`serviceOrders.columns.${key}`))
     for (const label of labels) {
       const header = headers.find((h) => h.textContent?.includes(label))
       expect(header, label).toBeDefined()

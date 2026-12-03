@@ -96,7 +96,7 @@
   "service_order_configuration_has_vin": "Ce véhicule a son VIN. Choisissez-le parmi les véhicules.",
   "service_order_configuration_not_identified": "Identifiez le véhicule via «Trouver le véhicule» – par numéro matricule, réception par type ou marque, modèle et type. Une saisie manuelle n'est pas possible.",
   "service_order_plate_required": "Un véhicule sans VIN a besoin de sa plaque d'immatriculation.",
-  "service_order_vin_missing": "Le VIN manque. Saisissez-le avant que le travail ne commence.",
+  "service_order_vin_missing": "Le VIN manque. Saisissez-le avant que le travail ne commence ou ne soit annoncé comme terminé.",
   "service_order_configuration_held": "Cette identification appartient à un véhicule en stock, à une offre ou à une évaluation. Identifiez le véhicule pour cet ordre.",
   "service_stay_car_not_here": "Le véhicule de cet ordre n'est pas chez nous et ne peut pas partir.",
   "service_stay_order_not_ready_for_billing": "Le véhicule ne peut pas être remis : l'ordre {{orderNumbers}} n'est pas prêt à facturer.",

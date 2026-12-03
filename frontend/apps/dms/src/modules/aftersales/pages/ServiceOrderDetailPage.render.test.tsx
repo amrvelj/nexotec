@@ -272,6 +272,8 @@ describe('the workshop order page (KAN-810, D3)', () => {
     const names = await screen.findAllByText('ZH 862 001 · Volkswagen Golf')
     expect(names.length).toBeGreaterThan(0)
     expect(names.every((name) => name.closest('a') === null)).toBe(true)
+    // «VIN fehlt» in the header and beside the car on the overview.
+    expect(screen.getAllByText(i18n.t('serviceOrders.vinMissing.badge'))).toHaveLength(2)
   })
 
   it('a car with its record links to it from the overview', async () => {
@@ -279,6 +281,7 @@ describe('the workshop order page (KAN-810, D3)', () => {
     renderPage('?tab=overview')
     const links = await screen.findAllByRole('link', { name: 'Mercedes-Benz GLC · W1KBMRB80MN6DTN3X' })
     expect(links.some((link) => link.getAttribute('href') === '/vehicles/vehicle-1')).toBe(true)
+    expect(screen.queryByText(i18n.t('serviceOrders.vinMissing.badge'))).not.toBeInTheDocument()
   })
 
   it('a frozen order shows the party changes disabled (ADR-061/104: a state disables, only a role hides)', async () => {

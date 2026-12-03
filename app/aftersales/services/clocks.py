@@ -203,6 +203,18 @@ def _car_here(db: Session, order: ServiceOrder) -> bool:
     return any(stay.departed_at is None for stay in workshop_status.stays_of(db, order.id))
 
 
+def refuse_vin_missing(order: ServiceOrder) -> None:
+    """KAN-862 (ADR-242 (5), ruling 185): no work is clocked or reported done on a car whose VIN is
+    missing — the order names no vehicle record yet."""
+
+    if order.vehicle_id is None:
+        raise ConflictError(
+            f"The VIN of the car on service order {order.order_number} is missing — enter it before work starts "
+            "or is reported done.",
+            details={"reason": "service_order_vin_missing"},
+        )
+
+
 def _refuse_start(db: Session, *, order: ServiceOrder, job: ServiceOrderJob, position: ServiceOrderPosition) -> None:
     """Check 26 (flow A3): each refusal says why in one sentence. The order first (frozen),
     then the job, the position, the car."""
@@ -225,12 +237,7 @@ def _refuse_start(db: Session, *, order: ServiceOrder, job: ServiceOrderJob, pos
             f"The car of service order {order.order_number} has not been received — no work starts before it is here.",
             details={"reason": "service_order_clock_car_not_here"},
         )
-    if order.vehicle_id is None:
-        # KAN-862 (ADR-242 (5), ruling 185): no work is clocked on a car whose VIN is missing.
-        raise ConflictError(
-            f"The VIN of the car on service order {order.order_number} is missing — enter it before work starts.",
-            details={"reason": "service_order_vin_missing"},
-        )
+    refuse_vin_missing(order)
 
 
 def _position_with_job(
@@ -414,6 +421,7 @@ def mark_done(
     _refuse_not_labour(position)
     if position.state is PositionState.DONE:
         raise ConflictError("This position is already done.", details={"reason": "service_order_position_already_done"})
+    refuse_vin_missing(order)
     running = running_clocks(db, tenant_id=order.tenant_id, position_id=position.id, lock=True)
     colleagues = [clock for clock in running if clock.user_id != actor_id]
     if colleagues and not confirmed:

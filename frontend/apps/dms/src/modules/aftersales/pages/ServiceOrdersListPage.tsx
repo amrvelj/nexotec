@@ -190,6 +190,13 @@ export function ServiceOrdersListPage() {
           row.original.qualityCheckFailed ? <Badge tone="destructive">{t('serviceOrders.qualityCheck.failed')}</Badge> : null,
       },
       {
+        // KAN-862 (ADR-242): «VIN fehlt» — the order names no vehicle record yet; a default column and a filter.
+        id: 'vinMissing',
+        header: t('serviceOrders.columns.vinMissing'),
+        cell: ({ row }) =>
+          row.original.vinMissing ? <Badge tone="warning">{t('serviceOrders.vinMissing.badge')}</Badge> : null,
+      },
+      {
         id: 'orderDate',
         header: t('serviceOrders.columns.orderDate'),
         cell: ({ row }) => formatDateOnly(row.original.orderDate, locale),
