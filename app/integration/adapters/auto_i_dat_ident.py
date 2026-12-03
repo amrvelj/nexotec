@@ -18,7 +18,7 @@ status becomes
        ``ProviderRejectedError``
 403    ``ProviderNotEntitledError`` — the request was declined; auto-i's
        public OpenAPI calls no 403 «not licensed», so the entitlement
-       probes record it as «could not be checked» (KAN-918, ADR-249)
+       probes record it as «could not be checked» (KAN-918, ADR-251)
 400    ``ProviderRequestError`` with the json:api ``title``
 422    ``ProviderRequestError`` — syntactically fine, not processable
 5xx    ``ProviderTransportError`` (retried once, then raised)

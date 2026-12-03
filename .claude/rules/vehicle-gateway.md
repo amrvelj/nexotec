@@ -62,14 +62,14 @@ Last verified against main@2b15507 (2026-11-30). -->
   / `Authorization` are redacted names).
 - A production call with no signed-in user, any call with no `clientId` or no secret is a `ProviderConfigurationError` — the
   dealer's to fix: no breaker charge, no invented row. A 400/422 or 403 is the provider's coherent
-  answer, logged `ERROR` and **never charged to the breaker** (one un-entitled option must not
+  answer, logged `ERROR` and **never charged to the breaker** (one declined option must not
   switch off the others), nor is a 200 answering out of the request's scope
   (`ProviderAnswerOutOfScopeError`, a brand tree of another brand or type, KAN-892), nor is auto-i refusing to enrol one more user (production only: `user_quota_exceeded` →
   `ProviderUserQuotaExceededError`, KAN-586: that user's answer, not the connection's); a transport
   failure, a 5xx and any other refused login (a wrong client secret) charge it.
 - **«Test connection»** = discovery + token + captions + one documented probe per licence option
   (`ident_basis`, `ausstattung`, `bewertung`, `vin`, `pneu`, `energielabel`), each **the request its
-  feature sends** with auto-i's public OpenAPI try-me example (KAN-918, ADR-249): 200/404 = granted; **a refusal
+  feature sends** with auto-i's public OpenAPI try-me example (KAN-918, ADR-251): 200/404 = granted; **a refusal
   (403, 400, 422) is no licence statement** — that document calls no 403 «not licensed» — so it, like a
   failure, leaves the entitlement row as it was; every outcome (granted / declined / failed, status,
   title) lands in `integration_entitlement_probe` and shows on the card as «Im Vertrag» / «Nicht
