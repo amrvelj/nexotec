@@ -82,7 +82,11 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
   // session carries it, never `user.isDealerManager` (the home Betrieb's).
   const { user: sessionUser, isActiveDealershipManager } = useAuth()
   const canReloadCatalogueDetails = isActiveDealershipManager || (sessionUser?.accessRoles ?? []).includes('platform_admin')
-  const activeTab = embedded ? embeddedTab : (searchParams.get('tab') ?? DEFAULT_TAB)
+  const salesEntitled = useAuth().entitlements.includes('sales')
+  const requestedTab = embedded ? embeddedTab : (searchParams.get('tab') ?? DEFAULT_TAB)
+  // KAN-927, as Contact 360 (KAN-377): a pasted ?tab=offersContracts on a
+  // Betrieb without sales opens the default tab, not an empty pane.
+  const activeTab = requestedTab === 'offersContracts' && !salesEntitled ? DEFAULT_TAB : requestedTab
 
   const setActiveTab = (tab: string) => {
     if (embedded) {
@@ -291,7 +295,6 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
   // and contracts on this car, the same grid Contact 360 shows. Only with the
   // Betrieb's `sales` module (the tab is not shown otherwise); a role that may
   // not read sales is refused with a 403, final, so not retried.
-  const salesEntitled = useAuth().entitlements.includes('sales')
   const offersQuery = useQuery({
     queryKey: ['stock-item', id, 'offers'],
     queryFn: () => api.get<SalesOfferPage>(`/sales/offers?stockItemId=${id}&limit=100`),

@@ -65,12 +65,12 @@ function install({ entitlements = ALL_ENTITLEMENTS, offers = [OFFER, CONTRACTED_
   ])
 }
 
-function renderPage() {
+function renderPage(route = `/stock/${ID}`) {
   renderWithProviders(
     <Routes>
       <Route path="/stock/:id" element={<StockDetailPage />} />
     </Routes>,
-    { route: `/stock/${ID}` },
+    { route },
   )
 }
 
@@ -121,10 +121,12 @@ describe('StockDetailPage — «Offerten & Verträge» (KAN-927)', () => {
 
   it('is not shown without the Betrieb’s sales module, and asks Sales nothing', async () => {
     const backend = install({ entitlements: ALL_ENTITLEMENTS.filter((e) => e !== 'sales') })
-    renderPage()
+    // A pasted link to the tab opens the default tab instead (as Contact 360, KAN-377).
+    renderPage(`/stock/${ID}?tab=offersContracts`)
 
     await screen.findByRole('tab', { name: new RegExp(i18n.t('stockDetail.tabs.evaluation')) })
     expect(screen.queryByRole('tab', { name: tabName() })).not.toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: new RegExp(i18n.t('stockDetail.tabs.details')) }).getAttribute('aria-selected')).toBe('true')
     await waitFor(() => expect(backend.callsTo(/^\/sales\//, 'GET')).toHaveLength(0))
   })
 })

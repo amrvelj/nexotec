@@ -551,7 +551,7 @@ def revert_use_by_hand(db: Session, *, valuation: Valuation, actor_id: uuid.UUID
 def attach_contact(
     db: Session, *, valuation: Valuation, group_id: uuid.UUID, contact_id: uuid.UUID, actor_id: uuid.UUID | None
 ) -> Valuation:
-    """«Kunde zuordnen» (KAN-928; WP-8 exit criterion clause 5) — a walk-in's
+    """«Kontakt zuordnen» (KAN-928; WP-8 exit criterion clause 5) — a walk-in's
     valuation, made with no contact (it is a standalone application,
     ADR-066), gets its customer afterwards, so «Offerte aus dieser Bewertung
     erstellen» opens the offer with that contact and the trade-in without

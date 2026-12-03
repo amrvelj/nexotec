@@ -325,7 +325,7 @@ const REASON_KEYS: Record<string, string> = {
       'unrecognised_identifier',
       'use_deactivate_endpoint',
       'valuation_expired',
-      // KAN-928 — «Kunde zuordnen» on a valuation that names one.
+      // KAN-928 — «Kontakt zuordnen» on a valuation that names one.
       'valuation_has_contact',
       'valuation_names_no_car',
       // KAN-253 — «Verwendung aufheben».

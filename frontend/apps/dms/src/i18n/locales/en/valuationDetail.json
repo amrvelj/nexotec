@@ -25,7 +25,7 @@
     "createOfferNoSales": "Not possible: this business does not have the Sales module.",
     "createOfferNoVin": "Not possible: the valuation names no car with a VIN that can be taken in trade.",
     "createOfferChassisNeedsConfiguration": "Not possible: the valuation names a chassis number but has no configuration. A trade-in with a chassis number needs the configuration with its make and first registration.",
-    "attachContact": "Assign customer"
+    "attachContact": "Assign contact"
   },
   "expiredBanner": {
     "title": "Valuation expired",
@@ -63,11 +63,11 @@
     "failed": "The use could not be cleared. Please try again."
   },
   "attachContactDialog": {
-    "title": "Assign customer",
-    "body": "Valuation {{number}} names no customer yet. Choose the contact it belongs to; «Create offer from this valuation» then takes over customer and trade-in.",
+    "title": "Assign contact",
+    "body": "Valuation {{number}} names no contact yet. Choose the contact it belongs to; «Create offer from this valuation» then takes over contact and trade-in.",
     "search": "Search contact",
     "createContact": "Capture new contact",
     "cancel": "Cancel",
-    "failed": "The customer could not be assigned. Please try again."
+    "failed": "The contact could not be assigned. Please try again."
   }
 }

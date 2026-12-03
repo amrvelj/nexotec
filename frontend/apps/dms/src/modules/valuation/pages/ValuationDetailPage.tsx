@@ -59,7 +59,7 @@ export function ValuationDetailContent({ valuationId: id, embedded = false }: Va
   // KAN-253 — «Verwendung aufheben», the dealer manager's correction.
   const canRevertUse = useCanWrite('valuation_use_reversal')
   const [revertUseOpen, setRevertUseOpen] = useState(false)
-  // KAN-928 — «Kunde zuordnen», for a walk-in's valuation.
+  // KAN-928 — «Kontakt zuordnen», for a walk-in's valuation.
   const canWriteValuations = useCanWrite('valuations')
   const [attachContactOpen, setAttachContactOpen] = useState(false)
   // KAN-569 — «Offerte aus dieser Bewertung erstellen»: hidden without the

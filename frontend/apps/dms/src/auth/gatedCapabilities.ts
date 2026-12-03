@@ -36,6 +36,8 @@ export const GATED_CAPABILITIES = [
   'stock_vin_correction',
   'ui_translations',
   'valuation_use_reversal',
+  // KAN-928: «Kontakt zuordnen» on a valuation.
+  'valuations',
   'vehicle_mdm',
   // KAN-814 part 4b: the technician's clock — on a phone, the start page opens his day (P1).
   'workshop_clock',

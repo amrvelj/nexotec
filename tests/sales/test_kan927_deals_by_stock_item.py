@@ -51,12 +51,17 @@ def test_offers_and_contracts_narrow_to_one_stock_car(client, db_session):
 
 def test_another_betriebs_car_lists_nothing(client, db_session):
     """The lists stay scoped to the token's Betrieb (rule 7): a stock item id
-    of another Betrieb finds none of its deals."""
+    of another Betrieb finds none of its deals — and the filter applies: the
+    stranger's own deal on its own car is not listed under the foreign id
+    either (without the filter it would be)."""
 
     dealership = _make_dealership(db_session)
     car = _stock_item(db_session, dealership.id)
     _offer_with_vehicle(db_session, dealership.id, car)
-    stranger = _headers(_make_dealership(db_session).id)
+    stranger_betrieb = _make_dealership(db_session)
+    own_offer = _offer_with_vehicle(db_session, stranger_betrieb.id, _stock_item(db_session, stranger_betrieb.id))
+    stranger = _headers(stranger_betrieb.id)
 
+    assert str(own_offer.id) in _ids(client.get("/v1/sales/offers", headers=stranger))
     assert _ids(client.get(f"/v1/sales/offers?stockItemId={car.id}", headers=stranger)) == set()
     assert _ids(client.get(f"/v1/sales/contracts?stockItemId={car.id}", headers=stranger)) == set()

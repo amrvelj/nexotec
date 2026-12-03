@@ -9,7 +9,7 @@ import { ALL_ENTITLEMENTS, installFakeBackend, status, type FakeRoute } from '..
 import type { ValuationRead } from '../../../api/types'
 import { ValuationDetailPage } from './ValuationDetailPage'
 
-// KAN-928 — «Kunde zuordnen»: a walk-in's valuation, made without a contact,
+// KAN-928 — «Kontakt zuordnen»: a walk-in's valuation, made without a contact,
 // gets its customer from the detail's overflow. Offered only to a session
 // that may write `valuations` (hidden otherwise, KAN-430), and only while the
 // valuation names no contact.
@@ -73,7 +73,7 @@ async function openMenu(user: ReturnType<typeof userEvent.setup>) {
 
 afterEach(() => cleanup())
 
-describe('ValuationDetailPage — «Kunde zuordnen» (KAN-928)', () => {
+describe('ValuationDetailPage — «Kontakt zuordnen» (KAN-928)', () => {
   it('picks a contact and attaches it with If-Match and an Idempotency-Key', async () => {
     const user = userEvent.setup()
     const backend = install(['valuations'])

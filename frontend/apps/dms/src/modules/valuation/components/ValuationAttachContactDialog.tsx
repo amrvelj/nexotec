@@ -22,9 +22,9 @@ function contactName(contact: Pick<ContactRead, 'companyName' | 'firstName' | 'l
 }
 
 /**
- * KAN-928 — «Kunde zuordnen», the ONLY place the SPA calls
+ * KAN-928 — «Kontakt zuordnen», the ONLY place the SPA calls
  * `POST /v1/valuations/{id}/contact`: a walk-in's valuation, made without a
- * contact, gets its customer — picked from the search or captured new — so
+ * contact, gets its contact — picked from the search or captured new — so
  * «Offerte aus dieser Bewertung erstellen» then opens the offer with that
  * contact and the trade-in. The server resolves the label and refuses a
  * do-not-contact or merged contact as on the offer; a refusal is said here,

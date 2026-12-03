@@ -280,7 +280,7 @@
   "offersContracts": {
     "emptyState": {
       "title": "Aucune offre ni aucun contrat",
-      "description": "Ce garage n'a encore aucune offre ni aucun contrat pour ce véhicule."
+      "description": "Cette entreprise n'a encore aucune offre ni aucun contrat pour ce véhicule."
     }
   }
 }

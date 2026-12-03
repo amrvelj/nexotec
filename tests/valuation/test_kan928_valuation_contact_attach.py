@@ -1,4 +1,4 @@
-"""KAN-928 PR-1 (WP-8 exit criterion clause 5) — «Kunde zuordnen»: a
+"""KAN-928 PR-1 (WP-8 exit criterion clause 5) — «Kontakt zuordnen»: a
 valuation made with no contact (a walk-in) gets its customer afterwards,
 and «Offerte aus dieser Bewertung erstellen» then opens an offer with that
 contact and the trade-in, nothing typed again.
@@ -201,6 +201,6 @@ def test_a_technician_cannot_attach(client, db_session):
 
     response = _attach(client, token, valuation, contact.id)
 
-    assert response.status_code in (403, 404), response.text
+    assert response.status_code == 403, response.text  # the «valuations» read gate refuses the technician first
     db_session.expire_all()
     assert db_session.get(Valuation, valuation.id).contact_id is None

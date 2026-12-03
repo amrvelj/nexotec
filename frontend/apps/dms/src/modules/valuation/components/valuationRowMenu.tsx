@@ -16,7 +16,7 @@ export interface ValuationRowMenuActions {
    * entry is hidden, never disabled (KAN-430). */
   onRevertUse?: () => void
   onOpenContact?: () => void
-  /** KAN-928 — «Kunde zuordnen». Passed only when the session may write
+  /** KAN-928 — «Kontakt zuordnen». Passed only when the session may write
    * `valuations`; otherwise hidden, never disabled (KAN-430). Offered only
    * for a valuation without a contact: one that names a contact keeps it
    * (whether it may follow the car to another is Anto's open question). */

@@ -25,7 +25,7 @@
     "createOfferNoSales": "Nicht möglich: Dieser Betrieb hat das Modul Verkauf nicht.",
     "createOfferNoVin": "Nicht möglich: Die Bewertung nennt kein Fahrzeug mit VIN, das als Eintausch übernommen werden kann.",
     "createOfferChassisNeedsConfiguration": "Nicht möglich: Die Bewertung nennt eine Fahrgestellnummer, aber keine Konfiguration. Ein Eintausch mit Fahrgestellnummer braucht die Konfiguration mit Marke und Erstzulassung.",
-    "attachContact": "Kunde zuordnen"
+    "attachContact": "Kontakt zuordnen"
   },
   "expiredBanner": {
     "title": "Bewertung abgelaufen",
@@ -63,11 +63,11 @@
     "failed": "Die Verwendung konnte nicht aufgehoben werden. Bitte erneut versuchen."
   },
   "attachContactDialog": {
-    "title": "Kunde zuordnen",
-    "body": "Bewertung {{number}} nennt noch keinen Kunden. Wählen Sie den Kontakt, dem sie gehört; danach übernimmt «Offerte aus dieser Bewertung erstellen» Kunde und Eintausch.",
+    "title": "Kontakt zuordnen",
+    "body": "Bewertung {{number}} nennt noch keinen Kontakt. Wählen Sie den Kontakt, dem sie gehört; danach übernimmt «Offerte aus dieser Bewertung erstellen» Kontakt und Eintausch.",
     "search": "Kontakt suchen",
     "createContact": "Neuen Kontakt erfassen",
     "cancel": "Abbrechen",
-    "failed": "Der Kunde konnte nicht zugeordnet werden. Bitte erneut versuchen."
+    "failed": "Der Kontakt konnte nicht zugeordnet werden. Bitte erneut versuchen."
   }
 }
