@@ -49,7 +49,7 @@ def set_options(
         db, item=item, base_price=body.base_price, options=body.options, actor_id=principal.user_id
     )
     base = StockItemRead.model_validate(item, from_attributes=True)
-    return base.model_copy(update={"ageing_bucket": stock_item_service.compute_ageing_bucket(item)})
+    return base.model_copy(update=stock_item_service.derived_read_fields(item))
 
 
 @router.get("/inventory/stock-items/{stock_item_id}/valuation", response_model=ValuationRefRead)

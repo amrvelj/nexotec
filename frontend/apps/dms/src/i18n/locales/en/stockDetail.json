@@ -238,16 +238,19 @@
     "changeCondition": "Change condition",
     "purchaseAlreadyBooked": "The purchase is already recorded.",
     "purchaseNotBooked": "No purchase recorded yet.",
-    "creatingDeal": "Being created …"
+    "creatingDeal": "Being created …",
+    "conditionFinal": "A used vehicle does not change its condition."
   },
   "condition": {
     "title": "Change condition",
-    "body": "New condition for {{stockNumber}}:",
-    "label": "Condition",
+    "label": "New condition",
     "submit": "Save",
     "cancel": "Cancel",
     "failed": "The condition could not be changed.",
-    "unchanged": "The condition is unchanged."
+    "current": "{{stockNumber}} is currently «{{condition}}».",
+    "chooseTarget": "Please choose the new condition.",
+    "reasonLabel": "Reason",
+    "reasonRequired": "Please give a reason."
   },
   "vinCorrection": {
     "action": "Correct VIN",

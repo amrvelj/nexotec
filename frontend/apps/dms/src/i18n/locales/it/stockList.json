@@ -45,7 +45,8 @@
     "valuationRefAmount": "Importo della valutazione",
     "valuationRefValuedAt": "Valutato il",
     "valuationRefSource": "Fonte della valutazione",
-    "createdAt": "Creato"
+    "createdAt": "Creato",
+    "daysInStock": "Giorni a magazzino"
   },
   "emptyState": {
     "title": "Nessun veicolo a magazzino",

@@ -139,7 +139,11 @@ def test_a_confirmed_contracts_unreserved_item_is_reserved_once(db_session, engi
             OutboxMessage.event_type == "inventory.stock_item.reserved", OutboxMessage.aggregate_id == item.id
         ).order_by(OutboxMessage.created_at.desc())
     ).first()
-    assert event.payload == {"reservationId": str(item.active_reservation_id), "contractId": str(contract.id)}
+    # ADR-PH926 (KAN-926): the stock item's common envelope first.
+    assert event.payload == {
+        "stockItemId": str(item.id), "stockNumber": item.stock_number,
+        "reservationId": str(item.active_reservation_id), "contractId": str(contract.id),
+    }
     assert _events(db_session, "inventory.stock_item.reserved") == reserved_before + 1
 
 

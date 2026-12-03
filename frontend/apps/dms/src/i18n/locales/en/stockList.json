@@ -45,7 +45,8 @@
     "valuationRefAmount": "Valuation amount",
     "valuationRefValuedAt": "Valued on",
     "valuationRefSource": "Valuation source",
-    "createdAt": "Created"
+    "createdAt": "Created",
+    "daysInStock": "Days in stock"
   },
   "emptyState": {
     "title": "No vehicles in stock",

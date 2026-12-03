@@ -38,11 +38,12 @@ from sqlalchemy.orm import Session
 
 from app.core.errors import ConflictError, NotFoundError
 from app.core.idempotency import find_cached_response, store_response
-from app.core.outbox import OutboxEvent, publish
+from app.core.outbox import publish
 from app.core.uuid7 import uuid7
 from app.inventory.models.cancelled_contract import InventoryCancelledContract
 from app.inventory.models.stock_item import ReservationState, StockItem
 from app.inventory.services import website_listing
+from app.inventory.services.stock_item_events import stock_item_event
 
 _EVENT_PRODUCER = "inventory"
 
@@ -248,14 +249,7 @@ def reserve_and_flush(db: Session, *, item: StockItem, contract_id: uuid.UUID) -
 
     publish(
         db,
-        OutboxEvent(
-            event_type="inventory.stock_item.reserved",
-            tenant_id=item.tenant_id,
-            producer=_EVENT_PRODUCER,
-            aggregate_type="stock_item",
-            aggregate_id=item.id,
-            payload={"reservationId": str(reservation_id), "contractId": str(contract_id)},
-        ),
+        stock_item_event(item, "inventory.stock_item.reserved", {"reservationId": str(reservation_id), "contractId": str(contract_id)}),
     )
     website_listing.restate_if_listed(db, item)  # KAN-225: the website shows «reserviert»
     return reservation_id
@@ -266,6 +260,9 @@ def release_and_flush(db: Session, *, item: StockItem) -> None:
     `sales.contract.cancelled` consumer (KAN-158) for the same reason."""
 
     reservation_id = item.active_reservation_id
+    # ADR-PH926 (KAN-926): `released` names the contract whose reservation
+    # ended, as `reserved` names the one that took it.
+    contract_id = item.reserved_by_contract_id
     item.reservation_state = ReservationState.NONE
     item.reserved_by_contract_id = None
     item.active_reservation_id = None
@@ -274,13 +271,13 @@ def release_and_flush(db: Session, *, item: StockItem) -> None:
 
     publish(
         db,
-        OutboxEvent(
-            event_type="inventory.stock_item.released",
-            tenant_id=item.tenant_id,
-            producer=_EVENT_PRODUCER,
-            aggregate_type="stock_item",
-            aggregate_id=item.id,
-            payload={"reservationId": str(reservation_id)},
+        stock_item_event(
+            item,
+            "inventory.stock_item.released",
+            {
+                "reservationId": str(reservation_id),
+                "contractId": str(contract_id) if contract_id is not None else None,
+            },
         ),
     )
     website_listing.restate_if_listed(db, item)

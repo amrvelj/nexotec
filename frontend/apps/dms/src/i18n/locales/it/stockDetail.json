@@ -238,16 +238,19 @@
     "changeCondition": "Modifica stato",
     "purchaseAlreadyBooked": "L'acquisto è già registrato.",
     "purchaseNotBooked": "Nessun acquisto ancora registrato.",
-    "creatingDeal": "Creazione in corso …"
+    "creatingDeal": "Creazione in corso …",
+    "conditionFinal": "Un veicolo d'occasione non cambia stato."
   },
   "condition": {
     "title": "Modifica stato",
-    "body": "Nuovo stato per {{stockNumber}}:",
-    "label": "Stato",
+    "label": "Nuovo stato",
     "submit": "Salva",
     "cancel": "Annulla",
     "failed": "Non è stato possibile modificare lo stato.",
-    "unchanged": "Lo stato è invariato."
+    "current": "{{stockNumber}} è attualmente «{{condition}}».",
+    "chooseTarget": "Selezionare il nuovo stato.",
+    "reasonLabel": "Motivo",
+    "reasonRequired": "Indicare un motivo."
   },
   "vinCorrection": {
     "action": "Correggere il VIN",

@@ -20,9 +20,10 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.base import utcnow
-from app.core.outbox import OutboxEvent, publish
+from app.core.outbox import publish
 from app.inventory.models.stock_item import StockItem
 from app.inventory.models.stock_item_option import StockItemOption
+from app.inventory.services.stock_item_events import stock_item_event
 
 EVENT_TYPE = "inventory.stock_item.commercial_changed"
 _PRICE_FIELDS = ("listPrice", "effectivePrice")
@@ -64,13 +65,7 @@ def publish_if_changed(
         return []
     publish(
         db,
-        OutboxEvent(
-            event_type=EVENT_TYPE,
-            tenant_id=item.tenant_id,
-            producer="inventory",
-            aggregate_type="stock_item",
-            aggregate_id=item.id,
-            payload={
+        stock_item_event(item, EVENT_TYPE, {
                 "stockNumber": item.stock_number,
                 "vehicleLabel": item.vehicle_label,
                 "changedFields": changed,
@@ -79,7 +74,6 @@ def publish_if_changed(
                 },
                 "changedAt": utcnow().isoformat(),
                 "changedBy": str(actor_id) if actor_id is not None else None,
-            },
-        ),
+            }),
     )
     return changed

@@ -18,7 +18,7 @@ import { StockDetailPage } from './StockDetailPage'
 
 const ID = 'st-role'
 const ITEM: StockItemRead = {
-  id: ID, stockNumber: 'S-000010', vehicleLabel: 'Škoda Octavia Combi', vin: null, vehicleId: null, condition: 'used',
+  id: ID, stockNumber: 'S-000010', vehicleLabel: 'Škoda Octavia Combi', vin: null, vehicleId: null, condition: 'used', conditionChangeTargets: [],
   lifecycleStatus: 'pipeline', reservationState: 'none', bodyStyle: null, exteriorColour: null, odometerKm: null,
   firstRegistrationDate: null, basePrice: null, listPrice: null, effectivePrice: null, landedCost: null,
   notionalInputTaxApplicable: null, notionalInputTaxRate: null, notionalInputTaxAmount: null,

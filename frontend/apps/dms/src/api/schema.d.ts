@@ -3997,7 +3997,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Change Condition */
+        /**
+         * Change Condition
+         * @description FR-I-21 «Zustand ändern» (KAN-926): along PRD-Stock K-11's path only — new → demo, new → tagesz, demo ↔ tagesz (the read's `conditionChangeTargets`). `reason` is required (since KAN-926) and audited. 422 `condition_unchanged`, `condition_change_not_allowed` (`details.allowed`).
+         */
         post: operations["change_condition_v1_inventory_stock_items__stock_item_id__condition_post"];
         delete?: never;
         options?: never;
@@ -17678,9 +17681,18 @@ export interface components {
          * @enum {string}
          */
         StockItemCondition: "new" | "used" | "demo" | "tagesz";
-        /** StockItemConditionChange */
+        /**
+         * StockItemConditionChange
+         * @description FR-I-21 «Zustand ändern» (KAN-926): the target condition — on K-11's
+         *     path only (`models/stock_item.py::CONDITION_CHANGES`) — and the reason,
+         *     required (FR-I-21 rule 1) and kept in the audit row. Before KAN-926 the
+         *     request had no reason: a newly required field, the explicit contract
+         *     change the ticket's exit criterion asks for.
+         */
         StockItemConditionChange: {
             condition: components["schemas"]["StockItemCondition"];
+            /** Reason */
+            reason: string;
         };
         /**
          * StockItemConfigurationAttach
@@ -17808,6 +17820,12 @@ export interface components {
             /** Bodystyle */
             bodyStyle: string | null;
             condition: components["schemas"]["StockItemCondition"];
+            /**
+             * Conditionchangetargets
+             * @description KAN-926 (PRD-Stock K-11): the conditions «Zustand ändern» may set
+             *     from the one the car has — the dialog offers only these.
+             */
+            readonly conditionChangeTargets: components["schemas"]["StockItemCondition"][];
             /** Configurationid */
             configurationId?: string | null;
             /** Configurationlabel */
@@ -17817,6 +17835,8 @@ export interface components {
              * Format: date-time
              */
             createdAt: string;
+            /** Daysinstock */
+            daysInStock?: number | null;
             /** Effectiveprice */
             effectivePrice: string | null;
             /** Expecteddelivery */

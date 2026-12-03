@@ -15,18 +15,18 @@ from app.core.base import utcnow
 from app.core.config import get_settings
 from app.core.errors import ConflictError, NotFoundError, UnprocessableEntityError
 from app.core.list_query import ListQuery, run_list_query
-from app.core.outbox import OutboxEvent, publish
+from app.core.outbox import publish
 from app.core.validators import is_chassis_number_spelling, is_valid_vin, normalise_vin
 from app.inventory.models.stock_item import (
     AgeingBucket,
     LifecycleStatus,
     StockItem,
-    StockItemCondition,
     StockNumberSequence,
 )
 from app.inventory.schemas.stock_item import StockItemCreate, StockItemUpdate, StockItemVinCorrectionRequest
 from app.inventory.services import commercial_change, website_listing
 from app.inventory.services.location_labels import location_label_for, set_location
+from app.inventory.services.stock_item_events import stock_item_event
 from app.vehicle.public import (
     CONFIGURATION_MODE_BUILD,
     CONFIGURATION_MODE_RECORD,
@@ -45,20 +45,38 @@ AGEING_GREEN_MAX_DAYS = 60
 AGEING_AMBER_MAX_DAYS = 120
 
 
-def compute_ageing_bucket(item: StockItem) -> AgeingBucket | None:
-    """None while the item has never been in_stock (pipeline) — ageing is
-    "days on the lot," not "days since this row was created" (a factory
-    order's time in the pipeline doesn't count).
+def compute_days_in_stock(item: StockItem) -> int | None:
+    """PRD-Stock FR-I-14 / data model `daysInStock` (KAN-926): whole days on
+    the lot, from `in_stock_at` to today — or to `left_stock_at` once the car
+    has left stock, where the count stops. None while the item has never been
+    in_stock (pipeline): a factory order's time in the pipeline doesn't count.
     """
 
     if item.in_stock_at is None:
         return None
-    days = (utcnow() - item.in_stock_at).days
+    until = item.left_stock_at if item.left_stock_at is not None else utcnow()
+    return max((until - item.in_stock_at).days, 0)
+
+
+def compute_ageing_bucket(item: StockItem) -> AgeingBucket | None:
+    """The fixed colour cue (AgeingBucket; PRD-Stock data model, revised
+    2026-08-16) over `compute_days_in_stock` — None for a pipeline car."""
+
+    days = compute_days_in_stock(item)
+    if days is None:
+        return None
     if days <= AGEING_GREEN_MAX_DAYS:
         return AgeingBucket.GREEN
     if days <= AGEING_AMBER_MAX_DAYS:
         return AgeingBucket.AMBER
     return AgeingBucket.RED
+
+
+def derived_read_fields(item: StockItem) -> dict[str, object]:
+    """The read's fields computed on read, never stored — every route that
+    answers a `StockItemRead` copies these onto it."""
+
+    return {"ageing_bucket": compute_ageing_bucket(item), "days_in_stock": compute_days_in_stock(item)}
 
 
 def allocate_stock_number(db: Session, tenant_id: uuid.UUID) -> str:
@@ -369,25 +387,12 @@ def _build_and_flush_stock_item(
 
     publish(
         db,
-        OutboxEvent(
-            event_type="inventory.stock_item.added",
-            tenant_id=tenant_id,
-            producer=_EVENT_PRODUCER,
-            aggregate_type="stock_item",
-            aggregate_id=item.id,
-            # KAN-144 — `origin` (originContractId, originRole) is added only
-            # when a contract's confirmation created the item, so Sales can
-            # link a manual configuration to it. Additive: a consumer that
-            # ignores unknown keys is unaffected. KAN-270: `configurationId`,
-            # likewise only when the item has one — vehicle keeps a
-            # configuration a host took for good.
-            payload={
+        stock_item_event(item, "inventory.stock_item.added", {
                 "stockNumber": item.stock_number,
                 "vehicleLabel": item.vehicle_label,
                 **({"configurationId": str(item.configuration_id)} if item.configuration_id is not None else {}),
                 **(origin or {}),
-            },
-        ),
+            }),
     )
     return item
 
@@ -414,28 +419,14 @@ def mark_purchased_if_ready(db: Session, item: StockItem) -> bool:
     db.flush()
     publish(
         db,
-        OutboxEvent(
-            event_type="inventory.stock_item.purchased",
-            tenant_id=item.tenant_id,
-            producer=_EVENT_PRODUCER,
-            aggregate_type="stock_item",
-            aggregate_id=item.id,
-            # KAN-189 (Anto, 2026-11-02, option A) — additive: the car's
-            # vehicle-mdm record (promotion set it), the purchase date, who
-            # booked it and, for an item a contract's confirmation created,
-            # that contract and its role. The contact context records a bought
-            # trade-in's contact as its former owner from these; a consumer that
-            # ignores unknown keys is unaffected. KAN-632 (additive): a
-            # trade-in's seller and signature (`trade_in_seller_fields`).
-            payload={
+        stock_item_event(item, "inventory.stock_item.purchased", {
                 "stockNumber": item.stock_number,
                 "vehicleId": str(item.vehicle_id) if item.vehicle_id else None,
                 "purchaseDate": item.purchase_date.isoformat() if item.purchase_date else None,
                 "purchasedBy": str(item.updated_by) if item.updated_by else None,
                 **pipeline_origin(item.pipeline_ref),
                 **trade_in_seller_fields(item),
-            },
-        ),
+            }),
     )
     return True
 
@@ -589,10 +580,16 @@ def update_stock_item(
             "This car's name is its configuration's label and follows it; change the configuration instead.",
             details={"reason": "vehicle_label_follows_configuration", "field": "vehicleLabel"},
         )
-    # KAN-432 (rule 4): a condition sent on the PATCH is the same fact as
-    # `change_condition`'s, so it publishes the same event, in this
-    # transaction — consumers never miss a change made by either route.
-    previous_condition = item.condition
+    # KAN-926 (FR-I-21, K-11): a condition changes only through «Zustand
+    # ändern», which takes the reason, keeps K-11's path and audits it. The
+    # PATCH may resend the condition the car has, never another (it carried
+    # one since KAN-432, a way round all three).
+    if "condition" in changes and changes["condition"] != item.condition:
+        raise UnprocessableEntityError(
+            "A condition changes through «Zustand ändern», with a reason.",
+            details={"reason": "condition_change_needs_reason", "field": "condition"},
+        )
+    changes.pop("condition", None)
     # KAN-553 (ADR-115): a price, colour or odometer change reaches the open
     # offers and pending contracts on this car.
     commercial_before = commercial_change.commercial_state(db, item)
@@ -606,7 +603,6 @@ def update_stock_item(
     item.updated_by = actor_id
     item.version += 1
     db.flush()
-    _publish_condition_changed(db, item=item, previous=previous_condition)
     commercial_change.publish_if_changed(db, item=item, before=commercial_before, actor_id=actor_id)
     website_listing.restate_if_listed(db, item)
     db.commit()
@@ -676,54 +672,13 @@ def attach_configuration(
     # KAN-270: the fact vehicle keeps a configuration a host took for good by.
     publish(
         db,
-        OutboxEvent(
-            event_type="inventory.stock_item.configuration_attached",
-            tenant_id=item.tenant_id,
-            producer=_EVENT_PRODUCER,
-            aggregate_type="stock_item",
-            aggregate_id=item.id,
-            payload={"stockNumber": item.stock_number, "configurationId": str(configuration.id)},
-        ),
+        stock_item_event(item, "inventory.stock_item.configuration_attached", {"stockNumber": item.stock_number, "configurationId": str(configuration.id)}),
     )
     commercial_change.publish_if_changed(db, item=item, before=commercial_before, actor_id=actor_id)
     website_listing.restate_if_listed(db, item)
     db.commit()
     db.refresh(item)
     return item
-
-
-def change_condition(
-    db: Session, *, item: StockItem, condition: StockItemCondition, actor_id: uuid.UUID | None
-) -> StockItem:
-    previous = item.condition
-    item.condition = condition
-    item.updated_by = actor_id
-    item.version += 1
-    db.flush()
-    _publish_condition_changed(db, item=item, previous=previous)
-    website_listing.restate_if_listed(db, item)
-    db.commit()
-    db.refresh(item)
-    return item
-
-
-def _publish_condition_changed(db: Session, *, item: StockItem, previous: StockItemCondition) -> None:
-    """The one writer of `inventory.stock_item.condition_changed`, for both
-    routes that change a condition; the same value again is no change."""
-
-    if previous == item.condition:
-        return
-    publish(
-        db,
-        OutboxEvent(
-            event_type="inventory.stock_item.condition_changed",
-            tenant_id=item.tenant_id,
-            producer=_EVENT_PRODUCER,
-            aggregate_type="stock_item",
-            aggregate_id=item.id,
-            payload={"previousCondition": previous.value, "condition": item.condition.value},
-        ),
-    )
 
 
 def list_stock_items(
@@ -934,14 +889,7 @@ def _write_corrected_vin(
             )
             publish(
                 db,
-                OutboxEvent(
-                    event_type="inventory.stock_item.vin_corrected",
-                    tenant_id=item.tenant_id,
-                    producer=_EVENT_PRODUCER,
-                    aggregate_type="stock_item",
-                    aggregate_id=item.id,
-                    payload=payload,
-                ),
+                stock_item_event(item, "inventory.stock_item.vin_corrected", payload),
             )
             db.flush()
     except IntegrityError:

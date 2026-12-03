@@ -31,7 +31,7 @@ const NOW = '2026-11-01T09:00:00Z'
 
 const PIPELINE_ITEM: StockItemRead = {
   id: 's1', stockNumber: 'S-000510', vehicleLabel: 'Škoda Octavia Combi', vin: null, vehicleId: null,
-  condition: 'used', lifecycleStatus: 'pipeline', reservationState: 'none', ageingBucket: 'green',
+  condition: 'used', conditionChangeTargets: [], lifecycleStatus: 'pipeline', reservationState: 'none', ageingBucket: 'green',
   odometerKm: null, listPrice: null, effectivePrice: null, basePrice: null, bodyStyle: null,
   exteriorColour: null, firstRegistrationDate: null, inStockAt: null, leftStockAt: null, isInvoiceable: false,
   landedCost: null, locationId: null, locationLabel: null, notionalInputTaxAmount: null, notionalInputTaxApplicable: null,

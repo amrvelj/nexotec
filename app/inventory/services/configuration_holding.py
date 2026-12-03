@@ -46,10 +46,11 @@ import uuid
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.outbox import OutboxEvent, publish
+from app.core.outbox import publish
 from app.core.own_session import own_session
 from app.inventory.models.stock_item import StockItem
-from app.inventory.services.stock_item import _EVENT_PRODUCER, _lock_configuration
+from app.inventory.services.stock_item import _lock_configuration
+from app.inventory.services.stock_item_events import stock_item_event
 from app.vehicle.public import copy_configuration_for_host, discard_configuration_copy
 
 REASSIGNED_EVENT = "inventory.stock_item.reassigned"
@@ -131,18 +132,11 @@ def publish_reassigned(db: Session, *, item: StockItem, contract_id: uuid.UUID) 
 
     publish(
         db,
-        OutboxEvent(
-            event_type=REASSIGNED_EVENT,
-            tenant_id=item.tenant_id,
-            producer=_EVENT_PRODUCER,
-            aggregate_type="stock_item",
-            aggregate_id=item.id,
-            payload={
+        stock_item_event(item, REASSIGNED_EVENT, {
                 "stockNumber": item.stock_number,
                 "vehicleLabel": item.vehicle_label,
                 "configurationId": str(item.configuration_id),
                 "contractId": str(contract_id),
                 "originRole": "manual_configuration",
-            },
-        ),
+            }),
     )

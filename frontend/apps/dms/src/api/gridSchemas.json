@@ -226,6 +226,22 @@
       },
       {
         "defaultVisible": false,
+        "field": "daysInStock",
+        "labelKey": "stockList.columns.daysInStock",
+        "operators": [
+          "equals",
+          "greaterThan",
+          "lessThan",
+          "atLeast",
+          "atMost",
+          "between"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "number"
+      },
+      {
+        "defaultVisible": false,
         "field": "basePrice",
         "labelKey": "stockList.columns.basePrice",
         "operators": [
