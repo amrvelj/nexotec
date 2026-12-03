@@ -128,7 +128,12 @@ def test_a_car_is_still_required(client, db_session, betrieb):
     assert _reason(response) == "service_order_vehicle_not_identified"
 
 
-def test_a_typed_configuration_is_refused(client, db_session, betrieb):
+def test_a_typed_configuration_is_refused_where_the_betrieb_identifies_through_auto_i_dat(
+    client, db_session, betrieb, monkeypatch
+):
+    from tests.identapi_support import connected
+
+    connected(db_session, monkeypatch, tenant_id=betrieb.id)
     contact = make_contact(db_session, betrieb)
     configuration_id = make_car_before_vin(db_session, betrieb, source="manual")
 
@@ -136,6 +141,28 @@ def test_a_typed_configuration_is_refused(client, db_session, betrieb):
 
     assert response.status_code == 422
     assert _reason(response) == "service_order_configuration_not_identified"
+    options = _ok(client.get("/v1/service-orders/car-before-vin", headers=headers(betrieb)))
+    assert options == {"typedCarAllowed": False}
+
+
+def test_a_betrieb_without_auto_i_dat_may_type_the_car_plate_required(client, db_session, betrieb):
+    """Anto, 2026-12-03 (KAN-862): «find the car» identifies nothing without a vehicle-data
+    connection, so such a Betrieb types the car — brand, model and type, and its plate."""
+    options = _ok(client.get("/v1/service-orders/car-before-vin", headers=headers(betrieb)))
+    assert options == {"typedCarAllowed": True}
+    contact = make_contact(db_session, betrieb)
+
+    order = _ok(create_order(client, betrieb, contact.id, None, vehicleConfigurationId=str(
+        make_car_before_vin(db_session, betrieb, source="manual", plate="ZH 862 101")
+    )), 201)
+    without_plate = create_order(client, betrieb, contact.id, None, vehicleConfigurationId=str(
+        make_car_before_vin(db_session, betrieb, source="manual", plate=None)
+    ))
+
+    assert order["vinMissing"] is True
+    assert order["vehicleLabel"] == "ZH 862 101 · Subaru Justy G3X"
+    assert without_plate.status_code == 422
+    assert _reason(without_plate) == "service_order_plate_required"
 
 
 def test_the_plate_is_required(client, db_session, betrieb):
@@ -491,3 +518,62 @@ def test_reconciliation_watches_the_configuration_and_its_taken_stamp(client, db
         "service_order.vehicle_configuration_id -> vehicle_configuration.id",
         "service_stay.vehicle_configuration_id -> vehicle_configuration.id",
     } <= _findings(db_session)
+
+
+# --- KAN-916: the configurator PATCH keeps the car's identity the workshop holds --------------------
+
+
+def _patch_configuration(client, db_session, betrieb, configuration_id, body: dict, *roles: AccessRole, manager=False):
+    version = db_session.get(VehicleConfiguration, configuration_id).version
+    db_session.expire_all()
+    return client.patch(f"/v1/configurations/{configuration_id}", json=body,
+                        headers=headers(betrieb, *roles, manager=manager, if_match=version))
+
+
+@pytest.mark.parametrize("plate", [None, "", "   "])
+def test_kan916_the_plate_of_a_car_the_workshop_holds_is_not_emptied(client, db_session, betrieb, plate):
+    configuration_id = make_car_before_vin(db_session, betrieb, plate=PLATE)
+    _order_before_vin(client, db_session, betrieb, configuration_id)
+
+    response = _patch_configuration(client, db_session, betrieb, configuration_id, {"licencePlate": plate})
+
+    assert response.status_code == 422, response.text
+    assert _reason(response) == "configuration_plate_required"
+    db_session.expire_all()
+    assert db_session.get(VehicleConfiguration, configuration_id).licence_plate == PLATE
+
+
+def test_kan916_no_vin_is_typed_on_a_car_the_workshop_holds_whoever_writes(client, db_session, betrieb):
+    configuration_id = make_car_before_vin(db_session, betrieb, plate=PLATE)
+    _order_before_vin(client, db_session, betrieb, configuration_id)
+
+    for roles, manager in (((AccessRole.AFTERSALES,), False), ((), True)):
+        response = _patch_configuration(client, db_session, betrieb, configuration_id, {"vin": unique_vin()},
+                                        *roles, manager=manager)
+        assert response.status_code == 409, response.text
+        assert _reason(response) == "configuration_vin_through_workshop"
+    db_session.expire_all()
+    assert db_session.get(VehicleConfiguration, configuration_id).vin is None
+    # The order stays «VIN fehlt», and a second order for the same car is still possible.
+    assert _order_before_vin(client, db_session, betrieb, configuration_id)["vinMissing"] is True
+
+
+def test_kan916_the_plate_of_a_car_the_workshop_holds_may_change_and_other_fields_stay_open(client, db_session, betrieb):
+    configuration_id = make_car_before_vin(db_session, betrieb, plate=PLATE)
+    _order_before_vin(client, db_session, betrieb, configuration_id)
+
+    changed = _ok(_patch_configuration(client, db_session, betrieb, configuration_id,
+                                       {"licencePlate": "ZH 916 002", "mileageKm": 51_000, "vin": None}))
+
+    assert changed["licencePlate"] == "ZH 916 002"
+    assert changed["mileageKm"] == 51_000
+
+
+def test_kan916_a_configuration_no_workshop_order_holds_is_unchanged(client, db_session, betrieb):
+    configuration_id = make_car_before_vin(db_session, betrieb, plate=PLATE)
+
+    emptied = _ok(_patch_configuration(client, db_session, betrieb, configuration_id, {"licencePlate": None}))
+    assert emptied["licencePlate"] is None
+    vin = unique_vin()
+    typed = _ok(_patch_configuration(client, db_session, betrieb, configuration_id, {"vin": vin}))
+    assert typed["vin"] == vin

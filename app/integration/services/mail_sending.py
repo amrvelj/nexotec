@@ -43,6 +43,7 @@ from sqlalchemy.orm import Session
 from app.core.audit import record_audit_event
 from app.core.base import utcnow
 from app.core.errors import ConflictError
+from app.core.own_session import own_session
 from app.integration.adapters.mail_base import MAIL_SEND_CAPABILITY, MailAttachment, MailGateway, OutgoingMail
 from app.integration.errors import (
     ProviderAccountRefusedError,
@@ -198,7 +199,7 @@ def send_contact_mail(
     if not to:
         raise ConflictError("A contact mail needs a recipient.", details={"reason": "no_recipient"})
     sender = resolve_sender(db, dealership_id=dealership_id, author_user_id=author_user_id)
-    with Session(bind=db.get_bind(), autoflush=False, expire_on_commit=False) as own:
+    with own_session(db) as own:
         identity = own.get(SendingIdentity, sender.identity_id)
         assert identity is not None
         message = OutgoingMail(

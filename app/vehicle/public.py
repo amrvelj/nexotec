@@ -49,7 +49,10 @@ from app.vehicle.services.reconciliation_targets import (
     vehicle_vin_distinct_from,
 )
 from app.vehicle.services.record_writer_fence import held_by_another_host as configuration_held_by_another_host
-from app.vehicle.services.record_writer_fence import register_hosts_fencing_record_writers
+from app.vehicle.services.record_writer_fence import (
+    register_hosts_fencing_record_writers,
+    register_hosts_keeping_car_identity,
+)
 from app.vehicle.services.stock_holding import CONSUMERS as STOCK_HOLDING_CONSUMERS
 from app.vehicle.services.stock_holding import apply_backfilled_holding
 from app.vehicle.services.vin_correction import VIN_CORRECTED_EVENT, CorrectedVehicleVin
@@ -382,6 +385,15 @@ def check_plate_handover(
     )
 
 
+def has_vehicle_data_connection(db: Session, *, tenant_id: uuid.UUID) -> bool:
+    """KAN-862 (Anto, 2026-12-03) — whether the Betrieb has an enabled vehicle-data (auto-i-dat)
+    connection, through which «find the car» identifies a car. A read; deferred import as above."""
+
+    from app.vehicle.services.catalogue_sync import find_enabled_vehicle_data_connection
+
+    return find_enabled_vehicle_data_connection(db, tenant_id=tenant_id) is not None
+
+
 def get_configuration_for_host(
     db: Session, *, tenant_id: uuid.UUID, configuration_id: uuid.UUID
 ) -> HostConfiguration:
@@ -574,9 +586,11 @@ __all__ = [
     "get_vehicle_mdm_or_404",
     "get_vehicle_summaries",
     "has_current_energy_rating",
+    "has_vehicle_data_connection",
     "match_vehicle",
     "merged_vehicle_chain",
     "register_hosts_fencing_record_writers",
+    "register_hosts_keeping_car_identity",
     "resolve_merged_vehicle_id",
     "resolve_vehicle_mdm_by_chassis_number",
     "resolve_vehicle_mdm_by_vin",

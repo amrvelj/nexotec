@@ -23,6 +23,7 @@ from app.aftersales.schemas.service_order import (
     AppointmentSet,
     ArrivalCreate,
     CancelledDepartureCreate,
+    CarBeforeVinOptionsRead,
     CarInHouseRead,
     HandoverCreate,
     HistoryRead,
@@ -70,6 +71,7 @@ from app.core.list_query import GridSchemaRead, parse_list_query
 from app.core.permissions import ModuleCode, require_entitlement, require_read, require_write
 from app.db import get_db, get_session_factory
 from app.planning.public import ConfirmedWarning
+from app.vehicle.public import has_vehicle_data_connection
 
 router = APIRouter(
     tags=["aftersales"],
@@ -174,6 +176,21 @@ def create_service_order(
         vehicle_configuration_id=body.vehicle_configuration_id,
     )
     return order_read.order_read(db, order=order, group_id=principal.group_id)
+
+
+@router.get(
+    "/service-orders/car-before-vin",
+    response_model=CarBeforeVinOptionsRead,
+    description=(
+        "KAN-862: whether «Fahrzeug ohne VIN» may offer a typed car — only where the Betrieb has no vehicle-data "
+        "(auto-i-dat) connection; with one, the car is identified through «find the car»."
+    ),
+)
+def get_car_before_vin_options(
+    principal: Principal = Depends(require_read(_READ)),
+    db: Session = Depends(get_db),
+):
+    return CarBeforeVinOptionsRead(typed_car_allowed=not has_vehicle_data_connection(db, tenant_id=principal.tenant_id))
 
 
 @router.get(

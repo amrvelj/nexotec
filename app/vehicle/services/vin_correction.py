@@ -52,6 +52,7 @@ from sqlalchemy.orm import Session
 from app.core.audit import record_audit_event
 from app.core.errors import ConflictError, NotFoundError, UnprocessableEntityError
 from app.core.outbox import OutboxEvent, publish
+from app.core.own_session import own_session
 from app.core.validators import (
     PRE_ISO_VIN_CUTOFF,
     is_chassis_number,
@@ -139,7 +140,7 @@ def correct_vehicle_vin(
     from app.vehicle.services.configuration import follow_vehicle_vin_correction
 
     action = "vin_correction_reverted" if compensation else "vin_corrected"
-    with Session(bind=db.get_bind(), autoflush=False, expire_on_commit=False) as own:
+    with own_session(db) as own:
         vehicle = own.scalar(select(VehicleMdm).where(VehicleMdm.id == vehicle_id).with_for_update(key_share=True))
         if vehicle is None:
             raise NotFoundError(f"Vehicle {vehicle_id} was not found.")

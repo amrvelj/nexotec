@@ -42,7 +42,7 @@ import uuid
 from collections.abc import Callable, Sequence
 
 from sqlalchemy import exists, select
-from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.orm import Session
 
 from app.aftersales.models.order_planning import ServiceOrderWorkEnd
 from app.aftersales.models.service_order import (
@@ -54,6 +54,7 @@ from app.aftersales.models.service_order import (
 )
 from app.aftersales.services import order_bookings
 from app.core.base import utcnow
+from app.core.own_session import own_session_factory
 from app.planning.public import WorkEndOutcome, end_work_of_job
 
 logger = logging.getLogger(__name__)
@@ -257,7 +258,7 @@ def run_daily_repair(db: Session) -> None:
     """The daily job `aftersales.work_ends` (ADR-047 addendum): each pending end on a
     session of its own, bound where the scheduler's is."""
 
-    factory = sessionmaker(bind=db.get_bind(), autoflush=False, autocommit=False, expire_on_commit=False)
+    factory = own_session_factory(db)
     ended, pending = repair_pending(factory)
     log = logger.error if ended < pending else logger.info
     log(

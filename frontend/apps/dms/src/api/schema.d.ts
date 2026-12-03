@@ -5903,6 +5903,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/service-orders/car-before-vin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Car Before Vin Options
+         * @description KAN-862: whether «Fahrzeug ohne VIN» may offer a typed car — only where the Betrieb has no vehicle-data (auto-i-dat) connection; with one, the car is identified through «find the car».
+         */
+        get: operations["get_car_before_vin_options_v1_service_orders_car_before_vin_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/service-orders/car-in-house": {
         parameters: {
             query?: never;
@@ -8418,6 +8438,15 @@ export interface components {
             provider: string;
             /** Providername */
             providerName: string;
+        };
+        /**
+         * CarBeforeVinOptionsRead
+         * @description KAN-862 (Anto, 2026-12-03): whether D2 may offer a typed car before its VIN — only where the
+         *     Betrieb has no vehicle-data (auto-i-dat) connection; with one, the car is identified.
+         */
+        CarBeforeVinOptionsRead: {
+            /** Typedcarallowed */
+            typedCarAllowed: boolean;
         };
         /**
          * CarInHouseRead
@@ -35060,6 +35089,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ServiceOrderRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_car_before_vin_options_v1_service_orders_car_before_vin_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CarBeforeVinOptionsRead"];
                 };
             };
             /** @description Validation Error */

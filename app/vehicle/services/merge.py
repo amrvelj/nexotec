@@ -25,6 +25,7 @@ from app.core.audit import record_audit_event
 from app.core.concurrency import check_version
 from app.core.errors import ConflictError, UnprocessableEntityError
 from app.core.outbox import OutboxEvent, publish
+from app.core.own_session import own_session
 from app.vehicle.models.plate import VehiclePlate
 from app.vehicle.models.stock_holding import VehicleStockHolding
 from app.vehicle.models.vehicle_history import VehicleAccessory, VehicleCustodyEvent, VehicleOdometerReading
@@ -282,7 +283,7 @@ def follow_vehicle_merge_on_configuration(
 
     from app.vehicle.services.configuration import follow_vehicle_vin_correction
 
-    with Session(bind=db.get_bind(), autoflush=False, expire_on_commit=False) as own:
+    with own_session(db) as own:
         vin_written, relinked = follow_vehicle_vin_correction(
             own,
             tenant_id=tenant_id,

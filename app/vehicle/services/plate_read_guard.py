@@ -46,6 +46,7 @@ from app.core.audit import record_audit_event
 from app.core.audit_model import AuditEvent
 from app.core.base import utcnow
 from app.core.config import get_settings
+from app.core.own_session import own_session
 from app.vehicle.models.plate import VehiclePlate
 from app.vehicle.services.plate import list_plates_for_vehicle, swiss_today
 
@@ -109,7 +110,7 @@ def read_current_plates_in_house(
         return {}
     today = swiss_today()
     out: dict[uuid.UUID, str] = {}
-    with Session(bind=db.get_bind(), autoflush=False, expire_on_commit=False) as own:
+    with own_session(db) as own:
         for vehicle_id in ids:
             # The car's newest current plate (the Plates tab's order, newest first); an older
             # one still current is never shown nor matched. Stored as «VD 498605», canton included.
