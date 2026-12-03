@@ -218,7 +218,9 @@
       "service_order_billing_terms_set": "Tetto dei costi o condizioni di pagamento modificati",
       "service_order_ready_for_billing": "Pronto per la fatturazione",
       "service_order_handed_over": "Veicolo consegnato",
-      "service_order_car_left": "Partenza del veicolo registrata"
+      "service_order_car_left": "Partenza del veicolo registrata",
+      "service_order_vin_entered": "VIN inserito",
+      "service_order_left_stay": "Staccato dal soggiorno"
     },
     "fields": {
       "contactLabel": "Committente",
@@ -248,6 +250,10 @@
     "clock": {
       "times": "{{person}}: {{from}} → {{to}}",
       "ended": "Timbratura fermata: {{people}}"
+    },
+    "vin": {
+      "enteredOn": "VIN inserito sull'ordine {{order}}",
+      "toldApart": "Un altro veicolo rispetto all'ordine {{order}}, dove è stato inserito il VIN"
     }
   },
   "answer": {

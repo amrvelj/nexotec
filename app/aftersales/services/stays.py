@@ -94,6 +94,21 @@ def stay_payload(stay: ServiceStay) -> dict:
     }
 
 
+def refuse_invalid_arrival(data: ArrivalInput) -> None:
+    """422 for what the desk typed into «Fahrzeug ist da» — judged before anything is written, also
+    before a VIN that came with the car is entered (KAN-862), so a typing error never leaves half an
+    arrival behind."""
+
+    if not 0 <= data.mileage <= MAX_MILEAGE:
+        raise UnprocessableEntityError(
+            f"A mileage is a whole number from 0 to {MAX_MILEAGE:,}.".replace(",", "'"),
+            details={"reason": "service_stay_mileage_invalid", "max": MAX_MILEAGE},
+        )
+    _text(data.key_tag, _KEY_TAG_LENGTH, "keyTag")
+    _text(data.parking_place, _PARKING_LENGTH, "parkingPlace")
+    _text(data.remark, _REMARK_LENGTH, "remark")
+
+
 def _join(db: Session, *, order: ServiceOrder, stay: ServiceStay, actor_id: uuid.UUID | None) -> None:
     db.add(
         ServiceOrderStay(
@@ -167,11 +182,7 @@ def receive_car(
     order = next(o for o in held if o.id == order_id)
     check_version(order.version, expected_version, entity_name="Service order")
     orders.refuse_frozen(order)
-    if not 0 <= data.mileage <= MAX_MILEAGE:
-        raise UnprocessableEntityError(
-            f"A mileage is a whole number from 0 to {MAX_MILEAGE:,}.".replace(",", "'"),
-            details={"reason": "service_stay_mileage_invalid", "max": MAX_MILEAGE},
-        )
+    refuse_invalid_arrival(data)
     if orders.running_stay(db, tenant_id=tenant_id, car=car) is not None:
         raise ConflictError(
             f"{order.vehicle_label} is here already and cannot be received a second time.",

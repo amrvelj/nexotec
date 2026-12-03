@@ -110,5 +110,9 @@
   "service_stay_order_not_cancelled": "L'ordre n'est pas annulé : son véhicule part avec la remise.",
   "service_stay_held_by_other_order": "Le véhicule ne peut pas partir : l'ordre {{orderNumbers}} le retient encore.",
   "service_stay_departure_time_without_zone": "L'heure du départ doit indiquer son fuseau horaire.",
-  "service_stay_departure_car_changed": "Le véhicule de l'ordre a changé pendant son départ. Rechargez l'ordre et réessayez."
+  "service_stay_departure_car_changed": "Le véhicule de l'ordre a changé pendant son départ. Rechargez l'ordre et réessayez.",
+  "service_order_vin_present": "Le véhicule de cet ordre a déjà son VIN.",
+  "service_order_vin_orders_changed": "Les ordres de ce véhicule ont changé pendant la saisie du VIN. Rechargez-les et réessayez.",
+  "service_order_vin_entry_unfinished": "Le VIN de ce véhicule a déjà été saisi, mais la reprise n'a pas abouti. Saisissez-le à nouveau, avec tous les ordres de ce véhicule.",
+  "service_order_car_changed": "La fiche du véhicule a changé pendant la saisie du VIN. Réessayez."
 }

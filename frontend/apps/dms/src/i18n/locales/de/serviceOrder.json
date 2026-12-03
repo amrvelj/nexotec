@@ -218,7 +218,9 @@
       "service_order_billing_terms_set": "Kostendach oder Zahlungsbedingungen geändert",
       "service_order_ready_for_billing": "Rechnungsbereit",
       "service_order_handed_over": "Fahrzeug übergeben",
-      "service_order_car_left": "Fahrzeug gegangen (festgehalten)"
+      "service_order_car_left": "Fahrzeug gegangen (festgehalten)",
+      "service_order_vin_entered": "VIN eingetragen",
+      "service_order_left_stay": "Vom Aufenthalt gelöst"
     },
     "fields": {
       "contactLabel": "Auftraggeber",
@@ -248,6 +250,10 @@
     "clock": {
       "times": "{{person}}: {{from}} → {{to}}",
       "ended": "Uhr beendet: {{people}}"
+    },
+    "vin": {
+      "enteredOn": "VIN auf Auftrag {{order}} eingetragen",
+      "toldApart": "Ein anderes Fahrzeug als auf Auftrag {{order}}, dort wurde die VIN eingetragen"
     }
   },
   "answer": {

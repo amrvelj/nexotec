@@ -21,6 +21,10 @@ from app.vehicle.models.spec_block import (
     spec_block_as_dict,
     spec_block_field_names,
 )
+from app.vehicle.services.configuration_vin_arrival import ConfigurationVinAssigned
+from app.vehicle.services.configuration_vin_arrival import (
+    assign_vin_to_record_configuration as _assign_vin_to_record_configuration,
+)
 from app.vehicle.services.data_export import VehicleExporter
 from app.vehicle.services.host_configuration import BUILD as CONFIGURATION_MODE_BUILD
 from app.vehicle.services.host_configuration import RECORD as CONFIGURATION_MODE_RECORD
@@ -40,6 +44,7 @@ from app.vehicle.services.plate import PlateRecordingCheck, PlateVersionRef
 from app.vehicle.services.plate_lookup_cache import purge_expired_plate_lookups
 from app.vehicle.services.reconciliation_targets import (
     configuration_exists,
+    configuration_has_record,
     configuration_reference_check,
     configuration_untaken,
     configuration_vin_distinct_from,
@@ -191,6 +196,25 @@ def create_or_get_vehicle_mdm(
     return ResolvedVehicleMdm(id=record.id, vin=record.vin), created
 
 
+def assign_vin_to_record_configuration(
+    db: Session, *, tenant_id: uuid.UUID, configuration_id: uuid.UUID, vin: str, actor_id: uuid.UUID | None
+) -> ConfigurationVinAssigned:
+    """KAN-862 (ADR-242 (4)): a car before its VIN gets its VIN — the `record` configuration a
+    workshop order names takes the VIN (normalised; an ISO 3779 VIN, or a pre-1981 car's chassis
+    number under KAN-353's rule against the configuration's first registration) and is linked to
+    the car's record, found or created through `resolve_vehicle_mdm_by_vin` — a chassis number's
+    through `resolve_vehicle_mdm_by_chassis_number` with the configuration's make (KAN-535;
+    ADR-242 T17). On Vehicle's own sessions, committed before this returns; idempotent for the
+    same number. 404 another Betrieb's configuration; 422 `vin_invalid`,
+    `chassis_number_requires_pre_1981_registration`, `chassis_number_requires_make`,
+    `configuration_mode_not_allowed` (another mode), `configuration_vin_differs` (it carries
+    another VIN); 409 `vin_names_merged_vehicle`."""
+
+    return _assign_vin_to_record_configuration(
+        db, tenant_id=tenant_id, configuration_id=configuration_id, vin=vin, actor_id=actor_id
+    )
+
+
 def resolve_vehicle_mdm_by_vin(
     db: Session, *, vin: str, actor_id: uuid.UUID | None, catalogue_variant_id: uuid.UUID | None = None
 ) -> ResolvedVehicleMdm:
@@ -239,7 +263,10 @@ def resolve_vehicle_mdm_by_chassis_number(
     Stock's purchase booking is the caller."""
 
     return _resolve_vehicle_mdm_by_chassis_number(
-        db, chassis_number=chassis_number, make=make, first_registration_date=first_registration_date,
+        db,
+        chassis_number=chassis_number,
+        make=make,
+        first_registration_date=first_registration_date,
         actor_id=actor_id,
     )
 
@@ -345,8 +372,13 @@ def current_plates_in_house(
     from app.vehicle.services.plate_read_guard import read_current_plates_in_house
 
     return read_current_plates_in_house(
-        db, actor_id=actor_id, tenant_id=tenant_id, group_id=group_id, vehicle_ids=list(vehicle_ids),
-        matching=matching, purpose="workshop_search" if searched or matching is not None else "workshop_in_house",
+        db,
+        actor_id=actor_id,
+        tenant_id=tenant_id,
+        group_id=group_id,
+        vehicle_ids=list(vehicle_ids),
+        matching=matching,
+        purpose="workshop_search" if searched or matching is not None else "workshop_in_house",
     )
 
 
@@ -394,9 +426,7 @@ def has_vehicle_data_connection(db: Session, *, tenant_id: uuid.UUID) -> bool:
     return find_enabled_vehicle_data_connection(db, tenant_id=tenant_id) is not None
 
 
-def get_configuration_for_host(
-    db: Session, *, tenant_id: uuid.UUID, configuration_id: uuid.UUID
-) -> HostConfiguration:
+def get_configuration_for_host(db: Session, *, tenant_id: uuid.UUID, configuration_id: uuid.UUID) -> HostConfiguration:
     """C-F (KAN-10) — what an offer, a stock item or a valuation reads from
     the configuration it stores. 404 for another tenant's configuration.
     Deferred import: `configuration_host` reaches `services.vehicle_mdm`,
@@ -553,6 +583,7 @@ __all__ = [
     "ConfigurationLabel",
     "ConfigurationModeNotAllowedError",
     "ConfigurationPriceLine",
+    "ConfigurationVinAssigned",
     "CorrectedVehicleVin",
     "HostConfiguration",
     "NoCatalogueVariantError",
@@ -564,8 +595,10 @@ __all__ = [
     "VehicleMatch",
     "VehicleSummary",
     "apply_backfilled_holding",
+    "assign_vin_to_record_configuration",
     "check_plate_handover",
     "configuration_exists",
+    "configuration_has_record",
     "configuration_held_by_another_host",
     "configuration_reference_check",
     "configuration_untaken",

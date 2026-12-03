@@ -218,7 +218,9 @@
       "service_order_billing_terms_set": "Plafond de coûts ou conditions de paiement modifiés",
       "service_order_ready_for_billing": "Prêt à facturer",
       "service_order_handed_over": "Véhicule remis",
-      "service_order_car_left": "Départ du véhicule enregistré"
+      "service_order_car_left": "Départ du véhicule enregistré",
+      "service_order_vin_entered": "VIN saisi",
+      "service_order_left_stay": "Détaché du séjour"
     },
     "fields": {
       "contactLabel": "Donneur d'ordre",
@@ -248,6 +250,10 @@
     "clock": {
       "times": "{{person}} : {{from}} → {{to}}",
       "ended": "Pointage arrêté : {{people}}"
+    },
+    "vin": {
+      "enteredOn": "VIN saisi sur l'ordre {{order}}",
+      "toldApart": "Un autre véhicule que celui de l'ordre {{order}}, où le VIN a été saisi"
     }
   },
   "answer": {
