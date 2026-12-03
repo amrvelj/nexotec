@@ -19,7 +19,7 @@ type Snapshot = Record<string, unknown> | null
 
 // Every action the order's service writes to its audit trail
 // (app/aftersales/services/service_order.py, positions.py, answers.py, stays.py, appointment.py, clocks.py,
-// clock_corrections.py, quality_checks.py, billing.py, departure.py); another reads as `otherAction`.
+// clock_corrections.py, quality_checks.py, billing.py, departure.py, vin_arrival.py); another reads as `otherAction`.
 const KNOWN_ACTIONS = new Set([
   'service_order_created',
   'service_order_cancelled',
@@ -59,6 +59,9 @@ const KNOWN_ACTIONS = new Set([
   // KAN-817 (departure.py): the car left — handed over, or «Fahrzeug geht: festhalten» on a cancelled order.
   'service_order_handed_over',
   'service_order_car_left',
+  // KAN-862 (vin_arrival.py): the VIN entered; an order joined or left a stay when it was entered on another.
+  'service_order_vin_entered',
+  'service_order_left_stay',
 ])
 
 /** KAN-816: the time to bill chosen or reopened (its choice and minutes), the cost ceiling and the
@@ -142,6 +145,9 @@ function planningLines(t: Translate, entry: ServiceOrderHistoryEntryRead): strin
   if (entry.action === 'service_order_no_show_ended' && typeof after.endedReason === 'string') {
     lines.push(t('serviceOrder.history.planning.ended', { reason: t(`serviceOrder.noShow.endedReason.${after.endedReason}`) }))
   }
+  // KAN-862: the other order the VIN was entered on, as data (`vinEnteredOn`, `toldApartFrom`).
+  if (typeof after.vinEnteredOn === 'string') lines.push(t('serviceOrder.history.vin.enteredOn', { order: after.vinEnteredOn }))
+  if (typeof after.toldApartFrom === 'string') lines.push(t('serviceOrder.history.vin.toldApart', { order: after.toldApartFrom }))
   if (entry.action === 'service_order_quality_checked') {
     const result = t(after.passed === true ? 'serviceOrder.qualityCheck.passed' : 'serviceOrder.qualityCheck.failed')
     lines.push(typeof after.note === 'string' && after.note !== '' ? `${result}: ${after.note}` : result)

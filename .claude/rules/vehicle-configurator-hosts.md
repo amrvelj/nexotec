@@ -48,3 +48,14 @@ vehicle-configurator.md by KAN-615 (2026-11-13). Last verified against main@2b15
   configuration together, `inventory-vin-correction.md`); a pipeline car's VIN is still written by the PATCH (it wins at
   booking, KAN-575). A VIN edited away from the car by any other path is reported by Stock's nightly
   reconciliation.
+- **The VIN arrives on a `record` configuration** (KAN-862, ADR-242 (4)): `vehicle.public.assign_vin_to_record_configuration`
+  (`services/configuration_vin_arrival.py`) normalises the VIN, refuses another mode (`configuration_mode_not_allowed`,
+  host «service order»), a configuration carrying another VIN (`configuration_vin_differs`) and what is neither a VIN
+  nor a chassis number's shape (`vin_invalid`). A pre-1981 car's chassis number is taken (Anto, 2026-12-03; KAN-353's rule
+  against the configuration's first registration): its record is `resolve_vehicle_mdm_by_chassis_number` with the
+  configuration's make (KAN-535; `chassis_number_requires_make`), and the link is set to that record — the configurator
+  never derives one from the number alone (ADR-242 T17). A VIN resolves through `resolve_vehicle_mdm_by_vin` and links as the
+  configurator links it. Audit `vin_assigned`, on Vehicle's own sessions, idempotent for the same number. Its one caller
+  is Aftersales' «the VIN arrives» (`aftersales-car-before-vin.md`). `find_record_for_configuration_vin` is its read: the
+  record it would link, or None, with the same refusals (`vin_names_merged_vehicle` and `chassis_number_requires_make`
+  included; only a configuration already linked follows a merge to the survivor, as the retry does) and no write (ADR-242 T20).
