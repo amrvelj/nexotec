@@ -163,6 +163,26 @@ const CATALOGUE_LABEL_KEYS = new Set([
   'productionTo',
 ])
 
+/** A `YYYYMM` production month as the screen shows it — `04.2026` (KAN-917:
+ * the form once showed `202604` where the grid shows the year 2026). */
+export function formatYearMonth(value: number | string): string {
+  const raw = String(value).padStart(6, '0')
+  return `${raw.slice(4, 6)}.${raw.slice(0, 4)}`
+}
+
+/** `MM.JJJJ` (or `M.JJJJ`) back to `YYYYMM`; `null` for an empty field,
+ * `undefined` for anything else — not a month, never sent. */
+export function parseYearMonth(text: string): number | null | undefined {
+  const trimmed = text.trim()
+  if (trimmed === '') return null
+  const match = /^(\d{1,2})\.(\d{4})$/.exec(trimmed)
+  if (!match) return undefined
+  const month = Number(match[1])
+  const year = Number(match[2])
+  if (month < 1 || month > 12 || year < 1900) return undefined
+  return year * 100 + month
+}
+
 export function specFieldLabelKey(key: string): string {
   if (key === 'basePrice') return 'catalogueBrowse.columns.basePrice'
   if (CATALOGUE_LABEL_KEYS.has(key)) return `catalogueBrowse.columns.${key}`

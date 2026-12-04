@@ -175,6 +175,10 @@ class ValuationRead(CamelModel):
     # its trade-in (read from Sales on every read, never stored). Only then
     # may it be marked used by hand: only a signed deal uses a valuation.
     has_signed_contract: bool
+    # KAN-928 (Anto, option 1): an open (pending) contract of this dealership
+    # carries it — «Kontakt zuordnen» waits for its signing. From valuation's
+    # own carry rows; additive.
+    has_pending_contract: bool = False
     version: int
     created_by: uuid.UUID | None
     created_at: dt.datetime

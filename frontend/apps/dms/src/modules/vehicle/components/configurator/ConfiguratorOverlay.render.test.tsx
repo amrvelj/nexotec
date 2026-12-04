@@ -351,6 +351,42 @@ describe('ConfiguratorOverlay', () => {
     expect(ctx.posted()[0].matchMethod).toBe('catalogue_browse')
   })
 
+  it('KAN-917 — the title names brand, model and variant; the production month reads MM.JJJJ and is sent as YYYYMM', async () => {
+    const user = userEvent.setup()
+    const browsed = { ...VARIANT, variantName: 'GTI', spec: { ...VARIANT.spec, productionFrom: 202604 } }
+    const ctx = install([
+      {
+        method: 'GET',
+        match: /\/catalogue\/variants$/,
+        handler: () => ({ items: [browsed], nextCursor: null, total: 1, totalIsEstimate: false, browseAvailable: true, state: 'ok' }),
+      },
+    ])
+    renderWithProviders(<Host onCommitted={vi.fn()} />)
+    await openOverlay(user)
+    const overlayEl = screen.getByRole('dialog')
+    await user.click(await within(overlayEl).findByRole('textbox', { name: i18n.t('catalogueBrowse.drilldown.brand') }))
+    await user.click(await within(overlayEl).findByRole('option', { name: 'Volkswagen' }))
+    await user.click(await within(overlayEl).findByText('GTI'))
+
+    expect(await screen.findByRole('heading', { name: 'Volkswagen Golf GTI' })).toBeInTheDocument()
+    const month = screen.getByRole('textbox', { name: i18n.t('catalogueBrowse.columns.productionFrom') })
+    expect(month).toHaveValue('04.2026')
+
+    await user.clear(month)
+    await user.type(month, '202605')
+    await user.tab()
+    expect(await screen.findByText(i18n.t('configurator.spec.yearMonthInvalid'))).toBeInTheDocument()
+    expect(month).toHaveValue('04.2026') // never kept on screen: back to what a save sends
+
+    await user.clear(month)
+    await user.type(month, '05.2026')
+    await user.tab()
+    expect(screen.queryByText(i18n.t('configurator.spec.yearMonthInvalid'))).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: i18n.t('configurator.saveNew') }))
+    await waitFor(() => expect(ctx.posted().length).toBe(1))
+    expect((ctx.posted()[0].spec as Record<string, unknown>).productionFrom).toBe(202605)
+  })
+
   it('KAN-43 (C-E) — picking a catalogue colour and typing a wheels description both reach the save body', async () => {
     const user = userEvent.setup()
     // KAN-211: the paint type is the advisor's pick from the `colour_type` list.

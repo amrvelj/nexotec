@@ -37,10 +37,10 @@ const CONNECTION = {
   secretSlots: [{ slot: 'client_secret', rotatedAt: null }], version: 1,
 } as unknown as IntegrationConnectionRead
 
-function install() {
+function install({ testAnswer = async (): Promise<unknown> => CONNECTION } = {}) {
   const puts: string[] = []
   const backend = installFakeBackend([
-    { method: 'POST', match: /^\/integrations\/connections\/conn-1\/test$/, handler: () => CONNECTION },
+    { method: 'POST', match: /^\/integrations\/connections\/conn-1\/test$/, handler: () => testAnswer() },
     { method: 'POST', match: /^\/integrations\/connections\/conn-1\/disable$/, handler: () => ({ ...CONNECTION, enabled: false }) },
     { method: 'DELETE', match: /^\/integrations\/connections\/conn-1$/, handler: () => null },
     { match: /^\/dealerships/, handler: () => ({ items: [], nextCursor: null, total: 0, totalIsEstimate: false }) },
@@ -101,11 +101,30 @@ describe('IntegrationPlatformView row menu (KAN-650)', () => {
     await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 
-  it('«Verbindung testen» sends the test request', async () => {
-    const { backend } = install()
+  it('«Verbindung testen» sends the test request, shows its progress in a dialog, then the licence options (KAN-918)', async () => {
+    let release: () => void = () => {}
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const tested = {
+      ...CONNECTION,
+      entitlementProbes: [
+        { capabilityCode: 'vin', outcome: 'declined', httpStatus: 403, providerError: 'Forbidden', probedAt: '2026-12-03T09:00:00Z' },
+      ],
+    }
+    const { backend } = install({ testAnswer: async () => (await held, tested) })
     await clickRowMenuItem(i18n.t('integrationsList.actions.test'))
 
     await vi.waitFor(() => expect(backend.callsTo(/^\/integrations\/connections\/conn-1\/test$/, 'POST')).toHaveLength(1))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByRole('status')).toHaveTextContent(i18n.t('integrationsList.testInFlight'))
+
+    release()
+
+    const options = await within(dialog).findByRole('group', { name: i18n.t('integrationsList.probes.title') })
+    expect(options).toHaveTextContent(i18n.t('integrationsList.probes.options.vin'))
+    expect(options).toHaveTextContent(i18n.t('integrationsList.probes.declinedWith', { answer: 'HTTP 403 · Forbidden' }))
+    expect(within(dialog).getByRole('status')).toHaveTextContent(i18n.t('integrationsList.testDone'))
   })
 
   it('«Deaktivieren» disables the connection with its version', async () => {

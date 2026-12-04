@@ -108,7 +108,9 @@ def test_an_absent_tree_is_fetched_once_and_stored_and_a_fresh_one_asks_nothing(
 
     assert first.state is CatalogueBrowseState.OK and first.snapshot_id is not None
     (request,) = _tree_requests(s.fake)
-    assert sorted(request.query) == sorted([("brand", BRAND), ("vehicleType", "passenger"), ("lang", "de")])
+    assert sorted(request.query) == sorted(
+        [("brand", BRAND), ("vehicleType", "passenger"), ("lang", "de"), ("modelGeneration", "true")]
+    )
     snapshot = _snapshot(db_session)
     assert (snapshot.provider_code, snapshot.vehicle_kind_code, snapshot.brand_key, snapshot.brand) == (
         "auto_i_dat", KIND_CODE, "testmarke", BRAND,
@@ -169,6 +171,48 @@ def test_a_tree_older_than_30_days_is_fetched_again_and_replaced_whole(db_sessio
     assert [v.fz_key for v in _versions(db_session, first.snapshot_id)] == ["01911009"], "the old rows are gone"
     snapshot = _snapshot(db_session)
     assert snapshot.version_count == 1 and utcnow() - snapshot.fetched_at < dt.timedelta(minutes=1)
+
+
+def _make_shape_one(db: Session) -> None:
+    """A tree as stored before KAN-917: asked without the model generations."""
+
+    snapshot = _snapshot(db)
+    snapshot.tree_shape = 1
+    db.commit()
+
+
+def test_kan917_a_young_tree_of_an_older_request_shape_is_fetched_again_once(db_session, monkeypatch):
+    s = fx.connected(db_session, monkeypatch, fake=FakeAutoi(api_bodies={fix.TREE_PATH: fix.tree_body()}))
+    first = _ensure_tree(db_session, s)
+    assert _snapshot(db_session).tree_shape == catalogue_tree.TREE_SHAPE == 2, "a tree fetched now is the new shape"
+    assert _ensure_tree(db_session, s) == first and len(_tree_requests(s.fake)) == 1, "a current tree asks nothing"
+
+    _make_shape_one(db_session)
+    refetched = _ensure_tree(db_session, s)
+
+    assert (refetched.state, refetched.snapshot_id) == (CatalogueBrowseState.OK, first.snapshot_id)
+    assert len(_tree_requests(s.fake)) == 2, "one day old, but of the old shape: asked once more"
+    assert _snapshot(db_session).tree_shape == catalogue_tree.TREE_SHAPE
+    assert _ensure_tree(db_session, s) == refetched and len(_tree_requests(s.fake)) == 2, "then current: nothing sent"
+
+
+def test_kan917_a_failed_fetch_of_an_older_shape_serves_the_old_tree_and_backs_off(db_session, monkeypatch):
+    s = fx.connected(db_session, monkeypatch, fake=FakeAutoi(api_bodies={fix.TREE_PATH: fix.tree_body()}))
+    first = _ensure_tree(db_session, s)
+    _make_shape_one(db_session)
+    s.fake.api_status[fix.TREE_PATH] = 503
+
+    served = _ensure_tree(db_session, s)
+
+    assert (served.state, served.snapshot_id) == (CatalogueBrowseState.OK, first.snapshot_id), "the old tree serves"
+    assert len(_versions(db_session, first.snapshot_id)) == 3
+    snapshot = _snapshot(db_session)
+    assert snapshot.tree_shape == 1 and snapshot.last_failure == "ProviderTransportError", "still the old shape"
+    assert _ensure_tree(db_session, s) == served and len(_tree_requests(s.fake)) == 1 + 2, "backing off: none sent"
+    _end_back_off(db_session, CatalogueTreeSnapshot)
+    s.fake.api_status.pop(fix.TREE_PATH)
+    _ensure_tree(db_session, s)
+    assert len(_tree_requests(s.fake)) == 1 + 2 + 1 and _snapshot(db_session).tree_shape == catalogue_tree.TREE_SHAPE
 
 
 def test_a_failed_re_fetch_serves_the_old_tree_and_with_nothing_stored_is_unavailable(db_session, monkeypatch):

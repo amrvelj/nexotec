@@ -10,12 +10,14 @@ import {
   CODED_REF_LIST_CODES,
   SPEC_REF_LIST_CODES,
   TECHNICAL_SPEC_GROUPS,
+  formatYearMonth,
   specFieldLabelKey,
   type SpecFieldDef,
 } from '../../configurationOptions'
 import { useReferenceLabelLookup } from '../../hooks/useReferenceLabelLookup'
 import { providerText } from '../../../../utils/providerText'
 import { axleLabel, rimLabel } from './wheelLabels'
+import { vehicleLabelParts, withoutLeadingWords } from '../../vehicleLabels'
 
 /** KAN-211 — the lists behind `exteriorColourType` / `interiorColourType`. */
 const COLOUR_TYPE_LIST_CODES = ['colour_type', 'interior_colour_type']
@@ -44,11 +46,7 @@ function withoutUnitSuffix(label: string, unit: string | undefined): string {
 
 function formatSpecValue(field: SpecFieldDef, value: unknown): string {
   if (field.display === 'year') return String(value)
-  if (field.display === 'yearMonth') {
-    // `YYYYMM` (ProdVon/ProdBis) → "03.2019"
-    const raw = String(value).padStart(6, '0')
-    return `${raw.slice(4, 6)}.${raw.slice(0, 4)}`
-  }
+  if (field.display === 'yearMonth') return formatYearMonth(value as number | string) // `YYYYMM` → "03.2019"
   if (field.kind === 'int' || field.kind === 'decimal') {
     const n = formatNumber(Number(value), field.fractionDigits)
     return field.unit ? `${n} ${field.unit}` : n
@@ -84,7 +82,8 @@ export function ConfigurationSummaryCard({ configuration, onOpenConfigurator, op
   // Absent values are "not set" in italic — never zero, never guessed (FR-I-07).
   const notSet = <span style={{ fontStyle: 'italic', color: slate[4] }}>{t('common.notSet')}</span>
 
-  const heroParts = [c.brandDisplayName, c.modelGroupName, c.variantName, s.trimName].filter(Boolean)
+  // KAN-919: brand, model, variant and trim each once — auto-i's variant name often ends with the trim.
+  const heroParts = vehicleLabelParts([c.brandDisplayName, c.modelGroupName, c.variantName, s.trimName])
   const colourLine = (colour: string | null, type: string | null, listCode: string): string | null => {
     const parts = [colour, type ? colourTypeLabels.label(listCode, type) : null].filter(Boolean)
     return parts.length ? parts.join(' · ') : null
@@ -128,7 +127,9 @@ export function ConfigurationSummaryCard({ configuration, onOpenConfigurator, op
           title: t(group.titleKey),
           items: [
             ...group.fields.map((f) => {
-              const value = s[f.key]
+              const raw = s[f.key]
+              // KAN-919: auto-i's Modelltyp starts with the brand the card already names.
+              const value = f.key === 'modelTypeName' && typeof raw === 'string' ? withoutLeadingWords(c.brandDisplayName, raw) || raw : raw
               const absent = value == null || value === ''
               return {
                 label: withoutUnitSuffix(t(specFieldLabelKey(f.key as string)), f.unit),

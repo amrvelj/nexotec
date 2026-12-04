@@ -5,6 +5,7 @@
   "missing_price": "This contract has no price yet. Complete the price build-up first.",
   "missing_vehicle": "This contract has no vehicle yet. Add a vehicle first.",
   "offer_already_contracted": "This offer already has a contract; only a cancelled contract frees an offer.",
+  "offer_cancelled": "This offer is cancelled – no contract can be created from it.",
   "vehicle_not_purchased": "The vehicle of this contract has not been purchased yet — it can be invoiced once Stock has booked its purchase.",
   "invoice_already_requested": "The invoice for this contract was already requested on {{date}}.",
   "invoice_plate_vehicle_unknown": "The vehicle of this contract has no vehicle record a licence plate could be recorded on. Request the invoice without a plate and record the plate on the vehicle afterwards.",

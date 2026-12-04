@@ -209,8 +209,8 @@ def test_a_technician_cannot_attach(client, db_session):
 
 def test_a_used_valuation_is_refused(client, db_session):
     """A signed contract carries a used valuation; a contact set afterwards
-    could differ from that contract's buyer, so none is set (the question
-    whether it should take the buyer is Anto's, on KAN-928)."""
+    could differ from that contract's buyer; the signing hands the buyer over
+    itself (Anto, KAN-928)."""
 
     tenant_id = uuid.uuid4()
     token, _ = _token(tenant_id)

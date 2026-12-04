@@ -60,7 +60,11 @@ DISCOVERY = {
 # probe breaks these tests rather than silently passing).
 PROBE_PATHS = {
     "ident_basis": f"/vehiclecatalog/autoi/{auto_i_dat_ident.PROBE_FZ_KEY_CATALOG}",
-    "ausstattung": f"/vehicleoption/catalog/autoi/{auto_i_dat_ident.PROBE_FZ_KEY_OPTIONS}",
+    # KAN-918: the options and valuation probes send their feature's own request.
+    "ausstattung": (
+        f"/vehicleoption/catalog/autoi/{auto_i_dat_ident.PROBE_FZ_KEY_OPTIONS}"
+        f"/modelyear/{auto_i_dat_ident.PROBE_MODEL_YEAR_OPTIONS}"
+    ),
     "bewertung": f"/residualvalue/{auto_i_dat_ident.PROBE_FZ_KEY_RESIDUAL}/{auto_i_dat_ident.PROBE_MODEL_YEAR_RESIDUAL}",
     "vin": f"/vehiclebuild/vin/{auto_i_dat_ident.PROBE_VIN}",
     "pneu": f"/tyresandrims/typeapproval/{auto_i_dat_ident.PROBE_TYPE_APPROVAL_TYRES}",
@@ -69,7 +73,7 @@ PROBE_PATHS = {
 PROBE_OPERATIONS = {
     "ident_basis": auto_i_dat_ident.OP_VEHICLECATALOG,
     "ausstattung": auto_i_dat_ident.OP_VEHICLEOPTION_CATALOG,
-    "bewertung": auto_i_dat_ident.OP_RESIDUALVALUE,
+    "bewertung": auto_i_dat_ident.OP_RESIDUALVALUE_TABLE,
     "vin": auto_i_dat_ident.OP_VEHICLE_VIN,
     "pneu": auto_i_dat_ident.OP_TYRESANDRIMS_TYPEAPPROVAL,
     "energielabel": auto_i_dat_ident.OP_ENERGYLABEL_INFO,

@@ -42,8 +42,14 @@ class PlateRecordRead(CamelModel):
     stammnummer: str | None
     # KAN-592: the catalogue variant the provider named for this car, as the
     # one candidate picking the record offers (no lookup at its Typenschein);
-    # None means the pick continues at the Typenschein.
+    # None means the pick continues at the Typenschein. KAN-919: set only when
+    # `variants` holds exactly one.
     variant: VariantCandidateRead | None
+    # KAN-919: every variant the provider named for this car, in its order —
+    # several are the car's trims, offered once it is picked.
+    variants: list[VariantCandidateRead]
+    # KAN-919: the car's VIN when the answer carried one.
+    vin: str | None
 
 
 class ExistingVehicleRead(CamelModel):

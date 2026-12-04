@@ -1,0 +1,147 @@
+import { useState } from 'react'
+import { Alert, Group, Loader, Modal, Stack, Text } from '@mantine/core'
+import type { TFunction } from 'i18next'
+import { useTranslation } from 'react-i18next'
+import { ConnectionStatusBadge, KeyValueRow } from '@nexotec/ui-kit'
+import { api } from '../api/client'
+import type { IntegrationConnectionRead } from '../api/types'
+import { useIdempotencyKey } from '../hooks/useIdempotencyKey'
+import { translatedConnectionStatusLabel } from '../integrationOptions'
+import { apiRefusalText } from '../utils/apiRefusal'
+
+type Probe = NonNullable<IntegrationConnectionRead['entitlementProbes']>[number]
+
+/** The identAPI's licence options in the order the card lists them; another code follows, by name. */
+const OPTION_ORDER = ['ident_basis', 'ausstattung', 'bewertung', 'vin', 'pneu', 'energielabel']
+
+function sortedProbes(probes: readonly Probe[]): Probe[] {
+  const rank = (code: string) => {
+    const index = OPTION_ORDER.indexOf(code)
+    return index === -1 ? OPTION_ORDER.length : index
+  }
+  return [...probes].sort((a, b) => rank(a.capabilityCode) - rank(b.capabilityCode) || a.capabilityCode.localeCompare(b.capabilityCode))
+}
+
+function probeText(t: TFunction, probe: Probe): string {
+  if (probe.outcome === 'granted') return t('integrationsList.probes.granted')
+  if (probe.outcome === 'failed') return t('integrationsList.probes.failed')
+  // KAN-918: a refusal is no licence statement — «could not be checked», with what the provider answered.
+  const answer = [probe.httpStatus ? `HTTP ${probe.httpStatus}` : null, probe.providerError].filter(Boolean).join(' · ')
+  return answer ? t('integrationsList.probes.declinedWith', { answer }) : t('integrationsList.probes.declined')
+}
+
+/**
+ * KAN-918 — what the last «Verbindung testen» found per licence option: «Im Vertrag» (the provider
+ * answered the feature's own request), «Nicht prüfbar» (it declined the request; auto-i-dat documents
+ * no refusal as «not licensed», so this never reads as «nicht im Vertrag») or «Prüfung fehlgeschlagen».
+ * Nothing for a provider without probes.
+ */
+export function ConnectionProbeResults({ connection }: { connection: IntegrationConnectionRead }) {
+  const { t } = useTranslation()
+  const probes = sortedProbes(connection.entitlementProbes ?? [])
+  if (probes.length === 0) return null
+  return (
+    <Stack gap={0} mt="xs" aria-label={t('integrationsList.probes.title')} role="group">
+      <Text size="xs" fw={600} c="dimmed" tt="uppercase">
+        {t('integrationsList.probes.title')}
+      </Text>
+      {probes.map((probe) => (
+        <KeyValueRow key={probe.capabilityCode} label={t(`integrationsList.probes.options.${probe.capabilityCode}`, probe.capabilityCode)}>
+          <Text size="sm" c={probe.outcome === 'granted' ? undefined : 'dimmed'}>
+            {probeText(t, probe)}
+          </Text>
+        </KeyValueRow>
+      ))}
+    </Stack>
+  )
+}
+
+export interface ConnectionTestRun {
+  /** The connection whose test is in flight, or null. */
+  testingId: string | null
+  /** The last finished test: the connection as the test left it, or the refusal said in words. */
+  result: { connectionId: string; connection: IntegrationConnectionRead | null; error: string | null } | null
+  run: (connection: IntegrationConnectionRead) => Promise<void>
+  dismiss: () => void
+}
+
+/**
+ * «Verbindung testen» (KAN-918): one request (KAN-266: one Idempotency-Key per submission, renewed on
+ * success) whose answer is the connection as the test left it; in flight until it answers — the
+ * login, the vocabulary and every licence-option probe take a while.
+ */
+export function useConnectionTest(onTested: () => Promise<unknown> | void): ConnectionTestRun {
+  const { t } = useTranslation()
+  const testKey = useIdempotencyKey()
+  const [testingId, setTestingId] = useState<string | null>(null)
+  const [result, setResult] = useState<ConnectionTestRun['result']>(null)
+
+  const run = async (connection: IntegrationConnectionRead) => {
+    if (testingId) return
+    const path = `/integrations/connections/${connection.id}/test`
+    setTestingId(connection.id)
+    setResult(null)
+    try {
+      const tested = await api.post<IntegrationConnectionRead>(path, undefined, testKey.headers([path]))
+      testKey.renew()
+      setResult({ connectionId: connection.id, connection: tested, error: null })
+      await onTested()
+    } catch (err) {
+      setResult({ connectionId: connection.id, connection: null, error: apiRefusalText(t, err, 'integrationsList.testFailed') })
+    } finally {
+      setTestingId(null)
+    }
+  }
+
+  return { testingId, result, run, dismiss: () => setResult(null) }
+}
+
+/** The answer of one finished test, said in one line: the status it left, or why it was refused. */
+export function ConnectionTestOutcome({ result }: { result: NonNullable<ConnectionTestRun['result']> }) {
+  const { t } = useTranslation()
+  if (result.error) {
+    return (
+      <Alert color="red" variant="light" role="alert" p="xs">
+        {result.error}
+      </Alert>
+    )
+  }
+  const tested = result.connection
+  if (!tested) return null
+  return (
+    <Group gap="xs" role="status">
+      <Text size="sm">{t('integrationsList.testDone')}</Text>
+      <ConnectionStatusBadge status={tested.status} label={translatedConnectionStatusLabel(t, tested.status)} />
+      {tested.lastError && (
+        <Text size="sm" c="dimmed">
+          {tested.lastError}
+        </Text>
+      )}
+    </Group>
+  )
+}
+
+/**
+ * The platform grid has no card, so its row menu's test opens this dialog: in progress while the
+ * request is in flight, then the outcome and the licence options (KAN-918).
+ */
+export function ConnectionTestModal({ run, name }: { run: ConnectionTestRun; name: string | null }) {
+  const { t } = useTranslation()
+  const opened = run.testingId !== null || run.result !== null
+  if (!opened) return null
+  return (
+    <Modal opened onClose={run.dismiss} title={t('integrationsList.testModalTitle', { name: name ?? '' })}>
+      {run.testingId ? (
+        <Group gap="sm" role="status" aria-busy="true">
+          <Loader size="sm" />
+          <Text size="sm">{t('integrationsList.testInFlight')}</Text>
+        </Group>
+      ) : run.result ? (
+        <Stack gap="sm">
+          <ConnectionTestOutcome result={run.result} />
+          {run.result.connection && <ConnectionProbeResults connection={run.result.connection} />}
+        </Stack>
+      ) : null}
+    </Modal>
+  )
+}

@@ -25,6 +25,7 @@ from sqlalchemy import DECIMAL, Boolean, Date, ForeignKey, Index, Integer, Strin
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.base import PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, VersionedMixin
+from app.core.text_collation import IDENTIFIER_TEXT
 from app.core.types import GUID
 from app.db import Base
 from app.vehicle.models.spec_block import VehicleSpecBlock
@@ -372,7 +373,8 @@ class TypeApproval(PrimaryKeyMixin, TimestampMixin, Base):
 
     __tablename__ = "vehicle_type_approval"
 
-    type_approval_number: Mapped[str] = mapped_column(String(6), nullable=False, index=True)
+    # A code (KAN-918 sorts by it): byte order, not the word collation (ADR-190).
+    type_approval_number: Mapped[str] = mapped_column(String(6), nullable=False, index=True, info=IDENTIFIER_TEXT)
 
     variant_links: Mapped[list["VariantTypeApproval"]] = relationship(
         back_populates="type_approval", cascade="all, delete-orphan"

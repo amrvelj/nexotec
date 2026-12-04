@@ -19,8 +19,15 @@ keeper). Rows are read by an exact plate or an exact Stammnummer only —
 `tests/architecture/test_plate_lookup_is_not_enumerable.py` covers the
 service functions that read this table, and no route lists it.
 
-One row per registered car the answer named: a Wechselschild is two rows
-under one plate. A refetch replaces every row for the plate.
+One row per Vehicle Build row of the answer — a registered car and the
+variant it named: a Wechselschild is two cars under one plate, and one car
+the provider answers with several candidate variants is one row per variant
+(KAN-919; the identification groups them back into one car). A refetch
+replaces every row for the plate.
+
+**The VIN** (KAN-919, Anto 2026-12-03): kept when the answer carried one, so a
+cache hit carries the same identity as the live answer; nullable — the
+provider may withhold it, and rows written before KAN-919 hold none.
 
 **The variant the provider named** (KAN-592, ADR-126 architect's call,
 option A): the Vehicle Build answer names the registered car's catalogue
@@ -64,4 +71,6 @@ class PlateLookupCacheEntry(PrimaryKeyMixin, TenantScopedMixin, Base):
     stammnummer: Mapped[str] = mapped_column(String(16), nullable=False, info=IDENTIFIER_TEXT)
     # vehicle_model_variant.id (same context) the provider named; see the docstring.
     model_variant_id: Mapped[uuid.UUID | None] = mapped_column(GUID(), nullable=True)
+    # The registered car's VIN as the answer carried it (KAN-919); see the docstring.
+    vin: Mapped[str | None] = mapped_column(String(17), nullable=True)
     fetched_at: Mapped[dt.datetime] = mapped_column(UTCDateTime(), nullable=False)

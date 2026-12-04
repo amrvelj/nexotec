@@ -23,6 +23,7 @@ import { api } from '../../../api/client'
 import { VehicleCreateDialog } from '../components/VehicleCreateDialog'
 import { buildVehicleRowMenu, vehicleOpenState, type VehicleOpenAction } from '../components/vehicleRowMenu'
 import type { VehicleMdmRead, VehicleSearchResult } from '../../../api/types'
+import { formatStammnummer } from '../../../utils/format'
 import { useActionBarLabels } from '../../../hooks/useActionBarLabels'
 import { useDataGridLabels } from '../../../hooks/useDataGridLabels'
 
@@ -143,7 +144,7 @@ export function VehiclesListPage() {
       {
         id: 'stammnummer',
         header: t('vehiclesList.columns.stammnummer'),
-        cell: ({ row }) => row.original.stammnummer ?? <NotSet />,
+        cell: ({ row }) => (row.original.stammnummer ? formatStammnummer(row.original.stammnummer) : <NotSet />),
         meta: { sortField: 'stammnummer' },
       },
       {
