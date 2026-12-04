@@ -98,6 +98,8 @@ from app.inventory.public import (
     oldest_supplier_label_age_seconds,
 )
 from app.labour_rate_agreement_merge import CONSUMER_NAME as AGREEMENTS_ON_CONTACT_MERGED
+from app.planning_vehicle_merge import CONSUMER_NAME as PLANNING_BOOKINGS_ON_VEHICLE_MERGED
+from app.planning_vehicle_merge import move_planner_bookings_on_vehicle_merged
 from app.labour_rate_agreement_merge import (
     move_labour_rate_agreements_on_contact_merged,
 )
@@ -546,6 +548,13 @@ def register_handlers(transport: InProcessTransport) -> None:
         SERVICE_ORDER_VEHICLE_IDENTIFIED_EVENT,
         consumer_name=PLANNING_ORDER_VEHICLE_IDENTIFIED_CONSUMER,
         handler=move_bookings_on_order_vehicle_identified,
+    )
+    # KAN-939 — a vehicle merge moves the planner's bookings of the merged record to the record the
+    # car lives on (composed in app/planning_vehicle_merge.py: vehicle is above planning).
+    transport.register(
+        "vehicle.vehicle_mdm.merged",
+        consumer_name=PLANNING_BOOKINGS_ON_VEHICLE_MERGED,
+        handler=move_planner_bookings_on_vehicle_merged,
     )
 
     if os.environ.get("DMS_OUTBOX_WORKER_CI_SMOKE_TEST_PROBE") == "1":

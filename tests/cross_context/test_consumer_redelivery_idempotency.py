@@ -1256,6 +1256,36 @@ def _order_bookings_on_vehicle_identified(db_session, engine, monkeypatch):
     return _message(db_session, vin_arrival.VEHICLE_IDENTIFIED_EVENT, order.id), on_record
 
 
+def _planner_bookings_on_vehicle_merged(db_session, engine, monkeypatch):
+    """KAN-939 — a vehicle merge: planning moves the booking carrying the merged record to the
+    survivor, once."""
+
+    import datetime as dt_
+
+    from app.planning.models.booking import Booking, BookingKind, BookingStatus
+    from app.vehicle.services.merge import MERGED_EVENT, merge_vehicles
+    from app.vehicle.services.vehicle_mdm import create_vehicle_mdm
+
+    survivor = create_vehicle_mdm(db_session, vin="WVWZZZ1KZAW939001", catalogue_variant_id=None)
+    duplicate = create_vehicle_mdm(db_session, vin="WVWZZZ1KZAW939002", catalogue_variant_id=None)
+    now = dt_.datetime.now(dt_.UTC)
+    db_session.add(Booking(
+        tenant_id=uuid.uuid4(), kind=BookingKind.DROP_OFF, status=BookingStatus.BOOKED,
+        starts_at=now + dt_.timedelta(days=2), ends_at=now + dt_.timedelta(days=2, minutes=30),
+        reference_type="aftersales.order", reference_id=uuid.uuid4(), reference_label="SA-939",
+        reference_label_refreshed_at=now, vehicle_id=duplicate.id, vehicle_label="VW Golf",
+        vehicle_label_refreshed_at=now,
+    ))
+    db_session.commit()
+    merge_vehicles(db_session, survivor_id=survivor.id, duplicate_id=duplicate.id, actor_id=uuid.uuid4())
+    message = _message(db_session, MERGED_EVENT, duplicate.id)
+
+    def on_survivor(db: Session) -> int:
+        return db.scalar(select(func.count()).select_from(Booking).where(Booking.vehicle_id == survivor.id))
+
+    return message, on_survivor
+
+
 def _stock_holding_item(db_session) -> StockItem:
     """KAN-667 — a car bought into stock through the production path (the
     booking promotes it: `vin_assigned`)."""
@@ -1641,6 +1671,7 @@ _FIXTURES: dict[str, Fixture] = {
     "vehicle.configuration_taken_by_valuation": _configuration_taken("valuation.created", _valuation_takes),
     "vehicle.odometer_on_vin_entered": _odometer_on_vin_entered,
     "planning.order_bookings_on_vehicle_identified": _order_bookings_on_vehicle_identified,
+    "planning.bookings_on_vehicle_merged": _planner_bookings_on_vehicle_merged,
     "vehicle.configuration_taken_by_service_order": _configuration_taken(
         "aftersales.service_order.configuration_attached", _service_order_takes
     ),

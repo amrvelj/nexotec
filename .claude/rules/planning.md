@@ -128,4 +128,10 @@ Last verified against main@2b15507 (2026-11-30) -->
 - **Section 3.8 in short:** checks 16 and 17 refuse; check 18, the slots and a block warn; a block is
   always possible. Two people on one job, two jobs on one car at one workplace, hours planned above
   hours sold: allowed. No rule lives only in the frontend.
+- **Bookings follow the car (KAN-939).** `planning.order_bookings_on_vehicle_identified` moves only the
+  order's bookings carrying the car the order left (the fact's `fromCarId`; a fact without it, from
+  before, moves every booking of the order on another car). `planning.bookings_on_vehicle_merged`
+  (consumer of `vehicle.vehicle_mdm.merged`, composed in `app/planning_vehicle_merge.py` because vehicle
+  sits above planning — ADR-232's pattern) moves every booking of the merged record, in every Betrieb,
+  to the record `vehicle.public.resolve_merged_vehicle_id` names; labels stay as booked.
 - Working hours move to Time & Absence once that is specified (ADR-211's revisit trigger).

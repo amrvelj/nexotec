@@ -865,24 +865,33 @@ def move_order_bookings_to_vehicle(
     reference_id: uuid.UUID,
     to_vehicle_id: uuid.UUID,
     vehicle_label: str | None,
+    from_vehicle_id: uuid.UUID | None = None,
 ) -> int:
     """KAN-862 (ADR-242 T3): a workshop order's car got its VIN — every booking of the order that
-    carries another car (before the VIN: the configuration, an opaque car here) now carries the car's
-    record, so the same-car rule sees one car. An order gets its record once and its bookings always
-    carry the order's car (decision 17), so no «from» is needed (ADR-242 T16: the order may name a
-    copy of its configuration by then). A reference, not a change of the booking: no version, no
-    fact, no history (as a label refresh). Under the Betrieb's booking lock, as every booking write.
-    Flushes only (a consumer's harness commits). Returns the bookings moved."""
+    carries the car the order left (before the VIN: the configuration, an opaque car here) now
+    carries the car's record, so the same-car rule sees one car. KAN-939: only bookings carrying
+    `from_vehicle_id` move, so a later writer that re-identifies an order (a VIN correction, say)
+    moves the bookings of the car it names and no others (ADR-242 T16: the order may name a copy of
+    its configuration by then, its bookings still the original). A fact published before KAN-939
+    names no «from»; it moves every booking of the order on another car, as before. A reference,
+    not a change of the booking: no version, no fact, no history (as a label refresh). Under the
+    Betrieb's booking lock, as every booking write. Flushes only (a consumer's harness commits).
+    Returns the bookings moved."""
 
     lock_bookings(db, dealership_id)
     now = utcnow()
+    on_car = (
+        Booking.vehicle_id == from_vehicle_id
+        if from_vehicle_id is not None
+        else Booking.vehicle_id.is_not(None)
+    )
     rows = list(
         db.scalars(
             select(Booking)
             .where(
                 Booking.tenant_id == dealership_id,
                 Booking.reference_id == reference_id,
-                Booking.vehicle_id.is_not(None),
+                on_car,
                 Booking.vehicle_id != to_vehicle_id,
             )
             .order_by(Booking.id)
@@ -894,5 +903,35 @@ def move_order_bookings_to_vehicle(
         if vehicle_label:
             booking.vehicle_label = vehicle_label[:LABEL_LENGTH]
             booking.vehicle_label_refreshed_at = now
+    db.flush()
+    return len(rows)
+
+
+def move_bookings_of_merged_vehicle(db: Session, *, from_vehicle_id: uuid.UUID, to_vehicle_id: uuid.UUID) -> int:
+    """KAN-939: a vehicle record was merged — every booking carrying the merged record, in every
+    Betrieb (the record is global), now carries the record the car lives on. The caller resolves
+    that record (planning reads no context above it; `app/planning_vehicle_merge.py` composes it).
+    Released bookings move too: a booking keeps the car it was for. Every Betrieb's booking lock is
+    taken in id order before its rows are read; a reference, not a change of the booking (no
+    version, no fact, no history), and the label is left as the booking holds it. Flushes only.
+    Returns the bookings moved."""
+
+    if from_vehicle_id == to_vehicle_id:
+        return 0
+    dealership_ids = sorted(
+        set(db.scalars(select(Booking.tenant_id).where(Booking.vehicle_id == from_vehicle_id).distinct()))
+    )
+    for dealership_id in dealership_ids:
+        lock_bookings(db, dealership_id)
+    rows = list(
+        db.scalars(
+            select(Booking)
+            .where(Booking.vehicle_id == from_vehicle_id)
+            .order_by(Booking.id)
+            .with_for_update()
+        )
+    )
+    for booking in rows:
+        booking.vehicle_id = to_vehicle_id
     db.flush()
     return len(rows)

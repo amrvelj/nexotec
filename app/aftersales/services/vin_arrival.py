@@ -301,6 +301,7 @@ def _follow(
     )
     for row in moving:
         before = orders.snapshot(row)
+        left_car_id = orders.planner_car_id(row)
         row.vehicle_id = vehicle_id
         row.vehicle_configuration_id = target_id
         if label is not None:
@@ -320,7 +321,7 @@ def _follow(
                 **({} if row.id == order.id else {"vinEnteredOn": order.order_number}),
             },
         )
-        orders.publish_order_fact(db, row, VEHICLE_IDENTIFIED_EVENT)
+        orders.publish_order_fact(db, row, VEHICLE_IDENTIFIED_EVENT, from_car_id=left_car_id)
         if copy_id is not None:
             orders.publish_order_fact(db, row, orders.CONFIGURATION_ATTACHED_EVENT)
     # The record's own open orders not yet held by the stay it has here now (decision 61).
