@@ -306,7 +306,7 @@ export function IdentificationPanel({
                 </Text>
               )}
               <Picker
-                rows={result.variants.map((v) => variantRow(t, v))}
+                rows={result.variants.map((v) => variantRow(t, v, registrationYear(observed?.firstRegistrationDate)))}
                 query=""
                 onQueryChange={() => {}}
                 onSelect={(row) => void startFromCandidate(row.id)}
@@ -333,7 +333,24 @@ export function IdentificationPanel({
   )
 }
 
-function variantRow(t: (k: string, o?: Record<string, unknown>) => string, v: VariantCandidateRead): PickerRow {
+function registrationYear(date: string | null | undefined): number | null {
+  return date ? Number(date.slice(0, 4)) : null
+}
+
+/** KAN-937 (Anto, 2026-12-03, option A): a variant whose production years do not include the
+ * car's first-registration year gets a quiet note under its name; nothing is hidden or reordered,
+ * the advisor still picks (FR-C-02). `modelYearFrom`/`modelYearTo` are the provider's production
+ * start and end years (`productionStart`/`productionEnd`, identapi_parse.py), compared as they are. */
+function fitsRegistration(v: VariantCandidateRead, year: number | null): boolean {
+  if (year == null) return true
+  return year >= v.modelYearFrom && (v.modelYearTo == null || year <= v.modelYearTo)
+}
+
+function variantRow(
+  t: (k: string, o?: Record<string, unknown>) => string,
+  v: VariantCandidateRead,
+  firstRegistrationYear: number | null,
+): PickerRow {
   const psUnit = t('catalogueBrowse.columns.ps')
   const years =
     v.modelYearTo != null
@@ -347,7 +364,16 @@ function variantRow(t: (k: string, o?: Record<string, unknown>) => string, v: Va
     id: v.catalogueVariantId,
     identifier: years,
     label,
-    sublabel: [trim, v.ps != null ? `${v.ps} ${psUnit}` : null, variantPrice(t, v)].filter(Boolean).join(' · '),
+    sublabel: [
+      trim,
+      v.ps != null ? `${v.ps} ${psUnit}` : null,
+      variantPrice(t, v),
+      fitsRegistration(v, firstRegistrationYear)
+        ? null
+        : t('configurator.identify.notFittingRegistration', { year: firstRegistrationYear }),
+    ]
+      .filter(Boolean)
+      .join(' · '),
   }
 }
 

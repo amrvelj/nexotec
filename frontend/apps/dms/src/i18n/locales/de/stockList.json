@@ -2,7 +2,6 @@
   "title": "Lagerbestand",
   "newStockItem": "Fahrzeug aufnehmen",
   "searchPlaceholder": "Lagernr., VIN, Fahrzeug, Stammnummer, Kontrollschild…",
-  "groupSearchPlaceholder": "Lagernr., VIN, Fahrzeug…",
   "loadError": "Bestand konnte nicht geladen werden.",
   "groupLoadError": "Gruppenbestand konnte nicht geladen werden.",
   "allStockView": "Alle Fahrzeuge",

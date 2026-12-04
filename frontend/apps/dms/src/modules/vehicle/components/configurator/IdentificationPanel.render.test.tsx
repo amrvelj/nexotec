@@ -569,3 +569,55 @@ describe('IdentificationPanel — a list price names its year unless it is the c
     expect(text).not.toContain('2023')
   })
 })
+
+describe('IdentificationPanel — a variant not built at the first registration says so (KAN-937, option A)', () => {
+  const answer = (firstRegistrationDate: string | null) =>
+    identification({
+      ...ONE_VARIANT,
+      observed: { ...ONE_VARIANT.observed, firstRegistrationDate },
+      variants: [
+        { ...GOLF_CANDIDATE, catalogueVariantId: 'late', variantName: 'Golf GTI Mk8', modelYearFrom: 2021, modelYearTo: null },
+        { ...GOLF_CANDIDATE, catalogueVariantId: 'fits', variantName: 'Golf GTI Mk7', modelYearFrom: 2013, modelYearTo: 2019 },
+      ],
+    })
+
+  async function rows(firstRegistrationDate: string | null): Promise<HTMLElement[]> {
+    const user = userEvent.setup()
+    setup([{ method: 'GET', match: /^\/vehicle-identification$/, handler: () => answer(firstRegistrationDate) }])
+    await identify(user, '2CD456')
+    await screen.findByText(/Golf GTI Mk8/)
+    return screen.getAllByRole('option')
+  }
+
+  it('marks the variant built after the car, keeps the order and leaves the fitting one unmarked', async () => {
+    const note = i18n.t('configurator.identify.notFittingRegistration', { year: 2017 })
+    const options = await rows('2017-05-12')
+
+    expect(options.map((o) => within(o).getByText(/Golf GTI Mk/).textContent)).toEqual([
+      expect.stringContaining('Mk8'),
+      expect.stringContaining('Mk7'),
+    ])
+    expect(within(options[0]).getByText(new RegExp(note))).toBeInTheDocument()
+    expect(within(options[1]).queryByText(new RegExp(note))).not.toBeInTheDocument()
+  })
+
+  it('a registration the year before production started is marked: the variant did not exist yet', async () => {
+    const options = await rows('2020-11-02')
+    expect(options[0].textContent).toContain(i18n.t('configurator.identify.notFittingRegistration', { year: 2020 }))
+  })
+
+  it('a registration after production ended is marked', async () => {
+    const after = await rows('2020-03-01')
+    expect(after[1].textContent).toContain(i18n.t('configurator.identify.notFittingRegistration', { year: 2020 }))
+  })
+
+  it('the last production year fits', async () => {
+    const last = await rows('2019-12-20')
+    expect(last[1].textContent).not.toContain(i18n.t('configurator.identify.notFittingRegistration', { year: 2019 }))
+  })
+
+  it('without a first registration nothing is marked', async () => {
+    const options = await rows(null)
+    for (const option of options) expect(option.textContent).not.toMatch(/Inverkehrsetzung|first registration/)
+  })
+})
