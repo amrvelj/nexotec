@@ -44,13 +44,23 @@ def test_every_context_branch_forks_from_the_same_frozen_trunk_revision():
         # head — true immediately for these five today (each is a direct
         # child of it), and stays true as a context's chain grows, since
         # the trunk head must still appear somewhere in that ancestry.
-        current = revision
-        seen = set()
-        while current.revision != _TRUNK_HEAD:
-            assert current.down_revision is not None, (
-                f"{head} ({revision.branch_labels}) walked past <base> without "
-                f"passing through the frozen trunk head {_TRUNK_HEAD}"
-            )
-            assert current.revision not in seen, f"cycle detected walking down from {head}"
-            seen.add(current.revision)
-            current = script.get_revision(current.down_revision)
+        # A merge revision inside one context's chain (KAN-974) has several
+        # parents: every one of them must reach the trunk head too. A merge
+        # across two contexts still fails the head count above.
+        _assert_reaches_trunk(script, head, revision, revision, frozenset(), set())
+
+
+def _assert_reaches_trunk(script, head, revision, current, path: frozenset[str], done: set[str]) -> None:
+    """Every parent of `current` (several for a merge revision) reaches the
+    frozen trunk head, with no revision met twice on one path (a cycle)."""
+    if current.revision == _TRUNK_HEAD or current.revision in done:
+        return
+    assert current.revision not in path, f"cycle detected walking down from {head}"
+    assert current.down_revision is not None, (
+        f"{head} ({revision.branch_labels}) walked past <base> without "
+        f"passing through the frozen trunk head {_TRUNK_HEAD}"
+    )
+    parents = current.down_revision if isinstance(current.down_revision, tuple) else (current.down_revision,)
+    for parent in parents:
+        _assert_reaches_trunk(script, head, revision, script.get_revision(parent), path | {current.revision}, done)
+    done.add(current.revision)
