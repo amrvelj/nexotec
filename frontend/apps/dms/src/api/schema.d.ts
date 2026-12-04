@@ -4990,6 +4990,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/platform/outbox/drain": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Drain Outbox
+         * @description Deliver every pending outbox event that is due, once (KAN-952). A
+         *     failing consumer is retried with backoff on a later drain and
+         *     dead-lettered after its last attempt, exactly as the worker does.
+         */
+        post: operations["drain_outbox_v1_platform_outbox_drain_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/platform/staff": {
         parameters: {
             query?: never;
@@ -14865,6 +14887,21 @@ export interface components {
             /** Effectivefrom */
             effectiveFrom?: string | null;
             role: components["schemas"]["VehiclePartyRole"];
+        };
+        /** OutboxDrainRead */
+        OutboxDrainRead: {
+            /** Claimed */
+            claimed: number;
+            /** Deadlettered */
+            deadLettered: number;
+            /** Morepending */
+            morePending: boolean;
+            /** Published */
+            published: number;
+            /** Retried */
+            retried: number;
+            /** Rounds */
+            rounds: number;
         };
         /**
          * OverruleBasis
@@ -32963,6 +33000,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OnboardingResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    drain_outbox_v1_platform_outbox_drain_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutboxDrainRead"];
                 };
             };
             /** @description Validation Error */

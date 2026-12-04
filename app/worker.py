@@ -12,11 +12,22 @@ would be. No graceful-shutdown/signal handling: each poll cycle is one
 Postgres transaction, so a bare kill mid-cycle just rolls that one cycle
 back, which the at-least-once design already tolerates by construction —
 deliberate, not an oversight.
+
+KAN-952 (Anto, 2026-12-03, option 1): where no worker runs — staging — the
+pending events are delivered on demand, once, before a test session:
+`drain_pending_events`, run by `python -m app.worker --drain` or by a
+platform admin's `POST /v1/platform/outbox/drain` (app/api/v1/outbox_drain.py).
+Consumers only: no daily job runs, and nothing keeps running afterwards.
 """
 
+import dataclasses
 import logging
 import os
+import sys
 import time
+from collections.abc import Callable
+
+from sqlalchemy.orm import Session
 
 from app.aftersales.consumers import BOOKING_PROJECTION_CONSUMERS as AFTERSALES_BOOKING_PROJECTION_CONSUMERS
 from app.aftersales.consumers import CONTACT_MERGED_CONSUMER as AFTERSALES_CONTACT_MERGED_CONSUMER
@@ -677,14 +688,87 @@ def register_setting_declarations() -> None:
     register_settings()
 
 
-def run(*, max_iterations: int | None = None) -> None:
-    transport = InProcessTransport(SessionLocal)
+DRAIN_MAX_ROUNDS = 100
+
+
+@dataclasses.dataclass(frozen=True)
+class DrainResult:
+    rounds: int
+    claimed: int
+    published: int
+    retried: int
+    dead: int
+    # The last round still claimed messages: more are due than the rounds allowed.
+    more_pending: bool
+
+
+def drain_pending_events(session_factory: Callable[[], Session], *, max_rounds: int = DRAIN_MAX_ROUNDS) -> DrainResult:
+    """KAN-952: deliver every outbox message due now, once, and stop — the
+    worker's poll cycle (`poll_once`, one batch per round, each its own
+    transaction) run until a round claims nothing, at most `max_rounds`.
+    The consumers are the worker's own (`register_handlers`), so a drained
+    event lands exactly as on an environment with a worker: idempotent by
+    event id, a failure retried with backoff (not again in this drain) and
+    dead-lettered after its last attempt. No daily job runs. The caller's
+    process must already hold the registries the consumers read (ownership,
+    exports, status, message types, settings): the web app fills them at
+    start, `main()`'s `--drain` fills them as `run` does."""
+
+    transport = InProcessTransport(session_factory)
     register_handlers(transport)
+    # KAN-215 (ADR-118): a drained platform.connected_account.revoked ends the grant as the worker would.
+    register_mail_grant_revokers(session_factory)
+    rounds = claimed = published = retried = dead = 0
+    last_claimed = 0
+    while rounds < max_rounds:
+        db = session_factory()
+        try:
+            result = poll_once(db, transport)
+        finally:
+            db.close()
+        rounds += 1
+        last_claimed = result.claimed
+        claimed += result.claimed
+        published += result.published
+        retried += result.retried
+        dead += result.dead
+        if result.claimed == 0:
+            break
+    drained = DrainResult(
+        rounds=rounds, claimed=claimed, published=published, retried=retried, dead=dead,
+        more_pending=rounds >= max_rounds and last_claimed > 0,
+    )
+    logger.info("outbox drained", extra=dataclasses.asdict(drained))
+    return drained
+
+
+def drain_command(session_factory: Callable[[], Session]) -> str:
+    """`python -m app.worker --drain` (KAN-952): fill the registries as `run`
+    does, drain once, and say what happened in one line."""
+
+    _register_process_registries()
+    drained = drain_pending_events(session_factory)
+    return (
+        f"outbox drained: {drained.claimed} claimed, {drained.published} published, "
+        f"{drained.retried} to retry, {drained.dead} dead-lettered"
+        + (" — more are due: run it again" if drained.more_pending else "")
+    )
+
+
+def _register_process_registries() -> None:
+    """What a process of its own fills before a consumer runs; the web app fills the same at start."""
+
     register_ownership()
     register_exports()
     register_status()
     register_contact_message_types()
     register_setting_declarations()
+
+
+def run(*, max_iterations: int | None = None) -> None:
+    transport = InProcessTransport(SessionLocal)
+    register_handlers(transport)
+    _register_process_registries()
     register_daily_jobs()
     # KAN-215 (ADR-118): the mailbox providers' revokers end a revoked grant
     # at Google / drop its token; platform's consumer runs them, here only.
@@ -736,6 +820,10 @@ if __name__ == "__main__":
     configure_observability()
     # KAN-499, as app/main.py; after observability, so a refused start is reported.
     require_valid_deployment_environment()
+    if sys.argv[1:] == ["--drain"]:
+        # KAN-952: deliver what is due once and exit — staging's drain on demand.
+        print(drain_command(SessionLocal))  # the command's answer, read by whoever ran it
+        sys.exit(0)
     _max_iterations_env = os.environ.get("DMS_OUTBOX_WORKER_MAX_ITERATIONS")
     _max_iterations = int(_max_iterations_env) if _max_iterations_env else None
     logger.info("outbox worker starting", extra={"maxIterations": _max_iterations})

@@ -43,6 +43,8 @@ flows events-stock-sales.md (KAN-615). Last verified against main@2b15507 (2026-
   its own work (ADR-047, rule 12). Two contract events, never one (ADR-046).
 - **Staging runs no worker** (ADR-081 option D; ADR-084): consumers and daily jobs run only
   where `python -m app.worker` runs, so "works on staging" proves nothing about them.
+  Drain on demand (KAN-952): `python -m app.worker --drain` or a platform admin's
+  `POST /v1/platform/outbox/drain` (the notice's button) delivers what is due once; no daily job.
 - **Reconciliation reads across, never writes** (ADR-107): `app/<context>/reconciliation.py` is
   the one place a context's SQL names another context's model
   (`test_no_cross_context_orm_query.py`), via the owner's `public` builders (KAN-123). It
