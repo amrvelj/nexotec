@@ -22,7 +22,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = "b7d41e9c2a58"
-down_revision: str | Sequence[str] | None = "d0850ecf1dd5"
+down_revision: str | Sequence[str] | None = "dc565887ae62"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
