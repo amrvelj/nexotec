@@ -12,7 +12,7 @@ paths:
 https://app.notion.com/p/4223e79334dd81d8b83bc1fbf4376c74 and «Architecture decisions of slice 1»
 https://app.notion.com/p/4223e79334dd816e941bf780af822854. The slice page is binding; read the section
 behind a line before building against it. Its tickets: KAN-804 to KAN-818.
-Last verified against main@2b15507 (2026-11-30). -->
+Last verified against main@2b15507 (2026-11-30); KAN-963 (2026-12-04) only moved Parts out to parts.md. -->
 
 # Aftersales (workshop orders)
 

@@ -7,52 +7,74 @@ that something was bought from a supplier would leave pieces outside the list «
 the supplier's open orders and outside the tally.
 
 **What this test can say today, and what it cannot.** Ticket 1 of the slice builds no purchase,
-so no behaviour exists to prove; the test binds the shape the later tickets must take:
+so no behaviour exists to prove; the test binds the shape the later tickets must take, and it
+does so by a **closed list** rather than by guessing from column names:
 
-- a `parts_*` table that holds **a supplier and a quantity** records something bought, delivered
-  or owed, and must carry a NOT NULL reference to the purchase order (`purchase_order_id`, or
-  `purchase_order_line_id`) — unless it *is* the purchase order (`parts_purchase_order`) or is
-  listed in `_NOT_A_PURCHASE` with the reason why it is none;
-- today no table of Parts matches, and `test_no_table_records_a_purchase_yet` says so — it fails
-  the day the first one arrives, and is then replaced by a count that keeps the guard from
-  passing on nothing.
+- every table of Parts (`parts_*`) is entered in `_PARTS_TABLES` with what it is to a purchase —
+  a table missing there fails, so whoever adds one decides and writes it down;
+- `PURCHASE` is the purchase order itself, and only `parts_purchase_order` may be it;
+- `BOUND` is a table that records something bought, delivered, owed or sent back (a purchase
+  order line, a delivery and its lines, a goods receipt, a return): it carries a NOT NULL
+  `purchase_order_id` / `purchase_order_line_id`, or hangs by a NOT NULL foreign key under a
+  table that is itself `BOUND` or the purchase order — so a header and its lines are both held;
+- anything else carries the sentence that says why it records no purchase (an article's
+  preferred supplier and minimum, a supplier's customer number).
 
-The behaviour — that «ordered» from the order creates its purchase order in the background — is
-proved in ticket 2 (KAN-964), and by the pieces tally, which refuses a piece «owed by a supplier»
-that names no purchase order (`tests/parts/tally/pieces.py`).
+Not seen here (stated, not hidden): a table **outside** `parts_*` — Aftersales' position keeps
+the supplier and the purchase price the advisor chose before anything is ordered, and that it
+then orders through Parts' purchase order is behaviour, proved in ticket 2 (KAN-964) and by the
+pieces tally, which refuses a piece «owed by a supplier» that names no purchase order
+(`tests/parts/tally/pieces.py`); and a table classified with a sentence that is not true — the
+reviewer reads the sentence.
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterable
 from dataclasses import dataclass
 
 _PURCHASE_ORDER = "parts_purchase_order"
 _REFERENCES = ("purchase_order_id", "purchase_order_line_id")
-# A table that names a supplier and a quantity and records no purchase: table → why.
-_NOT_A_PURCHASE: dict[str, str] = {}
+PURCHASE = "the purchase order"
+BOUND = "bound to a purchase order"
+
+_UNBOUND = (
+    "bound to a purchase order and carries no NOT NULL purchase_order_id / purchase_order_line_id, "
+    "nor a NOT NULL foreign key to a table that does"
+)
+
+# Every table of Parts → PURCHASE, BOUND, or the sentence that says why it records no purchase.
+# Ticket 1 has no table yet when this list is written; each pull request that adds one enters it.
+_PARTS_TABLES: dict[str, str] = {}
 
 
 @dataclass(frozen=True)
 class Column:
     name: str
     nullable: bool
+    # The table this column's foreign key points at, if it has one.
+    references: str | None = None
 
 
-def _records_a_purchase(columns: Iterable[Column]) -> bool:
-    names = [column.name for column in columns]
-    return any("supplier" in name for name in names) and any("quantity" in name for name in names)
-
-
-def without_purchase_order(tables: dict[str, list[Column]], *, exempt: dict[str, str]) -> list[str]:
+def problems(tables: dict[str, list[Column]], *, classified: dict[str, str]) -> list[str]:
     found: list[str] = []
-    for table, columns in sorted(tables.items()):
-        if not table.startswith("parts_") or table == _PURCHASE_ORDER or table in exempt:
-            continue
-        if not _records_a_purchase(columns):
-            continue
-        if not any(column.name in _REFERENCES and not column.nullable for column in columns):
-            found.append(f"{table}: holds a supplier and a quantity and no NOT NULL {' / '.join(_REFERENCES)}")
+    parts = {table: columns for table, columns in tables.items() if table.startswith("parts_")}
+    held = {table for table, what in classified.items() if what in (PURCHASE, BOUND)}
+    for table in sorted(set(parts) | set(classified)):
+        if table not in classified:
+            found.append(f"{table}: not classified — is it the purchase order, bound to one, or no purchase (say why)?")
+        elif table not in parts:
+            found.append(f"{table}: classified and no such table of Parts exists")
+        elif classified[table] == PURCHASE:
+            if table != _PURCHASE_ORDER:
+                found.append(f"{table}: only {_PURCHASE_ORDER} is the purchase order")
+        elif classified[table] == BOUND:
+            if not any(
+                not column.nullable and (column.name in _REFERENCES or (column.references in held - {table}))
+                for column in parts[table]
+            ):
+                found.append(f"{table}: {_UNBOUND}")
+        elif len(classified[table].split()) < 3:
+            found.append(f"{table}: records no purchase — say why, in a sentence")
     return found
 
 
@@ -61,60 +83,89 @@ def _parts_tables() -> dict[str, list[Column]]:
     from app.db import Base
 
     return {
-        table.name: [Column(column.name, bool(column.nullable)) for column in table.columns]
+        table.name: [
+            Column(
+                column.name,
+                bool(column.nullable),
+                next((key.column.table.name for key in column.foreign_keys), None),
+            )
+            for column in table.columns
+        ]
         for table in Base.metadata.tables.values()
         if table.name.startswith("parts_")
     }
 
 
-def test_whatever_records_a_purchase_names_its_purchase_order():
-    tables = _parts_tables()
-
-    found = without_purchase_order(tables, exempt=_NOT_A_PURCHASE)
+def test_every_table_of_parts_is_the_purchase_order_bound_to_one_or_says_why_not():
+    found = problems(_parts_tables(), classified=_PARTS_TABLES)
 
     assert not found, (
-        "Every purchase is a purchase order (ADR-259, decision 101): reference the purchase order, "
-        "or list the table in _NOT_A_PURCHASE with the reason it records none.\n" + "\n".join(found)
+        "Every purchase is a purchase order (ADR-259, decision 101): enter the table in _PARTS_TABLES "
+        "as PURCHASE, BOUND, or with the sentence that says why it records no purchase.\n" + "\n".join(found)
     )
-    gone = sorted(set(_NOT_A_PURCHASE) - set(tables))
-    assert not gone, f"_NOT_A_PURCHASE lists tables that no longer exist: {gone}"
-
-
-def test_no_table_records_a_purchase_yet():
-    """Ticket 1 builds no purchase. The day a table of Parts holds a supplier and a quantity, this
-    fails: replace it with an assertion that the guard above judged at least that table."""
-
-    judged = sorted(
-        table
-        for table, columns in _parts_tables().items()
-        if table != _PURCHASE_ORDER and table not in _NOT_A_PURCHASE and _records_a_purchase(columns)
-    )
-
-    assert judged == [], f"The purchase-order guard now judges {judged}: pin them here instead of 'nothing yet'."
 
 
 def test_a_purchase_beside_the_purchase_order_would_fail():
+    def column(name: str, *, nullable: bool = False, references: str | None = None) -> Column:
+        return Column(name, nullable, references)
+
     tables = {
-        "parts_purchase_order": [Column("supplier_contact_id", False), Column("ordered_quantity", False)],
-        "parts_delivery_line": [
-            Column("supplier_contact_id", False),
-            Column("quantity", False),
-            Column("purchase_order_line_id", False),
+        "parts_purchase_order": [column("supplier_contact_id")],
+        "parts_purchase_order_line": [
+            column("purchase_order_id", references="parts_purchase_order"),
+            column("quantity"),
         ],
-        "parts_goods_receipt": [Column("supplier_contact_id", False), Column("quantity", False)],
-        "parts_direct_buy": [
-            Column("supplier_label", False),
-            Column("received_quantity", False),
-            Column("purchase_order_id", True),
+        # A delivery booked against its purchase order, and its lines under it: both held.
+        "parts_delivery": [column("purchase_order_id", references="parts_purchase_order")],
+        "parts_delivery_line": [column("delivery_id", references="parts_delivery"), column("quantity")],
+        # The header/line shape a goods receipt «nobody ordered» would take without the rule.
+        "parts_goods_receipt": [column("supplier_contact_id"), column("delivery_note_number")],
+        "parts_goods_receipt_line": [
+            column("goods_receipt_id", references="parts_goods_receipt"),
+            column("article_id"),
+            column("quantity"),
+            column("purchase_price"),
         ],
-        "parts_return_line": [Column("supplier_contact_id", False), Column("quantity", False)],
-        "parts_article_supplier_number": [Column("supplier_contact_id", False), Column("number", False)],
-        "stock_item": [Column("supplier_contact_id", False), Column("quantity", False)],
+        # Bound only when somebody remembers: nullable.
+        "parts_return_line": [column("purchase_order_line_id", nullable=True), column("quantity")],
+        # Nobody decided.
+        "parts_direct_purchase": [column("contact_id"), column("pieces")],
+        # A supplier and a quantity, and no purchase.
+        "parts_article_location": [column("preferred_supplier_contact_id", nullable=True), column("minimum_quantity")],
+        "parts_second_order": [column("supplier_contact_id")],
+        "parts_unit": [column("name")],
+        # Not Parts': Stock's own purchase of a car is not this rule's.
+        "stock_item": [column("supplier_contact_id"), column("quantity")],
     }
 
-    found = without_purchase_order(tables, exempt={"parts_return_line": "a return sends pieces back"})
+    found = problems(
+        tables,
+        classified={
+            "parts_purchase_order": PURCHASE,
+            "parts_purchase_order_line": BOUND,
+            "parts_delivery": BOUND,
+            "parts_delivery_line": BOUND,
+            "parts_goods_receipt": BOUND,
+            "parts_goods_receipt_line": BOUND,
+            "parts_return_line": BOUND,
+            "parts_article_location": "what the shelf should hold and whom to prefer; it buys nothing",
+            "parts_second_order": PURCHASE,
+            "parts_unit": "nope",
+            "parts_hold": BOUND,
+        },
+    )
 
     assert found == [
-        "parts_direct_buy: holds a supplier and a quantity and no NOT NULL purchase_order_id / purchase_order_line_id",
-        "parts_goods_receipt: holds a supplier and a quantity and no NOT NULL purchase_order_id / purchase_order_line_id",
+        "parts_direct_purchase: not classified — is it the purchase order, bound to one, or no purchase (say why)?",
+        f"parts_goods_receipt: {_UNBOUND}",
+        "parts_hold: classified and no such table of Parts exists",
+        f"parts_return_line: {_UNBOUND}",
+        "parts_second_order: only parts_purchase_order is the purchase order",
+        "parts_unit: records no purchase — say why, in a sentence",
     ]
+
+
+def test_a_table_cannot_be_bound_by_pointing_at_itself():
+    tables = {"parts_delivery": [Column("parent_delivery_id", False, "parts_delivery")]}
+
+    assert problems(tables, classified={"parts_delivery": BOUND}) == [f"parts_delivery: {_UNBOUND}"]

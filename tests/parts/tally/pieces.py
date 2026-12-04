@@ -8,6 +8,13 @@ a pair of places one of which is `OUTSIDE`, each with the rule of the slice it c
 
 The first door is the purchase order (ADR-259, decision 101): a piece comes into being as «owed
 by a supplier», and only with a reference to its purchase order.
+
+**The reference is part of where a piece lies.** A piece owed by a supplier names its purchase
+order; a piece on the order shelf or fitted names its line; a piece on a return names the
+return. The shelf has no reference. The comparison with Nexotec is over the whole key, so a
+piece Nexotec holds for another line is a difference — per-place totals that happen to agree
+are not enough. The list «parts without an order» and «written off» may name a reference or
+none until the tickets that build them say which.
 """
 
 from __future__ import annotations
@@ -43,8 +50,19 @@ DOORS: dict[tuple[Place, Place], str] = {
 }
 # The shelf alone may stand below zero: a booking goes through when nothing is on hand (ruling 66).
 _MAY_BE_NEGATIVE = frozenset({Place.SHELF, Place.OUTSIDE})
-# A piece owed by a supplier names its purchase order (ADR-259).
-_NEEDS_REFERENCE = frozenset({Place.OWED_BY_SUPPLIER})
+# What a piece in this place names: owed by a supplier, its purchase order (ADR-259); on the
+# order shelf or fitted, its line; on a return, the return.
+_NEEDS_REFERENCE: dict[Place, str] = {
+    Place.OWED_BY_SUPPLIER: "its purchase order (ADR-259)",
+    Place.ORDER_SHELF: "the line it arrived for",
+    Place.FITTED: "the line it was booked out for",
+    Place.RETURN: "its return",
+}
+# The shelf is one heap per article and location; the world outside has no address.
+_TAKES_NO_REFERENCE = frozenset({Place.SHELF, Place.OUTSIDE})
+
+# What Nexotec is compared on: (article, location, place, reference).
+Key = tuple[Hashable, Hashable, Place, Hashable | None]
 
 
 class TallyError(AssertionError):
@@ -87,7 +105,9 @@ class PieceTally:
             )
         for spot in (source, target):
             if spot.place in _NEEDS_REFERENCE and spot.reference is None:
-                raise TallyError(f"a piece {spot.place.value} names its purchase order (ADR-259)")
+                raise TallyError(f"a piece {spot.place.value} names {_NEEDS_REFERENCE[spot.place]}")
+            if spot.place in _TAKES_NO_REFERENCE and spot.reference is not None:
+                raise TallyError(f"{spot.place.value} takes no reference, not {spot.reference!r}")
         left = self._held[(article, location, source)] - amount
         if left < 0 and source.place not in _MAY_BE_NEGATIVE:
             raise TallyError(
@@ -101,7 +121,7 @@ class PieceTally:
         return self._held[(article, location, spot)]
 
     def by_place(self) -> dict[tuple[Hashable, Hashable, Place], Fraction]:
-        """The pieces in the house per article, location and place — what Nexotec must report."""
+        """The pieces in the house per article, location and place — the totals a list shows."""
 
         totals: dict[tuple[Hashable, Hashable, Place], Fraction] = defaultdict(Fraction)
         for (article, location, spot), quantity in self._held.items():
@@ -109,20 +129,36 @@ class PieceTally:
                 totals[(article, location, spot.place)] += quantity
         return {key: quantity for key, quantity in totals.items() if quantity}
 
-    def differences(self, nexotec: Mapping[tuple[Hashable, Hashable, Place], Quantity]) -> list[str]:
-        """Where Nexotec's own figures and the tally disagree; empty when every piece is where the
-        tally says. A figure for an uncounted article is a difference too."""
+    def by_spot(self) -> dict[Key, Fraction]:
+        """The pieces in the house per article, location, place **and reference** — what Nexotec
+        must report (`Reader.places`)."""
 
-        own = self.by_place()
-        theirs = {key: as_fraction(quantity) for key, quantity in nexotec.items() if as_fraction(quantity)}
+        return {
+            (article, location, spot.place, spot.reference): quantity
+            for (article, location, spot), quantity in self._held.items()
+            if spot.place is not Place.OUTSIDE and quantity
+        }
+
+    def differences(self, nexotec: Mapping[Key, Quantity]) -> list[str]:
+        """Where Nexotec's own figures and the tally disagree; empty when every piece is where the
+        tally says — the reference included. A figure for an uncounted article is a difference too."""
+
+        own = self.by_spot()
+        theirs: dict[Key, Fraction] = {}
+        for key, quantity in nexotec.items():
+            if len(key) != 4:
+                raise TallyError(f"Nexotec's figure {key!r} is not (article, location, place, reference)")
+            if as_fraction(quantity):
+                theirs[key] = as_fraction(quantity)
         found: list[str] = []
         for key in sorted(set(own) | set(theirs), key=repr):
-            article, location, place = key
+            article, location, place, reference = key
+            where = place.value if reference is None else f"{place.value} ({reference!r})"
             if article in self._uncounted:
-                found.append(f"{article!r} is «in the house» and Nexotec counts {theirs[key]} {place.value}")
+                found.append(f"{article!r} is «in the house» and Nexotec counts {theirs[key]} {where}")
             elif own.get(key, Fraction()) != theirs.get(key, Fraction()):
                 found.append(
-                    f"{article!r} at {location!r}, {place.value}: the tally has {own.get(key, Fraction())}, "
+                    f"{article!r} at {location!r}, {where}: the tally has {own.get(key, Fraction())}, "
                     f"Nexotec {theirs.get(key, Fraction())}"
                 )
         return found

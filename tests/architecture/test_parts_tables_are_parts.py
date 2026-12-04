@@ -3,12 +3,20 @@ article group, unit, the reason lists, the supplier's parts data, stock, movemen
 order, delivery, return and the count belong to `parts`; the article position, the answer, the
 limit, the part request and the events on the order belong to `aftersales`.
 
-In the schema that reads: **every table of `app.parts` is named `parts_*`, and no other context
-declares a `parts_*` table.** A hold or a purchase put into Aftersales' package, or an article
-position put into Parts', fails here by its name — the one writer per fact (rule 1) made visible.
+In the schema that reads: **every table of `app.parts` is named `parts_*`, and every `parts_*`
+table is mapped by a class of `app.parts`.** The one writer per fact (rule 1) made visible — as
+far as a name can show it:
 
-The test reads the mapped classes (`app.model_registry` imports every context's models) and judges
-each by the package that declares it.
+- a table of Parts under another name, or a `parts_*` table declared by another context — as a
+  mapped class or as a plain `Table(…)` on the shared metadata — fails here;
+- **what a table is cannot be read from its name**: a hold declared by Aftersales as
+  `service_order_part_hold`, or an article position declared by Parts as
+  `parts_article_position`, passes. That is the reviewer's to see, with ADR-257's list in hand;
+  the import rules (`test_parts_never_reads_the_order.py`, the import-linter) keep either from
+  being useful on the wrong side.
+
+The test reads the shared metadata and the mapped classes (`app.model_registry` imports every
+context's models). A table created only by a migration is not in the metadata and is not seen.
 """
 
 from __future__ import annotations
@@ -19,28 +27,36 @@ _PREFIX = "parts_"
 _PACKAGE = "app.parts."
 
 
-def misplaced(tables: Iterable[tuple[str, str]]) -> list[str]:
-    """`tables` is (declaring module, table name) for every mapped class."""
+def misplaced(tables: Iterable[tuple[str, tuple[str, ...]]]) -> list[str]:
+    """`tables` is (table name, the modules of the classes mapped to it) for every table of the
+    metadata; a plain `Table(…)` has no module."""
 
     found: list[str] = []
-    for module, table in sorted(tables):
-        in_parts = module.startswith(_PACKAGE)
-        if in_parts and not table.startswith(_PREFIX):
-            found.append(f"{module}: table {table!r} is declared by Parts and is not named {_PREFIX}*")
-        elif not in_parts and table.startswith(_PREFIX):
-            found.append(f"{module}: table {table!r} carries Parts' prefix and is declared outside app/parts")
+    for table, modules in sorted(tables):
+        prefixed = table.startswith(_PREFIX)
+        if prefixed and not modules:
+            found.append(f"table {table!r} carries Parts' prefix and no class of app/parts maps it")
+        for module in modules:
+            in_parts = module.startswith(_PACKAGE)
+            if in_parts and not prefixed:
+                found.append(f"{module}: table {table!r} is declared by Parts and is not named {_PREFIX}*")
+            elif not in_parts and prefixed:
+                found.append(f"{module}: table {table!r} carries Parts' prefix and is declared outside app/parts")
     return found
 
 
-def _mapped_tables() -> list[tuple[str, str]]:
+def _tables() -> list[tuple[str, tuple[str, ...]]]:
     import app.model_registry  # noqa: F401 — maps every context's models
     from app.db import Base
 
-    return [(mapper.class_.__module__, mapper.local_table.name) for mapper in Base.registry.mappers]
+    mapped: dict[str, list[str]] = {}
+    for mapper in Base.registry.mappers:
+        mapped.setdefault(mapper.local_table.name, []).append(mapper.class_.__module__)
+    return [(name, tuple(sorted(mapped.get(name, ())))) for name in Base.metadata.tables]
 
 
 def test_parts_tables_carry_the_prefix_and_nobody_else_does():
-    tables = _mapped_tables()
+    tables = _tables()
     assert len(tables) > 100, "the model registry mapped almost nothing"
 
     found = misplaced(tables)
@@ -54,15 +70,19 @@ def test_parts_tables_carry_the_prefix_and_nobody_else_does():
 def test_a_table_on_the_wrong_side_would_fail():
     found = misplaced(
         [
-            ("app.parts.models.article", "parts_article"),
-            ("app.parts.models.article", "article_price"),
-            ("app.aftersales.models.service_order", "service_order_position"),
-            ("app.aftersales.models.holds", "parts_hold"),
-            ("app.inventory.models.stock_item", "stock_item"),
+            ("parts_article", ("app.parts.models.article",)),
+            ("article_price", ("app.parts.models.article",)),
+            ("service_order_position", ("app.aftersales.models.service_order",)),
+            ("parts_hold", ("app.aftersales.models.holds",)),
+            # A plain Table on the shared metadata, declared by whoever: no class of Parts maps it.
+            ("parts_hold_probe", ()),
+            ("stock_item", ("app.inventory.models.stock_item",)),
+            ("some_association", ()),
         ]
     )
 
     assert found == [
-        "app.aftersales.models.holds: table 'parts_hold' carries Parts' prefix and is declared outside app/parts",
         "app.parts.models.article: table 'article_price' is declared by Parts and is not named parts_*",
+        "app.aftersales.models.holds: table 'parts_hold' carries Parts' prefix and is declared outside app/parts",
+        "table 'parts_hold_probe' carries Parts' prefix and no class of app/parts maps it",
     ]

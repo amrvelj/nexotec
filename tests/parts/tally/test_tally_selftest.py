@@ -2,12 +2,14 @@
 by the test itself — and they catch what they are for.
 
 Ticket 1 builds no stock, so the tallies are proved on `reference_shelf.ReferenceShelf`: a run of
-random actions on a correct shelf leaves every piece and every Rappen accounted for, and each of
-four planted faults stops the run.
+random actions on a correct shelf — one that stores what ADR-260 (6) names — leaves every piece
+and every Rappen accounted for; each planted fault stops the run, at the step it happens; and a
+shelf that stores its average or a booking's cost too coarsely is stopped too.
 """
 
 from __future__ import annotations
 
+import random
 from decimal import Decimal
 from fractions import Fraction
 
@@ -15,8 +17,8 @@ import pytest
 
 from tests.parts.tally.average_price import AveragePriceTally
 from tests.parts.tally.pieces import DOORS, PieceTally, Place, Spot, TallyError
-from tests.parts.tally.reference_shelf import ACTIONS, FAULTS, LOCATION, ReferenceShelf
-from tests.parts.tally.runner import TallyMismatch, World, compare, run
+from tests.parts.tally.reference_shelf import ACTIONS, FAULTS, LOCATION, BookOut, ReferenceShelf
+from tests.parts.tally.runner import TallyMismatch, World, between_the_tallies, compare, run
 
 ARTICLE = "FI-OEL-2241"
 ORDERED = Spot(Place.OWED_BY_SUPPLIER, "B-1")
@@ -39,6 +41,7 @@ def test_a_piece_comes_into_the_house_only_as_owed_by_a_supplier_with_its_purcha
     _owed(tally, 4)
 
     assert tally.by_place() == {(ARTICLE, LOCATION, Place.OWED_BY_SUPPLIER): 4}
+    assert tally.by_spot() == {(ARTICLE, LOCATION, Place.OWED_BY_SUPPLIER, "B-1"): 4}
     assert set(DOORS) == {(Place.OUTSIDE, Place.OWED_BY_SUPPLIER), (Place.OWED_BY_SUPPLIER, Place.OUTSIDE)}
 
 
@@ -81,6 +84,39 @@ def test_a_move_takes_a_quantity_above_zero(quantity):
         _owed(PieceTally(), quantity)
 
 
+def test_a_move_from_a_spot_to_itself_moves_nothing():
+    tally = PieceTally()
+    _owed(tally, 2)
+
+    with pytest.raises(TallyError, match="from a spot to itself"):
+        tally.move(ARTICLE, 1, location=LOCATION, source=ORDERED, target=ORDERED)
+
+
+@pytest.mark.parametrize(
+    ("place", "names"),
+    [
+        (Place.OWED_BY_SUPPLIER, "its purchase order"),
+        (Place.ORDER_SHELF, "the line it arrived for"),
+        (Place.FITTED, "the line it was booked out for"),
+        (Place.RETURN, "its return"),
+    ],
+)
+def test_a_piece_names_what_it_lies_there_for(place, names):
+    tally = PieceTally()
+    _owed(tally, 2)
+
+    with pytest.raises(TallyError, match=f"a piece {place.value} names {names}"):
+        tally.move(ARTICLE, 1, location=LOCATION, source=ORDERED, target=Spot(place))
+
+
+def test_the_shelf_takes_no_reference():
+    tally = PieceTally()
+    _owed(tally, 2)
+
+    with pytest.raises(TallyError, match="shelf takes no reference"):
+        tally.move(ARTICLE, 1, location=LOCATION, source=ORDERED, target=Spot(Place.SHELF, "line-1"))
+
+
 def test_litres_move_in_fractions_without_losing_a_drop():
     tally = PieceTally()
     _owed(tally, "4.5")
@@ -97,7 +133,7 @@ def test_an_article_in_the_house_stands_outside_the_tally():
 
     with pytest.raises(TallyError, match="nothing of it is counted"):
         tally.move("OEL-FASS", 1, location=LOCATION, source=Spot(Place.OUTSIDE), target=ORDERED)
-    assert tally.differences({("OEL-FASS", LOCATION, Place.SHELF): 60}) == [
+    assert tally.differences({("OEL-FASS", LOCATION, Place.SHELF, None): 60}) == [
         "'OEL-FASS' is «in the house» and Nexotec counts 60 shelf"
     ]
 
@@ -111,11 +147,31 @@ def test_the_pieces_are_compared_place_by_place():
     _owed(tally, 4)
     tally.move(ARTICLE, 4, location=LOCATION, source=ORDERED, target=Spot(Place.SHELF))
 
-    assert tally.differences({(ARTICLE, LOCATION, Place.SHELF): Decimal("4.000")}) == []
-    assert tally.differences({(ARTICLE, LOCATION, Place.SHELF): 3, (ARTICLE, LOCATION, Place.FITTED): 1}) == [
-        "'FI-OEL-2241' at 'Zürich', fitted: the tally has 0, Nexotec 1",
+    assert tally.differences({(ARTICLE, LOCATION, Place.SHELF, None): Decimal("4.000")}) == []
+    assert tally.differences(
+        {(ARTICLE, LOCATION, Place.SHELF, None): 3, (ARTICLE, LOCATION, Place.FITTED, "line-1"): 1}
+    ) == [
+        "'FI-OEL-2241' at 'Zürich', fitted ('line-1'): the tally has 0, Nexotec 1",
         "'FI-OEL-2241' at 'Zürich', shelf: the tally has 4, Nexotec 3",
     ]
+    # A figure without its reference cannot be compared: the reader is wrong, and it is said.
+    with pytest.raises(TallyError, match="is not \\(article, location, place, reference\\)"):
+        tally.differences({(ARTICLE, LOCATION, Place.SHELF): 4})
+
+
+def test_a_piece_held_for_another_line_is_a_difference_though_the_place_totals_agree():
+    """Every piece in exactly one place: the line it lies there for is part of the place."""
+
+    tally = PieceTally()
+    _owed(tally, 2)
+    tally.move(ARTICLE, 2, location=LOCATION, source=ORDERED, target=Spot(Place.ORDER_SHELF, "line-1"))
+
+    assert tally.by_place() == {(ARTICLE, LOCATION, Place.ORDER_SHELF): 2}
+    assert tally.differences({(ARTICLE, LOCATION, Place.ORDER_SHELF, "line-2"): 2}) == [
+        "'FI-OEL-2241' at 'Zürich', order_shelf ('line-1'): the tally has 2, Nexotec 0",
+        "'FI-OEL-2241' at 'Zürich', order_shelf ('line-2'): the tally has 0, Nexotec 2",
+    ]
+    assert tally.differences({(ARTICLE, LOCATION, Place.ORDER_SHELF, "line-1"): 2}) == []
 
 
 # --- the average price ---------------------------------------------------------------------------
@@ -168,7 +224,7 @@ def test_a_correction_changes_the_level_at_the_average():
     assert prices.average(ARTICLE, location=LOCATION) == Decimal("15.00")
 
 
-def test_the_average_is_compared_at_the_rappen():
+def test_the_average_is_compared_to_the_rappen():
     prices = AveragePriceTally()
     prices.receive(ARTICLE, 1, location=LOCATION, unit_price="10.00")
     prices.receive(ARTICLE, 2, location=LOCATION, unit_price="10.01")
@@ -179,6 +235,43 @@ def test_the_average_is_compared_at_the_rappen():
         "'FI-OEL-2241' at 'Zürich': the tally's average is 10.01, Nexotec's 10.00"
     ]
     assert prices.differences({}) == ["'FI-OEL-2241' at 'Zürich': the tally's average is 10.01, Nexotec's None"]
+    assert prices.differences({(ARTICLE, LOCATION): Decimal("10.0067"), ("BF-DOT4-1L", LOCATION): Decimal(8)}) == [
+        "'BF-DOT4-1L' at 'Zürich': the tally's average is None, Nexotec's 8.00"
+    ]
+
+
+def test_half_a_rappen_rounds_up():
+    prices = AveragePriceTally()
+    prices.receive(ARTICLE, 1, location=LOCATION, unit_price="10.00")
+    prices.receive(ARTICLE, 1, location=LOCATION, unit_price="10.01")
+
+    assert prices.average(ARTICLE, location=LOCATION) == Decimal("10.01")  # exactly 10.005
+
+
+def test_two_averages_on_the_two_sides_of_half_a_rappen_are_the_same_average():
+    """Exact arithmetic says 10.005 (→ 10.01); ten stored decimals may say 10.0049999999 (→ 10.00).
+    Neither is wrong. A real difference of a Rappen is one."""
+
+    prices = AveragePriceTally()
+    prices.receive(ARTICLE, 1, location=LOCATION, unit_price="10.00")
+    prices.receive(ARTICLE, 1, location=LOCATION, unit_price="10.01")
+
+    assert prices.differences({(ARTICLE, LOCATION): Decimal("10.0049999999")}) == []
+    assert prices.differences({(ARTICLE, LOCATION): Decimal("10.0049")}) == []
+    assert prices.differences({(ARTICLE, LOCATION): Decimal("10.0048")}) == [
+        "'FI-OEL-2241' at 'Zürich': the tally's average is 10.01, Nexotec's 10.00"
+    ]
+
+
+def test_no_price_is_below_zero_and_a_free_piece_pulls_the_average_down():
+    prices = AveragePriceTally()
+    prices.receive(ARTICLE, 1, location=LOCATION, unit_price="10.00")
+
+    with pytest.raises(TallyError, match="no price is below zero"):
+        prices.receive(ARTICLE, 1, location=LOCATION, unit_price="-0.01")
+    prices.receive(ARTICLE, 1, location=LOCATION, unit_price=0)
+
+    assert prices.average(ARTICLE, location=LOCATION) == Decimal("5.00")
 
 
 def test_a_piece_without_any_price_costs_nothing():
@@ -192,40 +285,135 @@ def test_a_piece_without_any_price_costs_nothing():
 
 # --- the run -------------------------------------------------------------------------------------
 
+SEEDS = range(20)
+STEPS = 150
+BOOK_OUT = BookOut().name
 
-@pytest.mark.parametrize("seed", range(20))
+
+def _clean_run(seed: int) -> list[str]:
+    return run(World(reader=ReferenceShelf()), ACTIONS, seed=seed, steps=STEPS)
+
+
+@pytest.mark.parametrize("seed", SEEDS)
 def test_a_run_of_random_actions_on_a_correct_shelf_leaves_nothing_unaccounted(seed):
     world = World(reader=ReferenceShelf())
 
-    applied = run(world, ACTIONS, seed=seed, steps=150)
+    applied = run(world, ACTIONS, seed=seed, steps=STEPS)
 
-    assert len(applied) == 150
+    assert len(applied) == STEPS
     assert {action.name for action in ACTIONS} <= set(applied), "the run never tried every action"
     assert compare(world) == []
+
+
+def test_a_long_run_on_a_shelf_that_stores_ten_decimals_never_drifts_past_the_rappen():
+    """ADR-260 (6): what Nexotec stores is enough for check 199 over a run far longer than a day's work."""
+
+    world = World(reader=ReferenceShelf())
+
+    assert len(run(world, ACTIONS, seed=7, steps=5000)) == 5000
 
 
 @pytest.mark.parametrize("fault", FAULTS)
 def test_every_planted_fault_stops_the_run(fault):
     stopped = 0
-    for seed in range(20):
+    for seed in SEEDS:
         with pytest.raises(TallyMismatch) as mismatch:
-            run(World(reader=ReferenceShelf(fault=fault)), ACTIONS, seed=seed, steps=150)
+            run(World(reader=ReferenceShelf(fault=fault)), ACTIONS, seed=seed, steps=STEPS)
         assert f"seed {seed}, step " in str(mismatch.value)
         stopped += 1
 
-    assert stopped == 20
+    assert stopped == len(SEEDS)
+
+
+@pytest.mark.parametrize("fault", ["piece_in_two_places", "piece_on_the_wrong_line", "piece_late"])
+def test_the_run_is_compared_after_every_action(fault):
+    """«Compared after every one» (section 3.11): a booking that goes wrong is seen at that step,
+    not at the end of the run. `piece_late` is healed by the very next action, so a runner that
+    compared less often than every step would let it through."""
+
+    for seed in SEEDS:
+        # The same seed applies the same actions until the fault shows.
+        first_booking = _clean_run(seed).index(BOOK_OUT) + 1
+
+        with pytest.raises(TallyMismatch) as mismatch:
+            run(World(reader=ReferenceShelf(fault=fault)), ACTIONS, seed=seed, steps=STEPS)
+
+        assert str(mismatch.value).startswith(f"seed {seed}, step {first_booking}, after «{BOOK_OUT}»:")
+
+
+def test_a_fault_healed_by_the_next_action_leaves_no_trace_at_the_end():
+    """Why the step matters: at the end of a run whose last action is no booking, the late piece
+    has left the shelf and the two books agree again."""
+
+    shelf = ReferenceShelf(fault="piece_late")
+    world = World(reader=shelf)
+    BookOut().apply(world, random.Random(1))
+    assert compare(world) != []
+
+    shelf.order("FI-OEL-2241", Decimal(1), "B-9")
+    world.pieces.move(
+        "FI-OEL-2241", 1, location=LOCATION, source=Spot(Place.OUTSIDE), target=Spot(Place.OWED_BY_SUPPLIER, "B-9")
+    )
+
+    assert compare(world) == []
 
 
 def test_each_fault_is_caught_by_the_tally_it_is_for():
     def first_difference(fault: str) -> str:
-        for seed in range(20):
+        for seed in SEEDS:
             try:
-                run(World(reader=ReferenceShelf(fault=fault)), ACTIONS, seed=seed, steps=150)
+                run(World(reader=ReferenceShelf(fault=fault)), ACTIONS, seed=seed, steps=STEPS)
             except TallyMismatch as mismatch:
                 return str(mismatch)
         raise AssertionError(fault)
 
-    assert "the tally has" in first_difference("piece_lost")
-    assert "the tally has" in first_difference("piece_created")
-    assert "the tally has" in first_difference("piece_in_two_places")
+    for fault in ("piece_lost", "piece_created", "piece_in_two_places", "piece_late"):
+        assert "the tally has" in first_difference(fault), fault
+    # Per place the totals agree; only the line tells.
+    assert "fitted ('line-0'): the tally has 0, Nexotec" in first_difference("piece_on_the_wrong_line")
     assert "the tally's average is" in first_difference("average_off")
+
+
+@pytest.mark.parametrize(
+    ("stores", "steps", "seeds"),
+    [
+        # A booking's cost kept at the Rappen, which a take-back then returns at: within a short run.
+        ({"cost_decimals": 2}, STEPS, range(20)),
+        # The average kept at the Rappen.
+        ({"average_decimals": 2}, STEPS, range(20)),
+        # The average at four decimals, as a purchase price is stored (ADR-261): a short run
+        # stays within the Rappen, a long one does not.
+        ({"average_decimals": 4}, 2000, range(5)),
+    ],
+)
+def test_a_shelf_that_stores_too_coarsely_is_stopped(stores, steps, seeds):
+    """Why ADR-260 (6) names ten decimals: the same correct rules, stored more coarsely, drift
+    past the Rappen — and the tally says so instead of being loosened."""
+
+    stopped = []
+    for seed in seeds:
+        try:
+            run(World(reader=ReferenceShelf(**stores)), ACTIONS, seed=seed, steps=steps)
+        except TallyMismatch as mismatch:
+            assert "the tally's average is" in str(mismatch)
+            stopped.append(seed)
+
+    # Not every short run meets the rounding that tells; most do, and every long one.
+    assert len(stopped) >= len(seeds) * 3 // 4, stopped
+
+
+def test_an_action_that_tells_only_one_tally_is_caught_whatever_nexotec_says():
+    """The level the price tally keeps is the pieces tally's shelf."""
+
+    world = World(reader=ReferenceShelf())
+    world.pieces.move(ARTICLE, 2, location=LOCATION, source=Spot(Place.OUTSIDE), target=ORDERED)
+    world.pieces.move(ARTICLE, 2, location=LOCATION, source=ORDERED, target=Spot(Place.SHELF))
+    assert between_the_tallies(world) == []
+
+    # A receipt recorded in the price tally only — and a system that keeps no average at all.
+    world.prices.receive(ARTICLE, 3, location=LOCATION, unit_price="10.00")
+
+    assert between_the_tallies(world) == [
+        "'FI-OEL-2241' at 'Zürich': the price tally's level is 3, the pieces tally's shelf 2 — the action told only one of them"
+    ]
+    assert between_the_tallies(world)[0] in compare(world)

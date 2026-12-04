@@ -22,8 +22,15 @@ fails on:
 - a string that names something of Aftersales by its dotted name: an event
   (`aftersales.service_order_job.accepted`) or a setting (`aftersales.addition_limit_amount`).
 
-Docstrings are prose and are not judged. Not seen (stated, not hidden): a name built at run time,
-and a module named in a string handed to `importlib`.
+Table names are matched whatever their case (Postgres folds an unquoted name). A module named in
+a string — `importlib.import_module("app.aftersales.public")` — is caught as a string that names
+`app.aftersales`.
+
+Docstrings are prose and are not judged. Not seen (stated, not hidden): a name built at run
+time; `import app` followed by `app.aftersales.…` as an attribute chain; a mapped class looked up
+by its class name in a string (`registry["ServiceOrder"]`); and the bare prefix `"aftersales."`
+with nothing after it. Each needs a second step that an import or a table name would show — and
+the import-linter's layer contract refuses the import itself.
 """
 
 from __future__ import annotations
@@ -34,7 +41,7 @@ from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _PARTS_ROOT = _REPO_ROOT / "app" / "parts"
-_DOTTED_NAME = re.compile(r"\baftersales\.[a-z_]")
+_DOTTED_NAME = re.compile(r"\baftersales\.[a-z_]", re.IGNORECASE)
 
 
 def _aftersales_tables() -> frozenset[str]:
@@ -76,22 +83,28 @@ def _imports_aftersales(node: ast.AST, *, package: tuple[str, ...]) -> bool:
 def offences(sources: dict[str, str], *, tables: frozenset[str]) -> list[str]:
     """Every place in `sources` ({path relative to the repository: source}) where Parts reads the order."""
 
-    table_names = re.compile(r"\b(" + "|".join(sorted(map(re.escape, tables))) + r")\b") if tables else None
-    found: list[str] = []
+    table_names = (
+        re.compile(r"\b(" + "|".join(sorted(map(re.escape, tables))) + r")\b", re.IGNORECASE) if tables else None
+    )
+    found: list[tuple[str, int, int, str]] = []
     for name, source in sorted(sources.items()):
         tree = ast.parse(source, filename=name)
         package = tuple(Path(name).with_suffix("").parts[:-1])
         prose = _docstrings(tree)
         for node in ast.walk(tree):
-            where = f"{name}:{getattr(node, 'lineno', '?')}"
+            line = getattr(node, "lineno", 0)
+            what = None
             if _imports_aftersales(node, package=package):
-                found.append(f"{where}: imports app.aftersales")
+                what = "imports app.aftersales"
             elif isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in prose:
                 if _DOTTED_NAME.search(node.value):
-                    found.append(f"{where}: names something of Aftersales ({node.value!r})")
+                    what = f"names something of Aftersales ({node.value!r})"
                 elif table_names is not None and (match := table_names.search(node.value)):
-                    found.append(f"{where}: names the Aftersales table {match.group(1)!r}")
-    return found
+                    what = f"names the Aftersales table {match.group(1).lower()!r}"
+            if what is not None:
+                found.append((name, line, len(found), f"{name}:{line}: {what}"))
+    # In reading order: file, then line.
+    return [message for _name, _line, _order, message in sorted(found)]
 
 
 def _parts_sources() -> dict[str, str]:
@@ -134,6 +147,8 @@ def test_the_scan_refuses_every_form_of_reading_the_order():
                 "def f(db):\n"
                 "    from app.aftersales.services import positions\n"
                 "    db.execute(text('SELECT id FROM service_order_position WHERE x'))\n"
+                "    db.execute(text('SELECT 1 FROM SERVICE_ORDER'))\n"
+                "    importlib.import_module('app.aftersales.public')\n"
             ),
             "app/parts/reconciliation.py": "from app.aftersales.models.service_order import ServiceOrder\n",
             "app/parts/consumers.py": "JOB_ACCEPTED = 'aftersales.service_order_job.accepted'\n",
@@ -152,6 +167,8 @@ def test_the_scan_refuses_every_form_of_reading_the_order():
         "app/parts/services/holds.py:6: imports app.aftersales",
         "app/parts/services/holds.py:8: imports app.aftersales",
         "app/parts/services/holds.py:9: names the Aftersales table 'service_order_position'",
+        "app/parts/services/holds.py:10: names the Aftersales table 'service_order'",
+        "app/parts/services/holds.py:11: names something of Aftersales ('app.aftersales.public')",
         "app/parts/services/limit.py:1: names something of Aftersales ('aftersales.addition_limit_amount')",
     ]
 

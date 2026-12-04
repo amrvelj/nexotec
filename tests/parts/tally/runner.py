@@ -14,13 +14,15 @@ from dataclasses import dataclass, field
 from typing import Any, Protocol
 
 from tests.parts.tally.average_price import AveragePriceTally
-from tests.parts.tally.pieces import PieceTally, Place, Quantity
+from tests.parts.tally.pieces import Key, PieceTally, Place, Quantity, Spot
 
 
 class Reader(Protocol):
     """Nexotec's own figures — from its state endpoints or `app.parts.public`, never its movements."""
 
-    def places(self) -> Mapping[tuple[Hashable, Hashable, Place], Quantity]: ...
+    def places(self) -> Mapping[Key, Quantity]:
+        """(article, location, place, reference) → quantity; the reference as `pieces` asks it."""
+        ...
 
     def averages(self) -> Mapping[tuple[Hashable, Hashable], Quantity | None]: ...
 
@@ -46,8 +48,24 @@ class TallyMismatch(AssertionError):
     pass
 
 
+def between_the_tallies(world: World) -> list[str]:
+    """Where the two tallies disagree with each other: the level the price tally kept is the
+    pieces tally's shelf. An action that told only one of them is wrong, whatever Nexotec says."""
+
+    return [
+        f"{article!r} at {location!r}: the price tally's level is {level}, the pieces tally's shelf "
+        f"{world.pieces.at(article, location=location, spot=Spot(Place.SHELF))} — the action told only one of them"
+        for (article, location), level in sorted(world.prices.levels().items(), key=repr)
+        if level != world.pieces.at(article, location=location, spot=Spot(Place.SHELF))
+    ]
+
+
 def compare(world: World) -> list[str]:
-    return [*world.pieces.differences(world.reader.places()), *world.prices.differences(world.reader.averages())]
+    return [
+        *between_the_tallies(world),
+        *world.pieces.differences(world.reader.places()),
+        *world.prices.differences(world.reader.averages()),
+    ]
 
 
 def run(world: World, actions: Sequence[Action], *, seed: int, steps: int) -> list[str]:

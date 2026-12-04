@@ -66,7 +66,10 @@ _AFTERSALES_GATED = {
 _AFTERSALES_PACKAGES = tuple(_AFTERSALES_GATED)
 # KAN-963 (ADR-258): the context `parts`. `aftersales` on every route; `parts` as a second gate on
 # the routers named here (module names), which serve what the module Parts adds.
-_PARTS_PACKAGE = "app.parts.api."
+# Every endpoint under `app.parts`, wherever in the package it is declared — not only `app.parts.api`:
+# a route of Parts served from another module would otherwise count as «no other route» and have
+# to be ungated.
+_PARTS_PACKAGE = "app.parts."
 _PARTS = frozenset({ModuleCode.PARTS})
 _PARTS_SWITCH_ROUTERS: frozenset[str] = frozenset()
 # (at least this many routes, exactly this many routers) — none before the first parts router lands.

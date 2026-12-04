@@ -10,8 +10,18 @@ fractions, by the rules of section 3.4:
 - a booking **taken back** returns at the value it left with (decision 221);
 - a **stock correction** changes the level at the average.
 
-It is compared with Nexotec's figure at the Rappen. KAN-965 (the shelf) wires it to Nexotec and
-checks these rules against Part B where this summary of them is too short.
+**Compared to the Rappen (check 199).** The tally is exact; Nexotec stores what ADR-260 (6)
+names — the running average and the unit value a booking left with, each at ten decimals,
+rounded half-up, and nothing rounded to the Rappen before the edge. Two figures agree when they
+round to the same Rappen, or lie within a hundredth of a Rappen of each other: exact and
+stored arithmetic may fall on the two sides of a half Rappen without either being wrong. A
+shelf that keeps its average at four decimals, or takes a booking back at a cost rounded to
+the Rappen, drifts past that and is stopped (`test_tally_selftest.py` shows it).
+
+The tally also keeps the level, which must equal the pieces tally's shelf
+(`runner.compare`): an action that records a movement in one tally and forgets the other is
+caught there. KAN-965 (the shelf) wires it to Nexotec and checks these rules against Part B
+where this summary of them is too short.
 """
 
 from __future__ import annotations
@@ -24,6 +34,8 @@ from fractions import Fraction
 from tests.parts.tally.pieces import Quantity, TallyError, as_fraction
 
 _RAPPEN = Decimal("0.01")
+# A hundredth of a Rappen: closer than this, two averages are the same average.
+_SAME = Fraction(1, 10000)
 
 
 def to_rappen(amount: Fraction) -> Decimal:
@@ -79,16 +91,30 @@ class AveragePriceTally:
     def averages(self) -> dict[tuple[Hashable, Hashable], Decimal]:
         return {key: to_rappen(level.average) for key, level in self._levels.items() if level.average is not None}
 
-    def differences(self, nexotec: Mapping[tuple[Hashable, Hashable], Quantity | None]) -> list[str]:
-        """Where Nexotec's average and the tally's differ at the Rappen."""
+    def levels(self) -> dict[tuple[Hashable, Hashable], Fraction]:
+        """The level per shelf article and location, as this tally kept it."""
 
-        own = self.averages()
-        theirs = {key: to_rappen(as_fraction(value)) for key, value in nexotec.items() if value is not None}
-        return [
-            f"{key[0]!r} at {key[1]!r}: the tally's average is {own.get(key)}, Nexotec's {theirs.get(key)}"
-            for key in sorted(set(own) | set(theirs), key=repr)
-            if own.get(key) != theirs.get(key)
-        ]
+        return {key: level.quantity for key, level in self._levels.items()}
+
+    def differences(self, nexotec: Mapping[tuple[Hashable, Hashable], Quantity | None]) -> list[str]:
+        """Where Nexotec's average and the tally's differ to the Rappen."""
+
+        own = {key: level.average for key, level in self._levels.items() if level.average is not None}
+        theirs = {key: as_fraction(value) for key, value in nexotec.items() if value is not None}
+        found: list[str] = []
+        for key in sorted(set(own) | set(theirs), key=repr):
+            mine, other = own.get(key), theirs.get(key)
+            if (
+                mine is not None
+                and other is not None
+                and (to_rappen(mine) == to_rappen(other) or abs(mine - other) <= _SAME)
+            ):
+                continue
+            found.append(
+                f"{key[0]!r} at {key[1]!r}: the tally's average is "
+                f"{None if mine is None else to_rappen(mine)}, Nexotec's {None if other is None else to_rappen(other)}"
+            )
+        return found
 
 
 def _above_zero(quantity: Quantity) -> Fraction:

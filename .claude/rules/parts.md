@@ -20,39 +20,48 @@ Last verified against main@908ca34 (2026-12-04). -->
   Its checks are 101 to 201 (section 7); a ticket cites its checks by number.
 - **Who owns what (ADR-257).** Article, article group, unit, reasons, the supplier's parts data,
   stock, movement, hold, purchase order, delivery, return and the count are `parts`' — tables
-  `parts_*` (`test_parts_tables_are_parts.py`). The article position, the answer, the limit, the
+  `parts_*`, each mapped by a class of `app.parts` (`test_parts_tables_are_parts.py`; a name cannot
+  say what a table is — that is the reviewer's). The article position, the answer, the limit, the
   part request and the events on the order are `aftersales`'.
 - **Parts never reads the order** (decision 92; `test_parts_never_reads_the_order.py`): no import of
   `app.aftersales`, `reconciliation.py` included — ADR-107's exemption is closed for this pair. Parts
   keeps what a hold, purchase or booking is for **as given** (opaque purpose reference, order number,
   label with the plate), never refreshed. What changes on the order arrives as an Aftersales event
   whose name `app/worker.py` hands in; integrity between the two is Aftersales' reconciliation.
-- **The switch «Parts» is not the area (ADR-258; rulings 190, 195).** Every `app.parts.api` route
-  carries the gate `aftersales`; the routers of the shelf and the organised parts store (section
+- **The switch «Parts» is not the area (ADR-258; rulings 190, 195).** Every route served from
+  `app.parts` carries the gate `aftersales`; the routers of the shelf and the organised parts store (section
   3.19, right column) carry `parts` as a second gate and are listed in
   `test_sales_routers_carry_entitlement_gate.py`; none carries `parts` alone. Settings are keys
   `parts.*` declared with module `aftersales`.
-- **Every purchase is a purchase order** (decision 101, ADR-259), also the one nobody sees:
-  `test_every_purchase_is_a_purchase_order.py` binds the tables; behaviour is KAN-964's.
+- **Every purchase is a purchase order** (decision 101, ADR-259), also the one nobody sees.
+  `test_every_purchase_is_a_purchase_order.py` holds a closed list: **every new `parts_*` table is
+  entered there** as the purchase order, as bound to one (a NOT NULL reference, or a NOT NULL foreign
+  key to a table that is), or with the sentence why it records no purchase. Behaviour is KAN-964's.
   **The limit is one function in Aftersales** (ruling 188): `test_the_limit_is_one_function.py` binds
   O8/O9 to `app/aftersales/services/addition_limit.py`; nothing in `parts` works it out. Both tests
   say what they cannot prove before tickets 2 and 6.
-- **The two tallies (ADR-260; section 3.11)** live in `tests/parts/tally/`: the pieces by place and
-  the average price per shelf article, kept by the test, never read from Nexotec's movements
-  (`test_tally_reads_no_movements.py`). **Every ticket of the slice extends them:** an action per
-  thing a user can do, the reader for Nexotec's own figures, a door in `pieces.DOORS` for a new way
-  in or out of the house. Until KAN-965 they run on `reference_shelf.py`. Articles ticked «in the
-  house» (ruling 192) stand outside both.
+- **The two tallies (ADR-260; section 3.11)** live in `tests/parts/tally/`: the pieces by place
+  **and reference** (purchase order, line, return) and the average price per shelf article, kept by
+  the test, never read from Nexotec's movements — no model, service, SQL or table name there, and a
+  reader lives nowhere else (`test_tally_reads_no_movements.py`). Compared after every action, to
+  the Rappen. **Every ticket of the slice extends them:** an action per thing a user can do (it
+  tells both tallies), the reader for Nexotec's own figures, a door in `pieces.DOORS` for a new way
+  in or out of the house. Until KAN-965 they run on `reference_shelf.py` only — ticket 1 has no
+  stock to compare. Articles ticked «in the house» (ruling 192) stand outside both.
+- **What the shelf stores (ADR-260 (6)):** the running average and the unit value a booking left
+  with at `Numeric(20,10)`, half-up; a take-back returns at that stored value; the Rappen only at the
+  edge. Coarser storage drifts past check 199 and the tally stops it — never loosen the tally.
 - **Numbers (ADR-261).** Quantity `Numeric(12,3)`, a decimal string on the wire; a unit without
   «takes decimals» takes whole numbers. Price per unit `Numeric(12,4)` as typed; purchase prices are
   always net, list and hand prices keep the basis of P7 (ruling 189) and a client sending the other
   basis is refused, never relabelled. Prices are append-only rows per article, location and kind
-  (decision 107). The article is the aggregate (one version); «asked once» is a 409 with the figures
+  (the architect's choice; decision 107 itself says a new price changes no existing line). The article is the aggregate (one version); «asked once» is a 409 with the figures
   until the request confirms. Search (decision 141): one folded `search_text`, plain `LIKE`.
 - **Rights (ADR-262; Anto, 2026-12-04).** `parts_purchase_prices` («see purchase prices and cost»):
   aftersales, parts, auditor, manager. `parts_articles` («change articles and prices»): parts,
   manager. `parts_master_data` (groups, units, reasons): the manager writes. The technician is on
-  none; purchase price and cost travel in one nested block that is null without the right.
+  none; purchase price and cost travel in one nested block that is null without the right. The
+  advisor still creates an article on demand, marked «new, not checked» (ruling 198).
 - **Supplier (ADR-262).** A contact with the role «supplier»; Parts' own data about it is
   `parts_supplier_profile` per Betrieb (three-column pattern, follows `contact.merged`). The
   suppliers list shows **company** contacts with the role (Anto, 2026-12-04). The contact's role and
