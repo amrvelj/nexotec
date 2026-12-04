@@ -240,7 +240,7 @@ ITEMS: tuple[_ItemDefinition, ...] = (
         ChecklistItemCode.LABOUR_RATES.value,
         frozenset({ModuleCode.AFTERSALES.value}),
         None,
-        "/administration/labour-rates",
+        "/administration/workshop/labour-rates",
         lambda db, dealership: has_rate_ready(db, dealership_id=dealership.id),
     ),
 )

@@ -34,6 +34,7 @@ from app.aftersales.public import (
     oldest_order_label_age_seconds,
     oldest_package_label_age_seconds,
 )
+from app.checklist_registry import register_checklist_contributions
 from app.contact.consumers import (
     handle_stock_item_booking_purchased_message,
     handle_stock_item_booking_storno_message,
@@ -703,6 +704,13 @@ def register_setting_declarations() -> None:
     register_settings()
 
 
+def register_checklist_items() -> None:
+    """KAN-963 (ADR-266): the checklist items owned above platform, for the setup
+    checklist's daily job — it derives the same items the web app shows."""
+
+    register_checklist_contributions()
+
+
 def register_process_registries() -> None:
     """What a process of its own fills before a consumer runs; the web app fills the same at start."""
 
@@ -711,6 +719,7 @@ def register_process_registries() -> None:
     register_status()
     register_contact_message_types()
     register_setting_declarations()
+    register_checklist_items()
 
 
 def run(*, max_iterations: int | None = None) -> None:

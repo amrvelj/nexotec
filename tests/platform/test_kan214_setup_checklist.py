@@ -21,13 +21,15 @@ from tests import setup_checklist_support as s
 
 ALL_ITEMS = {"branding", "vat_and_rounding", "bank_account", "number_ranges", "location_opening_hours", "users"}
 # KAN-806: what a Betrieb holding aftersales must set up besides — O16 and a category with a rate;
-# KAN-808: the planner's grid O6 and slot length O7; KAN-963: P7, how article prices are entered.
+# KAN-808: the planner's grid O6 and slot length O7; KAN-963: P7, how article prices are entered,
+# and Parts' own item — at least one article group (registered by app/checklist_registry.py).
 AFTERSALES_ITEMS = {
     "labour_rates.rates_entered",
     "labour_rates",
     "planning.grid_minutes",
     "planning.slot_minutes",
     "parts.prices_entered",
+    "parts_article_groups",
 }
 
 
