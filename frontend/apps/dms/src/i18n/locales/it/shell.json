@@ -49,7 +49,14 @@
   },
   "signOut": "Disconnetti",
   "environmentNotice": {
-    "outboxWorkerAbsent": "Questo ambiente non esegue alcun worker in background: gli eventi non vengono recapitati e i job notturni non vengono eseguiti."
+    "outboxWorkerAbsent": "Questo ambiente non esegue alcun worker in background: gli eventi non vengono recapitati e i job notturni non vengono eseguiti.",
+    "drain": {
+      "action": "Recapitare gli eventi",
+      "result": "Recapitati: {{published}} · da riprovare: {{retried}} · scartati: {{dead}}",
+      "resultMore": "Recapitati: {{published}} · da riprovare: {{retried}} · scartati: {{dead}} — ce ne sono altri, recapitare di nuovo.",
+      "failed": "Non è stato possibile recapitare gli eventi.",
+      "notInProduction": "In produzione il worker recapita gli eventi da sé."
+    }
   },
   "sidebar": {
     "mainNavigation": "Navigazione principale",

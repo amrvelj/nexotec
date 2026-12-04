@@ -6,6 +6,7 @@ import { outboxWorkerAbsent } from '../config/deployment'
 import { SupportSessionBanner } from '../shared/supportSession/SupportSessionBanner'
 import { useSupportSession } from '../shared/supportSession/useSupportSession'
 import { rebindPushToThisSession } from '../utils/webPush'
+import { OutboxDrainAction } from './OutboxDrainAction'
 
 /**
  * What every signed-in shell does for its session, whichever shell it is (KAN-814 part 4b): the
@@ -37,11 +38,17 @@ export function useSessionNotice(): ReactNode | undefined {
   const { t } = useTranslation()
   const { user } = useAuth()
   const supportSession = useSupportSession(Boolean(user)).data?.session ?? null
+  const isPlatformAdmin = user?.accessRoles.includes('platform_admin') ?? false
   if (!supportSession && !outboxWorkerAbsent()) return undefined
   return (
     <>
       {supportSession && <SupportSessionBanner session={supportSession} />}
-      {outboxWorkerAbsent() && <EnvironmentNotice>{t('shell.environmentNotice.outboxWorkerAbsent')}</EnvironmentNotice>}
+      {outboxWorkerAbsent() && (
+        // KAN-952: a platform admin delivers the pending events from here, once (drain on demand).
+        <EnvironmentNotice action={isPlatformAdmin ? <OutboxDrainAction /> : undefined}>
+          {t('shell.environmentNotice.outboxWorkerAbsent')}
+        </EnvironmentNotice>
+      )}
     </>
   )
 }

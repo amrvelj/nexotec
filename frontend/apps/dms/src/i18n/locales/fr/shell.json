@@ -49,7 +49,14 @@
   },
   "signOut": "Se déconnecter",
   "environmentNotice": {
-    "outboxWorkerAbsent": "Cet environnement n’exécute aucun worker en arrière-plan : les événements n’y sont pas distribués et les tâches nocturnes ne s’exécutent pas."
+    "outboxWorkerAbsent": "Cet environnement n’exécute aucun worker en arrière-plan : les événements n’y sont pas distribués et les tâches nocturnes ne s’exécutent pas.",
+    "drain": {
+      "action": "Distribuer les événements",
+      "result": "Distribués : {{published}} · à réessayer : {{retried}} · écartés : {{dead}}",
+      "resultMore": "Distribués : {{published}} · à réessayer : {{retried}} · écartés : {{dead}} — d'autres attendent, distribuer encore.",
+      "failed": "Les événements n'ont pas pu être distribués.",
+      "notInProduction": "En production, le worker distribue lui-même les événements."
+    }
   },
   "sidebar": {
     "mainNavigation": "Navigation principale",

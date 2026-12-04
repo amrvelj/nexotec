@@ -18,6 +18,7 @@ import {
   type DetailTab,
 } from '@nexotec/ui-kit'
 import { ApiError, api } from '../../../../api/client'
+import { fetchEveryPage, TooManyPagesError } from '../../../../api/fetchEveryPage'
 import { useAuth } from '../../../../auth/AuthContext'
 import { useCanWrite } from '../../../../auth/useCanWrite'
 import { holdsNowOrLater } from '../../../../shared/partyPeriod'
@@ -53,9 +54,7 @@ import type {
   ContactVehicleRead,
   EmailType,
   PhoneType,
-  SalesContractPage,
   SalesContractRead,
-  SalesOfferPage,
   SalesOfferRead,
 } from '../../../../api/types'
 import { apiRefusalText, isStaleVersion } from '../../../../utils/apiRefusal'
@@ -193,13 +192,14 @@ export function ContactDetailContent({ contactId: id, embedded = false }: Contac
   // final, so it is not retried and the tab says so at once.
   const offersQuery = useQuery({
     queryKey: ['contact', id, 'offers'],
-    queryFn: () => api.get<SalesOfferPage>(`/sales/offers?contactId=${id}&limit=100`),
+    // KAN-953: every page, so no deal is cut off.
+    queryFn: () => fetchEveryPage<SalesOfferRead>(`/sales/offers?contactId=${id}`),
     enabled: Boolean(id) && salesEntitled,
     retry: retryUnlessRefused,
   })
   const contractsQuery = useQuery({
     queryKey: ['contact', id, 'contracts'],
-    queryFn: () => api.get<SalesContractPage>(`/sales/contracts?contactId=${id}&limit=100`),
+    queryFn: () => fetchEveryPage<SalesContractRead>(`/sales/contracts?contactId=${id}`),
     enabled: Boolean(id) && salesEntitled,
     retry: retryUnlessRefused,
   })
@@ -611,6 +611,10 @@ export function ContactDetailContent({ contactId: id, embedded = false }: Contac
                 ? t('contactDetail.errors.failedToLoadOffersContracts')
                 : null
           }
+          onDealsChanged={() => {
+            void offersQuery.refetch()
+            void contractsQuery.refetch()
+          }}
           locale={locale}
           onNewOffer={canCreateOffer ? () => void createOfferForContact() : undefined}
           newOfferDisabled={creatingOffer || contact.lifecycleStatus === 'do_not_contact'}
@@ -716,5 +720,6 @@ export function ContactDetailContent({ contactId: id, embedded = false }: Contac
 const isRefusal = (error: unknown) => error instanceof ApiError && error.status === 403
 
 function retryUnlessRefused(failureCount: number, error: unknown) {
-  return !isRefusal(error) && failureCount < 3
+  // KAN-953: a list past fetchEveryPage's page limit is final too.
+  return !isRefusal(error) && !(error instanceof TooManyPagesError) && failureCount < 3
 }

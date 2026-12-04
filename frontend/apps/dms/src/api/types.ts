@@ -688,3 +688,6 @@ export type AppointmentSet = Schemas['AppointmentSet']
 export type WorkBookingCreate = Schemas['WorkBookingCreate']
 export type PlannerWarningConfirmation = Schemas['PlannerWarningConfirmation']
 export type NoShowRead = Schemas['NoShowRead']
+
+// KAN-952 — the drain on demand's answer.
+export type OutboxDrainRead = Schemas['OutboxDrainRead']

@@ -2,8 +2,8 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { FileSignature, UserCheck } from 'lucide-react'
-import type { RowMenuAction } from '@nexotec/ui-kit'
+import { ExternalLink, FileSignature, UserCheck } from 'lucide-react'
+import type { RowMenuAction, RowMenuGroups } from '@nexotec/ui-kit'
 import { api } from '../../../api/client'
 import { useAuth } from '../../../auth/AuthContext'
 import type { SalesContractRead, SalesOfferRead } from '../../../api/types'
@@ -181,4 +181,51 @@ export function useCreateContractRowMenu() {
   }
 
   return { create, error, clearError: () => setError(null), pendingOfferId }
+}
+
+/** One deal row as a row menu needs it — a Sales list row, or a row of the
+ * deals grid on Contact 360 and on the stock car (KAN-953). */
+export interface DealRowMenuTarget extends TakeOverTarget, CreateContractTarget {
+  entityType: 'offer' | 'contract'
+  status: string
+  /** The offer the row is, or the offer its contract came from; null for a contract created without one. */
+  offerId: string | null
+  /** The contract the row is; null on an offer row. */
+  contractId: string | null
+}
+
+/**
+ * KAN-953 (ADR-061) — a deal row's whole menu, the ONE definition the Sales
+ * list and the embedded deals grid (Contact 360, the stock car's «Offerten &
+ * Verträge») render: «Öffnen», «Übernehmen», and on an offer row
+ * «Vertrag erstellen» for a role that may write contracts (hidden otherwise,
+ * ADR-104) — same items, order and disabled reasons on every screen.
+ */
+export function buildDealRowActions(
+  t: (key: string, options?: Record<string, unknown>) => string,
+  row: DealRowMenuTarget,
+  handlers: {
+    currentUserId: string | null
+    onOpen: () => void
+    onTakeOver: () => void
+    canCreateContract: boolean
+    creatingContract: boolean
+    onCreateContract: (offerId: string) => void
+  }
+): RowMenuGroups {
+  const { offerId } = row
+  return {
+    navigate: [{ label: t('salesList.rowActions.open'), icon: <ExternalLink size={16} />, onClick: handlers.onOpen }],
+    edit: [buildDealTakeOverAction(t, row, handlers.currentUserId, handlers.onTakeOver)],
+    // KAN-921 — an offer row's «Vertrag erstellen», the sent offer's own
+    // primary (ADR-061). A contract row is the deal already; an offer with a
+    // live contract shows as that contract's row.
+    ...(handlers.canCreateContract && row.entityType === 'offer' && offerId
+      ? {
+          createFrom: [
+            buildCreateContractFromOfferAction(t, row, handlers.creatingContract, () => handlers.onCreateContract(offerId)),
+          ],
+        }
+      : {}),
+  }
 }

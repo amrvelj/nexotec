@@ -49,7 +49,14 @@
   },
   "signOut": "Abmelden",
   "environmentNotice": {
-    "outboxWorkerAbsent": "Diese Umgebung betreibt keinen Hintergrund-Worker: Ereignisse werden hier nicht zugestellt und nächtliche Jobs laufen nicht."
+    "outboxWorkerAbsent": "Diese Umgebung betreibt keinen Hintergrund-Worker: Ereignisse werden hier nicht zugestellt und nächtliche Jobs laufen nicht.",
+    "drain": {
+      "action": "Ereignisse zustellen",
+      "result": "Zugestellt: {{published}} · erneut versuchen: {{retried}} · abgelegt: {{dead}}",
+      "resultMore": "Zugestellt: {{published}} · erneut versuchen: {{retried}} · abgelegt: {{dead}} — weitere stehen an, nochmals zustellen.",
+      "failed": "Die Ereignisse konnten nicht zugestellt werden.",
+      "notInProduction": "In der Produktion stellt der Worker die Ereignisse selbst zu."
+    }
   },
   "sidebar": {
     "mainNavigation": "Hauptnavigation",
