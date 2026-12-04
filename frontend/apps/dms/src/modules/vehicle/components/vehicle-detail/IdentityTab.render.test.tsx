@@ -228,3 +228,28 @@ describe('IdentityTab — a refused allocation is translated (KAN-389)', () => {
     })
   }
 })
+
+// KAN-920 — the parties' contact search asks for a term before anything is
+// typed, instead of saying nothing was found.
+describe('IdentityTab — the contact picker prompts before a search (KAN-920)', () => {
+  it('shows «Suchbegriff eingeben», not «no contacts», while nothing is typed', async () => {
+    installFakeBackend([])
+    renderWithProviders(
+      <StatefulIdentityTab
+        vehicle={vehicle}
+        parties={[]}
+        formerParties={[]}
+        onSaveField={async () => {}}
+        onReload={() => {}}
+        onAllocate={async () => {}}
+        contactCandidates={[]}
+        contactSearch=""
+        onContactSearchChange={() => {}}
+        onContactOverlayClose={() => {}}
+      />,
+    )
+    await userEvent.click(screen.getByRole('button', { name: i18n.t('vehicleDetail.parties.allocate') }))
+    expect(await screen.findByText(i18n.t('common.typeToSearch'))).toBeTruthy()
+    expect(screen.queryByText(i18n.t('vehicleDetail.parties.noContacts'))).toBeNull()
+  })
+})

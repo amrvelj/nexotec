@@ -517,7 +517,7 @@ def test_neu_laden_drops_an_option_with_its_raw_feature_codes(db_session, monkey
 
 
 @NEEDS_ITS_OWN_CONNECTION
-def test_a_key_the_provider_no_longer_lists_is_present_with_a_note_and_never_a_500(db_session, monkeypatch):
+def test_a_key_the_provider_no_longer_lists_is_present_with_a_note_and_never_a_500(db_session, monkeypatch, caplog):
     bodies = fix.detail_bodies()
     bodies[fix.VARIANT_PATH] = fix.body([])
     s, variant = _connected(db_session, monkeypatch, FakeAutoi(api_bodies=bodies))
@@ -525,15 +525,64 @@ def test_a_key_the_provider_no_longer_lists_is_present_with_a_note_and_never_a_5
     real = resilience.record_failure
     monkeypatch.setattr(resilience, "record_failure", lambda cid: (charged.append(cid), real(cid)))
 
-    result = _open(db_session, s, variant)
+    with caplog.at_level("INFO", logger="app.integration"):
+        result = _open(db_session, s, variant)
 
     colours = result.state_of(CatalogueDetail.COLOURS)
     assert (colours.state, colours.error) == (DetailState.PRESENT, catalogue_details.VARIANT_UNKNOWN_AT_PROVIDER)
+    # KAN-917: the answer's top-level member names, never a value, say what came back
+    assert any("no row answered" in r.getMessage() and "data" in r.getMessage() for r in caplog.records)
     assert {k: v for k, v in _states(result).items() if k != "colours"} == dict.fromkeys(["options", "tyre_specs", "images", "energy_label"], "present")
     assert charged == []
     seen = len(s.fake.api_requests())
     _open(db_session, s, variant)
     assert len(s.fake.api_requests()) == seen  # not asked again on open
+
+
+@NEEDS_ITS_OWN_CONNECTION
+def test_kan917_an_answer_with_rows_none_of_them_the_key_is_out_of_scope_not_a_vanished_key(db_session, monkeypatch, caplog):
+    bodies = fix.detail_bodies()
+    bodies[fix.VARIANT_PATH] = fix.body([fix.catalog_variant(fzkey="999999", colorOptionsData=fix.colour_options())])
+    s, variant = _connected(db_session, monkeypatch, FakeAutoi(api_bodies=bodies))
+    charged: list = []
+    real = resilience.record_failure
+    monkeypatch.setattr(resilience, "record_failure", lambda cid: (charged.append(cid), real(cid)))
+
+    with caplog.at_level("WARNING"):
+        result = _open(db_session, s, variant)
+
+    colours = result.state_of(CatalogueDetail.COLOURS)
+    assert (colours.state, colours.error) == (DetailState.PRESENT, "ProviderAnswerOutOfScopeError"), (
+        "never «auto-i-dat führt diese Variante nicht mehr» after a 200 that carried rows"
+    )
+    assert charged == [], "the provider's coherent answer: the breaker is not charged"
+    assert db_session.scalar(select(func.count()).select_from(ColourCache)) == 0
+    warning = next(r.getMessage() for r in caplog.records if "none matching" in r.getMessage())
+    assert "fzkey" in warning and "999999" not in warning, "the row's field names are logged, never a value"
+
+
+@pytest.mark.parametrize("answered_key", ["fzKey", "padded", "number"])
+@NEEDS_ITS_OWN_CONNECTION
+def test_kan917_the_key_is_matched_as_the_same_number_in_either_spelling(db_session, monkeypatch, answered_key):
+    item = fix.catalog_variant(colorOptionsData=fix.colour_options())
+    if answered_key == "fzKey":
+        item["fzKey"] = item.pop("fzkey")
+    elif answered_key == "padded":
+        item["fzkey"] = "0" + item["fzkey"]
+    else:
+        item["fzkey"] = int(item["fzkey"])
+    bodies = fix.detail_bodies()
+    bodies[fix.VARIANT_PATH] = fix.body([item])
+    s, variant = _connected(db_session, monkeypatch, FakeAutoi(api_bodies=bodies))
+
+    result = _open(db_session, s, variant)
+
+    colours = result.state_of(CatalogueDetail.COLOURS)
+    assert (colours.state, colours.error) == (DetailState.PRESENT, None)
+    assert db_session.scalar(select(func.count()).select_from(ColourCache)) > 0
+    assert db_session.scalar(select(func.count()).select_from(ModelVariant)) == 1, (
+        "the master data keeps the key asked: no second variant under another spelling"
+    )
 
 
 @NEEDS_ITS_OWN_CONNECTION

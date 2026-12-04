@@ -128,5 +128,6 @@
   },
   "notYetANumber": "Not a valid number yet",
   "notNegative": "Must not be negative",
-  "noMatches": "No matches"
+  "noMatches": "No matches",
+  "typeToSearch": "Enter a search term"
 }

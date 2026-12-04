@@ -23,6 +23,7 @@ import {
 import { api } from '../../../api/client'
 import { buildValuationRowMenu } from '../components/valuationRowMenu'
 import { ValuationRevertUseDialog } from '../components/ValuationRevertUseDialog'
+import { ValuationAttachContactDialog } from '../components/ValuationAttachContactDialog'
 import { useCanWrite } from '../../../auth/useCanWrite'
 import { useAuth } from '../../../auth/AuthContext'
 import { useCreateOfferFromValuation } from '../hooks/useCreateOfferFromValuation'
@@ -36,7 +37,7 @@ import { useIdempotencyKey } from '../../../hooks/useIdempotencyKey'
 import { useSavedViews } from '../../../hooks/useSavedViews'
 import { useUiPreferencesContext } from '../../../hooks/UiPreferencesContext'
 import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
-import { formatCurrencyChf, formatDate, formatNumber } from '../../../utils/format'
+import { formatCurrencyChf, formatDate, formatKilometres } from '../../../utils/format'
 import { translatedValuationStatusLabel } from '../valuationOptions'
 import type { ValuationPage, ValuationRead } from '../../../api/types'
 import { useActionBarLabels } from '../../../hooks/useActionBarLabels'
@@ -64,6 +65,9 @@ export function ValuationsListPage() {
   // KAN-253 — «Verwendung aufheben», the dealer manager's correction.
   const canRevertUse = useCanWrite('valuation_use_reversal')
   const [revertUseOf, setRevertUseOf] = useState<ValuationRead | null>(null)
+  // KAN-928 — «Kontakt zuordnen», the detail's overflow item in the row menu too (ADR-061).
+  const canWriteValuations = useCanWrite('valuations')
+  const [attachContactOf, setAttachContactOf] = useState<ValuationRead | null>(null)
   // KAN-569 — the row menu's «Offerte aus dieser Bewertung erstellen», the
   // detail's alternative (ADR-061: one definition, buildValuationRowMenu).
   const canWriteOffers = useCanWrite('sales_offers')
@@ -148,7 +152,7 @@ export function ValuationsListPage() {
       {
         id: 'mileage',
         header: t('valuationsList.columns.mileage'),
-        cell: ({ row }) => (row.original.mileage != null ? formatNumber(row.original.mileage) : '—'),
+        cell: ({ row }) => (row.original.mileage != null ? formatKilometres(row.original.mileage) : '—'),
         meta: { sortField: 'mileage', align: 'right' },
       },
       {
@@ -343,6 +347,7 @@ export function ValuationsListPage() {
               onRevalue: () => navigate(`/valuations/new?supersedes=${row.id}`),
               onMarkUsed: () => void markUsed(row),
               onRevertUse: canRevertUse ? () => setRevertUseOf(row) : undefined,
+              onAttachContact: canWriteValuations ? () => setAttachContactOf(row) : undefined,
               createOffer: canWriteOffers
                 ? { onClick: () => void createOffer.run(row), salesEntitled }
                 : undefined,
@@ -351,6 +356,14 @@ export function ValuationsListPage() {
           }}
         />
       </OverviewShellRegion>
+      {attachContactOf && (
+        <ValuationAttachContactDialog
+          opened
+          onClose={() => setAttachContactOf(null)}
+          valuation={attachContactOf}
+          onSaved={() => void queryClient.invalidateQueries({ queryKey: ['valuations'] })}
+        />
+      )}
       {revertUseOf && (
         <ValuationRevertUseDialog
           opened

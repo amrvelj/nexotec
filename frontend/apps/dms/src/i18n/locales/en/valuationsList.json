@@ -1,7 +1,7 @@
 {
   "title": "Valuations",
   "newValuation": "Create valuation",
-  "searchPlaceholder": "Valuation number, VIN, plate, contact …",
+  "searchPlaceholder": "Valuation number, VIN, vehicle, plate, contact …",
   "allView": "All valuations",
   "noContact": "No contact",
   "loadError": "Valuations could not be loaded.",

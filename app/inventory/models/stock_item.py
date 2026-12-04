@@ -53,6 +53,26 @@ class StockItemCondition(str, enum.Enum):
     TAGESZ = "tagesz"
 
 
+# PRD-Stock K-11 (D-09 resolved; FR-I-21, KAN-926): the one path a condition
+# changes along — new → Vorführwagen (demo), new → Tageszulassung (tagesz), and
+# demo ↔ tagesz. A used car never changes, and nothing goes back to new. No
+# mileage or age limit (dealer discretion). «Zustand ändern» enforces it
+# (`services/stock_item.py::change_condition`); every read names the car's
+# targets (`StockItemRead.conditionChangeTargets`), so the dialog offers only these.
+CONDITION_CHANGES: dict[StockItemCondition, frozenset[StockItemCondition]] = {
+    StockItemCondition.NEW: frozenset({StockItemCondition.DEMO, StockItemCondition.TAGESZ}),
+    StockItemCondition.DEMO: frozenset({StockItemCondition.TAGESZ}),
+    StockItemCondition.TAGESZ: frozenset({StockItemCondition.DEMO}),
+    StockItemCondition.USED: frozenset(),
+}
+
+
+def condition_change_targets(condition: StockItemCondition) -> list[StockItemCondition]:
+    """K-11's targets from `condition`, in a stable order (by value)."""
+
+    return sorted(CONDITION_CHANGES[condition], key=lambda c: c.value)
+
+
 class AgeingBucket(str, enum.Enum):
     """WP-7 PR-7. Fixed, NOT dealer-configurable — "a configurable
     threshold is a settings screen, a migration and a per-tenant answer to
@@ -317,7 +337,10 @@ class StockItem(PrimaryKeyMixin, TenantScopedMixin, VersionedMixin, TimestampMix
     purchase_date: Mapped[dt.date | None] = mapped_column(Date(), nullable=True)
     purchase_price: Mapped[Decimal | None] = mapped_column(DECIMAL(12, 2), nullable=True)
     purchase_invoice_ref: Mapped[str | None] = mapped_column(String(120), nullable=True, info=IDENTIFIER_TEXT)
-    landed_cost: Mapped[Decimal | None] = mapped_column(DECIMAL(12, 2), nullable=True)
+    # KAN-920 (ADR-254): no landed-cost figure here. The costs of acquiring
+    # the car are Wagenbuch `landed_cost` lines (stock_item_ledger), the
+    # purchase dialog's «Nebenkosten» among them; the margin's cost basis sums
+    # them (services/pricing.py::get_stock_item_pricing, `landedCostTotal`).
     # Prefilled automatically from supplier_is_vat_registered (false for a
     # VAT-registered business, true for a private individual) — an admin
     # override is permitted but always produces its own audit entry

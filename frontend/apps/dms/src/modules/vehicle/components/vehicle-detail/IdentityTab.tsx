@@ -301,6 +301,7 @@ export function IdentityTab({
                 loading={allocationSaving}
                 placeholder={t('vehicleDetail.parties.searchContact')}
                 emptyLabel={t('vehicleDetail.parties.noContacts')}
+                promptLabel={t('common.typeToSearch')}
               />
               {allocationError && (
                 <Alert color="red" role="alert">

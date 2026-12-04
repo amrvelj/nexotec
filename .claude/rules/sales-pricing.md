@@ -39,8 +39,9 @@ for the pricing and document files. Last verified against main@2b15507 (2026-11-
   keep their frozen figure.
 - Of ADR-033/ADR-053 only the **fiktiver Vorsteuerabzug** (Art. 28a MWSTG) survives; margin
   taxation (Art. 24a) is out of v1. It is a purchase-side fact owned by Stock; Sales reads it
-  through the stock item's pricing and never writes it. Margin nets the notional credit whether
-  or not a landed cost was recorded.
+  through the stock item's pricing and never writes it. Margin's cost basis is the Einstandspreis
+  plus every Wagenbuch `landed_cost` line (`landedCostTotal`), net of the notional credit
+  (ADR-254); a snapshot frozen before keeps its `landedCost` basis (ADR-041).
 - **Pricing bounds:** `OfferUpdate` takes `ContractUpdate`'s bounds (no negatives;
   `test_sales_offer_pricing_bounds.py`). **A discount never exceeds what it is taken off**
   (`pricing.resolve_discount` caps it at its base; the typed value is stored as typed).

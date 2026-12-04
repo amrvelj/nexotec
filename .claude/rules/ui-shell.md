@@ -5,6 +5,7 @@ paths:
   - "frontend/apps/dms/src/main.tsx"
   - "frontend/apps/dms/src/layout/**"
   - "frontend/apps/dms/src/shared/PhoneStart*"
+  - "frontend/apps/dms/src/shared/documentTitle*"
   - "frontend/apps/dms/src/config/**"
   - "frontend/apps/dms/src/pages/Dashboard*"
   - "frontend/apps/dms/src/pages/Legal*"
@@ -26,6 +27,15 @@ of ui.md by KAN-615 (2026-11-13). Last verified against main@2b15507 (2026-11-30
 - **A state marker sits on its sidebar entry** (`NavItemConfig.indicator`: tone, count, label;
   KAN-223): the status page's dot and count are on «Status» — managers only, a dot on the icon
   when collapsed — because the top bar stays breadcrumb and search only.
+- **Global search (⌘K) covers every kind** (KAN-922, ADR-255): `layout/DmsShell.tsx::buildGlobalSearch` asks
+  each context's own list read in parallel — contacts, `/vehicle-mdm/search`, and with `sales`
+  `/inventory/stock-items`, `/sales/deals`, `/valuations` — one group per kind, each item opening its record. For
+  those three sales kinds a 403 (the role, KAN-869) or 404 (the module) drops the group; any other failure, and any
+  failure of contacts or vehicles, fails the search. No search endpoint or
+  projection joins contexts; a new kind is one more branch there. Stock's search finds a Stammnummer (as
+  `683.535.588` too) and a Kontrollschild through `vehicle.public.search_targets` (ids only); naming a plate's car
+  is a plate read, audited and counted (purpose `stock_search`, ADR-085) — past the limit the plate finds nothing.
+  A valuation is found by its car's make or model too.
 - **ADR-084 — one environment-notice slot.** `AppShell`'s optional `notice` strip (ui-kit
   `shell/EnvironmentNotice.tsx`, between the top bar and the content, `role="status"`, no dismiss)
   is the only place for a persistent deployment-level notice — D-A-05's support-access banner
@@ -57,3 +67,8 @@ of ui.md by KAN-615 (2026-11-13). Last verified against main@2b15507 (2026-11-30
   below the card; signed in, they sit at the foot of the sidebar's account menu
   (`Sidebar.footerLinks`, labels from the app, new tab). Every section is a marked draft until
   counsel reviews it (A-5) — **never remove the draft banner by hand**.
+- **The browser tab names the screen and «Nexotec»** (KAN-924): `shared/documentTitle.ts`
+  (`shell.documentTitle`, «Lagerbestand · Nexotec») is the one formatter. `AppShell` and `PhoneShell`
+  take it as `documentTitle` (the kit ships no string) and title the tab with the breadcrumb's last
+  segment — so a page's breadcrumb names it as its heading does; the sign-in screens (`AuthScreen`)
+  and the legal pages call `useDocumentTitle`. `index.html` says «Nexotec» until the app paints.

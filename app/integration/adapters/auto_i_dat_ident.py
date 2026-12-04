@@ -521,12 +521,15 @@ class AutoIDatIdentAdapter:
 
     def fetch_catalogue_tree(self, *, vehicle_kind_code: str, brand: str) -> CatalogueTreeData:
         """KAN-892 — the tree of ONE brand and ONE vehicle type, one request:
-        `GET /vehiclecatalog/brands?brand=<brand>&vehicleType=<segment>&lang=de`.
+        `GET /vehiclecatalog/brands?brand=<brand>&vehicleType=<segment>&lang=de&modelGeneration=true`.
         auto-i-dat lets this brand-level data be stored and shared (its mail
         of 2026-12-01; ADR-112 as amended); the all-brands form (`?brand`
         without a value) would be the whole catalogue and `extended` is
         licence-protected, so a blank brand is refused here, before anything
-        is sent, and `extended` is never a parameter.
+        is sent, and `extended` is never a parameter. `modelGeneration` (KAN-917;
+        Anto, 2026-12-02, amending ADR-112) asks for the model groups the tree
+        otherwise leaves out for most models; it widens nothing — the same
+        brand, the same type, one request.
 
         The answer is judged inside the request's metering block, so a refused
         one is this request's own `ERROR` row: an answer with no block of this
@@ -545,7 +548,12 @@ class AutoIDatIdentAdapter:
                 "A catalogue tree is fetched for one brand: the identAPI is never asked for every brand at once "
                 "(KAN-892, ADR-112 (4))."
             )
-        params = [("brand", scoped), ("vehicleType", segment), ("lang", CATALOGUE_TREE_LANGUAGE)]
+        params = [
+            ("brand", scoped),
+            ("vehicleType", segment),
+            ("lang", CATALOGUE_TREE_LANGUAGE),
+            ("modelGeneration", "true"),
+        ]
         read: list[CatalogueTreeData] = []
 
         def judge(body: dict[str, Any]) -> None:
@@ -566,17 +574,49 @@ class AutoIDatIdentAdapter:
     def fetch_variant_with_colours(self, fz_key: str) -> VariantColoursData:
         """`GET /vehiclecatalog/autoi/{fzKey}` — one request for the variant's
         master data and its colour options (`colorOptionsData`, on the same
-        row; the identAPI has no colour endpoint). A missing key is raised as
-        the loader expects."""
+        row; the identAPI has no colour endpoint). A 404 or an empty answer is
+        a missing key, raised as the loader expects (`KeyError`).
 
-        body = self._request(
+        KAN-917: an answer **with** rows, none of them carrying the FzKey
+        asked, is not a missing key: reading it as one told the dealer
+        «auto-i-dat führt diese Variante nicht mehr» after a 200 (the ticket
+        has the evidence). It is judged
+        inside the request's block as `ProviderAnswerOutOfScopeError` (the
+        row `ERROR`, the breaker not charged), and the log names the first
+        row's field names only — never a value — so the shape can be read; an
+        answer with no row logs its top-level member names the same way."""
+
+        read: list[VariantColoursData | None] = []
+
+        def judge(body: dict[str, Any]) -> None:
+            rows = parse.data_items(body)
+            answer = parse.parse_variant_with_colours(body, fz_key=fz_key)
+            if answer is None and rows:
+                logger.warning(
+                    "%s: %d row(s) answered for one FzKey, none matching; the first row's fields: %s",
+                    OP_VEHICLECATALOG, len(rows), ", ".join(sorted(str(name) for name in rows[0])[:80]),
+                )
+                raise ProviderAnswerOutOfScopeError(
+                    f"{OP_VEHICLECATALOG}: {len(rows)} row(s) answered, none with the FzKey asked (KAN-917)."
+                )
+            if not rows and body:
+                # A 200 with no row reads as a missing key; its top-level
+                # member names (never a value) say whether it was one.
+                logger.info(
+                    "%s: no row answered for one FzKey; the answer's members: %s",
+                    OP_VEHICLECATALOG, ", ".join(sorted(str(name) for name in body)[:20]),
+                )
+            read.append(answer)
+
+        self._request(
             OP_VEHICLECATALOG,
             "GET",
             f"/vehiclecatalog/autoi/{quote(fz_key, safe='')}",
             [("page[size]", str(PROVIDER_PAGE_SIZE)), ("page[number]", "1")],
             empty_on_404=True,
+            judge=judge,
         )
-        answer = parse.parse_variant_with_colours(body, fz_key=fz_key)
+        answer = read[-1] if read else None
         if answer is None:
             raise KeyError(f"The identAPI knows no catalogue variant with FzKey {fz_key!r}.")
         return answer

@@ -23,7 +23,7 @@ from app.core.text_collation import is_plain_text_column
 from app.inventory.models.stock_item import LifecycleStatus, ReservationState, StockItem, StockItemCondition
 from app.inventory.schemas.stock_item import StockItemRead
 from app.inventory.services.stock_grid import STOCK_ITEM_COLUMNS, STOCK_ITEM_EXCLUDED_COLUMNS
-from app.inventory.services.stock_item import compute_ageing_bucket
+from app.inventory.services.stock_item import compute_ageing_bucket, compute_days_in_stock
 from tests.cross_context.test_grid_exclusion_filters import _headers
 from tests.text_sort_support import text_sort_order
 
@@ -158,6 +158,9 @@ def stock(db_session):
 def _key(spec, item):
     if spec.api_name == "ageingBucket":
         return item.in_stock_at
+    if spec.api_name == "daysInStock":
+        # KAN-926: derived on read — whole days on the lot.
+        return compute_days_in_stock(item)
     return getattr(item, spec.column.key)
 
 
@@ -187,7 +190,10 @@ def test_every_field_sorts_both_ways_across_pages(client, engine, stock, field, 
     ids = _pages(client, _headers(tenant_id, AccessRole.INVENTORY), sort=f"{field}:{direction}")
 
     assert sorted(ids) == sorted(str(i) for i in items), "every car once, none of another Betrieb"
-    keys = [_key(spec, items[uuid.UUID(i)]) for i in ids]
+    # A derived column is ordered by its sort column (the days on the lot by arrival, KAN-926).
+    keys = [
+        items[uuid.UUID(i)].in_stock_at if field == "daysInStock" else _key(spec, items[uuid.UUID(i)]) for i in ids
+    ]
     present = [k for k in keys if k is not None]
     assert keys[: len(present)] == present, "the cars without a value come last"
     # The ageing bucket orders by days on the lot: green (most recent) first.

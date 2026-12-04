@@ -114,6 +114,7 @@ def test_correction_publishes_stock_vehicle_and_summary_events(client, db_sessio
 
     [stock_event] = _events(db_session, "inventory.stock_item.vin_corrected")
     assert stock_event.payload == {
+        "stockItemId": item["id"],  # ADR-253 (KAN-926)
         "stockNumber": item["stockNumber"],
         "vehicleId": item["vehicleId"],
         "previousVin": VIN,

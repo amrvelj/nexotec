@@ -25,7 +25,9 @@ valuation is valuation-trade-in.md. Last verified against main@2b15507 (2026-11-
 - **A standalone application**: creatable with no contact, no offer and no vehicle in the
   register; it carries a **validity period**. Licensed with `sales` (router-level gate, 404).
 - **A vehicle carries a LIST of valuations** (ADR-048 as amended, ADR-066): the newest is current;
-  older ones stay readable and are never edited or deleted (only `used_at` changes). «Neu
+  older ones stay readable and are never edited or deleted (only `used_at` changes, and a contact
+  is set once on a valuation naming none: by «Kontakt zuordnen» while unused and no open contract carries it, or by the signing,
+  which hands the contract's buyer over — KAN-928, `valuation-trade-in.md`). «Neu
   bewerten» creates a new row whose `supersedesValuationId` names the old one (no read marks the
   old one superseded yet). A manual figure is **marked manual everywhere it renders**.
 - **Status `draft → valid → expired`** (plus `used`) is **derived on read** from `is_draft`,
@@ -79,5 +81,9 @@ valuation is valuation-trade-in.md. Last verified against main@2b15507 (2026-11-
   as trade-in, then the workspace — a draft valuation allowed; an expired or used one, or one
   naming no car, or a chassis number without its configuration, disabled with the reason; hidden without the `sales_offers` write; a refused
   later step keeps the screen, names the offer made, and a retry continues it.
+  «Kontakt zuordnen» (overflow and row menu; If-Match, audited) gives a walk-in's valuation its contact —
+  409 `valuation_has_contact` / `valuation_used` / `open_contract_carries_it` (an open contract brings its
+  buyer at signing — Anto, option 1; the read's `hasPendingContract` disables it first), do-not-contact
+  and merged refused as on the offer.
   `ValuationCreateDialog` marks VIN, make and model required; its submit is never held back — it says
   what is missing and sends nothing (KAN-847).

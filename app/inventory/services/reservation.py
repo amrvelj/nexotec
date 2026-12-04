@@ -38,13 +38,12 @@ from sqlalchemy.orm import Session
 
 from app.core.errors import ConflictError, NotFoundError
 from app.core.idempotency import find_cached_response, store_response
-from app.core.outbox import OutboxEvent, publish
+from app.core.outbox import publish
 from app.core.uuid7 import uuid7
 from app.inventory.models.cancelled_contract import InventoryCancelledContract
 from app.inventory.models.stock_item import ReservationState, StockItem
 from app.inventory.services import website_listing
-
-_EVENT_PRODUCER = "inventory"
+from app.inventory.services.stock_item_events import stock_item_event
 
 
 def reserve(
@@ -66,9 +65,7 @@ def reserve(
     )
 
 
-def reserve_without_key(
-    db: Session, *, tenant_id: uuid.UUID, stock_item_id: uuid.UUID, contract_id: uuid.UUID
-) -> dict:
+def reserve_without_key(db: Session, *, tenant_id: uuid.UUID, stock_item_id: uuid.UUID, contract_id: uuid.UUID) -> dict:
     """reserve() for the HTTP endpoint (KAN-266): its IdempotentRoute holds
     the client's key, and a second record under that key would collide with
     the route's claim, so nothing is stored here."""
@@ -109,7 +106,12 @@ def _reserve(
     response_body = {"reservationId": str(reservation_id), "stockItemId": str(item.id)}
     if idempotency_key is not None:
         store_response(
-            db, tenant_id=tenant_id, key=idempotency_key, path=path, body=body, response_status=201,
+            db,
+            tenant_id=tenant_id,
+            key=idempotency_key,
+            path=path,
+            body=body,
+            response_status=201,
             response_body=response_body,
         )
     db.commit()
@@ -169,7 +171,12 @@ def reserve_for_contract(
     response_body = {"reservationId": str(reservation_id), "stockItemId": str(item.id)}
     if cached is None:
         store_response(
-            db, tenant_id=tenant_id, key=idempotency_key, path=path, body=body, response_status=201,
+            db,
+            tenant_id=tenant_id,
+            key=idempotency_key,
+            path=path,
+            body=body,
+            response_status=201,
             response_body=response_body,
         )
     db.commit()
@@ -212,7 +219,12 @@ def _release(db: Session, *, tenant_id: uuid.UUID, reservation_id: uuid.UUID, id
     response_body = {"stockItemId": str(item.id)}
     if idempotency_key is not None:
         store_response(
-            db, tenant_id=tenant_id, key=idempotency_key, path=path, body=body, response_status=200,
+            db,
+            tenant_id=tenant_id,
+            key=idempotency_key,
+            path=path,
+            body=body,
+            response_status=200,
             response_body=response_body,
         )
     db.commit()
@@ -248,13 +260,10 @@ def reserve_and_flush(db: Session, *, item: StockItem, contract_id: uuid.UUID) -
 
     publish(
         db,
-        OutboxEvent(
-            event_type="inventory.stock_item.reserved",
-            tenant_id=item.tenant_id,
-            producer=_EVENT_PRODUCER,
-            aggregate_type="stock_item",
-            aggregate_id=item.id,
-            payload={"reservationId": str(reservation_id), "contractId": str(contract_id)},
+        stock_item_event(
+            item,
+            "inventory.stock_item.reserved",
+            {"reservationId": str(reservation_id), "contractId": str(contract_id)},
         ),
     )
     website_listing.restate_if_listed(db, item)  # KAN-225: the website shows «reserviert»
@@ -266,6 +275,9 @@ def release_and_flush(db: Session, *, item: StockItem) -> None:
     `sales.contract.cancelled` consumer (KAN-158) for the same reason."""
 
     reservation_id = item.active_reservation_id
+    # ADR-253 (KAN-926): `released` names the contract whose reservation
+    # ended, as `reserved` names the one that took it.
+    contract_id = item.reserved_by_contract_id
     item.reservation_state = ReservationState.NONE
     item.reserved_by_contract_id = None
     item.active_reservation_id = None
@@ -274,13 +286,13 @@ def release_and_flush(db: Session, *, item: StockItem) -> None:
 
     publish(
         db,
-        OutboxEvent(
-            event_type="inventory.stock_item.released",
-            tenant_id=item.tenant_id,
-            producer=_EVENT_PRODUCER,
-            aggregate_type="stock_item",
-            aggregate_id=item.id,
-            payload={"reservationId": str(reservation_id)},
+        stock_item_event(
+            item,
+            "inventory.stock_item.released",
+            {
+                "reservationId": str(reservation_id),
+                "contractId": str(contract_id) if contract_id is not None else None,
+            },
         ),
     )
     website_listing.restate_if_listed(db, item)

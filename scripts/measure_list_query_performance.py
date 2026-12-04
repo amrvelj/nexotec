@@ -126,7 +126,6 @@ def _seed(session_factory, tenant_id: uuid.UUID, count: int, rng: random.Random)
                     purchase_date=day(),
                     purchase_price=maybe(money(3_000, 120_000)),
                     purchase_invoice_ref=maybe(f"RE-{rng.randint(0, 10**6)}"),
-                    landed_cost=maybe(money(3_000, 125_000)),
                     notional_input_tax_applicable=maybe(rng.random() < 0.5),
                     notional_input_tax_rate=maybe(Decimal(rng.choice(["8.10", "7.70", "2.60"]))),
                     notional_input_tax_amount=maybe(money(0, 9_000)),

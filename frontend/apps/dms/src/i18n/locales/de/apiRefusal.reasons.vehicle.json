@@ -41,5 +41,6 @@
   "configuration_build_not_permitted": "Ihre Rolle erfasst nur Konfigurationen eines Gebrauchtwagens, wie er ist (Modus «Erfassen»).",
   "configuration_held_by_another_host": "Diese Konfiguration gehört zu einem Lagerfahrzeug, einem Geschäft oder einer Bewertung; Ihre Rolle ändert sie nicht.",
   "configuration_vin_through_workshop": "Dieses Fahrzeug steht ohne VIN in der Werkstatt; die VIN wird am Werkstattauftrag eingetragen.",
-  "configuration_plate_required": "Ein Fahrzeug ohne VIN wird in der Werkstatt über sein Kontrollschild geführt; das Schild kann nicht geleert werden."
+  "configuration_plate_required": "Ein Fahrzeug ohne VIN wird in der Werkstatt über sein Kontrollschild geführt; das Schild kann nicht geleert werden.",
+  "vin_invalid": "Eine VIN hat 17 Buchstaben und Ziffern, ohne I, O und Q; ein Fahrzeug mit erster Inverkehrsetzung vor 1981 kann eine Fahrgestellnummer aus 1 bis 17 Buchstaben und Ziffern haben."
 }

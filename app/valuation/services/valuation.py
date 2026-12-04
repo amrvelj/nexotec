@@ -19,7 +19,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.contact.public import get_contact_or_404
+from app.contact.public import ContactLifecycleStatus, get_contact_or_404, resolve_live_contact_id
 from app.core.audit import record_audit_event
 from app.core.base import utcnow
 from app.core.config import get_settings
@@ -548,6 +548,97 @@ def revert_use_by_hand(db: Session, *, valuation: Valuation, actor_id: uuid.UUID
     return revert_use(db, valuation=valuation, actor_id=actor_id)
 
 
+def attach_contact(
+    db: Session, *, valuation: Valuation, group_id: uuid.UUID, contact_id: uuid.UUID, actor_id: uuid.UUID | None
+) -> Valuation:
+    """«Kontakt zuordnen» (KAN-928; WP-8 exit criterion clause 5) — a walk-in's
+    valuation, made with no contact (it is a standalone application,
+    ADR-066), gets its customer afterwards, so «Offerte aus dieser Bewertung
+    erstellen» opens the offer with that contact and the trade-in without
+    re-entry.
+
+    Only a valuation **without** a contact takes one (409
+    `valuation_has_contact` otherwise): whether a valuation may follow the
+    car to another contact is Anto's open question (KAN-929, Q1), so nothing
+    here moves one. A **used** valuation is refused too (409
+    `valuation_used`): a signed contract carries it, and a contact set now
+    could differ from that contract's buyer; the signing hands the buyer over
+    itself (Anto, KAN-928: `contract_carry.take_buyer_as_contact`). So is one
+    an open (pending) contract carries (409 `open_contract_carries_it`, Anto
+    2026-12-03 option 1): its buyer arrives at signing. The contact is read in the caller's group (another
+    group's is 404, rule 7) and refused as on the offer (ADR-065/S-D19,
+    KAN-656): do-not-contact is 409 `contact_do_not_contact`, a merged one
+    409 `contact_merged`, naming the contact the merge ended at. The label is
+    resolved here, as `create_valuation` resolves it, never taken from the
+    client. Otherwise status does not matter: a draft or
+    an expired valuation is still the record of what the car was worth, and
+    attaching changes no figure (the one edit beside `used_at` that
+    valuation.md allows). Audited
+    (`valuation_contact_attached`, before/after `contactId`); one commit.
+    """
+
+    # Row lock: two attaches of the same valuation serialise, and the second
+    # finds the contact the first set.
+    db.refresh(valuation, with_for_update=True)
+    if valuation.contact_id is not None:
+        db.rollback()
+        raise ConflictError(
+            f"Valuation {valuation.valuation_number} already names a contact.",
+            details={"reason": "valuation_has_contact", "valuationId": str(valuation.id)},
+        )
+    if valuation.used_at is not None:
+        db.rollback()
+        raise ConflictError(
+            f"Valuation {valuation.valuation_number} is used by a signed contract; its contact comes from that contract.",
+            details={"reason": "valuation_used", "valuationId": str(valuation.id)},
+        )
+    # Anto, 2026-12-03 (option 1): an open contract carrying the valuation
+    # brings its buyer at signing (`contract_carry.take_buyer_as_contact`),
+    # so no contact is set by hand meanwhile — the two would disagree. Read
+    # from valuation's own carry rows under this row lock; a contract
+    # created after an attach is a valuation used for another contact's
+    # deal, KAN-929 Q1.
+    states = carry_states(db, tenant_id=valuation.tenant_id, valuation_ids=[valuation.id]).get(valuation.id, set())
+    if ContractCarryState.PENDING in states:
+        db.rollback()
+        raise ConflictError(
+            f"Valuation {valuation.valuation_number} is the trade-in of an open contract; its contact comes from "
+            "that contract when it is signed.",
+            details={"reason": "open_contract_carries_it", "valuationId": str(valuation.id)},
+        )
+    contact = get_contact_or_404(db, group_id, contact_id)
+    if contact.lifecycle_status == ContactLifecycleStatus.DO_NOT_CONTACT:
+        db.rollback()
+        raise ConflictError(
+            f"Contact {contact.contact_number} is do-not-contact — cannot be attached to a valuation.",
+            details={"reason": "contact_do_not_contact", "contactNumber": contact.contact_number},
+        )
+    if contact.lifecycle_status == ContactLifecycleStatus.MERGED:
+        survivor_id = resolve_live_contact_id(db, group_id=group_id, contact_id=contact.id)
+        db.rollback()
+        raise ConflictError(
+            f"Contact {contact.contact_number} has been merged into another — attach the contact it was merged into.",
+            details={"reason": "contact_merged", "mergedIntoContactId": str(survivor_id) if survivor_id else None},
+        )
+    valuation.contact_id = contact.id
+    valuation.contact_label = _resolve_contact_label(contact)
+    valuation.updated_by = actor_id
+    valuation.version += 1
+    record_audit_event(
+        db,
+        entity_type="valuation",
+        entity_id=valuation.id,
+        tenant_id=valuation.tenant_id,
+        action="valuation_contact_attached",
+        actor_id=actor_id,
+        before={"contactId": None},
+        after={"contactId": str(contact.id)},
+    )
+    db.commit()
+    db.refresh(valuation)
+    return valuation
+
+
 def list_valid_valuations_for_vehicle(db: Session, *, tenant_id: uuid.UUID, vehicle_id: uuid.UUID) -> list[Valuation]:
     """FR-S-08: "an existing valid valuation is offered before making a
     new one." Newest first — the newest is current (ADR-048 as amended).
@@ -625,6 +716,9 @@ def list_valuations(
                 Valuation.vehicle_vin.ilike(like),
                 Valuation.vehicle_plate.ilike(like),
                 Valuation.contact_label.ilike(like),
+                # KAN-922: ⌘K finds a valuation by its car too (make or model).
+                Valuation.vehicle_make.ilike(like),
+                Valuation.vehicle_model.ilike(like),
             )
         )
 

@@ -282,7 +282,12 @@ describe('ContractDetailPage — a pending contract can be completed (KAN-67)', 
           nextCursor: null,
         }),
       },
-      { method: 'GET', match: /^\/contacts\/cust-9$/, handler: () => ({ id: 'cust-9', lifecycleStatus: 'active' }) },
+      // KAN-924: a buyer with a usable domicile address (D-20), else Confirm stays off.
+      {
+        method: 'GET',
+        match: /^\/contacts\/cust-9$/,
+        handler: () => ({ id: 'cust-9', lifecycleStatus: 'active', address: { id: 'a-9', addressType: 'domicile', isPrimary: true } }),
+      },
       {
         method: 'PATCH',
         match: /^\/sales\/contracts\/k1$/,

@@ -24,10 +24,9 @@ vi.mock('@tanstack/react-virtual', () => ({
 const NOW = '2026-11-07T09:00:00Z'
 const ITEM: StockItemRead = {
   id: 's1', stockNumber: 'S-000002', vehicleLabel: 'Škoda Octavia Combi 2.0 TDI RS 4x4', vin: 'TMBJJ7NX5MY012345',
-  vehicleId: null, condition: 'used', lifecycleStatus: 'in_stock', reservationState: 'none', ageingBucket: 'green',
+  vehicleId: null, condition: 'used', conditionChangeTargets: [], lifecycleStatus: 'in_stock', reservationState: 'none', ageingBucket: 'green',
   odometerKm: 23000, listPrice: null, effectivePrice: null, basePrice: null, bodyStyle: null, exteriorColour: null,
-  firstRegistrationDate: null, inStockAt: NOW, leftStockAt: null, isInvoiceable: false, landedCost: null,
-  locationId: null, locationLabel: null, notionalInputTaxAmount: null, notionalInputTaxApplicable: null, notionalInputTaxOverridden: false,
+  firstRegistrationDate: null, inStockAt: NOW, leftStockAt: null, isInvoiceable: false,   locationId: null, locationLabel: null, notionalInputTaxAmount: null, notionalInputTaxApplicable: null, notionalInputTaxOverridden: false,
   notionalInputTaxRate: null, orderDate: null, expectedDelivery: null, pipelineRef: null, purchaseDate: null,
   purchaseInvoiceRef: null, purchasePrice: null, supplierIsVatRegistered: null, supplierContactId: null, supplierLabel: null,
   valuationRefAmount: null, valuationRefId: null, valuationRefSource: null, valuationRefValuedAt: null,

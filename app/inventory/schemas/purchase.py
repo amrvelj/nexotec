@@ -26,10 +26,22 @@ class RecordPurchaseRequest(CamelModel):
             "contact's own (when the contact tells one) is audited as `supplier_vat_status_overridden` (KAN-465)."
         )
     )
-    purchase_price: DecimalStr
+    purchase_price: DecimalStr = Field(
+        description="The Einstandspreis, gross CHF. KAN-920: above zero (422 `price_not_positive`, `field: purchasePrice`)."
+    )
     purchase_date: dt.date
     purchase_invoice_ref: str | None = None
-    landed_cost: DecimalStr | None = None
+    additional_costs: DecimalStr | None = Field(
+        default=None,
+        description=(
+            "KAN-920 (Anto, 2026-12-03, Q2 = B; ADR-254): «Nebenkosten» — Zoll, Transport and the like paid to "
+            "acquire the car. Optional; booked as one Wagenbuch `landed_cost` line with the purchase (automatic, "
+            "key `purchase:…`, reversed by «Einkauf stornieren»). Zero books nothing; below zero is 422 "
+            "`amount_negative`. Replaces `landedCost`, the stock item's single landed-cost figure, which is "
+            "retired: the margin's cost basis is the Einstandspreis plus every Wagenbuch `landed_cost` line, net of "
+            "the fiktiver Vorsteuerabzug."
+        ),
+    )
     vin: NormalisedVinOrChassisNumber | None = Field(
         default=None,
         description=(

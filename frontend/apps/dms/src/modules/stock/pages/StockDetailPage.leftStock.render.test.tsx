@@ -17,8 +17,8 @@ import { StockDetailPage } from './StockDetailPage'
 const ID = 'st-sold'
 const ITEM: StockItemRead = {
   id: ID, stockNumber: 'S-000007', vehicleLabel: 'Skoda Octavia 2020', vin: 'TMBJJ7NE5L0123456', vehicleId: null,
-  condition: 'used', lifecycleStatus: 'in_stock', reservationState: 'none', bodyStyle: null, exteriorColour: null,
-  odometerKm: null, firstRegistrationDate: null, basePrice: null, listPrice: null, effectivePrice: null, landedCost: null,
+  condition: 'used', conditionChangeTargets: [], lifecycleStatus: 'in_stock', reservationState: 'none', bodyStyle: null, exteriorColour: null,
+  odometerKm: null, firstRegistrationDate: null, basePrice: null, listPrice: null, effectivePrice: null,
   notionalInputTaxApplicable: null, notionalInputTaxRate: null, notionalInputTaxAmount: null,
   notionalInputTaxOverridden: false, purchasePrice: null, purchaseDate: null, purchaseInvoiceRef: null,
   supplierContactId: null, supplierLabel: null, supplierIsVatRegistered: null, orderDate: null, expectedDelivery: null,
@@ -94,7 +94,7 @@ describe('StockDetailPage — the Wagenbuch of a car that has left stock (KAN-30
     de: 'Wagenbuch seit 08.10.2026 geschlossen: Das Fahrzeug hat den Bestand verlassen.',
     fr: 'Livre de bord clôturé depuis le 08.10.2026 : le véhicule a quitté le stock.',
     it: 'Registro veicolo chiuso dal 08.10.2026: il veicolo è uscito dallo stock.',
-    en: 'Wagenbuch closed since 08.10.2026: the vehicle has left stock.',
+    en: 'Vehicle ledger closed since 08.10.2026: the vehicle has left stock.',
   } as const
 
   function renderWagenbuch(item: StockItemRead) {

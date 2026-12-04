@@ -174,3 +174,19 @@ def test_a_non_vin_still_resolves_through_its_own_shape(client, db_session):
     fragment = client.get("/v1/vehicle-mdm/search", params={"q": "wba3a5c51cf25698"}, headers=_bearer()).json()
     assert fragment["resolved"] is None
     assert [v["vin"] for v in fragment["filtered"]["items"]] == ["WBA3A5C51CF256985"]
+
+
+def test_a_stammnummer_resolves_as_stored_and_as_the_fahrzeugausweis_prints_it(client, db_session):
+    """KAN-922: «683.535.588» is how the Fahrzeugausweis prints the
+    Stammnummer the record stores as nine digits; ⌘K answered «Keine
+    Treffer» for it."""
+
+    target = _seed(db_session)
+    target.stammnummer = "683535588"
+    db_session.commit()
+
+    for q in ["683535588", "683.535.588", " 683 535 588 "]:
+        body = client.get("/v1/vehicle-mdm/search", params={"q": q}, headers=_bearer()).json()
+
+        assert body["resolved"]["id"] == str(target.id), q
+        _assert_empty_page(body["filtered"])

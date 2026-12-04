@@ -93,6 +93,8 @@ def list_contracts(
     limit: int = Query(default=settings.pagination_default_limit, ge=1, le=settings.pagination_max_limit),
     cursor: str | None = Query(default=None),
     contact_id: uuid.UUID | None = Query(default=None, alias="contactId"),  # KAN-464 PR-3: renamed, so camelCase
+    # KAN-927: the deals on one stock car, for its detail's «Offerten & Verträge» tab.
+    stock_item_id: uuid.UUID | None = Query(default=None, alias="stockItemId"),
     principal: Principal = Depends(get_current_principal),
     db: Session = Depends(get_db),
 ):
@@ -101,7 +103,7 @@ def list_contracts(
         limit=limit, cursor=decode_cursor_for_sort(cursor, sort_fields), sort_fields=sort_fields
     )
     rows, next_cursor, total, total_is_estimate = contract_service.list_contracts(
-        db, tenant_id=principal.tenant_id, contact_id=contact_id, params=params
+        db, tenant_id=principal.tenant_id, contact_id=contact_id, stock_item_id=stock_item_id, params=params
     )
     return ContractPage(
         items=[_contract_read(r) for r in rows],
