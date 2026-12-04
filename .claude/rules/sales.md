@@ -46,12 +46,6 @@ sales-reconciliation.md. Last verified against main@2b15507 (2026-11-30). -->
   a draft's every write, and any offer's seller-only change, cancel and document, are 409
   `offer_has_contract`; an open offer's other writes hit the reason-less status 409 first. The
   contract is edited itself while pending (ADR-083).
-- **A cancelled offer reopens or is soft-deleted** (FR-S-10, KAN-928 PR-2): «Wieder öffnen» gives back the
-  status it was cancelled from (`status_before_cancel`; none recorded → draft), re-checks the buyer
-  (do-not-contact, merged) and drops a seller who can no longer act there; «Löschen» sets `deleted_at` —
-  every read is a 404 (`get_offer_or_404`, `list_offers`), the deal row goes, the row stays for retention —
-  and is refused for an offer any contract was made from (`offer_has_contract_record`). Both If-Match,
-  audited, `sales.offer.reopened` / `.deleted`. A cancelled contract's reopen is not built (KAN-928 PR-2b).
 - **The deal row follows its deal's live entity** (`deal_projection.py`): the live contract while
   there is one, else the offer; a cancelled contract hands the row back to its offer, a contract
   without an offer keeps its own row. Generating a document re-projects it.

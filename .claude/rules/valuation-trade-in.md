@@ -46,8 +46,7 @@ KAN-615. Last verified against main@2b15507 (2026-11-30). -->
   shows on the contact's Vehicles tab once bought, `contact-vehicle-party.md`), and finds an existing valid
   valuation by the linked record, else by VIN (compared normalised). It counts as a trade-in
   (`priced_deal.has_trade_in`), so it becomes a pipeline item whose purchase booking creates the
-  record (ADR-103). The record-mode path (configurator → valuation → the deal's
-  `…/trade-in/valuation`) is built.
+  record (ADR-103).
 - **A contract consumes its trade-in valuation at confirmation**: `confirm_contract` calls
   `valuation.public.consume_valuation_for_contract` on its own session (ADR-047) **before**
   reserving the car, so a refusal never leaves a reservation to undo. **One valuation may back
@@ -64,8 +63,8 @@ KAN-615. Last verified against main@2b15507 (2026-11-30). -->
   replacement; signed is final (ADR-066).
 - **The signing hands the buyer over** (Anto, KAN-928): a signed contract's buyer becomes the contact of
   its trade-in valuation when it names none (`contract_carry.take_buyer_as_contact`, its own commit after the
-  signed row, audited); one naming a contact keeps it (KAN-929 Q1). «Kontakt zuordnen» refuses a used one (409 `valuation_used`) and one an
-  open contract carries (409 `open_contract_carries_it`: that contract's buyer comes at signing).
+  signed row, audited); one naming a contact keeps it (KAN-929 Q1). «Kontakt zuordnen» refuses a used one, or one an
+  open contract carries (`open_contract_carries_it`).
 - **Stock's `valuationRef`** (ADR-074) is set by inventory's own `sales.contract.confirmed`
   consumer when it creates the pipeline item, read through `valuation.public` in the same
   transaction — Sales never writes it (`inventory.public.set_valuation_ref` has no production

@@ -51,9 +51,6 @@ KAN-615 (2026-11-13); screens outside src/modules/sales/ listed by file. Last ve
 - **«Vertrag erstellen» from an offer** (KAN-921, `dealRowMenu.tsx`): the sent offer's primary
   and the Sales list's offer row; disabled, with its reason, on a draft or a cancelled or
   contracted offer.
-- **«Wieder öffnen» / «Löschen»** (KAN-928 PR-2, `dealRowMenu.tsx`): on a cancelled offer only — its
-  overflow, the Sales list's and the embedded deals grid's offer row; hidden without the `sales_offers`
-  write. «Löschen» asks in a dialog naming the offer; the detail then leaves for the Sales list.
 - **«Rechnung anfordern»** is the contract page's primary action on a confirmed contract
   (`RequestInvoiceDialog`: the plate and canton, or «ohne Kontrollschild»; a plate current on
   another car asks before it moves). Once requested it stays visible but disabled, naming the day.
