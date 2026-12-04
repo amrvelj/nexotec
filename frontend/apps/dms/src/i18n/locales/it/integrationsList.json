@@ -97,5 +97,24 @@
   "refusals": {
     "messaging_not_connected": "Nessun fornitore è collegato per questo canale. Collegane uno in Amministrazione › Integrazioni.",
     "messaging_provider_tenant_only": "Ogni azienda collega il proprio account SMS e WhatsApp; Nexotec non ne detiene alcuno."
+  },
+  "testDone": "Connessione verificata:",
+  "testFailed": "Non è stato possibile verificare la connessione.",
+  "testInFlight": "Verifica della connessione in corso … accesso, vocabolario e ogni opzione di licenza vengono interrogati.",
+  "testModalTitle": "Testa connessione: {{name}}",
+  "probes": {
+    "title": "Opzioni di licenza (ultima verifica)",
+    "granted": "Incluso nel contratto",
+    "declined": "Non verificabile – il fornitore ha rifiutato la richiesta",
+    "declinedWith": "Non verificabile – il fornitore ha rifiutato la richiesta ({{answer}})",
+    "failed": "Verifica non riuscita",
+    "options": {
+      "ident_basis": "Identificazione",
+      "ausstattung": "Equipaggiamento",
+      "bewertung": "Valutazione",
+      "vin": "Richiesta VIN",
+      "pneu": "Pneumatici e cerchi",
+      "energielabel": "Etichetta energetica"
+    }
   }
 }

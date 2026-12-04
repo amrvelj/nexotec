@@ -146,6 +146,15 @@ def enter_vin(
 
     order = orders.get_order_or_404(db, tenant_id=tenant_id, order_id=order_id)
     configuration_id = _refuse(order)
+    # KAN-938: one entry per car at a time, from here to the commit — Vehicle's half included, which
+    # runs on Vehicle's own sessions and takes none of Aftersales' locks. Another desk's VIN on this car
+    # therefore lands either wholly before this entry reads the car (and is seen: refused below or in
+    # `_follow`) or wholly after it commits; never between the under-lock check and the commit.
+    db.rollback()
+    lock_vin_entry(db, configuration_id)
+    order = orders.get_order_or_404(db, tenant_id=tenant_id, order_id=order_id)
+    if _refuse(order) != configuration_id:
+        raise _orders_changed()
     check_version(order.version, expected_version, entity_name="Service order")
     candidates = [row.id for row in _before_vin(db, tenant_id=tenant_id, configuration_id=configuration_id)]
     _follows, apart = _split(order.id, candidates, also_order_ids, shown_order_ids)
@@ -157,7 +166,8 @@ def enter_vin(
             "order of the car.",
             details={"reason": "service_order_vin_entry_unfinished"},
         )
-    db.rollback()  # nothing held while Vehicle works on its own sessions
+    # Nothing but the entry's advisory lock is held while Vehicle works on its own sessions: the reads
+    # above lock no row, and no Vehicle path takes this lock.
 
     # An order told apart keeps the configuration; the car the VIN names takes a copy (ADR-242 T16).
     copy_id = None
@@ -196,18 +206,32 @@ def enter_vin(
     # Outside the compensation on purpose: once the commit may have landed, the orders and stays may
     # name the copy, so it is never discarded from here on. A commit that truly failed leaves the copy
     # held by nobody but carrying the VIN and linked to the record: the daily purge counts it as held
-    # (a configuration linked to a record) and keeps it, nothing reports it, and an entry again makes
-    # a second copy (KAN-938).
+    # (a configuration linked to a record) and keeps it, and an entry again makes a second copy.
+    # KAN-938 decided not to report it: Vehicle cannot tell it from a configuration a user identified
+    # and kept without a host (VIN, record, no host), and it holds nothing the record does not.
     db.commit()
     db.refresh(order)
     return order
 
 
-def _lock_cars(db: Session, *, configuration_ids: set[uuid.UUID], vehicle_id: uuid.UUID) -> uuid.UUID:
-    """The configurations' locks and the record's merge lock; a record merged meanwhile is
-    followed to the one alive (KAN-837's consumer moves the orders under the same lock)."""
+def lock_vin_entry(db: Session, configuration_id: uuid.UUID) -> None:
+    """KAN-938: «VIN eintragen» on a car before its VIN, serialised per configuration (the car the
+    orders name before the entry) for the whole entry. The first lock an entry takes; taken by nothing
+    else, so it never waits behind a lock an entry holds."""
 
-    for _ in range(3):
+    orders.advisory_lock(db, f"aftersales.vin_entry:{configuration_id}")
+
+
+def _lock_cars(
+    db: Session, *, entry_configuration_id: uuid.UUID, configuration_ids: set[uuid.UUID], vehicle_id: uuid.UUID
+) -> uuid.UUID:
+    """The configurations' locks and the record's merge lock; a record merged meanwhile is
+    followed to the one alive (KAN-837's consumer moves the orders under the same lock). A retry
+    lets every lock go, so it takes the entry's lock (KAN-938) first again."""
+
+    for attempt in range(3):
+        if attempt:
+            lock_vin_entry(db, entry_configuration_id)
         for configuration_id in sorted(configuration_ids):
             orders.lock_order_configuration(db, configuration_id)
         orders.lock_order_vehicle(db, vehicle_id)
@@ -239,7 +263,9 @@ def _follow(
     compensation."""
 
     target_id = copy_id or configuration_id
-    vehicle_id = _lock_cars(db, configuration_ids={configuration_id, target_id}, vehicle_id=vehicle_id)
+    vehicle_id = _lock_cars(
+        db, entry_configuration_id=configuration_id, configuration_ids={configuration_id, target_id}, vehicle_id=vehicle_id
+    )
     orders.lock_stay_car(db, tenant_id=tenant_id, car=orders.CarRef(configuration_id=configuration_id))
     if copy_id is not None:
         orders.lock_stay_car(db, tenant_id=tenant_id, car=orders.CarRef(configuration_id=copy_id))
@@ -301,6 +327,7 @@ def _follow(
     )
     for row in moving:
         before = orders.snapshot(row)
+        left_car_id = orders.planner_car_id(row)
         row.vehicle_id = vehicle_id
         row.vehicle_configuration_id = target_id
         if label is not None:
@@ -320,7 +347,7 @@ def _follow(
                 **({} if row.id == order.id else {"vinEnteredOn": order.order_number}),
             },
         )
-        orders.publish_order_fact(db, row, VEHICLE_IDENTIFIED_EVENT)
+        orders.publish_order_fact(db, row, VEHICLE_IDENTIFIED_EVENT, from_car_id=left_car_id)
         if copy_id is not None:
             orders.publish_order_fact(db, row, orders.CONFIGURATION_ATTACHED_EVENT)
     # The record's own open orders not yet held by the stay it has here now (decision 61).

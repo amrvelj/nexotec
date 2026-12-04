@@ -376,6 +376,7 @@ source_modules = [
 ]
 forbidden_modules = [
     "app.valuation.api",
+    "app.valuation.consumers",
     "app.valuation.daily_jobs",
     "app.valuation.models",
     "app.valuation.reconciliation",

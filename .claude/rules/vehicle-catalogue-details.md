@@ -20,9 +20,10 @@ The master data, browse and codes: `vehicle-catalogue.md`.
 - `services/catalogue_details.py`: the specification read asks the Betrieb's provider for every
   detail it has not stored — colours (with the variant), options, tyres, images, energy label — each
   its own `call_capability` block, savepoint **and commit**, each ending in a `VariantDetailState`:
-  `present` (possibly empty, also the provider's coherent "nothing") · `not_in_contract` (403, or a
-  probed option absent — then nothing is sent) · `unavailable` (asked again next open) · no row =
-  never asked. A failed detail never discards the car or the others.
+  `present` (also an empty answer) · `not_in_contract` (403, or the option recorded as not granted:
+  nothing sent; re-asked once it goes) · `unavailable` (re-asked next open) · no row = never
+  asked. A failure spares the car and other details. Tyres and energy label need a Typenschein
+  (the colour request may link one first); else nothing is sent or stored (ADR-251).
 - An advisory lock on (Betrieb, variant), per detail on the request's own connection, serialises two
   opens of the same car; the load holds no other connection; a shared-row unique violation is never
   a 500 (the loser re-reads the winner's row).
@@ -30,7 +31,7 @@ The master data, browse and codes: `vehicle-catalogue.md`.
   staff, audited) is the one refresh. The spec query neither refetches on focus nor retries.
 - The energy label is stored once for every Betrieb as that year's `ModelVariantEnergyRating`
   (`source = auto_i_dat`), filling an absence only, never over a held row (a BFE row included), and
-  only when every gearbox row agrees on the class (ADR-042 as ruled). A later BFE import rewrites
+  only when every gearbox row agrees on the class (ADR-042). A later BFE import rewrites
   value and source. **Each gearbox's own label is stored beside it** (KAN-597; Anto, option A;
   ADR-142): `vehicle_model_variant_energy_label`, one global row per (variant, year, gearbox) with
   its class and the provider's https PDF link (`label_url`), fill-if-absent, stored even for a year

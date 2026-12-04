@@ -1,5 +1,5 @@
 """Integrations' export declaration (KAN-218; FR-A-44): the Betrieb's
-connections, their capability entitlements, the call log and the
+connections, their capability entitlements and last probes, the call log and the
 notifications, and its adapted AI prompts. Never a secret: a connection's credentials live in the
 secrets manager, the row holds only a write-only reference (ADR-024), and the
 stored provider payloads are the provider's data kept for support.
@@ -15,7 +15,7 @@ from app.integration.models.call_log import IntegrationCallLog
 from app.integration.models.call_payload import IntegrationCallPayload
 from app.integration.models.caption import IntegrationProviderCaption, IntegrationProviderCaptionFetch
 from app.integration.models.connection import IntegrationConnection
-from app.integration.models.entitlement import IntegrationEntitlement
+from app.integration.models.entitlement import IntegrationEntitlement, IntegrationEntitlementProbe
 from app.integration.models.google_business_profile import (
     GbpDriftCheck,
     GbpLinkState,
@@ -58,6 +58,7 @@ class IntegrationExporter(TableExporter):
 
     def exported_tables(self) -> Sequence[ExportedTable]:
         entitlement = table_of(IntegrationEntitlement)
+        probe = table_of(IntegrationEntitlementProbe)
         secret_ref = table_of(IntegrationSecretRef)
         return (
             _tenant(IntegrationConnection),
@@ -65,6 +66,8 @@ class IntegrationExporter(TableExporter):
             # seeds have no Betrieb and are not its data).
             _tenant(IntegrationAiPrompt),
             ExportedTable(table=entitlement, scope=_by_connection(entitlement), marks_write=False),
+            # KAN-918: what «Verbindung testen» last found per licence option.
+            ExportedTable(table=probe, scope=_by_connection(probe), marks_write=False),
             ExportedTable(
                 table=secret_ref,
                 scope=_by_connection(secret_ref),

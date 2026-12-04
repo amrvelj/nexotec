@@ -107,7 +107,8 @@ class StockItemPublishing(PrimaryKeyMixin, TenantScopedMixin, VersionedMixin, Ti
     zusatztitel: Mapped[str | None] = mapped_column(String(500), nullable=True)
     bemerkungen: Mapped[str | None] = mapped_column(Text, nullable=True)
     zustandsbeschreibung: Mapped[str | None] = mapped_column(Text, nullable=True)
-    # Internal only — "nur für den Betrieb sichtbar," never in the listing.
+    # Internal only: the dealer's own note, visible to the Betrieb and never
+    # sent in the listing.
     haendlerbemerkungen: Mapped[str | None] = mapped_column(Text, nullable=True)
     youtube_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     pdf_document_ref: Mapped[str | None] = mapped_column(String(500), nullable=True)

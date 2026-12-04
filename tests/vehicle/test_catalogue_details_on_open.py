@@ -420,6 +420,52 @@ def test_a_variant_unknown_at_the_provider_asks_nothing(db_session, monkeypatch)
     assert s.fake.api_requests() == []
 
 
+def test_kan918_a_car_without_a_typenschein_sends_no_tyre_or_label_request_logs_none_and_stays_unasked(
+    db_session, monkeypatch
+):
+    """Both details are asked by Typenschein: without one no request can be sent, so no
+    call-log row is written (the usage count counts rows) and no state either — a
+    `present` would keep the label from ever loading once the Typenschein arrives."""
+
+    bodies = fix.detail_bodies()
+    bodies[fix.VARIANT_PATH] = fix.body([fix.catalog_variant(colorOptionsData=fix.colour_options(), typeApprovalNrs=[])])
+    s, variant = _connected(db_session, monkeypatch, FakeAutoi(api_bodies=bodies))
+    for link in list(variant.type_approval_links):
+        db_session.delete(link)
+    db_session.commit()
+    db_session.refresh(variant)
+
+    result = _open(db_session, s, variant)
+
+    states = _states(result)
+    assert (states["tyre_specs"], states["energy_label"]) == ("not_loaded", "not_loaded")
+    assert states["colours"] == "present" and states["options"] == "present"
+    assert _calls(db_session, "catalogue_detail_tyre_specs") == 0
+    assert _calls(db_session, "catalogue_detail_energy_label") == 0
+    sent = {r.path.split("/")[1] for r in s.fake.api_requests()}
+    assert "tyresandrims" not in sent and "energylabel" not in sent
+
+
+def test_kan918_a_typenschein_the_colour_request_brings_lets_the_same_open_ask_for_tyres_and_label(
+    db_session, monkeypatch
+):
+    """The colour request refreshes the master data first; when its answer carries the
+    Typenschein, the tyre and energy-label requests follow in the same open."""
+
+    s, variant = _connected(db_session, monkeypatch, FakeAutoi(api_bodies=fix.detail_bodies()))
+    for link in list(variant.type_approval_links):
+        db_session.delete(link)
+    db_session.commit()
+    db_session.refresh(variant)
+
+    result = _open(db_session, s, variant)
+
+    states = _states(result)
+    assert (states["tyre_specs"], states["energy_label"]) == ("present", "present")
+    assert _calls(db_session, "tyresandrims_typeapproval", CallStatus.SUCCESS) == 1
+    assert _calls(db_session, "energylabel_info", CallStatus.SUCCESS) == 1
+
+
 # --- «Neu laden» -------------------------------------------------------------------------
 
 
@@ -678,6 +724,34 @@ def test_a_refused_detail_is_asked_again_once_a_later_probe_records_the_option_a
 
     assert [r.path for r in s.fake.api_requests()[seen:]] == [fix.OPTIONS_PATH]
     assert _states(result)["options"] == "present"
+
+
+@NEEDS_ITS_OWN_CONNECTION
+def test_kan918_a_state_the_probe_decided_is_asked_again_once_the_option_is_no_longer_recorded_as_absent(
+    db_session, monkeypatch
+):
+    """`not_in_contract` + `entitlement_absent` was the probe's decision, not the provider's
+    answer: once the probed «not granted» row is gone (KAN-918's reset), the next open sends
+    the real request. A refusal the provider itself gave (a 403) is not re-asked so."""
+
+    s, variant = _connected(db_session, monkeypatch, FakeAutoi(api_bodies=fix.detail_bodies()))
+    _deny(db_session, s.connection.id, "ausstattung")
+    result = _open(db_session, s, variant)
+    assert result.state_of(CatalogueDetail.OPTIONS).error == catalogue_details.ENTITLEMENT_ABSENT
+    seen = len(s.fake.api_requests())
+
+    db_session.execute(
+        IntegrationEntitlement.__table__.delete().where(
+            IntegrationEntitlement.connection_id == s.connection.id,
+            IntegrationEntitlement.capability_code == "ausstattung",
+        )
+    )
+    db_session.commit()
+
+    result = _open(db_session, s, variant)
+
+    assert sorted(r.path for r in s.fake.api_requests()[seen:]) == sorted([fix.OPTIONS_PATH, fix.IMAGES_PATH])
+    assert (_states(result)["options"], _states(result)["images"]) == ("present", "present")
 
 
 @POSTGRES_SQL

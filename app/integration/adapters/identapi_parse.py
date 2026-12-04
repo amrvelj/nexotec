@@ -284,6 +284,12 @@ def parse_built_vehicle(item: Mapping[str, Any]) -> BuiltVehicleData:
     production_from = _yyyymm(item.get("productionStart"))
     production_to = _yyyymm(item.get("productionEnd"))
     fz_key = _text(item.get("fzkey"))
+    # KAN-936: the row's `modelyear` is the registered car's, carried here as
+    # the car's own `model_year` — never as the variant's, which the sync
+    # stores on the one global catalogue row (ADR-075) for every dealer's car.
+    variant = parse_variant(item)
+    if variant is not None:
+        variant = replace(variant, model_year=None)
     return BuiltVehicleData(
         fz_key=fz_key,
         vin=(_text(item.get("vin")) or "").upper() or None,
@@ -297,7 +303,7 @@ def parse_built_vehicle(item: Mapping[str, Any]) -> BuiltVehicleData:
         model_description=_text(item.get("description")) or _text(item.get("model")) or "",
         production_from=_year(production_from),
         production_to=_year(production_to),
-        variant=parse_variant(item),
+        variant=variant,
     )
 
 

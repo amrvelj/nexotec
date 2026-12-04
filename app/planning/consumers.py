@@ -22,9 +22,10 @@
 - the workshop's `aftersales.service_order.vehicle_identified` (the event name handed in by the
   composition root, `app/worker.py`; planning names no context above it) ->
   `planning.order_bookings_on_vehicle_identified` (`handle_order_vehicle_identified_message`,
-  KAN-862, ADR-242 T3): the order's bookings that carry the configuration as their car move to the
-  car's record, with its label (`services/bookings.py::move_order_bookings_to_vehicle`). Idempotent
-  by `eventId` and by itself: a booking already on the record is not touched.
+  KAN-862, ADR-242 T3): the order's bookings that carry the car the order left (`fromCarId`,
+  KAN-939) move to the car's record, with its label
+  (`services/bookings.py::move_order_bookings_to_vehicle`). Idempotent by `eventId` and by itself:
+  a booking already on the record is not touched.
 
 The module grant is acted on as stated, without re-reading the entitlement: a Betrieb
 that held Aftersales for a moment got its starting sets, which stay inert
@@ -78,4 +79,6 @@ def handle_order_vehicle_identified_message(db: Session, message: OutboxMessage)
         reference_id=message.aggregate_id,
         to_vehicle_id=uuid.UUID(payload["vehicleId"]),
         vehicle_label=payload.get("vehicleLabel"),
+        # KAN-939: the car the order left; absent on a fact published before it.
+        from_vehicle_id=uuid.UUID(payload["fromCarId"]) if payload.get("fromCarId") else None,
     )

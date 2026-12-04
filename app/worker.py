@@ -121,6 +121,8 @@ from app.planning.public import oldest_location_label_age_seconds as oldest_plan
 from app.planning.public import (
     oldest_person_label_age_seconds,
 )
+from app.planning_vehicle_merge import CONSUMER_NAME as PLANNING_BOOKINGS_ON_VEHICLE_MERGED
+from app.planning_vehicle_merge import move_planner_bookings_on_vehicle_merged
 from app.platform.consumers import (
     handle_connected_account_revoked_message,
     handle_connection_expiry_approaching_message,
@@ -150,6 +152,8 @@ from app.sales.public import (
 )
 from app.setting_registry import register_settings
 from app.status_registry import register_status_providers
+from app.valuation.consumers import CONTACT_MERGED_CONSUMER as VALUATION_CONTACT_MERGED_CONSUMER
+from app.valuation.consumers import handle_contact_merged_message as move_valuations_on_contact_merged
 from app.vehicle.consumers import (
     handle_configuration_taken_message,
     handle_invoice_requested_message,
@@ -251,6 +255,14 @@ def register_handlers(transport: InProcessTransport) -> None:
         "contact.merged",
         consumer_name=AFTERSALES_CONTACT_MERGED_CONSUMER,
         handler=move_workshop_orders_on_contact_merged,
+    )
+    # KAN-945 — and the valuations naming the duplicate, in valuation's own
+    # transaction (a walk-in's valuation is the record most often made for a
+    # freshly captured duplicate).
+    transport.register(
+        "contact.merged",
+        consumer_name=VALUATION_CONTACT_MERGED_CONSUMER,
+        handler=move_valuations_on_contact_merged,
     )
     # KAN-812 (criterion 6) — Aftersales' projection of an order's planner bookings: «neu
     # einplanen», hours planned, the people, and the order's time following its slot moved on
@@ -536,6 +548,13 @@ def register_handlers(transport: InProcessTransport) -> None:
         SERVICE_ORDER_VEHICLE_IDENTIFIED_EVENT,
         consumer_name=PLANNING_ORDER_VEHICLE_IDENTIFIED_CONSUMER,
         handler=move_bookings_on_order_vehicle_identified,
+    )
+    # KAN-939 — a vehicle merge moves the planner's bookings of the merged record to the record the
+    # car lives on (composed in app/planning_vehicle_merge.py: vehicle is above planning).
+    transport.register(
+        "vehicle.vehicle_mdm.merged",
+        consumer_name=PLANNING_BOOKINGS_ON_VEHICLE_MERGED,
+        handler=move_planner_bookings_on_vehicle_merged,
     )
 
     if os.environ.get("DMS_OUTBOX_WORKER_CI_SMOKE_TEST_PROBE") == "1":
