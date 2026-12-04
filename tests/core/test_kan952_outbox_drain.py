@@ -12,11 +12,11 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.orm import sessionmaker
 
-import app.worker as worker
+from app import outbox_drain, worker
 from app.core.base import utcnow
 from app.core.deployment_environment import DeploymentEnvironment
 from app.core.outbox import OutboxEvent, publish
-from app.core.outbox_model import OutboxMessage, OutboxStatus
+from app.core.outbox_model import OutboxMessage
 from app.core.outbox_worker import MAX_ATTEMPTS
 from tests.demo_models import DemoWidget
 from tests.identity_support import platform_admin_headers
@@ -59,7 +59,7 @@ def worker_consumers(monkeypatch):
         transport.register(PROBE, consumer_name="test.kan952.recorder", handler=_record)
         transport.register(FAILING, consumer_name="test.kan952.refuser", handler=_refuse)
 
-    monkeypatch.setattr(worker, "register_handlers", _register)
+    monkeypatch.setattr(outbox_drain, "register_handlers", _register)
     return calls
 
 
@@ -72,7 +72,7 @@ def _statuses(db) -> dict[str, int]:
 def test_the_drain_delivers_every_due_event_through_the_workers_consumers_and_stops(db_session, engine, worker_consumers):
     _publish(db_session, count=250)
 
-    drained = worker.drain_pending_events(sessionmaker(bind=engine, expire_on_commit=False))
+    drained = outbox_drain.drain_pending_events(sessionmaker(bind=engine, expire_on_commit=False))
 
     assert worker_consumers["register_handlers"] == 1, "the worker's own consumers, composed once"
     assert (drained.claimed, drained.published, drained.retried, drained.dead) == (250, 250, 0, 0)
@@ -84,9 +84,9 @@ def test_the_drain_delivers_every_due_event_through_the_workers_consumers_and_st
 def test_a_second_drain_finds_nothing_and_delivers_nothing_twice(db_session, engine, worker_consumers):
     _publish(db_session, count=3)
     factory = sessionmaker(bind=engine, expire_on_commit=False)
-    worker.drain_pending_events(factory)
+    outbox_drain.drain_pending_events(factory)
 
-    again = worker.drain_pending_events(factory)
+    again = outbox_drain.drain_pending_events(factory)
 
     assert (again.rounds, again.claimed) == (1, 0)
     assert db_session.scalar(select(func.count()).select_from(DemoWidget)) == 3
@@ -98,14 +98,14 @@ def test_a_failing_consumer_is_retried_later_never_twice_in_one_drain_and_dead_l
     _publish(db_session, FAILING)
     factory = sessionmaker(bind=engine, expire_on_commit=False)
 
-    first = worker.drain_pending_events(factory)
+    first = outbox_drain.drain_pending_events(factory)
     assert (first.claimed, first.retried, first.rounds) == (1, 1, 2), "its backoff keeps it out of the rest of this drain"
     assert _statuses(db_session) == {"pending": 1}
 
     for _ in range(MAX_ATTEMPTS):
         db_session.execute(OutboxMessage.__table__.update().values(next_attempt_at=utcnow() - dt.timedelta(seconds=1)))
         db_session.commit()
-        worker.drain_pending_events(factory)
+        outbox_drain.drain_pending_events(factory)
     assert _statuses(db_session) == {"dead": 1}, "dead-lettered after its last attempt, as the worker does"
 
 
@@ -114,7 +114,7 @@ def test_an_event_not_yet_due_is_left_for_a_later_drain(db_session, engine, work
     db_session.execute(OutboxMessage.__table__.update().values(next_attempt_at=utcnow() + dt.timedelta(hours=1)))
     db_session.commit()
 
-    drained = worker.drain_pending_events(sessionmaker(bind=engine, expire_on_commit=False))
+    drained = outbox_drain.drain_pending_events(sessionmaker(bind=engine, expire_on_commit=False))
 
     assert drained.claimed == 0 and _statuses(db_session) == {"pending": 1}
 
@@ -122,7 +122,7 @@ def test_an_event_not_yet_due_is_left_for_a_later_drain(db_session, engine, work
 def test_a_drain_stops_after_its_rounds_and_says_more_are_due(db_session, engine, worker_consumers):
     _publish(db_session, count=150)
 
-    drained = worker.drain_pending_events(sessionmaker(bind=engine, expire_on_commit=False), max_rounds=1)
+    drained = outbox_drain.drain_pending_events(sessionmaker(bind=engine, expire_on_commit=False), max_rounds=1)
 
     assert (drained.claimed, drained.more_pending) == (100, True)
     assert _statuses(db_session) == {"published": 100, "pending": 50}
@@ -132,7 +132,7 @@ def test_the_command_drains_once_and_says_what_happened(db_session, engine, work
     _publish(db_session, count=2)
     _publish(db_session, FAILING)
 
-    line = worker.drain_command(sessionmaker(bind=engine, expire_on_commit=False))
+    line = outbox_drain.drain_command(sessionmaker(bind=engine, expire_on_commit=False))
 
     assert line == "outbox drained: 3 claimed, 2 published, 1 to retry, 0 dead-lettered"
 

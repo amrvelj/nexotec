@@ -7,14 +7,12 @@ running and no daily job runs; while the session clicks, nothing more is
 delivered until the next drain.
 
 It lives at the composition root because it needs the worker's composed
-consumers (`app.worker.register_handlers`), which name every context. It is
+consumers (`app.outbox_drain`, over `app.worker.register_handlers`), which name every context. It is
 refused in production, where the worker runs and delivers by itself.
 """
 
-from collections.abc import Callable
-
 from fastapi import APIRouter, Depends
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.auth import Principal, require_access_role
 from app.core.deployment_environment import DeploymentEnvironment, current_deployment_environment
@@ -22,7 +20,7 @@ from app.core.errors import ForbiddenError
 from app.core.idempotent_route import IdempotentRoute
 from app.core.schemas import CamelModel
 from app.db import get_session_factory
-from app.worker import drain_pending_events
+from app.outbox_drain import drain_pending_events
 
 router = APIRouter(tags=["platform-operations"], route_class=IdempotentRoute)
 
@@ -39,7 +37,7 @@ class OutboxDrainRead(CamelModel):
 @router.post("/platform/outbox/drain", response_model=OutboxDrainRead)
 def drain_outbox(
     principal: Principal = Depends(require_access_role()),  # platform_admin only
-    session_factory: Callable[[], Session] = Depends(get_session_factory),
+    session_factory: sessionmaker[Session] = Depends(get_session_factory),
 ):
     """Deliver every pending outbox event that is due, once (KAN-952). A
     failing consumer is retried with backoff on a later drain and

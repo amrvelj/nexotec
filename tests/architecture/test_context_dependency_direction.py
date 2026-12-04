@@ -108,6 +108,8 @@ _TOP_LEVEL: dict[str, int] = {
     # KAN-939: composes vehicle's live record with planning's bookings on a vehicle merge, as
     # labour_rate_agreement_merge does for a contact merge (ADR-232's pattern).
     "planning_vehicle_merge": _COMPOSITION_ROOT_RANK,
+    # KAN-952 (ADR-263): runs app.worker's composed consumers once, for staging's drain on demand.
+    "outbox_drain": _COMPOSITION_ROOT_RANK,
     # KAN-818: names every context's part of «copy configuration from a sister
     # Betrieb» for app.core.configuration_copy's registry, as setting_registry does.
     "configuration_copy_registry": _COMPOSITION_ROOT_RANK,
