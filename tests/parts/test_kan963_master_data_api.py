@@ -308,6 +308,27 @@ def test_a_markup_is_kept_at_two_decimals_and_the_same_figure_typed_otherwise_ch
     assert (update.before["markupPercent"], update.after["markupPercent"]) == ("35.50", "40.00")
 
 
+def test_a_zero_markup_carries_no_sign(client, db_session, shop):
+    """`-0` is the zero the column stores: audited as `0.00`, and no change of a stored zero."""
+
+    dealership_id, boss = shop
+    group = _post(client, f"{p.base(dealership_id)}/article-groups", {"name": "Bremsen", "markupPercent": "-0"}, boss)
+    assert group["markupPercent"] == "0.00"
+    created = db_session.scalars(
+        select(AuditEvent).where(AuditEvent.entity_type == "parts_article_group", AuditEvent.action == "create")
+    ).one()
+    assert created.after["markupPercent"] == "0.00"
+
+    path = f"{p.base(dealership_id)}/article-groups/{group['id']}"
+    for spelling in ("-0", "-0.00", "0", "0.0"):
+        same = client.patch(path, json={"markupPercent": spelling}, headers={**boss, "If-Match": "1"})
+        assert same.status_code == 200, same.text
+        assert (same.json()["markupPercent"], same.json()["version"]) == ("0.00", 1), spelling
+    assert db_session.scalars(
+        select(AuditEvent).where(AuditEvent.entity_type == "parts_article_group", AuditEvent.action == "update")
+    ).all() == []
+
+
 @pytest.mark.parametrize("markup", ["-1", "10000", "12.345", 35.5, "12,5"])
 def test_a_markup_is_a_decimal_string_from_0_to_9999_99(client, shop, markup):
     dealership_id, boss = shop

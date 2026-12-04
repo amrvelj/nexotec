@@ -22,7 +22,7 @@ from app.core.outbox_model import OutboxMessage
 from app.core.outbox_transport import InProcessTransport
 from app.core.permissions import ModuleCode
 from app.core.processed_event_model import ProcessedEvent
-from app.parts.models.master_data import NAME_LENGTH, Unit
+from app.parts.models.master_data import NAME_LENGTH, Unit, fold_name
 from app.parts.models.starting_set import StartingSet
 from app.parts.services import master_data as lists
 from app.parts.services import starting_units as units
@@ -98,7 +98,7 @@ def test_the_set_is_antos_five_units_in_four_languages_with_stable_codes():
         assert all(name and name == lists.clean_name(name) and len(name) <= NAME_LENGTH for name in seed.names.values())
     for language in SwissLanguage:
         # Unique per language, case ignored — or a copy would refuse its own entry.
-        names = [seed.names[language].lower() for seed in units.UNITS_OF_THE_SET]
+        names = [fold_name(seed.names[language]) for seed in units.UNITS_OF_THE_SET]
         assert len(set(names)) == len(names), language
 
 

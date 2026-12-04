@@ -69,11 +69,12 @@ _SCALE = {"markup_percent": Decimal("0.01")}
 
 
 def _at_scale(field: str, value: Any) -> Any:
-    """A decimal figure as its column stores it (the API has refused more decimals)."""
+    """A decimal figure as its column stores it (the API has refused more decimals). A zero
+    carries no sign: `-0` is the `0.00` the column answers with."""
 
     if value is None or field not in _SCALE:
         return value
-    return Decimal(value).quantize(_SCALE[field])
+    return Decimal(value).quantize(_SCALE[field]) + Decimal(0)
 
 
 def clean_name(name: str) -> str:

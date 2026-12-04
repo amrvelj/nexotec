@@ -45,7 +45,9 @@ Last verified against main@ba33738 (2026-12-04). -->
   (`parts_article_group`: a markup in percent or none, «may be added without asking», «paarweise»)
   and reasons (`parts_reason`, one list per kind; an empty list means the reason is typed) — one
   service for the three (`services/master_data.py`): a name once per list ignoring case (on
-  `name_key`, folded in Python — never `lower()`, which hangs on the database's ctype), a decimal
+  `name_key`, folded in Python — never `lower()`, which hangs on the database's ctype; the model
+  keeps the key on every mapped write, so a bulk `UPDATE`, raw SQL or a migration that sets
+  `name` sets `name_key` with `fold_name` itself), a decimal
   at its column's scale, every write under the Betrieb's lock (`services/locks.py`), audited,
   `If-Match`. API
   `/v1/dealerships/{id}/parts/{units,article-groups,reasons}` behind `aftersales` alone, matrix row
@@ -101,5 +103,5 @@ Last verified against main@ba33738 (2026-12-04). -->
   (`is_sample`; ruling 174, ADR-222) until the manager changes it or confirms it
   (`POST …/units/{id}/confirmation`); while a sample it follows the Betrieb's correspondence
   language (KAN-841's rule; consumer of `platform.dealership.updated`, audit
-  `starting_set_renamed`). Article groups and reasons have no starting set (reasons: open with
-  Anto). The settings sit on Verwaltung's page «Werkstatt» (A-RULE-0).
+  `starting_set_renamed`). Article groups and reasons have no starting set (reasons: ruling
+  202 — an empty list means the reason is typed). The settings sit on Verwaltung's page «Werkstatt» (A-RULE-0).
