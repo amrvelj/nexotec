@@ -226,6 +226,12 @@ def list_model_groups(
     brand: str = Query(min_length=1, max_length=120),
     vehicle_kind: str = Query(default=DEFAULT_VEHICLE_KIND, alias="vehicleKind", max_length=64),
     mode: CatalogueBrowseMode = CatalogueBrowseMode.BUILD,
+    current_only: bool | None = Query(
+        default=None,
+        alias="currentOnly",
+        description="«Nur aktuelle Modelle» (PRD NurNeue, KAN-932): true keeps what is still produced, false lists "
+        "every version; absent, the mode decides (build true, record false).",
+    ),
     principal: Principal = Depends(get_current_principal),
     db: Session = Depends(get_db),
 ):
@@ -233,7 +239,8 @@ def list_model_groups(
     mode only the groups in production (PRD `NurNeue`)."""
 
     result = catalogue_browse.list_model_groups(
-        db, tenant_id=principal.tenant_id, actor_id=principal.user_id, vehicle_kind=vehicle_kind, brand=brand, mode=mode
+        db, tenant_id=principal.tenant_id, actor_id=principal.user_id, vehicle_kind=vehicle_kind, brand=brand, mode=mode,
+        current_only=current_only,
     )
     return CatalogueModelGroupPage(
         items=[
@@ -260,6 +267,12 @@ def browse_variants(
     sort: str | None = Query(default=None, description="e.g. 'kw:desc,doors:asc'"),
     cursor: str | None = Query(default=None, description="the page number; absent = page 1"),
     mode: CatalogueBrowseMode = CatalogueBrowseMode.BUILD,
+    current_only: bool | None = Query(
+        default=None,
+        alias="currentOnly",
+        description="«Nur aktuelle Modelle» (PRD NurNeue, KAN-932): true keeps what is still produced, false lists "
+        "every version; absent, the mode decides (build true, record false).",
+    ),
     principal: Principal = Depends(get_current_principal),
     db: Session = Depends(get_db),
 ):
@@ -280,6 +293,7 @@ def browse_variants(
         sort=_parse_sort(sort),
         page=_page(cursor),
         mode=mode,
+        current_only=current_only,
     )
     return CatalogueVariantPage(
         items=[_variant_read(v, tree_price=result.tree_prices.get(v.id)) for v in result.rows],
@@ -298,6 +312,12 @@ def catalogue_facets(
     brand: str | None = Query(default=None, max_length=120),
     model_group_key: str | None = Query(default=None, alias="modelGroupKey", max_length=64),
     mode: CatalogueBrowseMode = CatalogueBrowseMode.BUILD,
+    current_only: bool | None = Query(
+        default=None,
+        alias="currentOnly",
+        description="«Nur aktuelle Modelle» (PRD NurNeue, KAN-932): true keeps what is still produced, false lists "
+        "every version; absent, the mode decides (build true, record false).",
+    ),
     principal: Principal = Depends(get_current_principal),
     db: Session = Depends(get_db),
 ):
@@ -314,6 +334,7 @@ def catalogue_facets(
         brand=brand,
         model_group_key=model_group_key,
         mode=mode,
+        current_only=current_only,
     )
     return CatalogueFacetsRead(
         browse_available=facets.state is CatalogueBrowseState.OK,

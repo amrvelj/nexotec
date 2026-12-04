@@ -51,21 +51,24 @@ function renderFindPhase(allowedModes: ConfiguratorMode[]) {
   )
 }
 
-// KAN-917: an empty «Neuwagen» page points to «Gebrauchtwagen» only where the host
-// shows that switch — the offer workspace opens the configurator with «Neuwagen» alone.
-describe('ConfiguratorFindPhase empty «Neuwagen» page (KAN-917)', () => {
-  it('offering «Neuwagen» alone, says no version is built and names no switch it does not show', async () => {
+// KAN-917, KAN-932: an empty «Neuwagen» page points to the «Nur aktuelle Modelle» switch
+// beside it, whatever modes the host offers — the offer workspace offers «Neuwagen» alone.
+describe('ConfiguratorFindPhase empty «Neuwagen» page (KAN-917, KAN-932)', () => {
+  const text = () =>
+    `${i18n.t('catalogueBrowse.emptyStateBuild.description')} ${i18n.t('catalogueBrowse.emptyStateBuild.currentOnlyHint')}`
+
+  it('offering «Neuwagen» alone, says no version is built, points to the switch it shows, and no mode switch', async () => {
     renderFindPhase(['build'])
 
-    expect(await screen.findByText(i18n.t('catalogueBrowse.emptyStateBuild.description'))).toBeInTheDocument()
-    expect(screen.queryByText(i18n.t('catalogueBrowse.emptyStateBuild.recordHint'), { exact: false })).not.toBeInTheDocument()
+    expect(await screen.findByText(text())).toBeInTheDocument()
+    expect(screen.getByRole('switch', { name: i18n.t('catalogueBrowse.drilldown.currentOnly') })).toBeChecked()
     expect(screen.queryByRole('radiogroup', { name: i18n.t('configurator.mode.label') })).not.toBeInTheDocument()
   })
 
-  it('offering both modes, shows the switch and points to «Gebrauchtwagen»', async () => {
+  it('offering both modes, shows the mode switch and the same hint', async () => {
     renderFindPhase(['build', 'record'])
 
-    const text = `${i18n.t('catalogueBrowse.emptyStateBuild.description')} ${i18n.t('catalogueBrowse.emptyStateBuild.recordHint')}`
-    expect(await screen.findByText(text)).toBeInTheDocument()
+    expect(await screen.findByText(text())).toBeInTheDocument()
+    expect(screen.getByRole('radiogroup', { name: i18n.t('configurator.mode.label') })).toBeInTheDocument()
   })
 })

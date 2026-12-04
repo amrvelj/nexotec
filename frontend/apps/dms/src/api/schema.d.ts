@@ -20991,6 +20991,8 @@ export interface operations {
                 brand?: string | null;
                 modelGroupKey?: string | null;
                 mode?: components["schemas"]["CatalogueBrowseMode"];
+                /** @description «Nur aktuelle Modelle» (PRD NurNeue, KAN-932): true keeps what is still produced, false lists every version; absent, the mode decides (build true, record false). */
+                currentOnly?: boolean | null;
             };
             header?: {
                 authorization?: string | null;
@@ -21028,6 +21030,8 @@ export interface operations {
                 brand: string;
                 vehicleKind?: string;
                 mode?: components["schemas"]["CatalogueBrowseMode"];
+                /** @description «Nur aktuelle Modelle» (PRD NurNeue, KAN-932): true keeps what is still produced, false lists every version; absent, the mode decides (build true, record false). */
+                currentOnly?: boolean | null;
             };
             header?: {
                 authorization?: string | null;
@@ -21070,6 +21074,8 @@ export interface operations {
                 /** @description the page number; absent = page 1 */
                 cursor?: string | null;
                 mode?: components["schemas"]["CatalogueBrowseMode"];
+                /** @description «Nur aktuelle Modelle» (PRD NurNeue, KAN-932): true keeps what is still produced, false lists every version; absent, the mode decides (build true, record false). */
+                currentOnly?: boolean | null;
                 fuelType?: string | null;
                 bodyStyle?: string | null;
                 drivetrain?: string | null;

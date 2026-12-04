@@ -804,3 +804,73 @@ def test_a_stored_price_wins_over_the_tree_price_on_a_browsed_row(client, db_ses
     assert by_name["1.5 TSI"]["isNet"] is None, "an unopened row still shows the tree's price"
     db_session.refresh(opened)
     assert (opened.base_price, opened.base_price_year) == (Decimal(31000), 2025), "a browse never rewrites a stored price"
+
+
+# --- KAN-932: the «Nur aktuelle Modelle» toggle (Anto, 2026-12-03, option A) ------------
+
+
+def test_kan932_the_toggle_overrides_the_mode_on_the_page_in_both_modes(db_session, monkeypatch):
+    s = _connected(db_session, monkeypatch, FakeAutoi(api_bodies={TREE_PATH: _production_tree()}))
+
+    def names(**over) -> list[str]:
+        return [v.name for v in _browse(db_session, s, **over).rows]
+
+    assert names(mode=CatalogueBrowseMode.BUILD, current_only=False) == ["Alt", "Neu Benzin", "Neu Diesel"], (
+        "«Neuwagen» with the toggle off finds the run-out version, still in build mode"
+    )
+    assert names(mode=CatalogueBrowseMode.BUILD, current_only=True) == ["Neu Benzin", "Neu Diesel"]
+    assert names(mode=CatalogueBrowseMode.RECORD, current_only=True) == ["Neu Benzin", "Neu Diesel"], (
+        "«Gebrauchtwagen» with the toggle on keeps what is still produced"
+    )
+    assert names(mode=CatalogueBrowseMode.RECORD, current_only=False) == ["Alt", "Neu Benzin", "Neu Diesel"]
+    assert names(mode=CatalogueBrowseMode.BUILD) == ["Neu Benzin", "Neu Diesel"], "absent, build defaults to on"
+    assert names(mode=CatalogueBrowseMode.RECORD) == ["Alt", "Neu Benzin", "Neu Diesel"], "absent, record defaults to off"
+    assert len(_tree_requests(s)) == 1, "the toggle reads the one stored tree"
+
+
+def test_kan932_the_toggle_overrides_the_mode_on_the_model_groups(db_session, monkeypatch):
+    s = _connected(db_session, monkeypatch, FakeAutoi(api_bodies={TREE_PATH: fix.tree_two_groups()}))
+    scope = {"tenant_id": s.connection.tenant_id, "actor_id": s.user.id, "vehicle_kind": KIND, "brand": BRAND}
+
+    def groups(mode: CatalogueBrowseMode, current_only: bool | None) -> list[str]:
+        result = catalogue_browse.list_model_groups(db_session, mode=mode, current_only=current_only, **scope)
+        return [g.model_group_key for g in result.items]
+
+    assert groups(CatalogueBrowseMode.BUILD, False) == ["104912", fix.DEMO_MODEL_GROUP_KEY], "a group ended in 2020 is offered"
+    assert groups(CatalogueBrowseMode.BUILD, None) == [fix.DEMO_MODEL_GROUP_KEY]
+    assert groups(CatalogueBrowseMode.RECORD, True) == [fix.DEMO_MODEL_GROUP_KEY]
+    assert groups(CatalogueBrowseMode.RECORD, None) == ["104912", fix.DEMO_MODEL_GROUP_KEY]
+
+
+def test_kan932_the_toggle_overrides_the_mode_on_the_facets(db_session, monkeypatch):
+    s = _connected(db_session, monkeypatch, FakeAutoi(api_bodies={TREE_PATH: _production_tree()}))
+    scope = {"tenant_id": s.connection.tenant_id, "actor_id": s.user.id, "vehicle_kind": KIND, "brand": BRAND, "model_group_key": None}
+
+    def bodies(mode: CatalogueBrowseMode, current_only: bool | None) -> list[str]:
+        return sorted(catalogue_browse.compute_facets(db_session, mode=mode, current_only=current_only, **scope).coded["bodyStyle"])
+
+    assert bodies(CatalogueBrowseMode.BUILD, False) == ["convertible", "estate"]
+    assert bodies(CatalogueBrowseMode.RECORD, True) == ["estate"]
+
+
+def test_kan932_the_three_endpoints_take_current_only(client, db_session, monkeypatch):
+    s = _connected(db_session, monkeypatch, FakeAutoi(api_bodies={TREE_PATH: _production_tree()}))
+    headers = _bearer(s.connection.tenant_id, s.user.id)
+
+    def variants(query: str) -> list[str]:
+        answer = client.get(f"/v1/catalogue/variants?brand={BRAND}{query}", headers=headers)
+        assert answer.status_code == 200, answer.text
+        return [v["variantName"] for v in answer.json()["items"]]
+
+    assert variants("&mode=build&currentOnly=false") == ["Alt", "Neu Benzin", "Neu Diesel"]
+    assert variants("&mode=record&currentOnly=true") == ["Neu Benzin", "Neu Diesel"]
+    assert variants("&mode=build") == ["Neu Benzin", "Neu Diesel"]
+    assert client.get(f"/v1/catalogue/variants?brand={BRAND}&currentOnly=maybe", headers=headers).status_code == 422
+
+    facets = client.get(f"/v1/catalogue/facets?brand={BRAND}&mode=build&currentOnly=false", headers=headers)
+    assert facets.status_code == 200, facets.text
+    assert sorted(f["valueCode"] for f in facets.json()["coded"]["bodyStyle"]) == ["convertible", "estate"]
+
+    groups = client.get(f"/v1/catalogue/model-groups?brand={BRAND}&mode=build&currentOnly=false", headers=headers)
+    assert groups.status_code == 200, groups.text
+    assert [g["key"] for g in groups.json()["items"]] == [fix.DEMO_MODEL_GROUP_KEY]
