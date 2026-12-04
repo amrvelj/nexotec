@@ -840,6 +840,8 @@ def test_kan932_the_toggle_overrides_the_mode_on_the_model_groups(db_session, mo
     assert groups(CatalogueBrowseMode.BUILD, None) == [fix.DEMO_MODEL_GROUP_KEY]
     assert groups(CatalogueBrowseMode.RECORD, True) == [fix.DEMO_MODEL_GROUP_KEY]
     assert groups(CatalogueBrowseMode.RECORD, None) == ["104912", fix.DEMO_MODEL_GROUP_KEY]
+    assert groups(CatalogueBrowseMode.BUILD, True) == [fix.DEMO_MODEL_GROUP_KEY]
+    assert groups(CatalogueBrowseMode.RECORD, False) == ["104912", fix.DEMO_MODEL_GROUP_KEY]
 
 
 def test_kan932_the_toggle_overrides_the_mode_on_the_facets(db_session, monkeypatch):
@@ -851,6 +853,8 @@ def test_kan932_the_toggle_overrides_the_mode_on_the_facets(db_session, monkeypa
 
     assert bodies(CatalogueBrowseMode.BUILD, False) == ["convertible", "estate"]
     assert bodies(CatalogueBrowseMode.RECORD, True) == ["estate"]
+    assert bodies(CatalogueBrowseMode.BUILD, True) == ["estate"]
+    assert bodies(CatalogueBrowseMode.RECORD, False) == ["convertible", "estate"]
 
 
 def test_kan932_the_three_endpoints_take_current_only(client, db_session, monkeypatch):

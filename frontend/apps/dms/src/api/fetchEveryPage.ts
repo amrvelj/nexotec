@@ -11,6 +11,9 @@ export const EVERY_PAGE_MAX_PAGES = 50
  * contract, which needs both lists whole). A list longer than
  * `EVERY_PAGE_MAX_PAGES` pages is an error, never a silent subset.
  */
+/** More pages than `EVERY_PAGE_MAX_PAGES`: final, so a host does not retry it. */
+export class TooManyPagesError extends Error {}
+
 export async function fetchEveryPage<T>(path: string): Promise<{ items: T[] }> {
   const items: T[] = []
   let cursor: string | null = null
@@ -23,5 +26,5 @@ export async function fetchEveryPage<T>(path: string): Promise<{ items: T[] }> {
     cursor = answer.nextCursor ?? null
     if (!cursor) return { items }
   }
-  throw new Error(`More than ${EVERY_PAGE_MAX_PAGES} pages at ${path}.`)
+  throw new TooManyPagesError(`More than ${EVERY_PAGE_MAX_PAGES} pages at ${path}.`)
 }

@@ -72,8 +72,8 @@ rule (KAN-485, ADR-023 as amended), cut from vehicle.md by KAN-614. Last verifie
 
 ## Browse reads the stored brand tree (ADR-112 as amended, KAN-892)
 - `services/catalogue_browse.py` answers brands, model groups, a page of variants (25, ours) and
-  facet values from the cache above — `build` (PRD NurNeue) narrows all three to what is still
-  produced (KAN-917); a model without the provider's group key is one group per name and first
+  facet values from the cache above — «Nur aktuelle Modelle» (`currentOnly`, PRD NurNeue; KAN-932) narrows
+  all three to what is still produced, on by default in `build`, off in `record` (KAN-917); a model without the provider's group key is one group per name and first
   year under a key of ours (`m-…`, `derived_model_group_key`; never stored on master data): zero provider requests while
   fresh, one when absent or stale (`test_catalogue_browse_asks_the_provider_at_most_once.py`).
   The filtered list, model-group list and distinct facets (refused to external clients) are retired. A shown row is stored once (`store_seen_variants`, fill-NULL, **no

@@ -236,57 +236,57 @@ export function OffersContractsTab({
           {contractFromOffer.error}
         </Alert>
       )}
-    <DataGrid<ContactDealRow>
-      columns={columns}
-      rows={rows}
-      getRowId={(row) => row.id}
-      rowHref={(row) => row.href}
-      linkComponent={Link}
-      sort={[]}
-      onSortChange={() => {}}
-      density={density}
-      loading={loading}
-      fetchingNextPage={false}
-      hasNextPage={false}
-      onLoadMore={() => {}}
-      error={error}
-      total={rows.length}
-      totalIsEstimate={false}
-      isFiltered={false}
-      labels={dataGridLabels}
-      rowActions={rowActions}
-      emptyState={{
-        icon: <Handshake size={24} />,
-        title: emptyStateText?.title ?? t('contactDetail.offersContracts.emptyState.title'),
-        description: emptyStateText?.description ?? t('contactDetail.offersContracts.emptyState.description'),
-        action:
-          onNewOffer || onNewContract ? (
-            <Group gap="xs">
-              {onNewOffer && (
-                <Button
-                  size="xs"
-                  onClick={onNewOffer}
-                  disabled={newOfferDisabled}
-                  title={newOfferDisabled ? newOfferDisabledReason : undefined}
-                >
-                  {t('salesList.newOffer')}
-                </Button>
-              )}
-              {onNewContract && (
-                <Button
-                  size="xs"
-                  variant="outline"
-                  onClick={onNewContract}
-                  disabled={newContractDisabled}
-                  title={newContractDisabled ? newContractDisabledReason : undefined}
-                >
-                  {t('contactRowMenu.newContract')}
-                </Button>
-              )}
-            </Group>
-          ) : undefined,
-      }}
-    />
+      <DataGrid<ContactDealRow>
+        columns={columns}
+        rows={rows}
+        getRowId={(row) => row.id}
+        rowHref={(row) => row.href}
+        linkComponent={Link}
+        sort={[]}
+        onSortChange={() => {}}
+        density={density}
+        loading={loading}
+        fetchingNextPage={false}
+        hasNextPage={false}
+        onLoadMore={() => {}}
+        error={error}
+        total={rows.length}
+        totalIsEstimate={false}
+        isFiltered={false}
+        labels={dataGridLabels}
+        rowActions={rowActions}
+        emptyState={{
+          icon: <Handshake size={24} />,
+          title: emptyStateText?.title ?? t('contactDetail.offersContracts.emptyState.title'),
+          description: emptyStateText?.description ?? t('contactDetail.offersContracts.emptyState.description'),
+          action:
+            onNewOffer || onNewContract ? (
+              <Group gap="xs">
+                {onNewOffer && (
+                  <Button
+                    size="xs"
+                    onClick={onNewOffer}
+                    disabled={newOfferDisabled}
+                    title={newOfferDisabled ? newOfferDisabledReason : undefined}
+                  >
+                    {t('salesList.newOffer')}
+                  </Button>
+                )}
+                {onNewContract && (
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    onClick={onNewContract}
+                    disabled={newContractDisabled}
+                    title={newContractDisabled ? newContractDisabledReason : undefined}
+                  >
+                    {t('contactRowMenu.newContract')}
+                  </Button>
+                )}
+              </Group>
+            ) : undefined,
+        }}
+      />
     </Stack>
   )
 }

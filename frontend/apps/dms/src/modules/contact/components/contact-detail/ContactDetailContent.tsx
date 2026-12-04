@@ -18,7 +18,7 @@ import {
   type DetailTab,
 } from '@nexotec/ui-kit'
 import { ApiError, api } from '../../../../api/client'
-import { fetchEveryPage } from '../../../../api/fetchEveryPage'
+import { fetchEveryPage, TooManyPagesError } from '../../../../api/fetchEveryPage'
 import { useAuth } from '../../../../auth/AuthContext'
 import { useCanWrite } from '../../../../auth/useCanWrite'
 import { holdsNowOrLater } from '../../../../shared/partyPeriod'
@@ -720,5 +720,6 @@ export function ContactDetailContent({ contactId: id, embedded = false }: Contac
 const isRefusal = (error: unknown) => error instanceof ApiError && error.status === 403
 
 function retryUnlessRefused(failureCount: number, error: unknown) {
-  return !isRefusal(error) && failureCount < 3
+  // KAN-953: a list past fetchEveryPage's page limit is final too.
+  return !isRefusal(error) && !(error instanceof TooManyPagesError) && failureCount < 3
 }

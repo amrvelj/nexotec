@@ -9,7 +9,7 @@ import { Warehouse } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Badge, DetailHeader, DetailTabs, StockConditionBadge, StockLifecycleBadge, StockReservationBadge, useSetBreadcrumb, type DetailTab } from '@nexotec/ui-kit'
 import { ApiError, api } from '../../../../api/client'
-import { fetchEveryPage } from '../../../../api/fetchEveryPage'
+import { fetchEveryPage, TooManyPagesError } from '../../../../api/fetchEveryPage'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
 import { translatedStockConditionLabel, translatedStockLifecycleLabel, translatedStockReservationLabel } from '../../stockOptions'
 import { DetailsTab, type DetailsTabAction } from './DetailsTab'
@@ -436,5 +436,6 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
 const isRefusal = (error: unknown) => error instanceof ApiError && error.status === 403
 
 function retryUnlessRefused(failureCount: number, error: unknown) {
-  return !isRefusal(error) && failureCount < 3
+  // KAN-953: a list past fetchEveryPage's page limit is final too.
+  return !isRefusal(error) && !(error instanceof TooManyPagesError) && failureCount < 3
 }

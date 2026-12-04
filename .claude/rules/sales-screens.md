@@ -39,7 +39,7 @@ KAN-615 (2026-11-13); screens outside src/modules/sales/ listed by file. Last ve
   «Dokument erzeugen» is disabled and says why.
 - **The responsible seller:** `DealOwnerSelect` on the offer workspace, the sent offer and the
   pending contract; «Übernehmen» is one action (`modules/sales/components/dealRowMenu.tsx`) in the Sales list's
-  row menu and both detail overflows (ADR-061) and takes an unassigned open deal for the signed-in
+  row menu, both detail overflows and the embedded deals grid (KAN-953; ADR-061) and takes an unassigned open deal for the signed-in
   user. The Sales list has the «Nicht zugewiesen» chip and the «Verantwortlich» column.
 - **The stock number is on screen** (Anto): «Lagernummer S-…» (`InventoryNumberLink`) beside the car
   in the offer workspace's and the pending contract's vehicle container and in the header of a sent
