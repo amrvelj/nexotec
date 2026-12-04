@@ -23,8 +23,8 @@ fails on:
   (`aftersales.service_order_job.accepted`) or a setting (`aftersales.addition_limit_amount`).
 
 Table names are matched whatever their case (Postgres folds an unquoted name). A module named in
-a string — `importlib.import_module("app.aftersales.public")` — is caught as a string that names
-`app.aftersales`.
+a string — `importlib.import_module("app.aftersales.public")`, `import_module("app.aftersales")`,
+`import_module(".aftersales", "app")` — is caught as a string that names the package.
 
 Docstrings are prose and are not judged. Not seen (stated, not hidden): a name built at run
 time; `import app` followed by `app.aftersales.…` as an attribute chain; a mapped class looked up
@@ -41,7 +41,10 @@ from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _PARTS_ROOT = _REPO_ROOT / "app" / "parts"
-_DOTTED_NAME = re.compile(r"\baftersales\.[a-z_]", re.IGNORECASE)
+# `aftersales.x` (an event, a setting, a module path) or `.aftersales` (the package itself, as
+# `app.aftersales` or as a relative name handed to importlib). The module code `"aftersales"`
+# alone is Parts' own to say.
+_DOTTED_NAME = re.compile(r"\baftersales\.[a-z_]|\.aftersales\b", re.IGNORECASE)
 
 
 def _aftersales_tables() -> frozenset[str]:
@@ -149,6 +152,8 @@ def test_the_scan_refuses_every_form_of_reading_the_order():
                 "    db.execute(text('SELECT id FROM service_order_position WHERE x'))\n"
                 "    db.execute(text('SELECT 1 FROM SERVICE_ORDER'))\n"
                 "    importlib.import_module('app.aftersales.public')\n"
+                "    importlib.import_module('app.aftersales')\n"
+                "    importlib.import_module('.aftersales', 'app')\n"
             ),
             "app/parts/reconciliation.py": "from app.aftersales.models.service_order import ServiceOrder\n",
             "app/parts/consumers.py": "JOB_ACCEPTED = 'aftersales.service_order_job.accepted'\n",
@@ -169,6 +174,8 @@ def test_the_scan_refuses_every_form_of_reading_the_order():
         "app/parts/services/holds.py:9: names the Aftersales table 'service_order_position'",
         "app/parts/services/holds.py:10: names the Aftersales table 'service_order'",
         "app/parts/services/holds.py:11: names something of Aftersales ('app.aftersales.public')",
+        "app/parts/services/holds.py:12: names something of Aftersales ('app.aftersales')",
+        "app/parts/services/holds.py:13: names something of Aftersales ('.aftersales')",
         "app/parts/services/limit.py:1: names something of Aftersales ('aftersales.addition_limit_amount')",
     ]
 

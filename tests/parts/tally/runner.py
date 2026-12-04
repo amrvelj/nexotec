@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from typing import Any, Protocol
 
 from tests.parts.tally.average_price import AveragePriceTally
-from tests.parts.tally.pieces import Key, PieceTally, Place, Quantity, Spot
+from tests.parts.tally.pieces import Key, PieceTally, Place, Quantity
 
 
 class Reader(Protocol):
@@ -52,11 +52,17 @@ def between_the_tallies(world: World) -> list[str]:
     """Where the two tallies disagree with each other: the level the price tally kept is the
     pieces tally's shelf. An action that told only one of them is wrong, whatever Nexotec says."""
 
+    levels = world.prices.levels()
+    shelves = {
+        (article, location): quantity
+        for (article, location, place, _reference), quantity in world.pieces.by_spot().items()
+        if place is Place.SHELF
+    }
     return [
-        f"{article!r} at {location!r}: the price tally's level is {level}, the pieces tally's shelf "
-        f"{world.pieces.at(article, location=location, spot=Spot(Place.SHELF))} — the action told only one of them"
-        for (article, location), level in sorted(world.prices.levels().items(), key=repr)
-        if level != world.pieces.at(article, location=location, spot=Spot(Place.SHELF))
+        f"{article!r} at {location!r}: the price tally's level is {levels.get((article, location), 0)}, the pieces "
+        f"tally's shelf {shelves.get((article, location), 0)} — the action told only one of them"
+        for article, location in sorted(set(levels) | set(shelves), key=repr)
+        if levels.get((article, location), 0) != shelves.get((article, location), 0)
     ]
 
 

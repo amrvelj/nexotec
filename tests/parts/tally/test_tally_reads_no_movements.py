@@ -5,29 +5,38 @@ The tallies and their reader see Nexotec as a user and as a caller of `app.parts
 tally that read the movement table would agree with whatever the code under test wrote. So,
 for every file under `tests/parts/tally/` (sub-packages included):
 
-- no import of Parts' models, services or reconciliation — in any form, at any depth;
-- no way around the import: no `sqlalchemy`, no `app.db`, no `importlib`; no `.execute(…)`
-  and no `.metadata` (raw SQL, `Base.metadata.tables[…]`); no string that names a module of
-  Parts' models or services or a table of Parts (`parts_…`).
+- **imports are an allow-list**: the standard library, `pytest`, this package itself, and
+  `app.parts.public` — nothing else. Not Parts' models, services or reconciliation; not
+  `app.parts` as a package to walk down from; not `sqlalchemy` or `app.db`; not a helper
+  elsewhere under `tests/` that could do the reading for it; not `importlib`;
+- no `.execute(…)`, `.query(…)`, `.scalars(…)`, `.scalar(…)` and no `.metadata` — a session is
+  passed on to `public`, never asked directly;
+- no string that names a module of Parts' models or services or a table of Parts (`parts_…`).
 
 And a **reader** — a class that answers both `places` and `averages` — lives in that package
-and nowhere else under `tests/`, so that none escapes these rules.
+and nowhere else under `tests/`.
 
 Docstrings are prose and are not judged. Not seen (stated, not hidden): a name built at run
-time, and what a function of `app.parts.public` itself reads — what `public` may hand out is
-KAN-965's to decide, with ADR-260's rule in hand.
+time; an object handed in from outside the package and asked with a method not listed above
+(`session.get(cls, id)` on a mapped class a test passed in); a reader whose two answers are
+split over two classes or assigned instead of defined; and what a function of
+`app.parts.public` itself reads — what `public` may hand out is KAN-965's to decide, with
+ADR-260's rule in hand.
 """
 
 from __future__ import annotations
 
 import ast
 import re
+import sys
 from pathlib import Path
 
 _PACKAGE = Path(__file__).resolve().parent
 _TESTS = _PACKAGE.parents[1]
-_FORBIDDEN = ("app.parts.models", "app.parts.services", "app.parts.reconciliation", "sqlalchemy", "app.db", "importlib")
-_FORBIDDEN_ATTRIBUTES = ("execute", "metadata")
+_OWN = ("tests", "parts", "tally")
+_ALLOWED_ROOTS = frozenset(sys.stdlib_module_names) - {"importlib"} | {"pytest"}
+_PUBLIC = ("app", "parts", "public")
+_FORBIDDEN_ATTRIBUTES = ("execute", "query", "scalars", "scalar", "metadata")
 _FORBIDDEN_TEXT = re.compile(r"app\.parts\.(models|services|reconciliation)\b|\bparts_[a-z]", re.IGNORECASE)
 
 
@@ -39,11 +48,36 @@ def _docstrings(tree: ast.AST) -> set[int]:
     }
 
 
+def _allowed(module: tuple[str, ...]) -> bool:
+    if module[: len(_OWN)] == _OWN:
+        return True
+    if module[:3] == _PUBLIC:
+        return True
+    return bool(module) and module[0] in _ALLOWED_ROOTS
+
+
+def _imported(node: ast.Import | ast.ImportFrom, *, package: tuple[str, ...]) -> list[tuple[str, ...]]:
+    """Every module the statement brings in, relative names resolved against `package`."""
+
+    if isinstance(node, ast.Import):
+        return [tuple(alias.name.split(".")) for alias in node.names]
+    if node.level:
+        base = package[: len(package) - (node.level - 1)]
+    else:
+        base = ()
+    module = (*base, *((node.module or "").split(".") if node.module else ()))
+    # `from app.parts import public` brings in app.parts.public; `from x import name` a name of x.
+    return [module] if _allowed(module) else [(*module, alias.name) for alias in node.names]
+
+
 def offences(sources: dict[str, str]) -> list[str]:
+    """`sources` is {path relative to the tally package: source}."""
+
     found: list[tuple[str, int, int, str]] = []
     for name, source in sorted(sources.items()):
         tree = ast.parse(source, filename=name)
         prose = _docstrings(tree)
+        package = (*_OWN, *Path(name).with_suffix("").parts[:-1])
         for node in ast.walk(tree):
             line = getattr(node, "lineno", 0)
 
@@ -51,22 +85,22 @@ def offences(sources: dict[str, str]) -> list[str]:
                 found.append((name, line, len(found), f"{name}:{line}: {what}"))
 
             if isinstance(node, ast.Import | ast.ImportFrom):
-                if isinstance(node, ast.Import):
-                    modules = [alias.name for alias in node.names]
-                elif node.level:
-                    continue
-                else:
-                    module = node.module or ""
-                    modules = [module, *(f"{module}.{alias.name}" for alias in node.names)]
-                for module in modules:
-                    if any(module == bad or module.startswith(bad + ".") for bad in _FORBIDDEN):
-                        say(f"imports {module}")
+                for module in _imported(node, package=package):
+                    if not _allowed(module):
+                        say(f"imports {'.'.join(module)}")
             elif isinstance(node, ast.Attribute) and node.attr in _FORBIDDEN_ATTRIBUTES:
                 say(f"reaches for .{node.attr}")
-            elif isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in prose:
-                if match := _FORBIDDEN_TEXT.search(node.value):
-                    say(f"names {match.group(0)!r} in a string")
-    return [message for _name, _line, _order, message in sorted(found)]
+            elif (
+                isinstance(node, ast.Constant)
+                and isinstance(node.value, str)
+                and id(node) not in prose
+                and (match := _FORBIDDEN_TEXT.search(node.value))
+            ):
+                say(f"names {match.group(0)!r} in a string")
+    # In reading order: file, then line; within a line, by what it says.
+    return [
+        message for _name, _line, _order, message in sorted(found, key=lambda entry: (entry[0], entry[1], entry[3]))
+    ]
 
 
 def readers_outside_the_package(sources: dict[str, str]) -> list[str]:
@@ -114,36 +148,51 @@ def test_a_tally_that_read_the_movements_would_fail():
         {
             "reader.py": (
                 '"""A docstring may speak of app.parts.models and of parts_stock_movement."""\n'
+                "import random\n"
+                "from decimal import Decimal\n"
+                "import pytest\n"
                 "from app.parts import public\n"
                 "from app.parts.public import article_levels\n"
+                "from tests.parts.tally.pieces import Place\n"
+                "from . import runner\n"
                 "from app.parts.models.movement import StockMovement\n"
                 "from app.parts import services\n"
-                "def f(db, Base):\n"
+                "from app import parts\n"
+                "import app.parts\n"
+                "from tests.parts.support import movement_rows\n"
+                "from .. import support\n"
+                "def f(db, Base, cls):\n"
                 "    import app.parts.services.stock\n"
                 "    import importlib\n"
                 "    importlib.import_module('app.parts.models.movement')\n"
                 "    db.execute(text('SELECT quantity FROM PARTS_STOCK_MOVEMENT'))\n"
+                "    db.query(cls).all(); db.scalars(cls); db.scalar(cls)\n"
                 "    return Base.metadata.tables['parts_stock_movement']\n"
             ),
-            "sub/deep.py": "from sqlalchemy import text\nfrom app.db import Base\n",
+            "sub/deep.py": "from sqlalchemy import text\nfrom app.db import Base\nfrom .. import pieces\nfrom ... import support\n",
         }
     )
 
     assert found == [
-        "reader.py:4: imports app.parts.models.movement",
-        "reader.py:4: imports app.parts.models.movement.StockMovement",
-        "reader.py:5: imports app.parts.services",
-        "reader.py:7: imports app.parts.services.stock",
-        "reader.py:8: imports importlib",
-        "reader.py:9: names 'app.parts.models' in a string",
-        "reader.py:10: reaches for .execute",
-        "reader.py:10: names 'PARTS_S' in a string",
-        "reader.py:11: names 'parts_s' in a string",
-        "reader.py:11: reaches for .metadata",
-        "sub/deep.py:1: imports sqlalchemy",
+        "reader.py:9: imports app.parts.models.movement.StockMovement",
+        "reader.py:10: imports app.parts.services",
+        "reader.py:11: imports app.parts",
+        "reader.py:12: imports app.parts",
+        "reader.py:13: imports tests.parts.support.movement_rows",
+        "reader.py:14: imports tests.parts.support",
+        "reader.py:16: imports app.parts.services.stock",
+        "reader.py:17: imports importlib",
+        "reader.py:18: names 'app.parts.models' in a string",
+        "reader.py:19: names 'PARTS_S' in a string",
+        "reader.py:19: reaches for .execute",
+        "reader.py:20: reaches for .query",
+        "reader.py:20: reaches for .scalar",
+        "reader.py:20: reaches for .scalars",
+        "reader.py:21: names 'parts_s' in a string",
+        "reader.py:21: reaches for .metadata",
         "sub/deep.py:1: imports sqlalchemy.text",
-        "sub/deep.py:2: imports app.db",
         "sub/deep.py:2: imports app.db.Base",
+        "sub/deep.py:4: imports tests.parts.support",
     ]
 
 

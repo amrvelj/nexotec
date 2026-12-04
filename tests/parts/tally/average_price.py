@@ -15,8 +15,9 @@ names — the running average and the unit value a booking left with, each at te
 rounded half-up, and nothing rounded to the Rappen before the edge. Two figures agree when they
 round to the same Rappen, or lie within a hundredth of a Rappen of each other: exact and
 stored arithmetic may fall on the two sides of a half Rappen without either being wrong. A
-shelf that keeps its average at four decimals, or takes a booking back at a cost rounded to
-the Rappen, drifts past that and is stopped (`test_tally_selftest.py` shows it).
+shelf that keeps its average at four decimals or fewer, or takes a booking back at a cost
+rounded to the Rappen, drifts past that and is stopped (`test_tally_selftest.py` shows it; six
+decimals would hold as well — ten is the architect's margin).
 
 The tally also keeps the level, which must equal the pieces tally's shelf
 (`runner.compare`): an action that records a movement in one tally and forgets the other is

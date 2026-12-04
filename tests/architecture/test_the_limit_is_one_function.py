@@ -14,7 +14,9 @@ so that the limit cannot be built in two places:
   of the limit read elsewhere would be a second place that works it out.
 
 That every one of the five callers asks that function is ticket 6's own test. That Parts never
-names the keys is `test_parts_never_reads_the_order.py`.
+names the keys is `test_parts_never_reads_the_order.py`. **The SPA is not scanned:** that no
+screen works the limit out on its own is not proved here — the screens get the answer from the
+API, and ticket 6 says how that is held.
 """
 
 from __future__ import annotations

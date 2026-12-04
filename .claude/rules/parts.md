@@ -35,8 +35,8 @@ Last verified against main@0bea1ed (2026-12-04). -->
   `parts.*` declared with module `aftersales`.
 - **Every purchase is a purchase order** (decision 101, ADR-259), also the one nobody sees.
   `test_every_purchase_is_a_purchase_order.py` holds a closed list: **every new `parts_*` table is
-  entered there** as the purchase order, as bound to one (a NOT NULL reference, or a NOT NULL foreign
-  key to a table that is), or with the sentence why it records no purchase. Behaviour is KAN-964's.
+  entered there** as the purchase order, as bound to one (reached from it by NOT NULL foreign keys),
+  or with the sentence why it records no purchase. Behaviour is KAN-964's.
   **The limit is one function in Aftersales** (ruling 188): `test_the_limit_is_one_function.py` binds
   O8/O9 to `app/aftersales/services/addition_limit.py`; nothing in `parts` works it out. Both tests
   say what they cannot prove before tickets 2 and 6.
@@ -50,7 +50,8 @@ Last verified against main@0bea1ed (2026-12-04). -->
   stock to compare. Articles ticked «in the house» (ruling 192) stand outside both.
 - **What the shelf stores (ADR-260 (6)):** the running average and the unit value a booking left
   with at `Numeric(20,10)`, half-up; a take-back returns at that stored value; the Rappen only at the
-  edge. Coarser storage drifts past check 199 and the tally stops it — never loosen the tally.
+  edge. An average at four decimals or fewer, or a booking's cost at the Rappen, drifts past check
+  199 and the tally stops it (ten is the architect's margin; six also hold) — never loosen the tally.
 - **Numbers (ADR-261).** Quantity `Numeric(12,3)`, a decimal string on the wire; a unit without
   «takes decimals» takes whole numbers. Price per unit `Numeric(12,4)` as typed; purchase prices are
   always net, list and hand prices keep the basis of P7 (ruling 189) and a client sending the other

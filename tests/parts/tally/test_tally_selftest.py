@@ -109,12 +109,14 @@ def test_a_piece_names_what_it_lies_there_for(place, names):
         tally.move(ARTICLE, 1, location=LOCATION, source=ORDERED, target=Spot(place))
 
 
-def test_the_shelf_takes_no_reference():
+def test_the_shelf_and_the_world_outside_take_no_reference():
     tally = PieceTally()
     _owed(tally, 2)
 
     with pytest.raises(TallyError, match="shelf takes no reference"):
         tally.move(ARTICLE, 1, location=LOCATION, source=ORDERED, target=Spot(Place.SHELF, "line-1"))
+    with pytest.raises(TallyError, match="outside takes no reference"):
+        tally.move(ARTICLE, 1, location=LOCATION, source=ORDERED, target=Spot(Place.OUTSIDE, "B-1"))
 
 
 def test_litres_move_in_fractions_without_losing_a_drop():
@@ -257,10 +259,24 @@ def test_two_averages_on_the_two_sides_of_half_a_rappen_are_the_same_average():
     prices.receive(ARTICLE, 1, location=LOCATION, unit_price="10.01")
 
     assert prices.differences({(ARTICLE, LOCATION): Decimal("10.0049999999")}) == []
+    # Exactly a hundredth of a Rappen apart: still the same average. A hair more: not.
     assert prices.differences({(ARTICLE, LOCATION): Decimal("10.0049")}) == []
-    assert prices.differences({(ARTICLE, LOCATION): Decimal("10.0048")}) == [
+    assert prices.differences({(ARTICLE, LOCATION): Decimal("10.00485")}) == [
         "'FI-OEL-2241' at 'Zürich': the tally's average is 10.01, Nexotec's 10.00"
     ]
+
+
+def test_two_averages_that_round_to_the_same_rappen_agree_however_far_apart_below_it():
+    """A reader may hand over what Nexotec shows — the Rappen figure. 10.00666… and 10.01 are
+    a third of a Rappen apart and the same to the Rappen (check 199)."""
+
+    prices = AveragePriceTally()
+    prices.receive(ARTICLE, 1, location=LOCATION, unit_price="10.00")
+    prices.receive(ARTICLE, 2, location=LOCATION, unit_price="10.01")
+
+    assert prices.differences({(ARTICLE, LOCATION): Decimal("10.01")}) == []
+    assert prices.differences({(ARTICLE, LOCATION): Decimal("10.0149")}) == []
+    assert prices.differences({(ARTICLE, LOCATION): Decimal("10.015")}) != []
 
 
 def test_no_price_is_below_zero_and_a_free_piece_pulls_the_average_down():
@@ -375,20 +391,23 @@ def test_each_fault_is_caught_by_the_tally_it_is_for():
 
 
 @pytest.mark.parametrize(
-    ("stores", "steps", "seeds"),
+    ("stores", "steps", "seeds", "at_least"),
     [
-        # A booking's cost kept at the Rappen, which a take-back then returns at: within a short run.
-        ({"cost_decimals": 2}, STEPS, range(20)),
-        # The average kept at the Rappen.
-        ({"average_decimals": 2}, STEPS, range(20)),
+        # A booking's cost kept at the Rappen, which a take-back then returns at: within a short
+        # run, in most seeds (measured: 17 of 20).
+        ({"cost_decimals": 2}, STEPS, range(20), 15),
+        # The average kept at the Rappen: every short run.
+        ({"average_decimals": 2}, STEPS, range(20), 20),
         # The average at four decimals, as a purchase price is stored (ADR-261): a short run
-        # stays within the Rappen, a long one does not.
-        ({"average_decimals": 4}, 2000, range(5)),
+        # stays within the Rappen, every long one drifts past it.
+        ({"average_decimals": 4}, 2000, range(5), 5),
     ],
 )
-def test_a_shelf_that_stores_too_coarsely_is_stopped(stores, steps, seeds):
-    """Why ADR-260 (6) names ten decimals: the same correct rules, stored more coarsely, drift
-    past the Rappen — and the tally says so instead of being loosened."""
+def test_a_shelf_that_stores_its_average_at_four_decimals_or_fewer_is_stopped(stores, steps, seeds, at_least):
+    """What ADR-260 (6) rules out, measured: the same correct rules with the average at four
+    decimals or fewer, or a booking's cost at the Rappen, drift past the Rappen — and the tally
+    says so instead of being loosened. **Not shown, because it is not so:** six or eight decimals
+    hold just as ten do over these runs; ten is the architect's margin, not a measured need."""
 
     stopped = []
     for seed in seeds:
@@ -398,8 +417,7 @@ def test_a_shelf_that_stores_too_coarsely_is_stopped(stores, steps, seeds):
             assert "the tally's average is" in str(mismatch)
             stopped.append(seed)
 
-    # Not every short run meets the rounding that tells; most do, and every long one.
-    assert len(stopped) >= len(seeds) * 3 // 4, stopped
+    assert len(stopped) >= at_least, stopped
 
 
 def test_an_action_that_tells_only_one_tally_is_caught_whatever_nexotec_says():
@@ -408,12 +426,25 @@ def test_an_action_that_tells_only_one_tally_is_caught_whatever_nexotec_says():
     world = World(reader=ReferenceShelf())
     world.pieces.move(ARTICLE, 2, location=LOCATION, source=Spot(Place.OUTSIDE), target=ORDERED)
     world.pieces.move(ARTICLE, 2, location=LOCATION, source=ORDERED, target=Spot(Place.SHELF))
+    world.prices.receive(ARTICLE, 2, location=LOCATION, unit_price="10.00")
     assert between_the_tallies(world) == []
 
     # A receipt recorded in the price tally only — and a system that keeps no average at all.
     world.prices.receive(ARTICLE, 3, location=LOCATION, unit_price="10.00")
 
     assert between_the_tallies(world) == [
-        "'FI-OEL-2241' at 'Zürich': the price tally's level is 3, the pieces tally's shelf 2 — the action told only one of them"
+        "'FI-OEL-2241' at 'Zürich': the price tally's level is 5, the pieces tally's shelf 2 — the action told only one of them"
     ]
     assert between_the_tallies(world)[0] in compare(world)
+
+
+def test_a_piece_put_on_the_shelf_without_telling_the_price_tally_is_caught_too():
+    """The other direction: the pieces tally told, the price tally never heard of the article."""
+
+    world = World(reader=ReferenceShelf())
+    world.pieces.move(ARTICLE, 2, location=LOCATION, source=Spot(Place.OUTSIDE), target=ORDERED)
+    world.pieces.move(ARTICLE, 2, location=LOCATION, source=ORDERED, target=Spot(Place.SHELF))
+
+    assert between_the_tallies(world) == [
+        "'FI-OEL-2241' at 'Zürich': the price tally's level is 0, the pieces tally's shelf 2 — the action told only one of them"
+    ]
