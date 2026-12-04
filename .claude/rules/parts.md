@@ -10,7 +10,7 @@ paths:
 «Build slice 2 - parts, and the limit» (version 1.0, approved by Anto 2026-12-03)
 https://app.notion.com/p/42b3e79334dd81feb743de0899e0f593 — binding; read the section behind a line
 before building against it. Its tickets: KAN-963 to KAN-969, built in the order of «Depends on».
-Last verified against main@86d24cb (2026-12-04). -->
+Last verified against main@908ca34 (2026-12-04). -->
 
 # Parts (the article, the shelf, the parts store)
 
