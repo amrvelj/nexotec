@@ -12,7 +12,7 @@ those, so no answer is lost; the next open asks once a Typenschein is linked.
 The downgrade restores nothing (the next open decides the states again).
 
 Revision ID: 4c8f1e6b2d70
-Revises: d0850ecf1dd5
+Revises: e366d7069e30
 Create Date: 2026-12-03 09:10:00.000000
 
 """
@@ -23,7 +23,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = "4c8f1e6b2d70"
-down_revision: str | Sequence[str] | None = "d0850ecf1dd5"
+down_revision: str | Sequence[str] | None = "e366d7069e30"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
