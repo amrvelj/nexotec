@@ -278,7 +278,7 @@ _OWN_COMMIT_WRITES = {
     # session. The Stammnummer branch only reads.
     "app.vehicle.public.search_targets": (
         "app.vehicle.services.plate_read_guard._authorize",
-        "inventory: list_stock_items (services/stock_list.py); Vehicle's own session",
+        "inventory: list_stock_items (services/stock_list.py), list_group_stock_items (KAN-941); Vehicle's own session",
     ),
     "app.vehicle.public.discard_configuration_copy": (
         "app.vehicle.services.configuration.discard_configuration_copy",
