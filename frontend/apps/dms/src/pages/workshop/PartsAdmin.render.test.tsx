@@ -281,6 +281,9 @@ describe('Verwaltung › Werkstatt › Teile (KAN-963)', () => {
       const section = screen.getByRole('region', { name: i18n.t(`partsAdmin.reasons.${kind}.title`) })
       expect(await within(section).findByText(i18n.t(`partsAdmin.reasons.${kind}.empty`))).toBeInTheDocument()
     }
+    // The reason lists share one note; no list asks for a text the bundles do not hold.
+    expect(screen.getAllByText(i18n.t('partsAdmin.reasons.note'))).toHaveLength(1)
+    expect(within(document.body).queryByText(/MISSING I18N KEY/)).not.toBeInTheDocument()
   })
 
   it('adds a reason under its kind and a unit with «nimmt Dezimalstellen»', async () => {

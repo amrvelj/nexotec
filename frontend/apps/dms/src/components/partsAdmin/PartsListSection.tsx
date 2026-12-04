@@ -89,9 +89,12 @@ export function PartsListSection({
       <Group justify="space-between" align="flex-start" wrap="nowrap">
         <div>
           <Title order={4}>{title}</Title>
-          <Text c="dimmed" fz="sm">
-            {t(`${words}.note`)}
-          </Text>
+          {/* The four reason lists share one note, shown once above them (PartsSettingsPage). */}
+          {!kind && (
+            <Text c="dimmed" fz="sm">
+              {t(`${words}.note`)}
+            </Text>
+          )}
           {anySample && (
             <Text c="dimmed" fz="sm">
               {t('partsAdmin.samples.note')}
