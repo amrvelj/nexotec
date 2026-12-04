@@ -273,6 +273,7 @@ def take_buyer_as_contact(
         return False
     valuation.contact_id = contact_id
     valuation.contact_label = contact_label
+    valuation.contact_label_refreshed_at = utcnow()
     valuation.updated_by = actor_id
     valuation.version += 1
     record_audit_event(

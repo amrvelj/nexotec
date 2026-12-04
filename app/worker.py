@@ -159,6 +159,8 @@ from app.vehicle.consumers import (
     handle_stock_holding_message,
 )
 from app.vehicle.public import STOCK_HOLDING_CONSUMERS
+from app.valuation.consumers import CONTACT_MERGED_CONSUMER as VALUATION_CONTACT_MERGED_CONSUMER
+from app.valuation.consumers import handle_contact_merged_message as move_valuations_on_contact_merged
 
 logger = logging.getLogger("app.worker")
 
@@ -251,6 +253,14 @@ def register_handlers(transport: InProcessTransport) -> None:
         "contact.merged",
         consumer_name=AFTERSALES_CONTACT_MERGED_CONSUMER,
         handler=move_workshop_orders_on_contact_merged,
+    )
+    # KAN-945 — and the valuations naming the duplicate, in valuation's own
+    # transaction (a walk-in's valuation is the record most often made for a
+    # freshly captured duplicate).
+    transport.register(
+        "contact.merged",
+        consumer_name=VALUATION_CONTACT_MERGED_CONSUMER,
+        handler=move_valuations_on_contact_merged,
     )
     # KAN-812 (criterion 6) — Aftersales' projection of an order's planner bookings: «neu
     # einplanen», hours planned, the people, and the order's time following its slot moved on

@@ -438,6 +438,42 @@ def _workshop_orders_on_contact_merged(db_session, engine, monkeypatch):
     return message, orders_on_survivor
 
 
+def _valuations_on_contact_merged(db_session, engine, monkeypatch):
+    """KAN-945 — a contact merge: valuation moves the valuation naming the
+    duplicate to the survivor once (the measure counts its audit rows, which
+    a second move would double)."""
+
+    from decimal import Decimal
+
+    from app.core.audit_model import AuditEvent
+    from app.valuation.models.valuation import ValuationSource
+    from app.valuation.schemas.valuation import ValuationCreate
+    from app.valuation.services.valuation import create_valuation
+    from tests.sales.test_sales_contact_merged_consumer import _contact, _merge
+
+    tenant_id, group_id = uuid.uuid4(), uuid.uuid4()
+    survivor = _contact(db_session, group_id, tenant_id, "Survivor")
+    duplicate = _contact(db_session, group_id, tenant_id, "Duplicate")
+    valuation = create_valuation(
+        db_session, tenant_id=tenant_id, group_id=group_id,
+        data=ValuationCreate(
+            vin="WVWZZZ1KZAW945001", vehicle_make="VW", vehicle_model="Golf", contact_id=duplicate.id,
+            source=ValuationSource.MANUAL, final_offer=Decimal("9000.00"),
+        ),
+        actor_id=uuid.uuid4(),
+    )
+    message = _merge(db_session, duplicate_id=duplicate.id, survivor_id=survivor.id, group_id=group_id)
+
+    def moves_recorded(db: Session) -> int:
+        return db.scalar(
+            select(func.count()).select_from(AuditEvent).where(
+                AuditEvent.entity_id == valuation.id, AuditEvent.action == "valuation_contact_merged"
+            )
+        )
+
+    return message, moves_recorded
+
+
 def _workshop_orders_on_vehicle_merged(db_session, engine, monkeypatch):
     """KAN-837 — a vehicle merge, from the real producer: the order naming the
     duplicate record moves onto the survivor, once."""
@@ -1571,6 +1607,7 @@ _FIXTURES: dict[str, Fixture] = {
     "sales.contact_merged": _contact_merged,
     "inventory.contact_merged": _stock_suppliers_on_contact_merged,
     "aftersales.contact_merged": _workshop_orders_on_contact_merged,
+    "valuation.contact_merged": _valuations_on_contact_merged,
     "aftersales.vehicle_merged": _workshop_orders_on_vehicle_merged,
     "aftersales.order_bookings_on_booked": _order_booking_fact("planning.booking.booked", "booked", 1),
     "aftersales.order_bookings_on_moved": _order_booking_fact("planning.booking.moved", "booked", 2),
