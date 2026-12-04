@@ -466,15 +466,31 @@ class _Group:
     versions_open: bool = False
 
 
-def model_groups(db: Session, *, snapshot_id: uuid.UUID, in_production: bool) -> list[CatalogueModelGroupData]:
-    """The model groups of a stored tree — one per provider model-group key,
-    named as the provider's own list names them («Prüfling (2021-)»).
-    `in_production` (the `build` mode, PRD `NurNeue`) keeps the groups still
-    produced. A model the provider gave no key is one group per name and
-    first production year (`derived_model_group_key`, KAN-917). The production years are the
-    model's where the provider sent them, else its versions': the first
-    start, and the last end — none while any version is still produced."""
+@dataclass(frozen=True)
+class CatalogueGeneration:
+    """One generation of a model (KAN-981): a model group of the stored tree
+    — the provider's key, or ours (`derived_model_group_key`) — with its
+    production years; `production_year_to` is `None` while it is produced."""
 
+    model_group_key: str
+    production_year_from: int | None
+    production_year_to: int | None
+
+
+@dataclass(frozen=True)
+class CatalogueModel:
+    """One model of a stored tree, listed once (KAN-981, Anto 2026-12-04):
+    its generations oldest first, its years their span — no end while one is
+    still produced."""
+
+    name: str
+    model_search: str | None
+    production_year_from: int | None
+    production_year_to: int | None
+    generations: tuple[CatalogueGeneration, ...]
+
+
+def _generations(db: Session, *, snapshot_id: uuid.UUID) -> list[_Group]:
     rows = db.execute(
         select(
             CatalogueTreeVersion.model_group_key,
@@ -501,12 +517,31 @@ def model_groups(db: Session, *, snapshot_id: uuid.UUID, in_production: bool) ->
             group.versions_open = True
         elif end is not None:
             group.versions_to = end if group.versions_to is None else max(group.versions_to, end)
+    return list(groups.values())
+
+
+def _group_years(group: _Group) -> tuple[int | None, int | None]:
+    """The model group's years where the provider sent them, else its
+    versions': the first start, and the last end — none while any version is
+    still produced."""
+
+    if group.year_from is not None:
+        return group.year_from, group.year_to
+    return group.versions_from, None if group.versions_open else group.versions_to
+
+
+def model_groups(db: Session, *, snapshot_id: uuid.UUID, in_production: bool) -> list[CatalogueModelGroupData]:
+    """The model groups of a stored tree — one per provider model-group key,
+    named as the provider's own list names them («Prüfling (2021-)»).
+    `in_production` (the `build` mode, PRD `NurNeue`) keeps the groups still
+    produced. A model the provider gave no key is one group per name and
+    first production year (`derived_model_group_key`, KAN-917). The production years are
+    `_group_years`'. Since KAN-981 the browse lists `models` (each model once,
+    these groups its generations); this flat list stays the tree's own view."""
+
     result: list[CatalogueModelGroupData] = []
-    for group in groups.values():
-        if group.year_from is not None:
-            year_from, year_to = group.year_from, group.year_to
-        else:
-            year_from, year_to = group.versions_from, None if group.versions_open else group.versions_to
+    for group in _generations(db, snapshot_id=snapshot_id):
+        year_from, year_to = _group_years(group)
         if in_production and year_to is not None:
             continue
         years = f" ({year_from}-{year_to or ''})" if year_from is not None else ""
@@ -517,6 +552,44 @@ def model_groups(db: Session, *, snapshot_id: uuid.UUID, in_production: bool) ->
             )
         )
     return result
+
+
+def models(db: Session, *, snapshot_id: uuid.UUID, in_production: bool) -> list[CatalogueModel]:
+    """The models of a stored tree, each listed once with its generations
+    (KAN-981, Anto 2026-12-04: model → generation → filters). A generation is
+    a model group (`model_groups`); the model is the name its versions carry.
+    `in_production` keeps the generations still produced, and a model only
+    while one is left. Unsorted: the caller sorts under the collation."""
+
+    by_name: dict[str, list[tuple[_Group, int | None, int | None]]] = {}
+    for group in _generations(db, snapshot_id=snapshot_id):
+        year_from, year_to = _group_years(group)
+        if in_production and year_to is not None:
+            continue
+        by_name.setdefault(group.model, []).append((group, year_from, year_to))
+    result: list[CatalogueModel] = []
+    for name, generations in by_name.items():
+        generations.sort(key=lambda g: (g[1] is None, g[1] or 0, g[2] is None, g[2] or 0, g[0].key))
+        starts = [start for _, start, _ in generations if start is not None]
+        open_ended = any(end is None for _, _, end in generations)
+        ends = [end for _, _, end in generations if end is not None]
+        result.append(
+            CatalogueModel(
+                name=name,
+                model_search=next((g.model_search for g, _, _ in generations if g.model_search), None),
+                production_year_from=min(starts) if starts else None,
+                production_year_to=None if open_ended or not ends else max(ends),
+                generations=tuple(CatalogueGeneration(g.key, start, end) for g, start, end in generations),
+            )
+        )
+    return result
+
+
+def model_group_keys_of(db: Session, *, snapshot_id: uuid.UUID, model: str) -> list[str]:
+    """Every generation's model-group key of one model, produced or not —
+    the scope «Alle» reads (KAN-981); none for a name the tree lacks."""
+
+    return [group.key for group in _generations(db, snapshot_id=snapshot_id) if group.model == model]
 
 
 # -- reading a stored tree (KAN-892 PR-3) ---------------------------------------------------
@@ -547,10 +620,20 @@ class TreeQuery:
     match the model or the version name, in either (KAN-917);
     `in_production` keeps the versions without a
     production end (`build`, PRD `NurNeue`, KAN-917); `sort` is (column,
-    descending) before the default order (model, version, FzKey)."""
+    descending) before the default order (model, version, FzKey).
+    `model_group_keys` scopes to several groups (a model's generations,
+    KAN-981); `year_min` / `year_max` keep the versions produced in the
+    range (KAN-981)."""
 
     model_group_key: str | None = None
+    # KAN-981: a model's every generation («Alle»), in place of one key; an
+    # empty tuple scopes to nothing.
+    model_group_keys: tuple[str, ...] | None = None
     in_production: bool = False
+    # KAN-981: production years, inclusive — a version produced in any year
+    # from `year_min` to `year_max` (its own months, else its model's year).
+    year_min: int | None = None
+    year_max: int | None = None
     coded: dict[str, list[str]] = field(default_factory=dict)
     numeric_min: dict[str, Decimal] = field(default_factory=dict)
     numeric_max: dict[str, Decimal] = field(default_factory=dict)
@@ -558,27 +641,55 @@ class TreeQuery:
     sort: list[tuple[str, bool]] = field(default_factory=list)
 
 
-def _scoped(db: Session, snapshot_id: uuid.UUID, query: TreeQuery) -> list[ColumnElement[bool]]:
-    conditions: list[ColumnElement[bool]] = [CatalogueTreeVersion.snapshot_id == snapshot_id]
-    if query.model_group_key is not None and query.model_group_key.startswith(DERIVED_KEY_PREFIX):
-        # Our key for a model without the provider's (KAN-917): its versions are
-        # the keyless rows of the model whose name and first year give that
-        # key — none when no stored model does.
+def _key_condition(db: Session, snapshot_id: uuid.UUID, keys: list[str]) -> ColumnElement[bool]:
+    """The rows of the model groups named: a provider key is a stored value;
+    our key for a model without the provider's (KAN-917) is the keyless rows
+    of the model whose name and first year give that key — none when no
+    stored model does."""
+
+    provider_keys = [key for key in keys if not key.startswith(DERIVED_KEY_PREFIX)]
+    ours = {key for key in keys if key.startswith(DERIVED_KEY_PREFIX)}
+    alternatives: list[ColumnElement[bool]] = []
+    if provider_keys:
+        alternatives.append(CatalogueTreeVersion.model_group_key.in_(provider_keys))
+    if ours:
         keyless = db.execute(
             select(CatalogueTreeVersion.model, CatalogueTreeVersion.model_production_year_from)
             .where(CatalogueTreeVersion.snapshot_id == snapshot_id, CatalogueTreeVersion.model_group_key.is_(None))
             .distinct()
         ).all()
         year_from = CatalogueTreeVersion.model_production_year_from
-        matching = [
-            and_(CatalogueTreeVersion.model == model, year_from.is_(None) if year is None else year_from == year)
+        alternatives.extend(
+            and_(
+                CatalogueTreeVersion.model_group_key.is_(None),
+                CatalogueTreeVersion.model == model,
+                year_from.is_(None) if year is None else year_from == year,
+            )
             for model, year in keyless
-            if derived_model_group_key(model, year) == query.model_group_key
-        ]
-        conditions.append(CatalogueTreeVersion.model_group_key.is_(None))
-        conditions.append(or_(*matching) if matching else false())
-    elif query.model_group_key is not None:
-        conditions.append(CatalogueTreeVersion.model_group_key == query.model_group_key)
+            if derived_model_group_key(model, year) in ours
+        )
+    return or_(*alternatives) if alternatives else false()
+
+
+def _scoped(db: Session, snapshot_id: uuid.UUID, query: TreeQuery) -> list[ColumnElement[bool]]:
+    conditions: list[ColumnElement[bool]] = [CatalogueTreeVersion.snapshot_id == snapshot_id]
+    if query.model_group_key is not None:
+        conditions.append(_key_condition(db, snapshot_id, [query.model_group_key]))
+    elif query.model_group_keys is not None:
+        conditions.append(_key_condition(db, snapshot_id, list(query.model_group_keys)))
+    if query.year_max is not None:
+        # Started by the end of `year_max`: the version's own month, else its model's first year.
+        started = CatalogueTreeVersion.production_from
+        conditions.append(
+            or_(
+                and_(started.is_not(None), started <= query.year_max * 100 + 99),
+                and_(started.is_(None), CatalogueTreeVersion.model_production_year_from <= query.year_max),
+            )
+        )
+    if query.year_min is not None:
+        # Still produced, or ended no earlier than `year_min`.
+        ended = CatalogueTreeVersion.production_to
+        conditions.append(or_(ended.is_(None), ended >= query.year_min * 100))
     for column, codes in query.coded.items():
         conditions.append(CODED_COLUMNS[column].in_(codes))
     for column, lower in query.numeric_min.items():
@@ -627,13 +738,18 @@ def variant_page(
 
 
 def facet_codes(
-    db: Session, *, snapshot_id: uuid.UUID, model_group_key: str | None, column: str, in_production: bool = False
+    db: Session, *, snapshot_id: uuid.UUID, model_group_key: str | None, column: str, in_production: bool = False,
+    model_group_keys: tuple[str, ...] | None = None,
 ) -> list[str]:
     """The raw codes a stored tree holds for one coded column in the scope —
-    the facet values before the code map resolves them."""
+    the facet values before the code map resolves them. `model_group_keys`
+    is a model's generations (KAN-981), as on `TreeQuery`."""
 
     target = CODED_COLUMNS[column]
-    conditions = _scoped(db, snapshot_id, TreeQuery(model_group_key=model_group_key, in_production=in_production))
+    conditions = _scoped(
+        db, snapshot_id,
+        TreeQuery(model_group_key=model_group_key, model_group_keys=model_group_keys, in_production=in_production),
+    )
     codes = db.scalars(select(target).where(*conditions, target.is_not(None)).distinct().order_by(target)).all()
     return [code for code in codes if code is not None]
 

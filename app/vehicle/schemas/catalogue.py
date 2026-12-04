@@ -122,20 +122,34 @@ class CatalogueBrandPage(CamelModel):
     refusal: CatalogueRefusalRead | None = None
 
 
-class CatalogueModelGroupRead(CamelModel):
-    """One model group of the brand's stored tree (KAN-892): `key` is
-    the provider's model-group key, what `GET /catalogue/variants` takes as
-    `modelGroupKey`; `productionYearTo` is null while in production."""
+class CatalogueGenerationRead(CamelModel):
+    """One generation of a model — a model group of the brand's stored tree
+    (KAN-892, KAN-981): `key` is what `GET /catalogue/variants` takes as
+    `modelGroupKey`; `productionYearTo` is null while in production. The
+    screen names it by its years («2014–2020», «2020–»)."""
 
     key: str
-    name: str
-    model_search: str | None
     production_year_from: int | None
     production_year_to: int | None
 
 
+class CatalogueModelRead(CamelModel):
+    """One model of the brand, listed once (KAN-981, Anto 2026-12-04): its
+    `name` is what `GET /catalogue/variants` takes as `model` («Alle» of its
+    generations); its years span its generations', oldest first."""
+
+    name: str
+    model_search: str | None
+    production_year_from: int | None
+    production_year_to: int | None
+    generations: list[CatalogueGenerationRead]
+
+
 class CatalogueModelGroupPage(CamelModel):
-    items: list[CatalogueModelGroupRead]
+    """`GET /catalogue/model-groups`: the brand's models, each once, with
+    their generations (KAN-981; before it, one item per generation)."""
+
+    items: list[CatalogueModelRead]
     state: CatalogueBrowseState
     refusal: CatalogueRefusalRead | None = None
 

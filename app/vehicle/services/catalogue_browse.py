@@ -37,7 +37,7 @@ import logging
 import re
 import uuid
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from decimal import Decimal
 
 from sqlalchemy import select
@@ -47,7 +47,6 @@ from app.core.errors import UnprocessableEntityError
 from app.core.text_collation import sort_by_text
 from app.integration.public import (
     CatalogueBrandData,
-    CatalogueModelGroupData,
     ConnectionRef,
     get_entitlement,
 )
@@ -115,6 +114,9 @@ class VariantFilters:
     numeric_min: dict[str, Decimal] = field(default_factory=dict)  # apiField -> lower bound (inclusive)
     numeric_max: dict[str, Decimal] = field(default_factory=dict)  # apiField -> upper bound (inclusive)
     q: str | None = None  # free text over the model and the version name
+    # KAN-981: production years, inclusive — a version produced in any year of the range.
+    year_min: int | None = None
+    year_max: int | None = None
 
 
 @dataclass(frozen=True)
@@ -142,7 +144,8 @@ class BrandsResult:
 @dataclass(frozen=True)
 class ModelGroupsResult:
     state: CatalogueBrowseState
-    items: list[CatalogueModelGroupData]
+    # KAN-981: each model once, its generations (model groups) on it.
+    items: list[catalogue_tree.CatalogueModel]
     refusal: BrowseRefusal | None = None
 
 
@@ -202,6 +205,18 @@ def _provider(db: Session, *, tenant_id: uuid.UUID) -> _Provider:
 
 _MODEL_GROUP_KEY = re.compile(r"^[A-Za-z0-9_-]{1,32}$")
 _BRAND_FORBIDDEN = re.compile(r"[/\\?#%\x00-\x1f]")
+
+
+def _check_model(*, brand: str | None, model: str | None) -> str | None:
+    """KAN-981: a model is a name of the brand's stored tree, so it needs
+    the brand — 422 without one, before anything is asked."""
+
+    model = model.strip() if model and model.strip() else None
+    if model is not None and brand is None:
+        raise UnprocessableEntityError(
+            "A model is chosen within a brand: send the brand with it.", details={"reason": "brand_required"}
+        )
+    return model
 
 
 def _check_scope(*, brand: str | None, model_group_key: str | None) -> tuple[str | None, str | None]:
@@ -314,7 +329,7 @@ def list_model_groups(
     db: Session, *, tenant_id: uuid.UUID, actor_id: uuid.UUID | None, vehicle_kind: str, brand: str, mode: CatalogueBrowseMode,
     current_only: bool | None = None,
 ) -> ModelGroupsResult:
-    """A brand's model groups — **from the brand's stored tree** (KAN-892;
+    """A brand's models, each once with its generations (KAN-981) — **from the brand's stored tree** (KAN-892;
     `catalogue_tree.ensure_tree`): zero provider requests while it is fresh,
     one (`GET /vehiclecatalog/brands`) when it is absent or older than 30
     days; a failed re-fetch serves the old tree, a refused one is
@@ -336,9 +351,9 @@ def list_model_groups(
     )
     if outcome.snapshot_id is None:
         return ModelGroupsResult(state=outcome.state, items=[], refusal=_tree_refusal(outcome))
-    groups = catalogue_tree.model_groups(db, snapshot_id=outcome.snapshot_id, in_production=_in_production(mode, current_only))
+    found = catalogue_tree.models(db, snapshot_id=outcome.snapshot_id, in_production=_in_production(mode, current_only))
     db.commit()
-    return ModelGroupsResult(state=outcome.state, items=sort_by_text(db, groups, key=lambda g: g.description))
+    return ModelGroupsResult(state=outcome.state, items=sort_by_text(db, found, key=lambda m: m.name))
 
 
 def browse_variants(
@@ -354,13 +369,17 @@ def browse_variants(
     page: int,
     mode: CatalogueBrowseMode = CatalogueBrowseMode.BUILD,
     current_only: bool | None = None,
+    model: str | None = None,
 ) -> VariantsResult:
     """One page (`catalogue_tree.PAGE_SIZE`) of the brand's stored tree,
     filtered and sorted, `total` its count; every variant on it stored once.
     `build` keeps the versions still produced (`_in_production`). A query needs a brand or a model group — refused here, before anything is
-    sent (ADR-112 (4)); a model group alone finds its brand's stored tree."""
+    sent (ADR-112 (4)); a model group alone finds its brand's stored tree.
+    `model` (KAN-981) scopes to every generation of the brand's model of that
+    name; a model-group key, when sent too, is the one generation chosen."""
 
     brand, model_group_key = _check_scope(brand=brand, model_group_key=model_group_key)
+    model = _check_model(brand=brand, model=model)
     if brand is None and model_group_key is None:
         raise UnprocessableEntityError(
             "Choose a brand or a model group first: the catalogue is never browsed whole (ADR-112).",
@@ -397,6 +416,8 @@ def browse_variants(
         numeric_min={NUMERIC_FIELDS[f]: v for f, v in filters.numeric_min.items() if f in NUMERIC_FIELDS},
         numeric_max={NUMERIC_FIELDS[f]: v for f, v in filters.numeric_max.items() if f in NUMERIC_FIELDS},
         text=filters.q,
+        year_min=filters.year_min,
+        year_max=filters.year_max,
         sort=[(SORT_FIELDS[s.api_field], s.descending) for s in sort if s.api_field in SORT_FIELDS],
     )
     tree_brand = brand or catalogue_tree.brand_for_model_group(
@@ -412,6 +433,9 @@ def browse_variants(
             state=outcome.state, rows=[], page=page, next_page=None,
             total=0 if outcome.state is CatalogueBrowseState.OK else None, refusal=_tree_refusal(outcome),
         )
+    if model is not None and model_group_key is None:
+        keys = catalogue_tree.model_group_keys_of(db, snapshot_id=outcome.snapshot_id, model=model)
+        query = replace(query, model_group_keys=tuple(keys))
     rows, total = catalogue_tree.variant_page(db, snapshot_id=outcome.snapshot_id, query=query, page=page)
     stored_brand = catalogue_tree.snapshot_brand(db, snapshot_id=outcome.snapshot_id)
     masters = [catalogue_tree.to_master(row, brand=stored_brand, vehicle_kind_code=kind_code) for row in rows]
@@ -434,15 +458,17 @@ def compute_facets(
     model_group_key: str | None,
     mode: CatalogueBrowseMode = CatalogueBrowseMode.BUILD,
     current_only: bool | None = None,
+    model: str | None = None,
 ) -> VariantFacets:
     """The values the brand's stored tree holds for each facet field in the
     drill-down scope — read from our tables, at most one provider request
     (the tree, when absent or stale), only once a brand is chosen: before
     that the panel shows the kind and the brand, and nothing is asked
     (ADR-112 (4)). A raw code the map does not know is a mapping gap and is
-    not offered."""
+    not offered. `model` scopes as on the page (KAN-981)."""
 
     brand, model_group_key = _check_scope(brand=brand, model_group_key=model_group_key)
+    model = _check_model(brand=brand, model=model)
     if brand is None:
         return VariantFacets(state=CatalogueBrowseState.OK, coded={})
     provider = _provider(db, tenant_id=tenant_id)
@@ -455,6 +481,11 @@ def compute_facets(
     outcome = _tree(db, provider, actor_id=actor_id, kind_code=kind_code, brand=brand)
     if outcome.snapshot_id is None:
         return VariantFacets(state=outcome.state, coded={}, refusal=_tree_refusal(outcome))
+    model_keys = (
+        tuple(catalogue_tree.model_group_keys_of(db, snapshot_id=outcome.snapshot_id, model=model))
+        if model is not None and model_group_key is None
+        else None
+    )
 
     coded: dict[str, list[str]] = {}
     for api_field in FACET_FIELDS:
@@ -465,7 +496,7 @@ def compute_facets(
             continue
         raws = catalogue_tree.facet_codes(
             db, snapshot_id=outcome.snapshot_id, model_group_key=model_group_key, column=coded_field.tree_column,
-            in_production=_in_production(mode, current_only),
+            in_production=_in_production(mode, current_only), model_group_keys=model_keys,
         )
         for raw in raws:
             canonical = resolve_provider_code(
