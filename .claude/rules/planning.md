@@ -101,7 +101,8 @@ Last verified against main@2b15507 (2026-11-30) -->
   name the list already uses is skipped), audit `starting_set_renamed` (no actor). The language is set on the
   Betrieb screen only (Anto, 2026-11-27, option A).
 - **Built (KAN-808 PR-2): the S7 screen** `/administration/planner-resources` (`PlannerResourcesPage`,
-  `components/plannerResources/`; nav entry shown with `aftersales`, capability `planner_resources` — read-only
+  `components/plannerResources/`; entry in «Verwaltung» — the Betriebs-Admin's and staff's, KAN-910 — shown with
+  `aftersales`; capability `planner_resources` — read-only
   without the write). It embeds the shared `SettingRows` for O6 and O7 (the same rows as
   `/administration/settings/planning`; their `divides`/`multipleOf` hinted and checked, `platform-settings.md`), then
   the three lists — a name in the UI language from `nameTranslations`, else `name`; a sample badge with «Bestätigen»;

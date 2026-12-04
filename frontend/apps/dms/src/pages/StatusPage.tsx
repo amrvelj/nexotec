@@ -32,17 +32,20 @@ function useItemText() {
 }
 
 /**
- * Dealer Administration › Status («Alles grün»; KAN-223, D-A-38, FR-A-43).
+ * Status («Alles grün»; KAN-223, D-A-38, FR-A-43) at `/status` — since KAN-910
+ * (D-A-46) the second entry of the account menu for every user, not part of
+ * Verwaltung; `/administration/status` redirects here.
  * One derived screen: every item each source computes from the Betrieb's own
  * data — number ranges, the integration connections, Nexotec's own status.
  * Green means every item is; anything else names the item and links to the
  * screen that fixes it. Nothing here is set by hand. Readable by every role
- * of the Betrieb (Anto, 2026-11-14, Q2 A); the shell's indicator is the
- * managers'.
+ * of the Betrieb (Anto, 2026-11-14, Q2 A); the shell's indicator, on the
+ * account card, is the Betriebs-Admin's.
  */
 export function StatusPage() {
   const { t, i18n } = useTranslation()
-  useSetBreadcrumb([t('shell.nav.administration'), t('statusPage.title')])
+  // KAN-910 (D-A-46): the status page is not part of Verwaltung — «Status» alone.
+  useSetBreadcrumb([t('statusPage.title')])
   const { activeDealership } = useAuth()
   const status = useStatusPage(activeDealership?.id ?? '', true)
   const itemText = useItemText()

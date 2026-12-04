@@ -75,5 +75,10 @@
     "dismiss": "Dismiss message"
   },
   "documentTitle": "{{page}} · Nexotec",
-  "productName": "Nexotec"
+  "productName": "Nexotec",
+  "administrationRefusal": {
+    "title": "This page belongs to the business admin",
+    "body": "The business's administration is set up by its business admin. If you need a change here, please ask them.",
+    "toDashboard": "Go to the dashboard"
+  }
 }
