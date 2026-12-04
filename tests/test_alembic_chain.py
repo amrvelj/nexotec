@@ -29,6 +29,12 @@ def test_exactly_one_head_per_expected_context():
     all_labels = {label for labels in labels_by_head.values() for label in labels}
 
     assert all_labels == _EXPECTED_BRANCH_LABELS
+    # Alembic gives a revision every label of every branch it descends from, so
+    # a merge across two contexts carries two labels whether or not its parents
+    # were heads (KAN-974: an in-chain merge revision carries its own only).
+    assert all(len(labels) == 1 for labels in labels_by_head.values()), (
+        f"a head belongs to more than one context branch: {labels_by_head}"
+    )
     assert len(heads) == len(_EXPECTED_BRANCH_LABELS), (
         "expected exactly one head per context branch — a merge or a stray "
         f"revision changed the count: {labels_by_head}"
@@ -46,7 +52,7 @@ def test_every_context_branch_forks_from_the_same_frozen_trunk_revision():
         # the trunk head must still appear somewhere in that ancestry.
         # A merge revision inside one context's chain (KAN-974) has several
         # parents: every one of them must reach the trunk head too. A merge
-        # across two contexts still fails the head count above.
+        # across two contexts fails the one-label-per-head check above.
         _assert_reaches_trunk(script, head, revision, revision, frozenset(), set())
 
 
