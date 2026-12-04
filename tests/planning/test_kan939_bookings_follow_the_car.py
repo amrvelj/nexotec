@@ -139,10 +139,12 @@ def test_a_merge_delivered_after_a_later_one_lands_on_the_live_record(db_session
 
 
 def test_a_betrieb_that_books_the_merged_record_meanwhile_is_moved_under_its_own_lock(db_session, engine, monkeypatch):
-    """Review finding: the move read every Betrieb's rows in one statement after locking only the
-    Betriebe it had found, so a booking another Betrieb committed in between moved without that
-    Betrieb's lock. Each Betrieb's rows are now read and moved under its own lock."""
+    """Review finding: the move locked the Betriebe it had found, then read every Betrieb's rows in
+    one statement, so a booking another Betrieb committed just before that row read moved without
+    that Betrieb's lock. The late booking is committed right before the first row read; every
+    moved booking's Betrieb must have been locked."""
 
+    from sqlalchemy import event
     from sqlalchemy.orm import Session
 
     from app.planning.services import bookings as bookings_service
@@ -157,16 +159,24 @@ def test_a_betrieb_that_books_the_merged_record_meanwhile_is_moved_under_its_own
     late: list[uuid.UUID] = []
     real_lock = bookings_service.lock_bookings
 
-    def lock_and_meanwhile(db, dealership_id):
+    def recording_lock(db, dealership_id):
         real_lock(db, dealership_id)
         locked.append(dealership_id)
-        if not late:  # another Betrieb books the merged record while the first is locked
-            with Session(engine) as other:
-                late.append(_booking(other, tenant_id=late_betrieb, reference_id=uuid.uuid4(), car_id=duplicate.id).id)
 
-    monkeypatch.setattr(bookings_service, "lock_bookings", lock_and_meanwhile)
-    assert _deliver(db_session, message) is True
+    def meanwhile(conn, cursor, statement, parameters, context, executemany):
+        if late or "FOR UPDATE" not in statement or "planning_booking" not in statement:
+            return
+        with Session(engine) as other:  # another Betrieb books the merged record just now
+            late.append(_booking(other, tenant_id=late_betrieb, reference_id=uuid.uuid4(), car_id=duplicate.id).id)
 
+    monkeypatch.setattr(bookings_service, "lock_bookings", recording_lock)
+    event.listen(engine, "before_cursor_execute", meanwhile)
+    try:
+        assert _deliver(db_session, message) is True
+    finally:
+        event.remove(engine, "before_cursor_execute", meanwhile)
+
+    assert late, "the hook never ran"
     assert _car_of(db_session, late[0]) == survivor.id
     assert late_betrieb in locked  # never moved without its Betrieb's lock
 

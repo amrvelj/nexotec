@@ -907,6 +907,9 @@ def move_order_bookings_to_vehicle(
     return len(rows)
 
 
+_MERGE_MOVE_ROUNDS = 5
+
+
 def move_bookings_of_merged_vehicle(db: Session, *, from_vehicle_id: uuid.UUID, to_vehicle_id: uuid.UUID) -> int:
     """KAN-939: a vehicle record was merged — every booking carrying the merged record, in every
     Betrieb (the record is global), now carries the record the car lives on. The caller resolves
@@ -921,7 +924,12 @@ def move_bookings_of_merged_vehicle(db: Session, *, from_vehicle_id: uuid.UUID, 
     if from_vehicle_id == to_vehicle_id:
         return 0
     moved = 0
-    while True:
+    # A new round only when a Betrieb booked the merged record meanwhile. Its lock may sort before
+    # one already held: two consumers racing over the same Betriebe can then deadlock, Postgres
+    # ends one, and the outbox delivers it again. Bounded, so a writer that keeps booking the
+    # merged record fails the delivery (retried, then dead-lettered with its alert) instead of
+    # holding the locks for ever.
+    for _ in range(_MERGE_MOVE_ROUNDS):
         holding = sorted(
             set(db.scalars(select(Booking.tenant_id).where(Booking.vehicle_id == from_vehicle_id).distinct()))
         )
@@ -941,3 +949,6 @@ def move_bookings_of_merged_vehicle(db: Session, *, from_vehicle_id: uuid.UUID, 
                 booking.vehicle_id = to_vehicle_id
             db.flush()
             moved += len(rows)
+    raise RuntimeError(
+        f"Bookings kept arriving on the merged vehicle record {from_vehicle_id} for {_MERGE_MOVE_ROUNDS} rounds."
+    )
