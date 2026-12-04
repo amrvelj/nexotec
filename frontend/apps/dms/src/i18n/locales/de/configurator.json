@@ -206,6 +206,11 @@
     "reuseModeMismatch": "Diese Konfiguration ist im Modus «{{mode}}» erfasst und kann hier nicht verwendet werden.",
     "variantsTitle": "Welche Variante ist es?",
     "variantTitle": "Katalogtreffer",
+    "trimTitle": "Ausstattung wählen — mehrere Varianten passen zu diesem Fahrzeug.",
+    "car": {
+      "stammnummer": "Stammnummer {{value}}",
+      "firstRegistration": "Erstinverkehrsetzung {{value}}"
+    },
     "plateRecords": {
       "wechselschild": "Wechselschild — das Kontrollschild ist mehreren Fahrzeugen zugeteilt. Wählen Sie das Fahrzeug vor Ort.",
       "conflict": "Das Register meldet widersprüchliche Daten zu diesem Kontrollschild. Wählen Sie das richtige Fahrzeug; der Widerspruch wurde gemeldet.",

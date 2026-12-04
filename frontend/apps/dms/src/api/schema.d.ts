@@ -12237,7 +12237,10 @@ export interface components {
         /**
          * IdentificationOutcome
          * @description What the overlay renders next. `variants` with exactly one entry is
-         *     decisive; with more it is a picker. `plate_records` is always a picker.
+         *     decisive; with more it is a picker — for a registered car (plate,
+         *     Stammnummer, VIN) the choice of that one car's trim (KAN-919).
+         *     `plate_records` is a picker of distinct cars — in a conflict, of each
+         *     Stammnummer–Typenschein pair the answer reported.
          * @enum {string}
          */
         IdentificationOutcome: "existing_vehicle" | "variants" | "plate_records" | "none";
@@ -15339,8 +15342,12 @@ export interface components {
             /** Typeapprovalnumber */
             typeApprovalNumber: string;
             variant: components["schemas"]["VariantCandidateRead"] | null;
+            /** Variants */
+            variants: components["schemas"]["VariantCandidateRead"][];
             /** Vehiclekindcode */
             vehicleKindCode: string;
+            /** Vin */
+            vin: string | null;
         };
         /**
          * PlateVersionRefIn

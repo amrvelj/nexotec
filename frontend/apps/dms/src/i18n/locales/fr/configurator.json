@@ -206,6 +206,11 @@
     "reuseModeMismatch": "Cette configuration est en mode « {{mode}} » et ne peut pas être utilisée ici.",
     "variantsTitle": "De quelle variante s'agit-il ?",
     "variantTitle": "Correspondance catalogue",
+    "trimTitle": "Choisir la finition — plusieurs variantes correspondent à ce véhicule.",
+    "car": {
+      "stammnummer": "Numéro matricule {{value}}",
+      "firstRegistration": "Première mise en circulation {{value}}"
+    },
     "plateRecords": {
       "wechselschild": "Plaque interchangeable — la plaque est attribuée à plusieurs véhicules. Choisissez celui qui est devant vous.",
       "conflict": "Le registre signale des données contradictoires pour cette plaque. Choisissez le bon véhicule ; la contradiction a été signalée.",

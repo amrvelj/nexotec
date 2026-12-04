@@ -242,7 +242,8 @@ def test_two_cars_of_which_one_hides_its_stammnummer_are_both_offered_never_one_
 def test_several_cars_none_with_a_typenschein_is_no_match_not_an_error(client, db_session, monkeypatch):
     s = _connected(
         db_session, monkeypatch,
-        FakeAutoi(api_bodies={PLATE_PATH: fix.body([fix.built_vehicle(vrn=None, typeApprovalNr=None), fix.built_vehicle(vrn=None, fzkey="01911002", typeApprovalNr=None)])}),
+        # Two cars: distinct VINs (KAN-919 — rows sharing a VIN are one car).
+        FakeAutoi(api_bodies={PLATE_PATH: fix.body([fix.built_vehicle(vrn=None, typeApprovalNr=None), fix.built_vehicle(vrn=None, vin="TESTVIN0000000912", fzkey="01911002", typeApprovalNr=None)])}),
     )
     token = create_access_token(
         user_id=s.user.id, tenant_id=s.connection.tenant_id, group_id=uuid.uuid4(), roles=frozenset({AccessRole.SALES}),
