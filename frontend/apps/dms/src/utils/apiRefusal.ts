@@ -654,6 +654,19 @@ const REASON_KEYS: Record<string, string> = {
       'service_order_time_to_bill_nothing_clocked',
       'service_order_time_to_bill_not_by_time',
       'service_order_time_to_bill_not_chosen',
+      // KAN-963 — Parts: the one rule for every field (quantity, price, date, «far above»)
+      // and P7, the basis of article prices, not set.
+      'parts_date_in_the_past',
+      'parts_date_too_far_ahead',
+      'parts_price_below_zero',
+      'parts_price_too_large',
+      'parts_price_too_precise',
+      'parts_prices_entry_basis_not_set',
+      'parts_quantity_far_above',
+      'parts_quantity_not_above_zero',
+      'parts_quantity_not_whole',
+      'parts_quantity_too_large',
+      'parts_quantity_too_precise',
     ].map((reason) => [reason, `apiRefusal.reasons.${reason}`]),
   ),
 }
@@ -701,6 +714,11 @@ const REASON_PARAMS: Record<string, (details: Details, t: TFunction) => Record<s
   service_order_job_clocked_confirm: (d) => ({
     names: Array.isArray(d.people) ? d.people.map((p) => String((p as { label?: unknown }).label ?? '—')).join(', ') : '—',
   }),
+  // KAN-963: the latest day a date may lie on, the decimals a figure keeps, the quantity asked about.
+  parts_date_too_far_ahead: (d) => ({ latest: isoDayText(d.latest) }),
+  parts_price_too_precise: (d) => ({ decimals: String(d.decimals ?? '—') }),
+  parts_quantity_too_precise: (d) => ({ decimals: String(d.decimals ?? '—') }),
+  parts_quantity_far_above: (d) => ({ quantity: String(d.quantity ?? '—') }),
   // KAN-539: the instant of the first request, as a day in the user's locale.
   invoice_already_requested: (d) => ({
     date:

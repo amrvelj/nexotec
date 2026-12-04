@@ -509,6 +509,7 @@ source_modules = [
 ]
 forbidden_modules = [
     "app.parts.ownership",
+    "app.parts.services",
 ]
 allow_indirect_imports = true
 

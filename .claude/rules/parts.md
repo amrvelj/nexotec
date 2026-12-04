@@ -10,7 +10,7 @@ paths:
 «Build slice 2 - parts, and the limit» (version 1.0, approved by Anto 2026-12-03)
 https://app.notion.com/p/42b3e79334dd81feb743de0899e0f593 — binding; read the section behind a line
 before building against it. Its tickets: KAN-963 to KAN-969, built in the order of «Depends on».
-Last verified against main@0bea1ed (2026-12-04). -->
+Last verified against main@227295b (2026-12-04). -->
 
 # Parts (the article, the shelf, the parts store)
 
@@ -33,6 +33,13 @@ Last verified against main@0bea1ed (2026-12-04). -->
   3.19, right column) carry `parts` as a second gate and are listed in
   `test_sales_routers_carry_entitlement_gate.py`; none carries `parts` alone. Settings are keys
   `parts.*` declared with module `aftersales`.
+- **Settings P1 to P7** (section 5): declared and read in `services/parts_settings.py`, registered
+  through `parts.public.register_settings`. Only P7 `parts.prices_entered` refuses while not set
+  (409 `parts_prices_entry_basis_not_set`) and is a setup-checklist item; P1 to P6 are quiet —
+  not set means the mark, the list or the limit does not exist. No number has a shipped value.
+  **One rule for every field** (section 3.1; `services/field_rules.py`): quantity, price, coming
+  date and «far above» refuse behind the screen with a reason; the caller reads P4 and P5 and the
+  unit and passes them in. Use them — never a second check of the same thing.
 - **Every purchase is a purchase order** (decision 101, ADR-259), also the one nobody sees.
   `test_every_purchase_is_a_purchase_order.py` holds a closed list: **every new `parts_*` table is
   entered there** as the purchase order, as bound to one (reached from it by NOT NULL foreign keys),
