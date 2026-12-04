@@ -173,7 +173,74 @@ describe("Sidebar — a collapsible group, wide (KAN-910)", () => {
     expect(staff.style.position).toBe("sticky");
     expect(staff.style.bottom).toBe("0px");
     expect(admin.style.bottom).toBe("36px");
+    // …and at the top once their entries are scrolled past: always findable.
+    expect(admin.style.top).toBe("0px");
+    expect(staff.style.top).toBe("49px"); // the admin heading (36) and its hairline (13) above it
     expect(admin.querySelector('[aria-hidden="true"]')).not.toBeNull(); // the hairline
+  });
+});
+
+describe("Sidebar — opening a group scrolls its entries into view (KAN-910 criterion 4)", () => {
+  // jsdom lays nothing out: the scroll area and the group's entries get the
+  // offsets of a short sidebar whose «admin» entries lie below the fold, the
+  // current entry its box 300–336 px into those entries (boxes, because a
+  // link's own offset is measured from the scroll area, not from its group),
+  // and every scrollTop the sidebar writes is recorded.
+  function stubLayout() {
+    const written: number[] = [];
+    const measure = (el: HTMLElement, what: "top" | "height" | "client") => {
+      if (el.hasAttribute("data-sidebar-scroll")) return what === "client" ? 300 : 0;
+      if (el.id === "nav-group-admin") return what === "top" ? 400 : what === "height" ? 360 : 0;
+      return 0;
+    };
+    const box = (top: number, bottom: number) => ({ top, bottom, left: 0, right: 0, x: 0, y: top, width: 0, height: bottom - top, toJSON: () => ({}) }) as DOMRect;
+    const spies = [
+      vi.spyOn(HTMLElement.prototype, "offsetTop", "get").mockImplementation(function (this: HTMLElement) {
+        return measure(this, "top");
+      }),
+      vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+        return measure(this, "height");
+      }),
+      vi.spyOn(Element.prototype, "clientHeight", "get").mockImplementation(function (this: Element) {
+        return measure(this as HTMLElement, "client");
+      }),
+      vi.spyOn(Element.prototype, "scrollTop", "set").mockImplementation((value: number) => {
+        written.push(value);
+      }),
+      vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+        if (this.id === "nav-group-admin") return box(1000, 1360);
+        if (this.getAttribute("aria-current") === "page") return box(1300, 1336);
+        return box(0, 0);
+      }),
+    ];
+    return { written, restore: () => spies.forEach((spy) => spy.mockRestore()) };
+  }
+
+  it("scrolls a group the user opens so its entries fill the room above the headings at the foot, its heading kept", async () => {
+    const layout = stubLayout();
+    try {
+      render(<Controlled />);
+      expect(layout.written).toEqual([]);
+      await userEvent.click(screen.getByRole("button", { name: "group-admin" }));
+      // Room: 300 − 36 (the staff heading stuck below) = 264. The entries end at
+      // 760, so 496 would show their end — but the heading starts at 351
+      // (400 − 36 − the 13 px hairline), and it stays in view.
+      expect(layout.written).toEqual([351]);
+    } finally {
+      layout.restore();
+    }
+  });
+
+  it("scrolls a group open at mount — the page lies inside it — to the current page's entry", () => {
+    const layout = stubLayout();
+    try {
+      renderSidebar({ groups: groups({ admin: true, staff: false }), activeHref: "/administration/users" });
+      // The current entry ends at 400 + 300 + 36 = 736; with 264 px of room the
+      // sidebar scrolls to 472, the heading sticking at the top, so the entry is visible.
+      expect(layout.written).toEqual([472]);
+    } finally {
+      layout.restore();
+    }
   });
 });
 

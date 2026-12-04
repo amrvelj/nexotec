@@ -29,7 +29,8 @@ of ui.md by KAN-615 (2026-11-13). Last verified against main@2b15507 (2026-11-30
   word `collapsed` stays the narrow sidebar's). The app owns the state (`layout/useNavGroupsOpen.ts`):
   closed at mount, open on arrival inside, closed on leaving, closable by hand while inside — in memory,
   never stored. Wide, the heading is a `<button aria-expanded aria-controls>` sticking to the foot of the
-  navigation area; closed entries are `hidden`. Narrow, a group is one icon opening a flyout of links.
+  navigation area and to its top once scrolled past (the scroll area's ends are spacer blocks, never padding);
+  opening a group, or arriving inside it, scrolls as far as the `aria-current` entry; closed entries are `hidden`. Narrow, a group is one icon opening a flyout of links.
   «Verwaltung» is the active Betrieb's Betriebs-Admin's and staff's, «Nexotec» staff's (who sees which:
   `platform-admin.md`); hiding a menu is presentation, never a permission.
 - **The account menu takes the app's entries** (`SidebarProps.accountEntries`): «Mein Konto», then

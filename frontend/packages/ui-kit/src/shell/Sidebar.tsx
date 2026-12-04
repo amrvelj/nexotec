@@ -36,6 +36,9 @@ const DefaultLink: LinkLike = ({ to, children, ...rest }) => (
 /** Height of one collapsible group's heading row, its button (32 px) and the
  * row's padding: the sticky offsets stack in these steps. */
 const GROUP_HEADING_ROW = 36;
+/** The hairline above the first collapsible group, with its margins: part of
+ * that group's sticky heading. */
+const GROUP_HAIRLINE_ROW = 13;
 
 export interface DealershipSummary {
   id: string;
@@ -231,16 +234,22 @@ export function Sidebar({
       <div
         ref={scrollRef}
         data-sidebar-scroll=""
-        style={{ flex: 1, overflowY: "auto", padding: `${spacing.sm} 0`, position: "relative" }}
+        style={{ flex: 1, overflowY: "auto", position: "relative" }}
       >
+        {/* The breathing room at either end is a block in the flow, not the scroll
+            area's padding: a sticky heading's offsets count from inside the
+            padding, and entries would show through below or above it. */}
+        <div aria-hidden="true" style={{ height: spacing.sm }} />
         {groups.map((group, groupIndex) => {
           if (group.collapsible) {
             const collapsibleIndex = collapsibleGroups.indexOf(group);
             const props = {
               group,
               first: collapsibleIndex === 0,
-              // Every collapsible heading below this one sits under it at the foot.
+              // Every collapsible heading below this one sits under it at the foot;
+              // every one above it, over it at the top.
               stickyBottom: (collapsibleGroups.length - 1 - collapsibleIndex) * GROUP_HEADING_ROW,
+              stickyTop: collapsibleIndex === 0 ? 0 : GROUP_HAIRLINE_ROW + collapsibleIndex * GROUP_HEADING_ROW,
               current: group.items.some((item) => item.href === activeHref),
               activeHref,
               soonLabel: labels.soon,
@@ -285,6 +294,7 @@ export function Sidebar({
             </div>
           );
         })}
+        <div aria-hidden="true" style={{ height: spacing.sm }} />
       </div>
 
       {/* Toggle + account cluster */}
@@ -618,6 +628,9 @@ interface CollapsibleGroupProps {
   first: boolean;
   /** Where the heading sticks, from the foot of the navigation area. */
   stickyBottom: number;
+  /** Where the heading sticks, from the top of the navigation area, once the
+   * entries are scrolled past it. */
+  stickyTop: number;
   /** The current page lies inside the group. */
   current: boolean;
   activeHref: string;
@@ -626,12 +639,14 @@ interface CollapsibleGroupProps {
 }
 
 /** Wide: the heading, a full-width micro-label button with a chevron, sticky at
- * the foot of the scroll area; the entries below it, `hidden` while closed so
+ * the foot of the scroll area and, once its entries are scrolled past it, at
+ * the top; the entries below it, `hidden` while closed so
  * they are out of the tab order (§ Sidebar, KAN-910 criteria 3–5). */
 function CollapsibleGroupWide({
   group,
   first,
   stickyBottom,
+  stickyTop,
   current,
   activeHref,
   soonLabel,
@@ -640,24 +655,33 @@ function CollapsibleGroupWide({
 }: CollapsibleGroupProps & { scrollRef: RefObject<HTMLDivElement | null> }) {
   const itemsId = `nav-group-${group.id}`;
   const itemsRef = useRef<HTMLDivElement>(null);
-  const wasOpen = useRef(group.open);
+  // Starts closed so that a group already open when the sidebar mounts — the
+  // page lies inside it — is scrolled into view like one opened later.
+  const wasOpen = useRef(false);
 
-  // Opening a group scrolls its entries into view: as many as fit below the
-  // headings that stay at the foot, never so far that its own heading leaves
-  // the top. Offsets, not getBoundingClientRect: a stuck heading's box is
-  // not where it sits in the flow.
+  // Opening a group scrolls its entries into view: as many as fit above the
+  // headings that stay at the foot, not past the group's own heading — and
+  // always as far as the current page's entry, when it lies further down (the
+  // heading then sticks at the top). The entries' block is measured by its
+  // offset in the scroll area, never by a stuck heading's box, which is not
+  // where the heading sits in the flow; the entry, against that block.
   useEffect(() => {
     const opened = group.open && !wasOpen.current;
     wasOpen.current = group.open;
     const scroller = scrollRef.current;
     const items = itemsRef.current;
     if (!opened || !scroller || !items) return;
+    const visibleEnd = scroller.clientHeight - stickyBottom;
     const entriesEnd = items.offsetTop + items.offsetHeight;
-    const wanted = entriesEnd - (scroller.clientHeight - stickyBottom);
-    const headingTop = items.offsetTop - GROUP_HEADING_ROW - (first ? 13 : 0);
-    const target = Math.min(wanted, headingTop);
+    const headingTop = items.offsetTop - GROUP_HEADING_ROW - (first ? GROUP_HAIRLINE_ROW : 0);
+    let target = Math.min(entriesEnd - visibleEnd, headingTop - stickyTop);
+    const currentEntry = items.querySelector<HTMLElement>('[aria-current="page"]');
+    if (currentEntry) {
+      const entryEnd = items.offsetTop + (currentEntry.getBoundingClientRect().bottom - items.getBoundingClientRect().top);
+      target = Math.max(target, entryEnd - visibleEnd);
+    }
     if (target > scroller.scrollTop) scroller.scrollTop = target;
-  }, [group.open, scrollRef, stickyBottom, first]);
+  }, [group.open, scrollRef, stickyBottom, stickyTop, first]);
 
   const Chevron = group.open ? ChevronDown : ChevronRight;
   return (
@@ -666,6 +690,7 @@ function CollapsibleGroupWide({
         data-nav-group-heading={group.id}
         style={{
           position: "sticky",
+          top: stickyTop,
           bottom: stickyBottom,
           zIndex: 1,
           backgroundColor: white,
@@ -838,7 +863,7 @@ function NavItem({
   const inner = isSoon ? (
     <div aria-disabled="true">{content}</div>
   ) : (
-    <Link to={item.href} style={{ textDecoration: "none", display: "block" }}>
+    <Link to={item.href} aria-current={active ? "page" : undefined} style={{ textDecoration: "none", display: "block" }}>
       {content}
     </Link>
   );

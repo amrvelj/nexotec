@@ -78,7 +78,7 @@
   "productName": "Nexotec",
   "administrationRefusal": {
     "title": "Diese Seite gehört dem Betriebs-Admin",
-    "body": "Die Verwaltung des Betriebs richtet der Betriebs-Admin ein. Brauchen Sie hier eine Änderung, wenden Sie sich an ihn.",
+    "body": "Die Verwaltung des Betriebs richtet der Betriebs-Admin ein. Brauchen Sie hier eine Änderung, wenden Sie sich an den Betriebs-Admin Ihres Betriebs.",
     "toDashboard": "Zum Dashboard"
   }
 }
