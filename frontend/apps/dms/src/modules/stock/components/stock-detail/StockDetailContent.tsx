@@ -9,6 +9,7 @@ import { Warehouse } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Badge, DetailHeader, DetailTabs, StockConditionBadge, StockLifecycleBadge, StockReservationBadge, useSetBreadcrumb, type DetailTab } from '@nexotec/ui-kit'
 import { ApiError, api } from '../../../../api/client'
+import { fetchEveryPage } from '../../../../api/fetchEveryPage'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
 import { translatedStockConditionLabel, translatedStockLifecycleLabel, translatedStockReservationLabel } from '../../stockOptions'
 import { DetailsTab, type DetailsTabAction } from './DetailsTab'
@@ -19,7 +20,7 @@ import { EvaluationTab } from './EvaluationTab'
 import { PublishingTab } from './PublishingTab'
 import { WagenbuchTab } from './WagenbuchTab'
 import { OffersContractsTab, toContactDealRows } from '../../../contact'
-import type { LedgerCategory, LedgerEntryPage, SalesContractPage, SalesContractRead, SalesOfferPage, SalesOfferRead, StockItemRead } from '../../../../api/types'
+import type { LedgerCategory, LedgerEntryPage, SalesContractRead, SalesOfferRead, StockItemRead } from '../../../../api/types'
 import { useAuth } from '../../../../auth/AuthContext'
 import { useCanWrite } from '../../../../auth/useCanWrite'
 import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
@@ -298,13 +299,14 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
   // not read sales is refused with a 403, final, so not retried.
   const offersQuery = useQuery({
     queryKey: ['stock-item', id, 'offers'],
-    queryFn: () => api.get<SalesOfferPage>(`/sales/offers?stockItemId=${id}&limit=100`),
+    // KAN-953: every page, so no deal is cut off.
+    queryFn: () => fetchEveryPage<SalesOfferRead>(`/sales/offers?stockItemId=${id}`),
     enabled: Boolean(id) && salesEntitled,
     retry: retryUnlessRefused,
   })
   const contractsQuery = useQuery({
     queryKey: ['stock-item', id, 'contracts'],
-    queryFn: () => api.get<SalesContractPage>(`/sales/contracts?stockItemId=${id}&limit=100`),
+    queryFn: () => fetchEveryPage<SalesContractRead>(`/sales/contracts?stockItemId=${id}`),
     enabled: Boolean(id) && salesEntitled,
     retry: retryUnlessRefused,
   })
@@ -416,6 +418,10 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
                 ? t('stockDetail.errors.failedToLoadOffersContracts')
                 : null
           }
+          onDealsChanged={() => {
+            void offersQuery.refetch()
+            void contractsQuery.refetch()
+          }}
           locale={locale}
           emptyStateText={{
             title: t('stockDetail.offersContracts.emptyState.title'),

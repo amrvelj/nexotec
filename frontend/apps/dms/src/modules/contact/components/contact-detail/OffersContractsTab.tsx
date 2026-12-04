@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
-import { Link } from 'react-router-dom'
-import { Button, Group } from '@mantine/core'
+import { Link, useNavigate } from 'react-router-dom'
+import { Alert, Button, Group, Stack } from '@mantine/core'
 import { Handshake } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -12,7 +12,15 @@ import {
 } from '@nexotec/ui-kit'
 import { useUiPreferencesContext } from '../../../../hooks/UiPreferencesContext'
 import { formatDate, formatCurrencyChf } from '../../../../utils/format'
-import { translatedSalesDealStatusLabel, translatedSalesEntityTypeLabel } from '../../../sales'
+import {
+  buildDealRowActions,
+  translatedSalesDealStatusLabel,
+  translatedSalesEntityTypeLabel,
+  useCreateContractRowMenu,
+  useTakeOverDeal,
+  type DealRowMenuTarget,
+} from '../../../sales'
+import { useCanWrite } from '../../../../auth/useCanWrite'
 import type { SalesContractRead, SalesOfferRead } from '../../../../api/types'
 import { useDataGridLabels } from '../../../../hooks/useDataGridLabels'
 
@@ -29,8 +37,11 @@ import { useDataGridLabels } from '../../../../hooks/useDataGridLabels'
  * An offer that has since become a contract is shown once, as the contract —
  * the same one-row-per-deal-lineage rule the Sales overview's `sales_deal`
  * projection applies.
+ *
+ * KAN-953: every row carries the Sales list's row menu (ADR-061), and the
+ * hosts read every page of both lists, so no deal is cut off.
  */
-export interface ContactDealRow {
+export interface ContactDealRow extends DealRowMenuTarget {
   id: string
   entityType: 'offer' | 'contract'
   number: string
@@ -55,6 +66,11 @@ function offerRow(o: SalesOfferRead): ContactDealRow {
     margin: o.margin,
     updatedAt: o.updatedAt,
     href: `/sales/offers/${o.id}`,
+    offerId: o.id,
+    contractId: null,
+    ownerUserId: o.ownerUserId ?? null,
+    ownerLabel: o.ownerLabel ?? null,
+    liveContractNumber: o.liveContractNumber ?? null,
   }
 }
 
@@ -70,6 +86,10 @@ function contractRow(c: SalesContractRead): ContactDealRow {
     margin: c.margin,
     updatedAt: c.updatedAt,
     href: `/sales/contracts/${c.id}`,
+    offerId: c.offerId ?? null,
+    contractId: c.id,
+    ownerUserId: c.ownerUserId ?? null,
+    ownerLabel: c.ownerLabel ?? null,
   }
 }
 
@@ -100,6 +120,7 @@ export function OffersContractsTab({
   newContractDisabled,
   newContractDisabledReason,
   emptyStateText,
+  onDealsChanged,
 }: {
   offers: SalesOfferRead[]
   contracts: SalesContractRead[]
@@ -120,12 +141,32 @@ export function OffersContractsTab({
   /** KAN-927 — the Stock detail renders this same grid for one car and says
    * its own empty state; Contact 360 keeps the contact's wording. */
   emptyStateText?: { title: string; description: string }
+  /** KAN-953 — a row action changed a deal («Übernehmen»): the host reads its lists again. */
+  onDealsChanged?: () => void
 }) {
   const { t } = useTranslation()
   const dataGridLabels = useDataGridLabels()
   const { density } = useUiPreferencesContext()
 
   const rows = useMemo(() => toContactDealRows(offers, contracts), [offers, contracts])
+
+  // KAN-953 (ADR-061): the Sales list's row menu, its one definition.
+  const navigate = useNavigate()
+  const takeOver = useTakeOverDeal()
+  const canCreateContract = useCanWrite('sales_contracts')
+  const contractFromOffer = useCreateContractRowMenu()
+  const rowActions = (row: ContactDealRow) =>
+    buildDealRowActions(t, row, {
+      currentUserId: takeOver.currentUserId,
+      onOpen: () => navigate(row.href),
+      onTakeOver: () =>
+        void takeOver
+          .takeOver(row.entityType, row.entityType === 'contract' ? (row.contractId ?? row.id) : (row.offerId ?? row.id))
+          .then(() => onDealsChanged?.()),
+      canCreateContract,
+      creatingContract: contractFromOffer.pendingOfferId === row.offerId,
+      onCreateContract: (offerId) => void contractFromOffer.create(offerId),
+    })
 
   const columns: GridColumnDef<ContactDealRow>[] = useMemo(
     () => [
@@ -184,6 +225,17 @@ export function OffersContractsTab({
   )
 
   return (
+    <Stack gap="sm">
+      {takeOver.error && (
+        <Alert color="red" role="alert" withCloseButton closeButtonLabel={t('common.dismiss')} onClose={takeOver.clearError}>
+          {takeOver.error}
+        </Alert>
+      )}
+      {contractFromOffer.error && (
+        <Alert color="red" role="alert" withCloseButton closeButtonLabel={t('common.dismiss')} onClose={contractFromOffer.clearError}>
+          {contractFromOffer.error}
+        </Alert>
+      )}
     <DataGrid<ContactDealRow>
       columns={columns}
       rows={rows}
@@ -202,6 +254,7 @@ export function OffersContractsTab({
       totalIsEstimate={false}
       isFiltered={false}
       labels={dataGridLabels}
+      rowActions={rowActions}
       emptyState={{
         icon: <Handshake size={24} />,
         title: emptyStateText?.title ?? t('contactDetail.offersContracts.emptyState.title'),
@@ -234,5 +287,6 @@ export function OffersContractsTab({
           ) : undefined,
       }}
     />
+    </Stack>
   )
 }

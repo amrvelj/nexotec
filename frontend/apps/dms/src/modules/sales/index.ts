@@ -7,3 +7,5 @@
 // deals' save queue, which stock's publishing tab uses too, is
 // shared/useSaveQueue.ts). architecture/module-boundaries.test.ts enforces it.
 export { translatedSalesDealStatusLabel, translatedSalesEntityTypeLabel } from './salesOptions'
+// KAN-953 — the deal row menu's one definition (ADR-061), rendered by the deals grid on Contact 360 and the stock car.
+export { buildDealRowActions, useCreateContractRowMenu, useTakeOverDeal, type DealRowMenuTarget } from './components/dealRowMenu'
