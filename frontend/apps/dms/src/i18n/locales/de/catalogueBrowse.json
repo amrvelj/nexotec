@@ -17,11 +17,14 @@
     "brand": "Marke",
     "brandPlaceholder": "Marke wählen",
     "modelGroup": "Modellgruppe",
-    "modelGroupPlaceholder": "Alle Modellgruppen",
+    "modelGroupPlaceholder": "Alle Modelle",
     "modelGroupNeedsBrand": "Zuerst eine Marke wählen",
     "brandsLoadError": "Marken konnten nicht geladen werden",
     "vehicleKind": "Fahrzeugart",
-    "currentOnly": "Nur aktuelle Modelle"
+    "currentOnly": "Nur aktuelle Modelle",
+    "generations": "Generationen",
+    "allGenerations": "Alle",
+    "generationYearsUnknown": "Jahre unbekannt"
   },
   "searchPlaceholder": "Nach Bezeichnung suchen…",
   "labelsLoadError": {
@@ -62,11 +65,12 @@
     "trimName": "Ausstattung"
   },
   "filters": {
+    "year": "Produktionsjahr",
     "fuelType": "Treibstoff",
     "bodyStyle": "Aufbau",
     "drivetrain": "Antrieb",
     "transmission": "Getriebe",
-    "kw": "kW",
+    "kw": "Leistung (kW)",
     "displacementCcm": "Hubraum (cm³)",
     "doors": "Türen",
     "seats": "Plätze"

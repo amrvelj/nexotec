@@ -56,7 +56,22 @@ afterEach(async () => {
 // variants — each a `state`; the grid asks for variants only once a brand is
 // chosen (the route below carries `brand=Volkswagen`).
 const BRANDS = { items: [{ name: 'Audi', brandNr: '1', models: ['A3'] }, { name: 'Volkswagen', brandNr: '2', models: ['Golf'] }], state: 'ok' }
-const MODEL_GROUPS = { items: [{ key: '104', name: 'Golf (2019-)', modelSearch: 'GOLF', productionYearFrom: 2019, productionYearTo: null }], state: 'ok' }
+// KAN-981: each model once, its generations on it.
+const MODEL_GROUPS = {
+  items: [
+    {
+      name: 'Golf',
+      modelSearch: 'GOLF',
+      productionYearFrom: 2012,
+      productionYearTo: null,
+      generations: [
+        { key: '103', productionYearFrom: 2012, productionYearTo: 2019 },
+        { key: '104', productionYearFrom: 2019, productionYearTo: null },
+      ],
+    },
+  ],
+  state: 'ok',
+}
 const FACETS = { browseAvailable: true, state: 'ok', coded: {}, numeric: {} }
 const PAGE = (total = 1) => ({ items: [VARIANT], nextCursor: null, total, totalIsEstimate: false, browseAvailable: true, state: 'ok' })
 const SCOPED = '/catalogue?brand=Volkswagen'
@@ -178,6 +193,66 @@ describe('CatalogueBrowseGrid reference labels (KAN-239)', () => {
     expect(kind).not.toHaveValue('passenger_car')
     release()
     await waitFor(() => expect(kind).toHaveValue('Personenwagen'))
+  })
+
+  it('KAN-981: the model picker lists each model once; its generations are chips, «Alle» first', async () => {
+    const user = userEvent.setup()
+    const backend = installFakeBackend(catalogueRoutes([]))
+
+    renderWithProviders(<CatalogueBrowseGrid mode="build" />, { route: SCOPED })
+
+    const picker = await screen.findByRole('textbox', { name: i18n.t('catalogueBrowse.drilldown.modelGroup') })
+    await waitFor(() => expect(picker).not.toBeDisabled())
+    expect(screen.queryByTestId('catalogue-generations')).not.toBeInTheDocument()
+    await user.click(picker)
+    const options = await screen.findAllByRole('option')
+    expect(options.map((o) => o.textContent)).toEqual(['Golf'])
+    await user.click(options[0])
+
+    const chips = await screen.findByTestId('catalogue-generations')
+    expect(chips).toHaveAccessibleName(i18n.t('catalogueBrowse.drilldown.generations'))
+    const all = screen.getByRole('radio', { name: i18n.t('catalogueBrowse.drilldown.allGenerations') })
+    expect(all).toBeChecked()
+    expect(screen.getByRole('radio', { name: '2012–2019' })).not.toBeChecked()
+    expect(screen.getByRole('radio', { name: '2019–' })).not.toBeChecked()
+    await waitFor(() => {
+      const last = backend.callsTo(/\/catalogue\/variants$/).at(-1)
+      expect(last?.params.get('model')).toBe('Golf')
+      expect(last?.params.get('modelGroupKey')).toBeNull()
+    })
+
+    await user.click(screen.getByRole('radio', { name: '2012–2019' }))
+    await waitFor(() => expect(backend.callsTo(/\/catalogue\/variants$/).at(-1)?.params.get('modelGroupKey')).toBe('103'))
+    expect(backend.callsTo(/\/catalogue\/variants$/).at(-1)?.params.get('model')).toBe('Golf')
+
+    await user.click(screen.getByRole('radio', { name: i18n.t('catalogueBrowse.drilldown.allGenerations') }))
+    await waitFor(() => expect(backend.callsTo(/\/catalogue\/variants$/).at(-1)?.params.get('modelGroupKey')).toBeNull())
+  })
+
+  it('KAN-981: a link from before names the generation alone, and its model is found from it', async () => {
+    const backend = installFakeBackend(catalogueRoutes([]))
+
+    renderWithProviders(<CatalogueBrowseGrid mode="build" />, { route: `${SCOPED}&modelGroup=104` })
+
+    await waitFor(() => {
+      const last = backend.callsTo(/\/catalogue\/variants$/).at(-1)
+      expect(last?.params.get('model')).toBe('Golf')
+      expect(last?.params.get('modelGroupKey')).toBe('104')
+    })
+    expect(await screen.findByRole('radio', { name: '2019–' })).toBeChecked()
+  })
+
+  it('KAN-981: a model the list does not offer is let go with its generation', async () => {
+    const backend = installFakeBackend(catalogueRoutes([]))
+
+    renderWithProviders(<CatalogueBrowseGrid mode="build" />, { route: `${SCOPED}&model=Passat&modelGroup=104` })
+
+    await waitFor(() => {
+      const last = backend.callsTo(/\/catalogue\/variants$/).at(-1)
+      expect(last?.params.get('model')).toBeNull()
+      expect(last?.params.get('modelGroupKey')).toBeNull()
+    })
+    expect(screen.queryByTestId('catalogue-generations')).not.toBeInTheDocument()
   })
 
   it('KAN-917: a model group the mode does not offer is let go, never kept as the scope', async () => {
@@ -432,7 +507,7 @@ describe('CatalogueBrowseGrid is a live, bounded provider query (KAN-548)', () =
     const user = userEvent.setup()
     const fake = installFakeBackend(catalogueRoutes([{ method: 'GET', match: /\/reference-data\//, handler: () => ({ items: [], nextCursor: null }) }]))
 
-    renderWithProviders(<CatalogueBrowseGrid mode="build" />, { route: `${SCOPED}&kind=light_commercial&modelGroup=104` })
+    renderWithProviders(<CatalogueBrowseGrid mode="build" />, { route: `${SCOPED}&kind=light_commercial&model=Golf&modelGroup=104` })
 
     await screen.findByText('Golf GTI')
     await waitFor(() => expect(fake.callsTo(/\/catalogue\/model-groups$/).length).toBe(1))
@@ -443,7 +518,9 @@ describe('CatalogueBrowseGrid is a live, bounded provider query (KAN-548)', () =
     expect(variants).toHaveLength(1)
     expect(variants[0].params.get('vehicleKind')).toBe('light_commercial')
     expect(variants[0].params.get('brand')).toBe('Volkswagen')
+    expect(variants[0].params.get('model')).toBe('Golf')
     expect(variants[0].params.get('modelGroupKey')).toBe('104')
+    expect(fake.callsTo(/\/catalogue\/facets$/)[0].params.get('model')).toBe('Golf')
     // KAN-917: the mode narrows the page, the facets and the model-group list alike
     expect(variants[0].params.get('mode')).toBe('build')
     expect(fake.callsTo(/\/catalogue\/facets$/)[0].params.get('brand')).toBe('Volkswagen')
@@ -698,7 +775,7 @@ describe('CatalogueBrowseGrid empty state follows the provider state (KAN-768)',
 
       // A model group is chosen as well: the grid then counts as filtered, and its
       // «Keine Variante entspricht diesen Filtern» would be just as false.
-      for (const route of [SCOPED, `${SCOPED}&modelGroup=104`]) {
+      for (const route of [SCOPED, `${SCOPED}&model=Golf&modelGroup=104`]) {
         const { unmount } = renderWithProviders(<CatalogueBrowseGrid mode="build" />, { route })
 
         await screen.findByTestId(`catalogue-state-${state}`)

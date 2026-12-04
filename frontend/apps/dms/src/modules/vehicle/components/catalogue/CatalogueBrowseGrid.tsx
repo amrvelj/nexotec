@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Alert, Group, Select, Stack, Switch } from '@mantine/core'
+import { Alert, Chip, Group, Select, Stack, Switch } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { CircleAlert, Copy, Database, Plug, ShieldOff, Unplug } from 'lucide-react'
@@ -43,6 +43,7 @@ import type {
   CatalogueBrowseOperation,
   CatalogueBrowseState,
   CatalogueFacetsRead,
+  CatalogueGenerationRead,
   CatalogueModelGroupPage,
   CatalogueVariantPage,
   CatalogueVariantRead,
@@ -64,6 +65,17 @@ const SORTABLE_FIELDS = new Set(['kw', 'displacementCcm', 'doors', 'seats'])
 // focus and none while fresh. The server reads the shared catalogue cache
 // (KAN-892), asking the provider only for an absent or stale brand tree.
 const PROVIDER_QUERY = { staleTime: 5 * 60 * 1000, refetchOnWindowFocus: false } as const
+
+// KAN-981: the chip that scopes to every generation of the model.
+const ALL_GENERATIONS = '__all__'
+
+/** A generation's chip label: its production years («2014–2020», «2020–»). */
+function generationLabel(generation: CatalogueGenerationRead, unknownYears: string): string {
+  const from = generation.productionYearFrom
+  const to = generation.productionYearTo
+  if (from == null) return to == null ? unknownYears : `–${to}`
+  return `${from}–${to ?? ''}`
+}
 
 function parseFiltersParam(raw: string): FilterPredicate[] {
   try {
@@ -181,6 +193,9 @@ export function CatalogueBrowseGrid({ mode, onSelectVariant }: CatalogueBrowseGr
 
   const vehicleKind = searchParams.get('kind') || DEFAULT_VEHICLE_KIND
   const brand = searchParams.get('brand') || null
+  // KAN-981 (Anto, 2026-12-04): model → generation → filters. `model` is the
+  // model's name (every generation, «Alle»); `modelGroup` the generation chip.
+  const model = searchParams.get('model') || null
   const modelGroupKey = searchParams.get('modelGroup') || null
   // KAN-932 (PRD NurNeue; Anto, 2026-12-03, option A): «Nur aktuelle Modelle»,
   // on by default in «Neuwagen» and off in «Gebrauchtwagen». The URL holds
@@ -229,6 +244,7 @@ export function CatalogueBrowseGrid({ mode, onSelectVariant }: CatalogueBrowseGr
   const scopeParams = (extra: Record<string, string | null | undefined> = {}) => {
     const params = new URLSearchParams({ vehicleKind })
     if (brand) params.set('brand', brand)
+    if (model) params.set('model', model)
     if (modelGroupKey) params.set('modelGroupKey', modelGroupKey)
     for (const [key, value] of Object.entries(extra)) if (value) params.set(key, value)
     return params
@@ -261,22 +277,31 @@ export function CatalogueBrowseGrid({ mode, onSelectVariant }: CatalogueBrowseGr
     enabled: brand !== null,
     ...PROVIDER_QUERY,
   })
-  // KAN-917: a model group the toggle does not offer (one no longer built, after
-  // turning «Nur aktuelle Modelle» on, or from an old link) is let go, never kept as a
-  // scope the picker cannot show.
-  const offeredGroups = modelGroupsQuery.data?.state === 'ok' ? modelGroupsQuery.data.items : null
+  // KAN-917, KAN-981: a model or generation the toggle does not offer (one no
+  // longer built, after turning «Nur aktuelle Modelle» on, or from an old link) is
+  // let go, never kept as a scope the picker cannot show. A link from before
+  // KAN-981 names the generation alone: its model is found from it.
+  const offeredModels = modelGroupsQuery.data?.state === 'ok' ? modelGroupsQuery.data.items : null
+  const chosenModel = offeredModels?.find((m) => m.name === model) ?? null
   useEffect(() => {
-    if (modelGroupKey !== null && offeredGroups !== null && !offeredGroups.some((g) => g.key === modelGroupKey)) {
+    if (offeredModels === null) return
+    if (model === null) {
+      if (modelGroupKey === null) return
+      const owner = offeredModels.find((m) => m.generations.some((g) => g.key === modelGroupKey))
+      updateUrl(owner ? { model: owner.name } : { modelGroup: null })
+    } else if (chosenModel === null) {
+      updateUrl({ model: null, modelGroup: null })
+    } else if (modelGroupKey !== null && !chosenModel.generations.some((g) => g.key === modelGroupKey)) {
       updateUrl({ modelGroup: null })
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [modelGroupKey, offeredGroups])
+  }, [model, modelGroupKey, offeredModels, chosenModel])
   // One request per facet field, only once a brand is chosen **and the user
   // opened the views-and-filters control in this scope** (ADR-112 (4)): a
   // scope change — kind, brand, model group — costs its page and its model
   // groups, never four facet requests nobody looked at; the facets come when
   // the control is clicked open again.
-  const facetsScope = `${vehicleKind}|${brand ?? ''}|${modelGroupKey ?? ''}`
+  const facetsScope = `${vehicleKind}|${brand ?? ''}|${model ?? ''}|${modelGroupKey ?? ''}`
   const [facetsOpenedFor, setFacetsOpenedFor] = useState<string | null>(null)
   // The memory is cleared the moment the scope changes — during this very
   // render (React's derived-state pattern), so the query never sees "opened"
@@ -287,7 +312,7 @@ export function CatalogueBrowseGrid({ mode, onSelectVariant }: CatalogueBrowseGr
     setFacetsOpenedFor(null)
   }
   const facetsQuery = useQuery({
-    queryKey: ['catalogue-facets', vehicleKind, brand, modelGroupKey, mode, currentOnly],
+    queryKey: ['catalogue-facets', vehicleKind, brand, model, modelGroupKey, mode, currentOnly],
     queryFn: () => api.get<CatalogueFacetsRead>(`/catalogue/facets?${scopeParams({ mode, currentOnly: currentOnlyParam }).toString()}`),
     enabled: brand !== null && facetsOpenedFor === facetsScope,
     ...PROVIDER_QUERY,
@@ -295,7 +320,7 @@ export function CatalogueBrowseGrid({ mode, onSelectVariant }: CatalogueBrowseGr
 
   const sortParam = sortSpecToQueryParam(sort)
   const variantsQuery = useInfiniteQuery({
-    queryKey: ['catalogue-variants', vehicleKind, brand, modelGroupKey, mode, currentOnly, debouncedQuery, sortParam, predicates],
+    queryKey: ['catalogue-variants', vehicleKind, brand, model, modelGroupKey, mode, currentOnly, debouncedQuery, sortParam, predicates],
     queryFn: async ({ pageParam }: { pageParam: string | null }) => {
       // KAN-917, KAN-932: the toggle narrows the page too — on, only versions still produced.
       const params = scopeParams({ mode, currentOnly: currentOnlyParam, q: debouncedQuery, sort: sortParam })
@@ -323,7 +348,7 @@ export function CatalogueBrowseGrid({ mode, onSelectVariant }: CatalogueBrowseGr
   }
   // A movement counts for the query it happened in: a new brand, model group,
   // filter, sort or search, and every page that arrives, start from "not moved".
-  const variantsKey = JSON.stringify([vehicleKind, brand, modelGroupKey, mode, currentOnly, debouncedQuery, sortParam, predicates])
+  const variantsKey = JSON.stringify([vehicleKind, brand, model, modelGroupKey, mode, currentOnly, debouncedQuery, sortParam, predicates])
   const loadedPages = variantsQuery.data?.pages.length ?? 0
   useEffect(() => {
     setScrolledSinceLastPage(false)
@@ -496,7 +521,7 @@ export function CatalogueBrowseGrid({ mode, onSelectVariant }: CatalogueBrowseGr
   const viewsAndFiltersLabels = useViewsAndFiltersLabels()
   const actionBarLabels = useActionBarLabels()
 
-  const isFiltered = debouncedQuery.length > 0 || predicates.length > 0 || modelGroupKey !== null
+  const isFiltered = debouncedQuery.length > 0 || predicates.length > 0 || model !== null || modelGroupKey !== null
   const currentViewName =
     (appliedViewId && savedViews.views.find((v) => v.id === appliedViewId)?.name) ||
     t('catalogueBrowse.allVariantsView')
@@ -515,7 +540,8 @@ export function CatalogueBrowseGrid({ mode, onSelectVariant }: CatalogueBrowseGr
   const kindOptions =
     activeKinds.length > 0 ? activeKinds : labelsLoaded ? [{ value: vehicleKind, label: labelFor('vehicle_kind', vehicleKind) }] : []
   const brandOptions = (brandsQuery.data?.items ?? []).map((b) => ({ value: b.name, label: b.name }))
-  const modelGroupOptions = (modelGroupsQuery.data?.items ?? []).map((g) => ({ value: g.key, label: g.name }))
+  // KAN-981: each model once; its generations are the chips below.
+  const modelOptions = (modelGroupsQuery.data?.items ?? []).map((m) => ({ value: m.name, label: m.name }))
 
   const stateAlert =
     state === 'notConfigured' ? (
@@ -554,7 +580,9 @@ export function CatalogueBrowseGrid({ mode, onSelectVariant }: CatalogueBrowseGr
           aria-label={t('catalogueBrowse.drilldown.vehicleKind')}
           data={kindOptions}
           value={vehicleKind}
-          onChange={(value) => updateUrl({ kind: value && value !== DEFAULT_VEHICLE_KIND ? value : null, brand: null, modelGroup: null })}
+          onChange={(value) =>
+            updateUrl({ kind: value && value !== DEFAULT_VEHICLE_KIND ? value : null, brand: null, model: null, modelGroup: null })
+          }
           allowDeselect={false}
           w={200}
         />
@@ -563,7 +591,7 @@ export function CatalogueBrowseGrid({ mode, onSelectVariant }: CatalogueBrowseGr
           placeholder={t('catalogueBrowse.drilldown.brandPlaceholder')}
           data={brandOptions}
           value={brand}
-          onChange={(value) => updateUrl({ brand: value, modelGroup: null })}
+          onChange={(value) => updateUrl({ brand: value, model: null, modelGroup: null })}
           error={brandsQuery.isError ? t('catalogueBrowse.drilldown.brandsLoadError') : undefined}
           clearable
           searchable
@@ -576,9 +604,9 @@ export function CatalogueBrowseGrid({ mode, onSelectVariant }: CatalogueBrowseGr
               ? t('catalogueBrowse.drilldown.modelGroupPlaceholder')
               : t('catalogueBrowse.drilldown.modelGroupNeedsBrand')
           }
-          data={modelGroupOptions}
-          value={modelGroupKey}
-          onChange={(value) => updateUrl({ modelGroup: value })}
+          data={modelOptions}
+          value={model}
+          onChange={(value) => updateUrl({ model: value, modelGroup: null })}
           disabled={!brand}
           clearable
           searchable
@@ -591,6 +619,25 @@ export function CatalogueBrowseGrid({ mode, onSelectVariant }: CatalogueBrowseGr
           data-testid="catalogue-current-only"
         />
       </Group>
+
+      {chosenModel !== null && (
+        <Chip.Group
+          multiple={false}
+          value={modelGroupKey ?? ALL_GENERATIONS}
+          onChange={(value) => updateUrl({ modelGroup: value === ALL_GENERATIONS ? null : value })}
+        >
+          <Group gap="xs" role="group" aria-label={t('catalogueBrowse.drilldown.generations')} data-testid="catalogue-generations">
+            <Chip value={ALL_GENERATIONS} size="sm">
+              {t('catalogueBrowse.drilldown.allGenerations')}
+            </Chip>
+            {chosenModel.generations.map((generation) => (
+              <Chip key={generation.key} value={generation.key} size="sm">
+                {generationLabel(generation, t('catalogueBrowse.drilldown.generationYearsUnknown'))}
+              </Chip>
+            ))}
+          </Group>
+        </Chip.Group>
+      )}
 
       {labelsFailed && (
         <Alert icon={<CircleAlert size={16} />} color="red" title={t('catalogueBrowse.labelsLoadError.title')}>

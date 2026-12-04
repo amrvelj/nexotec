@@ -17,11 +17,14 @@
     "brand": "Brand",
     "brandPlaceholder": "Choose a brand",
     "modelGroup": "Model group",
-    "modelGroupPlaceholder": "All model groups",
+    "modelGroupPlaceholder": "All models",
     "modelGroupNeedsBrand": "Choose a brand first",
     "brandsLoadError": "Brands could not be loaded",
     "vehicleKind": "Vehicle kind",
-    "currentOnly": "Current models only"
+    "currentOnly": "Current models only",
+    "generations": "Generations",
+    "allGenerations": "All",
+    "generationYearsUnknown": "Years unknown"
   },
   "searchPlaceholder": "Search the description…",
   "labelsLoadError": {
@@ -62,11 +65,12 @@
     "trimName": "Trim"
   },
   "filters": {
+    "year": "Production year",
     "fuelType": "Fuel",
     "bodyStyle": "Body",
     "drivetrain": "Drive",
     "transmission": "Transmission",
-    "kw": "kW",
+    "kw": "Power (kW)",
     "displacementCcm": "Displacement (cc)",
     "doors": "Doors",
     "seats": "Seats"
