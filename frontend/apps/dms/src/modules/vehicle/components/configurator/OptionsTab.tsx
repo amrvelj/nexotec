@@ -116,6 +116,17 @@ export function OptionsTab({
       .map((r) => optionsById.get(r.toOptionId))
       .filter((o): o is CatalogueOptionRead => !!o && !isSelected(o) && !extraSelectedIds?.has(o.id))
 
+  // KAN-978 (Anto, 2026-12-04): warn only on the seller's own picks. A pair
+  // warns when at least one end is ticked by the seller and the other is
+  // chosen (ticked or included) — two standard («Inklusive») items never
+  // conflict with each other, whatever the catalogue's relation rows say.
+  // A pair also joined by `contains` (either direction) is a pack and its
+  // own content — auto-i's way of saying the pack replaces the single item
+  // — and is never a conflict.
+  const containsPairs = new Set(
+    relations.filter((r) => r.relationType === 'contains').map((r) => pairKey(r.fromOptionId, r.toOptionId)),
+  )
+
   // ADR-072 — a conflicting selection warns, it never blocks. Aggregated
   // into one banner ("build the warning well — clear, specific,
   // dismissible", the ticket's own words) but dismissal is tracked PER
@@ -130,8 +141,9 @@ export function OptionsTab({
     const a = optionsById.get(r.fromOptionId)
     const b = optionsById.get(r.toOptionId)
     if (!a || !b || !isSelected(a) || !isSelected(b)) continue
+    if (!isChecked(a) && !isChecked(b)) continue
     const key = pairKey(a.id, b.id)
-    if (seenPairs.has(key)) continue
+    if (containsPairs.has(key) || seenPairs.has(key)) continue
     seenPairs.add(key)
     conflicts.push({ a, b, key })
   }
