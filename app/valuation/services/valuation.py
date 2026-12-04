@@ -37,9 +37,9 @@ from app.valuation.models.valuation import (
     ValuationSource,
 )
 from app.valuation.schemas.valuation import ValuationCreate
+from app.valuation.services.contact_merge import lock_valuation_contact
 from app.valuation.services.contract_carry import carry_states, mark_pending, valuations_carried_by_signed_contracts
 from app.valuation.services.provider_quote import lock_quote_for_reference_or_404
-from app.valuation.services.contact_merge import lock_valuation_contact
 from app.vehicle.public import CONFIGURATION_MODE_RECORD, get_configuration_for_host, match_vehicle
 
 _EVENT_PRODUCER = "valuation"

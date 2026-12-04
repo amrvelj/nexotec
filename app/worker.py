@@ -98,8 +98,6 @@ from app.inventory.public import (
     oldest_supplier_label_age_seconds,
 )
 from app.labour_rate_agreement_merge import CONSUMER_NAME as AGREEMENTS_ON_CONTACT_MERGED
-from app.planning_vehicle_merge import CONSUMER_NAME as PLANNING_BOOKINGS_ON_VEHICLE_MERGED
-from app.planning_vehicle_merge import move_planner_bookings_on_vehicle_merged
 from app.labour_rate_agreement_merge import (
     move_labour_rate_agreements_on_contact_merged,
 )
@@ -123,6 +121,8 @@ from app.planning.public import oldest_location_label_age_seconds as oldest_plan
 from app.planning.public import (
     oldest_person_label_age_seconds,
 )
+from app.planning_vehicle_merge import CONSUMER_NAME as PLANNING_BOOKINGS_ON_VEHICLE_MERGED
+from app.planning_vehicle_merge import move_planner_bookings_on_vehicle_merged
 from app.platform.consumers import (
     handle_connected_account_revoked_message,
     handle_connection_expiry_approaching_message,
@@ -152,6 +152,8 @@ from app.sales.public import (
 )
 from app.setting_registry import register_settings
 from app.status_registry import register_status_providers
+from app.valuation.consumers import CONTACT_MERGED_CONSUMER as VALUATION_CONTACT_MERGED_CONSUMER
+from app.valuation.consumers import handle_contact_merged_message as move_valuations_on_contact_merged
 from app.vehicle.consumers import (
     handle_configuration_taken_message,
     handle_invoice_requested_message,
@@ -161,8 +163,6 @@ from app.vehicle.consumers import (
     handle_stock_holding_message,
 )
 from app.vehicle.public import STOCK_HOLDING_CONSUMERS
-from app.valuation.consumers import CONTACT_MERGED_CONSUMER as VALUATION_CONTACT_MERGED_CONSUMER
-from app.valuation.consumers import handle_contact_merged_message as move_valuations_on_contact_merged
 
 logger = logging.getLogger("app.worker")
 
