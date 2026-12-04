@@ -43,9 +43,9 @@ Last verified against main@227295b (2026-12-04). -->
   date and «far above» refuse behind the screen with a reason; the caller reads P4 and P5 and the
   unit and passes them in. Use them — never a second check of the same thing; Aftersales gets
   them through `parts.public` when its first date field needs P4. «Far above» is strictly above
-  factor × measure (ADR-261 (4)). **Open, never decided in
-  code:** it takes one measure the caller names and raises on a measure of zero — which
-  figure counts when a screen has several, and what the rule is against zero, are Anto's. A
+  factor × measure (ADR-261 (4)); **each screen measures against its own figure** — a delivery
+  against what is ordered, a position against what the job needs, a count or correction against
+  the shelf (ruling 200) — and **against zero the factor asks nothing** (ruling 201). A
   level that may be zero (minimum, target) is not a quantity.
 - **Every purchase is a purchase order** (decision 101, ADR-259), also the one nobody sees.
   `test_every_purchase_is_a_purchase_order.py` holds a closed list: **every new `parts_*` table is

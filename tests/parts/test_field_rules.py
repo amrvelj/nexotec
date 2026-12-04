@@ -75,6 +75,11 @@ def test_a_refusal_names_the_field_it_judged():
 def test_no_price_is_below_zero_and_zero_is_a_price():
     assert rules.check_price(D("0")) == D("0")
     assert str(rules.check_price(D("-0"))) == "0"
+    # Zero is a price however it is written or worked out: `0E-6` has no decimals to count.
+    for zero in (D("0.000000"), D("0E-10"), D("0.00") * D("0.0000"), D("-0.000000")):
+        assert rules.check_price(zero) == 0
+        assert str(rules.check_price(zero)).lstrip("-").startswith("0")
+        assert not rules.check_price(zero).is_signed()
     assert rules.check_price(D("12.3456")) == D("12.3456")
     assert _reason(lambda: rules.check_price(D("-0.01"))) == "parts_price_below_zero"
     assert _reason(lambda: rules.check_price(D("NaN"))) == "parts_price_below_zero"
@@ -126,18 +131,36 @@ def test_far_above_is_above_the_factor_times_the_one_measure_the_caller_names():
     assert not rules.is_far_above(D("12.5"), measure=D("10"), factor=D("1.25"))
 
 
-@pytest.mark.parametrize("measure", ["0", "-2", "NaN"])
-def test_a_measure_not_above_zero_has_no_rule_yet_and_is_no_silent_answer(measure):
-    """The slice page does not say what «far above» is against a figure of zero. The function
-    answers neither yes nor no: the first caller that needs it asks Anto (KAN-963's hand-over)."""
+def test_ruling_201_against_a_figure_of_zero_the_factor_asks_nothing():
+    """An empty shelf, a new article: the first filling is not interrupted."""
 
+    assert not rules.is_far_above(D("10000"), measure=D("0"), factor=D("3"))
+    assert not rules.is_far_above(D("10000"), measure=D("0.000"), factor=D("1"))
+    rules.ask_once_if_far_above(
+        D("10000"), measure=D("0"), figures={"onShelf": D("0")}, factor=D("3"), confirmed_quantity=None
+    )
+    # The smallest figure above zero measures again.
+    assert rules.is_far_above(D("10000"), measure=D("0.001"), factor=D("3"))
+
+
+@pytest.mark.parametrize("measure", ["-2", "-0.001", "NaN", "Infinity"])
+def test_a_measure_below_zero_or_not_a_number_is_a_programming_error(measure):
     for factor in (D("3"), None):
-        with pytest.raises(ValueError, match="ask Anto"):
+        with pytest.raises(ValueError, match="zero or above"):
             rules.is_far_above(D("500"), measure=D(measure), factor=factor)
-        with pytest.raises(ValueError, match="ask Anto"):
-            rules.ask_once_if_far_above(
-                D("500"), measure=D(measure), figures={}, factor=factor, confirmed_quantity=D("500")
-            )
+
+
+def test_ruling_200_the_caller_names_its_own_figure_and_the_others_are_only_shown():
+    """P5 is 3, four are ordered, ten lie on the shelf, the user types 13: a delivery measures
+    against what is ordered and asks; a count measures against the shelf and does not."""
+
+    figures = {"ordered": D("4"), "onShelf": D("10")}
+
+    def ask(measure: Decimal) -> None:
+        rules.ask_once_if_far_above(D("13"), measure=measure, figures=figures, factor=D("3"), confirmed_quantity=None)
+
+    assert _reason(lambda: ask(figures["ordered"]), ConflictError) == "parts_quantity_far_above"
+    ask(figures["onShelf"])
 
 
 def test_check_198_a_quantity_far_above_is_asked_once_with_the_figures():

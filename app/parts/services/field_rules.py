@@ -18,14 +18,14 @@ languages). They are plain functions over plain values: the caller reads the set
   and within P4 days where the Betrieb set P4.
 - **«Far above»**: a quantity **above** P5 times the figure it is measured against — at exactly
   that product it is not yet asked (ADR-261 (4): «above» is read strictly, so a factor of 1
-  does not ask about a quantity equal to its figure) — is asked once, with the figures — a 409 that names them until the request confirms that very quantity
-  (check 198). Without P5 nothing is far above **by the factor**; section 5's exception — «a
-  delivery above what is open is always asked» — is the delivery's own rule (KAN-967), not
-  this one. The caller names **one** measure: what is ordered, what is needed or what is on
-  the shelf, whichever its screen is about. Two things the slice page does not say are left
-  open on purpose and refused as a programming error, so the first caller that meets them
-  asks Anto instead of deciding here: which figure counts when a screen has several, and what
-  «far above» means against a figure of zero.
+  does not ask about a quantity equal to its figure) — is asked once, with the figures: a 409
+  that names them until the request confirms that very quantity (check 198). **Ruling 200:**
+  each screen measures against its own figure — a delivery against what is ordered, a position
+  on a job against what the job needs, a count or correction against what is on the shelf —
+  so the caller names **one** measure, and the figures are only shown. **Ruling 201:** against
+  a figure of zero the factor asks nothing. Without P5 nothing is far above by the factor.
+  Section 5's «a delivery above what is open is always asked» holds whatever P5 and whatever
+  the figure; it is the delivery's own rule (KAN-967), not this one.
 
 A value that is not a finite number never arrives from the API (the request's decimal type
 refuses it); it is refused here all the same: infinity as «too large», not-a-number with the
@@ -59,7 +59,8 @@ def _decimals(value: Decimal) -> int:
     themselves: `normalize()` would round to the context's 28 digits and hide a 29th."""
 
     _sign, digits, exponent = value.as_tuple()
-    if not isinstance(exponent, int) or exponent >= 0:
+    if not isinstance(exponent, int) or exponent >= 0 or not any(digits):
+        # A whole number, a value that is not finite, or zero however it is written (`0E-10`).
         return 0
     places = -exponent
     for digit in reversed(digits):
@@ -131,21 +132,17 @@ def check_coming_date(value: dt.date, *, today: dt.date, days_ahead: int | None,
     return value
 
 
-def _measure_above_zero(measure: Decimal) -> None:
-    if not measure.is_finite() or measure <= 0:
-        raise ValueError(
-            "«Far above» against a figure that is not above zero has no rule on the slice page: "
-            "ask Anto before a caller needs it (KAN-963)."
-        )
-
-
 def is_far_above(quantity: Decimal, *, measure: Decimal, factor: Decimal | None) -> bool:
     """Whether `quantity` is above `factor` (P5) times `measure`, the one figure the caller's
-    screen is about. No factor: nothing is far above. A measure not above zero is a
-    programming error (the rule for it is open)."""
+    screen is about (ruling 200). No factor: nothing is far above. A measure of zero (an empty
+    shelf, a new article): the factor asks nothing (ruling 201). A measure below zero or not a
+    number is a programming error — no figure of the slice is one."""
 
-    _measure_above_zero(measure)
-    return factor is not None and quantity > measure * factor
+    if not measure.is_finite() or measure < 0:
+        raise ValueError(f"«Far above» is measured against a figure that is zero or above, not {measure}.")
+    if factor is None or measure == 0:
+        return False
+    return quantity > measure * factor
 
 
 def ask_once_if_far_above(
