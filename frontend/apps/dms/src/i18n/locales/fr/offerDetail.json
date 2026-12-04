@@ -5,16 +5,25 @@
     "somethingWentWrong": "Un problème est survenu.",
     "copyFailed": "L’offre n’a pas pu être copiée. Veuillez réessayer.",
     "createFailed": "La nouvelle offre n’a pas pu être créée.",
-    "createContractFailed": "Le contrat n’a pas pu être créé. Veuillez réessayer."
+    "createContractFailed": "Le contrat n’a pas pu être créé. Veuillez réessayer.",
+    "reopenFailed": "L'offre n'a pas pu être rouverte. Veuillez réessayer.",
+    "deleteFailed": "L'offre n'a pas pu être supprimée. Veuillez réessayer."
   },
   "actions": {
     "copy": "Copier l'offre",
-    "createContract": "Créer un contrat"
+    "createContract": "Créer un contrat",
+    "reopen": "Rouvrir",
+    "delete": "Supprimer"
   },
   "createContractDisabled": {
     "draft": "L’offre est encore un brouillon – générez-la et vérifiez-la d’abord.",
     "cancelled": "Cette offre est annulée.",
     "liveContract": "Le contrat {{contractNumber}} existe déjà pour cette offre.",
     "creating": "Création en cours …"
+  },
+  "lifecycleBusy": "En cours …",
+  "deleteDialog": {
+    "title": "Supprimer l'offre {{offerNumber}} ?",
+    "body": "L'offre annulée disparaît de toutes les listes et ne peut plus être ouverte. Elle est archivée selon les délais de conservation."
   }
 }

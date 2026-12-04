@@ -220,6 +220,16 @@ class SalesOffer(PrimaryKeyMixin, TenantScopedMixin, VersionedMixin, TimestampMi
     payable: Mapped[Decimal | None] = mapped_column(DECIMAL(12, 2), nullable=True)
 
     cancelled_reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    # KAN-928 PR-2 (FR-S-10, «Wieder öffnen»): the status the offer was
+    # cancelled from, so a reopen gives back a draft as a draft and a sent
+    # offer as sent. Set by `cancel_offer`, cleared by the reopen; an offer
+    # cancelled before the column existed has none and reopens as a draft.
+    status_before_cancel: Mapped[OfferStatus | None] = mapped_column(StoredEnum(OfferStatus, length=16), nullable=True)
+    # KAN-928 PR-2 (FR-S-10, «Löschen», soft delete): a deleted offer is gone
+    # from every screen and every read (404) but kept, with its versions and
+    # documents, under the retention rules (PRD-Sales v2 §Data protection).
+    # Who deleted it is `updated_by` and the audit row `sales_offer_deleted`.
+    deleted_at: Mapped[dt.datetime | None] = mapped_column(UTCDateTime(), nullable=True)
 
     # KAN-12 / PRD-Sales v2's own versioning section: "`Copy Offer` starts
     # a new lineage at version 1 and records `copiedFromOfferId`." A real

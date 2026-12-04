@@ -80,6 +80,18 @@ describe('ValuationsListPage — «Kontakt zuordnen» in the row menu (KAN-928)'
     expect(call.body).toEqual({ contactId: 'c-1' })
   })
 
+  it('is disabled with its reason while an open contract carries the valuation (KAN-928 PR-1c)', async () => {
+    const user = userEvent.setup()
+    const backend = install({ hasPendingContract: true } as Partial<ValuationRead>)
+    renderPage()
+
+    await openRowMenu(user)
+    const item = await screen.findByRole('menuitem', attachItem())
+    expect(item).toBeDisabled()
+    expect(item).toHaveTextContent(i18n.t('valuationDetail.actions.attachContactOpenContract'))
+    expect(backend.callsTo(/\/valuations\/val-1\/contact$/, 'POST')).toHaveLength(0)
+  })
+
   it('is not offered on a valuation that names a contact', async () => {
     const user = userEvent.setup()
     install({ contactId: 'c-9', contactLabel: 'Anna Keller' } as Partial<ValuationRead>)

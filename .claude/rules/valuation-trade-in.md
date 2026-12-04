@@ -64,7 +64,8 @@ KAN-615. Last verified against main@2b15507 (2026-11-30). -->
   replacement; signed is final (ADR-066).
 - **The signing hands the buyer over** (Anto, KAN-928): a signed contract's buyer becomes the contact of
   its trade-in valuation when it names none (`contract_carry.take_buyer_as_contact`, its own commit after the
-  signed row, audited); one naming a contact keeps it (KAN-929 Q1). «Kontakt zuordnen» refuses a used one.
+  signed row, audited); one naming a contact keeps it (KAN-929 Q1). «Kontakt zuordnen» refuses a used one (409 `valuation_used`) and one an
+  open contract carries (409 `open_contract_carries_it`: that contract's buyer comes at signing).
 - **Stock's `valuationRef`** (ADR-074) is set by inventory's own `sales.contract.confirmed`
   consumer when it creates the pipeline item, read through `valuation.public` in the same
   transaction — Sales never writes it (`inventory.public.set_valuation_ref` has no production

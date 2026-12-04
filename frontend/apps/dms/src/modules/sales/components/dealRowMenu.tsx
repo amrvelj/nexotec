@@ -2,8 +2,9 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { ExternalLink, FileSignature, UserCheck } from 'lucide-react'
-import type { RowMenuAction, RowMenuGroups } from '@nexotec/ui-kit'
+import { ExternalLink, FileSignature, RotateCcw, Trash2, UserCheck } from 'lucide-react'
+import { Stack, Text } from '@mantine/core'
+import { FormDialog, type RowMenuAction, type RowMenuGroups } from '@nexotec/ui-kit'
 import { api } from '../../../api/client'
 import { useAuth } from '../../../auth/AuthContext'
 import type { SalesContractRead, SalesOfferRead } from '../../../api/types'
@@ -183,6 +184,133 @@ export function useCreateContractRowMenu() {
   return { create, error, clearError: () => setError(null), pendingOfferId }
 }
 
+/** KAN-928 PR-2 (FR-S-10) — PRD-Sales v2's lifecycle: «Cancelled Offer →
+ * Reopen Offer · Delete Offer (soft delete)». Both are offered on a cancelled
+ * offer only — the actions of that state, as «Vertrag erstellen» is the sent
+ * offer's — on the Sales list's offer row, the embedded deals grid and the
+ * offer's own overflow, one definition (ADR-061). Hidden for a role that may
+ * not write offers (ADR-104). */
+export function buildReopenOfferAction(
+  t: (key: string, options?: Record<string, unknown>) => string,
+  busy: boolean,
+  onReopen: () => void
+): RowMenuAction {
+  return {
+    label: t('offerDetail.actions.reopen'),
+    icon: <RotateCcw size={16} />,
+    onClick: onReopen,
+    disabled: busy,
+    disabledReason: busy ? t('offerDetail.lifecycleBusy') : undefined,
+  }
+}
+
+export function buildDeleteOfferAction(
+  t: (key: string, options?: Record<string, unknown>) => string,
+  busy: boolean,
+  onDelete: () => void
+): RowMenuAction {
+  return {
+    label: t('offerDetail.actions.delete'),
+    icon: <Trash2 size={16} />,
+    onClick: onDelete,
+    disabled: busy,
+    disabledReason: busy ? t('offerDetail.lifecycleBusy') : undefined,
+  }
+}
+
+type OfferVersion = Pick<SalesOfferRead, 'version'>
+
+/** «Wieder öffnen» and «Löschen» (KAN-928 PR-2). A list row carries no
+ * version, so the offer is read first; a screen that holds it passes it as
+ * `known`, so its own version guards the write (a stale one is a 409). The
+ * delete asks first in a dialog naming the offer — `dialog` is rendered by
+ * the host. A refusal is said in the UI language. `onReopened` /
+ * `onDeleted` let the host move on (the detail leaves for the Sales list
+ * after a delete: the offer is gone). */
+export function useOfferLifecycle(options: { onReopened?: (offer: SalesOfferRead) => void; onDeleted?: (offerId: string) => void } = {}) {
+  const { t } = useTranslation()
+  const queryClient = useQueryClient()
+  const reopenKey = useIdempotencyKey()
+  const [error, setError] = useState<string | null>(null)
+  const [pendingOfferId, setPendingOfferId] = useState<string | null>(null)
+  const [confirming, setConfirming] = useState<{ offerId: string; offerNumber: string; known?: OfferVersion } | null>(null)
+
+  const refreshLists = (offerId: string) =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['sales-deals'] }),
+      queryClient.invalidateQueries({ queryKey: ['sales-deals-counts'] }),
+      queryClient.invalidateQueries({ queryKey: ['sales-offers'] }),
+      queryClient.invalidateQueries({ queryKey: ['sales-offer', offerId] }),
+    ])
+
+  const versionOf = async (offerId: string, known?: OfferVersion) =>
+    (known ?? (await api.get<SalesOfferRead>(`/sales/offers/${offerId}`))).version
+
+  const reopen = async (offerId: string, known?: OfferVersion) => {
+    setPendingOfferId(offerId)
+    setError(null)
+    try {
+      const version = await versionOf(offerId, known)
+      const path = `/sales/offers/${offerId}/reopen`
+      const reopened = await api.post<SalesOfferRead>(path, undefined, {
+        ...reopenKey.headers([path, version]),
+        'If-Match': String(version),
+      })
+      reopenKey.renew()
+      queryClient.setQueryData(['sales-offer', offerId], reopened)
+      await refreshLists(offerId)
+      options.onReopened?.(reopened)
+    } catch (err) {
+      setError(apiRefusalText(t, err, 'offerDetail.errors.reopenFailed'))
+    } finally {
+      setPendingOfferId(null)
+    }
+  }
+
+  const askDelete = (offerId: string, offerNumber: string, known?: OfferVersion) => {
+    setError(null)
+    setConfirming({ offerId, offerNumber, known })
+  }
+
+  const confirmDelete = async () => {
+    if (!confirming) return
+    const { offerId, known } = confirming
+    setPendingOfferId(offerId)
+    try {
+      const version = await versionOf(offerId, known)
+      await api.delete(`/sales/offers/${offerId}`, { 'If-Match': String(version) })
+      setConfirming(null)
+      queryClient.removeQueries({ queryKey: ['sales-offer', offerId] })
+      await refreshLists(offerId)
+      options.onDeleted?.(offerId)
+    } catch (err) {
+      setConfirming(null)
+      setError(apiRefusalText(t, err, 'offerDetail.errors.deleteFailed'))
+    } finally {
+      setPendingOfferId(null)
+    }
+  }
+
+  const dialog = confirming ? (
+    <FormDialog
+      opened
+      destructive
+      onClose={() => setConfirming(null)}
+      title={t('offerDetail.deleteDialog.title', { offerNumber: confirming.offerNumber })}
+      submitLabel={t('offerDetail.actions.delete')}
+      cancelLabel={t('common.cancel')}
+      submitting={pendingOfferId === confirming.offerId}
+      onSubmit={() => void confirmDelete()}
+    >
+      <Stack gap="sm">
+        <Text fz="sm">{t('offerDetail.deleteDialog.body')}</Text>
+      </Stack>
+    </FormDialog>
+  ) : null
+
+  return { reopen, askDelete, dialog, error, clearError: () => setError(null), pendingOfferId }
+}
+
 /** One deal row as a row menu needs it — a Sales list row, or a row of the
  * deals grid on Contact 360 and on the stock car (KAN-953). */
 export interface DealRowMenuTarget extends TakeOverTarget, CreateContractTarget {
@@ -211,12 +339,26 @@ export function buildDealRowActions(
     canCreateContract: boolean
     creatingContract: boolean
     onCreateContract: (offerId: string) => void
+    /** KAN-928 PR-2 — «Wieder öffnen» / «Löschen» on a cancelled offer row,
+     * for a role that may write offers. */
+    canWriteOffers?: boolean
+    offerLifecycleBusy?: boolean
+    onReopenOffer?: (offerId: string) => void
+    onDeleteOffer?: (offerId: string) => void
   }
 ): RowMenuGroups {
   const { offerId } = row
+  const cancelledOffer =
+    handlers.canWriteOffers === true && row.entityType === 'offer' && row.status === 'cancelled' && offerId != null
+  const busy = handlers.offerLifecycleBusy === true
   return {
     navigate: [{ label: t('salesList.rowActions.open'), icon: <ExternalLink size={16} />, onClick: handlers.onOpen }],
-    edit: [buildDealTakeOverAction(t, row, handlers.currentUserId, handlers.onTakeOver)],
+    edit: [
+      buildDealTakeOverAction(t, row, handlers.currentUserId, handlers.onTakeOver),
+      ...(cancelledOffer && handlers.onReopenOffer
+        ? [buildReopenOfferAction(t, busy, () => handlers.onReopenOffer?.(offerId))]
+        : []),
+    ],
     // KAN-921 — an offer row's «Vertrag erstellen», the sent offer's own
     // primary (ADR-061). A contract row is the deal already; an offer with a
     // live contract shows as that contract's row.
@@ -226,6 +368,9 @@ export function buildDealRowActions(
             buildCreateContractFromOfferAction(t, row, handlers.creatingContract, () => handlers.onCreateContract(offerId)),
           ],
         }
+      : {}),
+    ...(cancelledOffer && handlers.onDeleteOffer
+      ? { destructive: [buildDeleteOfferAction(t, busy, () => handlers.onDeleteOffer?.(offerId))] }
       : {}),
   }
 }
