@@ -33,4 +33,4 @@ paths:
   after that contract is cancelled.
 - A configured car's name shows read-only with a hint. The purchase card and the row menu carry
   «Einkauf stornieren» (`PurchaseStornoDialog`), which asks about the return only on a trade-in's
-  car. «Zustand ändern» is `ChangeConditionDialog` (`stock_condition`, If-Match).
+  car. «Zustand ändern» is `ChangeConditionDialog` (`stock_condition`, If-Match): only along PRD-Stock K-11's path (new → demo, new → tagesz, demo ↔ tagesz; the read's `conditionChangeTargets`, defined once as `CONDITION_CHANGES`), with a required reason, audited `condition_changed` (KAN-926, `services/stock_item_condition.py`); else 422 `condition_change_not_allowed` / `condition_unchanged`. The stock PATCH never changes a condition (422 `condition_change_needs_reason`).

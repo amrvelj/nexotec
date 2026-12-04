@@ -97,5 +97,24 @@
   "refusals": {
     "messaging_not_connected": "Für diesen Kanal ist kein Anbieter verbunden. Verbinden Sie ihn unter Administration › Integrationen.",
     "messaging_provider_tenant_only": "SMS- und WhatsApp-Konten verbindet jeder Betrieb selbst; Nexotec führt keines."
+  },
+  "testDone": "Verbindung geprüft:",
+  "testFailed": "Die Verbindung konnte nicht geprüft werden.",
+  "testInFlight": "Verbindung wird geprüft … Anmeldung, Vokabular und jede Lizenzoption werden abgefragt.",
+  "testModalTitle": "Verbindung testen: {{name}}",
+  "probes": {
+    "title": "Lizenzoptionen (letzte Prüfung)",
+    "granted": "Im Vertrag",
+    "declined": "Nicht prüfbar – der Anbieter hat die Anfrage abgelehnt",
+    "declinedWith": "Nicht prüfbar – der Anbieter hat die Anfrage abgelehnt ({{answer}})",
+    "failed": "Prüfung fehlgeschlagen",
+    "options": {
+      "ident_basis": "Identifikation",
+      "ausstattung": "Ausstattung",
+      "bewertung": "Bewertung",
+      "vin": "VIN-Abfrage",
+      "pneu": "Reifen und Felgen",
+      "energielabel": "Energieetikette"
+    }
   }
 }

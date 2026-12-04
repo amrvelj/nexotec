@@ -375,6 +375,7 @@ export function AgreementDialog({
           loading={search.isFetching}
           placeholder={t('labourRates.agreementDialog.searchContact')}
           emptyLabel={t('common.noMatches')}
+          promptLabel={t('common.typeToSearch')}
         />
       </Modal>
     </>

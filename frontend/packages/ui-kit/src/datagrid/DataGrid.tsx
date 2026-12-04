@@ -8,6 +8,7 @@ import { formatNumber } from "../format/swissNumber";
 import { cycleSort } from "./sorting";
 import { GridCellContext } from "./cellContainment";
 import { resizeColumn, resolveColumnLayout, type ColumnLayoutState, type ColumnRegistryEntry } from "./columnLayout";
+import { EmptyState, SkeletonRow, SKELETON_ROWS } from "./DataGridPlaceholders";
 import "./datagrid.css";
 import { ROW_HEIGHT, type Density, type EmptyStateConfig, type GridColumnDef, type GridColumnMeta, type SortSpec } from "./types";
 
@@ -61,6 +62,7 @@ export interface DataGridSelectionProps<T = unknown> {
 export interface DataGridLabels {
   showing: (shown: number) => string;
   showingOfTotal: (shown: number, total: string) => string;
+  /** Shown while a page loads — the first one (in the footer, KAN-917) or a further one. */
   loadingMore: string;
   retry: string;
   rowActionsLabel: string;
@@ -412,9 +414,15 @@ export function DataGrid<T>({
               </div>
             ))}
           </div>
-          <div role="rowgroup" style={{ height: virtualizer.getTotalSize(), position: "relative" }}>
+          {/* KAN-917: while loading, the rowgroup is as tall as its skeleton rows — at the
+           * virtualizer's 0 px they hung in an empty band the user read as a blank grid. */}
+          <div
+            role="rowgroup"
+            aria-busy={loading || undefined}
+            style={{ height: loading ? SKELETON_ROWS * rowHeight : virtualizer.getTotalSize(), position: "relative" }}
+          >
             {loading
-              ? Array.from({ length: 8 }).map((_, i) => (
+              ? Array.from({ length: SKELETON_ROWS }).map((_, i) => (
                   <SkeletonRow key={`initial-skeleton-${i}`} height={rowHeight} top={i * rowHeight} columns={allColumns.length} />
                 ))
               : virtualItems.map((virtualRow) => {
@@ -559,9 +567,12 @@ export function DataGrid<T>({
         }}
       >
         <span>
-          {total === null
-            ? L.showing(rows.length)
-            : L.showingOfTotal(rows.length, `${formatNumber(total)}${totalIsEstimate ? "+" : ""}`)}
+          {/* KAN-917: no «0 shown» while the first page is still coming. */}
+          {loading
+            ? L.loadingMore
+            : total === null
+              ? L.showing(rows.length)
+              : L.showingOfTotal(rows.length, `${formatNumber(total)}${totalIsEstimate ? "+" : ""}`)}
         </span>
         {fetchingNextPage && <span>{L.loadingMore}</span>}
       </div>
@@ -943,56 +954,3 @@ function Cell({
     </div>
   );
 }
-
-function SkeletonRow({ height, top, columns }: { height: number; top: number; columns: number }) {
-  return (
-    <div
-      style={{
-        position: "absolute",
-        top,
-        left: 0,
-        width: "100%",
-        height,
-        display: "flex",
-        alignItems: "center",
-        gap: spacing.md,
-        padding: `0 ${spacing.md}`,
-        borderBottom: `1px solid ${slate[1]}`,
-      }}
-    >
-      {Array.from({ length: Math.min(columns, 5) }).map((_, i) => (
-        <div
-          key={i}
-          style={{
-            height: 12,
-            flex: 1,
-            maxWidth: 160,
-            borderRadius: radius.sm,
-            backgroundColor: slate[1],
-          }}
-        />
-      ))}
-    </div>
-  );
-}
-
-function EmptyState({ config }: { config: EmptyStateConfig }) {
-  return (
-    <div
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        gap: spacing.sm,
-        padding: `${spacing.xl} ${spacing.xl} 60px`,
-        textAlign: "center",
-      }}
-    >
-      <div style={{ color: slate[4] }}>{config.icon}</div>
-      <div style={{ fontSize: 16, fontWeight: 600, color: slate[9] }}>{config.title}</div>
-      <div style={{ fontSize: 14, color: slate[5], maxWidth: 360 }}>{config.description}</div>
-      {config.action}
-    </div>
-  );
-}
-

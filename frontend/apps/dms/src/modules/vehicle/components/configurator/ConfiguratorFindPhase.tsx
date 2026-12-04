@@ -81,7 +81,11 @@ export function ConfiguratorFindPhase({
       <Text fw={600} size="sm">
         {t('configurator.find.browse')}
       </Text>
-      <CatalogueBrowseGrid mode={mode} onSelectVariant={startFromVariant} />
+      <CatalogueBrowseGrid
+        mode={mode}
+        onSelectVariant={startFromVariant}
+        recordModeOffered={allowedModes.length > 1 && allowedModes.includes('record')}
+      />
 
       <Group justify="flex-end">
         <Button variant="default" onClick={onClose}>

@@ -23,6 +23,7 @@ import { WarningLine } from '../phone/JobCard'
 import { PhoneMenu } from '../phone/PhoneMenu'
 import { clockDateTime, clockDuration, clockTime, isToday, workshopKeys } from '../phone/workshopTime'
 import { useSessionNotice } from '../../../shared/sessionDuties'
+import { formatDocumentTitle } from '../../../shared/documentTitle'
 import { formatLabourTime } from '../serviceOrderOptions'
 
 type ColleaguesAsked = { position: WorkshopPositionRead; names: string }
@@ -130,7 +131,7 @@ export function WorkshopJobPage() {
 
   if (job.isPending || job.isError) {
     return (
-      <PhoneShell title={t('workshop.title')} back={back} actions={<PhoneMenu />} notice={notice}>
+      <PhoneShell title={t('workshop.title')} documentTitle={formatDocumentTitle(t, t('workshop.title'))} back={back} actions={<PhoneMenu />} notice={notice}>
         {job.isPending ? <Loader size="sm" /> : <Alert color="red">{t('workshop.job.loadError')}</Alert>}
       </PhoneShell>
     )
@@ -148,7 +149,7 @@ export function WorkshopJobPage() {
   const title = [data.plate, data.jobName].filter(Boolean).join(' · ')
 
   return (
-    <PhoneShell title={title} back={back} actions={<PhoneMenu />} notice={notice}>
+    <PhoneShell title={title} documentTitle={formatDocumentTitle(t, title)} back={back} actions={<PhoneMenu />} notice={notice}>
       <Stack gap="md">
         <Text size="sm" c="dimmed" data-testid="workshop-job-subline">
           {data.vehicleLabel} · {data.orderNumber}

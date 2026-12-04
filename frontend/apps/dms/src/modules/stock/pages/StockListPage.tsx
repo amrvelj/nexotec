@@ -40,7 +40,7 @@ import {
   translatedStockLifecycleLabel,
   translatedStockReservationLabel,
 } from '../stockOptions'
-import { formatCurrencyChf, formatDate, formatDateOnly, formatNumber } from '../../../utils/format'
+import { formatCurrencyChf, formatDate, formatDateOnly, formatNumber, formatKilometres } from '../../../utils/format'
 import { GroupStockGrid } from '../components/GroupStockGrid'
 import { buildStockGroupColumns } from '../columns/stockGroupColumns'
 import { STOCK_VEHICLE_COLUMN_WIDTH } from '../columns/stockVehicleColumn'
@@ -60,7 +60,7 @@ export function StockListPage() {
   const { t, i18n } = useTranslation()
   const dataGridLabels = useDataGridLabels()
   const locale = toSwissLocale(i18n.language as SupportedLanguage)
-  useSetBreadcrumb([t('shell.nav.inventory')])
+  useSetBreadcrumb([t('stockList.title')])
   const navigate = useNavigate()
   const { density, setDensity } = useUiPreferencesContext()
   const gridPrefs = useGridPreferences(GRID_KEY, { sort: DEFAULT_SORT })
@@ -221,7 +221,7 @@ export function StockListPage() {
       {
         id: 'odometerKm',
         header: t('stockList.columns.odometerKm'),
-        cell: ({ row }) => (row.original.odometerKm != null ? formatNumber(row.original.odometerKm) : '—'),
+        cell: ({ row }) => (row.original.odometerKm != null ? formatKilometres(row.original.odometerKm) : '—'),
         meta: { align: 'right' },
       },
       {
@@ -284,6 +284,14 @@ export function StockListPage() {
             '—'
           ),
       },
+      // KAN-926 (PRD-Stock FR-I-14): whole days on the lot, derived on read —
+      // to today, or to the day the car left stock; «—» for a pipeline car.
+      {
+        id: 'daysInStock',
+        header: t('stockList.columns.daysInStock'),
+        cell: ({ row }) => (row.original.daysInStock != null ? formatNumber(row.original.daysInStock) : '—'),
+        meta: { align: 'right' },
+      },
       {
         id: 'basePrice',
         header: t('stockList.columns.basePrice'),
@@ -294,12 +302,6 @@ export function StockListPage() {
         id: 'purchasePrice',
         header: t('stockList.columns.purchasePrice'),
         cell: ({ row }) => (row.original.purchasePrice != null ? formatCurrencyChf(Number(row.original.purchasePrice)) : '—'),
-        meta: { align: 'right' },
-      },
-      {
-        id: 'landedCost',
-        header: t('stockList.columns.landedCost'),
-        cell: ({ row }) => (row.original.landedCost != null ? formatCurrencyChf(Number(row.original.landedCost)) : '—'),
         meta: { align: 'right' },
       },
       {

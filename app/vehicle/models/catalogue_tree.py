@@ -20,7 +20,7 @@ data: it never leaves the application except through the browse it serves.
 import datetime as dt
 import uuid
 
-from sqlalchemy import JSON, ForeignKey, Index, Integer, String, Text, UniqueConstraint
+from sqlalchemy import JSON, ForeignKey, Index, Integer, SmallInteger, String, Text, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.base import PrimaryKeyMixin, TimestampMixin
@@ -61,6 +61,14 @@ class CatalogueTreeSnapshot(_FetchState, PrimaryKeyMixin, TimestampMixin, Base):
     # How long the last stored fetch took, provider request and parse (ms) — the
     # figure ADR-112's amendment records for a big brand on staging.
     fetch_duration_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # KAN-917: the request shape the stored tree answers (`catalogue_tree.TREE_SHAPE`).
+    # A tree of an older shape is stale whatever its age — asked again on the
+    # next open, still served while that fetch fails. 1 = brand, type and
+    # language; 2 = with the provider's model generations.
+    tree_shape: Mapped[int] = mapped_column(
+        SmallInteger, nullable=False, server_default=text("1"),
+        comment="the request shape the stored tree answers (KAN-917); an older shape is stale",
+    )
 
 
 class CatalogueTreeVersion(PrimaryKeyMixin, Base):

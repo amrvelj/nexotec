@@ -337,6 +337,8 @@ ships it (moved here from the rule files by KAN-615; the script's docstring is t
 - `scripts/backfill_contact_stock_item_booking.py` — re-seeds the contact context's stock-item
   bookings from the outbox.
 - `scripts/backfill_valuation_contract_carry.py` — the valuation's carry rows for older contracts.
+- `scripts/backfill_valuation_contact_from_signed_contract.py` — a used valuation naming no contact takes
+  the buyer of the signed contract carrying it (KAN-928); two different buyers are left for a person.
 - `scripts/backfill_vehicle_stock_holding.py` — Vehicle's projection of the records each Betrieb holds
   in stock (KAN-667, ADR-160); run it once the old worker has stopped.
 - `scripts/backfill_trade_in_seller_on_stock_items.py` — the trade-in seller on stock items created

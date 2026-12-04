@@ -67,10 +67,10 @@ const NOW = '2026-10-01T09:00:00Z'
 const STOCK_PAGE = {
   items: [{
     id: 's1', stockNumber: 'ST-3640', vehicleLabel: 'VW Golf GTI', vin: 'WVWZZZ1KZ00000001', vehicleId: null,
-    condition: 'used', lifecycleStatus: 'in_stock', reservationState: 'none', ageingBucket: 'green',
+    condition: 'used', conditionChangeTargets: [], lifecycleStatus: 'in_stock', reservationState: 'none', ageingBucket: 'green',
     odometerKm: 12500, listPrice: '42500.00', effectivePrice: '42500.00', basePrice: null, bodyStyle: null,
     exteriorColour: null, firstRegistrationDate: '2021-04-01', inStockAt: NOW, leftStockAt: null, isInvoiceable: true,
-    landedCost: null, locationId: null, notionalInputTaxAmount: null, notionalInputTaxApplicable: null,
+    locationId: null, notionalInputTaxAmount: null, notionalInputTaxApplicable: null,
     notionalInputTaxOverridden: false, notionalInputTaxRate: null, orderDate: null, expectedDelivery: null,
     pipelineRef: null, purchaseDate: null, purchaseInvoiceRef: null, purchasePrice: null,
     supplierIsVatRegistered: null, supplierContactId: null, supplierLabel: null, valuationRefAmount: null, valuationRefId: null,

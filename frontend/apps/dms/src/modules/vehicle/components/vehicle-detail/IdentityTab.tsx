@@ -6,7 +6,7 @@ import { Badge as KitBadge, FieldLabel, InlineEditField, KeyValueRow, OverviewCa
 import { useInlineEditRefusal } from '../../../../hooks/useInlineEditRefusal'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
 import { isStaleVersion } from '../../../../utils/apiRefusal'
-import { formatDate, formatDateOnly } from '../../../../utils/format'
+import { formatDate, formatDateOnly, formatStammnummer } from '../../../../utils/format'
 import { vehiclePartyRefusalMessage } from '../../../../shared/partyAllocationRefusal'
 import { isPlannedNeverStarted, isUpcoming } from '../../../../shared/partyPeriod'
 import { ContactDetailContent } from '../../../contact'
@@ -206,7 +206,8 @@ export function IdentityTab({
         </KeyValueRow>
         <KeyValueRow label={t('vehicleDetail.identity.stammnummer')}>
           <InlineEditField
-            value={vehicle.stammnummer ?? ''}
+            value={formatStammnummer(vehicle.stammnummer ?? '')}
+            editValue={vehicle.stammnummer ?? ''}
             isEmpty={!vehicle.stammnummer}
             emptyLabel={t('common.notSet')}
             onSave={(v) => onSaveField({ stammnummer: v || null })}
@@ -301,6 +302,7 @@ export function IdentityTab({
                 loading={allocationSaving}
                 placeholder={t('vehicleDetail.parties.searchContact')}
                 emptyLabel={t('vehicleDetail.parties.noContacts')}
+                promptLabel={t('common.typeToSearch')}
               />
               {allocationError && (
                 <Alert color="red" role="alert">

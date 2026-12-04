@@ -97,11 +97,22 @@ def test_test_connection_logs_in_reads_the_captions_and_probes_every_option(db_s
         OAUTH_DISCOVERY_OPERATION, OAUTH_TOKEN_OPERATION, OP_CAPTION_CODE, *PROBE_OPERATIONS.values(),
     }
 
-    # Six rows, probed, 403 = not granted (exit criterion 1's shape).
+    # The four answered options are probed rows, granted; a 403 writes none (KAN-918:
+    # no licence statement) — `vin` and `bewertung` stay off by the strict read.
     rows = connection_service.list_entitlements(db_session, connection_id=s.connection.id)
     assert {r.source for r in rows} == {EntitlementSource.PROBED}
     assert _entitlements(db_session, s.connection) == {
-        "ident_basis": True, "ausstattung": True, "bewertung": False, "vin": False, "pneu": True, "energielabel": True,
+        "ident_basis": True, "ausstattung": True, "pneu": True, "energielabel": True,
+    }
+    assert not connection_service.vin_decode_granted(db_session, connection_id=s.connection.id)
+    # Every probe's outcome, for the card: two «could not be checked» with auto-i's status.
+    outcomes = {
+        p.capability_code: (p.outcome.value, p.http_status)
+        for p in connection_service.list_probe_outcomes(db_session, connection_id=s.connection.id)
+    }
+    assert outcomes == {
+        "ident_basis": ("granted", None), "ausstattung": ("granted", None), "bewertung": ("declined", 403),
+        "vin": ("declined", 403), "pneu": ("granted", None), "energielabel": ("granted", None),
     }
 
 
@@ -506,7 +517,7 @@ def test_a_refused_probe_is_never_charged_to_the_circuit_breaker(db_session, mon
     gateway.test_connection(db_session, connection=s.connection, actor_id=s.user.id)
 
     assert charged == []
-    assert set(_entitlements(db_session, s.connection).values()) == {False}
+    assert _entitlements(db_session, s.connection) == {}  # KAN-918: a 403 writes no entitlement
 
 
 # --- exit criterion 4: nothing secret in a log line ----------------------------------------
@@ -783,3 +794,78 @@ def test_a_403_outside_a_probe_never_charges_the_breaker(db_session, monkeypatch
     assert updated.status == ConnectionStatus.ERROR
     assert "403" in (updated.last_error or "")
     assert resilience._circuit_for(s.connection.id).failure_count == 0
+
+
+# --- KAN-918: each probe sends the request its feature sends -------------------------------
+
+
+def _request_shape(seen) -> tuple[str, list[tuple[str, str]]]:
+    return seen.path, sorted(seen.query)
+
+
+def test_kan918_the_options_probe_sends_the_options_features_first_page(db_session, monkeypatch):
+    """The probe once asked the all-model-years list, a request no feature sends and one
+    auto-i's public document answers «declined because of wrong input»; it now asks the
+    first page the options tab asks, for the document's own example (FzKey 136838, 2010)."""
+
+    s = fx.connected(db_session, monkeypatch)
+    with gateway.call_capability(db_session, connection=s.connection, capability="t", actor_id=s.user.id) as adapter:
+        adapter.probe_ausstattung()
+        probe = s.fake.api_requests()[-1]
+        adapter.fetch_options(auto_i_dat_ident.PROBE_FZ_KEY_OPTIONS, model_year=auto_i_dat_ident.PROBE_MODEL_YEAR_OPTIONS)
+        feature = s.fake.api_requests()[-1]
+
+    assert probe.path == "/vehicleoption/catalog/autoi/136838/modelyear/2010"
+    assert _request_shape(probe) == _request_shape(feature)
+    assert ("stringify", "true") in probe.query and ("page[number]", "1") in probe.query
+
+
+def test_kan918_the_valuation_probe_sends_the_residual_table_request(db_session, monkeypatch):
+    """The probe once asked `/residualvalue/{fzKey}/{year}` with no query; the valuation sends
+    the first registration and the kilometres. The probe now sends the residual-table request
+    with the document's example (184748, 2024, 2023-10-01, 18'000 km), under its operation name."""
+
+    s = fx.connected(db_session, monkeypatch)
+    with gateway.call_capability(db_session, connection=s.connection, capability="t", actor_id=s.user.id) as adapter:
+        adapter.probe_bewertung()
+        probe = s.fake.api_requests()[-1]
+        adapter.fetch_residual_table(
+            fz_key=auto_i_dat_ident.PROBE_FZ_KEY_RESIDUAL,
+            model_year=auto_i_dat_ident.PROBE_MODEL_YEAR_RESIDUAL,
+            first_registration=auto_i_dat_ident.PROBE_FIRST_ADMISSION_RESIDUAL,
+            mileage_km=auto_i_dat_ident.PROBE_KILOMETRES_RESIDUAL,
+            option_keys=[],
+        )
+        feature = s.fake.api_requests()[-1]
+
+    assert probe.path == "/residualvalue/184748/2024"
+    assert ("firstAdmission", "2023-10-01") in probe.query and ("kilometreState", "18000") in probe.query
+    assert _request_shape(probe) == _request_shape(feature)
+    assert [r.capability for r in _rows(db_session, s.connection)][-2:] == [auto_i_dat_ident.OP_RESIDUALVALUE_TABLE] * 2
+
+
+_FEATURE_OF_PROBE = {
+    "ident_basis": lambda a: a.fetch_variant(auto_i_dat_ident.PROBE_FZ_KEY_CATALOG),
+    "vin": lambda a: a.identify_by_vin(auto_i_dat_ident.PROBE_VIN),
+    "pneu": lambda a: a.fetch_tyre_specs(type_approval_number=auto_i_dat_ident.PROBE_TYPE_APPROVAL_TYRES),
+    "energielabel": lambda a: a.fetch_energy_label(type_approval_number=auto_i_dat_ident.PROBE_TYPE_APPROVAL_ENERGY),
+}
+
+
+@pytest.mark.parametrize("option", sorted(_FEATURE_OF_PROBE))
+def test_kan918_every_other_probe_sends_its_features_own_request(db_session, monkeypatch, option):
+    """Exit (a) for the remaining four: the probe's path, query and operation are those of
+    the request the feature gated by the option sends (the VIN rung's `needAutoiKeyIfExists`,
+    the detail loads' `lang`, the catalogue read's first page)."""
+
+    s = fx.connected(db_session, monkeypatch)
+    with gateway.call_capability(db_session, connection=s.connection, capability="t", actor_id=s.user.id) as adapter:
+        getattr(adapter, f"probe_{option}")()
+        probe = s.fake.api_requests()[-1]
+        _FEATURE_OF_PROBE[option](adapter)
+        feature = s.fake.api_requests()[-1]
+
+    assert probe.path == PROBE_PATHS[option]
+    assert _request_shape(probe) == _request_shape(feature)
+    operations = [r.capability for r in _rows(db_session, s.connection)][-2:]
+    assert operations == [PROBE_OPERATIONS[option]] * 2

@@ -2,11 +2,12 @@
 
 `gateway.test_connection` probes the mock's one capability (`ident_basis`
 since KAN-488 — the identAPI vocabulary) after the access check succeeds and
-records the result as an `integration_entitlement` row. Since KAN-550 the mock
-speaks the identAPI only, so a refusal is the identAPI's own explicit signal
-(a 403 → `ProviderNotEntitledError`) — what is tested here is the discipline
-around the probes; the identAPI adapter's own 403 verdicts are
-`test_integration_identapi_foundation.py`.
+records a granted probe as an `integration_entitlement` row. Since KAN-918 a
+refusal (a 403 → `ProviderNotEntitledError`, a 400/422) is no licence statement:
+it is recorded as `declined` («could not be checked») in
+`integration_entitlement_probe` and the entitlement is left as it was — what is
+tested here is the discipline around the probes; the identAPI adapter's own
+answers are `test_integration_identapi_foundation.py`.
 """
 
 import uuid
@@ -14,10 +15,10 @@ import uuid
 import pytest
 
 from app.integration.adapters.auto_i_dat_mock import MockAutoIDatAdapter, _request
-from app.integration.errors import ProviderNotEntitledError, ProviderTransportError
+from app.integration.errors import ProviderNotEntitledError, ProviderRequestError, ProviderTransportError
 from app.integration.models.call_log import CallStatus, IntegrationCallLog
 from app.integration.models.connection import ConnectionEnvironment, ConnectionStatus
-from app.integration.models.entitlement import EntitlementSource
+from app.integration.models.entitlement import EntitlementSource, ProbeOutcome
 from app.integration.models.provider import IntegrationProvider
 from app.integration.schemas.connection import ConnectionCreate
 from app.integration.services import connections as connection_service
@@ -66,7 +67,13 @@ class _RefusingAdapter(MockAutoIDatAdapter):
 
     @_request(_PROBE_OPERATION)
     def list_catalogue_brands(self, *, vehicle_kind_code):
-        raise ProviderNotEntitledError(_PROBE_OPERATION)
+        raise ProviderNotEntitledError(_PROBE_OPERATION, provider_error="Forbidden")
+
+
+class _BadRequestAdapter(MockAutoIDatAdapter):
+    @_request(_PROBE_OPERATION)
+    def list_catalogue_brands(self, *, vehicle_kind_code):
+        raise ProviderRequestError("refused (HTTP 422)", http_status=422, provider_error="Unprocessable Entity")
 
 
 class _OutageAdapter(MockAutoIDatAdapter):
@@ -96,6 +103,12 @@ def _ident_basis(db_session, connection):
     return connection_service.get_entitlement(db_session, connection_id=connection.id, capability_code="ident_basis")
 
 
+def _probe(db_session, connection, capability_code="ident_basis"):
+    return {
+        p.capability_code: p for p in connection_service.list_probe_outcomes(db_session, connection_id=connection.id)
+    }.get(capability_code)
+
+
 def _calls(db_session, connection, capability):
     return (
         db_session.query(IntegrationCallLog)
@@ -105,11 +118,21 @@ def _calls(db_session, connection, capability):
     )
 
 
-def test_run_probe_reads_only_a_refusal_of_the_option_as_not_granted():
+def test_run_probe_reads_an_answer_as_granted_and_a_refusal_as_declined_never_as_not_licensed():
+    """KAN-918: a 403 and a 400/422 are the provider declining the request — no
+    licence statement (auto-i's public OpenAPI describes no 403 as «not licensed»)."""
+
     probe = entitlement_probes.probes_for(_MOCK_PROVIDER_CODE)[0]
 
-    assert entitlement_probes.run_probe(probe, MockAutoIDatAdapter()) is True
-    assert entitlement_probes.run_probe(probe, _RefusingAdapter()) is False
+    assert entitlement_probes.run_probe(probe, MockAutoIDatAdapter()) == entitlement_probes.ProbeResult(
+        ProbeOutcome.GRANTED
+    )
+    assert entitlement_probes.run_probe(probe, _RefusingAdapter()) == entitlement_probes.ProbeResult(
+        ProbeOutcome.DECLINED, http_status=403, provider_error="Forbidden"
+    )
+    assert entitlement_probes.run_probe(probe, _BadRequestAdapter()) == entitlement_probes.ProbeResult(
+        ProbeOutcome.DECLINED, http_status=422, provider_error="Unprocessable Entity"
+    )
     # An outage says nothing about entitlement — it must not be swallowed
     # into either answer.
     with pytest.raises(ProviderTransportError):
@@ -133,15 +156,19 @@ def test_test_connection_records_ident_basis_granted_for_an_entitled_account(db_
     assert row.checked_at is not None
 
 
-def test_a_refusal_records_not_granted_but_the_connection_itself_stays_healthy(db_session, monkeypatch):
+def test_kan918_a_refusal_writes_no_entitlement_records_could_not_be_checked_and_the_connection_stays_healthy(
+    db_session, monkeypatch
+):
     connection = _make_connection(db_session, _make_provider(db_session))
     _serve(monkeypatch, _RefusingAdapter())
 
     updated = gateway.test_connection(db_session, connection=connection)
 
-    row = _ident_basis(db_session, connection)
-    assert row is not None
-    assert row.granted is False
+    # KAN-918: a 403 is no licence statement — no `granted = False` row ...
+    assert _ident_basis(db_session, connection) is None
+    # ... but the card can say what happened: declined, with the provider's title.
+    probe = _probe(db_session, connection)
+    assert (probe.outcome, probe.http_status, probe.provider_error) == (ProbeOutcome.DECLINED, 403, "Forbidden")
     # the access check answered, so the connection is fine; one un-entitled
     # capability must not read as a broken connection ...
     assert updated.status == ConnectionStatus.CONNECTED
@@ -177,14 +204,31 @@ def test_a_refusal_is_never_charged_to_the_connections_circuit_breaker(db_sessio
     assert {call.status for call in refusals} == {CallStatus.ERROR}
 
 
-def test_a_later_grant_flips_the_same_row_rather_than_adding_one(db_session, monkeypatch):
+def test_kan918_a_declined_probe_leaves_a_granted_or_not_granted_row_exactly_as_it_was(db_session, monkeypatch):
     connection = _make_connection(db_session, _make_provider(db_session))
-
     _serve(monkeypatch, _RefusingAdapter())
+    for granted in (True, False):
+        connection_service.record_probed_entitlement(
+            db_session, connection_id=connection.id, capability_code="ident_basis", granted=granted
+        )
+        before = _ident_basis(db_session, connection)
+        checked_at = before.checked_at
+
+        gateway.test_connection(db_session, connection=connection)
+
+        after = _ident_basis(db_session, connection)
+        assert (after.granted, after.checked_at) == (granted, checked_at)
+
+
+def test_a_later_grant_flips_the_same_row_and_the_same_probe_record_rather_than_adding_one(db_session, monkeypatch):
+    connection = _make_connection(db_session, _make_provider(db_session))
+    connection_service.record_probed_entitlement(
+        db_session, connection_id=connection.id, capability_code="ident_basis", granted=False
+    )
+    first_checked_at = _ident_basis(db_session, connection).checked_at
+    _serve(monkeypatch, _BadRequestAdapter())
     gateway.test_connection(db_session, connection=connection)
-    refused = _ident_basis(db_session, connection)
-    assert refused is not None and refused.granted is False
-    first_checked_at = refused.checked_at
+    assert _probe(db_session, connection).outcome == ProbeOutcome.DECLINED
 
     _serve(monkeypatch, MockAutoIDatAdapter())
     gateway.test_connection(db_session, connection=connection)
@@ -196,6 +240,11 @@ def test_a_later_grant_flips_the_same_row_rather_than_adding_one(db_session, mon
     assert len(rows) == 1
     assert rows[0].granted is True
     assert rows[0].checked_at >= first_checked_at
+    probes = [
+        p for p in connection_service.list_probe_outcomes(db_session, connection_id=connection.id)
+        if p.capability_code == "ident_basis"
+    ]
+    assert [(p.outcome, p.http_status, p.provider_error) for p in probes] == [(ProbeOutcome.GRANTED, None, None)]
 
 
 def test_a_transient_probe_failure_leaves_the_entitlement_exactly_as_it_was(db_session, monkeypatch):
@@ -221,6 +270,8 @@ def test_a_transient_probe_failure_leaves_the_entitlement_exactly_as_it_was(db_s
     assert (after.granted, after.checked_at) == (False, checked_at)
     # The probe failing never fails "Test connection" — the access check was fine.
     assert updated.status == ConnectionStatus.CONNECTED
+    # The card says the check failed, not that the option is out of the contract.
+    assert _probe(db_session, connection).outcome == ProbeOutcome.FAILED
     # And the outage's request is recorded as failed.
     assert {call.status for call in _calls(db_session, connection, _PROBE_OPERATION)} == {CallStatus.ERROR}
 

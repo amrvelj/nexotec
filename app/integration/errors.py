@@ -97,16 +97,23 @@ class ProviderAccountRefusedError(ProviderRejectedError):
 
 
 class ProviderNotEntitledError(ProviderGatewayError):
-    """The provider answered 403 (KAN-488): the account is valid but the
-    licence does not include this operation. `gateway.test_connection`'s
-    probes read it as `granted = False` for the capability the operation
-    represents; a caller outside a probe treats it like any other refusal.
-    `operation` is the provider's own name for what was asked.
+    """The provider answered 403 (KAN-488): the account was accepted and the
+    request declined. For the identAPI that is no licence statement (KAN-918):
+    its public OpenAPI document describes every 403 as "request was declined"
+    — never "not licensed" — so `gateway.test_connection`'s probes record it
+    as "could not be checked" and leave the entitlement as it was. The
+    features' own readings of it (a detail's `not_in_contract`, the
+    valuation's `not_entitled`, identification, captions) still word it as
+    "not in the contract" — their wording is Anto's, open in KAN-933.
+    `operation` is the provider's own name
+    for what was asked; `provider_error` the provider's identifier for the
+    refusal (json:api `title`), never its free text.
     """
 
-    def __init__(self, operation: str, message: str | None = None) -> None:
+    def __init__(self, operation: str, message: str | None = None, *, provider_error: str | None = None) -> None:
         self.operation = operation
-        super().__init__(message or f"{operation}: the account is not entitled to this operation (HTTP 403).")
+        self.provider_error = provider_error
+        super().__init__(message or f"{operation}: the provider declined the request (HTTP 403).")
 
 
 class ProviderRequestError(ProviderGatewayError):
@@ -117,6 +124,13 @@ class ProviderRequestError(ProviderGatewayError):
     message carries the status and the provider's bounded `title`, never its
     free-text `detail` and never a credential.
     """
+
+    def __init__(self, message: str, *, http_status: int | None = None, provider_error: str | None = None) -> None:
+        # Both optional (KAN-918): set where the HTTP answer is at hand, so a
+        # probe can show what the provider said; `provider_error` an identifier only.
+        self.http_status = http_status
+        self.provider_error = provider_error
+        super().__init__(message)
 
 
 class ProviderAnswerOutOfScopeError(ProviderRequestError):

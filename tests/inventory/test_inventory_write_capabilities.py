@@ -193,7 +193,7 @@ def test_a_sales_user_may_create_and_edit_a_stock_item(client, db_session):
 
     condition = client.post(
         f"/v1/inventory/stock-items/{item['id']}/condition",
-        json={"condition": "demo"},
+        json={"condition": "demo", "reason": "Vorführwagen"},
         headers={**sales, "If-Match": str(options.json()["version"])},
     )
     assert condition.status_code == 200, condition.text

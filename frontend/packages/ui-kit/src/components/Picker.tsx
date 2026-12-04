@@ -36,6 +36,11 @@ interface PickerBaseProps {
   /** Shown when the query matches nothing — translated by the caller, the
    * kit ships no string of its own (KAN-422). */
   emptyLabel: string;
+  /** Shown instead of `emptyLabel` while nothing is typed and there are no
+   * rows — a search-backed picker asks for a search term rather than saying
+   * «no matches» before any search ran (KAN-920). Translated by the caller;
+   * omitted by a picker over a fixed list, whose empty list is the answer. */
+  promptLabel?: string;
   autoFocus?: boolean;
 }
 
@@ -62,8 +67,10 @@ export function Picker({
   onCreateNew,
   createLabel,
   emptyLabel,
+  promptLabel,
   autoFocus = true,
 }: PickerProps) {
+  const prompting = promptLabel != null && query.trim() === "" && rows.length === 0;
   const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -128,7 +135,9 @@ export function Picker({
       >
         {loading && <div style={{ padding: spacing.md, color: slate[5], fontSize: 13 }}>…</div>}
         {!loading && rows.length === 0 && (
-          <div style={{ padding: spacing.md, color: slate[4], fontSize: 13, fontStyle: "italic" }}>{emptyLabel}</div>
+          <div style={{ padding: spacing.md, color: slate[4], fontSize: 13, fontStyle: "italic" }}>
+            {prompting ? promptLabel : emptyLabel}
+          </div>
         )}
         {!loading &&
           rows.map((row, index) => (

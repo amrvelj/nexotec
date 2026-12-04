@@ -7,7 +7,7 @@ import { FormDialog, Picker, purple, semantic } from '@nexotec/ui-kit'
 import { api, ApiError } from '../../../../api/client'
 import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
-import { formatDateOnly } from '../../../../utils/format'
+import { formatDateOnly, formatStammnummer } from '../../../../utils/format'
 import { useMissingFields } from '../../../../shared/useMissingFields'
 import type { VehicleMdmDetailRead, VehicleSearchResult } from '../../../../api/types'
 
@@ -326,7 +326,7 @@ function RecordColumn({
           {t('vehicleDetail.identity.vehicleNumber')}: {record.vehicleNumber}
         </Text>
         <Text size="xs">
-          {t('vehicleDetail.identity.stammnummer')}: {record.stammnummer ?? '—'}
+          {t('vehicleDetail.identity.stammnummer')}: {record.stammnummer ? formatStammnummer(record.stammnummer) : '—'}
         </Text>
         <Text size="xs">
           {t('vehicleDetail.identity.firstRegistrationDate')}:{' '}

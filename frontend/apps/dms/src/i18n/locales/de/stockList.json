@@ -1,7 +1,8 @@
 {
   "title": "Lagerbestand",
   "newStockItem": "Fahrzeug aufnehmen",
-  "searchPlaceholder": "Kontrollschild, VIN, Kontakt, Offerte…",
+  "searchPlaceholder": "Lagernr., VIN, Fahrzeug, Stammnummer, Kontrollschild…",
+  "groupSearchPlaceholder": "Lagernr., VIN, Fahrzeug…",
   "loadError": "Bestand konnte nicht geladen werden.",
   "groupLoadError": "Gruppenbestand konnte nicht geladen werden.",
   "allStockView": "Alle Fahrzeuge",
@@ -22,7 +23,6 @@
     "ageingBucket": "Standtage-Ampel",
     "basePrice": "Basispreis",
     "purchasePrice": "Einkaufspreis",
-    "landedCost": "Landed Cost",
     "notionalInputTaxAmount": "Fiktiver Vorsteuerabzug",
     "isInvoiceable": "Fakturierbar",
     "supplierName": "Lieferant",
@@ -45,7 +45,8 @@
     "valuationRefAmount": "Bewertungsbetrag",
     "valuationRefValuedAt": "Bewertet am",
     "valuationRefSource": "Bewertungsquelle",
-    "createdAt": "Erfasst"
+    "createdAt": "Erfasst",
+    "daysInStock": "Standtage"
   },
   "emptyState": {
     "title": "Kein Fahrzeug im Lager",

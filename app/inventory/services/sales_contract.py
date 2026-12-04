@@ -128,7 +128,9 @@ def apply_contract_fact(db: Session, fact: ContractFact, *, observed_at: dt.date
 
     row = db.scalars(
         select(InventorySalesContract)
-        .where(InventorySalesContract.tenant_id == fact.tenant_id, InventorySalesContract.contract_id == fact.contract_id)
+        .where(
+            InventorySalesContract.tenant_id == fact.tenant_id, InventorySalesContract.contract_id == fact.contract_id
+        )
         .with_for_update()
         .execution_options(populate_existing=True)
     ).one()
@@ -325,3 +327,21 @@ def record_backfill(db: Session, *, contracts_read: int, rows_written: int) -> N
 
     db.add(InventorySalesContractBackfill(contracts_read=contracts_read, rows_written=rows_written))
     db.flush()
+
+
+def contract_numbers(db: Session, *, tenant_id: uuid.UUID, contract_ids: set[uuid.UUID]) -> dict[uuid.UUID, str]:
+    """KAN-920: the numbers the projection holds for these contracts (rule 2's
+    label), by contract id — for the stock screen to say which contract holds
+    a reserved car. A contract whose number the projection has not learnt yet
+    is absent: the screen then names no number. One query for a page."""
+
+    if not contract_ids:
+        return {}
+    rows = db.execute(
+        select(InventorySalesContract.contract_id, InventorySalesContract.contract_label).where(
+            InventorySalesContract.tenant_id == tenant_id,
+            InventorySalesContract.contract_id.in_(contract_ids),
+            InventorySalesContract.contract_label.is_not(None),
+        )
+    ).all()
+    return {contract_id: label for contract_id, label in rows}

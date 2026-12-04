@@ -196,6 +196,7 @@ const REASON_KEYS: Record<string, string> = {
       'access_window_closed',
       'accounting_period_closed',
       'already_revoked',
+      'amount_negative',
       'brand_code_taken',
       'brand_required',
       'catalogue_filter_value_unknown',
@@ -229,6 +230,8 @@ const REASON_KEYS: Record<string, string> = {
       'field_not_sortable',
       'filter_malformed',
       'invalid_filter_value',
+      // KAN-928 — «Kontakt zuordnen» while an open contract carries the valuation.
+      'open_contract_carries_it',
       'operator_not_allowed',
       'sort_malformed',
       'unknown_field',
@@ -288,6 +291,7 @@ const REASON_KEYS: Record<string, string> = {
       'phone_already_on_contact',
       'photo_not_an_image',
       'photo_too_large',
+      'price_not_positive',
       'primary_unset_directly',
       'provider_code_already_mapped',
       'purchase_requires_vin',
@@ -326,7 +330,11 @@ const REASON_KEYS: Record<string, string> = {
       'unrecognised_identifier',
       'use_deactivate_endpoint',
       'valuation_expired',
+      // KAN-928 — «Kontakt zuordnen» on a valuation that names one.
+      'valuation_has_contact',
       'valuation_names_no_car',
+      // KAN-928 — «Kontakt zuordnen» on a used valuation.
+      'valuation_used',
       // KAN-253 — «Verwendung aufheben».
       'valuation_not_used',
       'vehicle_label_follows_configuration',
@@ -456,6 +464,10 @@ const REASON_KEYS: Record<string, string> = {
       'source_ref_reserved',
       // KAN-572 — only a trade-in's car can go back to its contact.
       'storno_return_not_trade_in',
+      // KAN-926 — «Zustand ändern» along PRD-Stock K-11 only, with a reason.
+      'condition_change_needs_reason',
+      'condition_change_not_allowed',
+      'condition_unchanged',
       // KAN-536 — a trade-in is bought under the VIN its contract holds.
       'trade_in_vin_differs',
       'vehicle_merge_in_progress',

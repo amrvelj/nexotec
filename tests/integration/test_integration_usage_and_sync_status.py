@@ -7,6 +7,7 @@ download it reported on (KAN-485); the test at the end pins that it is gone.
 
 import datetime as dt
 import uuid
+from decimal import Decimal
 from zoneinfo import ZoneInfo
 
 from app.core.auth import AccessRole, create_access_token
@@ -60,10 +61,16 @@ def _connection(db_session, tenant_id):
     )
 
 
-def _log(db_session, connection, operation: str, *, at: dt.datetime | None = None, status=CallStatus.SUCCESS):
+def _log(
+    db_session, connection, operation: str, *, at: dt.datetime | None = None, status=CallStatus.SUCCESS,
+    cost_units: Decimal | None = Decimal(1),
+):
+    """A request's row, as `metering.provider_request` writes it (`cost_units` set);
+    `cost_units=None` is a `call_capability` block's own row, which sent nothing."""
+
     row = IntegrationCallLog(
         connection_id=connection.id, tenant_id=connection.tenant_id, capability=operation,
-        status=status, duration_ms=5, correlation_id=uuid.uuid4(),
+        status=status, duration_ms=5, correlation_id=uuid.uuid4(), cost_units=cost_units,
     )
     if at is not None:
         row.created_at = at
@@ -105,6 +112,25 @@ def test_usage_counts_requests_per_provider_counter_verbatim(client, db_session)
         {"counter": "oauth_token", "count": 1},
     ]
     assert "cost" not in str(body).lower() and "chf" not in str(body).lower()  # Q1 A: counts only
+
+
+def test_kan918_usage_counts_requests_sent_never_a_block_row_that_sent_none(client, db_session):
+    """KAN-918: a `call_capability` block whose adapter sent no request (a detail that
+    needed a Typenschein the car lacked) wrote one row under its own label; usage counts
+    requests, so it counts metered rows only — a refused or zero-cost request included."""
+
+    tenant_id = uuid.uuid4()
+    connection = _connection(db_session, tenant_id)
+    _log(db_session, connection, "energylabel_info")
+    _log(db_session, connection, "energylabel_info", status=CallStatus.ERROR)
+    _log(db_session, connection, "oauth_token", cost_units=Decimal(0))
+    _log(db_session, connection, "catalogue_detail_energy_label", cost_units=None)
+    _log(db_session, connection, "catalogue_detail_tyre_specs", cost_units=None)
+
+    body = client.get(f"/v1/integrations/connections/{connection.id}/usage", headers=_bearer(_token(tenant_id))).json()
+
+    assert body["totalCalls"] == 3
+    assert body["counters"] == [{"counter": "energylabel_info", "count": 2}, {"counter": "oauth_token", "count": 1}]
 
 
 def test_usage_honours_the_period_in_swiss_calendar_days(client, db_session):

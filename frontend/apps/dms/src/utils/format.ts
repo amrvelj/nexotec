@@ -1,3 +1,4 @@
+import { formatNumber } from '@nexotec/ui-kit'
 // FR-13: "Locale formatting: dates dd.MM.yyyy" — this is a fixed Swiss
 // convention shared by all four UI languages, not something that changes
 // per language the way translated strings do. The `locale` param still
@@ -82,3 +83,16 @@ export function formatLongDateOnly(isoDate: string, locale = 'de-CH'): string {
 // separators), because the kit's DataGrid needs them too; this module
 // re-exports them so every screen keeps importing its formatting from here.
 export { formatCurrencyChf, formatNumber } from '@nexotec/ui-kit'
+
+// KAN-919 — a Swiss Stammnummer is nine digits, written 123.456.789 (as on
+// the Fahrzeugausweis); anything else is shown as stored.
+export function formatStammnummer(value: string): string {
+  const digits = value.replace(/\./g, '')
+  return /^\d{9}$/.test(digits) ? `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6)}` : value
+}
+
+/** KAN-924 — a distance in kilometres, with its unit: «48'500 km». Grids and
+ * detail screens alike, so a mileage reads the same everywhere. */
+export function formatKilometres(km: number): string {
+  return `${formatNumber(km)} km`
+}

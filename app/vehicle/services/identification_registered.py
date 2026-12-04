@@ -9,6 +9,7 @@ here writes `vehicle-mdm` (ADR-070).
 """
 
 import dataclasses
+import datetime as dt
 import logging
 import uuid
 
@@ -24,10 +25,8 @@ from app.vehicle.models.configuration import ConfigurationMatchMethod
 from app.vehicle.services import plate_lookup_cache
 from app.vehicle.services.identification_common import (
     _ask_provider,
-    _candidate,
     _existing_vehicle_result,
     _named_candidate,
-    _plate_record,
     _store_variants,
     _typenschein_result,
 )
@@ -40,6 +39,7 @@ from app.vehicle.services.identification_types import (
     IdentifierKind,
     ObservedIdentity,
     PlateRecord,
+    VariantCandidate,
 )
 from app.vehicle.services.matching import match_vehicle
 from app.vehicle.services.plate_lookup_cache import CachedPlateRecord
@@ -50,12 +50,126 @@ logger = logging.getLogger(__name__)
 # -- registered vehicles (plate, Stammnummer) ----------------------------------------
 
 
+@dataclasses.dataclass(frozen=True)
+class _Row:
+    """One row of a Vehicle Build answer, live or cached (KAN-919): a
+    registered car's identity and the stored variant the row named. The
+    provider may answer one car with several rows — one per candidate
+    variant — so rows are grouped by car (`_car_key`) before they are shown."""
+
+    vehicle_kind_code: str
+    brand_name: str
+    model_description: str
+    production_from: int | None
+    production_to: int | None
+    type_approval_number: str | None
+    first_registration_date: dt.date | None
+    stammnummer: str | None
+    vin: str | None
+    model_variant_id: uuid.UUID | None
+
+
+def _live_row(vehicle: BuiltVehicleData, *, model_variant_id: uuid.UUID | None) -> _Row:
+    return _Row(
+        vehicle_kind_code=vehicle.vehicle_kind_code,
+        brand_name=vehicle.brand_name,
+        model_description=vehicle.model_description,
+        production_from=vehicle.production_from,
+        production_to=vehicle.production_to,
+        type_approval_number=vehicle.type_approval_number,
+        first_registration_date=vehicle.first_registration_date,
+        stammnummer=vehicle.stammnummer,
+        vin=vehicle.vin,
+        model_variant_id=model_variant_id,
+    )
+
+
+def _cached_row(cached: CachedPlateRecord) -> _Row:
+    info = cached.info
+    return _Row(
+        vehicle_kind_code=info.vehicle_kind_code,
+        brand_name=info.brand_name,
+        model_description=info.model_description,
+        production_from=info.production_from,
+        production_to=info.production_to,
+        type_approval_number=info.type_approval_number,
+        first_registration_date=info.first_registration_date,
+        stammnummer=info.stammnummer,
+        vin=cached.vin,
+        model_variant_id=cached.model_variant_id,
+    )
+
+
+def _car_key(row: _Row) -> tuple[object, ...]:
+    """Which registered car a row describes (KAN-919, ADR-252): its
+    Stammnummer when shown, else its VIN, else its Typenschein and first
+    registration — always with the Typenschein, since one car has one. One
+    key, never a union: a row showing only the VIN and one showing only the
+    Stammnummer stay two picker rows, which fails toward the advisor's pick,
+    never toward a guess. Rows hiding both that share a Typenschein and a
+    first registration are one car: everything carried from them is shared."""
+
+    if row.stammnummer is not None:
+        return ("stammnummer", row.stammnummer, row.type_approval_number)
+    if row.vin is not None:
+        return ("vin", row.vin, row.type_approval_number)
+    return ("typenschein", row.type_approval_number, row.first_registration_date)
+
+
+def _group_by_car(rows: list[_Row]) -> list[list[_Row]]:
+    """The answer's rows grouped by car, cars and rows in the answer's order."""
+
+    cars: dict[tuple[object, ...], list[_Row]] = {}
+    for row in rows:
+        cars.setdefault(_car_key(row), []).append(row)
+    return list(cars.values())
+
+
+def _one_vin(car: list[_Row]) -> str | None:
+    """The car's VIN when its rows carry one and agree on it; rows that
+    disagree carry none rather than a guess."""
+
+    vins = {row.vin for row in car if row.vin is not None}
+    return next(iter(vins)) if len(vins) == 1 else None
+
+
+def _named_candidates(db: Session, car: list[_Row], *, first_registration_date: dt.date | None) -> list[VariantCandidate]:
+    """Every stored variant the car's rows named, once each, in their order."""
+
+    ids = list(dict.fromkeys(row.model_variant_id for row in car if row.model_variant_id is not None))
+    named = (_named_candidate(db, variant_id, first_registration_date=first_registration_date) for variant_id in ids)
+    return [candidate for candidate in named if candidate is not None]
+
+
+def _record(db: Session, car: list[_Row]) -> PlateRecord:
+    """A car the picker offers, with every variant the provider named for it
+    (KAN-592, KAN-919) and its VIN. Needs a Typenschein to continue at; the
+    Stammnummer may be withheld from this account."""
+
+    first = car[0]
+    assert first.type_approval_number is not None
+    variants = _named_candidates(db, car, first_registration_date=first.first_registration_date)
+    return PlateRecord(
+        vehicle_kind_code=first.vehicle_kind_code,
+        brand_name=first.brand_name,
+        model_description=first.model_description,
+        production_from=first.production_from,
+        production_to=first.production_to,
+        type_approval_number=first.type_approval_number,
+        first_registration_date=first.first_registration_date,
+        stammnummer=first.stammnummer,
+        variant=variants[0] if len(variants) == 1 else None,
+        variants=variants,
+        vin=_one_vin(car),
+    )
+
+
 def _cacheable(vehicle: BuiltVehicleData, *, model_variant_id: uuid.UUID | None) -> CachedPlateRecord | None:
-    """What the plate-lookup cache stores of a Vehicle Build record: plate →
-    Typenschein + Stammnummer (+ first registration), and the stored variant
-    the record named (KAN-592). A record the account may not see whole (the
-    spec: `vrn` "depends on user group definition") cannot be cached and is
-    left out."""
+    """What the plate-lookup cache stores of a Vehicle Build row: plate →
+    Typenschein + Stammnummer (+ first registration), the stored variant the
+    row named (KAN-592) and the car's VIN when the row carried one (KAN-919,
+    Anto 2026-12-03). A record the account may not see whole (the spec: `vrn`
+    "depends on user group definition") cannot be cached and is left out."""
 
     if vehicle.type_approval_number is None or vehicle.stammnummer is None:
         return None
@@ -69,7 +183,21 @@ def _cacheable(vehicle: BuiltVehicleData, *, model_variant_id: uuid.UUID | None)
         first_registration_date=vehicle.first_registration_date,
         stammnummer=vehicle.stammnummer,
     )
-    return CachedPlateRecord(info=info, model_variant_id=model_variant_id)
+    return CachedPlateRecord(info=info, model_variant_id=model_variant_id, vin=_storable_vin(vehicle.vin))
+
+
+_VIN_MAX_LENGTH = 17  # `vehicle_plate_lookup_cache.vin`: no VIN is longer (ISO 3779)
+
+
+def _storable_vin(vin: str | None) -> str | None:
+    """The VIN the cache may keep. The provider's value arrives unchecked; one
+    longer than any VIN is not one, and storing it would fail the whole
+    answer's caching on every lookup — so the cache keeps the car without it."""
+
+    if vin is not None and len(vin) > _VIN_MAX_LENGTH:
+        logger.info("a Vehicle Build VIN of %d characters is not cached", len(vin))
+        return None
+    return vin
 
 
 def _named_variant_id(vehicle: BuiltVehicleData, by_fz_key: dict[str, ModelVariant]) -> uuid.UUID | None:
@@ -144,7 +272,9 @@ def _picker_result(
 ) -> IdentificationResult:
     """Several registered cars are the picker, never a choice: a Wechselschild
     is legitimate, a conflict is said and reported once per provider answer
-    (never again from the cache)."""
+    (never again from the cache). `rows` are cars (KAN-919); in a conflict,
+    the two sides of the contradiction are two of them, since every car key
+    carries the Typenschein — nothing contradictory is merged."""
 
     conflict = _is_conflict(rows)
     if conflict and conflict_plate is not None and IdentificationNote.PLATE_CACHE_HIT not in notes:
@@ -161,6 +291,73 @@ def _picker_result(
     )
 
 
+def _registered_result(
+    db: Session,
+    *,
+    tenant_id: uuid.UUID,
+    actor_id: uuid.UUID | None,
+    kind: IdentifierKind,
+    match_method: ConfigurationMatchMethod,
+    observed: ObservedIdentity,
+    rows: list[_Row],
+    notes: list[IdentificationNote],
+    conflict_plate: str | None,
+    prefer_stored: bool,
+) -> IdentificationResult:
+    """A Vehicle Build answer, live or cached, grouped by car (KAN-919):
+
+    - a **conflict** (one Stammnummer under two Typenscheine) is the picker of
+      each Stammnummer–Typenschein pair, each with the variants its rows named,
+      reported once per provider answer: every car key carries the
+      Typenschein, so grouping never merges the two sides of a contradiction;
+    - **one car** carries its identity (the VIN included) into the observed
+      facts; the variants its rows named are its candidates — one is decisive,
+      several are the choice of its trim, never a Wechselschild; none
+      continues at its Typenschein;
+    - **several cars** are the picker (a Wechselschild), each car with its
+      named variants and VIN — every car the answer names a Typenschein for,
+      whether or not its Stammnummer is shown, and never one chosen."""
+
+    cars = _group_by_car(rows)
+    if len(cars) == 1:
+        (car,) = cars
+        first = car[0]
+        observed = dataclasses.replace(
+            observed,
+            stammnummer=first.stammnummer or observed.stammnummer,
+            type_approval_number=first.type_approval_number or observed.type_approval_number,
+            first_registration_date=first.first_registration_date or observed.first_registration_date,
+            vin=observed.vin or _one_vin(car),
+        )
+        variants = _named_candidates(db, car, first_registration_date=observed.first_registration_date)
+        if variants:
+            return IdentificationResult(
+                kind=kind, match_method=match_method, outcome=IdentificationOutcome.VARIANTS, observed=observed,
+                variants=variants, best_match_available=False, notes=notes,
+            )
+        if first.type_approval_number is not None:
+            return _typenschein_result(
+                db, tenant_id=tenant_id, actor_id=actor_id, kind=kind, match_method=match_method,
+                type_approval_number=first.type_approval_number, observed=observed, notes=notes,
+                prefer_stored=prefer_stored,
+            )
+        return IdentificationResult(
+            kind=kind, match_method=match_method, outcome=IdentificationOutcome.NONE, observed=observed, notes=notes
+        )
+
+    offered = [_record(db, car) for car in cars if car[0].type_approval_number is not None]
+    if len(offered) < len(cars):
+        logger.info("%d of %d registered cars carry no Typenschein and cannot be offered", len(cars) - len(offered), len(cars))
+    if not offered:
+        return IdentificationResult(
+            kind=kind, match_method=match_method, outcome=IdentificationOutcome.NONE, observed=observed, notes=notes
+        )
+    return _picker_result(
+        db, tenant_id=tenant_id, kind=kind, match_method=match_method, observed=observed,
+        rows=offered, notes=notes, conflict_plate=conflict_plate,
+    )
+
+
 def _records_result(
     db: Session,
     *,
@@ -173,66 +370,16 @@ def _records_result(
     notes: list[IdentificationNote],
     conflict_plate: str | None,
 ) -> IdentificationResult:
-    """A cached answer: several records are the picker (each carrying the
-    variant it named); one record that named a variant still stored is that
-    one candidate — the same answer the live lookup gave (KAN-592); one record
-    without continues at its Typenschein from the stored variants (no call),
-    where several stored variants sharing the Typenschein are the advisor's
-    choice (best match offered), never the cache's guess."""
+    """A cached answer, read as the live one was (KAN-592, KAN-919): the
+    variants a car's rows named are its candidates with no call; a car whose
+    rows named none still stored continues at its Typenschein from the stored
+    variants (`prefer_stored`), where several are the advisor's choice (best
+    match offered), never the cache's guess."""
 
-    if len(records) > 1:
-        return _picker_result(
-            db, tenant_id=tenant_id, kind=kind, match_method=match_method, observed=observed,
-            rows=[_plate_record(db, r) for r in records], notes=notes, conflict_plate=conflict_plate,
-        )
-    (cached,) = records
-    record = cached.info
-    named = _named_candidate(db, cached.model_variant_id, first_registration_date=record.first_registration_date)
-    if named is not None:
-        return IdentificationResult(
-            kind=kind,
-            match_method=match_method,
-            outcome=IdentificationOutcome.VARIANTS,
-            observed=dataclasses.replace(
-                observed,
-                stammnummer=record.stammnummer,
-                type_approval_number=record.type_approval_number,
-                first_registration_date=record.first_registration_date,
-            ),
-            variants=[named],
-            best_match_available=False,
-            notes=notes,
-        )
-    return _typenschein_result(
-        db, tenant_id=tenant_id, actor_id=actor_id, kind=kind, match_method=match_method,
-        type_approval_number=record.type_approval_number,
-        observed=dataclasses.replace(
-            observed, stammnummer=record.stammnummer, first_registration_date=record.first_registration_date
-        ),
-        notes=notes,
+    return _registered_result(
+        db, tenant_id=tenant_id, actor_id=actor_id, kind=kind, match_method=match_method, observed=observed,
+        rows=[_cached_row(r) for r in records], notes=notes, conflict_plate=conflict_plate,
         prefer_stored=IdentificationNote.PLATE_CACHE_HIT in notes,
-    )
-
-
-def _picker_row(
-    db: Session, vehicle: BuiltVehicleData, *, model_variant_id: uuid.UUID | None = None
-) -> PlateRecord | None:
-    """A registered car the picker can offer: it needs a Typenschein to
-    continue at; the Stammnummer may be withheld from this account. It
-    carries the stored variant the record named (KAN-592)."""
-
-    if vehicle.type_approval_number is None:
-        return None
-    return PlateRecord(
-        vehicle_kind_code=vehicle.vehicle_kind_code,
-        brand_name=vehicle.brand_name,
-        model_description=vehicle.model_description,
-        production_from=vehicle.production_from,
-        production_to=vehicle.production_to,
-        type_approval_number=vehicle.type_approval_number,
-        first_registration_date=vehicle.first_registration_date,
-        stammnummer=vehicle.stammnummer,
-        variant=_named_candidate(db, model_variant_id, first_registration_date=vehicle.first_registration_date),
     )
 
 
@@ -273,58 +420,18 @@ def _built_vehicles_result(
     provider_code: str,
     plate: str | None,
 ) -> IdentificationResult:
-    """A Vehicle Build answer: the variants it carries are stored; one
-    registered car with its variant is one candidate (no second call); one
-    without goes on at its Typenschein; several are the picker — every car
-    the answer names a Typenschein for, whether or not its Stammnummer is
-    shown, and never one chosen for the advisor. `plate` is the plate the
-    advisor typed (a plate lookup), None otherwise."""
+    """A live Vehicle Build answer: the variants it carries are stored, a plate
+    answer is cached, and the rows are read by car (`_registered_result`).
+    `plate` is the plate the advisor typed (a plate lookup), None otherwise."""
 
     masters = [v.variant for v in vehicles if v.variant is not None]
     variants = _store_variants(db, provider_code=provider_code, masters=masters)  # in `masters` order
     by_fz_key = {master.fz_key: variant for master, variant in zip(masters, variants, strict=True)}
     _cache_plate_answer(db, tenant_id=tenant_id, plate=plate, vehicles=vehicles, by_fz_key=by_fz_key)
-
-    if len(vehicles) == 1:
-        (vehicle,) = vehicles
-        # The registered car's own identity, the VIN included: it is the
-        # same fact the VIN rung would have started from, so a configuration
-        # taken from a plate or Stammnummer carries it.
-        observed = dataclasses.replace(
-            observed,
-            stammnummer=vehicle.stammnummer or observed.stammnummer,
-            type_approval_number=vehicle.type_approval_number or observed.type_approval_number,
-            first_registration_date=vehicle.first_registration_date or observed.first_registration_date,
-            vin=observed.vin or vehicle.vin,
-        )
-        if vehicle.variant is not None and vehicle.variant.fz_key in by_fz_key:
-            return IdentificationResult(
-                kind=kind,
-                match_method=match_method,
-                outcome=IdentificationOutcome.VARIANTS,
-                observed=observed,
-                variants=[
-                    _candidate(db, by_fz_key[vehicle.variant.fz_key], first_registration_date=observed.first_registration_date)
-                ],
-                best_match_available=False,
-            )
-        if vehicle.type_approval_number is not None:
-            return _typenschein_result(
-                db, tenant_id=tenant_id, actor_id=actor_id, kind=kind, match_method=match_method,
-                type_approval_number=vehicle.type_approval_number, observed=observed, notes=[],
-            )
-        return IdentificationResult(kind=kind, match_method=match_method, outcome=IdentificationOutcome.NONE, observed=observed)
-
-    rows = [
-        r for r in (_picker_row(db, v, model_variant_id=_named_variant_id(v, by_fz_key)) for v in vehicles) if r is not None
-    ]
-    if len(rows) < len(vehicles):
-        logger.info("%d of %d registered cars carry no Typenschein and cannot be offered", len(vehicles) - len(rows), len(vehicles))
-    if not rows:
-        return IdentificationResult(kind=kind, match_method=match_method, outcome=IdentificationOutcome.NONE, observed=observed)
-    return _picker_result(
-        db, tenant_id=tenant_id, kind=kind, match_method=match_method, observed=observed,
-        rows=rows, notes=[], conflict_plate=plate,
+    return _registered_result(
+        db, tenant_id=tenant_id, actor_id=actor_id, kind=kind, match_method=match_method, observed=observed,
+        rows=[_live_row(v, model_variant_id=_named_variant_id(v, by_fz_key)) for v in vehicles],
+        notes=[], conflict_plate=plate, prefer_stored=False,
     )
 
 

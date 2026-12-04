@@ -105,6 +105,9 @@ _TOP_LEVEL: dict[str, int] = {
     # KAN-831 (ADR-232): composes contact's survivor and name with platform's
     # labour-rate agreements on a merge, as api/v1/labour_rate_agreements.py does for the POST.
     "labour_rate_agreement_merge": _COMPOSITION_ROOT_RANK,
+    # KAN-939: composes vehicle's live record with planning's bookings on a vehicle merge, as
+    # labour_rate_agreement_merge does for a contact merge (ADR-232's pattern).
+    "planning_vehicle_merge": _COMPOSITION_ROOT_RANK,
     # KAN-818: names every context's part of «copy configuration from a sister
     # Betrieb» for app.core.configuration_copy's registry, as setting_registry does.
     "configuration_copy_registry": _COMPOSITION_ROOT_RANK,

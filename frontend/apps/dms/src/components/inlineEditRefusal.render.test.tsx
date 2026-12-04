@@ -163,7 +163,7 @@ describe('an inline-edit refusal is said in the UI language, never the API Engli
     installFakeBackend([])
     const NOW = '2026-10-01T09:00:00Z'
     const item = {
-      id: 's1', stockNumber: 'ST-1001', vehicleLabel: 'VW Golf GTI', vin: null, vehicleId: null, condition: 'used',
+      id: 's1', stockNumber: 'ST-1001', vehicleLabel: 'VW Golf GTI', vin: null, vehicleId: null, condition: 'used', conditionChangeTargets: [],
       lifecycleStatus: 'in_stock', reservationState: 'none', ageingBucket: 'green', odometerKm: null, listPrice: null,
       effectivePrice: null, basePrice: null, bodyStyle: null, exteriorColour: null, firstRegistrationDate: null,
       inStockAt: NOW, leftStockAt: null, isInvoiceable: true, createdAt: NOW, updatedAt: NOW, version: 1,
@@ -190,7 +190,7 @@ describe('an inline-edit refusal is said in the UI language, never the API Engli
     installFakeBackend([])
     const NOW = '2026-10-01T09:00:00Z'
     const item = {
-      id: 's1', stockNumber: 'ST-1001', vehicleLabel: 'VW Golf GTI', vin: null, vehicleId: null, condition: 'used',
+      id: 's1', stockNumber: 'ST-1001', vehicleLabel: 'VW Golf GTI', vin: null, vehicleId: null, condition: 'used', conditionChangeTargets: [],
       lifecycleStatus: 'in_stock', reservationState: 'none', ageingBucket: 'green', odometerKm: null, listPrice: null,
       effectivePrice: null, basePrice: null, bodyStyle: null, exteriorColour: null, firstRegistrationDate: null,
       inStockAt: NOW, leftStockAt: null, isInvoiceable: true, createdAt: NOW, updatedAt: NOW, version: 1,

@@ -259,14 +259,15 @@ def browse_variants(
     filters: VariantFilters = Depends(_catalogue_filters),
     sort: str | None = Query(default=None, description="e.g. 'kw:desc,doors:asc'"),
     cursor: str | None = Query(default=None, description="the page number; absent = page 1"),
+    mode: CatalogueBrowseMode = CatalogueBrowseMode.BUILD,
     principal: Principal = Depends(get_current_principal),
     db: Session = Depends(get_db),
 ):
     """One page (25) of the brand's stored tree for the drill-down and the
     filters (KAN-892): zero provider requests while the tree is fresh, one
-    when it is absent or stale; every variant on the page stored once. The
-    mode's production default (PRD `NurNeue`) applies to the model-group
-    list, never to a page."""
+    when it is absent or stale; every variant on the page stored once. In
+    `build` mode only the versions still produced (PRD `NurNeue`; KAN-917),
+    as on the model-group list; `record` lists every version."""
 
     result = catalogue_browse.browse_variants(
         db,
@@ -278,6 +279,7 @@ def browse_variants(
         filters=filters,
         sort=_parse_sort(sort),
         page=_page(cursor),
+        mode=mode,
     )
     return CatalogueVariantPage(
         items=[_variant_read(v, tree_price=result.tree_prices.get(v.id)) for v in result.rows],
@@ -295,12 +297,14 @@ def catalogue_facets(
     vehicle_kind: str = Query(default=DEFAULT_VEHICLE_KIND, alias="vehicleKind", max_length=64),
     brand: str | None = Query(default=None, max_length=120),
     model_group_key: str | None = Query(default=None, alias="modelGroupKey", max_length=64),
+    mode: CatalogueBrowseMode = CatalogueBrowseMode.BUILD,
     principal: Principal = Depends(get_current_principal),
     db: Session = Depends(get_db),
 ):
     """The values the brand's stored tree holds per facet field in the
     drill-down scope, only once a brand is chosen (before that: nothing
-    asked, nothing offered) — no request per field (KAN-892)."""
+    asked, nothing offered) — no request per field (KAN-892); in `build`
+    mode those of the versions still produced, as the page (KAN-917)."""
 
     facets = catalogue_browse.compute_facets(
         db,
@@ -309,6 +313,7 @@ def catalogue_facets(
         vehicle_kind=vehicle_kind,
         brand=brand,
         model_group_key=model_group_key,
+        mode=mode,
     )
     return CatalogueFacetsRead(
         browse_available=facets.state is CatalogueBrowseState.OK,

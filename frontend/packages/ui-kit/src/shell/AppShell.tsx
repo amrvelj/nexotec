@@ -22,7 +22,20 @@ export interface AppShellProps {
    * worker). Outside the scrolling `<main>`, so it stays in view; omitted
    * on every deployment that has nothing to say. */
   notice?: ReactNode;
+  /** KAN-924 — the browser tab's title for the screen the user is on: the
+   * app turns the screen's name (the breadcrumb's last segment, else the
+   * breadcrumb root's label) into its text («Lagerbestand · Nexotec»). The kit
+   * ships no string, so without it the document title is left alone. */
+  documentTitle?: (page: string) => string;
   children: ReactNode;
+}
+
+/** The screen's name: the breadcrumb's last segment, the root's label on the
+ * landing page (whose breadcrumb is empty). */
+export function screenName(segments: BreadcrumbSegment[], rootLabel: string | undefined): string | undefined {
+  const last = segments[segments.length - 1];
+  if (last === undefined) return rootLabel;
+  return typeof last === "string" ? last : last.label;
 }
 
 /**
@@ -36,8 +49,12 @@ export interface AppShellProps {
  * OverviewShellRegion's sticky region — can subtract it and keep filling
  * <main> exactly, with no residual scroll.
  */
-export function AppShell({ sidebar, topbar, collapsed, onToggleCollapsed, notice, children }: AppShellProps) {
+export function AppShell({ sidebar, topbar, collapsed, onToggleCollapsed, notice, documentTitle, children }: AppShellProps) {
   const [breadcrumb, setBreadcrumb] = useState<BreadcrumbSegment[]>([]);
+  const page = screenName(breadcrumb, topbar.breadcrumbRoot?.label);
+  useEffect(() => {
+    if (documentTitle && page) document.title = documentTitle(page);
+  }, [documentTitle, page]);
   const noticeRef = useRef<HTMLDivElement>(null);
   const [noticeHeight, setNoticeHeight] = useState(0);
   const [narrowViewport, setNarrowViewport] = useState(

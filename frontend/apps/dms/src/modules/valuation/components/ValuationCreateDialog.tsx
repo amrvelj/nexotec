@@ -112,7 +112,8 @@ export function ValuationCreateDialog({
   const [vin, setVin] = useState(c?.vin ?? vehicle?.vin ?? supersedes?.vehicleVin ?? '')
   const [make, setMake] = useState(c?.brandDisplayName ?? vehicle?.make ?? supersedes?.vehicleMake ?? '')
   const [model, setModel] = useState(c?.modelGroupName ?? vehicle?.model ?? supersedes?.vehicleModel ?? '')
-  const [trim, setTrim] = useState(c?.variantName ?? vehicle?.trim ?? supersedes?.vehicleTrim ?? '')
+  // KAN-919 (Anto, 2026-12-03): «Ausstattung» is the trim only — the version stays in the summary card.
+  const [trim, setTrim] = useState(c?.spec.trimName ?? vehicle?.trim ?? supersedes?.vehicleTrim ?? '')
   const [plate, setPlate] = useState(c?.licencePlate ?? supersedes?.vehiclePlate ?? '')
   const [mileage, setMileage] = useState<number | ''>(c?.mileageKm ?? supersedes?.mileage ?? '')
   // KAN-353: a car first registered before 1981 may carry a chassis number in
@@ -457,6 +458,7 @@ export function ValuationCreateDialog({
           loading={contactSearch.isFetching}
           placeholder={t('valuationCreate.searchContact')}
           emptyLabel={t('common.noMatches')}
+          promptLabel={t('common.typeToSearch')}
         />
       </Modal>
 
