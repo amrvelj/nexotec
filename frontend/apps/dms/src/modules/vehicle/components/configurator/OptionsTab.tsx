@@ -20,9 +20,12 @@ import { optionMatchesSearch } from './optionSearch'
 // with …" — one i18n template per `option_relation_type` code (the
 // platform-seeded canonical list, alembic platform/a3d9c1e58f27). Under the
 // content of a chosen pack, `contains` reads «schon in Pack X enthalten»
-// (`inChosenPackage`, KAN-979); every other relation reads naturally from
-// either side, so the same template is used with whichever option is the
-// "other" one in that direction.
+// (`inChosenPackage`, KAN-979). Every other type uses its one template on
+// both rows, naming whichever option is the "other" one. That reads right
+// for `excludes` and `not_with`, which hold both ways, but not for the
+// directed types on their target's row: `price_in_combination_with` carries
+// the source's price, so the target would read as if the price were its own
+// (KAN-983).
 const RELATION_I18N_KEY: Record<string, string> = {
   excludes: 'excludes',
   contains: 'contains',
@@ -265,19 +268,20 @@ export function OptionsTab({
   // relation is shown only when its other end is chosen (ticked or
   // included), worded for that state — «schon in Pack X enthalten» under the
   // content of a chosen pack, «schliesst X aus» for a chosen option it
-  // excludes. Nothing is shown while nothing is chosen. One line per (kind,
+  // excludes. Nothing is shown while nothing is chosen — on a car with
+  // standard items, their relations show from the start. One line per (kind,
   // other option): auto-i lists an exclusion on both options, so both rows
   // are stored (staging, 2026-12-04: every `excludes` row has its reverse)
   // and must read as one. An exclusion that is no conflict (KAN-978: two
   // standard items, a pack and its own content) is no line either.
   const relationLines = (option: CatalogueOptionRead): string[] => {
     const lines = new Map<string, string>()
-    const add = (r: CatalogueOptionRelationRead, other: CatalogueOptionRead | undefined, outgoing: boolean) => {
+    const add = (r: CatalogueOptionRelationRead, other: CatalogueOptionRead | undefined, fromThisOption: boolean) => {
       if (!other || !isSelected(other)) return
       const pair = pairKey(option.id, other.id)
       let key: string | undefined
       if (r.relationType === 'contains') {
-        key = outgoing ? 'contains' : 'inChosenPackage'
+        key = fromThisOption ? 'contains' : 'inChosenPackage'
       } else if (r.relationType === 'excludes') {
         if (containsPairs.has(pair) || (option.isIncluded && other.isIncluded)) return
         key = 'excludes'

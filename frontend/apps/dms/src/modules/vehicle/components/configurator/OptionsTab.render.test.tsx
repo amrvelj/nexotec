@@ -826,4 +826,25 @@ describe('OptionsTab — relation lines only for the current selection (KAN-979)
     })
     expect(within(screen.getByTestId('option-row-opt-sport')).getByText(relationText('excludes', 'Nebelscheinwerfer'))).toBeInTheDocument()
   })
+
+  it('a standard item counts as chosen: an option it excludes says so, though nothing is ticked', () => {
+    renderTab({ spec: buildSpec({ options: [INCLUDED, SPORT], optionRelations: bothWays(INCLUDED, SPORT) }) })
+    expect(
+      within(screen.getByTestId('option-row-opt-sport')).getAllByText(relationText('excludes', 'Air conditioning')),
+    ).toHaveLength(1)
+    // the standard item's own row: Sport seats is not chosen, so nothing
+    expect(within(screen.getByTestId('option-row-opt-ac')).queryAllByTestId('option-relation-line')).toHaveLength(0)
+  })
+
+  it('a pack names a ticked content as «Enthält X», under the pack only', () => {
+    renderTab({
+      spec: buildSpec({ options: [PACK, CHILD], optionRelations: [rel(PACK, CHILD, 'contains')] }),
+      selected: new Map([[CHILD.id, toInput(CHILD)]]),
+    })
+    expect(
+      within(screen.getByTestId('option-row-opt-pack')).getAllByText(relationText('contains', 'Heated seats')),
+    ).toHaveLength(1)
+    // the content is ticked, the pack is not: no «schon in» line under it
+    expect(within(screen.getByTestId('option-row-opt-child')).queryAllByTestId('option-relation-line')).toHaveLength(0)
+  })
 })
