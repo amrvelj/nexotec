@@ -1,0 +1,61 @@
+---
+paths:
+  - "app/parts/**"
+  - "tests/parts/**"
+  - "tests/architecture/test_parts_*.py"
+  - "tests/architecture/test_every_purchase_is_a_purchase_order.py"
+  - "tests/architecture/test_the_limit_is_one_function.py"
+---
+<!-- Maintainer note. ADR-257 to ADR-262 (KAN-963, 2026-12-04). Summarises the Aftersales PRD page
+«Build slice 2 - parts, and the limit» (version 1.0, approved by Anto 2026-12-03)
+https://app.notion.com/p/42b3e79334dd81feb743de0899e0f593 — binding; read the section behind a line
+before building against it. Its tickets: KAN-963 to KAN-969, built in the order of «Depends on».
+Last verified against main@86d24cb (2026-12-04). -->
+
+# Parts (the article, the shelf, the parts store)
+
+- **Slice 2 is the whole road of a part:** onto the order, bought or taken from the shelf, to the
+  car, onto the bill, back to the supplier. Left out (section 2): cash and counter sale (ruling 194),
+  the price file import, the first load of a shelf, supplier interfaces — do not build them in.
+  Its checks are 101 to 201 (section 7); a ticket cites its checks by number.
+- **Who owns what (ADR-257).** Article, article group, unit, reasons, the supplier's parts data,
+  stock, movement, hold, purchase order, delivery, return and the count are `parts`' — tables
+  `parts_*` (`test_parts_tables_are_parts.py`). The article position, the answer, the limit, the
+  part request and the events on the order are `aftersales`'.
+- **Parts never reads the order** (decision 92; `test_parts_never_reads_the_order.py`): no import of
+  `app.aftersales`, `reconciliation.py` included — ADR-107's exemption is closed for this pair. Parts
+  keeps what a hold, purchase or booking is for **as given** (opaque purpose reference, order number,
+  label with the plate), never refreshed. What changes on the order arrives as an Aftersales event
+  whose name `app/worker.py` hands in; integrity between the two is Aftersales' reconciliation.
+- **The switch «Parts» is not the area (ADR-258; rulings 190, 195).** Every `app.parts.api` route
+  carries the gate `aftersales`; the routers of the shelf and the organised parts store (section
+  3.19, right column) carry `parts` as a second gate and are listed in
+  `test_sales_routers_carry_entitlement_gate.py`; none carries `parts` alone. Settings are keys
+  `parts.*` declared with module `aftersales`.
+- **Every purchase is a purchase order** (decision 101, ADR-259), also the one nobody sees:
+  `test_every_purchase_is_a_purchase_order.py` binds the tables; behaviour is KAN-964's.
+  **The limit is one function in Aftersales** (ruling 188): `test_the_limit_is_one_function.py` binds
+  O8/O9 to `app/aftersales/services/addition_limit.py`; nothing in `parts` works it out. Both tests
+  say what they cannot prove before tickets 2 and 6.
+- **The two tallies (ADR-260; section 3.11)** live in `tests/parts/tally/`: the pieces by place and
+  the average price per shelf article, kept by the test, never read from Nexotec's movements
+  (`test_tally_reads_no_movements.py`). **Every ticket of the slice extends them:** an action per
+  thing a user can do, the reader for Nexotec's own figures, a door in `pieces.DOORS` for a new way
+  in or out of the house. Until KAN-965 they run on `reference_shelf.py`. Articles ticked «in the
+  house» (ruling 192) stand outside both.
+- **Numbers (ADR-261).** Quantity `Numeric(12,3)`, a decimal string on the wire; a unit without
+  «takes decimals» takes whole numbers. Price per unit `Numeric(12,4)` as typed; purchase prices are
+  always net, list and hand prices keep the basis of P7 (ruling 189) and a client sending the other
+  basis is refused, never relabelled. Prices are append-only rows per article, location and kind
+  (decision 107). The article is the aggregate (one version); «asked once» is a 409 with the figures
+  until the request confirms. Search (decision 141): one folded `search_text`, plain `LIKE`.
+- **Rights (ADR-262; Anto, 2026-12-04).** `parts_purchase_prices` («see purchase prices and cost»):
+  aftersales, parts, auditor, manager. `parts_articles` («change articles and prices»): parts,
+  manager. `parts_master_data` (groups, units, reasons): the manager writes. The technician is on
+  none; purchase price and cost travel in one nested block that is null without the right.
+- **Supplier (ADR-262).** A contact with the role «supplier»; Parts' own data about it is
+  `parts_supplier_profile` per Betrieb (three-column pattern, follows `contact.merged`). The
+  suppliers list shows **company** contacts with the role (Anto, 2026-12-04). The contact's role and
+  Stock's purchase dialog are not Parts' to change.
+- **Nexotec ships no figure** (section 5): the starting set of units has names and «takes decimals»
+  only, copied once (ruling 196). The settings sit on Verwaltung's page «Werkstatt» (A-RULE-0).
