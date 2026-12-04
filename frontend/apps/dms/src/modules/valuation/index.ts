@@ -5,3 +5,4 @@
 // architecture/module-boundaries.test.ts enforces it.
 export { ValuationCreateDialog } from './components/ValuationCreateDialog'
 export { ValuationSourceMarker } from './components/ValuationSourceMarker'
+export { translatedValuationStatusLabel } from './valuationOptions'

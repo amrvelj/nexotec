@@ -228,11 +228,15 @@
   },
   "evaluation": {
     "title": "Valutazione",
-    "empty": "Nessuna valutazione disponibile.",
-    "amount": "Importo",
-    "valuedAt": "Valutato il",
-    "source": "Fonte",
-    "hint": "Le valutazioni vengono create e gestite nel modulo Valutazioni — quest'area mostra solo lo stato attuale."
+    "empty": "Questo veicolo non ha ancora una valutazione.",
+    "hint": "Le valutazioni appartengono al modulo Valutazioni: una valutazione precedente resta com’era e si apre lì.",
+    "newValuation": "Nuova valutazione",
+    "current": "Attuale",
+    "listLabel": "Valutazioni di questo veicolo",
+    "deltaLabel": "Variazione rispetto alla valutazione precedente",
+    "unknownActor": "Sconosciuto",
+    "notPermitted": "Le valutazioni non sono visibili per il suo ruolo.",
+    "failedToLoad": "Non è stato possibile caricare le valutazioni."
   },
   "configuration": {
     "title": "Configurazione",

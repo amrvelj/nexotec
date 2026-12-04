@@ -4305,6 +4305,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/inventory/stock-items/{stock_item_id}/valuations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Valuations
+         * @description FR-I-16: every valuation of the car, newest first, the current one
+         *     with its delta against the previous. Read through `valuation.public`.
+         */
+        get: operations["list_valuations_v1_inventory_stock_items__stock_item_id__valuations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/inventory/stock-items/{stock_item_id}/vin-correction": {
         parameters: {
             query?: never;
@@ -18150,6 +18171,51 @@ export interface components {
             vehicleLabel?: string | null;
         };
         /**
+         * StockItemValuationList
+         * @description Every valuation of the car, newest first; the newest is current.
+         *     `currentDelta` is absent with fewer than two.
+         */
+        StockItemValuationList: {
+            currentDelta: components["schemas"]["ValuationDeltaRead"] | null;
+            /** Items */
+            items: components["schemas"]["StockItemValuationRead"][];
+        };
+        /**
+         * StockItemValuationRead
+         * @description KAN-927 PR-2 (PRD-Stock FR-I-16): one valuation of the car, as the
+         *     valuations tab lists it — read through `valuation.public`, never stored
+         *     by Stock. `createdByLabel` is the user's name; absent when the user is
+         *     unknown here (ADR-093).
+         */
+        StockItemValuationRead: {
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+            /** Createdby */
+            createdBy: string | null;
+            /** Createdbylabel */
+            createdByLabel: string | null;
+            /** Finaloffer */
+            finalOffer: string;
+            /** Iscurrent */
+            isCurrent: boolean;
+            source: components["schemas"]["ValuationSource"];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "valid" | "expired" | "used";
+            /**
+             * Valuationid
+             * Format: uuid
+             */
+            valuationId: string;
+            /** Valuationnumber */
+            valuationNumber: string;
+        };
+        /**
          * StockItemVinCorrectionRequest
          * @description KAN-557 «VIN korrigieren» (ADR-116 (2)-(3)): the corrected VIN —
          *     normalised and validated as vehicle-mdm does (KAN-244, 422 otherwise) —
@@ -19155,6 +19221,23 @@ export interface components {
             vehicleTrim?: string | null;
             /** Vin */
             vin?: string | null;
+        };
+        /**
+         * ValuationDeltaRead
+         * @description The current valuation against the previous one (FR-I-16, 2026-08-21):
+         *     in CHF, and as a percentage of the previous figure (one decimal; absent
+         *     when the previous figure is zero).
+         */
+        ValuationDeltaRead: {
+            /** Amount */
+            amount: string;
+            /** Percent */
+            percent: string | null;
+            /**
+             * Previousvaluationid
+             * Format: uuid
+             */
+            previousValuationId: string;
         };
         /** ValuationPage */
         ValuationPage: {
@@ -31434,6 +31517,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ValuationRefRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_valuations_v1_inventory_stock_items__stock_item_id__valuations_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                stock_item_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockItemValuationList"];
                 };
             };
             /** @description Validation Error */

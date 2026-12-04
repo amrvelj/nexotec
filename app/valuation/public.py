@@ -25,6 +25,10 @@ is recorded before the Sales write that makes a contract carry it commits
 the Sales commit that signs or cancels the contract, or replaces its
 valuation.
 
+`list_valuations_for_car` (KAN-927 PR-2, FR-I-16) is Stock's valuations
+tab: every valuation of the Betrieb on one car, newest first, as frozen
+`CarValuation` values (date, actor id, source, figure, derived status).
+
 `referenced_configuration_ids` (KAN-270) is vehicle's read for its daily purge of
 configurations no host ever took: which of the ids it names a valuation
 holds. A SELECT only.
@@ -61,10 +65,12 @@ from app.valuation.services.valuation import derive_status
 from app.valuation.services.valuation import get_valuation_or_404 as _get_valuation_row_or_404
 from app.valuation.services.valuation import revert_use as _revert_use
 from app.valuation.services.valuation_refs import (
+    CarValuation,
     ValuationSummary,
     get_valuation_or_404,
     list_valid_valuations_for_vehicle,
     list_valid_valuations_for_vin,
+    list_valuations_for_car,
     summarise,
 )
 
@@ -151,6 +157,7 @@ def revert_valuation_use(
 
 
 __all__ = [
+    "CarValuation",
     "ValuationExporter",
     "ValuationSource",
     "ValuationSummary",
@@ -159,6 +166,7 @@ __all__ = [
     "get_valuation_or_404",
     "list_valid_valuations_for_vehicle",
     "list_valid_valuations_for_vin",
+    "list_valuations_for_car",
     "record_contract_carry_pending",
     "record_contract_carry_signed",
     "referenced_configuration_ids",
