@@ -912,17 +912,22 @@ def move_bookings_of_merged_vehicle(db: Session, *, from_vehicle_id: uuid.UUID, 
     Betrieb (the record is global), now carries the record the car lives on. The caller resolves
     that record (planning reads no context above it; `app/planning_vehicle_merge.py` composes it).
     Released bookings move too: a booking keeps the car it was for. Every Betrieb's booking lock is
-    taken in id order before its rows are read; a reference, not a change of the booking (no
+    taken (in id order, a Betrieb found on a re-read after the first) before its rows are read; a reference, not a change of the booking (no
     version, no fact, no history), and the label is left as the booking holds it. Flushes only.
     Returns the bookings moved."""
 
     if from_vehicle_id == to_vehicle_id:
         return 0
-    dealership_ids = sorted(
-        set(db.scalars(select(Booking.tenant_id).where(Booking.vehicle_id == from_vehicle_id).distinct()))
-    )
-    for dealership_id in dealership_ids:
-        lock_bookings(db, dealership_id)
+    locked: set[uuid.UUID] = set()
+    while True:
+        # A Betrieb that booked the merged record after the read above is read again and locked too,
+        # so no booking moves without its Betrieb's lock.
+        found = set(db.scalars(select(Booking.tenant_id).where(Booking.vehicle_id == from_vehicle_id).distinct()))
+        if found <= locked:
+            break
+        for dealership_id in sorted(found - locked):
+            lock_bookings(db, dealership_id)
+        locked |= found
     rows = list(
         db.scalars(
             select(Booking)

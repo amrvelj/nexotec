@@ -6,8 +6,12 @@ stored by the fill-if-NULL sync on the shared `vehicle_model_variant` row
 (ADR-075): the first car resolved to a variant gave every dealer's later car
 its year, sometimes one outside the variant's own production window.
 
-Our parser reads a catalogue row's model year only per catalogue price, so
-every value this column holds came from a car's row. It is cleared; a catalogue visit that does carry a
+The parser still reads a variant's own top-level `modelyear` from a catalogue
+row, but no catalogue row seen so far carries one (the identAPI fixtures and the
+demo provider give a model year per catalogue price only), so every value this
+column holds is taken to have come from a car's row. Not proven against a real
+`VehicleCatalogData` answer; harmless either way, since a catalogue row that
+does carry the variant's year fills it again. It is cleared; a catalogue visit that does carry a
 variant's own year fills it again (fill-if-NULL, KAN-83). How many rows staging held
 is on the ticket, not here.
 

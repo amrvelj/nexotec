@@ -172,3 +172,25 @@ def test_reconciliation_reports_a_valuation_still_naming_a_merged_contact(db_ses
 
     assert _deliver(db_session, message) is True
     assert label not in _findings(db_session)
+
+
+def test_kontakt_zuordnen_stamps_when_the_label_was_read(db_session):
+    from app.valuation.services.valuation import attach_contact
+
+    tenant_id = uuid.uuid4()
+    group_id = dealer_group_of(str(tenant_id))
+    walk_in = create_valuation(
+        db_session, tenant_id=tenant_id, group_id=group_id,
+        data=ValuationCreate(
+            vin=unique_vin(), vehicle_make="VW", vehicle_model="Golf",
+            source=ValuationSource.MANUAL, final_offer=Decimal("8000.00"),
+        ),
+        actor_id=uuid.uuid4(),
+    )
+    assert walk_in.contact_label_refreshed_at is None  # no contact, no label read
+    contact = _contact(db_session, group_id, "Lea", "Frei")
+
+    attached = attach_contact(db_session, valuation=walk_in, group_id=group_id, contact_id=contact.id, actor_id=None)
+
+    assert attached.contact_label == "Lea Frei"
+    assert attached.contact_label_refreshed_at is not None

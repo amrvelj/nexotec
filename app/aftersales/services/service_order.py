@@ -476,6 +476,8 @@ def _event_payload(order: ServiceOrder, billing_package: dict | None = None) -> 
         "readyForBillingAt": order.ready_for_billing_at.isoformat() if order.ready_for_billing_at else None,
         "readyForBillingBy": str(order.ready_for_billing_by) if order.ready_for_billing_by else None,
         "billingPackage": billing_package,
+        # KAN-939: the car the order named before it took its record — set on `vehicle_identified` only.
+        "fromCarId": None,
     }
 
 
@@ -489,8 +491,8 @@ def publish_order_fact(
 ) -> None:
     """`from_car_id` (KAN-939) is given only with `…service_order.vehicle_identified`: the car the
     order named before it took its record (`planner_car_id` then, the id its planner bookings carry),
-    so Planning moves those bookings and no others. It rides beside the order's one shape
-    (ADR-202) as `fromCarId`, as the stay's `vehicle_identified` carries its own `vehicleId`."""
+    so Planning moves those bookings and no others. `fromCarId` is part of the order's one payload
+    shape (ADR-202), null on every other fact, as `billingPackage` is."""
 
     payload = _event_payload(order, billing_package)
     if from_car_id is not None:
