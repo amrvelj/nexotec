@@ -24,7 +24,7 @@ from app.db import SessionLocal
 from app.inventory.public import release, reserve_for_contract
 from app.sales.models.contract import ContractStatus, FinancingKind, SalesContract
 from app.sales.models.line_item import SalesLineItem
-from app.sales.models.offer import SalesOffer
+from app.sales.models.offer import OfferStatus, SalesOffer
 from app.sales.schemas.contract import ContractUpdate
 from app.sales.services import ownership
 from app.sales.services.configuration_reference import publish_held_configurations
@@ -83,10 +83,12 @@ def create_contract(
     at the API since KAN-276 (Anto, 2026-10-11: "no empty contracts";
     `ContractCreate`'s validator); tests still build one here to set up a
     pending contract with no buyer, the state a contract from a contact-less
-    offer is in. `offer` set is "Vertrag erzeugen" from an existing
-    offer's row menu, which denormalizes the offer's number as lineage and
-    copies its working fields across — the confirmed reference prototype's
-    own "C-001195 ← O-003216" header.
+    offer is in. `offer` set is «Vertrag erstellen» on an open
+    offer — its page's primary action and the Sales list's offer row menu
+    (KAN-921) — which denormalizes the offer's number as lineage and copies
+    its working fields across — the confirmed reference prototype's own
+    "C-001195 ← O-003216" header. A cancelled offer is closed and makes no
+    contract (409 `offer_cancelled`, KAN-921).
 
     `contact_id` set (KAN-58) is the contact→contract entry point — "New
     contract" on the contact's own row menu / 360 overflow / offers-and-
@@ -130,6 +132,13 @@ def create_contract(
         # refresh would otherwise discard.
         db.flush()
         db.refresh(offer, with_for_update=True)
+        if offer.status == OfferStatus.CANCELLED:
+            # KAN-921 — a cancelled offer is closed: no contract comes from
+            # it. Checked under the lock and before a number is allocated.
+            raise ConflictError(
+                f"Offer {offer.offer_number} is cancelled; no contract can be made from it.",
+                details={"reason": "offer_cancelled", "offerNumber": offer.offer_number},
+            )
         live = db.scalar(
             select(SalesContract.contract_number)
             .where(
