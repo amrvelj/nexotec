@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Alert, Button, Group, Stack, Title } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { useInfiniteQuery } from '@tanstack/react-query'
-import { Copy, ExternalLink, Handshake } from 'lucide-react'
+import { Copy, Handshake } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
   ActionBar,
@@ -36,7 +36,7 @@ import type { SalesDealPage, SalesDealRead } from '../../../api/types'
 import { useActionBarLabels } from '../../../hooks/useActionBarLabels'
 import { useCanWrite } from '../../../auth/useCanWrite'
 import { useDataGridLabels } from '../../../hooks/useDataGridLabels'
-import { buildCreateContractFromOfferAction, buildDealTakeOverAction, useCreateContractRowMenu, useTakeOverDeal } from '../components/dealRowMenu'
+import { buildDealRowActions, useCreateContractRowMenu, useTakeOverDeal } from '../components/dealRowMenu'
 
 const GRID_KEY = 'sales.deals.list'
 const DEFAULT_SORT: SortSpec[] = [{ field: 'updatedAt', direction: 'desc' }]
@@ -422,28 +422,17 @@ export function SalesListPage() {
               </Button>
             ),
           }}
-          rowActions={(row) => ({
-            navigate: [
-              {
-                label: t('salesList.rowActions.open'),
-                icon: <ExternalLink size={16} />,
-                onClick: () => navigate(rowHref(row)),
-              },
-            ],
-            edit: [buildDealTakeOverAction(t, row, takeOver.currentUserId, () => takeOverRow(row))],
-            // KAN-921 — an offer row's «Vertrag erstellen», the sent offer's
-            // own primary (ADR-061). A contract row is the deal already; an
-            // offer with a live contract shows as that contract's row.
-            ...(canCreateContract && row.entityType === 'offer' && row.offerId
-              ? {
-                  createFrom: [
-                    buildCreateContractFromOfferAction(t, row, contractFromOffer.pendingOfferId === row.offerId, () =>
-                      void contractFromOffer.create(row.offerId as string)
-                    ),
-                  ],
-                }
-              : {}),
-          })}
+          rowActions={(row) =>
+            // KAN-953: the deal row menu's one definition, shared with the embedded deals grid.
+            buildDealRowActions(t, row, {
+              currentUserId: takeOver.currentUserId,
+              onOpen: () => navigate(rowHref(row)),
+              onTakeOver: () => takeOverRow(row),
+              canCreateContract,
+              creatingContract: contractFromOffer.pendingOfferId === row.offerId,
+              onCreateContract: (offerId) => void contractFromOffer.create(offerId),
+            })
+          }
         />
       </OverviewShellRegion>
     </Stack>
