@@ -192,6 +192,7 @@ function defaultProps(props: Partial<OptionsTabProps> = {}): OptionsTabProps {
     onAddPackageContents: vi.fn(),
     onUpdateFeatures: vi.fn(),
     optionGroupLabel: (code) => GROUP_LABELS[code] ?? code,
+    optionGroupOrder: [],
     equipmentFeatureLabel: (code) => FEATURE_LABELS[code] ?? code,
     equipmentFeatureOptions: [{ value: 'navigation', label: 'Navigation' }],
     ...props,

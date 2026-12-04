@@ -64,8 +64,9 @@ export interface OptionsTabProps {
   optionGroupLabel: (valueCode: string) => string
   /** KAN-980: the `option_group` list's value codes in the list's own order;
    * groups render in this order, a code the list lacks after them (by code),
-   * ungrouped options last. */
-  optionGroupOrder?: string[]
+   * ungrouped options last. Required, so a host cannot leave «Pakete» unordered
+   * by omission; empty while the list loads. */
+  optionGroupOrder: string[]
   equipmentFeatureLabel: (valueCode: string) => string
   equipmentFeatureOptions: { value: string; label: string }[]
 }
@@ -81,7 +82,7 @@ export function OptionsTab({
   onAddPackageContents,
   onUpdateFeatures,
   optionGroupLabel,
-  optionGroupOrder = [],
+  optionGroupOrder,
   equipmentFeatureLabel,
   equipmentFeatureOptions,
 }: OptionsTabProps) {

@@ -13,6 +13,10 @@ added by hand is left as it is. «First» is a `sort_order` below every value
 the list holds — no other row is touched, so an admin's own ordering keeps
 its relative order.
 
+**Downgrade** removes the value only when this migration wrote it: a row with
+no `created_by` (a write through the API records its user). A `packages` an
+admin added by hand, before or after, stays.
+
 Revision ID: 99538524fba1
 Revises: b7d2e4f6a920
 Create Date: 2026-12-04 13:10:00.000000
@@ -109,9 +113,12 @@ def apply(bind: Connection) -> bool:
 
 
 def revert(bind: Connection) -> None:
+    """Deletes `packages` if this migration wrote it (no `created_by`); an
+    admin's own value stays."""
+
     bind.execute(
         sa.text(
-            "DELETE FROM reference_value WHERE value_code = 'packages' AND list_id IN "
+            "DELETE FROM reference_value WHERE value_code = 'packages' AND created_by IS NULL AND list_id IN "
             "(SELECT id FROM reference_list WHERE list_code = 'option_group')"
         )
     )

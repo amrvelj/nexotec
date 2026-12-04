@@ -105,14 +105,24 @@ def test_packages_joins_the_list_in_four_languages_before_every_other_value(db_s
 
 
 @_postgres_only
-def test_the_list_migration_leaves_a_value_an_admin_added_and_its_downgrade_removes_the_value(db_session):
+def test_a_value_an_admin_added_is_left_by_the_upgrade_and_by_the_downgrade(db_session):
     _seed_reference_list(db_session, "option_group", ("comfort", "packages"))
     values = _option_group_values(db_session)
     values["packages"].label_de = "Pakete (von Hand)"
+    values["packages"].created_by = uuid.uuid4()  # written through the API: it records its user
     db_session.commit()
 
     assert _upgrade_platform(db_session) is False
     assert _option_group_values(db_session)["packages"].label_de == "Pakete (von Hand)"
+
+    _downgrade_platform(db_session)
+    assert _option_group_values(db_session)["packages"].label_de == "Pakete (von Hand)"
+
+
+@_postgres_only
+def test_the_downgrade_removes_the_value_the_upgrade_wrote(db_session):
+    _seed_reference_list(db_session, "option_group", ("comfort",))
+    assert _upgrade_platform(db_session) is True
 
     _downgrade_platform(db_session)
     assert set(_option_group_values(db_session)) == {"comfort"}
@@ -231,7 +241,7 @@ def test_an_admins_own_mapping_for_a_word_is_left_alone(db_session):
     db_session.add(
         ProviderCodeMap(
             provider=PROVIDER, vehicle_kind="01", code_group="option_group", provider_code="Pack",
-            canonical_list_code="option_group", canonical_value_code="comfort",
+            canonical_list_code="option_group", canonical_value_code="comfort", created_by=uuid.uuid4(),
         )
     )
     db_session.commit()
@@ -246,21 +256,35 @@ def test_an_admins_own_mapping_for_a_word_is_left_alone(db_session):
 
 
 @_postgres_only
-def test_the_downgrade_takes_away_exactly_what_the_upgrade_wrote(db_session):
+def test_the_downgrade_takes_away_the_seeds_rows_and_leaves_what_an_admin_mapped(db_session):
+    """An admin's row stays — with another value, or with the seed's own value
+    (the ticket's «resolve by hand in the meantime»): `created_by` tells them
+    apart, and so do the gap it resolved and the option groups it gives."""
+
+    admin = uuid.uuid4()
     car = _bare_variant(db_session)
     _kind(db_session, car, "01")
     filled = _option(db_session, car, "P1", "Pack")
     chosen = _option(db_session, car, "S1", "Sicherheit", group="comfort")
+    by_hand = _option(db_session, car, "A1", "Aussen")
     resolved_by_migration = _gap(db_session, "Pack")
     resolved_by_admin = _gap(db_session, "Innen")
-    db_session.add(
-        ProviderCodeMap(
-            provider=PROVIDER, vehicle_kind="01", code_group="option_group", provider_code="Innen",
-            canonical_list_code="option_group", canonical_value_code="comfort",
-        )
+    resolved_by_hand_as_seeded = _gap(db_session, "Aussen")
+    db_session.add_all(
+        [
+            ProviderCodeMap(
+                provider=PROVIDER, vehicle_kind="01", code_group="option_group", provider_code="Innen",
+                canonical_list_code="option_group", canonical_value_code="comfort", created_by=admin,
+            ),
+            ProviderCodeMap(
+                provider=PROVIDER, vehicle_kind="01", code_group="option_group", provider_code="Aussen",
+                canonical_list_code="option_group", canonical_value_code="exterior", created_by=admin,
+            ),
+        ]
     )
-    resolved_by_admin.resolved, resolved_by_admin.resolved_value_code = True, "comfort"
-    resolved_by_admin.resolved_by = uuid.uuid4()
+    for gap, value in ((resolved_by_admin, "comfort"), (resolved_by_hand_as_seeded, "exterior")):
+        gap.resolved, gap.resolved_value_code, gap.resolved_by = True, value, admin
+    by_hand.option_group = "exterior"
     db_session.commit()
     migration = _vehicle_migration()
     _apply(db_session)
@@ -274,7 +298,11 @@ def test_the_downgrade_takes_away_exactly_what_the_upgrade_wrote(db_session):
     assert chosen.option_group == "comfort"
     assert (resolved_by_migration.resolved, resolved_by_migration.resolved_value_code) == (False, None)
     assert (resolved_by_admin.resolved, resolved_by_admin.resolved_value_code) == (True, "comfort")
+    assert (resolved_by_hand_as_seeded.resolved, resolved_by_hand_as_seeded.resolved_value_code) == (True, "exterior")
+    assert by_hand.option_group == "exterior", "the admin's row still gives it"
     remaining = db_session.scalars(
-        select(ProviderCodeMap.provider_code).where(ProviderCodeMap.code_group == "option_group")
+        select(ProviderCodeMap.provider_code)
+        .where(ProviderCodeMap.code_group == "option_group")
+        .order_by(ProviderCodeMap.vehicle_kind, ProviderCodeMap.provider_code)
     ).all()
-    assert remaining == ["Innen"], "the admin's row stays; the seed's are gone"
+    assert remaining == ["Aussen", "Innen"], "the admin's rows stay; the seed's are gone"

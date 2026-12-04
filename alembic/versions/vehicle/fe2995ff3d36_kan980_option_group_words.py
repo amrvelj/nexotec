@@ -27,10 +27,18 @@ statement, so an offline `--sql` render writes the values (KAN-174):
 The demo provider (`auto_i_dat_mock`) is not seeded here, as before:
 `scripts/seed_demo_provider_code_map.py` copies the real provider's rows.
 
-**Downgrade** removes exactly the seeded rows (a row an admin changed stays),
-reopens the gaps step 2 resolved onto them (`resolved_by` NULL) and clears
-the groups step 3 filled from them — deliberately lossy: the next open of a
-car records the gap again.
+What this does not do: write an `audit_event`. A resolve in
+`/catalogue?tab=mapping-gaps` audits its user; these five are a system write
+under Anto's ruling, recorded here and by the deploy's migration log — as
+`8e2b6c4f1a97` did.
+
+**Downgrade** removes the seed's rows that no user wrote (`created_by` NULL;
+an admin's row, even with the same value, stays — the ticket's «resolve by
+hand in the meantime» path). It reopens the gaps resolved with no user onto
+those rows, and clears every option group those rows give — those step 3
+filled and any a later open or resolve set from the same rows, which without
+the row would have stayed NULL. Deliberately lossy: the next open of a car
+records the gap again.
 
 Revision ID: fe2995ff3d36
 Revises: b7d41e9c2a58
@@ -87,6 +95,9 @@ _OPTION_GROUP = (
     "  AND k.provider = :provider"
     " ORDER BY k.provider_code LIMIT 1"
 )
+# The downgrade's: the same, through a row no user wrote — the seed's.
+_SEEDED_OPTION_GROUP = _OPTION_GROUP.replace(" WHERE k.model_variant_id", " AND m.created_by IS NULL WHERE k.model_variant_id")
+_SEEDED_MAPPED_VALUE = _MAPPED_VALUE + " AND m.created_by IS NULL"
 
 
 class Result(NamedTuple):
@@ -149,26 +160,27 @@ def apply_data(conn: Connection) -> Result:
 
 
 def revert_data(conn: Connection) -> None:
-    """The downgrade's data steps: what the upgrade wrote, and only that."""
+    """The downgrade's data steps: the seed's rows no user wrote, the gaps
+    resolved with no user onto them, and the option groups they give."""
 
     _run(
         conn,
         "UPDATE vehicle_variant_option SET option_group = NULL, updated_at = CURRENT_TIMESTAMP"
-        f" WHERE option_group_code IN :words AND option_group = ({_OPTION_GROUP})",
+        f" WHERE option_group_code IN :words AND option_group = ({_SEEDED_OPTION_GROUP})",
     )
     _run(
         conn,
         "UPDATE vehicle_mapping_gap SET resolved = false, resolved_at = NULL, resolved_value_code = NULL,"
         " resolved_by = NULL, updated_at = CURRENT_TIMESTAMP"
         " WHERE provider = :provider AND code_group = :code_group AND resolved AND resolved_by IS NULL"
-        f" AND provider_code IN :words AND resolved_value_code = ({_MAPPED_VALUE})",
+        f" AND provider_code IN :words AND resolved_value_code = ({_SEEDED_MAPPED_VALUE})",
     )
     for kind, word, value in SEED_ROWS:
         _run(
             conn,
             "DELETE FROM vehicle_provider_code_map WHERE provider = :provider AND vehicle_kind = :kind"
             " AND code_group = :code_group AND provider_code = :word"
-            " AND canonical_list_code = :code_group AND canonical_value_code = :value",
+            " AND canonical_list_code = :code_group AND canonical_value_code = :value AND created_by IS NULL",
             kind=kind,
             word=word,
             value=value,
