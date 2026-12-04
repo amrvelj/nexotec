@@ -5,11 +5,19 @@ A name typed once with optional translations (ruling 176), a place in the list, 
 its own fields: a unit's «takes decimals»; an article group's markup and its two ticks; a
 reason's kind. Names are unique per list, ignoring case — for reasons per kind.
 
+A unit copied from Nexotec's starting set is a **sample** until the manager changes or
+confirms it (ruling 174; ADR-222, as the planner's types): a real change ends the sample,
+«Bestätigen» ends it without a change. Article groups and reasons have no starting set.
+
+A decimal figure is stored and audited at its column's scale: a markup typed `35.5` is
+`35.50`, so a PATCH naming the stored value in another spelling changes nothing.
+
 Nothing uses an entry before the article exists (the next pull request of KAN-963): until
 then every entry can be deleted. The refusal for an entry in use arrives with the article.
 
-A name is unique in its list ignoring case as Postgres' `lower()` folds it — the unique
-indexes say the same, for a writer that bypasses the lock.
+A name is unique in its list ignoring case: compared on the model's `name_key`, the name
+folded in Python, so the rule does not depend on the database's ctype — the unique indexes
+stand on the same key, for a writer that bypasses the lock.
 
 The caller checks the role and the Betrieb (the API: matrix row `parts_master_data`, tenant
 match, the `aftersales` module) and commits. Every write is audited and takes the Betrieb's
@@ -23,7 +31,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -31,7 +39,7 @@ from app.core.audit import record_audit_event
 from app.core.concurrency import check_version
 from app.core.errors import ConflictError, NotFoundError
 from app.core.text_collation import TextSortKey
-from app.parts.models.master_data import ArticleGroup, Reason, ReasonKind, Unit
+from app.parts.models.master_data import ArticleGroup, PartsReasonKind, Reason, Unit, fold_name
 from app.parts.services.locks import lock_master_data
 
 
@@ -45,15 +53,27 @@ class ListSpec:
     figures: tuple[str, ...]
     # The field that splits the list into lists of their own (a reason's kind), or None.
     partition: str | None = None
+    # Whether the list has a starting set, so an entry can be Nexotec's sample.
+    has_sample: bool = False
 
 
-UNITS = ListSpec(Unit, "parts_unit", ("takes_decimals",))
+UNITS = ListSpec(Unit, "parts_unit", ("takes_decimals",), has_sample=True)
 ARTICLE_GROUPS = ListSpec(ArticleGroup, "parts_article_group", ("markup_percent", "may_add_without_asking", "pairwise"))
 REASONS = ListSpec(Reason, "parts_reason", (), partition="kind")
 
 _BASE_FIELDS = ("name", "name_translations", "sort_order")
 # Not nullable: an explicit null in a PATCH leaves them as they are.
 _NEVER_NULL = frozenset({"sort_order", "takes_decimals", "may_add_without_asking", "pairwise"})
+# Decimal figures and the scale their column stores.
+_SCALE = {"markup_percent": Decimal("0.01")}
+
+
+def _at_scale(field: str, value: Any) -> Any:
+    """A decimal figure as its column stores it (the API has refused more decimals)."""
+
+    if value is None or field not in _SCALE:
+        return value
+    return Decimal(value).quantize(_SCALE[field])
 
 
 def clean_name(name: str) -> str:
@@ -114,8 +134,9 @@ def _audit(spec: ListSpec, entry: Any) -> dict[str, Any]:
     }
     if spec.partition is not None:
         snapshot[_camel(spec.partition)] = _plain(getattr(entry, spec.partition))
-    if spec is UNITS:
+    if spec.has_sample:
         snapshot["seedCode"] = entry.seed_code
+        snapshot["isSample"] = entry.is_sample
     for field in spec.figures:
         snapshot[_camel(field)] = _plain(getattr(entry, field))
     return snapshot
@@ -133,7 +154,7 @@ def name_taken(
     """The Betrieb's list already has an entry of this (cleaned) name, ignoring case."""
 
     model = spec.model
-    stmt = select(model.id).where(model.tenant_id == dealership_id, func.lower(model.name) == func.lower(name))
+    stmt = select(model.id).where(model.tenant_id == dealership_id, model.name_key == fold_name(name))
     if spec.partition is not None:
         stmt = stmt.where(getattr(model, spec.partition) == partition)
     if other_than is not None:
@@ -174,7 +195,7 @@ def create_entry(
         sort_order=sort_order,
         created_by=actor_id,
         updated_by=actor_id,
-        **fields,
+        **{field: _at_scale(field, value) for field, value in fields.items()},
     )
     db.add(entry)
     try:
@@ -206,7 +227,7 @@ def change_entry(
     changes: dict[str, Any],
 ) -> Any:
     """Applies the fields in `changes` (the PATCH's fields set). A reason keeps its kind. A
-    PATCH that changes nothing writes nothing."""
+    PATCH that changes nothing writes nothing; one that changes a sample ends the sample."""
 
     unknown = set(changes) - set(_BASE_FIELDS) - set(spec.figures)
     if unknown:
@@ -227,9 +248,11 @@ def change_entry(
             value = clean_translations(value)
         elif field in _NEVER_NULL and value is None:
             continue
-        setattr(entry, field, value)
+        setattr(entry, field, _at_scale(field, value))
     if _audit(spec, entry) == before:
         return entry
+    if spec.has_sample:
+        entry.is_sample = False
     entry.version += 1
     entry.updated_by = actor_id
     try:
@@ -243,6 +266,43 @@ def change_entry(
         entity_id=entry.id,
         tenant_id=dealership_id,
         action="update",
+        actor_id=actor_id,
+        before=before,
+        after=_audit(spec, entry),
+    )
+    return entry
+
+
+def confirm_entry(
+    db: Session,
+    spec: ListSpec,
+    *,
+    dealership_id: uuid.UUID,
+    entry_id: uuid.UUID,
+    expected_version: int,
+    actor_id: uuid.UUID | None,
+) -> Any:
+    """«Bestätigen»: the manager keeps a sample as it is — it becomes the Betrieb's own entry.
+    Confirming an entry that is no sample changes nothing."""
+
+    if not spec.has_sample:
+        raise TypeError(f"{spec.entity_type} has no samples")
+    lock_master_data(db, dealership_id)
+    entry = get_entry_or_404(db, spec, dealership_id=dealership_id, entry_id=entry_id, lock=True)
+    check_version(entry.version, expected_version, entity_name="List entry")
+    if not entry.is_sample:
+        return entry
+    before = _audit(spec, entry)
+    entry.is_sample = False
+    entry.version += 1
+    entry.updated_by = actor_id
+    db.flush()
+    record_audit_event(
+        db,
+        entity_type=spec.entity_type,
+        entity_id=entry.id,
+        tenant_id=dealership_id,
+        action="confirm",
         actor_id=actor_id,
         before=before,
         after=_audit(spec, entry),
@@ -283,8 +343,9 @@ __all__ = [
     "REASONS",
     "UNITS",
     "ListSpec",
-    "ReasonKind",
+    "PartsReasonKind",
     "change_entry",
+    "confirm_entry",
     "create_entry",
     "delete_entry",
     "get_entry_or_404",

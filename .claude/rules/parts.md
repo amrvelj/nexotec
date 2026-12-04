@@ -44,8 +44,10 @@ Last verified against main@ba33738 (2026-12-04). -->
 - **Master data** (section 5): units (`parts_unit`, «takes decimals»), article groups
   (`parts_article_group`: a markup in percent or none, «may be added without asking», «paarweise»)
   and reasons (`parts_reason`, one list per kind; an empty list means the reason is typed) — one
-  service for the three (`services/master_data.py`): a name once per list ignoring case, every
-  write under the Betrieb's lock (`services/locks.py`), audited, `If-Match`. API
+  service for the three (`services/master_data.py`): a name once per list ignoring case (on
+  `name_key`, folded in Python — never `lower()`, which hangs on the database's ctype), a decimal
+  at its column's scale, every write under the Betrieb's lock (`services/locks.py`), audited,
+  `If-Match`. API
   `/v1/dealerships/{id}/parts/{units,article-groups,reasons}` behind `aftersales` alone, matrix row
   `parts_master_data`, Dealer Administration to the session guard. Migrations: chain `parts`.
 - **One rule for every field** (section 3.1; `services/field_rules.py`): quantity, price, coming
@@ -95,5 +97,9 @@ Last verified against main@ba33738 (2026-12-04). -->
   only. `consumers.py` copies it on `platform.module_entitlement.granted` for `aftersales`, once ever
   (marker `parts_starting_set`; ruling 196, check 201): a unit renamed or removed never comes back,
   a name the Betrieb already uses is left alone. Betriebe that held Aftersales before get it by
-  `scripts/restate_module_entitlements.py --module aftersales`. The settings sit on Verwaltung's
-  page «Werkstatt» (A-RULE-0).
+  `scripts/restate_module_entitlements.py --module aftersales`. **A copied unit is a sample**
+  (`is_sample`; ruling 174, ADR-222) until the manager changes it or confirms it
+  (`POST …/units/{id}/confirmation`); while a sample it follows the Betrieb's correspondence
+  language (KAN-841's rule; consumer of `platform.dealership.updated`, audit
+  `starting_set_renamed`). Article groups and reasons have no starting set (reasons: open with
+  Anto). The settings sit on Verwaltung's page «Werkstatt» (A-RULE-0).

@@ -25,20 +25,20 @@ from app.core.idempotent_route import IdempotentRoute
 from app.core.permissions import ModuleCode, require_entitlement, require_read, require_write
 from app.core.tenancy import require_tenant_match
 from app.db import get_db
-from app.parts.models.master_data import ReasonKind
+from app.parts.models.master_data import PartsReasonKind
 from app.parts.schemas.master_data import (
-    ArticleGroupCreate,
-    ArticleGroupList,
-    ArticleGroupRead,
-    ArticleGroupUpdate,
-    ReasonCreate,
-    ReasonList,
-    ReasonRead,
-    ReasonUpdate,
-    UnitCreate,
-    UnitList,
-    UnitRead,
-    UnitUpdate,
+    PartsArticleGroupCreate,
+    PartsArticleGroupList,
+    PartsArticleGroupRead,
+    PartsArticleGroupUpdate,
+    PartsReasonCreate,
+    PartsReasonList,
+    PartsReasonRead,
+    PartsReasonUpdate,
+    PartsUnitCreate,
+    PartsUnitList,
+    PartsUnitRead,
+    PartsUnitUpdate,
 )
 from app.parts.services import master_data as lists
 from app.platform.public import is_platform_dealership
@@ -73,12 +73,17 @@ def _entry_fields(entry: Any) -> dict[str, Any]:
     }
 
 
-def _unit(entry: Any) -> UnitRead:
-    return UnitRead(**_entry_fields(entry), takes_decimals=entry.takes_decimals, seed_code=entry.seed_code)
+def _unit(entry: Any) -> PartsUnitRead:
+    return PartsUnitRead(
+        **_entry_fields(entry),
+        takes_decimals=entry.takes_decimals,
+        seed_code=entry.seed_code,
+        is_sample=entry.is_sample,
+    )
 
 
-def _article_group(entry: Any) -> ArticleGroupRead:
-    return ArticleGroupRead(
+def _article_group(entry: Any) -> PartsArticleGroupRead:
+    return PartsArticleGroupRead(
         **_entry_fields(entry),
         markup_percent=entry.markup_percent,
         may_add_without_asking=entry.may_add_without_asking,
@@ -86,8 +91,8 @@ def _article_group(entry: Any) -> ArticleGroupRead:
     )
 
 
-def _reason(entry: Any) -> ReasonRead:
-    return ReasonRead(**_entry_fields(entry), kind=entry.kind)
+def _reason(entry: Any) -> PartsReasonRead:
+    return PartsReasonRead(**_entry_fields(entry), kind=entry.kind)
 
 
 def _create(spec: lists.ListSpec, db: Session, dealership_id: uuid.UUID, principal: Principal, body: Any) -> Any:
@@ -146,29 +151,54 @@ def _delete(
 # --- units ------------------------------------------------------------------------------------
 
 
-@router.get(f"{_BASE}/units", response_model=UnitList)
+@router.get(f"{_BASE}/units", response_model=PartsUnitList)
 def list_units(dealership_id: uuid.UUID, principal: Principal = Depends(_READ), db: Session = Depends(get_db)):
     guard(db, dealership_id, principal)
-    return UnitList(items=[_unit(entry) for entry in lists.list_entries(db, lists.UNITS, dealership_id=dealership_id)])
+    return PartsUnitList(items=[_unit(entry) for entry in lists.list_entries(db, lists.UNITS, dealership_id=dealership_id)])
 
 
-@router.post(f"{_BASE}/units", response_model=UnitRead, status_code=201)
+@router.post(f"{_BASE}/units", response_model=PartsUnitRead, status_code=201)
 def create_unit(
-    dealership_id: uuid.UUID, body: UnitCreate, principal: Principal = Depends(_WRITE), db: Session = Depends(get_db)
+    dealership_id: uuid.UUID, body: PartsUnitCreate, principal: Principal = Depends(_WRITE), db: Session = Depends(get_db)
 ):
     return _unit(_create(lists.UNITS, db, dealership_id, principal, body))
 
 
-@router.patch(f"{_BASE}/units/{{entry_id}}", response_model=UnitRead)
+@router.patch(f"{_BASE}/units/{{entry_id}}", response_model=PartsUnitRead)
 def update_unit(
     dealership_id: uuid.UUID,
     entry_id: uuid.UUID,
-    body: UnitUpdate,
+    body: PartsUnitUpdate,
     if_match: int = Depends(require_if_match),
     principal: Principal = Depends(_WRITE),
     db: Session = Depends(get_db),
 ):
     return _unit(_change(lists.UNITS, db, dealership_id, principal, entry_id, if_match, body))
+
+
+@router.post(f"{_BASE}/units/{{entry_id}}/confirmation", response_model=PartsUnitRead)
+def confirm_unit(
+    dealership_id: uuid.UUID,
+    entry_id: uuid.UUID,
+    if_match: int = Depends(require_if_match),
+    principal: Principal = Depends(_WRITE),
+    db: Session = Depends(get_db),
+):
+    """«Bestätigen»: a unit of the starting set stays as it is and is the Betrieb's own from
+    now on (ruling 174). Confirming a unit that is no sample changes nothing."""
+
+    guard(db, dealership_id, principal)
+    entry = lists.confirm_entry(
+        db,
+        lists.UNITS,
+        dealership_id=dealership_id,
+        entry_id=entry_id,
+        expected_version=if_match,
+        actor_id=principal.user_id,
+    )
+    db.commit()
+    db.refresh(entry)
+    return _unit(entry)
 
 
 @router.delete(f"{_BASE}/units/{{entry_id}}", status_code=204)
@@ -187,30 +217,30 @@ def delete_unit(
 # --- article groups ---------------------------------------------------------------------------
 
 
-@router.get(f"{_BASE}/article-groups", response_model=ArticleGroupList)
+@router.get(f"{_BASE}/article-groups", response_model=PartsArticleGroupList)
 def list_article_groups(
     dealership_id: uuid.UUID, principal: Principal = Depends(_READ), db: Session = Depends(get_db)
 ):
     guard(db, dealership_id, principal)
     entries = lists.list_entries(db, lists.ARTICLE_GROUPS, dealership_id=dealership_id)
-    return ArticleGroupList(items=[_article_group(entry) for entry in entries])
+    return PartsArticleGroupList(items=[_article_group(entry) for entry in entries])
 
 
-@router.post(f"{_BASE}/article-groups", response_model=ArticleGroupRead, status_code=201)
+@router.post(f"{_BASE}/article-groups", response_model=PartsArticleGroupRead, status_code=201)
 def create_article_group(
     dealership_id: uuid.UUID,
-    body: ArticleGroupCreate,
+    body: PartsArticleGroupCreate,
     principal: Principal = Depends(_WRITE),
     db: Session = Depends(get_db),
 ):
     return _article_group(_create(lists.ARTICLE_GROUPS, db, dealership_id, principal, body))
 
 
-@router.patch(f"{_BASE}/article-groups/{{entry_id}}", response_model=ArticleGroupRead)
+@router.patch(f"{_BASE}/article-groups/{{entry_id}}", response_model=PartsArticleGroupRead)
 def update_article_group(
     dealership_id: uuid.UUID,
     entry_id: uuid.UUID,
-    body: ArticleGroupUpdate,
+    body: PartsArticleGroupUpdate,
     if_match: int = Depends(require_if_match),
     principal: Principal = Depends(_WRITE),
     db: Session = Depends(get_db),
@@ -232,30 +262,30 @@ def delete_article_group(
 # --- reasons ----------------------------------------------------------------------------------
 
 
-@router.get(f"{_BASE}/reasons", response_model=ReasonList)
+@router.get(f"{_BASE}/reasons", response_model=PartsReasonList)
 def list_reasons(
     dealership_id: uuid.UUID,
-    kind: ReasonKind | None = Query(default=None),
+    kind: PartsReasonKind | None = Query(default=None),
     principal: Principal = Depends(_READ),
     db: Session = Depends(get_db),
 ):
     guard(db, dealership_id, principal)
     entries = lists.list_entries(db, lists.REASONS, dealership_id=dealership_id, partition=kind)
-    return ReasonList(items=[_reason(entry) for entry in entries])
+    return PartsReasonList(items=[_reason(entry) for entry in entries])
 
 
-@router.post(f"{_BASE}/reasons", response_model=ReasonRead, status_code=201)
+@router.post(f"{_BASE}/reasons", response_model=PartsReasonRead, status_code=201)
 def create_reason(
-    dealership_id: uuid.UUID, body: ReasonCreate, principal: Principal = Depends(_WRITE), db: Session = Depends(get_db)
+    dealership_id: uuid.UUID, body: PartsReasonCreate, principal: Principal = Depends(_WRITE), db: Session = Depends(get_db)
 ):
     return _reason(_create(lists.REASONS, db, dealership_id, principal, body))
 
 
-@router.patch(f"{_BASE}/reasons/{{entry_id}}", response_model=ReasonRead)
+@router.patch(f"{_BASE}/reasons/{{entry_id}}", response_model=PartsReasonRead)
 def update_reason(
     dealership_id: uuid.UUID,
     entry_id: uuid.UUID,
-    body: ReasonUpdate,
+    body: PartsReasonUpdate,
     if_match: int = Depends(require_if_match),
     principal: Principal = Depends(_WRITE),
     db: Session = Depends(get_db),

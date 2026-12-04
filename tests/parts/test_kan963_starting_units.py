@@ -6,7 +6,8 @@ worker's own registration. Pinned: the name in the Betrieb's default corresponde
 and the other three as translations; names and «takes decimals», nothing else; a redelivery,
 a re-grant and a restatement copy nothing, so a unit the Betrieb removed or renamed never
 comes back; the switch «Parts» alone copies nothing (ADR-258); a name the Betrieb already
-uses is left alone; two copies racing end in one."""
+uses is left alone; two copies racing end in one. What a sample is and how it follows the
+Betrieb's language: `test_kan963_unit_samples.py`."""
 
 import threading
 import uuid
@@ -125,6 +126,8 @@ def test_the_copy_arrives_in_four_languages_named_in_the_betriebs_language(clien
     for row, seed in zip(rows, units.UNITS_OF_THE_SET, strict=True):
         assert row.name_translations == {lang.value: name for lang, name in seed.names.items() if lang != language}
         assert row.version == 1 and row.created_by is None
+        # Ruling 174: a sample until the manager changes or confirms it.
+        assert row.is_sample is True
     marker = db_session.scalars(select(StartingSet).where(StartingSet.tenant_id == dealership.id)).one()
     assert (marker.edition, marker.source_event_id) == (units.EDITION, message.id)
 
@@ -278,6 +281,7 @@ def test_a_name_the_betrieb_already_uses_is_left_alone(client, db_session, engin
     assert rows[0].id == own.id
     # The Betrieb's unit stays its own: its name, its «takes decimals», no seed code.
     assert (rows[0].name, rows[0].takes_decimals, rows[0].seed_code, rows[0].version) == ("liter", False, None, 1)
+    assert rows[0].is_sample is False
     assert [(row.seed_code, row.sort_order) for row in rows[1:]] == [
         (seed.code, 5 + i) for i, seed in enumerate(s for s in units.UNITS_OF_THE_SET if s.code != "unit.litre")
     ]

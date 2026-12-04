@@ -10,7 +10,7 @@ from pydantic import AfterValidator, ConfigDict, Field
 from app.core.i18n import SwissLanguage
 from app.core.schemas import CamelModel
 from app.core.validators import DecimalStr
-from app.parts.models.master_data import MARKUP_MAXIMUM, NAME_LENGTH, ReasonKind
+from app.parts.models.master_data import MARKUP_MAXIMUM, NAME_LENGTH, PartsReasonKind
 
 
 def _a_name(value: str) -> str:
@@ -58,29 +58,31 @@ class _EntryUpdate(CamelModel):
 # --- units ------------------------------------------------------------------------------------
 
 
-class UnitRead(_EntryRead):
+class PartsUnitRead(_EntryRead):
     # Whether a quantity in this unit may be a fraction (decision 189).
     takes_decimals: bool
     # Set on a unit that came with Nexotec's starting set (ruling 196); nothing depends on it.
     seed_code: str | None
+    # Nexotec's sample until the manager changes or confirms it (ruling 174).
+    is_sample: bool
 
 
-class UnitList(CamelModel):
-    items: list[UnitRead]
+class PartsUnitList(CamelModel):
+    items: list[PartsUnitRead]
 
 
-class UnitCreate(_EntryCreate):
+class PartsUnitCreate(_EntryCreate):
     takes_decimals: bool = False
 
 
-class UnitUpdate(_EntryUpdate):
+class PartsUnitUpdate(_EntryUpdate):
     takes_decimals: bool | None = None
 
 
 # --- article groups ---------------------------------------------------------------------------
 
 
-class ArticleGroupRead(_EntryRead):
+class PartsArticleGroupRead(_EntryRead):
     # In percent, on the purchase price. None: no markup — that source of a price is skipped.
     markup_percent: Decimal | None
     # Ruling 85: an article of this group may be added to accepted work without a new answer.
@@ -89,17 +91,17 @@ class ArticleGroupRead(_EntryRead):
     pairwise: bool
 
 
-class ArticleGroupList(CamelModel):
-    items: list[ArticleGroupRead]
+class PartsArticleGroupList(CamelModel):
+    items: list[PartsArticleGroupRead]
 
 
-class ArticleGroupCreate(_EntryCreate):
+class PartsArticleGroupCreate(_EntryCreate):
     markup_percent: MarkupPercent | None = None
     may_add_without_asking: bool = False
     pairwise: bool = False
 
 
-class ArticleGroupUpdate(_EntryUpdate):
+class PartsArticleGroupUpdate(_EntryUpdate):
     # null clears the markup.
     markup_percent: MarkupPercent | None = None
     may_add_without_asking: bool | None = None
@@ -109,17 +111,17 @@ class ArticleGroupUpdate(_EntryUpdate):
 # --- reasons ----------------------------------------------------------------------------------
 
 
-class ReasonRead(_EntryRead):
-    kind: ReasonKind
+class PartsReasonRead(_EntryRead):
+    kind: PartsReasonKind
 
 
-class ReasonList(CamelModel):
-    items: list[ReasonRead]
+class PartsReasonList(CamelModel):
+    items: list[PartsReasonRead]
 
 
-class ReasonCreate(_EntryCreate):
-    kind: ReasonKind
+class PartsReasonCreate(_EntryCreate):
+    kind: PartsReasonKind
 
 
-class ReasonUpdate(_EntryUpdate):
+class PartsReasonUpdate(_EntryUpdate):
     pass

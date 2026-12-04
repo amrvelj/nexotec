@@ -73,8 +73,8 @@ _PARTS_PACKAGE = "app.parts."
 _PARTS = frozenset({ModuleCode.PARTS})
 _PARTS_SWITCH_ROUTERS: frozenset[str] = frozenset()
 # (at least this many routes, exactly this many routers). KAN-963: the master data — units, article
-# groups and reasons, four routes each — behind `aftersales` alone.
-_PARTS_GATED = (12, 1)
+# groups and reasons, four routes each, and a unit sample's confirmation — behind `aftersales` alone.
+_PARTS_GATED = (13, 1)
 
 
 def _is_gated_module(module: str) -> bool:

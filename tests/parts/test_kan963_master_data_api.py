@@ -10,7 +10,11 @@ from sqlalchemy import select
 from app.core.audit_model import AuditEvent
 from app.core.auth import AccessRole
 from app.core.permissions import ModuleCode
-from app.parts.models.master_data import ArticleGroup, Unit
+from app.parts.api import master_data as master_data_api
+from app.parts.models.master_data import ArticleGroup, Unit, fold_name
+from app.parts.services import master_data as lists
+from app.parts.services import starting_units as units
+from app.platform.organisation.models.module_entitlement import ModuleEntitlement
 from tests import parts_support as p
 from tests import setup_checklist_support as s
 from tests.identity_support import PasswordLogin, cookie_headers
@@ -93,6 +97,153 @@ def test_a_unit_is_changed_with_if_match_and_removed(client, db_session, shop):
     assert client.delete(path, headers={**boss, "If-Match": "2"}).status_code == 404
 
 
+@pytest.mark.parametrize(
+    ("first", "again"),
+    [
+        ("Stück", "STÜCK"),  # beyond ASCII: the database's ctype does not decide
+        ("Stück", "Stu\u0308ck"),  # the same letters, composed another way
+        ("Strasse", "STRAẞE"),  # the fold, not only the lower case
+        ("Liter  gross", " liter GROSS "),
+    ],
+)
+def test_a_name_is_compared_on_its_folded_key(client, shop, first, again):
+    dealership_id, boss = shop
+    _post(client, f"{p.base(dealership_id)}/units", {"name": first}, boss)
+    refused = client.post(f"{p.base(dealership_id)}/units", json={"name": again}, headers=boss)
+    assert refused.status_code == 409 and _reason(refused) == "parts_list_entry_name_taken", refused.text
+    assert fold_name(first) == fold_name(again)
+
+
+def test_the_key_follows_the_name(client, db_session, shop):
+    dealership_id, boss = shop
+    unit = _post(client, f"{p.base(dealership_id)}/units", {"name": "Stück"}, boss)
+    row = db_session.get(Unit, uuid.UUID(unit["id"]))
+    assert row.name_key == "stück"
+    renamed = client.patch(
+        f"{p.base(dealership_id)}/units/{unit['id']}", json={"name": "Dose"}, headers={**boss, "If-Match": "1"}
+    )
+    assert renamed.status_code == 200, renamed.text
+    db_session.refresh(row)
+    assert row.name_key == "dose"
+    # The name it left is free again; the one it took is taken.
+    _post(client, f"{p.base(dealership_id)}/units", {"name": "STÜCK"}, boss)
+    assert client.post(f"{p.base(dealership_id)}/units", json={"name": "DOSE"}, headers=boss).status_code == 409
+
+
+def test_the_unique_index_refuses_a_writer_that_got_past_the_check(client, db_session, shop, monkeypatch):
+    """The service's own check runs under the Betrieb's lock; the unique index is for a writer
+    that bypasses it. With the check blind, a create and a rename still end in the same 409."""
+
+    dealership_id, boss = shop
+    _post(client, f"{p.base(dealership_id)}/units", {"name": "Liter"}, boss)
+    other = _post(client, f"{p.base(dealership_id)}/units", {"name": "Meter"}, boss)
+    monkeypatch.setattr(lists, "name_taken", lambda *args, **kwargs: False)
+
+    created = client.post(f"{p.base(dealership_id)}/units", json={"name": "LITER"}, headers=boss)
+    assert created.status_code == 409 and _reason(created) == "parts_list_entry_name_taken", created.text
+    renamed = client.patch(
+        f"{p.base(dealership_id)}/units/{other['id']}", json={"name": "liter"}, headers={**boss, "If-Match": "1"}
+    )
+    assert renamed.status_code == 409 and _reason(renamed) == "parts_list_entry_name_taken", renamed.text
+
+    db_session.expire_all()
+    rows = db_session.scalars(select(Unit).where(Unit.tenant_id == dealership_id).order_by(Unit.name)).all()
+    assert [(row.name, row.version) for row in rows] == [("Liter", 1), ("Meter", 1)]
+
+
+# --- a unit of the starting set is a sample (ruling 174) ------------------------------------------
+
+
+@pytest.fixture()
+def samples(client, db_session, shop):
+    """The Betrieb with Nexotec's five units copied, as the grant of Aftersales copies them."""
+
+    dealership_id, boss = shop
+    assert units.copy_starting_units(db_session, dealership_id=dealership_id, source_event_id=None) is True
+    db_session.commit()
+    listed = client.get(f"{p.base(dealership_id)}/units", headers=boss).json()["items"]
+    return dealership_id, boss, {item["seedCode"]: item for item in listed}
+
+
+def test_a_copied_unit_reads_as_a_sample_and_a_unit_the_manager_made_does_not(client, samples):
+    dealership_id, boss, by_code = samples
+    assert len(by_code) == 5 and all(item["isSample"] is True for item in by_code.values())
+    own = _post(client, f"{p.base(dealership_id)}/units", {"name": "Dose"}, boss)
+    assert (own["isSample"], own["seedCode"]) == (False, None)
+
+
+def test_a_change_ends_the_sample_and_a_patch_that_changes_nothing_does_not(client, db_session, samples):
+    dealership_id, boss, by_code = samples
+    path = f"{p.base(dealership_id)}/units/{by_code['unit.litre']['id']}"
+
+    same = client.patch(path, json={"name": "Liter", "takesDecimals": True}, headers={**boss, "If-Match": "1"})
+    assert same.status_code == 200, same.text
+    assert (same.json()["isSample"], same.json()["version"]) == (True, 1)
+
+    changed = client.patch(path, json={"takesDecimals": False}, headers={**boss, "If-Match": "1"})
+    assert changed.status_code == 200, changed.text
+    assert (changed.json()["isSample"], changed.json()["seedCode"], changed.json()["version"]) == (False, "unit.litre", 2)
+    audit = db_session.scalars(
+        select(AuditEvent).where(AuditEvent.entity_type == "parts_unit", AuditEvent.action == "update")
+    ).one()
+    assert (audit.before["isSample"], audit.after["isSample"]) == (True, False)
+    assert (audit.before["seedCode"], audit.after["seedCode"]) == ("unit.litre", "unit.litre")
+
+
+def test_confirming_keeps_the_unit_as_it_is_and_ends_the_sample(client, db_session, samples):
+    dealership_id, boss, by_code = samples
+    piece = by_code["unit.piece"]
+    path = f"{p.base(dealership_id)}/units/{piece['id']}/confirmation"
+
+    assert client.post(path, headers=boss).status_code == 400
+    assert client.post(path, headers={**boss, "If-Match": "7"}).status_code == 409
+    confirmed = client.post(path, headers={**boss, "If-Match": "1"})
+    assert confirmed.status_code == 200, confirmed.text
+    body = confirmed.json()
+    assert (body["isSample"], body["version"], body["name"], body["seedCode"]) == (False, 2, "Stück", "unit.piece")
+    assert body["nameTranslations"] == piece["nameTranslations"] and body["takesDecimals"] is False
+
+    # Confirming a unit that is no sample changes nothing.
+    again = client.post(path, headers={**boss, "If-Match": "2"})
+    assert again.status_code == 200 and again.json()["version"] == 2, again.text
+    [audit] = db_session.scalars(
+        select(AuditEvent).where(AuditEvent.entity_type == "parts_unit", AuditEvent.action == "confirm")
+    ).all()
+    assert audit.entity_id == uuid.UUID(piece["id"]) and audit.tenant_id == dealership_id
+    assert (audit.before["isSample"], audit.after["isSample"]) == (True, False)
+    assert {**audit.before, "isSample": False} == audit.after
+
+
+def test_only_the_manager_confirms_and_only_the_betriebs_own_unit(client, db_session, samples):
+    dealership_id, boss, by_code = samples
+    path = f"{p.base(dealership_id)}/units/{by_code['unit.set']['id']}/confirmation"
+    desk = p.headers(client, db_session, dealership_id, roles=frozenset({AccessRole.AFTERSALES, AccessRole.PARTS}))
+    assert client.post(path, headers={**desk, "If-Match": "1"}).status_code == 403
+
+    other = p.betrieb(client, db_session)
+    stranger = p.headers(client, db_session, other, manager=True)
+    assert client.post(path, headers={**stranger, "If-Match": "1"}).status_code == 404
+    reached = client.post(
+        f"{p.base(other)}/units/{by_code['unit.set']['id']}/confirmation", headers={**stranger, "If-Match": "1"}
+    )
+    assert reached.status_code == 404, reached.text
+    assert client.post(f"{p.base(dealership_id)}/units/{uuid.uuid4()}/confirmation", headers={**boss, "If-Match": "1"}).status_code == 404
+
+    row = db_session.get(Unit, uuid.UUID(by_code["unit.set"]["id"]))
+    db_session.refresh(row)
+    assert (row.is_sample, row.version) == (True, 1)
+
+
+def test_a_confirmation_replayed_with_its_idempotency_key_confirms_once(client, db_session, samples):
+    dealership_id, boss, by_code = samples
+    path = f"{p.base(dealership_id)}/units/{by_code['unit.gram']['id']}/confirmation"
+    keyed = {**boss, "If-Match": "1", "Idempotency-Key": str(uuid.uuid4())}
+    first = client.post(path, headers=keyed)
+    second = client.post(path, headers=keyed)
+    assert first.status_code == 200 and second.status_code == 200, second.text
+    assert first.json() == second.json() and second.json()["version"] == 2
+
+
 def test_an_unknown_field_is_refused_never_dropped(client, shop):
     dealership_id, boss = shop
     refused = client.post(f"{p.base(dealership_id)}/units", json={"name": "Stück", "factor": "2"}, headers=boss)
@@ -126,6 +277,35 @@ def test_an_article_group_has_a_markup_and_the_two_ticks(client, db_session, sho
     row = db_session.get(ArticleGroup, uuid.UUID(group["id"]))
     db_session.refresh(row)
     assert row.markup_percent is None and row.version == 2
+
+
+def test_a_markup_is_kept_at_two_decimals_and_the_same_figure_typed_otherwise_changes_nothing(client, db_session, shop):
+    """A markup typed `35.5` is the stored `35.50`: the audit row says what is stored, and a
+    PATCH naming the stored figure in another spelling writes nothing."""
+
+    dealership_id, boss = shop
+    group = _post(client, f"{p.base(dealership_id)}/article-groups", {"name": "Bremsen", "markupPercent": "35.5"}, boss)
+    assert group["markupPercent"] == "35.50"
+    created = db_session.scalars(
+        select(AuditEvent).where(AuditEvent.entity_type == "parts_article_group", AuditEvent.action == "create")
+    ).one()
+    assert created.after["markupPercent"] == "35.50"
+
+    path = f"{p.base(dealership_id)}/article-groups/{group['id']}"
+    for spelling in ("35.5", "35.50", "035.5"):
+        same = client.patch(path, json={"markupPercent": spelling}, headers={**boss, "If-Match": "1"})
+        assert same.status_code == 200, same.text
+        assert (same.json()["markupPercent"], same.json()["version"]) == ("35.50", 1), spelling
+    assert db_session.scalars(
+        select(AuditEvent).where(AuditEvent.entity_type == "parts_article_group", AuditEvent.action == "update")
+    ).all() == []
+
+    changed = client.patch(path, json={"markupPercent": "40"}, headers={**boss, "If-Match": "1"})
+    assert (changed.json()["markupPercent"], changed.json()["version"]) == ("40.00", 2), changed.text
+    update = db_session.scalars(
+        select(AuditEvent).where(AuditEvent.entity_type == "parts_article_group", AuditEvent.action == "update")
+    ).one()
+    assert (update.before["markupPercent"], update.after["markupPercent"]) == ("35.50", "40.00")
 
 
 @pytest.mark.parametrize("markup", ["-1", "10000", "12.345", 35.5, "12,5"])
@@ -219,11 +399,24 @@ def test_a_post_replayed_with_its_idempotency_key_creates_one_entry(client, db_s
     assert len(db_session.scalars(select(Unit).where(Unit.tenant_id == dealership_id)).all()) == 1
 
 
-def test_the_platform_tenant_has_no_parts_lists(client, db_session):
+def test_the_platform_tenant_has_no_parts_lists(client, db_session, monkeypatch):
+    """Nexotec's own tenant is no dealer: 404 from the route's own guard — also if it were
+    ever given the module, so the module gate is not what refuses here."""
+
     platform_id = uuid.UUID(ensure_platform_tenant(client))
+    db_session.add(ModuleEntitlement(dealership_id=platform_id, module=ModuleCode.AFTERSALES))
+    db_session.commit()
     staff = p.headers(client, db_session, platform_id, manager=True, user={"id": str(uuid.uuid4())})
-    for path in ("units", "article-groups", "reasons"):
+    for path in _LISTS:
         assert client.get(f"{p.base(platform_id)}/{path}", headers=staff).status_code == 404, path
+    refused = client.post(f"{p.base(platform_id)}/units", json={"name": "Stück"}, headers=staff)
+    assert refused.status_code == 404, refused.text
+    assert db_session.scalar(select(Unit.id).where(Unit.tenant_id == platform_id)) is None
+
+    # The control: the same token passes every other check — only the guard stood in the way.
+    monkeypatch.setattr(master_data_api, "is_platform_dealership", lambda *_: False)
+    for path in _LISTS:
+        assert client.get(f"{p.base(platform_id)}/{path}", headers=staff).status_code == 200, path
 
 
 def test_a_betrieb_being_set_up_reaches_the_parts_lists(client, db_session, mailbox):

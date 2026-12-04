@@ -2269,6 +2269,27 @@ export interface paths {
         patch: operations["update_unit_v1_dealerships__dealership_id__parts_units__entry_id__patch"];
         trace?: never;
     };
+    "/v1/dealerships/{dealership_id}/parts/units/{entry_id}/confirmation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm Unit
+         * @description «Bestätigen»: a unit of the starting set stays as it is and is the Betrieb's own from
+         *     now on (ruling 174). Confirming a unit that is no sample changes nothing.
+         */
+        post: operations["confirm_unit_v1_dealerships__dealership_id__parts_units__entry_id__confirmation_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/dealerships/{dealership_id}/planning/blocks": {
         parameters: {
             query?: never;
@@ -7729,83 +7750,6 @@ export interface components {
             shownOrderIds?: string[] | null;
             /** Vin */
             vin?: string | null;
-        };
-        /** ArticleGroupCreate */
-        ArticleGroupCreate: {
-            /** Markuppercent */
-            markupPercent?: string | null;
-            /**
-             * Mayaddwithoutasking
-             * @default false
-             */
-            mayAddWithoutAsking?: boolean;
-            /** Name */
-            name: string;
-            /** Nametranslations */
-            nameTranslations?: {
-                [key: string]: string;
-            } | null;
-            /**
-             * Pairwise
-             * @default false
-             */
-            pairwise?: boolean;
-            /**
-             * Sortorder
-             * @default 0
-             */
-            sortOrder?: number;
-        };
-        /** ArticleGroupList */
-        ArticleGroupList: {
-            /** Items */
-            items: components["schemas"]["ArticleGroupRead"][];
-        };
-        /** ArticleGroupRead */
-        ArticleGroupRead: {
-            /**
-             * Createdat
-             * Format: date-time
-             */
-            createdAt: string;
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Markuppercent */
-            markupPercent: string | null;
-            /** Mayaddwithoutasking */
-            mayAddWithoutAsking: boolean;
-            /** Name */
-            name: string;
-            /** Nametranslations */
-            nameTranslations: {
-                [key: string]: string;
-            };
-            /** Pairwise */
-            pairwise: boolean;
-            /** Sortorder */
-            sortOrder: number;
-            /** Version */
-            version: number;
-        };
-        /** ArticleGroupUpdate */
-        ArticleGroupUpdate: {
-            /** Markuppercent */
-            markupPercent?: string | null;
-            /** Mayaddwithoutasking */
-            mayAddWithoutAsking?: boolean | null;
-            /** Name */
-            name?: string | null;
-            /** Nametranslations */
-            nameTranslations?: {
-                [key: string]: string;
-            } | null;
-            /** Pairwise */
-            pairwise?: boolean | null;
-            /** Sortorder */
-            sortOrder?: number | null;
         };
         /** AttachValuationRequest */
         AttachValuationRequest: {
@@ -15248,6 +15192,210 @@ export interface components {
             /** Workunitsperhour */
             workUnitsPerHour: string | null;
         };
+        /** PartsArticleGroupCreate */
+        PartsArticleGroupCreate: {
+            /** Markuppercent */
+            markupPercent?: string | null;
+            /**
+             * Mayaddwithoutasking
+             * @default false
+             */
+            mayAddWithoutAsking?: boolean;
+            /** Name */
+            name: string;
+            /** Nametranslations */
+            nameTranslations?: {
+                [key: string]: string;
+            } | null;
+            /**
+             * Pairwise
+             * @default false
+             */
+            pairwise?: boolean;
+            /**
+             * Sortorder
+             * @default 0
+             */
+            sortOrder?: number;
+        };
+        /** PartsArticleGroupList */
+        PartsArticleGroupList: {
+            /** Items */
+            items: components["schemas"]["PartsArticleGroupRead"][];
+        };
+        /** PartsArticleGroupRead */
+        PartsArticleGroupRead: {
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Markuppercent */
+            markupPercent: string | null;
+            /** Mayaddwithoutasking */
+            mayAddWithoutAsking: boolean;
+            /** Name */
+            name: string;
+            /** Nametranslations */
+            nameTranslations: {
+                [key: string]: string;
+            };
+            /** Pairwise */
+            pairwise: boolean;
+            /** Sortorder */
+            sortOrder: number;
+            /** Version */
+            version: number;
+        };
+        /** PartsArticleGroupUpdate */
+        PartsArticleGroupUpdate: {
+            /** Markuppercent */
+            markupPercent?: string | null;
+            /** Mayaddwithoutasking */
+            mayAddWithoutAsking?: boolean | null;
+            /** Name */
+            name?: string | null;
+            /** Nametranslations */
+            nameTranslations?: {
+                [key: string]: string;
+            } | null;
+            /** Pairwise */
+            pairwise?: boolean | null;
+            /** Sortorder */
+            sortOrder?: number | null;
+        };
+        /** PartsReasonCreate */
+        PartsReasonCreate: {
+            kind: components["schemas"]["PartsReasonKind"];
+            /** Name */
+            name: string;
+            /** Nametranslations */
+            nameTranslations?: {
+                [key: string]: string;
+            } | null;
+            /**
+             * Sortorder
+             * @default 0
+             */
+            sortOrder?: number;
+        };
+        /**
+         * PartsReasonKind
+         * @description What a reason is given for (section 5).
+         * @enum {string}
+         */
+        PartsReasonKind: "return" | "stock_correction" | "close_rest" | "write_off";
+        /** PartsReasonList */
+        PartsReasonList: {
+            /** Items */
+            items: components["schemas"]["PartsReasonRead"][];
+        };
+        /** PartsReasonRead */
+        PartsReasonRead: {
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            kind: components["schemas"]["PartsReasonKind"];
+            /** Name */
+            name: string;
+            /** Nametranslations */
+            nameTranslations: {
+                [key: string]: string;
+            };
+            /** Sortorder */
+            sortOrder: number;
+            /** Version */
+            version: number;
+        };
+        /** PartsReasonUpdate */
+        PartsReasonUpdate: {
+            /** Name */
+            name?: string | null;
+            /** Nametranslations */
+            nameTranslations?: {
+                [key: string]: string;
+            } | null;
+            /** Sortorder */
+            sortOrder?: number | null;
+        };
+        /** PartsUnitCreate */
+        PartsUnitCreate: {
+            /** Name */
+            name: string;
+            /** Nametranslations */
+            nameTranslations?: {
+                [key: string]: string;
+            } | null;
+            /**
+             * Sortorder
+             * @default 0
+             */
+            sortOrder?: number;
+            /**
+             * Takesdecimals
+             * @default false
+             */
+            takesDecimals?: boolean;
+        };
+        /** PartsUnitList */
+        PartsUnitList: {
+            /** Items */
+            items: components["schemas"]["PartsUnitRead"][];
+        };
+        /** PartsUnitRead */
+        PartsUnitRead: {
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Issample */
+            isSample: boolean;
+            /** Name */
+            name: string;
+            /** Nametranslations */
+            nameTranslations: {
+                [key: string]: string;
+            };
+            /** Seedcode */
+            seedCode: string | null;
+            /** Sortorder */
+            sortOrder: number;
+            /** Takesdecimals */
+            takesDecimals: boolean;
+            /** Version */
+            version: number;
+        };
+        /** PartsUnitUpdate */
+        PartsUnitUpdate: {
+            /** Name */
+            name?: string | null;
+            /** Nametranslations */
+            nameTranslations?: {
+                [key: string]: string;
+            } | null;
+            /** Sortorder */
+            sortOrder?: number | null;
+            /** Takesdecimals */
+            takesDecimals?: boolean | null;
+        };
         /** PartyRead */
         PartyRead: {
             /**
@@ -16455,67 +16603,6 @@ export interface components {
          * @enum {string}
          */
         RateSource: "agreement" | "category_rate" | "typed";
-        /** ReasonCreate */
-        ReasonCreate: {
-            kind: components["schemas"]["ReasonKind"];
-            /** Name */
-            name: string;
-            /** Nametranslations */
-            nameTranslations?: {
-                [key: string]: string;
-            } | null;
-            /**
-             * Sortorder
-             * @default 0
-             */
-            sortOrder?: number;
-        };
-        /**
-         * ReasonKind
-         * @description What a reason is given for (section 5).
-         * @enum {string}
-         */
-        ReasonKind: "return" | "stock_correction" | "close_rest" | "write_off";
-        /** ReasonList */
-        ReasonList: {
-            /** Items */
-            items: components["schemas"]["ReasonRead"][];
-        };
-        /** ReasonRead */
-        ReasonRead: {
-            /**
-             * Createdat
-             * Format: date-time
-             */
-            createdAt: string;
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            kind: components["schemas"]["ReasonKind"];
-            /** Name */
-            name: string;
-            /** Nametranslations */
-            nameTranslations: {
-                [key: string]: string;
-            };
-            /** Sortorder */
-            sortOrder: number;
-            /** Version */
-            version: number;
-        };
-        /** ReasonUpdate */
-        ReasonUpdate: {
-            /** Name */
-            name?: string | null;
-            /** Nametranslations */
-            nameTranslations?: {
-                [key: string]: string;
-            } | null;
-            /** Sortorder */
-            sortOrder?: number | null;
-        };
         /** RecordCostRequest */
         RecordCostRequest: {
             /**
@@ -18867,30 +18954,6 @@ export interface components {
          * @enum {string}
          */
         UiTranslationSource: "bundle_seed" | "platform";
-        /** UnitCreate */
-        UnitCreate: {
-            /** Name */
-            name: string;
-            /** Nametranslations */
-            nameTranslations?: {
-                [key: string]: string;
-            } | null;
-            /**
-             * Sortorder
-             * @default 0
-             */
-            sortOrder?: number;
-            /**
-             * Takesdecimals
-             * @default false
-             */
-            takesDecimals?: boolean;
-        };
-        /** UnitList */
-        UnitList: {
-            /** Items */
-            items: components["schemas"]["UnitRead"][];
-        };
         /**
          * UnitPriceRead
          * @description The price as typed (`amount`, `entered`) and both figures as shown:
@@ -18906,46 +18969,6 @@ export interface components {
             net: string;
             /** Vatrate */
             vatRate: string;
-        };
-        /** UnitRead */
-        UnitRead: {
-            /**
-             * Createdat
-             * Format: date-time
-             */
-            createdAt: string;
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Name */
-            name: string;
-            /** Nametranslations */
-            nameTranslations: {
-                [key: string]: string;
-            };
-            /** Seedcode */
-            seedCode: string | null;
-            /** Sortorder */
-            sortOrder: number;
-            /** Takesdecimals */
-            takesDecimals: boolean;
-            /** Version */
-            version: number;
-        };
-        /** UnitUpdate */
-        UnitUpdate: {
-            /** Name */
-            name?: string | null;
-            /** Nametranslations */
-            nameTranslations?: {
-                [key: string]: string;
-            } | null;
-            /** Sortorder */
-            sortOrder?: number | null;
-            /** Takesdecimals */
-            takesDecimals?: boolean | null;
         };
         /** UnpublishRequest */
         UnpublishRequest: {
@@ -26197,7 +26220,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ArticleGroupList"];
+                    "application/json": components["schemas"]["PartsArticleGroupList"];
                 };
             };
             /** @description Validation Error */
@@ -26228,7 +26251,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ArticleGroupCreate"];
+                "application/json": components["schemas"]["PartsArticleGroupCreate"];
             };
         };
         responses: {
@@ -26238,7 +26261,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ArticleGroupRead"];
+                    "application/json": components["schemas"]["PartsArticleGroupRead"];
                 };
             };
             /** @description Validation Error */
@@ -26304,7 +26327,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ArticleGroupUpdate"];
+                "application/json": components["schemas"]["PartsArticleGroupUpdate"];
             };
         };
         responses: {
@@ -26314,7 +26337,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ArticleGroupRead"];
+                    "application/json": components["schemas"]["PartsArticleGroupRead"];
                 };
             };
             /** @description Validation Error */
@@ -26331,7 +26354,7 @@ export interface operations {
     list_reasons_v1_dealerships__dealership_id__parts_reasons_get: {
         parameters: {
             query?: {
-                kind?: components["schemas"]["ReasonKind"] | null;
+                kind?: components["schemas"]["PartsReasonKind"] | null;
             };
             header?: {
                 authorization?: string | null;
@@ -26351,7 +26374,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ReasonList"];
+                    "application/json": components["schemas"]["PartsReasonList"];
                 };
             };
             /** @description Validation Error */
@@ -26382,7 +26405,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ReasonCreate"];
+                "application/json": components["schemas"]["PartsReasonCreate"];
             };
         };
         responses: {
@@ -26392,7 +26415,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ReasonRead"];
+                    "application/json": components["schemas"]["PartsReasonRead"];
                 };
             };
             /** @description Validation Error */
@@ -26458,7 +26481,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ReasonUpdate"];
+                "application/json": components["schemas"]["PartsReasonUpdate"];
             };
         };
         responses: {
@@ -26468,7 +26491,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ReasonRead"];
+                    "application/json": components["schemas"]["PartsReasonRead"];
                 };
             };
             /** @description Validation Error */
@@ -26503,7 +26526,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["UnitList"];
+                    "application/json": components["schemas"]["PartsUnitList"];
                 };
             };
             /** @description Validation Error */
@@ -26534,7 +26557,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["UnitCreate"];
+                "application/json": components["schemas"]["PartsUnitCreate"];
             };
         };
         responses: {
@@ -26544,7 +26567,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["UnitRead"];
+                    "application/json": components["schemas"]["PartsUnitRead"];
                 };
             };
             /** @description Validation Error */
@@ -26610,7 +26633,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["UnitUpdate"];
+                "application/json": components["schemas"]["PartsUnitUpdate"];
             };
         };
         responses: {
@@ -26620,7 +26643,46 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["UnitRead"];
+                    "application/json": components["schemas"]["PartsUnitRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_unit_v1_dealerships__dealership_id__parts_units__entry_id__confirmation_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                entry_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartsUnitRead"];
                 };
             };
             /** @description Validation Error */

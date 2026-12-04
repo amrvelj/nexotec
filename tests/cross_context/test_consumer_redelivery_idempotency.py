@@ -1604,7 +1604,44 @@ def _sample_names_on_dealership_updated(db_session, engine, monkeypatch):
         return db.scalar(
             select(func.count())
             .select_from(AuditEvent)
-            .where(AuditEvent.tenant_id == dealership.id, AuditEvent.action == "starting_set_renamed")
+            .where(
+                AuditEvent.tenant_id == dealership.id,
+                AuditEvent.entity_type == "planning_starting_set",
+                AuditEvent.action == "starting_set_renamed",
+            )
+        )
+
+    return _message(db_session, dealership_facts.DEALERSHIP_UPDATED_EVENT, dealership.id), renames
+
+
+def _unit_sample_names_on_dealership_updated(db_session, engine, monkeypatch):
+    """KAN-963 (ruling 174; KAN-841's rule) — the Betrieb's correspondence language changed:
+    its units that are still samples renamed once (one `starting_set_renamed` audit row of
+    Parts' own starting set)."""
+
+    from app.core.audit_model import AuditEvent
+    from app.core.i18n import SwissLanguage
+    from app.parts.services.starting_units import copy_starting_units
+    from app.platform.organisation.services import dealership_facts
+
+    dealership = _dealership(db_session)
+    copy_starting_units(db_session, dealership_id=dealership.id, source_event_id=None)
+    dealership.default_correspondence_language = SwissLanguage.FR
+    dealership.version += 1
+    dealership_facts.publish_dealership_changes(
+        db_session, dealership=dealership, changed_fields=["default_correspondence_language"]
+    )
+    db_session.commit()
+
+    def renames(db: Session) -> int:
+        return db.scalar(
+            select(func.count())
+            .select_from(AuditEvent)
+            .where(
+                AuditEvent.tenant_id == dealership.id,
+                AuditEvent.entity_type == "parts_starting_set",
+                AuditEvent.action == "starting_set_renamed",
+            )
         )
 
     return _message(db_session, dealership_facts.DEALERSHIP_UPDATED_EVENT, dealership.id), renames
@@ -1703,6 +1740,7 @@ _FIXTURES: dict[str, Fixture] = {
     "vehicle.stock_holding_on_sold": _stock_holding_on_sold,
     "planning.starting_sets_on_module_granted": _starting_sets_on_module_granted,
     "parts.starting_units_on_module_granted": _starting_units_on_module_granted,
+    "parts.unit_sample_names_on_dealership_updated": _unit_sample_names_on_dealership_updated,
     "planning.sample_names_on_dealership_updated": _sample_names_on_dealership_updated,
 }
 
