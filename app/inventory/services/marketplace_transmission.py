@@ -7,9 +7,8 @@ the outbox consumer (`app/inventory/consumers.py`), never synchronously
 from the publish/unpublish API call itself. Both events re-trigger the
 exact same thing here: recompute and re-send the COMPLETE currently-
 published set for that (tenant, channel), never a per-item diff.
-AS24i's own full-delivery semantics (Schnittstellenbeschrieb v34 §4.2,
-confirmed verbatim in `app/integration/adapters/autoscout24.py`'s own
-docstring) are why: an object missing from a delivered file is DELETED
+AS24i's own full-delivery semantics (§4.2 of its specification; see
+`app/integration/adapters/autoscout24.py`'s docstring) are why: an object missing from a delivered file is DELETED
 at the marketplace, so unpublish achieves its destructive effect for
 free by simply not appearing in the next feed — there is no separate
 "delete" call to make, and there must not be, since the two would drift.
@@ -69,6 +68,7 @@ from app.inventory.models.stock_item_publishing import (
     StockItemPublishing,
     TransmissionStatus,
 )
+from app.inventory.services.listing_identity import ListingIdentity, listing_identities
 
 # One label for both sides: Integration keeps a connection declaring it
 # enabled until Stock has withdrawn its feed (KAN-218).
@@ -95,20 +95,15 @@ def _resolve_price(item: StockItem) -> Decimal:
     return Decimal(0)
 
 
-def _build_listing(item: StockItem) -> MarketplaceListing:
-    # `vehicle_label` is the only make/model text a StockItem carries
-    # ("Volkswagen Käfer 1303 LS Cabriolet") — neither it nor VehicleMdm
-    # (the only thing vehicle_id points to) has a structured brand/model
-    # split. This naive first-word split is a best-effort approximation,
-    # not a real resolution — it is wrong for multi-word brands (Alfa
-    # Romeo, Mercedes-Benz, Land Rover). A real fix needs a genuine
-    # brand/model breakdown somewhere in inventory or vehicle, which is
-    # its own follow-up, not invented here.
-    make, _, model = item.vehicle_label.partition(" ")
+def _build_listing(item: StockItem, row: StockItemPublishing, identity: ListingIdentity) -> MarketplaceListing:
+    # KAN-925: make, model and the rest of the car's identity come from its
+    # configuration, else its vehicle record (`listing_identity.py`) —
+    # never from splitting `vehicle_label`. A car naming neither is handed
+    # over with an empty make, which the adapter refuses by field.
     return MarketplaceListing(
         stock_item_id=str(item.id),
-        make=make,
-        model=model,
+        make=identity.make or "",
+        model=identity.model or "",
         body_style=item.body_style,
         condition=item.condition.value,
         exterior_colour=item.exterior_colour or "",
@@ -118,8 +113,15 @@ def _build_listing(item: StockItem) -> MarketplaceListing:
         odometer_km=item.odometer_km,
         price=_resolve_price(item),
         first_registration_date=item.first_registration_date,
-        model_year=None,
+        model_year=identity.model_year,
         image_urls=[],
+        model_detail=identity.model_detail,
+        vehicle_kind=identity.vehicle_kind,
+        # The channel's public texts; `haendlerbemerkungen` is never handed over.
+        title=row.zusatztitel,
+        description=row.bemerkungen,
+        condition_text=row.zustandsbeschreibung,
+        equipment_features=identity.equipment_features,
     )
 
 
@@ -220,6 +222,8 @@ def assemble_and_transmit(db: Session, *, tenant_id: uuid.UUID, channel: Marketp
         db.commit()
         return
 
+    identities = listing_identities(db, items_by_id.values())
+
     listings: list[MarketplaceListing] = []
     failed_rows: list[StockItemPublishing] = []
     failure_messages: dict[uuid.UUID, str] = {}
@@ -229,7 +233,7 @@ def assemble_and_transmit(db: Session, *, tenant_id: uuid.UUID, channel: Marketp
             failed_rows.append(row)
             failure_messages[row.id] = "Stock item no longer exists."
             continue
-        listing = _build_listing(item)
+        listing = _build_listing(item, row, identities[item.id])
         try:
             adapter.validate_listing(listing)
         except MarketplaceListingError as exc:

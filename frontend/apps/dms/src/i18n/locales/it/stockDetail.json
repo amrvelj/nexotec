@@ -144,6 +144,9 @@
       "Kilometer": "Nessun chilometraggio inserito.",
       "InvSetzJahr": "Nessuna prima immatricolazione inserita.",
       "Energieetikette": "Manca l'etichetta energetica per un'auto nuova sotto i 2'000 km.",
+      "Marke": "Nessuna marca registrata.",
+      "Typ": "Nessun modello registrato.",
+      "VehicleType": "AutoScout24 non accetta moto; MotoScout24 non è ancora collegato.",
       "other": "Questo dato manca per il marketplace."
     },
     "channelsTitle": "Canali",
