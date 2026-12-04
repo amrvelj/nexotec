@@ -47,8 +47,8 @@ def test_a_quantity_keeps_three_decimals_and_fits_its_column():
 
 def test_a_refusal_names_the_field_it_judged():
     with pytest.raises(UnprocessableEntityError) as raised:
-        rules.check_quantity(D("0"), takes_decimals=True, field="minimum")
-    assert raised.value.details == {"reason": "parts_quantity_not_above_zero", "field": "minimum"}
+        rules.check_quantity(D("0"), takes_decimals=True, field="purchaseUnitContent")
+    assert raised.value.details == {"reason": "parts_quantity_not_above_zero", "field": "purchaseUnitContent"}
 
 
 # --- price ---------------------------------------------------------------------------------------
@@ -56,6 +56,7 @@ def test_a_refusal_names_the_field_it_judged():
 
 def test_no_price_is_below_zero_and_zero_is_a_price():
     assert rules.check_price(D("0")) == D("0")
+    assert str(rules.check_price(D("-0"))) == "0"
     assert rules.check_price(D("12.3456")) == D("12.3456")
     assert _reason(lambda: rules.check_price(D("-0.01"))) == "parts_price_below_zero"
     assert _reason(lambda: rules.check_price(D("NaN"))) == "parts_price_below_zero"
@@ -93,41 +94,61 @@ def test_with_p4_a_date_lies_within_the_days_the_betrieb_set():
 # --- «far above» (check 198) ---------------------------------------------------------------------
 
 
-def test_without_p5_nothing_is_far_above():
-    assert not rules.is_far_above(D("100000"), figures={"ordered": D("1")}, factor=None)
-    rules.ask_once_if_far_above(D("100000"), figures={"ordered": D("1")}, factor=None, confirmed_quantity=None)
+def test_without_p5_nothing_is_far_above_by_the_factor():
+    assert not rules.is_far_above(D("100000"), measure=D("1"), factor=None)
+    rules.ask_once_if_far_above(
+        D("100000"), measure=D("1"), figures={"ordered": D("1")}, factor=None, confirmed_quantity=None
+    )
 
 
-def test_far_above_is_measured_against_the_largest_figure():
-    figures = {"ordered": D("4"), "needed": D("2"), "onShelf": D("10")}
-    assert not rules.is_far_above(D("30"), figures=figures, factor=D("3"))
-    assert rules.is_far_above(D("30.001"), figures=figures, factor=D("3"))
-    # Figures of zero or below measure nothing: there is nothing to be far above.
-    assert not rules.is_far_above(D("500"), figures={"ordered": D("0"), "onShelf": D("-2")}, factor=D("3"))
-    assert not rules.is_far_above(D("500"), figures={}, factor=D("3"))
+def test_far_above_is_above_the_factor_times_the_one_measure_the_caller_names():
+    assert not rules.is_far_above(D("30"), measure=D("10"), factor=D("3"))
+    assert rules.is_far_above(D("30.001"), measure=D("10"), factor=D("3"))
+    assert rules.is_far_above(D("12.6"), measure=D("10"), factor=D("1.25"))
+    assert not rules.is_far_above(D("12.5"), measure=D("10"), factor=D("1.25"))
+
+
+@pytest.mark.parametrize("measure", ["0", "-2", "NaN"])
+def test_a_measure_not_above_zero_has_no_rule_yet_and_is_no_silent_answer(measure):
+    """The slice page does not say what «far above» is against a figure of zero. The function
+    answers neither yes nor no: the first caller that needs it asks Anto (KAN-963's hand-over)."""
+
+    for factor in (D("3"), None):
+        with pytest.raises(ValueError, match="ask Anto"):
+            rules.is_far_above(D("500"), measure=D(measure), factor=factor)
+        with pytest.raises(ValueError, match="ask Anto"):
+            rules.ask_once_if_far_above(
+                D("500"), measure=D(measure), figures={}, factor=factor, confirmed_quantity=D("500")
+            )
 
 
 def test_check_198_a_quantity_far_above_is_asked_once_with_the_figures():
     figures = {"ordered": D("4"), "onShelf": D("10")}
 
+    def ask(quantity: str, confirmed: str | None) -> None:
+        rules.ask_once_if_far_above(
+            D(quantity),
+            measure=figures["onShelf"],
+            figures=figures,
+            factor=D("3"),
+            confirmed_quantity=D(confirmed) if confirmed is not None else None,
+        )
+
     with pytest.raises(ConflictError) as raised:
-        rules.ask_once_if_far_above(D("40"), figures=figures, factor=D("3"), confirmed_quantity=None)
+        ask("40", None)
     assert raised.value.details == {
         "reason": "parts_quantity_far_above",
         "field": "quantity",
         "quantity": "40",
+        "measure": "10",
         "factor": "3",
         "figures": {"ordered": "4", "onShelf": "10"},
     }
 
     # Confirming this very quantity lets it through — once asked, not asked again.
-    rules.ask_once_if_far_above(D("40"), figures=figures, factor=D("3"), confirmed_quantity=D("40"))
-    rules.ask_once_if_far_above(D("40"), figures=figures, factor=D("3"), confirmed_quantity=D("40.000"))
+    ask("40", "40")
+    ask("40", "40.000")
     # A confirmation of another quantity confirms nothing: 400 typed after 40 was confirmed asks again.
-    assert (
-        _reason(
-            lambda: rules.ask_once_if_far_above(D("400"), figures=figures, factor=D("3"), confirmed_quantity=D("40")),
-            ConflictError,
-        )
-        == "parts_quantity_far_above"
-    )
+    assert _reason(lambda: ask("400", "40"), ConflictError) == "parts_quantity_far_above"
+    # Not far above: never asked.
+    ask("30", None)

@@ -15,7 +15,8 @@ and settings» 8.2; rulings 175 and 189; ADR-214, ADR-258) and their readers.
 - **P4** `parts.date_ahead_days`: how far ahead a date may lie, for every date field of
   Aftersales and Parts (decision 210). Quiet: a real date that is not past is enough.
 - **P5** `parts.far_above_factor`: the factor from which a quantity is asked once more
-  (decision 210). Quiet: nothing is «far above».
+  (decision 210). Quiet: nothing is «far above» by the factor — «a delivery above what is open
+  is always asked» (section 5) whatever P5 says; that rule is the delivery's (KAN-967).
 - **P6** `parts.cancellation_unanswered_hours`: hours after which an open cancellation at the
   supplier counts as unanswered (decision 217). Quiet: never marked.
 
@@ -24,11 +25,13 @@ area Parts works for every Betrieb with Aftersales, and the switch «Parts» onl
 and the organised parts store. A setting declared with the module `parts` would be 404 for a
 Betrieb that can put a part on an order.
 
-Each may differ per location (ruling 175); the store has no slot «per location only», so the
-Betrieb's own P1 names the order shelf of every location that has not named its own.
+Each may differ per location (ruling 175). «Core data model and settings» 8.2 gives P1 the
+scope «per location only»; the store has no such slot, so the Betrieb's own P1 names the order
+shelf of every location that has not named its own — a deviation, said in the hand-over.
 
-Nexotec ships no figure: every number is the Betrieb's, and the bounds below only refuse a
-value that cannot be meant. Declared here, where they are read, and registered by the
+Nexotec ships no figure: every number is the Betrieb's. The bounds below refuse a value that
+cannot be meant; that a factor keeps two decimals and the others none is the declaration's
+own choice of how fine a number is typed. Declared here, where they are read, and registered by the
 composition root `app/setting_registry.py` through `parts.public.register_settings`. P7, P3,
 P4 and P5 are read by this ticket's article and field rules; P1, P2 and P6 by the tickets
 that build the order shelf, the list «parts without an order» and the cancellation (KAN-964,
@@ -116,7 +119,7 @@ FAR_ABOVE_FACTOR = SettingDeclaration(
     # quantities that are not above it at all.
     minimum=Decimal(1),
     maximum=Decimal(1000),
-    decimals=1,
+    decimals=2,
 )
 CANCELLATION_UNANSWERED_HOURS = SettingDeclaration(
     key=CANCELLATION_UNANSWERED_HOURS_KEY,

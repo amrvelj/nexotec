@@ -88,9 +88,10 @@ def test_the_numbers_have_their_units_and_refuse_what_cannot_be_meant():
         "parts.cancellation_unanswered_hours": "hours",
     }
     assert validate_value(settings.FAR_ABOVE_FACTOR, Decimal("1.5")) == Decimal("1.5")
+    assert validate_value(settings.FAR_ABOVE_FACTOR, Decimal("1.25")) == Decimal("1.25")
     for declaration, wrong in (
         (settings.FAR_ABOVE_FACTOR, Decimal("0.9")),
-        (settings.FAR_ABOVE_FACTOR, Decimal("1.25")),
+        (settings.FAR_ABOVE_FACTOR, Decimal("1.125")),
         (settings.NOT_FITTED_DAYS, Decimal(0)),
         (settings.LIST_PRICE_OLD_MONTHS, Decimal("1.5")),
         (settings.DATE_AHEAD_DAYS, Decimal(-1)),

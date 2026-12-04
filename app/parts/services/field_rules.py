@@ -7,15 +7,30 @@ languages). They are plain functions over plain values: the caller reads the set
 `parts_settings`) and the unit, and passes them in.
 
 - **A quantity** is a number above zero. A unit says whether it takes decimals: without, 1.5
-  is refused (check 107). At most three decimals are kept (`Numeric(12, 3)`).
+  is refused (check 107). At most three decimals are kept (`Numeric(12, 3)`). A level that may
+  be zero — an article's minimum and target, «not negative» — is not a quantity in this sense;
+  its rule arrives with the article.
 - **A price** per unit is never below zero and keeps at most four decimals as typed
-  (`Numeric(12, 4)`). A purchase price is typed, never filled in silently: nothing here
-  defaults one.
+  (`Numeric(12, 4)`). «A purchase price is typed, never filled in silently» is the writer's to
+  keep: nothing here defaults one.
 - **A coming date** is a real calendar date (the request's own type sees to that) that is not
-  past, within P4 days where the Betrieb set P4.
-- **«Far above»**: a quantity above P5 times the largest of the figures it is measured against
-  (ordered, needed, on the shelf) is asked once, with the figures — a 409 that names them
-  until the request confirms that very quantity (check 198). Without P5 nothing is far above.
+  past — today is still to come, as section 3.5 refuses only «an expected date in the past» —
+  and within P4 days where the Betrieb set P4.
+- **«Far above»**: a quantity above P5 times the figure it is measured against is asked once,
+  with the figures — a 409 that names them until the request confirms that very quantity
+  (check 198). Without P5 nothing is far above **by the factor**; section 5's exception — «a
+  delivery above what is open is always asked» — is the delivery's own rule (KAN-967), not
+  this one. The caller names **one** measure: what is ordered, what is needed or what is on
+  the shelf, whichever its screen is about. Two things the slice page does not say are left
+  open on purpose and refused as a programming error, so the first caller that meets them
+  asks Anto instead of deciding here: which figure counts when a screen has several, and what
+  «far above» means against a figure of zero.
+
+A value that is not a finite number never arrives from the API (the request's decimal type
+refuses it); it is refused here all the same, with the sentence of its field.
+
+«One number field for the whole product takes comma and point alike» is the SPA's (it arrives
+with the article dialog); the API takes a decimal string.
 """
 
 from __future__ import annotations
@@ -77,7 +92,8 @@ def check_price(price: Decimal, *, field: str = "price") -> Decimal:
         )
     if price >= _PRICE_LIMIT:
         raise _refuse("parts_price_too_large", "This price is too large.", field=field)
-    return price
+    # «-0» is zero.
+    return price if price else abs(price)
 
 
 def check_coming_date(value: dt.date, *, today: dt.date, days_ahead: int | None, field: str = "date") -> dt.date:
@@ -99,38 +115,48 @@ def check_coming_date(value: dt.date, *, today: dt.date, days_ahead: int | None,
     return value
 
 
-def is_far_above(quantity: Decimal, *, figures: Mapping[str, Decimal], factor: Decimal | None) -> bool:
-    """Whether `quantity` is above `factor` (P5) times the largest positive figure it is
-    measured against. No factor, or no figure above zero: nothing to be far above."""
+def _measure_above_zero(measure: Decimal) -> None:
+    if not measure.is_finite() or measure <= 0:
+        raise ValueError(
+            "«Far above» against a figure that is not above zero has no rule on the slice page: "
+            "ask Anto before a caller needs it (KAN-963)."
+        )
 
-    if factor is None:
-        return False
-    measure = max((figure for figure in figures.values() if figure > 0), default=None)
-    return measure is not None and quantity > measure * factor
+
+def is_far_above(quantity: Decimal, *, measure: Decimal, factor: Decimal | None) -> bool:
+    """Whether `quantity` is above `factor` (P5) times `measure`, the one figure the caller's
+    screen is about. No factor: nothing is far above. A measure not above zero is a
+    programming error (the rule for it is open)."""
+
+    _measure_above_zero(measure)
+    return factor is not None and quantity > measure * factor
 
 
 def ask_once_if_far_above(
     quantity: Decimal,
     *,
+    measure: Decimal,
     figures: Mapping[str, Decimal],
     factor: Decimal | None,
     confirmed_quantity: Decimal | None,
     field: str = "quantity",
 ) -> None:
-    """Check 198: a quantity far above its figures is refused once with the figures (409
+    """Check 198: a quantity far above its measure is refused once with the figures (409
     `parts_quantity_far_above`); the request goes through when it confirms this very quantity.
-    A confirmation of another quantity confirms nothing."""
+    A confirmation of another quantity confirms nothing. `figures` is what the refusal shows
+    (ordered, needed, on the shelf — whatever the caller has); `measure` is the one it judged."""
 
-    if not is_far_above(quantity, figures=figures, factor=factor):
+    if not is_far_above(quantity, measure=measure, factor=factor):
         return
     if confirmed_quantity is not None and confirmed_quantity == quantity:
         return
     raise ConflictError(
-        "This quantity is far above the figures it is measured against; confirm it to go on.",
+        "This quantity is far above the figure it is measured against; confirm it to go on.",
         details={
             "reason": "parts_quantity_far_above",
             "field": field,
             "quantity": format(quantity, "f"),
+            "measure": format(measure, "f"),
             "factor": format(factor, "f") if factor is not None else None,
             "figures": {name: format(figure, "f") for name, figure in figures.items()},
         },

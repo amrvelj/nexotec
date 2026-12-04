@@ -36,10 +36,16 @@ Last verified against main@227295b (2026-12-04). -->
 - **Settings P1 to P7** (section 5): declared and read in `services/parts_settings.py`, registered
   through `parts.public.register_settings`. Only P7 `parts.prices_entered` refuses while not set
   (409 `parts_prices_entry_basis_not_set`) and is a setup-checklist item; P1 to P6 are quiet —
-  not set means the mark, the list or the limit does not exist. No number has a shipped value.
-  **One rule for every field** (section 3.1; `services/field_rules.py`): quantity, price, coming
+  not set means the mark, the list or the limit does not exist. One exception (section 5): «a
+  delivery above what is open is always asked», whatever P5 — the delivery's own rule (KAN-967).
+  No number has a shipped value.
+- **One rule for every field** (section 3.1; `services/field_rules.py`): quantity, price, coming
   date and «far above» refuse behind the screen with a reason; the caller reads P4 and P5 and the
-  unit and passes them in. Use them — never a second check of the same thing.
+  unit and passes them in. Use them — never a second check of the same thing; Aftersales gets
+  them through `parts.public` when its first date field needs P4. **Open, never decided in
+  code:** «far above» takes one measure the caller names and raises on a measure of zero — which
+  figure counts when a screen has several, and what the rule is against zero, are Anto's. A
+  level that may be zero (minimum, target) is not a quantity.
 - **Every purchase is a purchase order** (decision 101, ADR-259), also the one nobody sees.
   `test_every_purchase_is_a_purchase_order.py` holds a closed list: **every new `parts_*` table is
   entered there** as the purchase order, as bound to one (reached from it by NOT NULL foreign keys),
