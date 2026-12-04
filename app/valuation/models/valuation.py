@@ -166,6 +166,10 @@ class Valuation(PrimaryKeyMixin, TenantScopedMixin, VersionedMixin, TimestampMix
         GUID(), nullable=True, index=True, comment="Owned by the contact context. No DB-level FK."
     )
     contact_label: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    # KAN-945 — rule 2's third column: when `contact_label` was last read
+    # from the contact context (create, «Kontakt zuordnen», the signing's
+    # buyer, and `valuation.contact_merged`). Null on rows written before.
+    contact_label_refreshed_at: Mapped[dt.datetime | None] = mapped_column(UTCDateTime(), nullable=True)
 
     source: Mapped[ValuationSource] = mapped_column(
         StoredEnum(ValuationSource, length=16), nullable=False

@@ -142,4 +142,16 @@ describe('ValuationDetailPage — «Kontakt zuordnen» (KAN-928)', () => {
     expect(entry.textContent).toContain(i18n.t('valuationDetail.actions.attachContactUsed'))
     expect(backend.callsTo(/\/valuations\/val-1\/contact$/, 'POST')).toHaveLength(0)
   })
+
+  it('while an open contract carries it, lists it disabled with the reason (Anto, option 1)', async () => {
+    const user = userEvent.setup()
+    const backend = install(['valuations'], { ...WALK_IN, hasPendingContract: true } as ValuationRead)
+    renderPage()
+
+    await openMenu(user)
+    const entry = await screen.findByRole('menuitem', attachItem())
+    expect(entry.hasAttribute('disabled') || entry.getAttribute('data-disabled') === 'true' || entry.getAttribute('aria-disabled') === 'true').toBe(true)
+    expect(entry.textContent).toContain(i18n.t('valuationDetail.actions.attachContactOpenContract'))
+    expect(backend.callsTo(/\/valuations\/val-1\/contact$/, 'POST')).toHaveLength(0)
+  })
 })

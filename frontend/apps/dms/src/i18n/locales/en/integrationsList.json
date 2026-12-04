@@ -97,5 +97,24 @@
   "refusals": {
     "messaging_not_connected": "No provider is connected for this channel. Connect one under Administration › Integrations.",
     "messaging_provider_tenant_only": "Each business connects its own SMS and WhatsApp account; Nexotec holds none."
+  },
+  "testDone": "Connection checked:",
+  "testFailed": "The connection could not be checked.",
+  "testInFlight": "Checking the connection … login, vocabulary and every licence option are being queried.",
+  "testModalTitle": "Test connection: {{name}}",
+  "probes": {
+    "title": "Licence options (last check)",
+    "granted": "In the contract",
+    "declined": "Could not be checked – the provider declined the request",
+    "declinedWith": "Could not be checked – the provider declined the request ({{answer}})",
+    "failed": "Check failed",
+    "options": {
+      "ident_basis": "Identification",
+      "ausstattung": "Equipment",
+      "bewertung": "Valuation",
+      "vin": "VIN query",
+      "pneu": "Tyres and rims",
+      "energielabel": "Energy label"
+    }
   }
 }

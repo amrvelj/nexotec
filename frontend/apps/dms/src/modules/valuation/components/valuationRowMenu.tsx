@@ -73,7 +73,7 @@ export interface ValuationRowMenu {
 export function buildValuationRowMenu(
   t: (key: string, options?: Record<string, unknown>) => string,
   valuation: Pick<ValuationRead, 'status' | 'contactId' | 'vehicleId' | 'hasSignedContract' | 'vehicleVin'> &
-    Partial<Pick<ValuationRead, 'usedAt' | 'configurationId'>>,
+    Partial<Pick<ValuationRead, 'usedAt' | 'configurationId' | 'hasPendingContract'>>,
   actions: ValuationRowMenuActions
 ): ValuationRowMenu {
   const markUsedDisabledReason =
@@ -111,6 +111,14 @@ export function buildValuationRowMenu(
             : valuation.configurationId
               ? undefined
               : t('valuationDetail.actions.createOfferChassisNeedsConfiguration')
+  // KAN-928: a used valuation's contact comes from its signed contract, and
+  // an open contract's at its signing (Anto, 2026-12-03, option 1).
+  const attachContactDisabledReason =
+    valuation.status === 'used'
+      ? t('valuationDetail.actions.attachContactUsed')
+      : valuation.hasPendingContract
+        ? t('valuationDetail.actions.attachContactOpenContract')
+        : undefined
   const createOffer: RowMenuAction | undefined = actions.createOffer && {
     label: t('valuationDetail.actions.createOffer'),
     icon: <Handshake size={16} />,
@@ -135,8 +143,8 @@ export function buildValuationRowMenu(
               label: t('valuationDetail.actions.attachContact'),
               icon: <UserPlus size={16} />,
               onClick: actions.onAttachContact,
-              disabled: valuation.status === 'used',
-              disabledReason: valuation.status === 'used' ? t('valuationDetail.actions.attachContactUsed') : undefined,
+              disabled: attachContactDisabledReason !== undefined,
+              disabledReason: attachContactDisabledReason,
             },
           ]
         : []),

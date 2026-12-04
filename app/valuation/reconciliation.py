@@ -11,7 +11,7 @@ import datetime as dt
 from sqlalchemy import ColumnElement, Exists, func, or_, select
 from sqlalchemy.orm import Session
 
-from app.contact.public import contact_reference_check
+from app.contact.public import contact_is_merged, contact_reference_check
 from app.core.audit_model import AuditEvent
 from app.core.base import utcnow
 from app.core.reconciliation import ReconciliationRun, ReferenceCheck, StateCheck, run_reconciliation
@@ -137,6 +137,57 @@ def _carried_by_a_contract_valuation_does_not_know() -> StateCheck:
     )
 
 
+def _signed_without_its_buyer() -> StateCheck:
+    """KAN-928 (Anto, 2026-12-03; rule 10): the signing hands the buyer to a
+    trade-in valuation naming no contact (`take_buyer_as_contact`, its own
+    commit after the signed row). A valuation that still names nobody while
+    a signed carry row older than the grace backs it is a handover that
+    failed — or a contract signed before KAN-928 —, reported here and
+    repaired by `scripts/backfill_valuation_contact_from_signed_contract.py`.
+    A signed contract always has its buyer (Sales' `missing_contact` gate),
+    so valuation's own carry row is enough."""
+
+    def where() -> ColumnElement[bool]:
+        signed_carry = (
+            select(ValuationContractCarry.id)
+            .where(
+                ValuationContractCarry.valuation_id == Valuation.id,
+                ValuationContractCarry.state == ContractCarryState.SIGNED,
+                ValuationContractCarry.updated_at < utcnow() - _CARRY_GRACE,
+            )
+            .correlate(Valuation)
+            .exists()
+        )
+        return Valuation.contact_id.is_(None) & signed_carry
+
+    return StateCheck(
+        label="valuation naming no contact although a signed contract carries it",
+        source_model=Valuation,
+        source_row_id_column=Valuation.id,
+        where=where,
+    )
+
+
+def _names_a_merged_contact() -> StateCheck:
+    """KAN-945 — a contact merge reaches valuation only through
+    `contact.merged` (`valuation.contact_merged` moves every valuation of the
+    duplicate to the survivor). One still naming a merged contact after
+    outbox lag means that delivery failed — dead-lettered after its last
+    attempt, or never run — or the signing handed over a buyer merged in the
+    meantime; either way the survivor's Contact 360 does not show it, and an
+    offer made from it is refused. Read through `contact.public`; the hour
+    runs from the merged contact's last write (see `contact_is_merged`)."""
+
+    return StateCheck(
+        label="valuation.contact_id names a merged contact",
+        source_model=Valuation,
+        source_row_id_column=Valuation.id,
+        where=lambda: contact_is_merged(
+            Valuation.contact_id, merged_before=utcnow() - _OUTBOX_LAG_GRACE
+        ).correlate(Valuation),
+    )
+
+
 def _names_an_untaken_configuration() -> StateCheck:
     """KAN-633 (ADR-131, rule 10): the row names a configuration vehicle
     still counts as never taken (`first_taken_at` null) an hour after the
@@ -180,6 +231,8 @@ def _vin_the_car_carried_before_a_correction() -> Exists:
 
 
 CHECKS: list[ReferenceCheck | StateCheck] = [
+    _signed_without_its_buyer(),
+    _names_a_merged_contact(),
     _names_an_untaken_configuration(),
     _carry_disagrees_with_its_contract(),
     _carried_by_a_contract_valuation_does_not_know(),

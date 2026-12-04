@@ -5,6 +5,7 @@
   "missing_price": "Dieser Vertrag hat noch keinen Preis. Vervollständigen Sie zuerst die Preiskalkulation.",
   "missing_vehicle": "Dieser Vertrag hat noch kein Fahrzeug. Fügen Sie zuerst ein Fahrzeug hinzu.",
   "offer_already_contracted": "Zu dieser Offerte gibt es bereits einen Vertrag; erst ein stornierter Vertrag gibt die Offerte wieder frei.",
+  "offer_cancelled": "Diese Offerte ist storniert – aus ihr kann kein Vertrag mehr erstellt werden.",
   "vehicle_not_purchased": "Das Fahrzeug dieses Vertrags ist noch nicht eingekauft – er kann verrechnet werden, sobald der Einkauf im Bestand erfasst ist.",
   "invoice_already_requested": "Die Rechnung für diesen Vertrag wurde bereits am {{date}} angefordert.",
   "invoice_plate_vehicle_unknown": "Für das Fahrzeug dieses Vertrags gibt es keinen Fahrzeugdatensatz, auf dem ein Kontrollschild erfasst werden kann. Fordern Sie die Rechnung ohne Kontrollschild an und erfassen Sie es danach beim Fahrzeug.",

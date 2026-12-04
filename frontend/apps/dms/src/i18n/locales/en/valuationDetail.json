@@ -26,7 +26,8 @@
     "createOfferNoVin": "Not possible: the valuation names no car with a VIN that can be taken in trade.",
     "createOfferChassisNeedsConfiguration": "Not possible: the valuation names a chassis number but has no configuration. A trade-in with a chassis number needs the configuration with its make and first registration.",
     "attachContact": "Assign contact",
-    "attachContactUsed": "Not possible: the valuation is used; a signed contract carries it."
+    "attachContactUsed": "Not possible: the valuation is used; its contact comes from the signed contract.",
+    "attachContactOpenContract": "Not possible: an open contract carries this valuation as its trade-in; its contact comes from that contract when it is signed."
   },
   "expiredBanner": {
     "title": "Valuation expired",

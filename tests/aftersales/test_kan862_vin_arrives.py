@@ -302,6 +302,9 @@ def test_the_orders_bookings_move_from_the_configuration_to_the_record(client, d
 
     entered = _ok(_enter_vin(client, betrieb, order, vin))
     [fact] = _messages(db_session, "aftersales.service_order.vehicle_identified", order["id"])
+    # KAN-939: the fact names the car the order left — the id its bookings carried.
+    booked_on = db_session.scalars(select(Booking.vehicle_id).where(Booking.job_id == uuid.UUID(job_id))).one()
+    assert fact.payload["fromCarId"] == str(booked_on)
     consume_once(
         db_session,
         message=fact,

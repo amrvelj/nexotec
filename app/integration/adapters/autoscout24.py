@@ -1,63 +1,58 @@
-"""AutoScout24Adapter (KAN-27, WP-7, ADR-062) — AS24i v34.0, the ONLY one
-of the three marketplace channels with a specification on file
-("SS 03 AutoScout24 Schnittstellenbeschrieb Version 34.pdf", Emil Frey
-Info / API Spezifikationen). Carmarket and Autolina have no such document
-anywhere in this repo or in Drive — exactly the situation KAN-36 already
-established a precedent for (VIN decode: "no specification exists...
-a procurement step, not an engineering one"). Rather than invent a wire
-protocol for them, `services.connections.get_enabled_connection` simply
-never resolves a connection for either provider_code (no
-`IntegrationProvider` row is seeded for them either) — the transmission
-service's own "no connection configured" path, already required for a
-dealer who hasn't connected AS24 yet, is what surfaces this honestly.
+"""AutoScout24Adapter (KAN-27, WP-7, ADR-062; KAN-925) — the AS24i
+interface, version 34.0, the only one of the three marketplace channels
+with a specification on file (Anto's Drive). The repository is public: the
+specification is never quoted here — only its field names, codes and
+section numbers, and (KAN-925 PR-2, Anto) its Anhang 5.2 code table. Carmarket and Autolina have no specification: no
+`IntegrationProvider` row is seeded for them, so
+`services.connections.get_enabled_connection` never resolves one and the
+transmission service's own "no connection configured" path says so.
 
-**The transport is FTP, not a request/response call** (§4.4): a single
-text file, delivered whole, replaces everything. **Full-delivery
-semantics are confirmed verbatim** (§4.2): "Sie liefern in Ihrer Datei
-jeweils sämtliche Objekte, welche publiziert werden sollen... Objekte,
-welche in Ihrer Datei nicht mehr vorhanden sind, werden aus der
-AutoScout24-Datenbank gelöscht" — an object missing from the file is
-DELETED, statistics and URL included. This is why
-`marketplace_transmission.py` never sends a partial set: doing so would
-not under-publish, it would mass-unpublish everything left out.
+**The transport is FTP** (§4.4): one text file, delivered whole, replaces
+everything the account lists. **Full delivery** (§4.2): an object missing
+from the file is deleted at AutoScout24 with its statistics and URL. This
+is why `marketplace_transmission.py` never sends a partial set: a partial
+set would unpublish everything it left out.
 
-**The FTP connection is opened lazily, inside `transmit_feed`, never at
-adapter construction.** `validate_listing` does no I/O at all — it only
-needs `self._connection.config`, already in memory. Constructing the
-adapter eagerly (via `app.integration.public.resolve_adapter`, which the
-transmission service uses purely to validate) must never open a socket
-or resolve a credential a validation-only caller has no other reason to
-need.
+**The FTP connection is opened lazily, inside `transmit_feed`.**
+`validate_listing` does no I/O: it needs only `self._connection.config`.
+Resolving the adapter to validate must never open a socket or a secret.
 
-**v1 scope — cars only, no image relay.** The full "Generelle
-Pflichtfelder" mandatory-field set (§4.8.1) is mapped, INCLUDING
-`Ausstattung` — which the spec's own table places under that same
-mandatory heading (not, as an earlier draft of this file wrongly
-believed, under the separate optional "§4.8.2 Zusatzfelder" heading,
-which covers a different field, `ProviderAusstattung`). Real equipment
-codes need the `equipment_feature_codes` machinery KAN-43 built for the
-Configurator, cross-referenced against Anhang 5.2's ~70 bitwise codes —
-a real mapping is its own follow-up. Sending `Ausstattung` empty is a
-**known, disclosed gap, not a silent one**: §4.3 rule 4 requires every
-mandatory field to carry a value, so a real AS24i account may reject
-every row on this field alone until that follow-up lands; nothing in
-this codebase can detect that rejection today, since AS24i reports
-unreadable records only by a later, separate email (§3.4/§4.4), never in
-the FTP transfer's own response.
-`Aufbau` is body-style free text a dealer types (`StockItem.body_style`)
-against what the spec (p.8) implies is a closed, AS24-controlled
-vocabulary ("aktuelle Werte sind unter .../auto/suche ersichtlich") — the
-same class of imprecision as the `Marke`/`Typ` split below, not
-validated against AS24's own list here.
-`VehicleType` is hardcoded to `10` (Personenwagen) — `StockItem` carries
-no vehicle-kind classification broad enough to distinguish a car from a
-Wohnmobil/Lastwagen/Anhänger yet. AS24i also wants the actual image
-FILES delivered over the same FTP connection (§4.5, into a `pictures`
-subdirectory) — `StockItemMedia.url` is an external reference only, "no
-upload/hosting mechanism" (its own docstring), so relaying real image
-bytes would mean fetching each URL and re-uploading it, a genuinely
-separate feature. Deferred; the vehicle-facts feed transmits without
-images for now.
+**The columns** (`_FIELD_ORDER`; names from §4.8.1 and §4.8.2): the
+specification lets the sender choose the order once and asks that it not
+change afterwards (§4.3 rules 1 and 6), so the list is fixed here, final
+from KAN-925 on — the picture columns `Hauptbild` and `Zusatzbilder`
+(§4.8.2, §4.5) included, sent empty until the picture delivery lands
+(KAN-925 PR-3b).
+- `Marke` / `Typ` (§4.8.1) / `ModellBez` (§4.8.2) (KAN-925): the make,
+  the model and the additional model designation as text, non-Eurotax mode. They come from
+  the car's configuration — its brand, model group and variant — else from
+  its vehicle record; never from splitting the stock item's label (which
+  broke every multi-word make). Stock refuses to publish a car naming no
+  make or model (`listing_identity.marketplace_blocking_conditions`).
+- `VehicleType` (KAN-925): from the canonical `vehicle_kind` — the
+  configuration's, else the vehicle record's catalogue variant's: a car 10,
+  a light commercial vehicle 20; unknown reads as a car, the shape of every
+  stock item before the configurator. **A
+  motorcycle is refused** (Anto, 2026-12-03): AutoScout24 lists motorcycles
+  on MotoScout24, which has its own mandatory fields and is not connected.
+- `Zusatztitel`, `Bemerkungen`, `Zustandsbeschreibung` (KAN-925): the
+  dealer's texts from the channel's publishing row. `Händlerbemerkungen`
+  (the dealers-only remark) is never sent by this adapter. The file has one
+  language; the texts go as typed.
+- `Ausstattung` is mandatory and still sent empty: the equipment mapping to
+  Anhang 5.2's codes is KAN-925 PR-2. AS24i reports unreadable records only
+  by a later e-mail (§3.4/§4.4), never in the FTP answer, so nothing here
+  can see a rejection.
+- `Aufbau` is the dealer's body-style text (`StockItem.body_style`), not
+  checked against AutoScout24's own list.
+
+**Free text in a `;`-separated file** (§4.3 rule 3; `_sanitise`): the
+separator may not appear inside a value and the format has no quoting, so
+`;` becomes `,`; every line break (CR, LF, NEL, U+2028, U+2029) becomes
+`TEXT_NEWLINE_REPLACEMENT`, because one record is one line; a tab becomes a
+space; every other control character (C0, DEL, C1) is dropped. Encoding and line ending are not specified: UTF-8
+and CRLF (`FEED_ENCODING`, `FEED_LINE_ENDING`), to be confirmed with
+AutoScout24 at onboarding.
 """
 
 import io
@@ -73,13 +68,19 @@ from app.integration.adapters.marketplace_base import (
     MarketplaceListingError,
     MarketplaceTransmissionError,
     TransmissionResult,
+    marketplace_refuses_vehicle_kind,
 )
 from app.integration.models.connection import IntegrationConnection
 from app.integration.models.secret_ref import SecretSlot
 from app.integration.services import secrets_backend
 from app.integration.services.metering import provider_request
 
-_VEHICLE_TYPE_CAR = "10"  # Personenwagen — the only StockItem shape this codebase has today.
+# KAN-925: the canonical `vehicle_kind` codes (the platform's reference
+# list) AutoScout24 takes, and its own vehicle-type code for each. A car
+# whose kind is unknown is a car.
+_PROVIDER_CODE = "autoscout24"
+_VEHICLE_TYPE_BY_KIND = {"passenger_car": "10", "light_commercial": "20"}
+_VEHICLE_TYPE_UNKNOWN_KIND = "10"
 
 _FAHRZEUGART_BY_CONDITION = {
     "new": "Neu",
@@ -88,15 +89,16 @@ _FAHRZEUGART_BY_CONDITION = {
     "tagesz": "Tageszulassung",
 }
 
-# Field order, once configured, "sollte jedoch nach der Konfiguration
-# nicht mehr ändern" (§4.3 point 6) — fixed here rather than computed, so
-# a future field addition is an explicit, reviewed change to this tuple.
+# Chosen once and kept (§4.3 rules 1 and 6): a change is an explicit,
+# reviewed edit here, agreed with AutoScout24 first once the account is
+# configured.
 _FIELD_ORDER = (
     "Kundennummer",
     "FahrzeugNr",
     "VehicleType",
     "Marke",
     "Typ",
+    "ModellBez",
     "Aufbau",
     "Aussenfarbe",
     "Fahrzeugart",
@@ -104,18 +106,59 @@ _FIELD_ORDER = (
     "Kilometer",
     "Preis",
     "Ausstattung",
+    "Zusatztitel",
+    "Bemerkungen",
+    "Zustandsbeschreibung",
+    "Hauptbild",
+    "Zusatzbilder",
 )
 
+# Not specified by AS24i; agreed at onboarding (KAN-925's open questions).
+FEED_ENCODING = "utf-8"
+FEED_LINE_ENDING = "\r\n"
+TEXT_NEWLINE_REPLACEMENT = " "
 
-def _sanitise(value: str) -> str:
-    # Rule 3 (§4.3): the delimiter must never appear inside a field's own
-    # data. For this file format that means both the field separator (;)
-    # AND the record separator (CRLF, since build_feed_file joins rows on
-    # "\r\n") — an embedded newline in free text would otherwise split
-    # one logical row into two physical lines and misalign every field
-    # after it. Free-text facts (make/model/body style) are dealer- or
-    # provider-sourced strings that could theoretically carry either.
-    return value.replace(";", ",").replace("\r", " ").replace("\n", " ")
+_LINE_BREAKS = ("\r\n", "\r", "\n", "\x85", "\u2028", "\u2029")
+
+
+def _sanitise(value: str | None) -> str:
+    """One value made safe for one field of one record: the separator
+    replaced, every line break turned into `TEXT_NEWLINE_REPLACEMENT`, a tab
+    into a space, any other control character (C0, DEL, C1) dropped, the
+    ends trimmed."""
+
+    if not value:
+        return ""
+    text = value.replace(";", ",")
+    for line_break in _LINE_BREAKS:
+        text = text.replace(line_break, TEXT_NEWLINE_REPLACEMENT)
+    text = text.replace("\t", " ")
+    return "".join(ch for ch in text if not _is_control(ch)).strip()
+
+
+def _is_control(ch: str) -> bool:
+    return ch < " " or "\x7f" <= ch <= "\x9f"
+
+
+def vehicle_type_for(listing: MarketplaceListing) -> str:
+    """AutoScout24's vehicle type for the listing's canonical kind; a
+    refused kind or one AutoScout24 has no code for is a listing error."""
+
+    kind = listing.vehicle_kind
+    if kind is None:
+        return _VEHICLE_TYPE_UNKNOWN_KIND
+    if marketplace_refuses_vehicle_kind(_PROVIDER_CODE, kind):
+        raise MarketplaceListingError(
+            stock_item_id=listing.stock_item_id, field="VehicleType",
+            message=f"AutoScout24 does not take a {kind}: MotoScout24 is not connected.",
+        )
+    code = _VEHICLE_TYPE_BY_KIND.get(kind)
+    if code is None:
+        raise MarketplaceListingError(
+            stock_item_id=listing.stock_item_id, field="VehicleType",
+            message=f"No AutoScout24 vehicle type for the vehicle kind '{kind}'.",
+        )
+    return code
 
 
 def _field_row(listing: MarketplaceListing, *, kundennummer: str) -> dict[str, str]:
@@ -124,6 +167,11 @@ def _field_row(listing: MarketplaceListing, *, kundennummer: str) -> dict[str, s
             stock_item_id=listing.stock_item_id, field="Kundennummer",
             message="Connection has no config.kundennummer set.",
         )
+    vehicle_type = vehicle_type_for(listing)
+    if not _sanitise(listing.make):
+        raise MarketplaceListingError(stock_item_id=listing.stock_item_id, field="Marke", message="Marke is required.")
+    if not _sanitise(listing.model):
+        raise MarketplaceListingError(stock_item_id=listing.stock_item_id, field="Typ", message="Typ is required.")
     if not listing.body_style:
         raise MarketplaceListingError(stock_item_id=listing.stock_item_id, field="Aufbau", message="Aufbau is required.")
     if not listing.exterior_colour:
@@ -145,12 +193,9 @@ def _field_row(listing: MarketplaceListing, *, kundennummer: str) -> dict[str, s
     if listing.first_registration_date is not None:
         inv_setz_jahr = listing.first_registration_date.strftime("%d.%m.%Y")
     elif listing.condition == "new" and listing.model_year is not None:
-        # §4.8.1: "Bei Neuwagen muss das Baujahr geliefert werden" — a new
-        # car may genuinely have no first-registration date yet, and the
-        # spec accepts the real model year instead. Only the REAL model
-        # year is accepted here — no fabricated "today's year" stand-in:
-        # a made-up value would be silently wrong data sent to a public
-        # listing, which is worse than refusing to publish it at all.
+        # §4.8.1: a new car, which may not be registered yet, sends its
+        # model year instead. Only the real model year — never today's year
+        # as a stand-in, which would be wrong data on a public listing.
         inv_setz_jahr = str(listing.model_year)
     else:
         raise MarketplaceListingError(
@@ -161,32 +206,37 @@ def _field_row(listing: MarketplaceListing, *, kundennummer: str) -> dict[str, s
     return {
         "Kundennummer": kundennummer,
         "FahrzeugNr": listing.stock_item_id,
-        "VehicleType": _VEHICLE_TYPE_CAR,
+        "VehicleType": vehicle_type,
         "Marke": _sanitise(listing.make),
         "Typ": _sanitise(listing.model),
+        "ModellBez": _sanitise(listing.model_detail),
         "Aufbau": _sanitise(listing.body_style),
         "Aussenfarbe": _sanitise(listing.exterior_colour),
         "Fahrzeugart": fahrzeugart,
         "InvSetzJahr": inv_setz_jahr,
         "Kilometer": str(listing.odometer_km),
         "Preis": str(listing.price),
-        # Mandatory per spec (see module docstring) — sent empty pending
-        # the equipment-code mapping follow-up, a disclosed gap.
+        # Mandatory, sent empty until the equipment mapping (KAN-925 PR-2).
         "Ausstattung": "",
+        "Zusatztitel": _sanitise(listing.title),
+        "Bemerkungen": _sanitise(listing.description),
+        "Zustandsbeschreibung": _sanitise(listing.condition_text),
+        # Empty until the picture delivery (KAN-925 PR-3b).
+        "Hauptbild": "",
+        "Zusatzbilder": "",
     }
 
 
 def build_feed_file(listings: list[MarketplaceListing], *, kundennummer: str) -> bytes:
     """The complete `;`-delimited text file (§4.3): one header line of
-    short field names, one line per listing, every field `;`-terminated
-    even when empty (rule 4 — none are, here, since every field in
-    `_FIELD_ORDER` is mandatory or defaulted to `""`)."""
+    the field names, one line per listing, every field `;`-terminated even
+    when empty (rule 4)."""
 
     rows = [_field_row(listing, kundennummer=kundennummer) for listing in listings]
     lines = [";".join(_FIELD_ORDER) + ";"]
     for row in rows:
         lines.append(";".join(row[name] for name in _FIELD_ORDER) + ";")
-    return ("\r\n".join(lines) + "\r\n").encode("utf-8")
+    return (FEED_LINE_ENDING.join(lines) + FEED_LINE_ENDING).encode(FEED_ENCODING)
 
 
 class FtpClient(Protocol):
@@ -297,7 +347,7 @@ def _register() -> None:
     # place that cast is unavoidable rather than a sign of a real type
     # error.
     factory = cast(Callable[[Session, IntegrationConnection, uuid.UUID | None, str], ProviderAdapter], _build_real_adapter)
-    register_adapter_factory("autoscout24", factory)
+    register_adapter_factory(_PROVIDER_CODE, factory)
 
 
 _register()

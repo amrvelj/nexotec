@@ -33,12 +33,16 @@ from typing import Any
 
 from pydantic.alias_generators import to_camel
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.core.audit import record_audit_event
 from app.core.errors import ConflictError, NotFoundError, UnprocessableEntityError
 from app.vehicle.models.catalogue import ModelVariant
-from app.vehicle.models.configuration import ConfigurationMode, VehicleConfiguration
+from app.vehicle.models.configuration import (
+    ConfigurationMode,
+    VehicleConfiguration,
+    VehicleConfigurationOption,
+)
 from app.vehicle.models.spec_block import spec_block_as_dict
 from app.vehicle.services.configuration import (
     _ALL_SPEC_FIELDS,
@@ -51,6 +55,7 @@ from app.vehicle.services.configuration import (
 )
 from app.vehicle.services.host_configuration import (
     ConfigurationLabel,
+    ConfigurationListingFacts,
     ConfigurationPriceLine,
     HostConfiguration,
 )
@@ -80,6 +85,51 @@ def get_configuration_labels(
     return {
         row.id: ConfigurationLabel(
             tenant_id=row.tenant_id, label=configuration_label(row), licence_plate=row.licence_plate
+        )
+        for row in rows
+        if tenant_by_configuration.get(row.id) == row.tenant_id
+    }
+
+
+def get_configuration_listing_facts(
+    db: Session, tenant_by_configuration: dict[uuid.UUID, uuid.UUID]
+) -> dict[uuid.UUID, ConfigurationListingFacts]:
+    """KAN-925 — what a marketplace listing names about each configuration
+    (`configuration id -> tenant id`), read only in the Betrieb its host row
+    names, the same trust model as `get_configuration_labels`: another
+    Betrieb's configuration, or an id naming nothing, is absent. One SELECT
+    for the configurations and one per relationship level (selectinload),
+    however many are named — never a query per car. Read only."""
+
+    if not tenant_by_configuration:
+        return {}
+    rows = db.scalars(
+        select(VehicleConfiguration)
+        .options(
+            selectinload(VehicleConfiguration.options).selectinload(
+                VehicleConfigurationOption.equipment_feature_links
+            )
+        )
+        .where(VehicleConfiguration.id.in_(list(tenant_by_configuration)))
+    ).all()
+    return {
+        row.id: ConfigurationListingFacts(
+            tenant_id=row.tenant_id,
+            brand=row.brand_display_name or None,
+            model=row.model_group_name or None,
+            variant=row.variant_name or None,
+            vehicle_kind=row.vehicle_kind,
+            model_year=row.model_year,
+            equipment_features=tuple(
+                sorted(
+                    {
+                        link.feature_value_code
+                        for option in row.options
+                        if option.selected
+                        for link in option.equipment_feature_links
+                    }
+                )
+            ),
         )
         for row in rows
         if tenant_by_configuration.get(row.id) == row.tenant_id

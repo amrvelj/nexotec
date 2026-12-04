@@ -236,9 +236,9 @@ class StockItem(PrimaryKeyMixin, TenantScopedMixin, VersionedMixin, TimestampMix
     # KAN-27 — a genuine, previously-undiscovered gap: no field anywhere in
     # this codebase (StockItem, VehicleMdm's spec block, or the catalogue
     # mirror) ever carried a stock item's own colour. AS24i's `Aussenfarbe`
-    # is mandatory ("Grundfarbe muss im String vorhanden sein" — Schnitt-
-    # stellenbeschrieb v34 p8), so publishing could never succeed without
-    # it. A configuration's own `exterior_colour` (KAN-43) is a different
+    # is a mandatory field whose value has to name the car's basic colour
+    # (Schnittstellenbeschrieb v34 §4.8.1), so publishing could never
+    # succeed without it. A configuration's own `exterior_colour` (KAN-43) is a different
     # fact on a different entity — StockItem has no configuration_id to
     # join through (KAN-27's wording; C-F added `configuration_id` below,
     # which describes the ordered/recorded car, not this unit's paint), and

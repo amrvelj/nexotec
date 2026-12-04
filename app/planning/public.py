@@ -277,6 +277,14 @@ def end_work_of_job(
     )
 
 
+def move_bookings_of_merged_vehicle(db: Session, *, from_vehicle_id: uuid.UUID, to_vehicle_id: uuid.UUID) -> int:
+    """KAN-939: every booking carrying the merged record `from_vehicle_id` now carries
+    `to_vehicle_id`, the record the car lives on (the caller resolves it). Flushes only: the
+    consumer's harness commits. Returns the bookings moved."""
+
+    return _bookings.move_bookings_of_merged_vehicle(db, from_vehicle_id=from_vehicle_id, to_vehicle_id=to_vehicle_id)
+
+
 def register_settings() -> None:
     """Declares O6 `planning.grid_minutes` and O7 `planning.slot_minutes`."""
 
@@ -317,6 +325,7 @@ __all__ = [
     "end_work_of_job",
     "follow_work_start",
     "move",
+    "move_bookings_of_merged_vehicle",
     "oldest_location_label_age_seconds",
     "oldest_person_label_age_seconds",
     "person_of_user",

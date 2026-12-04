@@ -1,12 +1,14 @@
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { UserCheck } from 'lucide-react'
+import { FileSignature, UserCheck } from 'lucide-react'
 import type { RowMenuAction } from '@nexotec/ui-kit'
 import { api } from '../../../api/client'
 import { useAuth } from '../../../auth/AuthContext'
 import type { SalesContractRead, SalesOfferRead } from '../../../api/types'
 import { apiRefusalText } from '../../../utils/apiRefusal'
+import { useIdempotencyKey } from '../../../hooks/useIdempotencyKey'
 
 /** The statuses a deal is still worked on in: a draft or sent offer, a
  * pending contract (the unassigned queue's own definition, KAN-200). */
@@ -103,4 +105,80 @@ export function useTakeOverDeal() {
   }
 
   return { takeOver, error, clearError: () => setError(null), pending, currentUserId: user?.id ?? null }
+}
+
+export interface CreateContractTarget {
+  status: string
+  /** The offer's live contract (KAN-408): it is the deal now. */
+  liveContractNumber?: string | null
+}
+
+/**
+ * KAN-921 (ADR-061) — «Vertrag erstellen» on an offer, the ONE definition the
+ * sent offer's header (its primary) and the Sales list's offer row menu
+ * render. PRD-Sales v2's lifecycle: «Pending Offer → Generate Contract».
+ * Enabled on a sent offer without a live contract; a draft is generated and
+ * reviewed first (ADR-063), a cancelled offer is closed (the API refuses it,
+ * `offer_cancelled`), and an offer with a live contract names it. Hidden by
+ * the caller for a role that may not write contracts (ADR-104).
+ */
+export function buildCreateContractFromOfferAction(
+  t: (key: string, options?: Record<string, unknown>) => string,
+  offer: CreateContractTarget,
+  creating: boolean,
+  onCreate: () => void
+): RowMenuAction {
+  const disabledReason = creating
+    ? t('offerDetail.createContractDisabled.creating')
+    : offer.status === 'cancelled'
+      ? t('offerDetail.createContractDisabled.cancelled')
+      : offer.status === 'draft'
+        ? t('offerDetail.createContractDisabled.draft')
+        : offer.liveContractNumber != null
+          ? t('offerDetail.createContractDisabled.liveContract', { contractNumber: offer.liveContractNumber })
+          : undefined
+  return {
+    label: t('offerDetail.actions.createContract'),
+    icon: <FileSignature size={16} />,
+    onClick: onCreate,
+    disabled: disabledReason !== undefined,
+    disabledReason,
+  }
+}
+
+/** Creates the contract from an offer (`POST /sales/contracts {offerId}`) and
+ * opens it. The API copies the offer as committed — buyer, car, price
+ * build-up, trade-in — and the offer is read-only from then on (KAN-408).
+ * One Idempotency-Key per offer: a retry after a lost response replays the
+ * contract instead of being refused as a second one. A refusal is said in
+ * the UI language. */
+export function useCreateContractRowMenu() {
+  const { t } = useTranslation()
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const key = useIdempotencyKey()
+  const [error, setError] = useState<string | null>(null)
+  const [pendingOfferId, setPendingOfferId] = useState<string | null>(null)
+
+  const create = async (offerId: string) => {
+    setPendingOfferId(offerId)
+    setError(null)
+    try {
+      const body = { offerId }
+      const contract = await api.post<SalesContractRead>('/sales/contracts', body, key.headers(body))
+      key.renew()
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['sales-offer', offerId] }),
+        queryClient.invalidateQueries({ queryKey: ['sales-deals'] }),
+        queryClient.invalidateQueries({ queryKey: ['sales-deals-counts'] }),
+      ])
+      navigate(`/sales/contracts/${contract.id}`)
+    } catch (err) {
+      setError(apiRefusalText(t, err, 'offerDetail.errors.createContractFailed'))
+    } finally {
+      setPendingOfferId(null)
+    }
+  }
+
+  return { create, error, clearError: () => setError(null), pendingOfferId }
 }

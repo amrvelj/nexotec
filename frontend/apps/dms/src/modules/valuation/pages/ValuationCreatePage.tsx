@@ -60,7 +60,8 @@ export function ValuationCreatePage() {
         firstRegistrationDate: vehicleQuery.data.firstRegistrationDate,
         make: variantQuery.data?.brandDisplayName ?? null,
         model: variantQuery.data?.modelGroupName ?? null,
-        trim: variantQuery.data?.variantName ?? null,
+        // KAN-919 (Anto, 2026-12-03): the trim only, never the version.
+        trim: variantQuery.data?.spec.trimName ?? null,
       }
     : null
   const close = () => navigate(vehicleId ? `/vehicles/${vehicleId}` : '/valuations')

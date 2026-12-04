@@ -60,7 +60,9 @@ removed; this guard keeps them out:
      value cannot be spelled anywhere); `extended` is no string anywhere
      under `app/` or `scripts/`; and both adapters refuse a blank brand
      before anything is sent, sending exactly one request with exactly the
-     brand, the vehicle type and the language otherwise.
+     brand, the vehicle type, the language and the model-generation flag
+     otherwise (the flag since KAN-917, Anto's ruling of 2026-12-02 amending
+     ADR-112: without it the tree carries no model group for most models).
 
 Self-tests prove the scanner catches each shape.
 """
@@ -515,6 +517,12 @@ def test_the_options_walk_is_bounded_by_the_page_cap():
             continue
         for loop in (n for n in ast.walk(function) if isinstance(n, _LOOPS)):
             assert not _page_parameter_mentions(ast.unparse(loop)), f"{name} pages inside a loop"
+            # KAN-918: the page request is `_options_page` (the probe sends its page 1);
+            # only `fetch_options` may call it more than once.
+            assert not any(
+                isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "_options_page"
+                for n in ast.walk(loop)
+            ), f"{name} walks the option pages inside a loop"
 
 
 # -- guard 5: the brand tree (KAN-892) ----------------------------------------
@@ -598,8 +606,9 @@ def test_extended_is_never_sent():
 def test_the_tree_is_one_brand_one_type_one_request_and_never_blank(db_session, monkeypatch):
     """Behaviour, through the real identAPI adapter over the fake transport and
     the demo provider: a blank brand is refused before anything is sent; a
-    brand is exactly one request carrying exactly the brand, the vehicle type
-    and the language — no `extended`, no paging."""
+    brand is exactly one request carrying exactly the brand, the vehicle type,
+    the language and the model-generation flag (KAN-917) — no `extended`, no
+    paging."""
 
     from app.integration.errors import ProviderRequestError
     from app.integration.services import resilience
@@ -622,7 +631,9 @@ def test_the_tree_is_one_brand_one_type_one_request_and_never_blank(db_session, 
             adapter.fetch_catalogue_tree(vehicle_kind_code="01", brand="Testmarke")
         (request,) = fake.api_requests()
         assert request.path == _TREE_PATH
-        assert sorted(request.query) == sorted([("brand", "Testmarke"), ("vehicleType", "passenger"), ("lang", "de")])
+        assert sorted(request.query) == sorted(
+            [("brand", "Testmarke"), ("vehicleType", "passenger"), ("lang", "de"), ("modelGeneration", "true")]
+        )
     finally:
         fx.uninstall()
         for connection_id in list(resilience._CIRCUITS):

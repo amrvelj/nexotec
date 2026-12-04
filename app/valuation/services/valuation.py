@@ -37,6 +37,7 @@ from app.valuation.models.valuation import (
     ValuationSource,
 )
 from app.valuation.schemas.valuation import ValuationCreate
+from app.valuation.services.contact_merge import lock_valuation_contact
 from app.valuation.services.contract_carry import carry_states, mark_pending, valuations_carried_by_signed_contracts
 from app.valuation.services.provider_quote import lock_quote_for_reference_or_404
 from app.vehicle.public import CONFIGURATION_MODE_RECORD, get_configuration_for_host, match_vehicle
@@ -98,7 +99,7 @@ def derive_status(valuation: Valuation) -> str:
     return "valid"
 
 
-def _resolve_contact_label(contact) -> str:
+def resolve_contact_label(contact) -> str:
     if contact.company_name:
         return contact.company_name
     return " ".join(part for part in [contact.first_name, contact.last_name] if part) or contact.contact_number
@@ -260,7 +261,7 @@ def create_valuation(
     contact_label = None
     if data.contact_id is not None:
         contact = get_contact_or_404(db, group_id, data.contact_id)
-        contact_label = _resolve_contact_label(contact)
+        contact_label = resolve_contact_label(contact)
 
     valid_from = utcnow().date()
     valid_until = utcnow() + dt.timedelta(days=data.valid_for_days)
@@ -281,6 +282,7 @@ def create_valuation(
         configuration_label_refreshed_at=utcnow() if configuration is not None else None,
         contact_id=data.contact_id,
         contact_label=contact_label,
+        contact_label_refreshed_at=utcnow() if data.contact_id is not None else None,
         source=source,
         provider_value=provider_value,
         provider_quote_id=quote.id if quote is not None else None,
@@ -562,8 +564,10 @@ def attach_contact(
     car to another contact is Anto's open question (KAN-929, Q1), so nothing
     here moves one. A **used** valuation is refused too (409
     `valuation_used`): a signed contract carries it, and a contact set now
-    could differ from that contract's buyer — whether it should take the
-    buyer instead is asked on KAN-928. The contact is read in the caller's group (another
+    could differ from that contract's buyer; the signing hands the buyer over
+    itself (Anto, KAN-928: `contract_carry.take_buyer_as_contact`). So is one
+    an open (pending) contract carries (409 `open_contract_carries_it`, Anto
+    2026-12-03 option 1): its buyer arrives at signing. The contact is read in the caller's group (another
     group's is 404, rule 7) and refused as on the offer (ADR-065/S-D19,
     KAN-656): do-not-contact is 409 `contact_do_not_contact`, a merged one
     409 `contact_merged`, naming the contact the merge ended at. The label is
@@ -575,6 +579,10 @@ def attach_contact(
     (`valuation_contact_attached`, before/after `contactId`); one commit.
     """
 
+    # KAN-945: before any row lock and before the contact is read — an attach
+    # racing a merge of this contact either commits first (and
+    # `valuation.contact_merged` moves it) or waits and reads it merged.
+    lock_valuation_contact(db, contact_id)
     # Row lock: two attaches of the same valuation serialise, and the second
     # finds the contact the first set.
     db.refresh(valuation, with_for_update=True)
@@ -587,8 +595,22 @@ def attach_contact(
     if valuation.used_at is not None:
         db.rollback()
         raise ConflictError(
-            f"Valuation {valuation.valuation_number} is used by a signed contract; its contact is not set afterwards.",
+            f"Valuation {valuation.valuation_number} is used by a signed contract; its contact comes from that contract.",
             details={"reason": "valuation_used", "valuationId": str(valuation.id)},
+        )
+    # Anto, 2026-12-03 (option 1): an open contract carrying the valuation
+    # brings its buyer at signing (`contract_carry.take_buyer_as_contact`),
+    # so no contact is set by hand meanwhile — the two would disagree. Read
+    # from valuation's own carry rows under this row lock; a contract
+    # created after an attach is a valuation used for another contact's
+    # deal, KAN-929 Q1.
+    states = carry_states(db, tenant_id=valuation.tenant_id, valuation_ids=[valuation.id]).get(valuation.id, set())
+    if ContractCarryState.PENDING in states:
+        db.rollback()
+        raise ConflictError(
+            f"Valuation {valuation.valuation_number} is the trade-in of an open contract; its contact comes from "
+            "that contract when it is signed.",
+            details={"reason": "open_contract_carries_it", "valuationId": str(valuation.id)},
         )
     contact = get_contact_or_404(db, group_id, contact_id)
     if contact.lifecycle_status == ContactLifecycleStatus.DO_NOT_CONTACT:
@@ -605,7 +627,8 @@ def attach_contact(
             details={"reason": "contact_merged", "mergedIntoContactId": str(survivor_id) if survivor_id else None},
         )
     valuation.contact_id = contact.id
-    valuation.contact_label = _resolve_contact_label(contact)
+    valuation.contact_label = resolve_contact_label(contact)
+    valuation.contact_label_refreshed_at = utcnow()
     valuation.updated_by = actor_id
     valuation.version += 1
     record_audit_event(

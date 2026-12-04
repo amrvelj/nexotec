@@ -380,7 +380,10 @@ def test_a_tree_fetch_is_one_request_one_call_log_row_under_its_own_operation(db
     assert len(tree.versions) == 3
     (request,) = fake.api_requests()
     assert request.path == fix.TREE_PATH
-    assert sorted(request.query) == sorted([("brand", "Testmarke"), ("vehicleType", "passenger"), ("lang", "de")])
+    # KAN-917 (Anto, 2026-12-02; ADR-112 amended): the model generations too.
+    assert sorted(request.query) == sorted(
+        [("brand", "Testmarke"), ("vehicleType", "passenger"), ("lang", "de"), ("modelGeneration", "true")]
+    )
     (row,) = _rows(db_session, s.connection, OP_VEHICLECATALOG_BRANDS)
     assert (row.status, row.http_status, row.purpose, row.cost_units) == (CallStatus.SUCCESS, 200, "catalogue_tree", 1)
     assert _rows(db_session, s.connection, OP_VEHICLECATALOG) == [], "named apart from the live browse queries"

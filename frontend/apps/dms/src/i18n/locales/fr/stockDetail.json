@@ -144,6 +144,9 @@
       "Kilometer": "Aucun kilométrage saisi.",
       "InvSetzJahr": "Aucune première immatriculation saisie.",
       "Energieetikette": "L'étiquette énergie manque pour une voiture neuve de moins de 2'000 km.",
+      "Marke": "Aucune marque saisie.",
+      "Typ": "Aucun modèle saisi.",
+      "VehicleType": "AutoScout24 n'accepte pas les motos ; MotoScout24 n'est pas encore connecté.",
       "other": "Cette donnée manque pour la place de marché."
     },
     "channelsTitle": "Canaux",

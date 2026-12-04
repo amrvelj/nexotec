@@ -42,7 +42,7 @@ sales-reconciliation.md. Last verified against main@2b15507 (2026-11-30). -->
   `ownerUserId` alone, price untouched, and can still be confirmed or cancelled; any other field is
   `contract_priced_without_inputs`.
 - **One live contract per offer** (`offer_already_contracted`, under the offer's row lock); a
-  cancelled contract frees it. **An offer with a live contract is read-only** (Anto, KAN-408):
+  cancelled contract frees it, a cancelled offer makes none (`offer_cancelled`, KAN-921). **An offer with a live contract is read-only** (Anto, KAN-408):
   a draft's every write, and any offer's seller-only change, cancel and document, are 409
   `offer_has_contract`; an open offer's other writes hit the reason-less status 409 first. The
   contract is edited itself while pending (ADR-083).

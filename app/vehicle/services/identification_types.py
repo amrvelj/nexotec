@@ -50,7 +50,10 @@ class IdentifierKind(str, enum.Enum):
 
 class IdentificationOutcome(str, enum.Enum):
     """What the overlay renders next. `variants` with exactly one entry is
-    decisive; with more it is a picker. `plate_records` is always a picker."""
+    decisive; with more it is a picker — for a registered car (plate,
+    Stammnummer, VIN) the choice of that one car's trim (KAN-919).
+    `plate_records` is a picker of distinct cars — in a conflict, of each
+    Stammnummer–Typenschein pair the answer reported."""
 
     EXISTING_VEHICLE = "existing_vehicle"
     VARIANTS = "variants"
@@ -120,8 +123,15 @@ class PlateRecord:
     # as the one candidate picking the record offers — no second, billed
     # `vehiclecatalog` call at its Typenschein. None when the provider named
     # none, or the variant is no longer stored: the pick then continues at the
-    # Typenschein as before.
+    # Typenschein as before. KAN-919: set only when the car has exactly one
+    # candidate (`variants`), kept for that case.
     variant: "VariantCandidate | None" = None
+    # KAN-919: every stored variant the provider named for this car, in the
+    # answer's order — several are that car's trims, offered once it is
+    # picked; none continues at the Typenschein.
+    variants: list["VariantCandidate"] = dataclasses.field(default_factory=list)
+    # KAN-919: the car's VIN when the answer carried one (all its rows agreeing).
+    vin: str | None = None
 
 
 @dataclasses.dataclass(frozen=True)

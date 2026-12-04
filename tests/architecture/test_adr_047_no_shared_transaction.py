@@ -389,6 +389,8 @@ _READS = {
     # delivery record, built by integration; reads nothing itself.
     "app.integration.public.message_delivery_recipient_reference_check",
     "app.integration.public.resolve_adapter",
+    # KAN-925: whether a marketplace refuses a vehicle kind; a constant table, no session.
+    "app.integration.public.marketplace_refuses_vehicle_kind",
     # KAN-42: the identification waterfall asks whether VIN decode is entitled.
     "app.integration.public.vin_decode_granted",
     # KAN-552: the valuation's provider quote asks whether the `bewertung` option is granted; a SELECT only.
@@ -531,6 +533,10 @@ _READS = {
     "app.vehicle.public.find_vehicle_mdm_carrying_corrected_vin",
     # KAN-534: Stock's nightly refresh reads its configurations' labels; a SELECT only.
     "app.vehicle.public.get_configuration_labels",
+    # KAN-925: Stock's marketplace feed reads its configurations' make, model and equipment; SELECTs only.
+    "app.vehicle.public.get_configuration_listing_facts",
+    # KAN-925: the feed's fallback for a car without a configuration — the record's catalogue make, model and kind; SELECTs only.
+    "app.vehicle.public.get_vehicle_listing_facts",
     "app.vehicle.public.has_vehicle_data_connection",  # KAN-862: is a vehicle-data connection enabled, a read
     # KAN-552: the valuation's provider quote reads the car's FzKey, OptKeys and connection; a SELECT only.
     "app.vehicle.public.get_provider_valuation_input",

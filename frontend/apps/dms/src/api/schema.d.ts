@@ -428,7 +428,8 @@ export interface paths {
          * Catalogue Facets
          * @description The values the brand's stored tree holds per facet field in the
          *     drill-down scope, only once a brand is chosen (before that: nothing
-         *     asked, nothing offered) — no request per field (KAN-892).
+         *     asked, nothing offered) — no request per field (KAN-892); in `build`
+         *     mode those of the versions still produced, as the page (KAN-917).
          */
         get: operations["catalogue_facets_v1_catalogue_facets_get"];
         put?: never;
@@ -471,9 +472,9 @@ export interface paths {
          * Browse Variants
          * @description One page (25) of the brand's stored tree for the drill-down and the
          *     filters (KAN-892): zero provider requests while the tree is fresh, one
-         *     when it is absent or stale; every variant on the page stored once. The
-         *     mode's production default (PRD `NurNeue`) applies to the model-group
-         *     list, never to a page.
+         *     when it is absent or stale; every variant on the page stored once. In
+         *     `build` mode only the versions still produced (PRD `NurNeue`; KAN-917),
+         *     as on the model-group list; `record` lists every version.
          */
         get: operations["browse_variants_v1_catalogue_variants_get"];
         put?: never;
@@ -8621,8 +8622,9 @@ export interface components {
          *     `note` says why a state is what it is where that matters: the failure's
          *     class name on `unavailable` / `notInContract`, `entitlement_absent` when
          *     the probe decided, and on `present` the provider's coherent "nothing" —
-         *     `variant_unknown_at_provider`, `ProviderRequestError` (a 400/422) or
-         *     `energy_label_ambiguous` — which looks like a clean empty load otherwise.
+         *     `variant_unknown_at_provider`, `ProviderRequestError` (a 400/422),
+         *     `ProviderAnswerOutOfScopeError` (a 200 without the variant asked, KAN-917)
+         *     or `energy_label_ambiguous` — which looks like a clean empty load otherwise.
          */
         CatalogueDetailStateRead: {
             /** Loadedat */
@@ -9784,6 +9786,8 @@ export interface components {
             displayName: string;
             /** Enabled */
             enabled: boolean;
+            /** Entitlementprobes */
+            entitlementProbes?: components["schemas"]["EntitlementProbeRead"][];
             /** Entitlements */
             entitlements?: components["schemas"]["EntitlementRead"][];
             environment: components["schemas"]["ConnectionEnvironment"];
@@ -11784,6 +11788,27 @@ export interface components {
          * @enum {string}
          */
         EmploymentStatus: "active" | "on_leave" | "terminated";
+        /**
+         * EntitlementProbeRead
+         * @description KAN-918: what the last «Test connection» probe of one licence option
+         *     came to — `granted`, `declined` (the provider refused the request: «could
+         *     not be checked», never «not licensed») or `failed`. `providerError` is
+         *     the provider's identifier (json:api `title`), never its free text.
+         */
+        EntitlementProbeRead: {
+            /** Capabilitycode */
+            capabilityCode: string;
+            /** Httpstatus */
+            httpStatus: number | null;
+            outcome: components["schemas"]["ProbeOutcome"];
+            /**
+             * Probedat
+             * Format: date-time
+             */
+            probedAt: string;
+            /** Providererror */
+            providerError: string | null;
+        };
         /** EntitlementRead */
         EntitlementRead: {
             /** Capabilitycode */
@@ -12212,7 +12237,10 @@ export interface components {
         /**
          * IdentificationOutcome
          * @description What the overlay renders next. `variants` with exactly one entry is
-         *     decisive; with more it is a picker. `plate_records` is always a picker.
+         *     decisive; with more it is a picker — for a registered car (plate,
+         *     Stammnummer, VIN) the choice of that one car's trim (KAN-919).
+         *     `plate_records` is a picker of distinct cars — in a conflict, of each
+         *     Stammnummer–Typenschein pair the answer reported.
          * @enum {string}
          */
         IdentificationOutcome: "existing_vehicle" | "variants" | "plate_records" | "none";
@@ -15314,8 +15342,12 @@ export interface components {
             /** Typeapprovalnumber */
             typeApprovalNumber: string;
             variant: components["schemas"]["VariantCandidateRead"] | null;
+            /** Variants */
+            variants: components["schemas"]["VariantCandidateRead"][];
             /** Vehiclekindcode */
             vehicleKindCode: string;
+            /** Vin */
+            vin: string | null;
         };
         /**
          * PlateVersionRefIn
@@ -15568,6 +15600,15 @@ export interface components {
          * @enum {string}
          */
         PriceEntry: "net" | "gross";
+        /**
+         * ProbeOutcome
+         * @description What one licence-option probe of «Test connection» came to (KAN-918).
+         *     `declined` is the provider refusing the request (403, 400, 422): the
+         *     identAPI documents no refusal as "not licensed", so it is "could not be
+         *     checked", never `granted = False`.
+         * @enum {string}
+         */
+        ProbeOutcome: "granted" | "declined" | "failed";
         /** ProfileValidationRead */
         ProfileValidationRead: {
             /**
@@ -19110,6 +19151,11 @@ export interface components {
             deductions?: components["schemas"]["DeductionRead"][];
             /** Finaloffer */
             finalOffer: string;
+            /**
+             * Haspendingcontract
+             * @default false
+             */
+            hasPendingContract?: boolean;
             /** Hassignedcontract */
             hasSignedContract: boolean;
             /**
@@ -20944,6 +20990,7 @@ export interface operations {
                 vehicleKind?: string;
                 brand?: string | null;
                 modelGroupKey?: string | null;
+                mode?: components["schemas"]["CatalogueBrowseMode"];
             };
             header?: {
                 authorization?: string | null;
@@ -21022,6 +21069,7 @@ export interface operations {
                 sort?: string | null;
                 /** @description the page number; absent = page 1 */
                 cursor?: string | null;
+                mode?: components["schemas"]["CatalogueBrowseMode"];
                 fuelType?: string | null;
                 bodyStyle?: string | null;
                 drivetrain?: string | null;

@@ -4,9 +4,17 @@
     "failedToLoad": "The offer could not be loaded.",
     "somethingWentWrong": "Something went wrong.",
     "copyFailed": "The offer could not be copied. Please try again.",
-    "createFailed": "The new offer could not be created."
+    "createFailed": "The new offer could not be created.",
+    "createContractFailed": "The contract could not be created. Please try again."
   },
   "actions": {
-    "copy": "Copy offer"
+    "copy": "Copy offer",
+    "createContract": "Create contract"
+  },
+  "createContractDisabled": {
+    "draft": "The offer is still a draft – generate and review it first.",
+    "cancelled": "This offer is cancelled.",
+    "liveContract": "Contract {{contractNumber}} already exists for this offer.",
+    "creating": "Being created …"
   }
 }

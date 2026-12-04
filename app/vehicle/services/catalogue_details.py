@@ -74,7 +74,13 @@ from app.integration.public import (
     get_entitlement,
 )
 from app.platform.public import get_active_reference_value_codes
-from app.vehicle.models.catalogue import ModelVariant, VariantOption, VariantOptionRelation
+from app.vehicle.models.catalogue import (
+    ModelVariant,
+    TypeApproval,
+    VariantOption,
+    VariantOptionRelation,
+    VariantTypeApproval,
+)
 from app.vehicle.models.catalogue_mirror import (
     CatalogueDetail,
     ColourCache,
@@ -109,9 +115,10 @@ _RELATION_EXCLUDES: Final = "excludes"
 _RELATION_PRICED_WITH: Final = "price_in_combination_with"
 
 # The identAPI licence option each detail is covered by (KAN-488's probes):
-# a `granted = False` row for it means the provider would answer 403, so
-# nothing is sent and the detail is `not_in_contract` at once; a later probe
-# that records it granted re-opens the detail.
+# a `granted = False` row for it (declared, or written by a probe before
+# KAN-918) means nothing is sent and the detail is `not_in_contract`
+# (`entitlement_absent`) at once; once the option is no longer recorded as
+# not granted, the detail is asked again (`_wanted`).
 DETAIL_CAPABILITY: Final[dict[CatalogueDetail, str]] = {
     CatalogueDetail.COLOURS: "ident_basis",
     CatalogueDetail.OPTIONS: "ausstattung",
@@ -132,6 +139,10 @@ DETAILS: Final[tuple[CatalogueDetail, ...]] = (
 ENTITLEMENT_ABSENT: Final = "entitlement_absent"  # the probe, not the provider, decided
 VARIANT_UNKNOWN_AT_PROVIDER: Final = "variant_unknown_at_provider"  # the key is gone at the provider
 ENERGY_LABEL_AMBIGUOUS: Final = "energy_label_ambiguous"  # gearboxes disagree on the class for a year
+# Details the provider is asked for by Typenschein, not by FzKey (KAN-918):
+# without one no request can be sent, so nothing is logged and no state is
+# written — the detail stays unasked until a visit brings the Typenschein.
+_ASKED_BY_TYPE_APPROVAL: Final = frozenset({CatalogueDetail.TYRE_SPECS, CatalogueDetail.ENERGY_LABEL})
 
 
 class _NothingToLoad(Exception):
@@ -235,9 +246,18 @@ def _set_state(
     return row
 
 
-def _type_approval_number(variant: ModelVariant) -> str | None:
-    numbers = sorted(link.type_approval.type_approval_number for link in variant.type_approval_links)
-    return numbers[0] if numbers else None
+def _type_approval_number(db: Session, variant: ModelVariant) -> str | None:
+    """The variant's first Typenschein, read from the database: the colour
+    request of the same open may just have linked one, and the session keeps
+    loaded collections across commits (`expire_on_commit=False`)."""
+
+    return db.scalar(
+        select(TypeApproval.type_approval_number)
+        .join(VariantTypeApproval, VariantTypeApproval.type_approval_id == TypeApproval.id)
+        .where(VariantTypeApproval.model_variant_id == variant.id)
+        .order_by(TypeApproval.type_approval_number)
+        .limit(1)
+    )
 
 
 def _options_model_year(variant: ModelVariant) -> int:
@@ -437,7 +457,7 @@ def _add_relation(
 def _load_tyre_specs(
     db: Session, *, tenant_id: uuid.UUID, provider_code: str, variant: ModelVariant, fz_key: str, adapter: ProviderAdapter
 ) -> None:
-    number = _type_approval_number(variant)
+    number = _type_approval_number(db, variant)
     tyres = adapter.fetch_tyre_specs(type_approval_number=number) if number else []
     kind = _raw_vehicle_kind(db, variant=variant, provider_code=provider_code)
     existing = {
@@ -539,7 +559,7 @@ def _load_energy_label(
     the state says so. A letter the `energy_efficiency_category` list does
     not know is left out."""
 
-    number = _type_approval_number(variant)
+    number = _type_approval_number(db, variant)
     labels = adapter.fetch_energy_label(type_approval_number=number) if number else []
     if not labels:
         return
@@ -697,19 +717,26 @@ def _lock_for_detail(db: Session, *, tenant_id: uuid.UUID, variant_id: uuid.UUID
 
 
 def _wanted(
-    db: Session, *, connection: ConnectionRef, states: DetailStates, force: bool
+    db: Session, *, connection: ConnectionRef, states: DetailStates, force: bool, variant: ModelVariant
 ) -> list[CatalogueDetail]:
     wanted: list[CatalogueDetail] = []
     for detail in DETAILS:
+        if detail in _ASKED_BY_TYPE_APPROVAL and _type_approval_number(db, variant) is None:
+            continue
         row = states.state_of(detail)
         if force or row is None or row.state == DetailState.UNAVAILABLE:
             wanted.append(detail)
         elif row.state == DetailState.NOT_IN_CONTRACT:
             # Asked again once a later «Test connection» recorded the option as
             # granted (a licence upgrade); otherwise never on open — a billed
-            # 403 per open is not a retry.
+            # 403 per open is not a retry. A state the probe decided
+            # (`entitlement_absent`: nothing was sent) is asked again as soon
+            # as the option is no longer recorded as not granted (KAN-918).
             entitlement = get_entitlement(db, connection=connection, capability_code=DETAIL_CAPABILITY[detail])
-            if entitlement is not None and entitlement.granted and entitlement.checked_at > row.loaded_at:
+            if row.error == ENTITLEMENT_ABSENT:
+                if entitlement is None or entitlement.granted:
+                    wanted.append(detail)
+            elif entitlement is not None and entitlement.granted and entitlement.checked_at > row.loaded_at:
                 wanted.append(detail)
     return wanted
 
@@ -739,10 +766,15 @@ def load_on_open(
     fz_key = provider_key_of(db, variant=variant, provider_code=provider_code)
     if fz_key is None:
         return states
-    if not _wanted(db, connection=connection, states=states, force=force):
+    if not _wanted(db, connection=connection, states=states, force=force, variant=variant):
         return states
     rows = states.rows
-    for detail in _wanted(db, connection=connection, states=states, force=force):
+    # Every detail in order, each judged again before it is asked: the colour
+    # request refreshes the master data and may bring the Typenschein the tyre
+    # and energy-label requests need (KAN-918).
+    for detail in DETAILS:
+        if detail not in _wanted(db, connection=connection, states=states, force=force, variant=variant):
+            continue
         if not _lock_for_detail(db, tenant_id=tenant_id, variant_id=variant.id):
             break
         # Judged again under the lock: the open that held it before us may
@@ -750,7 +782,7 @@ def load_on_open(
         # identity map — `detail_states` populates existing rows).
         states = detail_states(db, tenant_id=tenant_id, model_variant_id=variant.id)
         rows = states.rows
-        if detail not in _wanted(db, connection=connection, states=states, force=force):
+        if detail not in _wanted(db, connection=connection, states=states, force=force, variant=variant):
             db.commit()
             continue
         _load_one(

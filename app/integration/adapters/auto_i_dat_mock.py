@@ -50,7 +50,7 @@ from app.integration.adapters.base import (
 from app.integration.adapters.identapi_parse import VEHICLE_TYPE_SEGMENTS
 from app.integration.services.metering import provider_request
 
-_DEMO_FZ_KEYS = ["FZ100001", "FZ100002", "FZ100003"]
+_DEMO_FZ_KEYS = ["FZ100001", "FZ100002", "FZ100003", "FZ100004"]
 
 _MASTER_DATA: dict[str, VariantMasterData] = {
     "FZ100001": VariantMasterData(
@@ -122,6 +122,32 @@ _MASTER_DATA: dict[str, VariantMasterData] = {
         consumption_norm_code="4", co2_gkm=133, tank_capacity_l=53, production_from=202003, base_price_year=2023,
         price_is_net=False, energy_label="B",
         catalogue_prices=[VehiclePriceData(year=2020, price=53900), VehiclePriceData(year=2023, price=54900)],
+    ),
+    # KAN-919 — a second trim under FZ100003's Typenschein: the identAPI answers
+    # such a car with one Vehicle Build row per candidate variant (plate
+    # LU123456), which the identification offers as that car's trims.
+    "FZ100004": VariantMasterData(
+        fz_key="FZ100004",
+        brand_code="BMW",
+        brand_display_name="BMW",
+        model_group_name="3er",
+        variant_name="320d xDrive Touring",
+        model_year_from=2020,
+        model_year_to=None,
+        vehicle_kind_code="01",
+        fuel_type_code="4",
+        body_style_code="4",
+        drivetrain_code="2",
+        transmission_code="5",
+        base_price=Decimal("51900.00"),
+        werkscode="BMW320X",
+        type_approval_numbers=["3EF789"],
+        model_type_name="BMW 320d xDrive Touring", trim_name=None,
+        displacement_ccm=3333, cylinders=6, gears=8, ps=333, kw=245, doors=5, seats=5,
+        weight_empty_kg=1323, weight_total_kg=1823, towing_capacity_kg=1300, consumption_mixed=Decimal("5.2"),
+        consumption_norm_code="4", co2_gkm=132, tank_capacity_l=53, production_from=202003, base_price_year=2023,
+        price_is_net=False, energy_label="B",
+        catalogue_prices=[VehiclePriceData(year=2020, price=50900), VehiclePriceData(year=2023, price=51900)],
     ),
 }
 
@@ -234,11 +260,12 @@ _MODEL_GROUPS: dict[str, CatalogueModelGroupData] = {
         production_year_from=master.model_year_from,
         production_year_to=master.model_year_to,
     )
-    for index, master in enumerate(_MASTER_DATA.values())
+    # reversed: the first variant of a brand names its group (KAN-919 added a second BMW)
+    for index, master in reversed(list(enumerate(_MASTER_DATA.values())))
 }
 
 # The registered cars behind the demo plates, answered as Vehicle Build rows
-# (`_built_vehicle`).
+# (`_built_vehicles`).
 _PLATES: dict[str, list[PlateInfoData]] = {
     # KAN-491: invented, like every record here — never the specification's
     # own KontrollschildInfo example.
@@ -272,6 +299,16 @@ _PLATES: dict[str, list[PlateInfoData]] = {
             production_from=2019, production_to=None, type_approval_number="3EF789",
             first_registration_date=dt.date(2012, 1, 9), stammnummer="123123123",
         ),
+    ],
+    # KAN-919 — one car the provider answers with two candidate variants
+    # (FZ100003 and FZ100004 share its Typenschein): a choice of trim, never
+    # a Wechselschild.
+    "LU123456": [
+        PlateInfoData(
+            vehicle_kind_code="01", brand_name="BMW", model_description="BMW 320d xDrive Touring",
+            production_from=2020, production_to=None, type_approval_number="3EF789",
+            first_registration_date=dt.date(2021, 4, 20), stammnummer="555666777",
+        )
     ],
     # A Wechselschild — one plate, two vehicles (FR-V-06 picker case).
     "ZH999999": [
@@ -335,27 +372,42 @@ _CAPTIONS: list[CaptionData] = [
 # the test licence.
 _VINS: dict[str, tuple[str, int]] = {"WVWZZZDEMV0000001": ("BE123456", 0)}
 
+# KAN-919 — the VIN a Vehicle Build row carries for a registered car, by its
+# Stammnummer (invented): the VIN rung's Golf, and the two-trim BMW.
+_REGISTERED_VINS: dict[str, str] = {
+    **{_PLATES[plate][index].stammnummer: vin for vin, (plate, index) in _VINS.items()},
+    "555666777": "WBAZZZDEMV0000004",
+}
 
-def _built_vehicle(record: PlateInfoData, *, plate: str | None, vin: str | None = None) -> BuiltVehicleData:
-    """A mock plate record as the identAPI's Vehicle Build row: the variant
-    is the demo variant whose Typenscheine carry the record's number."""
 
-    variant = next((m for m in _MASTER_DATA.values() if record.type_approval_number in m.type_approval_numbers), None)
-    return BuiltVehicleData(
-        fz_key=variant.fz_key if variant else None,
-        vin=vin,
-        stammnummer=record.stammnummer,
-        plate=plate,
-        first_registration_date=record.first_registration_date,
-        type_approval_number=record.type_approval_number,
-        model_year=record.first_registration_date.year if record.first_registration_date else None,
-        vehicle_kind_code=record.vehicle_kind_code,
-        brand_name=record.brand_name,
-        model_description=record.model_description,
-        production_from=record.production_from,
-        production_to=record.production_to,
-        variant=variant,
-    )
+def _built_vehicles(record: PlateInfoData, *, plate: str | None) -> list[BuiltVehicleData]:
+    """A mock plate record as the identAPI's Vehicle Build rows: one per demo
+    variant whose Typenscheine carry the record's number (KAN-919: a car the
+    provider cannot narrow to one variant is one row per candidate), or one
+    row naming none. The row carries the car's VIN where the mock knows one."""
+
+    variants: list[VariantMasterData | None] = [
+        m for m in _MASTER_DATA.values() if record.type_approval_number in m.type_approval_numbers
+    ]
+    vin = _REGISTERED_VINS.get(record.stammnummer)
+    return [
+        BuiltVehicleData(
+            fz_key=variant.fz_key if variant else None,
+            vin=vin,
+            stammnummer=record.stammnummer,
+            plate=plate,
+            first_registration_date=record.first_registration_date,
+            type_approval_number=record.type_approval_number,
+            model_year=record.first_registration_date.year if record.first_registration_date else None,
+            vehicle_kind_code=record.vehicle_kind_code,
+            brand_name=record.brand_name,
+            model_description=record.model_description,
+            production_from=record.production_from,
+            production_to=record.production_to,
+            variant=variant,
+        )
+        for variant in (variants or [None])
+    ]
 
 
 def _tree_version(master: VariantMasterData) -> CatalogueTreeVersionData:
@@ -488,22 +540,23 @@ class MockAutoIDatAdapter:
     @_request("vehiclebuild")
     def identify_by_vrn(self, stammnummer: str) -> list[BuiltVehicleData]:
         return [
-            _built_vehicle(record, plate=plate)
+            row
             for plate, records in _PLATES.items()
             for record in records
             if record.stammnummer == stammnummer
+            for row in _built_vehicles(record, plate=plate)
         ]
 
     @_request("vehiclebuild")
     def identify_by_plate(self, plate: str) -> list[BuiltVehicleData]:
-        return [_built_vehicle(record, plate=plate) for record in _PLATES.get(plate, [])]
+        return [row for record in _PLATES.get(plate, []) for row in _built_vehicles(record, plate=plate)]
 
     @_request("vehicle_vin")
     def identify_by_vin(self, vin: str) -> list[BuiltVehicleData]:
         if vin not in _VINS:
             return []
         plate, index = _VINS[vin]
-        return [_built_vehicle(_PLATES[plate][index], plate=None, vin=vin)]
+        return _built_vehicles(_PLATES[plate][index], plate=None)
 
     @_request("vehiclecatalog")
     def find_variants_by_type_approval(self, type_approval_number: str) -> list[VariantMasterData]:
