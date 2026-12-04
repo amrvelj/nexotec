@@ -11,6 +11,7 @@ from pydantic import Field
 
 from app.core.schemas import CamelModel
 from app.integration.models.connection import ConnectionEnvironment, ConnectionScope, ConnectionStatus
+from app.integration.models.entitlement import ProbeOutcome
 from app.integration.models.secret_ref import SecretSlot
 
 
@@ -41,6 +42,19 @@ class EntitlementRead(CamelModel):
     granted: bool
     source: str
     checked_at: dt.datetime
+
+
+class EntitlementProbeRead(CamelModel):
+    """KAN-918: what the last «Test connection» probe of one licence option
+    came to — `granted`, `declined` (the provider refused the request: «could
+    not be checked», never «not licensed») or `failed`. `providerError` is
+    the provider's identifier (json:api `title`), never its free text."""
+
+    capability_code: str
+    outcome: ProbeOutcome
+    http_status: int | None
+    provider_error: str | None
+    probed_at: dt.datetime
 
 
 class SecretSlotRead(CamelModel):
@@ -77,6 +91,8 @@ class ConnectionRead(CamelModel):
     location_bindable: bool
     secret_slots: list[SecretSlotRead] = Field(default_factory=list)
     entitlements: list[EntitlementRead] = Field(default_factory=list)
+    # KAN-918: one per licence option probed, empty for a provider without probes.
+    entitlement_probes: list[EntitlementProbeRead] = Field(default_factory=list)
     version: int
     created_at: dt.datetime
     updated_at: dt.datetime

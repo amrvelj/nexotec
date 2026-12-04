@@ -9,6 +9,7 @@ import { buildConnectionRowMenu, connectionAccountIdentifier } from '../componen
 import { BindLocationModal } from '../components/BindLocationModal'
 import { BusinessProfileSection } from './businessProfile/BusinessProfileSection'
 import { ConnectionUsageModal } from '../components/ConnectionUsageModal'
+import { ConnectionProbeResults, ConnectionTestOutcome, useConnectionTest } from '../components/ConnectionTest'
 import { DeleteConnectionModal } from '../components/DeleteConnectionModal'
 import { RotateSecretModal } from '../components/RotateSecretModal'
 import { translatedConnectionStatusLabel } from '../integrationOptions'
@@ -68,7 +69,8 @@ export function IntegrationDealerView() {
   // KAN-266 — one key per kind, passed the request: a retry keeps its key and
   // replays the first answer (a test is a logged, possibly billed provider
   // call); every success renews it, so the next click is a new submission.
-  const testKey = useIdempotencyKey()
+  // The test's key lives in `useConnectionTest` (KAN-918: in flight, then its answer).
+  const connectionTest = useConnectionTest(invalidate)
   const toggleKey = useIdempotencyKey()
 
   const connectionsByProviderId = useMemo(() => {
@@ -97,12 +99,7 @@ export function IntegrationDealerView() {
     return groups
   }, [providersQuery.data])
 
-  const test = async (connection: IntegrationConnectionRead) => {
-    const path = `/integrations/connections/${connection.id}/test`
-    await api.post(path, undefined, testKey.headers([path]))
-    testKey.renew()
-    await invalidate()
-  }
+  const test = (connection: IntegrationConnectionRead) => connectionTest.run(connection)
 
   // Enable and disable require If-Match (the backend refuses them without it).
   const toggleEnabled = async (connection: IntegrationConnectionRead) => {
@@ -147,8 +144,19 @@ export function IntegrationDealerView() {
                   <KeyValueRow label={t('integrationsList.fields.lastVerified')}>
                     {connection.lastVerifiedAt ? formatDate(connection.lastVerifiedAt, locale) : '—'}
                   </KeyValueRow>
+                  <ConnectionProbeResults connection={connection} />
+                  {connectionTest.result?.connectionId === connection.id && (
+                    <Stack gap={0} mt="xs">
+                      <ConnectionTestOutcome result={connectionTest.result} />
+                    </Stack>
+                  )}
                   <Group justify="space-between" mt="sm">
-                    <Button size="xs" variant="light" onClick={() => void test(connection)}>
+                    <Button
+                      size="xs"
+                      variant="light"
+                      loading={connectionTest.testingId === connection.id}
+                      onClick={() => void test(connection)}
+                    >
                       {t('integrationsList.actions.test')}
                     </Button>
                     <Group gap="xs">

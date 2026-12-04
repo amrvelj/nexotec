@@ -16,8 +16,9 @@ status becomes
 ====== ==================================================================
 401    the token is dropped and requested once more; a second 401 is a
        ``ProviderRejectedError``
-403    ``ProviderNotEntitledError`` — the licence does not cover the
-       operation (the entitlement probes read this as ``granted = False``)
+403    ``ProviderNotEntitledError`` — the request was declined; auto-i's
+       public OpenAPI calls no 403 «not licensed», so the entitlement
+       probes record it as «could not be checked» (KAN-918, ADR-251)
 400    ``ProviderRequestError`` with the json:api ``title``
 422    ``ProviderRequestError`` — syntactically fine, not processable
 5xx    ``ProviderTransportError`` (retried once, then raised)
@@ -123,7 +124,6 @@ OP_VEHICLECATALOG = "vehiclecatalog"
 OP_VEHICLEBUILD = "vehiclebuild"
 OP_VEHICLEMATCH = "vehiclematch"
 OP_VEHICLEOPTION_CATALOG = "vehicleoption_catalog"
-OP_RESIDUALVALUE = "residualvalue"
 # KAN-552: the current value and the predefined residual table — one request each.
 OP_VEHICLEVALUATION = "vehiclevaluation"
 OP_RESIDUALVALUE_TABLE = "residualvalue_table"
@@ -150,11 +150,17 @@ OPTIONS_PAGE_CAP = 30
 # its "Try me" links (https://api.ident.autoi.ch/docs). Catalogue identifiers
 # and type-approval numbers, never a registered vehicle's Stammnummer or
 # plate; not an account value (KAN-491). The VIN is the documentation's
-# sample VIN too.
+# sample VIN too. KAN-918: the options and valuation probes send their
+# feature's own request — `/vehicleoption/catalog/autoi/136838/modelyear/2010`
+# and `/residualvalue/184748/2024?firstAdmission=2023-10-01&kilometreState=18000`,
+# the document's examples for those two paths.
 PROBE_FZ_KEY_CATALOG = "152567"
 PROBE_FZ_KEY_OPTIONS = "136838"
+PROBE_MODEL_YEAR_OPTIONS = 2010
 PROBE_FZ_KEY_RESIDUAL = "184748"
 PROBE_MODEL_YEAR_RESIDUAL = 2024
+PROBE_FIRST_ADMISSION_RESIDUAL = dt.date(2023, 10, 1)
+PROBE_KILOMETRES_RESIDUAL = 18000
 PROBE_TYPE_APPROVAL_TYRES = "1AA157"
 PROBE_TYPE_APPROVAL_ENERGY = "1MG788"
 PROBE_VIN = "WVWZZZAUZGP532394"
@@ -333,9 +339,12 @@ class AutoIDatIdentAdapter:
         if status == 401:
             raise _Unauthorized(f"{operation}: HTTP 401")
         if status == 403:
-            raise ProviderNotEntitledError(operation)
+            raise ProviderNotEntitledError(operation, provider_error=_json_api_title_text(response))
         if status in (400, 422):
-            raise ProviderRequestError(f"{operation}: the identAPI refused the request (HTTP {status}){_json_api_title(response)}.")
+            raise ProviderRequestError(
+                f"{operation}: the identAPI refused the request (HTTP {status}){_json_api_title(response)}.",
+                http_status=status, provider_error=_json_api_title_text(response),
+            )
         if status == 404 and empty_on_404:
             # Not in the OpenAPI document's response list for any endpoint —
             # an inference: read as "nothing found" for a lookup (the probes),
@@ -363,29 +372,36 @@ class AutoIDatIdentAdapter:
 
         return self._request(OP_CAPTION_CODE, "GET", "/caption/code", {"lang": lang})
 
-    # The six entitlement probes — one cheap documented call per licence
-    # option (`services/entitlement_probes.py`). Each returns the json:api
-    # body; the probe only cares whether it was refused with 403.
+    # The six entitlement probes — one documented call per licence option
+    # (`services/entitlement_probes.py`), each the request its feature sends
+    # (KAN-918). Each returns the json:api body; what a refusal means is the
+    # probe service's to judge.
 
     def probe_ident_basis(self) -> dict[str, Any]:
-        return self._request(OP_VEHICLECATALOG, "GET", f"/vehiclecatalog/autoi/{PROBE_FZ_KEY_CATALOG}", empty_on_404=True)
+        # The catalogue read every identification and open sends (first page).
+        return self._vehicle_catalog_body("autoi", PROBE_FZ_KEY_CATALOG)
 
     def probe_ausstattung(self) -> dict[str, Any]:
-        return self._request(OP_VEHICLEOPTION_CATALOG, "GET", f"/vehicleoption/catalog/autoi/{PROBE_FZ_KEY_OPTIONS}", empty_on_404=True)
+        # The options tab's first page (KAN-918), never the all-years list no feature asks.
+        return self._options_page(PROBE_FZ_KEY_OPTIONS, model_year=PROBE_MODEL_YEAR_OPTIONS, page_number=1)
 
     def probe_bewertung(self) -> dict[str, Any]:
-        return self._request(OP_RESIDUALVALUE, "GET", f"/residualvalue/{PROBE_FZ_KEY_RESIDUAL}/{PROBE_MODEL_YEAR_RESIDUAL}", empty_on_404=True)
+        # The valuation's residual-table request (KAN-918), with its required query.
+        return self._residual_table_body(
+            fz_key=PROBE_FZ_KEY_RESIDUAL, model_year=PROBE_MODEL_YEAR_RESIDUAL,
+            first_registration=PROBE_FIRST_ADMISSION_RESIDUAL, mileage_km=PROBE_KILOMETRES_RESIDUAL, option_keys=[],
+        )
 
     def probe_vin(self) -> dict[str, Any]:
-        # The endpoint the VIN rung calls (KAN-549, option A): the `vin` row
-        # that gates the rung is the answer of that same endpoint.
-        return self._request(OP_VEHICLE_VIN, "GET", f"/vehiclebuild/vin/{PROBE_VIN}", empty_on_404=True)
+        # The request the VIN rung sends (KAN-549, option A): the `vin` row
+        # that gates the rung is the answer of that same request.
+        return self._vehicle_build_body("vin", PROBE_VIN, operation=OP_VEHICLE_VIN)
 
     def probe_pneu(self) -> dict[str, Any]:
-        return self._request(OP_TYRESANDRIMS_TYPEAPPROVAL, "GET", f"/tyresandrims/typeapproval/{PROBE_TYPE_APPROVAL_TYRES}", empty_on_404=True)
+        return self._tyre_specs_body(PROBE_TYPE_APPROVAL_TYRES)
 
     def probe_energielabel(self) -> dict[str, Any]:
-        return self._request(OP_ENERGYLABEL_INFO, "GET", f"/energylabel/info/typeapproval/{PROBE_TYPE_APPROVAL_ENERGY}", empty_on_404=True)
+        return self._energy_label_body(PROBE_TYPE_APPROVAL_ENERGY)
 
     # -- identification (KAN-547) --------------------------------------------------
 
@@ -400,14 +416,16 @@ class AutoIDatIdentAdapter:
         each belongs to — one answer, one row in the call log. A 404 and an
         empty `data` both read as "nothing registered under this identifier"."""
 
-        body = self._request(
+        return parse.parse_built_vehicles(self._vehicle_build_body(identifier_type, identifier, operation=operation))
+
+    def _vehicle_build_body(self, identifier_type: str, identifier: str, *, operation: str) -> dict[str, Any]:
+        return self._request(
             operation,
             "GET",
             f"/vehiclebuild/{identifier_type}/{quote(identifier, safe='')}",
             [("needAutoiKeyIfExists", "true")],
             empty_on_404=True,
         )
-        return parse.parse_built_vehicles(body)
 
     def identify_by_vrn(self, stammnummer: str) -> list[BuiltVehicleData]:
         return self._vehicle_build("vrn", stammnummer)
@@ -428,14 +446,16 @@ class AutoIDatIdentAdapter:
         """`GET /vehiclecatalog/{type}/{id}` — the first provider page (10)
         of catalogue variants; no further page is ever fetched (ADR-112 (4))."""
 
-        body = self._request(
+        return parse.parse_variants(self._vehicle_catalog_body(identifier_type, identifier))
+
+    def _vehicle_catalog_body(self, identifier_type: str, identifier: str) -> dict[str, Any]:
+        return self._request(
             OP_VEHICLECATALOG,
             "GET",
             f"/vehiclecatalog/{identifier_type}/{identifier}",
             [("page[size]", str(PROVIDER_PAGE_SIZE)), ("page[number]", "1")],
             empty_on_404=True,
         )
-        return parse.parse_variants(body)
 
     def find_variants_by_type_approval(self, type_approval_number: str) -> list[VariantMasterData]:
         return self._vehicle_catalog("typeapproval", type_approval_number)
@@ -612,21 +632,9 @@ class AutoIDatIdentAdapter:
         is the provider's "currently available equipment" for a car still in
         production."""
 
-        path = f"/vehicleoption/catalog/autoi/{quote(fz_key, safe='')}/modelyear/{int(model_year)}"
         options: list[VariantOptionData] = []
         for page_number in range(1, OPTIONS_PAGE_CAP + 1):
-            body = self._request(
-                OP_VEHICLEOPTION_CATALOG,
-                "GET",
-                path,
-                [
-                    ("lang", "de"),
-                    ("stringify", "true"),
-                    ("page[size]", str(PROVIDER_PAGE_SIZE)),
-                    ("page[number]", str(page_number)),
-                ],
-                empty_on_404=True,
-            )
+            body = self._options_page(fz_key, model_year=model_year, page_number=page_number)
             page = parse.parse_options(body)
             options.extend(page)
             if not page or not parse.has_next_page(body):
@@ -637,19 +645,37 @@ class AutoIDatIdentAdapter:
             )
         return options
 
+    def _options_page(self, fz_key: str, *, model_year: int, page_number: int) -> dict[str, Any]:
+        """One page of `fetch_options`' request — the options probe sends page 1 of it."""
+
+        return self._request(
+            OP_VEHICLEOPTION_CATALOG,
+            "GET",
+            f"/vehicleoption/catalog/autoi/{quote(fz_key, safe='')}/modelyear/{int(model_year)}",
+            [
+                ("lang", "de"),
+                ("stringify", "true"),
+                ("page[size]", str(PROVIDER_PAGE_SIZE)),
+                ("page[number]", str(page_number)),
+            ],
+            empty_on_404=True,
+        )
+
     def fetch_tyre_specs(self, *, type_approval_number: str) -> list[VariantTyreSpecData]:
         """`GET /tyresandrims/typeapproval/{nr}` — one request; without a
         `tyreType` filter the answer carries both seasons, each row naming
         its own (so no request per season)."""
 
-        body = self._request(
+        return parse.parse_tyre_specs(self._tyre_specs_body(type_approval_number))
+
+    def _tyre_specs_body(self, type_approval_number: str) -> dict[str, Any]:
+        return self._request(
             OP_TYRESANDRIMS_TYPEAPPROVAL,
             "GET",
             f"/tyresandrims/typeapproval/{quote(type_approval_number, safe='')}",
             [("lang", "de")],
             empty_on_404=True,
         )
-        return parse.parse_tyre_specs(body)
 
     def fetch_images(self, fz_key: str) -> list[VariantImageData]:
         """`GET /image/vehicle/{fzKey}` — one request, every size and
@@ -662,14 +688,16 @@ class AutoIDatIdentAdapter:
         """`GET /energylabel/info/typeapproval/{nr}` — one request; one row
         per gearbox, each with the class and the year it is valid for."""
 
-        body = self._request(
+        return parse.parse_energy_labels(self._energy_label_body(type_approval_number))
+
+    def _energy_label_body(self, type_approval_number: str) -> dict[str, Any]:
+        return self._request(
             OP_ENERGYLABEL_INFO,
             "GET",
             f"/energylabel/info/typeapproval/{quote(type_approval_number, safe='')}",
             [("lang", "de")],
             empty_on_404=True,
         )
-        return parse.parse_energy_labels(body)
 
     @staticmethod
     def _valuation_params(option_keys: Sequence[int], extra: _Params = ()) -> list[tuple[str, str]]:
@@ -700,7 +728,19 @@ class AutoIDatIdentAdapter:
         one `residualvalue_table` row — the whole predefined table for a used
         car; never a loop over durations or km bands."""
 
-        body = self._request(
+        return parse.parse_residual_table(
+            self._residual_table_body(
+                fz_key=fz_key, model_year=model_year, first_registration=first_registration,
+                mileage_km=mileage_km, option_keys=option_keys,
+            )
+        )
+
+    def _residual_table_body(
+        self, *, fz_key: str, model_year: int, first_registration: dt.date, mileage_km: int, option_keys: list[int]
+    ) -> dict[str, Any]:
+        """`fetch_residual_table`'s request — the valuation probe sends it as is."""
+
+        return self._request(
             OP_RESIDUALVALUE_TABLE,
             "GET",
             f"/residualvalue/{quote(fz_key, safe='')}/{model_year}",
@@ -709,7 +749,6 @@ class AutoIDatIdentAdapter:
             ),
             empty_on_404=True,
         )
-        return parse.parse_residual_table(body)
 
 
 def _json_api_title_text(response: httpx.Response) -> str | None:

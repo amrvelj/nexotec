@@ -34,8 +34,7 @@ paths:
 ---
 <!-- Maintainer note (stripped before Claude sees it). Summarises ADR-013 as amended by ADR-075,
 ADR-042, ADR-044, ADR-072, ADR-111, ADR-112, ADR-123 and the identAPI test agreement's single-lookup
-rule (KAN-485, ADR-023 as amended). Cut from vehicle.md by KAN-614 (2026-11-10) to the invariants.
-Last verified against main@2b15507 (2026-11-30). -->
+rule (KAN-485, ADR-023 as amended), cut from vehicle.md by KAN-614. Last verified against main@2b15507 (2026-11-30). -->
 
 # The catalogue: master data, browse, details, codes
 
@@ -57,7 +56,7 @@ Last verified against main@2b15507 (2026-11-30). -->
   horizon push (KAN-798, ADR-205 amended); a connected-account grant revoker (KAN-559) is not a gateway provider. A variant enters only through identification or a browsed page;
   every variant either returns is stored through `upsert_model_variant` / `store_seen_variants`.
   `test_no_bulk_catalogue_retrieval.py` refuses `page[number]` outside the adapter and any
-  catalogue query inside a loop or comprehension (no loop is allow-listed since KAN-892).
+  catalogue query inside a loop or comprehension (none allow-listed since KAN-892).
 - **The brand tree and brand list** (KAN-892; auto-i-dat's mail, 2026-12-01; ADR-112/ADR-023
   amended) are stored once for every Betrieb (`catalogue_tree.py`, global): fetched on a user's
   open, never by a job, after 30 days again; claim and store under an advisory lock, fetch with no
@@ -87,8 +86,7 @@ Last verified against main@2b15507 (2026-11-30). -->
 - **States, never errors** (Anto): no connection → `notConfigured`, a 403 or `ident_basis` not
   granted → `notInContract`, failure or timeout with nothing stored → `unavailable` — each a 200 with
   `state`. A `notInContract` answer carries `refusal {operation, licenceOption}` (KAN-767; a refused
-  tree is `catalogueTree`): the query refused;
-  the option only when the probe recorded it as not granted (title «Katalog nicht im Vertrag»), else
+  tree is `catalogueTree`): the query refused; the option only when recorded as not granted (title «Katalog nicht im Vertrag»), else
   none and the neutral title «Abfrage vom Anbieter abgelehnt» (Anto, 2026-11-19).
 - The demo provider needs the real code map copied (`scripts/seed_demo_provider_code_map.py`) or
   every code is a gap. The script then resolves each open demo gap it has just mapped through
@@ -106,8 +104,7 @@ Detail states, the open's locks, «Neu laden», the energy label, tyres, options
   adapters decode nothing: colour area, axle and tyre type arrive raw and resolve through the map.
 - An unmapped code of a code-mapped field becomes a `mapping_gap` (FR-C-10), never a silent
   default. **A code the provider did not send is no value and no gap** (Anto): a colour without one
-  is hidden, a tyre without an axle reads «Nicht zugeordnet» (to revisit once a real account shows
-  whether it happens).
+  is hidden, a tyre without an axle reads «Nicht zugeordnet» (revisit with real data).
 - A motorcycle's `drive` is a stroke count, not a drivetrain: sync routes it to `engine_cycle`
   by the **resolved** `vehicle_kind`, never a raw code (unmapped kind: `drivetrain`); browse shows
   motorcycles none (KAN-899). The seeded map (`7c4e9a2b6d13`, asserted by `tests/vehicle/test_provider_code_map_seed.py`)

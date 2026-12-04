@@ -7,12 +7,16 @@ database or the gateway; `services/gateway.py::test_connection` owns the
 calling discipline (call log, circuit breaker) and
 `services/connections.py::record_probed_entitlement` owns the write.
 
-**The identAPI says "not entitled" explicitly**: a 403 on the endpoint that
-represents a licence option (`ProviderNotEntitledError`). Each of the six
-options is probed by one documented call with auto-i's own documentation
-example as input (`adapters/auto_i_dat_ident.py`); 200 (or 404) is granted,
-403 is not, and anything else — a refused login, an outage, a 400/422 on our
-request — leaves the row exactly as it was. Nothing is inferred: the SOAP
+**A probe sends its feature's own request** (KAN-918): each of the six
+options is probed by the request the feature it gates sends, with the try-me
+example of auto-i's public OpenAPI document as input
+(`adapters/auto_i_dat_ident.py`). 200 (or 404) is granted. **A refusal is no
+licence statement** (KAN-918, amending KAN-488's reading): that document
+describes every 403 as "request was declined" and none as "not licensed", so
+a 403 — like a 400/422 on our request — is `declined`, "could not be
+checked", and leaves the entitlement row exactly as it was; so do an outage
+and a bug (`failed`). Every outcome is recorded for the connection card
+(`connections.record_probe_outcome`). Nothing is inferred: the SOAP
 protocol's empty-string answer, which had to be read as "not this Datenname",
 left with the SOAP adapter (KAN-550).
 """
@@ -22,7 +26,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from app.integration.adapters.base import ProviderAdapter
-from app.integration.errors import ProviderNotEntitledError
+from app.integration.errors import ProviderNotEntitledError, ProviderRequestError
+from app.integration.models.entitlement import ProbeOutcome
 
 
 @dataclass(frozen=True)
@@ -31,11 +36,10 @@ class CapabilityProbe:
     call: Callable[[ProviderAdapter], object]
 
 
-# KAN-488 — the identAPI's licence options, one documented call each
-# (`adapters/auto_i_dat_ident.py`): a 403 is the provider's own "not this
-# option" (`ProviderNotEntitledError`), nothing is inferred. `vin` is probed
-# too: the test licence has it off (§8), and the row that says so is what
-# keeps the VIN rung from ever calling it (ADR-113).
+# KAN-488 — the identAPI's licence options, one request each, the one its
+# feature sends (KAN-918; `adapters/auto_i_dat_ident.py`). `vin` is probed
+# too; it is read strictly (no row = not granted), so a declined `vin` probe
+# keeps the VIN rung off exactly as a missing row does (ADR-113).
 _IDENT_API_PROBES: tuple[CapabilityProbe, ...] = (
     CapabilityProbe("ident_basis", lambda adapter: adapter.probe_ident_basis()),  # type: ignore[attr-defined]
     CapabilityProbe("ausstattung", lambda adapter: adapter.probe_ausstattung()),  # type: ignore[attr-defined]
@@ -85,24 +89,31 @@ def probes_for(provider_code: str) -> tuple[CapabilityProbe, ...]:
     return _PROBES_BY_PROVIDER.get(provider_code, ())
 
 
-def run_probe(probe: CapabilityProbe, adapter: ProviderAdapter) -> bool:
-    """`True` = the provider answered (data or "no data"), `False` = it
-    refused the capability. Only a refusal of the capability reads as not
-    granted: the identAPI's 403 (`ProviderNotEntitledError`, KAN-488).
-    Everything else propagates — a refused login
-    (`errors.ProviderRejectedError`: a 401 twice, a bad secret; the caller
-    stops probing on it), maintenance, a transport failure, a 400/422
-    (`ProviderRequestError`: our request, not the licence) — because none of
-    them says anything about what the account is entitled to, and none may
-    switch off an option (KAN-488 review).
+@dataclass(frozen=True)
+class ProbeResult:
+    outcome: ProbeOutcome
+    http_status: int | None = None
+    provider_error: str | None = None  # the provider's identifier (json:api `title`), never free text
+
+
+def run_probe(probe: CapabilityProbe, adapter: ProviderAdapter) -> ProbeResult:
+    """`granted` = the provider answered (data or "no data"); `declined` = it
+    refused the request (403 `ProviderNotEntitledError`, 400/422
+    `ProviderRequestError`), which the identAPI documents as no licence
+    statement (KAN-918) — the caller records it and leaves the entitlement
+    alone. A refused login (`errors.ProviderRejectedError`: a 401 twice, a bad
+    secret) propagates: the caller stops probing on it. Anything else —
+    maintenance, a transport failure — propagates too and is the caller's
+    `failed`.
 
     Only meaningful when the access check was accepted for the same
-    connection just before; see the module docstring for why that ordering is
-    what makes a refusal attributable to the capability.
+    connection just before.
     """
 
     try:
         probe.call(adapter)
-    except ProviderNotEntitledError:
-        return False
-    return True
+    except ProviderNotEntitledError as exc:
+        return ProbeResult(ProbeOutcome.DECLINED, http_status=403, provider_error=exc.provider_error)
+    except ProviderRequestError as exc:
+        return ProbeResult(ProbeOutcome.DECLINED, http_status=exc.http_status, provider_error=exc.provider_error)
+    return ProbeResult(ProbeOutcome.GRANTED)

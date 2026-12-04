@@ -27,7 +27,12 @@ from app.integration.models.connection import (
     ConnectionStatus,
     IntegrationConnection,
 )
-from app.integration.models.entitlement import EntitlementSource, IntegrationEntitlement
+from app.integration.models.entitlement import (
+    EntitlementSource,
+    IntegrationEntitlement,
+    IntegrationEntitlementProbe,
+    ProbeOutcome,
+)
 from app.integration.models.google_business_profile import GBP_PROVIDER_CODE
 from app.integration.models.mail import MailProviderCode
 from app.integration.models.provider import IntegrationProvider
@@ -47,9 +52,10 @@ _ENTITY_TYPE = "integration_connection"
 #               provider's `capability_codes` by migration 6b98739fe743
 #               (KAN-488; they replaced the eight account-sheet counters of
 #               the retired SOAP service, 49be490e2077). Entitlement rows are keyed by these; each is
-#               probed by its own identAPI call on "Test connection"
-#               (`entitlement_probes.py`: 403 = not granted); a line with no
-#               row reads as "granted".
+#               probed by its feature's own identAPI request on "Test
+#               connection" (`entitlement_probes.py`: an answer = granted; a
+#               refusal leaves the row, KAN-918); a line with no row reads as
+#               "granted".
 #   feature     A name a screen asks about through `tenant_has_capability`.
 #               Derived on each ask: `packages` and `images` follow
 #               `ausstattung` (FEATURE_SHEET_LINES), optimistically;
@@ -612,6 +618,7 @@ def delete_connection(
     except SecretsBackendNotConfigured:
         pass
     db.execute(delete(IntegrationEntitlement).where(IntegrationEntitlement.connection_id == connection.id))
+    db.execute(delete(IntegrationEntitlementProbe).where(IntegrationEntitlementProbe.connection_id == connection.id))
 
     record_audit_event(
         db, entity_type=_ENTITY_TYPE, entity_id=connection.id, tenant_id=connection.tenant_id,
@@ -766,6 +773,48 @@ def record_probed_entitlement(
     return row
 
 
+def record_probe_outcome(
+    db: Session,
+    *,
+    connection_id: uuid.UUID,
+    capability_code: str,
+    outcome: ProbeOutcome,
+    http_status: int | None = None,
+    provider_error: str | None = None,
+) -> IntegrationEntitlementProbe:
+    """Upsert the last probe of one licence option (KAN-918) — what «Test
+    connection» shows; the entitlement itself is `record_probed_entitlement`'s,
+    written only for a granted probe. `provider_error` is bounded like the call
+    log's (an identifier only)."""
+
+    row = db.scalar(
+        select(IntegrationEntitlementProbe).where(
+            IntegrationEntitlementProbe.connection_id == connection_id,
+            IntegrationEntitlementProbe.capability_code == capability_code,
+        )
+    )
+    if row is None:
+        row = IntegrationEntitlementProbe(connection_id=connection_id, capability_code=capability_code)
+        db.add(row)
+    row.outcome = outcome
+    row.http_status = http_status
+    row.provider_error = provider_error[:120] if provider_error else None
+    row.probed_at = utcnow()
+    db.commit()
+    db.refresh(row)
+    return row
+
+
+def list_probe_outcomes(db: Session, *, connection_id: uuid.UUID) -> list[IntegrationEntitlementProbe]:
+    return list(
+        db.scalars(
+            select(IntegrationEntitlementProbe)
+            .where(IntegrationEntitlementProbe.connection_id == connection_id)
+            .order_by(IntegrationEntitlementProbe.capability_code)
+        )
+    )
+
+
 def licence_option_granted(db: Session, *, connection_id: uuid.UUID, option: str) -> bool:
     """A licence option read strictly: the connection's probed row, and
     nothing else. No row is not granted. Writes nothing, so another context's
@@ -895,9 +944,13 @@ def _usage_window(connection_id: uuid.UUID, since: dt.datetime, until: dt.dateti
 
 
 def _usage_counts_query(connection_id: uuid.UUID, since: dt.datetime, until: dt.datetime):
+    """Requests only (KAN-918): a row `metering.provider_request` wrote carries
+    `cost_units` (1, or 0 for a login); a `call_capability` block that sent no
+    request keeps its own row for diagnosis, without one, and is not counted."""
+
     return (
         select(IntegrationCallLog.capability, func.count())
-        .where(*_usage_window(connection_id, since, until))
+        .where(*_usage_window(connection_id, since, until), IntegrationCallLog.cost_units.is_not(None))
         .group_by(IntegrationCallLog.capability)
     )
 
@@ -917,7 +970,8 @@ def get_usage(
     — since KAN-486 one row per provider request under the provider's own
     operation name (`caption_code`, `FtpUpload`, `oauth_token`, …), written by
     each adapter through `metering.provider_request`; a block that sent no
-    request keeps its call label (`access_check`). Shown verbatim, never
+    request keeps a row under its call label (`access_check`) that is not
+    counted — it is no request (KAN-918). Shown verbatim, never
     translated, and indicative only (I-2/I-3): the provider's own count is
     the one that bills."""
 
