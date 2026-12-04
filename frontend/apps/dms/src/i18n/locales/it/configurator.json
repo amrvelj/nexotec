@@ -221,6 +221,7 @@
     "productionYears": "{{from}}–{{to}}",
     "inProduction": "dal {{from}}",
     "listPriceOfYear": "Prezzo di listino {{year}}: {{price}}",
+    "notFittingRegistration": "non corrisponde alla 1ª immatricolazione {{year}}",
     "notes": {
       "vin_decode_not_entitled": "Interrogazione VIN non compresa nel contratto – identificare il veicolo tramite targa, numero di matricola o approvazione del tipo.",
       "no_provider_connection": "Nessun fornitore di dati veicolo collegato — sfogliare il catalogo o configurare manualmente.",

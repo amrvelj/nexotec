@@ -967,3 +967,34 @@ describe('PublishingTab — «Text vorschlagen» (KAN-227)', () => {
     expect(backend.callsTo(/\/publishing\/autoscout24$/, 'PATCH')).toHaveLength(0)
   })
 })
+
+describe('PublishingTab — each channel is blocked by its own conditions (KAN-925)', () => {
+  it('a motorcycle blocks AutoScout24 only, and the banner says why in the UI language', async () => {
+    const row = (channel: string, blockingConditions: { field: string; message: string }[]) => ({
+      id: `pub-${channel}`, stockItemId: 'st-1', channel, state: 'not_published', transmissionStatus: 'not_sent',
+      lastPublishedAt: null, lastAttemptedAt: null, lastTransmissionError: null, zusatztitel: null,
+      bemerkungen: null, zustandsbeschreibung: null, haendlerbemerkungen: null, youtubeUrl: null,
+      pdfDocumentRef: null, version: 1, blockingConditions,
+    })
+    installFakeBackend([
+      { match: /^\/inventory\/stock-items\/st-1\/equipment$/, handler: () => EQUIPMENT },
+      { match: /^\/inventory\/stock-items\/st-1\/media$/, handler: () => [] },
+      {
+        method: 'GET',
+        match: /^\/inventory\/stock-items\/st-1\/publishing\/autoscout24$/,
+        handler: () => row('autoscout24', [{ field: 'VehicleType', message: 'Dieser Marktplatz nimmt diese Fahrzeugart nicht an.' }]),
+      },
+      { method: 'GET', match: /^\/inventory\/stock-items\/st-1\/publishing\/carmarket$/, handler: () => row('carmarket', []) },
+      { method: 'GET', match: /^\/inventory\/stock-items\/st-1\/publishing\/autolina$/, handler: () => row('autolina', []) },
+    ])
+    renderWithProviders(<PublishingTab stockItemId="st-1" locale="de-CH" />)
+
+    const publishTo = (channel: string) =>
+      screen.findByRole('button', { name: i18n.t('stockDetail.publishing.publishTo', { channel }) })
+    await waitFor(async () => expect(await publishTo('AutoScout24')).toBeDisabled())
+    await waitFor(async () => expect(await publishTo('Carmarket')).toBeEnabled())
+    expect(await publishTo('Autolina')).toBeEnabled()
+    expect(await screen.findByText(i18n.t('stockDetail.publishing.blockingCondition.VehicleType'), { exact: false })).toBeTruthy()
+    expect(i18n.t('stockDetail.publishing.blockingCondition.VehicleType')).toMatch(/MotoScout24/)
+  })
+})

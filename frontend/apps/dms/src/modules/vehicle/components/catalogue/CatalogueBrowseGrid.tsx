@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Alert, Group, Select, Stack } from '@mantine/core'
+import { Alert, Group, Select, Stack, Switch } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { CircleAlert, Copy, Database, Plug, ShieldOff, Unplug } from 'lucide-react'
@@ -138,9 +138,6 @@ export interface CatalogueBrowseGridProps {
    * pick a variant. Unset on the standalone `/catalogue` page: selection
    * only, no row navigation (a variant detail screen is C-E). */
   onSelectVariant?: (variant: CatalogueVariantRead) => void
-  /** The host shows the mode switch with «Gebrauchtwagen» on it: only then does an
-   * empty «Neuwagen» page point to it (KAN-917; the offer workspace offers `build` alone). */
-  recordModeOffered?: boolean
 }
 
 /** What this grid applies of stored predicates (a link, a saved view): the
@@ -173,7 +170,7 @@ const REFUSED_OPERATION_KEYS: Record<CatalogueBrowseOperation, string> = {
  * broken grid. Standalone on `/catalogue`, and embedded in the configurator
  * overlay's "Find the car" phase (C-C).
  */
-export function CatalogueBrowseGrid({ mode, onSelectVariant, recordModeOffered = false }: CatalogueBrowseGridProps) {
+export function CatalogueBrowseGrid({ mode, onSelectVariant }: CatalogueBrowseGridProps) {
   const { t } = useTranslation()
   const dataGridLabels = useDataGridLabels()
   const { density, setDensity } = useUiPreferencesContext()
@@ -185,6 +182,11 @@ export function CatalogueBrowseGrid({ mode, onSelectVariant, recordModeOffered =
   const vehicleKind = searchParams.get('kind') || DEFAULT_VEHICLE_KIND
   const brand = searchParams.get('brand') || null
   const modelGroupKey = searchParams.get('modelGroup') || null
+  // KAN-932 (PRD NurNeue; Anto, 2026-12-03, option A): «Nur aktuelle Modelle»,
+  // on by default in «Neuwagen» and off in «Gebrauchtwagen». The URL holds
+  // only a choice that differs from the mode's default (`current=1|0`).
+  const currentParam = searchParams.get('current')
+  const currentOnly = currentParam === '1' ? true : currentParam === '0' ? false : mode === 'build'
   const sort = (searchParams.get('sort') ? sortSpecFromQueryParam(searchParams.get('sort')) : gridPrefs.sort).filter((s) => SORTABLE_FIELDS.has(s.field))
   // KAN-458: a predicate from the URL or a saved view that this grid does
   // not offer is neither sent nor shown as an active filter.
@@ -232,22 +234,35 @@ export function CatalogueBrowseGrid({ mode, onSelectVariant, recordModeOffered =
     return params
   }
   const scoped = brand !== null || modelGroupKey !== null
+  const setCurrentOnly = (next: boolean) => updateUrl({ current: next === (mode === 'build') ? null : next ? '1' : '0' })
+  // A mode switch brings the toggle back to that mode's default.
+  const previousMode = useRef(mode)
+  useEffect(() => {
+    if (previousMode.current !== mode) {
+      previousMode.current = mode
+      updateUrl({ current: null })
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode])
+  const currentOnlyParam = currentOnly ? 'true' : 'false'
 
   const brandsQuery = useQuery({
     queryKey: ['catalogue-brands', vehicleKind],
     queryFn: () => api.get<CatalogueBrandPage>(`/catalogue/brands?vehicleKind=${encodeURIComponent(vehicleKind)}`),
     ...PROVIDER_QUERY,
   })
-  // The mode's production default (PRD NurNeue) narrows the model groups, the
-  // variant page and the facets alike (KAN-917).
+  // «Nur aktuelle Modelle» (PRD NurNeue) narrows the model groups, the variant
+  // page and the facets alike (KAN-917); it is always sent, so the server never
+  // guesses it from the mode (KAN-932).
   const modelGroupsQuery = useQuery({
-    queryKey: ['catalogue-model-groups', vehicleKind, brand, mode],
-    queryFn: () => api.get<CatalogueModelGroupPage>(`/catalogue/model-groups?${scopeParams({ mode }).toString()}`),
+    queryKey: ['catalogue-model-groups', vehicleKind, brand, mode, currentOnly],
+    queryFn: () =>
+      api.get<CatalogueModelGroupPage>(`/catalogue/model-groups?${scopeParams({ mode, currentOnly: currentOnlyParam }).toString()}`),
     enabled: brand !== null,
     ...PROVIDER_QUERY,
   })
-  // KAN-917: a model group the mode does not offer (one no longer built, after
-  // a switch to «Neuwagen», or from an old link) is let go, never kept as a
+  // KAN-917: a model group the toggle does not offer (one no longer built, after
+  // turning «Nur aktuelle Modelle» on, or from an old link) is let go, never kept as a
   // scope the picker cannot show.
   const offeredGroups = modelGroupsQuery.data?.state === 'ok' ? modelGroupsQuery.data.items : null
   useEffect(() => {
@@ -272,18 +287,18 @@ export function CatalogueBrowseGrid({ mode, onSelectVariant, recordModeOffered =
     setFacetsOpenedFor(null)
   }
   const facetsQuery = useQuery({
-    queryKey: ['catalogue-facets', vehicleKind, brand, modelGroupKey, mode],
-    queryFn: () => api.get<CatalogueFacetsRead>(`/catalogue/facets?${scopeParams({ mode }).toString()}`),
+    queryKey: ['catalogue-facets', vehicleKind, brand, modelGroupKey, mode, currentOnly],
+    queryFn: () => api.get<CatalogueFacetsRead>(`/catalogue/facets?${scopeParams({ mode, currentOnly: currentOnlyParam }).toString()}`),
     enabled: brand !== null && facetsOpenedFor === facetsScope,
     ...PROVIDER_QUERY,
   })
 
   const sortParam = sortSpecToQueryParam(sort)
   const variantsQuery = useInfiniteQuery({
-    queryKey: ['catalogue-variants', vehicleKind, brand, modelGroupKey, mode, debouncedQuery, sortParam, predicates],
+    queryKey: ['catalogue-variants', vehicleKind, brand, modelGroupKey, mode, currentOnly, debouncedQuery, sortParam, predicates],
     queryFn: async ({ pageParam }: { pageParam: string | null }) => {
-      // KAN-917: the mode narrows the page too — «Neuwagen» lists only versions still produced.
-      const params = scopeParams({ mode, q: debouncedQuery, sort: sortParam })
+      // KAN-917, KAN-932: the toggle narrows the page too — on, only versions still produced.
+      const params = scopeParams({ mode, currentOnly: currentOnlyParam, q: debouncedQuery, sort: sortParam })
       applyCatalogueFilters(params, predicates)
       // `cursor` is the provider page number: the page the user moved the grid to.
       if (pageParam) params.set('cursor', pageParam)
@@ -308,7 +323,7 @@ export function CatalogueBrowseGrid({ mode, onSelectVariant, recordModeOffered =
   }
   // A movement counts for the query it happened in: a new brand, model group,
   // filter, sort or search, and every page that arrives, start from "not moved".
-  const variantsKey = JSON.stringify([vehicleKind, brand, modelGroupKey, mode, debouncedQuery, sortParam, predicates])
+  const variantsKey = JSON.stringify([vehicleKind, brand, modelGroupKey, mode, currentOnly, debouncedQuery, sortParam, predicates])
   const loadedPages = variantsQuery.data?.pages.length ?? 0
   useEffect(() => {
     setScrolledSinceLastPage(false)
@@ -569,6 +584,12 @@ export function CatalogueBrowseGrid({ mode, onSelectVariant, recordModeOffered =
           searchable
           w={240}
         />
+        <Switch
+          label={t('catalogueBrowse.drilldown.currentOnly')}
+          checked={currentOnly}
+          onChange={(event) => setCurrentOnly(event.currentTarget.checked)}
+          data-testid="catalogue-current-only"
+        />
       </Group>
 
       {labelsFailed && (
@@ -683,15 +704,13 @@ export function CatalogueBrowseGrid({ mode, onSelectVariant, recordModeOffered =
             (scoped
               ? {
                   icon: <Database size={24} />,
-                  // KAN-917: «Neuwagen» narrows the page to what is still built, so an empty
-                  // page there says so — the provider may well list older versions.
-                  title: t(mode === 'build' ? 'catalogueBrowse.emptyStateBuild.title' : 'catalogueBrowse.emptyState.title'),
-                  description:
-                    mode === 'build'
-                      ? [t('catalogueBrowse.emptyStateBuild.description'), recordModeOffered ? t('catalogueBrowse.emptyStateBuild.recordHint') : null]
-                          .filter(Boolean)
-                          .join(' ')
-                      : t('catalogueBrowse.emptyState.description'),
+                  // KAN-917, KAN-932: «Nur aktuelle Modelle» narrows the page to what is still
+                  // built, so an empty page then says so and points to the switch beside it —
+                  // the provider may well list older versions.
+                  title: t(currentOnly ? 'catalogueBrowse.emptyStateBuild.title' : 'catalogueBrowse.emptyState.title'),
+                  description: currentOnly
+                    ? `${t('catalogueBrowse.emptyStateBuild.description')} ${t('catalogueBrowse.emptyStateBuild.currentOnlyHint')}`
+                    : t('catalogueBrowse.emptyState.description'),
                 }
               : {
                   icon: <Database size={24} />,

@@ -9,7 +9,7 @@ import { BlockingConditionBanner } from './BlockingConditionBanner'
 import { ChannelPublishCard } from './ChannelPublishCard'
 import { ListingTextSuggestion } from './ListingTextSuggestion'
 import { WebsiteListingCard } from './WebsiteListingCard'
-import type { EquipmentRead, MarketplaceChannel, MediaRead, PublishingRead } from '../../../../api/types'
+import type { BlockingCondition, EquipmentRead, MarketplaceChannel, MediaRead, PublishingRead } from '../../../../api/types'
 import { useDealSaveQueue, type DealSaveQueue } from '../../../../shared/useSaveQueue'
 import { useDebouncedTextField } from '../../../../hooks/useDebouncedTextField'
 import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
@@ -36,6 +36,11 @@ interface PublishingTabProps {
    * actions are hidden, never what the role may read. The stock detail
    * passes the session's answer. */
   canPublish?: boolean
+}
+
+function uniqueByField(conditions: BlockingCondition[]): BlockingCondition[] {
+  const seen = new Set<string>()
+  return conditions.filter((c) => (seen.has(c.field) ? false : (seen.add(c.field), true)))
 }
 
 /**
@@ -113,11 +118,15 @@ export function PublishingTab({ stockItemId, locale, canPublish = true }: Publis
   const activePublishingQuery = { autoscout24: autoscout24Query, carmarket: carmarketQuery, autolina: autolinaQuery }[
     activeChannel
   ]
-  // Blocking conditions are item-level, not per-channel (compute_blocking_
-  // conditions ignores channel entirely) — any loaded channel's own copy
-  // is the same list, so the first one that's arrived is fine. Cheap
-  // enough to skip memoizing.
-  const blockingConditions = Object.values(publishingByChannel)[0]?.blockingConditions ?? []
+  // KAN-925: blocking conditions are per channel — what any listing needs,
+  // then what the channel's own file needs (AutoScout24 takes no
+  // motorcycle). Each card is blocked by its own channel's list; the banner
+  // names every condition of any loaded channel once.
+  const channelBlocked = (channel: MarketplaceChannel) =>
+    (publishingByChannel[channel]?.blockingConditions ?? []).length > 0
+  const blockingConditions = uniqueByField(
+    CHANNELS.flatMap((channel) => publishingByChannel[channel]?.blockingConditions ?? []),
+  )
 
   // KAN-396: the listing-text PATCH takes If-Match on the channel's
   // publishing row. Each field saves on its own, so saves overlap; one queue
@@ -248,7 +257,7 @@ export function PublishingTab({ stockItemId, locale, canPublish = true }: Publis
               channel={channel}
               publishing={publishingByChannel[channel]}
               locale={locale}
-              blocked={blockingConditions.length > 0}
+              blocked={channelBlocked(channel)}
               canPublish={canPublish}
               onPublish={() => publishChannel(channel)}
               onUnpublish={() => unpublishChannel(channel)}

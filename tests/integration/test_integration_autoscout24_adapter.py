@@ -1,8 +1,7 @@
-"""KAN-27 (WP-7, ADR-062): the AutoScout24 (AS24i v34.0) adapter — the one
-marketplace channel with a specification on file ("SS 03 AutoScout24
-Schnittstellenbeschrieb Version 34.pdf"). Field values below are lifted
-directly from that document's own §4.8.1 mandatory-field table and §4.2's
-full-delivery wording.
+"""KAN-27 (WP-7, ADR-062), KAN-925: the AutoScout24 (AS24i v34.0) adapter —
+the one marketplace channel with a specification on file. The field names
+and codes below are the specification's (§4.8); its wording is never
+quoted (the repository is public).
 """
 
 import datetime as dt
@@ -57,7 +56,7 @@ class FakeFtpClient:
 # --- _field_row / build_feed_file (§4.8.1 mandatory fields) ----------------
 
 
-def test_field_row_maps_every_mandatory_field():
+def test_field_row_maps_every_field():
     row = _field_row(_listing(), kundennummer="EFAG-042")
     assert row == {
         "Kundennummer": "EFAG-042",
@@ -65,6 +64,7 @@ def test_field_row_maps_every_mandatory_field():
         "VehicleType": "10",
         "Marke": "Volkswagen",
         "Typ": "Golf GTI",
+        "ModellBez": "",
         "Aufbau": "Kombi",
         "Aussenfarbe": "Blau metallic",
         "Fahrzeugart": "Occasion",
@@ -72,7 +72,88 @@ def test_field_row_maps_every_mandatory_field():
         "Kilometer": "42000",
         "Preis": "19900.00",
         "Ausstattung": "",
+        "Zusatztitel": "",
+        "Bemerkungen": "",
+        "Zustandsbeschreibung": "",
+        "Hauptbild": "",
+        "Zusatzbilder": "",
     }
+
+
+# --- KAN-925: make, model, designation, vehicle type, texts ----------------
+
+
+def test_a_multi_word_make_goes_whole_with_its_model_and_designation():
+    listing = _listing(make="Alfa Romeo", model="Giulia", model_detail="2.0 Veloce Q4")
+    row = _field_row(listing, kundennummer="EFAG-042")
+    assert (row["Marke"], row["Typ"], row["ModellBez"]) == ("Alfa Romeo", "Giulia", "2.0 Veloce Q4")
+
+
+@pytest.mark.parametrize(
+    "kind,expected", [("passenger_car", "10"), ("light_commercial", "20"), (None, "10")]
+)
+def test_vehicle_type_follows_the_canonical_vehicle_kind(kind, expected):
+    row = _field_row(_listing(vehicle_kind=kind), kundennummer="EFAG-042")
+    assert row["VehicleType"] == expected
+
+
+def test_a_motorcycle_is_refused_until_motoscout24_is_connected():
+    with pytest.raises(MarketplaceListingError) as exc:
+        _field_row(_listing(vehicle_kind="motorcycle"), kundennummer="EFAG-042")
+    assert exc.value.field == "VehicleType"
+
+
+def test_a_kind_autoscout24_has_no_code_for_is_refused_by_name():
+    with pytest.raises(MarketplaceListingError) as exc:
+        _field_row(_listing(vehicle_kind="spaceship"), kundennummer="EFAG-042")
+    assert exc.value.field == "VehicleType"
+
+
+@pytest.mark.parametrize("field,overrides", [("Marke", {"make": ""}), ("Typ", {"model": "  "})])
+def test_a_listing_naming_no_make_or_no_model_is_refused_by_field(field, overrides):
+    with pytest.raises(MarketplaceListingError) as exc:
+        _field_row(_listing(**overrides), kundennummer="EFAG-042")
+    assert exc.value.field == field
+
+
+def test_the_three_public_texts_are_sent_and_the_dealers_remark_is_not_a_column():
+    listing = _listing(
+        title="Erstbesitz, Service neu", description="Gepflegtes Fahrzeug.", condition_text="Kleiner Kratzer hinten."
+    )
+    row = _field_row(listing, kundennummer="EFAG-042")
+    assert row["Zusatztitel"] == "Erstbesitz, Service neu"
+    assert row["Bemerkungen"] == "Gepflegtes Fahrzeug."
+    assert row["Zustandsbeschreibung"] == "Kleiner Kratzer hinten."
+    assert not any("ndlerbemerkungen" in name for name in row)
+    header = build_feed_file([], kundennummer="EFAG-042").decode("utf-8")
+    assert "ndlerbemerkungen" not in header
+
+
+@pytest.mark.parametrize("line_break", ["\r\n", "\r", "\n", "\x85", "\u2028", "\u2029"])
+def test_every_line_break_in_a_text_becomes_a_space_so_one_car_stays_one_line(line_break):
+    listing = _listing(description=f"Erste Zeile{line_break}Zweite Zeile")
+    row = _field_row(listing, kundennummer="EFAG-042")
+    assert row["Bemerkungen"] == "Erste Zeile Zweite Zeile"
+    lines = build_feed_file([listing], kundennummer="EFAG-042").decode("utf-8").split("\r\n")
+    assert lines[-1] == "" and len(lines) == 3
+
+
+def test_a_separator_in_a_text_never_shifts_the_columns_and_control_characters_are_dropped():
+    listing = _listing(title="Top; Zustand\x07\x7f", description="A\tB; C\x00\x9b\x80")
+    row = _field_row(listing, kundennummer="EFAG-042")
+    assert row["Zusatztitel"] == "Top, Zustand"
+    assert row["Bemerkungen"] == "A B, C"
+    header, line, _ = build_feed_file([listing], kundennummer="EFAG-042").decode("utf-8").split("\r\n")
+    assert line.count(";") == header.count(";")
+
+
+def test_the_header_is_the_fixed_column_order():
+    header = build_feed_file([], kundennummer="EFAG-042").decode("utf-8").split("\r\n")[0]
+    assert header == (
+        "Kundennummer;FahrzeugNr;VehicleType;Marke;Typ;ModellBez;Aufbau;Aussenfarbe;Fahrzeugart;"
+        "InvSetzJahr;Kilometer;Preis;Ausstattung;Zusatztitel;Bemerkungen;Zustandsbeschreibung;"
+        "Hauptbild;Zusatzbilder;"
+    )
 
 
 @pytest.mark.parametrize(
@@ -86,9 +167,8 @@ def test_fahrzeugart_maps_every_stock_item_condition(condition, expected):
 
 
 def test_new_car_with_no_first_registration_uses_the_real_model_year():
-    # Schnittstellenbeschrieb v34 p8: "Bei Neuwagen muss das Baujahr
-    # geliefert werden" — a new car may have no InvSetzJahr yet, but only
-    # a REAL model year is accepted, never a fabricated stand-in.
+    # §4.8.1: a new car without a first registration sends its model year
+    # instead — only a real one, never a fabricated stand-in.
     listing = _listing(condition="new", first_registration_date=None, model_year=2026)
     row = _field_row(listing, kundennummer="EFAG-042")
     assert row["InvSetzJahr"] == "2026"
@@ -135,8 +215,7 @@ def test_missing_odometer_is_a_listing_error():
 
 
 def test_semicolon_in_free_text_is_sanitised_never_reaches_the_delimiter():
-    # §4.3 rule 3: "das verwendete Trennzeichen darf nicht innerhalb der
-    # Objektdaten verwendet werden."
+    # §4.3 rule 3: the separator may not appear inside a value.
     listing = _listing(make="Mercedes; Benz")
     row = _field_row(listing, kundennummer="EFAG-042")
     assert ";" not in row["Marke"]

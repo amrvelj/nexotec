@@ -22,6 +22,7 @@ from app.inventory.services.publishing import (
     unpublish,
 )
 from app.inventory.services.stock_item import create_stock_item, update_stock_item
+from tests.configuration_test_support import listing_configuration_id
 from tests.token_support import dealer_group_of
 
 
@@ -31,7 +32,11 @@ def _make_ready_item(db_session, tenant_id):
 
     item = create_stock_item(
         db_session, tenant_id=tenant_id,
-        data=StockItemCreate(vehicle_label="Škoda Octavia", condition=StockItemCondition.USED),
+        data=StockItemCreate(
+            vehicle_label="Škoda Octavia", condition=StockItemCondition.USED,
+            # KAN-925: a listing names the car its configuration names.
+            configuration_id=listing_configuration_id(db_session, tenant_id),
+        ),
         actor_id=uuid.uuid4(),
     )
     item = promote_to_vehicle_mdm(db_session, item=item, vin="1HGCM82633A004352")

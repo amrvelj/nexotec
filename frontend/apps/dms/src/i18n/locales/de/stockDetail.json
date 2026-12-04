@@ -144,6 +144,9 @@
       "Kilometer": "Kein Kilometerstand hinterlegt.",
       "InvSetzJahr": "Keine Erstzulassung hinterlegt.",
       "Energieetikette": "Energieetikette fehlt für Neuwagen unter 2'000 km.",
+      "Marke": "Keine Marke hinterlegt.",
+      "Typ": "Kein Modell hinterlegt.",
+      "VehicleType": "AutoScout24 nimmt keine Motorräder an; MotoScout24 ist noch nicht angebunden.",
       "other": "Diese Angabe fehlt für den Marktplatz."
     },
     "channelsTitle": "Kanäle",
