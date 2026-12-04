@@ -698,22 +698,29 @@ describe('OptionsTab — conflict warning only on the seller’s own picks (KAN-
     expect(screen.queryByTestId('options-conflict-warning')).not.toBeInTheDocument()
   })
 
-  it('a ticked pack that «excludes» its own content raises no warning, in either direction of the contains', () => {
+  it('a ticked pack that «excludes» its own content raises no warning, whichever way the two rows run', () => {
     const packIncludedChild = { ...CHILD, isIncluded: true }
     renderTab({
       spec: buildSpec({
-        options: [PACK, packIncludedChild, CHILD2, PACK2],
+        options: [PACK, packIncludedChild, CHILD2, PACK2, OUTER, DEEP],
         optionRelations: [
+          // contains pack → content, excludes pack → content
           contains(PACK, packIncludedChild),
           excludes(PACK, packIncludedChild),
+          // contains pack → content, excludes content → pack
           contains(PACK2, CHILD2),
           excludes(CHILD2, PACK2),
+          // the contains row stored content → pack
+          contains(DEEP, OUTER),
+          excludes(OUTER, DEEP),
         ],
       }),
       selected: new Map([
         [PACK.id, toInput(PACK)],
         [PACK2.id, toInput(PACK2)],
         [CHILD2.id, toInput(CHILD2)],
+        [OUTER.id, toInput(OUTER)],
+        [DEEP.id, toInput(DEEP)],
       ]),
     })
     expect(screen.queryByTestId('options-conflict-warning')).not.toBeInTheDocument()
