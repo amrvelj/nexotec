@@ -38,7 +38,7 @@ export interface PlainNavGroupConfig {
 }
 
 /**
- * A group whose heading opens and closes it (KAN-910, ADR-262). The app owns
+ * A group whose heading opens and closes it (KAN-910, ADR-265). The app owns
  * whether it is open (`open` + `onOpenChange`): the kit draws the state and
  * reports the user's toggle, nothing else, and stores nothing. Wide, the
  * heading is a button over its entries and sticks to the foot of the

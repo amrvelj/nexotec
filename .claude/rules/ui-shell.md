@@ -58,7 +58,7 @@ of ui.md by KAN-615 (2026-11-13). Last verified against main@2b15507 (2026-11-30
 - **Every screen but the sign-in loads on demand:** a new route's page goes into `App.tsx` through
   `lazyPage(() => import('./pages/X'), 'X')` — a module's page `import('./modules/<module>/pages/X')`
   (ADR-161) — never a static import. `LoginPage`, `ProtectedRoute`,
-  `RequireEntitlement`, `AuthProvider`, `DmsShell` and `RouteSuspense` stay eager, and
+  `RequireEntitlement`, `RequireBetriebsAdmin`, `MovedAddress` (KAN-910), `AuthProvider`, `DmsShell` and `RouteSuspense` stay eager, and
   `src/architecture/lazy-routes.test.ts` checks that none of them, nor `App.tsx` beyond
   `LoginPage`, imports a page statically. `RouteSuspense` shows the loading state on a hard load
   and a translated reload screen when a chunk cannot be fetched (a tab older than the deploy). On

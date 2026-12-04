@@ -25,6 +25,10 @@ const EAGER_MODULES = [
   'pages/LoginPage.tsx',
   'components/ProtectedRoute.tsx',
   'components/RequireEntitlement.tsx',
+  // KAN-910: the Verwaltung guard and the moved-address redirect are route
+  // elements of App.tsx, so they load with it and must not import a page.
+  'components/RequireBetriebsAdmin.tsx',
+  'components/MovedAddress.tsx',
   'auth/AuthContext.tsx',
   'layout/DmsShell.tsx',
   'layout/RouteSuspense.tsx',
