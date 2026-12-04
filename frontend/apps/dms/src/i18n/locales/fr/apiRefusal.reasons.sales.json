@@ -5,6 +5,7 @@
   "missing_price": "Ce contrat n’a pas encore de prix. Complétez d’abord la composition du prix.",
   "missing_vehicle": "Ce contrat n’a pas encore de véhicule. Ajoutez d’abord un véhicule.",
   "offer_already_contracted": "Cette offre a déjà un contrat ; seul un contrat annulé libère une offre.",
+  "offer_cancelled": "Cette offre est annulée – aucun contrat ne peut plus en être créé.",
   "vehicle_not_purchased": "Le véhicule de ce contrat n’a pas encore été acheté — il pourra être facturé dès que le stock aura enregistré l’achat.",
   "invoice_already_requested": "La facture de ce contrat a déjà été demandée le {{date}}.",
   "invoice_plate_vehicle_unknown": "Le véhicule de ce contrat n'a pas de fiche véhicule sur laquelle enregistrer une plaque. Demandez la facture sans plaque, puis enregistrez la plaque sur le véhicule.",

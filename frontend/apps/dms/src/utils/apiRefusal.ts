@@ -283,6 +283,7 @@ const REASON_KEYS: Record<string, string> = {
       'not_active',
       'nul_character',
       'offer_already_contracted',
+      'offer_cancelled',
       'page_invalid',
       'passkey_key_not_accepted',
       'passkey_not_verified',

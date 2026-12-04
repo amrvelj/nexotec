@@ -4,9 +4,17 @@
     "failedToLoad": "Impossibile caricare l'offerta.",
     "somethingWentWrong": "Qualcosa è andato storto.",
     "copyFailed": "Non è stato possibile copiare l’offerta. Riprovare.",
-    "createFailed": "Non è stato possibile creare la nuova offerta."
+    "createFailed": "Non è stato possibile creare la nuova offerta.",
+    "createContractFailed": "Non è stato possibile creare il contratto. Riprovare."
   },
   "actions": {
-    "copy": "Copia offerta"
+    "copy": "Copia offerta",
+    "createContract": "Crea contratto"
+  },
+  "createContractDisabled": {
+    "draft": "L’offerta è ancora una bozza – generarla e verificarla prima.",
+    "cancelled": "Questa offerta è annullata.",
+    "liveContract": "Per questa offerta esiste già il contratto {{contractNumber}}.",
+    "creating": "Creazione in corso …"
   }
 }

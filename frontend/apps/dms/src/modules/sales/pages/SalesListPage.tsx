@@ -36,7 +36,7 @@ import type { SalesDealPage, SalesDealRead } from '../../../api/types'
 import { useActionBarLabels } from '../../../hooks/useActionBarLabels'
 import { useCanWrite } from '../../../auth/useCanWrite'
 import { useDataGridLabels } from '../../../hooks/useDataGridLabels'
-import { buildDealTakeOverAction, useTakeOverDeal } from '../components/dealRowMenu'
+import { buildCreateContractFromOfferAction, buildDealTakeOverAction, useCreateContractRowMenu, useTakeOverDeal } from '../components/dealRowMenu'
 
 const GRID_KEY = 'sales.deals.list'
 const DEFAULT_SORT: SortSpec[] = [{ field: 'updatedAt', direction: 'desc' }]
@@ -249,6 +249,8 @@ export function SalesListPage() {
   // KAN-405: «Übernehmen» — the deal's one definition, shared with the
   // offer and contract detail overflows (ADR-061).
   const takeOver = useTakeOverDeal()
+  const canCreateContract = useCanWrite('sales_contracts')
+  const contractFromOffer = useCreateContractRowMenu()
   const takeOverRow = (row: SalesDealRead) =>
     void takeOver.takeOver(row.entityType, row.entityType === 'contract' ? (row.contractId ?? row.id) : (row.offerId ?? row.id))
 
@@ -269,6 +271,11 @@ export function SalesListPage() {
       {takeOver.error && (
         <Alert color="red" role="alert" withCloseButton closeButtonLabel={t('common.dismiss')} onClose={takeOver.clearError}>
           {takeOver.error}
+        </Alert>
+      )}
+      {contractFromOffer.error && (
+        <Alert color="red" role="alert" withCloseButton closeButtonLabel={t('common.dismiss')} onClose={contractFromOffer.clearError}>
+          {contractFromOffer.error}
         </Alert>
       )}
 
@@ -424,6 +431,18 @@ export function SalesListPage() {
               },
             ],
             edit: [buildDealTakeOverAction(t, row, takeOver.currentUserId, () => takeOverRow(row))],
+            // KAN-921 — an offer row's «Vertrag erstellen», the sent offer's
+            // own primary (ADR-061). A contract row is the deal already; an
+            // offer with a live contract shows as that contract's row.
+            ...(canCreateContract && row.entityType === 'offer' && row.offerId
+              ? {
+                  createFrom: [
+                    buildCreateContractFromOfferAction(t, row, contractFromOffer.pendingOfferId === row.offerId, () =>
+                      void contractFromOffer.create(row.offerId as string)
+                    ),
+                  ],
+                }
+              : {}),
           })}
         />
       </OverviewShellRegion>
