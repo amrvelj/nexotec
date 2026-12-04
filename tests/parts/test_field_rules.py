@@ -29,7 +29,7 @@ def test_check_107_a_unit_without_decimals_refuses_one_and_a_half():
     assert rules.check_quantity(D("2.000"), takes_decimals=False) == D("2.000")
 
 
-@pytest.mark.parametrize("quantity", ["0", "0.000", "-1", "-0.5", "NaN", "Infinity"])
+@pytest.mark.parametrize("quantity", ["0", "0.000", "-1", "-0.5", "NaN", "-Infinity"])
 def test_check_107_a_quantity_is_a_number_above_zero(quantity):
     for takes_decimals in (True, False):
         assert (
@@ -43,6 +43,24 @@ def test_a_quantity_keeps_three_decimals_and_fits_its_column():
     assert _reason(lambda: rules.check_quantity(D("0.0001"), takes_decimals=True)) == "parts_quantity_too_precise"
     assert rules.check_quantity(D("999999999.999"), takes_decimals=True) == D("999999999.999")
     assert _reason(lambda: rules.check_quantity(D("1000000000"), takes_decimals=True)) == "parts_quantity_too_large"
+
+
+@pytest.mark.parametrize("digits", ["12345.00000000000000000000000001", "0.00010000000000000000000000000000"])
+def test_a_decimal_beyond_the_28th_digit_is_still_counted(digits):
+    """`Decimal.normalize()` rounds to the context's 28 digits; the rule reads the digits."""
+
+    assert _reason(lambda: rules.check_quantity(D(digits), takes_decimals=True)) == "parts_quantity_too_precise"
+    assert _reason(lambda: rules.check_price(D(digits + "1"))) == "parts_price_too_precise"
+    # Trailing zeros are no decimals, however many.
+    assert rules.check_quantity(D("1.5" + "0" * 40), takes_decimals=True) == D("1.5")
+    assert rules.check_price(D("1.2345" + "0" * 40)) == D("1.2345")
+
+
+def test_infinity_is_too_large_and_not_a_number_is_refused():
+    assert _reason(lambda: rules.check_quantity(D("Infinity"), takes_decimals=True)) == "parts_quantity_too_large"
+    assert _reason(lambda: rules.check_price(D("Infinity"))) == "parts_price_too_large"
+    assert _reason(lambda: rules.check_price(D("-Infinity"))) == "parts_price_below_zero"
+    assert _reason(lambda: rules.check_quantity(D("NaN"), takes_decimals=True)) == "parts_quantity_not_above_zero"
 
 
 def test_a_refusal_names_the_field_it_judged():

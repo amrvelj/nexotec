@@ -33,10 +33,10 @@ Nexotec ships no figure: every number is the Betrieb's. The bounds below refuse 
 cannot be meant; that a factor keeps two decimals and the others none is the declaration's
 own choice of how fine a number is typed. Declared here, where they are read, and registered by the
 composition root `app/setting_registry.py` through `parts.public.register_settings`. P7, P3,
-P4 and P5 are read by this ticket's article and field rules; P1, P2 and P6 by the tickets
-that build the order shelf, the list «parts without an order» and the cancellation (KAN-964,
-KAN-965) — their readers ship here with the declaration
-(`test_setting_keys_declared_and_read.py`).
+P4 and P5 are read by this ticket's article and field rules; P1 and P2 by the tickets that
+build the order shelf and the list «parts without an order» (KAN-964, KAN-965), P6 by the one
+that builds the cancellation at the supplier (KAN-967) — their readers ship here with the
+declaration (`test_setting_keys_declared_and_read.py`).
 """
 
 from __future__ import annotations

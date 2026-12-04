@@ -16,8 +16,9 @@ languages). They are plain functions over plain values: the caller reads the set
 - **A coming date** is a real calendar date (the request's own type sees to that) that is not
   past — today is still to come, as section 3.5 refuses only «an expected date in the past» —
   and within P4 days where the Betrieb set P4.
-- **«Far above»**: a quantity above P5 times the figure it is measured against is asked once,
-  with the figures — a 409 that names them until the request confirms that very quantity
+- **«Far above»**: a quantity **above** P5 times the figure it is measured against — at exactly
+  that product it is not yet asked (ADR-261 (4): «above» is read strictly, so a factor of 1
+  does not ask about a quantity equal to its figure) — is asked once, with the figures — a 409 that names them until the request confirms that very quantity
   (check 198). Without P5 nothing is far above **by the factor**; section 5's exception — «a
   delivery above what is open is always asked» — is the delivery's own rule (KAN-967), not
   this one. The caller names **one** measure: what is ordered, what is needed or what is on
@@ -27,7 +28,8 @@ languages). They are plain functions over plain values: the caller reads the set
   «far above» means against a figure of zero.
 
 A value that is not a finite number never arrives from the API (the request's decimal type
-refuses it); it is refused here all the same, with the sentence of its field.
+refuses it); it is refused here all the same: infinity as «too large», not-a-number with the
+field's first sentence, which does not describe it.
 
 «One number field for the whole product takes comma and point alike» is the SPA's (it arrives
 with the article dialog); the API takes a decimal string.
@@ -53,16 +55,28 @@ def _refuse(reason: str, message: str, **details: object) -> UnprocessableEntity
 
 
 def _decimals(value: Decimal) -> int:
-    exponent = value.normalize().as_tuple().exponent
-    return -exponent if isinstance(exponent, int) and exponent < 0 else 0
+    """The decimals `value` was written with, trailing zeros not counted. Read from the digits
+    themselves: `normalize()` would round to the context's 28 digits and hide a 29th."""
+
+    _sign, digits, exponent = value.as_tuple()
+    if not isinstance(exponent, int) or exponent >= 0:
+        return 0
+    places = -exponent
+    for digit in reversed(digits):
+        if places == 0 or digit != 0:
+            break
+        places -= 1
+    return places
 
 
 def check_quantity(quantity: Decimal, *, takes_decimals: bool, field: str = "quantity") -> Decimal:
     """The quantity as it may be stored, or 422: not above zero, a fraction of a unit that takes
     none, more than three decimals, or too large to be meant."""
 
-    if not quantity.is_finite() or quantity <= 0:
+    if quantity.is_nan() or quantity <= 0:
         raise _refuse("parts_quantity_not_above_zero", "A quantity is a number above zero.", field=field)
+    if quantity.is_infinite():
+        raise _refuse("parts_quantity_too_large", "This quantity is too large.", field=field)
     if not takes_decimals and quantity != quantity.to_integral_value():
         raise _refuse("parts_quantity_not_whole", "This unit takes whole numbers only.", field=field)
     if _decimals(quantity) > QUANTITY_DECIMALS:
@@ -81,8 +95,10 @@ def check_price(price: Decimal, *, field: str = "price") -> Decimal:
     """A price per unit as it may be stored, or 422: below zero, more than four decimals, or
     too large to be meant. Zero is a price."""
 
-    if not price.is_finite() or price < 0:
+    if price.is_nan() or price < 0:
         raise _refuse("parts_price_below_zero", "A price is never below zero.", field=field)
+    if price.is_infinite():
+        raise _refuse("parts_price_too_large", "This price is too large.", field=field)
     if _decimals(price) > PRICE_DECIMALS:
         raise _refuse(
             "parts_price_too_precise",

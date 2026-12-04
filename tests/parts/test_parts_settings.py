@@ -76,7 +76,7 @@ def test_p7_is_the_only_checklist_item_and_the_only_one_that_refuses():
         assert (declaration.when_not_set, declaration.checklist_item) == (WhenNotSet.QUIET, False), declaration.key
 
 
-def test_the_numbers_have_their_units_and_refuse_what_cannot_be_meant():
+def test_the_numbers_have_their_units():
     units = {declaration.key: declaration.unit for declaration in settings.PARTS_SETTINGS}
     assert units == {
         "parts.prices_entered": None,
@@ -87,18 +87,45 @@ def test_the_numbers_have_their_units_and_refuse_what_cannot_be_meant():
         "parts.far_above_factor": None,
         "parts.cancellation_unanswered_hours": "hours",
     }
-    assert validate_value(settings.FAR_ABOVE_FACTOR, Decimal("1.5")) == Decimal("1.5")
-    assert validate_value(settings.FAR_ABOVE_FACTOR, Decimal("1.25")) == Decimal("1.25")
-    for declaration, wrong in (
-        (settings.FAR_ABOVE_FACTOR, Decimal("0.9")),
-        (settings.FAR_ABOVE_FACTOR, Decimal("1.125")),
-        (settings.NOT_FITTED_DAYS, Decimal(0)),
-        (settings.LIST_PRICE_OLD_MONTHS, Decimal("1.5")),
-        (settings.DATE_AHEAD_DAYS, Decimal(-1)),
-        (settings.CANCELLATION_UNANSWERED_HOURS, Decimal(0)),
-    ):
+
+
+@pytest.mark.parametrize(
+    "name, lowest, highest, too_fine",
+    [
+        ("NOT_FITTED_DAYS", "1", "365", "1.5"),
+        ("LIST_PRICE_OLD_MONTHS", "1", "120", "1.5"),
+        ("DATE_AHEAD_DAYS", "1", "3650", "1.5"),
+        ("FAR_ABOVE_FACTOR", "1", "1000", "1.125"),
+        ("CANCELLATION_UNANSWERED_HOURS", "1", "720", "1.5"),
+    ],
+)
+def test_a_number_is_taken_from_its_lowest_to_its_highest_and_refused_beyond(name, lowest, highest, too_fine):
+    """The bounds refuse what cannot be meant (no shipped value: section 5). Each end is tried
+    on both sides, so a bound removed or moved fails here."""
+
+    declaration = getattr(settings, name)
+    step = Decimal("0.01") if declaration.decimals else Decimal(1)
+    for accepted in (Decimal(lowest), Decimal(highest)):
+        assert validate_value(declaration, accepted) == accepted
+    for refused in (Decimal(lowest) - step, Decimal(0), Decimal(-1), Decimal(highest) + step, Decimal(too_fine)):
         with pytest.raises(SettingValueError):
-            validate_value(declaration, wrong)
+            validate_value(declaration, refused)
+
+
+def test_the_factor_keeps_two_decimals():
+    assert validate_value(settings.FAR_ABOVE_FACTOR, Decimal("1.25")) == Decimal("1.25")
+
+
+def test_every_declared_parts_key_is_one_of_the_seven_and_of_the_module_aftersales():
+    """ADR-258 over the registry, not over this module's tuple: a `parts.*` key declared
+    elsewhere with the module `parts` would be 404 for a Betrieb that can put a part on an order."""
+
+    import app.setting_registry  # noqa: F401 — the composition root registers them
+    from app.platform.organisation.services.setting_declarations import declared_settings
+
+    declared = [declaration for declaration in declared_settings() if declaration.key.startswith("parts.")]
+    assert sorted(declaration.key for declaration in declared) == sorted(d.key for d in settings.PARTS_SETTINGS)
+    assert {declaration.module for declaration in declared} == {"aftersales"}
 
 
 # --- the readers -------------------------------------------------------------------------------

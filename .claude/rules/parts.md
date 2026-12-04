@@ -42,8 +42,9 @@ Last verified against main@227295b (2026-12-04). -->
 - **One rule for every field** (section 3.1; `services/field_rules.py`): quantity, price, coming
   date and «far above» refuse behind the screen with a reason; the caller reads P4 and P5 and the
   unit and passes them in. Use them — never a second check of the same thing; Aftersales gets
-  them through `parts.public` when its first date field needs P4. **Open, never decided in
-  code:** «far above» takes one measure the caller names and raises on a measure of zero — which
+  them through `parts.public` when its first date field needs P4. «Far above» is strictly above
+  factor × measure (ADR-261 (4)). **Open, never decided in
+  code:** it takes one measure the caller names and raises on a measure of zero — which
   figure counts when a screen has several, and what the rule is against zero, are Anto's. A
   level that may be zero (minimum, target) is not a quantity.
 - **Every purchase is a purchase order** (decision 101, ADR-259), also the one nobody sees.
