@@ -83,15 +83,15 @@ def test_brands_and_model_groups_come_from_the_provider_for_the_vehicle_kind(db_
     groups = catalogue_browse.list_model_groups(
         db_session, tenant_id=s.connection.tenant_id, actor_id=s.user.id, vehicle_kind=KIND, brand=BRAND, mode=CatalogueBrowseMode.BUILD,
     )
-    assert [(g.model_group_key, g.description, g.production_year_to) for g in groups.items] == [
-        (fix.DEMO_MODEL_GROUP_KEY, "Prüfling (2021-)", None),
-    ], "build mode lists what is in production (PRD NurNeue)"
+    assert [(m.name, [(g.model_group_key, g.production_year_from, g.production_year_to) for g in m.generations]) for m in groups.items] == [
+        ("Prüfling", [(fix.DEMO_MODEL_GROUP_KEY, 2021, None)]),
+    ], "build mode lists what is in production (PRD NurNeue); each model once with its generations (KAN-981)"
 
     every = catalogue_browse.list_model_groups(
         db_session, tenant_id=s.connection.tenant_id, actor_id=s.user.id, vehicle_kind=KIND, brand=BRAND, mode=CatalogueBrowseMode.RECORD,
     )
-    assert [(g.model_group_key, g.description, g.production_year_to) for g in every.items] == [
-        ("104912", "Muster (2015-2020)", 2020), (fix.DEMO_MODEL_GROUP_KEY, "Prüfling (2021-)", None),
+    assert [(m.name, [(g.model_group_key, g.production_year_from, g.production_year_to) for g in m.generations]) for m in every.items] == [
+        ("Muster", [("104912", 2015, 2020)]), ("Prüfling", [(fix.DEMO_MODEL_GROUP_KEY, 2021, None)]),
     ], "record mode lists every model, sorted by name"
     (request,) = s.fake.api_requests_to(TREE_PATH)
     assert ("brand", BRAND) in request.query, "one tree request for both modes: the second reads the stored tree"
@@ -119,13 +119,14 @@ def test_kan917_models_without_a_provider_key_are_model_groups_under_a_key_of_ou
     scope = {"tenant_id": s.connection.tenant_id, "actor_id": s.user.id, "vehicle_kind": KIND, "brand": BRAND}
 
     every = catalogue_browse.list_model_groups(db_session, mode=CatalogueBrowseMode.RECORD, **scope)
-    assert [(g.description, g.production_year_from, g.production_year_to) for g in every.items] == [
-        ("Oldie (1982-1988)", 1982, 1988), ("Prüfling (2020-)", 2020, None),
+    generations = [(m.name, g) for m in every.items for g in m.generations]
+    assert [(name, g.production_year_from, g.production_year_to) for name, g in generations] == [
+        ("Oldie", 1982, 1988), ("Prüfling", 2020, None),
     ], "the years are the versions': the first start, and no end while one is still built"
-    keys = [g.model_group_key for g in every.items]
+    keys = [g.model_group_key for _, g in generations]
     assert all(key.startswith("m-") and len(key) <= 32 for key in keys), "a key of ours, in the browse's key shape"
     built = catalogue_browse.list_model_groups(db_session, mode=CatalogueBrowseMode.BUILD, **scope)
-    assert [g.description for g in built.items] == ["Prüfling (2020-)"], "«Neuwagen» offers the model still produced"
+    assert [m.name for m in built.items] == ["Prüfling"], "«Neuwagen» offers the model still produced"
 
     prüfling = keys[1]
     assert [v.name for v in _browse(db_session, s, model_group_key=prüfling, mode=CatalogueBrowseMode.RECORD).rows] == [
@@ -150,10 +151,12 @@ def test_kan917_two_generations_under_one_name_without_a_key_stay_two_model_grou
     s = _connected(db_session, monkeypatch, FakeAutoi(api_bodies={TREE_PATH: tree}))
     scope = {"tenant_id": s.connection.tenant_id, "actor_id": s.user.id, "vehicle_kind": KIND, "brand": BRAND}
 
-    groups = catalogue_browse.list_model_groups(db_session, mode=CatalogueBrowseMode.RECORD, **scope).items
+    (model,) = catalogue_browse.list_model_groups(db_session, mode=CatalogueBrowseMode.RECORD, **scope).items
+    groups = model.generations
 
-    assert sorted(g.description for g in groups) == ["Prüfling (2012-2019)", "Prüfling (2020-)"]
-    assert len({g.model_group_key for g in groups}) == 2, "one name, two generations: two keys of ours"
+    assert model.name == "Prüfling", "one name: one model (KAN-981) ..."
+    assert [(g.production_year_from, g.production_year_to) for g in groups] == [(2012, 2019), (2020, None)]
+    assert len({g.model_group_key for g in groups}) == 2, "... two generations: two keys of ours"
     for group in groups:
         rows = _browse(db_session, s, model_group_key=group.model_group_key, mode=CatalogueBrowseMode.RECORD).rows
         expected = "1.5 neu" if group.production_year_to is None else "1.4 alt"
@@ -585,11 +588,11 @@ def test_endpoints_return_the_brands_the_grid_the_facets_and_the_model_groups(cl
 
     groups = client.get(f"/v1/catalogue/model-groups?brand={BRAND}&mode=record", headers=headers)
     assert groups.status_code == 200, groups.text
-    assert [item["key"] for item in groups.json()["items"]] == ["104912", fix.DEMO_MODEL_GROUP_KEY], "sorted by name"
-    by_key = {item["key"]: item for item in groups.json()["items"]}
-    assert by_key[fix.DEMO_MODEL_GROUP_KEY] == {
-        "key": fix.DEMO_MODEL_GROUP_KEY, "name": "Prüfling (2021-)", "modelSearch": "PRUEFLING",
-        "productionYearFrom": 2021, "productionYearTo": None,
+    assert [item["name"] for item in groups.json()["items"]] == ["Muster", "Prüfling"], "sorted by name"
+    by_name = {item["name"]: item for item in groups.json()["items"]}
+    assert by_name["Prüfling"] == {
+        "name": "Prüfling", "modelSearch": "PRUEFLING", "productionYearFrom": 2021, "productionYearTo": None,
+        "generations": [{"key": fix.DEMO_MODEL_GROUP_KEY, "productionYearFrom": 2021, "productionYearTo": None}],
     }
 
     variants = client.get(f"/v1/catalogue/variants?brand={BRAND}&sort=kw:desc&kwMin=100&fuelType=diesel", headers=headers)
@@ -834,7 +837,7 @@ def test_kan932_the_toggle_overrides_the_mode_on_the_model_groups(db_session, mo
 
     def groups(mode: CatalogueBrowseMode, current_only: bool | None) -> list[str]:
         result = catalogue_browse.list_model_groups(db_session, mode=mode, current_only=current_only, **scope)
-        return [g.model_group_key for g in result.items]
+        return [g.model_group_key for m in result.items for g in m.generations]
 
     assert groups(CatalogueBrowseMode.BUILD, False) == ["104912", fix.DEMO_MODEL_GROUP_KEY], "a group ended in 2020 is offered"
     assert groups(CatalogueBrowseMode.BUILD, None) == [fix.DEMO_MODEL_GROUP_KEY]
@@ -877,4 +880,4 @@ def test_kan932_the_three_endpoints_take_current_only(client, db_session, monkey
 
     groups = client.get(f"/v1/catalogue/model-groups?brand={BRAND}&mode=build&currentOnly=false", headers=headers)
     assert groups.status_code == 200, groups.text
-    assert [g["key"] for g in groups.json()["items"]] == [fix.DEMO_MODEL_GROUP_KEY]
+    assert [g["key"] for m in groups.json()["items"] for g in m["generations"]] == [fix.DEMO_MODEL_GROUP_KEY]
