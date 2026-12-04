@@ -17,7 +17,7 @@ from app.integration.models.call_log import IntegrationCallLog
 from app.integration.models.call_payload import IntegrationCallPayload
 from app.integration.models.caption import IntegrationProviderCaption, IntegrationProviderCaptionFetch
 from app.integration.models.connection import IntegrationConnection
-from app.integration.models.entitlement import IntegrationEntitlement
+from app.integration.models.entitlement import IntegrationEntitlement, IntegrationEntitlementProbe
 from app.integration.models.google_business_profile import (
     GbpDriftCheck,
     GbpLinkState,
@@ -48,6 +48,7 @@ ACTOR_TABLES = (
     IntegrationConnection,
     IntegrationSecretRef,
     IntegrationEntitlement,
+    IntegrationEntitlementProbe,  # KAN-918: written by Test connection's probes — null actors
     IntegrationCallLog,
     IntegrationCallPayload,
     IntegrationNotification,
@@ -110,6 +111,14 @@ CHECKS = [
         source_model=IntegrationEntitlement,
         source_row_id_column=IntegrationEntitlement.id,
         source_fk_column=IntegrationEntitlement.connection_id,
+        target_model=IntegrationConnection,
+        target_id_column=IntegrationConnection.id,
+    ),
+    ReferenceCheck(
+        label="integration_entitlement_probe.connection_id -> integration_connection.id",
+        source_model=IntegrationEntitlementProbe,
+        source_row_id_column=IntegrationEntitlementProbe.id,
+        source_fk_column=IntegrationEntitlementProbe.connection_id,
         target_model=IntegrationConnection,
         target_id_column=IntegrationConnection.id,
     ),

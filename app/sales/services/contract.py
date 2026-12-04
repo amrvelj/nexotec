@@ -701,6 +701,9 @@ def confirm_contract(
             contract_label=contract.contract_number,
             signed_at=contract.signed_at,
             actor_id=actor_id,
+            # KAN-928: a signed contract always has its buyer (missing_contact).
+            buyer_contact_id=contract.contact_id,
+            buyer_contact_label=contract.contact_label,
         )
     db.refresh(contract)
     return contract
@@ -915,11 +918,19 @@ def cancel_contract(
 
 
 def list_contracts(
-    db: Session, *, tenant_id: uuid.UUID, contact_id: uuid.UUID | None = None, params: SortPageParams
+    db: Session,
+    *,
+    tenant_id: uuid.UUID,
+    contact_id: uuid.UUID | None = None,
+    stock_item_id: uuid.UUID | None = None,
+    params: SortPageParams,
 ) -> tuple[list[SalesContract], str | None, int, bool]:
     stmt = select(SalesContract).where(SalesContract.tenant_id == tenant_id)
     if contact_id is not None:
         stmt = stmt.where(SalesContract.contact_id == contact_id)
+    # KAN-927 (FR-I-10, FR-S-14): the stock car's «Offerten & Verträge» tab.
+    if stock_item_id is not None:
+        stmt = stmt.where(SalesContract.stock_item_id == stock_item_id)
     total, total_is_estimate = count_capped(db, stmt, threshold=get_settings().count_exact_threshold)
     stmt = paginate_query_sorted(stmt, model=SalesContract, params=params)
     rows = list(db.scalars(stmt).all())

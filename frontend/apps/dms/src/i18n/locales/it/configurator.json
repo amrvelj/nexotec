@@ -74,6 +74,7 @@
       "energyLabel": "Etichetta energetica"
     },
     "retired": "Non più disponibile — scegli un valore attuale",
+    "yearMonthInvalid": "Inserire il mese come MM.AAAA, p. es. 04.2026.",
     "retiredSaveError": "Non più disponibile: {{fields}}. Scegli un valore attuale prima di salvare.",
     "codedRequiredSaveError": "Da scegliere prima di salvare: {{fields}}.",
     "codedLocked": "Ripreso dal catalogo — non modificabile.",
@@ -308,7 +309,8 @@
       "entitlementAbsent": "Il test della connessione ha rilevato che questa opzione non è in licenza; auto-i-dat non è stato interrogato.",
       "variantUnknownAtProvider": "auto-i-dat non elenca più questa variante; non c'è nulla da caricare.",
       "energyLabelAmbiguous": "auto-i-dat indica per quest'anno classi diverse a seconda del cambio; nessuna è stata ripresa.",
-      "providerRequestRefused": "auto-i-dat ha rifiutato la richiesta; «Ricarica» la ripete."
+      "providerRequestRefused": "auto-i-dat ha rifiutato la richiesta; «Ricarica» la ripete.",
+      "providerAnswerOutOfScope": "auto-i-dat ha risposto senza questa variante; «Ricarica» la richiede."
     }
   }
 }

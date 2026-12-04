@@ -38,11 +38,12 @@ const ITEM: StockItemRead = {
   isInvoiceable: true, version: 1, createdAt: '2026-03-01T00:00:00Z', updatedAt: '2026-03-01T00:00:00Z',
 }
 
+// KAN-927: «Offerten & Verträge» is the fifth tab with the Betrieb's sales module (the default session's).
 const EXPECTED = {
-  de: { tabs: ['Details', 'Publikation', 'Wagenbuch', 'Bewertung'], mileage: 'Kilometerstand' },
-  fr: { tabs: ['Détails', 'Publication', 'Livre de bord', 'Évaluation'], mileage: 'Kilométrage' },
-  it: { tabs: ['Dettagli', 'Pubblicazione', 'Registro veicolo', 'Valutazione'], mileage: 'Chilometraggio' },
-  en: { tabs: ['Details', 'Publishing', 'Vehicle ledger', 'Valuation'], mileage: 'Mileage' },
+  de: { tabs: ['Details', 'Publikation', 'Wagenbuch', 'Bewertung', 'Offerten & Verträge'], mileage: 'Kilometerstand' },
+  fr: { tabs: ['Détails', 'Publication', 'Livre de bord', 'Évaluation', 'Offres et contrats'], mileage: 'Kilométrage' },
+  it: { tabs: ['Dettagli', 'Pubblicazione', 'Registro veicolo', 'Valutazione', 'Offerte e contratti'], mileage: 'Chilometraggio' },
+  en: { tabs: ['Details', 'Publishing', 'Vehicle ledger', 'Valuation', 'Offers & contracts'], mileage: 'Mileage' },
 } as const
 
 afterEach(async () => {

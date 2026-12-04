@@ -230,6 +230,8 @@ const REASON_KEYS: Record<string, string> = {
       'field_not_sortable',
       'filter_malformed',
       'invalid_filter_value',
+      // KAN-928 — «Kontakt zuordnen» while an open contract carries the valuation.
+      'open_contract_carries_it',
       'operator_not_allowed',
       'sort_malformed',
       'unknown_field',
@@ -327,7 +329,11 @@ const REASON_KEYS: Record<string, string> = {
       'unrecognised_identifier',
       'use_deactivate_endpoint',
       'valuation_expired',
+      // KAN-928 — «Kontakt zuordnen» on a valuation that names one.
+      'valuation_has_contact',
       'valuation_names_no_car',
+      // KAN-928 — «Kontakt zuordnen» on a used valuation.
+      'valuation_used',
       // KAN-253 — «Verwendung aufheben».
       'valuation_not_used',
       'vehicle_label_follows_configuration',

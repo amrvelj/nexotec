@@ -74,6 +74,11 @@ describe('CatalogueBrowseGrid', () => {
 
     renderWithProviders(<CatalogueBrowseGrid mode="build" />, { route: SCOPED })
 
+    // The list price is hidden by default since KAN-917 (the brand tree delivers none): show it.
+    await screen.findByText('Golf GTI')
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: i18n.t('common.columnPanel.trigger') }))
+    await user.click(screen.getByRole('checkbox', { name: i18n.t('catalogueBrowse.columns.basePrice') }))
     expect(await screen.findByText("CHF 42'500.00")).toBeInTheDocument()
     expect(screen.getByText((_, el) => el?.tagName === 'SPAN' && /12'500/.test(el.textContent ?? ''))).toBeInTheDocument()
   })
@@ -135,10 +140,8 @@ describe('CatalogueBrowseGrid reference labels (KAN-239)', () => {
     renderWithProviders(<CatalogueBrowseGrid mode="build" />, { route: SCOPED })
 
     expect(await screen.findByText('Essence')).toBeInTheDocument()
-    // Body style is hidden by default (KAN-361): show it from the Columns panel.
+    // Body style is shown by default since KAN-917: with gearbox and doors it tells two rows apart.
     const user = userEvent.setup()
-    await user.click(screen.getByRole('button', { name: i18n.t('common.columnPanel.trigger') }))
-    await user.click(screen.getByRole('checkbox', { name: i18n.t('catalogueBrowse.columns.bodyStyle') }))
     expect(screen.getByText('Compacte')).toBeInTheDocument()
     expect(screen.queryByText('petrol')).not.toBeInTheDocument()
     expect(screen.queryByText(i18n.t('catalogueBrowse.labelsLoadError.title'))).not.toBeInTheDocument()
@@ -149,6 +152,77 @@ describe('CatalogueBrowseGrid reference labels (KAN-239)', () => {
     // The brand drill-down lists the provider's brands for the vehicle kind.
     await user.click(screen.getByRole('textbox', { name: i18n.t('catalogueBrowse.drilldown.brand') }))
     expect(await screen.findByRole('option', { name: 'Audi' })).toBeInTheDocument()
+  })
+
+  it('KAN-917: Fahrzeugart never shows the raw key — not while the lists load, not after', async () => {
+    let release: () => void = () => {}
+    const loaded = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    installFakeBackend(
+      catalogueRoutes([
+        {
+          method: 'GET',
+          match: /\/reference-data\/vehicle_kind$/,
+          handler: async (req) => {
+            await loaded
+            return capped([[refValue('passenger_car', 'Personenwagen', 'Voiture de tourisme')]])(req)
+          },
+        },
+      ]),
+    )
+
+    renderWithProviders(<CatalogueBrowseGrid mode="build" />, { route: SCOPED })
+
+    const kind = screen.getByRole('textbox', { name: i18n.t('catalogueBrowse.drilldown.vehicleKind') })
+    expect(kind).not.toHaveValue('passenger_car')
+    release()
+    await waitFor(() => expect(kind).toHaveValue('Personenwagen'))
+  })
+
+  it('KAN-917: a model group the mode does not offer is let go, never kept as the scope', async () => {
+    const backend = installFakeBackend(catalogueRoutes([]))
+
+    renderWithProviders(<CatalogueBrowseGrid mode="build" />, { route: `${SCOPED}&modelGroup=999` })
+
+    await waitFor(() => {
+      const last = backend.callsTo(/\/catalogue\/variants$/).at(-1)
+      expect(last?.params.get('modelGroupKey')).toBeNull()
+    })
+    expect(screen.getByRole('textbox', { name: i18n.t('catalogueBrowse.drilldown.modelGroup') })).toHaveValue('')
+  })
+
+  const emptyPage = () =>
+    installFakeBackend([
+      { method: 'GET', match: /\/catalogue\/variants$/, handler: () => ({ ...PAGE(0), items: [] }) },
+      ...catalogueRoutes([]),
+    ])
+
+  it('KAN-917: an empty «Neuwagen» page says no version is built, never «the provider lists none», and points to «Gebrauchtwagen» where the host offers it', async () => {
+    emptyPage()
+
+    renderWithProviders(<CatalogueBrowseGrid mode="build" recordModeOffered />, { route: SCOPED })
+
+    const text = `${i18n.t('catalogueBrowse.emptyStateBuild.description')} ${i18n.t('catalogueBrowse.emptyStateBuild.recordHint')}`
+    expect(await screen.findByText(text)).toBeInTheDocument()
+    expect(screen.queryByText(i18n.t('catalogueBrowse.emptyState.description'))).not.toBeInTheDocument()
+  })
+
+  it('KAN-917: a host offering «Neuwagen» alone (the offer workspace) gets no hint to a switch it does not show', async () => {
+    emptyPage()
+
+    renderWithProviders(<CatalogueBrowseGrid mode="build" />, { route: SCOPED })
+
+    expect(await screen.findByText(i18n.t('catalogueBrowse.emptyStateBuild.description'))).toBeInTheDocument()
+    expect(screen.queryByText(new RegExp(i18n.t('catalogueBrowse.emptyStateBuild.recordHint')))).not.toBeInTheDocument()
+  })
+
+  it('KAN-917: an empty «Gebrauchtwagen» page keeps «the provider lists none»', async () => {
+    emptyPage()
+
+    renderWithProviders(<CatalogueBrowseGrid mode="record" recordModeOffered />, { route: SCOPED })
+
+    expect(await screen.findByText(i18n.t('catalogueBrowse.emptyState.description'))).toBeInTheDocument()
   })
 
   it('a list that fails to load marks its codes and says so, never showing them as labels', async () => {
@@ -324,10 +398,10 @@ describe('CatalogueBrowseGrid is a live, bounded provider query (KAN-548)', () =
     expect(variants[0].params.get('vehicleKind')).toBe('light_commercial')
     expect(variants[0].params.get('brand')).toBe('Volkswagen')
     expect(variants[0].params.get('modelGroupKey')).toBe('104')
-    // the mode's production-year default narrows the model-group list, never a page (the identAPI
-    // filters no production end)
-    expect(variants[0].params.get('mode')).toBeNull()
+    // KAN-917: the mode narrows the page, the facets and the model-group list alike
+    expect(variants[0].params.get('mode')).toBe('build')
     expect(fake.callsTo(/\/catalogue\/facets$/)[0].params.get('brand')).toBe('Volkswagen')
+    expect(fake.callsTo(/\/catalogue\/facets$/)[0].params.get('mode')).toBe('build')
     expect(fake.callsTo(/\/catalogue\/model-groups$/)).toHaveLength(1)
     expect(fake.callsTo(/\/catalogue\/model-groups$/)[0].params.get('mode')).toBe('build')
   })
@@ -592,13 +666,43 @@ describe('CatalogueBrowseGrid empty state follows the provider state (KAN-768)',
     },
   )
 
+  // «Gebrauchtwagen»: the page is not narrowed, so «the provider lists none» is true
+  // (an empty «Neuwagen» page says what the mode leaves out — KAN-917, above).
   it('an ok answer with no rows keeps «Der Anbieter führt keine Variante für diese Auswahl»', async () => {
     answering('ok')
 
-    renderWithProviders(<CatalogueBrowseGrid mode="build" />, { route: SCOPED })
+    renderWithProviders(<CatalogueBrowseGrid mode="record" />, { route: SCOPED })
 
     expect(await screen.findByText('Der Anbieter führt keine Variante für diese Auswahl.')).toBeInTheDocument()
     expect(screen.getByText(i18n.t('catalogueBrowse.emptyState.title'))).toBeInTheDocument()
     expect(screen.queryByText(i18n.t('catalogueBrowse.providerEmptyState.title'))).not.toBeInTheDocument()
+  })
+})
+
+describe('CatalogueBrowseGrid rows (KAN-917)', () => {
+  it('shows body, gearbox and doors by default and no «0» for a missing production year', async () => {
+    installFakeBackend([
+      { method: 'GET', match: /\/catalogue\/brands$/, handler: () => BRANDS },
+      { method: 'GET', match: /\/catalogue\/model-groups$/, handler: () => MODEL_GROUPS },
+      { method: 'GET', match: /\/catalogue\/facets$/, handler: () => FACETS },
+      {
+        method: 'GET',
+        match: /\/catalogue\/variants$/,
+        handler: () => ({ ...PAGE(), items: [{ ...VARIANT, modelYearFrom: 0, spec: { ...VARIANT.spec, doors: 3 } }] }),
+      },
+      { method: 'GET', match: /\/reference-data\//, handler: () => ({ items: [], nextCursor: null }) },
+    ])
+
+    renderWithProviders(<CatalogueBrowseGrid mode="record" />, { route: SCOPED })
+
+    await screen.findByText('Golf GTI')
+    for (const column of ['bodyStyle', 'transmission', 'doors']) {
+      expect(screen.getByText(i18n.t(`catalogueBrowse.columns.${column}`))).toBeInTheDocument()
+    }
+    for (const column of ['trim', 'basePrice']) {
+      expect(screen.queryByText(i18n.t(`catalogueBrowse.columns.${column}`))).not.toBeInTheDocument()
+    }
+    expect(screen.getByText('3')).toBeInTheDocument()
+    expect(screen.queryByText('0')).not.toBeInTheDocument()
   })
 })

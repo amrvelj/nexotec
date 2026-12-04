@@ -428,7 +428,8 @@ export interface paths {
          * Catalogue Facets
          * @description The values the brand's stored tree holds per facet field in the
          *     drill-down scope, only once a brand is chosen (before that: nothing
-         *     asked, nothing offered) — no request per field (KAN-892).
+         *     asked, nothing offered) — no request per field (KAN-892); in `build`
+         *     mode those of the versions still produced, as the page (KAN-917).
          */
         get: operations["catalogue_facets_v1_catalogue_facets_get"];
         put?: never;
@@ -471,9 +472,9 @@ export interface paths {
          * Browse Variants
          * @description One page (25) of the brand's stored tree for the drill-down and the
          *     filters (KAN-892): zero provider requests while the tree is fresh, one
-         *     when it is absent or stale; every variant on the page stored once. The
-         *     mode's production default (PRD `NurNeue`) applies to the model-group
-         *     list, never to a page.
+         *     when it is absent or stale; every variant on the page stored once. In
+         *     `build` mode only the versions still produced (PRD `NurNeue`; KAN-917),
+         *     as on the model-group list; `record` lists every version.
          */
         get: operations["browse_variants_v1_catalogue_variants_get"];
         put?: never;
@@ -6736,6 +6737,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/valuations/{valuation_id}/contact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Attach Valuation Contact
+         * @description «Kontakt zuordnen» (KAN-928) — gives a valuation made without a contact
+         *     its customer. 409 `valuation_has_contact` when it already names one, `valuation_used` when it is used,
+         *     `contact_do_not_contact` / `contact_merged` as on the offer; a contact
+         *     outside the caller's group is 404. If-Match, audited.
+         */
+        post: operations["attach_valuation_contact_v1_valuations__valuation_id__contact_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/valuations/{valuation_id}/mark-used": {
         parameters: {
             query?: never;
@@ -8598,8 +8622,9 @@ export interface components {
          *     `note` says why a state is what it is where that matters: the failure's
          *     class name on `unavailable` / `notInContract`, `entitlement_absent` when
          *     the probe decided, and on `present` the provider's coherent "nothing" —
-         *     `variant_unknown_at_provider`, `ProviderRequestError` (a 400/422) or
-         *     `energy_label_ambiguous` — which looks like a clean empty load otherwise.
+         *     `variant_unknown_at_provider`, `ProviderRequestError` (a 400/422),
+         *     `ProviderAnswerOutOfScopeError` (a 200 without the variant asked, KAN-917)
+         *     or `energy_label_ambiguous` — which looks like a clean empty load otherwise.
          */
         CatalogueDetailStateRead: {
             /** Loadedat */
@@ -9761,6 +9786,8 @@ export interface components {
             displayName: string;
             /** Enabled */
             enabled: boolean;
+            /** Entitlementprobes */
+            entitlementProbes?: components["schemas"]["EntitlementProbeRead"][];
             /** Entitlements */
             entitlements?: components["schemas"]["EntitlementRead"][];
             environment: components["schemas"]["ConnectionEnvironment"];
@@ -11761,6 +11788,27 @@ export interface components {
          * @enum {string}
          */
         EmploymentStatus: "active" | "on_leave" | "terminated";
+        /**
+         * EntitlementProbeRead
+         * @description KAN-918: what the last «Test connection» probe of one licence option
+         *     came to — `granted`, `declined` (the provider refused the request: «could
+         *     not be checked», never «not licensed») or `failed`. `providerError` is
+         *     the provider's identifier (json:api `title`), never its free text.
+         */
+        EntitlementProbeRead: {
+            /** Capabilitycode */
+            capabilityCode: string;
+            /** Httpstatus */
+            httpStatus: number | null;
+            outcome: components["schemas"]["ProbeOutcome"];
+            /**
+             * Probedat
+             * Format: date-time
+             */
+            probedAt: string;
+            /** Providererror */
+            providerError: string | null;
+        };
         /** EntitlementRead */
         EntitlementRead: {
             /** Capabilitycode */
@@ -15552,6 +15600,15 @@ export interface components {
          * @enum {string}
          */
         PriceEntry: "net" | "gross";
+        /**
+         * ProbeOutcome
+         * @description What one licence-option probe of «Test connection» came to (KAN-918).
+         *     `declined` is the provider refusing the request (403, 400, 422): the
+         *     identAPI documents no refusal as "not licensed", so it is "could not be
+         *     checked", never `granted = False`.
+         * @enum {string}
+         */
+        ProbeOutcome: "granted" | "declined" | "failed";
         /** ProfileValidationRead */
         ProfileValidationRead: {
             /**
@@ -18990,6 +19047,18 @@ export interface components {
             type: string;
         };
         /**
+         * ValuationContactAttach
+         * @description «Kontakt zuordnen» (KAN-928): the contact a valuation made without one
+         *     is given afterwards. Its label is resolved server-side, never sent.
+         */
+        ValuationContactAttach: {
+            /**
+             * Contactid
+             * Format: uuid
+             */
+            contactId: string;
+        };
+        /**
          * ValuationCreate
          * @description KAN-574 (Anto, 2026-11-07, option A): a valuation names its car. `vin`
          *     (or a pre-1981 chassis number), `vehicleMake` and `vehicleModel` are
@@ -19082,6 +19151,11 @@ export interface components {
             deductions?: components["schemas"]["DeductionRead"][];
             /** Finaloffer */
             finalOffer: string;
+            /**
+             * Haspendingcontract
+             * @default false
+             */
+            hasPendingContract?: boolean;
             /** Hassignedcontract */
             hasSignedContract: boolean;
             /**
@@ -20916,6 +20990,7 @@ export interface operations {
                 vehicleKind?: string;
                 brand?: string | null;
                 modelGroupKey?: string | null;
+                mode?: components["schemas"]["CatalogueBrowseMode"];
             };
             header?: {
                 authorization?: string | null;
@@ -20994,6 +21069,7 @@ export interface operations {
                 sort?: string | null;
                 /** @description the page number; absent = page 1 */
                 cursor?: string | null;
+                mode?: components["schemas"]["CatalogueBrowseMode"];
                 fuelType?: string | null;
                 bodyStyle?: string | null;
                 drivetrain?: string | null;
@@ -33816,6 +33892,7 @@ export interface operations {
                 limit?: number;
                 cursor?: string | null;
                 contactId?: string | null;
+                stockItemId?: string | null;
             };
             header?: {
                 authorization?: string | null;
@@ -34553,6 +34630,7 @@ export interface operations {
                 limit?: number;
                 cursor?: string | null;
                 contactId?: string | null;
+                stockItemId?: string | null;
             };
             header?: {
                 authorization?: string | null;
@@ -36919,6 +36997,48 @@ export interface operations {
             };
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValuationRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    attach_valuation_contact_v1_valuations__valuation_id__contact_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                valuation_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ValuationContactAttach"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

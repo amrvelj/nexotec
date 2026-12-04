@@ -10,6 +10,7 @@ import {
   CODED_REF_LIST_CODES,
   SPEC_REF_LIST_CODES,
   TECHNICAL_SPEC_GROUPS,
+  formatYearMonth,
   specFieldLabelKey,
   type SpecFieldDef,
 } from '../../configurationOptions'
@@ -45,11 +46,7 @@ function withoutUnitSuffix(label: string, unit: string | undefined): string {
 
 function formatSpecValue(field: SpecFieldDef, value: unknown): string {
   if (field.display === 'year') return String(value)
-  if (field.display === 'yearMonth') {
-    // `YYYYMM` (ProdVon/ProdBis) → "03.2019"
-    const raw = String(value).padStart(6, '0')
-    return `${raw.slice(4, 6)}.${raw.slice(0, 4)}`
-  }
+  if (field.display === 'yearMonth') return formatYearMonth(value as number | string) // `YYYYMM` → "03.2019"
   if (field.kind === 'int' || field.kind === 'decimal') {
     const n = formatNumber(Number(value), field.fractionDigits)
     return field.unit ? `${n} ${field.unit}` : n

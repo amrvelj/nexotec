@@ -1,4 +1,4 @@
-import { Car, CheckCircle, Handshake, RefreshCw, Undo2, User } from 'lucide-react'
+import { Car, CheckCircle, Handshake, RefreshCw, Undo2, User, UserPlus } from 'lucide-react'
 import type { DetailHeaderAction, RowMenuAction, RowMenuGroups } from '@nexotec/ui-kit'
 import type { ValuationRead } from '../../../api/types'
 import { normalisedVin, normalisedVinOrChassisNumber } from '../../../utils/vin'
@@ -16,6 +16,12 @@ export interface ValuationRowMenuActions {
    * entry is hidden, never disabled (KAN-430). */
   onRevertUse?: () => void
   onOpenContact?: () => void
+  /** KAN-928 — «Kontakt zuordnen». Passed only when the session may write
+   * `valuations`; otherwise hidden, never disabled (KAN-430). Offered only
+   * for a valuation without a contact: one that names a contact keeps it
+   * (whether it may follow the car to another is Anto's open question, KAN-929
+   * Q1). A used valuation is listed disabled with its reason (409 `valuation_used`). */
+  onAttachContact?: () => void
   onOpenVehicle?: () => void
   /** KAN-569 (ADR-061; Anto's answer A on KAN-528) — «Offerte aus dieser
    * Bewertung erstellen». Passed only when the session may write offers
@@ -67,7 +73,7 @@ export interface ValuationRowMenu {
 export function buildValuationRowMenu(
   t: (key: string, options?: Record<string, unknown>) => string,
   valuation: Pick<ValuationRead, 'status' | 'contactId' | 'vehicleId' | 'hasSignedContract' | 'vehicleVin'> &
-    Partial<Pick<ValuationRead, 'usedAt' | 'configurationId'>>,
+    Partial<Pick<ValuationRead, 'usedAt' | 'configurationId' | 'hasPendingContract'>>,
   actions: ValuationRowMenuActions
 ): ValuationRowMenu {
   const markUsedDisabledReason =
@@ -105,6 +111,14 @@ export function buildValuationRowMenu(
             : valuation.configurationId
               ? undefined
               : t('valuationDetail.actions.createOfferChassisNeedsConfiguration')
+  // KAN-928: a used valuation's contact comes from its signed contract, and
+  // an open contract's at its signing (Anto, 2026-12-03, option 1).
+  const attachContactDisabledReason =
+    valuation.status === 'used'
+      ? t('valuationDetail.actions.attachContactUsed')
+      : valuation.hasPendingContract
+        ? t('valuationDetail.actions.attachContactOpenContract')
+        : undefined
   const createOffer: RowMenuAction | undefined = actions.createOffer && {
     label: t('valuationDetail.actions.createOffer'),
     icon: <Handshake size={16} />,
@@ -123,6 +137,17 @@ export function buildValuationRowMenu(
         : []),
     ],
     edit: [
+      ...(!valuation.contactId && actions.onAttachContact
+        ? [
+            {
+              label: t('valuationDetail.actions.attachContact'),
+              icon: <UserPlus size={16} />,
+              onClick: actions.onAttachContact,
+              disabled: attachContactDisabledReason !== undefined,
+              disabledReason: attachContactDisabledReason,
+            },
+          ]
+        : []),
       {
         label: t('valuationDetail.actions.markUsed'),
         icon: <CheckCircle size={16} />,

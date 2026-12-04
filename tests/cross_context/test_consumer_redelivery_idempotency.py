@@ -438,6 +438,42 @@ def _workshop_orders_on_contact_merged(db_session, engine, monkeypatch):
     return message, orders_on_survivor
 
 
+def _valuations_on_contact_merged(db_session, engine, monkeypatch):
+    """KAN-945 — a contact merge: valuation moves the valuation naming the
+    duplicate to the survivor once (the measure counts its audit rows, which
+    a second move would double)."""
+
+    from decimal import Decimal
+
+    from app.core.audit_model import AuditEvent
+    from app.valuation.models.valuation import ValuationSource
+    from app.valuation.schemas.valuation import ValuationCreate
+    from app.valuation.services.valuation import create_valuation
+    from tests.sales.test_sales_contact_merged_consumer import _contact, _merge
+
+    tenant_id, group_id = uuid.uuid4(), uuid.uuid4()
+    survivor = _contact(db_session, group_id, tenant_id, "Survivor")
+    duplicate = _contact(db_session, group_id, tenant_id, "Duplicate")
+    valuation = create_valuation(
+        db_session, tenant_id=tenant_id, group_id=group_id,
+        data=ValuationCreate(
+            vin="WVWZZZ1KZAW945001", vehicle_make="VW", vehicle_model="Golf", contact_id=duplicate.id,
+            source=ValuationSource.MANUAL, final_offer=Decimal("9000.00"),
+        ),
+        actor_id=uuid.uuid4(),
+    )
+    message = _merge(db_session, duplicate_id=duplicate.id, survivor_id=survivor.id, group_id=group_id)
+
+    def moves_recorded(db: Session) -> int:
+        return db.scalar(
+            select(func.count()).select_from(AuditEvent).where(
+                AuditEvent.entity_id == valuation.id, AuditEvent.action == "valuation_contact_merged"
+            )
+        )
+
+    return message, moves_recorded
+
+
 def _workshop_orders_on_vehicle_merged(db_session, engine, monkeypatch):
     """KAN-837 — a vehicle merge, from the real producer: the order naming the
     duplicate record moves onto the survivor, once."""
@@ -1220,6 +1256,36 @@ def _order_bookings_on_vehicle_identified(db_session, engine, monkeypatch):
     return _message(db_session, vin_arrival.VEHICLE_IDENTIFIED_EVENT, order.id), on_record
 
 
+def _planner_bookings_on_vehicle_merged(db_session, engine, monkeypatch):
+    """KAN-939 — a vehicle merge: planning moves the booking carrying the merged record to the
+    survivor, once."""
+
+    import datetime as dt_
+
+    from app.planning.models.booking import Booking, BookingKind, BookingStatus
+    from app.vehicle.services.merge import MERGED_EVENT, merge_vehicles
+    from app.vehicle.services.vehicle_mdm import create_vehicle_mdm
+
+    survivor = create_vehicle_mdm(db_session, vin="WVWZZZ1KZAW939001", catalogue_variant_id=None)
+    duplicate = create_vehicle_mdm(db_session, vin="WVWZZZ1KZAW939002", catalogue_variant_id=None)
+    now = dt_.datetime.now(dt_.UTC)
+    db_session.add(Booking(
+        tenant_id=uuid.uuid4(), kind=BookingKind.DROP_OFF, status=BookingStatus.BOOKED,
+        starts_at=now + dt_.timedelta(days=2), ends_at=now + dt_.timedelta(days=2, minutes=30),
+        reference_type="aftersales.order", reference_id=uuid.uuid4(), reference_label="SA-939",
+        reference_label_refreshed_at=now, vehicle_id=duplicate.id, vehicle_label="VW Golf",
+        vehicle_label_refreshed_at=now,
+    ))
+    db_session.commit()
+    merge_vehicles(db_session, survivor_id=survivor.id, duplicate_id=duplicate.id, actor_id=uuid.uuid4())
+    message = _message(db_session, MERGED_EVENT, duplicate.id)
+
+    def on_survivor(db: Session) -> int:
+        return db.scalar(select(func.count()).select_from(Booking).where(Booking.vehicle_id == survivor.id))
+
+    return message, on_survivor
+
+
 def _stock_holding_item(db_session) -> StockItem:
     """KAN-667 — a car bought into stock through the production path (the
     booking promotes it: `vin_assigned`)."""
@@ -1571,6 +1637,7 @@ _FIXTURES: dict[str, Fixture] = {
     "sales.contact_merged": _contact_merged,
     "inventory.contact_merged": _stock_suppliers_on_contact_merged,
     "aftersales.contact_merged": _workshop_orders_on_contact_merged,
+    "valuation.contact_merged": _valuations_on_contact_merged,
     "aftersales.vehicle_merged": _workshop_orders_on_vehicle_merged,
     "aftersales.order_bookings_on_booked": _order_booking_fact("planning.booking.booked", "booked", 1),
     "aftersales.order_bookings_on_moved": _order_booking_fact("planning.booking.moved", "booked", 2),
@@ -1604,6 +1671,7 @@ _FIXTURES: dict[str, Fixture] = {
     "vehicle.configuration_taken_by_valuation": _configuration_taken("valuation.created", _valuation_takes),
     "vehicle.odometer_on_vin_entered": _odometer_on_vin_entered,
     "planning.order_bookings_on_vehicle_identified": _order_bookings_on_vehicle_identified,
+    "planning.bookings_on_vehicle_merged": _planner_bookings_on_vehicle_merged,
     "vehicle.configuration_taken_by_service_order": _configuration_taken(
         "aftersales.service_order.configuration_attached", _service_order_takes
     ),

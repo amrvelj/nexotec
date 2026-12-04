@@ -16,6 +16,7 @@ import {
 import { api } from '../api/client'
 import { buildConnectionRowMenu } from '../components/connectionRowMenu'
 import { ConnectionUsageModal } from '../components/ConnectionUsageModal'
+import { ConnectionTestModal, useConnectionTest } from '../components/ConnectionTest'
 import { DeleteConnectionModal } from '../components/DeleteConnectionModal'
 import { RotateSecretModal } from '../components/RotateSecretModal'
 import { translatedConnectionStatusLabel } from '../integrationOptions'
@@ -117,14 +118,15 @@ export function IntegrationPlatformView() {
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ['integrations'] })
   // KAN-266 — as on the dealer view: one key per kind, passed the request,
-  // renewed on success. Enable and disable require If-Match.
-  const testKey = useIdempotencyKey()
+  // renewed on success. Enable and disable require If-Match. The test's key
+  // and its in-flight state live in `useConnectionTest`; the grid has no
+  // card, so the test's progress and answer open in a dialog (KAN-918).
+  const connectionTest = useConnectionTest(invalidate)
+  const [testedName, setTestedName] = useState<string | null>(null)
   const toggleKey = useIdempotencyKey()
   const test = async (connection: IntegrationConnectionRead) => {
-    const path = `/integrations/connections/${connection.id}/test`
-    await api.post(path, undefined, testKey.headers([path]))
-    testKey.renew()
-    await invalidate()
+    setTestedName(connection.displayName)
+    await connectionTest.run(connection)
   }
   const toggleEnabled = async (connection: IntegrationConnectionRead) => {
     const path = `/integrations/connections/${connection.id}/${connection.enabled ? 'disable' : 'enable'}`
@@ -237,6 +239,7 @@ export function IntegrationPlatformView() {
         </OverviewShellRegion>
       </Stack>
       <ConnectionUsageModal connection={usageFor} onClose={() => setUsageFor(null)} />
+      <ConnectionTestModal run={connectionTest} name={testedName} />
       <RotateSecretModal
         connection={rotatingFor}
         requiredSecretSlots={rotatingFor ? providersById.get(rotatingFor.providerId)?.requiredSecretSlots ?? [] : []}

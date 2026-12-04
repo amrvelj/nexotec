@@ -67,10 +67,12 @@ paths:
   (decision 61; `service_order_joined_stay`). **An unticked order is another car** (ADR-242 T16): it keeps the
   configuration without the VIN and leaves a stay of this car (`service_order_left_stay`); the car the VIN names takes a
   copy (`copy_configuration_for_host`, own session, discarded if the workshop's half fails; `configuration_attached` for
-  it); a stay holding only unticked orders stays. Locks: the configurations', the record's merge lock (a merged record
-  followed to the one alive), the stay locks, every order of the car in id order. Facts:
-  `aftersales.service_order.vehicle_identified` → `planning.order_bookings_on_vehicle_identified` (every booking of the
-  order carrying another car moves to the record under the booking lock; no version; the event name handed in by
+  it); a stay holding only unticked orders stays. Locks: first the entry's own `aftersales.vin_entry:<configuration>`,
+  held from before the car is read to the commit, Vehicle's half included (KAN-938: one entry per car at a time, so
+  another desk's VIN never lands between the under-lock check and the commit); then the configurations', the record's
+  merge lock (a merged record followed to the one alive), the stay locks, every order of the car in id order. Facts:
+  `aftersales.service_order.vehicle_identified` (with `fromCarId`, the car the order left, KAN-939) →
+  `planning.order_bookings_on_vehicle_identified` (every booking of the order carrying that car moves to the record under the booking lock; no version; the event name handed in by
   `app/worker.py`), `aftersales.service_stay.vehicle_identified` → `vehicle.odometer_on_vin_entered` (arrival and departure
   mileage, each with its day). 409 `service_order_vin_present`, `…_vin_orders_changed`, `…_vin_entry_unfinished` (an
   earlier entry wrote the VIN and did not finish: no order can be told apart then), `…_car_changed`, `service_order_frozen`;

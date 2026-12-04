@@ -135,7 +135,7 @@ describe('CatalogueBrowsePage — FR-C-01', () => {
     expect(ctx.variantRequests().at(-1)?.get('fuelType')).toBe('petrol')
   })
 
-  it('mode → production-year: build is the default and narrows the model-group list; record drops it (PRD NurNeue)', async () => {
+  it('mode → production-year: build is the default and narrows the model groups and the page; record drops it (PRD NurNeue)', async () => {
     const user = userEvent.setup()
     const ctx = install()
     renderWithProviders(
@@ -149,13 +149,14 @@ describe('CatalogueBrowsePage — FR-C-01', () => {
     const groupRequests = () => ctx.backend.callsTo(/\/catalogue\/model-groups$/, 'GET').map((c) => c.params)
 
     await waitFor(() => expect(groupRequests().at(-1)?.get('mode')).toBe('build'))
-    // the identAPI's variant rows carry no filterable production end: a page is not narrowed by the mode
-    expect(ctx.variantRequests().at(-1)?.get('mode')).toBeNull()
+    // KAN-917: the page itself is narrowed by the mode too (the stored tree carries each version's production end)
+    expect(ctx.variantRequests().at(-1)?.get('mode')).toBe('build')
 
     await user.click(screen.getByRole('radio', { name: i18n.t('catalogueBrowse.mode.record') }))
 
     await waitFor(() => expect(screen.getByTestId('loc').textContent).toContain('mode=record'))
     await waitFor(() => expect(groupRequests().at(-1)?.get('mode')).toBe('record'))
+    await waitFor(() => expect(ctx.variantRequests().at(-1)?.get('mode')).toBe('record'))
   })
 
   it('mode → production-year: a record-mode URL opens in record mode', async () => {

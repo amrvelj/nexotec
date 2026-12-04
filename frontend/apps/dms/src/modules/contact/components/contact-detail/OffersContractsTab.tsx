@@ -99,6 +99,7 @@ export function OffersContractsTab({
   onNewContract,
   newContractDisabled,
   newContractDisabledReason,
+  emptyStateText,
 }: {
   offers: SalesOfferRead[]
   contracts: SalesContractRead[]
@@ -116,6 +117,9 @@ export function OffersContractsTab({
   onNewContract?: () => void
   newContractDisabled?: boolean
   newContractDisabledReason?: string
+  /** KAN-927 — the Stock detail renders this same grid for one car and says
+   * its own empty state; Contact 360 keeps the contact's wording. */
+  emptyStateText?: { title: string; description: string }
 }) {
   const { t } = useTranslation()
   const dataGridLabels = useDataGridLabels()
@@ -200,8 +204,8 @@ export function OffersContractsTab({
       labels={dataGridLabels}
       emptyState={{
         icon: <Handshake size={24} />,
-        title: t('contactDetail.offersContracts.emptyState.title'),
-        description: t('contactDetail.offersContracts.emptyState.description'),
+        title: emptyStateText?.title ?? t('contactDetail.offersContracts.emptyState.title'),
+        description: emptyStateText?.description ?? t('contactDetail.offersContracts.emptyState.description'),
         action:
           onNewOffer || onNewContract ? (
             <Group gap="xs">
