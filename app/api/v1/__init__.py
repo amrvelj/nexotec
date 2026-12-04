@@ -14,6 +14,7 @@ from app.aftersales.api.workshop import router as aftersales_workshop_router
 from app.api.v1.contact_vehicles import router as contact_vehicles_router
 from app.api.v1.dealer_groups import router as dealer_groups_router
 from app.api.v1.labour_rate_agreements import router as labour_rate_agreements_router
+from app.api.v1.outbox_drain import router as outbox_drain_router
 from app.api.v1.vehicle_parties import allocation_router as vehicle_party_allocation_router
 from app.api.v1.vehicle_parties import holders_router as vehicle_party_holders_router
 from app.contact.api.contacts import router as contacts_router
@@ -105,6 +106,7 @@ api_v1_router.include_router(planning_resources_router)
 api_v1_router.include_router(planning_bookings_router)
 api_v1_router.include_router(contact_groups_router)
 api_v1_router.include_router(dealer_groups_router)
+api_v1_router.include_router(outbox_drain_router)
 api_v1_router.include_router(platform_recovery_router)
 api_v1_router.include_router(support_sessions_router)
 api_v1_router.include_router(platform_staff_router)

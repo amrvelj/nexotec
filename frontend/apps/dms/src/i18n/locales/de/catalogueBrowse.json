@@ -20,7 +20,8 @@
     "modelGroupPlaceholder": "Alle Modellgruppen",
     "modelGroupNeedsBrand": "Zuerst eine Marke wählen",
     "brandsLoadError": "Marken konnten nicht geladen werden",
-    "vehicleKind": "Fahrzeugart"
+    "vehicleKind": "Fahrzeugart",
+    "currentOnly": "Nur aktuelle Modelle"
   },
   "searchPlaceholder": "Nach Bezeichnung suchen…",
   "labelsLoadError": {
@@ -79,7 +80,7 @@
   "emptyStateBuild": {
     "title": "Keine Variante in Produktion",
     "description": "Für diese Auswahl wird keine Version gebaut.",
-    "recordHint": "«Gebrauchtwagen» zeigt alle Versionen."
+    "currentOnlyHint": "«Nur aktuelle Modelle» ausschalten, um auch Versionen zu sehen, deren Produktion beendet ist."
   },
   "emptyFilteredState": {
     "title": "Keine Treffer",

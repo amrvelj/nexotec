@@ -198,31 +198,77 @@ describe('CatalogueBrowseGrid reference labels (KAN-239)', () => {
       ...catalogueRoutes([]),
     ])
 
-  it('KAN-917: an empty «Neuwagen» page says no version is built, never «the provider lists none», and points to «Gebrauchtwagen» where the host offers it', async () => {
-    emptyPage()
+  const hintText = () =>
+    `${i18n.t('catalogueBrowse.emptyStateBuild.description')} ${i18n.t('catalogueBrowse.emptyStateBuild.currentOnlyHint')}`
 
-    renderWithProviders(<CatalogueBrowseGrid mode="build" recordModeOffered />, { route: SCOPED })
-
-    const text = `${i18n.t('catalogueBrowse.emptyStateBuild.description')} ${i18n.t('catalogueBrowse.emptyStateBuild.recordHint')}`
-    expect(await screen.findByText(text)).toBeInTheDocument()
-    expect(screen.queryByText(i18n.t('catalogueBrowse.emptyState.description'))).not.toBeInTheDocument()
-  })
-
-  it('KAN-917: a host offering «Neuwagen» alone (the offer workspace) gets no hint to a switch it does not show', async () => {
+  it('KAN-917, KAN-932: an empty «Neuwagen» page says no version is built and points to «Nur aktuelle Modelle»', async () => {
     emptyPage()
 
     renderWithProviders(<CatalogueBrowseGrid mode="build" />, { route: SCOPED })
 
-    expect(await screen.findByText(i18n.t('catalogueBrowse.emptyStateBuild.description'))).toBeInTheDocument()
-    expect(screen.queryByText(new RegExp(i18n.t('catalogueBrowse.emptyStateBuild.recordHint')))).not.toBeInTheDocument()
+    expect(await screen.findByText(hintText())).toBeInTheDocument()
+    expect(screen.queryByText(i18n.t('catalogueBrowse.emptyState.description'))).not.toBeInTheDocument()
   })
 
   it('KAN-917: an empty «Gebrauchtwagen» page keeps «the provider lists none»', async () => {
     emptyPage()
 
-    renderWithProviders(<CatalogueBrowseGrid mode="record" recordModeOffered />, { route: SCOPED })
+    renderWithProviders(<CatalogueBrowseGrid mode="record" />, { route: SCOPED })
 
     expect(await screen.findByText(i18n.t('catalogueBrowse.emptyState.description'))).toBeInTheDocument()
+  })
+
+  const toggle = () => screen.getByRole('switch', { name: i18n.t('catalogueBrowse.drilldown.currentOnly') })
+
+  it('KAN-932: «Neuwagen» turns «Nur aktuelle Modelle» on by default and sends it to all three reads', async () => {
+    const backend = installFakeBackend(catalogueRoutes([]))
+
+    renderWithProviders(<CatalogueBrowseGrid mode="build" />, { route: SCOPED })
+
+    await screen.findByText('Golf GTI')
+    expect(toggle()).toBeChecked()
+    expect(backend.callsTo(/\/catalogue\/variants$/).at(-1)?.params.get('currentOnly')).toBe('true')
+    expect(backend.callsTo(/\/catalogue\/model-groups$/).at(-1)?.params.get('currentOnly')).toBe('true')
+    expect(backend.callsTo(/\/catalogue\/variants$/).at(-1)?.params.get('mode')).toBe('build')
+  })
+
+  it('KAN-932: turned off in «Neuwagen», the page lists every version and stays in build mode', async () => {
+    const backend = installFakeBackend(catalogueRoutes([]))
+    const user = userEvent.setup()
+
+    renderWithProviders(<CatalogueBrowseGrid mode="build" />, { route: SCOPED })
+
+    await screen.findByText('Golf GTI')
+    await user.click(toggle())
+    await waitFor(() => expect(backend.callsTo(/\/catalogue\/variants$/).at(-1)?.params.get('currentOnly')).toBe('false'))
+    const last = backend.callsTo(/\/catalogue\/variants$/).at(-1)
+    expect(last?.params.get('mode')).toBe('build')
+    await waitFor(() => expect(backend.callsTo(/\/catalogue\/model-groups$/).at(-1)?.params.get('currentOnly')).toBe('false'))
+    expect(toggle()).not.toBeChecked()
+  })
+
+  it('KAN-932: «Gebrauchtwagen» turns it off by default; turned on, it narrows the page', async () => {
+    const backend = installFakeBackend(catalogueRoutes([]))
+    const user = userEvent.setup()
+
+    renderWithProviders(<CatalogueBrowseGrid mode="record" />, { route: SCOPED })
+
+    await screen.findByText('Golf GTI')
+    expect(toggle()).not.toBeChecked()
+    expect(backend.callsTo(/\/catalogue\/variants$/).at(-1)?.params.get('currentOnly')).toBe('false')
+    await user.click(toggle())
+    await waitFor(() => expect(backend.callsTo(/\/catalogue\/variants$/).at(-1)?.params.get('currentOnly')).toBe('true'))
+    expect(backend.callsTo(/\/catalogue\/variants$/).at(-1)?.params.get('mode')).toBe('record')
+  })
+
+  it('KAN-932: a link carrying the choice is honoured (current=0 in «Neuwagen»)', async () => {
+    const backend = installFakeBackend(catalogueRoutes([]))
+
+    renderWithProviders(<CatalogueBrowseGrid mode="build" />, { route: `${SCOPED}&current=0` })
+
+    await screen.findByText('Golf GTI')
+    expect(toggle()).not.toBeChecked()
+    expect(backend.callsTo(/\/catalogue\/variants$/).at(-1)?.params.get('currentOnly')).toBe('false')
   })
 
   it('a list that fails to load marks its codes and says so, never showing them as labels', async () => {

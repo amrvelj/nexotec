@@ -91,7 +91,7 @@ export function CatalogueBrowsePage() {
               aria-label={t('catalogueBrowse.mode.label')}
             />
           </Group>
-          <CatalogueBrowseGrid mode={mode} recordModeOffered />
+          <CatalogueBrowseGrid mode={mode} />
         </Stack>
       ) : tab === 'brands' ? (
         <BrandsAdmin />
