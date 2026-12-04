@@ -52,6 +52,7 @@ import ns_offboarding from './it/offboarding.json'
 import ns_offerDetail from './it/offerDetail.json'
 import ns_offerWorkspace from './it/offerWorkspace.json'
 import ns_onboarding from './it/onboarding.json'
+import ns_partsAdmin from './it/partsAdmin.json'
 import ns_planner from './it/planner.json'
 import ns_plannerResources from './it/plannerResources.json'
 import ns_providerCaptions from './it/providerCaptions.json'
@@ -88,6 +89,7 @@ import ns_vehicleCreate from './it/vehicleCreate.json'
 import ns_vehicleDetail from './it/vehicleDetail.json'
 import ns_vehiclesList from './it/vehiclesList.json'
 import ns_workshop from './it/workshop.json'
+import ns_workshopAdmin from './it/workshopAdmin.json'
 
 const bundle = {
   account: ns_account,
@@ -129,6 +131,7 @@ const bundle = {
   offerDetail: ns_offerDetail,
   offerWorkspace: ns_offerWorkspace,
   onboarding: ns_onboarding,
+  partsAdmin: ns_partsAdmin,
   planner: ns_planner,
   plannerResources: ns_plannerResources,
   providerCaptions: ns_providerCaptions,
@@ -165,6 +168,7 @@ const bundle = {
   vehicleDetail: ns_vehicleDetail,
   vehiclesList: ns_vehiclesList,
   workshop: ns_workshop,
+  workshopAdmin: ns_workshopAdmin,
 }
 
 export default bundle

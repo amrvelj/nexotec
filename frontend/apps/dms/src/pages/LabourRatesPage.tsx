@@ -14,7 +14,7 @@ import {
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { X } from 'lucide-react'
-import { Badge, type BadgeTone, useSetBreadcrumb } from '@nexotec/ui-kit'
+import { Badge, type BadgeTone } from '@nexotec/ui-kit'
 import { api } from '../api/client'
 import type {
   LabourCategoryCandidateList,
@@ -25,7 +25,6 @@ import type {
   LocationList,
   SettingSlotRead,
 } from '../api/types'
-import { useAuth } from '../auth/AuthContext'
 import { useCanWrite } from '../auth/useCanWrite'
 import {
   AgreementDialog,
@@ -37,6 +36,7 @@ import {
 import { rateAmountText } from '../components/labourRates/rateAmount'
 import { SettingRows } from '../components/settings/SettingRows'
 import { useSettingArea } from '../components/settings/useSettings'
+import { useAdministeredDealership } from '../shared/useAdministeredDealership'
 import { apiRefusalText } from '../utils/apiRefusal'
 import { formatDateOnly } from '../utils/format'
 
@@ -69,9 +69,7 @@ const STATUS_TONE: Record<string, BadgeTone> = {
  */
 export function LabourRatesPage() {
   const { t } = useTranslation()
-  useSetBreadcrumb([t('shell.nav.administration'), t('labourRates.title')])
-  const { activeDealership } = useAuth()
-  const dealershipId = activeDealership?.id ?? ''
+  const { dealershipId } = useAdministeredDealership()
   const canWrite = useCanWrite('labour_rates')
   const queryClient = useQueryClient()
   const base = `/dealerships/${dealershipId}`
@@ -144,12 +142,9 @@ export function LabourRatesPage() {
 
   return (
     <Stack gap="md">
-      <div>
-        <Title order={2}>{t('labourRates.title')}</Title>
-        <Text c="dimmed" fz="sm">
-          {t('labourRates.subtitle')}
-        </Text>
-      </div>
+      <Text c="dimmed" fz="sm">
+        {t('labourRates.subtitle')}
+      </Text>
       {(categories.isError || settings.isError) && (
         <Alert color="red" role="alert">
           {apiRefusalText(t, categories.error ?? settings.error, 'labourRates.loadError')}

@@ -52,7 +52,7 @@ Last verified against main@2b15507 (2026-11-30). -->
   `session_guard`'s administration prefixes). No outbox event (nothing consumes one). Reconciliation checks
   the agreement's contact (exists, not merged, in the group), the rate's location, and an O18 slot on work units
   with no O19 in force (a location deactivated, the Betrieb's O19 cleared, the location reactivated).
-- **Screen** `/administration/labour-rates` (`LabourRatesPage`, nav entry shown with `aftersales`): it embeds the
+- **Screen** `/administration/workshop/labour-rates` (`LabourRatesPage`, a tab of Verwaltung › «Werkstatt»): it embeds the
   shared settings rows (`SettingRows` with `keys`) for O16, O18 and O19 — the same value, history and
   per-location column as the generic screen `/administration/settings/labour_rates` (KAN-805 criterion 6;
   ADR-219 addendum; no static settings route may shadow `:area`, a test says so) — then each category with its

@@ -290,7 +290,7 @@ export function PlannerDayPage() {
             <Text size="sm">{t(setupKey)}</Text>
             <Text size="sm">{t('planner.setup.where')}</Text>
             <Group>
-              <Button size="xs" variant="light" leftSection={<CalendarCog size={14} />} component={Link} to="/administration/planner-resources">
+              <Button size="xs" variant="light" leftSection={<CalendarCog size={14} />} component={Link} to="/administration/workshop/planner-resources">
                 {t('planner.setup.open')}
               </Button>
             </Group>

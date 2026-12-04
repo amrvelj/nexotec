@@ -43,9 +43,7 @@
     "contactMail": "Mail to contacts",
     "supportSessions": "Support sessions",
     "platformUsers": "Platform users",
-    "labourRates": "Labour rates",
-    "plannerResources": "Planner resources",
-    "serviceCatalogue": "Service catalogue"
+    "workshop": "Workshop"
   },
   "signOut": "Sign out",
   "environmentNotice": {

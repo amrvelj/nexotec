@@ -96,7 +96,7 @@ Categories, rates per location from a date, agreed rates, allocations, «which r
 `platform-labour-rates.md`.
 
 ## Planner resources (KAN-808, S7) — backend and screen built
-The planner's lists, people and workplaces at `/administration/planner-resources` (owned by `planning`, configured
+The planner's lists, people and workplaces, a tab of `/administration/workshop` (owned by `planning`, configured
 here, A-RULE-0): `planning.md`.
 
 ## Business master data (D-A-22, D-A-25, D-A-27, FR-A-25) — built

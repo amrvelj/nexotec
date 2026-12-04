@@ -61,19 +61,20 @@ describe('DmsShell navigation follows the module entitlements (KAN-198)', () => 
     for (const hidden of ['shell.nav.sales', 'shell.nav.inventory', 'shell.nav.valuations']) {
       expect(within(nav).queryByText(t(hidden))).not.toBeInTheDocument()
     }
-    // KAN-806, KAN-808: the Aftersales master data in administration shows with aftersales.
-    expect(within(nav).getByText(t('shell.nav.labourRates'))).toBeInTheDocument()
-    expect(within(nav).getByText(t('shell.nav.plannerResources'))).toBeInTheDocument()
+    // KAN-963 (ruling 197): the Aftersales master data in administration is the one menu
+    // «Werkstatt» (labour rates, service catalogue, planner resources, Parts' settings are its
+    // tabs) and shows with aftersales.
+    expect(within(nav).getByRole('link', { name: t('shell.nav.workshop') })).toHaveAttribute('href', '/administration/workshop')
     // never role- or entitlement-hidden: master data and administration
     expect(within(nav).getByText(t('shell.nav.vehicles'))).toBeInTheDocument()
     expect(within(nav).getByText(t('shell.nav.referenceData'))).toBeInTheDocument()
   })
 
-  it('a Betrieb without aftersales sees neither labour rates nor planner resources (KAN-806, KAN-808)', async () => {
+  it('a Betrieb without aftersales sees no menu «Werkstatt» in administration (KAN-806, KAN-808, KAN-963)', async () => {
     renderShell(['sales'])
     const nav = await screen.findByRole('navigation', { name: t('shell.sidebar.mainNavigation') })
     expect(await within(nav).findByText(t('shell.nav.sales'))).toBeInTheDocument()
-    for (const hidden of ['shell.nav.orders', 'shell.nav.labourRates', 'shell.nav.plannerResources']) {
+    for (const hidden of ['shell.nav.orders', 'shell.nav.workshop']) {
       expect(within(nav).queryByText(t(hidden))).not.toBeInTheDocument()
     }
     expect(within(nav).getByText(t('shell.nav.locations'))).toBeInTheDocument()

@@ -15,11 +15,10 @@ const NAV_MODULE_BY_HREF: Record<string, string> = {
   '/aftersales': 'aftersales',
   // KAN-809: the planner is Aftersales' (its API 404s without the module).
   '/planner': 'aftersales',
-  // KAN-806: labour rates are the Aftersales module's master data (404 without it).
-  '/administration/labour-rates': 'aftersales',
-  // KAN-808: the planner's resources are set up with Aftersales (its API 404s without it).
-  '/administration/planner-resources': 'aftersales',
-  '/administration/service-catalogue': 'aftersales',
+  // KAN-963: the menu «Werkstatt» — labour rates (KAN-806), the service catalogue (KAN-818),
+  // the planner's resources (KAN-808) and Parts' settings are all the Aftersales module's
+  // (their APIs 404 without it).
+  '/administration/workshop': 'aftersales',
   '/parts': 'parts',
   '/finance': 'finance',
   '/reporting': 'reporting',

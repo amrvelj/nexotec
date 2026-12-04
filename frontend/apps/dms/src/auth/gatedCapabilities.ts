@@ -21,6 +21,8 @@ export const GATED_CAPABILITIES = [
   'locations',
   'marketplace_publishing',
   'number_ranges',
+  // KAN-963: Parts' article groups, units and reasons — the manager writes.
+  'parts_master_data',
   'planner',
   'planner_resources',
   'publishing_profile',

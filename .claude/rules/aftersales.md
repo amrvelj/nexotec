@@ -110,7 +110,7 @@ Last verified against main@2b15507 (2026-11-30); KAN-963 (2026-12-04) only moved
   needed»; or text). Names unique per Betrieb, case ignored. API `api/service_packages.py` under
   `/dealerships/{id}/aftersales/service-packages`, matrix row `service_packages` (aftersales reads,
   the manager writes), counted as Dealer Administration by the session guard; screen
-  `/administration/service-catalogue`. «From the catalogue» is `POST /service-orders/{id}/jobs/{jobId}/service-packages`
+  `/administration/workshop/service-catalogue`. «From the catalogue» is `POST /service-orders/{id}/jobs/{jobId}/service-packages`
   (If-Match on the order): labour lands as labour by time with the package's time and unit, priced by
   `positions.propose_rate` (check 11), `check_needed` copied onto `service_order_position`; whole or not
   at all (`service_package_labour_rate_missing`); an inactive package 409 `service_package_inactive`; the order's version

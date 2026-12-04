@@ -3,6 +3,7 @@ paths:
   - "app/parts/**"
   - "tests/parts/**"
   - "tests/parts_support.py"
+  - "frontend/apps/dms/src/components/partsAdmin/**"
   - "alembic/versions/parts/**"
   - "tests/architecture/test_parts_*.py"
   - "tests/architecture/test_every_purchase_is_a_purchase_order.py"
@@ -104,4 +105,10 @@ Last verified against main@ba33738 (2026-12-04). -->
   (`POST …/units/{id}/confirmation`); while a sample it follows the Betrieb's correspondence
   language (KAN-841's rule; consumer of `platform.dealership.updated`, audit
   `starting_set_renamed`). Article groups and reasons have no starting set (reasons: ruling
-  202 — an empty list means the reason is typed). The settings sit on Verwaltung's page «Werkstatt» (A-RULE-0).
+  202 — an empty list means the reason is typed).
+- **Where they are configured (A-RULE-0; ruling 203):** two tabs of Verwaltung › «Werkstatt» —
+  `/administration/workshop/article-groups` and `…/parts` (P1 to P7 through the shared
+  `SettingRows`, the units, the four reason lists); `components/partsAdmin/`. The first article
+  group is a setup-checklist item, `parts_article_groups` — a `ChecklistContribution` handed out by
+  `parts.public` and registered in `app/checklist_registry.py` (ADR-266); P7's item keeps linking
+  to `/administration/settings/parts`, the same rows.

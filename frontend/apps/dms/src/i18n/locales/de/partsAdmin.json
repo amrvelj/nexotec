@@ -1,0 +1,113 @@
+{
+  "readOnly": "Nur die Geschäftsführung ändert diese Einträge. Sie sehen sie.",
+  "loadError": "Die Einträge konnten nicht geladen werden.",
+  "saveError": "Die Änderung konnte nicht gespeichert werden.",
+  "settings": {
+    "title": "Preise, Fristen und Faktoren"
+  },
+  "articleGroups": {
+    "title": "Artikelgruppen",
+    "note": "Jeder Artikel gehört zu einer Artikelgruppe. Ohne Artikelgruppe lässt sich kein Artikel erfassen.",
+    "add": "Artikelgruppe hinzufügen",
+    "empty": "Noch keine Artikelgruppen. Erfassen Sie die erste, damit sich Artikel erfassen lassen.",
+    "createTitle": "Artikelgruppe hinzufügen",
+    "editTitle": "Artikelgruppe bearbeiten",
+    "deleteTitle": "Artikelgruppe löschen",
+    "noMarkup": "Kein Aufschlag",
+    "markupValue": "{{percent}} %",
+    "withoutAsking": "Ohne Rückfrage",
+    "pairwise": "Paarweise"
+  },
+  "samples": {
+    "badge": "Muster",
+    "confirm": "Bestätigen",
+    "confirmNamed": "Bestätigen: {{name}}",
+    "note": "Einträge mit «Muster» stammen aus der Startvorlage von Nexotec. Bestätigen Sie sie oder passen Sie sie an.",
+    "confirmError": "Die Einheit konnte nicht bestätigt werden."
+  },
+  "units": {
+    "title": "Einheiten",
+    "note": "Die Einheiten, in denen Artikel geführt werden.",
+    "add": "Einheit hinzufügen",
+    "empty": "Noch keine Einheiten.",
+    "createTitle": "Einheit hinzufügen",
+    "editTitle": "Einheit bearbeiten",
+    "deleteTitle": "Einheit löschen",
+    "decimals": "Mit Dezimalstellen",
+    "wholeOnly": "Nur ganze Zahlen"
+  },
+  "reasons": {
+    "title": "Gründe",
+    "note": "Die Gründe, die zur Auswahl stehen. Ist eine Liste leer, wird der Grund eingetippt.",
+    "return": {
+      "title": "Gründe für eine Rücksendung",
+      "add": "Grund hinzufügen",
+      "empty": "Keine Gründe erfasst: Der Grund wird eingetippt.",
+      "createTitle": "Grund für eine Rücksendung hinzufügen",
+      "editTitle": "Grund für eine Rücksendung bearbeiten",
+      "deleteTitle": "Grund für eine Rücksendung löschen"
+    },
+    "stock_correction": {
+      "title": "Gründe für eine Bestandskorrektur",
+      "add": "Grund hinzufügen",
+      "empty": "Keine Gründe erfasst: Der Grund wird eingetippt.",
+      "createTitle": "Grund für eine Bestandskorrektur hinzufügen",
+      "editTitle": "Grund für eine Bestandskorrektur bearbeiten",
+      "deleteTitle": "Grund für eine Bestandskorrektur löschen"
+    },
+    "close_rest": {
+      "title": "Gründe für das Schliessen des Rests einer Bestellung",
+      "add": "Grund hinzufügen",
+      "empty": "Keine Gründe erfasst: Der Grund wird eingetippt.",
+      "createTitle": "Grund für das Schliessen eines Rests hinzufügen",
+      "editTitle": "Grund für das Schliessen eines Rests bearbeiten",
+      "deleteTitle": "Grund für das Schliessen eines Rests löschen"
+    },
+    "write_off": {
+      "title": "Gründe für eine Abschreibung",
+      "add": "Grund hinzufügen",
+      "empty": "Keine Gründe erfasst: Der Grund wird eingetippt.",
+      "createTitle": "Grund für eine Abschreibung hinzufügen",
+      "editTitle": "Grund für eine Abschreibung bearbeiten",
+      "deleteTitle": "Grund für eine Abschreibung löschen"
+    }
+  },
+  "entryDialog": {
+    "name": "Name",
+    "nameHint": "Der Name gilt in jeder Sprache, für die Sie keine Übersetzung erfassen.",
+    "translation": "Name auf {{language}}",
+    "markup": "Aufschlag in Prozent",
+    "markupHint": "Der Aufschlag auf den Einkaufspreis, von 0 bis 9999.99 %. Ein Verkaufspreis wird damit nur vorgeschlagen, wenn der Artikel weder einen von Hand gesetzten Preis noch einen Listenpreis hat. Leer: Aus dem Einkaufspreis wird kein Preis vorgeschlagen.",
+    "markupInvalid": "Der Aufschlag liegt zwischen 0 und 9999.99 %.",
+    "withoutAsking": "Darf ohne Rückfrage ergänzt werden",
+    "withoutAskingHint": "Lagerartikel dieser Gruppe dürfen einem angenommenen Auftrag ohne Rückfrage hinzugefügt werden, solange die Limite reicht. Die Position wird als «Ohne Rückfrage ergänzt» markiert.",
+    "pairwise": "Paarweise",
+    "pairwiseHint": "Artikel dieser Gruppe werden paarweise verbaut. Ist erst ein Stück da und kommt nichts mehr, fragt Nexotec: aufteilen oder das Gelieferte zurücksenden und alles neu bestellen.",
+    "takesDecimals": "Nimmt Dezimalstellen",
+    "takesDecimalsHint": "Mengen in dieser Einheit dürfen Dezimalstellen haben, zum Beispiel 1.5 Liter. Ohne Häkchen sind nur ganze Mengen möglich."
+  },
+  "languages": {
+    "de": "Deutsch",
+    "fr": "Französisch",
+    "it": "Italienisch",
+    "en": "Englisch"
+  },
+  "columns": {
+    "name": "Name",
+    "markup": "Aufschlag",
+    "withoutAsking": "Ohne Rückfrage",
+    "pairwise": "Paarweise",
+    "takesDecimals": "Mengen",
+    "actions": "Aktionen"
+  },
+  "actions": {
+    "edit": "Bearbeiten",
+    "editNamed": "Bearbeiten: {{name}}",
+    "delete": "Löschen",
+    "deleteNamed": "Löschen: {{name}}",
+    "deleteBody": "«{{name}}» wird gelöscht. Das lässt sich nicht rückgängig machen."
+  },
+  "missing": {
+    "name": "Geben Sie einen Namen ein."
+  }
+}

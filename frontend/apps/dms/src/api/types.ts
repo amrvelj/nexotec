@@ -691,3 +691,9 @@ export type NoShowRead = Schemas['NoShowRead']
 
 // KAN-952 — the drain on demand's answer.
 export type OutboxDrainRead = Schemas['OutboxDrainRead']
+
+// KAN-963 — Parts' master data on Verwaltung › Werkstatt: units, article groups, reasons.
+export type PartsUnitRead = Schemas['PartsUnitRead']
+export type PartsArticleGroupRead = Schemas['PartsArticleGroupRead']
+export type PartsReasonRead = Schemas['PartsReasonRead']
+export type PartsReasonKind = Schemas['PartsReasonKind']
