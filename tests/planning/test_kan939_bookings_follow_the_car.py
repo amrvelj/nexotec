@@ -136,3 +136,54 @@ def test_a_merge_delivered_after_a_later_one_lands_on_the_live_record(db_session
     assert _deliver(db_session, first_into_middle) is True
 
     assert _car_of(db_session, booking.id) == end.id
+
+
+def test_a_betrieb_that_books_the_merged_record_meanwhile_is_moved_under_its_own_lock(db_session, engine, monkeypatch):
+    """Review finding: the move read every Betrieb's rows in one statement after locking only the
+    Betriebe it had found, so a booking another Betrieb committed in between moved without that
+    Betrieb's lock. Each Betrieb's rows are now read and moved under its own lock."""
+
+    from sqlalchemy.orm import Session
+
+    from app.planning.services import bookings as bookings_service
+
+    survivor = create_vehicle_mdm(db_session, vin=unique_vin(), catalogue_variant_id=None)
+    duplicate = create_vehicle_mdm(db_session, vin=unique_vin(), catalogue_variant_id=None)
+    first_betrieb, late_betrieb = uuid.uuid4(), uuid.uuid4()
+    _booking(db_session, tenant_id=first_betrieb, reference_id=uuid.uuid4(), car_id=duplicate.id)
+    message = _merge(db_session, duplicate_id=duplicate.id, survivor_id=survivor.id)
+
+    locked: list[uuid.UUID] = []
+    late: list[uuid.UUID] = []
+    real_lock = bookings_service.lock_bookings
+
+    def lock_and_meanwhile(db, dealership_id):
+        real_lock(db, dealership_id)
+        locked.append(dealership_id)
+        if not late:  # another Betrieb books the merged record while the first is locked
+            with Session(engine) as other:
+                late.append(_booking(other, tenant_id=late_betrieb, reference_id=uuid.uuid4(), car_id=duplicate.id).id)
+
+    monkeypatch.setattr(bookings_service, "lock_bookings", lock_and_meanwhile)
+    assert _deliver(db_session, message) is True
+
+    assert _car_of(db_session, late[0]) == survivor.id
+    assert late_betrieb in locked  # never moved without its Betrieb's lock
+
+
+def test_every_other_order_fact_carries_from_car_id_as_null():
+    """Review finding: `fromCarId` is part of the order's one payload shape (ADR-202), null on
+    every fact but `vehicle_identified`."""
+
+    from app.aftersales.models.service_order import ServiceOrder, ServiceOrderState
+    from app.aftersales.services.service_order import _event_payload
+
+    order = ServiceOrder(
+        id=uuid.uuid4(), tenant_id=uuid.uuid4(), order_number="SA-939", state=ServiceOrderState.DRAFT,
+        location_id=uuid.uuid4(), order_date=dt.date(2026, 12, 4), contact_id=uuid.uuid4(),
+        invoice_recipient_contact_id=uuid.uuid4(), vehicle_id=uuid.uuid4(),
+    )
+
+    payload = _event_payload(order)
+
+    assert "fromCarId" in payload and payload["fromCarId"] is None

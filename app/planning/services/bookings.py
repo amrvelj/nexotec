@@ -911,32 +911,33 @@ def move_bookings_of_merged_vehicle(db: Session, *, from_vehicle_id: uuid.UUID, 
     """KAN-939: a vehicle record was merged — every booking carrying the merged record, in every
     Betrieb (the record is global), now carries the record the car lives on. The caller resolves
     that record (planning reads no context above it; `app/planning_vehicle_merge.py` composes it).
-    Released bookings move too: a booking keeps the car it was for. Every Betrieb's booking lock is
-    taken (in id order, a Betrieb found on a re-read after the first) before its rows are read; a reference, not a change of the booking (no
-    version, no fact, no history), and the label is left as the booking holds it. Flushes only.
-    Returns the bookings moved."""
+    Released bookings move too: a booking keeps the car it was for. One Betrieb at a time: its
+    booking lock, then its rows on the merged record, read and moved under that lock — so no
+    booking moves without its Betrieb's lock — and again until no Betrieb holds one (a Betrieb that
+    booked the merged record meanwhile is taken on the next round). A reference, not a change of
+    the booking (no version, no fact, no history); the label is left as the booking holds it.
+    Flushes only. Returns the bookings moved."""
 
     if from_vehicle_id == to_vehicle_id:
         return 0
-    locked: set[uuid.UUID] = set()
+    moved = 0
     while True:
-        # A Betrieb that booked the merged record after the read above is read again and locked too,
-        # so no booking moves without its Betrieb's lock.
-        found = set(db.scalars(select(Booking.tenant_id).where(Booking.vehicle_id == from_vehicle_id).distinct()))
-        if found <= locked:
-            break
-        for dealership_id in sorted(found - locked):
-            lock_bookings(db, dealership_id)
-        locked |= found
-    rows = list(
-        db.scalars(
-            select(Booking)
-            .where(Booking.vehicle_id == from_vehicle_id)
-            .order_by(Booking.id)
-            .with_for_update()
+        holding = sorted(
+            set(db.scalars(select(Booking.tenant_id).where(Booking.vehicle_id == from_vehicle_id).distinct()))
         )
-    )
-    for booking in rows:
-        booking.vehicle_id = to_vehicle_id
-    db.flush()
-    return len(rows)
+        if not holding:
+            return moved
+        for dealership_id in holding:
+            lock_bookings(db, dealership_id)
+            rows = list(
+                db.scalars(
+                    select(Booking)
+                    .where(Booking.tenant_id == dealership_id, Booking.vehicle_id == from_vehicle_id)
+                    .order_by(Booking.id)
+                    .with_for_update()
+                )
+            )
+            for booking in rows:
+                booking.vehicle_id = to_vehicle_id
+            db.flush()
+            moved += len(rows)
