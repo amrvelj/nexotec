@@ -28,6 +28,10 @@ paths:
   customer@head` (`--autogenerate` when models changed) — and never touches another context's
   tables. A stub context's first migration needs a new labelled branch root and its folder in
   `alembic.ini`'s `version_locations`.
+- **Two heads in one chain:** on a branch, re-parent the branch's own revision onto the other one;
+  once both are on `main` (a deploy may hold both), join them with an empty in-chain merge revision
+  — never re-parent a revision already on `main` (KAN-974). A merge across two contexts is never
+  right: `tests/test_alembic_chain.py` fails on a head carrying two branch labels.
 - **A migration is part of the plan** shown before building. **Migrations already on `main` are
   immutable** (a hook blocks every way of changing one): fix a bad one with a corrective migration.
 - **Concurrent upgrades are serialised for the whole run** (ADR-134): `alembic/env.py` takes a
