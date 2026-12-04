@@ -1,6 +1,7 @@
 {
   "parts_date_in_the_past": "This date lies in the past.",
   "parts_date_too_far_ahead": "This date lies further ahead than the business allows ({{latest}} at the latest).",
+  "parts_list_entry_name_taken": "The list already has an entry of this name.",
   "parts_price_below_zero": "A price is never below zero.",
   "parts_price_too_large": "This price is too large.",
   "parts_price_too_precise": "A price has at most {{decimals}} decimals.",

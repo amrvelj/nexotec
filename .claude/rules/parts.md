@@ -2,6 +2,8 @@
 paths:
   - "app/parts/**"
   - "tests/parts/**"
+  - "tests/parts_support.py"
+  - "alembic/versions/parts/**"
   - "tests/architecture/test_parts_*.py"
   - "tests/architecture/test_every_purchase_is_a_purchase_order.py"
   - "tests/architecture/test_the_limit_is_one_function.py"
@@ -10,7 +12,7 @@ paths:
 «Build slice 2 - parts, and the limit» (version 1.0, approved by Anto 2026-12-03)
 https://app.notion.com/p/42b3e79334dd81feb743de0899e0f593 — binding; read the section behind a line
 before building against it. Its tickets: KAN-963 to KAN-969, built in the order of «Depends on».
-Last verified against main@227295b (2026-12-04). -->
+Last verified against main@ba33738 (2026-12-04). -->
 
 # Parts (the article, the shelf, the parts store)
 
@@ -39,6 +41,13 @@ Last verified against main@227295b (2026-12-04). -->
   not set means the mark, the list or the limit does not exist. One exception (section 5): «a
   delivery above what is open is always asked», whatever P5 — the delivery's own rule (KAN-967).
   No number has a shipped value.
+- **Master data** (section 5): units (`parts_unit`, «takes decimals»), article groups
+  (`parts_article_group`: a markup in percent or none, «may be added without asking», «paarweise»)
+  and reasons (`parts_reason`, one list per kind; an empty list means the reason is typed) — one
+  service for the three (`services/master_data.py`): a name once per list ignoring case, every
+  write under the Betrieb's lock (`services/locks.py`), audited, `If-Match`. API
+  `/v1/dealerships/{id}/parts/{units,article-groups,reasons}` behind `aftersales` alone, matrix row
+  `parts_master_data`, Dealer Administration to the session guard. Migrations: chain `parts`.
 - **One rule for every field** (section 3.1; `services/field_rules.py`): quantity, price, coming
   date and «far above» refuse behind the screen with a reason; the caller reads P4 and P5 and the
   unit and passes them in. Use them — never a second check of the same thing; Aftersales gets
@@ -70,8 +79,9 @@ Last verified against main@227295b (2026-12-04). -->
   «takes decimals» takes whole numbers. Price per unit `Numeric(12,4)` as typed; purchase prices are
   always net, list and hand prices keep the basis of P7 (ruling 189) and a client sending the other
   basis is refused, never relabelled. Prices are append-only rows per article, location and kind
-  (the architect's choice; decision 107 itself says a new price changes no existing line). The article is the aggregate (one version); «asked once» is a 409 with the figures
-  until the request confirms. Search (decision 141): one folded `search_text`, plain `LIKE`.
+  (the architect's choice; decision 107 itself says a new price changes no existing line). The
+  article is the aggregate (one version); «asked once» is a 409 with the figures until the request
+  confirms. Search (decision 141): one folded `search_text`, plain `LIKE`.
 - **Rights (ADR-262; Anto, 2026-12-04).** `parts_purchase_prices` («see purchase prices and cost»):
   aftersales, parts, auditor, manager. `parts_articles` («change articles and prices»): parts,
   manager. `parts_master_data` (groups, units, reasons): the manager writes. The technician is on
@@ -82,4 +92,8 @@ Last verified against main@227295b (2026-12-04). -->
   suppliers list shows **company** contacts with the role (Anto, 2026-12-04). The contact's role and
   Stock's purchase dialog are not Parts' to change.
 - **Nexotec ships no figure** (section 5): the starting set of units has names and «takes decimals»
-  only, copied once (ruling 196). The settings sit on Verwaltung's page «Werkstatt» (A-RULE-0).
+  only. `consumers.py` copies it on `platform.module_entitlement.granted` for `aftersales`, once ever
+  (marker `parts_starting_set`; ruling 196, check 201): a unit renamed or removed never comes back,
+  a name the Betrieb already uses is left alone. Betriebe that held Aftersales before get it by
+  `scripts/restate_module_entitlements.py --module aftersales`. The settings sit on Verwaltung's
+  page «Werkstatt» (A-RULE-0).

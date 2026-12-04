@@ -1508,6 +1508,30 @@ def _starting_sets_on_module_granted(db_session, engine, monkeypatch):
     return _message(db_session, entitlement_facts.MODULE_ENTITLEMENT_GRANTED_EVENT, row.id), markers
 
 
+def _starting_units_on_module_granted(db_session, engine, monkeypatch):
+    """KAN-963 (ruling 196, check 201) — a Betrieb granted Aftersales: Nexotec's five units
+    copied once into Parts' list. The measure counts the marker row, written in the copy's
+    transaction; that the units are not copied twice is `tests/parts/test_kan963_starting_units.py`."""
+
+    from app.core.permissions import ModuleCode
+    from app.parts.models.starting_set import StartingSet
+    from app.platform.organisation.models.module_entitlement import ModuleEntitlement
+    from app.platform.organisation.services import entitlement, entitlement_facts
+
+    dealership = _dealership(db_session)
+    entitlement.set_entitlements(
+        db_session, dealership=dealership, modules={ModuleCode.AFTERSALES}, actor_id=uuid.uuid4()
+    )
+    row = db_session.scalars(select(ModuleEntitlement).where(ModuleEntitlement.dealership_id == dealership.id)).one()
+
+    def markers(db: Session) -> int:
+        return db.scalar(
+            select(func.count()).select_from(StartingSet).where(StartingSet.tenant_id == dealership.id)
+        )
+
+    return _message(db_session, entitlement_facts.MODULE_ENTITLEMENT_GRANTED_EVENT, row.id), markers
+
+
 def _order_booking_fact(event_type: str, status: str, version: int) -> Fixture:
     """KAN-812 (criterion 6) — a planning booking fact of an order's work, from
     planning's own producer (`booking_facts.publish_booking_fact`): Aftersales'
@@ -1678,6 +1702,7 @@ _FIXTURES: dict[str, Fixture] = {
     "vehicle.stock_holding_on_vin_assigned": _stock_holding_on_vin_assigned,
     "vehicle.stock_holding_on_sold": _stock_holding_on_sold,
     "planning.starting_sets_on_module_granted": _starting_sets_on_module_granted,
+    "parts.starting_units_on_module_granted": _starting_units_on_module_granted,
     "planning.sample_names_on_dealership_updated": _sample_names_on_dealership_updated,
 }
 

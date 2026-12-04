@@ -659,6 +659,7 @@ const REASON_KEYS: Record<string, string> = {
       // and P7, the basis of article prices, not set.
       'parts_date_in_the_past',
       'parts_date_too_far_ahead',
+      'parts_list_entry_name_taken',
       'parts_price_below_zero',
       'parts_price_too_large',
       'parts_price_too_precise',

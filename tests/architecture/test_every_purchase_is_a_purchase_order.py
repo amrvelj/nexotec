@@ -40,8 +40,13 @@ BOUND = "bound to a purchase order"
 _UNBOUND = "said to be bound to a purchase order, and no chain of NOT NULL foreign keys leads from it to one"
 
 # Every table of Parts → PURCHASE, BOUND, or the sentence that says why it records no purchase.
-# Ticket 1 has no table yet when this list is written; each pull request that adds one enters it.
-_PARTS_TABLES: dict[str, str] = {}
+# Each pull request that adds a table enters it.
+_PARTS_TABLES: dict[str, str] = {
+    "parts_unit": "A unit a quantity is counted in, with «takes decimals»: a name in the Betrieb's list, nothing bought.",
+    "parts_article_group": "A group of articles with its markup and two ticks: a setting of the Betrieb, nothing bought.",
+    "parts_reason": "A reason offered for a return, a correction, closing a rest or a write-off: the word, not the event.",
+    "parts_starting_set": "The marker that Nexotec's five units were copied into the Betrieb's list once: no purchase.",
+}
 
 
 @dataclass(frozen=True)
