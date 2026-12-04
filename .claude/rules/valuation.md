@@ -30,6 +30,12 @@ valuation is valuation-trade-in.md. Last verified against main@2b15507 (2026-11-
   which hands the contract's buyer over — KAN-928, `valuation-trade-in.md`). «Neu
   bewerten» creates a new row whose `supersedesValuationId` names the old one (no read marks the
   old one superseded yet). A manual figure is **marked manual everywhere it renders**.
+- **A valuation follows a contact merge** (KAN-945): `valuation.contact_merged` moves every
+  valuation naming the duplicate to the end of the survivor's merge chain, with its label and
+  `contact_label_refreshed_at` (audited `valuation_contact_merged`; figures, status and carry rows
+  untouched). «Kontakt zuordnen» and the consumer serialise on valuation's advisory lock
+  `valuation.contact:<id>` (`services/contact_merge.py`); reconciliation reports a valuation still
+  naming a contact merged longer ago than outbox lag.
 - **Status `draft → valid → expired`** (plus `used`) is **derived on read** from `is_draft`,
   `valid_until` and `used_at` — never stored, never repaired by a nightly job.
 - **A valuation names its car** (Anto, KAN-574): a VIN (or a pre-1981 chassis number), a make and

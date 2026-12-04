@@ -70,7 +70,10 @@ KAN-672, KAN-673, KAN-680, KAN-706, KAN-724, KAN-733; ADR-131, ADR-160, ADR-182.
   new rows on the live record, a row still on the duplicate where it stands, for the party move to carry
   (KAN-706, ADR-160 amended). Contact's reconciliation reports any other party row naming a merged vehicle.
   Aftersales' `aftersales.vehicle_merged` (KAN-837) moves every workshop order and stay naming the
-  duplicate, two running stays of one Betrieb becoming one (`aftersales.md`).
+  duplicate, two running stays of one Betrieb becoming one (`aftersales.md`). Planning's
+  `planning.bookings_on_vehicle_merged` (KAN-939) moves every booking of the duplicate, in every Betrieb, to
+  the live record — composed in `app/planning_vehicle_merge.py` (vehicle sits above planning; ADR-232's
+  pattern); booking labels stay as booked.
 - **A merged duplicate's VIN never links the dead record** (ADR-160 as amended, KAN-723): a
   configuration's VIN and the trade-in/valuation match follow the merge (`live_vehicle_mdm`); the
   purchase booking and «VIN korrigieren» (KAN-729) are 409 `vin_names_merged_vehicle` with the survivor's number and VIN —
