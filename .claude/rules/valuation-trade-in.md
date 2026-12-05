@@ -54,7 +54,7 @@ KAN-615. Last verified against main@2b15507 (2026-11-30). -->
   `valid_until` it refuses the confirmation (`trade_in_valuation_expired`); a draft does not. If
   the reservation or the contract's commit fails, `revert_valuation_use` undoes "used" only when
   that confirmation set it and no other signed contract carries it; each compensation runs even if
-  the other fails, and neither once signed or unlocked (`sales.md`). **Cancelling a signed contract leaves it used**
+  the other fails, and neither once signed or without the contract row's lock (`sales.md`). **Cancelling a signed contract leaves it used**
   (ADR-066). **Only a signed deal uses a valuation.**
 - **Valuation answers from its own `valuation_contract_carry` rows, never by asking Sales**
   (ADR-131): Sales' calls write them (`sales/services/valuation_carry.py`) — pending before a

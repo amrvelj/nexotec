@@ -364,7 +364,9 @@ def test_a_reopened_offer_is_flagged_when_the_cars_price_moved_while_it_was_clos
 
     assert reopened.status == OfferStatus.DRAFT
     assert reopened.vehicle_changed_at is not None
-    assert reopened.vehicle_changed_fields == ["listPrice"]
+    # The raw price write states no fact; the price comparison names it. (The
+    # freeze is backdated past the set-up's own pricing fact, which counts too.)
+    assert "listPrice" in reopened.vehicle_changed_fields
     db_session.expire_all()
     assert db_session.get(SalesDeal, offer.id).vehicle_changed_at is not None
     check = next(
@@ -383,7 +385,84 @@ def test_a_reopened_offer_on_an_unchanged_car_is_not_flagged(db_session):
     reopened = reopen_offer(db_session, offer=offer, group_id=group_id, actor_id=uuid.uuid4())
 
     assert reopened.vehicle_changed_at is None
+    assert reopened.vehicle_changed_fields is None
 
+
+def test_a_reopened_offer_is_flagged_for_a_changed_option_set(db_session):
+    """Same price, another option: only `options` moved while the offer was closed."""
+
+    from decimal import Decimal
+
+    from app.inventory.schemas.pricing import OptionInput
+    from app.inventory.services.pricing import set_options
+    from app.sales.services.offer import reopen_offer
+
+    offer, item, group_id = _closed_stock_offer(db_session)
+    set_options(
+        db_session,
+        item=item,
+        base_price=Decimal("38000.00"),
+        options=[OptionInput(code="NAV", label="Navigation", price=Decimal("800.00"))],
+        actor_id=uuid.uuid4(),
+    )
+    db_session.commit()
+
+    reopened = reopen_offer(db_session, offer=offer, group_id=group_id, actor_id=uuid.uuid4())
+
+    assert reopened.vehicle_changed_at is not None
+    assert reopened.vehicle_changed_fields == ["options"]
+
+
+def test_a_reopened_offer_is_flagged_for_odometer_and_colour(db_session):
+    from app.inventory.schemas.stock_item import StockItemUpdate
+    from app.inventory.services.stock_item import update_stock_item
+    from app.sales.services.offer import reopen_offer
+
+    offer, item, group_id = _closed_stock_offer(db_session)
+    update_stock_item(
+        db_session, item=item, data=StockItemUpdate(odometer_km=1200, exterior_colour="Tornadorot"), actor_id=uuid.uuid4()
+    )
+    db_session.commit()
+
+    reopened = reopen_offer(db_session, offer=offer, group_id=group_id, actor_id=uuid.uuid4())
+
+    assert reopened.vehicle_changed_at is not None
+    assert reopened.vehicle_changed_fields == ["exteriorColour", "odometerKm"]
+    audit = db_session.query(AuditEvent).filter_by(entity_id=offer.id, action="vehicle_changed_in_stock").one()
+    assert audit.reason == "sales.offer.reopened"
+
+
+def test_a_change_accepted_with_ignorieren_before_the_cancel_does_not_flag_the_reopen(db_session):
+    """«Ignorieren» accepted what came before it; only a later change counts."""
+
+    import datetime as dt
+
+    from app.inventory.schemas.stock_item import StockItemUpdate
+    from app.inventory.services.stock_item import update_stock_item
+    from app.sales.services.offer import cancel_offer, reopen_offer
+    from app.sales.services.vehicle_change import dismiss_vehicle_change, record_stock_commercial_change
+    from tests.sales.test_sales_lifecycle_reservation import _dealership
+    from tests.sales.test_sales_offer_refinements import _offer_with_vehicle, _stock_item
+
+    dealership = _dealership(db_session)
+    group_id = uuid.uuid4()
+    item = _stock_item(db_session, dealership.id)
+    offer = _offer_with_vehicle(db_session, dealership.id, item, group_id=group_id)
+    update_stock_item(db_session, item=item, data=StockItemUpdate(odometer_km=900), actor_id=uuid.uuid4())
+    db_session.commit()
+    record_stock_commercial_change(
+        db_session, tenant_id=dealership.id, stock_item_id=item.id, changed_fields=["odometerKm"],
+        changed_at=dt.datetime.now(dt.UTC),
+    )
+    db_session.commit()
+    db_session.refresh(offer)
+    assert offer.vehicle_changed_at is not None
+    offer = dismiss_vehicle_change(db_session, deal=offer, version_seen=offer.version, actor_id=uuid.uuid4())
+    cancel_offer(db_session, offer=offer, reason="Kunde wartet ab", actor_id=uuid.uuid4())
+
+    reopened = reopen_offer(db_session, offer=offer, group_id=group_id, actor_id=uuid.uuid4())
+
+    assert reopened.vehicle_changed_at is None
 
 # --- a deleted offer's documents are gone with it -----------------------------------------
 

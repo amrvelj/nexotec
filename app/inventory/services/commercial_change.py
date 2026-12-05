@@ -12,15 +12,17 @@ Fields: `listPrice`, `effectivePrice`, the factory-option set (`options`),
 purchase booking or a storno — those have their own facts.
 """
 
+import datetime as dt
 import uuid
 from decimal import Decimal
-from typing import Any
+from typing import Any, NamedTuple
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.base import utcnow
 from app.core.outbox import publish
+from app.core.outbox_model import OutboxMessage
 from app.inventory.models.stock_item import StockItem
 from app.inventory.models.stock_item_option import StockItemOption
 from app.inventory.services.stock_item_events import stock_item_event
@@ -83,3 +85,42 @@ def publish_if_changed(
         ),
     )
     return changed
+
+
+class CommercialChanges(NamedTuple):
+    """What changed on a stock item after a point in time: the field names in
+    `publish_if_changed`'s order of first appearance, and the latest change."""
+
+    fields: list[str]
+    changed_at: dt.datetime
+
+
+def commercial_changes_since(
+    db: Session, *, tenant_id: uuid.UUID, stock_item_id: uuid.UUID, since: dt.datetime
+) -> CommercialChanges | None:
+    """KAN-928 PR-2: the commercial changes this context stated about one of
+    its cars after `since`, read from its own published facts (the outbox
+    keeps every row). Sales asks it when a deal that was closed — a cancelled
+    offer — comes back to work and missed the facts meanwhile. None when
+    nothing changed. A SELECT only."""
+
+    fields: list[str] = []
+    latest: dt.datetime | None = None
+    for payload in db.scalars(
+        select(OutboxMessage.payload)
+        .where(
+            OutboxMessage.event_type == EVENT_TYPE,
+            OutboxMessage.aggregate_id == stock_item_id,
+            OutboxMessage.tenant_id == tenant_id,
+        )
+        .order_by(OutboxMessage.occurred_at)
+    ):
+        changed_at = dt.datetime.fromisoformat(payload["changedAt"])
+        if changed_at <= since:
+            continue
+        fields.extend(field for field in payload["changedFields"] if field not in fields)
+        latest = changed_at if latest is None else max(latest, changed_at)
+    if latest is None:
+        return None
+    return CommercialChanges(fields=fields, changed_at=latest)
+

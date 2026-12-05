@@ -41,7 +41,9 @@ Last verified against main@2b15507 (2026-11-30). -->
   bump**; a contract from a flagged offer takes the flag). Refresh re-freezes with `force=True`,
   keeping the seller's line edits; dismiss keeps the accepted prices; both need an editable deal
   and a flag. Reconciliation reports an open deal whose frozen (or accepted) price differs,
-  unflagged.
+  unflagged. A **reopened offer** missed the facts while cancelled: it reads
+  `inventory.public.commercial_changes_since` (Stock's own facts after the freeze or «Ignorieren»)
+  and is flagged with those fields, plus a price that differs without one (KAN-928).
 - **Stock's projection of Sales' contracts** (ADR-145; ADR-131: Stock imports nothing from
   Sales): `inventory_sales_contract`, fed by `sales.contract.created` / `.confirmed` /
   `.invoice_requested` / `.cancelled` — an order-free merge (status only rises, cancelled is
