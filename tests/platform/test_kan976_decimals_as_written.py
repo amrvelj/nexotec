@@ -42,3 +42,30 @@ def test_a_zero_or_trailing_zeros_count_as_no_decimals_however_written(written):
 )
 def test_decimal_places(written, places):
     assert decimal_places(Decimal(written)) == places
+
+
+# -- through the API, the path a dealer's write takes (the independent review's finding) ------
+
+from tests.platform.test_kan805_area_settings_api import _betrieb, _put, declared  # noqa: F401
+
+
+@pytest.mark.parametrize(
+    ("declaration", "number"),
+    [(s.WAIT, "30.0000000000000000000000000001"), (s.FEE, "1.2500000000000000000000000001")],
+)
+def test_the_api_refuses_a_29th_significant_digit(client, db_session, declared, declaration, number):  # noqa: F811
+    dealership_id, boss, _ = _betrieb(client, db_session)
+
+    refused = _put(client, boss, dealership_id, declaration.key, {"number": number}, 0)
+
+    assert refused.status_code == 422, refused.text
+    assert refused.json()["error"]["details"]["reason"] == "setting_value_too_many_decimals"
+
+
+def test_the_api_still_reads_minus_zero_as_zero(client, db_session, declared):  # noqa: F811
+    dealership_id, boss, _ = _betrieb(client, db_session)
+
+    stored = _put(client, boss, dealership_id, s.WAIT.key, {"number": "-0"}, 0)
+
+    assert stored.status_code == 200, stored.text
+    assert stored.json()["value"]["number"] == "0"
