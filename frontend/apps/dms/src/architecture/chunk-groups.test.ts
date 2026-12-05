@@ -1,41 +1,49 @@
 /// <reference types="node" />
 // Node-only file in a browser-typed project — see no-hardcoded-colour.test.ts
 // for why this one reference is the right opt-in.
-import { describe, expect, it } from 'vitest'
-import { readFileSync } from 'node:fs'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { CHUNK_GROUPS, DEPENDENCY, ICONS, REACT } from '../../chunkGroups'
+import { build, type Rolldown } from 'vite'
+import { CHUNK_GROUPS, DEPENDENCY, ICONS, LOCALE, REACT } from '../../chunkGroups'
 
-// KAN-991: the files every visit loads are grouped by kind (chunkGroups.ts).
-// A pattern that catches one package too many moves that package into the
-// first download of every visit, and a group without `$initial` pulls code
-// only some screens use into it. The build would still pass; this does not.
-// It holds the declaration, not the build's output: the file list of a build
-// is measured in the PR that changes a group.
+// KAN-991 (ADR-280): the code every visit loads is grouped by kind
+// (chunkGroups.ts). Two things go wrong silently, and the build still passes:
+// a pattern or group that catches too much moves code into the first download
+// of every visit, and a group the bundler merges into the entry makes every
+// screen's file import the entry, so that one edited screen renames most of
+// the build and every browser downloads it again. The first half of this
+// file holds the declaration; the second builds the app (in memory, about two
+// seconds) and holds what came out.
 
 const APP = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const inNodeModules = (path: string) => `/repo/frontend/node_modules/${path}`
+const group = (name: string) => CHUNK_GROUPS.find((candidate) => candidate.name === name)
 
-describe('the chunk groups of the production build', () => {
-  it('the build uses the declared groups', () => {
-    expect(readFileSync(join(APP, 'vite.config.ts'), 'utf-8')).toMatch(
-      /output:\s*\{\s*codeSplitting:\s*\{\s*groups:\s*CHUNK_GROUPS\s*\}\s*\}/,
-    )
-  })
-
-  it('names four groups, the narrower one first', () => {
+describe('the declared chunk groups', () => {
+  it('names five groups, the narrower one first', () => {
     const byPriority = [...CHUNK_GROUPS].sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0))
-    expect(byPriority.map((group) => group.name)).toEqual(['react', 'icons', 'vendor', 'start'])
+    expect(byPriority.map((entry) => entry.name)).toEqual(['react', 'icons', 'vendor', 'locale', 'shared'])
     // No two groups compete at one priority, where the order in the list would decide.
-    expect(new Set(CHUNK_GROUPS.map((group) => group.priority)).size).toBe(CHUNK_GROUPS.length)
+    expect(new Set(CHUNK_GROUPS.map((entry) => entry.priority)).size).toBe(CHUNK_GROUPS.length)
   })
 
   it('only react and icons take modules the entry does not reach', () => {
-    const whole = CHUNK_GROUPS.filter((group) => !group.tags?.includes('$initial'))
-    expect(whole.map((group) => group.name)).toEqual(['react', 'icons'])
+    const whole = CHUNK_GROUPS.filter((entry) => !entry.tags?.includes('$initial'))
+    expect(whole.map((entry) => entry.name)).toEqual(['react', 'icons'])
     // Both are held to one package family by a pattern, never open-ended.
-    expect(whole.map((group) => group.test)).toEqual([REACT, ICONS])
+    expect(whole.map((entry) => entry.test)).toEqual([REACT, ICONS])
+  })
+
+  it('every group but shared is held to its pattern', () => {
+    expect(group('vendor')?.test).toBe(DEPENDENCY)
+    expect(group('locale')?.test).toBe(LOCALE)
+    expect(group('shared')?.test).toBeUndefined()
+  })
+
+  it('shared takes only what a lazily loaded screen uses too', () => {
+    // Without the second user the bundler merges the group into the entry.
+    expect(group('shared')?.minShareCount).toBe(2)
   })
 
   it('the react pattern takes React and nothing named after it', () => {
@@ -69,5 +77,70 @@ describe('the chunk groups of the production build', () => {
     expect(DEPENDENCY.test(inNodeModules('@mantine/core/esm/index.mjs'))).toBe(true)
     expect(DEPENDENCY.test('/repo/frontend/apps/dms/src/App.tsx')).toBe(false)
     expect(DEPENDENCY.test('/repo/frontend/packages/ui-kit/src/index.ts')).toBe(false)
+  })
+
+  it('the locale pattern takes the text bundles and nothing else of the app', () => {
+    expect(LOCALE.test('/repo/frontend/apps/dms/src/i18n/locales/en.ts')).toBe(true)
+    expect(LOCALE.test('/repo/frontend/apps/dms/src/i18n/locales/en/common.json')).toBe(true)
+    expect(LOCALE.test('/repo/frontend/apps/dms/src/i18n/index.ts')).toBe(false)
+    expect(LOCALE.test('/repo/frontend/apps/dms/src/pages/LoginPage.tsx')).toBe(false)
+  })
+})
+
+describe('the chunks of a production build', () => {
+  let chunks: Rolldown.OutputChunk[]
+  let html: string
+  const named = (name: string) => chunks.filter((chunk) => chunk.name === name)
+  const only = (name: string) => {
+    const found = named(name)
+    expect(found.map((chunk) => chunk.fileName), name).toHaveLength(1)
+    return found[0]
+  }
+  const fromApp = (id: string) => !DEPENDENCY.test(id) && !id.startsWith('\0')
+
+  beforeAll(async () => {
+    const result = await build({ root: APP, configFile: join(APP, 'vite.config.ts'), logLevel: 'silent', build: { write: false } })
+    const output = (Array.isArray(result) ? result[0] : (result as Rolldown.RolldownOutput)).output
+    chunks = output.filter((file): file is Rolldown.OutputChunk => file.type === 'chunk')
+    const page = output.find((file) => file.type === 'asset' && file.fileName === 'index.html')
+    html = String(page && page.type === 'asset' ? page.source : '')
+  })
+
+  it('nothing imports the entry file', () => {
+    // The entry names every lazily loaded screen's file, so it is renamed
+    // whenever one of them changes. A file that imports it is renamed with it.
+    const entries = chunks.filter((chunk) => chunk.isEntry)
+    expect(entries).toHaveLength(1)
+    const importers = chunks.filter((chunk) => chunk.imports.includes(entries[0].fileName))
+    expect(importers.map((chunk) => chunk.fileName)).toEqual([])
+  })
+
+  it('the page preloads the five groups and the bundler runtime, nothing else', () => {
+    const preloaded = [...html.matchAll(/<link rel="modulepreload"[^>]*href="\/([^"]+)"/g)].map((match) => match[1])
+    const names = preloaded.map((fileName) => chunks.find((chunk) => chunk.fileName === fileName)?.name)
+    expect([...names].sort()).toEqual(['icons', 'locale', 'react', 'rolldown-runtime', 'shared', 'vendor'])
+  })
+
+  it('each group is one file and holds its own kind', () => {
+    expect(only('react').moduleIds.filter((id) => !REACT.test(id))).toEqual([])
+    expect(only('icons').moduleIds.filter((id) => !ICONS.test(id))).toEqual([])
+    expect(only('vendor').moduleIds.filter(fromApp)).toEqual([])
+    expect(only('locale').moduleIds.filter((id) => !LOCALE.test(id))).toEqual([])
+    expect(only('shared').moduleIds.filter((id) => DEPENDENCY.test(id))).toEqual([])
+  })
+
+  it('React and the icons are in no other file', () => {
+    const elsewhere = chunks
+      .filter((chunk) => chunk.name !== 'react' && chunk.name !== 'icons')
+      .flatMap((chunk) => chunk.moduleIds.filter((id) => REACT.test(id) || ICONS.test(id)))
+    expect(elsewhere).toEqual([])
+  })
+
+  it('no start-up file holds a screen that loads on demand', () => {
+    // KAN-233: the sign-in is the one page of the first download (lazy-routes.test.ts).
+    const startUp = chunks.filter((chunk) => chunk.isEntry || ['vendor', 'locale', 'shared'].includes(chunk.name))
+    // A screen is a file named …Page.tsx; pages/auth/AuthScreen.tsx is the sign-in's own frame.
+    const pages = startUp.flatMap((chunk) => chunk.moduleIds.filter((id) => /[\\/]src[\\/].*Page\.tsx$/.test(id)))
+    expect(pages.map((id) => id.replace(/^.*[\\/]src[\\/]/, 'src/'))).toEqual(['src/pages/LoginPage.tsx'])
   })
 })
