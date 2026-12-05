@@ -26,6 +26,7 @@ from sqlalchemy.orm import Session
 from app.core.outbox import OutboxEvent, publish
 from app.sales.models.contract import SalesContract
 from app.sales.models.offer import SalesOffer
+from app.sales.services.offer_events import offer_envelope
 
 SLOT_VEHICLE = "vehicle"
 SLOT_TRADE_IN = "trade_in"
@@ -56,7 +57,7 @@ def publish_configuration_attached(
         event_type, aggregate_type, number = (
             "sales.offer.configuration_attached",
             "sales_offer",
-            {"offerNumber": deal.offer_number},
+            offer_envelope(deal),  # ADR-253: the offer's common envelope (KAN-928)
         )
     publish(
         db,
