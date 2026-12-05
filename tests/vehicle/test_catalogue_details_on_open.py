@@ -1141,3 +1141,16 @@ def test_every_note_a_present_detail_can_carry_has_its_line_on_screen():
         ProviderRequestError.__name__,
     ):
         assert f"  {note}: 'configurator.details.notes." in source, f"{note} has no line in DETAIL_NOTE_I18N_KEY"
+
+
+def test_kan982_the_type_approval_note_is_the_one_the_spa_tests_for():
+    """KAN-982: the SPA shows «Kein Typenschein» only for the note it spells in
+    `TYPE_APPROVAL_REQUIRED` (detailState.ts). A renamed backend constant
+    would otherwise read on screen as «Noch nicht geladen» with every test green."""
+
+    from pathlib import Path
+
+    source = (
+        Path(__file__).resolve().parent.parent.parent / "frontend/apps/dms/src/modules/vehicle/components/configurator/detailState.ts"
+    ).read_text()
+    assert f"export const TYPE_APPROVAL_REQUIRED = '{catalogue_details.TYPE_APPROVAL_REQUIRED}'" in source

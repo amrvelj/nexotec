@@ -353,14 +353,17 @@ describe('ColourWheelsTab — a car without a Typenschein (KAN-982)', () => {
   })
 
   it('says it in French, Italian and English too', async () => {
-    for (const [lng, title] of [['fr', 'Pas de réception par type'], ['it', 'Nessuna approvazione del tipo'], ['en', 'No Typenschein']] as const) {
-      await i18n.changeLanguage(lng)
-      renderTab({
-        spec: buildSpec({ tyreSpecs: [], details: { ...detailsPresent, tyreSpecs: { state: 'notLoaded', note: 'type_approval_required' } } }),
-      })
-      expect(screen.getByTestId('detail-state-tyreSpecs')).toHaveTextContent(title)
-      cleanup()
+    try {
+      for (const [lng, title] of [['fr', 'Pas de réception par type'], ['it', 'Nessuna approvazione del tipo'], ['en', 'No Typenschein']] as const) {
+        await i18n.changeLanguage(lng)
+        renderTab({
+          spec: buildSpec({ tyreSpecs: [], details: { ...detailsPresent, tyreSpecs: { state: 'notLoaded', note: 'type_approval_required' } } }),
+        })
+        expect(screen.getByTestId('detail-state-tyreSpecs')).toHaveTextContent(title)
+        cleanup()
+      }
+    } finally {
+      await i18n.changeLanguage('de')
     }
-    await i18n.changeLanguage('de')
   })
 })
