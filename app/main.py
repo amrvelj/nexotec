@@ -1,10 +1,11 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Any
 
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from app.api.v1 import api_v1_router
@@ -140,26 +141,54 @@ app.add_middleware(
 _FRONTEND_DIST = Path(__file__).resolve().parent.parent / "frontend" / "apps" / "dms" / "dist"
 
 
+# KAN-990: how long a browser may keep what this service serves of the built SPA.
+# Vite names every file under `assets/` after a hash of its content, so a name
+# never holds other bytes: the browser keeps it for a year and does not ask
+# again. `index.html` names the current hashed files, so it is revalidated on
+# every use (`no-cache` stores it and asks «still this one?»; it is not
+# `no-store`) — otherwise a browser would go on loading a previous release.
+HASHED_ASSET_CACHE_CONTROL = "public, max-age=31536000, immutable"
+REVALIDATE_CACHE_CONTROL = "no-cache"
+
+
+class HashedAssetFiles(StaticFiles):
+    """`StaticFiles` for the build's `assets/` folder: every file it serves —
+    200, and the 304 that answers a conditional request — is marked immutable.
+    A name it does not hold raises its 404 before this runs, so a miss is
+    never marked."""
+
+    def file_response(self, *args: Any, **kwargs: Any) -> Response:
+        response = super().file_response(*args, **kwargs)
+        response.headers["Cache-Control"] = HASHED_ASSET_CACHE_CONTROL
+        return response
+
+
 def spa_file_response(dist: Path, full_path: str) -> FileResponse:
     """What the SPA catch-all answers. A file Vite copied from `public/` to
     the dist root — the Web Push service worker `sw.js` (KAN-216), the
     favicon — is served as itself: a service worker answered with
     index.html cannot register. One path segment only, so nothing outside
-    the dist root is reachable; everything else is index.html."""
+    the dist root is reachable; everything else is index.html, revalidated
+    on every use (KAN-990). A root file's name carries no hash, so none is
+    marked immutable."""
 
     if full_path and "/" not in full_path and "\\" not in full_path and full_path not in {".", ".."}:
         candidate = dist / full_path
         if candidate.is_file() and candidate.name != "index.html":
             # The browser re-checks the worker on every navigation.
-            headers = {"Cache-Control": "no-cache"} if candidate.name == "sw.js" else None
+            headers = {"Cache-Control": REVALIDATE_CACHE_CONTROL} if candidate.name == "sw.js" else None
             return FileResponse(candidate, headers=headers)
-    return FileResponse(dist / "index.html")
+    return FileResponse(dist / "index.html", headers={"Cache-Control": REVALIDATE_CACHE_CONTROL})
 
 
-if _FRONTEND_DIST.is_dir():
-    app.mount("/assets", StaticFiles(directory=_FRONTEND_DIST / "assets"), name="frontend-assets")
+def mount_frontend(application: FastAPI, dist: Path) -> None:
+    """Serve the built SPA in `dist` from `application`: its hashed files under
+    `/assets`, and index.html for every other path that is not the API's. A
+    function, so a test can mount a temporary build (KAN-990)."""
 
-    @app.get("/{full_path:path}", include_in_schema=False)
+    application.mount("/assets", HashedAssetFiles(directory=dist / "assets"), name="frontend-assets")
+
+    @application.get("/{full_path:path}", include_in_schema=False)
     def spa_catch_all(full_path: str) -> FileResponse:
         # SPA client-side routing: any non-API, non-asset path resolves to
         # index.html and React Router takes it from there. `include_router`'s
@@ -170,4 +199,8 @@ if _FRONTEND_DIST.is_dir():
         # error shape as every other 404 in this API.
         if full_path == "v1" or full_path.startswith("v1/"):
             raise NotFoundError(f"No route found for /{full_path}.")
-        return spa_file_response(_FRONTEND_DIST, full_path)
+        return spa_file_response(dist, full_path)
+
+
+if _FRONTEND_DIST.is_dir():
+    mount_frontend(app, _FRONTEND_DIST)
