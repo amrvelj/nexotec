@@ -833,6 +833,15 @@ describe('OptionsTab — relation lines only for the current selection (KAN-979)
     expect(screen.queryAllByTestId('option-relation-line')).toHaveLength(0)
   })
 
+  it('two standard items with draft entries (a reopened configuration, corrected features) still show no line', () => {
+    const RADIO: CatalogueOptionRead = { ...INCLUDED, id: 'opt-radio', optionCode: 'RADIO', description: 'Radio', equipmentFeatures: [] }
+    renderTab({
+      spec: buildSpec({ options: [INCLUDED, RADIO], optionRelations: bothWays(INCLUDED, RADIO) }),
+      selected: new Map([[INCLUDED.id, toInput(INCLUDED)], [RADIO.id, toInput(RADIO)]]),
+    })
+    expect(screen.queryAllByTestId('option-relation-line')).toHaveLength(0)
+  })
+
   it('names the other option in the UI language, whichever way the row runs', () => {
     const FOG_TEXTS = { ...FOG, descriptions: { de: 'Nebelscheinwerfer', fr: null, it: null, en: 'Fog lights' } }
     renderTab({
