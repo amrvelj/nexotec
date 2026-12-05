@@ -4,6 +4,8 @@ paths:
   - "frontend/apps/dms/src/App.tsx"
   - "frontend/apps/dms/src/main.tsx"
   - "frontend/apps/dms/src/layout/**"
+  - "frontend/apps/dms/src/pages/workshop/**"
+  - "frontend/apps/dms/src/shared/useAdministeredDealership*"
   - "frontend/apps/dms/src/shared/PhoneStart*"
   - "frontend/apps/dms/src/shared/documentTitle*"
   - "frontend/apps/dms/src/config/**"
@@ -69,7 +71,8 @@ of ui.md by KAN-615 (2026-11-13). Last verified against main@2b15507 (2026-11-30
   `role="tab"` (`DetailTabs` stays the bar that switches a panel; one look, `detail/tabStyles`).
   A tab's page carries no page title and no `useSetBreadcrumb` of its own and reads the Betrieb
   from `shared/useAdministeredDealership`. The sidebar has one entry per menu, no sub-entries; an
-  address a screen had before redirects for good with query and anchor (`OldWorkshopAddress`).
+  address a screen had before redirects for good with query and anchor (`OldWorkshopAddress`);
+  `architecture/workshop-menu-routes.test.ts` reads `App.tsx` for all of it.
 - **Public legal pages** (ADR-108): `/legal/terms` and `/legal/privacy` are, with the sign-in
   screens and a contact's secure document link (`/d`, KAN-217, `platform-documents.md`), the only
   routes reachable without a session — lazy routes outside the signed-in layout, text

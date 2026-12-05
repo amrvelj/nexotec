@@ -281,6 +281,11 @@ describe('Verwaltung › Werkstatt › Teile (KAN-963)', () => {
       const section = screen.getByRole('region', { name: i18n.t(`partsAdmin.reasons.${kind}.title`) })
       expect(await within(section).findByText(i18n.t(`partsAdmin.reasons.${kind}.empty`))).toBeInTheDocument()
     }
+    // «Gründe» heads the four lists, each one level below it.
+    expect(screen.getByRole('heading', { level: 4, name: i18n.t('partsAdmin.reasons.title') })).toBeInTheDocument()
+    expect(screen.getAllByRole('heading', { level: 5 }).map((heading) => heading.textContent)).toEqual(
+      ['return', 'stock_correction', 'close_rest', 'write_off'].map((kind) => i18n.t(`partsAdmin.reasons.${kind}.title`)),
+    )
     // The reason lists share one note; no list asks for a text the bundles do not hold.
     expect(screen.getAllByText(i18n.t('partsAdmin.reasons.note'))).toHaveLength(1)
     expect(within(document.body).queryByText(/MISSING I18N KEY/)).not.toBeInTheDocument()
@@ -348,7 +353,8 @@ describe('Verwaltung › Werkstatt › Teile (KAN-963)', () => {
     expect(within(litre).queryByText(i18n.t('partsAdmin.samples.badge'))).toBeNull()
     expect(within(litre).queryByRole('button', { name: i18n.t('partsAdmin.samples.confirmNamed', { name: 'Liter' }) })).toBeNull()
 
-    await user.click(within(piece).getByRole('button', { name: i18n.t('partsAdmin.samples.confirmNamed', { name: 'Stück' }) }))
+    // A double click is one confirmation: the second would carry a stale version.
+    await user.dblClick(within(piece).getByRole('button', { name: i18n.t('partsAdmin.samples.confirmNamed', { name: 'Stück' }) }))
     await waitFor(() => expect(calls(backend, 'POST', /\/units\/u-1\/confirmation$/)).toHaveLength(1))
     expect(calls(backend, 'POST', /\/units\/u-1\/confirmation$/)[0].headers.get('If-Match')).toBe('1')
     // The list is read again: no sample is left, so the mark and the note are gone.

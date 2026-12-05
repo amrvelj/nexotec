@@ -36,9 +36,13 @@ and it is complete while the Betrieb's own value is in force
 stands in for it — a read without a location would still answer «not set»).
 It blocks the action its declaration names, or none: a setting declared after a Betrieb's activation only notifies
 (the daily regression job) unless its declaration names an action (Anto,
-2026-11-24). The publishing profile joins when it ships, as a
-contribution through `app.core.setup_checklist` (Q5 A) — items owned above
-platform are read through that port, never by calling up the layers.
+2026-11-24).
+
+**An item owned above platform** is read through `app.core.setup_checklist`,
+never by calling up the layers; `app/checklist_registry.py` registers them.
+Today: Parts' `parts_article_groups` — a Betrieb holding `aftersales` has at
+least one article group; it blocks nothing after activation (KAN-963,
+ADR-266). The publishing profile joins the same way when it ships (Q5 A).
 """
 
 import dataclasses

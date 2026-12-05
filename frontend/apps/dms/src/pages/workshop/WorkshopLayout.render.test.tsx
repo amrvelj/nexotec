@@ -90,6 +90,13 @@ describe('Verwaltung › Werkstatt (KAN-963)', () => {
     expect(address()).toBe('/administration/workshop/labour-rates')
   })
 
+  it('keeps the tab marked and named when the address ends in a slash', async () => {
+    const { crumbs } = renderWorkshop('/administration/workshop/parts/')
+    expect(await screen.findByText('screen of parts')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: i18n.t('workshopAdmin.tabs.parts') })).toHaveAttribute('aria-current', 'page')
+    await waitFor(() => expect(crumbs.at(-1)?.at(-1)).toBe(i18n.t('workshopAdmin.tabs.parts')))
+  })
+
   it.each([
     ['/administration/labour-rates', 'labour-rates'],
     ['/administration/service-catalogue', 'service-catalogue'],

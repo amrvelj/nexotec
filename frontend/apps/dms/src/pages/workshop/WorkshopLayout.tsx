@@ -16,7 +16,9 @@ import { WORKSHOP_TABS, workshopTabPath } from './workshopTabs'
 export function WorkshopLayout() {
   const { t } = useTranslation()
   const location = useLocation()
-  const active = WORKSHOP_TABS.find((tab) => location.pathname === workshopTabPath(tab.id))
+  // A trailing slash is the same page (React Router matches it): the tab stays marked.
+  const pathname = location.pathname.replace(/\/+$/, '')
+  const active = WORKSHOP_TABS.find((tab) => pathname === workshopTabPath(tab.id))
   useSetBreadcrumb([
     t('shell.nav.administration'),
     t('workshopAdmin.title'),

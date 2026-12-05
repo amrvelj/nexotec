@@ -14,7 +14,7 @@ from app.core.permissions import ModuleCode
 from app.core.setup_checklist import checklist_contributions
 from app.parts.services import master_data as lists
 from app.platform.administration.services import setup_checklist
-from app.platform.organisation.models.dealership import Dealership
+from app.platform.organisation.models.dealership import Dealership, DealershipStatus
 from tests import setup_checklist_support as s
 
 ITEM = "parts_article_groups"
@@ -30,6 +30,14 @@ def _group(db, dealership_id: uuid.UUID, name: str = "Bremsen"):
     row = lists.create_entry(db, lists.ARTICLE_GROUPS, dealership_id=dealership_id, actor_id=None, name=name)
     db.commit()
     return row
+
+
+def _activate(client, dealership_id: uuid.UUID, headers: dict[str, str]):
+    version = client.get(f"/v1/dealerships/{dealership_id}/setup-checklist", headers=headers).json()["version"]
+    return client.post(
+        f"/v1/dealerships/{dealership_id}/activation",
+        headers={**headers, "If-Match": str(version), "Idempotency-Key": str(uuid.uuid4())},
+    )
 
 
 def test_the_item_is_registered_by_the_composition_root():
@@ -95,3 +103,20 @@ def test_the_checklist_endpoint_names_the_item_and_activation_waits_for_it(clien
     named = next(item for item in body["items"] if item["code"] == ITEM)
     assert named["link"] == "/administration/workshop/article-groups"
     assert named["blocks"] is None
+
+    # Everything else is done and both documents are accepted: the item alone refuses.
+    s.accept_both(client, dealership_id, s.publish_both(db_session), headers)
+    refused = _activate(client, dealership_id, headers)
+    assert refused.status_code == 409, refused.text
+    assert refused.json()["error"]["details"] == {"reason": "setup_checklist_incomplete", "missing": [ITEM]}
+    db_session.expire_all()
+    assert db_session.get(Dealership, dealership_id).status == DealershipStatus.PENDING_ONBOARDING
+
+    # The manager adds a group on the tab's own route; the Betrieb activates.
+    added = client.post(
+        f"/v1/dealerships/{dealership_id}/parts/article-groups", json={"name": "Bremsen"}, headers=headers
+    )
+    assert added.status_code == 201, added.text
+    activated = _activate(client, dealership_id, headers)
+    assert activated.status_code == 200, activated.text
+    assert activated.json()["status"] == "active"

@@ -55,7 +55,14 @@ export function PartsSettingsPage() {
         </Text>
       </div>
       {REASON_KINDS.map((kind) => (
-        <PartsListSection key={kind} dealershipId={dealershipId} list="reasons" kind={kind} canWrite={canWrite} />
+        <PartsListSection
+          key={kind}
+          dealershipId={dealershipId}
+          list="reasons"
+          kind={kind}
+          canWrite={canWrite}
+          headingOrder={5}
+        />
       ))}
     </Stack>
   )

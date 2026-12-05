@@ -37,12 +37,15 @@ export function PartsListSection({
   list,
   kind,
   canWrite,
+  headingOrder = 4,
 }: {
   dealershipId: string
   list: PartsList
   /** A reason list's kind; the title, the empty text and the query follow it. */
   kind?: PartsReasonKind
   canWrite: boolean
+  /** The section's heading level: a reason list sits one level under the heading of the four. */
+  headingOrder?: 4 | 5
 }) {
   const { t, i18n } = useTranslation()
   const queryClient = useQueryClient()
@@ -58,6 +61,7 @@ export function PartsListSection({
   const [dialog, setDialog] = useState<{ entry: PartsEntry | null } | null>(null)
   const [deleting, setDeleting] = useState<PartsEntry | null>(null)
   const [confirmError, setConfirmError] = useState<unknown>(null)
+  const [confirming, setConfirming] = useState<string | null>(null)
 
   const refresh = () => queryClient.invalidateQueries({ queryKey })
   // A stale version: the dialogs close and the list reads what is there now.
@@ -74,7 +78,11 @@ export function PartsListSection({
   const anySample = entries.some(isSample)
   // «Bestätigen» has no dialog: a refusal (someone changed the unit meanwhile) is said above
   // the list, which then shows what is there now.
+  // One request at a time: a second click while the first is under way would send a stale
+  // version and answer a success with a refusal.
   const confirm = async (entry: PartsEntry) => {
+    if (confirming !== null) return
+    setConfirming(entry.id)
     setConfirmError(null)
     try {
       await api.post(`${path}/${entry.id}/confirmation`, undefined, { 'If-Match': String(entry.version) })
@@ -82,13 +90,14 @@ export function PartsListSection({
       setConfirmError(error)
     }
     await refresh()
+    setConfirming(null)
   }
 
   return (
     <Stack gap="xs" component="section" aria-label={title}>
       <Group justify="space-between" align="flex-start" wrap="nowrap">
         <div>
-          <Title order={4}>{title}</Title>
+          <Title order={headingOrder}>{title}</Title>
           {/* The four reason lists share one note, shown once above them (PartsSettingsPage). */}
           {!kind && (
             <Text c="dimmed" fz="sm">
@@ -176,6 +185,7 @@ export function PartsListSection({
                               size="compact-xs"
                               variant="light"
                               aria-label={t('partsAdmin.samples.confirmNamed', { name: shown })}
+                              loading={confirming === entry.id}
                               onClick={() => void confirm(entry)}
                             >
                               {t('partsAdmin.samples.confirm')}
@@ -235,6 +245,7 @@ export function PartsListSection({
           actionLabel={t('partsAdmin.actions.delete')}
           onClose={() => setDeleting(null)}
           onReload={reload}
+          fallbackKey="partsAdmin.saveError"
           onConfirm={async () => {
             await api.delete(`${path}/${deleting.id}`, { 'If-Match': String(deleting.version) })
             setDeleting(null)
