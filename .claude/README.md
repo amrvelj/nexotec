@@ -103,7 +103,8 @@ business question — after the push, a write to the active ticket setting its S
 Review** and a write of the question's callout (CLAUDE.md, ADR-126), the latest Status written being
 Anto Review — is let through on the first stop (KAN-639). A ticket parked in **Attended Session** after a push
 (no question, but Anto is needed at the desk; ADR-281) is not known to the gate yet: its stop goes the
-`DECISION NEEDED:` way until KAN-1019's hook change lands. Only this session's writes to the ticket of the push
+`DECISION NEEDED:` way until KAN-1019's second pull request lands; that pull request also makes the hook's denial
+say where the ticket goes and prints the session's permission mode. Only this session's writes to the ticket of the push
 being handed over count: a later session in the worktree, or another ticket's hand-over, is gated as before. Either way the missing items show
 as `OPEN HAND-OVER` at every session start and in `scripts/dev/gate status` — and gate the next
 session in that worktree — until a hand-over completes. `scripts/dev/gate close` (after the
@@ -228,8 +229,9 @@ transaction) — and never change it.
 - **Where such work waits (ADR-281; Anto, 2026-12-05).** A ticket that needs one of these edits or an edit to a
   preserved file, Anto's sign-in, password or click in another system, or that he asked to watch, and that holds no
   question, has the board Status **Attended Session** and the property «Attended Session» = Yes. Anto starts it
-  himself at the desk; `/ticket` continues it only in an attended mode, and no scheduled run picks it (their own
-  prompts say so too). **Anto Review** holds questions only. How a session parks a ticket there: `/ticket`, step 3.
+  himself at the desk; `/ticket` continues it only in an attended mode, and no scheduled run picks it (the daily
+  runs carry that rule in their own prompts, which are not in the repository). **Anto Review** holds questions
+  only. How a session parks a ticket there: `/ticket`, «3. Re-verify, then plan», **Needs Anto at the desk**.
 - `scripts/dev/check` runs the `config` lane whenever `.claude/`, `CLAUDE.md`, `scripts/dev/` or
   the rule budget's script or test change, and on any diff that deletes or renames a tracked file
   (KAN-705, KAN-822): JSON validity, hook selftest, frontmatter, the CLAUDE.md line budget, the
