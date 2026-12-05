@@ -46,7 +46,24 @@ If the argument ends in `land`, skip to **Land before the merge**; if it ends in
    Review** → stop and ask Anto: the ticket may not be vetted yet. **Anto Review** → a business
    question waits for him: stop and show him the open question from the callout at the top of
    the page; continue only once the callout carries his answer (then Status → In Progress, and
-   build on the branch the callout names, if it names one). **In Review** or **Done** → ask what he wants (a
+   build on the branch the callout names, if it names one). An answered ticket whose property
+   «Attended Session» is Yes goes on as an **Attended Session** ticket: a session that is not
+   attended sets that Status and stops as said next. **Attended Session** → the ticket needs
+   Anto at the desk and holds no question (ADR-281; the signs are under **Needs Anto
+   at the desk** in «3. Re-verify, then plan»). In an attended
+   permission mode (`default`, `acceptEdits`, `plan`) continue: Status → In Progress, the
+   property «Attended Session» stays Yes; a note at the top of the page, where there is one,
+   says what is left and on which branch. In any other mode stop before any work and leave the
+   ticket and its Status as they are: a run takes another ticket. One exception (Anto,
+   2026-12-05, decision card; ADR-281 (3)): when Anto himself asks for the ticket in words in a
+   session that is not attended (a cloud session, a project thread), the session first tells
+   him what it cannot do there (the hook denies a preserved or setup edit; his sign-in,
+   password or click stays his), then builds only the parts that need no desk (Status → In
+   Progress meanwhile, the property stays Yes) and parks the rest again as **Needs Anto at the
+   desk** says. A scheduled run's prompt is never his asking. Nothing shows a session its permission mode yet (KAN-1019's
+   second pull request prints it): a scheduled run and a cloud session count as not attended, a
+   session Anto runs at his desk and whose prompts he answers as attended, and a preserved or
+   setup edit the hook denies settles it. **In Review** or **Done** → ask what he wants (a
    follow-up ticket is usually right).
 3. Register it: `scripts/dev/gate start KAN-<n> <ticket url>`. From now on, writes to this
    ticket page count as the ticket's hand-over evidence. No Notion write asks Anto (his ruling,
@@ -77,9 +94,10 @@ If the argument ends in `land`, skip to **Land before the merge**; if it ends in
     ticket: decide it, write the ADR when it is a decision, say in one plain sentence what you
     decided, and continue. Do not wait for approval. (An edit to a preserved file or the setup
     is a safety rail, not a question: it raises its permission prompt in an attended session
-    and is denied in auto, bypassPermissions or dontAsk — finish that part in an attended
-    session, KAN-255. A ticket that changes the setup runs `scripts/dev/gate approve-setup "<why>"`
-    first: Anto answers once for the session instead of once per edit, KAN-648.)
+    and is denied in auto, bypassPermissions or dontAsk — that part is finished in an attended
+    session, KAN-255: **Needs Anto at the desk** below says how the ticket gets there. A ticket
+    that changes the setup runs `scripts/dev/gate approve-setup "<why>"` first: Anto answers once
+    for the session instead of once per edit, KAN-648.)
   - **Business** — what a dealer or user sees or can do, scope or priority (a departure from
     what the ticket asks for included), price, cost or money, legal, tax, compliance or
     contract matters (the auto-i-dat agreement included), retention and privacy, anything that
@@ -93,6 +111,22 @@ If the argument ends in `land`, skip to **Land before the merge**; if it ends in
   Status → **Anto Review**, and stop that ticket. A run with several tickets goes on with the
   next one (`scripts/dev/gate start` for it); the run's final reply ends with a
   `DECISION NEEDED:` line naming every parked ticket and its question.
+- **Needs Anto at the desk** (Status **Attended Session**; Anto, 2026-12-05; ADR-281). It is not
+  a question, so it never goes to **Anto Review**, which holds questions only. The signs: the
+  hook refuses an edit the ticket needs, to a preserved file or to the setup · the work needs
+  Anto's sign-in, password or click in another system · Anto asked to watch it being built. In
+  an attended mode there is nothing to park: the prompt asks him and the work goes on. In any
+  other mode first finish the work that needs no desk, then put a note in a callout at the top
+  of the ticket (what is left, why it needs him, the branch and head), set the property
+  «Attended Session» to Yes and Status → **Attended Session**, and stop that ticket. The hook's
+  own denial still says «ask Anto in chat» (its text changes with KAN-1019's second pull
+  request): follow this paragraph. A run with several tickets goes on with the next one; its
+  final reply ends with the `DECISION NEEDED:` line naming every ticket parked this way and
+  what is left. A ticket that also holds an open question goes to **Anto Review** first, with
+  the property already set to Yes and what needs the desk named in the question's callout;
+  once the callout carries his answer, the session that reads it moves the ticket to
+  **Attended Session** (step 2), unless it is attended itself and continues. The property stays
+  Yes for the ticket's life.
 
 ## 4. Build
 
@@ -101,7 +135,9 @@ If the argument ends in `land`, skip to **Land before the merge**; if it ends in
   write it as an ADR in the Target Architecture, and tell Anto in one plain sentence. Business:
   **Asking Anto** (step 3) — work that depends on the answer waits; the rest goes on.
 - A defect or open question outside this ticket: create a new ticket on the board (Status
-  **Backlog**) in the board's format — What is wrong (with paths and line numbers), Why it
+  **Backlog**; when it shows one of the signs under **Needs Anto at the desk** above and holds
+  no question, Status **Attended Session** with the property «Attended Session» = Yes instead,
+  never Backlog or AI Review) in the board's format — What is wrong (with paths and line numbers), Why it
   matters, Exit criterion, Do not touch, Prompt for Claude Code. Mention it in the hand-over.
 
 ## 5. Verify — in this order, after the last code change
@@ -226,7 +262,10 @@ question, and stop: the gate lets that through on the second attempt and keeps t
 open until it is complete. Parking a ticket in **Anto Review** (step 3) is itself a legitimate
 stop: once the Status write and the question's callout are on the ticket after the push, the
 gate lets the first stop through (KAN-639); the reply still ends with the `DECISION NEEDED:`
-line, so the run's question is in one place. Never skip an update silently.
+line, so the run's question is in one place. Parking a ticket in **Attended Session** after a
+push (**Needs Anto at the desk**) is a legitimate stop too. The gate does not know that Status yet (ADR-281 (5);
+the hook change is KAN-1019's second pull request): it blocks the first stop and lets the
+second through on the `DECISION NEEDED:` line. Never skip an update silently.
 
 ## Land before the merge (`/ticket KAN-<n> land`)
 
