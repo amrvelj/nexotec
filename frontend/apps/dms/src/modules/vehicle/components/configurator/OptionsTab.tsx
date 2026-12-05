@@ -18,10 +18,14 @@ import { optionMatchesSearch } from './optionSearch'
 // FR-C-06's own phrasing example: "contained in Pack Family · excludes
 // Sportsitze · CHF 400 in combination with Klimaautomat · becomes standard
 // with …" — one i18n template per `option_relation_type` code (the
-// platform-seeded canonical list, alembic platform/a3d9c1e58f27). `contains`
-// gets a distinct reverse key (`containedIn`) for the child's own row; every
-// other relation reads naturally from either side, so the same template is
-// reused with whichever option is the "other" one in that direction.
+// platform-seeded canonical list, alembic platform/a3d9c1e58f27). Under the
+// content of a chosen pack, `contains` reads «schon in Pack X enthalten»
+// (`inChosenPackage`, KAN-979). Every other type uses its one template on
+// both rows, naming whichever option is the "other" one. That reads right
+// for `excludes` and `not_with`, which hold both ways, but not for the
+// directed types on their target's row: `price_in_combination_with` carries
+// the source's price, so the target would read as if the price were its own
+// (KAN-983).
 const RELATION_I18N_KEY: Record<string, string> = {
   excludes: 'excludes',
   contains: 'contains',
@@ -283,31 +287,44 @@ export function OptionsTab({
     }
   }
 
+  // KAN-979 (Anto, 2026-12-04, «only what matters now»): under an option, a
+  // relation is shown only when its other end is chosen (ticked or
+  // included), worded for that state — «schon in Pack X enthalten» under the
+  // content of a chosen pack, «schliesst X aus» for a chosen option it
+  // excludes. Nothing is shown while nothing is chosen — on a car with
+  // standard items, their relations show from the start. One line per (kind,
+  // other option): auto-i lists an exclusion on both options, so both rows
+  // are stored (staging, 2026-12-04: every `excludes` row has its reverse)
+  // and must read as one. An exclusion that is no conflict (KAN-978: two
+  // standard items, a pack and its own content) is no line either.
   const relationLines = (option: CatalogueOptionRead): string[] => {
-    const lines: string[] = []
-    for (const r of outgoing.get(option.id) ?? []) {
-      const key = RELATION_I18N_KEY[r.relationType]
-      if (!key) continue
-      lines.push(
-        t(`configurator.options.relations.${key}`, {
-          option: r.toOptionDescription,
-          price: r.priceInCombination != null ? formatCurrencyChf(Number(r.priceInCombination)) : '',
-        }),
-      )
-    }
-    for (const r of incoming.get(option.id) ?? []) {
-      const other = optionsById.get(r.fromOptionId)
-      if (!other) continue
-      const key = r.relationType === 'contains' ? 'containedIn' : RELATION_I18N_KEY[r.relationType]
-      if (!key) continue
-      lines.push(
+    const lines = new Map<string, string>()
+    const add = (r: CatalogueOptionRelationRead, other: CatalogueOptionRead | undefined, fromThisOption: boolean) => {
+      if (!other || !isSelected(other)) return
+      const pair = pairKey(option.id, other.id)
+      let key: string | undefined
+      if (r.relationType === 'contains') {
+        key = fromThisOption ? 'contains' : 'inChosenPackage'
+      } else if (r.relationType === 'excludes') {
+        if (containsPairs.has(pair) || (option.isIncluded && other.isIncluded)) return
+        key = 'excludes'
+      } else {
+        key = RELATION_I18N_KEY[r.relationType]
+      }
+      if (!key) return
+      const dedupe = `${key}|${other.id}`
+      if (lines.has(dedupe)) return
+      lines.set(
+        dedupe,
         t(`configurator.options.relations.${key}`, {
           option: nameOf(other),
           price: r.priceInCombination != null ? formatCurrencyChf(Number(r.priceInCombination)) : '',
         }),
       )
     }
-    return lines
+    for (const r of outgoing.get(option.id) ?? []) add(r, optionsById.get(r.toOptionId), true)
+    for (const r of incoming.get(option.id) ?? []) add(r, optionsById.get(r.fromOptionId), false)
+    return [...lines.values()]
   }
 
   return (
@@ -418,7 +435,7 @@ export function OptionsTab({
                 </Group>
 
                 {lines.map((line, i) => (
-                  <Text key={i} size="xs" c="dimmed" ml="lg">
+                  <Text key={i} size="xs" c="dimmed" ml="lg" data-testid="option-relation-line">
                     {line}
                   </Text>
                 ))}
