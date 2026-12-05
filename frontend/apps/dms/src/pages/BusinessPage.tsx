@@ -24,8 +24,9 @@ import { dealershipKey, settingsKey } from '../components/business/queryKeys'
  * Security (KAN-229: the MFA switch and the session policy) ·
  * Konfiguration übernehmen von … (KAN-220, the manager's only) —
  * each saving on its own.
- * Any role reads; the writes are the manager's at the API (a 403 is said
- * beneath the section, the screen is never role-hidden — A-RULE-7); the
+ * Any role reads at the API; the writes are the manager's (a 403 is said
+ * beneath the section — A-RULE-7), and the screen is in Verwaltung, the
+ * Betriebs-Admin's and platform staff's (KAN-910, D-A-45); the
  * Banking section exists only for manager, finance and the auditor
  * (ADR-100: the API answers 404 to anyone else, and the section is absent).
  */

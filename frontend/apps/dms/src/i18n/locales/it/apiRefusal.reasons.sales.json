@@ -14,5 +14,7 @@
   "vehicle_not_changed": "Il veicolo in stock non è stato modificato dal calcolo del prezzo.",
   "document_has_no_contact": "Questo documento non indica alcun contatto a cui inviarlo.",
   "whatsapp_text_fixed": "Su WhatsApp il modello approvato viene inviato così com'è; il suo testo non può essere modificato qui.",
-  "message_text_missing": "Non c'è alcun testo da inviare su questo canale. Ne scriva uno o crei un testo standard."
+  "message_text_missing": "Non c'è alcun testo da inviare su questo canale. Ne scriva uno o crei un testo standard.",
+  "offer_has_contract_record": "Da questa offerta è stato creato il contratto {{contractNumber}} – resta conservata con esso e non può essere eliminata.",
+  "offer_not_cancelled": "Questa offerta non è annullata – solo un'offerta annullata può essere riaperta o eliminata."
 }

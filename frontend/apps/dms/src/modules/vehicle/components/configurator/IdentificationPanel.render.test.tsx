@@ -621,3 +621,36 @@ describe('IdentificationPanel — a variant not built at the first registration 
     for (const option of options) expect(option.textContent).not.toMatch(/Inverkehrsetzung|first registration/)
   })
 })
+
+describe('IdentificationPanel — an unknown production start reads «—» (KAN-931)', () => {
+  it('prints neither «seit 0» nor «0–» for a variant whose start year the provider did not give', async () => {
+    const user = userEvent.setup()
+    setup([
+      {
+        method: 'GET',
+        match: /^\/vehicle-identification$/,
+        handler: () =>
+          identification({
+            ...ONE_VARIANT,
+            observed: { ...ONE_VARIANT.observed, firstRegistrationDate: '2017-05-12' },
+            variants: [
+              { ...GOLF_CANDIDATE, catalogueVariantId: 'open', variantName: 'Golf GTI Mk7', modelYearFrom: null, modelYearTo: null },
+              { ...GOLF_CANDIDATE, catalogueVariantId: 'ended', variantName: 'Golf GTI Mk6', modelYearFrom: null, modelYearTo: 2012 },
+            ],
+          }),
+      },
+    ])
+    await identify(user, '2CD456')
+    await screen.findByText(/Golf GTI Mk7/)
+    const options = screen.getAllByRole('option')
+
+    for (const option of options) {
+      expect(option.textContent).not.toMatch(/seit 0|\b0–/)
+      expect(option.textContent).toContain('—')
+    }
+    // An unknown start limits nothing; a known end still does.
+    const note = i18n.t('configurator.identify.notFittingRegistration', { year: 2017 })
+    expect(options[0].textContent).not.toContain(note)
+    expect(options[1].textContent).toContain(note)
+  })
+})

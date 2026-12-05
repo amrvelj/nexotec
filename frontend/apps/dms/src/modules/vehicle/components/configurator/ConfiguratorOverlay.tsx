@@ -23,6 +23,7 @@ import { ColourWheelsTab } from './ColourWheelsTab'
 import { ImagesTab } from './ImagesTab'
 import { DetailStateNotice } from './DetailStateNotice'
 import type { IdentifiedStart } from './IdentificationPanel'
+import { vehicleLabel } from '../../vehicleLabels'
 import { ConfigurationResyncPanel } from './ConfigurationResyncPanel'
 import { ConfiguratorFindPhase } from './ConfiguratorFindPhase'
 import { CodedSelect, ProviderCodedFields } from './ConfiguratorCodedFields'
@@ -257,6 +258,8 @@ export function ConfiguratorOverlay({
   // The rules behind these labels and flags are the pure functions in
   // `configuratorFieldRules.ts` (KAN-335), shared by the memoised fields and save().
   const optionGroupLabel = (code: string) => refLabelOf(refLabels.data, 'option_group', code)
+  // KAN-980: the Options tab's groups follow the list's order («Pakete» first).
+  const optionGroupOrder = (refLabels.data?.option_group ?? []).map((r) => r.valueCode)
   const equipmentFeatureLabel = (code: string) => refLabelOf(refLabels.data, 'equipment_feature', code)
   // A picker offers active values only — the full list is for labelling
   // what is already stored.
@@ -522,8 +525,9 @@ export function ConfiguratorOverlay({
     <Stack gap="md" p="xl" maw={900} mx="auto" pb={96}>
       <Group justify="space-between">
         <Title order={3}>
-          {/* KAN-917: the configuration's own label — brand, model, variant — as the saved car is named. */}
-          {[draft.brandDisplayName, draft.modelGroupName, draft.variantName].filter(Boolean).join(' ') ||
+          {/* KAN-917: the configuration's own label — brand, model, variant — as the saved car is named;
+              KAN-975: through vehicleLabel, so a variant name that repeats the model says it once. */}
+          {vehicleLabel([draft.brandDisplayName, draft.modelGroupName, draft.variantName]) ||
             t('configurator.configure.title')}
         </Title>
         <Group gap="xs">
@@ -717,6 +721,7 @@ export function ConfiguratorOverlay({
           onAddPackageContents={handleAddPackageContents}
           onUpdateFeatures={handleUpdateFeatures}
           optionGroupLabel={optionGroupLabel}
+          optionGroupOrder={optionGroupOrder}
           equipmentFeatureLabel={equipmentFeatureLabel}
           equipmentFeatureOptions={equipmentFeatureOptions}
         />

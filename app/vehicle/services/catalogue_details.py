@@ -139,10 +139,33 @@ DETAILS: Final[tuple[CatalogueDetail, ...]] = (
 ENTITLEMENT_ABSENT: Final = "entitlement_absent"  # the probe, not the provider, decided
 VARIANT_UNKNOWN_AT_PROVIDER: Final = "variant_unknown_at_provider"  # the key is gone at the provider
 ENERGY_LABEL_AMBIGUOUS: Final = "energy_label_ambiguous"  # gearboxes disagree on the class for a year
+# KAN-982: on `notLoaded` only, never stored — a tyre or energy-label detail
+# with no state row whose car has no Typenschein: nothing can be asked (ADR-251).
+TYPE_APPROVAL_REQUIRED: Final = "type_approval_required"
 # Details the provider is asked for by Typenschein, not by FzKey (KAN-918):
 # without one no request can be sent, so nothing is logged and no state is
 # written — the detail stays unasked until a visit brings the Typenschein.
 _ASKED_BY_TYPE_APPROVAL: Final = frozenset({CatalogueDetail.TYRE_SPECS, CatalogueDetail.ENERGY_LABEL})
+
+
+def asked_by_type_approval(detail: CatalogueDetail) -> bool:
+    """Whether the provider is asked for this detail by Typenschein (ADR-251)."""
+
+    return detail in _ASKED_BY_TYPE_APPROVAL
+
+
+def has_type_approval(db: Session, *, model_variant_id: uuid.UUID) -> bool:
+    """Whether the variant has a Typenschein linked — what tyres and the
+    energy label are asked by (ADR-251)."""
+
+    return (
+        db.scalar(
+            select(VariantTypeApproval.model_variant_id)
+            .where(VariantTypeApproval.model_variant_id == model_variant_id)
+            .limit(1)
+        )
+        is not None
+    )
 
 
 class _NothingToLoad(Exception):
@@ -287,7 +310,8 @@ def _load_colours(
     try:
         answer = adapter.fetch_variant_with_colours(fz_key)
     except KeyError as exc:
-        # The provider no longer lists the key (a retired catalogue row):
+        # The provider no longer lists the key (a 404 — a retired catalogue
+        # row; a 200 with no row is `ProviderAnswerEmptyError`, KAN-977):
         # nothing to load, said so in the state, not a 500 and not a charge.
         raise _NothingToLoad(VARIANT_UNKNOWN_AT_PROVIDER) from exc
     # The same request carries the master data: a revisit fills what is still

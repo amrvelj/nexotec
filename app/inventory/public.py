@@ -23,7 +23,9 @@ record (and VIN) a stock item is, so Sales can hand the sold car's plate on.
 configurations it names a stock item holds, for its daily purge of the
 configurations no host ever took. A SELECT only. `get_stock_numbers`
 (KAN-157) is Sales' label backfill: stock numbers by id, plain data.
-`is_stock_item_purchased` (KAN-146) is Sales' storno consumer's re-read of the
+`commercial_changes_since` (KAN-928) is Sales' read, on reopening a cancelled
+offer, of the commercial changes Stock stated about the car meanwhile (field
+names and the latest time, from Stock's own published facts). `is_stock_item_purchased` (KAN-146) is Sales' storno consumer's re-read of the
 purchase fact as it is now (delivery is unordered); a SELECT only, a bool.
 `SALES_CONTRACT_PROJECTION_CONSUMERS` (KAN-630) is the worker's list of
 Stock's consumers of Sales' contract facts; `apply_backfilled_contract` and
@@ -49,6 +51,7 @@ the reconciliation modules by an architecture test.
 
 from app.inventory.models.stock_item import LifecycleStatus, ReservationState, StockItemCondition
 from app.inventory.ownership import InventoryOwnershipProvider
+from app.inventory.services.commercial_change import CommercialChanges, commercial_changes_since
 from app.inventory.services.configuration_label import (
     oldest_configuration_label_age_seconds,
     refresh_configuration_labels,
@@ -84,6 +87,7 @@ from app.inventory.services.vehicle_link import HeldVehicleRecord, get_stock_ite
 
 __all__ = [
     "SALES_CONTRACT_PROJECTION_CONSUMERS",
+    "CommercialChanges",
     "HeldVehicleRecord",
     "InventoryExporter",
     "InventoryOwnershipProvider",
@@ -92,6 +96,7 @@ __all__ = [
     "StockItemCondition",
     "apply_backfilled_contract",
     "backfill_recorded",
+    "commercial_changes_since",
     "get_stock_item_pricing",
     "get_stock_item_vehicle",
     "get_stock_items_for_vehicles",

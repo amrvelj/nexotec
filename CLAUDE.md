@@ -10,14 +10,14 @@ right.
 
 ## What this file is
 
-- Rules that are true in **every** session, whatever you are working on. Rulings for one area
-  live in `.claude/rules/` and load when you read a file in that area. Workflows are skills
-  (`/ticket`, `/verify`, `/spec-review`, `/architect`, `/drift-audit`). Enforcement is hooks,
-  and they block — `.claude/README.md` explains each gate.
+- Rules true in **every** session. Rulings for one area
+  live in `.claude/rules/` and load when you read a file there. Workflows are skills
+  (`/ticket`, `/verify`, `/spec-review`, `/architect`, `/drift-audit`). Enforcement is hooks
+  that block — `.claude/README.md` explains each gate.
 - **No build status.** What is built is in the code; what is planned or open is in Notion
   (Build Sequence, Gap Analysis, Kanban). Status tables have gone stale everywhere, Notion's
   included — check the code before relying on any "built" / "not built" claim.
-- These files are summaries, and summaries go stale: before building against a ruling they
+- These files are summaries and go stale: before building against a ruling they
   cite, read the ADR or PRD section behind it. There is exactly one CLAUDE.md, at the root.
 
 ## Authority
@@ -40,12 +40,12 @@ same PR (the reviewer checks); otherwise file a Kanban ticket with the replaceme
   · `Authentication & Identity` https://app.notion.com/p/3e13e79334dd81e5ab31fe5d8b2ba8bd
   · `Integrations & API Credentials` https://app.notion.com/p/3b73e79334dd8122bea0daa6b2b92df8
 
-Otherwise read Notion only when these files do not cover the decision in front of you. The
+Otherwise read Notion only when these files do not cover your decision. The
 Target Architecture's "Roadmap to the target" table (Stages A–F) is superseded by ADR-015.
 
 ## Commands
 
-- Once per checkout (main checkout, worktree, every cloud session): `scripts/dev/bootstrap` — its own `.venv`,
+- Once per checkout (main, worktree, every cloud session): `scripts/dev/bootstrap` — its own `.venv`,
   `npm ci`, its own test database (a worktree also gets a dev database copied from the main one; a cloud session first
   starts its Postgres). PATH and `pytest` already point at this checkout's `.venv` and test database. Never call another checkout's `.venv`: its editable install runs that checkout's code.
 - The check the push gate trusts: `scripts/dev/check` (lanes chosen from the diff;
@@ -70,9 +70,9 @@ CI (Route B): the merge gate is the session's `scripts/dev/check`; GitHub runs `
   scope and priority · price, cost, money · legal, tax, compliance, contracts (auto-i-dat's included) · retention and privacy · anything changing a ruling of his.
   Technical: structure, boundaries, patterns, migrations, tooling, refactoring with no visible change — show the plan, decide, record it as an ADR in the Target
   Architecture when it is one, tell Anto in one plain sentence, do not wait. Mixed: decide the technical part, ask the business part. Asking: Anto present → a pop-up choice (AskUserQuestion: options, recommendation, what each costs);
-  nobody present (scheduled run, cloud session, a question already unanswered) → the question as a callout atop the ticket (options, recommendation, work so far, branch), Status **Anto Review**, stop that ticket once the work not depending on the answer is done.
+  nobody present (scheduled run, cloud session, a question already unanswered) → a callout atop the ticket (question, options, recommendation, work so far, branch), Status **Anto Review**, stop that ticket once the rest is done.
+- A ticket needs Anto at the desk, no question (a preserved or setup edit, his sign-in, password or click elsewhere, he asked to watch) → Status **Attended Session**, property Yes, a new ticket too; only Anto starts it.
 - Small PRs. A large change ships as a numbered sequence, each mergeable with green CI.
-- Never suppress the import-linter; raise the boundary question instead.
 - A decision taken while building is an ADR in the Target Architecture, not a PR comment. A defect or open question found while building gets its own Kanban ticket at once.
 - **Work is not done when the code merges:** the module PRD's status says what shipped and the
   Gap Analysis cites the new head — every time, whether or not the ticket names them; make those edits in the same session.
@@ -124,7 +124,7 @@ Stubs keep every context in the contract: never delete one or put its concerns e
    plain `GUID` with an owner comment, a denormalised label and `labelRefreshedAt` (the three-column
    pattern); its data comes from a `public` function — in `app/` only `reconciliation.py` reads across (ADR-107).
 3. **No cross-context imports** — `<context>.public` is the only door (what makes ADR-015 safe), handing out functions, enums and plain values, never a mapped class (ADR-162).
-   import-linter enforces it in CI with **no suppression mechanism**; `test_import_contracts_cover_every_module.py`
+   import-linter enforces it in CI with **no suppression mechanism**, in any contract; `test_import_contracts_cover_every_module.py`
    fails on a module its contract omits. Moving a boundary is an ADR, not an ignore entry. Calls go
    only **down** the layers (`test_context_dependency_direction.py`).
 4. **Every state change others care about goes through the transactional outbox** — business

@@ -34,6 +34,29 @@ describe('applyCatalogueFilters', () => {
       fuelType: 'petrol',
     })
   })
+
+  // KAN-981: «2016–2018» is one year filter (ADR-102: a field holds one
+  // filter, ranges included), and every number field takes «zwischen» too.
+  it('«zwischen» is one bound each: a year range, a power range', () => {
+    expect(paramsFor({ fieldId: 'year', type: 'number', condition: 'between', value: 2016, valueTo: 2018 })).toEqual({
+      yearMin: '2016',
+      yearMax: '2018',
+    })
+    expect(paramsFor({ fieldId: 'kw', type: 'number', condition: 'between', value: 100, valueTo: 150.5 })).toEqual({
+      kwMin: '100',
+      kwMax: '150.5',
+    })
+  })
+
+  it('a typed fraction of a year keeps its meaning as an inclusive bound, sent as a whole year', () => {
+    expect(paramsFor({ fieldId: 'year', type: 'number', condition: 'atLeast', value: 2019.5 })).toEqual({ yearMin: '2020' })
+    expect(paramsFor({ fieldId: 'year', type: 'number', condition: 'atMost', value: 2019.5 })).toEqual({ yearMax: '2019' })
+    expect(paramsFor({ fieldId: 'year', type: 'number', condition: 'equals', value: 2019.5 })).toEqual({
+      yearMin: '2020',
+      yearMax: '2019', // no whole year equals 2019.5: the empty range keeps nothing
+    })
+    expect(paramsFor({ fieldId: 'kw', type: 'number', condition: 'atLeast', value: 110.5 })).toEqual({ kwMin: '110.5' })
+  })
 })
 
 describe('readLegacyCataloguePredicates', () => {

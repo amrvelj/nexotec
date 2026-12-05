@@ -46,7 +46,8 @@ Last verified against main@2b15507 (2026-11-30). -->
   `_request`: one call-log row per attempt under the operation's own name; a timeout or 5xx retried
   once, a 4xx never; 401 → the token dropped and asked once more; 403 → `ProviderNotEntitledError`
   (the request declined, not a licence verdict; KAN-918); 400/422 → `ProviderRequestError`. A list call asks the first page only, never a second (the one
-  bounded walk is the options of the one car opened, `OPTIONS_PAGE_CAP`).
+  bounded walk is the options of the one car opened, `OPTIONS_PAGE_CAP`); a catalogue lookup sends
+  `page[number]=0` (`_FIRST_PAGE`; without it, declined: KAN-1014, KAN-1021).
 - **Login** (`adapters/autoi_oauth.py`): the connection's `environment` picks authority, identAPI
   host and grant from one table of provider constants (`ENVIRONMENTS`, KAN-765). Both: metadata
   discovery from `{authority}/.well-known/oauth-authorization-server` (cached ≤ 24 h per URL, **never
@@ -64,7 +65,8 @@ Last verified against main@2b15507 (2026-11-30). -->
   dealer's to fix: no breaker charge, no invented row. A 400/422 or 403 is the provider's coherent
   answer, logged `ERROR` and **never charged to the breaker** (one declined option must not
   switch off the others), nor is a 200 answering out of the request's scope
-  (`ProviderAnswerOutOfScopeError`, a brand tree of another brand or type, KAN-892), nor is auto-i refusing to enrol one more user (production only: `user_quota_exceeded` →
+  (`ProviderAnswerOutOfScopeError`, a brand tree of another brand or type, KAN-892), nor a 200
+  with no row for the one key asked (`ProviderAnswerEmptyError`, KAN-977), nor is auto-i refusing to enrol one more user (production only: `user_quota_exceeded` →
   `ProviderUserQuotaExceededError`, KAN-586: that user's answer, not the connection's); a transport
   failure, a 5xx and any other refused login (a wrong client secret) charge it.
 - **«Test connection»** = discovery + token + captions + one documented probe per licence option
@@ -76,9 +78,10 @@ Last verified against main@2b15507 (2026-11-30). -->
   prüfbar» / «Prüfung fehlgeschlagen». The clicking user is the actor; a refused login
   stops the probes and charges the breaker once (an over-quota user's does not). It is the identAPI's go-live check.
 - What has run against the **real** service account (2026-11-07, outside the app): discovery, one
-  token request, one caption call (production credentials, since deactivated). Nothing has run against
-  the **test environment** yet (KAN-765: fake transport only). Everything else ran against the mock or
-  a fake transport — say so in any claim about real provider behaviour.
+  token request, one caption call (production credentials, since deactivated). Staging's `sandbox`
+  connection has called the **test environment** through the app since 2026-12-02 at the latest
+  (the KAN-917/918 staging checks; its call log is the record). Everything else ran against the mock or a fake
+  transport — say so in any claim about real provider behaviour.
 
 ## Captions are vocabulary, global, fetched on «Test connection» and by staff (ADR-111)
 `integration_provider_caption`, one row per (provider, group, list, code) with four labels; each

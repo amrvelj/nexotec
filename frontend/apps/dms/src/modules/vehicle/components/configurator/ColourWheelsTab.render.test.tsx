@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MantineProvider } from '@mantine/core'
 import { testTheme } from '../../../../test/testTheme'
@@ -311,6 +311,35 @@ describe('ColourWheelsTab — per-detail state (KAN-211, KAN-212)', () => {
   })
 })
 
+// KAN-977: auto-i answered 200 with no row for the key asked while its options
+// loaded. Never «führt diese Variante nicht mehr» — the neutral line, written out.
+describe('ColourWheelsTab — an empty catalogue answer (KAN-977)', () => {
+  it('says auto-i-dat delivered no colours and that «Neu laden» asks again', () => {
+    renderTab({ spec: buildSpec({ colours: [], details: { ...detailsPresent, colours: { state: 'present', loadedAt: '2026-11-08T10:00:00Z', note: 'ProviderAnswerEmptyError' } } }) })
+    const notice = screen.getByTestId('detail-state-colours')
+    expect(notice).toHaveTextContent('auto-i-dat hat zu dieser Variante keine Farben geliefert; «Neu laden» fragt erneut.')
+    expect(notice).not.toHaveTextContent('führt diese Variante nicht mehr')
+    expect(notice).not.toHaveTextContent('ProviderAnswerEmptyError')
+  })
+
+  it('says it in French, Italian and English too', async () => {
+    try {
+      for (const [lng, text] of [
+        ['fr', "auto-i-dat n'a fourni aucune couleur pour cette variante"],
+        ['it', 'auto-i-dat non ha fornito colori per questa variante'],
+        ['en', 'auto-i-dat delivered no colours for this variant'],
+      ] as const) {
+        await i18n.changeLanguage(lng)
+        renderTab({ spec: buildSpec({ colours: [], details: { ...detailsPresent, colours: { state: 'present', loadedAt: '2026-11-08T10:00:00Z', note: 'ProviderAnswerEmptyError' } } }) })
+        expect(screen.getByTestId('detail-state-colours')).toHaveTextContent(text)
+        cleanup()
+      }
+    } finally {
+      await i18n.changeLanguage('de')
+    }
+  })
+})
+
 // KAN-598 (Anto, 2026-11-11, option A): a refused request on colours or tyres is said.
 describe('ColourWheelsTab — a refused request (KAN-598)', () => {
   it('says auto-i-dat refused the colour request', () => {
@@ -325,5 +354,45 @@ describe('ColourWheelsTab — a refused request (KAN-598)', () => {
     const notice = screen.getByTestId('detail-state-tyreSpecs')
     expect(notice).toHaveTextContent(i18n.t('configurator.details.notes.providerRequestRefused'))
     expect(notice).not.toHaveTextContent('ProviderRequestError')
+  })
+})
+
+// KAN-982 (ADR-251): tyres and the energy label are asked by Typenschein. A car
+// with none says why nothing is there, never «noch nicht geladen». The German
+// text is written out, so a missing or wrong key fails here.
+describe('ColourWheelsTab — a car without a Typenschein (KAN-982)', () => {
+  it('says tyres need a Typenschein and that identifying the car links one', () => {
+    renderTab({
+      spec: buildSpec({ tyreSpecs: [], details: { ...detailsPresent, tyreSpecs: { state: 'notLoaded', note: 'type_approval_required' } } }),
+    })
+    const notice = screen.getByTestId('detail-state-tyreSpecs')
+    expect(notice).toHaveTextContent('Kein Typenschein')
+    expect(notice).toHaveTextContent(
+      'Reifen und Energieetikette fragt Nexotec bei auto-i-dat über den Typenschein ab. Dieses Fahrzeug hat keinen; die Identifikation per Stammnummer oder Typenschein verknüpft einen.'
+    )
+    expect(notice).not.toHaveTextContent('Noch nicht geladen')
+    expect(notice).not.toHaveTextContent('type_approval_required')
+  })
+
+  it('still says «Noch nicht geladen» for a car with a Typenschein that was not asked', () => {
+    renderTab({ spec: buildSpec({ tyreSpecs: [], details: { ...detailsPresent, tyreSpecs: { state: 'notLoaded' } } }) })
+    const notice = screen.getByTestId('detail-state-tyreSpecs')
+    expect(notice).toHaveTextContent('Noch nicht geladen')
+    expect(notice).not.toHaveTextContent('Kein Typenschein')
+  })
+
+  it('says it in French, Italian and English too', async () => {
+    try {
+      for (const [lng, title] of [['fr', 'Pas de réception par type'], ['it', 'Nessuna approvazione del tipo'], ['en', 'No Typenschein']] as const) {
+        await i18n.changeLanguage(lng)
+        renderTab({
+          spec: buildSpec({ tyreSpecs: [], details: { ...detailsPresent, tyreSpecs: { state: 'notLoaded', note: 'type_approval_required' } } }),
+        })
+        expect(screen.getByTestId('detail-state-tyreSpecs')).toHaveTextContent(title)
+        cleanup()
+      }
+    } finally {
+      await i18n.changeLanguage('de')
+    }
   })
 })

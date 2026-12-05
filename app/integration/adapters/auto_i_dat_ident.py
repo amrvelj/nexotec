@@ -99,6 +99,7 @@ from app.integration.adapters.base import (
     VehicleValuationData,
 )
 from app.integration.errors import (
+    ProviderAnswerEmptyError,
     ProviderAnswerOutOfScopeError,
     ProviderConfigurationError,
     ProviderNotEntitledError,
@@ -171,6 +172,34 @@ PROVIDER_PAGE_SIZE = 10
 
 # json:api query parameters as a list of pairs: `exfilter` repeats.
 _Params = Sequence[tuple[str, str]]
+
+# A catalogue lookup's one page (ADR-112 (4)), page 0: read as the provider
+# counting pages from 0. On staging, `page[number]=1` answered `totalCount` 1
+# with no row (KAN-977's log line), and a request without `page[number]` was
+# declined (403, KAN-1014). Not yet confirmed by a staging open (KAN-1021).
+_FIRST_PAGE: _Params = (("page[size]", str(PROVIDER_PAGE_SIZE)), ("page[number]", "0"))
+
+
+class _NotFoundBody(dict[str, Any]):
+    """The empty body `_accept` stands in for a 404 when the caller reads one
+    as «nothing found» — a type of its own so a caller can tell it from a 200
+    with no row (KAN-977), which is not the same answer."""
+
+
+def _meta_shape(meta: object) -> str:
+    """json:api `meta`'s member names, with the value only of a number (a
+    count) — never a string, which could echo what was asked (KAN-977). Any
+    number is shown, so a numeric echo (a year, a numeric key) would be too:
+    nothing secret, and what the adapter logs elsewhere anyway."""
+
+    if not isinstance(meta, Mapping):
+        return "none" if meta is None else type(meta).__name__
+    shown = []
+    for name in sorted(str(key) for key in meta)[:20]:
+        value = meta.get(name)
+        number = isinstance(value, int | float) and not isinstance(value, bool)
+        shown.append(f"{name}={value}" if number else name)
+    return ", ".join(shown) or "empty"
 
 
 class _Unauthorized(ProviderRejectedError):
@@ -351,7 +380,7 @@ class AutoIDatIdentAdapter:
             # which is what json:api's `dataIsEmpty` expresses on a 200. The
             # access check never asks for it: a 404 on `/caption/code` is a
             # retired path, not a connected account (KAN-488 review F5).
-            return {"data": [], "meta": {"totalCount": 0, "dataIsEmpty": True}}
+            return _NotFoundBody(data=[], meta={"totalCount": 0, "dataIsEmpty": True})
         if status != 200:
             raise ProviderTransportError(f"{operation}: the identAPI answered HTTP {status}.")
         try:
@@ -453,7 +482,7 @@ class AutoIDatIdentAdapter:
             OP_VEHICLECATALOG,
             "GET",
             f"/vehiclecatalog/{identifier_type}/{identifier}",
-            [("page[size]", str(PROVIDER_PAGE_SIZE)), ("page[number]", "1")],
+            _FIRST_PAGE,
             empty_on_404=True,
         )
 
@@ -574,8 +603,10 @@ class AutoIDatIdentAdapter:
     def fetch_variant_with_colours(self, fz_key: str) -> VariantColoursData:
         """`GET /vehiclecatalog/autoi/{fzKey}` — one request for the variant's
         master data and its colour options (`colorOptionsData`, on the same
-        row; the identAPI has no colour endpoint). A 404 or an empty answer is
-        a missing key, raised as the loader expects (`KeyError`).
+        row; the identAPI has no colour endpoint). A 404 is a missing key,
+        raised as the loader expects (`KeyError`). A 200 with no row is not
+        (KAN-977): it is `ProviderAnswerEmptyError`, judged inside the block,
+        and the log names the answer's members and `meta`'s counts.
 
         KAN-917: an answer **with** rows, none of them carrying the FzKey
         asked, is not a missing key: reading it as one told the dealer
@@ -583,8 +614,7 @@ class AutoIDatIdentAdapter:
         has the evidence). It is judged
         inside the request's block as `ProviderAnswerOutOfScopeError` (the
         row `ERROR`, the breaker not charged), and the log names the first
-        row's field names only — never a value — so the shape can be read; an
-        answer with no row logs its top-level member names the same way."""
+        row's field names only — never a value — so the shape can be read."""
 
         read: list[VariantColoursData | None] = []
 
@@ -599,12 +629,17 @@ class AutoIDatIdentAdapter:
                 raise ProviderAnswerOutOfScopeError(
                     f"{OP_VEHICLECATALOG}: {len(rows)} row(s) answered, none with the FzKey asked (KAN-917)."
                 )
-            if not rows and body:
-                # A 200 with no row reads as a missing key; its top-level
-                # member names (never a value) say whether it was one.
-                logger.info(
-                    "%s: no row answered for one FzKey; the answer's members: %s",
-                    OP_VEHICLECATALOG, ", ".join(sorted(str(name) for name in body)[:20]),
+            if not rows and not isinstance(body, _NotFoundBody):
+                # KAN-977: a 200 with no row is no vanished key — on staging
+                # the same FzKey's options and images loaded in the same open.
+                # Its member names and meta's counts (never a value) say what
+                # came back, for auto-i.
+                logger.warning(
+                    "%s: no row answered for one FzKey; the answer's members: %s; meta: %s",
+                    OP_VEHICLECATALOG, ", ".join(sorted(str(name) for name in body)[:20]), _meta_shape(body.get("meta")),
+                )
+                raise ProviderAnswerEmptyError(
+                    f"{OP_VEHICLECATALOG}: HTTP 200 with no row for the FzKey asked (KAN-977).", http_status=200
                 )
             read.append(answer)
 
@@ -612,7 +647,7 @@ class AutoIDatIdentAdapter:
             OP_VEHICLECATALOG,
             "GET",
             f"/vehiclecatalog/autoi/{quote(fz_key, safe='')}",
-            [("page[size]", str(PROVIDER_PAGE_SIZE)), ("page[number]", "1")],
+            _FIRST_PAGE,
             empty_on_404=True,
             judge=judge,
         )

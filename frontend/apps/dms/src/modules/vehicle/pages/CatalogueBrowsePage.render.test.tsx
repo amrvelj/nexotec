@@ -20,7 +20,7 @@ function LocationProbe() {
 // kind, a brand's model groups (keyed by the provider's key), one page of
 // variants once a brand is chosen; every answer carries a `state`.
 const BRAND = { name: 'Volkswagen', brandNr: '2', models: ['Golf'] }
-const GROUP = { key: 'group-golf', name: 'Golf', modelSearch: 'GOLF', productionYearFrom: 2019, productionYearTo: null }
+const GROUP = { key: 'group-golf', name: 'Golf (2019-)', model: 'Golf', modelSearch: 'GOLF', productionYearFrom: 2019, productionYearTo: null }
 
 function variant(over: Record<string, unknown> = {}) {
   return {
@@ -117,8 +117,13 @@ describe('CatalogueBrowsePage — FR-C-01', () => {
     await waitFor(() => expect(ctx.variantRequests().length).toBe(1))
     expect(ctx.variantRequests()[0].get('brand')).toBe('Volkswagen')
 
+    // KAN-981: the field lists the model; its generation is a chip under it.
     await user.click(modelGroupInput())
     await user.click(await screen.findByRole('option', { name: 'Golf' }))
+
+    await waitFor(() => expect(screen.getByTestId('loc').textContent).toContain('model=Golf'))
+    await waitFor(() => expect(ctx.variantRequests().at(-1)?.get('model')).toBe('Golf'))
+    await user.click(await screen.findByRole('radio', { name: '2019–' }))
 
     await waitFor(() => expect(screen.getByTestId('loc').textContent).toContain('modelGroup=group-golf'))
     await waitFor(() => expect(ctx.variantRequests().at(-1)?.get('modelGroupKey')).toBe('group-golf'))

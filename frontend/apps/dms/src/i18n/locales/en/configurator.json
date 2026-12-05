@@ -106,7 +106,7 @@
     "relations": {
       "excludes": "Excludes {{option}}",
       "contains": "Contains {{option}}",
-      "containedIn": "Contained in {{option}}",
+      "inChosenPackage": "Already in {{option}}",
       "becomesStandardWith": "Becomes standard with {{option}}",
       "priceInCombinationWith": "{{price}} in combination with {{option}}",
       "notWith": "Not available with {{option}}",
@@ -293,6 +293,10 @@
       "title": "Not loaded yet",
       "body": "This data has not been asked from auto-i-dat for this business yet."
     },
+    "typeApprovalRequired": {
+      "title": "No Typenschein",
+      "body": "Nexotec asks auto-i-dat for tyres and the energy label by Typenschein. This vehicle has none; identifying it by Stammnummer or Typenschein links one."
+    },
     "names": {
       "options": "Options",
       "colours": "Colours",
@@ -311,7 +315,8 @@
       "variantUnknownAtProvider": "auto-i-dat no longer lists this variant; there is nothing to load.",
       "energyLabelAmbiguous": "auto-i-dat names different classes for this year depending on the gearbox; none was taken over.",
       "providerRequestRefused": "auto-i-dat refused the request; “Reload” asks again.",
-      "providerAnswerOutOfScope": "auto-i-dat answered without this variant; “Reload” asks again."
+      "providerAnswerOutOfScope": "auto-i-dat answered without this variant; “Reload” asks again.",
+      "providerAnswerEmpty": "auto-i-dat delivered no colours for this variant; “Reload” asks again."
     }
   }
 }

@@ -405,7 +405,14 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
           canRecordCost={canBookPurchase}
         />
       )}
-      {activeTab === 'evaluation' && <EvaluationTab stockItemId={item.id} locale={locale} />}
+      {activeTab === 'evaluation' && (
+        <EvaluationTab
+          stockItemId={item.id}
+          locale={locale}
+          vin={item.vin}
+          firstRegistrationDate={item.firstRegistrationDate}
+        />
+      )}
       {activeTab === 'offersContracts' && salesEntitled && (
         <OffersContractsTab
           offers={offersQuery.data?.items ?? []}

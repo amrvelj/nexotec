@@ -151,7 +151,7 @@ function BusinessProfileClientPanel() {
  * dependency in v1»). Staff open an incident with its title and text in the
  * four UI languages; a current one shows on every Betrieb's status page until
  * it is ended. An incident is never deleted. Staff only at the API (a second
- * factor in the session to write); the entry is never role-hidden.
+ * factor in the session to write); its entry is in the «Nexotec» group, platform staff's only (KAN-910, D-A-45).
  */
 export function PlatformStatusPage() {
   const { t, i18n } = useTranslation()

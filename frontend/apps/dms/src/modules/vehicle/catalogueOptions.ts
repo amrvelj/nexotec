@@ -1,8 +1,10 @@
 import type { FilterFieldDef, FilterPredicate } from '@nexotec/ui-kit'
 import type { CatalogueBrowseMode, CatalogueFacetsRead } from '../../api/types'
 
-/** Mode → the production-year default (PRD `NurNeue`): `build` lists the
- * model groups in production, `record` everything. */
+/** The catalogue's mode. On the browse page it only sets the default of
+ * «Nur aktuelle Modelle» (PRD `NurNeue`; KAN-932): on in `build`, off in
+ * `record`. The switch beside it says what it does, so the mode carries no
+ * help text of its own (KAN-984). */
 export function catalogueModeOptions(t: (k: string) => string): { value: CatalogueBrowseMode; label: string }[] {
   return [
     { value: 'build', label: t('catalogueBrowse.mode.build') },
@@ -27,15 +29,17 @@ export const FACET_LIST_CODE: Record<string, string> = {
 export const CATALOGUE_LABEL_LISTS: string[] = Array.from(new Set([...Object.values(FACET_LIST_CODE), 'vehicle_kind']))
 
 /** The numbers the stored brand tree filters on (KAN-892 — it carries no CO₂;
- * `ps`, the list price and the production years were never filters). */
-const NUMERIC_FACET_FIELDS = ['kw', 'displacementCcm', 'doors', 'seats'] as const
+ * `ps` and the list price were never filters). `year` (KAN-981) keeps a
+ * version produced in some year of the bounds, over its production range. */
+const NUMERIC_FACET_FIELDS = ['kw', 'displacementCcm', 'doors', 'seats', 'year'] as const
 
 /** The conditions `/catalogue/variants` honours exactly (KAN-458): one
  * coded value per field («ist»; there is no «ist nicht»), and the
  * inclusive `…Min`/`…Max` bounds read as «at least» / «at most»; «equals»
- * is both bounds at once. */
+ * is both bounds at once, «zwischen» one bound each (ADR-102: a field holds
+ * one filter, ranges included — KAN-981, «2016–2018» as one year filter). */
 const CODED_CONDITIONS = ['is']
-const NUMERIC_CONDITIONS = ['equals', 'atLeast', 'atMost']
+const NUMERIC_CONDITIONS = ['equals', 'atLeast', 'atMost', 'between']
 
 /** Every field the catalogue grid can filter on, whatever the current
  * facets hold — what a predicate from the URL or a saved view is checked
@@ -79,9 +83,9 @@ export function buildCatalogueFilterFields(
       label: t(`catalogueBrowse.filters.${field}`),
       type: 'number',
       // KAN-421: a saved filter reads its value as the grid shows it — every
-      // figure here through the Swiss formatter (no CHF, no year: neither is
-      // a provider filter).
-      numberFormat: 'grouped',
+      // figure here through the Swiss formatter (no CHF: the price is no
+      // filter); a year is written as a year, «2020», never «2'020» (KAN-981).
+      numberFormat: field === 'year' ? 'ungrouped' : 'grouped',
       conditions: NUMERIC_CONDITIONS,
     })
   }
@@ -102,11 +106,25 @@ export function applyCatalogueFilters(params: URLSearchParams, predicates: Filte
     if (p.fieldId in FACET_LIST_CODE) {
       if (p.condition === 'is' && typeof p.value === 'string') params.set(p.fieldId, p.value)
     } else if ((NUMERIC_FACET_FIELDS as readonly string[]).includes(p.fieldId) && typeof p.value === 'number') {
-      const value = String(p.value)
-      if (p.condition === 'atLeast' || p.condition === 'equals') params.set(`${p.fieldId}Min`, value)
-      if (p.condition === 'atMost' || p.condition === 'equals') params.set(`${p.fieldId}Max`, value)
+      const lower = p.value
+      const upper = p.condition === 'between' ? p.valueTo : p.value
+      if (p.condition === 'atLeast' || p.condition === 'equals' || p.condition === 'between') {
+        params.set(`${p.fieldId}Min`, bound(p.fieldId, lower, 'lower'))
+      }
+      if ((p.condition === 'atMost' || p.condition === 'equals' || p.condition === 'between') && typeof upper === 'number') {
+        params.set(`${p.fieldId}Max`, bound(p.fieldId, upper, 'upper'))
+      }
     }
   }
+}
+
+/** A year is a whole number to the API (KAN-981); a typed fraction keeps
+ * its meaning as an inclusive bound — «at least 2019.5» is from 2020, «at
+ * most 2019.5» up to 2019, so «equals 2019.5» keeps nothing. Every other
+ * number is sent as typed. */
+function bound(fieldId: string, value: number, side: 'lower' | 'upper'): string {
+  if (fieldId !== 'year') return String(value)
+  return String(side === 'lower' ? Math.ceil(value) : Math.floor(value))
 }
 
 /** A catalogue number predicate saved before KAN-458 says «grösser als» /

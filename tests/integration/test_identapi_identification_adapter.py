@@ -27,6 +27,7 @@ from app.integration.adapters.auto_i_dat_ident import (
     OP_VEHICLECATALOG,
     OP_VEHICLECATALOG_BRANDS,
     OP_VEHICLEMATCH,
+    PROBE_FZ_KEY_CATALOG,
     PROVIDER_PAGE_SIZE,
 )
 from app.integration.errors import (
@@ -167,9 +168,40 @@ def test_a_typenschein_lookup_is_one_page_of_the_catalogue(db_session, monkeypat
 
     assert [v.fz_key for v in variants] == [fix.DEMO_FZ_KEY, "01911002"]
     (request,) = fake.api_requests_to(path)
-    assert ("page[size]", str(PROVIDER_PAGE_SIZE)) in request.query and ("page[number]", "1") in request.query
+    assert ("page[size]", str(PROVIDER_PAGE_SIZE)) in request.query
+    assert ("page[number]", "0") in request.query, "the provider counts pages from 0 (KAN-1021)"
     assert len(fake.api_requests_to(path)) == 1, "no second page is ever fetched (ADR-112 (4))"
     assert [r.status for r in _rows(db_session, s.connection, OP_VEHICLECATALOG)] == [CallStatus.SUCCESS]
+
+
+def test_every_catalogue_lookup_asks_for_page_zero(db_session, monkeypatch):
+    """KAN-1021: on staging, `page[number]=1` answered `totalCount` 1 with no
+    row (KAN-977's log line), and a request without `page[number]` was
+    declined (KAN-1014). The provider is read as counting pages from 0: every
+    `vehiclecatalog` lookup (by Typenschein, Werkscode, key, the colours read,
+    and the `ident_basis` probe of «Test connection», which sends the request
+    its feature sends, KAN-918) asks for page 0. Still one page (ADR-112 (4))."""
+
+    paths = {
+        "typenschein": f"/vehiclecatalog/typeapproval/{fix.DEMO_TYPE_APPROVAL}",
+        "werkscode": f"/vehiclecatalog/factorycode/{fix.DEMO_WERKSCODE}",
+        "key": f"/vehiclecatalog/autoi/{fix.DEMO_FZ_KEY}",
+        "probe": f"/vehiclecatalog/autoi/{PROBE_FZ_KEY_CATALOG}",
+    }
+    fake = FakeAutoi(api_bodies={path: fix.body([fix.catalog_variant()]) for path in paths.values()})
+    s = fx.connected(db_session, monkeypatch, fake=fake)
+
+    _call(db_session, s, "typenschein", lambda a: a.find_variants_by_type_approval(fix.DEMO_TYPE_APPROVAL))
+    _call(db_session, s, "werkscode", lambda a: a.find_variants_by_werkscode(fix.DEMO_WERKSCODE))
+    _call(db_session, s, "vehicle_data", lambda a: a.fetch_variant(fix.DEMO_FZ_KEY))
+    _call(db_session, s, "catalogue_detail_colours", lambda a: a.fetch_variant_with_colours(fix.DEMO_FZ_KEY))
+    _call(db_session, s, "vehicle_data", lambda a: a.probe_ident_basis())
+
+    requests = [request for path in paths.values() for request in fake.api_requests_to(path)]
+    assert len(requests) == 5
+    for request in requests:
+        assert ("page[size]", str(PROVIDER_PAGE_SIZE)) in request.query
+        assert ("page[number]", "0") in request.query
 
 
 def test_a_werkscode_lookup_and_a_variant_read_use_the_catalogue_identifier_paths(db_session, monkeypatch):

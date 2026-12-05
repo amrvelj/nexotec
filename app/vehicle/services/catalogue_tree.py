@@ -61,7 +61,6 @@ from app.core.text_collation import TextSortKey
 from app.core.uuid7 import uuid7
 from app.integration.public import (
     CatalogueBrandData,
-    CatalogueModelGroupData,
     CatalogueTreeData,
     CatalogueTreeVersionData,
     ConnectionRef,
@@ -466,7 +465,22 @@ class _Group:
     versions_open: bool = False
 
 
-def model_groups(db: Session, *, snapshot_id: uuid.UUID, in_production: bool) -> list[CatalogueModelGroupData]:
+@dataclass(frozen=True)
+class TreeModelGroup:
+    """One model group of a stored tree: a model in one generation
+    (`model_group_key`), its `description` the provider's list's name with
+    the years («Prüfling (2021-)»), `model` the model's name without them —
+    what the browse lists once, with its generations under it (KAN-981)."""
+
+    model_group_key: str
+    model: str
+    description: str
+    model_search: str | None
+    production_year_from: int | None
+    production_year_to: int | None
+
+
+def model_groups(db: Session, *, snapshot_id: uuid.UUID, in_production: bool) -> list[TreeModelGroup]:
     """The model groups of a stored tree — one per provider model-group key,
     named as the provider's own list names them («Prüfling (2021-)»).
     `in_production` (the `build` mode, PRD `NurNeue`) keeps the groups still
@@ -501,7 +515,7 @@ def model_groups(db: Session, *, snapshot_id: uuid.UUID, in_production: bool) ->
             group.versions_open = True
         elif end is not None:
             group.versions_to = end if group.versions_to is None else max(group.versions_to, end)
-    result: list[CatalogueModelGroupData] = []
+    result: list[TreeModelGroup] = []
     for group in groups.values():
         if group.year_from is not None:
             year_from, year_to = group.year_from, group.year_to
@@ -511,9 +525,9 @@ def model_groups(db: Session, *, snapshot_id: uuid.UUID, in_production: bool) ->
             continue
         years = f" ({year_from}-{year_to or ''})" if year_from is not None else ""
         result.append(
-            CatalogueModelGroupData(
-                model_group_key=group.key, description=f"{group.model}{years}", model_search=group.model_search,
-                production_year_from=year_from, production_year_to=year_to,
+            TreeModelGroup(
+                model_group_key=group.key, model=group.model, description=f"{group.model}{years}",
+                model_search=group.model_search, production_year_from=year_from, production_year_to=year_to,
             )
         )
     return result
@@ -547,15 +561,49 @@ class TreeQuery:
     match the model or the version name, in either (KAN-917);
     `in_production` keeps the versions without a
     production end (`build`, PRD `NurNeue`, KAN-917); `sort` is (column,
-    descending) before the default order (model, version, FzKey)."""
+    descending) before the default order (model, version, FzKey).
+    `model` is a model's exact name, every generation of it (the
+    drill-down's «Alle», KAN-981); `year_min` / `year_max` keep a version
+    produced in any year of the range, inclusive (`_produced_in`)."""
 
     model_group_key: str | None = None
+    model: str | None = None
+    year_min: int | None = None
+    year_max: int | None = None
     in_production: bool = False
     coded: dict[str, list[str]] = field(default_factory=dict)
     numeric_min: dict[str, Decimal] = field(default_factory=dict)
     numeric_max: dict[str, Decimal] = field(default_factory=dict)
     text: str | None = None
     sort: list[tuple[str, bool]] = field(default_factory=list)
+
+
+def _produced_in(year_min: int | None, year_max: int | None) -> list[ColumnElement[bool]]:
+    """KAN-981's year filter, over the production range: a version is kept
+    when it was produced in some year from `year_min` to `year_max`. Its
+    start is its own (YYYYMM), else its model's first year; its end, the
+    same way, is its own, else its model's last year (the generation's years,
+    as `model_groups` reads them); no end at all means still produced. A
+    version with no start at all is dropped once a year
+    is asked, as a version without `kw` is by a power bound: a filter keeps
+    what is known to match."""
+
+    conditions: list[ColumnElement[bool]] = []
+    start = func.coalesce(
+        CatalogueTreeVersion.production_from, CatalogueTreeVersion.model_production_year_from * 100 + 1
+    )
+    if year_min is not None and year_max is not None and year_min > year_max:
+        return [false()]  # an empty range keeps nothing, as `kw` bounds the wrong way round do
+    if year_min is not None or year_max is not None:
+        conditions.append(start.is_not(None))
+    if year_max is not None:
+        conditions.append(start <= year_max * 100 + 12)
+    if year_min is not None:
+        end = func.coalesce(
+            CatalogueTreeVersion.production_to, CatalogueTreeVersion.model_production_year_to * 100 + 12
+        )
+        conditions.append(or_(end.is_(None), end >= year_min * 100 + 1))
+    return conditions
 
 
 def _scoped(db: Session, snapshot_id: uuid.UUID, query: TreeQuery) -> list[ColumnElement[bool]]:
@@ -579,6 +627,9 @@ def _scoped(db: Session, snapshot_id: uuid.UUID, query: TreeQuery) -> list[Colum
         conditions.append(or_(*matching) if matching else false())
     elif query.model_group_key is not None:
         conditions.append(CatalogueTreeVersion.model_group_key == query.model_group_key)
+    if query.model is not None:
+        conditions.append(CatalogueTreeVersion.model == query.model)
+    conditions.extend(_produced_in(query.year_min, query.year_max))
     for column, codes in query.coded.items():
         conditions.append(CODED_COLUMNS[column].in_(codes))
     for column, lower in query.numeric_min.items():
@@ -627,13 +678,16 @@ def variant_page(
 
 
 def facet_codes(
-    db: Session, *, snapshot_id: uuid.UUID, model_group_key: str | None, column: str, in_production: bool = False
+    db: Session, *, snapshot_id: uuid.UUID, model_group_key: str | None, column: str, in_production: bool = False,
+    model: str | None = None,
 ) -> list[str]:
     """The raw codes a stored tree holds for one coded column in the scope —
     the facet values before the code map resolves them."""
 
     target = CODED_COLUMNS[column]
-    conditions = _scoped(db, snapshot_id, TreeQuery(model_group_key=model_group_key, in_production=in_production))
+    conditions = _scoped(
+        db, snapshot_id, TreeQuery(model_group_key=model_group_key, model=model, in_production=in_production)
+    )
     codes = db.scalars(select(target).where(*conditions, target.is_not(None)).distinct().order_by(target)).all()
     return [code for code in codes if code is not None]
 
@@ -695,7 +749,7 @@ def to_master(row: CatalogueTreeVersion, *, brand: str, vehicle_kind_code: str) 
         brand_display_name=brand,
         model_group_name=row.model,
         variant_name=row.version,
-        model_year_from=year_from or 0,
+        model_year_from=year_from or None,
         model_year_to=year_to,
         vehicle_kind_code=vehicle_kind_code,
         fuel_type_code=row.fuel_code,

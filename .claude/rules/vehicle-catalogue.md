@@ -56,7 +56,8 @@ rule (KAN-485, ADR-023 as amended), cut from vehicle.md by KAN-614. Last verifie
   horizon push (KAN-798, ADR-205 amended); a connected-account grant revoker (KAN-559) is not a gateway provider. A variant enters only through identification or a browsed page;
   every variant either returns is stored through `upsert_model_variant` / `store_seen_variants`.
   `test_no_bulk_catalogue_retrieval.py` refuses `page[number]` outside the adapter and any
-  catalogue query inside a loop or comprehension (none allow-listed since KAN-892).
+  catalogue query inside a loop or comprehension (none allow-listed since KAN-892). A catalogue
+  lookup asks for `page[number]=0` (KAN-1021; without a page number it is declined, KAN-1014).
 - **The brand tree and brand list** (KAN-892; auto-i-dat's mail, 2026-12-01; ADR-112/ADR-023
   amended) are stored once for every Betrieb (`catalogue_tree.py`, global): fetched on a user's
   open, never by a job, after 30 days again; claim and store under an advisory lock, fetch with no
@@ -76,6 +77,13 @@ rule (KAN-485, ADR-023 as amended), cut from vehicle.md by KAN-614. Last verifie
   all three to what is still produced, on by default in `build`, off in `record` (KAN-917); a model without the provider's group key is one group per name and first
   year under a key of ours (`m-…`, `derived_model_group_key`; never stored on master data): zero provider requests while
   fresh, one when absent or stale (`test_catalogue_browse_asks_the_provider_at_most_once.py`).
+  **The drill-down is model → generation → filters** (Anto, 2026-12-04; KAN-981): a model group is one
+  model in one generation and carries the model's name (`model`); the screen lists each model once,
+  its generations as chips with «Alle»; `model` (exact name, needs the brand, else 422
+  `brand_required`) scopes the page and the facets to every generation, `modelGroupKey` to
+  one; `yearMin`/`yearMax` keep a version produced in some year of the range (its own start and end,
+  else its model's; no end at all = still produced; no start = dropped once a year is asked); every
+  number filter offers «zwischen» (ADR-102), a year sent whole.
   The filtered list, model-group list and distinct facets (refused to external clients) are retired. A shown row is stored once (`store_seen_variants`, fill-NULL, **no
   price**: the tree's latest list price is shown, `isNet` null, stored on open — Anto).
 - A query without a brand or model group, a key that is no name, or an unknown kind or filter value
@@ -108,7 +116,9 @@ Detail states, the open's locks, «Neu laden», the energy label, tyres, options
 - A motorcycle's `drive` is a stroke count, not a drivetrain: sync routes it to `engine_cycle`
   by the **resolved** `vehicle_kind`, never a raw code (unmapped kind: `drivetrain`); browse shows
   motorcycles none (KAN-899). The seeded map (`7c4e9a2b6d13`, asserted by `tests/vehicle/test_provider_code_map_seed.py`)
-  is the identAPI's live map. The spec block's reference fields are code-mapped too; `euronorm` has
+  is the identAPI's live map — except option groups: the live API sends a word (Aussen, Innen,
+  Kommunikation, Sicherheit, Pack), seeded by `fe2995ff3d36` (KAN-980, asserted in the same test file);
+  that seed's numeric `Gruppe` rows are not what it sends. The spec block's reference fields are code-mapped too; `euronorm` has
   no seeded rows yet — a gap on every lookup until mapped. `category` is the **size class**
   (`vehicle_class`: micro … luxury, seeded for passenger cars by `8e2b6c4f1a97`; Anto, KAN-587); the
   type-approval class (M1, N1 …) is `homologation_class`, its own list and spec field, which no

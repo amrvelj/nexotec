@@ -24,6 +24,7 @@ from tests.contact.test_contact_vehicle_party_close_rule import (
     _run,
     _wait_until_a_backend_waits_on_a_lock,
 )
+from tests.race_support import hold_until_released
 
 
 def _customer(db, group_id: uuid.UUID, first_name: str) -> Contact:
@@ -230,7 +231,7 @@ def test_two_merges_into_one_survivor_both_carrying_a_block_never_deadlock(engin
     def _pause_then_carry(db, **kwargs):
         if threading.current_thread().name == "merge-x-into-t":
             reached.set()
-            release.wait(timeout=10)
+            hold_until_released(release)
         return real_carry(db, **kwargs)
 
     monkeypatch.setattr(contact_merge_service, "_carry_blocks", _pause_then_carry)

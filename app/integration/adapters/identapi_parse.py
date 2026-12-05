@@ -223,7 +223,7 @@ def parse_variant(item: Mapping[str, Any]) -> VariantMasterData | None:
         brand_display_name=_text(item.get("brand")) or "",
         model_group_name=_text(item.get("model")) or "",
         variant_name=_text(item.get("version")) or _text(item.get("description")) or "",
-        model_year_from=_year(production_from) or 0,
+        model_year_from=_year(production_from),
         model_year_to=_year(production_to),
         vehicle_kind_code=kind,
         fuel_type_code=_code(item.get("fuel")),

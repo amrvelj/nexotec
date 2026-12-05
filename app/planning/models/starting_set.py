@@ -10,8 +10,8 @@ gets it back.
 
 - `edition`: which version of the sets was copied (`starting_sets.EDITION`).
 - `source_event_id`: the outbox message whose fact caused the copy (core's
-  `outbox_message.id`; no foreign key — the outbox is pruned, the marker is
-  kept). None for a copy no fact caused.
+  `outbox_message.id`; no foreign key — the marker is this context's own row
+  and must not depend on another table's rows). None for a copy no fact caused.
 
 The row carries no actor: the copy is the system's, its audit row
 `starting_set_copied` says which fact caused it.
