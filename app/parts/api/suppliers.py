@@ -10,21 +10,24 @@ belong to every Betrieb with Aftersales, section 3.19's left column), is the Bet
 desk, the parts store and the auditor read, the role parts and the manager write (ruling 204).
 The group comes from the token (rule 7), never from the path.
 
-The one mutation is a PATCH with If-Match — the row's version, or 0 while there is none.
+The list is paged like every list (cursor and limit; the cursor is Contact's, handed
+through). The one mutation is a PATCH with If-Match — the row's version, or 0 while there
+is none.
 """
 
 import uuid
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.core.auth import Principal
 from app.core.concurrency import require_if_match
+from app.core.config import get_settings
 from app.core.idempotent_route import IdempotentRoute
 from app.core.permissions import ModuleCode, require_entitlement, require_read, require_write
 from app.db import get_db
 from app.parts.api.master_data import guard
-from app.parts.schemas.supplier import PartsSupplierList, PartsSupplierRead, PartsSupplierUpdate
+from app.parts.schemas.supplier import PartsSupplierPage, PartsSupplierRead, PartsSupplierUpdate
 from app.parts.services import suppliers
 
 router = APIRouter(
@@ -32,6 +35,8 @@ router = APIRouter(
     route_class=IdempotentRoute,
     dependencies=[Depends(require_entitlement(ModuleCode.AFTERSALES))],
 )
+
+settings = get_settings()
 
 _BASE = "/dealerships/{dealership_id}/parts/suppliers"
 _READ = require_read("parts_articles")
@@ -49,11 +54,24 @@ def _read(view: suppliers.SupplierView) -> PartsSupplierRead:
     )
 
 
-@router.get(_BASE, response_model=PartsSupplierList)
-def list_suppliers(dealership_id: uuid.UUID, principal: Principal = Depends(_READ), db: Session = Depends(get_db)):
+@router.get(_BASE, response_model=PartsSupplierPage)
+def list_suppliers(
+    dealership_id: uuid.UUID,
+    limit: int = Query(default=settings.pagination_default_limit, ge=1, le=settings.pagination_max_limit),
+    cursor: str | None = Query(default=None),
+    principal: Principal = Depends(_READ),
+    db: Session = Depends(get_db),
+):
     guard(db, dealership_id, principal)
-    views = suppliers.list_suppliers(db, dealership_id=dealership_id, group_id=principal.group_id)
-    return PartsSupplierList(items=[_read(view) for view in views])
+    page = suppliers.list_suppliers(
+        db, dealership_id=dealership_id, group_id=principal.group_id, limit=limit, cursor=cursor
+    )
+    return PartsSupplierPage(
+        items=[_read(view) for view in page.items],
+        next_cursor=page.next_cursor,
+        total=page.total,
+        total_is_estimate=page.total_is_estimate,
+    )
 
 
 @router.get(f"{_BASE}/{{contact_id}}", response_model=PartsSupplierRead)

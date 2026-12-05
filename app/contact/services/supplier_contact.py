@@ -18,7 +18,7 @@ supplier is a **business** contact holding the role (Anto, 2026-12-04, ruling 19
 a private person who sold the garage a car holds the role for Stock's booking and
 is no parts supplier), so `SupplierContact` says whether the contact is a business,
 and `list_supplier_businesses` hands the group's business contacts that hold the
-role today, by name — what Parts' suppliers list lays its own rows beside.
+role today, by name and in pages — what Parts' suppliers list lays its own rows beside.
 """
 
 import dataclasses
@@ -52,6 +52,15 @@ class SupplierBusiness:
     id: uuid.UUID
     label: str
     contact_number: str
+
+
+@dataclasses.dataclass(frozen=True)
+class SupplierBusinessPage:
+    items: list[SupplierBusiness]
+    next_cursor: str | None
+    # Exact below the count threshold, «at least» above it — as the contacts list counts.
+    total: int
+    total_is_estimate: bool
 
 
 def vat_registered_prefill(*, contact_type: ContactType, vat_registered: bool, vat_status_confirmed: bool) -> bool | None:
@@ -94,14 +103,26 @@ def supplier_contact(db: Session, *, group_id: uuid.UUID, contact_id: uuid.UUID)
     )
 
 
-def list_supplier_businesses(db: Session, *, group_id: uuid.UUID) -> list[SupplierBusiness]:
-    """The business contacts of `group_id` that hold the supplier role today, by name; a
-    merged contact is left out (its survivor stands for it). Not paged: a garage's parts
-    suppliers are a short list, read whole, as Parts' suppliers list shows it. SELECTs only;
-    the group-scoped read itself is `contact_search.businesses_holding_role`."""
+def list_supplier_businesses(
+    db: Session, *, group_id: uuid.UUID, limit: int, cursor: str | None
+) -> SupplierBusinessPage:
+    """A page of the business contacts of `group_id` that hold the supplier role today, by
+    name; a merged contact is left out (its survivor stands for it). Paged like every list
+    (ruling 199 makes it every company the group ever bought from, a car included): `cursor`
+    is what the page before returned, never built by the caller. SELECTs only; the
+    group-scoped read itself is `contact_search.businesses_holding_role`."""
 
-    rows = contact_search.businesses_holding_role(db, group_id=group_id, role=ContactRole.SUPPLIER)
-    return [
-        SupplierBusiness(id=row.id, label=contact_common.contact_display_name(row), contact_number=row.contact_number)
-        for row in rows
-    ]
+    rows, next_cursor, total, total_is_estimate = contact_search.businesses_holding_role(
+        db, group_id=group_id, role=ContactRole.SUPPLIER, limit=limit, cursor=cursor
+    )
+    return SupplierBusinessPage(
+        items=[
+            SupplierBusiness(
+                id=row.id, label=contact_common.contact_display_name(row), contact_number=row.contact_number
+            )
+            for row in rows
+        ],
+        next_cursor=next_cursor,
+        total=total,
+        total_is_estimate=total_is_estimate,
+    )

@@ -45,6 +45,7 @@ from app.contact.services.message_recipient import (
 from app.contact.services.reconciliation_targets import contact_exists, contact_reference_check
 from app.contact.services.supplier_contact import (
     SupplierBusiness,
+    SupplierBusinessPage,
     SupplierContact,
     list_supplier_businesses,
     supplier_contact,
@@ -72,6 +73,7 @@ __all__ = [
     "MessageRecipient",
     "StockItemsFor",
     "SupplierBusiness",
+    "SupplierBusinessPage",
     "SupplierContact",
     "VehiclePartyRef",
     "VehiclePartyRole",

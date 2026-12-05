@@ -15404,10 +15404,16 @@ export interface components {
             /** Sortorder */
             sortOrder?: number | null;
         };
-        /** PartsSupplierList */
-        PartsSupplierList: {
+        /** PartsSupplierPage */
+        PartsSupplierPage: {
             /** Items */
             items: components["schemas"]["PartsSupplierRead"][];
+            /** Nextcursor */
+            nextCursor: string | null;
+            /** Total */
+            total: number;
+            /** Totalisestimate */
+            totalIsEstimate: boolean;
         };
         /** PartsSupplierRead */
         PartsSupplierRead: {
@@ -26640,7 +26646,10 @@ export interface operations {
     };
     list_suppliers_v1_dealerships__dealership_id__parts_suppliers_get: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number;
+                cursor?: string | null;
+            };
             header?: {
                 authorization?: string | null;
             };
@@ -26659,7 +26668,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PartsSupplierList"];
+                    "application/json": components["schemas"]["PartsSupplierPage"];
                 };
             };
             /** @description Validation Error */

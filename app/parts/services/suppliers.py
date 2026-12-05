@@ -6,14 +6,16 @@ values); Parts keeps its own seven fields in `parts_supplier`, one row per Betri
 contact, from the first time something is saved.
 
 - **Read** (`get_supplier`, `list_suppliers`): the suppliers list is Contact's list of
-  business contacts holding the role, with Parts' rows laid beside them in memory — no join
-  (ADR-267 (3)). A supplier nothing was saved about reads as empty, version 0. A contact
-  that lost the role keeps its row: it is still read by its id (`is_supplier` false), it is
-  no longer listed, and nothing is saved until it holds the role again.
+  business contacts holding the role, a page at a time, with Parts' rows laid beside each
+  page in memory — no join (ADR-267 (3)); the cursor is Contact's and is handed through. A
+  supplier nothing was saved about reads as empty, version 0. A contact that lost the role
+  keeps its row: it is still read by its id (`is_supplier` false), it is no longer listed,
+  and nothing is saved until it holds the role again.
 - **Save** (`save_supplier`): the fields named, nothing else; If-Match on the row's version,
   0 while there is none — two people filling in the same new supplier cannot both win. A
-  save that changes nothing writes nothing. Refused for a contact that is no supplier (409
-  `parts_supplier_role_required`).
+  save that changes nothing writes nothing. Refused for a contact that does not hold the
+  role (409 `parts_supplier_role_required`) and for a private person holding it (409
+  `parts_supplier_business_required`, ruling 199).
 - **The label** (`refresh_supplier_labels`, the daily job `parts.supplier_labels`): a contact
   renamed in Kontakte reaches Parts within a day. The shared rules of the label refreshes
   (`.claude/rules/events-worker.md`): no version bump, a current label only restamped, an id
@@ -21,7 +23,8 @@ contact, from the first time something is saved.
 - **A contact merge** (`repoint_merged_supplier`, the consumer `parts.contact_merged`): the
   row of every Betrieb that names the duplicate moves to the survivor. Where the Betrieb has
   no row for the survivor the row is re-pointed; where it has one, the survivor's values
-  stay, its blanks are filled from the duplicate's row, and the duplicate's row is deleted.
+  stay, its blanks are filled from the duplicate's row, and the duplicate's row is deleted
+  (its last audit row says into which row and contact it went).
   What points at a supplier's row (the article's supplier number and preferred supplier)
   joins this function with the table that holds it.
 
@@ -125,24 +128,42 @@ def get_supplier(db: Session, *, dealership_id: uuid.UUID, group_id: uuid.UUID, 
     return SupplierView(contact_id=contact.id, label=contact.label, is_supplier=is_supplier, row=row)
 
 
-def list_suppliers(db: Session, *, dealership_id: uuid.UUID, group_id: uuid.UUID) -> list[SupplierView]:
-    """The group's business contacts holding the role, by name, each with the Betrieb's row."""
+@dataclass(frozen=True)
+class SupplierPage:
+    items: list[SupplierView]
+    next_cursor: str | None
+    total: int
+    total_is_estimate: bool
 
-    businesses = list_supplier_businesses(db, group_id=group_id)
-    if not businesses:
-        return []
-    rows = {
-        row.contact_id: row
-        for row in db.scalars(
-            select(Supplier).where(
-                Supplier.tenant_id == dealership_id, Supplier.contact_id.in_([business.id for business in businesses])
+
+def list_suppliers(
+    db: Session, *, dealership_id: uuid.UUID, group_id: uuid.UUID, limit: int, cursor: str | None
+) -> SupplierPage:
+    """A page of the group's business contacts holding the role, by name, each with the
+    Betrieb's row. Contact pages and counts (`cursor` is its own, 400 when unreadable);
+    Parts reads its rows for the contacts of that one page."""
+
+    page = list_supplier_businesses(db, group_id=group_id, limit=limit, cursor=cursor)
+    rows: dict[uuid.UUID, Supplier] = {}
+    if page.items:
+        rows = {
+            row.contact_id: row
+            for row in db.scalars(
+                select(Supplier).where(
+                    Supplier.tenant_id == dealership_id,
+                    Supplier.contact_id.in_([business.id for business in page.items]),
+                )
             )
-        )
-    }
-    return [
-        SupplierView(contact_id=business.id, label=business.label, is_supplier=True, row=rows.get(business.id))
-        for business in businesses
-    ]
+        }
+    return SupplierPage(
+        items=[
+            SupplierView(contact_id=business.id, label=business.label, is_supplier=True, row=rows.get(business.id))
+            for business in page.items
+        ],
+        next_cursor=page.next_cursor,
+        total=page.total,
+        total_is_estimate=page.total_is_estimate,
+    )
 
 
 def save_supplier(
@@ -167,10 +188,16 @@ def save_supplier(
     if contact is None or contact.merged:
         raise _not_found()
     row = _row(db, dealership_id, contact_id, lock=True)
-    if not (contact.holds_supplier_role and contact.is_business):
+    if not contact.holds_supplier_role:
         raise ConflictError(
-            "Parts keeps data only about a business contact that holds the supplier role.",
+            "Parts keeps data only about a contact that holds the supplier role.",
             details={"reason": "parts_supplier_role_required"},
+        )
+    if not contact.is_business:
+        # Ruling 199: a private person who sold the garage a car is no parts supplier.
+        raise ConflictError(
+            "Parts keeps data only about a business contact.",
+            details={"reason": "parts_supplier_business_required"},
         )
     check_version(row.version if row is not None else 0, expected_version, entity_name="Supplier")
     cleaned = {name: _clean(value) for name, value in changes.items()}
@@ -358,6 +385,7 @@ def repoint_merged_supplier(db: Session, *, group_id: uuid.UUID, duplicate_id: u
             )
         db.delete(row)
         db.flush()
+        # Where it went: the survivor's row and contact, so the deleted row's history leads on.
         record_audit_event(
             db,
             entity_type=ENTITY_TYPE,
@@ -366,6 +394,7 @@ def repoint_merged_supplier(db: Session, *, group_id: uuid.UUID, duplicate_id: u
             action="delete",
             actor_id=None,
             before=before,
+            after={"mergedIntoSupplierId": str(survivor.id), "mergedIntoContactId": str(target_id)},
             reason="contact_merged",
         )
     return len(rows)
@@ -375,6 +404,7 @@ __all__ = [
     "ENTITY_TYPE",
     "FIELDS",
     "RefreshReport",
+    "SupplierPage",
     "SupplierView",
     "get_supplier",
     "list_suppliers",

@@ -19,6 +19,7 @@ from app.parts.services import suppliers
 from tests import parts_support as p
 from tests.identity_support import create_dealership
 from tests.stock_support import supplier_contact
+from tests.text_sort_support import text_sort_order
 from tests.token_support import dealer_group_of
 
 
@@ -88,13 +89,45 @@ def test_the_list_shows_business_contacts_holding_the_role_by_name(client, db_se
     _business(db_session, dealership_id, "Nur Kunde AG", roles=("customer",))
     db_session.commit()
 
-    items = client.get(_url(dealership_id), headers=boss).json()["items"]
+    page = client.get(_url(dealership_id), headers=boss).json()
+    items = page["items"]
 
+    # The word sort of every list (case does not lead); asked of the database, never mirrored.
+    names = {"alpha Autoteile AG": str(alpha), "Zeta Teile GmbH": str(zeta)}
     assert [(item["contactId"], item["name"]) for item in items] == [
-        (str(alpha), "alpha Autoteile AG"),
-        (str(zeta), "Zeta Teile GmbH"),
+        (names[name], name) for name in text_sort_order(db_session, list(names))
     ]
     assert all(item["isSupplier"] and item["version"] == 0 and item["accountNumber"] is None for item in items)
+    assert (page["nextCursor"], page["total"], page["totalIsEstimate"]) == (None, 2, False)
+
+
+def test_the_list_comes_in_pages_and_each_page_carries_the_betriebs_values(client, db_session, shop):
+    """Ruling 199 makes the list every company the group ever bought from, so it is paged like
+    every list: the cursor is handed back as given, and Parts' values follow the page."""
+
+    dealership_id, boss = shop
+    ids = {name: _business(db_session, dealership_id, name) for name in ("Anker AG", "Berna AG", "Cito AG")}
+    db_session.commit()
+    _save(client, dealership_id, ids["Cito AG"], {"accountNumber": "C-3"}, boss)
+
+    first = client.get(_url(dealership_id), params={"limit": 2}, headers=boss).json()
+    second = client.get(_url(dealership_id), params={"limit": 2, "cursor": first["nextCursor"]}, headers=boss).json()
+
+    assert [item["name"] for item in first["items"]] == ["Anker AG", "Berna AG"]
+    assert (first["total"], first["totalIsEstimate"]) == (3, False)
+    assert first["nextCursor"]
+    assert [(item["name"], item["accountNumber"], item["version"]) for item in second["items"]] == [("Cito AG", "C-3", 1)]
+    assert second["nextCursor"] is None
+
+
+def test_a_cursor_nobody_issued_and_a_limit_out_of_range_are_refused(client, db_session, shop):
+    dealership_id, boss = shop
+
+    refused = client.get(_url(dealership_id), params={"cursor": "bm9wZQ=="}, headers=boss)
+
+    assert (refused.status_code, _reason(refused.json())) == (400, "cursor_invalid")
+    for limit in (0, 101):
+        assert client.get(_url(dealership_id), params={"limit": limit}, headers=boss).status_code == 422
 
 
 def test_a_supplier_nothing_was_saved_about_reads_empty_and_keeps_no_row(client, db_session, shop):
@@ -120,8 +153,17 @@ def test_a_supplier_nothing_was_saved_about_reads_empty_and_keeps_no_row(client,
     assert db_session.scalar(select(Supplier.id).where(Supplier.contact_id == contact_id)) is None
 
 
-@pytest.mark.parametrize("business, roles", [(False, ("supplier",)), (True, ("customer",))])
-def test_a_contact_that_is_no_parts_supplier_is_404_to_read_and_409_to_save(client, db_session, shop, business, roles):
+@pytest.mark.parametrize(
+    "business, roles, reason",
+    [
+        (False, ("supplier",), "parts_supplier_business_required"),  # ruling 199: a private seller
+        (True, ("customer",), "parts_supplier_role_required"),
+        (False, ("customer",), "parts_supplier_role_required"),
+    ],
+)
+def test_a_contact_that_is_no_parts_supplier_is_404_to_read_and_409_to_save(
+    client, db_session, shop, business, roles, reason
+):
     dealership_id, boss = shop
     contact_id = supplier_contact(db_session, tenant_id=dealership_id, name="Kein Lieferant", business=business, roles=roles)
     db_session.commit()
@@ -129,7 +171,7 @@ def test_a_contact_that_is_no_parts_supplier_is_404_to_read_and_409_to_save(clie
     assert client.get(_url(dealership_id, contact_id), headers=boss).status_code == 404
     refused = _save(client, dealership_id, contact_id, {"accountNumber": "1"}, boss, status=409)
 
-    assert _reason(refused) == "parts_supplier_role_required"
+    assert _reason(refused) == reason
     assert db_session.scalar(select(Supplier.id).where(Supplier.contact_id == contact_id)) is None
 
 
@@ -143,6 +185,11 @@ def test_a_contact_nobody_has_and_another_groups_contact_are_404(client, db_sess
         assert client.get(_url(dealership_id, contact_id), headers=boss).status_code == 404
         _save(client, dealership_id, contact_id, {"accountNumber": "1"}, boss, status=404)
     assert client.get(_url(dealership_id), headers=boss).json()["items"] == []
+    # Another Betrieb's address with this Betrieb's token: 404 on every route (rule 7).
+    assert client.get(_url(elsewhere), headers=boss).status_code == 404
+    assert client.get(_url(elsewhere, foreign), headers=boss).status_code == 404
+    _save(client, elsewhere, foreign, {"accountNumber": "1"}, boss, status=404)
+    assert db_session.scalar(select(Supplier.id)) is None
 
 
 def test_a_contact_that_lost_the_role_keeps_what_parts_knew_and_takes_no_save(client, db_session, shop):
@@ -249,6 +296,10 @@ def test_a_save_takes_if_match_zero_while_there_is_no_row_and_the_version_after(
         "https://shop.example/a b",
         "https://shop.example/\u0000",
         "https://" + "a" * 500 + ".example",
+        # A login typed into the address would sit in the row, the audit log and the export.
+        "https://garage:Geheim123@shop.example/login",
+        "https://garage@shop.example",
+        "https://:Geheim123@shop.example",
     ],
 )
 def test_the_shops_address_is_an_http_address_or_refused(client, db_session, shop, address):
@@ -416,17 +467,24 @@ def test_the_nightly_job_takes_the_contacts_new_name_without_a_version_bump(clie
 
 def test_the_nightly_job_leaves_a_row_whose_contact_is_gone_or_merged(client, db_session, shop):
     dealership_id, boss = shop
-    contact_id = _business(db_session, dealership_id, "Weg AG")
+    gone = _business(db_session, dealership_id, "Weg AG")
+    merged = _business(db_session, dealership_id, "Doppelt AG")
+    survivor = _business(db_session, dealership_id, "Bleibt AG")
     db_session.commit()
-    _save(client, dealership_id, contact_id, {"accountNumber": "1"}, boss)
-    orphan = _row(db_session, dealership_id, contact_id)
+    for contact_id in (gone, merged):
+        _save(client, dealership_id, contact_id, {"accountNumber": "1"}, boss)
+    orphan, on_merged = _row(db_session, dealership_id, gone), _row(db_session, dealership_id, merged)
     long_ago = utcnow() - dt.timedelta(days=3)
-    db_session.execute(update(Supplier).values(contact_id=uuid.uuid4(), contact_label_refreshed_at=long_ago))
+    db_session.execute(update(Supplier).values(contact_label_refreshed_at=long_ago))
+    db_session.execute(update(Supplier).where(Supplier.id == orphan.id).values(contact_id=uuid.uuid4()))
     db_session.commit()
+    _merged(db_session, dealership_id, duplicate=merged, survivor=survivor)  # the consumer has not run
 
     report = suppliers.refresh_supplier_labels(db_session)
 
-    assert [row_id for row_id, _contact in report.unresolved] == [orphan.id]
+    assert sorted(row_id for row_id, _contact in report.unresolved) == sorted([orphan.id, on_merged.id])
+    assert (report.changed, report.restamped) == ([], 0)
+    assert _row(db_session, dealership_id, merged).contact_label == "Doppelt AG"  # never the survivor's name
     assert suppliers.oldest_supplier_label_age_seconds(db_session) > 2 * 86400  # the alarm shows it
 
 
@@ -490,6 +548,66 @@ def test_a_merge_into_a_survivor_with_a_row_keeps_its_values_and_fills_its_blank
     assert db_session.get(Supplier, duplicate_row) is None
     assert _audits(db_session, duplicate_row) == ["create", "delete"]
     assert _audits(db_session, survivor_row) == ["create", "contact_merged"]
+    gone = db_session.scalars(
+        select(AuditEvent).where(AuditEvent.entity_id == duplicate_row, AuditEvent.action == "delete")
+    ).one()
+    assert (gone.reason, gone.after) == (
+        "contact_merged",
+        {"mergedIntoSupplierId": str(survivor_row), "mergedIntoContactId": str(survivor)},
+    )
+
+
+def test_a_merge_whose_survivor_was_merged_on_moves_the_row_to_the_end_of_the_chain(client, db_session, shop):
+    dealership_id, boss = shop
+    first, second, last = (_business(db_session, dealership_id, name) for name in ("Eins AG", "Zwei AG", "Drei AG"))
+    db_session.commit()
+    _save(client, dealership_id, first, {"accountNumber": "1"}, boss)
+    message = _merged(db_session, dealership_id, duplicate=first, survivor=second)
+    _merged(db_session, dealership_id, duplicate=second, survivor=last)  # before the first fact is consumed
+
+    consumers.handle_contact_merged_message(db_session, message)
+    db_session.commit()
+
+    row = _row(db_session, dealership_id, last)
+    assert (row.contact_label, row.account_number) == ("Drei AG", "1")
+    assert db_session.scalar(select(Supplier.id).where(Supplier.contact_id.in_([first, second]))) is None
+
+
+def test_a_survivor_the_group_cannot_read_takes_the_row_and_keeps_the_old_name(client, db_session, shop):
+    """The id moves (the merge is a fact); the name is not invented — the nightly job relabels
+    the row once the contact can be read, and reports it until then."""
+
+    dealership_id, boss = shop
+    duplicate = _business(db_session, dealership_id, "Doppelt AG")
+    db_session.commit()
+    _save(client, dealership_id, duplicate, {"accountNumber": "1"}, boss)
+    nobody = uuid.uuid4()
+
+    moved = suppliers.repoint_merged_supplier(
+        db_session, group_id=dealer_group_of(dealership_id), duplicate_id=duplicate, target_id=nobody
+    )
+    db_session.commit()
+
+    row = _row(db_session, dealership_id, nobody)
+    assert (moved, row.contact_label, row.version) == (1, "Doppelt AG", 2)
+
+
+def test_a_writer_past_the_lock_meets_the_unique_constraint_as_a_stale_save(client, db_session, shop, monkeypatch):
+    """The database's own answer to two rows for one Betrieb and contact, for whoever did not
+    take the contact's lock: the first save's row is not seen, the insert is refused, and the
+    caller reads it as what it is — somebody else's row, 409."""
+
+    dealership_id, boss = shop
+    contact_id = _business(db_session, dealership_id)
+    db_session.commit()
+    _save(client, dealership_id, contact_id, {"accountNumber": "A"}, boss)
+    monkeypatch.setattr(suppliers, "_row", lambda *args, **kwargs: None)
+
+    refused = _save(client, dealership_id, contact_id, {"accountNumber": "B"}, boss, status=409)
+
+    monkeypatch.undo()
+    assert refused["error"]["details"] == {"ifMatchVersion": 0}
+    assert _row(db_session, dealership_id, contact_id).account_number == "A"
 
 
 def test_a_merge_moves_the_row_of_every_betrieb_of_the_group_and_a_redelivery_moves_nothing(client, db_session, shop):

@@ -17,8 +17,9 @@ from app.parts.models.supplier import (
 
 
 def _a_shop_address(value: str) -> str:
-    """An absolute http(s) address (ADR-267 (5)): the screen opens it in a new tab, so nothing
-    else — `javascript:` least of all — is kept. Blank clears the field (the service)."""
+    """An absolute http(s) address without a login in it (ADR-267 (5)): the screen opens it in a
+    new tab, so nothing else — `javascript:` least of all — is kept. Blank clears the field
+    (the service)."""
 
     cleaned = value.strip()
     if not cleaned:
@@ -32,6 +33,10 @@ def _a_shop_address(value: str) -> str:
         raise ValueError("this is not an address.") from None
     if parts.scheme.lower() not in ("http", "https") or not host:
         raise ValueError("the shop's address starts with http:// or https://.")
+    if parts.username is not None or parts.password is not None:
+        # `https://user:password@shop…` would keep a login in the row, in the audit log (which
+        # is never rewritten), in the export and in every read: no secret in this database.
+        raise ValueError("the shop's address carries no user name or password.")
     return cleaned
 
 
@@ -70,8 +75,12 @@ class PartsSupplierRead(CamelModel):
     version: int
 
 
-class PartsSupplierList(CamelModel):
+class PartsSupplierPage(CamelModel):
     items: list[PartsSupplierRead]
+    next_cursor: str | None
+    # Exact below the count threshold, «at least total» above it (U-07), as every list counts.
+    total: int
+    total_is_estimate: bool
 
 
 class PartsSupplierUpdate(CamelModel):

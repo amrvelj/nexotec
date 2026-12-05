@@ -98,17 +98,21 @@ Last verified against main@ba33738 (2026-12-04). -->
   without the right. The advisor still creates an article on demand, marked «new, not checked»
   (ruling 198).
 - **Supplier (ADR-262, ADR-267; section 3.2).** A **business** contact holding the role
-  «supplier» (ruling 199; `contact.public.supplier_contact` / `list_supplier_businesses`). What
-  Parts keeps about it is `parts_supplier`, one row per Betrieb and contact, made the first time
-  something is stored (409 `parts_supplier_role_required` without the role) — **the only Parts
-  table holding the contact's id** (three-column pattern once; nightly `parts.supplier_labels`,
-  gauge `parts.supplier`); every other Parts table names a supplier by a foreign key to this row.
-  `parts.contact_merged` re-points the row, or — where the survivor has one — keeps the
-  survivor's values, fills its blanks and deletes the duplicate's. A contact that lost the role
-  keeps its row, read-only, and leaves the list. The API field is `accountNumber` («Unsere
-  Kundennummer»: no API name says «customer», ADR-210). API `/v1/dealerships/{id}/parts/suppliers`
-  behind `aftersales` alone; `If-Match: 0` creates. The contact's role and Stock's purchase dialog
-  are not Parts' to change.
+  «supplier» (ruling 199; `contact.public.supplier_contact` / `list_supplier_businesses`, paged —
+  the cursor is Contact's). What Parts keeps about it is `parts_supplier`, one row per Betrieb and
+  contact, made the first time something is stored (409 `parts_supplier_role_required` without
+  the role, `parts_supplier_business_required` for a private person) — **the only Parts table
+  holding the contact's id** (`test_parts_names_a_contact_once.py`; three-column pattern once;
+  nightly `parts.supplier_labels`, gauge `parts.supplier`); every other Parts table names a
+  supplier by a foreign key to this row. Every write takes the contact's lock first
+  (`locks.lock_supplier_contact`); `parts.contact_merged` takes the duplicate's and the
+  survivor's, then re-points the row or — where the survivor has one — keeps the survivor's
+  values, fills its blanks and deletes the duplicate's (`test_kan963_supplier_races.py`). A
+  contact that lost the role keeps its row, read-only, and leaves the list. The shop's address is
+  http(s) without a login in it. The API field is `accountNumber` («Unsere Kundennummer»: no API
+  name says «customer», ADR-210). API `/v1/dealerships/{id}/parts/suppliers` behind `aftersales`
+  alone; `If-Match: 0` creates. The contact's role and Stock's purchase dialog are not Parts' to
+  change.
 - **Nexotec ships no figure** (section 5): the starting set of units has names and «takes decimals»
   only. `consumers.py` copies it on `platform.module_entitlement.granted` for `aftersales`, once ever
   (marker `parts_starting_set`; ruling 196, check 201): a unit renamed or removed never comes back,
