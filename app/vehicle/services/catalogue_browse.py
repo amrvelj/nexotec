@@ -219,6 +219,27 @@ def _check_model(*, brand: str | None, model: str | None) -> str | None:
     return model
 
 
+def _model_keys(
+    db: Session, *, snapshot_id: uuid.UUID, model: str | None, model_group_key: str | None
+) -> tuple[str, ...] | None:
+    """KAN-981: the generations a `model` scope reads — every one («Alle»)
+    when no generation is chosen, `None` (the key alone scopes) when one is.
+    A chosen generation that is not one of the model's is the user's 422,
+    never a scope the screen did not show."""
+
+    if model is None:
+        return None
+    keys = tuple(catalogue_tree.model_group_keys_of(db, snapshot_id=snapshot_id, model=model))
+    if model_group_key is None:
+        return keys
+    if model_group_key not in keys:
+        raise UnprocessableEntityError(
+            "That generation is not one of the model's.",
+            details={"reason": "catalogue_scope_invalid", "invalid": {"modelGroupKey": model_group_key}},
+        )
+    return None
+
+
 def _check_scope(*, brand: str | None, model_group_key: str | None) -> tuple[str | None, str | None]:
     """The drill-down's scope as the user sent it, checked before anything
     reaches the provider: a brand is a name (no path or query characters), a
@@ -376,7 +397,8 @@ def browse_variants(
     `build` keeps the versions still produced (`_in_production`). A query needs a brand or a model group — refused here, before anything is
     sent (ADR-112 (4)); a model group alone finds its brand's stored tree.
     `model` (KAN-981) scopes to every generation of the brand's model of that
-    name; a model-group key, when sent too, is the one generation chosen."""
+    name; a model-group key, when sent too, is the one generation chosen — and
+    must be one of the model's (else 422)."""
 
     brand, model_group_key = _check_scope(brand=brand, model_group_key=model_group_key)
     model = _check_model(brand=brand, model=model)
@@ -433,9 +455,9 @@ def browse_variants(
             state=outcome.state, rows=[], page=page, next_page=None,
             total=0 if outcome.state is CatalogueBrowseState.OK else None, refusal=_tree_refusal(outcome),
         )
-    if model is not None and model_group_key is None:
-        keys = catalogue_tree.model_group_keys_of(db, snapshot_id=outcome.snapshot_id, model=model)
-        query = replace(query, model_group_keys=tuple(keys))
+    model_keys = _model_keys(db, snapshot_id=outcome.snapshot_id, model=model, model_group_key=model_group_key)
+    if model_keys is not None:
+        query = replace(query, model_group_keys=model_keys)
     rows, total = catalogue_tree.variant_page(db, snapshot_id=outcome.snapshot_id, query=query, page=page)
     stored_brand = catalogue_tree.snapshot_brand(db, snapshot_id=outcome.snapshot_id)
     masters = [catalogue_tree.to_master(row, brand=stored_brand, vehicle_kind_code=kind_code) for row in rows]
@@ -481,11 +503,7 @@ def compute_facets(
     outcome = _tree(db, provider, actor_id=actor_id, kind_code=kind_code, brand=brand)
     if outcome.snapshot_id is None:
         return VariantFacets(state=outcome.state, coded={}, refusal=_tree_refusal(outcome))
-    model_keys = (
-        tuple(catalogue_tree.model_group_keys_of(db, snapshot_id=outcome.snapshot_id, model=model))
-        if model is not None and model_group_key is None
-        else None
-    )
+    model_keys = _model_keys(db, snapshot_id=outcome.snapshot_id, model=model, model_group_key=model_group_key)
 
     coded: dict[str, list[str]] = {}
     for api_field in FACET_FIELDS:
