@@ -311,7 +311,8 @@
       "variantUnknownAtProvider": "auto-i-dat führt diese Variante nicht mehr; es gibt dazu nichts zu laden.",
       "energyLabelAmbiguous": "auto-i-dat nennt für dieses Jahr je nach Getriebe verschiedene Klassen; es wurde keine übernommen.",
       "providerRequestRefused": "auto-i-dat hat die Anfrage abgelehnt; «Neu laden» fragt erneut.",
-      "providerAnswerOutOfScope": "auto-i-dat hat geantwortet, aber ohne diese Variante; «Neu laden» fragt erneut."
+      "providerAnswerOutOfScope": "auto-i-dat hat geantwortet, aber ohne diese Variante; «Neu laden» fragt erneut.",
+      "providerAnswerEmpty": "auto-i-dat hat zu dieser Variante keine Farben geliefert; «Neu laden» fragt erneut."
     }
   }
 }

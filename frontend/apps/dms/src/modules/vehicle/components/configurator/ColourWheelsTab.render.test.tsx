@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MantineProvider } from '@mantine/core'
 import { testTheme } from '../../../../test/testTheme'
@@ -308,6 +308,35 @@ describe('ColourWheelsTab — per-detail state (KAN-211, KAN-212)', () => {
     expect(notice).toHaveTextContent(i18n.t('configurator.details.notes.variantUnknownAtProvider'))
     expect(notice).not.toHaveTextContent('variant_unknown_at_provider')
     expect(screen.queryByLabelText(i18n.t('configurator.colour.pickFromCatalogue'))).not.toBeInTheDocument()
+  })
+})
+
+// KAN-977: auto-i answered 200 with no row for the key asked while its options
+// loaded. Never «führt diese Variante nicht mehr» — the neutral line, written out.
+describe('ColourWheelsTab — an empty catalogue answer (KAN-977)', () => {
+  it('says auto-i-dat delivered no colours and that «Neu laden» asks again', () => {
+    renderTab({ spec: buildSpec({ colours: [], details: { ...detailsPresent, colours: { state: 'present', loadedAt: '2026-11-08T10:00:00Z', note: 'ProviderAnswerEmptyError' } } }) })
+    const notice = screen.getByTestId('detail-state-colours')
+    expect(notice).toHaveTextContent('auto-i-dat hat zu dieser Variante keine Farben geliefert; «Neu laden» fragt erneut.')
+    expect(notice).not.toHaveTextContent('führt diese Variante nicht mehr')
+    expect(notice).not.toHaveTextContent('ProviderAnswerEmptyError')
+  })
+
+  it('says it in French, Italian and English too', async () => {
+    try {
+      for (const [lng, text] of [
+        ['fr', "auto-i-dat n'a fourni aucune couleur pour cette variante"],
+        ['it', 'auto-i-dat non ha fornito colori per questa variante'],
+        ['en', 'auto-i-dat delivered no colours for this variant'],
+      ] as const) {
+        await i18n.changeLanguage(lng)
+        renderTab({ spec: buildSpec({ colours: [], details: { ...detailsPresent, colours: { state: 'present', loadedAt: '2026-11-08T10:00:00Z', note: 'ProviderAnswerEmptyError' } } }) })
+        expect(screen.getByTestId('detail-state-colours')).toHaveTextContent(text)
+        cleanup()
+      }
+    } finally {
+      await i18n.changeLanguage('de')
+    }
   })
 })
 

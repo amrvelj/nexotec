@@ -311,7 +311,8 @@
       "variantUnknownAtProvider": "auto-i-dat ne répertorie plus cette variante ; il n'y a rien à charger.",
       "energyLabelAmbiguous": "auto-i-dat indique pour cette année des classes différentes selon la boîte de vitesses ; aucune n'a été reprise.",
       "providerRequestRefused": "auto-i-dat a refusé la requête ; « Recharger » la renvoie.",
-      "providerAnswerOutOfScope": "auto-i-dat a répondu sans cette variante ; « Recharger » la redemande."
+      "providerAnswerOutOfScope": "auto-i-dat a répondu sans cette variante ; « Recharger » la redemande.",
+      "providerAnswerEmpty": "auto-i-dat n'a fourni aucune couleur pour cette variante ; « Recharger » la redemande."
     }
   }
 }

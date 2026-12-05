@@ -25,6 +25,8 @@ export const DETAIL_NOTE_I18N_KEY: Record<string, string> = {
   ProviderRequestError: 'configurator.details.notes.providerRequestRefused',
   // KAN-917: a 200 whose rows carry no row of the FzKey asked — not a vanished key.
   ProviderAnswerOutOfScopeError: 'configurator.details.notes.providerAnswerOutOfScope',
+  // KAN-977: a 200 with no row for the key asked — not a vanished key either (only a 404 is).
+  ProviderAnswerEmptyError: 'configurator.details.notes.providerAnswerEmpty',
 }
 
 /** Whether a loaded (`present`) detail carries a note worth a line on
