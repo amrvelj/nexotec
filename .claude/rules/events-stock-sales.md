@@ -44,8 +44,8 @@ Last verified against main@2b15507 (2026-11-30). -->
   unflagged. A **reopened offer** missed the facts while cancelled: it reads
   `inventory.public.commercial_changes_since` (Stock's own facts after the freeze or «Ignorieren»)
   and is flagged with those fields, plus a price that differs without one (KAN-928).
-  Those outbox rows are history, so outbox rows are never deleted (ADR-271;
-  `tests/architecture/test_commercial_change_history_is_kept.py`).
+  Those `commercial_changed` outbox rows are history: a prune must keep them (ADR-271;
+  tripwire `tests/architecture/test_commercial_change_history_is_kept.py`).
 - **Stock's projection of Sales' contracts** (ADR-145; ADR-131: Stock imports nothing from
   Sales): `inventory_sales_contract`, fed by `sales.contract.created` / `.confirmed` /
   `.invoice_requested` / `.cancelled` — an order-free merge (status only rises, cancelled is
