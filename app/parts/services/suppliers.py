@@ -25,8 +25,11 @@ contact, from the first time something is saved.
   no row for the survivor the row is re-pointed; where it has one, the survivor's values
   stay, its blanks are filled from the duplicate's row, and the duplicate's row is deleted
   (its last audit row says into which row and contact it went).
-  What points at a supplier's row (the article's supplier number and preferred supplier)
-  joins this function with the table that holds it.
+  What points at the duplicate's row (an article's supplier number) moves with it
+  (`supplier_references.move_to_survivor`).
+- **A row for a supplier an article names** (`ensure_supplier_row`): the row comes into being
+  the first time Parts stores anything about the contact (ADR-267 (1)) — also when an
+  article gets his number before anybody saved his data. Same lock, same two refusals.
 
 The caller checks the role and the Betrieb (the API: matrix row `parts_articles`, ruling
 204; tenant match; the `aftersales` module) and commits. Every write is audited.
@@ -57,6 +60,7 @@ from app.core.concurrency import check_version
 from app.core.errors import ConflictError, NotFoundError
 from app.parts.models.supplier import LABEL_LENGTH, Supplier
 from app.parts.services.locks import lock_supplier_contact
+from app.parts.services.supplier_references import move_to_survivor
 
 ENTITY_TYPE = "parts_supplier"
 # Parts' own fields, in the order T15 shows them.
@@ -112,6 +116,61 @@ def _clean(value: Any) -> Any:
     if isinstance(value, str):
         return value.strip() or None
     return value
+
+
+def _refuse_unless_supplier(contact: Any) -> None:
+    if not contact.holds_supplier_role:
+        raise ConflictError(
+            "Parts keeps data only about a contact that holds the supplier role.",
+            details={"reason": "parts_supplier_role_required"},
+        )
+    if not contact.is_business:
+        # Ruling 199: a private person who sold the garage a car is no parts supplier.
+        raise ConflictError(
+            "Parts keeps data only about a business contact.",
+            details={"reason": "parts_supplier_business_required"},
+        )
+
+
+def ensure_supplier_row(
+    db: Session, *, dealership_id: uuid.UUID, group_id: uuid.UUID, contact_id: uuid.UUID, actor_id: uuid.UUID | None
+) -> Supplier:
+    """The Betrieb's row for the supplier `contact_id`, made now if Parts has none — for a
+    table that is about to point at it. Takes the contact's lock first, like every write here.
+    404 for a contact the group does not have or a merged one; the two 409s of a save for a
+    contact that is no business holding the role today — the caller asks only for a supplier
+    it names anew."""
+
+    lock_supplier_contact(db, contact_id)
+    contact = supplier_contact(db, group_id=group_id, contact_id=contact_id)
+    if contact is None or contact.merged:
+        raise _not_found()
+    # Also where a row exists: a contact that lost the role keeps what names it, and nothing
+    # new can name it until it holds the role again (ADR-267 (1)).
+    _refuse_unless_supplier(contact)
+    row = _row(db, dealership_id, contact_id, lock=True)
+    if row is not None:
+        return row
+    row = Supplier(
+        tenant_id=dealership_id,
+        contact_id=contact_id,
+        contact_label=contact.label[:LABEL_LENGTH],
+        contact_label_refreshed_at=utcnow(),
+        created_by=actor_id,
+        updated_by=actor_id,
+    )
+    db.add(row)
+    db.flush()
+    record_audit_event(
+        db,
+        entity_type=ENTITY_TYPE,
+        entity_id=row.id,
+        tenant_id=dealership_id,
+        action="create",
+        actor_id=actor_id,
+        after=_audit(row),
+    )
+    return row
 
 
 def get_supplier(db: Session, *, dealership_id: uuid.UUID, group_id: uuid.UUID, contact_id: uuid.UUID) -> SupplierView:
@@ -188,17 +247,7 @@ def save_supplier(
     if contact is None or contact.merged:
         raise _not_found()
     row = _row(db, dealership_id, contact_id, lock=True)
-    if not contact.holds_supplier_role:
-        raise ConflictError(
-            "Parts keeps data only about a contact that holds the supplier role.",
-            details={"reason": "parts_supplier_role_required"},
-        )
-    if not contact.is_business:
-        # Ruling 199: a private person who sold the garage a car is no parts supplier.
-        raise ConflictError(
-            "Parts keeps data only about a business contact.",
-            details={"reason": "parts_supplier_business_required"},
-        )
+    _refuse_unless_supplier(contact)
     check_version(row.version if row is not None else 0, expected_version, entity_name="Supplier")
     cleaned = {name: _clean(value) for name, value in changes.items()}
 
@@ -386,6 +435,8 @@ def repoint_merged_supplier(db: Session, *, group_id: uuid.UUID, duplicate_id: u
                 before=survivor_before,
                 after=_audit(survivor),
             )
+        # What points at the duplicate's row moves first: the row could not go while named.
+        move_to_survivor(db, from_supplier_id=row.id, to_supplier_id=survivor.id)
         db.delete(row)
         db.flush()
         # Where it went: the survivor's row and contact, so the deleted row's history leads on.
@@ -409,6 +460,7 @@ __all__ = [
     "RefreshReport",
     "SupplierPage",
     "SupplierView",
+    "ensure_supplier_row",
     "get_supplier",
     "list_suppliers",
     "oldest_supplier_label_age_seconds",

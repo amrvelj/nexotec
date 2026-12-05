@@ -12,8 +12,10 @@ the consumer `parts.contact_merged` (the duplicate's and the survivor's). Withou
 - a consumer that read where the chain ends, and only then took the lock, moves the row onto a
   survivor that was merged on in between — after the consumer of that later merge has passed.
 
-Each test fails without the lock it names: the second session must be seen **waiting**
-(`pg_locks`), not merely finish in a lucky order. Postgres only (`tests/postgres_only.py`); the pattern of
+The first four fail without the lock they name: the second session must be seen **waiting**
+(`pg_locks`), not merely finish in a lucky order. The last waits on nothing: it lets a later
+merge and its consumer run to the end while the first consumer stands between its read of the
+chain and its lock, and fails without the second read. Postgres only (`tests/postgres_only.py`); the pattern of
 Stock's `test_kan465_booking_racing_supplier_merge.py`.
 """
 

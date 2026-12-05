@@ -31,6 +31,7 @@ from app.inventory.api.pricing import router as inventory_pricing_router
 from app.inventory.api.publishing import router as inventory_publishing_router
 from app.inventory.api.reservations import router as inventory_reservations_router
 from app.inventory.api.stock_items import router as stock_items_router
+from app.parts.api.articles import router as parts_articles_router
 from app.parts.api.master_data import router as parts_master_data_router
 from app.parts.api.suppliers import router as parts_suppliers_router
 from app.planning.api.bookings import router as planning_bookings_router
@@ -109,6 +110,7 @@ api_v1_router.include_router(planning_bookings_router)
 # KAN-963: Parts' units, article groups and reasons — Dealer Administration behind the aftersales gate.
 api_v1_router.include_router(parts_master_data_router)
 api_v1_router.include_router(parts_suppliers_router)
+api_v1_router.include_router(parts_articles_router)
 api_v1_router.include_router(contact_groups_router)
 api_v1_router.include_router(dealer_groups_router)
 api_v1_router.include_router(outbox_drain_router)

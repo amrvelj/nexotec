@@ -8,14 +8,16 @@ repaired.
 - a supplier row names a contact that exists (`parts_supplier.contact_id`; ADR-267 — the one
   place in Parts that holds a contact's id).
 
-Units, article groups and reasons hold no other context's id. The location and the vehicle
-join here with the tables that name them (the article and after).
+Units, article groups, reasons, articles and their supplier numbers hold no other context's id
+(a supplier number names Parts' own supplier row). The location and the vehicle join here with
+the tables that name them.
 """
 
 from sqlalchemy.orm import Session
 
 from app.contact.public import contact_reference_check
 from app.core.reconciliation import ReconciliationRun, ReferenceCheck, StateCheck, run_reconciliation
+from app.parts.models.article import Article, ArticleSupplierNumber
 from app.parts.models.master_data import ArticleGroup, Reason, Unit
 from app.parts.models.starting_set import StartingSet
 from app.parts.models.supplier import Supplier
@@ -24,7 +26,7 @@ from app.platform.public import actor_reference_checks, dealership_reference_che
 CONTEXT = "parts"
 
 # Every Parts table with created_by / updated_by (KAN-243).
-ACTOR_TABLES = (Unit, ArticleGroup, Reason, Supplier)
+ACTOR_TABLES = (Unit, ArticleGroup, Reason, Supplier, Article, ArticleSupplierNumber)
 
 CHECKS: list[ReferenceCheck | StateCheck] = [
     *(
@@ -34,7 +36,7 @@ CHECKS: list[ReferenceCheck | StateCheck] = [
             source_row_id_column=model.id,
             source_fk_column=model.tenant_id,
         )
-        for model in (Unit, ArticleGroup, Reason, StartingSet, Supplier)
+        for model in (Unit, ArticleGroup, Reason, StartingSet, Supplier, Article, ArticleSupplierNumber)
     ),
     contact_reference_check(
         label="parts_supplier.contact_id -> contact.id",

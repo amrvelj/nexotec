@@ -19,16 +19,35 @@ from app.core.list_query import ColumnSpec
 from app.core.sorting import SortField
 from app.core.text_collation import TextSortKey, is_identifier_text, is_plain_text_column
 
+# A word a list sorts on that is no column of the list's own table: a read-only expression
+# mapped on the model (`column_property`), read where the word lives. It has no index of its own
+# to build under the collation — the sort runs over the Betrieb's rows — so each is named here
+# with why that is acceptable. A new one fails until someone decides.
+_DERIVED_WORD_SORTS: dict[tuple[str, str], str] = {
+    ("app.parts.services.article_grid.ARTICLE_COLUMNS", "article_group_name"): (
+        "KAN-963: the article group's name, read from `parts_article_group` — never copied onto the article; "
+        "one Betrieb's articles are sorted, the default sort (the number) has its index"
+    ),
+    ("app.parts.services.article_grid.ARTICLE_COLUMNS", "unit_name"): (
+        "KAN-963: the unit's name, read from `parts_unit` — as the article group's"
+    ),
+}
 
-def _sort_columns() -> dict[tuple[str, str], str]:
-    """(table, column) -> where it is declared, for every word column a list sorts on."""
+
+def _scan() -> tuple[dict[tuple[str, str], str], set[tuple[str, str]]]:
+    """(table, column) -> where it is declared, for every word column a list sorts on; and the
+    (where, attribute) of every word sort that is no table column."""
 
     found: dict[tuple[str, str], str] = {}
+    derived: set[tuple[str, str]] = set()
 
     def add(column: Any, where: str) -> None:
         attribute = getattr(column, "attribute", column)  # a SortField's column is wrapped
         if isinstance(attribute, InstrumentedAttribute) and is_plain_text_column(attribute):
             table_column = attribute.property.columns[0]
+            if getattr(table_column, "table", None) is None:
+                derived.add((where, attribute.key))
+                return
             found.setdefault((table_column.table.name, table_column.name), where)
 
     for module_name, module in list(sys.modules.items()):
@@ -45,7 +64,20 @@ def _sort_columns() -> dict[tuple[str, str], str]:
                         add(item.sort_column if item.sort_column is not None else item.column, where)
                     elif isinstance(item, SortField):
                         add(item.column, where)
-    return found
+    return found, derived
+
+
+def _sort_columns() -> dict[tuple[str, str], str]:
+    return _scan()[0]
+
+
+def test_a_word_sort_that_is_no_column_of_its_table_is_named_with_its_reason():
+    derived = _scan()[1]
+    assert derived == set(_DERIVED_WORD_SORTS), (
+        "A list sorts on a word that is no column of its own table: no index can serve it. Name it in "
+        "`_DERIVED_WORD_SORTS` with why that is acceptable, or sort on a column."
+    )
+    assert all(reason.strip() for reason in _DERIVED_WORD_SORTS.values())
 
 
 def test_the_scan_finds_the_lists_it_guards():

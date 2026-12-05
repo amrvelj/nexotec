@@ -2194,6 +2194,62 @@ export interface paths {
         patch: operations["update_article_group_v1_dealerships__dealership_id__parts_article_groups__entry_id__patch"];
         trace?: never;
     };
+    "/v1/dealerships/{dealership_id}/parts/articles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Articles */
+        get: operations["list_articles_v1_dealerships__dealership_id__parts_articles_get"];
+        put?: never;
+        /** Create Article */
+        post: operations["create_article_v1_dealerships__dealership_id__parts_articles_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dealerships/{dealership_id}/parts/articles/grid-schema": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Article Grid Schema
+         * @description The articles list's column registry: every field, its type, the conditions `filter` takes on it, whether it sorts, its label key, whether the grid shows it by default and (an enum) its options.
+         */
+        get: operations["get_article_grid_schema_v1_dealerships__dealership_id__parts_articles_grid_schema_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dealerships/{dealership_id}/parts/articles/{article_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Article */
+        get: operations["get_article_v1_dealerships__dealership_id__parts_articles__article_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change Article */
+        patch: operations["change_article_v1_dealerships__dealership_id__parts_articles__article_id__patch"];
+        trace?: never;
+    };
     "/v1/dealerships/{dealership_id}/parts/reasons": {
         parameters: {
             query?: never;
@@ -7808,6 +7864,11 @@ export interface components {
             /** Vin */
             vin?: string | null;
         };
+        /**
+         * ArticleKind
+         * @enum {string}
+         */
+        ArticleKind: "without_stock" | "stock";
         /** AttachValuationRequest */
         AttachValuationRequest: {
             /**
@@ -15273,6 +15334,43 @@ export interface components {
             /** Workunitsperhour */
             workUnitsPerHour: string | null;
         };
+        /** PartsArticleCreate */
+        PartsArticleCreate: {
+            /**
+             * Articlegroupid
+             * Format: uuid
+             */
+            articleGroupId: string;
+            /**
+             * Confirmdouble
+             * @default false
+             */
+            confirmDouble?: boolean;
+            /**
+             * Inhouse
+             * @default false
+             */
+            inHouse?: boolean;
+            /** Manufacturer */
+            manufacturer?: string | null;
+            /** Manufacturernumber */
+            manufacturerNumber?: string | null;
+            /** Name */
+            name: string;
+            /** Number */
+            number: string;
+            /** Purchaseunitcontent */
+            purchaseUnitContent?: string | null;
+            /** Purchaseunitname */
+            purchaseUnitName?: string | null;
+            /** Suppliernumbers */
+            supplierNumbers?: components["schemas"]["PartsArticleSupplierNumber"][];
+            /**
+             * Unitid
+             * Format: uuid
+             */
+            unitId: string;
+        };
         /** PartsArticleGroupCreate */
         PartsArticleGroupCreate: {
             /** Markuppercent */
@@ -15349,6 +15447,182 @@ export interface components {
             pairwise?: boolean | null;
             /** Sortorder */
             sortOrder?: number | null;
+        };
+        /** PartsArticlePage */
+        PartsArticlePage: {
+            /** Items */
+            items: components["schemas"]["PartsArticleSummary"][];
+            /** Nextcursor */
+            nextCursor: string | null;
+            /** Total */
+            total: number;
+            /** Totalisestimate */
+            totalIsEstimate: boolean;
+        };
+        /** PartsArticleRead */
+        PartsArticleRead: {
+            /**
+             * Articlegroupid
+             * Format: uuid
+             */
+            articleGroupId: string;
+            /** Articlegroupname */
+            articleGroupName: string | null;
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Inhouse */
+            inHouse: boolean;
+            /** Isactive */
+            isActive: boolean;
+            /** Isunchecked */
+            isUnchecked: boolean;
+            kind: components["schemas"]["ArticleKind"];
+            /** Manufacturer */
+            manufacturer: string | null;
+            /** Manufacturernumber */
+            manufacturerNumber: string | null;
+            /** Name */
+            name: string;
+            /** Number */
+            number: string;
+            /** Purchaseunitcontent */
+            purchaseUnitContent: string | null;
+            /** Purchaseunitname */
+            purchaseUnitName: string | null;
+            /** Suppliernumbers */
+            supplierNumbers: components["schemas"]["PartsArticleSupplierNumberRead"][];
+            /**
+             * Unitid
+             * Format: uuid
+             */
+            unitId: string;
+            /** Unitname */
+            unitName: string | null;
+            /** Unittakesdecimals */
+            unitTakesDecimals: boolean;
+            /**
+             * Updatedat
+             * Format: date-time
+             */
+            updatedAt: string;
+            /** Version */
+            version: number;
+        };
+        /**
+         * PartsArticleSummary
+         * @description A row of the articles list: the fields of the grid schema.
+         */
+        PartsArticleSummary: {
+            /** Articlegroupname */
+            articleGroupName: string | null;
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Inhouse */
+            inHouse: boolean;
+            /** Isactive */
+            isActive: boolean;
+            /** Isunchecked */
+            isUnchecked: boolean;
+            kind: components["schemas"]["ArticleKind"];
+            /** Manufacturer */
+            manufacturer: string | null;
+            /** Manufacturernumber */
+            manufacturerNumber: string | null;
+            /** Name */
+            name: string;
+            /** Number */
+            number: string;
+            /** Purchaseunitcontent */
+            purchaseUnitContent: string | null;
+            /** Purchaseunitname */
+            purchaseUnitName: string | null;
+            /** Unitname */
+            unitName: string | null;
+            /**
+             * Updatedat
+             * Format: date-time
+             */
+            updatedAt: string;
+        };
+        /**
+         * PartsArticleSupplierNumber
+         * @description A supplier's number for the article. The supplier is named by his contact.
+         */
+        PartsArticleSupplierNumber: {
+            /** Number */
+            number: string;
+            /**
+             * Suppliercontactid
+             * Format: uuid
+             */
+            supplierContactId: string;
+        };
+        /** PartsArticleSupplierNumberRead */
+        PartsArticleSupplierNumberRead: {
+            /** Number */
+            number: string;
+            /**
+             * Suppliercontactid
+             * Format: uuid
+             */
+            supplierContactId: string;
+            /** Suppliername */
+            supplierName: string;
+        };
+        /**
+         * PartsArticleUpdate
+         * @description The fields named are saved; null or blank clears an optional one. `supplierNumbers`,
+         *     when named, is the article's whole list afterwards.
+         */
+        PartsArticleUpdate: {
+            /** Articlegroupid */
+            articleGroupId?: string | null;
+            /**
+             * Checked
+             * @default false
+             */
+            checked?: boolean;
+            /**
+             * Confirmdouble
+             * @default false
+             */
+            confirmDouble?: boolean;
+            /** Inhouse */
+            inHouse?: boolean | null;
+            /** Isactive */
+            isActive?: boolean | null;
+            /** Manufacturer */
+            manufacturer?: string | null;
+            /** Manufacturernumber */
+            manufacturerNumber?: string | null;
+            /** Name */
+            name?: string | null;
+            /** Number */
+            number?: string | null;
+            /** Purchaseunitcontent */
+            purchaseUnitContent?: string | null;
+            /** Purchaseunitname */
+            purchaseUnitName?: string | null;
+            /** Suppliernumbers */
+            supplierNumbers?: components["schemas"]["PartsArticleSupplierNumber"][] | null;
+            /** Unitid */
+            unitId?: string | null;
         };
         /** PartsReasonCreate */
         PartsReasonCreate: {
@@ -26490,6 +26764,205 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PartsArticleGroupRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_articles_v1_dealerships__dealership_id__parts_articles_get: {
+        parameters: {
+            query?: {
+                /** @description without_stock|unchecked|inactive */
+                chip?: string | null;
+                /** @description One predicate per parameter, `field:operator[:value]`, repeatable (ANDed). Fields, operators and enum values come from `…/parts/articles/grid-schema`; anything else is 422. */
+                filter?: string[] | null;
+                /** @description Decision 141: our number, the name, the manufacturer's number, every supplier's number and the article group. Case, spaces, dots and dashes are ignored; ü, ä and ö also match ue, ae and oe; every word must be found, in any order. */
+                q?: string | null;
+                /** @description Any grid-schema field that sorts, e.g. 'name:asc' */
+                sort?: string | null;
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                dealership_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartsArticlePage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_article_v1_dealerships__dealership_id__parts_articles_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                dealership_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartsArticleCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartsArticleRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_article_grid_schema_v1_dealerships__dealership_id__parts_articles_grid_schema_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                dealership_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GridSchemaRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_article_v1_dealerships__dealership_id__parts_articles__article_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                article_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartsArticleRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_article_v1_dealerships__dealership_id__parts_articles__article_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                article_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartsArticleUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartsArticleRead"];
                 };
             };
             /** @description Validation Error */

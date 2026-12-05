@@ -75,8 +75,9 @@ _PARTS_SWITCH_ROUTERS: frozenset[str] = frozenset()
 # (at least this many routes, exactly this many routers). KAN-963: the master data — units, article
 # groups and reasons, four routes each, and a unit sample's confirmation — behind `aftersales` alone;
 # the suppliers (list, one, change), a second router, the same: a supplier belongs to every Betrieb
-# with Aftersales, not to the module Parts.
-_PARTS_GATED = (16, 2)
+# with Aftersales, not to the module Parts. The article (grid schema, list, new, one, change), a
+# third: section 3.19's left column — «keep on the shelf» will sit on a switch router of its own.
+_PARTS_GATED = (21, 3)
 
 
 def _is_gated_module(module: str) -> bool:

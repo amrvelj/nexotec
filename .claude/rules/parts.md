@@ -90,6 +90,12 @@ Last verified against main@ba33738 (2026-12-04). -->
   (the architect's choice; decision 107 itself says a new price changes no existing line). The
   article is the aggregate (one version); «asked once» is a 409 with the figures until the request
   confirms. Search (decision 141): one folded `search_text`, plain `LIKE`.
+- **The article (ADR-267 (6); section 3.1).** `parts_article`: our number once per Betrieb on
+  `number_key` (no case, dashes, spaces — decision 204); the double (decision 94) is 409
+  `parts_article_double` until `confirmDouble`; supplier numbers are part of it, naming
+  `parts_supplier` (`suppliers.ensure_supplier_row`). The list is the grid standard
+  (`article_grid.py`: a new column is a registry column or excluded with its reason). Lock
+  order for every Parts writer: `locks.py`. A unit or group in use is not deleted.
 - **Rights (ADR-262, ADR-267; Anto, 2026-12-04, ruling 204).** `parts_purchase_prices` («see
   purchase prices and cost»): aftersales, parts, auditor, manager. `parts_articles` («change
   articles and prices», and what Parts keeps about a supplier): read aftersales, parts, auditor,

@@ -63,6 +63,8 @@ from app.inventory.models.stock_item_ledger import StockItemLedger
 from app.inventory.models.stock_item_option import StockItemOption
 from app.inventory.models.stock_item_publishing import StockItemMedia, StockItemPublishing
 from app.inventory.models.website_listing import StockItemWebsiteListing
+from app.parts.models.article import Article as PartsArticle
+from app.parts.models.article import ArticleSupplierNumber as PartsArticleSupplierNumber
 from app.parts.models.master_data import ArticleGroup, Reason, Unit
 from app.parts.models.starting_set import StartingSet as PartsStartingSet
 from app.parts.models.supplier import Supplier as PartsSupplier
@@ -242,6 +244,8 @@ __all__ = [
     "NumberRangeConfirmation",
     "OutboxMessage",
     "OverruledWarning",
+    "PartsArticle",
+    "PartsArticleSupplierNumber",
     "PartsStartingSet",
     "PartsSupplier",
     "PlateLookupCacheEntry",

@@ -39,6 +39,7 @@ from app.core.audit import record_audit_event
 from app.core.concurrency import check_version
 from app.core.errors import ConflictError, NotFoundError
 from app.core.text_collation import TextSortKey
+from app.parts.models.article import Article
 from app.parts.models.master_data import ArticleGroup, PartsReasonKind, Reason, Unit, fold_name
 from app.parts.services.locks import lock_master_data
 
@@ -55,10 +56,18 @@ class ListSpec:
     partition: str | None = None
     # Whether the list has a starting set, so an entry can be Nexotec's sample.
     has_sample: bool = False
+    # The article's column that names an entry of this list, or None: an entry an article
+    # names cannot be deleted.
+    article_column: str | None = None
 
 
-UNITS = ListSpec(Unit, "parts_unit", ("takes_decimals",), has_sample=True)
-ARTICLE_GROUPS = ListSpec(ArticleGroup, "parts_article_group", ("markup_percent", "may_add_without_asking", "pairwise"))
+UNITS = ListSpec(Unit, "parts_unit", ("takes_decimals",), has_sample=True, article_column="unit_id")
+ARTICLE_GROUPS = ListSpec(
+    ArticleGroup,
+    "parts_article_group",
+    ("markup_percent", "may_add_without_asking", "pairwise"),
+    article_column="article_group_id",
+)
 REASONS = ListSpec(Reason, "parts_reason", (), partition="kind")
 
 _BASE_FIELDS = ("name", "name_translations", "sort_order")
@@ -320,11 +329,23 @@ def delete_entry(
     expected_version: int,
     actor_id: uuid.UUID | None,
 ) -> None:
-    """Deletes an entry nothing uses."""
+    """Deletes an entry nothing uses. A unit or an article group an article names stays —
+    409 `parts_list_entry_in_use`; every article write holds the same lock, so none can name
+    the entry between this check and the delete."""
 
     lock_master_data(db, dealership_id)
     entry = get_entry_or_404(db, spec, dealership_id=dealership_id, entry_id=entry_id, lock=True)
     check_version(entry.version, expected_version, entity_name="List entry")
+    if spec.article_column is not None:
+        named = db.scalar(
+            select(Article.id)
+            .where(Article.tenant_id == dealership_id, getattr(Article, spec.article_column) == entry_id)
+            .limit(1)
+        )
+        if named is not None:
+            raise ConflictError(
+                "An article uses this entry; it cannot be deleted.", details={"reason": "parts_list_entry_in_use"}
+            )
     before = _audit(spec, entry)
     db.delete(entry)
     db.flush()

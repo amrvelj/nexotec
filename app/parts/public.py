@@ -8,9 +8,11 @@ export declaration (`app/export_registry.py`) and its item on the setup checklis
 one article group» (`app/checklist_registry.py`, ADR-266). What Aftersales calls — search, hold, release,
 order, book out, take back (decision 92) — joins with the tickets that build it (KAN-964 on).
 Parts never calls Aftersales back. For the worker's heartbeat: the age of the stalest supplier
-label (`oldest_supplier_label_age_seconds`, ADR-267).
+label (`oldest_supplier_label_age_seconds`, ADR-267). For the type generator: the articles
+list's grid schema (`article_grid_schema`).
 """
 
+from app.parts.services.article_grid import article_grid_schema
 from app.parts.services.data_export import PartsExporter
 from app.parts.services.parts_settings import register_settings
 from app.parts.services.setup_checklist import article_groups_checklist_item
@@ -18,6 +20,7 @@ from app.parts.services.suppliers import oldest_supplier_label_age_seconds
 
 __all__ = [
     "PartsExporter",
+    "article_grid_schema",
     "article_groups_checklist_item",
     "oldest_supplier_label_age_seconds",
     "register_settings",

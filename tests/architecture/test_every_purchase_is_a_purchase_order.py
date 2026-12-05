@@ -47,6 +47,8 @@ _PARTS_TABLES: dict[str, str] = {
     "parts_reason": "A reason offered for a return, a correction, closing a rest or a write-off: the word, not the event.",
     "parts_starting_set": "The marker that Nexotec's five units were copied into the Betrieb's list once: no purchase.",
     "parts_supplier": "What the parts store knows about a supplier — our customer number, his shop, his periods: whom one buys from, not something bought.",
+    "parts_article": "What can be bought and sold as a part — number, name, group, unit, pack: the thing a purchase names, not a purchase.",
+    "parts_article_supplier_number": "The number a supplier knows an article by: how one would order it, not that anyone did.",
 }
 
 

@@ -3,7 +3,9 @@ fast lane, ADR-011), which serialises writers itself.
 
 - `lock_master_data`: every write of a unit, an article group or a reason takes it first, and
   so does the copy of the starting set — a name check, a delete's «in use» check and the
-  marker's «copied once» cannot race another writer of the same Betrieb.
+  marker's «copied once» cannot race another writer of the same Betrieb. Every write of an
+  article takes it too (`articles.py`): its number is free, its group and unit exist, and
+  stay, until it commits.
 - `lock_supplier_contact`: one per contact, whatever the Betrieb. A write of a supplier's
   parts data takes it before it reads anything, and the consumer `parts.contact_merged`
   takes the duplicate's and the survivor's before it reads a supplier row (the pattern of
@@ -14,6 +16,12 @@ fast lane, ADR-011), which serialises writers itself.
   It comes before every row lock on both sides. The consumer takes its locks down the merge
   chain — the duplicate's, then the survivor's, read again once held (`consumers.py`).
   Two first writes for one contact wait on it too: the second finds the first one's row.
+
+**The order, for every writer in Parts:** contact locks (several: sorted) → the Betrieb's
+master-data lock → a supplier's row → an article's row → the article's supplier numbers. An
+article write names its suppliers' contacts up front for that reason; the consumer, which
+holds no master-data lock, takes an article's row before it reads the numbers it moves
+(`supplier_references.py`; `test_kan963_article_races.py`).
 """
 
 import hashlib

@@ -98,3 +98,38 @@ def test_a_supplier_row_naming_no_contact_is_reported(db_session, stocked):
     db_session.commit()
 
     assert _findings(db_session) == {("parts_supplier.contact_id -> contact.id", lost.id)}
+
+
+def test_an_article_and_its_supplier_number_are_checked_like_every_parts_row(db_session, stocked):
+    """Their Betrieb and their actors; a supplier number names Parts' own supplier row, which a
+    foreign key holds — nothing of another context."""
+
+    from app.core.base import utcnow
+    from app.parts.models.article import Article, ArticleSupplierNumber
+    from app.parts.models.supplier import Supplier
+    from tests.stock_support import supplier_contact
+
+    dealership_id, unit_id, group_id, _reason_id = stocked
+    supplier = Supplier(
+        tenant_id=dealership_id,
+        contact_id=supplier_contact(db_session, tenant_id=dealership_id, name="Teile Muster AG", business=True),
+        contact_label="Teile Muster AG",
+        contact_label_refreshed_at=utcnow(),
+    )
+    article = Article(tenant_id=dealership_id, number="BB-V-1182", name="Bremsbeläge", article_group_id=group_id, unit_id=unit_id)
+    db_session.add_all([supplier, article])
+    db_session.flush()
+    number = ArticleSupplierNumber(tenant_id=dealership_id, article_id=article.id, supplier_id=supplier.id, number="K-1")
+    db_session.add(number)
+    db_session.commit()
+    assert reconciliation.run(db_session).orphans_found == 0
+
+    article.updated_by = uuid.uuid4()
+    number.created_by = uuid.uuid4()
+    db_session.commit()
+
+    assert _findings(db_session) == {
+        ("parts_article.updated_by -> user.id", article.id),
+        ("parts_article_supplier_number.created_by -> user.id", number.id),
+    }
+
