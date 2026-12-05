@@ -1,0 +1,13 @@
+{
+  "parts_date_in_the_past": "Cette date se situe dans le passé.",
+  "parts_date_too_far_ahead": "Cette date est plus éloignée que ce que l'entreprise admet (au plus tard le {{latest}}).",
+  "parts_price_below_zero": "Un prix n'est jamais inférieur à zéro.",
+  "parts_price_too_large": "Ce prix est trop élevé.",
+  "parts_price_too_precise": "Un prix a au plus {{decimals}} décimales.",
+  "parts_prices_entry_basis_not_set": "Définissez d'abord si l'entreprise saisit les prix des articles nets ou TVA incluse.",
+  "parts_quantity_far_above": "La quantité {{quantity}} dépasse de loin les chiffres connus. Confirmez-la pour continuer.",
+  "parts_quantity_not_above_zero": "Une quantité est un nombre supérieur à zéro.",
+  "parts_quantity_not_whole": "Cette unité n'admet que des nombres entiers.",
+  "parts_quantity_too_large": "Cette quantité est trop grande.",
+  "parts_quantity_too_precise": "Une quantité a au plus {{decimals}} décimales."
+}
