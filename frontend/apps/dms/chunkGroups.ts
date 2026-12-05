@@ -20,12 +20,19 @@ import type { Rolldown } from 'vite'
 //
 // What only the entry uses (the router with its route table, the shell and
 // the icons only the shell shows, the sign-in screen) stays in the entry
-// file, and nothing imports that file. This is why `shared` and `icons` ask
-// for a second user (`minShareCount: 2`): without it the bundler merges the
-// group into the entry, every screen's file then imports the entry by its
-// hashed name, the entry is renamed whenever any screen changes (it holds
-// each screen's file name), and so one edited screen renamed 119 of 162
-// files. With it, an edited screen renames two.
+// file, and nothing imports that file. `shared` and `icons` each ask for a
+// second user (`minShareCount: 2`), for two different reasons:
+//
+//   shared  Without it the bundler merges the group into the entry. Every
+//           screen's file then imports the entry by its hashed name, the
+//           entry is renamed whenever any screen changes (it holds each
+//           screen's file name), and so one edited screen renamed 119 of
+//           162 files. With it, an edited screen renames two.
+//   icons   Without it the icons only the shell shows sit in `icons` too,
+//           and a new icon in the shell renames every file that imports
+//           `icons`: 143 of 186 (1,300 kB). With it that icon goes into the
+//           entry, and one file is renamed. For the same reason `vendor`
+//           never takes lucide.
 //
 // `$initial` marks a module the entry reaches through static imports. Only
 // `react` goes without it, because React is loaded whole at start. No group

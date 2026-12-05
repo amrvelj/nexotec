@@ -43,8 +43,10 @@ describe('the declared chunk groups', () => {
   })
 
   it('icons and shared take only what a lazily loaded screen uses too', () => {
-    // Without the second user the bundler merges the group into the entry.
+    // Without it, icons only the shell shows join the group, and a new icon
+    // in the shell renames every file that imports `icons`.
     expect(group('icons')?.minShareCount).toBe(2)
+    // Without it, the bundler merges the group into the entry.
     expect(group('shared')?.minShareCount).toBe(2)
   })
 
