@@ -27,6 +27,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 from app.core.permissions import ModuleCode
+from app.platform.organisation.services.decimal_places import decimal_places
 
 KEY_MAX_LENGTH = 64
 TEXT_MAX_LENGTH = 500
@@ -214,8 +215,7 @@ def validate_value(declaration: SettingDeclaration, value: object) -> bool | Dec
         if value.copy_abs() >= _NUMERIC_LIMIT:  # copy_abs is exact; abs() rounds and can overflow
             raise SettingValueError(f"{key} is less than {_NUMERIC_LIMIT} in size.", reason="setting_value_too_large")
         places = 2 if kind == SettingKind.AMOUNT else declaration.decimals
-        exponent = value.normalize().as_tuple().exponent
-        if isinstance(exponent, int) and -exponent > places:
+        if decimal_places(value) > places:
             raise SettingValueError(f"{key} takes at most {places} decimals.", reason="setting_value_too_many_decimals")
         if declaration.minimum is not None and value < declaration.minimum:
             raise SettingValueError(f"{key} is at least {declaration.minimum}.", reason="setting_value_below_minimum")

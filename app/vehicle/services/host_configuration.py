@@ -119,14 +119,14 @@ class ProviderValuationInput:
     configuration_id: uuid.UUID
     configuration_label: str | None
     fz_key: str
-    model_year_from: int
+    model_year_from: int | None
     model_year_to: int | None
     first_registration_date: dt.date | None
     mileage_km: int | None
     option_keys: list[int]
 
     def model_year_for(self, first_registration: dt.date) -> int:
-        year = max(first_registration.year, self.model_year_from)
+        year = max(first_registration.year, self.model_year_from or first_registration.year)
         return min(year, self.model_year_to) if self.model_year_to is not None else year
 
 

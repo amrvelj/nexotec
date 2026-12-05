@@ -104,7 +104,8 @@ class ModelVariant(VehicleSpecBlock, PrimaryKeyMixin, VersionedMixin, TimestampM
         GUID(), ForeignKey("vehicle_model_group.id"), nullable=False, index=True
     )
     name: Mapped[str] = mapped_column(String(160), nullable=False)
-    model_year_from: Mapped[int] = mapped_column(Integer, nullable=False)
+    # KAN-931: NULL is an unknown start year (the provider's 0 / missing date), never 0.
+    model_year_from: Mapped[int | None] = mapped_column(Integer, nullable=True)
     model_year_to: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     # Reference-data value_codes — nullable because a freshly-seeded variant

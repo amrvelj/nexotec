@@ -54,6 +54,7 @@ from tests.identity_support import (
     token_in,
 )
 from tests.platform.test_identity_mfa import _enrol_totp
+from tests.race_support import hold_until_released
 
 
 def _held(engine) -> Session:
@@ -252,7 +253,7 @@ def test_an_acceptance_racing_an_email_change_is_refused_never_a_deadlock(engine
     def _consume_all(db, **kwargs):
         if claimed.acquire(blocking=False):
             reached.set()
-            release.wait(timeout=10)
+            hold_until_released(release)
         return real_consume_all(db, **kwargs)
 
     monkeypatch.setattr(auth_tokens, "consume_all_for_user", _consume_all)
@@ -320,7 +321,7 @@ def test_a_login_racing_a_reset_confirm_waits_for_it_and_meets_the_new_password(
 
     def _paused_set_password(db, **kwargs):
         reached.set()  # the reset holds the user row here
-        release.wait(timeout=15)
+        hold_until_released(release)
         return real_set_password(db, **kwargs)
 
     monkeypatch.setattr(identity, "set_password", _paused_set_password)
@@ -430,7 +431,7 @@ def test_the_mfa_step_takes_the_user_row_before_its_challenge(engine, client, ma
     def _paused_use(db, **kwargs):
         used = real_use(db, **kwargs)
         reached.set()  # the step holds its challenge and the recovery code here
-        release.wait(timeout=15)
+        hold_until_released(release)
         return used
 
     monkeypatch.setattr(mfa, "use_recovery_code", _paused_use)
@@ -485,7 +486,7 @@ def test_a_re_sent_invitation_racing_the_acceptance_of_the_previous_one_ends_it(
         raw = real_issue(db, **kwargs)
         if kwargs.get("kind") == AuthTokenKind.INVITATION:
             reached.set()  # the re-send holds the user row and the old invitation here
-            release.wait(timeout=15)
+            hold_until_released(release)
         return raw
 
     monkeypatch.setattr(auth_tokens, "issue", _paused_issue)

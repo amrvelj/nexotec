@@ -31,6 +31,7 @@ from app.inventory.services.stock_item import create_stock_item, get_stock_item_
 from app.inventory.services.supplier_lock import lock_supplier_contact
 from tests.contact.test_contact_vehicle_party_close_rule import _merge, _run, _wait_until_a_backend_waits_on_a_lock
 from tests.inventory.test_inventory_purchase import _make_dealership
+from tests.race_support import hold_until_released
 from tests.stock_support import supplier_contact
 
 
@@ -86,7 +87,7 @@ def _pause(monkeypatch, module, name: str, thread: str):
         result = real(*args, **kwargs)
         if threading.current_thread().name == thread and not reached.is_set():
             reached.set()
-            release.wait(timeout=10)
+            hold_until_released(release)
         return result
 
     monkeypatch.setattr(module, name, paused)

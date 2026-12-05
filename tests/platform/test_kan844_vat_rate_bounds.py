@@ -19,7 +19,8 @@ def _patch_rate(client, value):
     return body, token, response
 
 
-@pytest.mark.parametrize("value", ["-0.01", "100", "100.00", "810", "8.105"])
+# KAN-976: a third decimal beyond the 28th significant digit is counted, not rounded away.
+@pytest.mark.parametrize("value", ["-0.01", "100", "100.00", "810", "8.105", "8.1000000000000000000000000001"])
 def test_a_vat_rate_outside_what_money_takes_is_refused(client, value):
     body, token, response = _patch_rate(client, value)
 

@@ -41,6 +41,7 @@ from app.core.base import utcnow
 from app.core.errors import ConflictError
 from app.core.outbox_model import OutboxMessage
 from app.vehicle.services.vehicle_mdm import create_vehicle_mdm
+from tests.race_support import LOCK_WAIT_SECONDS, hold_until_released
 
 OWNER = VehiclePartyRole.OWNER
 
@@ -443,14 +444,14 @@ def _pause_thread_after_closing(monkeypatch, thread_name: str):
     def _pause(db, **kwargs):
         if kwargs["action"] == "vehicle_party_add" and threading.current_thread().name == thread_name:
             reached.set()
-            release.wait(timeout=10)
+            hold_until_released(release)
         return real_record(db, **kwargs)
 
     monkeypatch.setattr(vehicle_party_service, "record_audit_event", _pause)
     return reached, release
 
 
-def _wait_until_a_backend_waits_on_a_lock(engine, timeout: float = 10.0) -> None:
+def _wait_until_a_backend_waits_on_a_lock(engine, timeout: float = LOCK_WAIT_SECONDS) -> None:
     """Returns once a session of this test database is blocked on a lock
     (pg_locks, not granted) — so a race test really exercises the contended
     path instead of hoping a sleep was long enough."""
@@ -817,7 +818,7 @@ def test_an_allocation_to_the_duplicate_after_its_merge_locked_it_is_refused(eng
     def _pause_after_the_parties(db, *args, **kwargs):
         if threading.current_thread().name == "merge" and not reached.is_set():
             reached.set()
-            release.wait(timeout=10)
+            hold_until_released(release)
         return real_repoint(db, *args, **kwargs)
 
     monkeypatch.setattr(contact_merge_service, "_repoint_contacts", _pause_after_the_parties)
@@ -964,7 +965,7 @@ def test_a_history_create_racing_its_contacts_merge_is_refused(engine, db_sessio
     def _pause_after_the_parties(db, *args, **kwargs):
         if threading.current_thread().name == "merge" and not reached.is_set():
             reached.set()
-            release.wait(timeout=10)
+            hold_until_released(release)
         return real_repoint(db, *args, **kwargs)
 
     monkeypatch.setattr(contact_merge_service, "_repoint_contacts", _pause_after_the_parties)
@@ -1027,7 +1028,7 @@ def test_a_merge_into_a_contact_whose_own_merge_is_in_flight_is_refused(engine, 
     def _pause_after_the_parties(db, *args, **kwargs):
         if threading.current_thread().name == "merge-d-into-t" and not reached.is_set():
             reached.set()
-            release.wait(timeout=10)
+            hold_until_released(release)
         return real_repoint(db, *args, **kwargs)
 
     monkeypatch.setattr(contact_merge_service, "_repoint_contacts", _pause_after_the_parties)
@@ -1093,7 +1094,7 @@ def test_two_merges_in_opposite_directions_never_both_commit(engine, db_session,
     def _pause_after_the_parties(db, *args, **kwargs):
         if threading.current_thread().name == "merge-a-into-b" and not reached.is_set():
             reached.set()
-            release.wait(timeout=10)
+            hold_until_released(release)
         return real_repoint(db, *args, **kwargs)
 
     monkeypatch.setattr(contact_merge_service, "_repoint_contacts", _pause_after_the_parties)
@@ -1190,7 +1191,7 @@ def test_a_merge_x_into_d_holding_d_first_ends_with_x_naming_t(engine, db_sessio
     def _pause_after_the_parties(db, *args, **kwargs):
         if threading.current_thread().name == "merge-x-into-d" and not reached.is_set():
             reached.set()
-            release.wait(timeout=10)
+            hold_until_released(release)
         return real_repoint(db, *args, **kwargs)
 
     monkeypatch.setattr(contact_merge_service, "_repoint_contacts", _pause_after_the_parties)
