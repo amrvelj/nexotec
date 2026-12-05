@@ -201,6 +201,8 @@ const REASON_KEYS: Record<string, string> = {
       'brand_code_taken',
       'brand_required',
       'catalogue_filter_value_unknown',
+      // KAN-981: a generation chip sent with a model it does not belong to.
+      'catalogue_generation_not_of_model',
       'catalogue_scope_invalid',
       'catalogue_scope_required',
       'catalogue_variant_missing',

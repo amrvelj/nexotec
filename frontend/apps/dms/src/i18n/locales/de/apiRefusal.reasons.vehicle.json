@@ -24,6 +24,7 @@
   "plate_wechselschild_not_possible": "Ein Wechselschild verbindet genau zwei Fahrzeuge – dieses Kontrollschild ist bereits auf zwei Fahrzeugen.",
   "brand_required": "Zuerst eine Marke wählen.",
   "catalogue_filter_value_unknown": "Diesen Filterwert kennt der Anbieter nicht.",
+  "catalogue_generation_not_of_model": "Diese Generation gehört nicht zum gewählten Modell. Bitte die Generation neu wählen.",
   "catalogue_scope_required": "Zuerst Marke oder Modellgruppe wählen – der Katalog wird nie als Ganzes abgefragt.",
   "page_invalid": "Ungültige Seite.",
   "sort_field_unknown": "Nach diesem Feld kann der Katalog nicht sortiert werden.",

@@ -24,6 +24,7 @@
   "plate_wechselschild_not_possible": "Une plaque interchangeable relie exactement deux véhicules – cette plaque est déjà sur deux véhicules.",
   "brand_required": "Choisir d’abord une marque.",
   "catalogue_filter_value_unknown": "Le fournisseur ne connaît pas cette valeur de filtre.",
+  "catalogue_generation_not_of_model": "Cette génération n’appartient pas au modèle choisi. Veuillez choisir à nouveau la génération.",
   "catalogue_scope_required": "Choisir d’abord une marque ou un groupe de modèles – le catalogue n’est jamais interrogé en entier.",
   "page_invalid": "Page invalide.",
   "sort_field_unknown": "Le catalogue ne peut pas être trié par ce champ.",
