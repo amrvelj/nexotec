@@ -10,6 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.contact.public import ContactLifecycleStatus, ContactRef, get_contact_or_404, resolve_live_contact_id
+from app.core.audit import record_audit_event
 from app.core.base import utcnow
 from app.core.config import get_settings
 from app.core.errors import ConflictError, NotFoundError
@@ -17,13 +18,14 @@ from app.core.outbox import OutboxEvent, publish
 from app.core.own_session import own_session
 from app.core.pagination import SortPageParams, count_capped, paginate_query_sorted
 from app.core.sorting import build_page_for_sort
+from app.sales.models.contract import SalesContract
 from app.sales.models.offer import OfferStatus, SalesOffer
 from app.sales.schemas.offer import OfferUpdate
 from app.sales.services import ownership
 from app.sales.services.configuration_reference import publish_held_configurations
 from app.sales.services.contact_attach_lock import lock_contact_for_attach
 from app.sales.services.deal_editing import apply_vehicle_and_pricing_changes
-from app.sales.services.deal_projection import upsert_deal_projection
+from app.sales.services.deal_projection import remove_deal_projection, upsert_deal_projection
 from app.sales.services.numbering import allocate_offer_number
 from app.sales.services.priced_deal import PricedDeal, compute_containers, require_editable, require_no_live_contract
 from app.sales.services.pricing import apply_build_up
@@ -125,7 +127,12 @@ def get_offer_or_404(
     cancelled in between. The offer is the first row in the offer ->
     contract -> deal lock order (KAN-147)."""
 
-    stmt = select(SalesOffer).where(SalesOffer.id == offer_id, SalesOffer.tenant_id == tenant_id)
+    stmt = select(SalesOffer).where(
+        SalesOffer.id == offer_id,
+        SalesOffer.tenant_id == tenant_id,
+        # KAN-928 PR-2 (FR-S-10): a deleted offer is gone from every read.
+        SalesOffer.deleted_at.is_(None),
+    )
     if for_update:
         stmt = stmt.with_for_update()
     offer = db.scalar(stmt)
@@ -421,6 +428,7 @@ def cancel_offer(db: Session, *, offer: SalesOffer, reason: str, actor_id: uuid.
     # contract, which frees it; cancelling the offer under it is refused.
     require_no_live_contract(db, offer)
 
+    offer.status_before_cancel = offer.status  # KAN-928 PR-2: what «Wieder öffnen» gives back
     offer.status = OfferStatus.CANCELLED
     offer.cancelled_reason = reason
     offer.updated_by = actor_id
@@ -444,6 +452,121 @@ def cancel_offer(db: Session, *, offer: SalesOffer, reason: str, actor_id: uuid.
     return offer
 
 
+def _require_cancelled(offer: SalesOffer, *, action: str) -> None:
+    if offer.status != OfferStatus.CANCELLED:
+        raise ConflictError(
+            f"Offer {offer.offer_number} is not cancelled (status '{offer.status.value}') — only a cancelled offer can be {action}.",
+            details={"reason": "offer_not_cancelled", "status": offer.status.value},
+        )
+
+
+def reopen_offer(db: Session, *, offer: SalesOffer, group_id: uuid.UUID, actor_id: uuid.UUID | None) -> SalesOffer:
+    """KAN-928 PR-2 (FR-S-10, «Wieder öffnen»): a cancelled offer is work again,
+    in the status it was cancelled from — a draft as a draft, a sent offer as
+    sent (an offer cancelled before that was recorded reopens as a draft, the
+    safe side: the seller reviews and sends it again). The buyer is held to
+    the attach rules again: a contact that became do-not-contact or was merged
+    since is refused, as on any offer. A seller who can no longer act in the
+    Betrieb is dropped, so the reopened offer lands in the unassigned queue
+    rather than with a leaver. Audited; `sales.offer.reopened` states it."""
+
+    _require_cancelled(offer, action="reopened")
+    require_no_live_contract(db, offer)
+    if offer.contact_id is not None:
+        # A read, no attach: the buyer does not change, so no attach lock
+        # (it would come after the offer's row lock, against the lock order).
+        contact = get_contact_or_404(db, group_id, offer.contact_id)
+        refuse_unattachable_contact(db, contact=contact, group_id=group_id, host="an offer")
+
+    restored = offer.status_before_cancel or OfferStatus.DRAFT
+    before = {"status": offer.status.value, "cancelledReason": offer.cancelled_reason}
+    offer.status = restored
+    offer.status_before_cancel = None
+    offer.cancelled_reason = None
+    if offer.owner_user_id is not None and not ownership.can_own(db, tenant_id=offer.tenant_id, user_id=offer.owner_user_id):
+        ownership.apply_owner(offer, ownership.no_owner())
+    offer.updated_by = actor_id
+    offer.version += 1
+    db.flush()
+
+    record_audit_event(
+        db,
+        entity_type="sales_offer",
+        entity_id=offer.id,
+        tenant_id=offer.tenant_id,
+        action="sales_offer_reopened",
+        actor_id=actor_id,
+        before=before,
+        after={"status": restored.value},
+    )
+    publish(
+        db,
+        OutboxEvent(
+            event_type="sales.offer.reopened",
+            tenant_id=offer.tenant_id,
+            producer=_EVENT_PRODUCER,
+            aggregate_type="sales_offer",
+            aggregate_id=offer.id,
+            payload={"offerNumber": offer.offer_number, "status": restored.value},
+        ),
+    )
+    upsert_deal_projection(db, offer=offer)
+    db.commit()
+    db.refresh(offer)
+    return offer
+
+
+def delete_offer(db: Session, *, offer: SalesOffer, actor_id: uuid.UUID | None) -> None:
+    """KAN-928 PR-2 (FR-S-10, «Löschen», soft delete): only a cancelled offer,
+    and only one no contract was made from — a contract, cancelled or not, is
+    kept for ten years and names its offer, so that offer stays with it. The
+    row is kept (retention, PRD-Sales v2 §Data protection) with `deleted_at`;
+    every read answers 404 and its Sales list row goes. Audited;
+    `sales.offer.deleted` states it."""
+
+    _require_cancelled(offer, action="deleted")
+    contract_number = db.scalar(
+        select(SalesContract.contract_number)
+        .where(SalesContract.tenant_id == offer.tenant_id, SalesContract.offer_id == offer.id)
+        .order_by(SalesContract.created_at.desc())
+        .limit(1)
+    )
+    if contract_number is not None:
+        raise ConflictError(
+            f"Offer {offer.offer_number} has contract {contract_number} — an offer a contract was made from is kept with it.",
+            details={"reason": "offer_has_contract_record", "contractNumber": contract_number},
+        )
+
+    offer.deleted_at = utcnow()
+    offer.updated_by = actor_id
+    offer.version += 1
+    db.flush()
+
+    record_audit_event(
+        db,
+        entity_type="sales_offer",
+        entity_id=offer.id,
+        tenant_id=offer.tenant_id,
+        action="sales_offer_deleted",
+        actor_id=actor_id,
+        before={"deletedAt": None},
+        after={"deletedAt": offer.deleted_at.isoformat()},
+    )
+    publish(
+        db,
+        OutboxEvent(
+            event_type="sales.offer.deleted",
+            tenant_id=offer.tenant_id,
+            producer=_EVENT_PRODUCER,
+            aggregate_type="sales_offer",
+            aggregate_id=offer.id,
+            payload={"offerNumber": offer.offer_number},
+        ),
+    )
+    remove_deal_projection(db, offer=offer)
+    db.commit()
+
+
 def list_offers(
     db: Session,
     *,
@@ -452,7 +575,7 @@ def list_offers(
     stock_item_id: uuid.UUID | None = None,
     params: SortPageParams,
 ) -> tuple[list[SalesOffer], str | None, int, bool]:
-    stmt = select(SalesOffer).where(SalesOffer.tenant_id == tenant_id)
+    stmt = select(SalesOffer).where(SalesOffer.tenant_id == tenant_id, SalesOffer.deleted_at.is_(None))
     if contact_id is not None:
         stmt = stmt.where(SalesOffer.contact_id == contact_id)
     # KAN-927 (FR-I-10, FR-S-14): the stock car's «Offerten & Verträge» tab.

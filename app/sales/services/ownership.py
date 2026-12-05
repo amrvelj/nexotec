@@ -72,6 +72,20 @@ def _seller_in(db: Session, *, tenant_id: uuid.UUID, user_id: uuid.UUID | None) 
     return get_active_user_acting_in(db, dealership_id=tenant_id, user_id=user_id)
 
 
+def no_owner() -> dict[str, Any]:
+    """The columns of a deal nobody is responsible for (the unassigned queue)."""
+
+    return dict(_NO_OWNER)
+
+
+def can_own(db: Session, *, tenant_id: uuid.UUID, user_id: uuid.UUID) -> bool:
+    """Whether the user may still be responsible for an open deal here — the
+    one rule (`_seller_in`). A reopened offer (KAN-928) keeps its seller only
+    while this holds."""
+
+    return _seller_in(db, tenant_id=tenant_id, user_id=user_id) is not None
+
+
 def default_owner(db: Session, *, tenant_id: uuid.UUID, actor_id: uuid.UUID | None) -> dict[str, Any]:
     """The columns a new offer or contract starts with: the creator as the
     responsible seller when they act in the dealership."""
