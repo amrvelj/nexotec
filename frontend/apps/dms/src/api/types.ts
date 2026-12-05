@@ -462,6 +462,8 @@ export type SalesMessageDeliveryRead = Schemas['MessageDeliveryRead']
 
 export type ValuationSourceValue = Schemas['ValuationSource']
 export type StockValuationRefRead = Schemas['ValuationRefRead']
+export type StockItemValuationRead = Schemas['StockItemValuationRead']
+export type StockItemValuationList = Schemas['StockItemValuationList']
 export type ValuationDeductionInput = Schemas['DeductionInput']
 export type ValuationDeductionRead = Schemas['DeductionRead']
 

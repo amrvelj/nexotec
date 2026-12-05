@@ -514,6 +514,8 @@ _READS = {
     "app.valuation.public.list_valid_valuations_for_vehicle",
     # KAN-189: the trade-in finds a valuation by VIN when the car is not in the register; a SELECT only.
     "app.valuation.public.list_valid_valuations_for_vin",
+    # KAN-927 PR-2: Stock's valuations tab lists the car's valuations; a SELECT only.
+    "app.valuation.public.list_valuations_for_car",
     # KAN-123 step 2: what Sales' and Stock's nightly reconciliation checks against
     # valuation's table, built by valuation so its mapped class never leaves it —
     # builds a ReferenceCheck or an EXISTS; reads nothing itself.

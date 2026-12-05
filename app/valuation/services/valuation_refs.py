@@ -19,9 +19,12 @@ import dataclasses
 import datetime as dt
 import uuid
 from decimal import Decimal
+from typing import Literal, cast
 
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
+from app.core.validators import normalise_vin
 from app.valuation.models.valuation import Valuation, ValuationSource
 from app.valuation.services import valuation as valuation_service
 
@@ -82,3 +85,69 @@ def list_valid_valuations_for_vin(db: Session, *, tenant_id: uuid.UUID, vin: str
     """FR-S-08 for a car not in the register (KAN-189): by VIN, compared normalised, newest first."""
 
     return [summarise(row) for row in valuation_service.list_valid_valuations_for_vin(db, tenant_id=tenant_id, vin=vin)]
+
+
+CarValuationStatus = Literal["draft", "valid", "expired", "used"]
+
+
+@dataclasses.dataclass(frozen=True)
+class CarValuation:
+    """One valuation of a car as Stock's valuations tab lists it (KAN-927 PR-2,
+    PRD-Stock FR-I-16): date, actor, source, final figure and the status
+    derived on read. No inputs, deductions or note — those stay valuation's."""
+
+    id: uuid.UUID
+    valuation_number: str
+    created_at: dt.datetime
+    created_by: uuid.UUID | None
+    source: ValuationSource
+    final_offer: Decimal
+    status: CarValuationStatus
+
+
+def list_valuations_for_car(
+    db: Session,
+    *,
+    tenant_id: uuid.UUID,
+    vehicle_id: uuid.UUID | None,
+    vin: str | None,
+    configuration_id: uuid.UUID | None,
+    valuation_ids: set[uuid.UUID],
+) -> list[CarValuation]:
+    """KAN-927 PR-2 (FR-I-16): every valuation of `tenant_id` on one car,
+    newest first — whatever its status, because the tab is the car's history
+    of dated opinions (ADR-048 as amended, ADR-066). A valuation is the car's
+    when it names its vehicle-mdm record, its VIN (compared normalised, as
+    `list_valid_valuations_for_vin`), its configuration, or is one of
+    `valuation_ids` (Stock's own pointer). Another Betrieb's valuation never
+    shows (ADR-029). Nothing named → an empty list."""
+
+    matches = []
+    if vehicle_id is not None:
+        matches.append(Valuation.vehicle_id == vehicle_id)
+    wanted_vin = normalise_vin(vin) if vin else None
+    if wanted_vin:
+        matches.append(func.upper(func.replace(Valuation.vehicle_vin, " ", "")) == wanted_vin)
+    if configuration_id is not None:
+        matches.append(Valuation.configuration_id == configuration_id)
+    if valuation_ids:
+        matches.append(Valuation.id.in_(valuation_ids))
+    if not matches:
+        return []
+    rows = db.scalars(
+        select(Valuation)
+        .where(Valuation.tenant_id == tenant_id, or_(*matches))
+        .order_by(Valuation.created_at.desc(), Valuation.id.desc())
+    ).all()
+    return [
+        CarValuation(
+            id=row.id,
+            valuation_number=row.valuation_number,
+            created_at=row.created_at,
+            created_by=row.created_by,
+            source=row.source,
+            final_offer=row.final_offer,
+            status=cast(CarValuationStatus, valuation_service.derive_status(row)),
+        )
+        for row in rows
+    ]
