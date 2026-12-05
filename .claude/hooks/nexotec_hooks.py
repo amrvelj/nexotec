@@ -1603,7 +1603,7 @@ def note_permission_mode(root, data):
         return
     state = load_state(root)
     if not isinstance(state, dict):
-        return  # a damaged state file: the hook that owns it reports it, this note never breaks a command
+        return  # a state file that is not an object: this note never breaks a command over it
     seen = state.get("permission_mode") if isinstance(state.get("permission_mode"), dict) else {}
     if seen.get("mode") == mode and seen.get("session") == session:
         return
@@ -2286,9 +2286,9 @@ def cmd_pre_bash(data):
                               "which asks Anto.")
             elif reviewer or data.get("permission_mode") not in ATTENDED_MODES:
                 denies.append("`scripts/dev/gate approve-preserved` is asked only in an attended session (default, "
-                              "acceptEdits or plan mode); this one runs in `{}`. Stop and tell Anto in chat which "
-                              "preserved file changed (KAN-255, KAN-418).".format(data.get("permission_mode") or
-                                                                                 "unknown"))
+                              "acceptEdits or plan mode); this one runs in `{}` (KAN-255, KAN-418). Say in the ticket's "
+                              "note which preserved file changed. ".format(data.get("permission_mode") or "unknown")
+                              + PARK_AT_DESK)
             elif not rels or not all(is_preserved(r) for r in rels):
                 denies.append("usage: scripts/dev/gate approve-preserved <file on CLAUDE.md's preserve-verbatim "
                               "list>... (got: {})".format(", ".join(rels) or "none"))
@@ -4415,6 +4415,12 @@ def selftest():
         hook_says(cmd_pre_bash, dict(bash, session_id="s9"))
         assert load_state(repo)["permission_mode"]["mode"] == "default"
         assert load_state(repo)["permission_mode"]["session"] == "s9"
+        said = preserved_drift_message(repo, [{"path": preserved, "kind": "modified"}], "auto")
+        assert PARK_AT_DESK in said and "in chat which file" not in said, said
+        assert PARK_AT_DESK not in preserved_drift_message(repo, [{"path": preserved, "kind": "modified"}], "default")
+        decision, why = hook_says(cmd_pre_bash, dict(bash, permission_mode="auto", tool_input={
+            "command": "scripts/dev/gate approve-preserved " + preserved}))
+        assert decision == "deny" and PARK_AT_DESK in why, why
         assert mode_words("acceptEdits") == "`acceptEdits` - attended"
         assert mode_words("auto").startswith("`auto` - not attended") and mode_words(None).startswith("`unknown` - not")
         assert hook_says(cmd_pre_bash, dict(bash, agent_type="reviewer"))[0] == "deny"
@@ -5033,9 +5039,13 @@ def selftest():
         assert stop(session="s2") == "block"
         write(command="update_properties", properties={"Status": "In Progress"})
         assert stop() == "block"  # answered, work resumed: an ordinary hand-over again
-        # ...the rest needs Anto's desk: the note is on the ticket, and Status Attended Session parks it again
-        # (ADR-281 (5), KAN-1019)
+        # ...the rest needs Anto's desk (ADR-281 (5), KAN-1019). The writes so far are dropped, so only what
+        # this park writes counts: the Status alone is blocked, the Status with its note goes through
+        update_state(repo, lambda st: st.__setitem__("events", [e for e in st["events"] if e.get("kind") != "notion"]))
         write(command="update_properties", properties={"Status": "Attended Session", "Attended Session": "Yes"})
+        assert stop() == "block"  # no note on the ticket
+        write(command="insert_content", position={"type": "start"},
+              content="<callout>Attended Session - what is left: the hook edit; branch kan-1-x, head abc</callout>")
         assert stop() is None and handover_open(load_state(repo))
         write(command="update_properties", properties={"Status": "In Progress"})
         assert stop() == "block"  # Anto started it at the desk

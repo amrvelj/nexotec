@@ -60,9 +60,10 @@ If the argument ends in `land`, skip to **Land before the merge**; if it ends in
    him what it cannot do there (the hook denies a preserved or setup edit; his sign-in,
    password or click stays his), then builds only the parts that need no desk (Status → In
    Progress meanwhile, the property stays Yes) and parks the rest again as **Needs Anto at the
-   desk** says. A scheduled run's prompt is never his asking. Whether the session is attended is the `Mode`
-   line of `scripts/dev/gate status` (the session start prints the mode it began in; Anto can
-   change it while the session runs, so read the status line). **In Review** or **Done** → ask what he wants (a
+   desk** says. A scheduled run's prompt is never his asking. Whether the session is attended: the `Mode`
+   line of `scripts/dev/gate status` prints the permission mode the Bash hook was last told (it
+   is not established that it follows a change Anto makes while the session runs); a scheduled
+   run counts as not attended, and a preserved or setup edit the hook denies settles it. **In Review** or **Done** → ask what he wants (a
    follow-up ticket is usually right).
 3. Register it: `scripts/dev/gate start KAN-<n> <ticket url>`. From now on, writes to this
    ticket page count as the ticket's hand-over evidence. No Notion write asks Anto (his ruling,
