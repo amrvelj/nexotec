@@ -64,7 +64,8 @@ Last verified against main@2b15507 (2026-11-30). -->
   dealer's to fix: no breaker charge, no invented row. A 400/422 or 403 is the provider's coherent
   answer, logged `ERROR` and **never charged to the breaker** (one declined option must not
   switch off the others), nor is a 200 answering out of the request's scope
-  (`ProviderAnswerOutOfScopeError`, a brand tree of another brand or type, KAN-892), nor is auto-i refusing to enrol one more user (production only: `user_quota_exceeded` →
+  (`ProviderAnswerOutOfScopeError`, a brand tree of another brand or type, KAN-892), nor a 200
+  with no row for the one key asked (`ProviderAnswerEmptyError`, KAN-977), nor is auto-i refusing to enrol one more user (production only: `user_quota_exceeded` →
   `ProviderUserQuotaExceededError`, KAN-586: that user's answer, not the connection's); a transport
   failure, a 5xx and any other refused login (a wrong client secret) charge it.
 - **«Test connection»** = discovery + token + captions + one documented probe per licence option
@@ -76,9 +77,10 @@ Last verified against main@2b15507 (2026-11-30). -->
   prüfbar» / «Prüfung fehlgeschlagen». The clicking user is the actor; a refused login
   stops the probes and charges the breaker once (an over-quota user's does not). It is the identAPI's go-live check.
 - What has run against the **real** service account (2026-11-07, outside the app): discovery, one
-  token request, one caption call (production credentials, since deactivated). Nothing has run against
-  the **test environment** yet (KAN-765: fake transport only). Everything else ran against the mock or
-  a fake transport — say so in any claim about real provider behaviour.
+  token request, one caption call (production credentials, since deactivated). Staging's `sandbox`
+  connection has called the **test environment** through the app since the KAN-917/918 staging
+  checks (2026-12-04; its call log is the record). Everything else ran against the mock or a fake
+  transport — say so in any claim about real provider behaviour.
 
 ## Captions are vocabulary, global, fetched on «Test connection» and by staff (ADR-111)
 `integration_provider_caption`, one row per (provider, group, list, code) with four labels; each
