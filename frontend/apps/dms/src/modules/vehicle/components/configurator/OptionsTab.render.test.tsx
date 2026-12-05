@@ -699,6 +699,20 @@ describe('OptionsTab — conflict warning only on the seller’s own picks (KAN-
     expect(screen.queryByTestId('options-conflict-warning')).not.toBeInTheDocument()
   })
 
+  it('two included options with draft entries (a reopened configuration, corrected features) raise no warning', () => {
+    // A saved configuration stores every included option with `selected: true`
+    // and reopening puts it in the draft; correcting an included option's
+    // features does the same. Neither is the seller ticking it.
+    renderTab({
+      spec: buildSpec({ options: [INCLUDED, INCLUDED2], optionRelations: [excludes(INCLUDED, INCLUDED2)] }),
+      selected: new Map([
+        [INCLUDED.id, toInput(INCLUDED)],
+        [INCLUDED2.id, toInput(INCLUDED2)],
+      ]),
+    })
+    expect(screen.queryByTestId('options-conflict-warning')).not.toBeInTheDocument()
+  })
+
   it('a ticked pack that «excludes» its own content raises no warning, whichever way the two rows run', () => {
     const packIncludedChild = { ...CHILD, isIncluded: true }
     renderTab({

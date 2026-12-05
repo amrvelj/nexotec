@@ -109,10 +109,14 @@ export function OptionsTab({
     incoming.get(r.toOptionId)!.push(r)
   }
 
-  // `isChecked` is the literal on-screen checkbox state; `isIncluded`
-  // options never render one at all. `isSelected` is "part of the final
-  // configuration", the one that conflict/package-offer logic cares about.
+  // `isChecked` is "has a draft entry marked selected" — for an option that
+  // renders a checkbox, its state; an `isIncluded` option renders none, yet
+  // gets such an entry when a saved configuration is reopened or its
+  // features are corrected. `isTicked` is the seller's own pick: checked
+  // and not standard equipment (KAN-978). `isSelected` is "part of the
+  // final configuration", the one that conflict/package-offer logic cares about.
   const isChecked = (o: CatalogueOptionRead) => selected.get(o.id)?.selected === true
+  const isTicked = (o: CatalogueOptionRead) => !o.isIncluded && isChecked(o)
   const isSelected = (o: CatalogueOptionRead) => o.isIncluded || isChecked(o)
   const featuresFor = (o: CatalogueOptionRead) => selected.get(o.id)?.equipmentFeatures ?? o.equipmentFeatures
 
@@ -147,7 +151,7 @@ export function OptionsTab({
     const a = optionsById.get(r.fromOptionId)
     const b = optionsById.get(r.toOptionId)
     if (!a || !b || !isSelected(a) || !isSelected(b)) continue
-    if (!isChecked(a) && !isChecked(b)) continue
+    if (!isTicked(a) && !isTicked(b)) continue
     const key = pairKey(a.id, b.id)
     if (containsPairs.has(key) || seenPairs.has(key)) continue
     seenPairs.add(key)
