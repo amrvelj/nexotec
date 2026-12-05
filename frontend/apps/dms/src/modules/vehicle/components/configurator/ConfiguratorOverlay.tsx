@@ -23,6 +23,7 @@ import { ColourWheelsTab } from './ColourWheelsTab'
 import { ImagesTab } from './ImagesTab'
 import { DetailStateNotice } from './DetailStateNotice'
 import type { IdentifiedStart } from './IdentificationPanel'
+import { vehicleLabel } from '../../vehicleLabels'
 import { ConfigurationResyncPanel } from './ConfigurationResyncPanel'
 import { ConfiguratorFindPhase } from './ConfiguratorFindPhase'
 import { CodedSelect, ProviderCodedFields } from './ConfiguratorCodedFields'
@@ -522,8 +523,9 @@ export function ConfiguratorOverlay({
     <Stack gap="md" p="xl" maw={900} mx="auto" pb={96}>
       <Group justify="space-between">
         <Title order={3}>
-          {/* KAN-917: the configuration's own label — brand, model, variant — as the saved car is named. */}
-          {[draft.brandDisplayName, draft.modelGroupName, draft.variantName].filter(Boolean).join(' ') ||
+          {/* KAN-917: the configuration's own label — brand, model, variant — as the saved car is named;
+              KAN-975: through vehicleLabel, so a variant name that repeats the model says it once. */}
+          {vehicleLabel([draft.brandDisplayName, draft.modelGroupName, draft.variantName]) ||
             t('configurator.configure.title')}
         </Title>
         <Group gap="xs">
