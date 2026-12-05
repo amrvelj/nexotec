@@ -6,7 +6,8 @@ import { ChfInput, Picker, type PickerRow } from '@nexotec/ui-kit'
 import { useFieldHint } from '../../../../hooks/useFieldHint'
 import { api, ApiError } from '../../../../api/client'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
-import { formatCurrencyChf, formatDateOnly } from '../../../../utils/format'
+import { formatCurrencyChf, formatDateOnly, formatStammnummer } from '../../../../utils/format'
+import { vehicleLabel } from '../../vehicleLabels'
 import { isMalformedVin } from '../../../../utils/vin'
 import { useMissingFields } from '../../../../shared/useMissingFields'
 import type { ConfiguratorMode } from '../../configurationOptions'
@@ -137,17 +138,19 @@ export function IdentificationPanel({
       licencePlate: result?.observed.licencePlate ?? null,
       stammnummer: record.stammnummer,
       firstRegistrationDate: record.firstRegistrationDate,
+      // KAN-919: the car's VIN, wherever the provider delivered it.
+      vin: record.vin,
     }
-    // KAN-592: the provider named this car's variant — offer it as the one
-    // candidate, as a single registered car is offered, without a billed
-    // lookup at its Typenschein.
-    if (record.variant && result) {
+    // KAN-592 / KAN-919: the provider named this car's variants — offer them
+    // (one to confirm, several as the car's trims) without a billed lookup at
+    // its Typenschein.
+    if (record.variants.length > 0 && result) {
       setError(null)
       setResult({
         ...result,
         outcome: 'variants',
         observed: { ...result.observed, typeApprovalNumber: record.typeApprovalNumber },
-        variants: [record.variant],
+        variants: record.variants,
         bestMatchAvailable: false,
         plateRecords: [],
       })
@@ -159,6 +162,23 @@ export function IdentificationPanel({
   }
 
   const visibleNotes = result?.notes ?? []
+  // KAN-919: several variants for one registered car are that car's trims —
+  // «Ausstattung wählen» — never a Wechselschild; the car is named once above them.
+  // A car picked from a Wechselschild is continued at its Typenschein, but it is
+  // still that registered car (`carried`), so it reads the same way.
+  const registered =
+    result != null && (carried != null || (result.kind !== 'typenschein' && result.kind !== 'werkscode'))
+  const trimChoice = registered && (result?.variants.length ?? 0) > 1
+  const carLine = registered
+    ? [
+        observed?.stammnummer ? t('configurator.identify.car.stammnummer', { value: formatStammnummer(observed.stammnummer) }) : null,
+        observed?.firstRegistrationDate
+          ? t('configurator.identify.car.firstRegistration', { value: formatDateOnly(observed.firstRegistrationDate, locale) })
+          : null,
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : ''
 
   return (
     <Stack gap="sm">
@@ -249,8 +269,11 @@ export function IdentificationPanel({
                   (r, index): PickerRow => ({
                     id: String(index),
                     identifier: r.typeApprovalNumber,
-                    label: `${r.brandName} ${r.modelDescription}`,
-                    sublabel: [r.stammnummer, r.firstRegistrationDate ? formatDateOnly(r.firstRegistrationDate, locale) : null]
+                    label: vehicleLabel([r.brandName, r.modelDescription]),
+                    sublabel: [
+                      r.stammnummer ? formatStammnummer(r.stammnummer) : null,
+                      r.firstRegistrationDate ? formatDateOnly(r.firstRegistrationDate, locale) : null,
+                    ]
                       .filter(Boolean)
                       .join(' · '),
                   }),
@@ -268,14 +291,22 @@ export function IdentificationPanel({
             <Alert
               icon={<Info size={16} />}
               color={result.variants.length > 1 ? 'blue' : 'gray'}
+              data-testid={trimChoice ? 'trim-choice' : undefined}
               title={
-                result.variants.length > 1
-                  ? t('configurator.identify.variantsTitle')
-                  : t('configurator.identify.variantTitle')
+                trimChoice
+                  ? t('configurator.identify.trimTitle')
+                  : result.variants.length > 1
+                    ? t('configurator.identify.variantsTitle')
+                    : t('configurator.identify.variantTitle')
               }
             >
+              {carLine && (
+                <Text size="sm" c="dimmed" mb="xs">
+                  {carLine}
+                </Text>
+              )}
               <Picker
-                rows={result.variants.map((v) => variantRow(t, v))}
+                rows={result.variants.map((v) => variantRow(t, v, registrationYear(observed?.firstRegistrationDate)))}
                 query=""
                 onQueryChange={() => {}}
                 onSelect={(row) => void startFromCandidate(row.id)}
@@ -302,18 +333,47 @@ export function IdentificationPanel({
   )
 }
 
-function variantRow(t: (k: string, o?: Record<string, unknown>) => string, v: VariantCandidateRead): PickerRow {
+function registrationYear(date: string | null | undefined): number | null {
+  return date ? Number(date.slice(0, 4)) : null
+}
+
+/** KAN-937 (Anto, 2026-12-03, option A): a variant whose production years do not include the
+ * car's first-registration year gets a quiet note under its name; nothing is hidden or reordered,
+ * the advisor still picks (FR-C-02). `modelYearFrom`/`modelYearTo` are the provider's production
+ * start and end years (`productionStart`/`productionEnd`, identapi_parse.py), compared as they are. */
+function fitsRegistration(v: VariantCandidateRead, year: number | null): boolean {
+  if (year == null) return true
+  return year >= v.modelYearFrom && (v.modelYearTo == null || year <= v.modelYearTo)
+}
+
+function variantRow(
+  t: (k: string, o?: Record<string, unknown>) => string,
+  v: VariantCandidateRead,
+  firstRegistrationYear: number | null,
+): PickerRow {
   const psUnit = t('catalogueBrowse.columns.ps')
   const years =
     v.modelYearTo != null
       ? t('configurator.identify.productionYears', { from: v.modelYearFrom, to: v.modelYearTo })
       : t('configurator.identify.inProduction', { from: v.modelYearFrom })
-  // KAN-547: name, trim, production years, power, list price (FR-C-02 step 4).
+  // KAN-547: name, trim, production years, power, list price (FR-C-02 step 4);
+  // KAN-919: each said once — no model or trim the variant name repeats.
+  const label = vehicleLabel([v.brandDisplayName, v.modelGroupName, v.variantName])
+  const trim = v.trimName && vehicleLabel([label, v.trimName]) !== label ? v.trimName : null
   return {
     id: v.catalogueVariantId,
     identifier: years,
-    label: [v.brandDisplayName, v.modelGroupName, v.variantName].filter(Boolean).join(' '),
-    sublabel: [v.trimName, v.ps != null ? `${v.ps} ${psUnit}` : null, variantPrice(t, v)].filter(Boolean).join(' · '),
+    label,
+    sublabel: [
+      trim,
+      v.ps != null ? `${v.ps} ${psUnit}` : null,
+      variantPrice(t, v),
+      fitsRegistration(v, firstRegistrationYear)
+        ? null
+        : t('configurator.identify.notFittingRegistration', { year: firstRegistrationYear }),
+    ]
+      .filter(Boolean)
+      .join(' · '),
   }
 }
 
@@ -369,9 +429,7 @@ function BestMatch({ typeApprovalNumber, firstRegistrationDate, onConfirm }: Bes
   }
 
   const label = proposal
-    ? [proposal.candidate.brandDisplayName, proposal.candidate.modelGroupName, proposal.candidate.variantName]
-        .filter(Boolean)
-        .join(' ')
+    ? vehicleLabel([proposal.candidate.brandDisplayName, proposal.candidate.modelGroupName, proposal.candidate.variantName])
     : ''
 
   return (

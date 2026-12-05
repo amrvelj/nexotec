@@ -50,7 +50,7 @@ const fullName = (entry: PlatformStaffEntry) => `${entry.firstName} ${entry.last
  * session, «Zugang erteilen» (a new account in the platform tenant, invited by
  * e-mail) and «Zugang entziehen» (with a reason); below, the support-session
  * log of every Betrieb, or of the staff member picked. Staff-only at the API,
- * grant and revoke with a second factor; the entry is never role-hidden.
+ * grant and revoke with a second factor; its entry is in the «Nexotec» group, platform staff's only (KAN-910, D-A-45).
  */
 export function PlatformUsersPage() {
   const { t, i18n } = useTranslation()

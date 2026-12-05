@@ -33,6 +33,7 @@ from app.vehicle.services.host_configuration import BUILD as CONFIGURATION_MODE_
 from app.vehicle.services.host_configuration import RECORD as CONFIGURATION_MODE_RECORD
 from app.vehicle.services.host_configuration import (
     ConfigurationLabel,
+    ConfigurationListingFacts,
     ConfigurationModeNotAllowedError,
     ConfigurationPriceLine,
     HostConfiguration,
@@ -138,6 +139,30 @@ class VehicleSummary:
 _SUMMARY_BATCH = 500
 
 
+def _vehicles_with_catalogue(db: Session, vehicle_ids: Iterable[uuid.UUID]):
+    """The vehicle_mdm rows named, the catalogue chain (`catalogue_variant ->
+    model_group -> brand`) eager-loaded so make/model/trim/kind never
+    lazy-load per row; one query per 500 ids. An id naming no row is absent."""
+
+    from sqlalchemy import select
+    from sqlalchemy.orm import joinedload
+
+    from app.vehicle.models.catalogue import ModelGroup, ModelVariant
+    from app.vehicle.models.vehicle_mdm import VehicleMdm
+
+    ids = list(dict.fromkeys(vehicle_ids))
+    for start in range(0, len(ids), _SUMMARY_BATCH):
+        yield from db.scalars(
+            select(VehicleMdm)
+            .options(
+                joinedload(VehicleMdm.catalogue_variant).options(
+                    joinedload(ModelVariant.model_group).options(joinedload(ModelGroup.brand))
+                )
+            )
+            .where(VehicleMdm.id.in_(ids[start : start + _SUMMARY_BATCH]))
+        ).all()
+
+
 def get_vehicle_summaries(db: Session, vehicle_ids: Iterable[uuid.UUID]) -> dict[uuid.UUID, VehicleSummary]:
     """KAN-84 — the label source for contact's VehicleParty (and any other
     context that keeps a vehicle label), replacing the cross-context ORM
@@ -148,35 +173,50 @@ def get_vehicle_summaries(db: Session, vehicle_ids: Iterable[uuid.UUID]) -> dict
     are the nightly reconciliation's to report, not this read's to raise on.
     """
 
-    from sqlalchemy import select
-    from sqlalchemy.orm import joinedload
+    return {
+        v.id: VehicleSummary(
+            id=v.id,
+            vin=v.vin,
+            vehicle_number=v.vehicle_number,
+            make=v.make,
+            model=v.model,
+            model_year=v.model_year,
+            trim=v.trim,
+        )
+        for v in _vehicles_with_catalogue(db, vehicle_ids)
+    }
 
-    from app.vehicle.models.catalogue import ModelGroup, ModelVariant
-    from app.vehicle.models.vehicle_mdm import VehicleMdm
 
-    ids = list(dict.fromkeys(vehicle_ids))
-    summaries: dict[uuid.UUID, VehicleSummary] = {}
-    for start in range(0, len(ids), _SUMMARY_BATCH):
-        rows = db.scalars(
-            select(VehicleMdm)
-            .options(
-                joinedload(VehicleMdm.catalogue_variant).options(
-                    joinedload(ModelVariant.model_group).options(joinedload(ModelGroup.brand))
-                )
-            )
-            .where(VehicleMdm.id.in_(ids[start : start + _SUMMARY_BATCH]))
-        ).all()
-        for v in rows:
-            summaries[v.id] = VehicleSummary(
-                id=v.id,
-                vin=v.vin,
-                vehicle_number=v.vehicle_number,
-                make=v.make,
-                model=v.model,
-                model_year=v.model_year,
-                trim=v.trim,
-            )
-    return summaries
+@dataclasses.dataclass(frozen=True)
+class VehicleListingFacts:
+    """KAN-925 — what a marketplace listing names about a vehicle record
+    when its stock item has no configuration naming the car: the catalogue
+    match's make, model and variant, and the variant's canonical
+    `vehicle_kind`. All None without a catalogue match. Not
+    `VehicleSummary`, whose shape is an event payload (ADR-119)."""
+
+    make: str | None
+    model: str | None
+    trim: str | None
+    vehicle_kind: str | None
+
+
+def get_vehicle_listing_facts(
+    db: Session, vehicle_ids: Iterable[uuid.UUID]
+) -> dict[uuid.UUID, VehicleListingFacts]:
+    """KAN-925 — make, model, variant and vehicle kind of each vehicle record
+    named, for Stock's marketplace feed; batched as `get_vehicle_summaries`,
+    an id naming nothing absent. A read."""
+
+    return {
+        v.id: VehicleListingFacts(
+            make=v.make,
+            model=v.model,
+            trim=v.trim,
+            vehicle_kind=v.catalogue_variant.vehicle_kind if v.catalogue_variant else None,
+        )
+        for v in _vehicles_with_catalogue(db, vehicle_ids)
+    }
 
 
 def create_or_get_vehicle_mdm(
@@ -510,6 +550,19 @@ def get_configuration_labels(
     return _labels(db, tenant_by_configuration)
 
 
+def get_configuration_listing_facts(
+    db: Session, tenant_by_configuration: dict[uuid.UUID, uuid.UUID]
+) -> dict[uuid.UUID, ConfigurationListingFacts]:
+    """KAN-925 — make, model, variant, vehicle kind, model year and the
+    selected options' equipment features of each configuration, for Stock's
+    marketplace feed; read only in the Betrieb each host row names
+    (configuration id -> tenant id). A read; deferred import as above."""
+
+    from app.vehicle.services.configuration_host import get_configuration_listing_facts as _facts
+
+    return _facts(db, tenant_by_configuration)
+
+
 def copy_configuration_for_host(
     db: Session, *, tenant_id: uuid.UUID, configuration_id: uuid.UUID, actor_id: uuid.UUID | None
 ) -> HostConfiguration:
@@ -626,6 +679,7 @@ __all__ = [
     "VEHICLE_MERGED_EVENT",
     "VIN_CORRECTED_EVENT",
     "ConfigurationLabel",
+    "ConfigurationListingFacts",
     "ConfigurationModeNotAllowedError",
     "ConfigurationPriceLine",
     "ConfigurationVinAssigned",
@@ -638,6 +692,7 @@ __all__ = [
     "ResolvedVehicleMdm",
     "SearchTargets",
     "VehicleExporter",
+    "VehicleListingFacts",
     "VehicleMatch",
     "VehicleSummary",
     "apply_backfilled_holding",
@@ -660,8 +715,10 @@ __all__ = [
     "follow_vehicle_merge_on_configuration",
     "get_configuration_for_host",
     "get_configuration_labels",
+    "get_configuration_listing_facts",
     "get_provider_valuation_input",
     "get_vehicle_equipment",
+    "get_vehicle_listing_facts",
     "get_vehicle_mdm_or_404",
     "get_vehicle_summaries",
     "has_current_energy_rating",

@@ -106,7 +106,10 @@ describe('Valuation → new valuation (FR-C-14)', () => {
       {
         method: 'GET',
         match: /^\/catalogue\/variants\/var-1$/,
-        handler: () => ({ id: 'var-1', brandDisplayName: 'Volkswagen', modelGroupName: 'Golf', variantName: '1.6 Comfortline' }),
+        handler: () => ({
+          id: 'var-1', brandDisplayName: 'Volkswagen', modelGroupName: 'Golf', variantName: '1.6 Comfortline',
+          spec: { trimName: 'Comfortline' },
+        }),
       },
       ...CATALOGUE,
     ])
@@ -130,10 +133,11 @@ describe('Valuation → new valuation (FR-C-14)', () => {
     const dialog = await screen.findByRole('dialog', { name: i18n.t('valuationCreate.title') })
     expect(within(dialog).getByLabelText(i18n.t('valuationCreate.vin'), { exact: false })).toHaveValue(vehicle.vin)
     expect(within(dialog).getByLabelText(i18n.t('valuationCreate.firstRegistration'))).toHaveValue('1999-04-01')
-    // Make, model and trim come from the catalogue variant the car is matched to.
+    // Make, model and trim come from the catalogue variant the car is matched to —
+    // «Ausstattung» the trim only, never the version (KAN-919, Anto 2026-12-03).
     expect(within(dialog).getByLabelText(i18n.t('valuationCreate.make'), { exact: false })).toHaveValue('Volkswagen')
     expect(within(dialog).getByLabelText(i18n.t('valuationCreate.model'), { exact: false })).toHaveValue('Golf')
-    expect(within(dialog).getByLabelText(i18n.t('valuationCreate.trim'))).toHaveValue('1.6 Comfortline')
+    expect(within(dialog).getByLabelText(i18n.t('valuationCreate.trim'))).toHaveValue('Comfortline')
 
     // Closing returns to the vehicle it was requested from.
     await user.click(within(dialog).getByRole('button', { name: i18n.t('common.cancel') }))

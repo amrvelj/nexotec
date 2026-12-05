@@ -206,6 +206,11 @@
     "reuseModeMismatch": "Diese Konfiguration ist im Modus «{{mode}}» erfasst und kann hier nicht verwendet werden.",
     "variantsTitle": "Welche Variante ist es?",
     "variantTitle": "Katalogtreffer",
+    "trimTitle": "Ausstattung wählen — mehrere Varianten passen zu diesem Fahrzeug.",
+    "car": {
+      "stammnummer": "Stammnummer {{value}}",
+      "firstRegistration": "Erstinverkehrsetzung {{value}}"
+    },
     "plateRecords": {
       "wechselschild": "Wechselschild — das Kontrollschild ist mehreren Fahrzeugen zugeteilt. Wählen Sie das Fahrzeug vor Ort.",
       "conflict": "Das Register meldet widersprüchliche Daten zu diesem Kontrollschild. Wählen Sie das richtige Fahrzeug; der Widerspruch wurde gemeldet.",
@@ -216,6 +221,7 @@
     "productionYears": "{{from}}–{{to}}",
     "inProduction": "seit {{from}}",
     "listPriceOfYear": "Listenpreis {{year}}: {{price}}",
+    "notFittingRegistration": "passt nicht zur 1. Inverkehrsetzung {{year}}",
     "notes": {
       "vin_decode_not_entitled": "VIN-Abfrage nicht im Vertrag – Fahrzeug über Kennzeichen, Stammnummer oder Typenschein identifizieren.",
       "no_provider_connection": "Kein Fahrzeugdaten-Anbieter verbunden — im Katalog suchen oder manuell konfigurieren.",

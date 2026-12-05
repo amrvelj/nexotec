@@ -4,9 +4,17 @@
     "failedToLoad": "Offerte konnte nicht geladen werden.",
     "somethingWentWrong": "Etwas ist schiefgelaufen.",
     "copyFailed": "Die Offerte konnte nicht kopiert werden. Bitte erneut versuchen.",
-    "createFailed": "Die neue Offerte konnte nicht angelegt werden."
+    "createFailed": "Die neue Offerte konnte nicht angelegt werden.",
+    "createContractFailed": "Der Vertrag konnte nicht angelegt werden. Bitte erneut versuchen."
   },
   "actions": {
-    "copy": "Offerte kopieren"
+    "copy": "Offerte kopieren",
+    "createContract": "Vertrag erstellen"
+  },
+  "createContractDisabled": {
+    "draft": "Die Offerte ist noch ein Entwurf – zuerst generieren und prüfen.",
+    "cancelled": "Diese Offerte ist storniert.",
+    "liveContract": "Zu dieser Offerte gibt es den Vertrag {{contractNumber}}.",
+    "creating": "Wird gerade erstellt …"
   }
 }

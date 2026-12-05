@@ -12,10 +12,13 @@ would be. No graceful-shutdown/signal handling: each poll cycle is one
 Postgres transaction, so a bare kill mid-cycle just rolls that one cycle
 back, which the at-least-once design already tolerates by construction —
 deliberate, not an oversight.
+
+`--drain` delivers what is due once and exits (KAN-952, app/outbox_drain.py).
 """
 
 import logging
 import os
+import sys
 import time
 
 from app.aftersales.consumers import BOOKING_PROJECTION_CONSUMERS as AFTERSALES_BOOKING_PROJECTION_CONSUMERS
@@ -677,14 +680,20 @@ def register_setting_declarations() -> None:
     register_settings()
 
 
-def run(*, max_iterations: int | None = None) -> None:
-    transport = InProcessTransport(SessionLocal)
-    register_handlers(transport)
+def register_process_registries() -> None:
+    """What a process of its own fills before a consumer runs; the web app fills the same at start."""
+
     register_ownership()
     register_exports()
     register_status()
     register_contact_message_types()
     register_setting_declarations()
+
+
+def run(*, max_iterations: int | None = None) -> None:
+    transport = InProcessTransport(SessionLocal)
+    register_handlers(transport)
+    register_process_registries()
     register_daily_jobs()
     # KAN-215 (ADR-118): the mailbox providers' revokers end a revoked grant
     # at Google / drop its token; platform's consumer runs them, here only.
@@ -736,6 +745,12 @@ if __name__ == "__main__":
     configure_observability()
     # KAN-499, as app/main.py; after observability, so a refused start is reported.
     require_valid_deployment_environment()
+    if sys.argv[1:] == ["--drain"]:
+        # KAN-952: deliver what is due once and exit — staging's drain on demand.
+        from app.outbox_drain import drain_command
+
+        print(drain_command(SessionLocal))  # the command's answer, read by whoever ran it
+        sys.exit(0)
     _max_iterations_env = os.environ.get("DMS_OUTBOX_WORKER_MAX_ITERATIONS")
     _max_iterations = int(_max_iterations_env) if _max_iterations_env else None
     logger.info("outbox worker starting", extra={"maxIterations": _max_iterations})

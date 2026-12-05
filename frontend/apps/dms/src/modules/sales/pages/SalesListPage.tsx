@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Alert, Button, Group, Stack, Title } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { useInfiniteQuery } from '@tanstack/react-query'
-import { Copy, ExternalLink, Handshake } from 'lucide-react'
+import { Copy, Handshake } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
   ActionBar,
@@ -36,7 +36,7 @@ import type { SalesDealPage, SalesDealRead } from '../../../api/types'
 import { useActionBarLabels } from '../../../hooks/useActionBarLabels'
 import { useCanWrite } from '../../../auth/useCanWrite'
 import { useDataGridLabels } from '../../../hooks/useDataGridLabels'
-import { buildDealTakeOverAction, useTakeOverDeal } from '../components/dealRowMenu'
+import { buildDealRowActions, useCreateContractRowMenu, useTakeOverDeal } from '../components/dealRowMenu'
 
 const GRID_KEY = 'sales.deals.list'
 const DEFAULT_SORT: SortSpec[] = [{ field: 'updatedAt', direction: 'desc' }]
@@ -249,6 +249,8 @@ export function SalesListPage() {
   // KAN-405: «Übernehmen» — the deal's one definition, shared with the
   // offer and contract detail overflows (ADR-061).
   const takeOver = useTakeOverDeal()
+  const canCreateContract = useCanWrite('sales_contracts')
+  const contractFromOffer = useCreateContractRowMenu()
   const takeOverRow = (row: SalesDealRead) =>
     void takeOver.takeOver(row.entityType, row.entityType === 'contract' ? (row.contractId ?? row.id) : (row.offerId ?? row.id))
 
@@ -269,6 +271,11 @@ export function SalesListPage() {
       {takeOver.error && (
         <Alert color="red" role="alert" withCloseButton closeButtonLabel={t('common.dismiss')} onClose={takeOver.clearError}>
           {takeOver.error}
+        </Alert>
+      )}
+      {contractFromOffer.error && (
+        <Alert color="red" role="alert" withCloseButton closeButtonLabel={t('common.dismiss')} onClose={contractFromOffer.clearError}>
+          {contractFromOffer.error}
         </Alert>
       )}
 
@@ -415,16 +422,17 @@ export function SalesListPage() {
               </Button>
             ),
           }}
-          rowActions={(row) => ({
-            navigate: [
-              {
-                label: t('salesList.rowActions.open'),
-                icon: <ExternalLink size={16} />,
-                onClick: () => navigate(rowHref(row)),
-              },
-            ],
-            edit: [buildDealTakeOverAction(t, row, takeOver.currentUserId, () => takeOverRow(row))],
-          })}
+          rowActions={(row) =>
+            // KAN-953: the deal row menu's one definition, shared with the embedded deals grid.
+            buildDealRowActions(t, row, {
+              currentUserId: takeOver.currentUserId,
+              onOpen: () => navigate(rowHref(row)),
+              onTakeOver: () => takeOverRow(row),
+              canCreateContract,
+              creatingContract: contractFromOffer.pendingOfferId === row.offerId,
+              onCreateContract: (offerId) => void contractFromOffer.create(offerId),
+            })
+          }
         />
       </OverviewShellRegion>
     </Stack>

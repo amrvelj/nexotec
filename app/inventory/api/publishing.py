@@ -38,7 +38,9 @@ router = APIRouter(tags=["inventory"], route_class=IdempotentRoute, dependencies
 
 def _publishing_read(db: Session, item: StockItem, row: StockItemPublishing) -> PublishingRead:
     base = PublishingRead.model_validate(row, from_attributes=True)
-    return base.model_copy(update={"blocking_conditions": publishing_service.compute_blocking_conditions(db, item)})
+    # KAN-925: per channel — a channel may refuse what another takes.
+    conditions = publishing_service.marketplace_blocking_conditions(db, item, row.channel)
+    return base.model_copy(update={"blocking_conditions": conditions})
 
 
 @router.get("/inventory/stock-items/{stock_item_id}/publishing/{channel}", response_model=PublishingRead)

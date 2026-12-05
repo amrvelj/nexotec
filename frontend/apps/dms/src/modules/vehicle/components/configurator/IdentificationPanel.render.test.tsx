@@ -21,10 +21,12 @@ const WECHSELSCHILD = identification({
     {
       vehicleKindCode: '01', brandName: 'Alfa Romeo', modelDescription: 'Giulietta 1.4 TB', productionFrom: 2010,
       productionTo: 2013, typeApprovalNumber: '1AB234', firstRegistrationDate: '2011-05-12', stammnummer: '111222333', variant: null,
+      variants: [], vin: null,
     },
     {
       vehicleKindCode: '01', brandName: 'Volkswagen', modelDescription: 'Golf GTI', productionFrom: 2021,
       productionTo: null, typeApprovalNumber: '2CD456', firstRegistrationDate: '2022-03-01', stammnummer: '444555666', variant: null,
+      variants: [], vin: null,
     },
   ],
   plateRecordsInterchangeable: true,
@@ -97,7 +99,8 @@ describe('IdentificationPanel', () => {
     await screen.findByText(i18n.t('configurator.identify.variantTitle'))
     expect(onStart).not.toHaveBeenCalled()
 
-    await user.click(screen.getByText('Volkswagen Golf Golf GTI'))
+    // KAN-919: the model and the trim once — «Golf GTI» under «Golf», trim «GTI».
+    await user.click(screen.getByText('Volkswagen Golf GTI'))
     await waitFor(() => expect(onStart).toHaveBeenCalledTimes(1))
     const start = onStart.mock.calls[0][0]
     expect(start.matchMethod).toBe('kontrollschild')
@@ -114,7 +117,7 @@ describe('IdentificationPanel', () => {
     const user = userEvent.setup()
     const NAMED = {
       ...WECHSELSCHILD,
-      plateRecords: [WECHSELSCHILD.plateRecords[0], { ...WECHSELSCHILD.plateRecords[1], variant: GOLF_CANDIDATE }],
+      plateRecords: [WECHSELSCHILD.plateRecords[0], { ...WECHSELSCHILD.plateRecords[1], variant: GOLF_CANDIDATE, variants: [GOLF_CANDIDATE] }],
     }
     const { backend, onStart } = setup([
       { method: 'GET', match: /^\/vehicle-identification$/, handler: () => NAMED },
@@ -130,7 +133,7 @@ describe('IdentificationPanel', () => {
     const lookups = backend.calls.filter((c) => c.pathname === '/vehicle-identification')
     expect(lookups.map((c) => c.params.get('q'))).toEqual(['ZH999999'])
 
-    await user.click(screen.getByText('Volkswagen Golf Golf GTI'))
+    await user.click(screen.getByText('Volkswagen Golf GTI'))
     await waitFor(() => expect(onStart).toHaveBeenCalledTimes(1))
     expect(backend.calls.filter((c) => c.pathname === '/vehicle-identification')).toHaveLength(1)
     const start = onStart.mock.calls[0][0]
@@ -181,8 +184,8 @@ describe('IdentificationPanel', () => {
     expect(within(alert).getByText('Volkswagen Golf GTI')).toBeInTheDocument()
     expect(alert).not.toHaveTextContent('null')
     expect(alert).not.toHaveTextContent(/·\s*·|^·|·$/)
-    expect(alert).toHaveTextContent('111222333')
-    expect(alert).not.toHaveTextContent('444555666')
+    expect(alert).toHaveTextContent('111.222.333')
+    expect(alert).not.toHaveTextContent('444.555.666')
   })
 
   it('applies a best match only when the advisor confirms it', async () => {
@@ -358,10 +361,108 @@ describe('IdentificationPanel', () => {
     await identify(user, '444.555.666')
     expect(await screen.findByText(i18n.t('configurator.identify.plateRecords.several'))).toBeInTheDocument()
     await user.click(screen.getByText('Volkswagen Golf GTI'))
-    await user.click(await screen.findByText('Volkswagen Golf Golf GTI'))
+    await screen.findByText(i18n.t('configurator.identify.variantTitle'))
+    await user.click(screen.getByText('Volkswagen Golf GTI'))
 
     await waitFor(() => expect(onStart).toHaveBeenCalledTimes(1))
     expect(onStart.mock.calls[0][0].matchMethod).toBe('stammnummer')
+  })
+})
+
+// KAN-919 — one car the provider answers with several variants is a choice
+// of its trim, never a Wechselschild; the chosen trim opens directly, and the
+// car's VIN and Stammnummer ride along. Invented values throughout.
+const TRIM_A = { ...GOLF_CANDIDATE, catalogueVariantId: 'v1', variantName: 'Prüfling 2.0 T 300 S', trimName: 'S' }
+const TRIM_B = { ...GOLF_CANDIDATE, catalogueVariantId: 'v2', variantName: 'Prüfling 2.0 T 250', trimName: null }
+const TRIM_CHOICE = identification({
+  kind: 'kontrollschild',
+  matchMethod: 'kontrollschild',
+  outcome: 'variants',
+  observed: {
+    vin: 'TESTVIN0000000919', licencePlate: 'ZH919919', stammnummer: '919919919', typeApprovalNumber: '9ZZ919',
+    firstRegistrationDate: '2020-06-15', werkscode: null,
+  },
+  variants: [TRIM_A, TRIM_B],
+})
+
+describe('IdentificationPanel trim choice (KAN-919)', () => {
+  it('titles several variants of one car «Ausstattung wählen», names the car once, and opens the chosen trim directly', async () => {
+    const user = userEvent.setup()
+    const { backend, onStart } = setup([{ method: 'GET', match: /^\/vehicle-identification$/, handler: () => TRIM_CHOICE }])
+
+    await identify(user, 'ZH919919')
+    const choice = await screen.findByTestId('trim-choice')
+    expect(within(choice).getByText(i18n.t('configurator.identify.trimTitle'))).toBeInTheDocument()
+    expect(screen.queryByText(i18n.t('configurator.identify.plateRecords.wechselschild'))).not.toBeInTheDocument()
+    expect(within(choice).getByText('Stammnummer 919.919.919 · Erstinverkehrsetzung 15.06.2020')).toBeInTheDocument()
+    // the variant name already ends with the trim: «… 300 S», never «… 300 S · S»
+    expect(within(choice).getByText('Volkswagen Golf Prüfling 2.0 T 300 S')).toBeInTheDocument()
+    expect(choice).not.toHaveTextContent(/300 S\s*·\s*S\b/)
+
+    await user.click(within(choice).getByText('Volkswagen Golf Prüfling 2.0 T 300 S'))
+
+    await waitFor(() => expect(onStart).toHaveBeenCalledTimes(1))
+    expect(screen.queryByText(i18n.t('configurator.identify.variantTitle'))).not.toBeInTheDocument()
+    const start = onStart.mock.calls[0][0]
+    expect(start.matchMethod).toBe('kontrollschild')
+    expect(start.observed).toMatchObject({ vin: 'TESTVIN0000000919', stammnummer: '919919919', licencePlate: 'ZH919919' })
+    expect(backend.calls.filter((c) => c.pathname === '/vehicle-identification')).toHaveLength(1)
+  })
+
+  it('a Wechselschild names each brand once, and picking a car with several variants offers its trims with its VIN', async () => {
+    const user = userEvent.setup()
+    const WITH_TRIMS = {
+      ...WECHSELSCHILD,
+      plateRecords: [
+        { ...WECHSELSCHILD.plateRecords[0], modelDescription: 'Alfa Romeo Giulietta 1.4 TB' },
+        { ...WECHSELSCHILD.plateRecords[1], variants: [TRIM_A, TRIM_B], vin: 'TESTVIN0000000920' },
+      ],
+    }
+    const { backend, onStart } = setup([
+      { method: 'GET', match: /^\/vehicle-identification$/, handler: () => WITH_TRIMS },
+      { method: 'GET', match: /^\/catalogue\/variants\/v2$/, handler: () => catalogueVariant() },
+    ])
+
+    await identify(user, 'ZH999999')
+    const records = await screen.findByTestId('plate-records-interchangeable')
+    expect(within(records).getByText('Alfa Romeo Giulietta 1.4 TB')).toBeInTheDocument()
+    expect(records).not.toHaveTextContent('Alfa Romeo Alfa Romeo')
+
+    await user.click(within(records).getByText('Volkswagen Golf GTI'))
+    const choice = await screen.findByTestId('trim-choice')
+    await user.click(within(choice).getByText('Volkswagen Golf Prüfling 2.0 T 250'))
+
+    await waitFor(() => expect(onStart).toHaveBeenCalledTimes(1))
+    expect(onStart.mock.calls[0][0].observed).toMatchObject({
+      vin: 'TESTVIN0000000920', stammnummer: '444555666', typeApprovalNumber: '2CD456', licencePlate: 'ZH999999',
+    })
+    expect(backend.calls.filter((c) => c.pathname === '/vehicle-identification')).toHaveLength(1)
+  })
+
+  it('a car picked from a Wechselschild and continued at its Typenschein reads as the same trim choice', async () => {
+    const user = userEvent.setup()
+    const AT_TYPENSCHEIN = identification({
+      kind: 'typenschein',
+      matchMethod: 'typenschein',
+      outcome: 'variants',
+      observed: { ...identification().observed, typeApprovalNumber: '2CD456' },
+      variants: [TRIM_A, TRIM_B],
+    })
+    setup([
+      {
+        method: 'GET',
+        match: /^\/vehicle-identification$/,
+        handler: (req) => (req.params.get('q') === '2CD456' ? AT_TYPENSCHEIN : WECHSELSCHILD),
+      },
+    ])
+
+    await identify(user, 'ZH999999')
+    const records = await screen.findByTestId('plate-records-interchangeable')
+    await user.click(within(records).getByText('Volkswagen Golf GTI'))
+
+    const choice = await screen.findByTestId('trim-choice')
+    expect(within(choice).getByText(i18n.t('configurator.identify.trimTitle'))).toBeInTheDocument()
+    expect(within(choice).getByText('Stammnummer 444.555.666 · Erstinverkehrsetzung 01.03.2022')).toBeInTheDocument()
   })
 })
 
@@ -384,8 +485,8 @@ describe('IdentificationPanel plate-record first registration (KAN-333)', () => 
     setup([{ method: 'GET', match: /^\/vehicle-identification$/, handler: () => WECHSELSCHILD }])
 
     await identify(user, 'ZH999999')
-    expect(await screen.findByText('111222333 · 12.05.2011')).toBeInTheDocument()
-    expect(screen.getByText('444555666 · 01.03.2022')).toBeInTheDocument()
+    expect(await screen.findByText('111.222.333 · 12.05.2011')).toBeInTheDocument()
+    expect(screen.getByText('444.555.666 · 01.03.2022')).toBeInTheDocument()
     expect(screen.queryByText(/2011-05-12/)).not.toBeInTheDocument()
   })
 })
@@ -430,7 +531,9 @@ describe('IdentificationPanel — the live rungs (KAN-547)', () => {
       {
         method: 'GET',
         match: /^\/vehicle-identification$/,
-        handler: () => identification({ ...ONE_VARIANT, notes: ['provider_unavailable'] }),
+        // a trim the variant name does not already say (KAN-919: it would be left out)
+        handler: () =>
+          identification({ ...ONE_VARIANT, variants: [{ ...GOLF_CANDIDATE, trimName: 'Clubsport' }], notes: ['provider_unavailable'] }),
       },
     ])
 
@@ -439,7 +542,7 @@ describe('IdentificationPanel — the live rungs (KAN-547)', () => {
     expect(await screen.findByText(i18n.t('configurator.identify.notes.provider_unavailable'))).toBeInTheDocument()
     expect(screen.queryByRole('alert', { name: i18n.t('configurator.identify.error') })).not.toBeInTheDocument()
     // name · trim · power · list price (FR-C-02 step 4)
-    expect(screen.getByText(/GTI · 245 PS/)).toBeInTheDocument()
+    expect(screen.getByText(/Clubsport · 245 PS/)).toBeInTheDocument()
   })
 })
 
@@ -451,7 +554,8 @@ describe('IdentificationPanel — a list price names its year unless it is the c
     const user = userEvent.setup()
     setup([{ method: 'GET', match: /^\/vehicle-identification$/, handler: () => answer }])
     await identify(user, '2CD456')
-    return (await screen.findByText(/GTI · 245 PS/)).textContent ?? ''
+    // KAN-919: the trim «GTI» is not repeated beside «Golf GTI», so the row starts at the power.
+    return (await screen.findByText(/^245 PS · /)).textContent ?? ''
   }
 
   it('the newest list price, when the car\'s year has none, says which year it is', async () => {
@@ -463,5 +567,57 @@ describe('IdentificationPanel — a list price names its year unless it is the c
     const text = await sublabelFor(variantsAnswer({ basePrice: '42500.00', basePriceYear: 2023, newPriceForYear: '39900.00' }))
     expect(text).toContain("CHF 39'900.00")
     expect(text).not.toContain('2023')
+  })
+})
+
+describe('IdentificationPanel — a variant not built at the first registration says so (KAN-937, option A)', () => {
+  const answer = (firstRegistrationDate: string | null) =>
+    identification({
+      ...ONE_VARIANT,
+      observed: { ...ONE_VARIANT.observed, firstRegistrationDate },
+      variants: [
+        { ...GOLF_CANDIDATE, catalogueVariantId: 'late', variantName: 'Golf GTI Mk8', modelYearFrom: 2021, modelYearTo: null },
+        { ...GOLF_CANDIDATE, catalogueVariantId: 'fits', variantName: 'Golf GTI Mk7', modelYearFrom: 2013, modelYearTo: 2019 },
+      ],
+    })
+
+  async function rows(firstRegistrationDate: string | null): Promise<HTMLElement[]> {
+    const user = userEvent.setup()
+    setup([{ method: 'GET', match: /^\/vehicle-identification$/, handler: () => answer(firstRegistrationDate) }])
+    await identify(user, '2CD456')
+    await screen.findByText(/Golf GTI Mk8/)
+    return screen.getAllByRole('option')
+  }
+
+  it('marks the variant built after the car, keeps the order and leaves the fitting one unmarked', async () => {
+    const note = i18n.t('configurator.identify.notFittingRegistration', { year: 2017 })
+    const options = await rows('2017-05-12')
+
+    expect(options.map((o) => within(o).getByText(/Golf GTI Mk/).textContent)).toEqual([
+      expect.stringContaining('Mk8'),
+      expect.stringContaining('Mk7'),
+    ])
+    expect(within(options[0]).getByText(new RegExp(note))).toBeInTheDocument()
+    expect(within(options[1]).queryByText(new RegExp(note))).not.toBeInTheDocument()
+  })
+
+  it('a registration the year before production started is marked: the variant did not exist yet', async () => {
+    const options = await rows('2020-11-02')
+    expect(options[0].textContent).toContain(i18n.t('configurator.identify.notFittingRegistration', { year: 2020 }))
+  })
+
+  it('a registration after production ended is marked', async () => {
+    const after = await rows('2020-03-01')
+    expect(after[1].textContent).toContain(i18n.t('configurator.identify.notFittingRegistration', { year: 2020 }))
+  })
+
+  it('the last production year fits', async () => {
+    const last = await rows('2019-12-20')
+    expect(last[1].textContent).not.toContain(i18n.t('configurator.identify.notFittingRegistration', { year: 2019 }))
+  })
+
+  it('without a first registration nothing is marked', async () => {
+    const options = await rows(null)
+    for (const option of options) expect(option.textContent).not.toMatch(/Inverkehrsetzung|first registration/)
   })
 })

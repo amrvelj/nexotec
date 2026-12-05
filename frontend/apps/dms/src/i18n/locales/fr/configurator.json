@@ -206,6 +206,11 @@
     "reuseModeMismatch": "Cette configuration est en mode « {{mode}} » et ne peut pas être utilisée ici.",
     "variantsTitle": "De quelle variante s'agit-il ?",
     "variantTitle": "Correspondance catalogue",
+    "trimTitle": "Choisir la finition — plusieurs variantes correspondent à ce véhicule.",
+    "car": {
+      "stammnummer": "Numéro matricule {{value}}",
+      "firstRegistration": "Première mise en circulation {{value}}"
+    },
     "plateRecords": {
       "wechselschild": "Plaque interchangeable — la plaque est attribuée à plusieurs véhicules. Choisissez celui qui est devant vous.",
       "conflict": "Le registre signale des données contradictoires pour cette plaque. Choisissez le bon véhicule ; la contradiction a été signalée.",
@@ -216,6 +221,7 @@
     "productionYears": "{{from}}–{{to}}",
     "inProduction": "depuis {{from}}",
     "listPriceOfYear": "Prix catalogue {{year}} : {{price}}",
+    "notFittingRegistration": "ne correspond pas à la 1re mise en circulation {{year}}",
     "notes": {
       "vin_decode_not_entitled": "Requête VIN non comprise dans le contrat – identifier le véhicule par la plaque, le numéro matricule ou la réception par type.",
       "no_provider_connection": "Aucun fournisseur de données véhicule connecté — parcourez le catalogue ou configurez manuellement.",

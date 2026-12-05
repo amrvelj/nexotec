@@ -273,11 +273,16 @@ def _provider_codes_for(
     return list(rows)
 
 
-def _in_production(mode: CatalogueBrowseMode) -> bool:
-    """PRD `NurNeue`: `build` lists what is still produced, `record`
-    everything — the model groups, a variants page and its facets alike
-    (KAN-917)."""
+def _in_production(mode: CatalogueBrowseMode, current_only: bool | None = None) -> bool:
+    """PRD `NurNeue`, the «currently in production» toggle: when it is given,
+    it decides; absent, the mode's default holds — `build` lists what is still
+    produced, `record` everything (KAN-917). It narrows the model groups, a
+    variants page and its facets alike. KAN-932 (Anto, 2026-12-03, option A):
+    in «Neuwagen» a seller turns it off to find a run-out version and still
+    configures it as new."""
 
+    if current_only is not None:
+        return current_only
     return mode == CatalogueBrowseMode.BUILD
 
 
@@ -306,7 +311,8 @@ def list_brands(db: Session, *, tenant_id: uuid.UUID, actor_id: uuid.UUID | None
 
 
 def list_model_groups(
-    db: Session, *, tenant_id: uuid.UUID, actor_id: uuid.UUID | None, vehicle_kind: str, brand: str, mode: CatalogueBrowseMode
+    db: Session, *, tenant_id: uuid.UUID, actor_id: uuid.UUID | None, vehicle_kind: str, brand: str, mode: CatalogueBrowseMode,
+    current_only: bool | None = None,
 ) -> ModelGroupsResult:
     """A brand's model groups — **from the brand's stored tree** (KAN-892;
     `catalogue_tree.ensure_tree`): zero provider requests while it is fresh,
@@ -330,7 +336,7 @@ def list_model_groups(
     )
     if outcome.snapshot_id is None:
         return ModelGroupsResult(state=outcome.state, items=[], refusal=_tree_refusal(outcome))
-    groups = catalogue_tree.model_groups(db, snapshot_id=outcome.snapshot_id, in_production=_in_production(mode))
+    groups = catalogue_tree.model_groups(db, snapshot_id=outcome.snapshot_id, in_production=_in_production(mode, current_only))
     db.commit()
     return ModelGroupsResult(state=outcome.state, items=sort_by_text(db, groups, key=lambda g: g.description))
 
@@ -347,6 +353,7 @@ def browse_variants(
     sort: list[BrowseSort],
     page: int,
     mode: CatalogueBrowseMode = CatalogueBrowseMode.BUILD,
+    current_only: bool | None = None,
 ) -> VariantsResult:
     """One page (`catalogue_tree.PAGE_SIZE`) of the brand's stored tree,
     filtered and sorted, `total` its count; every variant on it stored once.
@@ -374,7 +381,7 @@ def browse_variants(
     kind_code = _vehicle_kind_code(db, provider_code=provider.provider_code, vehicle_kind=vehicle_kind)
     query = catalogue_tree.TreeQuery(
         model_group_key=model_group_key,
-        in_production=_in_production(mode),
+        in_production=_in_production(mode, current_only),
         coded={
             CODED_FIELDS[api_field].tree_column: _provider_codes_for(
                 db,
@@ -426,6 +433,7 @@ def compute_facets(
     brand: str | None,
     model_group_key: str | None,
     mode: CatalogueBrowseMode = CatalogueBrowseMode.BUILD,
+    current_only: bool | None = None,
 ) -> VariantFacets:
     """The values the brand's stored tree holds for each facet field in the
     drill-down scope — read from our tables, at most one provider request
@@ -457,7 +465,7 @@ def compute_facets(
             continue
         raws = catalogue_tree.facet_codes(
             db, snapshot_id=outcome.snapshot_id, model_group_key=model_group_key, column=coded_field.tree_column,
-            in_production=_in_production(mode),
+            in_production=_in_production(mode, current_only),
         )
         for raw in raws:
             canonical = resolve_provider_code(

@@ -8,7 +8,13 @@ import { DetailHeader, useOverlay, useSetBreadcrumb } from '@nexotec/ui-kit'
 import { api } from '../../../api/client'
 import { DealOwnerSelect } from '../components/deal-workspace/DealOwnerSelect'
 import { InventoryNumberLink } from '../components/deal-workspace/InventoryNumberLink'
-import { buildDealTakeOverAction, useTakeOverDeal } from '../components/dealRowMenu'
+import {
+  buildCreateContractFromOfferAction,
+  buildDealTakeOverAction,
+  useCreateContractRowMenu,
+  useTakeOverDeal,
+} from '../components/dealRowMenu'
+import { useCanWrite } from '../../../auth/useCanWrite'
 import { SalesDocumentsSection } from '../components/SalesDocumentsSection'
 import { useIdempotencyKey } from '../../../hooks/useIdempotencyKey'
 import { OfferWorkspaceContent } from './OfferWorkspacePage'
@@ -115,11 +121,10 @@ export function OfferDetailContent({ offerId: id, embedded = false }: OfferDetai
     enabled: Boolean(id),
   })
 
-  // KAN-12 / PRD-Sales v2's own lifecycle table: "Pending Offer -> ...
-  // Copy Offer (new offerId, prefilled)". This detail shell had NO
-  // actions at all before this fix — Copy Offer is the one this ticket
-  // asked for; Generate Contract/Cancel Offer (the same lifecycle row)
-  // are a separate, unticketed gap, not built here.
+  // KAN-12 / PRD-Sales v2's own lifecycle table: "Pending Offer -> Generate
+  // Contract · Copy Offer (new offerId, prefilled) · Cancel". KAN-921 adds
+  // «Vertrag erstellen» as the primary, «Offerte kopieren» the alternative;
+  // Cancel Offer is still a separate gap, not built here.
   // KAN-273 (ADR-035): a failed copy says so; the retry carries its key.
   const copyOffer = async () => {
     setCopying(true)
@@ -156,6 +161,10 @@ export function OfferDetailContent({ offerId: id, embedded = false }: OfferDetai
     }
   }
   const takeOver = useTakeOverDeal()
+  // KAN-921 — «Vertrag erstellen», hidden for a role that may not write
+  // contracts (ADR-104), the same action as the Sales list's row menu.
+  const canCreateContract = useCanWrite('sales_contracts')
+  const contractFromOffer = useCreateContractRowMenu()
 
   useSetBreadcrumb(embedded ? null : [{ label: t('shell.nav.sales'), href: '/sales' }, offerQuery.data?.offerNumber ?? id])
 
@@ -169,7 +178,6 @@ export function OfferDetailContent({ offerId: id, embedded = false }: OfferDetai
   }
 
   const offer = offerQuery.data
-
   // While a draft, the container workspace (PR-2) IS the detail screen —
   // there is nothing else to show yet. Once it leaves draft (PR-6), this
   // minimal header shell takes over; PR-8's two-step generation/review
@@ -177,6 +185,16 @@ export function OfferDetailContent({ offerId: id, embedded = false }: OfferDetai
   if (offer.status === 'draft' && !embedded) {
     return <OfferWorkspaceContent offerId={id} />
   }
+
+  const copyAction = {
+    label: t('offerDetail.actions.copy'),
+    icon: <Copy size={16} />,
+    onClick: () => void copyOffer(),
+    disabled: copying,
+  }
+  const createContractAction = canCreateContract
+    ? buildCreateContractFromOfferAction(t, offer, contractFromOffer.pendingOfferId === id, () => void contractFromOffer.create(id))
+    : null
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
@@ -202,16 +220,23 @@ export function OfferDetailContent({ offerId: id, embedded = false }: OfferDetai
             <></>
           )
         }
-        primaryAction={{
-          label: t('offerDetail.actions.copy'),
-          icon: <Copy size={16} />,
-          onClick: () => void copyOffer(),
-          disabled: copying,
-        }}
+        primaryAction={
+          createContractAction
+            ? { ...createContractAction, onClick: () => void contractFromOffer.create(id) }
+            : { ...copyAction, onClick: () => void copyOffer() }
+        }
+        alternativeAction={createContractAction ? copyAction : undefined}
         overflowActions={{
           edit: [buildDealTakeOverAction(t, { entityType: 'offer', ...offer }, takeOver.currentUserId, () => void takeOver.takeOver('offer', id, offer))],
+          ...(createContractAction ? { createFrom: [createContractAction] } : {}),
         }}
       />
+
+      {contractFromOffer.error && (
+        <Alert color="red" role="alert" withCloseButton closeButtonLabel={t('common.dismiss')} onClose={contractFromOffer.clearError}>
+          {contractFromOffer.error}
+        </Alert>
+      )}
 
       {takeOver.error && (
         <Alert color="red" role="alert" withCloseButton closeButtonLabel={t('common.dismiss')} onClose={takeOver.clearError}>

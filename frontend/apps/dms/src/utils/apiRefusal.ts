@@ -16,6 +16,7 @@ type Details = Record<string, unknown>
  * know. The twin reads this table's source: keep one entry per line.
  */
 const REASON_KEYS: Record<string, string> = {
+  outbox_drain_not_in_production: 'shell.environmentNotice.drain.notInProduction',
   bad_status: 'contractDetail.errors.confirmRefused.badStatus',
   chassis_number_requires_pre_1981_registration: 'common.chassisNumberNeedsPre1981',
   confirmation_required: 'business.errors.confirmationRequired',
@@ -283,6 +284,7 @@ const REASON_KEYS: Record<string, string> = {
       'not_active',
       'nul_character',
       'offer_already_contracted',
+      'offer_cancelled',
       'page_invalid',
       'passkey_key_not_accepted',
       'passkey_not_verified',

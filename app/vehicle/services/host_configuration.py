@@ -64,6 +64,24 @@ class ConfigurationLabel:
 
 
 @dataclasses.dataclass(frozen=True)
+class ConfigurationListingFacts:
+    """KAN-925 — what a marketplace listing names about a configured car:
+    the identity tier as the configuration holds it (make, model group,
+    variant), its canonical `vehicle_kind` code, its model year, and the
+    canonical equipment-feature codes (`SuchCode`, KAN-250) of its selected
+    options, sorted and distinct. Plain values; Stock maps none of them to a
+    marketplace's own codes (the adapter's job)."""
+
+    tenant_id: uuid.UUID
+    brand: str | None
+    model: str | None
+    variant: str | None
+    vehicle_kind: str | None
+    model_year: int | None
+    equipment_features: tuple[str, ...] = ()
+
+
+@dataclasses.dataclass(frozen=True)
 class HostConfiguration:
     id: uuid.UUID
     version: int

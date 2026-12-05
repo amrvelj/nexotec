@@ -1,10 +1,12 @@
 """Reads and writes of the plate-lookup cache (FR-C-02, C-D / KAN-42).
 
-What a row is: one registered car of the identAPI's Vehicle Build answer
-to a plate lookup (`GET /vehiclebuild/licenseplate/…`), reduced to plate →
-Typenschein + Stammnummer + first registration (and the make, model and
-kind the picker shows), plus the catalogue variant the answer named when it
-named one (KAN-592). Filled by a plate lookup only, and **whole or not
+What a row is: one row of the identAPI's Vehicle Build answer to a plate
+lookup (`GET /vehiclebuild/licenseplate/…`) — a registered car and the
+catalogue variant it named, so one car answered with several candidate
+variants is several rows (KAN-919) — reduced to plate → Typenschein +
+Stammnummer + first registration (and the make, model and kind the picker
+shows), the VIN when the answer carried one (KAN-919, Anto 2026-12-03), plus
+the catalogue variant the answer named when it named one (KAN-592). Filled by a plate lookup only, and **whole or not
 at all**: an answer with a record the account may not see whole is not
 stored, since a part would later read as the whole truth about the plate
 (`identification_registered._cache_plate_answer`). A Stammnummer (`vrn`) answer never
@@ -42,12 +44,13 @@ PLATE_LOOKUP_CACHE_TTL = dt.timedelta(days=30)
 
 @dataclasses.dataclass(frozen=True)
 class CachedPlateRecord:
-    """One cached registered car: the provider's plate record and the id of
-    the stored catalogue variant its Vehicle Build answer named, if any
-    (KAN-592)."""
+    """One cached Vehicle Build row: the provider's plate record, the id of
+    the stored catalogue variant it named, if any (KAN-592), and the car's
+    VIN when the answer carried one (KAN-919)."""
 
     info: PlateInfoData
     model_variant_id: uuid.UUID | None = None
+    vin: str | None = None
 
 
 def _fresh_after(now: dt.datetime) -> dt.datetime:
@@ -72,7 +75,7 @@ def _to_record(row: PlateLookupCacheEntry) -> CachedPlateRecord:
         first_registration_date=row.first_registration_date,
         stammnummer=row.stammnummer,
     )
-    return CachedPlateRecord(info=info, model_variant_id=row.model_variant_id)
+    return CachedPlateRecord(info=info, model_variant_id=row.model_variant_id, vin=row.vin)
 
 
 def cached_records_for_plate(
@@ -144,6 +147,7 @@ def store_records_for_plate(
                 first_registration_date=record.first_registration_date,
                 stammnummer=record.stammnummer,
                 model_variant_id=cached.model_variant_id,
+                vin=cached.vin,
                 fetched_at=fetched_at,
             )
         )

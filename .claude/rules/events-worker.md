@@ -1,6 +1,7 @@
 ---
 paths:
   - "app/worker.py"
+  - "app/outbox_drain.py"
   - "app/daily_job_registry.py"
   - "app/reconciliation_runner.py"
   - "app/core/outbox*.py"
@@ -73,3 +74,6 @@ small; ADR-047 addendum, ADR-081, ADR-105, ADR-107. Last verified against main@2
   `vehicle.configuration_taken_by_*`); `vehicle.configurations.purge_unattached` asks the hosts'
   read-only `referenced_configuration_ids` before deleting one never taken, 30 days after
   creation (`vehicle-configurator.md`).
+- **Staging's drain on demand** (KAN-952, ADR-263): `app/outbox_drain.py` runs the worker's consumers
+  over what is due, once — `python -m app.worker --drain` or a platform admin's
+  `POST /v1/platform/outbox/drain` (the «no worker» notice's button; 403 in production). No daily job.

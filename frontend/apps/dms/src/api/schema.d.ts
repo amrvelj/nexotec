@@ -4990,6 +4990,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/platform/outbox/drain": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Drain Outbox
+         * @description Deliver every pending outbox event that is due, once (KAN-952). A
+         *     failing consumer is retried with backoff on a later drain and
+         *     dead-lettered after its last attempt, exactly as the worker does.
+         */
+        post: operations["drain_outbox_v1_platform_outbox_drain_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/platform/staff": {
         parameters: {
             query?: never;
@@ -12237,7 +12259,10 @@ export interface components {
         /**
          * IdentificationOutcome
          * @description What the overlay renders next. `variants` with exactly one entry is
-         *     decisive; with more it is a picker. `plate_records` is always a picker.
+         *     decisive; with more it is a picker — for a registered car (plate,
+         *     Stammnummer, VIN) the choice of that one car's trim (KAN-919).
+         *     `plate_records` is a picker of distinct cars — in a conflict, of each
+         *     Stammnummer–Typenschein pair the answer reported.
          * @enum {string}
          */
         IdentificationOutcome: "existing_vehicle" | "variants" | "plate_records" | "none";
@@ -14863,6 +14888,21 @@ export interface components {
             effectiveFrom?: string | null;
             role: components["schemas"]["VehiclePartyRole"];
         };
+        /** OutboxDrainRead */
+        OutboxDrainRead: {
+            /** Claimed */
+            claimed: number;
+            /** Deadlettered */
+            deadLettered: number;
+            /** Morepending */
+            morePending: boolean;
+            /** Published */
+            published: number;
+            /** Retried */
+            retried: number;
+            /** Rounds */
+            rounds: number;
+        };
         /**
          * OverruleBasis
          * @description Why a warning was booked against (KAN-814 part 2b).
@@ -15339,8 +15379,12 @@ export interface components {
             /** Typeapprovalnumber */
             typeApprovalNumber: string;
             variant: components["schemas"]["VariantCandidateRead"] | null;
+            /** Variants */
+            variants: components["schemas"]["VariantCandidateRead"][];
             /** Vehiclekindcode */
             vehicleKindCode: string;
+            /** Vin */
+            vin: string | null;
         };
         /**
          * PlateVersionRefIn
@@ -20984,6 +21028,8 @@ export interface operations {
                 brand?: string | null;
                 modelGroupKey?: string | null;
                 mode?: components["schemas"]["CatalogueBrowseMode"];
+                /** @description «Nur aktuelle Modelle» (PRD NurNeue, KAN-932): true keeps what is still produced, false lists every version; absent, the mode decides (build true, record false). */
+                currentOnly?: boolean | null;
             };
             header?: {
                 authorization?: string | null;
@@ -21021,6 +21067,8 @@ export interface operations {
                 brand: string;
                 vehicleKind?: string;
                 mode?: components["schemas"]["CatalogueBrowseMode"];
+                /** @description «Nur aktuelle Modelle» (PRD NurNeue, KAN-932): true keeps what is still produced, false lists every version; absent, the mode decides (build true, record false). */
+                currentOnly?: boolean | null;
             };
             header?: {
                 authorization?: string | null;
@@ -21063,6 +21111,8 @@ export interface operations {
                 /** @description the page number; absent = page 1 */
                 cursor?: string | null;
                 mode?: components["schemas"]["CatalogueBrowseMode"];
+                /** @description «Nur aktuelle Modelle» (PRD NurNeue, KAN-932): true keeps what is still produced, false lists every version; absent, the mode decides (build true, record false). */
+                currentOnly?: boolean | null;
                 fuelType?: string | null;
                 bodyStyle?: string | null;
                 drivetrain?: string | null;
@@ -32950,6 +33000,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OnboardingResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    drain_outbox_v1_platform_outbox_drain_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutboxDrainRead"];
                 };
             };
             /** @description Validation Error */
