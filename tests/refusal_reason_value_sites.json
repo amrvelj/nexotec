@@ -135,6 +135,20 @@
         "own_mailbox_in_error"
       ]
     },
+    "app/parts/services/articles.py::_refuse::reason": {
+      "kind": "refusal",
+      "values": [
+        "parts_article_field_required",
+        "parts_article_group_unknown",
+        "parts_article_number_blank",
+        "parts_article_supplier_unknown",
+        "parts_purchase_unit_content_not_above_one",
+        "parts_purchase_unit_incomplete",
+        "parts_supplier_number_blank",
+        "parts_supplier_number_twice",
+        "parts_unit_unknown"
+      ]
+    },
     "app/parts/services/field_rules.py::_refuse::reason": {
       "kind": "refusal",
       "values": [
