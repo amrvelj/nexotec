@@ -110,7 +110,10 @@ def _value_of_body(declaration: SettingDeclaration, body: SettingValueBody | Non
         text = body.number or ""
         if not _PLAIN_DECIMAL.fullmatch(text):
             raise SettingValueError(f"{declaration.key} takes a number.", reason="setting_value_not_a_number")
-        return Decimal(text) + 0  # «-0» is 0
+        # KAN-976: never `+ 0` — arithmetic rounds to the context's 28 significant digits, so
+        # a 29th would be gone before `validate_value` counts the decimals. «-0» is 0, unrounded.
+        value = Decimal(text)
+        return value.copy_abs() if value.is_zero() else value
     return getattr(body, field)
 
 

@@ -173,6 +173,12 @@ PROVIDER_PAGE_SIZE = 10
 # json:api query parameters as a list of pairs: `exfilter` repeats.
 _Params = Sequence[tuple[str, str]]
 
+# A catalogue lookup's one page (ADR-112 (4)), page 0: read as the provider
+# counting pages from 0. On staging, `page[number]=1` answered `totalCount` 1
+# with no row (KAN-977's log line), and a request without `page[number]` was
+# declined (403, KAN-1014). Not yet confirmed by a staging open (KAN-1021).
+_FIRST_PAGE: _Params = (("page[size]", str(PROVIDER_PAGE_SIZE)), ("page[number]", "0"))
+
 
 class _NotFoundBody(dict[str, Any]):
     """The empty body `_accept` stands in for a 404 when the caller reads one
@@ -476,7 +482,7 @@ class AutoIDatIdentAdapter:
             OP_VEHICLECATALOG,
             "GET",
             f"/vehiclecatalog/{identifier_type}/{identifier}",
-            [("page[size]", str(PROVIDER_PAGE_SIZE)), ("page[number]", "1")],
+            _FIRST_PAGE,
             empty_on_404=True,
         )
 
@@ -641,7 +647,7 @@ class AutoIDatIdentAdapter:
             OP_VEHICLECATALOG,
             "GET",
             f"/vehiclecatalog/autoi/{quote(fz_key, safe='')}",
-            [("page[size]", str(PROVIDER_PAGE_SIZE)), ("page[number]", "1")],
+            _FIRST_PAGE,
             empty_on_404=True,
             judge=judge,
         )

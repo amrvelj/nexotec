@@ -33,6 +33,7 @@ from tests.contact.test_contact_vehicle_party_close_rule import (
     _run,
     _wait_until_a_backend_waits_on_a_lock,
 )
+from tests.race_support import hold_until_released
 from tests.sales.test_sales_lifecycle_reservation import _dealership
 
 
@@ -82,8 +83,7 @@ def _pause_attach_after_its_contact_read(monkeypatch):
         real_refuse(db, **kwargs)
         if threading.current_thread().name == "attach" and not reached.is_set():
             reached.set()
-            release.wait(timeout=10)
-
+            hold_until_released(release)
     monkeypatch.setattr(offer_service, "refuse_unattachable_contact", _pause)
     return reached, release
 
@@ -138,7 +138,7 @@ def test_an_attach_while_the_consumer_moves_the_duplicates_deals_waits_and_is_re
     def _pause_in_the_consumer(db, **kwargs):
         if threading.current_thread().name == "consumer" and not reached.is_set():
             reached.set()
-            release.wait(timeout=10)
+            hold_until_released(release)
         return real_repoint(db, **kwargs)
 
     monkeypatch.setattr(sales_consumers, "repoint_merged_contact_records", _pause_in_the_consumer)
@@ -229,7 +229,7 @@ def test_an_offer_copy_in_flight_during_the_merge_is_moved_to_the_survivor(_post
     def _pause_after_the_source_read(db, **kwargs):
         if threading.current_thread().name == "copy" and not reached.is_set():
             reached.set()
-            release.wait(timeout=10)
+            hold_until_released(release)
         return real_copy_configuration(db, **kwargs)
 
     monkeypatch.setattr(offer_service, "_copy_configuration", _pause_after_the_source_read)

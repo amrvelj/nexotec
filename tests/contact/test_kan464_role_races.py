@@ -31,6 +31,7 @@ from tests.contact.test_contact_vehicle_party_close_rule import (
     _run,
     _wait_until_a_backend_waits_on_a_lock,
 )
+from tests.race_support import hold_until_released
 
 
 def _contact(db_session, group_id: uuid.UUID, name: str, roles: tuple[ContactRole, ...]) -> Contact:
@@ -133,7 +134,7 @@ def test_a_role_patch_racing_a_merge_that_brings_the_same_role_sees_it(engine, d
         if threading.current_thread().name == "merge":
             db.flush()
             reached.set()
-            release.wait(timeout=10)
+            hold_until_released(release)
         return result
 
     monkeypatch.setattr(roles_service, "repoint_roles", _repoint_then_pause)

@@ -36,7 +36,7 @@ import type { SalesDealPage, SalesDealRead } from '../../../api/types'
 import { useActionBarLabels } from '../../../hooks/useActionBarLabels'
 import { useCanWrite } from '../../../auth/useCanWrite'
 import { useDataGridLabels } from '../../../hooks/useDataGridLabels'
-import { buildDealRowActions, useCreateContractRowMenu, useTakeOverDeal } from '../components/dealRowMenu'
+import { buildDealRowActions, useCreateContractRowMenu, useOfferLifecycle, useTakeOverDeal } from '../components/dealRowMenu'
 
 const GRID_KEY = 'sales.deals.list'
 const DEFAULT_SORT: SortSpec[] = [{ field: 'updatedAt', direction: 'desc' }]
@@ -251,6 +251,9 @@ export function SalesListPage() {
   const takeOver = useTakeOverDeal()
   const canCreateContract = useCanWrite('sales_contracts')
   const contractFromOffer = useCreateContractRowMenu()
+  // KAN-928 PR-2 — «Wieder öffnen» / «Löschen» on a cancelled offer's row.
+  const canWriteOffers = useCanWrite('sales_offers')
+  const offerLifecycle = useOfferLifecycle()
   const takeOverRow = (row: SalesDealRead) =>
     void takeOver.takeOver(row.entityType, row.entityType === 'contract' ? (row.contractId ?? row.id) : (row.offerId ?? row.id))
 
@@ -278,6 +281,12 @@ export function SalesListPage() {
           {contractFromOffer.error}
         </Alert>
       )}
+      {offerLifecycle.error && (
+        <Alert color="red" role="alert" withCloseButton closeButtonLabel={t('common.dismiss')} onClose={offerLifecycle.clearError}>
+          {offerLifecycle.error}
+        </Alert>
+      )}
+      {offerLifecycle.dialog}
 
       <Group gap="xs">
         <Button variant={dealType === 'all' ? 'filled' : 'default'} size="xs" onClick={() => updateUrl({ type: null })}>
@@ -431,6 +440,10 @@ export function SalesListPage() {
               canCreateContract,
               creatingContract: contractFromOffer.pendingOfferId === row.offerId,
               onCreateContract: (offerId) => void contractFromOffer.create(offerId),
+              canWriteOffers,
+              offerLifecycleBusy: offerLifecycle.pendingOfferId === row.offerId,
+              onReopenOffer: (offerId) => void offerLifecycle.reopen(offerId),
+              onDeleteOffer: (offerId) => offerLifecycle.askDelete(offerId, row.number),
             })
           }
         />

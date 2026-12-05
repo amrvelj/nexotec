@@ -37,6 +37,7 @@ from app.valuation.models.valuation import (
     ValuationSource,
 )
 from app.valuation.schemas.valuation import ValuationCreate
+from app.valuation.services.contact_label import resolve_contact_label
 from app.valuation.services.contact_merge import lock_valuation_contact
 from app.valuation.services.contract_carry import carry_states, mark_pending, valuations_carried_by_signed_contracts
 from app.valuation.services.provider_quote import lock_quote_for_reference_or_404
@@ -97,12 +98,6 @@ def derive_status(valuation: Valuation) -> str:
     if valuation.valid_until < utcnow():
         return "expired"
     return "valid"
-
-
-def resolve_contact_label(contact) -> str:
-    if contact.company_name:
-        return contact.company_name
-    return " ".join(part for part in [contact.first_name, contact.last_name] if part) or contact.contact_number
 
 
 def get_valuation_or_404(db: Session, tenant_id: uuid.UUID, valuation_id: uuid.UUID) -> Valuation:

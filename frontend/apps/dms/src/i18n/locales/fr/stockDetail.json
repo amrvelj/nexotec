@@ -228,11 +228,15 @@
   },
   "evaluation": {
     "title": "Évaluation",
-    "empty": "Aucune évaluation disponible.",
-    "amount": "Montant",
-    "valuedAt": "Évalué le",
-    "source": "Source",
-    "hint": "Les évaluations sont créées et gérées dans le module Évaluations — cette zone affiche uniquement l'état actuel."
+    "empty": "Ce véhicule n’a pas encore d’évaluation.",
+    "hint": "Les évaluations appartiennent au module Évaluations : une évaluation plus ancienne reste telle quelle et s’ouvre là-bas.",
+    "newValuation": "Nouvelle évaluation",
+    "current": "Actuelle",
+    "listLabel": "Évaluations de ce véhicule",
+    "deltaLabel": "Écart par rapport à l’évaluation précédente",
+    "unknownActor": "Inconnu",
+    "notPermitted": "Les évaluations ne sont pas visibles pour votre rôle.",
+    "failedToLoad": "Les évaluations n’ont pas pu être chargées."
   },
   "configuration": {
     "title": "Configuration",

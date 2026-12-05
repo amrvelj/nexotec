@@ -5,16 +5,25 @@
     "somethingWentWrong": "Something went wrong.",
     "copyFailed": "The offer could not be copied. Please try again.",
     "createFailed": "The new offer could not be created.",
-    "createContractFailed": "The contract could not be created. Please try again."
+    "createContractFailed": "The contract could not be created. Please try again.",
+    "reopenFailed": "The offer could not be reopened. Please try again.",
+    "deleteFailed": "The offer could not be deleted. Please try again."
   },
   "actions": {
     "copy": "Copy offer",
-    "createContract": "Create contract"
+    "createContract": "Create contract",
+    "reopen": "Reopen",
+    "delete": "Delete"
   },
   "createContractDisabled": {
     "draft": "The offer is still a draft – generate and review it first.",
     "cancelled": "This offer is cancelled.",
     "liveContract": "Contract {{contractNumber}} already exists for this offer.",
     "creating": "Being created …"
+  },
+  "lifecycleBusy": "In progress …",
+  "deleteDialog": {
+    "title": "Delete offer {{offerNumber}}?",
+    "body": "The cancelled offer disappears from every list and can no longer be opened. It is archived under the retention periods."
   }
 }

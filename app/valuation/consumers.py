@@ -13,8 +13,8 @@ from sqlalchemy.orm import Session
 from app.contact.public import get_contact_or_404, resolve_live_contact_id
 from app.core.errors import NotFoundError
 from app.core.outbox_model import OutboxMessage
+from app.valuation.services.contact_label import resolve_contact_label
 from app.valuation.services.contact_merge import lock_valuation_contact, repoint_merged_contact_valuations
-from app.valuation.services.valuation import resolve_contact_label
 
 logger = logging.getLogger(__name__)
 

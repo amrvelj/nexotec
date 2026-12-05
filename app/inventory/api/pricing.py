@@ -12,7 +12,7 @@ from app.db import get_db
 from app.inventory.api.stock_item_read import stock_item_read
 from app.inventory.schemas.pricing import OptionRead, SetOptionsRequest
 from app.inventory.schemas.stock_item import StockItemRead
-from app.inventory.schemas.valuation import ValuationRefRead
+from app.inventory.schemas.valuation import StockItemValuationList, ValuationRefRead
 from app.inventory.services import pricing as pricing_service
 from app.inventory.services import stock_item as stock_item_service
 from app.inventory.services import valuation as valuation_service
@@ -62,3 +62,23 @@ def get_valuation(
     db: Session = Depends(get_db),
 ):
     return valuation_service.get_valuation_ref(db, tenant_id=principal.tenant_id, stock_item_id=stock_item_id)
+
+
+@router.get(
+    "/inventory/stock-items/{stock_item_id}/valuations",
+    response_model=StockItemValuationList,
+    # KAN-927 PR-2: the list shows valuations, so it reads the «valuations»
+    # row as the valuation module's own screens do (KAN-869: not the technician).
+    dependencies=[Depends(require_read("valuations"))],
+)
+def list_valuations(
+    stock_item_id: uuid.UUID,
+    principal: Principal = Depends(get_current_principal),
+    db: Session = Depends(get_db),
+):
+    """FR-I-16: every valuation of the car, newest first, the current one
+    with its delta against the previous. Read through `valuation.public`."""
+
+    return valuation_service.list_stock_item_valuations(
+        db, tenant_id=principal.tenant_id, group_id=principal.group_id, stock_item_id=stock_item_id
+    )
