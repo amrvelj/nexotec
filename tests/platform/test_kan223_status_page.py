@@ -46,6 +46,7 @@ from tests.contact.test_contact_vehicle_party_close_rule import (
     _wait_until_a_backend_waits_on_a_lock,
 )
 from tests.identity_support import platform_admin_headers
+from tests.race_support import hold_until_released
 from tests.token_support import dealer_group_of
 
 NOW = dt.datetime(2026, 11, 15, 10, 0, tzinfo=dt.UTC)
@@ -534,7 +535,7 @@ def test_two_concurrent_runs_for_one_betrieb_notify_once(engine, client, db_sess
         page = real_derive(db, dealership_id, now=now)
         if threading.current_thread().name == "status-first":
             reached.set()
-            release.wait(timeout=10)
+            hold_until_released(release)
         return page
 
     monkeypatch.setattr(status_page, "derive", _derive_then_pause)

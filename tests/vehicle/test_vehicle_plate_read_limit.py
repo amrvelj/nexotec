@@ -25,6 +25,7 @@ from app.vehicle.services.plate_read_guard import (
 )
 from app.vehicle.services.vehicle_mdm import create_vehicle_mdm
 from tests.plate_support import seed_plate
+from tests.race_support import hold_until_released
 from tests.token_support import dealer_group_of
 
 LIMIT = 3
@@ -273,7 +274,7 @@ def test_concurrent_reads_by_one_user_cannot_both_slip_under_the_limit(engine, d
     def _pause_first(db, **kwargs):
         if threading.current_thread().name == "first":
             first_counted.set()
-            release.wait(timeout=10)
+            hold_until_released(release)
         return real_record(db, **kwargs)
 
     monkeypatch.setattr(plate_read_guard, "record_audit_event", _pause_first)

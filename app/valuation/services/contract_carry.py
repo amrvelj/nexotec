@@ -23,10 +23,15 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.contact.public import get_contact_or_404, resolve_live_contact_id
 from app.core.audit import record_audit_event
 from app.core.base import utcnow
+from app.core.errors import NotFoundError
+from app.platform.public import get_dealership_or_404
 from app.valuation.models.contract_carry import ContractCarryState, ValuationContractCarry
 from app.valuation.models.valuation import Valuation
+from app.valuation.services.contact_label import resolve_contact_label
+from app.valuation.services.contact_merge import lock_valuation_contact
 
 logger = logging.getLogger(__name__)
 
@@ -262,8 +267,20 @@ def take_buyer_as_contact(
     Sales' denormalised buyer name (rule 2), never re-read from contact.
     Audited (`valuation_contact_from_contract`, the contract named in
     the reason). Locks the row; flushes, never commits. True when it set
-    the contact."""
+    the contact.
 
+    KAN-970: the buyer Sales names may have been merged since the contract
+    was made. As `attach_contact` does (KAN-945), the valuation's contact
+    lock is taken before the row lock, so a merge of the buyer either
+    commits first — and the valuation gets the end of the buyer's merge
+    chain (`contact.public.resolve_live_contact_id`), with that contact's
+    label — or waits for this commit and its consumer then moves the
+    valuation. A chain that leaves the group or does not end keeps the
+    buyer Sales named and its label, as the merge consumer does."""
+
+    contact_id, contact_label = _live_buyer(
+        db, tenant_id=tenant_id, contact_id=contact_id, contact_label=contact_label
+    )
     valuation = db.scalar(
         select(Valuation)
         .where(Valuation.id == valuation_id, Valuation.tenant_id == tenant_id)
@@ -289,6 +306,34 @@ def take_buyer_as_contact(
     )
     db.flush()
     return True
+
+
+def _live_buyer(
+    db: Session, *, tenant_id: uuid.UUID, contact_id: uuid.UUID, contact_label: str | None
+) -> tuple[uuid.UUID, str | None]:
+    """The buyer as it lives now, with every contact on the way locked
+    (`lock_valuation_contact`, re-entrant): the buyer itself, then each
+    survivor its merge chain ends at, re-read once locked until it stands —
+    a merge committed while waiting for a lock moves the end on."""
+
+    lock_valuation_contact(db, contact_id)
+    try:
+        group_id = get_dealership_or_404(db, tenant_id).dealer_group_id
+    except NotFoundError:
+        return contact_id, contact_label
+    live_id = contact_id
+    for _ in range(32):
+        resolved = resolve_live_contact_id(db, group_id=group_id, contact_id=live_id)
+        if resolved is None or resolved == live_id:
+            break
+        live_id = resolved
+        lock_valuation_contact(db, live_id)
+    if live_id == contact_id:
+        return contact_id, contact_label
+    try:
+        return live_id, resolve_contact_label(get_contact_or_404(db, group_id, live_id))
+    except NotFoundError:
+        return live_id, contact_label
 
 
 def record_released(

@@ -96,7 +96,7 @@ class VariantCandidate:
     model_group_name: str | None
     variant_name: str
     trim_name: str | None
-    model_year_from: int
+    model_year_from: int | None
     model_year_to: int | None
     ps: int | None
     kw: int | None

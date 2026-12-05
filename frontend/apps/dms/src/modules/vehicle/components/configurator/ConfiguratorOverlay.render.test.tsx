@@ -351,6 +351,27 @@ describe('ConfiguratorOverlay', () => {
     expect(ctx.posted()[0].matchMethod).toBe('catalogue_browse')
   })
 
+  it('KAN-975 — the title says the model once when the variant name starts with it', async () => {
+    const user = userEvent.setup()
+    const browsed = { ...VARIANT, variantName: 'Golf GTI' }
+    install([
+      {
+        method: 'GET',
+        match: /\/catalogue\/variants$/,
+        handler: () => ({ items: [browsed], nextCursor: null, total: 1, totalIsEstimate: false, browseAvailable: true, state: 'ok' }),
+      },
+    ])
+    renderWithProviders(<Host onCommitted={vi.fn()} />)
+    await openOverlay(user)
+    const overlayEl = screen.getByRole('dialog')
+    await user.click(await within(overlayEl).findByRole('textbox', { name: i18n.t('catalogueBrowse.drilldown.brand') }))
+    await user.click(await within(overlayEl).findByRole('option', { name: 'Volkswagen' }))
+    await user.click(await within(overlayEl).findByText('Golf GTI'))
+
+    expect(await screen.findByRole('heading', { name: 'Volkswagen Golf GTI' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Volkswagen Golf Golf GTI' })).not.toBeInTheDocument()
+  })
+
   it('KAN-917 — the title names brand, model and variant; the production month reads MM.JJJJ and is sent as YYYYMM', async () => {
     const user = userEvent.setup()
     const browsed = { ...VARIANT, variantName: 'GTI', spec: { ...VARIANT.spec, productionFrom: 202604 } }

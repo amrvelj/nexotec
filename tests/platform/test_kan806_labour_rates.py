@@ -199,7 +199,8 @@ def test_two_rates_of_one_category_location_and_date_are_refused(db_session, net
 def test_a_rate_has_at_most_four_decimals_and_is_above_zero(db_session, net_betrieb):
     category = _category(db_session, net_betrieb)
     assert _rate(db_session, net_betrieb, category, amount="123.4567").amount == Decimal("123.4567")
-    for amount in ("0", "-1", "1.23456"):
+    # KAN-976: a fifth decimal beyond the 28th significant digit is counted, not rounded away.
+    for amount in ("0", "-1", "1.23456", "1.0000000000000000000000000001"):
         with pytest.raises(UnprocessableEntityError) as caught:
             _rate(db_session, net_betrieb, category, amount=amount, valid_from=TOMORROW)
         db_session.rollback()
