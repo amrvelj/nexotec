@@ -2011,7 +2011,7 @@ def cmd_session_start(data):
     if data.get("permission_mode"):
         note_permission_mode(root, data)
         lines.append("- Permission mode: {} (as this session started; `scripts/dev/gate status` shows the "
-                     "current one)".format(mode_words(data.get("permission_mode"))))
+                     "mode the Bash hook was last told)".format(mode_words(data.get("permission_mode"))))
     state = start_setup_approvals(root, data)
     approval = setup_approval(state, data.get("session_id"))
     if approval:
