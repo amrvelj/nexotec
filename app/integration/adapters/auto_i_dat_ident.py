@@ -182,7 +182,9 @@ class _NotFoundBody(dict[str, Any]):
 
 def _meta_shape(meta: object) -> str:
     """json:api `meta`'s member names, with the value only of a number (a
-    count) — never a string, which could echo what was asked (KAN-977)."""
+    count) — never a string, which could echo what was asked (KAN-977). Any
+    number is shown, so a numeric echo (a year, a numeric key) would be too:
+    nothing secret, and what the adapter logs elsewhere anyway."""
 
     if not isinstance(meta, Mapping):
         return "none" if meta is None else type(meta).__name__

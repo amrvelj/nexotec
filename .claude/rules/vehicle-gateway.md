@@ -78,8 +78,8 @@ Last verified against main@2b15507 (2026-11-30). -->
   stops the probes and charges the breaker once (an over-quota user's does not). It is the identAPI's go-live check.
 - What has run against the **real** service account (2026-11-07, outside the app): discovery, one
   token request, one caption call (production credentials, since deactivated). Staging's `sandbox`
-  connection has called the **test environment** through the app since the KAN-917/918 staging
-  checks (2026-12-04; its call log is the record). Everything else ran against the mock or a fake
+  connection has called the **test environment** through the app since 2026-12-02 at the latest
+  (the KAN-917/918 staging checks; its call log is the record). Everything else ran against the mock or a fake
   transport — say so in any claim about real provider behaviour.
 
 ## Captions are vocabulary, global, fetched on «Test connection» and by staff (ADR-111)
