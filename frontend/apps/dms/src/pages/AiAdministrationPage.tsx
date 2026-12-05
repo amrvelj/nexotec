@@ -26,7 +26,8 @@ const promptsKey = (dealershipId: string) => ['ai-prompts', dealershipId]
  * adapts it, «the default prompt has changed, review yours» when Nexotec's
  * moves on, and back to the default by removing the adaptation. The same
  * seed-and-override pattern as the standard texts. Inventory and sales read
- * (they use the prompt), the manager writes; never role-hidden (A-RULE-7).
+ * (they use the prompt) at the API, the manager writes (A-RULE-7); the screen
+ * is in Verwaltung, the Betriebs-Admin's and platform staff's (KAN-910, D-A-45).
  */
 export function AiAdministrationPage() {
   const { t } = useTranslation()

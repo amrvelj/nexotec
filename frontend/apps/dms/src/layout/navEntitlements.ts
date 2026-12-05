@@ -4,8 +4,10 @@ import type { NavGroupConfig } from '@nexotec/ui-kit'
 // entry whose module the active dealership is not licensed for is left out —
 // presentation only: the API's 404 is the boundary, this keeps a workshop
 // from seeing a stock screen it cannot use (D-A-10). Entries without a module
-// (master data, administration) are never hidden; role-hiding stays out
-// (Risk R-4).
+// stay. Which groups a user sees at all — «Verwaltung» for the Betriebs-Admin
+// and platform staff, «Nexotec» for staff — is decided in `DmsShell`'s
+// `buildNavGroups` (KAN-910, D-A-45; Risk R-4 as re-ruled 2026-12-02): hiding is
+// presentation there too, never a permission.
 const NAV_MODULE_BY_HREF: Record<string, string> = {
   '/sales': 'sales',
   '/valuations': 'sales',

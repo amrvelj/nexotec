@@ -96,7 +96,8 @@ screen hint and check by KAN-808 PR-2; the check made the store's exactly (newly
   one change (KAN-839): the rules judge the state after both keys, each key keeps its own history and audit row,
   so source 10/40 lands whole on target 15/45; refused as a whole (a target location's own value), each key is
   tried alone.
-- **Screen** (`/administration/settings`, the areas; `/administration/settings/:area`): one row
+- **Screen** (`/administration/settings`, the areas; `/administration/settings/:area`; in «Verwaltung», shown to the
+  Betriebs-Admin and staff — KAN-910, D-A-45 — while the API's `dealership_settings` row stays the boundary): one row
   component, `components/settings/SettingRows.tsx`, which a topic screen embeds with `keys` (ticket
   criterion 6, 2026-11-25). «Not set» is a slate badge (never empty, zero, «off» or the empty-field
   italic; ADR-220, Anto 2026-11-25), with what it acts as or refuses; a location without its own

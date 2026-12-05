@@ -20,7 +20,7 @@ const DOCUMENT_TYPES: LegalDocumentType[] = ['tos', 'dpa']
  * Agreement, one row per version and language. A published version is never
  * edited — a correction is a new, higher version; below 1.0 a version is a
  * draft and production refuses activation on it. Staff only at the API (a
- * second factor in the session to publish); the entry is never role-hidden.
+ * second factor in the session to publish); its entry is in the «Nexotec» group, platform staff's only (KAN-910, D-A-45).
  */
 export function PlatformLegalDocumentsPage() {
   const { t, i18n } = useTranslation()
