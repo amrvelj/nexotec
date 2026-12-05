@@ -11,7 +11,10 @@ import { InventoryNumberLink } from '../components/deal-workspace/InventoryNumbe
 import {
   buildCreateContractFromOfferAction,
   buildDealTakeOverAction,
+  buildDeleteOfferAction,
+  buildReopenOfferAction,
   useCreateContractRowMenu,
+  useOfferLifecycle,
   useTakeOverDeal,
 } from '../components/dealRowMenu'
 import { useCanWrite } from '../../../auth/useCanWrite'
@@ -165,6 +168,16 @@ export function OfferDetailContent({ offerId: id, embedded = false }: OfferDetai
   // contracts (ADR-104), the same action as the Sales list's row menu.
   const canCreateContract = useCanWrite('sales_contracts')
   const contractFromOffer = useCreateContractRowMenu()
+  // KAN-928 PR-2 (FR-S-10) — a cancelled offer's «Wieder öffnen» / «Löschen»,
+  // the same actions as its row in the Sales list. After a delete the offer is
+  // gone (every read is a 404), so the screen leaves for the Sales list.
+  const canWriteOffers = useCanWrite('sales_offers')
+  const offerLifecycle = useOfferLifecycle({
+    onDeleted: () => {
+      if (embedded) overlay.pop()
+      else navigate('/sales')
+    },
+  })
 
   useSetBreadcrumb(embedded ? null : [{ label: t('shell.nav.sales'), href: '/sales' }, offerQuery.data?.offerNumber ?? id])
 
@@ -194,6 +207,12 @@ export function OfferDetailContent({ offerId: id, embedded = false }: OfferDetai
   }
   const createContractAction = canCreateContract
     ? buildCreateContractFromOfferAction(t, offer, contractFromOffer.pendingOfferId === id, () => void contractFromOffer.create(id))
+    : null
+  const cancelledOffer = canWriteOffers && offer.status === 'cancelled'
+  const lifecycleBusy = offerLifecycle.pendingOfferId === id
+  const reopenAction = cancelledOffer ? buildReopenOfferAction(t, lifecycleBusy, () => void offerLifecycle.reopen(id, offer)) : null
+  const deleteAction = cancelledOffer
+    ? buildDeleteOfferAction(t, lifecycleBusy, () => offerLifecycle.askDelete(id, offer.offerNumber, offer))
     : null
 
   return (
@@ -227,10 +246,21 @@ export function OfferDetailContent({ offerId: id, embedded = false }: OfferDetai
         }
         alternativeAction={createContractAction ? copyAction : undefined}
         overflowActions={{
-          edit: [buildDealTakeOverAction(t, { entityType: 'offer', ...offer }, takeOver.currentUserId, () => void takeOver.takeOver('offer', id, offer))],
+          edit: [
+            buildDealTakeOverAction(t, { entityType: 'offer', ...offer }, takeOver.currentUserId, () => void takeOver.takeOver('offer', id, offer)),
+            ...(reopenAction ? [reopenAction] : []),
+          ],
           ...(createContractAction ? { createFrom: [createContractAction] } : {}),
+          ...(deleteAction ? { destructive: [deleteAction] } : {}),
         }}
       />
+
+      {offerLifecycle.error && (
+        <Alert color="red" role="alert" withCloseButton closeButtonLabel={t('common.dismiss')} onClose={offerLifecycle.clearError}>
+          {offerLifecycle.error}
+        </Alert>
+      )}
+      {offerLifecycle.dialog}
 
       {contractFromOffer.error && (
         <Alert color="red" role="alert" withCloseButton closeButtonLabel={t('common.dismiss')} onClose={contractFromOffer.clearError}>

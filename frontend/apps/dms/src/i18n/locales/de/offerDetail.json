@@ -5,16 +5,25 @@
     "somethingWentWrong": "Etwas ist schiefgelaufen.",
     "copyFailed": "Die Offerte konnte nicht kopiert werden. Bitte erneut versuchen.",
     "createFailed": "Die neue Offerte konnte nicht angelegt werden.",
-    "createContractFailed": "Der Vertrag konnte nicht angelegt werden. Bitte erneut versuchen."
+    "createContractFailed": "Der Vertrag konnte nicht angelegt werden. Bitte erneut versuchen.",
+    "reopenFailed": "Die Offerte konnte nicht wieder geöffnet werden. Bitte erneut versuchen.",
+    "deleteFailed": "Die Offerte konnte nicht gelöscht werden. Bitte erneut versuchen."
   },
   "actions": {
     "copy": "Offerte kopieren",
-    "createContract": "Vertrag erstellen"
+    "createContract": "Vertrag erstellen",
+    "reopen": "Wieder öffnen",
+    "delete": "Löschen"
   },
   "createContractDisabled": {
     "draft": "Die Offerte ist noch ein Entwurf – zuerst generieren und prüfen.",
     "cancelled": "Diese Offerte ist storniert.",
     "liveContract": "Zu dieser Offerte gibt es den Vertrag {{contractNumber}}.",
     "creating": "Wird gerade erstellt …"
+  },
+  "lifecycleBusy": "Wird gerade ausgeführt …",
+  "deleteDialog": {
+    "title": "Offerte {{offerNumber}} löschen?",
+    "body": "Die stornierte Offerte verschwindet aus allen Listen und kann nicht mehr geöffnet werden. Sie wird gemäss den Aufbewahrungsfristen archiviert."
   }
 }
