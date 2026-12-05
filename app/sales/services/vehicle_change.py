@@ -33,7 +33,7 @@ from sqlalchemy.orm import Session
 from app.core.audit import record_audit_event
 from app.core.base import utcnow
 from app.core.errors import ConflictError, NotFoundError
-from app.inventory.public import get_stock_item_pricing
+from app.inventory.public import commercial_changes_since, get_stock_item_pricing
 from app.sales.models.contract import ContractStatus, SalesContract
 from app.sales.models.offer import OfferStatus, SalesOffer
 from app.sales.services.deal_projection import upsert_deal_projection
@@ -150,6 +150,9 @@ def _current_prices(db: Session, deal: PricedDeal) -> dict[str, str | None] | No
     }
 
 
+_PRICE_FIELDS = ("listPrice", "effectivePrice")
+
+
 def _money(value: object) -> Decimal | None:
     return None if value is None else Decimal(str(value)).quantize(Decimal("0.01"))
 
@@ -158,9 +161,11 @@ def flag_if_moved_since_freeze(db: Session, *, deal: PricedDeal, reason: str) ->
     """KAN-928 PR-2: a deal that comes back to work — a reopened offer —
     missed every `inventory.stock_item.commercial_changed` while it was
     closed (`record_stock_commercial_change` flags open deals only). It is
-    flagged now when the car's list or effective price differs from the
-    frozen one — and, after «Ignorieren», from what the seller accepted — the
-    comparison the nightly check makes (`_stock_price_moved_unflagged`). The
+    flagged now with every field Stock stated changed after the freeze — or
+    after «Ignorieren», which accepted what came before — all six the banner
+    names (`inventory.public.commercial_changes_since`). A price that differs
+    from the frozen (or accepted) one without such a fact is flagged too, as
+    the nightly check would report it (`_stock_price_moved_unflagged`). The
     caller holds the deal's lock and commits. False when nothing moved, the
     deal is not on a stock car, or it is flagged already."""
 
@@ -171,19 +176,24 @@ def flag_if_moved_since_freeze(db: Session, *, deal: PricedDeal, reason: str) ->
         or deal.vehicle_changed_at is not None
     ):
         return False
+    since = max(deal.vehicle_snapshot_frozen_at, deal.vehicle_change_dismissed_at or deal.vehicle_snapshot_frozen_at)
+    stated = commercial_changes_since(db, tenant_id=deal.tenant_id, stock_item_id=deal.stock_item_id, since=since)
+    fields = list(stated.fields) if stated is not None else []
     try:
         current = get_stock_item_pricing(db, tenant_id=deal.tenant_id, stock_item_id=deal.stock_item_id)
     except NotFoundError:
-        return False  # a car another check names (the stock_item_id reference check)
-    frozen = deal.vehicle_snapshot or {}
-    fields = [name for name in ("listPrice", "effectivePrice") if _money(frozen.get(name)) != _money(current[name])]
+        current = None  # a car another check names (the stock_item_id reference check)
+    if current is not None:
+        reference = deal.vehicle_change_dismissed_prices if deal.vehicle_change_dismissed_at else deal.vehicle_snapshot
+        fields += [
+            name
+            for name in _PRICE_FIELDS
+            if name not in fields and _money((reference or {}).get(name)) != _money(current[name])
+        ]
     if not fields:
         return False
-    if deal.vehicle_change_dismissed_at is not None:
-        accepted = deal.vehicle_change_dismissed_prices or {}
-        if all(_money(accepted.get(name)) == _money(current[name]) for name in ("listPrice", "effectivePrice")):
-            return False
-    return flag_deal(db, deal=deal, changed_fields=fields, changed_at=utcnow(), reason=reason)
+    changed_at = stated.changed_at if stated is not None else utcnow()
+    return flag_deal(db, deal=deal, changed_fields=fields, changed_at=changed_at, reason=reason)
 
 
 def _require_flag(deal: PricedDeal) -> None:

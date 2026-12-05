@@ -395,6 +395,9 @@ _READS = {
     "app.integration.public.vin_decode_granted",
     # KAN-552: the valuation's provider quote asks whether the `bewertung` option is granted; a SELECT only.
     "app.integration.public.valuation_granted",
+    # KAN-928: the commercial changes Stock stated about a car since a time, from
+    # its own published facts; a SELECT only.
+    "app.inventory.public.commercial_changes_since",
     "app.inventory.public.get_stock_item_pricing",
     "app.inventory.public.get_stock_item_vehicle",
     # KAN-243: builds the actor ReferenceChecks every context's nightly

@@ -30,11 +30,11 @@ sales-reconciliation.md. Last verified against main@2b15507 (2026-11-30). -->
   (ADR-052 addendum). An offer and a contract on a stock car carry its stock number (rule 2's pair),
   copied once onto the deal, cleared with `stock_item_id`, carried to a contract and a copy, never
   refreshed. Every cross-context id on a Sales table is reconciled (`sales-reconciliation.md`).
-- **ADR-050 — `sales_contract` superseded the legacy `transaction` table**, dropped with its rows
-  (KAN-555, ADR-117). A legacy contract stays `CONFIRMED`; `request_invoice` and `cancel_contract`
+- **ADR-050 — `sales_contract` superseded the legacy `transaction` table**, dropped (KAN-555,
+  ADR-117). A legacy contract stays `CONFIRMED`; `request_invoice` and `cancel_contract`
   refuse it (`legacy_sale`: the old system invoiced it), so its offer never frees
   (`test_sales_contract_legacy_refusal.py`).
-- **A contract starts from exactly one of an offer, a contact or a stock car** — never empty.
+- **A contract starts from exactly one of an offer, a contact or a stock car**.
   From a car it is a pending contract with that car (Path A, in the creating transaction); the
   buyer is picked inside it through the one `offer.apply_contact_change` both hosts use.
 - **No contract is signed without a buyer** (`missing_contact`, before the vehicle and price
@@ -47,10 +47,10 @@ sales-reconciliation.md. Last verified against main@2b15507 (2026-11-30). -->
   `offer_has_contract`; an open offer's other writes hit the reason-less status 409 first. The
   contract is edited itself while pending (ADR-083).
 - **The deal row follows its deal's live entity** (`deal_projection.py`): the live contract while
-  there is one, else the offer unless deleted (no row); a cancelled contract hands the row back to its offer, a contract
+  there is one, else the offer (none once deleted); a cancelled contract hands the row back to its offer, a contract
   without an offer keeps its own row. Generating a document re-projects it.
 - **A cancelled offer reopens** to `status_before_cancel` (none: draft) **or is soft-deleted**
-  (`deleted_at`, filtered by every offer read: 404, documents too; refused once a contract exists).
+  (`deleted_at`: every offer read, documents too, is a 404; refused once a contract exists).
 - **Row locks offer → contract → deal**, after the contact's attach lock (ADR-135,
   `contact_attach_lock.py`) that a buyer attach, an offer copy, `sales.contact_merged` and any
   new write changing a deal's contact take (never a FOR SHARE read through `contact.public`,
@@ -95,8 +95,8 @@ and the discount cap: `sales-pricing.md`. **There is no `vatTreatment`.**
   land after signing. A trade-in save is one transaction holding that lock to its commit
   (`test_sales_trade_in_lock.py`).
 - **A failed confirmation compensates** (releases its reservation, reverts "used") under the
-  contract's row lock on its own session, after ending its own transactions; never once signed or
-  unlocked (logged, left to the nightly run). Confirmation consumes the trade-in valuation first, then reserves the car
+  contract's row lock on its own session, after ending its transactions; nothing once signed or
+  without the row's lock (logged, left to the nightly run). Confirmation consumes the trade-in valuation first, then reserves the car
   (`valuation-trade-in.md`); an expired one refuses it, and a car that left stock cannot be signed
   again (`vehicle_left_stock`).
 - An edit publishes no event — except a deal starting to hold a configuration id, which publishes
