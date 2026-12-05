@@ -788,7 +788,7 @@ describe('CatalogueBrowseGrid drills down model → generation (KAN-981)', () =>
   const modelField = () => screen.getByRole('textbox', { name: i18n.t('catalogueBrowse.drilldown.modelGroup') })
   const lastPage = (fake: ReturnType<typeof installFakeBackend>) => fake.callsTo(/\/catalogue\/variants$/).at(-1)!.params
 
-  it('lists each model once, sorted, however many generations it has', async () => {
+  it("lists each model once, in the server's order (ADR-190), however many generations it has", async () => {
     routes()
     const user = userEvent.setup()
     renderWithProviders(<CatalogueBrowseGrid mode="record" />, { route: SCOPED })
@@ -796,7 +796,8 @@ describe('CatalogueBrowseGrid drills down model → generation (KAN-981)', () =>
     await screen.findByText('Golf GTI')
     await user.click(modelField())
     const options = await screen.findAllByRole('option')
-    expect(options.map((o) => o.textContent)).toEqual(['Muster Avant', 'Prüfling Limousine'])
+    // the server sorts by ADR-190's collation; the list keeps its order (here not alphabetical, to show it)
+    expect(options.map((o) => o.textContent)).toEqual(['Prüfling Limousine', 'Muster Avant'])
     expect(screen.queryByTestId('catalogue-generations')).not.toBeInTheDocument()
   })
 
@@ -833,6 +834,15 @@ describe('CatalogueBrowseGrid drills down model → generation (KAN-981)', () =>
     await waitFor(() => expect(modelField()).toHaveValue('Prüfling Limousine'))
     expect(within(screen.getByTestId('catalogue-generations')).getByRole('radio', { name: '2014–2020' })).toBeChecked()
     await waitFor(() => expect(lastPage(fake).get('modelGroupKey')).toBe('105001'))
+  })
+
+  it('a model the list no longer offers is let go, never kept as the scope', async () => {
+    const fake = routes()
+    renderWithProviders(<CatalogueBrowseGrid mode="record" />, { route: `${SCOPED}&model=Ausgelaufen` })
+
+    await waitFor(() => expect(lastPage(fake).get('model')).toBeNull())
+    expect(modelField()).toHaveValue('')
+    expect(screen.queryByTestId('catalogue-generations')).not.toBeInTheDocument()
   })
 
   it('the chips read in every UI language', async () => {

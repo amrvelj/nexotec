@@ -222,9 +222,11 @@ def _check_model(*, brand: str | None, model: str | None) -> str | None:
         )
     if brand is None:
         raise UnprocessableEntityError(
-            "A model is chosen within its brand.", details={"reason": "brand_required_for_model"}
+            "A model is chosen within its brand.", details={"reason": "brand_required"}
         )
     return model
+
+
 _BRAND_FORBIDDEN = re.compile(r"[/\\?#%\x00-\x1f]")
 
 

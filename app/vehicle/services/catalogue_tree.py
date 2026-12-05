@@ -581,8 +581,10 @@ class TreeQuery:
 def _produced_in(year_min: int | None, year_max: int | None) -> list[ColumnElement[bool]]:
     """KAN-981's year filter, over the production range: a version is kept
     when it was produced in some year from `year_min` to `year_max`. Its
-    start is its own (YYYYMM), else its model's first year; no end means
-    still produced. A version with no start at all is dropped once a year
+    start is its own (YYYYMM), else its model's first year; its end, the
+    same way, is its own, else its model's last year (the generation's years,
+    as `model_groups` reads them); no end at all means still produced. A
+    version with no start at all is dropped once a year
     is asked, as a version without `kw` is by a power bound: a filter keeps
     what is known to match."""
 
@@ -597,9 +599,10 @@ def _produced_in(year_min: int | None, year_max: int | None) -> list[ColumnEleme
     if year_max is not None:
         conditions.append(start <= year_max * 100 + 12)
     if year_min is not None:
-        conditions.append(
-            or_(CatalogueTreeVersion.production_to.is_(None), CatalogueTreeVersion.production_to >= year_min * 100 + 1)
+        end = func.coalesce(
+            CatalogueTreeVersion.production_to, CatalogueTreeVersion.model_production_year_to * 100 + 12
         )
+        conditions.append(or_(end.is_(None), end >= year_min * 100 + 1))
     return conditions
 
 

@@ -534,10 +534,10 @@ export function CatalogueBrowseGrid({ mode, onSelectVariant }: CatalogueBrowseGr
   const brandOptions = (brandsQuery.data?.items ?? []).map((b) => ({ value: b.name, label: b.name }))
   // KAN-981: the list names each model once — a model in two generations is
   // two groups on the wire, one entry here; its generations are the chips.
+  // The server's order is kept (first seen): it is ADR-190's collation, one
+  // order for every language — re-sorting here could only disagree with it.
   const groupItems = modelGroupsQuery.data?.items ?? []
-  const modelOptions = Array.from(new Set(groupItems.map((g) => g.model)))
-    .sort((a, b) => a.localeCompare(b, 'de-CH'))
-    .map((name) => ({ value: name, label: name }))
+  const modelOptions = Array.from(new Set(groupItems.map((g) => g.model))).map((name) => ({ value: name, label: name }))
   const generations = model === null ? [] : groupItems.filter((g) => g.model === model)
   const generationLabel = (g: (typeof groupItems)[number]) =>
     g.productionYearFrom === null ? g.name : `${g.productionYearFrom}–${g.productionYearTo ?? ''}`

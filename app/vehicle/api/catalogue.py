@@ -271,7 +271,7 @@ def browse_variants(
     model_group_key: str | None = Query(default=None, alias="modelGroupKey", max_length=64),
     model: str | None = Query(
         default=None,
-        max_length=120,
+        max_length=200,  # the stored tree's `model` column (String(200)): every listed name is accepted
         description="A model's name, every generation of it (KAN-981, the drill-down's «Alle»); needs the brand.",
     ),
     filters: VariantFilters = Depends(_catalogue_filters),
@@ -325,7 +325,7 @@ def catalogue_facets(
     model_group_key: str | None = Query(default=None, alias="modelGroupKey", max_length=64),
     model: str | None = Query(
         default=None,
-        max_length=120,
+        max_length=200,  # the stored tree's `model` column (String(200)): every listed name is accepted
         description="A model's name, every generation of it (KAN-981, the drill-down's «Alle»); needs the brand.",
     ),
     mode: CatalogueBrowseMode = CatalogueBrowseMode.BUILD,

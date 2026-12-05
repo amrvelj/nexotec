@@ -20,7 +20,7 @@ RECORD = CatalogueBrowseMode.RECORD
 OLD_KEY, NEW_KEY, OTHER_KEY = "105001", "105002", "105003"
 
 
-def _generation(model: str, key: str, year_from: str, year_to: str, versions: list[dict]) -> dict:
+def _generation(model: str, key: str, year_from: str | None, year_to: str | None, versions: list[dict]) -> dict:
     return {"model": model, "modelFr": None, "modelGroupKey": key, "productionYearFrom": year_from,
             "productionYearTo": year_to, "versions": versions}
 
@@ -98,6 +98,33 @@ def test_the_year_filter_keeps_the_versions_produced_in_the_range(db_session, mo
     assert len(_tree_requests(s)) == 1
 
 
+def test_a_version_without_its_own_dates_reads_its_generations_years(db_session, monkeypatch):
+    """The year filter's fallbacks: a version the provider sends without its
+    own production dates is read by its generation's years — the start and
+    the end alike, as `model_groups` shows the generation; one without any
+    start is dropped once a year is asked (a filter keeps what is known)."""
+
+    tree = fix.tree_body(fix.tree_brand(models=[
+        _generation("Ohne Daten", OLD_KEY, "2010", "2015", [
+            _v("01924001", "Generation 2010-2015", productionFrom=None, productionTo=None),
+        ]),
+        _generation("Ohne Jahre", NEW_KEY, None, None, [
+            _v("01924002", "Ganz ohne Daten", productionFrom=None, productionTo=None),
+        ]),
+    ]))
+    s = _connected(db_session, monkeypatch, FakeAutoi(api_bodies={TREE_PATH: tree}))
+
+    def years(year_min: int | None, year_max: int | None) -> list[str]:
+        return _names(db_session, s, filters=VariantFilters(year_min=year_min, year_max=year_max))
+
+    assert sorted(_names(db_session, s)) == ["Ganz ohne Daten", "Generation 2010-2015"], "without a year, both are listed"
+    assert years(2012, 2012) == ["Generation 2010-2015"], "the generation's start and end stand in for its own"
+    assert years(2009, 2009) == [], "the generation's start: not built before 2010"
+    assert years(2016, None) == [], "the generation's end: not built after 2015, though its own end is unknown"
+    assert years(None, 2030) == ["Generation 2010-2015"], "no start at all: dropped once a year is asked"
+    assert len(_tree_requests(s)) == 1
+
+
 def test_facets_follow_the_model_scope(db_session, monkeypatch):
     s = _connected(db_session, monkeypatch, FakeAutoi(api_bodies={TREE_PATH: _drilldown_tree()}))
 
@@ -119,12 +146,12 @@ def test_a_model_without_its_brand_is_422_and_nothing_is_sent(db_session, monkey
 
     with pytest.raises(UnprocessableEntityError) as refused:
         _browse(db_session, s, brand=None, model_group_key=NEW_KEY, model="Prüfling Limousine")
-    assert refused.value.details["reason"] == "brand_required_for_model"
+    assert refused.value.details["reason"] == "brand_required"
     with pytest.raises(UnprocessableEntityError) as facets:
         catalogue_browse.compute_facets(
             db_session, **{**_scope(s), "brand": None}, model_group_key=None, model="Prüfling Limousine"
         )
-    assert facets.value.details["reason"] == "brand_required_for_model"
+    assert facets.value.details["reason"] == "brand_required"
     assert _tree_requests(s) == []
 
 

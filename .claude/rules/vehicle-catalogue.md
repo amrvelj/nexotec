@@ -79,9 +79,10 @@ rule (KAN-485, ADR-023 as amended), cut from vehicle.md by KAN-614. Last verifie
   **The drill-down is model → generation → filters** (Anto, 2026-12-04; KAN-981): a model group is one
   model in one generation and carries the model's name (`model`); the screen lists each model once,
   its generations as chips with «Alle»; `model` (exact name, needs the brand, else 422
-  `brand_required_for_model`) scopes the page and the facets to every generation, `modelGroupKey` to
-  one; `yearMin`/`yearMax` keep a version produced in some year of the range (its own start, else its
-  model's; no end = still produced).
+  `brand_required`) scopes the page and the facets to every generation, `modelGroupKey` to
+  one; `yearMin`/`yearMax` keep a version produced in some year of the range (its own start and end,
+  else its model's; no end at all = still produced; no start = dropped once a year is asked); every
+  number filter offers «zwischen» (ADR-102), a year sent whole.
   The filtered list, model-group list and distinct facets (refused to external clients) are retired. A shown row is stored once (`store_seen_variants`, fill-NULL, **no
   price**: the tree's latest list price is shown, `isNet` null, stored on open — Anto).
 - A query without a brand or model group, a key that is no name, or an unknown kind or filter value
