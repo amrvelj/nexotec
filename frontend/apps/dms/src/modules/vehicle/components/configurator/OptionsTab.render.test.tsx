@@ -844,10 +844,14 @@ describe('OptionsTab — relation lines only for the current selection (KAN-979)
 
   it('names the other option in the UI language, whichever way the row runs', () => {
     const FOG_TEXTS = { ...FOG, descriptions: { de: 'Nebelscheinwerfer', fr: null, it: null, en: 'Fog lights' } }
-    renderTab({
+    const { rerenderWith } = renderTab({
       spec: buildSpec({ options: [SPORT, FOG_TEXTS], optionRelations: [rel(SPORT, FOG_TEXTS, 'excludes')] }),
       selected: new Map([[FOG.id, toInput(FOG)]]),
     })
+    // stored on this row's option (outgoing)
+    expect(within(screen.getByTestId('option-row-opt-sport')).getByText(relationText('excludes', 'Nebelscheinwerfer'))).toBeInTheDocument()
+    // stored on the other option, read from its target's row (incoming)
+    rerenderWith({ spec: buildSpec({ options: [SPORT, FOG_TEXTS], optionRelations: [rel(FOG_TEXTS, SPORT, 'excludes')] }) })
     expect(within(screen.getByTestId('option-row-opt-sport')).getByText(relationText('excludes', 'Nebelscheinwerfer'))).toBeInTheDocument()
   })
 
