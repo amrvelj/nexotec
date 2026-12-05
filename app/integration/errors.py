@@ -133,6 +133,15 @@ class ProviderRequestError(ProviderGatewayError):
         super().__init__(message)
 
 
+class ProviderAnswerEmptyError(ProviderRequestError):
+    """The provider answered 200 with no row for a single key it was asked for
+    (KAN-977). Not a vanished key: on staging the same FzKey's options and
+    images loaded in the same open, and only a 404 says a key is gone. Like a
+    400 it is the provider's coherent answer to this one request: its row reads
+    `ERROR` and the breaker is never charged; the detail is `present` with this
+    class name as its note, until «Neu laden»."""
+
+
 class ProviderAnswerOutOfScopeError(ProviderRequestError):
     """The provider answered (200), but with something other than the
     request's scope — a brand tree with no block of the brand asked (another

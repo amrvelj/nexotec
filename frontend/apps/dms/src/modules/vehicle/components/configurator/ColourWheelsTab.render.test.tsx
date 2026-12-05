@@ -311,6 +311,35 @@ describe('ColourWheelsTab — per-detail state (KAN-211, KAN-212)', () => {
   })
 })
 
+// KAN-977: auto-i answered 200 with no row for the key asked while its options
+// loaded. Never «führt diese Variante nicht mehr» — the neutral line, written out.
+describe('ColourWheelsTab — an empty catalogue answer (KAN-977)', () => {
+  it('says auto-i-dat delivered no colours and that «Neu laden» asks again', () => {
+    renderTab({ spec: buildSpec({ colours: [], details: { ...detailsPresent, colours: { state: 'present', loadedAt: '2026-11-08T10:00:00Z', note: 'ProviderAnswerEmptyError' } } }) })
+    const notice = screen.getByTestId('detail-state-colours')
+    expect(notice).toHaveTextContent('auto-i-dat hat zu dieser Variante keine Farben geliefert; «Neu laden» fragt erneut.')
+    expect(notice).not.toHaveTextContent('führt diese Variante nicht mehr')
+    expect(notice).not.toHaveTextContent('ProviderAnswerEmptyError')
+  })
+
+  it('says it in French, Italian and English too', async () => {
+    try {
+      for (const [lng, text] of [
+        ['fr', "auto-i-dat n'a fourni aucune couleur pour cette variante"],
+        ['it', 'auto-i-dat non ha fornito colori per questa variante'],
+        ['en', 'auto-i-dat delivered no colours for this variant'],
+      ] as const) {
+        await i18n.changeLanguage(lng)
+        renderTab({ spec: buildSpec({ colours: [], details: { ...detailsPresent, colours: { state: 'present', loadedAt: '2026-11-08T10:00:00Z', note: 'ProviderAnswerEmptyError' } } }) })
+        expect(screen.getByTestId('detail-state-colours')).toHaveTextContent(text)
+        cleanup()
+      }
+    } finally {
+      await i18n.changeLanguage('de')
+    }
+  })
+})
+
 // KAN-598 (Anto, 2026-11-11, option A): a refused request on colours or tyres is said.
 describe('ColourWheelsTab — a refused request (KAN-598)', () => {
   it('says auto-i-dat refused the colour request', () => {
