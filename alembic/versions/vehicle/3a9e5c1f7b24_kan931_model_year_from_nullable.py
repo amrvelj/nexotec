@@ -12,7 +12,7 @@ Downgrade: NULL is written back as 0 (the encoding it replaced) and the
 column is NOT NULL again; nothing is lost.
 
 Revision ID: 3a9e5c1f7b24
-Revises: b7d41e9c2a58
+Revises: fe2995ff3d36
 Create Date: 2026-12-05 12:00:00.000000
 
 """
@@ -23,7 +23,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "3a9e5c1f7b24"
-down_revision: str | Sequence[str] | None = "b7d41e9c2a58"
+down_revision: str | Sequence[str] | None = "fe2995ff3d36"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
