@@ -47,7 +47,6 @@ from app.core.errors import UnprocessableEntityError
 from app.core.text_collation import sort_by_text
 from app.integration.public import (
     CatalogueBrandData,
-    CatalogueModelGroupData,
     ConnectionRef,
     get_entitlement,
 )
@@ -115,6 +114,10 @@ class VariantFilters:
     numeric_min: dict[str, Decimal] = field(default_factory=dict)  # apiField -> lower bound (inclusive)
     numeric_max: dict[str, Decimal] = field(default_factory=dict)  # apiField -> upper bound (inclusive)
     q: str | None = None  # free text over the model and the version name
+    # KAN-981: produced in some year of the range (inclusive), over the
+    # version's production range — not a column of the tree, so not numeric_*.
+    year_min: int | None = None
+    year_max: int | None = None
 
 
 @dataclass(frozen=True)
@@ -142,7 +145,7 @@ class BrandsResult:
 @dataclass(frozen=True)
 class ModelGroupsResult:
     state: CatalogueBrowseState
-    items: list[CatalogueModelGroupData]
+    items: list[catalogue_tree.TreeModelGroup]
     refusal: BrowseRefusal | None = None
 
 
@@ -201,6 +204,27 @@ def _provider(db: Session, *, tenant_id: uuid.UUID) -> _Provider:
 
 
 _MODEL_GROUP_KEY = re.compile(r"^[A-Za-z0-9_-]{1,32}$")
+_MODEL_FORBIDDEN = re.compile(r"[\x00-\x1f]")
+
+
+def _check_model(*, brand: str | None, model: str | None) -> str | None:
+    """KAN-981: a model's name scopes a query to every generation of it
+    (the drill-down's «Alle»). It is compared to the stored tree's own
+    names, never sent anywhere, so any printable text is a name; it needs
+    its brand — a name alone is no scope (ADR-112 (4))."""
+
+    model = model.strip() if model and model.strip() else None
+    if model is None:
+        return None
+    if _MODEL_FORBIDDEN.search(model):
+        raise UnprocessableEntityError(
+            "Not a model name.", details={"reason": "catalogue_scope_invalid", "invalid": {"model": model}}
+        )
+    if brand is None:
+        raise UnprocessableEntityError(
+            "A model is chosen within its brand.", details={"reason": "brand_required_for_model"}
+        )
+    return model
 _BRAND_FORBIDDEN = re.compile(r"[/\\?#%\x00-\x1f]")
 
 
@@ -350,6 +374,7 @@ def browse_variants(
     brand: str | None,
     model_group_key: str | None,
     filters: VariantFilters,
+    model: str | None = None,
     sort: list[BrowseSort],
     page: int,
     mode: CatalogueBrowseMode = CatalogueBrowseMode.BUILD,
@@ -361,6 +386,7 @@ def browse_variants(
     sent (ADR-112 (4)); a model group alone finds its brand's stored tree."""
 
     brand, model_group_key = _check_scope(brand=brand, model_group_key=model_group_key)
+    model = _check_model(brand=brand, model=model)
     if brand is None and model_group_key is None:
         raise UnprocessableEntityError(
             "Choose a brand or a model group first: the catalogue is never browsed whole (ADR-112).",
@@ -381,6 +407,9 @@ def browse_variants(
     kind_code = _vehicle_kind_code(db, provider_code=provider.provider_code, vehicle_kind=vehicle_kind)
     query = catalogue_tree.TreeQuery(
         model_group_key=model_group_key,
+        model=model,
+        year_min=filters.year_min,
+        year_max=filters.year_max,
         in_production=_in_production(mode, current_only),
         coded={
             CODED_FIELDS[api_field].tree_column: _provider_codes_for(
@@ -434,6 +463,7 @@ def compute_facets(
     model_group_key: str | None,
     mode: CatalogueBrowseMode = CatalogueBrowseMode.BUILD,
     current_only: bool | None = None,
+    model: str | None = None,
 ) -> VariantFacets:
     """The values the brand's stored tree holds for each facet field in the
     drill-down scope — read from our tables, at most one provider request
@@ -443,6 +473,7 @@ def compute_facets(
     not offered."""
 
     brand, model_group_key = _check_scope(brand=brand, model_group_key=model_group_key)
+    model = _check_model(brand=brand, model=model)
     if brand is None:
         return VariantFacets(state=CatalogueBrowseState.OK, coded={})
     provider = _provider(db, tenant_id=tenant_id)
@@ -465,7 +496,7 @@ def compute_facets(
             continue
         raws = catalogue_tree.facet_codes(
             db, snapshot_id=outcome.snapshot_id, model_group_key=model_group_key, column=coded_field.tree_column,
-            in_production=_in_production(mode, current_only),
+            in_production=_in_production(mode, current_only), model=model,
         )
         for raw in raws:
             canonical = resolve_provider_code(

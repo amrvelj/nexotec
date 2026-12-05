@@ -29,8 +29,9 @@ export const FACET_LIST_CODE: Record<string, string> = {
 export const CATALOGUE_LABEL_LISTS: string[] = Array.from(new Set([...Object.values(FACET_LIST_CODE), 'vehicle_kind']))
 
 /** The numbers the stored brand tree filters on (KAN-892 — it carries no CO₂;
- * `ps`, the list price and the production years were never filters). */
-const NUMERIC_FACET_FIELDS = ['kw', 'displacementCcm', 'doors', 'seats'] as const
+ * `ps` and the list price were never filters). `year` (KAN-981) keeps a
+ * version produced in some year of the bounds, over its production range. */
+const NUMERIC_FACET_FIELDS = ['kw', 'displacementCcm', 'doors', 'seats', 'year'] as const
 
 /** The conditions `/catalogue/variants` honours exactly (KAN-458): one
  * coded value per field («ist»; there is no «ist nicht»), and the
@@ -81,9 +82,9 @@ export function buildCatalogueFilterFields(
       label: t(`catalogueBrowse.filters.${field}`),
       type: 'number',
       // KAN-421: a saved filter reads its value as the grid shows it — every
-      // figure here through the Swiss formatter (no CHF, no year: neither is
-      // a provider filter).
-      numberFormat: 'grouped',
+      // figure here through the Swiss formatter (no CHF: the price is no
+      // filter); a year is written as a year, «2020», never «2'020» (KAN-981).
+      numberFormat: field === 'year' ? 'ungrouped' : 'grouped',
       conditions: NUMERIC_CONDITIONS,
     })
   }

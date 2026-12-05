@@ -20,7 +20,9 @@
     "modelGroupNeedsBrand": "Choose a brand first",
     "brandsLoadError": "Brands could not be loaded",
     "vehicleKind": "Vehicle kind",
-    "currentOnly": "Current models only"
+    "currentOnly": "Current models only",
+    "generations": "Generation",
+    "allGenerations": "All"
   },
   "searchPlaceholder": "Search the description…",
   "labelsLoadError": {
@@ -68,7 +70,8 @@
     "kw": "kW",
     "displacementCcm": "Displacement (cc)",
     "doors": "Doors",
-    "seats": "Seats"
+    "seats": "Seats",
+    "year": "Production year"
   },
   "allVariantsView": "All variants",
   "loadError": "The catalogue could not be loaded.",
