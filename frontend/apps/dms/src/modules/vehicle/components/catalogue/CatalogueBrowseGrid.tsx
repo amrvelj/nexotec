@@ -452,7 +452,7 @@ export function CatalogueBrowseGrid({ mode, onSelectVariant }: CatalogueBrowseGr
         id: 'productionFrom',
         header: t('catalogueBrowse.columns.productionFrom'),
         // KAN-917: a version without a production start has no year, never «0».
-        cell: ({ row }) => (row.original.modelYearFrom ? row.original.modelYearFrom : '—'),
+        cell: ({ row }) => row.original.modelYearFrom || '—', // KAN-931: null is an unknown start year (0 was, before)
         meta: { align: 'right' },
       },
       {

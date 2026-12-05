@@ -45,6 +45,7 @@ from tests.identity_support import (
     recover,
 )
 from tests.platform.test_identity_mfa import _enrol_totp
+from tests.race_support import hold_until_released
 
 
 def _race(engine, monkeypatch, *, owner, attribute: str, first, second, after: bool = False) -> dict[str, int]:
@@ -61,11 +62,11 @@ def _race(engine, monkeypatch, *, owner, attribute: str, first, second, after: b
         mine = claimed.acquire(blocking=False)
         if mine and not after:
             reached.set()
-            release.wait(timeout=15)
+            hold_until_released(release)
         result = real(*args, **kwargs)
         if mine and after:
             reached.set()
-            release.wait(timeout=15)
+            hold_until_released(release)
         return result
 
     monkeypatch.setattr(owner, attribute, _paused)
