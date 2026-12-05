@@ -125,10 +125,15 @@ class CatalogueBrandPage(CamelModel):
 class CatalogueModelGroupRead(CamelModel):
     """One model group of the brand's stored tree (KAN-892): `key` is
     the provider's model-group key, what `GET /catalogue/variants` takes as
-    `modelGroupKey`; `productionYearTo` is null while in production."""
+    `modelGroupKey`; `productionYearTo` is null while in production. A group
+    is one model in one generation: `name` carries the years («RS3
+    Limousine (2020-)»), `model` is the model's name without them, shared
+    by its generations — what the drill-down lists once and
+    `GET /catalogue/variants` takes as `model` (KAN-981)."""
 
     key: str
     name: str
+    model: str
     model_search: str | None
     production_year_from: int | None
     production_year_to: int | None
