@@ -101,8 +101,11 @@ describe('who sees which group (KAN-910 criterion 7)', () => {
     await userEvent.click(verwaltung)
     const entries = document.getElementById(verwaltung.getAttribute('aria-controls')!)!
     const links = within(entries).getAllByRole('link')
-    // The twenty dealer entries less Status, which moved to the account menu (criterion 8).
-    expect(links).toHaveLength(19)
+    // The twenty dealer entries less Status, which moved to the account menu (criterion 8),
+    // and less two: labour rates, service catalogue and planner resources are the one menu
+    // «Werkstatt» (KAN-963, ruling 197).
+    expect(links).toHaveLength(17)
+    expect(links.map((link) => link.getAttribute('href'))).toContain('/administration/workshop')
     expect(links.map((link) => link.getAttribute('href'))).not.toContain('/administration/status')
     expect(links.every((link) => link.getAttribute('href')!.startsWith('/administration/'))).toBe(true)
   })
@@ -150,6 +153,18 @@ describe('a collapsible group opens and closes with the page (KAN-910 criterion 
     const nav = await sidebar()
     expect(await within(nav).findByRole('button', { name: 'Verwaltung' })).toHaveAttribute('aria-expanded', 'true')
     expect(within(nav).getByRole('link', { name: 'Benutzer' })).toBeInTheDocument()
+  })
+
+  // KAN-963 (ADR-266): a tab of a Verwaltung menu has an address below the menu's — arriving
+  // there opens the group and marks the menu's one entry, as for a screen of its own.
+  it('opens on arrival at a tab of «Werkstatt» and marks the menu current', async () => {
+    renderShell('betriebsAdmin', { route: '/administration/workshop/parts' })
+    const nav = await sidebar()
+    const verwaltung = await within(nav).findByRole('button', { name: 'Verwaltung' })
+    await waitFor(() => expect(verwaltung).toHaveAttribute('aria-expanded', 'true'))
+    const entries = document.getElementById(verwaltung.getAttribute('aria-controls')!)!
+    const current = within(entries).getAllByRole('link').filter((link) => link.getAttribute('aria-current') === 'page')
+    expect(current.map((link) => link.getAttribute('href'))).toEqual(['/administration/workshop'])
   })
 
   it('opens on arrival inside and closes again on leaving', async () => {
@@ -215,7 +230,7 @@ describe('the narrow sidebar (KAN-910 criterion 6)', () => {
     verwaltung.focus()
     await userEvent.keyboard('{Enter}')
     const flyout = await screen.findByRole('menu', { name: 'Verwaltung' })
-    expect(within(flyout).getAllByRole('menuitem')).toHaveLength(19)
+    expect(within(flyout).getAllByRole('menuitem')).toHaveLength(17)
     expect(within(flyout).getByRole('menuitem', { name: 'Benutzer' })).toHaveAttribute('aria-current', 'page')
     await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByRole('menu', { name: 'Verwaltung' })).not.toBeInTheDocument())

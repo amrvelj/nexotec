@@ -1,5 +1,4 @@
 {
-  "title": "Risorse della pianificazione",
   "subtitle": "Le persone e le postazioni di lavoro che la pianificazione prenota, per sede, i loro tipi e qualifiche, e la griglia della pianificazione.",
   "readOnly": "Solo la direzione modifica le risorse della pianificazione; potete consultare le voci.",
   "loadError": "Non è stato possibile caricare le risorse della pianificazione.",

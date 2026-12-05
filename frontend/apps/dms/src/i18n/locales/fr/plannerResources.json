@@ -1,5 +1,4 @@
 {
-  "title": "Ressources du planning",
   "subtitle": "Les personnes et les postes de travail que le planning réserve, par site, leurs types et qualifications, ainsi que la trame du planning.",
   "readOnly": "Seule la direction modifie les ressources du planning ; vous pouvez consulter les entrées.",
   "loadError": "Les ressources du planning n'ont pas pu être chargées.",

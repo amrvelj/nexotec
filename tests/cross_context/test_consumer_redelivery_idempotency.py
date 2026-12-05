@@ -416,6 +416,38 @@ def _stock_suppliers_on_contact_merged(db_session, engine, monkeypatch):
     return message, items_on_survivor
 
 
+def _parts_suppliers_on_contact_merged(db_session, engine, monkeypatch):
+    """KAN-963 (ADR-267) — a contact merge: Parts moves the supplier row naming the duplicate
+    to the survivor once (the measure is how often a row on the survivor was written after
+    its creation — its version above the first: the move is one write, a second delivery
+    would be another)."""
+
+    from app.core.base import utcnow
+    from app.parts.models.supplier import Supplier
+    from tests.sales.test_sales_contact_merged_consumer import _contact, _merge
+
+    tenant_id, group_id = uuid.uuid4(), uuid.uuid4()
+    survivor = _contact(db_session, group_id, tenant_id, "Survivor")
+    duplicate = _contact(db_session, group_id, tenant_id, "Duplicate")
+    db_session.add(
+        Supplier(
+            tenant_id=tenant_id,
+            contact_id=duplicate.id,
+            contact_label="Duplicate Keller",
+            contact_label_refreshed_at=utcnow(),
+            account_number="104482",
+        )
+    )
+    db_session.commit()
+    message = _merge(db_session, duplicate_id=duplicate.id, survivor_id=survivor.id, group_id=group_id)
+
+    def rows_on_survivor(db: Session) -> int:
+        writes = func.coalesce(func.sum(Supplier.version - 1), 0)
+        return db.scalar(select(writes).where(Supplier.contact_id == survivor.id))
+
+    return message, rows_on_survivor
+
+
 def _workshop_orders_on_contact_merged(db_session, engine, monkeypatch):
     """KAN-837 — a contact merge: Aftersales moves the order naming the
     duplicate to the survivor once (the measure counts orders on the survivor)."""
@@ -1508,6 +1540,30 @@ def _starting_sets_on_module_granted(db_session, engine, monkeypatch):
     return _message(db_session, entitlement_facts.MODULE_ENTITLEMENT_GRANTED_EVENT, row.id), markers
 
 
+def _starting_units_on_module_granted(db_session, engine, monkeypatch):
+    """KAN-963 (ruling 196, check 201) — a Betrieb granted Aftersales: Nexotec's five units
+    copied once into Parts' list. The measure counts the marker row, written in the copy's
+    transaction; that the units are not copied twice is `tests/parts/test_kan963_starting_units.py`."""
+
+    from app.core.permissions import ModuleCode
+    from app.parts.models.starting_set import StartingSet
+    from app.platform.organisation.models.module_entitlement import ModuleEntitlement
+    from app.platform.organisation.services import entitlement, entitlement_facts
+
+    dealership = _dealership(db_session)
+    entitlement.set_entitlements(
+        db_session, dealership=dealership, modules={ModuleCode.AFTERSALES}, actor_id=uuid.uuid4()
+    )
+    row = db_session.scalars(select(ModuleEntitlement).where(ModuleEntitlement.dealership_id == dealership.id)).one()
+
+    def markers(db: Session) -> int:
+        return db.scalar(
+            select(func.count()).select_from(StartingSet).where(StartingSet.tenant_id == dealership.id)
+        )
+
+    return _message(db_session, entitlement_facts.MODULE_ENTITLEMENT_GRANTED_EVENT, row.id), markers
+
+
 def _order_booking_fact(event_type: str, status: str, version: int) -> Fixture:
     """KAN-812 (criterion 6) — a planning booking fact of an order's work, from
     planning's own producer (`booking_facts.publish_booking_fact`): Aftersales'
@@ -1580,7 +1636,44 @@ def _sample_names_on_dealership_updated(db_session, engine, monkeypatch):
         return db.scalar(
             select(func.count())
             .select_from(AuditEvent)
-            .where(AuditEvent.tenant_id == dealership.id, AuditEvent.action == "starting_set_renamed")
+            .where(
+                AuditEvent.tenant_id == dealership.id,
+                AuditEvent.entity_type == "planning_starting_set",
+                AuditEvent.action == "starting_set_renamed",
+            )
+        )
+
+    return _message(db_session, dealership_facts.DEALERSHIP_UPDATED_EVENT, dealership.id), renames
+
+
+def _unit_sample_names_on_dealership_updated(db_session, engine, monkeypatch):
+    """KAN-963 (ruling 174; KAN-841's rule) — the Betrieb's correspondence language changed:
+    its units that are still samples renamed once (one `starting_set_renamed` audit row of
+    Parts' own starting set)."""
+
+    from app.core.audit_model import AuditEvent
+    from app.core.i18n import SwissLanguage
+    from app.parts.services.starting_units import copy_starting_units
+    from app.platform.organisation.services import dealership_facts
+
+    dealership = _dealership(db_session)
+    copy_starting_units(db_session, dealership_id=dealership.id, source_event_id=None)
+    dealership.default_correspondence_language = SwissLanguage.FR
+    dealership.version += 1
+    dealership_facts.publish_dealership_changes(
+        db_session, dealership=dealership, changed_fields=["default_correspondence_language"]
+    )
+    db_session.commit()
+
+    def renames(db: Session) -> int:
+        return db.scalar(
+            select(func.count())
+            .select_from(AuditEvent)
+            .where(
+                AuditEvent.tenant_id == dealership.id,
+                AuditEvent.entity_type == "parts_starting_set",
+                AuditEvent.action == "starting_set_renamed",
+            )
         )
 
     return _message(db_session, dealership_facts.DEALERSHIP_UPDATED_EVENT, dealership.id), renames
@@ -1637,6 +1730,7 @@ _FIXTURES: dict[str, Fixture] = {
     "sales.contact_merged": _contact_merged,
     "inventory.contact_merged": _stock_suppliers_on_contact_merged,
     "aftersales.contact_merged": _workshop_orders_on_contact_merged,
+    "parts.contact_merged": _parts_suppliers_on_contact_merged,
     "valuation.contact_merged": _valuations_on_contact_merged,
     "aftersales.vehicle_merged": _workshop_orders_on_vehicle_merged,
     "aftersales.order_bookings_on_booked": _order_booking_fact("planning.booking.booked", "booked", 1),
@@ -1678,6 +1772,8 @@ _FIXTURES: dict[str, Fixture] = {
     "vehicle.stock_holding_on_vin_assigned": _stock_holding_on_vin_assigned,
     "vehicle.stock_holding_on_sold": _stock_holding_on_sold,
     "planning.starting_sets_on_module_granted": _starting_sets_on_module_granted,
+    "parts.starting_units_on_module_granted": _starting_units_on_module_granted,
+    "parts.unit_sample_names_on_dealership_updated": _unit_sample_names_on_dealership_updated,
     "planning.sample_names_on_dealership_updated": _sample_names_on_dealership_updated,
 }
 

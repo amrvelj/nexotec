@@ -659,6 +659,36 @@ const REASON_KEYS: Record<string, string> = {
       'service_order_time_to_bill_nothing_clocked',
       'service_order_time_to_bill_not_by_time',
       'service_order_time_to_bill_not_chosen',
+      // KAN-963 — Parts: the one rule for every field (quantity, price, date, «far above»)
+      // and P7, the basis of article prices, not set.
+      'parts_date_in_the_past',
+      'parts_date_too_far_ahead',
+      'parts_list_entry_name_taken',
+      'parts_price_below_zero',
+      'parts_price_too_large',
+      'parts_price_too_precise',
+      'parts_prices_entry_basis_not_set',
+      'parts_quantity_far_above',
+      'parts_quantity_not_above_zero',
+      'parts_quantity_not_whole',
+      'parts_quantity_too_large',
+      'parts_quantity_too_precise',
+      // KAN-963 — what Parts keeps about a supplier: only for a business holding the role.
+      'parts_supplier_business_required',
+      'parts_supplier_role_required',
+      // KAN-963 — the article: what a save is refused for, and a unit or group still in use.
+      'parts_article_double',
+      'parts_article_field_required',
+      'parts_article_group_unknown',
+      'parts_article_number_blank',
+      'parts_article_number_taken',
+      'parts_article_supplier_unknown',
+      'parts_list_entry_in_use',
+      'parts_purchase_unit_content_not_above_one',
+      'parts_purchase_unit_incomplete',
+      'parts_supplier_number_blank',
+      'parts_supplier_number_twice',
+      'parts_unit_unknown',
     ].map((reason) => [reason, `apiRefusal.reasons.${reason}`]),
   ),
 }
@@ -706,6 +736,14 @@ const REASON_PARAMS: Record<string, (details: Details, t: TFunction) => Record<s
   service_order_job_clocked_confirm: (d) => ({
     names: Array.isArray(d.people) ? d.people.map((p) => String((p as { label?: unknown }).label ?? '—')).join(', ') : '—',
   }),
+  // KAN-963: the latest day a date may lie on, the decimals a figure keeps, the quantity asked about.
+  parts_date_too_far_ahead: (d) => ({ latest: isoDayText(d.latest) }),
+  parts_price_too_precise: (d) => ({ decimals: String(d.decimals ?? '—') }),
+  parts_quantity_too_precise: (d) => ({ decimals: String(d.decimals ?? '—') }),
+  parts_quantity_far_above: (d) => ({ quantity: String(d.quantity ?? '—') }),
+  // KAN-963: the article the number or the manufacturer's number belongs to already.
+  parts_article_number_taken: (d) => ({ number: String(d.number ?? '—') }),
+  parts_article_double: (d) => ({ number: String(d.number ?? '—'), name: String(d.name ?? '') }),
   // KAN-539: the instant of the first request, as a day in the user's locale.
   invoice_already_requested: (d) => ({
     date:

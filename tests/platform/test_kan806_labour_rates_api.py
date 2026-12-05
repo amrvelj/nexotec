@@ -306,7 +306,7 @@ def test_o16_and_a_category_with_a_rate_are_items_of_the_aftersales_checklist(cl
     o16 = _checklist_item(db_session, dealership_id, "labour_rates.rates_entered")
     rates_item = _checklist_item(db_session, dealership_id, "labour_rates")
     assert (o16.complete, o16.link) == (False, "/administration/settings/labour_rates")
-    assert (rates_item.complete, rates_item.blocks, rates_item.link) == (False, None, "/administration/labour-rates")
+    assert (rates_item.complete, rates_item.blocks, rates_item.link) == (False, None, "/administration/workshop/labour-rates")
 
     _set_o16(client, boss, dealership_id)
     assert _checklist_item(db_session, dealership_id, "labour_rates.rates_entered").complete is True

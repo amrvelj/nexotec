@@ -1,0 +1,11 @@
+{
+  "title": "Officina",
+  "subtitle": "Ciò che servono all'officina e al magazzino ricambi dell'azienda: tariffe orarie, catalogo dei servizi, risorse della pianificazione, gruppi di articoli e impostazioni dei ricambi.",
+  "tabs": {
+    "labourRates": "Tariffe orarie",
+    "serviceCatalogue": "Catalogo dei servizi",
+    "plannerResources": "Risorse della pianificazione",
+    "articleGroups": "Gruppi di articoli",
+    "parts": "Ricambi"
+  }
+}

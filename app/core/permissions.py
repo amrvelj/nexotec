@@ -169,6 +169,13 @@ CAPABILITY_MATRIX: dict[str, Capability] = {
     "labour_rates": Capability(read_roles=frozenset({_AS, _P, _F}), write_roles=_MANAGER_ONLY),
     # KAN-808 (Anto, 2026-11-25): the planner's resources and lists (S7) — aftersales and the manager read.
     "planner_resources": Capability(read_roles=frozenset({_AS}), write_roles=_MANAGER_ONLY),
+    # KAN-963 (ADR-262): Parts' units, article groups and reasons — the desk, the parts store and the
+    # auditor read; the manager writes (Dealer Administration, page «Werkstatt»).
+    "parts_master_data": Capability(read_roles=frozenset({_AS, _P, _AU}), write_roles=_MANAGER_ONLY),
+    # KAN-963 (ADR-262, section 3.19 «change articles and prices»; ruling 198): the desk, the parts
+    # store and the auditor read articles and suppliers, the role parts and the manager change them —
+    # the supplier's parts data included (ruling 204).
+    "parts_articles": Capability(read_roles=frozenset({_AS, _P, _AU}), write_roles=frozenset({_P})),
     # KAN-809 (ruling 180, 24.11.2026): the planner page — whoever has the role aftersales decides
     # at the desk (changes, releases, blocks); the manager everything; the technician has his phone.
     "planner": Capability(read_roles=frozenset({_AS}), write_roles=frozenset({_AS})),
