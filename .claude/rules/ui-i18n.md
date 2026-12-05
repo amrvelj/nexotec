@@ -31,8 +31,8 @@ KAN-343, KAN-398, KAN-750. Split out of ui.md by KAN-615 (2026-11-13). Last veri
   stale `<language>.ts`, or a file above 25'000 bytes (split: `<namespace>.<key>.json`; a flat child
   into shards `<namespace>.<key>.<shard>.json`, a new refusal reason into its raising context's — ADR-203).
 - **A key missing from every bundle renders `⚠ MISSING I18N KEY: <key>`**; one missing only from
-  the active locale falls back to English, never German — no marker when English has the text
-  (Anto, KAN-104). No hardcoded user-visible string, labels in dialogs and wizards included.
+  the active locale falls back to English, never German (Anto, KAN-104); the marker shows till
+  English is in. No hardcoded user-visible string, labels in dialogs and wizards included.
 - **A kit component ships no user-visible string**, accessible names included: it takes required
   labels, so `tsc` refuses a caller without translations — the app's `use…Labels()` hooks
   (`useDataGridLabels`, `useColumnPanelLabels`, `useViewsAndFiltersLabels`, …), a badge's

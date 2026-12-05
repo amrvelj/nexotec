@@ -3,11 +3,14 @@ import { describe, expect, it } from 'vitest'
 import { act, render, screen } from '@testing-library/react'
 import { useTranslation } from 'react-i18next'
 
-import i18n, { onDemandBundleLoaders } from './index'
+import i18n from './index'
+import { onDemandBundleLoaders } from './bundleLoaders'
 
-// KAN-438 — only English (the fallback) ships with the app; the start language
-// (German here: nothing stored) is fetched before the first paint — the shared
-// test setup waits for it as main.tsx does — and French and Italian on a switch. The French
+// KAN-438 — no language ships with the app; the start language (German here:
+// nothing stored) is fetched before the first paint — the shared test setup
+// waits for it as main.tsx does, and fetches English, the fallback, with it
+// (the app only when it is needed: onDemandBundles.fallback.render.test.tsx)
+// — and French and Italian on a switch. The French
 // bundle here is held back by a gate, the way a slow network holds back its
 // chunk, so the test can look at the screen while the switch is pending.
 let releaseFrench: () => void = () => {}
@@ -76,7 +79,7 @@ describe('locale bundles load on demand (KAN-438)', () => {
   })
 
   it('shows English when every read of a bundle fails, fetches again on the next switch, and retries a failed read', async () => {
-    const real = onDemandBundleLoaders.it!
+    const real = onDemandBundleLoaders.it
     let calls = 0
     onDemandBundleLoaders.it = () => {
       calls += 1

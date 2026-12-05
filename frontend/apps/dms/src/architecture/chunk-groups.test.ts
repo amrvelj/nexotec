@@ -21,9 +21,9 @@ const inNodeModules = (path: string) => `/repo/frontend/node_modules/${path}`
 const group = (name: string) => CHUNK_GROUPS.find((candidate) => candidate.name === name)
 
 describe('the declared chunk groups', () => {
-  it('names five groups, the narrower one first', () => {
+  it('names four groups, the narrower one first', () => {
     const byPriority = [...CHUNK_GROUPS].sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0))
-    expect(byPriority.map((entry) => entry.name)).toEqual(['react', 'icons', 'vendor', 'locale', 'shared'])
+    expect(byPriority.map((entry) => entry.name)).toEqual(['react', 'icons', 'vendor', 'shared'])
     // No two groups compete at one priority, where the order in the list would decide.
     expect(new Set(CHUNK_GROUPS.map((entry) => entry.priority)).size).toBe(CHUNK_GROUPS.length)
   })
@@ -38,7 +38,6 @@ describe('the declared chunk groups', () => {
   it('every group but shared is held to its pattern', () => {
     expect(group('icons')?.test).toBe(ICONS)
     expect(group('vendor')?.test).toBe(VENDOR)
-    expect(group('locale')?.test).toBe(LOCALE)
     expect(group('shared')?.test).toBeUndefined()
   })
 
@@ -92,7 +91,9 @@ describe('the declared chunk groups', () => {
     expect(VENDOR.test(inNodeModules('lucide/dist/esm/icons/car.js'))).toBe(true)
   })
 
-  it('the locale pattern takes the text bundles and nothing else of the app', () => {
+  it('no group takes the texts, and the locale pattern is the text bundles and nothing else of the app', () => {
+    // KAN-992: no language is start-up code, so none is in a group.
+    expect(CHUNK_GROUPS.filter((entry) => entry.test === LOCALE || entry.name === 'locale')).toEqual([])
     expect(LOCALE.test('/repo/frontend/apps/dms/src/i18n/locales/en.ts')).toBe(true)
     expect(LOCALE.test('/repo/frontend/apps/dms/src/i18n/locales/en/common.json')).toBe(true)
     expect(LOCALE.test('/repo/frontend/apps/dms/src/i18n/index.ts')).toBe(false)
@@ -143,17 +144,16 @@ describe('the chunks of a production build', () => {
     expect(importers.map((chunk) => chunk.fileName)).toEqual([])
   })
 
-  it('the page preloads the five groups and the bundler runtime, nothing else', () => {
+  it('the page preloads the four groups and the bundler runtime, nothing else', () => {
     const preloaded = [...html.matchAll(/<link rel="modulepreload"[^>]*href="\/([^"]+)"/g)].map((match) => match[1])
     const names = preloaded.map((fileName) => chunks.find((chunk) => chunk.fileName === fileName)?.name)
-    expect([...names].sort()).toEqual(['icons', 'locale', 'react', 'rolldown-runtime', 'shared', 'vendor'])
+    expect([...names].sort()).toEqual(['icons', 'react', 'rolldown-runtime', 'shared', 'vendor'])
   })
 
   it('each group is one file and holds its own kind', () => {
     expect(only('react').moduleIds.filter((id) => !REACT.test(id))).toEqual([])
     expect(only('icons').moduleIds.filter((id) => !ICONS.test(id))).toEqual([])
     expect(only('vendor').moduleIds.filter(fromApp)).toEqual([])
-    expect(only('locale').moduleIds.filter((id) => !LOCALE.test(id))).toEqual([])
     expect(only('shared').moduleIds.filter((id) => DEPENDENCY.test(id))).toEqual([])
   })
 
@@ -166,9 +166,42 @@ describe('the chunks of a production build', () => {
     expect(misplaced).toEqual([])
   })
 
+  it('no language is start-up code: each is one file of its own, fetched on demand', () => {
+    // KAN-992: English, the fallback, included. What the page loads before
+    // any code of ours runs is the entry and every file it imports, directly
+    // or through another.
+    const byFileName = new Map(chunks.map((chunk) => [chunk.fileName, chunk]))
+    const startUp = new Set<Rolldown.OutputChunk>()
+    const reach = (chunk: Rolldown.OutputChunk | undefined) => {
+      if (!chunk || startUp.has(chunk)) return
+      startUp.add(chunk)
+      chunk.imports.forEach((fileName) => reach(byFileName.get(fileName)))
+    }
+    chunks.filter((chunk) => chunk.isEntry).forEach(reach)
+    expect([...startUp].map((chunk) => chunk.name).sort()).toEqual(['icons', 'index', 'react', 'rolldown-runtime', 'shared', 'vendor'])
+    const texts = (chunk: Rolldown.OutputChunk) => chunk.moduleIds.filter((id) => LOCALE.test(id))
+    expect([...startUp].flatMap(texts)).toEqual([])
+
+    const withTexts = chunks.filter((chunk) => texts(chunk).length > 0)
+    expect(withTexts.map((chunk) => chunk.name).sort()).toEqual(['de', 'en', 'fr', 'it'])
+    for (const chunk of withTexts) {
+      // Its own language and nothing else, …
+      const language = new RegExp(`[\\\\/]locales[\\\\/]${chunk.name}([\\\\/]|\\.ts$)`)
+      expect(chunk.moduleIds.filter((id) => !language.test(id)), chunk.name).toEqual([])
+      // … reached by a dynamic import only: no file loads it on the way to another.
+      expect(chunk.isDynamicEntry, chunk.name).toBe(true)
+      expect(chunks.filter((other) => other.imports.includes(chunk.fileName)).map((other) => other.fileName), chunk.name).toEqual([])
+      // … and named by the entry alone (src/i18n/bundleLoaders.ts). A file
+      // that names it is renamed with every changed text, and so is every
+      // file that imports that one: from `shared` it was 121 of 186 files.
+      const namedBy = chunks.filter((other) => other.dynamicImports.includes(chunk.fileName))
+      expect(namedBy.map((other) => (other.isEntry ? 'the entry' : other.fileName)), chunk.name).toEqual(['the entry'])
+    }
+  })
+
   it('no start-up file holds a screen that loads on demand', () => {
     // KAN-233: the sign-in is the one page of the first download (lazy-routes.test.ts).
-    const startUp = chunks.filter((chunk) => chunk.isEntry || ['vendor', 'locale', 'shared'].includes(chunk.name))
+    const startUp = chunks.filter((chunk) => chunk.isEntry || ['vendor', 'shared'].includes(chunk.name))
     // A screen is a file named …Page.tsx; pages/auth/AuthScreen.tsx is the sign-in's own frame.
     const pages = startUp.flatMap((chunk) => chunk.moduleIds.filter((id) => /[\\/]src[\\/].*Page\.tsx$/.test(id)))
     expect(pages.map((id) => id.replace(/^.*[\\/]src[\\/]/, 'src/'))).toEqual(['src/pages/LoginPage.tsx'])
