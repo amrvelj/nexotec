@@ -60,7 +60,7 @@ from app.core.concurrency import check_version
 from app.core.errors import ConflictError, NotFoundError
 from app.parts.models.supplier import LABEL_LENGTH, Supplier
 from app.parts.services.locks import lock_supplier_contact
-from app.parts.services.supplier_references import move_to_survivor
+from app.parts.services.supplier_references import lock_what_points_at, move_to_survivor
 
 ENTITY_TYPE = "parts_supplier"
 # Parts' own fields, in the order T15 shows them.
@@ -393,6 +393,8 @@ def repoint_merged_supplier(db: Session, *, group_id: uuid.UUID, duplicate_id: u
     )
     if not rows:
         return 0
+    # Every article a fold below will touch, in one order across the Betriebe — before the first.
+    lock_what_points_at(db, [row.id for row in rows])
     try:
         label: str | None = contact_display_name(get_contact_or_404(db, group_id, target_id))[:LABEL_LENGTH]
     except NotFoundError:

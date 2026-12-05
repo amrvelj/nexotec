@@ -4,12 +4,14 @@
 supplier by a foreign key to that row. When two contacts merge and the Betrieb has a row for
 each, the duplicate's row is folded into the survivor's and deleted
 (`suppliers.repoint_merged_supplier`) — first everything that points at it moves here. A
-table that gains a foreign key to `parts_supplier` joins `move_to_survivor`.
+table that gains a foreign key to `parts_supplier` joins `move_to_survivor` and, where its
+rows are locked by other writers, `lock_what_points_at`.
 """
 
 from __future__ import annotations
 
 import uuid
+from collections.abc import Iterable
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -19,6 +21,20 @@ from app.parts.models.article import Article, ArticleSupplierNumber
 from app.parts.services.article_search import rebuild_search_text
 
 
+def lock_what_points_at(db: Session, supplier_ids: Iterable[uuid.UUID]) -> None:
+    """Lock every article that has a number of one of these supplier rows — all of them at
+    once, in the order of their ids, whatever Betrieb they are in. The consumer of a contact
+    merge calls it before it folds the first row: folding Betrieb by Betrieb, it would take one
+    Betrieb's articles and then ask for another's, and the consumer of another merge doing the
+    same in another order would wait on it for good (`test_kan963_article_races.py`)."""
+
+    ids = sorted(set(supplier_ids))
+    if not ids:
+        return
+    article_ids = select(ArticleSupplierNumber.article_id).where(ArticleSupplierNumber.supplier_id.in_(ids))
+    db.execute(select(Article.id).where(Article.id.in_(article_ids)).order_by(Article.id).with_for_update())
+
+
 def move_to_survivor(db: Session, *, from_supplier_id: uuid.UUID, to_supplier_id: uuid.UUID) -> int:
     """Re-point every reference from one supplier row to the other; returns how many moved or
     were dropped. An article that has a number for both keeps the survivor's — one number per
@@ -26,8 +42,9 @@ def move_to_survivor(db: Session, *, from_supplier_id: uuid.UUID, to_supplier_id
     its version raised and the loss audited (`contact_merged`). Flushes.
 
     Locks in the order an article's own save takes them — the article, then its numbers — so
-    the two cannot wait on each other. The caller holds both contacts' locks: no save can name
-    either supplier anew meanwhile."""
+    the two cannot wait on each other. The caller holds both contacts' locks — no save can name
+    either supplier anew meanwhile — and, folding more than one row, has taken every article
+    up front (`lock_what_points_at`); the lock here then waits for nothing."""
 
     of_the_duplicate = ArticleSupplierNumber.supplier_id == from_supplier_id
     article_ids = sorted(set(db.scalars(select(ArticleSupplierNumber.article_id).where(of_the_duplicate))))

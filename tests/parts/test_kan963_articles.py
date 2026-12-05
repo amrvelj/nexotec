@@ -83,7 +83,8 @@ def test_a_new_article_is_active_without_stock_keeping_and_carries_what_was_type
 
 @pytest.mark.parametrize("missing", ["number", "name", "articleGroupId", "unitId"])
 def test_an_article_needs_its_number_name_group_and_unit(client, shop, missing):
-    """Section 5: without an article group no article — there is no default, for the unit neither."""
+    """Section 5: without an article group no article. The request names group and unit: the
+    dialog proposes the Betrieb's default group (rulings 213, 219), the API fills in neither."""
 
     body = a.body(shop)
     del body[missing]

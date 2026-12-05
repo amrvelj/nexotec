@@ -211,7 +211,9 @@ def test_the_list_sorts_by_number_unless_told_and_by_every_column(client, db_ses
     assert by_name == text_sort_order(db_session, names)
     # The group and the unit sort by their names, read where they live.
     assert a.found(client, shelf, sort="articleGroupName:desc,number:asc") == ["FI-OEL-2241", "KUE-5W30", "BB-V-1182", "BS-V-3340"]
-    assert a.found(client, shelf, sort="unitName:asc,number:desc")[0] == "KUE-5W30"
+    # «l» and «Stk» in the order the database's collation gives them (bytes on the SQLite lane).
+    first_unit = text_sort_order(db_session, ["Stk", "l"])[0]
+    assert a.found(client, shelf, sort="unitName:asc,number:desc")[0] == {"l": "KUE-5W30", "Stk": "FI-OEL-2241"}[first_unit]
     for spec in ARTICLE_COLUMNS:
         assert len(a.found(client, shelf, sort=f"{spec.api_name}:desc")) == 4, spec.api_name
 

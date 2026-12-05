@@ -14,7 +14,11 @@ them:
   number of each wait on each other (the consumer takes the article first, as the save does);
 - a save naming two suppliers and the consumer of their merge take the two contacts' locks in
   opposite orders and wait on each other — Postgres ends one of them with a deadlock nobody
-  wrote a sentence for (review finding F1: every writer takes contact locks sorted).
+  wrote a sentence for (review finding F1: every writer takes contact locks sorted);
+- the consumers of two unrelated merges, in a group whose Betriebe each have a row for all four
+  suppliers, fold Betrieb by Betrieb and take the articles of one Betrieb while the other holds
+  them — a deadlock the worker would have to retry (second review, finding 3: a consumer takes
+  every article it will touch up front, in one order).
 
 In each test the second session is seen **waiting** (`pg_locks`) before the first is let go,
 so the order is the locks', not luck's. Postgres only (`tests/postgres_only.py`).
@@ -28,13 +32,17 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import sessionmaker
 
 from app.core.errors import ConflictError, UnprocessableEntityError
+from app.core.permissions import ModuleCode
 from app.parts import consumers as parts_consumers
 from app.parts.models.article import Article, ArticleSupplierNumber
 from app.parts.models.supplier import Supplier
 from app.parts.services import articles as articles_service
 from app.parts.services import locks
 from app.parts.services import master_data as lists
+from app.parts.services import suppliers as suppliers_service
+from app.platform.organisation.models.module_entitlement import ModuleEntitlement
 from tests.contact.test_contact_vehicle_party_close_rule import _merge, _run, _wait_until_a_backend_waits_on_a_lock
+from tests.membership_support import create_dealership
 from tests.parts import article_support as a
 from tests.parts.test_kan963_supplier_races import _consume, _pause
 from tests.postgres_only import ROW_LOCKS
@@ -369,3 +377,73 @@ def test_a_contact_lock_taken_under_a_savepoint_is_given_back_only_when_it_is_ro
                 locks.lock_supplier_contact(asking, contact_id)
         asking.rollback()
         holding.rollback()
+
+
+def test_the_consumers_of_two_merges_take_the_articles_of_every_betrieb_in_one_order(
+    engine, client, db_session, shop, factory, monkeypatch
+):
+    """Two Betriebe of one group, each with a row for the suppliers A, B, C and D and an article
+    with a number of each; A merges into B and C into D. Each consumer folds the duplicate's
+    rows Betrieb by Betrieb, in the order of the rows' ids — which here is this Betrieb first for
+    A and the sister first for C. Locking a Betrieb's articles only when its row is folded,
+    each consumer would hold one Betrieb's article and wait for the other's."""
+
+    sister_id = uuid.UUID(create_dealership(client, "Garage Schwester AG", group_of=str(shop.dealership_id)))
+    db_session.add(ModuleEntitlement(dealership_id=sister_id, module=ModuleCode.AFTERSALES))
+    db_session.commit()
+    sister = a.make_shop(client, db_session, sister_id)
+    group_id = dealer_group_of(shop.dealership_id)
+    assert dealer_group_of(sister_id) == group_id
+    one, two, three, four = (
+        supplier_contact(db_session, tenant_id=shop.dealership_id, name=name, business=True)
+        for name in ("Teile Keler AG", "Teile Keller AG", "Reifen Huber GmbH", "Reifen Hueber GmbH")
+    )
+    db_session.commit()
+
+    def numbers(*contacts):
+        return [articles_service.SupplierNumber(contact, "N-1") for contact in contacts]
+
+    # The order the supplier rows come into being: A here, A and C at the sister's, C here.
+    _create(factory, shop, "BB-V-1182", supplier_numbers=numbers(one, two, four))
+    _create(factory, sister, "BB-V-1182", supplier_numbers=numbers(one, two, three, four))
+    _create(factory, shop, "BS-V-3340", supplier_numbers=numbers(one, three))
+    db_session.expire_all()
+    rows = {
+        (row.contact_id, row.tenant_id): row.id
+        for row in db_session.scalars(select(Supplier).where(Supplier.contact_id.in_([one, three])))
+    }
+    assert rows[(one, shop.dealership_id)] < rows[(one, sister_id)], "the test needs A's row here to come first"
+    assert rows[(three, sister_id)] < rows[(three, shop.dealership_id)], "the test needs C's row at the sister's first"
+    with factory() as merging:
+        _merge(merging, one, two, group_id)
+    with factory() as merging:
+        _merge(merging, three, four, group_id)
+    # The first consumer has folded A's row of this Betrieb and holds what that took.
+    reached, release = _pause(monkeypatch, suppliers_service, "move_to_survivor", "first")
+    errors: list[Exception] = []
+
+    def consuming(duplicate):
+        def run():
+            with factory() as session:
+                _consume(session, duplicate)
+
+        return run
+
+    first = _run("first", errors, consuming(one))
+    try:
+        assert reached.wait(timeout=10), "the first consumer never folded a row"
+        second = _run("second", errors, consuming(three))
+        _wait_until_a_backend_waits_on_a_lock(engine)  # the second waits for an article the first holds
+        release.set()
+        first.join(timeout=20)
+        second.join(timeout=20)
+    finally:
+        release.set()
+
+    assert not first.is_alive() and not second.is_alive()
+    assert errors == []
+    # Every article keeps one number per supplier that is left: B's and D's.
+    assert sorted(set(_numbers(db_session))) == sorted(
+        {("BB-V-1182", two, "N-1"), ("BB-V-1182", four, "N-1"), ("BS-V-3340", two, "N-1"), ("BS-V-3340", four, "N-1")}
+    )
+    assert sorted(db_session.scalars(select(Supplier.contact_id).distinct())) == sorted([two, four])

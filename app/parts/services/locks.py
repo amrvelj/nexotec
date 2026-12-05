@@ -21,10 +21,19 @@ fast lane, ADR-011), which serialises writers itself.
   first one's row.
 
 **The order, for every writer in Parts:** contact locks (several: sorted) → the Betrieb's
-master-data lock → a supplier's row → an article's row → the article's supplier numbers. An
-article write names its suppliers' contacts up front for that reason; the consumer, which
-holds no master-data lock, takes an article's row before it reads the numbers it moves
+master-data lock → rows: articles' rows (several: in the order of their ids) → an article's
+supplier numbers. An article write names its suppliers' contacts up front for that reason;
+the consumer, which holds no master-data lock, takes every article it will touch at once
+before it folds the first row, and an article's row before it reads the numbers it moves
 (`supplier_references.py`; `test_kan963_article_races.py`).
+
+**A supplier's row has no place in that order, because it is never locked without its
+contact's lock.** An article save takes the article's row and then a supplier's
+(`ensure_supplier_row`); the consumer takes suppliers' rows and then articles'. The two cannot
+meet: whoever locks a supplier's row holds its contact's lock, and the other waits there,
+before any row. A writer that would lock a supplier's row **without** the contact's lock —
+the purchase order, KAN-966 — breaks this: it takes the contact's lock first, like everyone,
+or this module is rewritten with it.
 """
 
 import hashlib
