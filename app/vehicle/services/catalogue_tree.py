@@ -61,7 +61,6 @@ from app.core.text_collation import TextSortKey
 from app.core.uuid7 import uuid7
 from app.integration.public import (
     CatalogueBrandData,
-    CatalogueModelGroupData,
     CatalogueTreeData,
     CatalogueTreeVersionData,
     ConnectionRef,
@@ -530,34 +529,12 @@ def _group_years(group: _Group) -> tuple[int | None, int | None]:
     return group.versions_from, None if group.versions_open else group.versions_to
 
 
-def model_groups(db: Session, *, snapshot_id: uuid.UUID, in_production: bool) -> list[CatalogueModelGroupData]:
-    """The model groups of a stored tree — one per provider model-group key,
-    named as the provider's own list names them («Prüfling (2021-)»).
-    `in_production` (the `build` mode, PRD `NurNeue`) keeps the groups still
-    produced. A model the provider gave no key is one group per name and
-    first production year (`derived_model_group_key`, KAN-917). The production years are
-    `_group_years`'. Since KAN-981 the browse lists `models` (each model once,
-    these groups its generations); this flat list stays the tree's own view."""
-
-    result: list[CatalogueModelGroupData] = []
-    for group in _generations(db, snapshot_id=snapshot_id):
-        year_from, year_to = _group_years(group)
-        if in_production and year_to is not None:
-            continue
-        years = f" ({year_from}-{year_to or ''})" if year_from is not None else ""
-        result.append(
-            CatalogueModelGroupData(
-                model_group_key=group.key, description=f"{group.model}{years}", model_search=group.model_search,
-                production_year_from=year_from, production_year_to=year_to,
-            )
-        )
-    return result
-
-
 def models(db: Session, *, snapshot_id: uuid.UUID, in_production: bool) -> list[CatalogueModel]:
     """The models of a stored tree, each listed once with its generations
     (KAN-981, Anto 2026-12-04: model → generation → filters). A generation is
-    a model group (`model_groups`); the model is the name its versions carry.
+    a model group — one per provider model-group key, or per name and first
+    production year under a key of ours (`derived_model_group_key`, KAN-917),
+    its years `_group_years`'; the model is the name its versions carry.
     `in_production` keeps the generations still produced, and a model only
     while one is left. Unsorted: the caller sorts under the collation."""
 
