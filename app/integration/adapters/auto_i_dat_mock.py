@@ -180,7 +180,7 @@ _OPTIONS: dict[str, list[VariantOptionData]] = {
         VariantOptionData(
             option_code="WNTR",
             description="Winter package", description_de="Winterpaket", description_fr="Pack hiver", description_it="Pacchetto inverno", description_en="Winter package",
-            option_group="comfort",
+            option_group="packages",
             price=Decimal("450.00"),
             is_package=True,
         ),
