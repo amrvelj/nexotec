@@ -80,7 +80,7 @@ def copy_code_map(db: Session) -> int:
 # own group codes. Since the details load
 # through the code map (FR-C-10) the demo needs these identity rows, or every
 # demo option is a mapping gap and a flat list.
-DEMO_OPTION_GROUPS = ("exterior", "interior", "comfort", "infotainment", "safety")
+DEMO_OPTION_GROUPS = ("packages", "exterior", "interior", "comfort", "infotainment", "safety")
 
 
 def seed_demo_option_groups(db: Session) -> int:
