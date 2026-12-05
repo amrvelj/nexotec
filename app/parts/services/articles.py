@@ -4,7 +4,8 @@ What this module keeps, and section 3.1's sentence for each:
 
 - **New article, by hand**: our number, name, article group, unit; manufacturer and
   manufacturer's number; a supplier's number per supplier. Refused without an article group or
-  a unit (there is no default) and for a number the Betrieb already uses — compared without
+  a unit (the request names both; the dialog proposes the Betrieb's default group, rulings
+  213 and 219) and for a number the Betrieb already uses — compared without
   case, dashes and spaces (decision 204; 409 `parts_article_number_taken`).
 - **The double** (decision 94; check 102): an article with the same manufacturer and
   manufacturer's number exists — a 409 `parts_article_double` that names it, until the
@@ -54,7 +55,7 @@ from app.parts.models.master_data import ArticleGroup, Unit
 from app.parts.models.supplier import Supplier
 from app.parts.services import field_rules
 from app.parts.services.article_search import rebuild_search_text
-from app.parts.services.locks import lock_master_data, lock_supplier_contact
+from app.parts.services.locks import lock_master_data, lock_supplier_contacts
 from app.parts.services.suppliers import ensure_supplier_row
 
 ENTITY_TYPE = "parts_article"
@@ -279,11 +280,10 @@ def _clean_supplier_numbers(supplier_numbers: list[SupplierNumber]) -> dict[uuid
 
 
 def _lock_for_write(db: Session, *, dealership_id: uuid.UUID, contacts: Iterable[uuid.UUID]) -> None:
-    """The locks of every supplier contact the request names — first, in one order — then the
-    Betrieb's master-data lock."""
+    """The locks of every supplier contact the request names — first, sorted (`locks.py`) —
+    then the Betrieb's master-data lock."""
 
-    for contact_id in sorted(contacts):
-        lock_supplier_contact(db, contact_id)
+    lock_supplier_contacts(db, contacts)
     lock_master_data(db, dealership_id)
 
 

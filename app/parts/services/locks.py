@@ -13,9 +13,12 @@ fast lane, ADR-011), which serialises writers itself.
   consumer reads, and the consumer moves or keeps its row; a consumer that holds it first
   ran after the merge committed, so a waiting write for the duplicate reads the contact
   merged and is refused, and a waiting first write for the survivor finds the moved row.
-  It comes before every row lock on both sides. The consumer takes its locks down the merge
-  chain — the duplicate's, then the survivor's, read again once held (`consumers.py`).
-  Two first writes for one contact wait on it too: the second finds the first one's row.
+  It comes before every row lock on both sides. Whoever needs several takes them **sorted**
+  (`lock_supplier_contacts`): an article save naming two suppliers, and the consumer — the
+  duplicate's and the end of the survivor's merge chain, which it reads again once both are
+  held; where the end has moved it gives both back and takes the new pair, sorted again
+  (`consumers.py`). Two first writes for one contact wait on it too: the second finds the
+  first one's row.
 
 **The order, for every writer in Parts:** contact locks (several: sorted) → the Betrieb's
 master-data lock → a supplier's row → an article's row → the article's supplier numbers. An
@@ -26,6 +29,7 @@ holds no master-data lock, takes an article's row before it reads the numbers it
 
 import hashlib
 import uuid
+from collections.abc import Iterable
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -44,3 +48,11 @@ def lock_master_data(db: Session, dealership_id: uuid.UUID) -> None:
 
 def lock_supplier_contact(db: Session, contact_id: uuid.UUID) -> None:
     _lock(db, f"parts.supplier_contact:{contact_id}")
+
+
+def lock_supplier_contacts(db: Session, contact_ids: Iterable[uuid.UUID]) -> None:
+    """Several contacts' locks, **sorted** — the one order every writer that needs more than
+    one takes them in, so no two of them can wait on each other."""
+
+    for contact_id in sorted(set(contact_ids)):
+        lock_supplier_contact(db, contact_id)

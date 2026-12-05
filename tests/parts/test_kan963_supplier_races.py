@@ -1,7 +1,7 @@
 """KAN-963 (ADR-267; review finding): what the contact's advisory lock is for, in two sessions.
 
 `services/locks.py::lock_supplier_contact` is taken by a save of a supplier's parts data and by
-the consumer `parts.contact_merged` (the duplicate's and the survivor's). Without it:
+the consumer `parts.contact_merged` (the duplicate's and the survivor's, sorted). Without it:
 
 - a save naming the duplicate that read the contact as live commits after the consumer ran,
   and its row stays on the merged contact for good;
@@ -255,7 +255,7 @@ def test_a_survivor_merged_on_while_the_consumer_waits_does_not_keep_the_row(eng
         _save(session, dealership_id, group_id, duplicate, "104482")
     with factory() as merging:
         _merge(merging, duplicate, survivor, group_id)
-    # The first consumer holds the duplicate's lock and has read the survivor as live.
+    # The first consumer has read the survivor as live and holds no lock yet.
     reached, release = _pause(monkeypatch, parts_consumers, "resolve_live_contact_id", "consumer")
     errors: list[Exception] = []
 

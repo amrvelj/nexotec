@@ -111,8 +111,8 @@ Last verified against main@ba33738 (2026-12-04). -->
   holding the contact's id** (`test_parts_names_a_contact_once.py`; three-column pattern once;
   nightly `parts.supplier_labels`, gauge `parts.supplier`); every other Parts table names a
   supplier by a foreign key to this row. Every write takes the contact's lock first
-  (`locks.lock_supplier_contact`); `parts.contact_merged` takes the duplicate's and the
-  survivor's (the end of the merge chain, read again once its lock is held), then re-points the
+  (`locks.lock_supplier_contact`; several: sorted); `parts.contact_merged` takes the duplicate's
+  and the survivor's (the end of the merge chain, read again once both are held), then re-points the
   row or — where the survivor has one — keeps the survivor's values, fills its blanks and
   deletes the duplicate's (`test_kan963_supplier_races.py`). A contact that lost the role keeps
   its row, read-only, and leaves the list. The shop's address is http(s) without a login in it.

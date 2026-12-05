@@ -1,8 +1,9 @@
 """The article (KAN-963; Aftersales build slice 2, section 3.1; ADR-261, ADR-267 (6)).
 
 An article is what the garage buys and sells as a part: our number, a name, an article group
-and a unit — there is no default for either (section 5: without an article group no article
-can be created). It is **without stock keeping** unless «keep on the shelf» is ticked (module
+and a unit — the row has neither without being told (section 5: without an article group no
+article can be created; the dialog proposes the Betrieb's default group, rulings 213 and
+219). It is **without stock keeping** unless «keep on the shelf» is ticked (module
 Parts; arrives with the article's shelf data), and **active** or **inactive**.
 
 - **Our number** stands once per Betrieb, compared without case, dashes and spaces (decision

@@ -34,7 +34,7 @@ from sqlalchemy.orm import Session
 from app.contact.public import resolve_live_contact_id
 from app.core.outbox_model import OutboxMessage
 from app.core.permissions import ModuleCode
-from app.parts.services.locks import lock_supplier_contact
+from app.parts.services.locks import lock_supplier_contacts
 from app.parts.services.starting_units import copy_starting_units, rename_samples
 from app.parts.services.suppliers import repoint_merged_supplier
 from app.platform.public import DEALERSHIP_UPDATED_EVENT, MODULE_ENTITLEMENT_GRANTED_EVENT
@@ -78,25 +78,36 @@ def handle_contact_merged_message(db: Session, message: OutboxMessage) -> None:
     # survivor's: a first save for it in flight commits first (its row is then the survivor's
     # row, kept) or waits and finds the moved row, so its `If-Match: 0` is refused as stale —
     # never a second row for one Betrieb and contact.
-    lock_supplier_contact(db, duplicate_id)
-    target_id = _locked_end_of_the_chain(db, group_id=message.tenant_id, survivor_id=survivor_id)
+    target_id = _lock_duplicate_and_end_of_the_chain(
+        db, group_id=message.tenant_id, duplicate_id=duplicate_id, survivor_id=survivor_id
+    )
     repoint_merged_supplier(db, group_id=message.tenant_id, duplicate_id=duplicate_id, target_id=target_id)
 
 
-def _locked_end_of_the_chain(db: Session, *, group_id: uuid.UUID, survivor_id: uuid.UUID) -> uuid.UUID:
-    """The live contact the survivor's merge chain ends at, with its lock held.
+def _lock_duplicate_and_end_of_the_chain(
+    db: Session, *, group_id: uuid.UUID, duplicate_id: uuid.UUID, survivor_id: uuid.UUID
+) -> uuid.UUID:
+    """The live contact the survivor's merge chain ends at, with its lock and the duplicate's
+    held — taken **sorted**, as every writer takes several contact locks (`locks.py`): an
+    article save naming both contacts takes them in that order too, so the two cannot wait on
+    each other (`test_kan963_article_races.py`).
 
-    The end is read **again once its lock is held**: the survivor may itself have been merged
+    The end is read **again once the locks are held**: the survivor may itself have been merged
     since, and the consumer of that later merge may already have run and found nothing to move.
     Whoever holds the lock of a contact that still reads live knows no later consumer has
-    passed it — that one waits here. Locks are taken down the chain only (duplicate, then
-    survivor, then the survivor's survivor); merges never form a circle, so two consumers
-    cannot wait on each other."""
+    passed it — that one waits here. Where the end has moved, both locks are **given back**
+    (they were taken under a savepoint, and rolling it back releases them) and the pair is
+    taken afresh, sorted again: the consumer never asks for a lock while it holds one that
+    sorts after it. Merges never form a circle, so the loop ends."""
 
     target_id = resolve_live_contact_id(db, group_id=group_id, contact_id=survivor_id) or survivor_id
     while True:
-        lock_supplier_contact(db, target_id)
+        attempt = db.begin_nested()
+        lock_supplier_contacts(db, {duplicate_id, target_id})
         now = resolve_live_contact_id(db, group_id=group_id, contact_id=survivor_id) or survivor_id
         if now == target_id:
+            # Releasing the savepoint keeps its locks with the transaction.
+            attempt.commit()
             return target_id
+        attempt.rollback()
         target_id = now

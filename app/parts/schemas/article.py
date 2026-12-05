@@ -84,7 +84,8 @@ class PartsArticleCreate(CamelModel):
 
     number: Number
     name: Annotated[str, Field(max_length=ARTICLE_NAME_LENGTH)]
-    # There is no default for either (section 5).
+    # Both are named by the request. The dialog proposes the Betrieb's default article group
+    # (rulings 213, 219); the API fills in neither.
     article_group_id: uuid.UUID
     unit_id: uuid.UUID
     manufacturer: Annotated[str, Field(max_length=MANUFACTURER_LENGTH)] | None = None

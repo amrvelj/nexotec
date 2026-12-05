@@ -11,7 +11,10 @@ them:
 - an article naming a supplier anew while his contact is being merged keeps a number on the
   duplicate's row after the consumer has passed — or is told nothing and loses it;
 - the consumer of a merge, folding two supplier rows, and a save of an article that has a
-  number of each wait on each other (the consumer takes the article first, as the save does).
+  number of each wait on each other (the consumer takes the article first, as the save does);
+- a save naming two suppliers and the consumer of their merge take the two contacts' locks in
+  opposite orders and wait on each other — Postgres ends one of them with a deadlock nobody
+  wrote a sentence for (review finding F1: every writer takes contact locks sorted).
 
 In each test the second session is seen **waiting** (`pg_locks`) before the first is let go,
 so the order is the locks', not luck's. Postgres only (`tests/postgres_only.py`).
@@ -20,7 +23,8 @@ so the order is the locks', not luck's. Postgres only (`tests/postgres_only.py`)
 import uuid
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, text
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import sessionmaker
 
 from app.core.errors import ConflictError, UnprocessableEntityError
@@ -28,6 +32,7 @@ from app.parts import consumers as parts_consumers
 from app.parts.models.article import Article, ArticleSupplierNumber
 from app.parts.models.supplier import Supplier
 from app.parts.services import articles as articles_service
+from app.parts.services import locks
 from app.parts.services import master_data as lists
 from tests.contact.test_contact_vehicle_party_close_rule import _merge, _run, _wait_until_a_backend_waits_on_a_lock
 from tests.parts import article_support as a
@@ -272,3 +277,95 @@ def test_a_save_taking_numbers_away_and_the_fold_of_two_suppliers_do_not_wait_on
     assert errors == []
     assert _numbers(db_session) == []
     assert list(db_session.scalars(select(Supplier.contact_id))) == [survivor]
+
+
+@pytest.mark.parametrize("survivor_first", [True, False], ids=["survivor-sorts-first", "duplicate-sorts-first"])
+def test_a_save_naming_both_suppliers_and_the_consumer_of_their_merge_take_the_locks_in_one_order(
+    engine, client, db_session, shop, factory, monkeypatch, survivor_first
+):
+    """Every writer takes contact locks sorted (`locks.lock_supplier_contacts`). The save has
+    its first and is held there; the consumer, started then, must wait on **that** lock and
+    hold nothing the save still needs. With the consumer taking the duplicate's first, whatever
+    its id, the case where the survivor sorts first is a deadlock."""
+
+    one, two = sorted(_two_suppliers(db_session, shop))
+    survivor, duplicate = (one, two) if survivor_first else (two, one)
+    article = a.create(
+        client,
+        shop,
+        supplierNumbers=[
+            {"supplierContactId": str(duplicate), "number": "D-1"},
+            {"supplierContactId": str(survivor), "number": "S-1"},
+        ],
+    )
+    group_id = dealer_group_of(shop.dealership_id)
+    with factory() as merging:
+        _merge(merging, duplicate, survivor, group_id)
+    # The save holds the lock of the contact that sorts first, and no other yet.
+    reached, release = _pause(monkeypatch, locks, "lock_supplier_contact", "saving")
+    errors: list[Exception] = []
+
+    def saving():
+        with factory() as session:
+            articles_service.change_article(
+                session,
+                dealership_id=shop.dealership_id,
+                group_id=group_id,
+                article_id=uuid.UUID(article["id"]),
+                expected_version=1,
+                actor_id=uuid.uuid4(),
+                changes={"name": "Bremsbeläge hinten"},
+                # The screen's whole list, as it read it before the merge.
+                supplier_numbers=[
+                    articles_service.SupplierNumber(duplicate, "D-1"),
+                    articles_service.SupplierNumber(survivor, "S-1"),
+                ],
+            )
+            session.commit()
+
+    def consuming():
+        with factory() as session:
+            _consume(session, duplicate)
+
+    saver = _run("saving", errors, saving)
+    try:
+        assert reached.wait(timeout=10), "the save never took a contact's lock"
+        consumer = _run("consumer", errors, consuming)
+        _wait_until_a_backend_waits_on_a_lock(engine)  # the consumer waits on the save's first lock
+        release.set()
+        saver.join(timeout=20)
+        consumer.join(timeout=20)
+    finally:
+        release.set()
+
+    assert not saver.is_alive() and not consumer.is_alive()
+    assert errors == []
+    # The save went first and kept both numbers; the fold then kept the survivor's.
+    assert _numbers(db_session) == [("BB-V-1182", survivor, "S-1")]
+    db_session.expire_all()
+    saved = db_session.scalars(select(Article)).one()
+    assert (saved.name, saved.version) == ("Bremsbeläge hinten", 3)
+
+
+@pytest.mark.parametrize("given_back", [True, False], ids=["rolled-back", "released"])
+def test_a_contact_lock_taken_under_a_savepoint_is_given_back_only_when_it_is_rolled_back(factory, given_back):
+    """What the consumer's second try stands on (`consumers.py`): rolling the savepoint back
+    releases the contact locks taken under it, so it holds none while it takes the new pair;
+    releasing the savepoint keeps them with the transaction."""
+
+    contact_id = uuid.uuid4()
+    with factory() as holding, factory() as asking:
+        attempt = holding.begin_nested()
+        locks.lock_supplier_contacts(holding, {contact_id})
+        if given_back:
+            attempt.rollback()
+        else:
+            attempt.commit()
+        asking.execute(text("SET LOCAL lock_timeout = '500ms'"))
+        if given_back:
+            locks.lock_supplier_contact(asking, contact_id)
+        else:
+            with pytest.raises(OperationalError, match="lock timeout"):
+                locks.lock_supplier_contact(asking, contact_id)
+        asking.rollback()
+        holding.rollback()
