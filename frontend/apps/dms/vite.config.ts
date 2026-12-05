@@ -1,5 +1,6 @@
 import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
+import { CHUNK_GROUPS } from './chunkGroups.ts'
 
 // https://vite.dev/config/
 //
@@ -30,6 +31,8 @@ export default defineConfig({
   build: {
     rolldownOptions: {
       treeshake: { moduleSideEffects: (id) => (DOOR.test(id) ? false : undefined) },
+      // KAN-991: the files every visit loads, grouped by kind (chunkGroups.ts).
+      output: { codeSplitting: { groups: CHUNK_GROUPS } },
     },
   },
   test: {
