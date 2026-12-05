@@ -228,8 +228,10 @@ transaction) — and never change it.
   once it is merged and their checkout is up to date.
 - **Where such work waits (ADR-281; Anto, 2026-12-05).** A ticket that needs one of these edits or an edit to a
   preserved file, Anto's sign-in, password or click in another system, or that he asked to watch, and that holds no
-  question, has the board Status **Attended Session** and the property «Attended Session» = Yes. Anto starts it
-  himself at the desk; `/ticket` continues it only in an attended mode, and no scheduled run picks it (the daily
+  question, has the board Status **Attended Session** and the property «Attended Session» = Yes. Only Anto starts
+  it: at the desk, where `/ticket` builds all of it in an attended mode, or in words in a session that is not attended
+  (a cloud session, a project thread), where `/ticket` builds only the parts that need no desk and puts the ticket
+  back in the Status for the rest (his ruling of 2026-12-05). No scheduled run picks it (the daily
   runs carry that rule in their own prompts, which are not in the repository). **Anto Review** holds questions
   only. How a session parks a ticket there: `/ticket`, «3. Re-verify, then plan», **Needs Anto at the desk**.
 - `scripts/dev/check` runs the `config` lane whenever `.claude/`, `CLAUDE.md`, `scripts/dev/` or

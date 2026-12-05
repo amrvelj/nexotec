@@ -48,15 +48,19 @@ If the argument ends in `land`, skip to **Land before the merge**; if it ends in
    the page; continue only once the callout carries his answer (then Status → In Progress, and
    build on the branch the callout names, if it names one). An answered ticket whose property
    «Attended Session» is Yes goes on as an **Attended Session** ticket: a session that is not
-   attended sets that Status and stops as said next. **Attended Session** → the ticket is built
-   only with Anto at the desk and holds no question (ADR-281; the signs are under **Needs Anto
+   attended sets that Status and stops as said next. **Attended Session** → the ticket needs
+   Anto at the desk and holds no question (ADR-281; the signs are under **Needs Anto
    at the desk** in «3. Re-verify, then plan»). In an attended
    permission mode (`default`, `acceptEdits`, `plan`) continue: Status → In Progress, the
    property «Attended Session» stays Yes; a note at the top of the page, where there is one,
    says what is left and on which branch. In any other mode stop before any work and leave the
-   ticket and its Status as they are: a run takes another ticket; a session Anto started for
-   this ticket tells him why it stopped (the hook denies a preserved or setup edit there, so the
-   ticket is built at his desk). Nothing shows a session its permission mode yet (KAN-1019's
+   ticket and its Status as they are: a run takes another ticket. One exception (Anto,
+   2026-12-05, decision card; ADR-281 (3)): when Anto himself asks for the ticket in words in a
+   session that is not attended (a cloud session, a project thread), the session first tells
+   him what it cannot do there (the hook denies a preserved or setup edit; his sign-in,
+   password or click stays his), then builds only the parts that need no desk (Status → In
+   Progress meanwhile, the property stays Yes) and parks the rest again as **Needs Anto at the
+   desk** says. A scheduled run's prompt is never his asking. Nothing shows a session its permission mode yet (KAN-1019's
    second pull request prints it): a scheduled run and a cloud session count as not attended, a
    session Anto runs at his desk and whose prompts he answers as attended, and a preserved or
    setup edit the hook denies settles it. **In Review** or **Done** → ask what he wants (a
