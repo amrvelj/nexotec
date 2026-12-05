@@ -76,6 +76,13 @@ rule (KAN-485, ADR-023 as amended), cut from vehicle.md by KAN-614. Last verifie
   all three to what is still produced, on by default in `build`, off in `record` (KAN-917); a model without the provider's group key is one group per name and first
   year under a key of ours (`m-…`, `derived_model_group_key`; never stored on master data): zero provider requests while
   fresh, one when absent or stale (`test_catalogue_browse_asks_the_provider_at_most_once.py`).
+  **The drill-down is model → generation → filters** (Anto, 2026-12-04; KAN-981): a model group is one
+  model in one generation and carries the model's name (`model`); the screen lists each model once,
+  its generations as chips with «Alle»; `model` (exact name, needs the brand, else 422
+  `brand_required`) scopes the page and the facets to every generation, `modelGroupKey` to
+  one; `yearMin`/`yearMax` keep a version produced in some year of the range (its own start and end,
+  else its model's; no end at all = still produced; no start = dropped once a year is asked); every
+  number filter offers «zwischen» (ADR-102), a year sent whole.
   The filtered list, model-group list and distinct facets (refused to external clients) are retired. A shown row is stored once (`store_seen_variants`, fill-NULL, **no
   price**: the tree's latest list price is shown, `isNet` null, stored on open — Anto).
 - A query without a brand or model group, a key that is no name, or an unknown kind or filter value
