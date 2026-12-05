@@ -3,9 +3,10 @@ import type { Rolldown } from 'vite'
 // KAN-991 (ADR-280) — the code every visit loads, in files by kind.
 //
 // Left to itself the bundler cuts one file for every distinct set of screens
-// that share a module: 241 files, 118 of them under 1.5 kB (one lucide icon
-// each, or one small hook), and 61 JS requests before the sign-in screen
-// shows. These groups name where the code the entry reaches goes instead:
+// that share a module: 242 files in December 2026, 119 of them under 1.5 kB
+// (one lucide icon each, or one small hook), and 61 JS requests before the
+// sign-in screen shows. These groups name where the code the entry reaches
+// goes instead:
 //
 //   react   React itself.
 //   icons   Every lucide icon the app uses, one file (39 kB, about 150 icons).
@@ -27,10 +28,25 @@ import type { Rolldown } from 'vite'
 //
 // A file name carries a hash of the file's content, and a file names the
 // files it imports. So a change inside `shared`, `locale` or `vendor` still
-// renames every file that imports it — about 120, as before this change.
-// `vendor` changes when a dependency is updated or the start-up code starts
-// using more of one; `react` and `icons` change with their package, and
-// `icons` when the app uses a new icon.
+// renames every file that imports it, 120 or more of 166, much as before this
+// change. The three change more often than their names suggest:
+//
+//   vendor  when a dependency is updated, and also when any code, a lazily
+//           loaded screen included, starts using a part of a start-up
+//           dependency that nothing used before. Measured with one screen
+//           using seven more exports of @tanstack/react-query: 139 of 167
+//           files renamed (1,750 kB), against 89 of 243 (1,311 kB) before
+//           this change. This case got worse.
+//   shared  when its code is edited, and when a screen starts using an app
+//           module that only the entry used so far: 120 of 166 files
+//           (1,252 kB), against 216 of 241 (2,285 kB) before. This case got
+//           better.
+//   locale  with every English text.
+//
+// `react` and `icons` change with their package, and `icons` when the app
+// uses a new icon. The cure for all of it is to take the hashed names out of
+// the files (an import map), which the bundler offers as an experimental
+// option only: KAN-1020.
 //
 // `$initial` marks a module the entry reaches through static imports. Only
 // `react` and `icons` go without it, because both are loaded whole at start.

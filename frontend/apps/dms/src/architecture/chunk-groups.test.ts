@@ -1,7 +1,7 @@
 /// <reference types="node" />
 // Node-only file in a browser-typed project — see no-hardcoded-colour.test.ts
 // for why this one reference is the right opt-in.
-import { beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { build, type Rolldown } from 'vite'
@@ -99,11 +99,26 @@ describe('the chunks of a production build', () => {
   const fromApp = (id: string) => !DEPENDENCY.test(id) && !id.startsWith('\0')
 
   beforeAll(async () => {
-    const result = await build({ root: APP, configFile: join(APP, 'vite.config.ts'), logLevel: 'silent', build: { write: false } })
+    // The test runner sets NODE_ENV to "test", and a build follows NODE_ENV:
+    // without this it would bundle React's development code, which is not
+    // what ships.
+    vi.stubEnv('NODE_ENV', 'production')
+    let result: Awaited<ReturnType<typeof build>>
+    try {
+      result = await build({ root: APP, configFile: join(APP, 'vite.config.ts'), logLevel: 'silent', build: { write: false } })
+    } finally {
+      vi.unstubAllEnvs()
+    }
     const output = (Array.isArray(result) ? result[0] : (result as Rolldown.RolldownOutput)).output
     chunks = output.filter((file): file is Rolldown.OutputChunk => file.type === 'chunk')
     const page = output.find((file) => file.type === 'asset' && file.fileName === 'index.html')
     html = String(page && page.type === 'asset' ? page.source : '')
+  })
+
+  it('is the build that ships, not a development build', () => {
+    const modules = chunks.flatMap((chunk) => chunk.moduleIds)
+    expect(modules.filter((id) => /\.development\.[cm]?js$/.test(id))).toEqual([])
+    expect(modules.some((id) => /[\\/]react[\\/]cjs[\\/]react\.production\.js$/.test(id))).toBe(true)
   })
 
   it('nothing imports the entry file', () => {
