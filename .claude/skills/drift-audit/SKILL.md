@@ -47,6 +47,9 @@ For `CLAUDE.md` and every file in `.claude/rules/`:
 - Tickets in **In Review** whose PR has merged (`git log origin/main --oneline --grep "KAN-<n>"`,
   or `gh` when available): list them — Anto closes each with `/ticket KAN-<n> close`.
 - Tickets in **In Progress** with no commit mentioning them for seven days: list them.
+- Tickets whose property «Attended Session» is Yes while their Status is **Backlog**, **AI
+  Review** or **Ready for Development**, and tickets in **Attended Session** without the
+  property: list them (ADR-281; a started or closed ticket keeps the property).
 
 ## 4. The setup itself
 
@@ -69,3 +72,7 @@ every rule file has only `paths` in its frontmatter.
   - **business** (what a dealer or user sees, scope, money, legal, retention, a ruling of
     Anto's): the audit runs unattended, so the question goes in a callout at the top of the
     ticket (the question, the options, your recommendation, the evidence), Status **Anto Review**.
+- A finding whose fix needs Anto at the desk and holds no question (it edits a preserved file or
+  the setup: `.claude/hooks/`, `.claude/agents/`, the settings files, `scripts/dev/`; or it needs
+  his sign-in in another system) gets its own ticket in the same format, Status **Attended
+  Session** with the property «Attended Session» = Yes, never AI Review or Backlog (ADR-281).

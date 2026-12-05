@@ -47,7 +47,7 @@ Last verified against main@2b15507 (2026-11-30). -->
   once, a 4xx never; 401 → the token dropped and asked once more; 403 → `ProviderNotEntitledError`
   (the request declined, not a licence verdict; KAN-918); 400/422 → `ProviderRequestError`. A list call asks the first page only, never a second (the one
   bounded walk is the options of the one car opened, `OPTIONS_PAGE_CAP`); a catalogue lookup sends
-  `page[size]` alone, never `page[number]` (`_FIRST_PAGE`, KAN-1014).
+  `page[number]=0` (`_FIRST_PAGE`; without it, declined: KAN-1014, KAN-1021).
 - **Login** (`adapters/autoi_oauth.py`): the connection's `environment` picks authority, identAPI
   host and grant from one table of provider constants (`ENVIRONMENTS`, KAN-765). Both: metadata
   discovery from `{authority}/.well-known/oauth-authorization-server` (cached ≤ 24 h per URL, **never
