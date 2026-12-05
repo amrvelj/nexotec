@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest'
 import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import i18n from '../i18n'
 import { renderWithProviders } from '../test/renderWithProviders'
 import { ALL_ENTITLEMENTS, installFakeBackend } from '../test/fakeBackend'
@@ -9,7 +10,11 @@ import { DmsShell } from './DmsShell'
 // KAN-198 (D-A-04, D-A-10): a Betrieb without the `sales` entitlement — a
 // service-only garage — never sees a stock, sales or valuations entry. The
 // API's 404 is the boundary; the nav merely stops offering what it cannot
-// use. Master data and administration entries are never hidden.
+// use. Master data is never hidden.
+// Rewritten by KAN-910 PR-1 (D-A-45): «Verwaltung» is the Betriebs-Admin's, so
+// the session here holds the active Betrieb's flag and opens the group to read
+// its entries; reference data moved to the «Nexotec» group, staff's only, and
+// is no longer asserted here.
 
 const USER = {
   id: 'user-1', dealershipId: 'd-1', firstName: 'Test', lastName: 'Advisor', email: 'advisor@example.ch',
@@ -34,6 +39,7 @@ function renderShell(entitlements: string[]) {
         activeDealership: { id: 'd-1', legalName: 'Garage Nord AG' },
         memberships: [{ id: 'd-1', legalName: 'Garage Nord AG' }],
         entitlements,
+        isActiveDealershipManager: true,
       }),
     },
   ])
@@ -62,17 +68,19 @@ describe('DmsShell navigation follows the module entitlements (KAN-198)', () => 
       expect(within(nav).queryByText(t(hidden))).not.toBeInTheDocument()
     }
     // KAN-806, KAN-808: the Aftersales master data in administration shows with aftersales.
+    await userEvent.click(within(nav).getByRole('button', { name: t('shell.nav.administration') }))
     expect(within(nav).getByText(t('shell.nav.labourRates'))).toBeInTheDocument()
     expect(within(nav).getByText(t('shell.nav.plannerResources'))).toBeInTheDocument()
-    // never role- or entitlement-hidden: master data and administration
+    // never entitlement-hidden: master data, and administration entries without a module
     expect(within(nav).getByText(t('shell.nav.vehicles'))).toBeInTheDocument()
-    expect(within(nav).getByText(t('shell.nav.referenceData'))).toBeInTheDocument()
+    expect(within(nav).getByText(t('shell.nav.locations'))).toBeInTheDocument()
   })
 
   it('a Betrieb without aftersales sees neither labour rates nor planner resources (KAN-806, KAN-808)', async () => {
     renderShell(['sales'])
     const nav = await screen.findByRole('navigation', { name: t('shell.sidebar.mainNavigation') })
     expect(await within(nav).findByText(t('shell.nav.sales'))).toBeInTheDocument()
+    await userEvent.click(within(nav).getByRole('button', { name: t('shell.nav.administration') }))
     for (const hidden of ['shell.nav.orders', 'shell.nav.labourRates', 'shell.nav.plannerResources']) {
       expect(within(nav).queryByText(t(hidden))).not.toBeInTheDocument()
     }

@@ -192,6 +192,7 @@ function defaultProps(props: Partial<OptionsTabProps> = {}): OptionsTabProps {
     onAddPackageContents: vi.fn(),
     onUpdateFeatures: vi.fn(),
     optionGroupLabel: (code) => GROUP_LABELS[code] ?? code,
+    optionGroupOrder: [],
     equipmentFeatureLabel: (code) => FEATURE_LABELS[code] ?? code,
     equipmentFeatureOptions: [{ value: 'navigation', label: 'Navigation' }],
     ...props,
@@ -682,6 +683,20 @@ describe('OptionsTab — conflict warning only on the seller’s own picks (KAN-
     expect(screen.queryByTestId('options-conflict-warning')).not.toBeInTheDocument()
   })
 
+  it('two included options with draft entries (a reopened configuration, corrected features) raise no warning', () => {
+    // A saved configuration stores every included option with `selected: true`
+    // and reopening puts it in the draft; correcting an included option's
+    // features does the same. Neither is the seller ticking it.
+    renderTab({
+      spec: buildSpec({ options: [INCLUDED, INCLUDED2], optionRelations: [excludes(INCLUDED, INCLUDED2)] }),
+      selected: new Map([
+        [INCLUDED.id, toInput(INCLUDED)],
+        [INCLUDED2.id, toInput(INCLUDED2)],
+      ]),
+    })
+    expect(screen.queryByTestId('options-conflict-warning')).not.toBeInTheDocument()
+  })
+
   it('a ticked pack that «excludes» its own content raises no warning, whichever way the two rows run', () => {
     const packIncludedChild = { ...CHILD, isIncluded: true }
     renderTab({
@@ -846,5 +861,35 @@ describe('OptionsTab — relation lines only for the current selection (KAN-979)
     ).toHaveLength(1)
     // the content is ticked, the pack is not: no «schon in» line under it
     expect(within(screen.getByTestId('option-row-opt-child')).queryAllByTestId('option-relation-line')).toHaveLength(0)
+  })
+})
+
+describe('OptionsTab — groups in the list order, «Pakete» first (KAN-980)', () => {
+  const opt = (id: string, optionGroup: string | null): CatalogueOptionRead => ({
+    ...SPORT,
+    id,
+    optionCode: id.toUpperCase(),
+    description: id,
+    optionGroup,
+  })
+
+  it('renders the groups in the option_group list order, a code the list lacks after them, ungrouped last', () => {
+    renderTab({
+      spec: buildSpec({
+        // the provider's order, deliberately not the list's
+        options: [opt('a', 'comfort'), opt('b', null), opt('c', 'packages'), opt('d', 'retired_group'), opt('e', 'comfort')],
+      }),
+      optionGroupOrder: ['packages', 'safety', 'comfort'],
+    })
+    const rows = screen.getAllByTestId(/^option-row-/).map((row) => row.dataset.testid)
+    expect(rows).toEqual(['option-row-c', 'option-row-a', 'option-row-e', 'option-row-d', 'option-row-b'])
+  })
+
+  it('sorts the groups by code while the list order is unknown (list not loaded)', () => {
+    // the provider's order puts packages first; without the list, by code
+    renderTab({ spec: buildSpec({ options: [opt('c', 'packages'), opt('a', 'comfort')] }) })
+    const rows = screen.getAllByTestId(/^option-row-/).map((row) => row.dataset.testid)
+    // no order known: by code, a stable order
+    expect(rows).toEqual(['option-row-a', 'option-row-c'])
   })
 })

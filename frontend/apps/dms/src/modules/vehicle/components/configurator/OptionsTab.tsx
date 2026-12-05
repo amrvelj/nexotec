@@ -66,6 +66,11 @@ export interface OptionsTabProps {
   onAddPackageContents: (options: CatalogueOptionRead[]) => void
   onUpdateFeatures: (variantOptionId: string, features: string[]) => void
   optionGroupLabel: (valueCode: string) => string
+  /** KAN-980: the `option_group` list's value codes in the list's own order;
+   * groups render in this order, a code the list lacks after them (by code),
+   * ungrouped options last. Required, so a host cannot leave «Pakete» unordered
+   * by omission; empty while the list loads. */
+  optionGroupOrder: string[]
   equipmentFeatureLabel: (valueCode: string) => string
   equipmentFeatureOptions: { value: string; label: string }[]
 }
@@ -81,6 +86,7 @@ export function OptionsTab({
   onAddPackageContents,
   onUpdateFeatures,
   optionGroupLabel,
+  optionGroupOrder,
   equipmentFeatureLabel,
   equipmentFeatureOptions,
 }: OptionsTabProps) {
@@ -107,10 +113,14 @@ export function OptionsTab({
     incoming.get(r.toOptionId)!.push(r)
   }
 
-  // `isChecked` is the literal on-screen checkbox state; `isIncluded`
-  // options never render one at all. `isSelected` is "part of the final
-  // configuration", the one that conflict/package-offer logic cares about.
+  // `isChecked` is "has a draft entry marked selected" — for an option that
+  // renders a checkbox, its state; an `isIncluded` option renders none, yet
+  // gets such an entry when a saved configuration is reopened or its
+  // features are corrected. `isTicked` is the seller's own pick: checked
+  // and not standard equipment (KAN-978). `isSelected` is "part of the
+  // final configuration", the one that conflict/package-offer logic cares about.
   const isChecked = (o: CatalogueOptionRead) => selected.get(o.id)?.selected === true
+  const isTicked = (o: CatalogueOptionRead) => !o.isIncluded && isChecked(o)
   const isSelected = (o: CatalogueOptionRead) => o.isIncluded || isChecked(o)
   const featuresFor = (o: CatalogueOptionRead) => selected.get(o.id)?.equipmentFeatures ?? o.equipmentFeatures
 
@@ -145,7 +155,7 @@ export function OptionsTab({
     const a = optionsById.get(r.fromOptionId)
     const b = optionsById.get(r.toOptionId)
     if (!a || !b || !isSelected(a) || !isSelected(b)) continue
-    if (!isChecked(a) && !isChecked(b)) continue
+    if (!isTicked(a) && !isTicked(b)) continue
     const key = pairKey(a.id, b.id)
     if (containsPairs.has(key) || seenPairs.has(key)) continue
     seenPairs.add(key)
@@ -209,12 +219,25 @@ export function OptionsTab({
   }
 
   const visibleOptions = spec.options.filter((o) => optionMatchesSearch(o, search))
-  const groups = new Map<string | null, CatalogueOptionRead[]>()
+  const groupsByCode = new Map<string | null, CatalogueOptionRead[]>()
   for (const o of visibleOptions) {
     const key = o.optionGroup
-    if (!groups.has(key)) groups.set(key, [])
-    groups.get(key)!.push(o)
+    if (!groupsByCode.has(key)) groupsByCode.set(key, [])
+    groupsByCode.get(key)!.push(o)
   }
+  // KAN-980 (Anto, 2026-12-04): groups in the option_group list's order —
+  // «Pakete» is its first value — a code the list lacks after them, and the
+  // ungrouped options last. Within a group, the provider's order stands.
+  const groupRank = (code: string | null): [number, string] => {
+    if (code == null) return [2, '']
+    const index = optionGroupOrder.indexOf(code)
+    return index >= 0 ? [0, String(index).padStart(6, '0')] : [1, code]
+  }
+  const groups = [...groupsByCode.entries()].sort(([a], [b]) => {
+    const [ra, ka] = groupRank(a)
+    const [rb, kb] = groupRank(b)
+    return ra - rb || ka.localeCompare(kb)
+  })
 
   // Selecting a package offers to add its contents — "never silently,
   // never refuses deselection" (FR-C-06). Unchecking a package never
@@ -363,7 +386,7 @@ export function OptionsTab({
         </Alert>
       )}
 
-      {[...groups.entries()].map(([groupCode, groupOptions]) => (
+      {groups.map(([groupCode, groupOptions]) => (
         <Stack key={groupCode ?? '__ungrouped'} gap="xs">
           {groupCode && <Text fw={600} size="sm">{optionGroupLabel(groupCode)}</Text>}
           {groupOptions.map((option) => {

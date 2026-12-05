@@ -9,6 +9,8 @@ export const ACCOUNT_SECURITY_PATH = '/account/security'
 // and what everyone else sees then. Routes of lazy pages (App.tsx).
 export const SETUP_CHECKLIST_PATH = '/administration/setup'
 export const SETUP_IN_PROGRESS_ROUTE = '/setup-in-progress'
+// KAN-910 (D-A-46): the status page, in the account menu for every user.
+export const STATUS_PATH = '/status'
 
 const underPath = (pathname: string, prefix: string) => pathname === prefix || pathname.startsWith(prefix + '/')
 
@@ -46,7 +48,10 @@ export function ProtectedRoute({ children }: { children: ReactNode }) {
   if (activeDealership?.status === 'pending_onboarding' && !isStaff) {
     const accountOrInbox = underPath(path, '/account') || underPath(path, '/notifications')
     if (isActiveDealershipManager) {
-      if (!underPath(path, '/administration') && !accountOrInbox) return <Navigate to={SETUP_CHECKLIST_PATH} replace />
+      // KAN-910: /status moved out of /administration and is still the manager's while the
+      // Betrieb is being set up, as /administration/status was.
+      const administration = underPath(path, '/administration') || underPath(path, STATUS_PATH)
+      if (!administration && !accountOrInbox) return <Navigate to={SETUP_CHECKLIST_PATH} replace />
     } else if (path !== SETUP_IN_PROGRESS_ROUTE && !accountOrInbox) {
       return <Navigate to={SETUP_IN_PROGRESS_ROUTE} replace />
     }

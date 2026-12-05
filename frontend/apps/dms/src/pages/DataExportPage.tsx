@@ -24,8 +24,8 @@ const POLL_MS = 5000
  * issued document as PDF, the audit log and the uploaded files. The worker
  * produces it; the download stays seven days, then the file is deleted (Q1 A).
  * Acknowledging the final export is what offboarding needs (FR-A-45). The
- * matrix row «Data export» is the manager's; the entry is never role-hidden
- * (A-RULE-7) and a refused read says so.
+ * matrix row «Data export» is the manager's and a refused read says so
+ * (A-RULE-7); the «Verwaltung» group and its screens are the Betriebs-Admin's and platform staff's (KAN-910, D-A-45), anyone else gets the refusal page.
  */
 export function DataExportPage() {
   const { t } = useTranslation()
