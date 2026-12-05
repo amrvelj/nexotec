@@ -192,6 +192,7 @@ function defaultProps(props: Partial<OptionsTabProps> = {}): OptionsTabProps {
     onAddPackageContents: vi.fn(),
     onUpdateFeatures: vi.fn(),
     optionGroupLabel: (code) => GROUP_LABELS[code] ?? code,
+    optionGroupOrder: [],
     equipmentFeatureLabel: (code) => FEATURE_LABELS[code] ?? code,
     equipmentFeatureOptions: [{ value: 'navigation', label: 'Navigation' }],
     ...props,
@@ -671,5 +672,35 @@ describe('OptionsTab — a refused request (KAN-598)', () => {
       await i18n.changeLanguage('de')
     }
     expect(optionMatchesSearch(PUMP, 'calore')).toBe(true)
+  })
+})
+
+describe('OptionsTab — groups in the list order, «Pakete» first (KAN-980)', () => {
+  const opt = (id: string, optionGroup: string | null): CatalogueOptionRead => ({
+    ...SPORT,
+    id,
+    optionCode: id.toUpperCase(),
+    description: id,
+    optionGroup,
+  })
+
+  it('renders the groups in the option_group list order, a code the list lacks after them, ungrouped last', () => {
+    renderTab({
+      spec: buildSpec({
+        // the provider's order, deliberately not the list's
+        options: [opt('a', 'comfort'), opt('b', null), opt('c', 'packages'), opt('d', 'retired_group'), opt('e', 'comfort')],
+      }),
+      optionGroupOrder: ['packages', 'safety', 'comfort'],
+    })
+    const rows = screen.getAllByTestId(/^option-row-/).map((row) => row.dataset.testid)
+    expect(rows).toEqual(['option-row-c', 'option-row-a', 'option-row-e', 'option-row-d', 'option-row-b'])
+  })
+
+  it('sorts the groups by code while the list order is unknown (list not loaded)', () => {
+    // the provider's order puts packages first; without the list, by code
+    renderTab({ spec: buildSpec({ options: [opt('c', 'packages'), opt('a', 'comfort')] }) })
+    const rows = screen.getAllByTestId(/^option-row-/).map((row) => row.dataset.testid)
+    // no order known: by code, a stable order
+    expect(rows).toEqual(['option-row-a', 'option-row-c'])
   })
 })

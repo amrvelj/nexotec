@@ -257,6 +257,8 @@ export function ConfiguratorOverlay({
   // The rules behind these labels and flags are the pure functions in
   // `configuratorFieldRules.ts` (KAN-335), shared by the memoised fields and save().
   const optionGroupLabel = (code: string) => refLabelOf(refLabels.data, 'option_group', code)
+  // KAN-980: the Options tab's groups follow the list's order («Pakete» first).
+  const optionGroupOrder = (refLabels.data?.option_group ?? []).map((r) => r.valueCode)
   const equipmentFeatureLabel = (code: string) => refLabelOf(refLabels.data, 'equipment_feature', code)
   // A picker offers active values only — the full list is for labelling
   // what is already stored.
@@ -717,6 +719,7 @@ export function ConfiguratorOverlay({
           onAddPackageContents={handleAddPackageContents}
           onUpdateFeatures={handleUpdateFeatures}
           optionGroupLabel={optionGroupLabel}
+          optionGroupOrder={optionGroupOrder}
           equipmentFeatureLabel={equipmentFeatureLabel}
           equipmentFeatureOptions={equipmentFeatureOptions}
         />

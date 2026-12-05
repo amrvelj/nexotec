@@ -31,9 +31,14 @@ export function useReferenceLabels() {
         OPTION_REF_LIST_CODES.map(async (code) => {
           try {
             const rows = await fetchAllReferenceValues(code)
+            // KAN-980: in the list's own order (`sortOrder`, then code), so a
+            // caller can order by it — the API pages by id, not by sortOrder.
+            const ordered = [...rows].sort(
+              (a, b) => a.sortOrder - b.sortOrder || a.valueCode.localeCompare(b.valueCode),
+            )
             return [
               code,
-              rows.map((v) => ({
+              ordered.map((v) => ({
                 valueCode: v.valueCode,
                 label: v[field]?.trim() ? v[field] : `⚠ ${v.valueCode}`,
                 active: v.active,
