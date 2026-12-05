@@ -32,12 +32,12 @@ of ui.md by KAN-615 (2026-11-13). Last verified against main@2b15507 (2026-11-30
   navigation area and to its top once scrolled past (the scroll area's ends are spacer blocks, never padding);
   opening a group, or arriving inside it, scrolls as far as the `aria-current` entry; closed entries are `hidden`. Narrow, a group is one icon opening a flyout of links.
   «Verwaltung» is the active Betrieb's Betriebs-Admin's and staff's, «Nexotec» staff's (who sees which:
-  `platform-admin.md`); hiding a menu is presentation, never a permission.
+  `platform-admin-access.md`); hiding a menu is presentation, never a permission.
 - **The account menu takes the app's entries** (`SidebarProps.accountEntries`): «Mein Konto», then
   «Status» (`/status`, every user's). **Its state marker sits on the account card**
   (`accountIndicator`: tone, count, label; KAN-223, moved by KAN-910): the status page's dot and count
   at the right of the user card, a dot on the avatar when collapsed, the label the account button's
-  description — the Betriebs-Admin's only — because the top bar stays breadcrumb and search only.
+  description and a polite live region (`aria-live`, not a second `role="status"`) — the Betriebs-Admin's only — because the top bar stays breadcrumb and search only.
 - **Global search (⌘K) covers every kind** (KAN-922, ADR-255): `layout/DmsShell.tsx::buildGlobalSearch` asks
   each context's own list read in parallel — contacts, `/vehicle-mdm/search`, and with `sales`
   `/inventory/stock-items`, `/sales/deals`, `/valuations` — one group per kind, each item opening its record. For

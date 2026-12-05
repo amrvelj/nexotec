@@ -26,8 +26,6 @@ paths:
   - "frontend/apps/dms/src/components/locations/**"
   - "frontend/apps/dms/src/**/RequireEntitlement*"
   - "frontend/apps/dms/src/layout/navEntitlements.ts"
-  - "frontend/apps/dms/src/**/RequireBetriebsAdmin*"
-  - "frontend/apps/dms/src/auth/administrationAccess.ts"
   - "frontend/apps/dms/src/**/ReferenceDataPage*"
   - "frontend/apps/dms/src/utils/googlePlaces.ts"
   - "frontend/apps/dms/src/components/AddressSearchField.tsx"
@@ -54,16 +52,7 @@ Decided rulings live in the PRD; built only where a bullet says so — check the
   module reads configuration, never owns it. The same for mail (A-RULE-9) and contact messaging
   (A-RULE-10): no module composes a sender or calls a messaging provider; it registers a document
   type with the platform.
-- **Who sees Verwaltung (KAN-910 PR-1; D-A-45, D-A-46; PRD Revision 1.3) — built.** The sidebar's
-  «Verwaltung» group is shown only to the session holding the **active** Betrieb's Betriebs-Admin flag
-  (`isActiveDealershipManager`, never `user.isDealerManager`) or to platform staff
-  (`auth/administrationAccess.ts::useMayAdministerBetrieb`); «Nexotec», Nexotec's own screens, only to
-  staff. «Never role-hidden» is retired for the navigation: hiding a menu is presentation, the endpoint
-  stays the boundary (FR-A-59, A-RULE-7) — a Verwaltung address opened without the flag renders
-  `components/RequireBetriebsAdmin.tsx`'s refusal page, never the screen. The status page left
-  Verwaltung: `/status`, the account menu's second entry, every user's (`/administration/status`
-  redirects). Until KAN-914 PR-1 an `inventory` user, a Standardtexte delegate and a `finance` user keep a
-  right at the API with no menu to it — not released to dealers before then (KAN-910 criterion 41).
+- **Who sees Verwaltung** (KAN-910): `platform-admin-access.md`.
 - **Access = entitlement × role (D-A-04) — built.** `module_entitlement` per Betrieb (`sales`,
   `aftersales`, `parts`, `finance`, `reporting`), written by `platform_admin` only, read by the
   manager; claims `entitlements` + `ent_v`. `require_entitlement(ModuleCode.X)`, a
@@ -100,15 +89,15 @@ Decided rulings live in the PRD; built only where a bullet says so — check the
   `dealership_settings`); copied from a sister by the `contact_groups` subset (switches on, never off).
   A group staff withdrew cannot be switched on. Guard: `test_contact_group_setting_is_administrations.py`.
 
-## Settings store (KAN-805, ADR-214, ADR-216) — built, the screen included
-Declarations, the read, history and restore, the API, the checklist, the copy, the screen: `platform-settings.md`.
+## Settings store (KAN-805, ADR-214, ADR-216) — built, screen too
+Declarations, read, history, restore, API, checklist, copy, screen: `platform-settings.md`.
 
-## Labour rates (KAN-806, D-A-19) — backend and screen built
+## Labour rates (KAN-806, D-A-19) — built, screen too
 Categories, rates per location from a date, agreed rates, allocations, «which rate applies here»:
 `platform-labour-rates.md`.
 
-## Planner resources (KAN-808, S7) — backend and screen built
-The planner's lists, people and workplaces at `/administration/planner-resources` (owned by `planning`, configured
+## Planner resources (KAN-808, S7) — built, screen too
+The planner's lists at `/administration/planner-resources` (owned by `planning`, configured
 here, A-RULE-0): `planning.md`.
 
 ## Business master data (D-A-22, D-A-25, D-A-27, FR-A-25) — built

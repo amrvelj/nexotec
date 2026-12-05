@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef } from "react";
 import type { AnchorHTMLAttributes, ComponentType, CSSProperties, ReactNode, Ref, RefObject } from "react";
 import { Bell, Building2, Check, ChevronDown, ChevronRight, FileText, LogOut, PanelLeftClose, PanelLeftOpen } from "lucide-react";
-import { Menu, SegmentedControl, Tooltip, UnstyledButton } from "@mantine/core";
+import { Menu, SegmentedControl, Tooltip, UnstyledButton, VisuallyHidden } from "@mantine/core";
 import { purple, radius, semantic, slate, spacing, white } from "../tokens";
 import type {
   CollapsibleNavGroupConfig,
@@ -598,6 +598,15 @@ export function Sidebar({
               )}
             </Menu.Dropdown>
           </Menu>
+        )}
+        {user && (
+          // The indicator's live region (KAN-910): the nav entry it replaced was
+          // one. Always rendered, outside the button, so its first label and
+          // every change of it are announced. aria-live rather than
+          // role="status": the notice slot stays the shell's one status strip.
+          <VisuallyHidden aria-live="polite" aria-atomic="true" data-account-indicator-live="">
+            {accountIndicator?.label ?? ""}
+          </VisuallyHidden>
         )}
       </div>
     </nav>

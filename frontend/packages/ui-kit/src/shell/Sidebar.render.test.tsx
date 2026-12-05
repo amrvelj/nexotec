@@ -58,8 +58,8 @@ function groups(
   ];
 }
 
-function renderSidebar(overrides: Partial<SidebarProps> = {}) {
-  const props: SidebarProps = {
+function sidebarProps(overrides: Partial<SidebarProps> = {}): SidebarProps {
+  return {
     brand: <span />,
     productName: "product",
     groups: groups({ admin: false, staff: false }),
@@ -73,9 +73,12 @@ function renderSidebar(overrides: Partial<SidebarProps> = {}) {
     labels: LABELS,
     ...overrides,
   };
+}
+
+function renderSidebar(overrides: Partial<SidebarProps> = {}) {
   return render(
     <MantineProvider theme={testTheme}>
-      <Sidebar {...props} />
+      <Sidebar {...sidebarProps(overrides)} />
     </MantineProvider>,
   );
 }
@@ -326,6 +329,21 @@ describe("Sidebar — the account cluster (KAN-910)", () => {
     const dot = container.querySelector<HTMLElement>('[data-account-indicator="warning"]')!;
     expect(dot.style.position).toBe("absolute");
     expect(dot).toHaveTextContent("");
+  });
+
+  it("announces the indicator's label in a live region outside the button, there before the first one", () => {
+    // The nav entry it replaced was a live region; the account card keeps that (KAN-910 PR-1 review).
+    const view = renderSidebar();
+    const region = view.container.querySelector<HTMLElement>("[data-account-indicator-live]")!;
+    expect(region).toHaveAttribute("aria-live", "polite");
+    expect(region).toHaveAttribute("aria-atomic", "true");
+    expect(region).toHaveTextContent("");
+    expect(screen.getByRole("button", { name: "nav-account" }).contains(region)).toBe(false);
+    // Not a second role="status": the shell's notice slot is its one status strip (ADR-084).
+    expect(screen.queryByRole("status")).toBeNull();
+    view.rerender(<MantineProvider theme={testTheme}><Sidebar {...sidebarProps({ accountIndicator: indicator })} /></MantineProvider>);
+    expect(view.container.querySelector("[data-account-indicator-live]")).toBe(region);
+    expect(region).toHaveTextContent("status-attention-2");
   });
 
   it("without an indicator the account button has no description and no marker", () => {
