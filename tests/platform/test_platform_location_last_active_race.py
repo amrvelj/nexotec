@@ -27,6 +27,7 @@ from tests.contact.test_contact_vehicle_party_close_rule import (
 )
 from tests.platform.test_dealership import _create_dealership
 from tests.platform.test_kan204_locations import _create, _list
+from tests.race_support import hold_until_released
 
 _FIRST = "deactivate-first"
 
@@ -53,8 +54,7 @@ def test_two_concurrent_deactivations_of_the_last_two_active_locations_cannot_bo
         real_check(db, location=location)
         if threading.current_thread().name == _FIRST:
             reached.set()
-            release.wait(timeout=10)
-
+            hold_until_released(release)
     monkeypatch.setattr(location_service, "_assert_not_last_active", _check_then_pause)
     factory = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
     errors: list[Exception] = []

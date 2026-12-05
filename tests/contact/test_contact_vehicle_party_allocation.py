@@ -23,6 +23,7 @@ from app.core.errors import NotFoundError
 from app.core.outbox_model import OutboxMessage
 from app.vehicle.models.catalogue import Brand, ModelGroup, ModelVariant
 from app.vehicle.services.vehicle_mdm import create_vehicle_mdm
+from tests.race_support import hold_until_released
 
 GROUP_ID = uuid.uuid4()
 
@@ -393,7 +394,7 @@ def test_concurrent_allocations_leave_exactly_one_open_holder(engine, db_session
     def _pause_first(db, **kwargs):
         if kwargs["action"] == "vehicle_party_add" and threading.current_thread().name == "first":
             first_inserted.set()
-            release.wait(timeout=10)
+            hold_until_released(release)
         return real_record(db, **kwargs)
 
     monkeypatch.setattr(vehicle_party_service, "record_audit_event", _pause_first)

@@ -29,6 +29,7 @@ from tests.contact.test_contact_vehicle_party_close_rule import (
     _wait_until_a_backend_waits_on_a_lock,
 )
 from tests.membership_support import create_dealership, create_user, grant, if_match, platform_admin
+from tests.race_support import hold_until_released
 
 
 def _pause_the_first_audit_row(monkeypatch, module):
@@ -43,7 +44,7 @@ def _pause_the_first_audit_row(monkeypatch, module):
     def _record(db, **kwargs):
         if claimed.acquire(blocking=False):
             reached.set()
-            release.wait(timeout=10)
+            hold_until_released(release)
         return real_record(db, **kwargs)
 
     monkeypatch.setattr(module, "record_audit_event", _record)
