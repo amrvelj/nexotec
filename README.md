@@ -349,8 +349,11 @@ ships it (moved here from the rule files by KAN-615; the script's docstring is t
 - `scripts/backfill_stock_item_location_labels.py` — the location's name beside a stock item's
   location id, on items written before KAN-739 (the nightly `inventory.location_labels` run once).
 - `scripts/restate_module_entitlements.py --module aftersales` — restates
-  `platform.module_entitlement.granted` for every Betrieb holding Aftersales before the fact existed,
-  so the worker copies the planner's starting sets (KAN-808, ADR-222); a repeat copies nothing.
+  `platform.module_entitlement.granted` for every Betrieb that holds Aftersales, so a consumer that
+  arrived after a Betrieb got the module still acts on it: the planner's starting sets (KAN-808,
+  ADR-222) and Parts' five units (KAN-963, ruling 196). Run it once after the deploy that brings
+  such a consumer — for Parts' units every Betrieb given Aftersales before that deploy has none
+  until then. A repeat copies nothing.
 
 ## Conventions for entities built on this foundation (issues #2+)
 

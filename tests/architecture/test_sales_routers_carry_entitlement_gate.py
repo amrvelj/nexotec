@@ -19,6 +19,14 @@ identification — is the first two-module gate, «Sales or Aftersales»
 (`require_any_entitlement`): the workshop order identifies a car without its VIN through it.
 Every other route keeps its one module.
 
+KAN-963 (ADR-258; Aftersales slice 2, rulings 190 and 195, read against D-A-04): the module switch
+«Parts» is not the area `parts`. Every route of `app.parts.api` carries the `aftersales` gate —
+articles, article groups, units, suppliers and the part on the order belong to every Betrieb with
+Aftersales. The routers of the shelf and of the organised parts store (slice 2, section 3.19, right
+column; `_PARTS_SWITCH_ROUTERS`) carry `parts` as a **second** gate, so both must be held. No route
+carries `parts` alone, and none an «either» gate: a Betrieb with Parts and without Aftersales sees
+nothing of the context.
+
 The walk uses tests.route_walk (KAN-241): under FastAPI 0.141 `app.routes`
 and `api_v1_router.routes` hold `_IncludedRouter` objects, not APIRoutes, so a
 naive loop sees nothing and passes vacuously. The counts below pin that the
@@ -26,6 +34,7 @@ walk saw the routes it claims to guard.
 """
 
 import inspect
+from collections.abc import Iterable
 
 import pytest
 from fastapi import APIRouter
@@ -55,6 +64,17 @@ _AFTERSALES_GATED = {
     "app.planning.api.": (19, 2),
 }
 _AFTERSALES_PACKAGES = tuple(_AFTERSALES_GATED)
+# KAN-963 (ADR-258): the context `parts`. `aftersales` on every route; `parts` as a second gate on
+# the routers named here (module names), which serve what the module Parts adds.
+# Every endpoint under `app.parts`, wherever in the package it is declared — not only `app.parts.api`:
+# a route of Parts served from another module would otherwise count as «no other route» and have
+# to be ungated.
+_PARTS_PACKAGE = "app.parts."
+_PARTS = frozenset({ModuleCode.PARTS})
+_PARTS_SWITCH_ROUTERS: frozenset[str] = frozenset()
+# (at least this many routes, exactly this many routers). KAN-963: the master data — units, article
+# groups and reasons, four routes each, and a unit sample's confirmation — behind `aftersales` alone.
+_PARTS_GATED = (13, 1)
 
 
 def _is_gated_module(module: str) -> bool:
@@ -94,6 +114,28 @@ def _gate_of(route: APIRoute) -> frozenset[ModuleCode] | None:
     return None
 
 
+def _gates_of(route: APIRoute) -> list[frozenset[ModuleCode]]:
+    """Every entitlement gate of the route, in order — a route of the module Parts carries two."""
+
+    return [gate for dependency in route.dependant.dependencies if (gate := _entitlement_of(dependency)) is not None]
+
+
+def parts_gate_problems(
+    routes: Iterable[tuple[str, str, list[frozenset[ModuleCode]]]], *, switch_routers: frozenset[str]
+) -> list[str]:
+    """`routes` is (label, endpoint module, the route's gates). ADR-258: `aftersales` everywhere,
+    `parts` in addition on the switch's routers, never alone, never «either»."""
+
+    problems: list[str] = []
+    for label, module, gates in routes:
+        expected = [_AFTERSALES, _PARTS] if module in switch_routers else [_AFTERSALES]
+        if sorted(gates, key=sorted) != sorted(expected, key=sorted):
+            wanted = " and ".join("/".join(sorted(code.value for code in gate)) for gate in expected)
+            got = " and ".join("/".join(sorted(code.value for code in gate)) for gate in gates) or "no gate"
+            problems.append(f"{label} ({module}): gated with {got}, expected {wanted}")
+    return problems
+
+
 def _walk() -> list[tuple[str, APIRoute]]:
     routes = list(api_routes(app.routes))
     assert len(routes) > 100, "the route walk saw almost nothing — tests/route_walk.py no longer matches FastAPI"
@@ -127,11 +169,53 @@ def test_no_other_route_carries_an_entitlement_gate():
     other_routes = [
         (path, route)
         for path, route in _walk()
-        if not _is_gated_module(route.endpoint.__module__) and not _is_aftersales_module(route.endpoint.__module__)
+        if not _is_gated_module(route.endpoint.__module__)
+        and not _is_aftersales_module(route.endpoint.__module__)
+        and not route.endpoint.__module__.startswith(_PARTS_PACKAGE)
     ]
     assert len(other_routes) >= 70, len(other_routes)
     gated = [f"{sorted(route.methods)} {path}" for path, route in other_routes if _gate_of(route) is not None]
     assert gated == [], gated
+
+
+def test_every_parts_route_needs_aftersales_and_the_switch_routers_need_parts_too():
+    parts_routes = [(path, route) for path, route in _walk() if route.endpoint.__module__.startswith(_PARTS_PACKAGE)]
+    assert len(parts_routes) >= _PARTS_GATED[0], len(parts_routes)
+    served = {route.endpoint.__module__ for _, route in parts_routes}
+    assert _PARTS_SWITCH_ROUTERS <= served, f"switch routers that serve no route: {sorted(_PARTS_SWITCH_ROUTERS - served)}"
+
+    problems = parts_gate_problems(
+        [(f"{sorted(route.methods)} {path}", route.endpoint.__module__, _gates_of(route)) for path, route in parts_routes],
+        switch_routers=_PARTS_SWITCH_ROUTERS,
+    )
+
+    assert problems == [], problems
+
+
+def test_a_parts_route_gated_the_wrong_way_would_fail():
+    either = frozenset({ModuleCode.AFTERSALES, ModuleCode.PARTS})
+    problems = parts_gate_problems(
+        [
+            ("GET /articles", "app.parts.api.articles", [_AFTERSALES]),
+            ("GET /units", "app.parts.api.master_data", []),
+            ("GET /suppliers", "app.parts.api.suppliers", [_PARTS]),
+            ("GET /reasons", "app.parts.api.master_data", [either]),
+            ("POST /articles", "app.parts.api.articles", [_AFTERSALES, _PARTS]),
+            ("PUT /shelf", "app.parts.api.shelf_articles", [_PARTS, _AFTERSALES]),
+            ("GET /stock", "app.parts.api.shelf_articles", [_AFTERSALES]),
+            ("GET /count", "app.parts.api.shelf_articles", [_PARTS]),
+        ],
+        switch_routers=frozenset({"app.parts.api.shelf_articles"}),
+    )
+
+    assert problems == [
+        "GET /units (app.parts.api.master_data): gated with no gate, expected aftersales",
+        "GET /suppliers (app.parts.api.suppliers): gated with parts, expected aftersales",
+        "GET /reasons (app.parts.api.master_data): gated with aftersales/parts, expected aftersales",
+        "POST /articles (app.parts.api.articles): gated with aftersales and parts, expected aftersales",
+        "GET /stock (app.parts.api.shelf_articles): gated with aftersales, expected aftersales and parts",
+        "GET /count (app.parts.api.shelf_articles): gated with parts, expected aftersales and parts",
+    ]
 
 
 def test_the_gate_is_a_router_level_dependency():
@@ -139,6 +223,7 @@ def test_the_gate_is_a_router_level_dependency():
     gate on every route of the router, ahead of the route's own dependencies."""
 
     checked = 0
+    parts = 0
     aftersales = dict.fromkeys(_AFTERSALES_GATED, 0)
     for name in dir(v1):
         router = getattr(v1, name)
@@ -152,5 +237,10 @@ def test_the_gate_is_a_router_level_dependency():
             if module.startswith(package):
                 assert any(_entitlement_of(d) == _AFTERSALES for d in router.dependencies), name
                 aftersales[package] += 1
+        if module.startswith(_PARTS_PACKAGE):
+            gates = [gate for d in router.dependencies if (gate := _entitlement_of(d)) is not None]
+            assert parts_gate_problems([(name, module, gates)], switch_routers=_PARTS_SWITCH_ROUTERS) == [], name
+            parts += 1
     assert checked == _GATED_ROUTERS, checked
+    assert parts == _PARTS_GATED[1], parts
     assert aftersales == {package: routers for package, (_, routers) in _AFTERSALES_GATED.items()}, aftersales

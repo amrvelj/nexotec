@@ -106,6 +106,16 @@ from app.labour_rate_agreement_merge import (
 )
 from app.message_type_registry import register_message_types
 from app.ownership_registry import register_ownership_providers
+from app.parts.consumers import SAMPLE_NAMES_CONSUMER_NAME as PARTS_SAMPLE_NAMES_CONSUMER
+from app.parts.consumers import SAMPLE_NAMES_EVENT_TYPE as PARTS_SAMPLE_NAMES_EVENT
+from app.parts.consumers import STARTING_UNITS_CONSUMER_NAME as PARTS_STARTING_UNITS_CONSUMER
+from app.parts.consumers import STARTING_UNITS_EVENT_TYPE as PARTS_STARTING_UNITS_EVENT
+from app.parts.consumers import (
+    handle_dealership_updated_message as rename_unit_samples_on_dealership_updated,
+)
+from app.parts.consumers import (
+    handle_module_entitlement_granted_message as copy_starting_units_on_module_granted,
+)
 from app.planning.consumers import ORDER_VEHICLE_IDENTIFIED_CONSUMER_NAME as PLANNING_ORDER_VEHICLE_IDENTIFIED_CONSUMER
 from app.planning.consumers import SAMPLE_NAMES_CONSUMER_NAME as PLANNING_SAMPLE_NAMES_CONSUMER
 from app.planning.consumers import SAMPLE_NAMES_EVENT_TYPE as PLANNING_SAMPLE_NAMES_EVENT
@@ -538,12 +548,25 @@ def register_handlers(transport: InProcessTransport) -> None:
         consumer_name=PLANNING_STARTING_SETS_CONSUMER,
         handler=copy_starting_sets_on_module_granted,
     )
+    # KAN-963 (ruling 196, check 201) — a Betrieb that holds Aftersales gets Nexotec's five
+    # units, once ever (Parts' marker row). Aftersales, not the switch «Parts» (ADR-258).
+    transport.register(
+        PARTS_STARTING_UNITS_EVENT,
+        consumer_name=PARTS_STARTING_UNITS_CONSUMER,
+        handler=copy_starting_units_on_module_granted,
+    )
     # KAN-841 — the Betrieb's correspondence language changed: its planner
     # entries that are still samples take that language's name.
     transport.register(
         PLANNING_SAMPLE_NAMES_EVENT,
         consumer_name=PLANNING_SAMPLE_NAMES_CONSUMER,
         handler=rename_planner_samples_on_dealership_updated,
+    )
+    # KAN-963 (ruling 174; KAN-841's rule) — likewise its units that are still samples.
+    transport.register(
+        PARTS_SAMPLE_NAMES_EVENT,
+        consumer_name=PARTS_SAMPLE_NAMES_CONSUMER,
+        handler=rename_unit_samples_on_dealership_updated,
     )
     # KAN-862 (ADR-242 T3) — the workshop order's car got its VIN: its bookings move from the
     # configuration to the record (planning names no context above it; the event is handed in here).

@@ -130,6 +130,7 @@ def complete_checklist(db: Session, dealership_id: uuid.UUID, manager_user: dict
     if ModuleCode.AFTERSALES.value in list_active_modules(db, dealership_id):
         complete_labour_rates(db, dealership_id)
         complete_planner_settings(db, dealership_id)
+        complete_parts_settings(db, dealership_id)
 
 
 def complete_labour_rates(db: Session, dealership_id: uuid.UUID) -> None:
@@ -150,6 +151,19 @@ def complete_labour_rates(db: Session, dealership_id: uuid.UUID) -> None:
     labour_rates.create_rate(
         db, dealership_id=dealership_id, category_id=category.id, location_id=location_id,
         valid_from=labour_rates.today(), amount=Decimal("150.00"), entered=PriceEntry.NET, actor_id=None,
+    )
+    db.commit()
+
+
+def complete_parts_settings(db: Session, dealership_id: uuid.UUID) -> None:
+    """KAN-963: Parts' Aftersales item — P7 set (article prices are entered net)."""
+
+    from app.platform.organisation.services import setting_store
+
+    key = "parts.prices_entered"
+    version = setting_store.get_slot(db, dealership_id=dealership_id, location_id=None, key=key).version
+    setting_store.change_setting(
+        db, dealership_id=dealership_id, location_id=None, key=key, value="net", expected_version=version, actor_id=None
     )
     db.commit()
 

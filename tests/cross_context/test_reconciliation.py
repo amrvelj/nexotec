@@ -1042,6 +1042,12 @@ def test_no_hard_delete_endpoint_exists_for_fk_target_entities(client):
         "/v1/dealerships/{dealership_id}/planning/workplace-types/{entry_id}",
         "/v1/dealerships/{dealership_id}/planning/technician-types/{entry_id}",
         "/v1/dealerships/{dealership_id}/planning/qualifications/{entry_id}",
+        # KAN-963: a unit, an article group or a reason of Parts' lists. Parts' own rows; no
+        # other context holds their ids. Nothing uses an entry before the article exists; the
+        # refusal for an entry in use (409) arrives with the article, in the same ticket.
+        "/v1/dealerships/{dealership_id}/parts/units/{entry_id}",
+        "/v1/dealerships/{dealership_id}/parts/article-groups/{entry_id}",
+        "/v1/dealerships/{dealership_id}/parts/reasons/{entry_id}",
         # KAN-196: sessions are revoked (`revoked_at`), never deleted — the
         # user's own revoke (platform staff's revoke-all and MFA reset are
         # POSTs at the recovery door since KAN-202). The second

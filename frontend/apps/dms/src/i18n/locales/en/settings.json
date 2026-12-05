@@ -31,16 +31,47 @@
       "billing_step_minutes": {
         "label": "Rounding step of the time to bill"
       }
+    },
+    "parts": {
+      "prices_entered": {
+        "label": "Article prices entered",
+        "options": {
+          "net": "net",
+          "gross": "with VAT"
+        }
+      },
+      "order_shelf_name": {
+        "label": "Name of the order shelf"
+      },
+      "not_fitted_days": {
+        "label": "An arrived part counts as “not fitted” after"
+      },
+      "list_price_old_months": {
+        "label": "A list price counts as old after"
+      },
+      "date_ahead_days": {
+        "label": "A date may lie at most this far ahead"
+      },
+      "far_above_factor": {
+        "label": "Factor from which a quantity is confirmed once more"
+      },
+      "cancellation_unanswered_hours": {
+        "label": "An open cancellation counts as unanswered after"
+      }
     }
   },
   "areas": {
     "labour_rates": "Labour rates",
     "planning": "Planner",
-    "aftersales": "Workshop"
+    "aftersales": "Workshop",
+    "parts": "Parts"
   },
   "units": {
     "work_units_per_hour": "AW per hour",
-    "minutes": "minutes"
+    "minutes": "minutes",
+    "days": "days",
+    "months": "months",
+    "hours": "hours"
   },
   "title": "Settings",
   "subtitle": "The settings of the areas this business uses. Each value applies to the business and can differ per location.",
