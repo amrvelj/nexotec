@@ -35,6 +35,7 @@ from app.platform.organisation.services.dealer_dealerships import (
     refuse_platform_dealer_group,
 )
 from app.platform.organisation.services.dealership_facts import publish_dealership_changes
+from app.platform.organisation.services.decimal_places import decimal_places
 from app.platform.reference.services.reference_data import get_active_reference_value_codes
 from app.platform.reference.services.system_writes import system_write_reason
 from app.platform.reference_data_seed import ASSOCIATION_MEMBERSHIP_LIST_CODE, LEGAL_FORM_LIST_CODE
@@ -387,12 +388,8 @@ _VAT_RATE_PLACES = 2
 def _assert_vat_rate(vat_rate: Decimal | None) -> None:
     if vat_rate is None:
         return
-    if not vat_rate.is_finite():
-        exponent: int | str = "n"
-    else:
-        # «8.100» is 8.10; only a third significant decimal is one the column would round away.
-        exponent = vat_rate.normalize().as_tuple().exponent
-    places = -exponent if isinstance(exponent, int) and exponent < 0 else 0
+    # «8.100» is 8.10; only a third significant decimal is one the column would round away.
+    places = decimal_places(vat_rate) if vat_rate.is_finite() else 0
     if not vat_rate.is_finite() or vat_rate < 0 or vat_rate >= _VAT_RATE_MAX_EXCLUSIVE or places > _VAT_RATE_PLACES:
         raise UnprocessableEntityError(
             "The VAT rate is a percentage from 0 to below 100 with at most two decimals (8.10 for 8.1 %).",

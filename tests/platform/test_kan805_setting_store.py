@@ -207,6 +207,9 @@ def test_each_kind_round_trips(db_session, betrieb, samples):
         (s.WAIT, Decimal(-1), "setting_value_below_minimum"),
         (s.WAIT, 1.0, "setting_value_not_a_number"),
         (s.FEE, Decimal("1.005"), "setting_value_too_many_decimals"),
+        # KAN-976: a 29th significant digit is counted as written, never rounded away first.
+        (s.WAIT, Decimal("30.0000000000000000000000000001"), "setting_value_too_many_decimals"),
+        (s.FEE, Decimal("1.2500000000000000000000000001"), "setting_value_too_many_decimals"),
         (s.UNIT, "days", "setting_value_not_a_choice"),
         (s.NOTE, TextValue(name="  "), "setting_value_text_length"),
         (s.NOTE, TextValue(name="x", translations=(("es", "y"),)), "setting_value_language"),
@@ -508,3 +511,12 @@ def test_restoring_the_value_the_slot_already_holds_writes_nothing(db_session, b
 
     assert (slot.value, slot.version) == (Decimal(10), 3)
     assert len(store.setting_history(db_session, dealership_id=betrieb, location_id=None, key=s.WAIT.key)) == 3
+
+
+@pytest.mark.parametrize("written", ["0E-10", "0.000", "-0.00000", "30.000000000000000000000000000000"])
+def test_a_zero_or_trailing_zeros_count_as_no_decimals_however_written(written):
+    """KAN-976: decimals are counted from the digits as written, trailing zeros aside."""
+
+    from app.platform.organisation.services.setting_declarations import validate_value
+
+    assert validate_value(s.WAIT, Decimal(written)) == Decimal(written)

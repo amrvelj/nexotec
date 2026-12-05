@@ -50,6 +50,7 @@ from app.platform.organisation.models.labour_rate import (
     LabourRateCategory,
 )
 from app.platform.organisation.services.dealership import get_dealership_for_update_or_404
+from app.platform.organisation.services.decimal_places import decimal_places
 from app.platform.organisation.services.labour_rate_settings import RATES_ENTERED_KEY, rates_entered
 
 NAME_MAX_LENGTH = 100
@@ -243,8 +244,7 @@ def _check_amount(amount: Decimal) -> Decimal:
         raise UnprocessableEntityError(
             "A labour rate is an amount above zero.", details={"reason": "labour_rate_amount_invalid"}
         )
-    exponent = amount.normalize().as_tuple().exponent
-    if isinstance(exponent, int) and -exponent > UNIT_PRICE_PLACES:
+    if decimal_places(amount) > UNIT_PRICE_PLACES:
         raise UnprocessableEntityError(
             f"A labour rate has at most {UNIT_PRICE_PLACES} decimals.", details={"reason": "labour_rate_amount_invalid"}
         )
