@@ -232,22 +232,6 @@ describe('OptionsTab', () => {
     expect(screen.getByText('Sport seats')).toBeInTheDocument()
   })
 
-  it('renders a relation inline on the source row and its reverse on the target row', () => {
-    renderTab()
-    const packRow = screen.getByTestId('option-row-opt-pack')
-    expect(within(packRow).getByText(i18n.t('configurator.options.relations.contains', { option: 'Heated seats' }))).toBeInTheDocument()
-
-    const childRow = screen.getByTestId('option-row-opt-child')
-    expect(
-      within(childRow).getByText(i18n.t('configurator.options.relations.containedIn', { option: 'Winter package' })),
-    ).toBeInTheDocument()
-
-    const sportRow = screen.getByTestId('option-row-opt-sport')
-    expect(within(sportRow).getByText(i18n.t('configurator.options.relations.excludes', { option: 'Fog lights' }))).toBeInTheDocument()
-    const fogRow = screen.getByTestId('option-row-opt-fog')
-    expect(within(fogRow).getByText(i18n.t('configurator.options.relations.excludes', { option: 'Sport seats' }))).toBeInTheDocument()
-  })
-
   it('checking a plain option calls onToggle with the catalogue row', async () => {
     const user = userEvent.setup()
     const { onToggle } = renderTab()
@@ -773,6 +757,123 @@ describe('OptionsTab — conflict warning only on the seller’s own picks (KAN-
   it('an unticked option excluding an included one does not warn', () => {
     renderTab({ spec: buildSpec({ options: [SPORT, INCLUDED], optionRelations: [excludes(SPORT, INCLUDED)] }) })
     expect(screen.queryByTestId('options-conflict-warning')).not.toBeInTheDocument()
+  })
+})
+
+// KAN-979 (Anto, 2026-12-04, «only what matters now»): a relation line is
+// shown only when its other end is chosen, worded for that state, once.
+describe('OptionsTab — relation lines only for the current selection (KAN-979)', () => {
+  const rel = (
+    from: CatalogueOptionRead,
+    to: CatalogueOptionRead,
+    relationType: string,
+  ): CatalogueOptionRelationRead => ({
+    fromOptionId: from.id,
+    toOptionId: to.id,
+    toOptionCode: to.optionCode,
+    toOptionDescription: to.description,
+    relationType,
+    priceInCombination: null,
+  })
+  const relationText = (key: string, option: string) => i18n.t(`configurator.options.relations.${key}`, { option })
+  // As staging stores them (2026-12-04): auto-i lists an exclusion on both
+  // options, so every `excludes` row has its reverse.
+  const bothWays = (a: CatalogueOptionRead, b: CatalogueOptionRead) => [rel(a, b, 'excludes'), rel(b, a, 'excludes')]
+
+  it('shows no relation line while nothing is chosen', () => {
+    renderTab({
+      spec: buildSpec({
+        options: [PACK, CHILD, SPORT, FOG],
+        optionRelations: [rel(PACK, CHILD, 'contains'), ...bothWays(SPORT, FOG), ...bothWays(PACK, SPORT)],
+      }),
+    })
+    expect(screen.queryAllByTestId('option-relation-line')).toHaveLength(0)
+  })
+
+  it('a chosen pack: each of its contents says «schon in Pack X enthalten» once, and nothing else', () => {
+    renderTab({
+      spec: buildSpec({
+        options: [PACK, CHILD, CHILD2, SPORT],
+        optionRelations: [
+          rel(PACK, CHILD, 'contains'),
+          rel(PACK, CHILD2, 'contains'),
+          // auto-i's «the pack replaces the single item», both ways
+          ...bothWays(PACK, CHILD),
+          ...bothWays(SPORT, CHILD2),
+        ],
+      }),
+      selected: new Map([[PACK.id, toInput(PACK)]]),
+    })
+    const inPack = relationText('inChosenPackage', 'Winter package')
+    expect(within(screen.getByTestId('option-row-opt-child')).getAllByText(inPack)).toHaveLength(1)
+    expect(within(screen.getByTestId('option-row-opt-child2')).getAllByText(inPack)).toHaveLength(1)
+    // a pack and its own content never read as excluding each other
+    expect(screen.queryByText(relationText('excludes', 'Winter package'))).not.toBeInTheDocument()
+    expect(screen.queryByText(relationText('excludes', 'Heated seats'))).not.toBeInTheDocument()
+    // Sport seats excludes Park assist, which is not chosen: no line on either
+    expect(within(screen.getByTestId('option-row-opt-sport')).queryAllByTestId('option-relation-line')).toHaveLength(0)
+    // exactly the two «schon in» lines on the whole tab
+    expect(screen.getAllByTestId('option-relation-line')).toHaveLength(2)
+  })
+
+  it('an option that excludes a chosen one says so once, though the exclusion is stored both ways', () => {
+    renderTab({
+      spec: buildSpec({ options: [SPORT, FOG], optionRelations: bothWays(SPORT, FOG) }),
+      selected: new Map([[FOG.id, toInput(FOG)]]),
+    })
+    expect(within(screen.getByTestId('option-row-opt-sport')).getAllByText(relationText('excludes', 'Fog lights'))).toHaveLength(1)
+    // Fog lights' own row: Sport seats is not chosen, so nothing
+    expect(within(screen.getByTestId('option-row-opt-fog')).queryAllByTestId('option-relation-line')).toHaveLength(0)
+    expect(screen.getAllByTestId('option-relation-line')).toHaveLength(1)
+  })
+
+  it('two standard items that exclude each other show no line', () => {
+    const RADIO: CatalogueOptionRead = { ...INCLUDED, id: 'opt-radio', optionCode: 'RADIO', description: 'Radio', equipmentFeatures: [] }
+    renderTab({ spec: buildSpec({ options: [INCLUDED, RADIO], optionRelations: bothWays(INCLUDED, RADIO) }) })
+    expect(screen.queryAllByTestId('option-relation-line')).toHaveLength(0)
+  })
+
+  it('two standard items with draft entries (a reopened configuration, corrected features) still show no line', () => {
+    const RADIO: CatalogueOptionRead = { ...INCLUDED, id: 'opt-radio', optionCode: 'RADIO', description: 'Radio', equipmentFeatures: [] }
+    renderTab({
+      spec: buildSpec({ options: [INCLUDED, RADIO], optionRelations: bothWays(INCLUDED, RADIO) }),
+      selected: new Map([[INCLUDED.id, toInput(INCLUDED)], [RADIO.id, toInput(RADIO)]]),
+    })
+    expect(screen.queryAllByTestId('option-relation-line')).toHaveLength(0)
+  })
+
+  it('names the other option in the UI language, whichever way the row runs', () => {
+    const FOG_TEXTS = { ...FOG, descriptions: { de: 'Nebelscheinwerfer', fr: null, it: null, en: 'Fog lights' } }
+    const { rerenderWith } = renderTab({
+      spec: buildSpec({ options: [SPORT, FOG_TEXTS], optionRelations: [rel(SPORT, FOG_TEXTS, 'excludes')] }),
+      selected: new Map([[FOG.id, toInput(FOG)]]),
+    })
+    // stored on this row's option (outgoing)
+    expect(within(screen.getByTestId('option-row-opt-sport')).getByText(relationText('excludes', 'Nebelscheinwerfer'))).toBeInTheDocument()
+    // stored on the other option, read from its target's row (incoming)
+    rerenderWith({ spec: buildSpec({ options: [SPORT, FOG_TEXTS], optionRelations: [rel(FOG_TEXTS, SPORT, 'excludes')] }) })
+    expect(within(screen.getByTestId('option-row-opt-sport')).getByText(relationText('excludes', 'Nebelscheinwerfer'))).toBeInTheDocument()
+  })
+
+  it('a standard item counts as chosen: an option it excludes says so, though nothing is ticked', () => {
+    renderTab({ spec: buildSpec({ options: [INCLUDED, SPORT], optionRelations: bothWays(INCLUDED, SPORT) }) })
+    expect(
+      within(screen.getByTestId('option-row-opt-sport')).getAllByText(relationText('excludes', 'Air conditioning')),
+    ).toHaveLength(1)
+    // the standard item's own row: Sport seats is not chosen, so nothing
+    expect(within(screen.getByTestId('option-row-opt-ac')).queryAllByTestId('option-relation-line')).toHaveLength(0)
+  })
+
+  it('a pack names a ticked content as «Enthält X», under the pack only', () => {
+    renderTab({
+      spec: buildSpec({ options: [PACK, CHILD], optionRelations: [rel(PACK, CHILD, 'contains')] }),
+      selected: new Map([[CHILD.id, toInput(CHILD)]]),
+    })
+    expect(
+      within(screen.getByTestId('option-row-opt-pack')).getAllByText(relationText('contains', 'Heated seats')),
+    ).toHaveLength(1)
+    // the content is ticked, the pack is not: no «schon in» line under it
+    expect(within(screen.getByTestId('option-row-opt-child')).queryAllByTestId('option-relation-line')).toHaveLength(0)
   })
 })
 
