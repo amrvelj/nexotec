@@ -56,7 +56,8 @@ rule (KAN-485, ADR-023 as amended), cut from vehicle.md by KAN-614. Last verifie
   horizon push (KAN-798, ADR-205 amended); a connected-account grant revoker (KAN-559) is not a gateway provider. A variant enters only through identification or a browsed page;
   every variant either returns is stored through `upsert_model_variant` / `store_seen_variants`.
   `test_no_bulk_catalogue_retrieval.py` refuses `page[number]` outside the adapter and any
-  catalogue query inside a loop or comprehension (none allow-listed since KAN-892).
+  catalogue query inside a loop or comprehension (none allow-listed since KAN-892). A catalogue
+  lookup sends `page[size]` alone, never `page[number]`: the provider's own first page (KAN-1014).
 - **The brand tree and brand list** (KAN-892; auto-i-dat's mail, 2026-12-01; ADR-112/ADR-023
   amended) are stored once for every Betrieb (`catalogue_tree.py`, global): fetched on a user's
   open, never by a job, after 30 days again; claim and store under an advisory lock, fetch with no
