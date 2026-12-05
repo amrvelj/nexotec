@@ -675,6 +675,107 @@ describe('OptionsTab — a refused request (KAN-598)', () => {
   })
 })
 
+// KAN-978 (Anto, 2026-12-04, «warn only on the seller's own picks»): the
+// conflict warning names a pair only when the seller ticked at least one end
+// and the other is chosen; never two standard items, never a pack and its
+// own content.
+describe('OptionsTab — conflict warning only on the seller’s own picks (KAN-978)', () => {
+  const INCLUDED2: CatalogueOptionRead = { ...INCLUDED, id: 'opt-radio', optionCode: 'RADIO', description: 'Radio', equipmentFeatures: [] }
+  const excludes = (from: CatalogueOptionRead, to: CatalogueOptionRead): CatalogueOptionRelationRead => ({
+    fromOptionId: from.id,
+    toOptionId: to.id,
+    toOptionCode: to.optionCode,
+    toOptionDescription: to.description,
+    relationType: 'excludes',
+    priceInCombination: null,
+  })
+  const contains = (from: CatalogueOptionRead, to: CatalogueOptionRead): CatalogueOptionRelationRead => ({
+    ...excludes(from, to),
+    relationType: 'contains',
+  })
+
+  it('two included options that exclude each other raise no warning', () => {
+    renderTab({ spec: buildSpec({ options: [INCLUDED, INCLUDED2], optionRelations: [excludes(INCLUDED, INCLUDED2)] }) })
+    expect(screen.queryByTestId('options-conflict-warning')).not.toBeInTheDocument()
+  })
+
+  it('two included options with draft entries (a reopened configuration, corrected features) raise no warning', () => {
+    // A saved configuration stores every included option with `selected: true`
+    // and reopening puts it in the draft; correcting an included option's
+    // features does the same. Neither is the seller ticking it.
+    renderTab({
+      spec: buildSpec({ options: [INCLUDED, INCLUDED2], optionRelations: [excludes(INCLUDED, INCLUDED2)] }),
+      selected: new Map([
+        [INCLUDED.id, toInput(INCLUDED)],
+        [INCLUDED2.id, toInput(INCLUDED2)],
+      ]),
+    })
+    expect(screen.queryByTestId('options-conflict-warning')).not.toBeInTheDocument()
+  })
+
+  it('a ticked pack that «excludes» its own content raises no warning, whichever way the two rows run', () => {
+    const packIncludedChild = { ...CHILD, isIncluded: true }
+    renderTab({
+      spec: buildSpec({
+        options: [PACK, packIncludedChild, CHILD2, PACK2, OUTER, DEEP],
+        optionRelations: [
+          // contains pack → content, excludes pack → content
+          contains(PACK, packIncludedChild),
+          excludes(PACK, packIncludedChild),
+          // contains pack → content, excludes content → pack
+          contains(PACK2, CHILD2),
+          excludes(CHILD2, PACK2),
+          // the contains row stored content → pack
+          contains(DEEP, OUTER),
+          excludes(OUTER, DEEP),
+        ],
+      }),
+      selected: new Map([
+        [PACK.id, toInput(PACK)],
+        [PACK2.id, toInput(PACK2)],
+        [CHILD2.id, toInput(CHILD2)],
+        [OUTER.id, toInput(OUTER)],
+        [DEEP.id, toInput(DEEP)],
+      ]),
+    })
+    expect(screen.queryByTestId('options-conflict-warning')).not.toBeInTheDocument()
+  })
+
+  it('a ticked option excluding an included one warns', () => {
+    renderTab({
+      spec: buildSpec({ options: [SPORT, INCLUDED], optionRelations: [excludes(SPORT, INCLUDED)] }),
+      selected: new Map([[SPORT.id, toInput(SPORT)]]),
+    })
+    const warning = screen.getByTestId('options-conflict-warning')
+    expect(within(warning).getByText(/Sport seats · Air conditioning/)).toBeInTheDocument()
+  })
+
+  it('an included option excluding a ticked one warns too (the relation’s direction does not matter)', () => {
+    renderTab({
+      spec: buildSpec({ options: [SPORT, INCLUDED], optionRelations: [excludes(INCLUDED, SPORT)] }),
+      selected: new Map([[SPORT.id, toInput(SPORT)]]),
+    })
+    expect(screen.getByTestId('options-conflict-warning')).toBeInTheDocument()
+  })
+
+  it('a ticked option excluding a ticked one warns', () => {
+    renderTab({
+      spec: buildSpec({ options: [SPORT, FOG], optionRelations: [excludes(SPORT, FOG)] }),
+      selected: new Map([
+        [SPORT.id, toInput(SPORT)],
+        [FOG.id, toInput(FOG)],
+      ]),
+    })
+    const warning = screen.getByTestId('options-conflict-warning')
+    expect(within(warning).getByText(/Sport seats · Fog lights/)).toBeInTheDocument()
+  })
+
+  it('an unticked option excluding an included one does not warn', () => {
+    renderTab({ spec: buildSpec({ options: [SPORT, INCLUDED], optionRelations: [excludes(SPORT, INCLUDED)] }) })
+    expect(screen.queryByTestId('options-conflict-warning')).not.toBeInTheDocument()
+  })
+})
+
 describe('OptionsTab — groups in the list order, «Pakete» first (KAN-980)', () => {
   const opt = (id: string, optionGroup: string | null): CatalogueOptionRead => ({
     ...SPORT,

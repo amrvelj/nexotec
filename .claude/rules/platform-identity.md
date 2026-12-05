@@ -128,8 +128,8 @@ The session guard, its idle and absolute ends and what revokes a session: `platf
   **reason** and writes its own `recovery_*` auth event (the Betrieb's manager reads it), an audit
   row and a `security` notice to the user. Staff never recover their own account (403) nor a
   deactivated one (409); every refusal of the service carries a stable `details.rule`. Grant-manager
-  takes an active home user at **any** time, not only after the last manager left. The screen
-  (Administration › Account recovery) is never role-hidden.
+  takes an active home user at **any** time, not only after the last manager left. Its menu
+  entry is staff's, in «Nexotec» (KAN-910); the API's 403 guards the address.
 - Nothing in recovery sets or reads a password (`test_recovery_never_touches_a_password.py`), and
   no `/v1/platform/` route carries a password-shaped field.
 - **The e-mail address is the sign-in and recovery channel.** A manager corrects it only while the

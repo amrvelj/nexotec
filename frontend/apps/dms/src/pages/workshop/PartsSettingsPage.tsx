@@ -19,9 +19,10 @@ const REASON_KINDS = ['return', 'stock_correction', 'close_rest', 'write_off'] a
  * then typed. Nexotec ships no figure and no reason; the units start from the
  * set copied once (ruling 196).
  *
- * The settings: any role reads, the manager writes (`dealership_settings`).
- * The lists: aftersales, parts, the auditor and the manager read; the manager
- * writes (`parts_master_data`).
+ * At the API — the settings: any role reads, the manager writes
+ * (`dealership_settings`); the lists: aftersales, parts, the auditor and the
+ * manager read, the manager writes (`parts_master_data`). The screen, like all
+ * of Verwaltung, opens for the Betriebs-Admin and staff only (KAN-910).
  */
 export function PartsSettingsPage() {
   const { t } = useTranslation()

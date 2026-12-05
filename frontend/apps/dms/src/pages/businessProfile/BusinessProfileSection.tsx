@@ -39,7 +39,8 @@ const TONE: Record<CardStatus, BadgeTone> = {
  * differently from what Nexotec sends, named; and the departments the push
  * could not show at Google. Nexotec's own client is set up by staff; until it
  * is, the section says so and offers nothing. The manager writes
- * (`integration_connections`, never role-hidden: the reads stay).
+ * (`integration_connections`); the reads stay where the matrix allows them,
+ * and the screen is shown in Verwaltung, the Betriebs-Admin's (KAN-910).
  */
 export function BusinessProfileSection() {
   const { t } = useTranslation()

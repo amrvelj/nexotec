@@ -1,8 +1,10 @@
 import type { FilterFieldDef, FilterPredicate } from '@nexotec/ui-kit'
 import type { CatalogueBrowseMode, CatalogueFacetsRead } from '../../api/types'
 
-/** Mode → the production-year default (PRD `NurNeue`): `build` lists the
- * model groups in production, `record` everything. */
+/** The catalogue's mode. On the browse page it only sets the default of
+ * «Nur aktuelle Modelle» (PRD `NurNeue`; KAN-932): on in `build`, off in
+ * `record`. The switch beside it says what it does, so the mode carries no
+ * help text of its own (KAN-984). */
 export function catalogueModeOptions(t: (k: string) => string): { value: CatalogueBrowseMode; label: string }[] {
   return [
     { value: 'build', label: t('catalogueBrowse.mode.build') },

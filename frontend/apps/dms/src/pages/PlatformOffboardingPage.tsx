@@ -36,8 +36,8 @@ const platformExportsKey = (dealershipId: string) => ['platform', 'exports', dea
  * refused while it is. Offboarding deactivates every user and starts the
  * ten-year archive (Q3 A); there is no dealer login after it (Q2 B), so a
  * former manager's copy is an archive export staff produce here, with the
- * reason the audit keeps. Staff-only at the API with a second factor; the
- * entry is never role-hidden (A-RULE-7) and a refusal says so.
+ * reason the audit keeps. Staff-only at the API with a second factor, and a
+ * refusal says so (A-RULE-7); its entry is in the «Nexotec» group, platform staff's only (KAN-910, D-A-45).
  */
 export function PlatformOffboardingPage() {
   const { t, i18n } = useTranslation()

@@ -8813,7 +8813,9 @@ export interface components {
          *     the probe decided, and on `present` the provider's coherent "nothing" —
          *     `variant_unknown_at_provider`, `ProviderRequestError` (a 400/422),
          *     `ProviderAnswerOutOfScopeError` (a 200 without the variant asked, KAN-917)
-         *     or `energy_label_ambiguous` — which looks like a clean empty load otherwise.
+         *     or `energy_label_ambiguous` — which looks like a clean empty load otherwise;
+         *     on `notLoaded`, `type_approval_required` for tyres and the energy label of
+         *     a car with no Typenschein, which cannot be asked for them (KAN-982, ADR-251).
          */
         CatalogueDetailStateRead: {
             /** Loadedat */
