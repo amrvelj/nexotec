@@ -35,6 +35,7 @@ from app.parts.services import suppliers as suppliers_service
 from tests import parts_support as p
 from tests.contact.test_contact_vehicle_party_close_rule import _merge, _run, _wait_until_a_backend_waits_on_a_lock
 from tests.postgres_only import ROW_LOCKS
+from tests.race_support import hold_until_released
 from tests.stock_support import supplier_contact
 from tests.token_support import dealer_group_of
 
@@ -85,7 +86,7 @@ def _pause(monkeypatch, module, name: str, thread: str):
         result = real(*args, **kwargs)
         if threading.current_thread().name == thread and not reached.is_set():
             reached.set()
-            release.wait(timeout=10)
+            hold_until_released(release)  # KAN-988: never resumes on a timer
         return result
 
     monkeypatch.setattr(module, name, paused)
