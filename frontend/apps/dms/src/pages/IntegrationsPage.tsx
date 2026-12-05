@@ -19,7 +19,8 @@ function useIsPlatformAdmin(): boolean {
 /**
  * `/administration/integrations` — Dealer Administration › Integrationen:
  * the Betrieb's connections as cards by category. Manager-only at the API
- * (`integration_connections`); the entry is never role-hidden (A-RULE-7).
+ * (`integration_connections`, A-RULE-7); the entry is in Verwaltung, the
+ * Betriebs-Admin's and platform staff's (KAN-910, D-A-45).
  * Platform staff work across Betriebe, so they are sent to
  * `/platform/providers`, as `/integrations` always showed them the
  * platform view.

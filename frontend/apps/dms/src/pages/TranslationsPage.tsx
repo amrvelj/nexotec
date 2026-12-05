@@ -9,8 +9,8 @@ import { TRANSLATION_SOURCES } from '../components/translations/translationSourc
  * KAN-209 — Platform Administration › Translations (`/platform/translations`;
  * D-A-23, FR-A-29…32): the one panel where platform staff edit the texts
  * Nexotec ships, in DE/FR/IT/EN, served at runtime. One tab per source
- * (`translationSources.ts`); the chosen tab is in the URL. Never role-hidden:
- * anyone may open it and read, the API lets only `platform_admin` write.
+ * (`translationSources.ts`); the chosen tab is in the URL. Anyone may open
+ * the address and read, the API lets only `platform_admin` write; its entry is in the «Nexotec» group, platform staff's only (KAN-910, D-A-45).
  */
 export function TranslationsPage() {
   const { t } = useTranslation()
