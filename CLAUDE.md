@@ -10,7 +10,7 @@ right.
 
 ## What this file is
 
-- Rules that are true in **every** session, whatever you are working on. Rulings for one area
+- Rules true in **every** session. Rulings for one area
   live in `.claude/rules/` and load when you read a file in that area. Workflows are skills
   (`/ticket`, `/verify`, `/spec-review`, `/architect`, `/drift-audit`). Enforcement is hooks,
   and they block — `.claude/README.md` explains each gate.
@@ -70,9 +70,9 @@ CI (Route B): the merge gate is the session's `scripts/dev/check`; GitHub runs `
   scope and priority · price, cost, money · legal, tax, compliance, contracts (auto-i-dat's included) · retention and privacy · anything changing a ruling of his.
   Technical: structure, boundaries, patterns, migrations, tooling, refactoring with no visible change — show the plan, decide, record it as an ADR in the Target
   Architecture when it is one, tell Anto in one plain sentence, do not wait. Mixed: decide the technical part, ask the business part. Asking: Anto present → a pop-up choice (AskUserQuestion: options, recommendation, what each costs);
-  nobody present (scheduled run, cloud session, a question already unanswered) → the question as a callout atop the ticket (options, recommendation, work so far, branch), Status **Anto Review**, stop that ticket once the work not depending on the answer is done.
+  nobody present (scheduled run, cloud session, a question already unanswered) → a callout atop the ticket (question, options, recommendation, work so far, branch), Status **Anto Review**, stop that ticket once the rest is done.
+- A ticket needs Anto at the desk, no question (a preserved or setup edit, his sign-in or click, he asked to watch) → Status **Attended Session**, a new ticket too; never built unattended.
 - Small PRs. A large change ships as a numbered sequence, each mergeable with green CI.
-- Never suppress the import-linter; raise the boundary question instead.
 - A decision taken while building is an ADR in the Target Architecture, not a PR comment. A defect or open question found while building gets its own Kanban ticket at once.
 - **Work is not done when the code merges:** the module PRD's status says what shipped and the
   Gap Analysis cites the new head — every time, whether or not the ticket names them; make those edits in the same session.
