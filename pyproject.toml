@@ -510,6 +510,7 @@ source_modules = [
 forbidden_modules = [
     "app.parts.api",
     "app.parts.consumers",
+    "app.parts.daily_jobs",
     "app.parts.models",
     "app.parts.ownership",
     "app.parts.reconciliation",

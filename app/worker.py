@@ -107,16 +107,20 @@ from app.labour_rate_agreement_merge import (
 )
 from app.message_type_registry import register_message_types
 from app.ownership_registry import register_ownership_providers
+from app.parts.consumers import CONTACT_MERGED_CONSUMER_NAME as PARTS_CONTACT_MERGED_CONSUMER
+from app.parts.consumers import CONTACT_MERGED_EVENT_TYPE as PARTS_CONTACT_MERGED_EVENT
 from app.parts.consumers import SAMPLE_NAMES_CONSUMER_NAME as PARTS_SAMPLE_NAMES_CONSUMER
 from app.parts.consumers import SAMPLE_NAMES_EVENT_TYPE as PARTS_SAMPLE_NAMES_EVENT
 from app.parts.consumers import STARTING_UNITS_CONSUMER_NAME as PARTS_STARTING_UNITS_CONSUMER
 from app.parts.consumers import STARTING_UNITS_EVENT_TYPE as PARTS_STARTING_UNITS_EVENT
+from app.parts.consumers import handle_contact_merged_message as move_parts_suppliers_on_contact_merged
 from app.parts.consumers import (
     handle_dealership_updated_message as rename_unit_samples_on_dealership_updated,
 )
 from app.parts.consumers import (
     handle_module_entitlement_granted_message as copy_starting_units_on_module_granted,
 )
+from app.parts.public import oldest_supplier_label_age_seconds as oldest_parts_supplier_label_age_seconds
 from app.planning.consumers import ORDER_VEHICLE_IDENTIFIED_CONSUMER_NAME as PLANNING_ORDER_VEHICLE_IDENTIFIED_CONSUMER
 from app.planning.consumers import SAMPLE_NAMES_CONSUMER_NAME as PLANNING_SAMPLE_NAMES_CONSUMER
 from app.planning.consumers import SAMPLE_NAMES_EVENT_TYPE as PLANNING_SAMPLE_NAMES_EVENT
@@ -569,6 +573,12 @@ def register_handlers(transport: InProcessTransport) -> None:
         consumer_name=PARTS_SAMPLE_NAMES_CONSUMER,
         handler=rename_unit_samples_on_dealership_updated,
     )
+    # KAN-963 (ADR-267) — a contact merge moves Parts' supplier rows naming the duplicate.
+    transport.register(
+        PARTS_CONTACT_MERGED_EVENT,
+        consumer_name=PARTS_CONTACT_MERGED_CONSUMER,
+        handler=move_parts_suppliers_on_contact_merged,
+    )
     # KAN-862 (ADR-242 T3) — the workshop order's car got its VIN: its bookings move from the
     # configuration to the record (planning names no context above it; the event is handed in here).
     transport.register(
@@ -646,6 +656,7 @@ def _heartbeat(db, transport: InProcessTransport) -> None:
     record_label_age_seconds("aftersales.package", package_label_age)
     agreement_label_age = oldest_agreement_contact_label_age_seconds(db)
     record_label_age_seconds("platform.labour_rate_agreement", agreement_label_age)
+    record_label_age_seconds("parts.supplier", oldest_parts_supplier_label_age_seconds(db))
 
     logger.info(
         "outbox heartbeat",

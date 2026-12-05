@@ -15,7 +15,9 @@ channel the dialog opens on. SELECTs only.
 
 `supplier_contact` (KAN-465) is Stock's purchase booking's read of the contact
 it names as the supplier: its label, whether it holds the supplier role, and
-the VAT-registration prefill. SELECTs only.
+the VAT-registration prefill. SELECTs only. Parts reads it too, and
+`list_supplier_businesses` (KAN-963, ADR-267): the group's business contacts
+holding the supplier role — Parts' suppliers list.
 """
 
 from app.contact.models.contact import ContactLifecycleStatus
@@ -41,7 +43,12 @@ from app.contact.services.message_recipient import (
     preselected_message_channel,
 )
 from app.contact.services.reconciliation_targets import contact_exists, contact_reference_check
-from app.contact.services.supplier_contact import SupplierContact, supplier_contact
+from app.contact.services.supplier_contact import (
+    SupplierBusiness,
+    SupplierContact,
+    list_supplier_businesses,
+    supplier_contact,
+)
 from app.contact.services.vehicle_page import StockItemsFor, contact_vehicle_page
 from app.contact.services.vehicle_party import resolve_live_contact_id
 from app.contact.services.vehicle_party_labels import (
@@ -64,6 +71,7 @@ __all__ = [
     "ContactVehiclePage",
     "MessageRecipient",
     "StockItemsFor",
+    "SupplierBusiness",
     "SupplierContact",
     "VehiclePartyRef",
     "VehiclePartyRole",
@@ -79,6 +87,7 @@ __all__ = [
     "get_contact_sales_labels",
     "has_any_basis_for_group",
     "has_usable_domicile_address",
+    "list_supplier_businesses",
     "list_vehicle_party_holders",
     "message_recipient",
     "oldest_advisor_label_age_seconds",

@@ -352,6 +352,18 @@
       "write": []
     },
     {
+      "label": "Parts articles and suppliers (change articles and prices; what Parts keeps about a supplier)",
+      "key": "parts_articles",
+      "read": [
+        "aftersales",
+        "parts",
+        "auditor"
+      ],
+      "write": [
+        "parts"
+      ]
+    },
+    {
       "label": "Planner",
       "key": "planner",
       "read": [

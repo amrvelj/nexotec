@@ -65,6 +65,7 @@ from app.inventory.models.stock_item_publishing import StockItemMedia, StockItem
 from app.inventory.models.website_listing import StockItemWebsiteListing
 from app.parts.models.master_data import ArticleGroup, Reason, Unit
 from app.parts.models.starting_set import StartingSet as PartsStartingSet
+from app.parts.models.supplier import Supplier as PartsSupplier
 from app.planning.models.booking import Booking, BookingResource, OverruledWarning
 from app.planning.models.lists import Qualification, TechnicianType, WorkplaceType
 from app.planning.models.resource import Resource, ResourceQualification, WorkingHours
@@ -242,6 +243,7 @@ __all__ = [
     "OutboxMessage",
     "OverruledWarning",
     "PartsStartingSet",
+    "PartsSupplier",
     "PlateLookupCacheEntry",
     "PlatformStatusIncident",
     "ProcessedEvent",

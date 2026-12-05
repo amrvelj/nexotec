@@ -1,12 +1,14 @@
 """Parts' export declaration (KAN-218, FR-A-44; KAN-963): the Betrieb's units, article groups
-and reasons, and the marker of the starting set copied. Every Parts table carries `tenant_id`,
-so each is scoped by it."""
+and reasons, the marker of the starting set copied, and what it keeps about its suppliers
+(`parts_supplier`; the contact itself is Contact's to export). Every Parts table carries
+`tenant_id`, so each is scoped by it."""
 
 from collections.abc import Sequence
 
 from app.core.export import ExportedTable, TableExporter, table_of
 from app.parts.models.master_data import ArticleGroup, Reason, Unit
 from app.parts.models.starting_set import StartingSet
+from app.parts.models.supplier import Supplier
 
 
 def _tenant(model) -> ExportedTable:
@@ -18,4 +20,4 @@ class PartsExporter(TableExporter):
     context = "parts"
 
     def exported_tables(self) -> Sequence[ExportedTable]:
-        return (_tenant(Unit), _tenant(ArticleGroup), _tenant(Reason), _tenant(StartingSet))
+        return (_tenant(Unit), _tenant(ArticleGroup), _tenant(Reason), _tenant(StartingSet), _tenant(Supplier))

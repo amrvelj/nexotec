@@ -5,21 +5,26 @@ repaired.
 - every row names a Betrieb that exists (`tenant_id`);
 - the actor columns of every table that has them (KAN-243).
 
-Units, article groups and reasons hold no other context's id. The location, the supplier
-(a contact) and the vehicle join here with the tables that name them (the article and after).
+- a supplier row names a contact that exists (`parts_supplier.contact_id`; ADR-267 — the one
+  place in Parts that holds a contact's id).
+
+Units, article groups and reasons hold no other context's id. The location and the vehicle
+join here with the tables that name them (the article and after).
 """
 
 from sqlalchemy.orm import Session
 
+from app.contact.public import contact_reference_check
 from app.core.reconciliation import ReconciliationRun, ReferenceCheck, StateCheck, run_reconciliation
 from app.parts.models.master_data import ArticleGroup, Reason, Unit
 from app.parts.models.starting_set import StartingSet
+from app.parts.models.supplier import Supplier
 from app.platform.public import actor_reference_checks, dealership_reference_check
 
 CONTEXT = "parts"
 
 # Every Parts table with created_by / updated_by (KAN-243).
-ACTOR_TABLES = (Unit, ArticleGroup, Reason)
+ACTOR_TABLES = (Unit, ArticleGroup, Reason, Supplier)
 
 CHECKS: list[ReferenceCheck | StateCheck] = [
     *(
@@ -29,7 +34,13 @@ CHECKS: list[ReferenceCheck | StateCheck] = [
             source_row_id_column=model.id,
             source_fk_column=model.tenant_id,
         )
-        for model in (Unit, ArticleGroup, Reason, StartingSet)
+        for model in (Unit, ArticleGroup, Reason, StartingSet, Supplier)
+    ),
+    contact_reference_check(
+        label="parts_supplier.contact_id -> contact.id",
+        source_model=Supplier,
+        source_row_id_column=Supplier.id,
+        source_fk_column=Supplier.contact_id,
     ),
     *actor_reference_checks(*ACTOR_TABLES),
 ]

@@ -7,11 +7,18 @@ Today: the registration of Parts' settings P1 to P7 (`app/setting_registry.py`),
 export declaration (`app/export_registry.py`) and its item on the setup checklist — «at least
 one article group» (`app/checklist_registry.py`, ADR-266). What Aftersales calls — search, hold, release,
 order, book out, take back (decision 92) — joins with the tickets that build it (KAN-964 on).
-Parts never calls Aftersales back.
+Parts never calls Aftersales back. For the worker's heartbeat: the age of the stalest supplier
+label (`oldest_supplier_label_age_seconds`, ADR-267).
 """
 
 from app.parts.services.data_export import PartsExporter
 from app.parts.services.parts_settings import register_settings
 from app.parts.services.setup_checklist import article_groups_checklist_item
+from app.parts.services.suppliers import oldest_supplier_label_age_seconds
 
-__all__ = ["PartsExporter", "article_groups_checklist_item", "register_settings"]
+__all__ = [
+    "PartsExporter",
+    "article_groups_checklist_item",
+    "oldest_supplier_label_age_seconds",
+    "register_settings",
+]

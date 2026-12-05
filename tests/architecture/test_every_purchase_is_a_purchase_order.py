@@ -46,6 +46,7 @@ _PARTS_TABLES: dict[str, str] = {
     "parts_article_group": "A group of articles with its markup and two ticks: a setting of the Betrieb, nothing bought.",
     "parts_reason": "A reason offered for a return, a correction, closing a rest or a write-off: the word, not the event.",
     "parts_starting_set": "The marker that Nexotec's five units were copied into the Betrieb's list once: no purchase.",
+    "parts_supplier": "What the parts store knows about a supplier — our customer number, his shop, his periods: whom one buys from, not something bought.",
 }
 
 

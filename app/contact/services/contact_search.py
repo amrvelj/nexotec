@@ -7,7 +7,7 @@ import uuid
 from typing import Any
 
 from sqlalchemy import ColumnElement, func, or_, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, load_only
 
 from app.contact.models.contact import (
     AddressType,
@@ -31,7 +31,7 @@ from app.core.config import get_settings
 from app.core.pagination import SortPageParams, count_capped, paginate_query_sorted
 from app.core.relative_dates import start_of_current_period, start_of_day_days_ago
 from app.core.sorting import build_page_for_sort
-from app.core.text_collation import sort_by_text
+from app.core.text_collation import TextSortKey, sort_by_text
 from app.core.validators import normalise_phone
 
 
@@ -281,6 +281,27 @@ def list_contacts(
                 rows.append(contact)
     items, next_cursor = build_page_for_sort(rows, params)
     return items, next_cursor, total, total_is_estimate
+
+
+def businesses_holding_role(db: Session, *, group_id: uuid.UUID, role: ContactRole) -> list[Contact]:
+    """The business contacts of the caller's own group that hold `role` today, by name; a
+    merged contact is left out (its survivor stands for it). Not paged: the callers read a
+    short list whole (KAN-963: a garage's parts suppliers). Only the columns a label needs
+    are loaded — a whole row would decrypt `tax_id`."""
+
+    return list(
+        db.scalars(
+            select(Contact)
+            .options(load_only(Contact.company_name, Contact.first_name, Contact.last_name, Contact.contact_number))
+            .where(
+                Contact.group_id == group_id,
+                Contact.contact_type == ContactType.BUSINESS,
+                Contact.lifecycle_status != ContactLifecycleStatus.MERGED,
+                holds_role(role),
+            )
+            .order_by(TextSortKey(Contact.company_name), Contact.contact_number, Contact.id)
+        ).all()
+    )
 
 
 def _primary_contact_maps(db: Session, contact_ids):

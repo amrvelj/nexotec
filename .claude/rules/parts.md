@@ -12,7 +12,7 @@ paths:
   - "tests/architecture/test_every_purchase_is_a_purchase_order.py"
   - "tests/architecture/test_the_limit_is_one_function.py"
 ---
-<!-- Maintainer note. ADR-257 to ADR-262 (KAN-963, 2026-12-04). Summarises the Aftersales PRD page
+<!-- Maintainer note. ADR-257 to ADR-262, ADR-266, ADR-267 (KAN-963, 2026-12-04/05). Summarises the Aftersales PRD page
 «Build slice 2 - parts, and the limit» (version 1.0, approved by Anto 2026-12-03)
 https://app.notion.com/p/42b3e79334dd81feb743de0899e0f593 — binding; read the section behind a line
 before building against it. Its tickets: KAN-963 to KAN-969, built in the order of «Depends on».
@@ -90,15 +90,25 @@ Last verified against main@ba33738 (2026-12-04). -->
   (the architect's choice; decision 107 itself says a new price changes no existing line). The
   article is the aggregate (one version); «asked once» is a 409 with the figures until the request
   confirms. Search (decision 141): one folded `search_text`, plain `LIKE`.
-- **Rights (ADR-262; Anto, 2026-12-04).** `parts_purchase_prices` («see purchase prices and cost»):
-  aftersales, parts, auditor, manager. `parts_articles` («change articles and prices»): parts,
-  manager. `parts_master_data` (groups, units, reasons): the manager writes. The technician is on
-  none; purchase price and cost travel in one nested block that is null without the right. The
-  advisor still creates an article on demand, marked «new, not checked» (ruling 198).
-- **Supplier (ADR-262).** A contact with the role «supplier»; Parts' own data about it is
-  `parts_supplier_profile` per Betrieb (three-column pattern, follows `contact.merged`). The
-  suppliers list shows **company** contacts with the role (Anto, 2026-12-04). The contact's role and
-  Stock's purchase dialog are not Parts' to change.
+- **Rights (ADR-262, ADR-267; Anto, 2026-12-04, ruling 204).** `parts_purchase_prices` («see
+  purchase prices and cost»): aftersales, parts, auditor, manager. `parts_articles` («change
+  articles and prices», and what Parts keeps about a supplier): read aftersales, parts, auditor,
+  manager; write parts, manager. `parts_master_data` (groups, units, reasons): the manager writes.
+  The technician is on none; purchase price and cost travel in one nested block that is null
+  without the right. The advisor still creates an article on demand, marked «new, not checked»
+  (ruling 198).
+- **Supplier (ADR-262, ADR-267; section 3.2).** A **business** contact holding the role
+  «supplier» (ruling 199; `contact.public.supplier_contact` / `list_supplier_businesses`). What
+  Parts keeps about it is `parts_supplier`, one row per Betrieb and contact, made the first time
+  something is stored (409 `parts_supplier_role_required` without the role) — **the only Parts
+  table holding the contact's id** (three-column pattern once; nightly `parts.supplier_labels`,
+  gauge `parts.supplier`); every other Parts table names a supplier by a foreign key to this row.
+  `parts.contact_merged` re-points the row, or — where the survivor has one — keeps the
+  survivor's values, fills its blanks and deletes the duplicate's. A contact that lost the role
+  keeps its row, read-only, and leaves the list. The API field is `accountNumber` («Unsere
+  Kundennummer»: no API name says «customer», ADR-210). API `/v1/dealerships/{id}/parts/suppliers`
+  behind `aftersales` alone; `If-Match: 0` creates. The contact's role and Stock's purchase dialog
+  are not Parts' to change.
 - **Nexotec ships no figure** (section 5): the starting set of units has names and «takes decimals»
   only. `consumers.py` copies it on `platform.module_entitlement.granted` for `aftersales`, once ever
   (marker `parts_starting_set`; ruling 196, check 201): a unit renamed or removed never comes back,

@@ -2230,6 +2230,41 @@ export interface paths {
         patch: operations["update_reason_v1_dealerships__dealership_id__parts_reasons__entry_id__patch"];
         trace?: never;
     };
+    "/v1/dealerships/{dealership_id}/parts/suppliers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Suppliers */
+        get: operations["list_suppliers_v1_dealerships__dealership_id__parts_suppliers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dealerships/{dealership_id}/parts/suppliers/{contact_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Supplier */
+        get: operations["get_supplier_v1_dealerships__dealership_id__parts_suppliers__contact_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Save Supplier */
+        patch: operations["save_supplier_v1_dealerships__dealership_id__parts_suppliers__contact_id__patch"];
+        trace?: never;
+    };
     "/v1/dealerships/{dealership_id}/parts/units": {
         parameters: {
             query?: never;
@@ -15367,6 +15402,59 @@ export interface components {
             /** Sortorder */
             sortOrder?: number | null;
         };
+        /** PartsSupplierList */
+        PartsSupplierList: {
+            /** Items */
+            items: components["schemas"]["PartsSupplierRead"][];
+        };
+        /** PartsSupplierRead */
+        PartsSupplierRead: {
+            /** Accountnumber */
+            accountNumber: string | null;
+            /**
+             * Contactid
+             * Format: uuid
+             */
+            contactId: string;
+            /** Deliverynote */
+            deliveryNote: string | null;
+            /** Issupplier */
+            isSupplier: boolean;
+            /** Name */
+            name: string;
+            /** Oldpartsreturndays */
+            oldPartsReturnDays: number | null;
+            /** Orderby */
+            orderBy: string | null;
+            /** Orderemail */
+            orderEmail: string | null;
+            /** Returndays */
+            returnDays: number | null;
+            /** Shopurl */
+            shopUrl: string | null;
+            /** Version */
+            version: number;
+        };
+        /**
+         * PartsSupplierUpdate
+         * @description The fields named are saved; null or blank clears one.
+         */
+        PartsSupplierUpdate: {
+            /** Accountnumber */
+            accountNumber?: string | null;
+            /** Deliverynote */
+            deliveryNote?: string | null;
+            /** Oldpartsreturndays */
+            oldPartsReturnDays?: number | null;
+            /** Orderby */
+            orderBy?: string | null;
+            /** Orderemail */
+            orderEmail?: string | null;
+            /** Returndays */
+            returnDays?: number | null;
+            /** Shopurl */
+            shopUrl?: string | null;
+        };
         /** PartsUnitCreate */
         PartsUnitCreate: {
             /** Name */
@@ -26535,6 +26623,118 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PartsReasonRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_suppliers_v1_dealerships__dealership_id__parts_suppliers_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                dealership_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartsSupplierList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_supplier_v1_dealerships__dealership_id__parts_suppliers__contact_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                contact_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartsSupplierRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_supplier_v1_dealerships__dealership_id__parts_suppliers__contact_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                contact_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartsSupplierUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartsSupplierRead"];
                 };
             };
             /** @description Validation Error */

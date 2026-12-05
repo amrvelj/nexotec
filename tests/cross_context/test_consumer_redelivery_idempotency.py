@@ -416,6 +416,38 @@ def _stock_suppliers_on_contact_merged(db_session, engine, monkeypatch):
     return message, items_on_survivor
 
 
+def _parts_suppliers_on_contact_merged(db_session, engine, monkeypatch):
+    """KAN-963 (ADR-267) — a contact merge: Parts moves the supplier row naming the duplicate
+    to the survivor once (the measure is how often a row on the survivor was written after
+    its creation — its version above the first: the move is one write, a second delivery
+    would be another)."""
+
+    from app.core.base import utcnow
+    from app.parts.models.supplier import Supplier
+    from tests.sales.test_sales_contact_merged_consumer import _contact, _merge
+
+    tenant_id, group_id = uuid.uuid4(), uuid.uuid4()
+    survivor = _contact(db_session, group_id, tenant_id, "Survivor")
+    duplicate = _contact(db_session, group_id, tenant_id, "Duplicate")
+    db_session.add(
+        Supplier(
+            tenant_id=tenant_id,
+            contact_id=duplicate.id,
+            contact_label="Duplicate Keller",
+            contact_label_refreshed_at=utcnow(),
+            account_number="104482",
+        )
+    )
+    db_session.commit()
+    message = _merge(db_session, duplicate_id=duplicate.id, survivor_id=survivor.id, group_id=group_id)
+
+    def rows_on_survivor(db: Session) -> int:
+        writes = func.coalesce(func.sum(Supplier.version - 1), 0)
+        return db.scalar(select(writes).where(Supplier.contact_id == survivor.id))
+
+    return message, rows_on_survivor
+
+
 def _workshop_orders_on_contact_merged(db_session, engine, monkeypatch):
     """KAN-837 — a contact merge: Aftersales moves the order naming the
     duplicate to the survivor once (the measure counts orders on the survivor)."""
@@ -1698,6 +1730,7 @@ _FIXTURES: dict[str, Fixture] = {
     "sales.contact_merged": _contact_merged,
     "inventory.contact_merged": _stock_suppliers_on_contact_merged,
     "aftersales.contact_merged": _workshop_orders_on_contact_merged,
+    "parts.contact_merged": _parts_suppliers_on_contact_merged,
     "valuation.contact_merged": _valuations_on_contact_merged,
     "aftersales.vehicle_merged": _workshop_orders_on_vehicle_merged,
     "aftersales.order_bookings_on_booked": _order_booking_fact("planning.booking.booked", "booked", 1),

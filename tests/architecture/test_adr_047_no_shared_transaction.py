@@ -380,6 +380,8 @@ _READS = {
     "app.contact.public.get_contact_sales_labels",  # KAN-590: label read for sales.contact_labels
     "app.contact.public.contact_display_name",  # KAN-465: formats a read ContactRef, no session
     "app.contact.public.supplier_contact",  # KAN-465: the purchase booking's SELECT-only read of its supplier
+    # KAN-963: Parts' suppliers list — the group's business contacts holding the role, one SELECT.
+    "app.contact.public.list_supplier_businesses",
     "app.contact.public.has_usable_domicile_address",
     # KAN-185: Sales' contact.merged consumer follows the survivor's merge chain; a SELECT only.
     "app.contact.public.resolve_live_contact_id",

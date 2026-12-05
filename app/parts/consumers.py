@@ -14,17 +14,29 @@
   language as it now stands (`starting_units.rename_samples`, which re-reads the language
   through `platform.public`). Any other change of the Betrieb is a no-op. Idempotent by
   `eventId` and by itself: a sample already in the language is left alone.
+- `contact.merged` -> `parts.contact_merged` (`handle_contact_merged_message`; ADR-267): a
+  supplier row naming the merged contact moves to the survivor, in Parts' own transaction
+  (ADR-047; the merge writes nothing of Parts'). The fact's tenant is the **group**
+  (contacts are group-scoped, ADR-014), so the row of every Betrieb naming the duplicate
+  moves. Delivery is unordered, so the survivor is re-read from its owner (the end of its
+  merge chain); a chain that leaves the group or does not end falls back to the payload's
+  survivor. Idempotent: a redelivery finds nothing left on the duplicate.
 
 The grant is acted on as stated, without re-reading the entitlement: a Betrieb that held
 Aftersales for a moment got its units, which stay inert without the module (delivery is
 unordered; the set is copied once whatever arrives later).
 """
 
+import uuid
+
 from sqlalchemy.orm import Session
 
+from app.contact.public import resolve_live_contact_id
 from app.core.outbox_model import OutboxMessage
 from app.core.permissions import ModuleCode
+from app.parts.services.locks import lock_supplier_contact
 from app.parts.services.starting_units import copy_starting_units, rename_samples
+from app.parts.services.suppliers import repoint_merged_supplier
 from app.platform.public import DEALERSHIP_UPDATED_EVENT, MODULE_ENTITLEMENT_GRANTED_EVENT
 
 STARTING_UNITS_CONSUMER_NAME = "parts.starting_units_on_module_granted"
@@ -32,6 +44,9 @@ STARTING_UNITS_EVENT_TYPE = MODULE_ENTITLEMENT_GRANTED_EVENT
 
 SAMPLE_NAMES_CONSUMER_NAME = "parts.unit_sample_names_on_dealership_updated"
 SAMPLE_NAMES_EVENT_TYPE = DEALERSHIP_UPDATED_EVENT
+CONTACT_MERGED_CONSUMER_NAME = "parts.contact_merged"
+CONTACT_MERGED_EVENT_TYPE = "contact.merged"
+
 # The field of `platform.dealership.updated`'s `changedFields` the samples follow.
 _LANGUAGE_FIELD = "defaultCorrespondenceLanguage"
 
@@ -50,3 +65,16 @@ def handle_dealership_updated_message(db: Session, message: OutboxMessage) -> No
     if message.tenant_id is None:
         raise ValueError(f"{message.event_type} message {message.id} has no tenant_id.")
     rename_samples(db, dealership_id=message.tenant_id, source_event_id=message.id)
+
+
+def handle_contact_merged_message(db: Session, message: OutboxMessage) -> None:
+    if message.tenant_id is None:
+        raise ValueError(f"{message.event_type} message {message.id} has no tenant_id.")
+    payload = message.payload or {}
+    duplicate_id = uuid.UUID(payload["contactId"])
+    survivor_id = uuid.UUID(payload["duplicateOfContactId"])
+    # Before any supplier row is read: a save naming the duplicate in flight commits first (and
+    # is moved below) or waits and reads the contact merged (services/locks.py).
+    lock_supplier_contact(db, duplicate_id)
+    target_id = resolve_live_contact_id(db, group_id=message.tenant_id, contact_id=survivor_id) or survivor_id
+    repoint_merged_supplier(db, group_id=message.tenant_id, duplicate_id=duplicate_id, target_id=target_id)

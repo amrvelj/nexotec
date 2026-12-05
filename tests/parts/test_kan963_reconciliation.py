@@ -75,3 +75,26 @@ def test_an_actor_naming_no_user_is_reported(db_session, stocked):
         ("parts_article_group.created_by -> user.id", group_id),
         ("parts_reason.updated_by -> user.id", reason_id),
     }
+
+
+def test_a_supplier_row_naming_no_contact_is_reported(db_session, stocked):
+    """ADR-267: `parts_supplier` is the one place in Parts that holds a contact's id."""
+
+    from app.core.base import utcnow
+    from app.parts.models.supplier import Supplier
+    from tests.stock_support import supplier_contact
+
+    dealership_id = stocked[0]
+    known = Supplier(
+        tenant_id=dealership_id,
+        contact_id=supplier_contact(db_session, tenant_id=dealership_id, name="Teile Muster AG", business=True),
+        contact_label="Teile Muster AG",
+        contact_label_refreshed_at=utcnow(),
+    )
+    lost = Supplier(
+        tenant_id=dealership_id, contact_id=uuid.uuid4(), contact_label="Weg AG", contact_label_refreshed_at=utcnow()
+    )
+    db_session.add_all([known, lost])
+    db_session.commit()
+
+    assert _findings(db_session) == {("parts_supplier.contact_id -> contact.id", lost.id)}
