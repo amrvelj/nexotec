@@ -695,7 +695,7 @@ def to_master(row: CatalogueTreeVersion, *, brand: str, vehicle_kind_code: str) 
         brand_display_name=brand,
         model_group_name=row.model,
         variant_name=row.version,
-        model_year_from=year_from or 0,
+        model_year_from=year_from or None,
         model_year_to=year_to,
         vehicle_kind_code=vehicle_kind_code,
         fuel_type_code=row.fuel_code,

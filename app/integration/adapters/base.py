@@ -30,7 +30,7 @@ class VariantMasterData:
     brand_display_name: str
     model_group_name: str
     variant_name: str
-    model_year_from: int
+    model_year_from: int | None  # None: the provider gave no start (KAN-931)
     model_year_to: int | None
     vehicle_kind_code: str
     fuel_type_code: str | None

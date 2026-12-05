@@ -8926,7 +8926,7 @@ export interface components {
             /** Modelgroupname */
             modelGroupName: string;
             /** Modelyearfrom */
-            modelYearFrom: number;
+            modelYearFrom: number | null;
             /** Modelyearto */
             modelYearTo: number | null;
             spec: components["schemas"]["VehicleSpecBlockRead"];
@@ -19293,7 +19293,7 @@ export interface components {
             /** Modelgroupname */
             modelGroupName: string | null;
             /** Modelyearfrom */
-            modelYearFrom: number;
+            modelYearFrom: number | null;
             /** Modelyearto */
             modelYearTo: number | null;
             /** Newpriceforyear */

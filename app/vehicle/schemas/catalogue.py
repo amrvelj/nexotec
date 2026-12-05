@@ -155,7 +155,7 @@ class CatalogueVariantRead(CamelModel):
     model_group_id: uuid.UUID
     model_group_name: str
     variant_name: str
-    model_year_from: int
+    model_year_from: int | None
     model_year_to: int | None
     in_production: bool
     # The five coded fields that predate the ADR-071 spec block and stay

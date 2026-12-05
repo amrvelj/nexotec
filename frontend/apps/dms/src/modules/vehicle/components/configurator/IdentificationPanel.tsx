@@ -343,7 +343,8 @@ function registrationYear(date: string | null | undefined): number | null {
  * start and end years (`productionStart`/`productionEnd`, identapi_parse.py), compared as they are. */
 function fitsRegistration(v: VariantCandidateRead, year: number | null): boolean {
   if (year == null) return true
-  return year >= v.modelYearFrom && (v.modelYearTo == null || year <= v.modelYearTo)
+  // KAN-931: an unknown start (null) limits nothing.
+  return (v.modelYearFrom == null || year >= v.modelYearFrom) && (v.modelYearTo == null || year <= v.modelYearTo)
 }
 
 function variantRow(
@@ -352,10 +353,13 @@ function variantRow(
   firstRegistrationYear: number | null,
 ): PickerRow {
   const psUnit = t('catalogueBrowse.columns.ps')
+  // KAN-931: a variant whose start year the provider did not give reads «—», never «0–» or «seit 0».
   const years =
-    v.modelYearTo != null
-      ? t('configurator.identify.productionYears', { from: v.modelYearFrom, to: v.modelYearTo })
-      : t('configurator.identify.inProduction', { from: v.modelYearFrom })
+    v.modelYearFrom == null
+      ? '—'
+      : v.modelYearTo != null
+        ? t('configurator.identify.productionYears', { from: v.modelYearFrom, to: v.modelYearTo })
+        : t('configurator.identify.inProduction', { from: v.modelYearFrom })
   // KAN-547: name, trim, production years, power, list price (FR-C-02 step 4);
   // KAN-919: each said once — no model or trim the variant name repeats.
   const label = vehicleLabel([v.brandDisplayName, v.modelGroupName, v.variantName])
