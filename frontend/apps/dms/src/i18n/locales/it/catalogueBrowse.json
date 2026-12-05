@@ -10,8 +10,7 @@
   "mode": {
     "label": "Modalità",
     "build": "Veicolo nuovo",
-    "record": "Veicolo usato",
-    "tooltip": "Nuovo mostra solo le serie in produzione; usato mostra tutto."
+    "record": "Veicolo usato"
   },
   "drilldown": {
     "brand": "Marca",
