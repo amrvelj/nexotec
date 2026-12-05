@@ -1,0 +1,11 @@
+{
+  "title": "Werkstatt",
+  "subtitle": "Was Werkstatt und Teilelager des Betriebs voraussetzen: Stundenansätze, Servicekatalog, Planer-Ressourcen, Artikelgruppen und die Einstellungen der Teile.",
+  "tabs": {
+    "labourRates": "Stundenansätze",
+    "serviceCatalogue": "Servicekatalog",
+    "plannerResources": "Planer-Ressourcen",
+    "articleGroups": "Artikelgruppen",
+    "parts": "Teile"
+  }
+}

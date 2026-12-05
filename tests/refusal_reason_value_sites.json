@@ -135,6 +135,20 @@
         "own_mailbox_in_error"
       ]
     },
+    "app/parts/services/field_rules.py::_refuse::reason": {
+      "kind": "refusal",
+      "values": [
+        "parts_date_in_the_past",
+        "parts_date_too_far_ahead",
+        "parts_price_below_zero",
+        "parts_price_too_large",
+        "parts_price_too_precise",
+        "parts_quantity_not_above_zero",
+        "parts_quantity_not_whole",
+        "parts_quantity_too_large",
+        "parts_quantity_too_precise"
+      ]
+    },
     "app/planning/services/bookings.py::_raise_refusal::first.reason": {
       "kind": "refusal",
       "hints": {

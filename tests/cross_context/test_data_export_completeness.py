@@ -97,6 +97,7 @@ def test_every_context_is_in_the_registry():
         "reporting",
         "aftersales",
         "planning",
+        "parts",
         *STUB_CONTEXTS,
     }
 
@@ -104,8 +105,8 @@ def test_every_context_is_in_the_registry():
 def _seed(client, engine, dealership_id, headers, manager):
     """A Betrieb with data in each built context: users and a membership, a
     contact with contact channels, a stock item, an offer with a document,
-    a valuation, a vehicle configuration, an integration connection and a
-    planner workplace with its type."""
+    a valuation, a vehicle configuration, an integration connection, a
+    planner workplace with its type and an article group of Parts."""
 
     from sqlalchemy import select
 
@@ -116,6 +117,7 @@ def _seed(client, engine, dealership_id, headers, manager):
     from app.inventory.models.stock_item import StockItemCondition
     from app.inventory.schemas.stock_item import StockItemCreate
     from app.inventory.services.stock_item import create_stock_item
+    from app.parts.services import master_data as parts_lists
     from app.planning.services import lists as planning_lists
     from app.planning.services import resources as planning_resources
     from app.platform.organisation.models.dealership import Location
@@ -211,6 +213,10 @@ def _seed(client, engine, dealership_id, headers, manager):
             location_id=session.scalar(select(Location.id).where(Location.tenant_id == tenant)),
             workplace_type_id=lift.id,
         )
+        parts_lists.create_entry(
+            session, parts_lists.ARTICLE_GROUPS, dealership_id=tenant, actor_id=uuid.UUID(manager["id"]),
+            name="Bremsen",
+        )
         session.commit()
     finally:
         session.close()
@@ -250,6 +256,7 @@ def test_a_seeded_betriebs_export_holds_exactly_its_rows(client, export_store, e
     # The seed reached every built context's export.
     assert {
         "core", "platform", "contact", "inventory", "sales", "valuation", "vehicle", "integration", "planning",
+        "parts",
     } <= set(filled)
     # What the seed made for this Betrieb, counted by hand — not through the
     # export's own scope functions, which `expected` above relies on.
@@ -263,6 +270,7 @@ def test_a_seeded_betriebs_export_holds_exactly_its_rows(client, export_store, e
         ("valuation", "valuation"): 1,
         ("planning", "planning_workplace_type"): 1,
         ("planning", "planning_resource"): 1,
+        ("parts", "parts_article_group"): 1,
     }
     assert {key: len(rows_in(archive, *key)) for key in by_hand} == by_hand
     # No row of the other Betrieb (its own id never appears as an owner).

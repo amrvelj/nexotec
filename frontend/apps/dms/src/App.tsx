@@ -58,6 +58,10 @@ const LabourRatesPage = lazyPage(() => import('./pages/LabourRatesPage'), 'Labou
 const PlannerResourcesPage = lazyPage(() => import('./pages/PlannerResourcesPage'), 'PlannerResourcesPage')
 const PlannerDayPage = lazyPage(() => import('./modules/planning/pages/PlannerDayPage'), 'PlannerDayPage')
 const ServicePackagesPage = lazyPage(() => import('./pages/ServicePackagesPage'), 'ServicePackagesPage')
+const WorkshopLayout = lazyPage(() => import('./pages/workshop/WorkshopLayout'), 'WorkshopLayout')
+const OldWorkshopAddress = lazyPage(() => import('./pages/workshop/OldWorkshopAddress'), 'OldWorkshopAddress')
+const ArticleGroupsPage = lazyPage(() => import('./pages/workshop/ArticleGroupsPage'), 'ArticleGroupsPage')
+const PartsSettingsPage = lazyPage(() => import('./pages/workshop/PartsSettingsPage'), 'PartsSettingsPage')
 const SetupChecklistPage = lazyPage(() => import('./pages/SetupChecklistPage'), 'SetupChecklistPage')
 const LegalAcceptancePage = lazyPage(() => import('./pages/LegalAcceptancePage'), 'LegalAcceptancePage')
 const SetupInProgressPage = lazyPage(() => import('./pages/SetupInProgressPage'), 'SetupInProgressPage')
@@ -169,13 +173,25 @@ export default function App() {
                 {/* KAN-215: the Betrieb's shared mailbox. */}
                 <Route path="/administration/mail" element={<MailAdministrationPage />} />
                 <Route path="/administration/number-ranges" element={<NumberRangesPage />} />
-                {/* KAN-806: the labour-rates screen embeds the settings rows of O16, O18 and O19; the area
-                    itself is /administration/settings/labour_rates (KAN-805 criterion 6). */}
-                <Route path="/administration/labour-rates" element={<LabourRatesPage />} />
-                {/* KAN-808: the planner's resources and lists, embedding the settings rows of O6 and O7;
-                    the area itself is /administration/settings/planning (KAN-805 criterion 6). */}
-                <Route path="/administration/planner-resources" element={<PlannerResourcesPage />} />
-                <Route path="/administration/service-catalogue" element={<ServicePackagesPage />} />
+                {/* KAN-963 (ruling 197; Dealer Administration, revision 1.3): Verwaltung › Werkstatt —
+                    one layout, one address per tab (ADR-266). The three screens that were entries of
+                    their own keep their content; their old addresses redirect for good (FR-A-57). */}
+                <Route path="/administration/workshop" element={<WorkshopLayout />}>
+                  <Route index element={<OldWorkshopAddress />} />
+                  {/* KAN-806: embeds the settings rows of O16, O18 and O19; the area itself is
+                      /administration/settings/labour_rates (KAN-805 criterion 6). */}
+                  <Route path="labour-rates" element={<LabourRatesPage />} />
+                  <Route path="service-catalogue" element={<ServicePackagesPage />} />
+                  {/* KAN-808: embeds the settings rows of O6 and O7; the area itself is
+                      /administration/settings/planning (KAN-805 criterion 6). */}
+                  <Route path="planner-resources" element={<PlannerResourcesPage />} />
+                  {/* KAN-963: Parts' settings (slice 2, section 5; ruling 203). */}
+                  <Route path="article-groups" element={<ArticleGroupsPage />} />
+                  <Route path="parts" element={<PartsSettingsPage />} />
+                </Route>
+                <Route path="/administration/labour-rates" element={<OldWorkshopAddress />} />
+                <Route path="/administration/planner-resources" element={<OldWorkshopAddress />} />
+                <Route path="/administration/service-catalogue" element={<OldWorkshopAddress />} />
                 {/* KAN-214 — the setup checklist and «Betrieb aktivieren» (D-A-21, FR-A-34). */}
                 <Route path="/administration/setup" element={<SetupChecklistPage />} />
                 <Route path="/administration/contact-groups" element={<ContactGroupsPage />} />

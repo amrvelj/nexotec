@@ -40,6 +40,7 @@ export * from "./shell/Overlay";
 export * from "./shell/AppShell";
 export * from "./shell/EnvironmentNotice";
 export * from "./shell/PhoneShell";
+export * from "./shell/LinkTabs";
 export * from "./datagrid/types";
 export * from "./datagrid/sorting";
 export * from "./datagrid/columnLayout";

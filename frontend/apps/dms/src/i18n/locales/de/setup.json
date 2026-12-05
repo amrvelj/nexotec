@@ -40,6 +40,10 @@
     "labour_rates": {
       "title": "Arbeitskategorie mit Stundenansatz",
       "description": "Mindestens eine aktive Arbeitskategorie hat einen Stundenansatz an einem aktiven Standort – auch einer, der erst später beginnt."
+    },
+    "parts_article_groups": {
+      "title": "Artikelgruppe",
+      "description": "Mindestens eine Artikelgruppe ist erfasst – ohne sie lässt sich kein Artikel erfassen."
     }
   },
   "blocks": {

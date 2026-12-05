@@ -342,6 +342,16 @@
       "write": []
     },
     {
+      "label": "Parts master data (units, article groups, reasons)",
+      "key": "parts_master_data",
+      "read": [
+        "aftersales",
+        "parts",
+        "auditor"
+      ],
+      "write": []
+    },
+    {
       "label": "Planner",
       "key": "planner",
       "read": [

@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { Alert, Button, Group, Paper, Skeleton, Stack, Table, Text, Title } from '@mantine/core'
+import { Alert, Button, Group, Paper, Skeleton, Stack, Table, Text } from '@mantine/core'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Badge, useSetBreadcrumb } from '@nexotec/ui-kit'
+import { Badge } from '@nexotec/ui-kit'
 import { api } from '../api/client'
 import type {
   AreaSettingsRead,
@@ -11,12 +11,12 @@ import type {
   ServicePackageRead,
   ServicePackageWrite,
 } from '../api/types'
-import { useAuth } from '../auth/AuthContext'
 import { useCanWrite } from '../auth/useCanWrite'
 import { RefusalAlert } from '../components/plannerResources/RefusalAlert'
 import { entryName, useRefusal } from '../components/plannerResources/refusal'
 import { ServicePackageDialog, type TimeUnitInForce } from '../components/serviceCatalogue/ServicePackageDialog'
 import { useSettingArea } from '../components/settings/useSettings'
+import { useAdministeredDealership } from '../shared/useAdministeredDealership'
 import { apiRefusalText } from '../utils/apiRefusal'
 import { formatNumber } from '../utils/format'
 
@@ -52,9 +52,7 @@ function unitOf(settings: AreaSettingsRead | undefined): TimeUnitInForce {
  */
 export function ServicePackagesPage() {
   const { t, i18n } = useTranslation()
-  useSetBreadcrumb([t('shell.nav.administration'), t('serviceCatalogue.title')])
-  const { activeDealership } = useAuth()
-  const dealershipId = activeDealership?.id ?? ''
+  const { dealershipId } = useAdministeredDealership()
   const canWrite = useCanWrite('service_packages')
   const queryClient = useQueryClient()
   const base = `/dealerships/${dealershipId}`
@@ -129,12 +127,9 @@ export function ServicePackagesPage() {
   return (
     <Stack gap="md">
       <Group justify="space-between" align="flex-start">
-        <div>
-          <Title order={2}>{t('serviceCatalogue.title')}</Title>
-          <Text c="dimmed" fz="sm">
-            {t('serviceCatalogue.subtitle')}
-          </Text>
-        </div>
+        <Text c="dimmed" fz="sm">
+          {t('serviceCatalogue.subtitle')}
+        </Text>
         {canWrite && (
           <Button onClick={() => setDialog({ pkg: null })} disabled={!categories.data}>
             {t('serviceCatalogue.add')}

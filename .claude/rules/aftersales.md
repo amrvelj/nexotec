@@ -1,7 +1,6 @@
 ---
 paths:
   - "app/aftersales/**"
-  - "app/parts/**"
   - "alembic/versions/aftersales/**"
   - "tests/aftersales/**"
   - "frontend/apps/dms/src/modules/aftersales/**"
@@ -13,11 +12,11 @@ paths:
 https://app.notion.com/p/4223e79334dd81d8b83bc1fbf4376c74 and «Architecture decisions of slice 1»
 https://app.notion.com/p/4223e79334dd816e941bf780af822854. The slice page is binding; read the section
 behind a line before building against it. Its tickets: KAN-804 to KAN-818.
-Last verified against main@2b15507 (2026-11-30). -->
+Last verified against main@2b15507 (2026-11-30); KAN-963 (2026-12-04) only moved Parts out to parts.md. -->
 
-# Aftersales (workshop orders) and Parts
+# Aftersales (workshop orders)
 
-- **`aftersales` holds the workshop order since KAN-810 (`services/service_order.py`); `parts` stays empty in slice 1.** The slice is one
+- **`aftersales` holds the workshop order (`services/service_order.py`); Parts and slice 2: `parts.md`.** Slice 1 is one
   road: an order for a customer's car, jobs and positions, the customer's yes at the desk, the work
   planned, «Fahrzeug ist da», the technician's clock, the quality check, «Rechnungsbereit», the
   handover. Parts, offers and the customer's page, findings, other payers, internal orders and
@@ -111,7 +110,7 @@ Last verified against main@2b15507 (2026-11-30). -->
   needed»; or text). Names unique per Betrieb, case ignored. API `api/service_packages.py` under
   `/dealerships/{id}/aftersales/service-packages`, matrix row `service_packages` (aftersales reads,
   the manager writes), counted as Dealer Administration by the session guard; screen
-  `/administration/service-catalogue`. «From the catalogue» is `POST /service-orders/{id}/jobs/{jobId}/service-packages`
+  `/administration/workshop/service-catalogue`. «From the catalogue» is `POST /service-orders/{id}/jobs/{jobId}/service-packages`
   (If-Match on the order): labour lands as labour by time with the package's time and unit, priced by
   `positions.propose_rate` (check 11), `check_needed` copied onto `service_order_position`; whole or not
   at all (`service_package_labour_rate_missing`); an inactive package 409 `service_package_inactive`; the order's version

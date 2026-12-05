@@ -8,12 +8,10 @@ import {
   Archive,
   Building2,
   Cable,
-  CalendarCog,
   CalendarDays,
   Car,
   CarFront,
   ChartColumn,
-  Clock,
   Cog,
   Database,
   Globe,
@@ -26,7 +24,6 @@ import {
   LayoutDashboard,
   LifeBuoy,
   ListChecks,
-  PackageOpen,
   MapPin,
   Palette,
   Megaphone,
@@ -198,15 +195,12 @@ function buildNavGroups(t: (key: string) => string, audience: NavAudience, state
         { label: t('shell.nav.contactMail'), href: '/administration/mail', icon: Mail, status: 'active' },
         // KAN-207 — Number ranges. Any role reads; the manager edits an open range, platform staff a frozen one (A-RULE-3).
         { label: t('shell.nav.numberRanges'), href: '/administration/number-ranges', icon: Hash, status: 'active' },
-        // KAN-806 — Labour rates (D-A-19). Aftersales, parts, finance and the manager read;
-        // the manager writes. Shown with the aftersales module.
-        { label: t('shell.nav.labourRates'), href: '/administration/labour-rates', icon: Clock, status: 'active' },
-        // KAN-808 — Planner resources (S7): the planner's lists, people and workplaces.
-        // Aftersales and the manager read; the manager writes. Shown with the aftersales module.
-        { label: t('shell.nav.plannerResources'), href: '/administration/planner-resources', icon: CalendarCog, status: 'active' },
-        // KAN-818 — Service catalogue (S1): Aftersales' packages, configured here (A-RULE-0).
-        // Aftersales and the manager read; the manager writes. Shown with the aftersales module.
-        { label: t('shell.nav.serviceCatalogue'), href: '/administration/service-catalogue', icon: PackageOpen, status: 'active' },
+        // KAN-963 (ruling 197) — Werkstatt (Dealer Administration, revision 1.3): one menu whose
+        // tabs are the labour rates (KAN-806, D-A-19), the service catalogue (KAN-818, S1), the
+        // planner's resources (KAN-808, S7) and Parts' settings (slice 2, section 5). No
+        // sub-entries: the tabs are on the page. Each tab's endpoints say who reads and who
+        // writes. Shown with the aftersales module (navEntitlements).
+        { label: t('shell.nav.workshop'), href: '/administration/workshop', icon: Wrench, status: 'active' },
         // KAN-466 — Contact groups. Any role reads; the manager switches a group on or off (A-RULE-0).
         { label: t('shell.nav.contactGroups'), href: '/administration/contact-groups', icon: Tags, status: 'active' },
         // KAN-805 — Settings: the areas whose declared settings the Betrieb configures
