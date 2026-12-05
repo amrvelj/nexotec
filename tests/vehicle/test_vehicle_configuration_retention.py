@@ -246,7 +246,9 @@ def test_the_stamp_is_the_hosts_moment_and_leaves_version_and_updated_at_alone(d
     offer = create_offer(db_session, tenant_id=dealership.id, actor_id=uuid.uuid4())
     update_offer(db_session, offer=offer, group_id=uuid.uuid4(), data=OfferUpdate(configuration_id=config.id), actor_id=None)
     [message] = _messages(db_session, "sales.offer.configuration_attached", offer.id)
-    assert message.payload == {"offerNumber": offer.offer_number, "configurationId": str(config.id), "slot": "vehicle"}
+    assert message.payload == {
+        "offerId": str(offer.id), "offerNumber": offer.offer_number, "configurationId": str(config.id), "slot": "vehicle"
+    }
 
     _deliver(db_session, "sales.offer.configuration_attached", offer.id)
 

@@ -14,5 +14,7 @@
   "vehicle_not_changed": "Das Lagerfahrzeug wurde seit der Preisberechnung nicht geändert.",
   "document_has_no_contact": "Dieses Dokument nennt keinen Kontakt, an den es gesendet werden kann.",
   "whatsapp_text_fixed": "Auf WhatsApp wird die freigegebene Vorlage unverändert gesendet; ihr Text kann hier nicht geändert werden.",
-  "message_text_missing": "Für diesen Kanal gibt es keinen Text zum Senden. Schreiben Sie einen Text oder legen Sie einen Standardtext an."
+  "message_text_missing": "Für diesen Kanal gibt es keinen Text zum Senden. Schreiben Sie einen Text oder legen Sie einen Standardtext an.",
+  "offer_has_contract_record": "Aus dieser Offerte wurde Vertrag {{contractNumber}} erstellt – sie bleibt mit ihm erhalten und kann nicht gelöscht werden.",
+  "offer_not_cancelled": "Diese Offerte ist nicht storniert – nur eine stornierte Offerte kann wieder geöffnet oder gelöscht werden."
 }

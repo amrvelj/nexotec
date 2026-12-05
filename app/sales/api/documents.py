@@ -78,6 +78,8 @@ def list_offer_documents(
     principal: Principal = Depends(get_current_principal),
     db: Session = Depends(get_db),
 ):
+    # KAN-928 PR-2: another Betrieb's or a deleted offer is a 404, not an empty list.
+    offer_service.get_offer_or_404(db, principal.tenant_id, offer_id)
     documents = document_service.list_documents(
         db, tenant_id=principal.tenant_id, owner_type=DocumentOwnerType.OFFER, owner_id=offer_id
     )

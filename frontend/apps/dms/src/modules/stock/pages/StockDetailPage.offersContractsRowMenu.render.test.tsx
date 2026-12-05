@@ -36,7 +36,7 @@ const contract = (id: string, over: Record<string, unknown> = {}) => ({
   grossPrice: '27500.00', margin: null, updatedAt: '2026-11-03T10:00:00Z', ownerUserId: null, ownerLabel: null, ...over,
 })
 
-function install(contractPages: unknown[][]) {
+function install(contractPages: unknown[][], offers: unknown[] = []) {
   const contractsPage = (req: FakeRequest) => {
     const index = Number(req.params.get('cursor') ?? '0')
     return { items: contractPages[index], nextCursor: index + 1 < contractPages.length ? String(index + 1) : null, total: null, totalIsEstimate: true }
@@ -44,7 +44,7 @@ function install(contractPages: unknown[][]) {
   return installFakeBackend([
     { method: 'GET', match: new RegExp(`^/inventory/stock-items/${ID}$`), handler: () => ITEM },
     { method: 'GET', match: new RegExp(`^/inventory/stock-items/${ID}/ledger-entries$`), handler: () => ({ items: [] }) },
-    { method: 'GET', match: /^\/sales\/offers$/, handler: () => ({ items: [], nextCursor: null, total: 0, totalIsEstimate: false }) },
+    { method: 'GET', match: /^\/sales\/offers$/, handler: () => ({ items: offers, nextCursor: null, total: offers.length, totalIsEstimate: false }) },
     { method: 'GET', match: /^\/sales\/contracts$/, handler: contractsPage },
   ])
 }
@@ -81,5 +81,27 @@ describe('StockDetailPage — the deals grid row menu and paging (KAN-953)', () 
     await user.click(await screen.findByRole('tab', { name: new RegExp(i18n.t('stockDetail.tabs.offersContracts')) }))
     await waitFor(() => expect(screen.getByRole('table').getAttribute('aria-rowcount')).toBe('101'))
     expect(backend.callsTo(/^\/sales\/contracts$/, 'GET').map((c) => c.params.get('cursor'))).toEqual([null, '1'])
+  })
+})
+
+describe('StockDetailPage — «Wieder öffnen» and «Löschen» on a cancelled offer row (KAN-928)', () => {
+  it('a cancelled offer row on the stock car offers both, as on the Sales list', async () => {
+    const user = userEvent.setup()
+    install([[]], [
+      {
+        id: 'o1', offerNumber: 'O-000021', status: 'cancelled', contactLabel: 'Anna Keller', vehicleLabel: 'VW Golf GTI',
+        grossPrice: '27500.00', margin: null, updatedAt: '2026-11-03T10:00:00Z', ownerUserId: null, ownerLabel: null,
+      },
+    ])
+    renderPage()
+
+    const tab = await screen.findByRole('tab', { name: new RegExp(i18n.t('stockDetail.tabs.offersContracts')) })
+    await user.click(tab)
+    const [trigger] = await screen.findAllByRole('button', { name: i18n.t('common.rowActionsLabel') })
+    await user.click(trigger)
+
+    const items = (await screen.findAllByRole('menuitem')).map((item) => item.textContent)
+    expect(items).toContain(i18n.t('offerDetail.actions.reopen'))
+    expect(items).toContain(i18n.t('offerDetail.actions.delete'))
   })
 })
