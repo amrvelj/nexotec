@@ -102,9 +102,10 @@ what is missing — unless the ticket is parked for Anto (below). If Claude need
 business question — after the push, a write to the active ticket setting its Status to **Anto
 Review** and a write of the question's callout (CLAUDE.md, ADR-126), the latest Status written being
 Anto Review — is let through on the first stop (KAN-639). A ticket parked in **Attended Session** after a push
-(no question, but Anto is needed at the desk; ADR-281) is not known to the gate yet: its stop goes the
-`DECISION NEEDED:` way until KAN-1019's second pull request lands; that pull request also makes the hook's denial
-say where the ticket goes and prints the session's permission mode. Only this session's writes to the ticket of the push
+(no question, but Anto is needed at the desk; ADR-281 (5), KAN-1019) is let through the same way: the latest Status
+written is Attended Session and one write holds the note's callout (what is left, why, branch and head). The hook's
+denial of a preserved or setup edit outside an attended mode says where such a ticket goes, and the `Mode` line of
+`scripts/dev/gate status` (and the session start) prints the permission mode a hook last saw. Only this session's writes to the ticket of the push
 being handed over count: a later session in the worktree, or another ticket's hand-over, is gated as before. Either way the missing items show
 as `OPEN HAND-OVER` at every session start and in `scripts/dev/gate status` — and gate the next
 session in that worktree — until a hand-over completes. `scripts/dev/gate close` (after the

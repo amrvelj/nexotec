@@ -1508,8 +1508,8 @@ def preserved_drift_message(root, drift, mode):
                  "`scripts/dev/gate approve-preserved {0}`.".format(first))
     else:
         text += ("This session runs in `{}`: it can neither revert nor approve a preserved file here (KAN-255). "
-                 "Stop, tell Anto in chat which file changed and how, and leave it to an attended session."
-                 .format(mode or "unknown"))
+                 "Leave it to an attended session and say in the ticket's note which file changed and how. "
+                 .format(mode or "unknown") + PARK_AT_DESK)
     if os.path.exists(os.path.join(git_dir(root) or "", "MERGE_HEAD")):
         text += " A merge is in progress: a resolution that keeps main's or the approved content passes."
     return text + " Until then the push gate refuses the push."
@@ -1581,15 +1581,43 @@ def classify_write(root, abspath):
 # denied instead. Anto's ruling (KAN-255, option A): unattended sessions never touch these files.
 ATTENDED_MODES = ("default", "acceptEdits", "plan")
 
+# KAN-1019, ADR-281: what a session that is not attended does with work that needs Anto at the desk. One
+# sentence, appended wherever a hook refuses such work, so the denial says where the ticket goes.
+PARK_AT_DESK = ("With a ticket: finish what needs no desk, then park it - a callout at the top (what is left, why "
+                "it needs Anto, the branch and head), the property «Attended Session» = Yes, Status Attended "
+                "Session - and stop that ticket (/ticket, «Needs Anto at the desk»; ADR-281). Without a ticket: "
+                "tell Anto in chat and stop.")
+
+
+def mode_words(mode):
+    """A permission mode as a hook prints it: its name, and whether Anto answers its prompts."""
+    return "`{}` - {}".format(mode or "unknown", "attended" if mode in ATTENDED_MODES else
+                              "not attended: preserved and setup edits are refused (KAN-255)")
+
+
+def note_permission_mode(root, data):
+    """KAN-1019: remember the permission mode a hook last saw in this checkout, so `scripts/dev/gate status`
+    can print it - the CLI itself is told no mode. Written only when it changes."""
+    mode, session = data.get("permission_mode"), data.get("session_id")
+    if not root or not mode:
+        return
+    state = load_state(root)
+    if not isinstance(state, dict):
+        return  # a damaged state file: the hook that owns it reports it, this note never breaks a command
+    seen = state.get("permission_mode") if isinstance(state.get("permission_mode"), dict) else {}
+    if seen.get("mode") == mode and seen.get("session") == session:
+        return
+    update_state(root, lambda state: state.__setitem__(
+        "permission_mode", {"mode": mode, "session": session, "at": now()}))
+
 
 def settle_ask(data, decision, why):
     """The decision a PreToolUse hook emits: an "ask" outside an attended mode becomes a "deny"."""
     if decision != "ask" or data.get("permission_mode") in ATTENDED_MODES:
         return decision, why
     return "deny", (why + " This session runs in permission mode `{}`, where the approval prompt may never "
-                    "reach Anto, so the change is refused. Stop, ask Anto in chat, and leave the edit to an "
-                    "attended session (default, acceptEdits or plan mode)."
-                    .format(data.get("permission_mode") or "unknown"))
+                    "reach Anto, so the change is refused: the edit is left to an attended session (default, "
+                    "acceptEdits or plan mode). ".format(data.get("permission_mode") or "unknown") + PARK_AT_DESK)
 
 
 # KAN-648 (Anto, 2026-11-11: "one approval per session"): `scripts/dev/gate approve-setup "<why>"` asks Anto
@@ -1980,6 +2008,10 @@ def cmd_session_start(data):
     lines.append("- GitHub CLI: " + ("available" if shutil.which("gh") else
                                      "`gh` NOT found - install it (`brew install gh`, `gh auth login`); "
                                      "the PR steps and the stop gate need it"))
+    if data.get("permission_mode"):
+        note_permission_mode(root, data)
+        lines.append("- Permission mode: {} (as this session started; `scripts/dev/gate status` shows the "
+                     "current one)".format(mode_words(data.get("permission_mode"))))
     state = start_setup_approvals(root, data)
     approval = setup_approval(state, data.get("session_id"))
     if approval:
@@ -2146,6 +2178,8 @@ def cmd_pre_bash(data):
         return
     command = (data.get("tool_input") or {}).get("command", "")
     reviewer = data.get("agent_type") == "reviewer"
+    if not reviewer:
+        note_permission_mode(session_root, data)  # before `scripts/dev/gate status` reads it (KAN-1019)
     denies, asks, notes = [], [], []
     moved = None  # the tree-changing git command seen earlier in this command line
     evidence_roots = []  # checkouts whose push may need an evidence commit first (KAN-647)
@@ -2232,8 +2266,9 @@ def cmd_pre_bash(data):
             if reviewer or data.get("permission_mode") not in ATTENDED_MODES:
                 denies.append("`scripts/dev/gate approve-setup` is asked only in an attended session (default, "
                               "acceptEdits or plan mode); this one runs in `{}`{}. Setup edits stay refused "
-                              "here (KAN-255): ask Anto in chat and stop.".format(
-                                  data.get("permission_mode") or "unknown", " as the reviewer" if reviewer else ""))
+                              "here (KAN-255). ".format(
+                                  data.get("permission_mode") or "unknown", " as the reviewer" if reviewer else "")
+                              + PARK_AT_DESK)
             elif not approve_setup_reason(words):
                 denies.append('usage: scripts/dev/gate approve-setup "<why this session changes the setup>"')
             else:
@@ -2387,6 +2422,9 @@ def notion_decision(data, state=None):
 
 
 ANTO_REVIEW = "Anto Review"
+ATTENDED_SESSION = "Attended Session"
+# The two Statuses a ticket waits for Anto in: with a question (ADR-126), or for his desk (ADR-281).
+PARKED_STATUSES = (ANTO_REVIEW, ATTENDED_SESSION)
 
 
 def ticket_write_facts(tool_input):
@@ -2405,10 +2443,11 @@ def ticket_write_facts(tool_input):
 
 
 def parked_for_anto(notion_events):
-    """The ticket waits for Anto with a business question (CLAUDE.md, ADR-126): among these
-    writes, the latest Status set is Anto Review, and one of them wrote the question's callout."""
+    """The ticket waits for Anto - with a business question (CLAUDE.md, ADR-126) or for his desk
+    (ADR-281 (5), KAN-1019): among these writes, the latest Status set is Anto Review or Attended
+    Session, and one of them wrote the callout that holds the question, or the note on what is left."""
     statuses = [e.get("status") for e in notion_events if e.get("status")]
-    return bool(statuses) and statuses[-1] == ANTO_REVIEW and any(e.get("callout") for e in notion_events)
+    return bool(statuses) and statuses[-1] in PARKED_STATUSES and any(e.get("callout") for e in notion_events)
 
 
 def cmd_pre_notion(data):
@@ -3582,8 +3621,8 @@ def handover_problems(root, state, session_id):
 
 def stop_verdict(notion_after_push, stop_hook_active, message):
     """With a hand-over due and items missing: "open" for a legitimate stop that keeps the
-    hand-over open - the ticket parked in Anto Review with its question callout (KAN-639), or
-    the second stop after a `DECISION NEEDED:` line - otherwise "block"."""
+    hand-over open - the ticket parked in Anto Review with its question callout (KAN-639) or in
+    Attended Session with its note (ADR-281 (5)), or the second stop after a `DECISION NEEDED:` line - otherwise "block"."""
     if parked_for_anto(notion_after_push):
         return "open"
     if stop_hook_active and DECISION_NEEDED.search(message or ""):
@@ -3615,8 +3654,8 @@ def cmd_stop(data):
         notion = [n for n in events(state, "notion") if n.get("at", "") >= last.get("at", "")
                   and n.get("session") == session and n.get("ticket") == last.get("ticket")]
         if stop_verdict(notion, data.get("stop_hook_active"), message) == "open":
-            # Waiting for Anto - the ticket is in Anto Review with its question, or the reply
-            # asks him to decide: let it through and keep the hand-over open for the next session.
+            # Waiting for Anto - the ticket is in Anto Review with its question or in Attended
+            # Session with its note, or the reply asks him to decide: let it through and keep the hand-over open for the next session.
             append_event(root, "handover-open", items=[g for g, _ in problems], session=session)
             return
     if problems:
@@ -3628,7 +3667,8 @@ def cmd_stop(data):
                   "your reply. If you need Anto's decision before you can go on, end your reply with a line "
                   "that starts `DECISION NEEDED:` followed by the question, and stop again; a business question "
                   "with nobody present also goes in a callout at the top of the ticket, Status Anto Review "
-                  "(CLAUDE.md, ADR-126). Gates: " +
+                  "(CLAUDE.md, ADR-126); work that needs him at the desk and holds no question is parked with a "
+                  "note in a callout there, Status Attended Session (ADR-281). Gates: " +
                   ", ".join(sorted({g for g, _ in problems})))
         emit({"decision": "block", "reason": reason})
         return
@@ -3884,6 +3924,10 @@ def cli(argv):
                                                          "= HEAD" if fp == tree else (fp or "?")[:12] + " (uncommitted changes)"))
         print("Ticket   : {}".format("{} ({})".format(ticket.get("id"), ticket.get("url")) if ticket else
                                      "none - `scripts/dev/gate start KAN-<n> <url>` registers one"))
+        seen = state.get("permission_mode") if isinstance(state.get("permission_mode"), dict) else {}
+        print("Mode     : {}".format("{} (session {}…, seen {})".format(
+            mode_words(seen.get("mode")), (seen.get("session") or "?")[:8], seen.get("at")) if seen.get("mode") else
+            "not seen yet - a hook records it at this checkout's next Bash command"))
         print("Check    : {} for tree {} ({})".format(checks.get("result", "never run"),
                                                       (checks.get("tree") or "-")[:12], checks.get("at", "-")))
         # KAN-385: what the check runs on - the pinned security libraries, and whether the install
@@ -4328,7 +4372,8 @@ def selftest():
         assert settle_ask({"permission_mode": mode}, "ask", "x") == ("ask", "x")
     for mode in ("auto", "bypassPermissions", "dontAsk", "someFutureMode", None):
         decision, why = settle_ask({"permission_mode": mode} if mode else {}, "ask", "x")
-        assert decision == "deny" and why.startswith("x") and "ask Anto in chat" in why, (mode, why)
+        assert decision == "deny" and why.startswith("x") and why.endswith(PARK_AT_DESK), (mode, why)
+        assert "Status Attended Session" in why and "ask Anto in chat" not in why, (mode, why)
     assert settle_ask({"permission_mode": "auto"}, "deny", "y") == ("deny", "y")
     assert settle_ask({"permission_mode": "auto"}, None, "") == (None, "")
     # --- KAN-648: one setup approval per session - asked once, bound to the session id, attended modes only
@@ -4361,7 +4406,17 @@ def selftest():
         assert hook_says(cmd_pre_bash, dict(bash, tool_input={"command": "python3 .claude/hooks/nexotec_hooks.py cli "
                                                                          "approve-setup x"}))[0] == "ask"
         for mode in ("auto", "bypassPermissions", "dontAsk", None):
-            assert hook_says(cmd_pre_bash, dict(bash, permission_mode=mode))[0] == "deny", mode
+            decision, why = hook_says(cmd_pre_bash, dict(bash, permission_mode=mode))
+            assert decision == "deny" and PARK_AT_DESK in why, (mode, why)  # says where the ticket goes (KAN-1019)
+        # KAN-1019: the mode the Bash hook last saw is what `gate status` prints; the reviewer's is not recorded
+        assert load_state(repo)["permission_mode"]["mode"] == "dontAsk"
+        hook_says(cmd_pre_bash, dict(bash, permission_mode="plan", agent_type="reviewer"))
+        assert load_state(repo)["permission_mode"]["mode"] == "dontAsk"
+        hook_says(cmd_pre_bash, dict(bash, session_id="s9"))
+        assert load_state(repo)["permission_mode"]["mode"] == "default"
+        assert load_state(repo)["permission_mode"]["session"] == "s9"
+        assert mode_words("acceptEdits") == "`acceptEdits` - attended"
+        assert mode_words("auto").startswith("`auto` - not attended") and mode_words(None).startswith("`unknown` - not")
         assert hook_says(cmd_pre_bash, dict(bash, agent_type="reviewer"))[0] == "deny"
         assert hook_says(cmd_pre_bash, dict(bash, tool_input={"command": "scripts/dev/gate approve-setup"}))[0] == "deny"
         # a post-tool event with no request the CLI recorded binds nothing
@@ -4927,6 +4982,14 @@ def selftest():
     assert not parked_for_anto([{"status": "Anto Review"}])                    # no question written
     assert not parked_for_anto([{"callout": True}, {"status": "In Review"}])  # an ordinary hand-over
     assert not parked_for_anto(asked + [{"status": "In Progress"}])            # answered, work resumed
+    # --- a ticket that needs Anto at the desk parks in Attended Session with its note (ADR-281 (5), KAN-1019)
+    desk = [{"callout": True}, {"status": "Attended Session"}]
+    assert parked_for_anto(desk) and parked_for_anto(desk[::-1])
+    assert not parked_for_anto([{"status": "Attended Session"}])               # no note written
+    assert not parked_for_anto(desk + [{"status": "In Progress"}])             # Anto started it at the desk
+    assert parked_for_anto(asked + [{"status": "Attended Session"}])           # answered, the rest needs the desk
+    assert stop_verdict(desk, False, "Parked KAN-1 for Anto's desk.") == "open"
+    assert stop_verdict([{"status": "Attended Session"}], False, "Parked.") == "block"
     assert stop_verdict(asked, False, "Parked KAN-1 for Anto.") == "open"       # first stop goes through
     assert stop_verdict([{"status": "In Review"}], False, "Done.") == "block"
     assert stop_verdict([], False, "DECISION NEEDED: waive the screenshot?") == "block"  # listed first
@@ -4970,6 +5033,12 @@ def selftest():
         assert stop(session="s2") == "block"
         write(command="update_properties", properties={"Status": "In Progress"})
         assert stop() == "block"  # answered, work resumed: an ordinary hand-over again
+        # ...the rest needs Anto's desk: the note is on the ticket, and Status Attended Session parks it again
+        # (ADR-281 (5), KAN-1019)
+        write(command="update_properties", properties={"Status": "Attended Session", "Attended Session": "Yes"})
+        assert stop() is None and handover_open(load_state(repo))
+        write(command="update_properties", properties={"Status": "In Progress"})
+        assert stop() == "block"  # Anto started it at the desk
         # ...and only for the ticket that was pushed: parking another ticket lets no other hand-over through
         update_state(repo, lambda st: st.__setitem__("ticket", {"id": "KAN-2", "page_id": page, "url": "u"}))
         write(command="update_properties", properties={"Status": "Anto Review"})
