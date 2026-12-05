@@ -34,6 +34,8 @@ import {
   Plug,
   Receipt,
   Scale,
+  ServerCog,
+  Settings,
   ShieldCheck,
   ShieldUser,
   Siren,
@@ -54,10 +56,12 @@ import {
   type GlobalSearchGroup,
   type GlobalSearchProps,
   type NavGroupConfig,
-  type NavItemIndicator,
+  type SidebarIndicator,
 } from '@nexotec/ui-kit'
 import { useStatusPage } from '../hooks/useStatusPage'
 import { useAuth } from '../auth/AuthContext'
+import { isPlatformStaff, useMayAdministerBetrieb } from '../auth/administrationAccess'
+import { STATUS_PATH } from '../components/ProtectedRoute'
 import { LEGAL_PRIVACY_PATH, LEGAL_TERMS_PATH } from '../config/legalPages'
 import { UiPreferencesProvider, useUiPreferencesContext } from '../hooks/UiPreferencesContext'
 import { api, ApiError } from '../api/client'
@@ -71,14 +75,40 @@ import type {
   VehicleSearchResult,
 } from '../api/types'
 import { filterNavGroupsByEntitlements } from './navEntitlements'
+import { useNavGroupsOpen } from './useNavGroupsOpen'
 import { useUnreadNotificationCount } from '../hooks/useNotifications'
 import { useApplyUiLanguage, useRebindPush, useSessionNotice } from '../shared/sessionDuties'
 import { formatDocumentTitle } from '../shared/documentTitle'
 
+/** The ids of the two collapsible groups (KAN-910). */
+const ADMINISTRATION_GROUP = 'administration'
+const NEXOTEC_GROUP = 'nexotec'
+
+interface NavAudience {
+  /** The active Betrieb's Betriebs-Admin flag, or platform staff (`useMayAdministerBetrieb`). */
+  mayAdminister: boolean
+  isStaff: boolean
+}
+
+/** Whether a collapsible group is open, and how the user toggles it — the app's state (`useNavGroupsOpen`). */
+interface NavGroupState {
+  isOpen: (id: string) => boolean
+  setOpen: (id: string, open: boolean) => void
+}
+
 // Translated at render time (not a module-level constant) — labels must
 // re-render when the user switches UI language via the top bar.
-function buildNavGroups(t: (key: string) => string, statusIndicator?: NavItemIndicator): NavGroupConfig[] {
-  return [
+//
+// KAN-910 (D-A-42 … D-A-46): who sees which group is decided here. «Stammdaten»
+// and «Module» are everyone's, an entry of a module the Betrieb is not licensed
+// for left out (navEntitlements). «Verwaltung» is shown only to the Betriebs-Admin
+// of the active Betrieb and to platform staff; «Nexotec» only to platform staff.
+// Both are collapsible, closed at sign-in. Hiding a menu is presentation, never
+// a permission: every endpoint keeps its own matrix row (FR-A-59, A-RULE-7), and
+// a Verwaltung address opened without the flag shows the refusal page
+// (`RequireBetriebsAdmin`).
+function buildNavGroups(t: (key: string) => string, audience: NavAudience, state: NavGroupState): NavGroupConfig[] {
+  const groups: NavGroupConfig[] = [
     {
       // No `label` — a single top-level entry above Master Data, not its
       // own labelled group (§ Sidebar: "a sidebar entry above Master
@@ -107,10 +137,10 @@ function buildNavGroups(t: (key: string) => string, statusIndicator?: NavItemInd
         // trade-in container as often as it is from this standalone list.
         { label: t('shell.nav.valuations'), href: '/valuations', icon: CarFront, status: 'active' },
         // KAN-809 — the planner (PL1): one day of a location. Shown with the aftersales
-        // module (navEntitlements); never role-hidden (A-RULE-7): the API's 403/404 decide.
+        // module (navEntitlements); the API's 403/404 decide who uses it (A-RULE-7).
         { label: t('shell.nav.planner'), href: '/planner', icon: CalendarDays, status: 'active' },
         // KAN-810 — the workshop orders (D1), «Aufträge» (slice 1, X7). Shown with the
-        // aftersales module (navEntitlements); never role-hidden (A-RULE-7): the API decides.
+        // aftersales module (navEntitlements); the API decides who uses it (A-RULE-7).
         { label: t('shell.nav.orders'), href: '/aftersales', icon: Wrench, status: 'active' },
         // WP-7 PR-1: promotes the scaffolded "soon" slot — href moves from
         // /inventory to /stock, matching the reference prototype's own
@@ -124,129 +154,111 @@ function buildNavGroups(t: (key: string) => string, statusIndicator?: NavItemInd
         { label: t('shell.nav.compliance'), href: '/compliance', icon: ShieldCheck, status: 'soon' },
       ],
     },
-    {
-      // The prototype's "Verwaltung / Administration" group. Reference-data
-      // admin is platform_admin-only in practice (the API 403s otherwise);
-      // the nav entry is never role-hidden — server-side enforcement is the
-      // control, not the UI (Risk R-4). The mapping-gap queue that used to
-      // have its own entry is now a section of this screen.
+  ]
+
+  if (audience.mayAdminister) {
+    groups.push({
+      // The prototype's "Verwaltung / Administration" group: the Betrieb's own
+      // screens (Dealer Administration, A-RULE-0). KAN-910 PR-1 keeps its entries as
+      // they were; PR-2 and PR-3 fold them into four menus. Each screen's endpoint
+      // keeps its own matrix row — the comments name who reads and writes there.
+      collapsible: true,
+      id: ADMINISTRATION_GROUP,
       label: t('shell.nav.administration'),
+      icon: Settings,
+      open: state.isOpen(ADMINISTRATION_GROUP),
+      onOpenChange: (open) => state.setOpen(ADMINISTRATION_GROUP, open),
       items: [
-        // KAN-214 — Dealer Administration › Setup: the checklist and «Betrieb
-        // aktivieren» (D-A-21). The manager's at the API (`setup_checklist`);
-        // never role-hidden (A-RULE-7).
+        // KAN-214 — Setup: the checklist and «Betrieb aktivieren» (D-A-21). The manager's at the API (`setup_checklist`).
         { label: t('shell.nav.setup'), href: '/administration/setup', icon: ListChecks, status: 'active' },
-        // KAN-223 — Dealer Administration › Status («Alles grün», D-A-38). Every
-        // role reads it; the entry is never role-hidden (A-RULE-7). Its
-        // indicator (green dot / count) is the managers' only (Anto,
-        // 2026-11-14, Q2 A) — the shell's compact status indicator.
-        {
-          label: t('shell.nav.status'),
-          href: '/administration/status',
-          icon: Activity,
-          status: 'active',
-          indicator: statusIndicator,
-        },
-        // KAN-200 — Dealer Administration › Users. Manager-only at the API
-        // (`dealership_users`); the entry is never role-hidden (A-RULE-7).
-        // KAN-203 — Dealer Administration › Business (A-RULE-0: the one place
-        // the Betrieb's master data is configured). Any role reads it; the
-        // writes are the manager's at the API, the entry is never role-hidden.
+        // KAN-203 — Business (A-RULE-0: the one place the Betrieb's master data is
+        // configured). Any role reads at the API; the writes are the manager's.
         { label: t('shell.nav.business'), href: '/administration/business', icon: Building2, status: 'active' },
-        // KAN-204 — Dealer Administration › Locations. Any role reads; the manager
-        // writes at the API (`locations`); the entry is never role-hidden.
+        // KAN-204 — Locations. Any role reads at the API; the manager writes (`locations`).
         { label: t('shell.nav.locations'), href: '/administration/locations', icon: MapPin, status: 'active' },
-        // KAN-205 — Dealer Administration › Logo and colours (PRD "Logo and
-        // brand assets"). Any role reads, the manager writes; never role-hidden.
+        // KAN-205 — Logo and colours (PRD «Logo and brand assets»). Any role reads, the manager writes.
         { label: t('shell.nav.branding'), href: '/administration/branding', icon: Palette, status: 'active' },
-        // KAN-225 — Dealer Administration › Publishing (PRD «Publishing profile»): what the
-        // Betrieb's website shows. Any role reads, inventory and the manager write; shown to a
-        // Betrieb holding `sales` (navEntitlements), never role-hidden (A-RULE-7).
+        // KAN-225 — Publishing (PRD «Publishing profile»): what the Betrieb's website shows.
+        // Any role reads, inventory and the manager write; shown with `sales` (navEntitlements).
         { label: t('shell.nav.publishing'), href: '/administration/publishing', icon: Megaphone, status: 'active' },
-        // KAN-206 — Dealer Administration › Letterhead and template (PRD «Branding and
-        // documents»). Any role reads; the manager writes and previews. Never role-hidden.
+        // KAN-206 — Letterhead and template (PRD «Branding and documents»). Any role reads; the manager writes and previews.
         { label: t('shell.nav.letterhead'), href: '/administration/letterhead', icon: FileImage, status: 'active' },
+        // KAN-200 — Users. Manager-only at the API (`dealership_users`).
         { label: t('shell.nav.users'), href: '/administration/users', icon: UserCog, status: 'active' },
-        // KAN-221 PR-6 — Dealer Administration › Support sessions (FR-A-15): every
-        // session Nexotec staff held in the Betrieb. Manager-only at the API
-        // (`support_session_log`); never role-hidden (A-RULE-7).
+        // KAN-221 PR-6 — Support sessions (FR-A-15): every session Nexotec staff held in
+        // the Betrieb. Manager-only at the API (`support_session_log`).
         { label: t('shell.nav.supportSessions'), href: '/administration/support-sessions', icon: Headset, status: 'active' },
-        // KAN-208 — Dealer Administration › Standard texts. Any role reads; a
-        // category is written by the manager or its delegate (FR-A-28) — the
-        // entry is never role-hidden (A-RULE-7).
+        // KAN-208 — Standard texts. Any role reads; a category is written by the manager or its delegate (FR-A-28).
         { label: t('shell.nav.standardTexts'), href: '/administration/texts', icon: FileText, status: 'active' },
-        // KAN-227 — Dealer Administration › AI texts (D-A-33): the Betrieb's own AI
-        // provider in use and its prompts. Inventory and sales read, the manager
-        // writes; never role-hidden (A-RULE-7).
+        // KAN-227 — AI texts (D-A-33): the Betrieb's own AI provider in use and its prompts.
+        // Inventory and sales read, the manager writes.
         { label: t('shell.nav.aiTexts'), href: '/administration/ai', icon: Sparkles, status: 'active' },
-        // KAN-215 — Dealer Administration › Mails an Kontakte (D-A-28 as re-cut 2026-11-14): the
-        // Betrieb's shared mailbox. Finance and the manager read, the manager connects;
-        // never role-hidden (A-RULE-7).
+        // KAN-215 — Mails an Kontakte (D-A-28 as re-cut 2026-11-14): the Betrieb's shared
+        // mailbox. Finance and the manager read, the manager connects.
         { label: t('shell.nav.contactMail'), href: '/administration/mail', icon: Mail, status: 'active' },
-        // KAN-207 — Dealer Administration › Number ranges. Any role reads; the
-        // manager edits an open range, platform staff a frozen one (A-RULE-3).
-        // Never role-hidden (A-RULE-7).
+        // KAN-207 — Number ranges. Any role reads; the manager edits an open range, platform staff a frozen one (A-RULE-3).
         { label: t('shell.nav.numberRanges'), href: '/administration/number-ranges', icon: Hash, status: 'active' },
-        // KAN-806 — Dealer Administration › Labour rates (D-A-19). Aftersales, parts, finance
-        // and the manager read; the manager writes. Shown with the aftersales module.
+        // KAN-806 — Labour rates (D-A-19). Aftersales, parts, finance and the manager read;
+        // the manager writes. Shown with the aftersales module.
         { label: t('shell.nav.labourRates'), href: '/administration/labour-rates', icon: Clock, status: 'active' },
-        // KAN-808 — Dealer Administration › Planner resources (S7): the planner's lists, people
-        // and workplaces. Aftersales and the manager read; the manager writes. Shown with the
-        // aftersales module (navEntitlements); never role-hidden (A-RULE-7).
+        // KAN-808 — Planner resources (S7): the planner's lists, people and workplaces.
+        // Aftersales and the manager read; the manager writes. Shown with the aftersales module.
         { label: t('shell.nav.plannerResources'), href: '/administration/planner-resources', icon: CalendarCog, status: 'active' },
-        // KAN-818 — Dealer Administration › Service catalogue (S1): Aftersales' packages, configured
-        // here (A-RULE-0). Aftersales and the manager read; the manager writes. Shown with the
-        // aftersales module (navEntitlements); never role-hidden (A-RULE-7).
+        // KAN-818 — Service catalogue (S1): Aftersales' packages, configured here (A-RULE-0).
+        // Aftersales and the manager read; the manager writes. Shown with the aftersales module.
         { label: t('shell.nav.serviceCatalogue'), href: '/administration/service-catalogue', icon: PackageOpen, status: 'active' },
-        // KAN-466 — Dealer Administration › Contact groups. Any role reads; the
-        // manager switches a group on or off (A-RULE-0). Never role-hidden (A-RULE-7).
+        // KAN-466 — Contact groups. Any role reads; the manager switches a group on or off (A-RULE-0).
         { label: t('shell.nav.contactGroups'), href: '/administration/contact-groups', icon: Tags, status: 'active' },
-        // KAN-805 — Dealer Administration › Settings: the areas whose declared settings the
-        // Betrieb configures (A-RULE-0). Any role reads; the manager writes. Never
-        // role-hidden (A-RULE-7); an area of a module the Betrieb lacks is not listed.
+        // KAN-805 — Settings: the areas whose declared settings the Betrieb configures
+        // (A-RULE-0). Any role reads; the manager writes; an area of a module the Betrieb lacks is not listed.
         { label: t('shell.nav.settings'), href: '/administration/settings', icon: SlidersHorizontal, status: 'active' },
-        // KAN-218 — Dealer Administration › Data export (D-A-31, FR-A-44). The
-        // manager's at the API (`data_export`); never role-hidden (A-RULE-7).
+        // KAN-218 — Data export (D-A-31, FR-A-44). The manager's at the API (`data_export`).
         { label: t('shell.nav.dataExport'), href: '/administration/export', icon: FileArchive, status: 'active' },
-        // KAN-222 — Dealer Administration › Integrations (FR-A-19…23, A-RULE-0): moved here
-        // from Master Data. Manager-only at the API (`integration_connections`); server-side
-        // enforcement is the control, the entry is never role-hidden (A-RULE-7, Risk R-4).
+        // KAN-222 — Integrations (FR-A-19…23, A-RULE-0). Manager-only at the API
+        // (`integration_connections`); platform staff are sent on to Anbieter.
         { label: t('shell.nav.integrations'), href: '/administration/integrations', icon: Plug, status: 'active' },
-        // KAN-202 — platform staff's account recovery (FR-AU-25…27). Staff-only
-        // at the API; the entry is never role-hidden (Anto, 2026-10-22: under
-        // Administration, like every other admin entry — A-RULE-7).
+      ],
+    })
+  }
+
+  if (audience.isStaff) {
+    groups.push({
+      // KAN-910 — Nexotec's own screens, platform staff's only. PR-1 keeps the nine
+      // entries as they were; PR-4 folds them into menus. The label is the product's
+      // name, the same in every language.
+      collapsible: true,
+      id: NEXOTEC_GROUP,
+      label: t('shell.productName'),
+      icon: ServerCog,
+      open: state.isOpen(NEXOTEC_GROUP),
+      onOpenChange: (open) => state.setOpen(NEXOTEC_GROUP, open),
+      items: [
+        // KAN-202 — account recovery (FR-AU-25…27). Staff-only at the API.
         { label: t('shell.nav.accountRecovery'), href: '/administration/account-recovery', icon: LifeBuoy, status: 'active' },
+        // Reference data: platform staff write; a dealer user still reads it at its address (KAN-471).
         { label: t('shell.nav.referenceData'), href: '/settings/reference', icon: Languages, status: 'active' },
-        // KAN-209 — Platform Administration › Translations (D-A-23). Platform staff
-        // write at the API; anyone reads. Never role-hidden (A-RULE-7).
+        // KAN-209 — Translations (D-A-23). Platform staff write at the API; anyone reads.
         { label: t('shell.nav.translations'), href: '/platform/translations', icon: Globe, status: 'active' },
-        // KAN-210 — Platform Administration › Onboarding. Staff-only at the API;
-        // never role-hidden (A-RULE-7).
+        // KAN-210 — Onboarding. Staff-only at the API.
         { label: t('shell.nav.onboarding'), href: '/platform/onboarding', icon: Building2, status: 'active' },
-        // KAN-221 PR-6 — Platform Administration › Platform users: Nexotec staff, their
-        // second factor and support sessions, grant and revoke (ADR-188). Staff-only at
-        // the API; never role-hidden (A-RULE-7).
+        // KAN-221 PR-6 — Platform users: Nexotec staff, their second factor and support
+        // sessions, grant and revoke (ADR-188). Staff-only at the API.
         { label: t('shell.nav.platformUsers'), href: '/platform/users', icon: ShieldUser, status: 'active' },
-        // KAN-218 — Platform Administration › Offboarding (FR-A-45). Staff-only
-        // at the API; never role-hidden (A-RULE-7).
+        // KAN-218 — Offboarding (FR-A-45). Staff-only at the API.
         { label: t('shell.nav.offboarding'), href: '/platform/offboarding', icon: Archive, status: 'active' },
-        // KAN-222 — Platform Administration › Providers: every Betrieb's connections, the
-        // platform view the old /integrations showed staff. Staff-only at the API; never
-        // role-hidden (A-RULE-7).
+        // KAN-222 — Providers: every Betrieb's connections. Staff-only at the API.
         { label: t('shell.nav.providers'), href: '/platform/providers', icon: Cable, status: 'active' },
-        // KAN-214 — Platform Administration › Legal documents (FR-A-39): the ToS
-        // and DPA versions. Staff-only at the API; never role-hidden (A-RULE-7).
+        // KAN-214 — Legal documents (FR-A-39): the ToS and DPA versions. Staff-only at the API.
         { label: t('shell.nav.legalDocuments'), href: '/platform/legal-documents', icon: Scale, status: 'active' },
-        // KAN-223 — Platform Administration › Nexotec status (D-A-38): the
-        // incidents every Betrieb's status page shows. Staff-only at the API;
-        // never role-hidden (A-RULE-7).
+        // KAN-223 — Nexotec status (D-A-38): the incidents every Betrieb's status page shows. Staff-only at the API.
         { label: t('shell.nav.platformStatus'), href: '/platform/status', icon: Siren, status: 'active' },
       ],
-    },
-  ]
+    })
+  }
+  return groups
 }
 
-const STATUS_TONE: Record<StatusState, NavItemIndicator['tone']> = {
+const STATUS_TONE: Record<StatusState, SidebarIndicator['tone']> = {
   ok: 'success',
   warning: 'warning',
   blocked: 'destructive',
@@ -254,12 +266,14 @@ const STATUS_TONE: Record<StatusState, NavItemIndicator['tone']> = {
 
 /** The status page's compact indicator (KAN-223; D-A-38): a green dot, or the
  * worst state's colour with the count of items that want attention. None
- * while it loads or failed, and none for anyone but a manager. */
+ * while it loads or failed, and none for anyone but the Betriebs-Admin. Since
+ * KAN-910 it sits on the account card, the status page being the account
+ * menu's second entry. */
 function useStatusIndicator(
   dealershipId: string,
   enabled: boolean,
   t: (key: string, options?: Record<string, unknown>) => string
-): NavItemIndicator | undefined {
+): SidebarIndicator | undefined {
   const status = useStatusPage(dealershipId, enabled, { poll: true })
   if (!enabled || !status.data) return undefined
   const { state, attentionCount } = status.data
@@ -513,18 +527,30 @@ function DmsShellInner({ children }: { children: ReactNode }) {
     isActiveDealershipManager && !mfaEnrolmentRequired,
     t
   )
-  const navGroups = filterNavGroupsByEntitlements(buildNavGroups(t, statusIndicator), entitlements)
+  const audience = { mayAdminister: useMayAdministerBetrieb(), isStaff: isPlatformStaff(user) }
 
   // The sidebar matches `item.href` exactly. Most nav routes are a single
   // segment (`/contacts`, `/stock`), but a couple are two
   // (`/settings/reference`) — take the longest nav href that prefixes the
   // current path so those still light up.
+  const closedState: NavGroupState = { isOpen: () => false, setOpen: () => {} }
+  const visibleGroups = filterNavGroupsByEntitlements(buildNavGroups(t, audience, closedState), entitlements)
   const activeHref =
-    navGroups
+    visibleGroups
       .flatMap((group) => group.items)
       .map((item) => item.href)
       .filter((href) => location.pathname === href || location.pathname.startsWith(href + '/'))
       .sort((a, b) => b.length - a.length)[0] ?? '/' + (location.pathname.split('/')[1] ?? '')
+
+  // KAN-910 criterion 2: the collapsible groups — closed at mount, open on
+  // arrival inside, closed again on leaving; in memory only.
+  const collapsibleGroups = visibleGroups.filter((group) => group.collapsible === true)
+  const groupState = useNavGroupsOpen(
+    collapsibleGroups.map((group) => group.id),
+    collapsibleGroups.filter((group) => group.items.some((item) => item.href === activeHref)).map((group) => group.id),
+    location.pathname,
+  )
+  const navGroups = filterNavGroupsByEntitlements(buildNavGroups(t, audience, groupState), entitlements)
 
   // FR-13: "UI language is switchable at any time" and persisted on the
   // user profile — the preference already persists (useUiPreferences);
@@ -585,7 +611,13 @@ function DmsShellInner({ children }: { children: ReactNode }) {
         onSignOut: () => {
           logout().then(() => navigate('/login'))
         },
-        onAccountSecurity: () => navigate('/account/profile'),
+        // KAN-910 (D-A-46): My account, then the status page — every user's; the
+        // indicator stays the Betriebs-Admin's (on the account card).
+        accountEntries: [
+          { label: t('shell.sidebar.accountSecurity'), href: '/account/profile', icon: ShieldCheck },
+          { label: t('shell.nav.status'), href: STATUS_PATH, icon: Activity },
+        ],
+        accountIndicator: statusIndicator,
         labels: {
           mainNavigation: t('shell.sidebar.mainNavigation'),
           expandSidebar: t('shell.sidebar.expandSidebar'),
@@ -597,7 +629,6 @@ function DmsShellInner({ children }: { children: ReactNode }) {
           language: t('shell.sidebar.language'),
           switchDealership: t('shell.sidebar.switchDealership'),
           signOut: t('shell.signOut'),
-          accountSecurity: t('shell.sidebar.accountSecurity'),
         },
         activeDealership: activeDealership ?? undefined,
         memberships,

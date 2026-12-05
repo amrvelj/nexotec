@@ -80,6 +80,25 @@ describe('the activation gate in the SPA (KAN-214)', () => {
     await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/administration/business'))
   })
 
+  // KAN-910 criterion 8: the status page moved from /administration/status to /status and is
+  // treated as its old address was — the manager's while the Betrieb is being set up.
+  it('lets that manager open the status page at its new address', async () => {
+    app('/status', session({ activeDealership: { id: 'dealership-1', legalName: 'G', status: 'pending_onboarding' } }))
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(screen.getByTestId('where')).toHaveTextContent('/status')
+  })
+
+  it('sends a colleague from /status to «Betrieb wird eingerichtet», as from the old address', async () => {
+    app(
+      '/status',
+      session({
+        activeDealership: { id: 'dealership-1', legalName: 'G', status: 'pending_onboarding' },
+        isActiveDealershipManager: false,
+      }),
+    )
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/setup-in-progress'))
+  })
+
   it('shows a colleague «Betrieb wird eingerichtet»', async () => {
     app(
       '/stock',

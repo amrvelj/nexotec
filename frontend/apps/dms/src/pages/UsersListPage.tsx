@@ -64,8 +64,8 @@ type Chip = 'all' | UserStatus
  * grid (ADR-056: search and the status chip live in the URL; ADR-060: every
  * stored field is a column, a documented subset visible); invite and edit
  * share one dialog; deactivation carries the reassignment step. Manager-
- * only at the API (`dealership_users`): a 403 is said on screen, the nav
- * entry is never hidden (A-RULE-7). There is no delete (A-RULE-5).
+ * only at the API (`dealership_users`): a 403 is said on screen (A-RULE-7);
+ * the «Verwaltung» group and its screens are the Betriebs-Admin's and platform staff's (KAN-910, D-A-45), anyone else gets the refusal page. There is no delete (A-RULE-5).
  */
 export function UsersListPage() {
   const { t, i18n } = useTranslation()

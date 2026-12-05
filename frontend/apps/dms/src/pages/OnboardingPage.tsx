@@ -99,8 +99,8 @@ type OnboardingField =
  * group, legal entity, modules, first manager, review — and one atomic
  * `POST /v1/platform/onboarding`. Nexotec sets nothing commercial: no VAT
  * rate, no bank account; the manager configures those in Dealer
- * Administration after accepting the invitation. Staff-only at the API; the
- * screen is never role-hidden (A-RULE-7).
+ * Administration after accepting the invitation. Staff-only at the API, the
+ * boundary (A-RULE-7); its entry is in the «Nexotec» group, platform staff's only (KAN-910, D-A-45).
  */
 export function OnboardingPage() {
   const { t } = useTranslation()

@@ -405,7 +405,7 @@ def test_one_notification_per_degradation_none_while_degraded_and_a_new_one_afte
     assert len(notices) == 1
     assert notices[0].user_id == uuid.UUID(boss["id"])
     assert notices[0].dealership_id == dealership_id
-    assert notices[0].link == "/administration/status"
+    assert notices[0].link == "/status"  # KAN-910 criterion 36: the address moved
     assert notices[0].params == {"source": "integration", "state": "warning"}
 
     # Still degraded — worse, even — the next night: nothing more.
