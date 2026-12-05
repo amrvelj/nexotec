@@ -315,7 +315,8 @@
       "variantUnknownAtProvider": "auto-i-dat non elenca più questa variante; non c'è nulla da caricare.",
       "energyLabelAmbiguous": "auto-i-dat indica per quest'anno classi diverse a seconda del cambio; nessuna è stata ripresa.",
       "providerRequestRefused": "auto-i-dat ha rifiutato la richiesta; «Ricarica» la ripete.",
-      "providerAnswerOutOfScope": "auto-i-dat ha risposto senza questa variante; «Ricarica» la richiede."
+      "providerAnswerOutOfScope": "auto-i-dat ha risposto senza questa variante; «Ricarica» la richiede.",
+      "providerAnswerEmpty": "auto-i-dat non ha fornito colori per questa variante; «Ricarica» la richiede."
     }
   }
 }
