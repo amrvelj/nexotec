@@ -20,7 +20,9 @@
     "modelGroupNeedsBrand": "Zuerst eine Marke wählen",
     "brandsLoadError": "Marken konnten nicht geladen werden",
     "vehicleKind": "Fahrzeugart",
-    "currentOnly": "Nur aktuelle Modelle"
+    "currentOnly": "Nur aktuelle Modelle",
+    "generations": "Generation",
+    "allGenerations": "Alle"
   },
   "searchPlaceholder": "Nach Bezeichnung suchen…",
   "labelsLoadError": {
@@ -68,7 +70,8 @@
     "kw": "kW",
     "displacementCcm": "Hubraum (cm³)",
     "doors": "Türen",
-    "seats": "Plätze"
+    "seats": "Plätze",
+    "year": "Produktionsjahr"
   },
   "allVariantsView": "Alle Varianten",
   "loadError": "Der Katalog konnte nicht geladen werden.",

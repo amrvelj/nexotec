@@ -8898,11 +8898,17 @@ export interface components {
          * CatalogueModelGroupRead
          * @description One model group of the brand's stored tree (KAN-892): `key` is
          *     the provider's model-group key, what `GET /catalogue/variants` takes as
-         *     `modelGroupKey`; `productionYearTo` is null while in production.
+         *     `modelGroupKey`; `productionYearTo` is null while in production. A group
+         *     is one model in one generation: `name` carries the years («RS3
+         *     Limousine (2020-)»), `model` is the model's name without them, shared
+         *     by its generations — what the drill-down lists once and
+         *     `GET /catalogue/variants` takes as `model` (KAN-981).
          */
         CatalogueModelGroupRead: {
             /** Key */
             key: string;
+            /** Model */
+            model: string;
             /** Modelsearch */
             modelSearch: string | null;
             /** Name */
@@ -21460,6 +21466,8 @@ export interface operations {
                 vehicleKind?: string;
                 brand?: string | null;
                 modelGroupKey?: string | null;
+                /** @description A model's name, every generation of it (KAN-981, the drill-down's «Alle»); needs the brand. */
+                model?: string | null;
                 mode?: components["schemas"]["CatalogueBrowseMode"];
                 /** @description «Nur aktuelle Modelle» (PRD NurNeue, KAN-932): true keeps what is still produced, false lists every version; absent, the mode decides (build true, record false). */
                 currentOnly?: boolean | null;
@@ -21539,6 +21547,8 @@ export interface operations {
                 vehicleKind?: string;
                 brand?: string | null;
                 modelGroupKey?: string | null;
+                /** @description A model's name, every generation of it (KAN-981, the drill-down's «Alle»); needs the brand. */
+                model?: string | null;
                 /** @description e.g. 'kw:desc,doors:asc' */
                 sort?: string | null;
                 /** @description the page number; absent = page 1 */
@@ -21558,6 +21568,8 @@ export interface operations {
                 doorsMax?: number | string | null;
                 seatsMin?: number | string | null;
                 seatsMax?: number | string | null;
+                yearMin?: number | null;
+                yearMax?: number | null;
                 q?: string | null;
             };
             header?: {

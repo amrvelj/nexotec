@@ -588,7 +588,7 @@ def test_endpoints_return_the_brands_the_grid_the_facets_and_the_model_groups(cl
     assert [item["key"] for item in groups.json()["items"]] == ["104912", fix.DEMO_MODEL_GROUP_KEY], "sorted by name"
     by_key = {item["key"]: item for item in groups.json()["items"]}
     assert by_key[fix.DEMO_MODEL_GROUP_KEY] == {
-        "key": fix.DEMO_MODEL_GROUP_KEY, "name": "Prüfling (2021-)", "modelSearch": "PRUEFLING",
+        "key": fix.DEMO_MODEL_GROUP_KEY, "name": "Prüfling (2021-)", "model": "Prüfling", "modelSearch": "PRUEFLING",
         "productionYearFrom": 2021, "productionYearTo": None,
     }
 
