@@ -169,19 +169,18 @@ def test_a_typenschein_lookup_is_one_page_of_the_catalogue(db_session, monkeypat
     assert [v.fz_key for v in variants] == [fix.DEMO_FZ_KEY, "01911002"]
     (request,) = fake.api_requests_to(path)
     assert ("page[size]", str(PROVIDER_PAGE_SIZE)) in request.query
-    assert "page[number]" not in dict(request.query), "the provider's own first page, whatever its base (KAN-1014)"
+    assert ("page[number]", "0") in request.query, "the provider counts pages from 0 (KAN-1021)"
     assert len(fake.api_requests_to(path)) == 1, "no second page is ever fetched (ADR-112 (4))"
     assert [r.status for r in _rows(db_session, s.connection, OP_VEHICLECATALOG)] == [CallStatus.SUCCESS]
 
 
-def test_every_catalogue_lookup_asks_for_the_first_page_without_a_page_number(db_session, monkeypatch):
-    """KAN-1014: on staging, `page[number]=1` answered `totalCount` 1 with no
-    row (KAN-977's log line). Whatever base the provider counts its pages
-    from, a request without `page[number]` gets its first page: every
+def test_every_catalogue_lookup_asks_for_page_zero(db_session, monkeypatch):
+    """KAN-1021: on staging, `page[number]=1` answered `totalCount` 1 with no
+    row (KAN-977's log line), and a request without `page[number]` was
+    declined (KAN-1014). The provider is read as counting pages from 0: every
     `vehiclecatalog` lookup (by Typenschein, Werkscode, key, the colours read,
     and the `ident_basis` probe of «Test connection», which sends the request
-    its feature sends, KAN-918) sends the page size alone. Still one page
-    (ADR-112 (4))."""
+    its feature sends, KAN-918) asks for page 0. Still one page (ADR-112 (4))."""
 
     paths = {
         "typenschein": f"/vehiclecatalog/typeapproval/{fix.DEMO_TYPE_APPROVAL}",
@@ -202,7 +201,7 @@ def test_every_catalogue_lookup_asks_for_the_first_page_without_a_page_number(db
     assert len(requests) == 5
     for request in requests:
         assert ("page[size]", str(PROVIDER_PAGE_SIZE)) in request.query
-        assert "page[number]" not in dict(request.query)
+        assert ("page[number]", "0") in request.query
 
 
 def test_a_werkscode_lookup_and_a_variant_read_use_the_catalogue_identifier_paths(db_session, monkeypatch):
