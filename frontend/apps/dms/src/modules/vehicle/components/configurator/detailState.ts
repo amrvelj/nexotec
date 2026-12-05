@@ -29,6 +29,11 @@ export const DETAIL_NOTE_I18N_KEY: Record<string, string> = {
   ProviderAnswerEmptyError: 'configurator.details.notes.providerAnswerEmpty',
 }
 
+/** KAN-982 (ADR-251): the note on a `notLoaded` tyre or energy-label detail
+ * of a car with no Typenschein — nothing can be asked, so the notice says
+ * why instead of «noch nicht geladen». */
+export const TYPE_APPROVAL_REQUIRED = 'type_approval_required'
+
 /** Whether a loaded (`present`) detail carries a note worth a line on
  * screen — the provider's coherent «nothing» (a key it no longer lists, a
  * request it refused). */

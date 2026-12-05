@@ -356,3 +356,43 @@ describe('ColourWheelsTab — a refused request (KAN-598)', () => {
     expect(notice).not.toHaveTextContent('ProviderRequestError')
   })
 })
+
+// KAN-982 (ADR-251): tyres and the energy label are asked by Typenschein. A car
+// with none says why nothing is there, never «noch nicht geladen». The German
+// text is written out, so a missing or wrong key fails here.
+describe('ColourWheelsTab — a car without a Typenschein (KAN-982)', () => {
+  it('says tyres need a Typenschein and that identifying the car links one', () => {
+    renderTab({
+      spec: buildSpec({ tyreSpecs: [], details: { ...detailsPresent, tyreSpecs: { state: 'notLoaded', note: 'type_approval_required' } } }),
+    })
+    const notice = screen.getByTestId('detail-state-tyreSpecs')
+    expect(notice).toHaveTextContent('Kein Typenschein')
+    expect(notice).toHaveTextContent(
+      'Reifen und Energieetikette fragt Nexotec bei auto-i-dat über den Typenschein ab. Dieses Fahrzeug hat keinen; die Identifikation per Stammnummer oder Typenschein verknüpft einen.'
+    )
+    expect(notice).not.toHaveTextContent('Noch nicht geladen')
+    expect(notice).not.toHaveTextContent('type_approval_required')
+  })
+
+  it('still says «Noch nicht geladen» for a car with a Typenschein that was not asked', () => {
+    renderTab({ spec: buildSpec({ tyreSpecs: [], details: { ...detailsPresent, tyreSpecs: { state: 'notLoaded' } } }) })
+    const notice = screen.getByTestId('detail-state-tyreSpecs')
+    expect(notice).toHaveTextContent('Noch nicht geladen')
+    expect(notice).not.toHaveTextContent('Kein Typenschein')
+  })
+
+  it('says it in French, Italian and English too', async () => {
+    try {
+      for (const [lng, title] of [['fr', 'Pas de réception par type'], ['it', 'Nessuna approvazione del tipo'], ['en', 'No Typenschein']] as const) {
+        await i18n.changeLanguage(lng)
+        renderTab({
+          spec: buildSpec({ tyreSpecs: [], details: { ...detailsPresent, tyreSpecs: { state: 'notLoaded', note: 'type_approval_required' } } }),
+        })
+        expect(screen.getByTestId('detail-state-tyreSpecs')).toHaveTextContent(title)
+        cleanup()
+      }
+    } finally {
+      await i18n.changeLanguage('de')
+    }
+  })
+})

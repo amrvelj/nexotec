@@ -8647,7 +8647,9 @@ export interface components {
          *     `variant_unknown_at_provider` (a 404), `ProviderRequestError` (a 400/422),
          *     `ProviderAnswerOutOfScopeError` (a 200 without the variant asked, KAN-917),
          *     `ProviderAnswerEmptyError` (a 200 with no row, KAN-977)
-         *     or `energy_label_ambiguous` — which looks like a clean empty load otherwise.
+         *     or `energy_label_ambiguous` — which looks like a clean empty load otherwise;
+         *     on `notLoaded`, `type_approval_required` for tyres and the energy label of
+         *     a car with no Typenschein, which cannot be asked for them (KAN-982, ADR-251).
          */
         CatalogueDetailStateRead: {
             /** Loadedat */

@@ -293,6 +293,10 @@
       "title": "Pas encore chargé",
       "body": "Ces données n'ont pas encore été demandées à auto-i-dat pour cette entreprise."
     },
+    "typeApprovalRequired": {
+      "title": "Pas de réception par type",
+      "body": "Nexotec demande les pneus et l'étiquette-énergie à auto-i-dat par la réception par type. Ce véhicule n'en a pas ; l'identification par numéro matricule ou réception par type en associe une."
+    },
     "names": {
       "options": "Options",
       "colours": "Couleurs",
