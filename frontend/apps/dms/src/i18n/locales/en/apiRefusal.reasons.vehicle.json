@@ -24,7 +24,6 @@
   "plate_wechselschild_not_possible": "An interchangeable plate joins exactly two vehicles – this plate is already on two.",
   "brand_required": "Choose a brand first.",
   "catalogue_filter_value_unknown": "The provider does not know this filter value.",
-  "catalogue_generation_not_of_model": "This generation does not belong to the chosen model. Please choose the generation again.",
   "catalogue_scope_required": "Choose a brand or a model group first — the catalogue is never queried whole.",
   "page_invalid": "Invalid page.",
   "sort_field_unknown": "The catalogue cannot be sorted by this field.",

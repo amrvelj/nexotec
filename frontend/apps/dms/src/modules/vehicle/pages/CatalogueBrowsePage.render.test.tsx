@@ -20,14 +20,7 @@ function LocationProbe() {
 // kind, a brand's model groups (keyed by the provider's key), one page of
 // variants once a brand is chosen; every answer carries a `state`.
 const BRAND = { name: 'Volkswagen', brandNr: '2', models: ['Golf'] }
-// KAN-981: a model, listed once, with its generations.
-const GROUP = {
-  name: 'Golf',
-  modelSearch: 'GOLF',
-  productionYearFrom: 2019,
-  productionYearTo: null,
-  generations: [{ key: 'group-golf', productionYearFrom: 2019, productionYearTo: null }],
-}
+const GROUP = { key: 'group-golf', name: 'Golf (2019-)', model: 'Golf', modelSearch: 'GOLF', productionYearFrom: 2019, productionYearTo: null }
 
 function variant(over: Record<string, unknown> = {}) {
   return {
@@ -75,7 +68,7 @@ function install(over: FakeRoute[] = []): Ctx {
       method: 'GET',
       match: /\/catalogue\/variants$/,
       handler: ({ params }) => {
-        const narrowed = params.get('model') === 'Golf'
+        const narrowed = params.get('modelGroupKey') === 'group-golf'
         const rows = narrowed ? [variant()] : [variant(), variant({ id: 'v2', variantName: 'Golf R' })]
         return { items: rows, nextCursor: null, total: rows.length, totalIsEstimate: false, browseAvailable: true, state: 'ok' }
       },
@@ -93,7 +86,7 @@ function install(over: FakeRoute[] = []): Ctx {
 const variantHeader = () => new RegExp(i18n.t('catalogueBrowse.columns.variant'), 'i')
 
 describe('CatalogueBrowsePage — FR-C-01', () => {
-  it('drill-down: choosing a brand then a model narrows the grid and lands in the URL', async () => {
+  it('drill-down: choosing a brand then a model group narrows the grid and lands in the URL', async () => {
     const user = userEvent.setup()
     const ctx = install()
     const { container } = renderWithProviders(
@@ -124,16 +117,16 @@ describe('CatalogueBrowsePage — FR-C-01', () => {
     await waitFor(() => expect(ctx.variantRequests().length).toBe(1))
     expect(ctx.variantRequests()[0].get('brand')).toBe('Volkswagen')
 
+    // KAN-981: the field lists the model; its generation is a chip under it.
     await user.click(modelGroupInput())
     await user.click(await screen.findByRole('option', { name: 'Golf' }))
 
     await waitFor(() => expect(screen.getByTestId('loc').textContent).toContain('model=Golf'))
     await waitFor(() => expect(ctx.variantRequests().at(-1)?.get('model')).toBe('Golf'))
-    // KAN-981: «Alle» generations until a chip narrows it
-    expect(ctx.variantRequests().at(-1)?.get('modelGroupKey')).toBeNull()
-    await user.click(screen.getByRole('radio', { name: '2019–' }))
+    await user.click(await screen.findByRole('radio', { name: '2019–' }))
+
+    await waitFor(() => expect(screen.getByTestId('loc').textContent).toContain('modelGroup=group-golf'))
     await waitFor(() => expect(ctx.variantRequests().at(-1)?.get('modelGroupKey')).toBe('group-golf'))
-    expect(screen.getByTestId('loc').textContent).toContain('modelGroup=group-golf')
   })
 
   it('facet filter: a fuelType filter in the URL reaches /catalogue/variants', async () => {

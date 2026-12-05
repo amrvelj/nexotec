@@ -16,14 +16,13 @@
     "brand": "Marke",
     "brandPlaceholder": "Marke wählen",
     "modelGroup": "Modellgruppe",
-    "modelGroupPlaceholder": "Alle Modelle",
+    "modelGroupPlaceholder": "Alle Modellgruppen",
     "modelGroupNeedsBrand": "Zuerst eine Marke wählen",
     "brandsLoadError": "Marken konnten nicht geladen werden",
     "vehicleKind": "Fahrzeugart",
     "currentOnly": "Nur aktuelle Modelle",
-    "generations": "Generationen",
-    "allGenerations": "Alle",
-    "generationYearsUnknown": "Jahre unbekannt"
+    "generations": "Generation",
+    "allGenerations": "Alle"
   },
   "searchPlaceholder": "Nach Bezeichnung suchen…",
   "labelsLoadError": {
@@ -64,15 +63,15 @@
     "trimName": "Ausstattung"
   },
   "filters": {
-    "year": "Produktionsjahr",
     "fuelType": "Treibstoff",
     "bodyStyle": "Aufbau",
     "drivetrain": "Antrieb",
     "transmission": "Getriebe",
-    "kw": "Leistung (kW)",
+    "kw": "kW",
     "displacementCcm": "Hubraum (cm³)",
     "doors": "Türen",
-    "seats": "Plätze"
+    "seats": "Plätze",
+    "year": "Produktionsjahr"
   },
   "allVariantsView": "Alle Varianten",
   "loadError": "Der Katalog konnte nicht geladen werden.",

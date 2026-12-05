@@ -166,9 +166,7 @@ def test_brands_and_model_groups_are_one_request_each_and_cached_ones_none(db_se
     )
 
     assert [b.name for b in brands.items] == ["Testmarke", "Zweitmarke"]
-    assert [g.model_group_key for m in groups.items for g in m.generations] == [fix.DEMO_MODEL_GROUP_KEY], (
-        "build mode: in production (each model once with its generations, KAN-981)"
-    )
+    assert [g.model_group_key for g in groups.items] == [fix.DEMO_MODEL_GROUP_KEY], "build mode: in production"
     assert len(_catalogue_requests(s.fake)) == 2, "one brand list, one tree"
 
     again = catalogue_browse.list_brands(db_session, tenant_id=s.connection.tenant_id, actor_id=s.user.id, vehicle_kind=KIND)

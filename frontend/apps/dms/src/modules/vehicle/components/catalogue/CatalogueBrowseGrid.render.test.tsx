@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../../i18n'
 import { renderWithProviders } from '../../../../test/renderWithProviders'
@@ -56,20 +56,8 @@ afterEach(async () => {
 // variants — each a `state`; the grid asks for variants only once a brand is
 // chosen (the route below carries `brand=Volkswagen`).
 const BRANDS = { items: [{ name: 'Audi', brandNr: '1', models: ['A3'] }, { name: 'Volkswagen', brandNr: '2', models: ['Golf'] }], state: 'ok' }
-// KAN-981: each model once, its generations on it.
 const MODEL_GROUPS = {
-  items: [
-    {
-      name: 'Golf',
-      modelSearch: 'GOLF',
-      productionYearFrom: 2012,
-      productionYearTo: null,
-      generations: [
-        { key: '103', productionYearFrom: 2012, productionYearTo: 2019 },
-        { key: '104', productionYearFrom: 2019, productionYearTo: null },
-      ],
-    },
-  ],
+  items: [{ key: '104', name: 'Golf (2019-)', model: 'Golf', modelSearch: 'GOLF', productionYearFrom: 2019, productionYearTo: null }],
   state: 'ok',
 }
 const FACETS = { browseAvailable: true, state: 'ok', coded: {}, numeric: {} }
@@ -193,98 +181,6 @@ describe('CatalogueBrowseGrid reference labels (KAN-239)', () => {
     expect(kind).not.toHaveValue('passenger_car')
     release()
     await waitFor(() => expect(kind).toHaveValue('Personenwagen'))
-  })
-
-  it('KAN-981: the model picker lists each model once; its generations are chips, «Alle» first', async () => {
-    const user = userEvent.setup()
-    const backend = installFakeBackend(catalogueRoutes([]))
-
-    renderWithProviders(<CatalogueBrowseGrid mode="build" />, { route: SCOPED })
-
-    const picker = await screen.findByRole('textbox', { name: i18n.t('catalogueBrowse.drilldown.modelGroup') })
-    await waitFor(() => expect(picker).not.toBeDisabled())
-    expect(screen.queryByTestId('catalogue-generations')).not.toBeInTheDocument()
-    await user.click(picker)
-    const options = await screen.findAllByRole('option')
-    expect(options.map((o) => o.textContent)).toEqual(['Golf'])
-    await user.click(options[0])
-
-    const chips = await screen.findByTestId('catalogue-generations')
-    expect(chips).toHaveAccessibleName(i18n.t('catalogueBrowse.drilldown.generations'))
-    const all = screen.getByRole('radio', { name: i18n.t('catalogueBrowse.drilldown.allGenerations') })
-    expect(all).toBeChecked()
-    expect(screen.getByRole('radio', { name: '2012–2019' })).not.toBeChecked()
-    expect(screen.getByRole('radio', { name: '2019–' })).not.toBeChecked()
-    await waitFor(() => {
-      const last = backend.callsTo(/\/catalogue\/variants$/).at(-1)
-      expect(last?.params.get('model')).toBe('Golf')
-      expect(last?.params.get('modelGroupKey')).toBeNull()
-    })
-
-    await user.click(screen.getByRole('radio', { name: '2012–2019' }))
-    await waitFor(() => expect(backend.callsTo(/\/catalogue\/variants$/).at(-1)?.params.get('modelGroupKey')).toBe('103'))
-    expect(backend.callsTo(/\/catalogue\/variants$/).at(-1)?.params.get('model')).toBe('Golf')
-
-    await user.click(screen.getByRole('radio', { name: i18n.t('catalogueBrowse.drilldown.allGenerations') }))
-    await waitFor(() => expect(backend.callsTo(/\/catalogue\/variants$/).at(-1)?.params.get('modelGroupKey')).toBeNull())
-  })
-
-  it('KAN-981: a link from before names the generation alone, and its model is found from it', async () => {
-    const backend = installFakeBackend(catalogueRoutes([]))
-
-    renderWithProviders(<CatalogueBrowseGrid mode="build" />, { route: `${SCOPED}&modelGroup=104` })
-
-    await waitFor(() => {
-      const last = backend.callsTo(/\/catalogue\/variants$/).at(-1)
-      expect(last?.params.get('model')).toBe('Golf')
-      expect(last?.params.get('modelGroupKey')).toBe('104')
-    })
-    expect(await screen.findByRole('radio', { name: '2019–' })).toBeChecked()
-  })
-
-  it("KAN-981: a link naming another model's generation never sends it — the page waits for the model list", async () => {
-    let releaseGroups: () => void = () => {}
-    const groupsArrived = new Promise<void>((resolve) => {
-      releaseGroups = resolve
-    })
-    const other = {
-      ...MODEL_GROUPS,
-      items: [
-        ...MODEL_GROUPS.items,
-        { name: 'Polo', modelSearch: 'POLO', productionYearFrom: 2017, productionYearTo: null, generations: [{ key: '205', productionYearFrom: 2017, productionYearTo: null }] },
-      ],
-    }
-    const backend = installFakeBackend([
-      { method: 'GET', match: /\/catalogue\/model-groups$/, handler: () => groupsArrived.then(() => other) },
-      ...catalogueRoutes([]).filter((r) => !String(r.match).includes('model-groups')),
-    ])
-
-    renderWithProviders(<CatalogueBrowseGrid mode="build" />, { route: `${SCOPED}&model=Golf&modelGroup=205` })
-
-    await waitFor(() => expect(backend.callsTo(/\/catalogue\/model-groups$/).length).toBe(1))
-    expect(backend.callsTo(/\/catalogue\/variants$/)).toHaveLength(0)
-    releaseGroups()
-    await waitFor(() => expect(backend.callsTo(/\/catalogue\/variants$/).length).toBeGreaterThan(0))
-    for (const call of backend.callsTo(/\/catalogue\/variants$/)) {
-      expect(call.params.get('model')).toBe('Golf')
-      expect(call.params.get('modelGroupKey')).toBeNull()
-    }
-    await waitFor(() =>
-      expect(screen.getByRole('radio', { name: i18n.t('catalogueBrowse.drilldown.allGenerations') })).toBeChecked(),
-    )
-  })
-
-  it('KAN-981: a model the list does not offer is let go with its generation', async () => {
-    const backend = installFakeBackend(catalogueRoutes([]))
-
-    renderWithProviders(<CatalogueBrowseGrid mode="build" />, { route: `${SCOPED}&model=Passat&modelGroup=104` })
-
-    await waitFor(() => {
-      const last = backend.callsTo(/\/catalogue\/variants$/).at(-1)
-      expect(last?.params.get('model')).toBeNull()
-      expect(last?.params.get('modelGroupKey')).toBeNull()
-    })
-    expect(screen.queryByTestId('catalogue-generations')).not.toBeInTheDocument()
   })
 
   it('KAN-917: a model group the mode does not offer is let go, never kept as the scope', async () => {
@@ -435,6 +331,18 @@ describe('CatalogueBrowseGrid filters are sent as offered (KAN-458)', () => {
     expect(call.params.get('vehicleKind')).toBe('passenger_car')
   })
 
+  it('KAN-981: «Produktionsjahr» reaches /catalogue/variants as yearMin/yearMax', async () => {
+    const fake = backend()
+    renderWithProviders(<CatalogueBrowseGrid mode="build" />, {
+      route: route([{ id: 'a', fieldId: 'year', type: 'number', condition: 'equals', value: 2019 }]),
+    })
+
+    await screen.findByText('Golf GTI')
+    const call = fake.callsTo(/\/catalogue\/variants$/, 'GET').at(-1)!
+    expect(call.params.get('yearMin')).toBe('2019')
+    expect(call.params.get('yearMax')).toBe('2019')
+  })
+
   it('a saved «grösser als» is read as the «mindestens» it was always sent as', async () => {
     const fake = backend()
     renderWithProviders(<CatalogueBrowseGrid mode="build" />, {
@@ -539,7 +447,7 @@ describe('CatalogueBrowseGrid is a live, bounded provider query (KAN-548)', () =
     const user = userEvent.setup()
     const fake = installFakeBackend(catalogueRoutes([{ method: 'GET', match: /\/reference-data\//, handler: () => ({ items: [], nextCursor: null }) }]))
 
-    renderWithProviders(<CatalogueBrowseGrid mode="build" />, { route: `${SCOPED}&kind=light_commercial&model=Golf&modelGroup=104` })
+    renderWithProviders(<CatalogueBrowseGrid mode="build" />, { route: `${SCOPED}&kind=light_commercial&modelGroup=104` })
 
     await screen.findByText('Golf GTI')
     await waitFor(() => expect(fake.callsTo(/\/catalogue\/model-groups$/).length).toBe(1))
@@ -550,9 +458,7 @@ describe('CatalogueBrowseGrid is a live, bounded provider query (KAN-548)', () =
     expect(variants).toHaveLength(1)
     expect(variants[0].params.get('vehicleKind')).toBe('light_commercial')
     expect(variants[0].params.get('brand')).toBe('Volkswagen')
-    expect(variants[0].params.get('model')).toBe('Golf')
     expect(variants[0].params.get('modelGroupKey')).toBe('104')
-    expect(fake.callsTo(/\/catalogue\/facets$/)[0].params.get('model')).toBe('Golf')
     // KAN-917: the mode narrows the page, the facets and the model-group list alike
     expect(variants[0].params.get('mode')).toBe('build')
     expect(fake.callsTo(/\/catalogue\/facets$/)[0].params.get('brand')).toBe('Volkswagen')
@@ -807,7 +713,7 @@ describe('CatalogueBrowseGrid empty state follows the provider state (KAN-768)',
 
       // A model group is chosen as well: the grid then counts as filtered, and its
       // «Keine Variante entspricht diesen Filtern» would be just as false.
-      for (const route of [SCOPED, `${SCOPED}&model=Golf&modelGroup=104`]) {
+      for (const route of [SCOPED, `${SCOPED}&modelGroup=104`]) {
         const { unmount } = renderWithProviders(<CatalogueBrowseGrid mode="build" />, { route })
 
         await screen.findByTestId(`catalogue-state-${state}`)
@@ -859,5 +765,95 @@ describe('CatalogueBrowseGrid rows (KAN-917)', () => {
     }
     expect(screen.getByText('3')).toBeInTheDocument()
     expect(screen.queryByText('0')).not.toBeInTheDocument()
+  })
+})
+
+// KAN-981 (Anto, 2026-12-04): model → generation → filters. The model-group
+// list names each model once; its generations are chips with «Alle»; the
+// page reads the whole model or one generation.
+describe('CatalogueBrowseGrid drills down model → generation (KAN-981)', () => {
+  const GENERATIONS = {
+    items: [
+      { key: '105001', name: 'Prüfling Limousine (2014-2020)', model: 'Prüfling Limousine', modelSearch: null, productionYearFrom: 2014, productionYearTo: 2020 },
+      { key: '105002', name: 'Prüfling Limousine (2020-)', model: 'Prüfling Limousine', modelSearch: null, productionYearFrom: 2020, productionYearTo: null },
+      { key: '105003', name: 'Muster Avant (1994-1995)', model: 'Muster Avant', modelSearch: null, productionYearFrom: 1994, productionYearTo: 1995 },
+    ],
+    state: 'ok',
+  }
+  const routes = () =>
+    installFakeBackend([
+      { method: 'GET', match: /\/catalogue\/model-groups$/, handler: () => GENERATIONS },
+      ...catalogueRoutes([]),
+    ])
+  const modelField = () => screen.getByRole('textbox', { name: i18n.t('catalogueBrowse.drilldown.modelGroup') })
+  const lastPage = (fake: ReturnType<typeof installFakeBackend>) => fake.callsTo(/\/catalogue\/variants$/).at(-1)!.params
+
+  it("lists each model once, in the server's order (ADR-190), however many generations it has", async () => {
+    routes()
+    const user = userEvent.setup()
+    renderWithProviders(<CatalogueBrowseGrid mode="record" />, { route: SCOPED })
+
+    await screen.findByText('Golf GTI')
+    await user.click(modelField())
+    const options = await screen.findAllByRole('option')
+    // the server sorts by ADR-190's collation; the list keeps its order (here not alphabetical, to show it)
+    expect(options.map((o) => o.textContent)).toEqual(['Prüfling Limousine', 'Muster Avant'])
+    expect(screen.queryByTestId('catalogue-generations')).not.toBeInTheDocument()
+  })
+
+  it('a chosen model reads every generation, shows them as chips, and a chip narrows to one', async () => {
+    const fake = routes()
+    const user = userEvent.setup()
+    renderWithProviders(<CatalogueBrowseGrid mode="record" />, { route: SCOPED })
+
+    await screen.findByText('Golf GTI')
+    await user.click(modelField())
+    await user.click(await screen.findByRole('option', { name: 'Prüfling Limousine' }))
+
+    await waitFor(() => expect(lastPage(fake).get('model')).toBe('Prüfling Limousine'))
+    expect(lastPage(fake).get('modelGroupKey')).toBeNull()
+    const chips = within(screen.getByTestId('catalogue-generations'))
+    const all = chips.getByRole('radio', { name: i18n.t('catalogueBrowse.drilldown.allGenerations') })
+    expect(all).toBeChecked()
+    expect(chips.getAllByRole('radio')).toHaveLength(3) // «Alle» and the model's two generations, not the other model's
+    expect(chips.getByRole('radio', { name: '2014–2020' })).toBeInTheDocument()
+
+    await user.click(chips.getByRole('radio', { name: '2020–' }))
+    await waitFor(() => expect(lastPage(fake).get('modelGroupKey')).toBe('105002'))
+    expect(lastPage(fake).get('model')).toBe('Prüfling Limousine')
+
+    await user.click(chips.getByRole('radio', { name: i18n.t('catalogueBrowse.drilldown.allGenerations') }))
+    await waitFor(() => expect(lastPage(fake).get('modelGroupKey')).toBeNull())
+    expect(lastPage(fake).get('model')).toBe('Prüfling Limousine')
+  })
+
+  it('a link naming a generation alone shows its model and that chip chosen', async () => {
+    const fake = routes()
+    renderWithProviders(<CatalogueBrowseGrid mode="record" />, { route: `${SCOPED}&modelGroup=105001` })
+
+    await waitFor(() => expect(modelField()).toHaveValue('Prüfling Limousine'))
+    expect(within(screen.getByTestId('catalogue-generations')).getByRole('radio', { name: '2014–2020' })).toBeChecked()
+    await waitFor(() => expect(lastPage(fake).get('modelGroupKey')).toBe('105001'))
+  })
+
+  it('a model the list no longer offers is let go, never kept as the scope', async () => {
+    const fake = routes()
+    renderWithProviders(<CatalogueBrowseGrid mode="record" />, { route: `${SCOPED}&model=Ausgelaufen` })
+
+    await waitFor(() => expect(lastPage(fake).get('model')).toBeNull())
+    expect(modelField()).toHaveValue('')
+    expect(screen.queryByTestId('catalogue-generations')).not.toBeInTheDocument()
+  })
+
+  it('the chips read in every UI language', async () => {
+    routes()
+    for (const lang of ['fr', 'it', 'en']) {
+      await i18n.changeLanguage(lang)
+      const { unmount } = renderWithProviders(<CatalogueBrowseGrid mode="record" />, { route: `${SCOPED}&model=Muster%20Avant` })
+      const chips = within(await screen.findByTestId('catalogue-generations'))
+      expect(chips.getByRole('radio', { name: i18n.t('catalogueBrowse.drilldown.allGenerations') })).toBeChecked()
+      expect(i18n.t('catalogueBrowse.drilldown.allGenerations')).not.toBe(i18n.t('catalogueBrowse.drilldown.allGenerations', { lng: 'de' }))
+      unmount()
+    }
   })
 })

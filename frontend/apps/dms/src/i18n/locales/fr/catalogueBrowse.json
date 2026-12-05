@@ -16,14 +16,13 @@
     "brand": "Marque",
     "brandPlaceholder": "Choisir une marque",
     "modelGroup": "Groupe de modèles",
-    "modelGroupPlaceholder": "Tous les modèles",
+    "modelGroupPlaceholder": "Tous les groupes de modèles",
     "modelGroupNeedsBrand": "Choisir d’abord une marque",
     "brandsLoadError": "Les marques n'ont pas pu être chargées",
     "vehicleKind": "Genre de véhicule",
     "currentOnly": "Modèles actuels uniquement",
-    "generations": "Générations",
-    "allGenerations": "Toutes",
-    "generationYearsUnknown": "Années inconnues"
+    "generations": "Génération",
+    "allGenerations": "Toutes"
   },
   "searchPlaceholder": "Rechercher dans la désignation…",
   "labelsLoadError": {
@@ -64,15 +63,15 @@
     "trimName": "Finition"
   },
   "filters": {
-    "year": "Année de production",
     "fuelType": "Carburant",
     "bodyStyle": "Carrosserie",
     "drivetrain": "Transmission",
     "transmission": "Boîte de vitesses",
-    "kw": "Puissance (kW)",
+    "kw": "kW",
     "displacementCcm": "Cylindrée (cm³)",
     "doors": "Portes",
-    "seats": "Places"
+    "seats": "Places",
+    "year": "Année de production"
   },
   "allVariantsView": "Toutes les variantes",
   "loadError": "Le catalogue n'a pas pu être chargé.",

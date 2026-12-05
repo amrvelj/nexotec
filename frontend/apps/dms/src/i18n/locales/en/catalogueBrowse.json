@@ -16,14 +16,13 @@
     "brand": "Brand",
     "brandPlaceholder": "Choose a brand",
     "modelGroup": "Model group",
-    "modelGroupPlaceholder": "All models",
+    "modelGroupPlaceholder": "All model groups",
     "modelGroupNeedsBrand": "Choose a brand first",
     "brandsLoadError": "Brands could not be loaded",
     "vehicleKind": "Vehicle kind",
     "currentOnly": "Current models only",
-    "generations": "Generations",
-    "allGenerations": "All",
-    "generationYearsUnknown": "Years unknown"
+    "generations": "Generation",
+    "allGenerations": "All"
   },
   "searchPlaceholder": "Search the description…",
   "labelsLoadError": {
@@ -64,15 +63,15 @@
     "trimName": "Trim"
   },
   "filters": {
-    "year": "Production year",
     "fuelType": "Fuel",
     "bodyStyle": "Body",
     "drivetrain": "Drive",
     "transmission": "Transmission",
-    "kw": "Power (kW)",
+    "kw": "kW",
     "displacementCcm": "Displacement (cc)",
     "doors": "Doors",
-    "seats": "Seats"
+    "seats": "Seats",
+    "year": "Production year"
   },
   "allVariantsView": "All variants",
   "loadError": "The catalogue could not be loaded.",

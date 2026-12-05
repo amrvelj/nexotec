@@ -449,9 +449,8 @@ export interface paths {
         };
         /**
          * List Model Groups
-         * @description The brand's models from its stored tree, each once with its
-         *     generations (KAN-981). In `build` mode only the generations in
-         *     production, and a model while one is left (PRD `NurNeue`).
+         * @description The provider's model groups of a brand — live, one request. In `build`
+         *     mode only the groups in production (PRD `NurNeue`).
          */
         get: operations["list_model_groups_v1_catalogue_model_groups_get"];
         put?: never;
@@ -8754,21 +8753,6 @@ export interface components {
             refusal?: components["schemas"]["CatalogueRefusalRead"] | null;
             state: components["schemas"]["CatalogueBrowseState"];
         };
-        /**
-         * CatalogueGenerationRead
-         * @description One generation of a model — a model group of the brand's stored tree
-         *     (KAN-892, KAN-981): `key` is what `GET /catalogue/variants` takes as
-         *     `modelGroupKey`; `productionYearTo` is null while in production. The
-         *     screen names it by its years («2014–2020», «2020–»).
-         */
-        CatalogueGenerationRead: {
-            /** Key */
-            key: string;
-            /** Productionyearfrom */
-            productionYearFrom: number | null;
-            /** Productionyearto */
-            productionYearTo: number | null;
-        };
         /** CatalogueImageRead */
         CatalogueImageRead: {
             /** Bildart */
@@ -8787,26 +8771,28 @@ export interface components {
          * @enum {string}
          */
         CatalogueMatchStatus: "matched" | "unverified";
-        /**
-         * CatalogueModelGroupPage
-         * @description `GET /catalogue/model-groups`: the brand's models, each once, with
-         *     their generations (KAN-981; before it, one item per generation).
-         */
+        /** CatalogueModelGroupPage */
         CatalogueModelGroupPage: {
             /** Items */
-            items: components["schemas"]["CatalogueModelRead"][];
+            items: components["schemas"]["CatalogueModelGroupRead"][];
             refusal?: components["schemas"]["CatalogueRefusalRead"] | null;
             state: components["schemas"]["CatalogueBrowseState"];
         };
         /**
-         * CatalogueModelRead
-         * @description One model of the brand, listed once (KAN-981, Anto 2026-12-04): its
-         *     `name` is what `GET /catalogue/variants` takes as `model` («Alle» of its
-         *     generations); its years span its generations', oldest first.
+         * CatalogueModelGroupRead
+         * @description One model group of the brand's stored tree (KAN-892): `key` is
+         *     the provider's model-group key, what `GET /catalogue/variants` takes as
+         *     `modelGroupKey`; `productionYearTo` is null while in production. A group
+         *     is one model in one generation: `name` carries the years («RS3
+         *     Limousine (2020-)»), `model` is the model's name without them, shared
+         *     by its generations — what the drill-down lists once and
+         *     `GET /catalogue/variants` takes as `model` (KAN-981).
          */
-        CatalogueModelRead: {
-            /** Generations */
-            generations: components["schemas"]["CatalogueGenerationRead"][];
+        CatalogueModelGroupRead: {
+            /** Key */
+            key: string;
+            /** Model */
+            model: string;
             /** Modelsearch */
             modelSearch: string | null;
             /** Name */
@@ -21163,7 +21149,7 @@ export interface operations {
                 vehicleKind?: string;
                 brand?: string | null;
                 modelGroupKey?: string | null;
-                /** @description KAN-981: a model of the brand (`items[].name` of /catalogue/model-groups) — every generation of it; a `modelGroupKey` sent too is the one generation chosen. */
+                /** @description A model's name, every generation of it (KAN-981, the drill-down's «Alle»); needs the brand. */
                 model?: string | null;
                 mode?: components["schemas"]["CatalogueBrowseMode"];
                 /** @description «Nur aktuelle Modelle» (PRD NurNeue, KAN-932): true keeps what is still produced, false lists every version; absent, the mode decides (build true, record false). */
@@ -21244,7 +21230,7 @@ export interface operations {
                 vehicleKind?: string;
                 brand?: string | null;
                 modelGroupKey?: string | null;
-                /** @description KAN-981: a model of the brand (`items[].name` of /catalogue/model-groups) — every generation of it; a `modelGroupKey` sent too is the one generation chosen. */
+                /** @description A model's name, every generation of it (KAN-981, the drill-down's «Alle»); needs the brand. */
                 model?: string | null;
                 /** @description e.g. 'kw:desc,doors:asc' */
                 sort?: string | null;

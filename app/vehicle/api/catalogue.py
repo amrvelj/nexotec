@@ -39,9 +39,8 @@ from app.vehicle.schemas.catalogue import (
     CatalogueBrowseState,
     CatalogueFacetsRead,
     CatalogueFacetValue,
-    CatalogueGenerationRead,
     CatalogueModelGroupPage,
-    CatalogueModelRead,
+    CatalogueModelGroupRead,
     CatalogueRefusalRead,
     CatalogueVariantPage,
     CatalogueVariantPrice,
@@ -83,18 +82,17 @@ def _catalogue_filters(
     doorsMax: Decimal | None = None,
     seatsMin: Decimal | None = None,
     seatsMax: Decimal | None = None,
-    yearMin: int | None = Query(default=None, ge=1886, le=9999),
-    yearMax: int | None = Query(default=None, ge=1886, le=9999),
+    yearMin: int | None = Query(default=None, ge=1, le=9999),
+    yearMax: int | None = Query(default=None, ge=1, le=9999),
     q: str | None = None,
 ) -> VariantFilters:
     """The filters a browse applies to the brand's stored tree (KAN-892): one
     value per coded field, inclusive `…Min`/`…Max` per number, free text over
     the model and the version name. The tree carries no CO₂, size class or
     euro norm, so `co2Gkm`, `vehicleClass` and `emissionStandard` are gone;
-    `ps`, the list price and the production years were never filters
-    (KAN-548); «ist nicht» (KAN-476) went with the mirror. KAN-981 adds the
-    production years: `yearMin`/`yearMax`, inclusive, keep a version produced
-    in any year of the range."""
+    `ps` and the list price were never filters (KAN-548); «ist nicht»
+    (KAN-476) went with the mirror. `yearMin`/`yearMax` (KAN-981) keep a
+    version produced in some year of the range, over its production range."""
 
     coded = {
         "fuelType": fuelType,
@@ -242,9 +240,8 @@ def list_model_groups(
     principal: Principal = Depends(get_current_principal),
     db: Session = Depends(get_db),
 ):
-    """The brand's models from its stored tree, each once with its
-    generations (KAN-981). In `build` mode only the generations in
-    production, and a model while one is left (PRD `NurNeue`)."""
+    """The provider's model groups of a brand — live, one request. In `build`
+    mode only the groups in production (PRD `NurNeue`)."""
 
     result = catalogue_browse.list_model_groups(
         db, tenant_id=principal.tenant_id, actor_id=principal.user_id, vehicle_kind=vehicle_kind, brand=brand, mode=mode,
@@ -252,21 +249,15 @@ def list_model_groups(
     )
     return CatalogueModelGroupPage(
         items=[
-            CatalogueModelRead(
-                name=m.name,
-                model_search=m.model_search,
-                production_year_from=m.production_year_from,
-                production_year_to=m.production_year_to,
-                generations=[
-                    CatalogueGenerationRead(
-                        key=g.model_group_key,
-                        production_year_from=g.production_year_from,
-                        production_year_to=g.production_year_to,
-                    )
-                    for g in m.generations
-                ],
+            CatalogueModelGroupRead(
+                key=g.model_group_key,
+                name=g.description,
+                model=g.model,
+                model_search=g.model_search,
+                production_year_from=g.production_year_from,
+                production_year_to=g.production_year_to,
             )
-            for m in result.items
+            for g in result.items
         ],
         state=result.state,
         refusal=_refusal_read(result.refusal),
@@ -280,9 +271,8 @@ def browse_variants(
     model_group_key: str | None = Query(default=None, alias="modelGroupKey", max_length=64),
     model: str | None = Query(
         default=None,
-        max_length=120,
-        description="KAN-981: a model of the brand (`items[].name` of /catalogue/model-groups) — every generation of "
-        "it; a `modelGroupKey` sent too is the one generation chosen.",
+        max_length=200,  # the stored tree's `model` column (String(200)): every listed name is accepted
+        description="A model's name, every generation of it (KAN-981, the drill-down's «Alle»); needs the brand.",
     ),
     filters: VariantFilters = Depends(_catalogue_filters),
     sort: str | None = Query(default=None, description="e.g. 'kw:desc,doors:asc'"),
@@ -310,12 +300,12 @@ def browse_variants(
         vehicle_kind=vehicle_kind,
         brand=brand,
         model_group_key=model_group_key,
+        model=model,
         filters=filters,
         sort=_parse_sort(sort),
         page=_page(cursor),
         mode=mode,
         current_only=current_only,
-        model=model,
     )
     return CatalogueVariantPage(
         items=[_variant_read(v, tree_price=result.tree_prices.get(v.id)) for v in result.rows],
@@ -335,9 +325,8 @@ def catalogue_facets(
     model_group_key: str | None = Query(default=None, alias="modelGroupKey", max_length=64),
     model: str | None = Query(
         default=None,
-        max_length=120,
-        description="KAN-981: a model of the brand (`items[].name` of /catalogue/model-groups) — every generation of "
-        "it; a `modelGroupKey` sent too is the one generation chosen.",
+        max_length=200,  # the stored tree's `model` column (String(200)): every listed name is accepted
+        description="A model's name, every generation of it (KAN-981, the drill-down's «Alle»); needs the brand.",
     ),
     mode: CatalogueBrowseMode = CatalogueBrowseMode.BUILD,
     current_only: bool | None = Query(
@@ -361,9 +350,9 @@ def catalogue_facets(
         vehicle_kind=vehicle_kind,
         brand=brand,
         model_group_key=model_group_key,
+        model=model,
         mode=mode,
         current_only=current_only,
-        model=model,
     )
     return CatalogueFacetsRead(
         browse_available=facets.state is CatalogueBrowseState.OK,

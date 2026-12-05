@@ -16,14 +16,13 @@
     "brand": "Marca",
     "brandPlaceholder": "Scegliere una marca",
     "modelGroup": "Gruppo di modelli",
-    "modelGroupPlaceholder": "Tutti i modelli",
+    "modelGroupPlaceholder": "Tutti i gruppi di modelli",
     "modelGroupNeedsBrand": "Scegliere prima una marca",
     "brandsLoadError": "Impossibile caricare le marche",
     "vehicleKind": "Genere di veicolo",
     "currentOnly": "Solo modelli attuali",
-    "generations": "Generazioni",
-    "allGenerations": "Tutte",
-    "generationYearsUnknown": "Anni sconosciuti"
+    "generations": "Generazione",
+    "allGenerations": "Tutte"
   },
   "searchPlaceholder": "Cerca nella designazione…",
   "labelsLoadError": {
@@ -64,15 +63,15 @@
     "trimName": "Allestimento"
   },
   "filters": {
-    "year": "Anno di produzione",
     "fuelType": "Carburante",
     "bodyStyle": "Carrozzeria",
     "drivetrain": "Trazione",
     "transmission": "Cambio",
-    "kw": "Potenza (kW)",
+    "kw": "kW",
     "displacementCcm": "Cilindrata (cm³)",
     "doors": "Porte",
-    "seats": "Posti"
+    "seats": "Posti",
+    "year": "Anno di produzione"
   },
   "allVariantsView": "Tutte le varianti",
   "loadError": "Impossibile caricare il catalogo.",
