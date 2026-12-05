@@ -82,5 +82,10 @@
     "dismiss": "Chiudi messaggio"
   },
   "documentTitle": "{{page}} · Nexotec",
-  "productName": "Nexotec"
+  "productName": "Nexotec",
+  "administrationRefusal": {
+    "title": "Questa pagina è riservata all'amministratore dell'azienda",
+    "body": "L'amministrazione dell'azienda viene configurata dal suo amministratore. Se le serve una modifica qui, si rivolga all'amministratore della sua azienda.",
+    "toDashboard": "Alla dashboard"
+  }
 }

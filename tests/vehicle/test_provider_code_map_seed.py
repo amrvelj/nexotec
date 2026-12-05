@@ -129,3 +129,42 @@ def test_unseed_removes_what_seed_inserted(db_session):
 
     assert removed == len(migration.SEED_ROWS)
     assert _rows_for(db_session) == 0
+
+
+# --- KAN-980: the identAPI's option-group words (Anto, 2026-12-04) -------------------------------------------------
+
+KAN980_WORDS = {
+    "Aussen": "exterior",
+    "Innen": "interior",
+    "Kommunikation": "infotainment",
+    "Sicherheit": "safety",
+    "Pack": "packages",
+}
+
+
+def _kan980_migrations():
+    (vehicle,) = sorted((_VERSIONS / "vehicle").glob("fe2995ff3d36_*.py"))
+    (platform,) = sorted((_VERSIONS / "platform").glob("99538524fba1_*.py"))
+    return _load(vehicle, "kan980_vehicle_words_seed"), _load(platform, "kan980_platform_packages_seed")
+
+
+def test_kan980_the_word_seed_is_antos_mapping_for_every_vehicle_kind():
+    """auto-i-dat names an option's group with a word, not the numeric code `7c4e9a2b6d13` mapped: the five
+    words map for passenger cars, light commercials and motorcycles alike, as literals (ADR-133)."""
+
+    vehicle, _ = _kan980_migrations()
+    assert vehicle.OPTION_GROUP_BY_WORD == KAN980_WORDS
+    assert vehicle.VEHICLE_KINDS == ("01", "02", "03")
+    assert sorted(vehicle.SEED_ROWS) == sorted(
+        (kind, word, value) for kind in ("01", "02", "03") for word, value in KAN980_WORDS.items()
+    )
+
+
+def test_kan980_every_word_target_is_a_value_of_the_option_group_list():
+    """Nothing validates a map row's target at runtime: a mistyped value would surface only as an option
+    filed under a group no label exists for. `packages` joins the list with KAN-980's platform migration."""
+
+    _, platform = _kan980_migrations()
+    assert platform.PACKAGES == ("packages", "Pakete", "Packs", "Pacchetti", "Packages")
+    canonical = _canonical_values()["option_group"] | {platform.PACKAGES[0]}
+    assert set(KAN980_WORDS.values()) <= canonical

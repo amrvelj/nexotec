@@ -144,19 +144,28 @@ describe('DmsShell sidebar — every chrome string is translated (KAN-152)', () 
     expect(await screen.findByTestId('location')).toHaveTextContent('/account/profile')
   })
 
-  it('shows the Users entry to a non-manager too — hidden nav is not a permission (A-RULE-7, KAN-200)', async () => {
+  // Rewritten by KAN-910 PR-1 (D-A-45): «Verwaltung» is shown only to the active Betrieb's
+  // Betriebs-Admin and to platform staff — it used to be every user's («never role-hidden»,
+  // A-RULE-7 / KAN-200), a ruling D-A-45 retires for the navigation. The endpoint stays the
+  // boundary (FR-A-59).
+  it('shows a user without the Betriebs-Admin flag no «Verwaltung» group and no Users entry (D-A-45)', async () => {
     renderShell('de')
     const nav = await screen.findByRole('navigation', { name: i18n.getFixedT('de')('shell.sidebar.mainNavigation') })
-    // The fixture's user is not a manager; the API's 403 is what the screen says.
-    expect(await within(nav).findByText('Benutzer')).toBeInTheDocument()
+    expect(await within(nav).findByText('Kontakte')).toBeInTheDocument()
+    expect(within(nav).queryByRole('button', { name: 'Verwaltung' })).not.toBeInTheDocument()
+    expect(within(nav).queryByText('Benutzer')).not.toBeInTheDocument()
   })
 
-  it('shows Account recovery under Administration to everyone — the API is the control (KAN-202)', async () => {
+  // Rewritten by KAN-910 PR-1 (D-A-45): account recovery is one of Nexotec's own screens, in
+  // the «Nexotec» group platform staff alone see — it used to be listed under Administration
+  // for everyone (Anto, 2026-10-22, retired by D-A-45 for the navigation).
+  it('shows no Account recovery and no «Nexotec» group to anyone but platform staff (D-A-45)', async () => {
     renderShell('de')
     const nav = await screen.findByRole('navigation', { name: i18n.getFixedT('de')('shell.sidebar.mainNavigation') })
-    // Not platform staff, and still listed (Anto, 2026-10-22: never role-hidden).
-    const entry = await within(nav).findByText('Kontowiederherstellung')
-    expect(entry.closest('a')).toHaveAttribute('href', '/administration/account-recovery')
+    expect(await within(nav).findByText('Kontakte')).toBeInTheDocument()
+    expect(within(nav).queryByText('Kontowiederherstellung')).not.toBeInTheDocument()
+    expect(within(nav).queryByRole('button', { name: 'Nexotec' })).not.toBeInTheDocument()
+    expect(nav.querySelector('a[href="/administration/account-recovery"]')).toBeNull()
   })
 
   it('shows no English chrome to a French user', async () => {

@@ -1,15 +1,19 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest'
 import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import i18n from '../i18n'
 import { renderWithProviders } from '../test/renderWithProviders'
 import { ALL_ENTITLEMENTS, installFakeBackend } from '../test/fakeBackend'
 import { DmsShell } from './DmsShell'
 
 // KAN-223 (D-A-38; Anto, 2026-11-14, Q2 A): the status page's compact
-// indicator sits on the «Status» entry and is the managers' only — a
-// salesperson sees the entry (never role-hidden) but no indicator, and the
-// shell never even asks for the page on their behalf.
+// indicator is the Betriebs-Admin's only, and the shell never even asks for
+// the page on anyone else's behalf.
+// Rewritten by KAN-910 PR-1 (D-A-46): the status page left Verwaltung for the
+// account menu, at /status, for every user; the indicator moved from the
+// «Status» nav entry to the account card — dot and count wide, a dot on the
+// avatar narrow — and is the account button's description.
 
 const USER = {
   id: 'user-1', dealershipId: 'd-1', firstName: 'Test', lastName: 'Advisor', email: 'advisor@example.ch',
@@ -67,46 +71,64 @@ afterEach(async () => {
   await i18n.changeLanguage('de')
 })
 
-describe('DmsShell status indicator (KAN-223)', () => {
+describe('DmsShell status indicator (KAN-223, KAN-910)', () => {
   const t = (key: string, options?: Record<string, unknown>) => i18n.getFixedT('de')(key, options)
 
-  it('shows a manager the worst state with the count of items that want attention', async () => {
+  it('shows the Betriebs-Admin the worst state with the count, at the right of the user card', async () => {
     renderShell({ manager: true, status: page('blocked', 2) })
     const nav = await screen.findByRole('navigation', { name: t('shell.sidebar.mainNavigation') })
-    const indicator = await within(nav).findByRole('status', { name: t('statusPage.indicator.attention', { count: 2 }) })
-    expect(indicator).toHaveAttribute('data-nav-indicator', 'destructive')
-    expect(within(indicator).getByText('2')).toBeInTheDocument()
-    expect(within(nav).getByRole('link', { name: new RegExp(`^${t('shell.nav.status')}`) })).toHaveAttribute(
-      'href',
-      '/administration/status',
+    const account = within(nav).getByRole('button', { name: t('shell.sidebar.accountMenu') })
+    await waitFor(() =>
+      expect(account).toHaveAccessibleDescription(t('statusPage.indicator.attention', { count: 2 })),
     )
+    const marker = account.querySelector<HTMLElement>('[data-account-indicator]')!
+    expect(marker).toHaveAttribute('data-account-indicator', 'destructive')
+    expect(marker).toHaveTextContent('2')
+    // No nav entry carries it any more: «Status» is not in the navigation.
+    expect(within(nav).queryByRole('link', { name: new RegExp(`^${t('shell.nav.status')}`) })).not.toBeInTheDocument()
   })
 
-  it('shows a manager a green dot when every item is fine', async () => {
+  it('shows the Betriebs-Admin a green dot when every item is fine', async () => {
     renderShell({ manager: true, status: page('ok', 0) })
     const nav = await screen.findByRole('navigation', { name: t('shell.sidebar.mainNavigation') })
-    const indicator = await within(nav).findByRole('status', { name: t('statusPage.indicator.ok') })
-    expect(indicator).toHaveAttribute('data-nav-indicator', 'success')
+    const account = within(nav).getByRole('button', { name: t('shell.sidebar.accountMenu') })
+    await waitFor(() => expect(account).toHaveAccessibleDescription(t('statusPage.indicator.ok')))
+    expect(account.querySelector('[data-account-indicator]')).toHaveAttribute('data-account-indicator', 'success')
   })
 
-  it('keeps the dot on the icon when the sidebar is collapsed', async () => {
+  it('puts a dot on the avatar when the sidebar is collapsed', async () => {
     renderShell({ manager: true, status: page('warning', 1), collapsed: true })
     const nav = await screen.findByRole('navigation', { name: t('shell.sidebar.mainNavigation') })
-    const dot = await within(nav).findByRole('status', { name: t('statusPage.indicator.attention', { count: 1 }) })
-    expect(dot).toHaveAttribute('data-nav-indicator', 'warning')
-    expect(within(nav).queryByText(t('shell.nav.status'))).not.toBeInTheDocument() // icons only
+    const account = within(nav).getByRole('button', { name: t('shell.sidebar.accountMenu') })
+    await waitFor(() =>
+      expect(account).toHaveAccessibleDescription(t('statusPage.indicator.attention', { count: 1 })),
+    )
+    const dot = account.querySelector<HTMLElement>('[data-account-indicator]')!
+    expect(dot).toHaveAttribute('data-account-indicator', 'warning')
+    expect(dot.style.position).toBe('absolute')
   })
 
-  it('shows anyone else the entry but no indicator, and never asks for the page', async () => {
+  it('lists «Status» as the second entry of the account menu for every user, linking /status', async () => {
+    renderShell({ manager: false, status: page('blocked', 2) })
+    const nav = await screen.findByRole('navigation', { name: t('shell.sidebar.mainNavigation') })
+    await userEvent.click(within(nav).getByRole('button', { name: t('shell.sidebar.accountMenu') }))
+    const entries = await screen.findAllByRole('menuitem')
+    const names = entries.map((entry) => entry.textContent)
+    const status = names.indexOf(t('shell.nav.status'))
+    expect(names[status - 1]).toBe(t('shell.sidebar.accountSecurity'))
+    expect(entries[status]).toHaveAttribute('href', '/status')
+  })
+
+  it('shows anyone else no indicator, and never asks for the page', async () => {
     const backend = renderShell({ manager: false, status: page('blocked', 2) })
     const nav = await screen.findByRole('navigation', { name: t('shell.sidebar.mainNavigation') })
-    expect(await within(nav).findByText(t('shell.nav.status'))).toBeInTheDocument()
     // The shell is signed in (the user card) and has started its own queries —
     // the bell's count is asked in the same render as the status page would be.
     expect(await screen.findByText('Test Advisor')).toBeInTheDocument()
     await waitFor(() => expect(backend.callsTo(/\/me\/notifications\/unread-count$/)).not.toHaveLength(0))
     await new Promise((resolve) => setTimeout(resolve, 50))
     expect(backend.callsTo(/\/dealerships\/d-1\/status$/)).toHaveLength(0)
-    expect(within(nav).queryByRole('status')).not.toBeInTheDocument()
+    expect(within(nav).getByRole('button', { name: t('shell.sidebar.accountMenu') })).not.toHaveAttribute('aria-describedby')
+    expect(nav.querySelector('[data-account-indicator]')).toBeNull()
   })
 })

@@ -1,7 +1,9 @@
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from './auth/AuthContext'
-import { ProtectedRoute } from './components/ProtectedRoute'
+import { ProtectedRoute, STATUS_PATH } from './components/ProtectedRoute'
 import { RequireEntitlement } from './components/RequireEntitlement'
+import { RequireBetriebsAdmin } from './components/RequireBetriebsAdmin'
+import { MovedAddress } from './components/MovedAddress'
 import { DmsShell } from './layout/DmsShell'
 import { PhoneLayout } from './layout/PhoneLayout'
 import { PhoneStart } from './shared/PhoneStart'
@@ -147,41 +149,54 @@ export default function App() {
                 element={<Navigate to="/catalogue?tab=mapping-gaps" replace />}
               />
               <Route path="/settings/reference" element={<ReferenceDataPage />} />
-              {/* KAN-200 — Dealer Administration › Users (manager-only at the API). */}
-              <Route path="/administration/users" element={<UsersListPage />} />
-              {/* KAN-203 — Dealer Administration › Business: the Betrieb's master data. */}
-              <Route path="/administration/business" element={<BusinessPage />} />
-              <Route path="/administration/locations" element={<LocationsListPage />} />
-              <Route path="/administration/locations/:locationId" element={<LocationDetailPage />} />
-              <Route path="/administration/branding" element={<BrandingPage />} />
-              <Route path="/administration/publishing" element={<PublishingPage />} />
-              <Route path="/administration/letterhead" element={<LetterheadPage />} />
-              {/* KAN-208 — Dealer Administration › Standard texts (any role reads; writes per category). */}
-              <Route path="/administration/texts" element={<StandardTextsPage />} />
-              {/* KAN-227 — Dealer Administration › AI texts: the AI connection in use and the prompts. */}
-              <Route path="/administration/ai" element={<AiAdministrationPage />} />
-              {/* KAN-215: the Betrieb's shared mailbox, and where the provider sends the browser back. */}
-              <Route path="/administration/mail" element={<MailAdministrationPage />} />
+              {/* KAN-910 (D-A-45, D-A-46): «Verwaltung» is the Betriebs-Admin's and platform staff's;
+                  anyone else opening one of its addresses sees the refusal page, not the screen.
+                  Presentation only: every endpoint keeps its own matrix row (FR-A-59). */}
+              <Route element={<RequireBetriebsAdmin />}>
+                {/* KAN-200 — Dealer Administration › Users (manager-only at the API). */}
+                <Route path="/administration/users" element={<UsersListPage />} />
+                {/* KAN-203 — Dealer Administration › Business: the Betrieb's master data. */}
+                <Route path="/administration/business" element={<BusinessPage />} />
+                <Route path="/administration/locations" element={<LocationsListPage />} />
+                <Route path="/administration/locations/:locationId" element={<LocationDetailPage />} />
+                <Route path="/administration/branding" element={<BrandingPage />} />
+                <Route path="/administration/publishing" element={<PublishingPage />} />
+                <Route path="/administration/letterhead" element={<LetterheadPage />} />
+                {/* KAN-208 — Dealer Administration › Standard texts (any role reads; writes per category). */}
+                <Route path="/administration/texts" element={<StandardTextsPage />} />
+                {/* KAN-227 — Dealer Administration › AI texts: the AI connection in use and the prompts. */}
+                <Route path="/administration/ai" element={<AiAdministrationPage />} />
+                {/* KAN-215: the Betrieb's shared mailbox. */}
+                <Route path="/administration/mail" element={<MailAdministrationPage />} />
+                <Route path="/administration/number-ranges" element={<NumberRangesPage />} />
+                {/* KAN-806: the labour-rates screen embeds the settings rows of O16, O18 and O19; the area
+                    itself is /administration/settings/labour_rates (KAN-805 criterion 6). */}
+                <Route path="/administration/labour-rates" element={<LabourRatesPage />} />
+                {/* KAN-808: the planner's resources and lists, embedding the settings rows of O6 and O7;
+                    the area itself is /administration/settings/planning (KAN-805 criterion 6). */}
+                <Route path="/administration/planner-resources" element={<PlannerResourcesPage />} />
+                <Route path="/administration/service-catalogue" element={<ServicePackagesPage />} />
+                {/* KAN-214 — the setup checklist and «Betrieb aktivieren» (D-A-21, FR-A-34). */}
+                <Route path="/administration/setup" element={<SetupChecklistPage />} />
+                <Route path="/administration/contact-groups" element={<ContactGroupsPage />} />
+                <Route path="/administration/settings" element={<SettingsIndexPage />} />
+                <Route path="/administration/settings/:area" element={<SettingsAreaPage />} />
+                <Route path="/administration/export" element={<DataExportPage />} />
+                {/* KAN-221 PR-6 — Dealer Administration › Support sessions (the manager's log, FR-A-15). */}
+                <Route path="/administration/support-sessions" element={<SupportSessionLogPage />} />
+                {/* KAN-222: the dealer's integrations are a section of Dealer Administration
+                    (A-RULE-0), the platform's view is /platform/providers; the old path redirects. */}
+                <Route path="/administration/integrations" element={<AdministrationIntegrationsPage />} />
+              </Route>
+              {/* KAN-215, KAN-776: where the provider sends the browser back — the redirect URIs
+                  registered with Microsoft and Google, so their addresses never change. */}
               <Route path="/mail-link/callback" element={<MailLinkCallbackPage />} />
               <Route path="/business-profile-link/callback" element={<BusinessProfileLinkCallbackPage />} />
-              <Route path="/administration/number-ranges" element={<NumberRangesPage />} />
-              {/* KAN-806: the labour-rates screen embeds the settings rows of O16, O18 and O19; the area
-                  itself is /administration/settings/labour_rates (KAN-805 criterion 6). */}
-              <Route path="/administration/labour-rates" element={<LabourRatesPage />} />
-              {/* KAN-808: the planner's resources and lists, embedding the settings rows of O6 and O7;
-                  the area itself is /administration/settings/planning (KAN-805 criterion 6). */}
-              <Route path="/administration/planner-resources" element={<PlannerResourcesPage />} />
-              <Route path="/administration/service-catalogue" element={<ServicePackagesPage />} />
-              {/* KAN-214 — the setup checklist and «Betrieb aktivieren» (D-A-21, FR-A-34),
-                  the re-acceptance of a new ToS / DPA version (FR-A-39), and what a
+              {/* KAN-214 — the re-acceptance of a new ToS / DPA version (FR-A-39), and what a
                   colleague sees while the Betrieb is being set up. */}
-              <Route path="/administration/setup" element={<SetupChecklistPage />} />
               <Route path="/administration/legal-acceptance" element={<LegalAcceptancePage />} />
               <Route path="/setup-in-progress" element={<SetupInProgressPage />} />
-              <Route path="/administration/contact-groups" element={<ContactGroupsPage />} />
-              <Route path="/administration/settings" element={<SettingsIndexPage />} />
-              <Route path="/administration/settings/:area" element={<SettingsAreaPage />} />
-              <Route path="/administration/export" element={<DataExportPage />} />
+              {/* KAN-202 — platform staff's account recovery (FR-AU-25…27); the «Nexotec» group. */}
               <Route path="/administration/account-recovery" element={<AccountRecoveryPage />} />
               {/* KAN-209 — Platform Administration › Translations (D-A-23). */}
               <Route path="/platform/translations" element={<TranslationsPage />} />
@@ -190,17 +205,14 @@ export default function App() {
               <Route path="/platform/offboarding" element={<PlatformOffboardingPage />} />
               {/* KAN-214 — Platform Administration › Legal documents (FR-A-39). */}
               <Route path="/platform/legal-documents" element={<PlatformLegalDocumentsPage />} />
-              {/* KAN-223 — the Betrieb's status page (D-A-38, every role reads) and
-                  Platform Administration › Nexotec status (staff write the incidents). */}
-              <Route path="/administration/status" element={<StatusPage />} />
+              {/* KAN-223 — the Betrieb's status page (D-A-38, every role reads; since KAN-910 in the
+                  account menu, not in Verwaltung — its old address redirects) and Platform
+                  Administration › Nexotec status (staff write the incidents). */}
+              <Route path={STATUS_PATH} element={<StatusPage />} />
+              <Route path="/administration/status" element={<MovedAddress to={STATUS_PATH} />} />
               <Route path="/platform/status" element={<PlatformStatusPage />} />
-              {/* KAN-221 PR-6 — Dealer Administration › Support sessions (the manager's
-                  log, FR-A-15) and Platform Administration › Platform users (ADR-188). */}
-              <Route path="/administration/support-sessions" element={<SupportSessionLogPage />} />
+              {/* KAN-221 PR-6 — Platform Administration › Platform users (ADR-188). */}
               <Route path="/platform/users" element={<PlatformUsersPage />} />
-              {/* KAN-222: the dealer's integrations are a section of Dealer Administration
-                  (A-RULE-0), the platform's view is /platform/providers; the old path redirects. */}
-              <Route path="/administration/integrations" element={<AdministrationIntegrationsPage />} />
               <Route path="/platform/providers" element={<PlatformProvidersPage />} />
               <Route path="/integrations" element={<IntegrationsRedirect />} />
               <Route path="/vehicles" element={<VehiclesListPage />} />

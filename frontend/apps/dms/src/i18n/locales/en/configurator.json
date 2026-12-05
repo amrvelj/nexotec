@@ -106,7 +106,7 @@
     "relations": {
       "excludes": "Excludes {{option}}",
       "contains": "Contains {{option}}",
-      "containedIn": "Contained in {{option}}",
+      "inChosenPackage": "Already in {{option}}",
       "becomesStandardWith": "Becomes standard with {{option}}",
       "priceInCombinationWith": "{{price}} in combination with {{option}}",
       "notWith": "Not available with {{option}}",
@@ -292,6 +292,10 @@
     "notLoaded": {
       "title": "Not loaded yet",
       "body": "This data has not been asked from auto-i-dat for this business yet."
+    },
+    "typeApprovalRequired": {
+      "title": "No Typenschein",
+      "body": "Nexotec asks auto-i-dat for tyres and the energy label by Typenschein. This vehicle has none; identifying it by Stammnummer or Typenschein links one."
     },
     "names": {
       "options": "Options",

@@ -18,10 +18,14 @@ import { optionMatchesSearch } from './optionSearch'
 // FR-C-06's own phrasing example: "contained in Pack Family · excludes
 // Sportsitze · CHF 400 in combination with Klimaautomat · becomes standard
 // with …" — one i18n template per `option_relation_type` code (the
-// platform-seeded canonical list, alembic platform/a3d9c1e58f27). `contains`
-// gets a distinct reverse key (`containedIn`) for the child's own row; every
-// other relation reads naturally from either side, so the same template is
-// reused with whichever option is the "other" one in that direction.
+// platform-seeded canonical list, alembic platform/a3d9c1e58f27). Under the
+// content of a chosen pack, `contains` reads «schon in Pack X enthalten»
+// (`inChosenPackage`, KAN-979). Every other type uses its one template on
+// both rows, naming whichever option is the "other" one. That reads right
+// for `excludes` and `not_with`, which hold both ways, but not for the
+// directed types on their target's row: `price_in_combination_with` carries
+// the source's price, so the target would read as if the price were its own
+// (KAN-983).
 const RELATION_I18N_KEY: Record<string, string> = {
   excludes: 'excludes',
   contains: 'contains',
@@ -62,6 +66,11 @@ export interface OptionsTabProps {
   onAddPackageContents: (options: CatalogueOptionRead[]) => void
   onUpdateFeatures: (variantOptionId: string, features: string[]) => void
   optionGroupLabel: (valueCode: string) => string
+  /** KAN-980: the `option_group` list's value codes in the list's own order;
+   * groups render in this order, a code the list lacks after them (by code),
+   * ungrouped options last. Required, so a host cannot leave «Pakete» unordered
+   * by omission; empty while the list loads. */
+  optionGroupOrder: string[]
   equipmentFeatureLabel: (valueCode: string) => string
   equipmentFeatureOptions: { value: string; label: string }[]
 }
@@ -77,6 +86,7 @@ export function OptionsTab({
   onAddPackageContents,
   onUpdateFeatures,
   optionGroupLabel,
+  optionGroupOrder,
   equipmentFeatureLabel,
   equipmentFeatureOptions,
 }: OptionsTabProps) {
@@ -103,10 +113,14 @@ export function OptionsTab({
     incoming.get(r.toOptionId)!.push(r)
   }
 
-  // `isChecked` is the literal on-screen checkbox state; `isIncluded`
-  // options never render one at all. `isSelected` is "part of the final
-  // configuration", the one that conflict/package-offer logic cares about.
+  // `isChecked` is "has a draft entry marked selected" — for an option that
+  // renders a checkbox, its state; an `isIncluded` option renders none, yet
+  // gets such an entry when a saved configuration is reopened or its
+  // features are corrected. `isTicked` is the seller's own pick: checked
+  // and not standard equipment (KAN-978). `isSelected` is "part of the
+  // final configuration", the one that conflict/package-offer logic cares about.
   const isChecked = (o: CatalogueOptionRead) => selected.get(o.id)?.selected === true
+  const isTicked = (o: CatalogueOptionRead) => !o.isIncluded && isChecked(o)
   const isSelected = (o: CatalogueOptionRead) => o.isIncluded || isChecked(o)
   const featuresFor = (o: CatalogueOptionRead) => selected.get(o.id)?.equipmentFeatures ?? o.equipmentFeatures
 
@@ -115,6 +129,17 @@ export function OptionsTab({
       .filter((r) => r.relationType === 'contains')
       .map((r) => optionsById.get(r.toOptionId))
       .filter((o): o is CatalogueOptionRead => !!o && !isSelected(o) && !extraSelectedIds?.has(o.id))
+
+  // KAN-978 (Anto, 2026-12-04): warn only on the seller's own picks. A pair
+  // warns when at least one end is ticked by the seller and the other is
+  // chosen (ticked or included) — two standard («Inklusive») items never
+  // conflict with each other, whatever the catalogue's relation rows say.
+  // A pair also joined by `contains` (either direction) is a pack and its
+  // own content — auto-i's way of saying the pack replaces the single item
+  // — and is never a conflict.
+  const containsPairs = new Set(
+    relations.filter((r) => r.relationType === 'contains').map((r) => pairKey(r.fromOptionId, r.toOptionId)),
+  )
 
   // ADR-072 — a conflicting selection warns, it never blocks. Aggregated
   // into one banner ("build the warning well — clear, specific,
@@ -130,8 +155,9 @@ export function OptionsTab({
     const a = optionsById.get(r.fromOptionId)
     const b = optionsById.get(r.toOptionId)
     if (!a || !b || !isSelected(a) || !isSelected(b)) continue
+    if (!isTicked(a) && !isTicked(b)) continue
     const key = pairKey(a.id, b.id)
-    if (seenPairs.has(key)) continue
+    if (containsPairs.has(key) || seenPairs.has(key)) continue
     seenPairs.add(key)
     conflicts.push({ a, b, key })
   }
@@ -193,12 +219,25 @@ export function OptionsTab({
   }
 
   const visibleOptions = spec.options.filter((o) => optionMatchesSearch(o, search))
-  const groups = new Map<string | null, CatalogueOptionRead[]>()
+  const groupsByCode = new Map<string | null, CatalogueOptionRead[]>()
   for (const o of visibleOptions) {
     const key = o.optionGroup
-    if (!groups.has(key)) groups.set(key, [])
-    groups.get(key)!.push(o)
+    if (!groupsByCode.has(key)) groupsByCode.set(key, [])
+    groupsByCode.get(key)!.push(o)
   }
+  // KAN-980 (Anto, 2026-12-04): groups in the option_group list's order —
+  // «Pakete» is its first value — a code the list lacks after them, and the
+  // ungrouped options last. Within a group, the provider's order stands.
+  const groupRank = (code: string | null): [number, string] => {
+    if (code == null) return [2, '']
+    const index = optionGroupOrder.indexOf(code)
+    return index >= 0 ? [0, String(index).padStart(6, '0')] : [1, code]
+  }
+  const groups = [...groupsByCode.entries()].sort(([a], [b]) => {
+    const [ra, ka] = groupRank(a)
+    const [rb, kb] = groupRank(b)
+    return ra - rb || ka.localeCompare(kb)
+  })
 
   // Selecting a package offers to add its contents — "never silently,
   // never refuses deselection" (FR-C-06). Unchecking a package never
@@ -248,31 +287,44 @@ export function OptionsTab({
     }
   }
 
+  // KAN-979 (Anto, 2026-12-04, «only what matters now»): under an option, a
+  // relation is shown only when its other end is chosen (ticked or
+  // included), worded for that state — «schon in Pack X enthalten» under the
+  // content of a chosen pack, «schliesst X aus» for a chosen option it
+  // excludes. Nothing is shown while nothing is chosen — on a car with
+  // standard items, their relations show from the start. One line per (kind,
+  // other option): auto-i lists an exclusion on both options, so both rows
+  // are stored (staging, 2026-12-04: every `excludes` row has its reverse)
+  // and must read as one. An exclusion that is no conflict (KAN-978: two
+  // standard items, a pack and its own content) is no line either.
   const relationLines = (option: CatalogueOptionRead): string[] => {
-    const lines: string[] = []
-    for (const r of outgoing.get(option.id) ?? []) {
-      const key = RELATION_I18N_KEY[r.relationType]
-      if (!key) continue
-      lines.push(
-        t(`configurator.options.relations.${key}`, {
-          option: r.toOptionDescription,
-          price: r.priceInCombination != null ? formatCurrencyChf(Number(r.priceInCombination)) : '',
-        }),
-      )
-    }
-    for (const r of incoming.get(option.id) ?? []) {
-      const other = optionsById.get(r.fromOptionId)
-      if (!other) continue
-      const key = r.relationType === 'contains' ? 'containedIn' : RELATION_I18N_KEY[r.relationType]
-      if (!key) continue
-      lines.push(
+    const lines = new Map<string, string>()
+    const add = (r: CatalogueOptionRelationRead, other: CatalogueOptionRead | undefined, fromThisOption: boolean) => {
+      if (!other || !isSelected(other)) return
+      const pair = pairKey(option.id, other.id)
+      let key: string | undefined
+      if (r.relationType === 'contains') {
+        key = fromThisOption ? 'contains' : 'inChosenPackage'
+      } else if (r.relationType === 'excludes') {
+        if (containsPairs.has(pair) || (option.isIncluded && other.isIncluded)) return
+        key = 'excludes'
+      } else {
+        key = RELATION_I18N_KEY[r.relationType]
+      }
+      if (!key) return
+      const dedupe = `${key}|${other.id}`
+      if (lines.has(dedupe)) return
+      lines.set(
+        dedupe,
         t(`configurator.options.relations.${key}`, {
           option: nameOf(other),
           price: r.priceInCombination != null ? formatCurrencyChf(Number(r.priceInCombination)) : '',
         }),
       )
     }
-    return lines
+    for (const r of outgoing.get(option.id) ?? []) add(r, optionsById.get(r.toOptionId), true)
+    for (const r of incoming.get(option.id) ?? []) add(r, optionsById.get(r.fromOptionId), false)
+    return [...lines.values()]
   }
 
   return (
@@ -334,7 +386,7 @@ export function OptionsTab({
         </Alert>
       )}
 
-      {[...groups.entries()].map(([groupCode, groupOptions]) => (
+      {groups.map(([groupCode, groupOptions]) => (
         <Stack key={groupCode ?? '__ungrouped'} gap="xs">
           {groupCode && <Text fw={600} size="sm">{optionGroupLabel(groupCode)}</Text>}
           {groupOptions.map((option) => {
@@ -383,7 +435,7 @@ export function OptionsTab({
                 </Group>
 
                 {lines.map((line, i) => (
-                  <Text key={i} size="xs" c="dimmed" ml="lg">
+                  <Text key={i} size="xs" c="dimmed" ml="lg" data-testid="option-relation-line">
                     {line}
                   </Text>
                 ))}

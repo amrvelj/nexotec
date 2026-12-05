@@ -79,7 +79,7 @@ describe('StatusPage (KAN-223)', () => {
 
   it('says «all green» and lists what it checks', async () => {
     install(GREEN)
-    renderWithProviders(<StatusPage />, { route: '/administration/status' })
+    renderWithProviders(<StatusPage />, { route: '/status' })
     expect(await screen.findByText(t('statusPage.overall.ok'))).toBeInTheDocument()
     expect(screen.getByText(t('statusPage.overallDetail.ok'))).toBeInTheDocument()
     const ranges = screen.getByRole('table', { name: t('statusPage.sources.number_ranges') })
@@ -91,7 +91,7 @@ describe('StatusPage (KAN-223)', () => {
 
   it('names each item that is not green and links to the screen that fixes it', async () => {
     install(DEGRADED)
-    renderWithProviders(<StatusPage />, { route: '/administration/status' })
+    renderWithProviders(<StatusPage />, { route: '/status' })
     expect(await screen.findByText(t('statusPage.overall.blocked'))).toBeInTheDocument()
     expect(screen.getByText(t('statusPage.overallDetail.attention', { count: 2 }))).toBeInTheDocument()
 
@@ -111,7 +111,7 @@ describe('StatusPage (KAN-223)', () => {
   it("shows Nexotec's incident in the UI language, with nothing for the dealer to open", async () => {
     install(DEGRADED)
     await i18n.changeLanguage('fr')
-    renderWithProviders(<StatusPage />, { route: '/administration/status' })
+    renderWithProviders(<StatusPage />, { route: '/status' })
     const nexotec = await screen.findByRole('table', { name: i18n.getFixedT('fr')('statusPage.sources.nexotec') })
     expect(within(nexotec).getByText('Annonces lentes')).toBeInTheDocument()
     expect(within(nexotec).getByText('Nous y travaillons.')).toBeInTheDocument()
@@ -136,7 +136,7 @@ describe('StatusPage (KAN-223)', () => {
         }),
       ],
     })
-    renderWithProviders(<StatusPage />, { route: '/administration/status' })
+    renderWithProviders(<StatusPage />, { route: '/status' })
     const gbp = await screen.findByRole('table', { name: t('statusPage.sources.google_business_profile') })
     const row = within(gbp).getByRole('row', { name: (n) => n.includes(t('statusPage.items.googleBusinessProfile.interrupted')) })
     expect(within(row).getByText(t('statusPage.states.blocked'))).toBeInTheDocument()

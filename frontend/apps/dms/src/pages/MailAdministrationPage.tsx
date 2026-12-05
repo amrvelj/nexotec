@@ -23,8 +23,8 @@ const STATUS_COLOR: Record<MailboxRead['status'], string> = { active: 'green', e
  * Microsoft or Google as an administrator of the organisation (Anto's Q2 B:
  * admin consent with tenant-wide send). The screen says in the dealer's words
  * what that consent allows and how their IT narrows it. Finance and the
- * manager read; the manager connects and disconnects (never role-hidden,
- * A-RULE-7). A colleague's own mailbox is never listed here (D-A-15).
+ * manager read at the API; the manager connects and disconnects (A-RULE-7);
+ * the «Verwaltung» group and its screens are the Betriebs-Admin's and platform staff's (KAN-910, D-A-45), anyone else gets the refusal page. A colleague's own mailbox is never listed here (D-A-15).
  */
 export function MailAdministrationPage() {
   const { t } = useTranslation()
