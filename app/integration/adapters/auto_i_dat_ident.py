@@ -173,11 +173,11 @@ PROVIDER_PAGE_SIZE = 10
 # json:api query parameters as a list of pairs: `exfilter` repeats.
 _Params = Sequence[tuple[str, str]]
 
-# A catalogue lookup's one page (ADR-112 (4)): the page size alone, no
-# `page[number]`, so the provider answers its own first page whatever base it
-# counts pages from. On staging, `page[number]=1` answered `totalCount` 1 with
-# no row (KAN-977's log line; KAN-1014).
-_FIRST_PAGE: _Params = (("page[size]", str(PROVIDER_PAGE_SIZE)),)
+# A catalogue lookup's one page (ADR-112 (4)), page 0: read as the provider
+# counting pages from 0. On staging, `page[number]=1` answered `totalCount` 1
+# with no row (KAN-977's log line), and a request without `page[number]` was
+# declined (403, KAN-1014). Not yet confirmed by a staging open (KAN-1021).
+_FIRST_PAGE: _Params = (("page[size]", str(PROVIDER_PAGE_SIZE)), ("page[number]", "0"))
 
 
 class _NotFoundBody(dict[str, Any]):
