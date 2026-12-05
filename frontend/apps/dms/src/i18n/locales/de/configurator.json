@@ -106,7 +106,7 @@
     "relations": {
       "excludes": "Schliesst {{option}} aus",
       "contains": "Enthält {{option}}",
-      "containedIn": "Enthalten in {{option}}",
+      "inChosenPackage": "Schon in {{option}} enthalten",
       "becomesStandardWith": "Wird serienmässig mit {{option}}",
       "priceInCombinationWith": "{{price}} in Kombination mit {{option}}",
       "notWith": "Nicht verfügbar mit {{option}}",
