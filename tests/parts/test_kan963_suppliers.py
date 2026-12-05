@@ -69,8 +69,8 @@ _FULL = {
     "accountNumber": "104482",
     "shopUrl": "https://shop.teile-muster.example",
     "orderEmail": "bestellung@teile-muster.example",
-    "deliveryNote": "Tour 14:00 und Tour 07:30",
-    "orderBy": "Bis 11:00 für die Tour 14:00, bis 17:00 für die Tour 07:30",
+    "deliveryTimes": "Tour 14:00 und Tour 07:30",
+    "orderCutoff": "Bis 11:00 für die Tour 14:00, bis 17:00 für die Tour 07:30",
     "returnDays": 14,
     "oldPartsReturnDays": 30,
 }
@@ -120,6 +120,19 @@ def test_the_list_comes_in_pages_and_each_page_carries_the_betriebs_values(clien
     assert second["nextCursor"] is None
 
 
+def test_a_merged_supplier_leaves_the_list(client, db_session, shop):
+    dealership_id, boss = shop
+    duplicate = _business(db_session, dealership_id, "Doppelt AG")
+    survivor = _business(db_session, dealership_id, "Bleibt AG")
+    db_session.commit()
+    _merged(db_session, dealership_id, duplicate=duplicate, survivor=survivor)
+
+    page = client.get(_url(dealership_id), headers=boss).json()
+
+    assert [(item["contactId"], item["name"]) for item in page["items"]] == [(str(survivor), "Bleibt AG")]
+    assert page["total"] == 1
+
+
 def test_a_cursor_nobody_issued_and_a_limit_out_of_range_are_refused(client, db_session, shop):
     dealership_id, boss = shop
 
@@ -144,8 +157,8 @@ def test_a_supplier_nothing_was_saved_about_reads_empty_and_keeps_no_row(client,
         "accountNumber": None,
         "shopUrl": None,
         "orderEmail": None,
-        "deliveryNote": None,
-        "orderBy": None,
+        "deliveryTimes": None,
+        "orderCutoff": None,
         "returnDays": None,
         "oldPartsReturnDays": None,
         "version": 0,
@@ -221,7 +234,7 @@ def test_the_first_save_creates_the_row_and_every_field_is_kept(client, db_sessi
     row = db_session.scalars(select(Supplier).where(Supplier.contact_id == contact_id)).one()
     assert (row.tenant_id, row.contact_label, row.return_days) == (dealership_id, "Teile Muster AG", 14)
     assert _audits(db_session, row.id) == ["create"]
-    assert client.get(_url(dealership_id), headers=boss).json()["items"][0]["orderBy"] == _FULL["orderBy"]
+    assert client.get(_url(dealership_id), headers=boss).json()["items"][0]["orderCutoff"] == _FULL["orderCutoff"]
 
 
 def test_a_save_changes_the_fields_named_and_a_blank_clears_one(client, db_session, shop):
@@ -231,7 +244,7 @@ def test_a_save_changes_the_fields_named_and_a_blank_clears_one(client, db_sessi
     _save(client, dealership_id, contact_id, _FULL, boss)
 
     saved = _save(
-        client, dealership_id, contact_id, {"accountNumber": "  K-20317 ", "orderBy": "  ", "returnDays": None}, boss,
+        client, dealership_id, contact_id, {"accountNumber": "  K-20317 ", "orderCutoff": "  ", "returnDays": None}, boss,
         version=1,
     )
 
@@ -241,7 +254,7 @@ def test_a_save_changes_the_fields_named_and_a_blank_clears_one(client, db_sessi
         "isSupplier": True,
         **_FULL,
         "accountNumber": "K-20317",
-        "orderBy": None,
+        "orderCutoff": None,
         "returnDays": None,
         "version": 2,
     }
@@ -255,7 +268,7 @@ def test_a_save_that_changes_nothing_writes_nothing(client, db_session, shop):
 
     again = _save(client, dealership_id, contact_id, {"accountNumber": "104482", "returnDays": 14}, boss, version=1)
     empty_first = _save(
-        client, dealership_id, _business(db_session, dealership_id, "Leer AG"), {"accountNumber": " ", "orderBy": None},
+        client, dealership_id, _business(db_session, dealership_id, "Leer AG"), {"accountNumber": " ", "orderCutoff": None},
         boss,
     )
 
@@ -333,8 +346,8 @@ def test_an_http_address_is_kept_as_typed(client, db_session, shop, address):
         {"oldPartsReturnDays": -1},
         {"returnDays": 1.5},
         {"accountNumber": "x" * 61},
-        {"orderBy": "x" * 301},
-        {"deliveryNote": "x" * 301},
+        {"orderCutoff": "x" * 301},
+        {"deliveryTimes": "x" * 301},
         {"name": "Anders AG"},
         {"contactId": str(uuid.uuid4())},
     ],
@@ -595,18 +608,27 @@ def test_a_survivor_the_group_cannot_read_takes_the_row_and_keeps_the_old_name(c
 def test_a_writer_past_the_lock_meets_the_unique_constraint_as_a_stale_save(client, db_session, shop, monkeypatch):
     """The database's own answer to two rows for one Betrieb and contact, for whoever did not
     take the contact's lock: the first save's row is not seen, the insert is refused, and the
-    caller reads it as what it is — somebody else's row, 409."""
+    caller reads it as what every stale save is — 409 with the version the row has now, which
+    is what the SPA reads (`currentVersion`)."""
 
     dealership_id, boss = shop
     contact_id = _business(db_session, dealership_id)
     db_session.commit()
     _save(client, dealership_id, contact_id, {"accountNumber": "A"}, boss)
-    monkeypatch.setattr(suppliers, "_row", lambda *args, **kwargs: None)
+    real, reads = suppliers._row, []
+
+    def blind_once(*args, **kwargs):
+        # The save's own read, before the insert, sees nothing; the read after the refusal is real.
+        reads.append(1)
+        return None if len(reads) == 1 else real(*args, **kwargs)
+
+    monkeypatch.setattr(suppliers, "_row", blind_once)
 
     refused = _save(client, dealership_id, contact_id, {"accountNumber": "B"}, boss, status=409)
 
     monkeypatch.undo()
-    assert refused["error"]["details"] == {"ifMatchVersion": 0}
+    assert len(reads) == 2
+    assert refused["error"]["details"] == {"ifMatchVersion": 0, "currentVersion": 1}
     assert _row(db_session, dealership_id, contact_id).account_number == "A"
 
 

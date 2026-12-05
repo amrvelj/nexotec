@@ -11,7 +11,8 @@ fast lane, ADR-011), which serialises writers itself.
   consumer reads, and the consumer moves or keeps its row; a consumer that holds it first
   ran after the merge committed, so a waiting write for the duplicate reads the contact
   merged and is refused, and a waiting first write for the survivor finds the moved row.
-  It comes before every row lock on both sides, and the consumer takes its two in id order.
+  It comes before every row lock on both sides. The consumer takes its locks down the merge
+  chain — the duplicate's, then the survivor's, read again once held (`consumers.py`).
   Two first writes for one contact wait on it too: the second finds the first one's row.
 """
 

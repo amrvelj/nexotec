@@ -73,13 +73,30 @@ def handle_contact_merged_message(db: Session, message: OutboxMessage) -> None:
     payload = message.payload or {}
     duplicate_id = uuid.UUID(payload["contactId"])
     survivor_id = uuid.UUID(payload["duplicateOfContactId"])
-    target_id = resolve_live_contact_id(db, group_id=message.tenant_id, contact_id=survivor_id) or survivor_id
     # Before any supplier row is read (services/locks.py). The duplicate's: a save naming it in
     # flight commits first (and is moved below) or waits and reads the contact merged. The
     # survivor's: a first save for it in flight commits first (its row is then the survivor's
     # row, kept) or waits and finds the moved row, so its `If-Match: 0` is refused as stale —
-    # never a second row for one Betrieb and contact. Both in one order, whichever way a
-    # merge points, so two consumers cannot wait on each other.
-    for contact_id in sorted({duplicate_id, target_id}):
-        lock_supplier_contact(db, contact_id)
+    # never a second row for one Betrieb and contact.
+    lock_supplier_contact(db, duplicate_id)
+    target_id = _locked_end_of_the_chain(db, group_id=message.tenant_id, survivor_id=survivor_id)
     repoint_merged_supplier(db, group_id=message.tenant_id, duplicate_id=duplicate_id, target_id=target_id)
+
+
+def _locked_end_of_the_chain(db: Session, *, group_id: uuid.UUID, survivor_id: uuid.UUID) -> uuid.UUID:
+    """The live contact the survivor's merge chain ends at, with its lock held.
+
+    The end is read **again once its lock is held**: the survivor may itself have been merged
+    since, and the consumer of that later merge may already have run and found nothing to move.
+    Whoever holds the lock of a contact that still reads live knows no later consumer has
+    passed it — that one waits here. Locks are taken down the chain only (duplicate, then
+    survivor, then the survivor's survivor); merges never form a circle, so two consumers
+    cannot wait on each other."""
+
+    target_id = resolve_live_contact_id(db, group_id=group_id, contact_id=survivor_id) or survivor_id
+    while True:
+        lock_supplier_contact(db, target_id)
+        now = resolve_live_contact_id(db, group_id=group_id, contact_id=survivor_id) or survivor_id
+        if now == target_id:
+            return target_id
+        target_id = now

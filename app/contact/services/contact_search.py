@@ -304,7 +304,7 @@ def businesses_holding_role(
     params = SortPageParams(limit=limit, cursor=decode_cursor_for_sort(cursor, sort_fields), sort_fields=sort_fields)
     stmt = (
         select(Contact)
-        .options(load_only(Contact.company_name, Contact.first_name, Contact.last_name, Contact.contact_number))
+        .options(load_only(Contact.company_name, Contact.first_name, Contact.last_name))
         .where(
             Contact.group_id == group_id,
             Contact.contact_type == ContactType.BUSINESS,

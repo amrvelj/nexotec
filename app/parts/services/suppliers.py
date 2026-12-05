@@ -64,8 +64,8 @@ FIELDS = (
     "account_number",
     "shop_url",
     "order_email",
-    "delivery_note",
-    "order_by",
+    "delivery_times",
+    "order_cutoff",
     "return_days",
     "old_parts_return_days",
 )
@@ -214,16 +214,19 @@ def save_supplier(
             updated_by=actor_id,
             **cleaned,
         )
-        db.add(row)
         try:
+            # Added inside the savepoint: `begin_nested` flushes what is pending before it opens.
             with db.begin_nested():
+                db.add(row)
                 db.flush()
         except IntegrityError:
-            # The unique constraint, for a writer that bypassed the lock: somebody else's row.
-            raise ConflictError(
-                "Supplier has been modified since If-Match version 0.",
-                details={"ifMatchVersion": expected_version},
-            ) from None
+            # The unique constraint, for a writer that bypassed the lock: somebody else's row is
+            # there now, so this save's «no row yet» is stale — said as every stale save is
+            # (`currentVersion`, what the SPA reads), never as an error of its own.
+            theirs = _row(db, dealership_id=dealership_id, contact_id=contact_id)
+            if theirs is not None:
+                check_version(theirs.version, expected_version, entity_name="Supplier")
+            raise
         record_audit_event(
             db,
             entity_type=ENTITY_TYPE,

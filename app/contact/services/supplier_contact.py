@@ -51,7 +51,6 @@ class SupplierBusiness:
 
     id: uuid.UUID
     label: str
-    contact_number: str
 
 
 @dataclasses.dataclass(frozen=True)
@@ -117,10 +116,7 @@ def list_supplier_businesses(
     )
     return SupplierBusinessPage(
         items=[
-            SupplierBusiness(
-                id=row.id, label=contact_common.contact_display_name(row), contact_number=row.contact_number
-            )
-            for row in rows
+            SupplierBusiness(id=row.id, label=contact_common.contact_display_name(row)) for row in rows
         ],
         next_cursor=next_cursor,
         total=total,

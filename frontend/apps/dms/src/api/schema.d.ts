@@ -15424,16 +15424,16 @@ export interface components {
              * Format: uuid
              */
             contactId: string;
-            /** Deliverynote */
-            deliveryNote: string | null;
+            /** Deliverytimes */
+            deliveryTimes: string | null;
             /** Issupplier */
             isSupplier: boolean;
             /** Name */
             name: string;
             /** Oldpartsreturndays */
             oldPartsReturnDays: number | null;
-            /** Orderby */
-            orderBy: string | null;
+            /** Ordercutoff */
+            orderCutoff: string | null;
             /** Orderemail */
             orderEmail: string | null;
             /** Returndays */
@@ -15450,12 +15450,12 @@ export interface components {
         PartsSupplierUpdate: {
             /** Accountnumber */
             accountNumber?: string | null;
-            /** Deliverynote */
-            deliveryNote?: string | null;
+            /** Deliverytimes */
+            deliveryTimes?: string | null;
             /** Oldpartsreturndays */
             oldPartsReturnDays?: number | null;
-            /** Orderby */
-            orderBy?: string | null;
+            /** Ordercutoff */
+            orderCutoff?: string | null;
             /** Orderemail */
             orderEmail?: string | null;
             /** Returndays */

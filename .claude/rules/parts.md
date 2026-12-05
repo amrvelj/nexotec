@@ -106,13 +106,14 @@ Last verified against main@ba33738 (2026-12-04). -->
   nightly `parts.supplier_labels`, gauge `parts.supplier`); every other Parts table names a
   supplier by a foreign key to this row. Every write takes the contact's lock first
   (`locks.lock_supplier_contact`); `parts.contact_merged` takes the duplicate's and the
-  survivor's, then re-points the row or — where the survivor has one — keeps the survivor's
-  values, fills its blanks and deletes the duplicate's (`test_kan963_supplier_races.py`). A
-  contact that lost the role keeps its row, read-only, and leaves the list. The shop's address is
-  http(s) without a login in it. The API field is `accountNumber` («Unsere Kundennummer»: no API
-  name says «customer», ADR-210). API `/v1/dealerships/{id}/parts/suppliers` behind `aftersales`
-  alone; `If-Match: 0` creates. The contact's role and Stock's purchase dialog are not Parts' to
-  change.
+  survivor's (the end of the merge chain, read again once its lock is held), then re-points the
+  row or — where the survivor has one — keeps the survivor's values, fills its blanks and
+  deletes the duplicate's (`test_kan963_supplier_races.py`). A contact that lost the role keeps
+  its row, read-only, and leaves the list. The shop's address is http(s) without a login in it.
+  API names: `accountNumber` («Unsere Kundennummer»: no API name says «customer», ADR-210),
+  `deliveryTimes`, `orderCutoff` («delivery note» is the Lieferschein). API
+  `/v1/dealerships/{id}/parts/suppliers` behind `aftersales` alone; `If-Match: 0` creates. The
+  contact's role and Stock's purchase dialog are not Parts' to change.
 - **Nexotec ships no figure** (section 5): the starting set of units has names and «takes decimals»
   only. `consumers.py` copies it on `platform.module_entitlement.granted` for `aftersales`, once ever
   (marker `parts_starting_set`; ruling 196, check 201): a unit renamed or removed never comes back,

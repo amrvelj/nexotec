@@ -8,7 +8,9 @@ the consumer `parts.contact_merged` (the duplicate's and the survivor's). Withou
 - two first saves for one contact both read «no row» — the unique constraint then refuses one
   with an error nobody wrote a sentence for;
 - a first save for the survivor inserts its row between the consumer's read and its flush, and
-  the consumer dies on the unique constraint.
+  the consumer dies on the unique constraint;
+- a consumer that read where the chain ends, and only then took the lock, moves the row onto a
+  survivor that was merged on in between — after the consumer of that later merge has passed.
 
 Each test fails without the lock it names: the second session must be seen **waiting**
 (`pg_locks`), not merely finish in a lucky order. Postgres only (`tests/postgres_only.py`); the pattern of
@@ -235,3 +237,42 @@ def test_a_first_save_for_the_survivor_while_the_consumer_runs_waits_and_meets_t
     assert len(errors) == 1 and isinstance(errors[0], ConflictError)
     assert errors[0].details == {"ifMatchVersion": 0, "currentVersion": 2}
     assert _rows(db_session) == [(survivor, "104482")]
+
+
+def test_a_survivor_merged_on_while_the_consumer_waits_does_not_keep_the_row(engine, db_session, shop, monkeypatch):
+    """The consumer reads where the chain ends **again once it holds that contact's lock**.
+    Without the second read: it resolved the survivor as live, the survivor was merged on and
+    that merge's consumer ran (nothing to move yet), and the row then lands on a merged contact
+    for good — no later fact moves it."""
+
+    dealership_id, group_id, duplicate, survivor = shop
+    final = supplier_contact(db_session, tenant_id=dealership_id, name="Teile Keller Holding AG", business=True)
+    db_session.commit()
+    factory = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
+    with factory() as session:
+        _save(session, dealership_id, group_id, duplicate, "104482")
+    with factory() as merging:
+        _merge(merging, duplicate, survivor, group_id)
+    # The first consumer holds the duplicate's lock and has read the survivor as live.
+    reached, release = _pause(monkeypatch, parts_consumers, "resolve_live_contact_id", "consumer")
+    errors: list[Exception] = []
+
+    def consuming():
+        with factory() as session:
+            _consume(session, duplicate)
+
+    consumer = _run("consumer", errors, consuming)
+    try:
+        assert reached.wait(timeout=10), "the consumer never read where the chain ends"
+        with factory() as merging:
+            _merge(merging, survivor, final, group_id)
+        with factory() as session:
+            _consume(session, survivor)  # the later merge's consumer: nothing on the survivor yet
+        release.set()
+        consumer.join(timeout=10)
+    finally:
+        release.set()
+
+    assert not consumer.is_alive()
+    assert errors == []
+    assert _rows(db_session) == [(final, "104482")]

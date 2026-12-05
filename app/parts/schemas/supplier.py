@@ -67,8 +67,8 @@ class PartsSupplierRead(CamelModel):
     shop_url: str | None
     order_email: str | None
     # «Übliche Lieferzeit und Touren» and «Bestellen bis»: free text.
-    delivery_note: str | None
-    order_by: str | None
+    delivery_times: str | None
+    order_cutoff: str | None
     return_days: int | None
     old_parts_return_days: int | None
     # 0 while Parts keeps nothing about the supplier: the If-Match of the first save.
@@ -92,7 +92,7 @@ class PartsSupplierUpdate(CamelModel):
     account_number: Annotated[str, Field(max_length=ACCOUNT_NUMBER_LENGTH)] | None = None
     shop_url: ShopUrl | None = None
     order_email: OrderEmail | None = None
-    delivery_note: Note | None = None
-    order_by: Note | None = None
+    delivery_times: Note | None = None
+    order_cutoff: Note | None = None
     return_days: PeriodDays | None = None
     old_parts_return_days: PeriodDays | None = None

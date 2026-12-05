@@ -72,7 +72,7 @@ class Supplier(PrimaryKeyMixin, PartsTenantMixin, VersionedMixin, TimestampMixin
     shop_url: Mapped[str | None] = mapped_column(String(SHOP_URL_LENGTH), nullable=True, info=IDENTIFIER_TEXT)
     order_email: Mapped[str | None] = mapped_column(String(ORDER_EMAIL_LENGTH), nullable=True, info=IDENTIFIER_TEXT)
     # «Übliche Lieferzeit und Touren» and «Bestellen bis»: free text, as the garage says it.
-    delivery_note: Mapped[str | None] = mapped_column(String(NOTE_LENGTH), nullable=True)
-    order_by: Mapped[str | None] = mapped_column(String(NOTE_LENGTH), nullable=True)
+    delivery_times: Mapped[str | None] = mapped_column(String(NOTE_LENGTH), nullable=True)
+    order_cutoff: Mapped[str | None] = mapped_column(String(NOTE_LENGTH), nullable=True)
     return_days: Mapped[int | None] = mapped_column(Integer, nullable=True)
     old_parts_return_days: Mapped[int | None] = mapped_column(Integer, nullable=True)
