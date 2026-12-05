@@ -55,7 +55,9 @@ from app.platform.organisation.services.dealer_dealerships import dealer_dealers
 logger = logging.getLogger(__name__)
 
 SUBJECT_TYPE = "status_item"
-STATUS_PAGE_LINK = "/administration/status"
+# The SPA's address of the status page (KAN-910, D-A-46: it left Verwaltung for the account
+# menu; links already stored keep working through the SPA's redirect of the old address).
+STATUS_PAGE_LINK = "/status"
 
 
 @dataclasses.dataclass(frozen=True)

@@ -25,7 +25,14 @@ export const DETAIL_NOTE_I18N_KEY: Record<string, string> = {
   ProviderRequestError: 'configurator.details.notes.providerRequestRefused',
   // KAN-917: a 200 whose rows carry no row of the FzKey asked — not a vanished key.
   ProviderAnswerOutOfScopeError: 'configurator.details.notes.providerAnswerOutOfScope',
+  // KAN-977: a 200 with no row for the key asked — not a vanished key either (only a 404 is).
+  ProviderAnswerEmptyError: 'configurator.details.notes.providerAnswerEmpty',
 }
+
+/** KAN-982 (ADR-251): the note on a `notLoaded` tyre or energy-label detail
+ * of a car with no Typenschein — nothing can be asked, so the notice says
+ * why instead of «noch nicht geladen». */
+export const TYPE_APPROVAL_REQUIRED = 'type_approval_required'
 
 /** Whether a loaded (`present`) detail carries a note worth a line on
  * screen — the provider's coherent «nothing» (a key it no longer lists, a

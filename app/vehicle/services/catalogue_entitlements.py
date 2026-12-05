@@ -198,10 +198,21 @@ def get_catalogue_entitlements(db: Session, *, tenant_id: uuid.UUID) -> Catalogu
 
 def _detail_states(db: Session, *, tenant_id: uuid.UUID, model_variant_id: uuid.UUID) -> DetailStatesSpec:
     rows = catalogue_details.detail_states(db, tenant_id=tenant_id, model_variant_id=model_variant_id).rows
+    # KAN-982 (ADR-251): tyres and the energy label are asked by Typenschein.
+    # A car without one was never asked and never will be until a visit links
+    # one: «noch nicht geladen» would promise a load that cannot come, so the
+    # state carries why. Asked only when such a detail has no row.
+    type_approval: bool | None = None
 
     def spec(detail: CatalogueDetail) -> DetailStateSpec:
+        nonlocal type_approval
         row = rows.get(detail)
         if row is None:
+            if catalogue_details.asked_by_type_approval(detail):
+                if type_approval is None:
+                    type_approval = catalogue_details.has_type_approval(db, model_variant_id=model_variant_id)
+                if not type_approval:
+                    return DetailStateSpec(state="notLoaded", note=catalogue_details.TYPE_APPROVAL_REQUIRED)
             return NOT_LOADED
         return DetailStateSpec(state=_API_STATE[row.state.value], loaded_at=row.loaded_at, note=row.error)
 

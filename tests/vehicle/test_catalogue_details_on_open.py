@@ -446,6 +446,45 @@ def test_kan918_a_car_without_a_typenschein_sends_no_tyre_or_label_request_logs_
     assert "tyresandrims" not in sent and "energylabel" not in sent
 
 
+def test_kan982_a_car_without_a_typenschein_reads_type_approval_required_on_tyres_and_label(db_session, monkeypatch):
+    """KAN-982 (ADR-251): the specification says why tyres and the energy label are
+    not loaded — no Typenschein — instead of «noch nicht geladen», which promises a
+    load that cannot come. Nothing is stored for it: the note is derived on read."""
+
+    bodies = fix.detail_bodies()
+    bodies[fix.VARIANT_PATH] = fix.body([fix.catalog_variant(colorOptionsData=fix.colour_options(), typeApprovalNrs=[])])
+    s, variant = _connected(db_session, monkeypatch, FakeAutoi(api_bodies=bodies))
+    for link in list(variant.type_approval_links):
+        db_session.delete(link)
+    db_session.commit()
+    db_session.refresh(variant)
+
+    spec = catalogue_entitlements.get_catalogue_specification(
+        db_session, tenant_id=s.connection.tenant_id, model_variant_id=variant.id, actor_id=s.user.id
+    )
+
+    for detail in (spec.details.tyre_specs, spec.details.energy_label):
+        assert (detail.state, detail.note) == ("notLoaded", catalogue_details.TYPE_APPROVAL_REQUIRED)
+    assert spec.details.colours.state == "present" and spec.details.colours.note is None
+    stored = catalogue_details.detail_states(db_session, tenant_id=s.connection.tenant_id, model_variant_id=variant.id)
+    assert stored.state_of(catalogue_details.CatalogueDetail.TYRE_SPECS) is None, "a note on read, never a stored state"
+
+
+def test_kan982_a_car_with_a_typenschein_that_was_never_asked_still_reads_not_loaded(db_session, monkeypatch):
+    """«Noch nicht geladen» stays for a car that has a Typenschein and has not been asked
+    (here: a read that does not load)."""
+
+    s, variant = _connected(db_session, monkeypatch, FakeAutoi(api_bodies=fix.detail_bodies()))
+    assert variant.type_approval_links, "the fixture's variant carries a Typenschein"
+
+    spec = catalogue_entitlements.get_catalogue_specification(
+        db_session, tenant_id=s.connection.tenant_id, model_variant_id=variant.id, actor_id=None, load_on_open=False
+    )
+
+    for detail in (spec.details.tyre_specs, spec.details.energy_label, spec.details.options):
+        assert (detail.state, detail.note) == ("notLoaded", None)
+
+
 def test_kan918_a_typenschein_the_colour_request_brings_lets_the_same_open_ask_for_tyres_and_label(
     db_session, monkeypatch
 ):
@@ -517,26 +556,58 @@ def test_neu_laden_drops_an_option_with_its_raw_feature_codes(db_session, monkey
 
 
 @NEEDS_ITS_OWN_CONNECTION
-def test_a_key_the_provider_no_longer_lists_is_present_with_a_note_and_never_a_500(db_session, monkeypatch, caplog):
-    bodies = fix.detail_bodies()
-    bodies[fix.VARIANT_PATH] = fix.body([])
-    s, variant = _connected(db_session, monkeypatch, FakeAutoi(api_bodies=bodies))
+def test_a_key_the_provider_no_longer_lists_is_present_with_a_note_and_never_a_500(db_session, monkeypatch):
+    """A 404 is the one answer that says the key is gone (KAN-977)."""
+
+    fake = FakeAutoi(api_bodies=fix.detail_bodies(), api_status={fix.VARIANT_PATH: 404})
+    s, variant = _connected(db_session, monkeypatch, fake)
     charged: list = []
     real = resilience.record_failure
     monkeypatch.setattr(resilience, "record_failure", lambda cid: (charged.append(cid), real(cid)))
 
-    with caplog.at_level("INFO", logger="app.integration"):
-        result = _open(db_session, s, variant)
+    result = _open(db_session, s, variant)
 
     colours = result.state_of(CatalogueDetail.COLOURS)
     assert (colours.state, colours.error) == (DetailState.PRESENT, catalogue_details.VARIANT_UNKNOWN_AT_PROVIDER)
-    # KAN-917: the answer's top-level member names, never a value, say what came back
-    assert any("no row answered" in r.getMessage() and "data" in r.getMessage() for r in caplog.records)
     assert {k: v for k, v in _states(result).items() if k != "colours"} == dict.fromkeys(["options", "tyre_specs", "images", "energy_label"], "present")
     assert charged == []
     seen = len(s.fake.api_requests())
     _open(db_session, s, variant)
     assert len(s.fake.api_requests()) == seen  # not asked again on open
+
+
+@NEEDS_ITS_OWN_CONNECTION
+def test_kan977_a_200_with_no_row_is_an_empty_answer_never_a_vanished_key(db_session, monkeypatch, caplog):
+    """KAN-977: on staging every catalogue open answered 200 with no row while
+    the same key's options and images loaded. That is no vanished key: the
+    colours read `present` with `ProviderAnswerEmptyError`, never «führt diese
+    Variante nicht mehr»; the log names the answer's members and `meta`'s
+    counts — never a string, which could echo what was asked."""
+
+    bodies = fix.detail_bodies()
+    empty = fix.body([])
+    empty["meta"]["echo"] = "invented-echo-7f3a"
+    bodies[fix.VARIANT_PATH] = empty
+    s, variant = _connected(db_session, monkeypatch, FakeAutoi(api_bodies=bodies))
+    charged: list = []
+    real = resilience.record_failure
+    monkeypatch.setattr(resilience, "record_failure", lambda cid: (charged.append(cid), real(cid)))
+
+    with caplog.at_level("WARNING", logger="app.integration"):
+        result = _open(db_session, s, variant)
+
+    colours = result.state_of(CatalogueDetail.COLOURS)
+    assert (colours.state, colours.error) == (DetailState.PRESENT, "ProviderAnswerEmptyError")
+    assert {k: v for k, v in _states(result).items() if k != "colours"} == dict.fromkeys(["options", "tyre_specs", "images", "energy_label"], "present")
+    warning = next(r.getMessage() for r in caplog.records if "no row answered" in r.getMessage())
+    assert "data, links, meta" in warning
+    assert "totalCount=0" in warning and "dataIsEmpty" in warning and "echo" in warning
+    assert "invented-echo-7f3a" not in warning, "a string in meta is never logged"
+    assert (_calls(db_session, "vehiclecatalog"), _calls(db_session, "vehiclecatalog", CallStatus.ERROR)) == (1, 1)
+    assert charged == [], "the provider's coherent answer: the breaker is not charged"
+    seen = len(s.fake.api_requests())
+    _open(db_session, s, variant)
+    assert len(s.fake.api_requests()) == seen  # not asked again on open; «Neu laden» asks
 
 
 @NEEDS_ITS_OWN_CONNECTION
@@ -672,9 +743,10 @@ def test_a_resolved_option_group_gap_fills_the_options_it_left_flat_at_once(db_s
 
 @NEEDS_ITS_OWN_CONNECTION
 def test_the_states_note_says_why(db_session, monkeypatch):
-    bodies = fix.detail_bodies()
-    bodies[fix.VARIANT_PATH] = fix.body([])
-    s, variant = _connected(db_session, monkeypatch, FakeAutoi(api_bodies=bodies, api_status={fix.OPTIONS_PATH: 403}))
+    # A vanished key is a 404 — an empty 200 is not one (KAN-977).
+    s, variant = _connected(
+        db_session, monkeypatch, FakeAutoi(api_bodies=fix.detail_bodies(), api_status={fix.VARIANT_PATH: 404, fix.OPTIONS_PATH: 403})
+    )
     _open(db_session, s, variant)
 
     spec = catalogue_entitlements.get_catalogue_specification(
@@ -1090,7 +1162,7 @@ def test_every_note_a_present_detail_can_carry_has_its_line_on_screen():
 
     from pathlib import Path
 
-    from app.integration.errors import ProviderRequestError
+    from app.integration.errors import ProviderAnswerEmptyError, ProviderAnswerOutOfScopeError, ProviderRequestError
 
     source = (
         Path(__file__).resolve().parent.parent.parent / "frontend/apps/dms/src/modules/vehicle/components/configurator/detailState.ts"
@@ -1100,5 +1172,20 @@ def test_every_note_a_present_detail_can_carry_has_its_line_on_screen():
         catalogue_details.VARIANT_UNKNOWN_AT_PROVIDER,
         catalogue_details.ENERGY_LABEL_AMBIGUOUS,
         ProviderRequestError.__name__,
+        ProviderAnswerOutOfScopeError.__name__,
+        ProviderAnswerEmptyError.__name__,
     ):
         assert f"  {note}: 'configurator.details.notes." in source, f"{note} has no line in DETAIL_NOTE_I18N_KEY"
+
+
+def test_kan982_the_type_approval_note_is_the_one_the_spa_tests_for():
+    """KAN-982: the SPA shows «Kein Typenschein» only for the note it spells in
+    `TYPE_APPROVAL_REQUIRED` (detailState.ts). A renamed backend constant
+    would otherwise read on screen as «Noch nicht geladen» with every test green."""
+
+    from pathlib import Path
+
+    source = (
+        Path(__file__).resolve().parent.parent.parent / "frontend/apps/dms/src/modules/vehicle/components/configurator/detailState.ts"
+    ).read_text()
+    assert f"export const TYPE_APPROVAL_REQUIRED = '{catalogue_details.TYPE_APPROVAL_REQUIRED}'" in source

@@ -1,21 +1,44 @@
-import type { ComponentType, CSSProperties, ReactNode } from "react";
-import { Bell, Building2, Check, FileText, LogOut, PanelLeftClose, PanelLeftOpen, ShieldCheck } from "lucide-react";
-import { Menu, SegmentedControl, Tooltip, UnstyledButton } from "@mantine/core";
+import { useEffect, useId, useRef } from "react";
+import type { AnchorHTMLAttributes, ComponentType, CSSProperties, ReactNode, Ref, RefObject } from "react";
+import { Bell, Building2, Check, ChevronDown, ChevronRight, FileText, LogOut, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { Menu, SegmentedControl, Tooltip, UnstyledButton, VisuallyHidden } from "@mantine/core";
 import { purple, radius, semantic, slate, spacing, white } from "../tokens";
-import type { NavGroupConfig, NavItemConfig, NavItemIndicator } from "./types";
+import type {
+  CollapsibleNavGroupConfig,
+  NavGroupConfig,
+  NavItemConfig,
+  SidebarAccountEntry,
+  SidebarIndicator,
+} from "./types";
 
 export const SIDEBAR_WIDTH_EXPANDED = 240;
 export const SIDEBAR_WIDTH_COLLAPSED = 64;
 
 export type UiLanguage = "de" | "fr" | "it" | "en";
 
-type LinkLike = ComponentType<{ to: string; children?: ReactNode; style?: CSSProperties; className?: string }>;
+/** The app's router link. Beyond `to`, it takes the anchor's own attributes
+ * and a ref: the narrow flyout renders its menu items through it (KAN-910),
+ * and Mantine's menu hands each item its keyboard handlers and ref.
+ * React Router's `Link` fits as it is. */
+type LinkLike = ComponentType<
+  { to: string; children?: ReactNode; style?: CSSProperties; className?: string; ref?: Ref<HTMLAnchorElement> } & Omit<
+    AnchorHTMLAttributes<HTMLAnchorElement>,
+    "href" | "style" | "className" | "children"
+  >
+>;
 
-const DefaultLink: LinkLike = ({ to, children, style, className }) => (
-  <a href={to} style={style} className={className}>
+const DefaultLink: LinkLike = ({ to, children, ...rest }) => (
+  <a href={to} {...rest}>
     {children}
   </a>
 );
+
+/** Height of one collapsible group's heading row, its button (32 px) and the
+ * row's padding: the sticky offsets stack in these steps. */
+const GROUP_HEADING_ROW = 36;
+/** The hairline above the first collapsible group, with its margins: part of
+ * that group's sticky heading. */
+const GROUP_HAIRLINE_ROW = 13;
 
 export interface DealershipSummary {
   id: string;
@@ -40,8 +63,6 @@ export interface SidebarLabels {
   language: string;
   switchDealership: string;
   signOut: string;
-  /** The My account entry (KAN-196; since KAN-201 it opens the Profile tab — the prop keeps its name); shown when `onAccountSecurity` is given. */
-  accountSecurity?: string;
 }
 
 /** The notifications row of the account cluster (KAN-216; D-A-40): the
@@ -79,8 +100,14 @@ export interface SidebarProps {
   uiLanguage: UiLanguage;
   onLanguageChange: (language: UiLanguage) => void;
   onSignOut: () => void;
-  /** Opens My account › Security (passwords, second factors, sessions). */
-  onAccountSecurity?: () => void;
+  /** The app's entries of the account menu, in order, between the dealership
+   * switcher and sign-out (KAN-910: «Mein Konto», «Status»). Links. */
+  accountEntries?: SidebarAccountEntry[];
+  /** A state marker on the account cluster (KAN-910, moved from the «Status»
+   * nav entry): dot and count at the right of the user card, a dot on the
+   * avatar when collapsed; its label describes the account button. The app
+   * decides who sees it. */
+  accountIndicator?: SidebarIndicator;
   labels: SidebarLabels;
   /** The dealership the current session is acting as. */
   activeDealership?: DealershipSummary;
@@ -119,6 +146,12 @@ export interface SidebarProps {
  * notifications promoted into it as submenus/items, so nothing is
  * unreachable collapsed that was reachable expanded (WP-3 PR-3 adds the
  * dealership switcher on this same contract).
+ *
+ * § Collapsible groups (KAN-910, ADR-265): a group declared `collapsible` is a
+ * heading button over its entries, open or closed as the app says; its
+ * heading sticks to the foot of the navigation area while the entries above
+ * it do not fit, so it is never scrolled out of reach. Collapsed, it is one
+ * icon opening a flyout of its entries — still nothing unreachable.
  */
 export function Sidebar({
   brand,
@@ -132,7 +165,8 @@ export function Sidebar({
   uiLanguage,
   onLanguageChange,
   onSignOut,
-  onAccountSecurity,
+  accountEntries,
+  accountIndicator,
   labels,
   activeDealership,
   memberships,
@@ -142,6 +176,9 @@ export function Sidebar({
   linkComponent,
 }: SidebarProps) {
   const Link = linkComponent ?? DefaultLink;
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const indicatorId = useId();
+  const collapsibleGroups = groups.filter((group): group is CollapsibleNavGroupConfig => group.collapsible === true);
   const width = collapsed ? SIDEBAR_WIDTH_COLLAPSED : SIDEBAR_WIDTH_EXPANDED;
   const switchTargets = (memberships ?? []).filter((dealership) => dealership.id !== activeDealership?.id);
   const canSwitchDealership = Boolean(activeDealership && switchTargets.length > 0 && onSwitchDealership);
@@ -194,39 +231,70 @@ export function Sidebar({
       </div>
 
       {/* Nav groups */}
-      <div style={{ flex: 1, overflowY: "auto", padding: `${spacing.sm} 0` }}>
-        {groups.map((group, groupIndex) => (
-          <div key={group.label ?? `group-${groupIndex}`} style={{ marginBottom: spacing.sm }}>
-            {group.label ? (
-              collapsed ? (
-                <div style={{ height: 1, backgroundColor: slate[2], margin: `${spacing.sm} ${spacing.md}` }} />
-              ) : (
-                <div
-                  style={{
-                    fontSize: 11,
-                    fontWeight: 700,
-                    letterSpacing: "0.7px",
-                    textTransform: "uppercase",
-                    color: slate[4],
-                    padding: `${spacing.xs} ${spacing.lg}`,
-                  }}
-                >
-                  {group.label}
-                </div>
-              )
-            ) : null}
-            {group.items.map((item) => (
-              <NavItem
-                key={item.href}
-                item={item}
-                collapsed={collapsed}
-                active={item.href === activeHref}
-                soonLabel={labels.soon}
-                Link={Link}
-              />
-            ))}
-          </div>
-        ))}
+      <div
+        ref={scrollRef}
+        data-sidebar-scroll=""
+        style={{ flex: 1, overflowY: "auto", position: "relative" }}
+      >
+        {/* The breathing room at either end is a block in the flow, not the scroll
+            area's padding: a sticky heading's offsets count from inside the
+            padding, and entries would show through below or above it. */}
+        <div aria-hidden="true" style={{ height: spacing.sm }} />
+        {groups.map((group, groupIndex) => {
+          if (group.collapsible) {
+            const collapsibleIndex = collapsibleGroups.indexOf(group);
+            const props = {
+              group,
+              first: collapsibleIndex === 0,
+              // Every collapsible heading below this one sits under it at the foot;
+              // every one above it, over it at the top.
+              stickyBottom: (collapsibleGroups.length - 1 - collapsibleIndex) * GROUP_HEADING_ROW,
+              stickyTop: collapsibleIndex === 0 ? 0 : GROUP_HAIRLINE_ROW + collapsibleIndex * GROUP_HEADING_ROW,
+              current: group.items.some((item) => item.href === activeHref),
+              activeHref,
+              soonLabel: labels.soon,
+              Link,
+            };
+            return collapsed ? (
+              <CollapsibleGroupIcon key={group.id} {...props} />
+            ) : (
+              <CollapsibleGroupWide key={group.id} {...props} scrollRef={scrollRef} />
+            );
+          }
+          return (
+            <div key={group.label ?? `group-${groupIndex}`} style={{ marginBottom: spacing.sm }}>
+              {group.label ? (
+                collapsed ? (
+                  <div style={{ height: 1, backgroundColor: slate[2], margin: `${spacing.sm} ${spacing.md}` }} />
+                ) : (
+                  <div
+                    style={{
+                      fontSize: 11,
+                      fontWeight: 700,
+                      letterSpacing: "0.7px",
+                      textTransform: "uppercase",
+                      color: slate[4],
+                      padding: `${spacing.xs} ${spacing.lg}`,
+                    }}
+                  >
+                    {group.label}
+                  </div>
+                )
+              ) : null}
+              {group.items.map((item) => (
+                <NavItem
+                  key={item.href}
+                  item={item}
+                  collapsed={collapsed}
+                  active={item.href === activeHref}
+                  soonLabel={labels.soon}
+                  Link={Link}
+                />
+              ))}
+            </div>
+          );
+        })}
+        <div aria-hidden="true" style={{ height: spacing.sm }} />
       </div>
 
       {/* Toggle + account cluster */}
@@ -356,6 +424,7 @@ export function Sidebar({
             <Menu.Target>
               <UnstyledButton
                 aria-label={labels.accountMenu}
+                aria-describedby={accountIndicator ? indicatorId : undefined}
                 style={{
                   display: "flex",
                   alignItems: "center",
@@ -367,43 +436,70 @@ export function Sidebar({
                   borderRadius: radius.sm,
                 }}
               >
-                <div
-                  aria-hidden="true"
-                  style={{
-                    width: 28,
-                    height: 28,
-                    borderRadius: "50%",
-                    backgroundColor: purple[1],
-                    color: purple[7],
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    fontSize: 12,
-                    fontWeight: 600,
-                    flexShrink: 0,
-                    overflow: "hidden",
-                  }}
-                >
-                  {user.photoUrl ? (
-                    <img
-                      src={user.photoUrl}
-                      alt=""
-                      data-testid="sidebar-account-photo"
-                      style={{ width: "100%", height: "100%", objectFit: "cover" }}
-                    />
-                  ) : (
-                    user.name.slice(0, 1).toUpperCase()
-                  )}
+                <div aria-hidden="true" style={{ position: "relative", flexShrink: 0, display: "flex" }}>
+                  <div
+                    style={{
+                      width: 28,
+                      height: 28,
+                      borderRadius: "50%",
+                      backgroundColor: purple[1],
+                      color: purple[7],
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      fontSize: 12,
+                      fontWeight: 600,
+                      overflow: "hidden",
+                    }}
+                  >
+                    {user.photoUrl ? (
+                      <img
+                        src={user.photoUrl}
+                        alt=""
+                        data-testid="sidebar-account-photo"
+                        style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                      />
+                    ) : (
+                      user.name.slice(0, 1).toUpperCase()
+                    )}
+                  </div>
+                  {collapsed && accountIndicator && <IndicatorDot indicator={accountIndicator} floating />}
                 </div>
                 {!collapsed && (
-                  <div style={{ overflow: "hidden" }}>
-                    <div style={{ fontSize: 13, fontWeight: 600, color: slate[9], whiteSpace: "nowrap" }}>
+                  <div style={{ overflow: "hidden", minWidth: 0 }}>
+                    <div style={{ fontSize: 13, fontWeight: 600, color: slate[9], whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                       {user.name}
                     </div>
                     {user.role && (
-                      <div style={{ fontSize: 11, color: slate[5], whiteSpace: "nowrap" }}>{user.role}</div>
+                      <div style={{ fontSize: 11, color: slate[5], whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{user.role}</div>
                     )}
                   </div>
+                )}
+                {!collapsed && accountIndicator && (
+                  <span
+                    aria-hidden="true"
+                    data-account-indicator={accountIndicator.tone}
+                    title={accountIndicator.label}
+                    style={{
+                      marginLeft: "auto",
+                      display: "flex",
+                      alignItems: "center",
+                      gap: spacing.xs,
+                      paddingRight: spacing.xs,
+                      fontSize: 12,
+                      fontWeight: 600,
+                      color: semantic[accountIndicator.tone].text,
+                      flexShrink: 0,
+                    }}
+                  >
+                    <IndicatorDot indicator={accountIndicator} />
+                    {accountIndicator.count ? (accountIndicator.count > 99 ? "99+" : accountIndicator.count) : null}
+                  </span>
+                )}
+                {accountIndicator && (
+                  <span id={indicatorId} hidden>
+                    {accountIndicator.label}
+                  </span>
                 )}
               </UnstyledButton>
             </Menu.Target>
@@ -466,11 +562,18 @@ export function Sidebar({
               )}
 
               <Menu.Divider />
-              {onAccountSecurity && labels.accountSecurity && (
-                <Menu.Item leftSection={<ShieldCheck size={16} />} onClick={onAccountSecurity}>
-                  {labels.accountSecurity}
-                </Menu.Item>
-              )}
+              {(accountEntries ?? []).map((entry) => {
+                const EntryIcon = entry.icon;
+                return (
+                  <Menu.Item
+                    key={entry.href}
+                    leftSection={<EntryIcon size={16} />}
+                    renderRoot={(props) => <Link to={entry.href} {...props} />}
+                  >
+                    {entry.label}
+                  </Menu.Item>
+                );
+              })}
               <Menu.Item leftSection={<LogOut size={16} />} onClick={onSignOut}>
                 {labels.signOut}
               </Menu.Item>
@@ -496,19 +599,27 @@ export function Sidebar({
             </Menu.Dropdown>
           </Menu>
         )}
+        {user && (
+          // The indicator's live region (KAN-910): the nav entry it replaced was
+          // one. Always rendered, outside the button, so its first label and
+          // every change of it are announced. aria-live rather than
+          // role="status": the notice slot stays the shell's one status strip.
+          <VisuallyHidden aria-live="polite" aria-atomic="true" data-account-indicator-live="">
+            {accountIndicator?.label ?? ""}
+          </VisuallyHidden>
+        )}
       </div>
     </nav>
   );
 }
 
-function IndicatorDot({ indicator, floating = false }: { indicator: NavItemIndicator; floating?: boolean }) {
+function IndicatorDot({ indicator, floating = false }: { indicator: SidebarIndicator; floating?: boolean }) {
   return (
     <span
-      aria-hidden={floating ? undefined : "true"}
-      role={floating ? "status" : undefined}
-      aria-label={floating ? indicator.label : undefined}
-      data-nav-indicator={floating ? indicator.tone : undefined}
+      aria-hidden="true"
+      data-account-indicator={floating ? indicator.tone : undefined}
       style={{
+        display: "block",
         width: 8,
         height: 8,
         borderRadius: radius.full,
@@ -517,6 +628,186 @@ function IndicatorDot({ indicator, floating = false }: { indicator: NavItemIndic
         ...(floating ? { position: "absolute", top: -2, right: -3 } : {}),
       }}
     />
+  );
+}
+
+interface CollapsibleGroupProps {
+  group: CollapsibleNavGroupConfig;
+  /** The first collapsible group: a hairline sits above it. */
+  first: boolean;
+  /** Where the heading sticks, from the foot of the navigation area. */
+  stickyBottom: number;
+  /** Where the heading sticks, from the top of the navigation area, once the
+   * entries are scrolled past it. */
+  stickyTop: number;
+  /** The current page lies inside the group. */
+  current: boolean;
+  activeHref: string;
+  soonLabel: string;
+  Link: LinkLike;
+}
+
+/** Wide: the heading, a full-width micro-label button with a chevron, sticky at
+ * the foot of the scroll area and, once its entries are scrolled past it, at
+ * the top; the entries below it, `hidden` while closed so
+ * they are out of the tab order (§ Sidebar, KAN-910 criteria 3–5). */
+function CollapsibleGroupWide({
+  group,
+  first,
+  stickyBottom,
+  stickyTop,
+  current,
+  activeHref,
+  soonLabel,
+  Link,
+  scrollRef,
+}: CollapsibleGroupProps & { scrollRef: RefObject<HTMLDivElement | null> }) {
+  const itemsId = `nav-group-${group.id}`;
+  const itemsRef = useRef<HTMLDivElement>(null);
+  // Starts closed so that a group already open when the sidebar mounts — the
+  // page lies inside it — is scrolled into view like one opened later.
+  const wasOpen = useRef(false);
+
+  // Opening a group scrolls its entries into view: as many as fit above the
+  // headings that stay at the foot, not past the group's own heading — and
+  // always as far as the current page's entry, when it lies further down (the
+  // heading then sticks at the top). The entries' block is measured by its
+  // offset in the scroll area, never by a stuck heading's box, which is not
+  // where the heading sits in the flow; the entry, against that block.
+  useEffect(() => {
+    const opened = group.open && !wasOpen.current;
+    wasOpen.current = group.open;
+    const scroller = scrollRef.current;
+    const items = itemsRef.current;
+    if (!opened || !scroller || !items) return;
+    const visibleEnd = scroller.clientHeight - stickyBottom;
+    const entriesEnd = items.offsetTop + items.offsetHeight;
+    const headingTop = items.offsetTop - GROUP_HEADING_ROW - (first ? GROUP_HAIRLINE_ROW : 0);
+    let target = Math.min(entriesEnd - visibleEnd, headingTop - stickyTop);
+    const currentEntry = items.querySelector<HTMLElement>('[aria-current="page"]');
+    if (currentEntry) {
+      const entryEnd = items.offsetTop + (currentEntry.getBoundingClientRect().bottom - items.getBoundingClientRect().top);
+      target = Math.max(target, entryEnd - visibleEnd);
+    }
+    if (target > scroller.scrollTop) scroller.scrollTop = target;
+  }, [group.open, scrollRef, stickyBottom, stickyTop, first]);
+
+  const Chevron = group.open ? ChevronDown : ChevronRight;
+  return (
+    <>
+      <div
+        data-nav-group-heading={group.id}
+        style={{
+          position: "sticky",
+          top: stickyTop,
+          bottom: stickyBottom,
+          zIndex: 1,
+          backgroundColor: white,
+          padding: "2px 0",
+        }}
+      >
+        {first && <div aria-hidden="true" style={{ height: 1, backgroundColor: slate[2], margin: `4px 14px 8px` }} />}
+        <UnstyledButton
+          aria-expanded={group.open}
+          aria-controls={itemsId}
+          onClick={() => group.onOpenChange(!group.open)}
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            width: `calc(100% - 2 * ${spacing.sm})`,
+            minHeight: 32,
+            margin: `0 ${spacing.sm}`,
+            padding: `4px 10px`,
+            borderRadius: radius.sm,
+            fontSize: 11,
+            fontWeight: 700,
+            letterSpacing: "0.7px",
+            textTransform: "uppercase",
+            textAlign: "left",
+            // The active colour tells where the current page is, open or closed (criterion 2).
+            color: current ? purple[7] : slate[5],
+          }}
+        >
+          <span>{group.label}</span>
+          <Chevron size={14} strokeWidth={2} aria-hidden="true" />
+        </UnstyledButton>
+      </div>
+      <div id={itemsId} ref={itemsRef} hidden={!group.open} style={{ paddingTop: 2, marginBottom: spacing.sm }}>
+        {group.items.map((item) => (
+          <NavItem
+            key={item.href}
+            item={item}
+            collapsed={false}
+            active={item.href === activeHref}
+            soonLabel={soonLabel}
+            Link={Link}
+          />
+        ))}
+      </div>
+    </>
+  );
+}
+
+/** Narrow: always exactly one icon, active while the current page is inside;
+ * click, Enter or Space opens a flyout headed by the group's name whose
+ * entries are links — arrow keys move, Esc closes and gives focus back to the
+ * icon (KAN-910 criterion 6). */
+function CollapsibleGroupIcon({ group, first, current, activeHref, soonLabel, Link }: CollapsibleGroupProps) {
+  const Icon = group.icon;
+  return (
+    <div>
+      {first && <div aria-hidden="true" style={{ height: 1, backgroundColor: slate[2], margin: `${spacing.sm} ${spacing.md}` }} />}
+      <Menu position="right-start" offset={8} width={220} shadow="md" returnFocus withinPortal>
+        <Tooltip label={group.label} position="right" openDelay={400} withArrow>
+          <Menu.Target>
+            <UnstyledButton
+              aria-label={group.label}
+              data-nav-group-icon={group.id}
+              data-active={current || undefined}
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                width: `calc(100% - 2 * ${spacing.xs})`,
+                margin: `0 ${spacing.xs}`,
+                padding: `${spacing.sm} 0`,
+                borderRadius: radius.sm,
+                backgroundColor: current ? purple[0] : "transparent",
+                color: current ? purple[7] : slate[6],
+              }}
+            >
+              <Icon size={18} strokeWidth={2} />
+            </UnstyledButton>
+          </Menu.Target>
+        </Tooltip>
+        <Menu.Dropdown aria-label={group.label}>
+          <Menu.Label>{group.label}</Menu.Label>
+          {group.items.map((item) => {
+            const ItemIcon = item.icon;
+            const active = item.href === activeHref;
+            if (item.status === "soon") {
+              return (
+                <Menu.Item key={item.href} leftSection={<ItemIcon size={16} />} disabled rightSection={soonLabel}>
+                  {item.label}
+                </Menu.Item>
+              );
+            }
+            return (
+              <Menu.Item
+                key={item.href}
+                leftSection={<ItemIcon size={16} />}
+                aria-current={active ? "page" : undefined}
+                renderRoot={(props) => <Link to={item.href} {...props} />}
+                style={active ? { backgroundColor: purple[0], color: purple[7], fontWeight: 600 } : undefined}
+              >
+                {item.label}
+              </Menu.Item>
+            );
+          })}
+        </Menu.Dropdown>
+      </Menu>
+    </div>
   );
 }
 
@@ -557,25 +848,8 @@ function NavItem({
     >
       <span style={{ position: "relative", display: "flex" }}>
         <Icon size={18} strokeWidth={2} />
-        {collapsed && item.indicator && <IndicatorDot indicator={item.indicator} floating />}
       </span>
       {!collapsed && <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{item.label}</span>}
-      {!collapsed && item.indicator && (
-        <span
-          data-nav-indicator={item.indicator.tone}
-          role="status"
-          aria-label={item.indicator.label}
-          title={item.indicator.label}
-          style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: spacing.xs, fontSize: 12, fontWeight: 600 }}
-        >
-          <IndicatorDot indicator={item.indicator} />
-          {item.indicator.count ? (
-            <span aria-hidden="true" style={{ color: semantic[item.indicator.tone].text }}>
-              {item.indicator.count > 99 ? "99+" : item.indicator.count}
-            </span>
-          ) : null}
-        </span>
-      )}
       {!collapsed && isSoon && (
         <span
           style={{
@@ -598,7 +872,7 @@ function NavItem({
   const inner = isSoon ? (
     <div aria-disabled="true">{content}</div>
   ) : (
-    <Link to={item.href} style={{ textDecoration: "none", display: "block" }}>
+    <Link to={item.href} aria-current={active ? "page" : undefined} style={{ textDecoration: "none", display: "block" }}>
       {content}
     </Link>
   );

@@ -10,8 +10,7 @@
   "mode": {
     "label": "Mode",
     "build": "Véhicule neuf",
-    "record": "Véhicule d'occasion",
-    "tooltip": "Neuf n'affiche que les séries en production ; occasion affiche tout."
+    "record": "Véhicule d'occasion"
   },
   "drilldown": {
     "brand": "Marque",

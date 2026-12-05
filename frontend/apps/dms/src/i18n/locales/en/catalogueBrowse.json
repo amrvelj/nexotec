@@ -10,8 +10,7 @@
   "mode": {
     "label": "Mode",
     "build": "New vehicle",
-    "record": "Used vehicle",
-    "tooltip": "New shows only in-production ranges; used shows everything."
+    "record": "Used vehicle"
   },
   "drilldown": {
     "brand": "Brand",

@@ -8696,9 +8696,12 @@ export interface components {
          *     `note` says why a state is what it is where that matters: the failure's
          *     class name on `unavailable` / `notInContract`, `entitlement_absent` when
          *     the probe decided, and on `present` the provider's coherent "nothing" —
-         *     `variant_unknown_at_provider`, `ProviderRequestError` (a 400/422),
-         *     `ProviderAnswerOutOfScopeError` (a 200 without the variant asked, KAN-917)
-         *     or `energy_label_ambiguous` — which looks like a clean empty load otherwise.
+         *     `variant_unknown_at_provider` (a 404), `ProviderRequestError` (a 400/422),
+         *     `ProviderAnswerOutOfScopeError` (a 200 without the variant asked, KAN-917),
+         *     `ProviderAnswerEmptyError` (a 200 with no row, KAN-977)
+         *     or `energy_label_ambiguous` — which looks like a clean empty load otherwise;
+         *     on `notLoaded`, `type_approval_required` for tyres and the energy label of
+         *     a car with no Typenschein, which cannot be asked for them (KAN-982, ADR-251).
          */
         CatalogueDetailStateRead: {
             /** Loadedat */

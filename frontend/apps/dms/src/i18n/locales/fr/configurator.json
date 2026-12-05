@@ -106,7 +106,7 @@
     "relations": {
       "excludes": "Exclut {{option}}",
       "contains": "Contient {{option}}",
-      "containedIn": "Contenue dans {{option}}",
+      "inChosenPackage": "Déjà incluse dans {{option}}",
       "becomesStandardWith": "Devient de série avec {{option}}",
       "priceInCombinationWith": "{{price}} en combinaison avec {{option}}",
       "notWith": "Non disponible avec {{option}}",
@@ -293,6 +293,10 @@
       "title": "Pas encore chargé",
       "body": "Ces données n'ont pas encore été demandées à auto-i-dat pour cette entreprise."
     },
+    "typeApprovalRequired": {
+      "title": "Pas de réception par type",
+      "body": "Nexotec demande les pneus et l'étiquette-énergie à auto-i-dat par la réception par type. Ce véhicule n'en a pas ; l'identification par numéro matricule ou réception par type en associe une."
+    },
     "names": {
       "options": "Options",
       "colours": "Couleurs",
@@ -311,7 +315,8 @@
       "variantUnknownAtProvider": "auto-i-dat ne répertorie plus cette variante ; il n'y a rien à charger.",
       "energyLabelAmbiguous": "auto-i-dat indique pour cette année des classes différentes selon la boîte de vitesses ; aucune n'a été reprise.",
       "providerRequestRefused": "auto-i-dat a refusé la requête ; « Recharger » la renvoie.",
-      "providerAnswerOutOfScope": "auto-i-dat a répondu sans cette variante ; « Recharger » la redemande."
+      "providerAnswerOutOfScope": "auto-i-dat a répondu sans cette variante ; « Recharger » la redemande.",
+      "providerAnswerEmpty": "auto-i-dat n'a fourni aucune couleur pour cette variante ; « Recharger » la redemande."
     }
   }
 }

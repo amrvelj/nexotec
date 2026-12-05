@@ -10,8 +10,7 @@
   "mode": {
     "label": "Modus",
     "build": "Neuwagen",
-    "record": "Gebrauchtwagen",
-    "tooltip": "Neuwagen zeigt nur laufende Baureihen; Gebrauchtwagen zeigt alle."
+    "record": "Gebrauchtwagen"
   },
   "drilldown": {
     "brand": "Marke",
