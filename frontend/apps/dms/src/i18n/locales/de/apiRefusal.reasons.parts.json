@@ -10,5 +10,7 @@
   "parts_quantity_not_above_zero": "Eine Menge ist eine Zahl grösser als null.",
   "parts_quantity_not_whole": "Diese Einheit nimmt nur ganze Zahlen.",
   "parts_quantity_too_large": "Diese Menge ist zu gross.",
-  "parts_quantity_too_precise": "Eine Menge hat höchstens {{decimals}} Nachkommastellen."
+  "parts_quantity_too_precise": "Eine Menge hat höchstens {{decimals}} Nachkommastellen.",
+  "parts_supplier_business_required": "Teiledaten gibt es nur für Firmen. Dieser Kontakt ist eine Privatperson.",
+  "parts_supplier_role_required": "Dieser Kontakt hat die Rolle «Lieferant» nicht. Seine Teiledaten lassen sich erst ändern, wenn er sie hat."
 }

@@ -10,5 +10,7 @@
   "parts_quantity_not_above_zero": "Una quantità è un numero maggiore di zero.",
   "parts_quantity_not_whole": "Questa unità ammette solo numeri interi.",
   "parts_quantity_too_large": "Questa quantità è troppo grande.",
-  "parts_quantity_too_precise": "Una quantità ha al massimo {{decimals}} decimali."
+  "parts_quantity_too_precise": "Una quantità ha al massimo {{decimals}} decimali.",
+  "parts_supplier_business_required": "I dati ricambi esistono solo per le aziende. Questo contatto è un privato.",
+  "parts_supplier_role_required": "Questo contatto non ha il ruolo «Fornitore». I suoi dati ricambi si possono modificare solo quando lo ha."
 }

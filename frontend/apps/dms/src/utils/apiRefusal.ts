@@ -670,6 +670,9 @@ const REASON_KEYS: Record<string, string> = {
       'parts_quantity_not_whole',
       'parts_quantity_too_large',
       'parts_quantity_too_precise',
+      // KAN-963 — what Parts keeps about a supplier: only for a business holding the role.
+      'parts_supplier_business_required',
+      'parts_supplier_role_required',
     ].map((reason) => [reason, `apiRefusal.reasons.${reason}`]),
   ),
 }

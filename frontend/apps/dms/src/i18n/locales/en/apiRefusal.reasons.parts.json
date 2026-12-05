@@ -10,5 +10,7 @@
   "parts_quantity_not_above_zero": "A quantity is a number above zero.",
   "parts_quantity_not_whole": "This unit takes whole numbers only.",
   "parts_quantity_too_large": "This quantity is too large.",
-  "parts_quantity_too_precise": "A quantity has at most {{decimals}} decimals."
+  "parts_quantity_too_precise": "A quantity has at most {{decimals}} decimals.",
+  "parts_supplier_business_required": "Parts data exists for businesses only. This contact is an individual.",
+  "parts_supplier_role_required": "This contact does not have the role «Supplier». Its parts data can be changed once it has it."
 }
