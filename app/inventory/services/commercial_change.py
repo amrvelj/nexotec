@@ -99,8 +99,9 @@ def commercial_changes_since(
     db: Session, *, tenant_id: uuid.UUID, stock_item_id: uuid.UUID, since: dt.datetime
 ) -> CommercialChanges | None:
     """KAN-928 PR-2: the commercial changes this context stated about one of
-    its cars after `since`, read from its own published facts (the outbox
-    keeps every row). Sales asks it when a deal that was closed — a cancelled
+    its cars after `since`, read from its own published facts: these
+    `commercial_changed` outbox rows are history, and a prune must keep them
+    (ADR-271). Sales asks it when a deal that was closed — a cancelled
     offer — comes back to work and missed the facts meanwhile. None when
     nothing changed. A SELECT only."""
 

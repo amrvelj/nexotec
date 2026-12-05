@@ -42,3 +42,6 @@ def test_the_check_sees_a_prune():
     sample = "db.execute(delete(OutboxMessage).where(OutboxMessage.status == 'published'))"
     assert _DELETE_ORM.search(sample)
     assert _DELETE_SQL.search("DELETE FROM outbox_message WHERE published_at < now()")
+    assert _QUERY_DELETE.search("db.query(OutboxMessage).filter(x).delete()")
+    assert _TRUNCATE.search("TRUNCATE TABLE outbox_message")
+    assert _TABLE_DELETE.search("db.execute(OutboxMessage.__table__.delete().where(x))")
