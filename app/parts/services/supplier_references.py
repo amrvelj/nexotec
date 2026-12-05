@@ -24,9 +24,10 @@ from app.parts.services.article_search import rebuild_search_text
 def lock_what_points_at(db: Session, supplier_ids: Iterable[uuid.UUID]) -> None:
     """Lock every article that has a number of one of these supplier rows — all of them at
     once, in the order of their ids, whatever Betrieb they are in. The consumer of a contact
-    merge calls it before it folds the first row: folding Betrieb by Betrieb, it would take one
-    Betrieb's articles and then ask for another's, and the consumer of another merge doing the
-    same in another order would wait on it for good (`test_kan963_article_races.py`)."""
+    merge calls it, with the rows it will fold, before it folds the first: folding Betrieb by
+    Betrieb, it would take one Betrieb's articles and then ask for another's, and the consumer
+    of another merge doing the same in another order would wait on it for good
+    (`test_kan963_article_races.py`)."""
 
     ids = sorted(set(supplier_ids))
     if not ids:

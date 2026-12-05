@@ -16,7 +16,7 @@ What this module keeps, and section 3.1's sentence for each:
   keeping. Every article is without stock keeping until «keep on the shelf» lands with the
   article's shelf data; the table refuses the tick on a stock article.
 - **«New, not checked»** (decision 122): `create_article(…, unchecked=True)` is what the
-  order calls when a part is taken over from a supplier (ruling 78; KAN-964). The mark is
+  order calls when a part is taken over from a supplier (ruling 78; KAN-1006). The mark is
   taken away here, by whoever may change articles — never set again.
 - **The purchase unit** (decisions 135, 210): a typed name and its content in stock units,
   both or neither; the content is a quantity in the stock unit (a unit without decimals takes

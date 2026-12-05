@@ -15,13 +15,16 @@ from app.core.audit_model import AuditEvent
 from app.core.auth import AccessRole
 from app.core.permissions import ModuleCode
 from app.parts import consumers
+from app.parts.api import master_data as master_data_api
 from app.parts.models.article import Article, ArticleSupplierNumber, fold_number
 from app.parts.models.supplier import Supplier
 from app.parts.services import articles
+from app.platform.organisation.models.module_entitlement import ModuleEntitlement
 from tests import parts_support as p
 from tests.identity_support import create_dealership
 from tests.parts import article_support as a
 from tests.parts.test_kan963_suppliers import _merged, _take_role_away
+from tests.platform_tenant_support import ensure_platform_tenant
 from tests.stock_support import supplier_contact
 from tests.token_support import dealer_group_of
 
@@ -279,6 +282,37 @@ def test_an_article_nobody_has_and_another_betriebs_article_are_404(client, db_s
     assert client.post(other.url, json=a.body(other, "X-1"), headers=shop.boss).status_code == 404
 
 
+def test_the_platform_tenant_has_no_articles(client, db_session, monkeypatch):
+    """Nexotec's own tenant is no dealer: every article route answers 404 from the guard — also
+    if it were ever given the module, so the module gate is not what refuses here."""
+
+    platform_id = uuid.UUID(ensure_platform_tenant(client))
+    db_session.add(ModuleEntitlement(dealership_id=platform_id, module=ModuleCode.AFTERSALES))
+    db_session.commit()
+    staff = p.headers(client, db_session, platform_id, manager=True, user={"id": str(uuid.uuid4())})
+    url = f"{p.base(platform_id)}/articles"
+    new = {"number": "X-1", "name": "x", "articleGroupId": str(uuid.uuid4()), "unitId": str(uuid.uuid4())}
+
+    def answers() -> dict[str, int]:
+        return {
+            "grid schema": client.get(f"{url}/grid-schema", headers=staff).status_code,
+            "list": client.get(url, headers=staff).status_code,
+            "new": client.post(url, json=new, headers=staff).status_code,
+            "one": client.get(f"{url}/{uuid.uuid4()}", headers=staff).status_code,
+            "change": client.patch(
+                f"{url}/{uuid.uuid4()}", json={"name": "y"}, headers={**staff, "If-Match": "1"}
+            ).status_code,
+        }
+
+    assert answers() == dict.fromkeys(("grid schema", "list", "new", "one", "change"), 404)
+    assert db_session.scalar(select(Article.id).where(Article.tenant_id == platform_id)) is None
+
+    # The control: the same token passes every other check — only the guard stood in the way.
+    # (An unknown group is 422 and an unknown article 404 behind it.)
+    monkeypatch.setattr(master_data_api, "is_platform_dealership", lambda *_: False)
+    assert answers() == {"grid schema": 200, "list": 200, "new": 422, "one": 404, "change": 404}
+
+
 # --- inactive, «in the house», «new, not checked» -----------------------------------------------
 
 
@@ -306,7 +340,7 @@ def test_the_tick_in_the_house_is_kept_and_the_table_refuses_it_on_a_stock_artic
 
 
 def test_new_not_checked_is_set_by_whoever_creates_on_demand_and_taken_away_once(client, db_session, shop):
-    """Decision 122. The order creates on demand (KAN-964) through the service's flag; nobody
+    """Decision 122. The order creates on demand (KAN-1006) through the service's flag; nobody
     sets the mark over the API, and whoever may change articles takes it away."""
 
     row = articles.create_article(

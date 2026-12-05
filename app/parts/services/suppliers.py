@@ -393,15 +393,28 @@ def repoint_merged_supplier(db: Session, *, group_id: uuid.UUID, duplicate_id: u
     )
     if not rows:
         return 0
-    # Every article a fold below will touch, in one order across the Betriebe — before the first.
-    lock_what_points_at(db, [row.id for row in rows])
+    # The survivor's row in each of those Betriebe, where it has one: there the two rows fold.
+    # Nobody makes or removes one meanwhile — the caller holds the survivor's contact lock.
+    survivors = {
+        survivor.tenant_id: survivor
+        for survivor in db.scalars(
+            select(Supplier)
+            .where(Supplier.contact_id == target_id, Supplier.tenant_id.in_([row.tenant_id for row in rows]))
+            .order_by(Supplier.id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+    }
+    # Every article a fold below will touch, in one order across the Betriebe — before the
+    # first. A row that is only re-pointed changes no article and locks none.
+    lock_what_points_at(db, [row.id for row in rows if row.tenant_id in survivors])
     try:
         label: str | None = contact_display_name(get_contact_or_404(db, group_id, target_id))[:LABEL_LENGTH]
     except NotFoundError:
         label = None
     now = utcnow()
     for row in rows:
-        survivor = _row(db, row.tenant_id, target_id, lock=True)
+        survivor = survivors.get(row.tenant_id)
         before = _audit(row)
         if survivor is None:
             row.contact_id = target_id

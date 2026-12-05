@@ -20,8 +20,11 @@ them:
   them — a deadlock the worker would have to retry (second review, finding 3: a consumer takes
   every article it will touch up front, in one order).
 
-In each test the second session is seen **waiting** (`pg_locks`) before the first is let go,
-so the order is the locks', not luck's. Postgres only (`tests/postgres_only.py`).
+And one lock that is **not** taken: a merge that only re-points a supplier's row changes no
+article and waits for none (third review, finding 2) — where two rows fold, it does.
+
+In each of the first tests the second session is seen **waiting** (`pg_locks`) before the first
+is let go, so the order is the locks', not luck's. Postgres only (`tests/postgres_only.py`).
 """
 
 import uuid
@@ -447,3 +450,40 @@ def test_the_consumers_of_two_merges_take_the_articles_of_every_betrieb_in_one_o
         {("BB-V-1182", two, "N-1"), ("BB-V-1182", four, "N-1"), ("BS-V-3340", two, "N-1"), ("BS-V-3340", four, "N-1")}
     )
     assert sorted(db_session.scalars(select(Supplier.contact_id).distinct())) == sorted([two, four])
+
+
+@pytest.mark.parametrize("survivor_has_a_row", [False, True], ids=["re-pointed", "folded"])
+def test_the_consumer_of_a_merge_takes_an_articles_lock_only_where_two_rows_fold(
+    db_session, shop, factory, survivor_has_a_row
+):
+    """Where the survivor has no row in the Betrieb, the duplicate's row is re-pointed and no
+    article changes: the consumer asks for no article's lock and passes a save that holds one
+    (third review, finding 2). Where the two rows fold, the article is its to change — it waits
+    for the save, here until the timeout says so."""
+
+    duplicate, survivor = _two_suppliers(db_session, shop)
+    _create(factory, shop, "BB-V-1182", supplier_numbers=[articles_service.SupplierNumber(duplicate, "N-1")])
+    if survivor_has_a_row:
+        _create(factory, shop, "BS-V-3340", supplier_numbers=[articles_service.SupplierNumber(survivor, "N-9")])
+    with factory() as merging:
+        _merge(merging, duplicate, survivor, dealer_group_of(shop.dealership_id))
+
+    with factory() as holding, factory() as consuming:
+        # Someone's save holds the article that has the duplicate's number.
+        holding.execute(select(Article.id).where(Article.number == "BB-V-1182").with_for_update())
+        consuming.execute(text("SET lock_timeout = '1500ms'"))
+        consuming.commit()
+        try:
+            if survivor_has_a_row:
+                with pytest.raises(OperationalError, match="lock timeout"):
+                    _consume(consuming, duplicate)
+            else:
+                _consume(consuming, duplicate)
+        finally:
+            consuming.rollback()
+            consuming.execute(text("RESET lock_timeout"))
+            consuming.commit()
+            holding.rollback()
+
+    if not survivor_has_a_row:
+        assert _numbers(db_session) == [("BB-V-1182", survivor, "N-1")]
