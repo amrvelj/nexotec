@@ -446,6 +446,45 @@ def test_kan918_a_car_without_a_typenschein_sends_no_tyre_or_label_request_logs_
     assert "tyresandrims" not in sent and "energylabel" not in sent
 
 
+def test_kan982_a_car_without_a_typenschein_reads_type_approval_required_on_tyres_and_label(db_session, monkeypatch):
+    """KAN-982 (ADR-251): the specification says why tyres and the energy label are
+    not loaded — no Typenschein — instead of «noch nicht geladen», which promises a
+    load that cannot come. Nothing is stored for it: the note is derived on read."""
+
+    bodies = fix.detail_bodies()
+    bodies[fix.VARIANT_PATH] = fix.body([fix.catalog_variant(colorOptionsData=fix.colour_options(), typeApprovalNrs=[])])
+    s, variant = _connected(db_session, monkeypatch, FakeAutoi(api_bodies=bodies))
+    for link in list(variant.type_approval_links):
+        db_session.delete(link)
+    db_session.commit()
+    db_session.refresh(variant)
+
+    spec = catalogue_entitlements.get_catalogue_specification(
+        db_session, tenant_id=s.connection.tenant_id, model_variant_id=variant.id, actor_id=s.user.id
+    )
+
+    for detail in (spec.details.tyre_specs, spec.details.energy_label):
+        assert (detail.state, detail.note) == ("notLoaded", catalogue_details.TYPE_APPROVAL_REQUIRED)
+    assert spec.details.colours.state == "present" and spec.details.colours.note is None
+    stored = catalogue_details.detail_states(db_session, tenant_id=s.connection.tenant_id, model_variant_id=variant.id)
+    assert stored.state_of(catalogue_details.CatalogueDetail.TYRE_SPECS) is None, "a note on read, never a stored state"
+
+
+def test_kan982_a_car_with_a_typenschein_that_was_never_asked_still_reads_not_loaded(db_session, monkeypatch):
+    """«Noch nicht geladen» stays for a car that has a Typenschein and has not been asked
+    (here: a read that does not load)."""
+
+    s, variant = _connected(db_session, monkeypatch, FakeAutoi(api_bodies=fix.detail_bodies()))
+    assert variant.type_approval_links, "the fixture's variant carries a Typenschein"
+
+    spec = catalogue_entitlements.get_catalogue_specification(
+        db_session, tenant_id=s.connection.tenant_id, model_variant_id=variant.id, actor_id=None, load_on_open=False
+    )
+
+    for detail in (spec.details.tyre_specs, spec.details.energy_label, spec.details.options):
+        assert (detail.state, detail.note) == ("notLoaded", None)
+
+
 def test_kan918_a_typenschein_the_colour_request_brings_lets_the_same_open_ask_for_tyres_and_label(
     db_session, monkeypatch
 ):
