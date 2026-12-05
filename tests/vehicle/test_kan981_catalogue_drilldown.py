@@ -152,12 +152,12 @@ def test_a_generation_of_another_model_is_422_on_the_page_and_the_facets(db_sess
 
     with pytest.raises(UnprocessableEntityError) as page:
         _browse(db_session, s, model="A1", model_group_key=OLD_KEY, mode=CatalogueBrowseMode.RECORD)
-    assert page.value.details == {"reason": "catalogue_scope_invalid", "invalid": {"modelGroupKey": OLD_KEY}}
+    assert page.value.details == {"reason": "catalogue_generation_not_of_model", "model": "A1", "modelGroupKey": OLD_KEY}
     with pytest.raises(UnprocessableEntityError) as facets:
         catalogue_browse.compute_facets(
             db_session, mode=CatalogueBrowseMode.RECORD, model="A1", model_group_key=OLD_KEY, **_scope(s)
         )
-    assert facets.value.details["reason"] == "catalogue_scope_invalid"
+    assert facets.value.details["reason"] == "catalogue_generation_not_of_model"
     with pytest.raises(UnprocessableEntityError):
         _browse(db_session, s, model="Kein Modell", model_group_key=NEW_KEY, mode=CatalogueBrowseMode.RECORD)
     assert len(_tree_requests(s)) == 1
@@ -190,7 +190,7 @@ def test_the_endpoints_list_models_and_take_the_model_and_the_years(client, db_s
     assert client.get(f"/v1/catalogue/variants?brand={BRAND}&yearMin=abc", headers=headers).status_code == 422
     assert client.get("/v1/catalogue/variants?model=A1&modelGroupKey=104003", headers=headers).status_code == 422
     other = client.get(f"/v1/catalogue/variants?brand={BRAND}&model=A1&modelGroupKey={OLD_KEY}", headers=headers)
-    assert other.status_code == 422 and other.json()["error"]["details"]["reason"] == "catalogue_scope_invalid"
+    assert other.status_code == 422 and other.json()["error"]["details"]["reason"] == "catalogue_generation_not_of_model"
 
     facets = client.get(f"/v1/catalogue/facets?brand={BRAND}&mode=record&model=Oldie", headers=headers)
     assert facets.status_code == 200, facets.text

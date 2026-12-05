@@ -242,6 +242,38 @@ describe('CatalogueBrowseGrid reference labels (KAN-239)', () => {
     expect(await screen.findByRole('radio', { name: '2019–' })).toBeChecked()
   })
 
+  it("KAN-981: a link naming another model's generation never sends it — the page waits for the model list", async () => {
+    let releaseGroups: () => void = () => {}
+    const groupsArrived = new Promise<void>((resolve) => {
+      releaseGroups = resolve
+    })
+    const other = {
+      ...MODEL_GROUPS,
+      items: [
+        ...MODEL_GROUPS.items,
+        { name: 'Polo', modelSearch: 'POLO', productionYearFrom: 2017, productionYearTo: null, generations: [{ key: '205', productionYearFrom: 2017, productionYearTo: null }] },
+      ],
+    }
+    const backend = installFakeBackend([
+      { method: 'GET', match: /\/catalogue\/model-groups$/, handler: () => groupsArrived.then(() => other) },
+      ...catalogueRoutes([]).filter((r) => !String(r.match).includes('model-groups')),
+    ])
+
+    renderWithProviders(<CatalogueBrowseGrid mode="build" />, { route: `${SCOPED}&model=Golf&modelGroup=205` })
+
+    await waitFor(() => expect(backend.callsTo(/\/catalogue\/model-groups$/).length).toBe(1))
+    expect(backend.callsTo(/\/catalogue\/variants$/)).toHaveLength(0)
+    releaseGroups()
+    await waitFor(() => expect(backend.callsTo(/\/catalogue\/variants$/).length).toBeGreaterThan(0))
+    for (const call of backend.callsTo(/\/catalogue\/variants$/)) {
+      expect(call.params.get('model')).toBe('Golf')
+      expect(call.params.get('modelGroupKey')).toBeNull()
+    }
+    await waitFor(() =>
+      expect(screen.getByRole('radio', { name: i18n.t('catalogueBrowse.drilldown.allGenerations') })).toBeChecked(),
+    )
+  })
+
   it('KAN-981: a model the list does not offer is let go with its generation', async () => {
     const backend = installFakeBackend(catalogueRoutes([]))
 

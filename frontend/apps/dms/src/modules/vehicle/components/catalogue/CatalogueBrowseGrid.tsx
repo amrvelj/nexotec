@@ -245,7 +245,7 @@ export function CatalogueBrowseGrid({ mode, onSelectVariant }: CatalogueBrowseGr
     const params = new URLSearchParams({ vehicleKind })
     if (brand) params.set('brand', brand)
     if (model) params.set('model', model)
-    if (modelGroupKey) params.set('modelGroupKey', modelGroupKey)
+    if (sentGroupKey) params.set('modelGroupKey', sentGroupKey)
     for (const [key, value] of Object.entries(extra)) if (value) params.set(key, value)
     return params
   }
@@ -301,7 +301,17 @@ export function CatalogueBrowseGrid({ mode, onSelectVariant }: CatalogueBrowseGr
   // scope change — kind, brand, model group — costs its page and its model
   // groups, never four facet requests nobody looked at; the facets come when
   // the control is clicked open again.
-  const facetsScope = `${vehicleKind}|${brand ?? ''}|${model ?? ''}|${modelGroupKey ?? ''}`
+  // KAN-981: a generation is sent with its model only once the model's
+  // generations are known and hold it — an old link naming another model's
+  // generation never reaches the server (its 422 would flash). Until the model
+  // list arrives the page and the facets wait; then a foreign key is not sent
+  // (the effect above drops it from the URL).
+  const waitForGenerations = model !== null && modelGroupKey !== null && modelGroupsQuery.isLoading
+  const sentGroupKey =
+    model !== null && modelGroupKey !== null && !(chosenModel?.generations.some((g) => g.key === modelGroupKey) ?? false)
+      ? null
+      : modelGroupKey
+  const facetsScope = `${vehicleKind}|${brand ?? ''}|${model ?? ''}|${sentGroupKey ?? ''}`
   const [facetsOpenedFor, setFacetsOpenedFor] = useState<string | null>(null)
   // The memory is cleared the moment the scope changes — during this very
   // render (React's derived-state pattern), so the query never sees "opened"
@@ -312,15 +322,15 @@ export function CatalogueBrowseGrid({ mode, onSelectVariant }: CatalogueBrowseGr
     setFacetsOpenedFor(null)
   }
   const facetsQuery = useQuery({
-    queryKey: ['catalogue-facets', vehicleKind, brand, model, modelGroupKey, mode, currentOnly],
+    queryKey: ['catalogue-facets', vehicleKind, brand, model, sentGroupKey, mode, currentOnly],
     queryFn: () => api.get<CatalogueFacetsRead>(`/catalogue/facets?${scopeParams({ mode, currentOnly: currentOnlyParam }).toString()}`),
-    enabled: brand !== null && facetsOpenedFor === facetsScope,
+    enabled: brand !== null && facetsOpenedFor === facetsScope && !waitForGenerations,
     ...PROVIDER_QUERY,
   })
 
   const sortParam = sortSpecToQueryParam(sort)
   const variantsQuery = useInfiniteQuery({
-    queryKey: ['catalogue-variants', vehicleKind, brand, model, modelGroupKey, mode, currentOnly, debouncedQuery, sortParam, predicates],
+    queryKey: ['catalogue-variants', vehicleKind, brand, model, sentGroupKey, mode, currentOnly, debouncedQuery, sortParam, predicates],
     queryFn: async ({ pageParam }: { pageParam: string | null }) => {
       // KAN-917, KAN-932: the toggle narrows the page too — on, only versions still produced.
       const params = scopeParams({ mode, currentOnly: currentOnlyParam, q: debouncedQuery, sort: sortParam })
@@ -331,7 +341,7 @@ export function CatalogueBrowseGrid({ mode, onSelectVariant }: CatalogueBrowseGr
     },
     initialPageParam: null as string | null,
     getNextPageParam: (lastPage) => lastPage.nextCursor,
-    enabled: scoped,
+    enabled: scoped && !waitForGenerations,
     ...PROVIDER_QUERY,
   })
 
@@ -348,7 +358,7 @@ export function CatalogueBrowseGrid({ mode, onSelectVariant }: CatalogueBrowseGr
   }
   // A movement counts for the query it happened in: a new brand, model group,
   // filter, sort or search, and every page that arrives, start from "not moved".
-  const variantsKey = JSON.stringify([vehicleKind, brand, model, modelGroupKey, mode, currentOnly, debouncedQuery, sortParam, predicates])
+  const variantsKey = JSON.stringify([vehicleKind, brand, model, sentGroupKey, mode, currentOnly, debouncedQuery, sortParam, predicates])
   const loadedPages = variantsQuery.data?.pages.length ?? 0
   useEffect(() => {
     setScrolledSinceLastPage(false)
@@ -623,7 +633,7 @@ export function CatalogueBrowseGrid({ mode, onSelectVariant }: CatalogueBrowseGr
       {chosenModel !== null && (
         <Chip.Group
           multiple={false}
-          value={modelGroupKey ?? ALL_GENERATIONS}
+          value={sentGroupKey ?? ALL_GENERATIONS}
           onChange={(value) => updateUrl({ modelGroup: value === ALL_GENERATIONS ? null : value })}
         >
           <Group gap="xs" role="group" aria-label={t('catalogueBrowse.drilldown.generations')} data-testid="catalogue-generations">

@@ -24,6 +24,7 @@
   "plate_wechselschild_not_possible": "Una targa trasferibile collega esattamente due veicoli – questa targa è già su due veicoli.",
   "brand_required": "Scegliere prima una marca.",
   "catalogue_filter_value_unknown": "Il fornitore non conosce questo valore di filtro.",
+  "catalogue_generation_not_of_model": "Questa generazione non appartiene al modello scelto. Scegliere di nuovo la generazione.",
   "catalogue_scope_required": "Scegliere prima una marca o un gruppo di modelli – il catalogo non viene mai interrogato per intero.",
   "page_invalid": "Pagina non valida.",
   "sort_field_unknown": "Il catalogo non può essere ordinato per questo campo.",

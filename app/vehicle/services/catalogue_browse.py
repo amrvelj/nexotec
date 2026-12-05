@@ -235,7 +235,7 @@ def _model_keys(
     if model_group_key not in keys:
         raise UnprocessableEntityError(
             "That generation is not one of the model's.",
-            details={"reason": "catalogue_scope_invalid", "invalid": {"modelGroupKey": model_group_key}},
+            details={"reason": "catalogue_generation_not_of_model", "model": model, "modelGroupKey": model_group_key},
         )
     return None
 
