@@ -27,6 +27,7 @@ from app.integration.adapters.auto_i_dat_ident import (
     OP_VEHICLECATALOG,
     OP_VEHICLECATALOG_BRANDS,
     OP_VEHICLEMATCH,
+    PROBE_FZ_KEY_CATALOG,
     PROVIDER_PAGE_SIZE,
 )
 from app.integration.errors import (
@@ -177,13 +178,16 @@ def test_every_catalogue_lookup_asks_for_the_first_page_without_a_page_number(db
     """KAN-1014: on staging, `page[number]=1` answered `totalCount` 1 with no
     row (KAN-977's log line). Whatever base the provider counts its pages
     from, a request without `page[number]` gets its first page: every
-    `vehiclecatalog` lookup (by Typenschein, Werkscode, key, and the
-    colours read) sends the page size alone. Still one page (ADR-112 (4))."""
+    `vehiclecatalog` lookup (by Typenschein, Werkscode, key, the colours read,
+    and the `ident_basis` probe of «Test connection», which sends the request
+    its feature sends, KAN-918) sends the page size alone. Still one page
+    (ADR-112 (4))."""
 
     paths = {
         "typenschein": f"/vehiclecatalog/typeapproval/{fix.DEMO_TYPE_APPROVAL}",
         "werkscode": f"/vehiclecatalog/factorycode/{fix.DEMO_WERKSCODE}",
         "key": f"/vehiclecatalog/autoi/{fix.DEMO_FZ_KEY}",
+        "probe": f"/vehiclecatalog/autoi/{PROBE_FZ_KEY_CATALOG}",
     }
     fake = FakeAutoi(api_bodies={path: fix.body([fix.catalog_variant()]) for path in paths.values()})
     s = fx.connected(db_session, monkeypatch, fake=fake)
@@ -192,9 +196,10 @@ def test_every_catalogue_lookup_asks_for_the_first_page_without_a_page_number(db
     _call(db_session, s, "werkscode", lambda a: a.find_variants_by_werkscode(fix.DEMO_WERKSCODE))
     _call(db_session, s, "vehicle_data", lambda a: a.fetch_variant(fix.DEMO_FZ_KEY))
     _call(db_session, s, "catalogue_detail_colours", lambda a: a.fetch_variant_with_colours(fix.DEMO_FZ_KEY))
+    _call(db_session, s, "vehicle_data", lambda a: a.probe_ident_basis())
 
     requests = [request for path in paths.values() for request in fake.api_requests_to(path)]
-    assert len(requests) == 4
+    assert len(requests) == 5
     for request in requests:
         assert ("page[size]", str(PROVIDER_PAGE_SIZE)) in request.query
         assert "page[number]" not in dict(request.query)
