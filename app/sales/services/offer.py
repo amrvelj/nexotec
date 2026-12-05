@@ -27,9 +27,11 @@ from app.sales.services.contact_attach_lock import lock_contact_for_attach
 from app.sales.services.deal_editing import apply_vehicle_and_pricing_changes
 from app.sales.services.deal_projection import remove_deal_projection, upsert_deal_projection
 from app.sales.services.numbering import allocate_offer_number
+from app.sales.services.offer_events import offer_envelope
 from app.sales.services.priced_deal import PricedDeal, compute_containers, require_editable, require_no_live_contract
 from app.sales.services.pricing import apply_build_up
 from app.sales.services.snapshot import freeze_vehicle_snapshot
+from app.sales.services.vehicle_change import flag_if_moved_since_freeze
 from app.vehicle.public import HostConfiguration, copy_configuration_for_host, discard_configuration_copy
 
 _EVENT_PRODUCER = "sales"
@@ -162,7 +164,7 @@ def create_offer(db: Session, *, tenant_id: uuid.UUID, actor_id: uuid.UUID | Non
             producer=_EVENT_PRODUCER,
             aggregate_type="sales_offer",
             aggregate_id=offer.id,
-            payload={"offerNumber": offer.offer_number},
+            payload=offer_envelope(offer),
         ),
     )
     upsert_deal_projection(db, offer=offer)
@@ -367,7 +369,7 @@ def copy_offer(db: Session, *, source: SalesOffer, actor_id: uuid.UUID | None) -
                 producer=_EVENT_PRODUCER,
                 aggregate_type="sales_offer",
                 aggregate_id=offer.id,
-                payload={"offerNumber": offer.offer_number, "copiedFromOfferId": str(source.id)},
+                payload={**offer_envelope(offer), "copiedFromOfferId": str(source.id)},
             ),
         )
         # KAN-270: the copy holds its own configuration and the source's
@@ -443,7 +445,7 @@ def cancel_offer(db: Session, *, offer: SalesOffer, reason: str, actor_id: uuid.
             producer=_EVENT_PRODUCER,
             aggregate_type="sales_offer",
             aggregate_id=offer.id,
-            payload={"offerNumber": offer.offer_number, "reason": reason},
+            payload={**offer_envelope(offer), "reason": reason},
         ),
     )
     upsert_deal_projection(db, offer=offer)
@@ -466,9 +468,11 @@ def reopen_offer(db: Session, *, offer: SalesOffer, group_id: uuid.UUID, actor_i
     sent (an offer cancelled before that was recorded reopens as a draft, the
     safe side: the seller reviews and sends it again). The buyer is held to
     the attach rules again: a contact that became do-not-contact or was merged
-    since is refused, as on any offer. A seller who can no longer act in the
-    Betrieb is dropped, so the reopened offer lands in the unassigned queue
-    rather than with a leaver. Audited; `sales.offer.reopened` states it."""
+    since is refused, as on any offer. A sent offer whose seller can no longer
+    act in the Betrieb goes to the unassigned queue; a draft keeps its seller
+    (a leaver's drafts stay hidden, sales.md). A car price that moved while
+    the offer was closed is flagged (ADR-115). Audited; `sales.offer.reopened`
+    states it."""
 
     _require_cancelled(offer, action="reopened")
     require_no_live_contract(db, offer)
@@ -483,11 +487,20 @@ def reopen_offer(db: Session, *, offer: SalesOffer, group_id: uuid.UUID, actor_i
     offer.status = restored
     offer.status_before_cancel = None
     offer.cancelled_reason = None
-    if offer.owner_user_id is not None and not ownership.can_own(db, tenant_id=offer.tenant_id, user_id=offer.owner_user_id):
+    # sales.md: a leaver's open offers go to the unassigned queue, drafts stay
+    # hidden with their seller — so only a sent offer drops a departed seller.
+    if (
+        restored == OfferStatus.OPEN
+        and offer.owner_user_id is not None
+        and not ownership.can_own(db, tenant_id=offer.tenant_id, user_id=offer.owner_user_id)
+    ):
         ownership.apply_owner(offer, ownership.no_owner())
     offer.updated_by = actor_id
     offer.version += 1
     db.flush()
+    # ADR-115: a price the car took while the offer was closed is flagged now
+    # (open deals only were flagged by Stock's event meanwhile).
+    flag_if_moved_since_freeze(db, deal=offer, reason="sales.offer.reopened")
 
     record_audit_event(
         db,
@@ -507,7 +520,7 @@ def reopen_offer(db: Session, *, offer: SalesOffer, group_id: uuid.UUID, actor_i
             producer=_EVENT_PRODUCER,
             aggregate_type="sales_offer",
             aggregate_id=offer.id,
-            payload={"offerNumber": offer.offer_number, "status": restored.value},
+            payload={**offer_envelope(offer), "status": restored.value},
         ),
     )
     upsert_deal_projection(db, offer=offer)
@@ -560,7 +573,7 @@ def delete_offer(db: Session, *, offer: SalesOffer, actor_id: uuid.UUID | None) 
             producer=_EVENT_PRODUCER,
             aggregate_type="sales_offer",
             aggregate_id=offer.id,
-            payload={"offerNumber": offer.offer_number},
+            payload=offer_envelope(offer),
         ),
     )
     remove_deal_projection(db, offer=offer)

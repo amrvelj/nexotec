@@ -23,15 +23,15 @@ sales-reconciliation.md. Last verified against main@2b15507 (2026-11-30). -->
 - **ADR-047** (rule 12); the one ruled exception is number allocation (ADR-109, below).
 - **ADR-052 — `is_invoiceable` is Stock's fact.** Sales keeps a replica **per stock item**
   (`sales_stock_item_purchase`, from `inventory.stock_item.purchased`) and never queries Stock on
-  the invoicing path; `SalesContract.is_invoiceable` is **derived on read**, no stored column.
+  the invoicing path; `SalesContract.is_invoiceable` is **derived on read**.
   `inventory.stock_item.storno` deletes the replica row (locked first) unless Stock holds the car as
   bought again — re-read through `inventory.public.is_stock_item_purchased`, since delivery is
   unordered; only that consumer reads asynchronously, `request_invoice` reads the replica alone
   (ADR-052 addendum). An offer and a contract on a stock car carry its stock number (rule 2's pair),
   copied once onto the deal, cleared with `stock_item_id`, carried to a contract and a copy, never
   refreshed. Every cross-context id on a Sales table is reconciled (`sales-reconciliation.md`).
-- **ADR-050 — `sales_contract` superseded the legacy `transaction` table**, dropped with its rows by
-  KAN-555 (ADR-117). A legacy contract stays `CONFIRMED`; `request_invoice` and `cancel_contract`
+- **ADR-050 — `sales_contract` superseded the legacy `transaction` table**, dropped with its rows
+  (KAN-555, ADR-117). A legacy contract stays `CONFIRMED`; `request_invoice` and `cancel_contract`
   refuse it (`legacy_sale`: the old system invoiced it), so its offer never frees
   (`test_sales_contract_legacy_refusal.py`).
 - **A contract starts from exactly one of an offer, a contact or a stock car** — never empty.
@@ -47,8 +47,10 @@ sales-reconciliation.md. Last verified against main@2b15507 (2026-11-30). -->
   `offer_has_contract`; an open offer's other writes hit the reason-less status 409 first. The
   contract is edited itself while pending (ADR-083).
 - **The deal row follows its deal's live entity** (`deal_projection.py`): the live contract while
-  there is one, else the offer; a cancelled contract hands the row back to its offer, a contract
+  there is one, else the offer unless deleted (no row); a cancelled contract hands the row back to its offer, a contract
   without an offer keeps its own row. Generating a document re-projects it.
+- **A cancelled offer reopens** to `status_before_cancel` (none: draft) **or is soft-deleted**
+  (`deleted_at`, filtered by every offer read: 404, documents too; refused once a contract exists).
 - **Row locks offer → contract → deal**, after the contact's attach lock (ADR-135,
   `contact_attach_lock.py`) that a buyer attach, an offer copy, `sales.contact_merged` and any
   new write changing a deal's contact take (never a FOR SHARE read through `contact.public`,
@@ -88,14 +90,13 @@ and the discount cap: `sales-pricing.md`. **There is no `vatTreatment`.**
   own code (`PricedDeal`, `deal_editing` — the one vehicle-and-price edit), it holds the offer's
   pricing inputs and line items, and a non-pending one refuses every write. **Never give the
   contract a second copy of a pricing rule.**
-- **Every offer and contract route that changes the row loads it `for_update`**, so two saves run
-  one after the other and the second is a stale-version 409 — If-Match alone would let an edit
+- **Every offer and contract route that changes the row loads it `for_update`**, so the second
+  of two saves is a stale-version 409 — If-Match alone would let an edit
   land after signing. A trade-in save is one transaction holding that lock to its commit
   (`test_sales_trade_in_lock.py`).
 - **A failed confirmation compensates** (releases its reservation, reverts "used") under the
-  contract's row lock on a session of its own, after ending its own transactions; it undoes
-  nothing once the contract is signed or when it cannot take the lock (logged, left to the
-  nightly run). Confirmation consumes the trade-in valuation first, then reserves the car
+  contract's row lock on its own session, after ending its own transactions; never once signed or
+  unlocked (logged, left to the nightly run). Confirmation consumes the trade-in valuation first, then reserves the car
   (`valuation-trade-in.md`); an expired one refuses it, and a car that left stock cannot be signed
   again (`vehicle_left_stock`).
 - An edit publishes no event — except a deal starting to hold a configuration id, which publishes

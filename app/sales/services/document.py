@@ -489,9 +489,27 @@ def get_document_or_404(db: Session, *, tenant_id: uuid.UUID, document_id: uuid.
     document = db.scalar(
         select(SalesDocument).where(SalesDocument.id == document_id, SalesDocument.tenant_id == tenant_id)
     )
-    if document is None:
+    if document is None or _owner_deleted(db, document):
         raise NotFoundError(f"Document {document_id} was not found.")
     return document
+
+
+def _owner_deleted(db: Session, document: SalesDocument) -> bool:
+    """KAN-928 PR-2: a deleted offer's documents are gone with it — every
+    read, download, send and secure link answers as for no document."""
+
+    if document.owner_type != DocumentOwnerType.OFFER:
+        return False
+    return (
+        db.scalar(
+            select(SalesOffer.id).where(
+                SalesOffer.id == document.owner_id,
+                SalesOffer.tenant_id == document.tenant_id,
+                SalesOffer.deleted_at.is_(None),
+            )
+        )
+        is None
+    )
 
 
 def render_document_pdf(db: Session, *, document: SalesDocument, dealership_id: uuid.UUID) -> bytes:
@@ -549,7 +567,7 @@ def _linked_document(
             SalesDocument.owner_type == owner_type,
         )
     )
-    if document is None:
+    if document is None or _owner_deleted(db, document):
         return None
     owner_model = SalesOffer if owner_type == DocumentOwnerType.OFFER else SalesContract
     number_column = SalesOffer.offer_number if owner_type == DocumentOwnerType.OFFER else SalesContract.contract_number

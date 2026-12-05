@@ -74,7 +74,7 @@ def test_a_cancelled_sent_offer_reopens_as_sent_audited_and_stated(client, db_se
     assert audit.before["status"] == "cancelled" and audit.after == {"status": "open"}
     assert audit.actor_id == uuid.UUID(seller["id"])
     [event] = _events(db_session, offer, "sales.offer.reopened")
-    assert event.payload == {"offerNumber": offer["offerNumber"], "status": "open"}
+    assert event.payload == {"offerId": offer["id"], "offerNumber": offer["offerNumber"], "status": "open"}
     deal = db_session.get(SalesDeal, uuid.UUID(offer["id"]))
     db_session.refresh(deal)
     assert deal.status == "open"
@@ -196,7 +196,7 @@ def test_a_deleted_offer_is_kept_but_gone_from_every_read_and_the_list(client, d
     [audit] = _audit(db_session, cancelled, "sales_offer_deleted")
     assert audit.actor_id == uuid.UUID(seller["id"])
     [event] = _events(db_session, cancelled, "sales.offer.deleted")
-    assert event.payload == {"offerNumber": cancelled["offerNumber"]}
+    assert event.payload == {"offerId": cancelled["id"], "offerNumber": cancelled["offerNumber"]}
 
 
 def test_delete_refuses_an_offer_that_is_not_cancelled(client, db_session):
@@ -233,20 +233,243 @@ def test_delete_refuses_an_offer_a_contract_was_made_from(client, db_session):
     assert details["contractNumber"] == contract["contractNumber"]
 
 
-def test_a_reopened_offer_whose_seller_has_left_goes_to_the_unassigned_queue(client, db_session):
+def _deactivate(db_session, user: dict) -> None:
+    from app.platform.identity.models.user import User, UserStatus
+
+    db_session.get(User, uuid.UUID(user["id"])).status = UserStatus.DEACTIVATED
+    db_session.commit()
+
+
+def test_a_reopened_sent_offer_whose_seller_has_left_goes_to_the_unassigned_queue(client, db_session):
+    """sales.md: a leaver's open offers go to the unassigned queue."""
+
+    dealership = create_dealership(client)
+    seller = create_user(client, dealership)
+    manager = create_user(client, dealership)
+    offer = _open_unassigned_offer(client, db_session, seller)
+    taken = client.patch(
+        f"/v1/sales/offers/{offer['id']}",
+        json={"ownerUserId": seller["id"]},
+        headers={**_as(seller), "If-Match": str(offer["version"])},
+    )
+    assert taken.status_code == 200, taken.text
+    cancelled = _cancel(client, seller, taken.json())
+    _deactivate(db_session, seller)
+
+    response = _reopen(client, manager, cancelled)
+
+    assert response.status_code == 200, response.text
+    assert response.json()["status"] == "open"
+    assert response.json()["ownerUserId"] is None and response.json()["ownerLabel"] is None
+
+
+def test_a_reopened_draft_keeps_a_departed_sellers_name(client, db_session):
+    """sales.md: a leaver's drafts stay hidden with their seller; only open
+    offers go to the unassigned queue."""
+
     dealership = create_dealership(client)
     seller = create_user(client, dealership)
     manager = create_user(client, dealership)
     draft = client.post("/v1/sales/offers", headers=_as(seller)).json()
     assert draft["ownerUserId"] == seller["id"]
     cancelled = _cancel(client, seller, draft)
-    from app.platform.identity.models.user import User, UserStatus
-
-    leaver = db_session.get(User, uuid.UUID(seller["id"]))
-    leaver.status = UserStatus.DEACTIVATED
-    db_session.commit()
+    _deactivate(db_session, seller)
 
     response = _reopen(client, manager, cancelled)
 
     assert response.status_code == 200, response.text
-    assert response.json()["ownerUserId"] is None and response.json()["ownerLabel"] is None
+    assert response.json()["status"] == "draft"
+    assert response.json()["ownerUserId"] == seller["id"]
+
+
+def _offer_with_buyer(client, seller: dict, buyer: dict) -> dict:
+    draft = client.post("/v1/sales/offers", headers=_as(seller)).json()
+    attached = client.patch(
+        f"/v1/sales/offers/{draft['id']}",
+        json={"contactId": buyer["id"]},
+        headers={**_as(seller), "If-Match": str(draft["version"])},
+    )
+    assert attached.status_code == 200, attached.text
+    return attached.json()
+
+
+def test_reopen_refuses_a_buyer_merged_into_another_contact(client, db_session):
+    """Before `sales.contact_merged` has moved the offer to the survivor, the
+    reopen names the survivor in its refusal, as an attach does (KAN-656)."""
+
+    seller = create_user(client, create_dealership(client))
+    buyer = _buyer(client, seller)
+    survivor = _buyer(client, seller)
+    cancelled = _cancel(client, seller, _offer_with_buyer(client, seller, buyer))
+    merged = client.post(
+        f"/v1/contacts/{buyer['id']}/merge",
+        json={"duplicateOfContactId": survivor["id"]},
+        headers={**_as(seller), "If-Match": str(buyer["version"])},
+    )
+    assert merged.status_code == 200, merged.text
+
+    response = _reopen(client, seller, cancelled)
+
+    assert response.status_code == 409, response.text
+    details = response.json()["error"]["details"]
+    assert details["reason"] == "contact_merged"
+    assert details["mergedIntoContactId"] == survivor["id"]
+    assert _events(db_session, cancelled, "sales.offer.reopened") == []
+
+
+# --- ADR-115: a car price that moved while the offer was closed ------------------------
+
+
+def _closed_stock_offer(db_session):
+    from app.sales.services.offer import cancel_offer
+    from tests.sales.test_sales_lifecycle_reservation import _dealership
+    from tests.sales.test_sales_offer_refinements import _offer_with_vehicle, _stock_item
+
+    dealership = _dealership(db_session)
+    group_id = uuid.uuid4()
+    item = _stock_item(db_session, dealership.id)
+    offer = _offer_with_vehicle(db_session, dealership.id, item, group_id=group_id)
+    assert offer.vehicle_snapshot_frozen_at is not None
+    cancel_offer(db_session, offer=offer, reason="Kunde wartet ab", actor_id=uuid.uuid4())
+    return offer, item, group_id
+
+
+def test_a_reopened_offer_is_flagged_when_the_cars_price_moved_while_it_was_closed(db_session):
+    import datetime as dt
+    from decimal import Decimal
+
+    from sqlalchemy import update
+
+    from app.core.reconciliation import find_rows_in_state
+    from app.inventory.models.stock_item import StockItem
+    from app.sales import reconciliation
+    from app.sales.services.offer import reopen_offer
+
+    offer, item, group_id = _closed_stock_offer(db_session)
+    # While the offer is closed the car's price moves; Stock's event flags open deals only.
+    two_hours_ago = dt.datetime.now(dt.UTC) - dt.timedelta(hours=2)
+    db_session.execute(
+        update(StockItem).where(StockItem.id == item.id).values(list_price=Decimal("35000.00"), updated_at=two_hours_ago)
+    )
+    db_session.execute(
+        update(SalesOffer)
+        .where(SalesOffer.id == offer.id)
+        .values(vehicle_snapshot_frozen_at=two_hours_ago - dt.timedelta(hours=1))
+    )
+    db_session.commit()
+    db_session.refresh(offer)
+    assert offer.vehicle_changed_at is None
+
+    reopened = reopen_offer(db_session, offer=offer, group_id=group_id, actor_id=uuid.uuid4())
+
+    assert reopened.status == OfferStatus.DRAFT
+    assert reopened.vehicle_changed_at is not None
+    assert reopened.vehicle_changed_fields == ["listPrice"]
+    db_session.expire_all()
+    assert db_session.get(SalesDeal, offer.id).vehicle_changed_at is not None
+    check = next(
+        c
+        for c in reconciliation.CHECKS
+        if getattr(c, "label", "").startswith("sales_offer on a stock car whose price changed")
+    )
+    assert find_rows_in_state(db_session, check) == []
+
+
+def test_a_reopened_offer_on_an_unchanged_car_is_not_flagged(db_session):
+    from app.sales.services.offer import reopen_offer
+
+    offer, _item, group_id = _closed_stock_offer(db_session)
+
+    reopened = reopen_offer(db_session, offer=offer, group_id=group_id, actor_id=uuid.uuid4())
+
+    assert reopened.vehicle_changed_at is None
+
+
+# --- a deleted offer's documents are gone with it -----------------------------------------
+
+
+def _deleted_offer_with_document(client, db_session, seller: dict) -> tuple[dict, dict]:
+    offer = _open_unassigned_offer(client, db_session, seller)
+    document = client.post(f"/v1/sales/offers/{offer['id']}/documents", headers=_as(seller))
+    assert document.status_code == 201, document.text
+    current = client.get(f"/v1/sales/offers/{offer['id']}", headers=_as(seller)).json()
+    cancelled = _cancel(client, seller, current)
+    # Before the delete every document route answers.
+    assert client.get(f"/v1/sales/offers/{offer['id']}/documents", headers=_as(seller)).json()["items"]
+    assert client.get(f"/v1/sales/documents/{document.json()['id']}/pdf", headers=_as(seller)).status_code == 200
+    assert _delete(client, seller, cancelled).status_code == 204
+    return cancelled, document.json()
+
+
+def test_a_deleted_offers_document_list_is_a_404(client, db_session):
+    seller = create_user(client, create_dealership(client))
+    offer, _document = _deleted_offer_with_document(client, db_session, seller)
+
+    assert client.get(f"/v1/sales/offers/{offer['id']}/documents", headers=_as(seller)).status_code == 404
+
+
+def test_another_betriebs_offer_document_list_is_a_404(client, db_session):
+    seller = create_user(client, create_dealership(client))
+    stranger = create_user(client, create_dealership(client))
+    offer = _open_unassigned_offer(client, db_session, seller)
+
+    assert client.get(f"/v1/sales/offers/{offer['id']}/documents", headers=_as(stranger)).status_code == 404
+
+
+def test_a_deleted_offers_document_pdf_is_a_404(client, db_session):
+    seller = create_user(client, create_dealership(client))
+    _offer, document = _deleted_offer_with_document(client, db_session, seller)
+
+    assert client.get(f"/v1/sales/documents/{document['id']}/pdf", headers=_as(seller)).status_code == 404
+
+
+def test_a_deleted_offers_document_has_no_send_options_and_cannot_be_sent(client, db_session):
+    seller = create_user(client, create_dealership(client))
+    _offer, document = _deleted_offer_with_document(client, db_session, seller)
+
+    options = client.get(f"/v1/sales/documents/{document['id']}/send-options", headers=_as(seller))
+    assert options.status_code == 404, options.text
+    sent = client.post(
+        f"/v1/sales/documents/{document['id']}/send", json={"channel": "email"}, headers=_as(seller)
+    )
+    assert sent.status_code == 404, sent.text
+
+
+def test_a_deleted_offers_document_link_serves_nothing(client, db_session):
+    from app.sales.services.document import linked_offer_document
+
+    seller = create_user(client, create_dealership(client))
+    _offer, document = _deleted_offer_with_document(client, db_session, seller)
+
+    assert (
+        linked_offer_document(db_session, uuid.UUID(seller["dealershipId"]), uuid.UUID(document["id"])) is None
+    )
+
+
+# --- ADR-202 / ADR-253: every sales.offer.* fact carries the offer's envelope ----------
+
+
+def test_every_offer_fact_carries_the_offers_envelope(client, db_session):
+    seller = create_user(client, create_dealership(client))
+    offer = _open_unassigned_offer(client, db_session, seller)
+    copied = client.post(f"/v1/sales/offers/{offer['id']}/copy", headers=_as(seller))
+    assert copied.status_code == 201, copied.text
+    cancelled = _cancel(client, seller, offer)
+    reopened = _reopen(client, seller, cancelled).json()
+    assert _delete(client, seller, _cancel(client, seller, reopened)).status_code == 204
+
+    for subject in (offer, copied.json()):
+        facts = (
+            db_session.query(OutboxMessage)
+            .filter(OutboxMessage.aggregate_id == uuid.UUID(subject["id"]), OutboxMessage.event_type.like("sales.offer.%"))
+            .all()
+        )
+        assert facts
+        for fact in facts:
+            assert fact.payload["offerId"] == subject["id"], fact.event_type
+            assert fact.payload["offerNumber"] == subject["offerNumber"], fact.event_type
+    kinds = {
+        fact.event_type
+        for fact in db_session.query(OutboxMessage).filter(OutboxMessage.aggregate_id == uuid.UUID(offer["id"]))
+    }
+    assert {"sales.offer.created", "sales.offer.cancelled", "sales.offer.reopened", "sales.offer.deleted"} <= kinds

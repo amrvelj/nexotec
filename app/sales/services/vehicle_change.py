@@ -25,13 +25,14 @@ Both actions need the deal editable (an offer draft, a pending contract,
 import datetime as dt
 import uuid
 from collections.abc import Sequence
+from decimal import Decimal
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.audit import record_audit_event
 from app.core.base import utcnow
-from app.core.errors import ConflictError
+from app.core.errors import ConflictError, NotFoundError
 from app.inventory.public import get_stock_item_pricing
 from app.sales.models.contract import ContractStatus, SalesContract
 from app.sales.models.offer import OfferStatus, SalesOffer
@@ -147,6 +148,42 @@ def _current_prices(db: Session, deal: PricedDeal) -> dict[str, str | None] | No
     return {
         name: (str(pricing[name]) if pricing[name] is not None else None) for name in ("listPrice", "effectivePrice")
     }
+
+
+def _money(value: object) -> Decimal | None:
+    return None if value is None else Decimal(str(value)).quantize(Decimal("0.01"))
+
+
+def flag_if_moved_since_freeze(db: Session, *, deal: PricedDeal, reason: str) -> bool:
+    """KAN-928 PR-2: a deal that comes back to work — a reopened offer —
+    missed every `inventory.stock_item.commercial_changed` while it was
+    closed (`record_stock_commercial_change` flags open deals only). It is
+    flagged now when the car's list or effective price differs from the
+    frozen one — and, after «Ignorieren», from what the seller accepted — the
+    comparison the nightly check makes (`_stock_price_moved_unflagged`). The
+    caller holds the deal's lock and commits. False when nothing moved, the
+    deal is not on a stock car, or it is flagged already."""
+
+    if (
+        deal.vehicle_source != "stock"
+        or deal.stock_item_id is None
+        or deal.vehicle_snapshot_frozen_at is None
+        or deal.vehicle_changed_at is not None
+    ):
+        return False
+    try:
+        current = get_stock_item_pricing(db, tenant_id=deal.tenant_id, stock_item_id=deal.stock_item_id)
+    except NotFoundError:
+        return False  # a car another check names (the stock_item_id reference check)
+    frozen = deal.vehicle_snapshot or {}
+    fields = [name for name in ("listPrice", "effectivePrice") if _money(frozen.get(name)) != _money(current[name])]
+    if not fields:
+        return False
+    if deal.vehicle_change_dismissed_at is not None:
+        accepted = deal.vehicle_change_dismissed_prices or {}
+        if all(_money(accepted.get(name)) == _money(current[name]) for name in ("listPrice", "effectivePrice")):
+            return False
+    return flag_deal(db, deal=deal, changed_fields=fields, changed_at=utcnow(), reason=reason)
 
 
 def _require_flag(deal: PricedDeal) -> None:

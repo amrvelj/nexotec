@@ -81,7 +81,11 @@ def _owner(db: Session, document: SalesDocument) -> SalesOffer | SalesContract:
     owner: SalesOffer | SalesContract | None
     if document.owner_type == DocumentOwnerType.OFFER:
         owner = db.scalar(
-            select(SalesOffer).where(SalesOffer.id == document.owner_id, SalesOffer.tenant_id == document.tenant_id)
+            select(SalesOffer).where(
+                SalesOffer.id == document.owner_id,
+                SalesOffer.tenant_id == document.tenant_id,
+                SalesOffer.deleted_at.is_(None),  # KAN-928 PR-2: a deleted offer sends nothing
+            )
         )
     else:
         owner = db.scalar(
