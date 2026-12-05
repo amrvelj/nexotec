@@ -84,7 +84,7 @@ def live_contracts_of(db: Session, offers: Sequence[SalesOffer]) -> dict[uuid.UU
 
 def upsert_deal_projection(
     db: Session, *, offer: SalesOffer | None = None, contract: SalesContract | None = None
-) -> SalesDeal:
+) -> SalesDeal | None:
     if contract is None and offer is None:
         raise ValueError("upsert_deal_projection requires an offer or a contract")
 
@@ -104,11 +104,27 @@ def upsert_deal_projection(
             return _project_contract(db, contract)
         offer = freed
     assert offer is not None
+    if offer.deleted_at is not None:
+        # KAN-928 PR-2: a deleted offer has no row (no contract was made
+        # from it — `delete_offer` refuses that — so nothing else is live).
+        remove_deal_projection(db, offer=offer)
+        return None
     live = live_contract_of(db, offer)
     if live is not None:
         # KAN-408: the contract's row is the contract's alone.
         return _project_contract(db, live)
     return _project_offer(db, offer)
+
+
+def remove_deal_projection(db: Session, *, offer: SalesOffer) -> None:
+    """KAN-928 PR-2 (FR-S-10, «Löschen»): a deleted offer leaves the Sales
+    list. Its row is the offer's own (`id` = the offer's id)."""
+
+    db.flush()
+    deal = db.get(SalesDeal, offer.id)
+    if deal is not None:
+        db.delete(deal)
+        db.flush()
 
 
 def _project_contract(db: Session, contract: SalesContract) -> SalesDeal:

@@ -228,11 +228,15 @@
   },
   "evaluation": {
     "title": "Bewertung",
-    "empty": "Keine Bewertung vorhanden.",
-    "amount": "Betrag",
-    "valuedAt": "Bewertet am",
-    "source": "Quelle",
-    "hint": "Bewertungen werden im Modul Bewertungen erstellt und verwaltet — dieser Bereich zeigt nur den aktuellen Stand."
+    "empty": "Für dieses Fahrzeug gibt es noch keine Bewertung.",
+    "hint": "Bewertungen gehören dem Modul Bewertungen: eine ältere bleibt, wie sie war, und öffnet sich dort.",
+    "newValuation": "Neue Bewertung",
+    "current": "Aktuell",
+    "listLabel": "Bewertungen dieses Fahrzeugs",
+    "deltaLabel": "Veränderung zur vorherigen Bewertung",
+    "unknownActor": "Unbekannt",
+    "notPermitted": "Bewertungen sind für Ihre Rolle nicht sichtbar.",
+    "failedToLoad": "Die Bewertungen konnten nicht geladen werden."
   },
   "configuration": {
     "title": "Konfiguration",

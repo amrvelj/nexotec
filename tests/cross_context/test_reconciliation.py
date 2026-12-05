@@ -1069,6 +1069,10 @@ def test_no_hard_delete_endpoint_exists_for_fk_target_entities(client):
         # the row stays (its deliveries name it) — nothing is deleted.
         "/v1/integrations/mail/own-mailbox/{mailbox_id}",
         "/v1/dealerships/{dealership_id}/mail/business-mailbox/{mailbox_id}",
+        # KAN-928 PR-2 (FR-S-10): «Löschen» on a cancelled offer is a soft delete —
+        # `deleted_at` is set, the row stays for retention; an offer a contract was made
+        # from is refused, and no other context holds an offer's id.
+        "/v1/sales/offers/{offer_id}",
         # KAN-226: disconnecting a Business Profile binding marks it
         # `disconnected`; the row stays — nothing is deleted.
         "/v1/dealerships/{dealership_id}/business-profile/bindings/{binding_id}",

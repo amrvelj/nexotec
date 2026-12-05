@@ -14,5 +14,7 @@
   "vehicle_not_changed": "The stock vehicle has not changed since the price was built.",
   "document_has_no_contact": "This document names no contact it could be sent to.",
   "whatsapp_text_fixed": "On WhatsApp the approved template is sent as it is; its text cannot be changed here.",
-  "message_text_missing": "There is no text to send on this channel. Write one, or add a standard text."
+  "message_text_missing": "There is no text to send on this channel. Write one, or add a standard text.",
+  "offer_has_contract_record": "Contract {{contractNumber}} was created from this offer – it is kept with it and cannot be deleted.",
+  "offer_not_cancelled": "This offer is not cancelled – only a cancelled offer can be reopened or deleted."
 }

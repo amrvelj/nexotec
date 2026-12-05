@@ -228,11 +228,15 @@
   },
   "evaluation": {
     "title": "Valuation",
-    "empty": "No valuation available.",
-    "amount": "Amount",
-    "valuedAt": "Valued at",
-    "source": "Source",
-    "hint": "Valuations are created and managed in the Valuations module — this area only shows the current pointer."
+    "empty": "This vehicle has no valuation yet.",
+    "hint": "Valuations belong to the Valuations module: an older one stays as it was and opens there.",
+    "newValuation": "New valuation",
+    "current": "Current",
+    "listLabel": "Valuations of this vehicle",
+    "deltaLabel": "Change from the previous valuation",
+    "unknownActor": "Unknown",
+    "notPermitted": "Valuations are not visible for your role.",
+    "failedToLoad": "The valuations could not be loaded."
   },
   "configuration": {
     "title": "Configuration",

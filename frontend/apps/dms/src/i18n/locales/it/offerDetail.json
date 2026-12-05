@@ -5,16 +5,25 @@
     "somethingWentWrong": "Qualcosa è andato storto.",
     "copyFailed": "Non è stato possibile copiare l’offerta. Riprovare.",
     "createFailed": "Non è stato possibile creare la nuova offerta.",
-    "createContractFailed": "Non è stato possibile creare il contratto. Riprovare."
+    "createContractFailed": "Non è stato possibile creare il contratto. Riprovare.",
+    "reopenFailed": "Non è stato possibile riaprire l'offerta. Riprovare.",
+    "deleteFailed": "Non è stato possibile eliminare l'offerta. Riprovare."
   },
   "actions": {
     "copy": "Copia offerta",
-    "createContract": "Crea contratto"
+    "createContract": "Crea contratto",
+    "reopen": "Riapri",
+    "delete": "Elimina"
   },
   "createContractDisabled": {
     "draft": "L’offerta è ancora una bozza – generarla e verificarla prima.",
     "cancelled": "Questa offerta è annullata.",
     "liveContract": "Per questa offerta esiste già il contratto {{contractNumber}}.",
     "creating": "Creazione in corso …"
+  },
+  "lifecycleBusy": "In corso …",
+  "deleteDialog": {
+    "title": "Eliminare l'offerta {{offerNumber}}?",
+    "body": "L'offerta annullata scompare da tutti gli elenchi e non può più essere aperta. Viene archiviata secondo i termini di conservazione."
   }
 }
