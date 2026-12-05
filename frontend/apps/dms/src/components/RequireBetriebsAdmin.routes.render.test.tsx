@@ -23,28 +23,57 @@ const OUTSIDE_THE_GUARD = new Set([
 
 const APP_SOURCE = readFileSync(join(__dirname, '..', 'App.tsx'), 'utf8')
 
+/** The tabs of Verwaltung › Werkstatt (KAN-963, ADR-266): children of the layout route
+ *  `/administration/workshop`, so their paths are relative to it. */
+const WORKSHOP_TABS = ['labour-rates', 'service-catalogue', 'planner-resources', 'article-groups', 'parts']
+
+// An opening or self-closing <Route …> (an attribute may hold JSX in braces), or </Route>.
+const ROUTE_TAG = /<Route\b(?:[^{}>]|\{(?:[^{}]|\{[^{}]*\})*\})*>|<\/Route>/g
+
+/** The guard's route with everything inside it, up to its own closing tag — found by depth,
+ *  not by the first `</Route>`: a layout route nests inside the guard (KAN-963). */
 function guardedBlock(): string {
   const start = APP_SOURCE.indexOf('<Route element={<RequireBetriebsAdmin />}>')
   expect(start).toBeGreaterThan(-1)
-  return APP_SOURCE.slice(start, APP_SOURCE.indexOf('</Route>', start))
+  let depth = 0
+  for (const tag of APP_SOURCE.slice(start).matchAll(ROUTE_TAG)) {
+    if (tag[0] === '</Route>') depth -= 1
+    else if (!tag[0].endsWith('/>')) depth += 1
+    if (depth === 0) return APP_SOURCE.slice(start, start + tag.index + tag[0].length)
+  }
+  throw new Error('the guard route is never closed in App.tsx')
 }
 
 const administrationPaths = (source: string) => [...source.matchAll(/path="(\/administration\/[^"]*)"/g)].map((m) => m[1])
 
 describe('App.tsx: every Verwaltung address sits under RequireBetriebsAdmin (KAN-910 criterion 9)', () => {
-  it('guards the twenty-one dealer screens and nothing else', () => {
+  it('guards the twenty-two dealer addresses and nothing else', () => {
     const guarded = administrationPaths(guardedBlock())
-    expect(guarded).toHaveLength(21)
+    // KAN-910's twenty-one — three of them (labour rates, planner resources, service catalogue)
+    // now addresses that redirect into the menu «Werkstatt» — and the menu's own layout route
+    // `/administration/workshop` (KAN-963, ruling 197).
+    expect(guarded).toHaveLength(22)
+    expect(guarded).toContain('/administration/workshop')
     expect(guarded.filter((path) => OUTSIDE_THE_GUARD.has(path))).toEqual([])
-    // Every other route of the block is an /administration/ address too: no
-    // module screen is refused by accident.
-    expect([...guardedBlock().matchAll(/path="([^"]*)"/g)].map((m) => m[1])).toEqual(guarded)
+    // Every other route of the block is an /administration/ address too — the Werkstatt
+    // layout's tabs, relative to it, are the only other paths: no module screen is refused
+    // by accident.
+    const paths = [...guardedBlock().matchAll(/path="([^"]*)"/g)].map((m) => m[1])
+    expect(paths.filter((path) => !path.startsWith('/administration/'))).toEqual(WORKSHOP_TABS)
+    expect(paths.filter((path) => path.startsWith('/administration/'))).toEqual(guarded)
   })
 
   it('leaves outside the guard only the addresses that are not the Betriebs-Admin\'s', () => {
     const guarded = new Set(administrationPaths(guardedBlock()))
     const outside = administrationPaths(APP_SOURCE).filter((path) => !guarded.has(path))
     expect(new Set(outside)).toEqual(OUTSIDE_THE_GUARD)
+  })
+
+  it('finds the guard\'s own closing tag: the block ends after the last guarded address', () => {
+    const block = guardedBlock()
+    expect(block.endsWith('</Route>')).toBe(true)
+    expect(block).toContain('path="/administration/integrations"')
+    expect(block).not.toContain('path="/mail-link/callback"')
   })
 })
 
@@ -92,6 +121,17 @@ describe('the real route table (KAN-910 criteria 8, 9, 34)', () => {
     expect(await screen.findByTestId('administration-refusal')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: i18n.t('shell.administrationRefusal.toDashboard') })).toHaveAttribute('href', '/')
   })
+
+  // KAN-963: the menu «Werkstatt» is a layout route inside the guard — a tab's address and an
+  // address one of its screens had before are refused like every other Verwaltung screen.
+  it.each(['/administration/workshop/parts', '/administration/workshop/labour-rates', '/administration/labour-rates'])(
+    'refuses %s to a user without the flag',
+    async (path) => {
+      signedIn(false)
+      renderApp(path)
+      expect(await screen.findByTestId('administration-refusal')).toBeInTheDocument()
+    },
+  )
 
   it('opens the same screen for the Betriebs-Admin', async () => {
     signedIn(true)

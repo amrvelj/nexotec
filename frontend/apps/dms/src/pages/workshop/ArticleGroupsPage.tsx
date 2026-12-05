@@ -11,8 +11,10 @@ import { useAdministeredDealership } from '../../shared/useAdministeredDealershi
  * none: that source of a price is skipped — and the ticks «ohne Rückfrage»
  * (ruling 85) and «paarweise» (decision 215). Nexotec ships no group.
  *
- * Aftersales, parts, the auditor and the manager read; the manager writes
- * (`parts_master_data`). The data is Parts'; the screen is here (A-RULE-0).
+ * At the API aftersales, parts, the auditor and the manager read and the manager
+ * writes (`parts_master_data`); the screen, like all of Verwaltung, opens for the
+ * Betriebs-Admin and staff only (KAN-910). The data is Parts'; the screen is
+ * here (A-RULE-0).
  */
 export function ArticleGroupsPage() {
   const { t } = useTranslation()

@@ -155,6 +155,18 @@ describe('a collapsible group opens and closes with the page (KAN-910 criterion 
     expect(within(nav).getByRole('link', { name: 'Benutzer' })).toBeInTheDocument()
   })
 
+  // KAN-963 (ADR-266): a tab of a Verwaltung menu has an address below the menu's — arriving
+  // there opens the group and marks the menu's one entry, as for a screen of its own.
+  it('opens on arrival at a tab of «Werkstatt» and marks the menu current', async () => {
+    renderShell('betriebsAdmin', { route: '/administration/workshop/parts' })
+    const nav = await sidebar()
+    const verwaltung = await within(nav).findByRole('button', { name: 'Verwaltung' })
+    await waitFor(() => expect(verwaltung).toHaveAttribute('aria-expanded', 'true'))
+    const entries = document.getElementById(verwaltung.getAttribute('aria-controls')!)!
+    const current = within(entries).getAllByRole('link').filter((link) => link.getAttribute('aria-current') === 'page')
+    expect(current.map((link) => link.getAttribute('href'))).toEqual(['/administration/workshop'])
+  })
+
   it('opens on arrival inside and closes again on leaving', async () => {
     renderShell('betriebsAdmin', { route: '/contacts' })
     const nav = await sidebar()
