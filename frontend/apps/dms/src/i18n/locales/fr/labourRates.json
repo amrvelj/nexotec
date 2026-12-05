@@ -1,5 +1,4 @@
 {
-  "title": "Taux horaires",
   "subtitle": "Les catégories de main-d'œuvre de l'entreprise, leurs taux horaires par site à partir d'une date, les personnes de chaque catégorie et les taux convenus avec des contacts.",
   "loadError": "Les taux horaires n'ont pas pu être chargés.",
   "saveError": "La modification n'a pas pu être enregistrée.",

@@ -1,6 +1,7 @@
-import { purple, radius, slate, spacing } from "../tokens";
+import { purple, radius, slate } from "../tokens";
 import type { DetailTab } from "./types";
 import { formatNumber } from "../format/swissNumber";
+import { tabRowStyle, tabStyle } from "./tabStyles";
 
 export interface DetailTabsProps {
   tabs: DetailTab[];
@@ -18,17 +19,7 @@ export interface DetailTabsProps {
  */
 export function DetailTabs({ tabs, activeTab, onTabChange }: DetailTabsProps) {
   return (
-    <div
-      role="tablist"
-      style={{
-        display: "flex",
-        gap: spacing.lg,
-        overflowX: "auto",
-        overflowY: "hidden",
-        whiteSpace: "nowrap",
-        borderBottom: `1px solid ${slate[2]}`,
-      }}
-    >
+    <div role="tablist" style={tabRowStyle}>
       {tabs.map((tab) => {
         const isActive = tab.id === activeTab;
         return (
@@ -38,21 +29,7 @@ export function DetailTabs({ tabs, activeTab, onTabChange }: DetailTabsProps) {
             role="tab"
             aria-selected={isActive}
             onClick={() => onTabChange(tab.id)}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 6,
-              flexShrink: 0,
-              border: "none",
-              background: "none",
-              cursor: "pointer",
-              padding: `${spacing.sm} 2px`,
-              marginBottom: -1,
-              borderBottom: `2px solid ${isActive ? purple[6] : "transparent"}`,
-              fontSize: 14,
-              fontWeight: isActive ? 600 : 500,
-              color: isActive ? slate[9] : slate[5],
-            }}
+            style={{ border: "none", background: "none", cursor: "pointer", ...tabStyle(isActive) }}
           >
             {tab.label}
             {tab.count !== undefined && (

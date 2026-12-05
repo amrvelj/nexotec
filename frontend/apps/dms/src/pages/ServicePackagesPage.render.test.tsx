@@ -134,7 +134,7 @@ afterEach(() => {
   cleanup()
 })
 
-const render = () => renderWithProviders(<ServicePackagesPage />, { route: '/administration/service-catalogue' })
+const render = () => renderWithProviders(<ServicePackagesPage />, { route: '/administration/workshop/service-catalogue' })
 const table = () => screen.findByRole('table', { name: i18n.t('serviceCatalogue.title') })
 const calls = (backend: { calls: RecordedCall[] }, method: string, path: RegExp) =>
   backend.calls.filter((call) => call.method === method && path.test(call.pathname))

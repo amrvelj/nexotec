@@ -1,0 +1,16 @@
+{
+  "parts_date_in_the_past": "This date lies in the past.",
+  "parts_date_too_far_ahead": "This date lies further ahead than the business allows ({{latest}} at the latest).",
+  "parts_list_entry_name_taken": "The list already has an entry of this name.",
+  "parts_price_below_zero": "A price is never below zero.",
+  "parts_price_too_large": "This price is too large.",
+  "parts_price_too_precise": "A price has at most {{decimals}} decimals.",
+  "parts_prices_entry_basis_not_set": "First set whether the business enters article prices net or with VAT.",
+  "parts_quantity_far_above": "The quantity {{quantity}} is far above the known figures. Confirm it to go on.",
+  "parts_quantity_not_above_zero": "A quantity is a number above zero.",
+  "parts_quantity_not_whole": "This unit takes whole numbers only.",
+  "parts_quantity_too_large": "This quantity is too large.",
+  "parts_quantity_too_precise": "A quantity has at most {{decimals}} decimals.",
+  "parts_supplier_business_required": "Parts data exists for businesses only. This contact is an individual.",
+  "parts_supplier_role_required": "This contact does not have the role «Supplier». Its parts data can be changed once it has it."
+}

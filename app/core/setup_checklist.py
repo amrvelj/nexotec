@@ -5,18 +5,19 @@ The checklist is platform's (`app/platform/administration/services/setup_checkli
 some of its items are owned by a context above platform — the publishing
 profile (inventory, KAN-225) is the first. Platform is the lowest layer and
 never calls up (ADR-131), so such an item arrives here: the owning context
-describes it as a `ChecklistContribution`, and a composition root directly
-under `app/` registers it at start-up, as `app/ownership_registry.py`
-registers the ownership providers (that root is added with the first
-contribution — today there is nothing to register). Platform reads the
-registered contributions through `checklist_contributions()` and derives them
-like its own items — never stored, never ticked.
+describes it as a `ChecklistContribution`, and the composition root
+`app/checklist_registry.py` registers it at start-up, as
+`app/ownership_registry.py` registers the ownership providers. Platform reads
+the registered contributions through `checklist_contributions()` and derives
+them like its own items — never stored, never ticked.
 
-None is registered today: the publishing profile does not exist yet, and its
-item joins the checklist when it ships (Anto, 2026-11-14, KAN-214 Q5 A). Until
-then a Betrieb holding `sales` activates without it; once it is registered, an
-active Betrieb whose profile is missing is refused only the action the item
-blocks (marketplace publishing), like any regression after activation.
+Registered today: Parts' «at least one article group» for a Betrieb holding
+Aftersales (KAN-963, ADR-266). The publishing profile does not exist yet, and
+its item joins the checklist when it ships (Anto, 2026-11-14, KAN-214 Q5 A).
+Until then a Betrieb holding `sales` activates without it; once it is
+registered, an active Betrieb whose profile is missing is refused only the
+action the item blocks (marketplace publishing), like any regression after
+activation.
 
 Core imports no bounded context: a contribution is plain data plus a callback
 on the caller's session.

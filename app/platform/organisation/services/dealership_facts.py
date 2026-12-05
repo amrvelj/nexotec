@@ -14,8 +14,8 @@ The master-data fact:
 
 - `platform.dealership.updated` — a published field of the Betrieb changed:
   `website` (a channel publishes it, KAN-785) and
-  `default_correspondence_language` (planning renames its untouched starting-set
-  samples into it, KAN-841) — `PUBLISHED_FIELDS`. A field joins the list when
+  `default_correspondence_language` (planning and Parts each rename their
+  untouched starting-set samples into it, KAN-841, KAN-963) — `PUBLISHED_FIELDS`. A field joins the list when
   another context acts on its change.
 
 **One payload shape for every `platform.dealership.*` fact** (events.md: one

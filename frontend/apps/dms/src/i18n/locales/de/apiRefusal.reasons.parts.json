@@ -1,0 +1,16 @@
+{
+  "parts_date_in_the_past": "Dieses Datum liegt in der Vergangenheit.",
+  "parts_date_too_far_ahead": "Dieses Datum liegt weiter voraus, als der Betrieb zulässt (spätestens {{latest}}).",
+  "parts_list_entry_name_taken": "Die Liste hat bereits einen Eintrag mit diesem Namen.",
+  "parts_price_below_zero": "Ein Preis ist nie kleiner als null.",
+  "parts_price_too_large": "Dieser Preis ist zu gross.",
+  "parts_price_too_precise": "Ein Preis hat höchstens {{decimals}} Nachkommastellen.",
+  "parts_prices_entry_basis_not_set": "Legen Sie zuerst fest, ob der Betrieb Artikelpreise netto oder inkl. MwSt. erfasst.",
+  "parts_quantity_far_above": "Die Menge {{quantity}} liegt weit über den bekannten Zahlen. Bestätigen Sie sie, um fortzufahren.",
+  "parts_quantity_not_above_zero": "Eine Menge ist eine Zahl grösser als null.",
+  "parts_quantity_not_whole": "Diese Einheit nimmt nur ganze Zahlen.",
+  "parts_quantity_too_large": "Diese Menge ist zu gross.",
+  "parts_quantity_too_precise": "Eine Menge hat höchstens {{decimals}} Nachkommastellen.",
+  "parts_supplier_business_required": "Teiledaten gibt es nur für Firmen. Dieser Kontakt ist eine Privatperson.",
+  "parts_supplier_role_required": "Dieser Kontakt hat die Rolle «Lieferant» nicht. Seine Teiledaten lassen sich erst ändern, wenn er sie hat."
+}

@@ -63,6 +63,9 @@ from app.inventory.models.stock_item_ledger import StockItemLedger
 from app.inventory.models.stock_item_option import StockItemOption
 from app.inventory.models.stock_item_publishing import StockItemMedia, StockItemPublishing
 from app.inventory.models.website_listing import StockItemWebsiteListing
+from app.parts.models.master_data import ArticleGroup, Reason, Unit
+from app.parts.models.starting_set import StartingSet as PartsStartingSet
+from app.parts.models.supplier import Supplier as PartsSupplier
 from app.planning.models.booking import Booking, BookingResource, OverruledWarning
 from app.planning.models.lists import Qualification, TechnicianType, WorkplaceType
 from app.planning.models.resource import Resource, ResourceQualification, WorkingHours
@@ -155,6 +158,7 @@ from app.vehicle.models.vehicle_history import VehicleCustodyEvent as VehicleMdm
 from app.vehicle.models.vehicle_mdm import VehicleMdm, VehicleNumberSequence
 
 __all__ = [
+    "ArticleGroup",
     "AuditEvent",
     "AuthEvent",
     "AuthSession",
@@ -238,6 +242,8 @@ __all__ = [
     "NumberRangeConfirmation",
     "OutboxMessage",
     "OverruledWarning",
+    "PartsStartingSet",
+    "PartsSupplier",
     "PlateLookupCacheEntry",
     "PlatformStatusIncident",
     "ProcessedEvent",
@@ -247,6 +253,7 @@ __all__ = [
     "PublishingProfile",
     "PushSubscription",
     "Qualification",
+    "Reason",
     "ReconciliationOrphan",
     "ReconciliationRun",
     "ReferenceList",
@@ -301,6 +308,7 @@ __all__ = [
     "TyreSpecCache",
     "UiTranslation",
     "UiTranslationRevision",
+    "Unit",
     "User",
     "UserConnectedAccount",
     "UserLabourCategory",

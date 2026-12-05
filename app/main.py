@@ -8,6 +8,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.api.v1 import api_v1_router
+from app.checklist_registry import register_checklist_contributions
 from app.configuration_copy_registry import register_configuration_copiers
 from app.configuration_host_registry import register_configuration_hosts
 from app.core.auth import get_jwks
@@ -52,6 +53,9 @@ register_message_types()
 # KAN-805: every area's setting declarations, so the settings store and the
 # administration ask platform's registry and platform imports no area.
 register_settings()
+# KAN-963 (ADR-266): the setup-checklist items a context above platform owns, so the
+# checklist asks core's registry and platform imports no context.
+register_checklist_contributions()
 
 
 @asynccontextmanager

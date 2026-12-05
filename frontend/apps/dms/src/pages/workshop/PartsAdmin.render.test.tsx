@@ -1,0 +1,391 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it } from 'vitest'
+import { cleanup, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import i18n from '../../i18n'
+import { renderWithProviders } from '../../test/renderWithProviders'
+import {
+  ALL_ENTITLEMENTS,
+  ALL_GATED_CAPABILITIES,
+  installFakeBackend,
+  status,
+  type FakeRoute,
+  type RecordedCall,
+} from '../../test/fakeBackend'
+import { ArticleGroupsPage } from './ArticleGroupsPage'
+import { PartsSettingsPage } from './PartsSettingsPage'
+
+// KAN-963 — Verwaltung › Werkstatt: the tabs «Artikelgruppen» (S9) and «Teile» (S10).
+
+const PARTS = '^/dealerships/dealership-1/parts'
+
+const entry = (id: string, name: string, extra: Record<string, unknown> = {}) => ({
+  id,
+  name,
+  nameTranslations: {},
+  sortOrder: 0,
+  version: 1,
+  createdAt: '2026-12-04T08:00:00Z',
+  ...extra,
+})
+
+const GROUPS = [
+  // Named in the Betrieb's language; the UI language (German) has its translation (ruling 176).
+  entry('g-1', 'Plaquettes de frein', {
+    nameTranslations: { de: 'Bremsbeläge' },
+    markupPercent: '40.00',
+    mayAddWithoutAsking: false,
+    pairwise: true,
+    version: 3,
+  }),
+  entry('g-2', 'Öl', { markupPercent: null, mayAddWithoutAsking: true, pairwise: false }),
+]
+const UNITS = [
+  // Still Nexotec's sample (ruling 174); «Liter» was changed or confirmed, so it is the Betrieb's own.
+  entry('u-1', 'Stück', { takesDecimals: false, seedCode: 'unit.piece', isSample: true }),
+  entry('u-2', 'Liter', { takesDecimals: true, seedCode: 'unit.litre', isSample: false, version: 2 }),
+]
+const RETURN_REASONS = [entry('r-1', 'Falsch geliefert', { kind: 'return' })]
+
+const declaration = (key: string, extra: Record<string, unknown> = {}) => ({
+  key,
+  area: 'parts',
+  module: 'aftersales',
+  kind: 'number',
+  whenNotSet: 'quiet',
+  actsAs: null,
+  minimum: '1',
+  maximum: '365',
+  decimals: 0,
+  unit: 'days',
+  choices: [],
+  checklistItem: false,
+  checklistBlocks: null,
+  choiceRequires: [],
+  divides: null,
+  multipleOf: null,
+  ...extra,
+})
+const notSet = { locationId: null, isSet: false, value: null, version: 0, changedAt: null, changedBy: null, fitsDeclaration: true }
+const SETTINGS = {
+  area: 'parts',
+  showsLocations: false,
+  locations: [{ id: 'loc-1', name: 'Hauptsitz', isActive: true }],
+  settings: [
+    {
+      declaration: declaration('parts.prices_entered', {
+        kind: 'choice',
+        whenNotSet: 'refuses',
+        minimum: null,
+        maximum: null,
+        unit: null,
+        choices: ['net', 'gross'],
+        checklistItem: true,
+      }),
+      dealership: notSet,
+      locations: [],
+    },
+    { declaration: declaration('parts.not_fitted_days'), dealership: notSet, locations: [] },
+  ],
+}
+
+function install(options: { canWrite?: boolean; extra?: FakeRoute[] } = {}) {
+  const canWrite = options.canWrite ?? true
+  return installFakeBackend([
+    ...(options.extra ?? []),
+    {
+      method: 'GET',
+      match: /\/auth\/me$/,
+      handler: () => ({
+        user: { id: 'user-1', firstName: 'Anna', lastName: 'Muster', email: 'anna@example.ch' },
+        activeDealership: { id: 'dealership-1', legalName: 'Garage Muster AG', status: 'active' },
+        memberships: [{ id: 'dealership-1', legalName: 'Garage Muster AG' }],
+        entitlements: ALL_ENTITLEMENTS,
+        // The desk and the parts store read the row; only the manager writes it.
+        writableCapabilities: canWrite
+          ? ALL_GATED_CAPABILITIES
+          : ALL_GATED_CAPABILITIES.filter(
+              (capability) => capability !== 'parts_master_data' && capability !== 'dealership_settings',
+            ),
+      }),
+    },
+    { method: 'GET', match: new RegExp(`${PARTS}/article-groups$`), handler: () => ({ items: GROUPS }) },
+    { method: 'GET', match: new RegExp(`${PARTS}/units$`), handler: () => ({ items: UNITS }) },
+    {
+      method: 'GET',
+      match: new RegExp(`${PARTS}/reasons$`),
+      handler: (req) => ({ items: req.params.get('kind') === 'return' ? RETURN_REASONS : [] }),
+    },
+    { method: 'GET', match: /^\/dealerships\/dealership-1\/setting-areas\/parts$/, handler: () => SETTINGS },
+  ])
+}
+
+afterEach(() => {
+  cleanup()
+})
+
+const calls = (backend: { calls: RecordedCall[] }, method: string, path: RegExp) =>
+  backend.calls.filter((call) => call.method === method && path.test(call.pathname))
+const table = (key: string) => screen.findByRole('table', { name: i18n.t(key) })
+
+describe('Verwaltung › Werkstatt › Artikelgruppen (KAN-963)', () => {
+  it('lists a group in the UI language with its markup and ticks', async () => {
+    install()
+    renderWithProviders(<ArticleGroupsPage />, { route: '/administration/workshop/article-groups' })
+    const groups = await table('partsAdmin.articleGroups.title')
+    const brakes = within(groups).getByRole('row', { name: (n) => n.includes('Bremsbeläge') })
+    expect(within(groups).queryByText('Plaquettes de frein')).toBeNull()
+    expect(within(brakes).getByText('40.00 %')).toBeInTheDocument()
+    expect(within(brakes).getByText(i18n.t('partsAdmin.articleGroups.pairwise'))).toBeInTheDocument()
+    expect(within(brakes).queryByText(i18n.t('partsAdmin.articleGroups.withoutAsking'))).toBeNull()
+    const oil = within(groups).getByRole('row', { name: (n) => n.includes('Öl') })
+    // No markup is said, never shown as 0 % (section 5: that source of a price is skipped).
+    expect(within(oil).getByText(i18n.t('partsAdmin.articleGroups.noMarkup'))).toBeInTheDocument()
+    expect(within(oil).getByText(i18n.t('partsAdmin.articleGroups.withoutAsking'))).toBeInTheDocument()
+  })
+
+  it('adds a group with its markup and ticks', async () => {
+    const user = userEvent.setup()
+    const backend = install({
+      extra: [
+        {
+          method: 'POST',
+          match: new RegExp(`${PARTS}/article-groups$`),
+          handler: (req) => entry('g-3', 'Filter', req.body as Record<string, unknown>),
+        },
+      ],
+    })
+    renderWithProviders(<ArticleGroupsPage />)
+    await table('partsAdmin.articleGroups.title')
+    await user.click(screen.getByRole('button', { name: i18n.t('partsAdmin.articleGroups.add') }))
+    const dialog = await screen.findByRole('dialog', { name: i18n.t('partsAdmin.articleGroups.createTitle') })
+    await user.type(within(dialog).getByRole('textbox', { name: (n) => n.startsWith(i18n.t('partsAdmin.entryDialog.name')) && !n.includes(' auf ') }), 'Filter')
+    await user.type(within(dialog).getByRole('textbox', { name: (n) => n.startsWith(i18n.t('partsAdmin.entryDialog.markup')) }), '35.5')
+    await user.click(within(dialog).getByRole('checkbox', { name: (n) => n.startsWith(i18n.t('partsAdmin.entryDialog.withoutAsking')) }))
+    await user.click(within(dialog).getByRole('button', { name: i18n.t('common.save') }))
+    await waitFor(() => expect(calls(backend, 'POST', /\/article-groups$/)).toHaveLength(1))
+    expect(calls(backend, 'POST', /\/article-groups$/)[0].body).toEqual({
+      name: 'Filter',
+      nameTranslations: {},
+      markupPercent: '35.50',
+      mayAddWithoutAsking: true,
+      pairwise: false,
+    })
+  })
+
+  it('says what is missing and sends nothing', async () => {
+    const user = userEvent.setup()
+    const backend = install()
+    renderWithProviders(<ArticleGroupsPage />)
+    await table('partsAdmin.articleGroups.title')
+    await user.click(screen.getByRole('button', { name: i18n.t('partsAdmin.articleGroups.add') }))
+    const dialog = await screen.findByRole('dialog')
+    await user.click(within(dialog).getByRole('button', { name: i18n.t('common.save') }))
+    expect(await within(dialog).findByText(i18n.t('partsAdmin.missing.name'))).toBeInTheDocument()
+    expect(calls(backend, 'POST', /\/article-groups$/)).toHaveLength(0)
+  })
+
+  it('changes only what changed, with If-Match, and offers a reload on a stale version', async () => {
+    const user = userEvent.setup()
+    let stale = true
+    const backend = install({
+      extra: [
+        {
+          method: 'PATCH',
+          match: new RegExp(`${PARTS}/article-groups/g-1$`),
+          handler: () => {
+            if (stale) {
+              stale = false
+              return status(409, { error: { code: 'conflict', message: 'stale', details: { currentVersion: 4, ifMatchVersion: 3 } } })
+            }
+            return { ...GROUPS[0], pairwise: false, version: 4 }
+          },
+        },
+      ],
+    })
+    renderWithProviders(<ArticleGroupsPage />)
+    const groups = await table('partsAdmin.articleGroups.title')
+    await user.click(within(groups).getByRole('button', { name: i18n.t('partsAdmin.actions.editNamed', { name: 'Bremsbeläge' }) }))
+    const dialog = await screen.findByRole('dialog', { name: i18n.t('partsAdmin.articleGroups.editTitle') })
+    await user.click(within(dialog).getByRole('checkbox', { name: (n) => n.startsWith(i18n.t('partsAdmin.entryDialog.pairwise')) }))
+    await user.click(within(dialog).getByRole('button', { name: i18n.t('common.save') }))
+    await waitFor(() => expect(calls(backend, 'PATCH', /\/article-groups\/g-1$/)).toHaveLength(1))
+    const patch = calls(backend, 'PATCH', /\/article-groups\/g-1$/)[0]
+    expect(patch.body).toEqual({ pairwise: false })
+    expect(patch.headers.get('If-Match')).toBe('3')
+    // The refusal stays on the dialog; only a reload helps.
+    expect(await within(dialog).findByRole('alert')).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: i18n.t('common.inlineEdit.reload') }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it('deletes a group with If-Match after a confirmation', async () => {
+    const user = userEvent.setup()
+    const backend = install({
+      extra: [{ method: 'DELETE', match: new RegExp(`${PARTS}/article-groups/g-2$`), handler: () => status(204) }],
+    })
+    renderWithProviders(<ArticleGroupsPage />)
+    const groups = await table('partsAdmin.articleGroups.title')
+    await user.click(within(groups).getByRole('button', { name: i18n.t('partsAdmin.actions.deleteNamed', { name: 'Öl' }) }))
+    const dialog = await screen.findByRole('dialog', { name: i18n.t('partsAdmin.articleGroups.deleteTitle') })
+    expect(within(dialog).getByText(i18n.t('partsAdmin.actions.deleteBody', { name: 'Öl' }))).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: i18n.t('partsAdmin.actions.delete') }))
+    await waitFor(() => expect(calls(backend, 'DELETE', /\/article-groups\/g-2$/)).toHaveLength(1))
+    expect(calls(backend, 'DELETE', /\/article-groups\/g-2$/)[0].headers.get('If-Match')).toBe('1')
+  })
+
+  it('shows the entries without any write to who may only read', async () => {
+    install({ canWrite: false })
+    renderWithProviders(<ArticleGroupsPage />)
+    const groups = await table('partsAdmin.articleGroups.title')
+    expect(screen.getByText(i18n.t('partsAdmin.readOnly'))).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: i18n.t('partsAdmin.articleGroups.add') })).toBeNull()
+    expect(within(groups).queryByRole('button')).toBeNull()
+  })
+
+  it('says so when the list cannot be read', async () => {
+    install({
+      extra: [{ method: 'GET', match: new RegExp(`${PARTS}/article-groups$`), handler: () => status(500, { error: { code: 'internal_error', message: 'boom' } }) }],
+    })
+    renderWithProviders(<ArticleGroupsPage />)
+    expect(await screen.findByRole('alert')).toHaveTextContent(i18n.t('partsAdmin.loadError'))
+    expect(screen.queryByText('boom')).toBeNull()
+  })
+})
+
+describe('Verwaltung › Werkstatt › Teile (KAN-963)', () => {
+  it('shows the settings rows of the area, the units and the four reason lists', async () => {
+    const backend = install()
+    renderWithProviders(<PartsSettingsPage />, { route: '/administration/workshop/parts' })
+    // P7 and the others: the shared rows of the settings store (KAN-805 criterion 6).
+    expect(await screen.findByText(i18n.t('settings.keys.parts.prices_entered.label'))).toBeInTheDocument()
+    expect(screen.getByText(i18n.t('settings.keys.parts.not_fitted_days.label'))).toBeInTheDocument()
+
+    const units = await table('partsAdmin.units.title')
+    const piece = within(units).getByRole('row', { name: (n) => n.includes('Stück') })
+    expect(within(piece).getByText(i18n.t('partsAdmin.units.wholeOnly'))).toBeInTheDocument()
+    const litre = within(units).getByRole('row', { name: (n) => n.includes('Liter') })
+    expect(within(litre).getByText(i18n.t('partsAdmin.units.decimals'))).toBeInTheDocument()
+
+    // One list per kind, each asked by its kind; an empty one says the reason is typed.
+    const returns = await table('partsAdmin.reasons.return.title')
+    expect(within(returns).getByText('Falsch geliefert')).toBeInTheDocument()
+    await waitFor(() =>
+      expect(
+        calls(backend, 'GET', /\/parts\/reasons$/)
+          .map((call) => call.params.get('kind'))
+          .sort(),
+      ).toEqual(['close_rest', 'return', 'stock_correction', 'write_off']),
+    )
+    for (const kind of ['stock_correction', 'close_rest', 'write_off']) {
+      const section = screen.getByRole('region', { name: i18n.t(`partsAdmin.reasons.${kind}.title`) })
+      expect(await within(section).findByText(i18n.t(`partsAdmin.reasons.${kind}.empty`))).toBeInTheDocument()
+    }
+    // «Gründe» heads the four lists, each one level below it.
+    expect(screen.getByRole('heading', { level: 4, name: i18n.t('partsAdmin.reasons.title') })).toBeInTheDocument()
+    expect(screen.getAllByRole('heading', { level: 5 }).map((heading) => heading.textContent)).toEqual(
+      ['return', 'stock_correction', 'close_rest', 'write_off'].map((kind) => i18n.t(`partsAdmin.reasons.${kind}.title`)),
+    )
+    // The reason lists share one note; no list asks for a text the bundles do not hold.
+    expect(screen.getAllByText(i18n.t('partsAdmin.reasons.note'))).toHaveLength(1)
+    expect(within(document.body).queryByText(/MISSING I18N KEY/)).not.toBeInTheDocument()
+  })
+
+  it('adds a reason under its kind and a unit with «nimmt Dezimalstellen»', async () => {
+    const user = userEvent.setup()
+    const backend = install({
+      extra: [
+        { method: 'POST', match: new RegExp(`${PARTS}/reasons$`), handler: (req) => entry('r-9', 'x', req.body as Record<string, unknown>) },
+        { method: 'POST', match: new RegExp(`${PARTS}/units$`), handler: (req) => entry('u-9', 'x', req.body as Record<string, unknown>) },
+      ],
+    })
+    renderWithProviders(<PartsSettingsPage />)
+    const writeOff = await screen.findByRole('region', { name: i18n.t('partsAdmin.reasons.write_off.title') })
+    await user.click(await within(writeOff).findByRole('button', { name: i18n.t('partsAdmin.reasons.write_off.add') }))
+    let dialog = await screen.findByRole('dialog', { name: i18n.t('partsAdmin.reasons.write_off.createTitle') })
+    await user.type(within(dialog).getAllByRole('textbox')[0], 'Beschädigt')
+    await user.click(within(dialog).getByRole('button', { name: i18n.t('common.save') }))
+    await waitFor(() => expect(calls(backend, 'POST', /\/parts\/reasons$/)).toHaveLength(1))
+    expect(calls(backend, 'POST', /\/parts\/reasons$/)[0].body).toEqual({
+      kind: 'write_off',
+      name: 'Beschädigt',
+      nameTranslations: {},
+    })
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+
+    const units = screen.getByRole('region', { name: i18n.t('partsAdmin.units.title') })
+    await user.click(within(units).getByRole('button', { name: i18n.t('partsAdmin.units.add') }))
+    dialog = await screen.findByRole('dialog', { name: i18n.t('partsAdmin.units.createTitle') })
+    await user.type(within(dialog).getAllByRole('textbox')[0], 'Kilogramm')
+    await user.click(within(dialog).getByRole('checkbox', { name: (n) => n.startsWith(i18n.t('partsAdmin.entryDialog.takesDecimals')) }))
+    await user.click(within(dialog).getByRole('button', { name: i18n.t('common.save') }))
+    await waitFor(() => expect(calls(backend, 'POST', /\/parts\/units$/)).toHaveLength(1))
+    expect(calls(backend, 'POST', /\/parts\/units$/)[0].body).toEqual({
+      name: 'Kilogramm',
+      nameTranslations: {},
+      takesDecimals: true,
+    })
+  })
+
+  it('marks a unit of the starting set as a sample and confirms it with If-Match', async () => {
+    const user = userEvent.setup()
+    let units: Array<Record<string, unknown>> = UNITS
+    const backend = install({
+      extra: [
+        { method: 'GET', match: new RegExp(`${PARTS}/units$`), handler: () => ({ items: units }) },
+        {
+          method: 'POST',
+          match: new RegExp(`${PARTS}/units/u-1/confirmation$`),
+          handler: () => {
+            units = [{ ...UNITS[0], isSample: false, version: 2 }, UNITS[1]]
+            return units[0]
+          },
+        },
+      ],
+    })
+    renderWithProviders(<PartsSettingsPage />)
+    const table_ = await table('partsAdmin.units.title')
+    const section = screen.getByRole('region', { name: i18n.t('partsAdmin.units.title') })
+    expect(within(section).getByText(i18n.t('partsAdmin.samples.note'))).toBeInTheDocument()
+    const piece = within(table_).getByRole('row', { name: (n) => n.includes('Stück') })
+    expect(within(piece).getByText(i18n.t('partsAdmin.samples.badge'))).toBeInTheDocument()
+    const litre = within(table_).getByRole('row', { name: (n) => n.includes('Liter') })
+    expect(within(litre).queryByText(i18n.t('partsAdmin.samples.badge'))).toBeNull()
+    expect(within(litre).queryByRole('button', { name: i18n.t('partsAdmin.samples.confirmNamed', { name: 'Liter' }) })).toBeNull()
+
+    // A double click is one confirmation: the second would carry a stale version.
+    await user.dblClick(within(piece).getByRole('button', { name: i18n.t('partsAdmin.samples.confirmNamed', { name: 'Stück' }) }))
+    await waitFor(() => expect(calls(backend, 'POST', /\/units\/u-1\/confirmation$/)).toHaveLength(1))
+    expect(calls(backend, 'POST', /\/units\/u-1\/confirmation$/)[0].headers.get('If-Match')).toBe('1')
+    // The list is read again: no sample is left, so the mark and the note are gone.
+    await waitFor(() => expect(within(section).queryByText(i18n.t('partsAdmin.samples.badge'))).toBeNull())
+    expect(within(section).queryByText(i18n.t('partsAdmin.samples.note'))).toBeNull()
+  })
+
+  it('says so when a confirmation is refused and shows the list as it now is', async () => {
+    const user = userEvent.setup()
+    const backend = install({
+      extra: [
+        {
+          method: 'POST',
+          match: new RegExp(`${PARTS}/units/u-1/confirmation$`),
+          handler: () =>
+            status(409, { error: { code: 'conflict', message: 'stale', details: { currentVersion: 2, ifMatchVersion: 1 } } }),
+        },
+      ],
+    })
+    renderWithProviders(<PartsSettingsPage />)
+    const section = await screen.findByRole('region', { name: i18n.t('partsAdmin.units.title') })
+    await user.click(await within(section).findByRole('button', { name: i18n.t('partsAdmin.samples.confirmNamed', { name: 'Stück' }) }))
+    expect(await within(section).findByRole('alert')).toBeInTheDocument()
+    await waitFor(() => expect(calls(backend, 'GET', /\/parts\/units$/).length).toBeGreaterThan(1))
+  })
+
+  it('offers no confirmation to who may only read', async () => {
+    install({ canWrite: false })
+    renderWithProviders(<PartsSettingsPage />)
+    const units = await table('partsAdmin.units.title')
+    expect(within(units).getByText(i18n.t('partsAdmin.samples.badge'))).toBeInTheDocument()
+    expect(within(units).queryByRole('button')).toBeNull()
+  })
+})

@@ -1,0 +1,38 @@
+"""Parts' advisory transaction locks, one of each per Betrieb (KAN-963). No-op on SQLite (the
+fast lane, ADR-011), which serialises writers itself.
+
+- `lock_master_data`: every write of a unit, an article group or a reason takes it first, and
+  so does the copy of the starting set — a name check, a delete's «in use» check and the
+  marker's «copied once» cannot race another writer of the same Betrieb.
+- `lock_supplier_contact`: one per contact, whatever the Betrieb. A write of a supplier's
+  parts data takes it before it reads anything, and the consumer `parts.contact_merged`
+  takes the duplicate's and the survivor's before it reads a supplier row (the pattern of
+  Stock's `supplier_lock.py`, KAN-465): a write that holds it first commits before the
+  consumer reads, and the consumer moves or keeps its row; a consumer that holds it first
+  ran after the merge committed, so a waiting write for the duplicate reads the contact
+  merged and is refused, and a waiting first write for the survivor finds the moved row.
+  It comes before every row lock on both sides. The consumer takes its locks down the merge
+  chain — the duplicate's, then the survivor's, read again once held (`consumers.py`).
+  Two first writes for one contact wait on it too: the second finds the first one's row.
+"""
+
+import hashlib
+import uuid
+
+from sqlalchemy import text
+from sqlalchemy.orm import Session
+
+
+def _lock(db: Session, name: str) -> None:
+    if db.get_bind().dialect.name != "postgresql":
+        return
+    digest = hashlib.sha256(name.encode()).digest()
+    db.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": int.from_bytes(digest[:8], "big", signed=True)})
+
+
+def lock_master_data(db: Session, dealership_id: uuid.UUID) -> None:
+    _lock(db, f"parts.master_data:{dealership_id}")
+
+
+def lock_supplier_contact(db: Session, contact_id: uuid.UUID) -> None:
+    _lock(db, f"parts.supplier_contact:{contact_id}")
