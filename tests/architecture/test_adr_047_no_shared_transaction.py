@@ -397,6 +397,9 @@ _READS = {
     "app.integration.public.vin_decode_granted",
     # KAN-552: the valuation's provider quote asks whether the `bewertung` option is granted; a SELECT only.
     "app.integration.public.valuation_granted",
+    # KAN-928: the commercial changes Stock stated about a car since a time, from
+    # its own published facts; a SELECT only.
+    "app.inventory.public.commercial_changes_since",
     "app.inventory.public.get_stock_item_pricing",
     "app.inventory.public.get_stock_item_vehicle",
     # KAN-243: builds the actor ReferenceChecks every context's nightly
@@ -516,6 +519,8 @@ _READS = {
     "app.valuation.public.list_valid_valuations_for_vehicle",
     # KAN-189: the trade-in finds a valuation by VIN when the car is not in the register; a SELECT only.
     "app.valuation.public.list_valid_valuations_for_vin",
+    # KAN-927 PR-2: Stock's valuations tab lists the car's valuations; a SELECT only.
+    "app.valuation.public.list_valuations_for_car",
     # KAN-123 step 2: what Sales' and Stock's nightly reconciliation checks against
     # valuation's table, built by valuation so its mapped class never leaves it —
     # builds a ReferenceCheck or an EXISTS; reads nothing itself.

@@ -255,6 +255,40 @@ def cancel_offer(
     return _offer_read(db, offer)
 
 
+@router.post("/sales/offers/{offer_id}/reopen", response_model=OfferRead)
+def reopen_offer(
+    offer_id: uuid.UUID,
+    if_match: int = Depends(require_if_match),
+    principal: Principal = Depends(require_write("sales_offers")),
+    db: Session = Depends(get_db),
+):
+    """KAN-928 PR-2 (FR-S-10, «Wieder öffnen»): a cancelled offer becomes
+    work again, in the status it was cancelled from. 409 `offer_not_cancelled`
+    for any other status; the buyer is held to the attach rules again
+    (`contact_do_not_contact`, `contact_merged`)."""
+
+    offer = offer_service.get_offer_or_404(db, principal.tenant_id, offer_id, for_update=True)
+    check_version(offer.version, if_match, entity_name="SalesOffer")
+    offer = offer_service.reopen_offer(db, offer=offer, group_id=principal.group_id, actor_id=principal.user_id)
+    return _offer_read(db, offer)
+
+
+@router.delete("/sales/offers/{offer_id}", status_code=204)
+def delete_offer(
+    offer_id: uuid.UUID,
+    if_match: int = Depends(require_if_match),
+    principal: Principal = Depends(require_write("sales_offers")),
+    db: Session = Depends(get_db),
+) -> None:
+    """KAN-928 PR-2 (FR-S-10, «Löschen»): a soft delete of a cancelled offer
+    no contract was made from (409 `offer_not_cancelled`,
+    `offer_has_contract_record`). Afterwards every read is a 404."""
+
+    offer = offer_service.get_offer_or_404(db, principal.tenant_id, offer_id, for_update=True)
+    check_version(offer.version, if_match, entity_name="SalesOffer")
+    offer_service.delete_offer(db, offer=offer, actor_id=principal.user_id)
+
+
 @router.get("/sales/offers/{offer_id}/line-items", response_model=LineItemPage)
 def list_offer_line_items(
     offer_id: uuid.UUID,

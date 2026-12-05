@@ -285,6 +285,9 @@ const REASON_KEYS: Record<string, string> = {
       'nul_character',
       'offer_already_contracted',
       'offer_cancelled',
+      // KAN-928 PR-2 — «Wieder öffnen» / «Löschen» on a cancelled offer.
+      'offer_has_contract_record',
+      'offer_not_cancelled',
       'page_invalid',
       'passkey_key_not_accepted',
       'passkey_not_verified',
@@ -784,6 +787,7 @@ const REASON_PARAMS: Record<string, (details: Details, t: TFunction) => Record<s
       : '—',
   }),
   offer_has_contract: (d) => ({ contractNumber: String(d.contractNumber ?? '—') }),
+  offer_has_contract_record: (d) => ({ contractNumber: String(d.contractNumber ?? '—') }),
   // KAN-741: how many sandbox connections still hold the provider.
   provider_sandbox_connections_exist: (d) => ({ count: typeof d.count === 'number' ? d.count : '—' }),
   provider_code_already_mapped: (d) => ({

@@ -4528,6 +4528,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/inventory/stock-items/{stock_item_id}/valuations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Valuations
+         * @description FR-I-16: every valuation of the car, newest first, the current one
+         *     with its delta against the previous. Read through `valuation.public`.
+         */
+        get: operations["list_valuations_v1_inventory_stock_items__stock_item_id__valuations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/inventory/stock-items/{stock_item_id}/vin-correction": {
         parameters: {
             query?: never;
@@ -5951,7 +5972,13 @@ export interface paths {
         get: operations["get_offer_v1_sales_offers__offer_id__get"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete Offer
+         * @description KAN-928 PR-2 (FR-S-10, «Löschen»): a soft delete of a cancelled offer
+         *     no contract was made from (409 `offer_not_cancelled`,
+         *     `offer_has_contract_record`). Afterwards every read is a 404.
+         */
+        delete: operations["delete_offer_v1_sales_offers__offer_id__delete"];
         options?: never;
         head?: never;
         /** Update Offer */
@@ -6051,6 +6078,29 @@ export interface paths {
          */
         put: operations["replace_offer_line_items_v1_sales_offers__offer_id__line_items_put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sales/offers/{offer_id}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reopen Offer
+         * @description KAN-928 PR-2 (FR-S-10, «Wieder öffnen»): a cancelled offer becomes
+         *     work again, in the status it was cancelled from. 409 `offer_not_cancelled`
+         *     for any other status; the buyer is held to the attach rules again
+         *     (`contact_do_not_contact`, `contact_merged`).
+         */
+        post: operations["reopen_offer_v1_sales_offers__offer_id__reopen_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6995,7 +7045,8 @@ export interface paths {
          * Attach Valuation Contact
          * @description «Kontakt zuordnen» (KAN-928) — gives a valuation made without a contact
          *     its customer. 409 `valuation_has_contact` when it already names one, `valuation_used` when it is used,
-         *     `contact_do_not_contact` / `contact_merged` as on the offer; a contact
+         *     `open_contract_carries_it` while an open (pending) contract carries it — its buyer comes at signing
+         *     (KAN-928 PR-1c) —, `contact_do_not_contact` / `contact_merged` as on the offer; a contact
          *     outside the caller's group is 404. If-Match, audited.
          */
         post: operations["attach_valuation_contact_v1_valuations__valuation_id__contact_post"];
@@ -18863,6 +18914,51 @@ export interface components {
             vehicleLabel?: string | null;
         };
         /**
+         * StockItemValuationList
+         * @description Every valuation of the car, newest first; the newest is current.
+         *     `currentDelta` is absent with fewer than two.
+         */
+        StockItemValuationList: {
+            currentDelta: components["schemas"]["ValuationDeltaRead"] | null;
+            /** Items */
+            items: components["schemas"]["StockItemValuationRead"][];
+        };
+        /**
+         * StockItemValuationRead
+         * @description KAN-927 PR-2 (PRD-Stock FR-I-16): one valuation of the car, as the
+         *     valuations tab lists it — read through `valuation.public`, never stored
+         *     by Stock. `createdByLabel` is the user's name; absent when the user is
+         *     unknown here (ADR-093).
+         */
+        StockItemValuationRead: {
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+            /** Createdby */
+            createdBy: string | null;
+            /** Createdbylabel */
+            createdByLabel: string | null;
+            /** Finaloffer */
+            finalOffer: string;
+            /** Iscurrent */
+            isCurrent: boolean;
+            source: components["schemas"]["ValuationSource"];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "valid" | "expired" | "used";
+            /**
+             * Valuationid
+             * Format: uuid
+             */
+            valuationId: string;
+            /** Valuationnumber */
+            valuationNumber: string;
+        };
+        /**
          * StockItemVinCorrectionRequest
          * @description KAN-557 «VIN korrigieren» (ADR-116 (2)-(3)): the corrected VIN —
          *     normalised and validated as vehicle-mdm does (KAN-244, 422 otherwise) —
@@ -19868,6 +19964,23 @@ export interface components {
             vehicleTrim?: string | null;
             /** Vin */
             vin?: string | null;
+        };
+        /**
+         * ValuationDeltaRead
+         * @description The current valuation against the previous one (FR-I-16, 2026-08-21):
+         *     in CHF, and as a percentage of the previous figure (one decimal; absent
+         *     when the previous figure is zero).
+         */
+        ValuationDeltaRead: {
+            /** Amount */
+            amount: string;
+            /** Percent */
+            percent: string | null;
+            /**
+             * Previousvaluationid
+             * Format: uuid
+             */
+            previousValuationId: string;
         };
         /** ValuationPage */
         ValuationPage: {
@@ -32977,6 +33090,41 @@ export interface operations {
             };
         };
     };
+    list_valuations_v1_inventory_stock_items__stock_item_id__valuations_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                stock_item_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockItemValuationList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     correct_vin_v1_inventory_stock_items__stock_item_id__vin_correction_post: {
         parameters: {
             query?: never;
@@ -36340,6 +36488,40 @@ export interface operations {
             };
         };
     };
+    delete_offer_v1_sales_offers__offer_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+            };
+            path: {
+                offer_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     update_offer_v1_sales_offers__offer_id__patch: {
         parameters: {
             query?: never;
@@ -36623,6 +36805,44 @@ export interface operations {
                 "application/json": components["schemas"]["LineItemsReplaceRequest"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfferRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reopen_offer_v1_sales_offers__offer_id__reopen_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                offer_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {

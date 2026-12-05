@@ -230,7 +230,8 @@ def attach_valuation_contact(
 ):
     """«Kontakt zuordnen» (KAN-928) — gives a valuation made without a contact
     its customer. 409 `valuation_has_contact` when it already names one, `valuation_used` when it is used,
-    `contact_do_not_contact` / `contact_merged` as on the offer; a contact
+    `open_contract_carries_it` while an open (pending) contract carries it — its buyer comes at signing
+    (KAN-928 PR-1c) —, `contact_do_not_contact` / `contact_merged` as on the offer; a contact
     outside the caller's group is 404. If-Match, audited."""
 
     valuation = valuation_service.get_valuation_or_404(db, principal.tenant_id, valuation_id)
