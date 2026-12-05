@@ -108,7 +108,7 @@ Lowest layer first (ADR-131, ADR-211); peers: parts and inventory, aftersales an
 | `contact` | contacts (**group-scoped**, ADR-014), contact channels (ADR-067), external IDs, duplicates/merges, `VehicleParty` |
 | `valuation` | the standalone valuation application (ADR-066), tenant-private (ADR-029) |
 | `inventory` | stock items, pipeline vehicles, reservation, Wagenbuch, marketplace publishing |
-| `parts` | units, article groups, reasons; *(to come)* part master, stock, suppliers, purchase orders |
+| `parts` | part master, stock, supplier data, purchase orders |
 | `sales` | offers and contracts, pricing build-up, trade-ins, the offer workspace, documents |
 | `aftersales` | service orders, the car's stay, labour (ADR-213) |
 | `finance` | *(stub)* invoicing and payment matching — **not a ledger** (ADR-037) |
