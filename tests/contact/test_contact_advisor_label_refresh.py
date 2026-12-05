@@ -34,6 +34,7 @@ from tests.contact.test_contact_fr17_fields import _bearer, _create_dealer, _cre
 from tests.contact.test_contact_vehicle_party_close_rule import _contact as _vp_contact
 from tests.contact.test_contact_vehicle_party_close_rule import _merge, _postgres_only, _run
 from tests.membership_support import platform_admin
+from tests.race_support import hold_until_released
 
 
 def _contact_with_advisor(client, dealer_id: str, advisor: dict) -> dict:
@@ -279,7 +280,7 @@ def test_the_job_racing_a_merge_that_repoints_earlier_merges_is_no_deadlock(engi
 
     def _paused(db, **kwargs):
         reached.set()
-        release.wait(timeout=20)
+        hold_until_released(release)
         return real_repoint(db, **kwargs)
 
     monkeypatch.setattr(contact_merge_service, "_repoint_earlier_merges", _paused)

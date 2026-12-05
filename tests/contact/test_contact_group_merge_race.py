@@ -30,6 +30,7 @@ from tests.contact.test_contact_vehicle_party_close_rule import (
     _run,
     _wait_until_a_backend_waits_on_a_lock,
 )
+from tests.race_support import hold_until_released
 
 _CODES = frozenset({"fleet", "leasing"})
 
@@ -88,8 +89,7 @@ def _pause_merge(monkeypatch, *, after_the_groups: bool):
     def _pause():
         if threading.current_thread().name == "merge-x-into-t":
             reached.set()
-            release.wait(timeout=10)
-
+            hold_until_released(release)
     if after_the_groups:
         real_record = contact_merge_service.record_audit_event
 
