@@ -5,7 +5,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { build, type Rolldown } from 'vite'
-import { CHUNK_GROUPS, DEPENDENCY, ICONS, LOCALE, REACT } from '../../chunkGroups'
+import { CHUNK_GROUPS, DEPENDENCY, ICONS, LOCALE, REACT, VENDOR } from '../../chunkGroups'
 
 // KAN-991 (ADR-280): the code every visit loads is grouped by kind
 // (chunkGroups.ts). Two things go wrong silently, and the build still passes:
@@ -28,21 +28,23 @@ describe('the declared chunk groups', () => {
     expect(new Set(CHUNK_GROUPS.map((entry) => entry.priority)).size).toBe(CHUNK_GROUPS.length)
   })
 
-  it('only react and icons take modules the entry does not reach', () => {
+  it('only react takes modules the entry does not reach', () => {
     const whole = CHUNK_GROUPS.filter((entry) => !entry.tags?.includes('$initial'))
-    expect(whole.map((entry) => entry.name)).toEqual(['react', 'icons'])
-    // Both are held to one package family by a pattern, never open-ended.
-    expect(whole.map((entry) => entry.test)).toEqual([REACT, ICONS])
+    expect(whole.map((entry) => entry.name)).toEqual(['react'])
+    // Held to one package family by a pattern, never open-ended.
+    expect(whole.map((entry) => entry.test)).toEqual([REACT])
   })
 
   it('every group but shared is held to its pattern', () => {
-    expect(group('vendor')?.test).toBe(DEPENDENCY)
+    expect(group('icons')?.test).toBe(ICONS)
+    expect(group('vendor')?.test).toBe(VENDOR)
     expect(group('locale')?.test).toBe(LOCALE)
     expect(group('shared')?.test).toBeUndefined()
   })
 
-  it('shared takes only what a lazily loaded screen uses too', () => {
+  it('icons and shared take only what a lazily loaded screen uses too', () => {
     // Without the second user the bundler merges the group into the entry.
+    expect(group('icons')?.minShareCount).toBe(2)
     expect(group('shared')?.minShareCount).toBe(2)
   })
 
@@ -73,10 +75,19 @@ describe('the declared chunk groups', () => {
     }
   })
 
-  it("the vendor pattern takes dependencies, never the app's or the UI kit's own source", () => {
-    expect(DEPENDENCY.test(inNodeModules('@mantine/core/esm/index.mjs'))).toBe(true)
-    expect(DEPENDENCY.test('/repo/frontend/apps/dms/src/App.tsx')).toBe(false)
-    expect(DEPENDENCY.test('/repo/frontend/packages/ui-kit/src/index.ts')).toBe(false)
+  it("the vendor pattern takes dependencies, never the icons, the app's or the UI kit's own source", () => {
+    for (const pattern of [DEPENDENCY, VENDOR]) {
+      expect(pattern.test(inNodeModules('@mantine/core/esm/index.mjs'))).toBe(true)
+      expect(pattern.test('C:\\repo\\frontend\\node_modules\\@mantine\\core\\esm\\index.mjs')).toBe(true)
+      expect(pattern.test('/repo/frontend/apps/dms/src/App.tsx')).toBe(false)
+      expect(pattern.test('/repo/frontend/packages/ui-kit/src/index.ts')).toBe(false)
+    }
+    // An icon only the entry uses must stay in the entry, not land in vendor:
+    // there a new icon in the shell would rename every file that imports vendor.
+    expect(DEPENDENCY.test(inNodeModules('lucide-react/dist/esm/icons/car.js'))).toBe(true)
+    expect(VENDOR.test(inNodeModules('lucide-react/dist/esm/icons/car.js'))).toBe(false)
+    expect(VENDOR.test('C:\\repo\\frontend\\node_modules\\lucide-react\\dist\\esm\\icons\\car.js')).toBe(false)
+    expect(VENDOR.test(inNodeModules('lucide/dist/esm/icons/car.js'))).toBe(true)
   })
 
   it('the locale pattern takes the text bundles and nothing else of the app', () => {
@@ -144,11 +155,13 @@ describe('the chunks of a production build', () => {
     expect(only('shared').moduleIds.filter((id) => DEPENDENCY.test(id))).toEqual([])
   })
 
-  it('React and the icons are in no other file', () => {
-    const elsewhere = chunks
-      .filter((chunk) => chunk.name !== 'react' && chunk.name !== 'icons')
-      .flatMap((chunk) => chunk.moduleIds.filter((id) => REACT.test(id) || ICONS.test(id)))
-    expect(elsewhere).toEqual([])
+  it('React is in no other file, and no icon is in vendor or shared', () => {
+    const reactElsewhere = chunks.filter((chunk) => chunk.name !== 'react').flatMap((chunk) => chunk.moduleIds.filter((id) => REACT.test(id)))
+    expect(reactElsewhere).toEqual([])
+    // An icon is in `icons` (the entry and a screen use it), in the entry
+    // (only the shell shows it) or with the screens that use it.
+    const misplaced = [...named('vendor'), ...named('shared')].flatMap((chunk) => chunk.moduleIds.filter((id) => ICONS.test(id)))
+    expect(misplaced).toEqual([])
   })
 
   it('no start-up file holds a screen that loads on demand', () => {
