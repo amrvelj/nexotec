@@ -28,8 +28,9 @@ ui.md (KAN-615, 2026-11-13). Last verified against main@943eb9a (2026-12-05). --
 - **English, the fallback, is fetched only when it is needed** (KAN-992): as the user's language,
   when a bundle cannot be fetched, and when a key is missing from the active language — the marker
   shows at once, the key is reported only once English is in and lacks it too. The four bundles hold
-  the same keys (`localeKeyParity.test.ts`), so that key is one no bundle has. A test reads English
-  texts because the shared setup fetches them (`loadFallbackTexts`).
+  the same keys (`localeKeyParity.test.ts`), so that key is one no bundle has, or a plural form the
+  active language needs and lacks (fr and it have no `_many`, for exact millions: KAN-1025). A test
+  reads English texts because the shared setup fetches them (`loadFallbackTexts`).
 - **Only the entry names the language files**: `i18n/bundleLoaders.ts` is imported by `main.tsx`
   alone, which hands it to `fetchTextsWith`. A file that names them is renamed with every changed
   text; from start-up code other files import, that renamed 121 of 186 built files
