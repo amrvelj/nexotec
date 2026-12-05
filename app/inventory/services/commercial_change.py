@@ -106,8 +106,8 @@ def commercial_changes_since(
 
     fields: list[str] = []
     latest: dt.datetime | None = None
-    for payload in db.scalars(
-        select(OutboxMessage.payload)
+    for payload, occurred_at in db.execute(
+        select(OutboxMessage.payload, OutboxMessage.occurred_at)
         .where(
             OutboxMessage.event_type == EVENT_TYPE,
             OutboxMessage.aggregate_id == stock_item_id,
@@ -115,12 +115,13 @@ def commercial_changes_since(
         )
         .order_by(OutboxMessage.occurred_at)
     ):
-        changed_at = dt.datetime.fromisoformat(payload["changedAt"])
+        # As the Sales consumer reads it: `changedAt`, else the message's own time.
+        payload = payload or {}
+        changed_at = dt.datetime.fromisoformat(payload["changedAt"]) if payload.get("changedAt") else occurred_at
         if changed_at <= since:
             continue
-        fields.extend(field for field in payload["changedFields"] if field not in fields)
+        fields.extend(field for field in payload.get("changedFields") or [] if field not in fields)
         latest = changed_at if latest is None else max(latest, changed_at)
     if latest is None:
         return None
     return CommercialChanges(fields=fields, changed_at=latest)
-

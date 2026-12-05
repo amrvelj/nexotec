@@ -47,11 +47,7 @@ def _delete(client, user: dict, offer: dict, version: int | None = None):
 
 
 def _events(db_session, offer: dict, event_type: str) -> list[OutboxMessage]:
-    return (
-        db_session.query(OutboxMessage)
-        .filter_by(aggregate_id=uuid.UUID(offer["id"]), event_type=event_type)
-        .all()
-    )
+    return db_session.query(OutboxMessage).filter_by(aggregate_id=uuid.UUID(offer["id"]), event_type=event_type).all()
 
 
 def _audit(db_session, offer: dict, action: str) -> list[AuditEvent]:
@@ -149,8 +145,12 @@ def test_reopen_refuses_a_buyer_who_became_do_not_contact(client, db_session):
     group_id = uuid.UUID(str(dealer_group_of(seller["dealershipId"])))
     contact = get_contact_or_404(db_session, group_id, uuid.UUID(buyer["id"]))
     update_contact(
-        db_session, contact=contact, data=ContactUpdate(lifecycle_status="do_not_contact"),
-        actor_id=uuid.uuid4(), acting_dealership_id=None, dealership_id=uuid.UUID(seller["dealershipId"]),
+        db_session,
+        contact=contact,
+        data=ContactUpdate(lifecycle_status="do_not_contact"),
+        actor_id=uuid.uuid4(),
+        acting_dealership_id=None,
+        dealership_id=uuid.UUID(seller["dealershipId"]),
     )
 
     response = _reopen(client, seller, cancelled)
@@ -349,7 +349,9 @@ def test_a_reopened_offer_is_flagged_when_the_cars_price_moved_while_it_was_clos
     # While the offer is closed the car's price moves; Stock's event flags open deals only.
     two_hours_ago = dt.datetime.now(dt.UTC) - dt.timedelta(hours=2)
     db_session.execute(
-        update(StockItem).where(StockItem.id == item.id).values(list_price=Decimal("35000.00"), updated_at=two_hours_ago)
+        update(StockItem)
+        .where(StockItem.id == item.id)
+        .values(list_price=Decimal("35000.00"), updated_at=two_hours_ago)
     )
     db_session.execute(
         update(SalesOffer)
@@ -420,7 +422,10 @@ def test_a_reopened_offer_is_flagged_for_odometer_and_colour(db_session):
 
     offer, item, group_id = _closed_stock_offer(db_session)
     update_stock_item(
-        db_session, item=item, data=StockItemUpdate(odometer_km=1200, exterior_colour="Tornadorot"), actor_id=uuid.uuid4()
+        db_session,
+        item=item,
+        data=StockItemUpdate(odometer_km=1200, exterior_colour="Tornadorot"),
+        actor_id=uuid.uuid4(),
     )
     db_session.commit()
 
@@ -451,7 +456,10 @@ def test_a_change_accepted_with_ignorieren_before_the_cancel_does_not_flag_the_r
     update_stock_item(db_session, item=item, data=StockItemUpdate(odometer_km=900), actor_id=uuid.uuid4())
     db_session.commit()
     record_stock_commercial_change(
-        db_session, tenant_id=dealership.id, stock_item_id=item.id, changed_fields=["odometerKm"],
+        db_session,
+        tenant_id=dealership.id,
+        stock_item_id=item.id,
+        changed_fields=["odometerKm"],
         changed_at=dt.datetime.now(dt.UTC),
     )
     db_session.commit()
@@ -463,6 +471,7 @@ def test_a_change_accepted_with_ignorieren_before_the_cancel_does_not_flag_the_r
     reopened = reopen_offer(db_session, offer=offer, group_id=group_id, actor_id=uuid.uuid4())
 
     assert reopened.vehicle_changed_at is None
+
 
 # --- a deleted offer's documents are gone with it -----------------------------------------
 
@@ -508,9 +517,7 @@ def test_a_deleted_offers_document_has_no_send_options_and_cannot_be_sent(client
 
     options = client.get(f"/v1/sales/documents/{document['id']}/send-options", headers=_as(seller))
     assert options.status_code == 404, options.text
-    sent = client.post(
-        f"/v1/sales/documents/{document['id']}/send", json={"channel": "email"}, headers=_as(seller)
-    )
+    sent = client.post(f"/v1/sales/documents/{document['id']}/send", json={"channel": "email"}, headers=_as(seller))
     assert sent.status_code == 404, sent.text
 
 
@@ -520,9 +527,7 @@ def test_a_deleted_offers_document_link_serves_nothing(client, db_session):
     seller = create_user(client, create_dealership(client))
     _offer, document = _deleted_offer_with_document(client, db_session, seller)
 
-    assert (
-        linked_offer_document(db_session, uuid.UUID(seller["dealershipId"]), uuid.UUID(document["id"])) is None
-    )
+    assert linked_offer_document(db_session, uuid.UUID(seller["dealershipId"]), uuid.UUID(document["id"])) is None
 
 
 # --- ADR-202 / ADR-253: every sales.offer.* fact carries the offer's envelope ----------
@@ -540,7 +545,9 @@ def test_every_offer_fact_carries_the_offers_envelope(client, db_session):
     for subject in (offer, copied.json()):
         facts = (
             db_session.query(OutboxMessage)
-            .filter(OutboxMessage.aggregate_id == uuid.UUID(subject["id"]), OutboxMessage.event_type.like("sales.offer.%"))
+            .filter(
+                OutboxMessage.aggregate_id == uuid.UUID(subject["id"]), OutboxMessage.event_type.like("sales.offer.%")
+            )
             .all()
         )
         assert facts
@@ -552,3 +559,35 @@ def test_every_offer_fact_carries_the_offers_envelope(client, db_session):
         for fact in db_session.query(OutboxMessage).filter(OutboxMessage.aggregate_id == uuid.UUID(offer["id"]))
     }
     assert {"sales.offer.created", "sales.offer.cancelled", "sales.offer.reopened", "sales.offer.deleted"} <= kinds
+
+
+def test_a_stated_change_without_changed_at_counts_at_the_messages_own_time(db_session):
+    """ADR-271: Stock's commercial_changed rows are read back as history. A row
+    whose payload lacks `changedAt` (or names no fields) is read as the Sales
+    consumer reads it — the message's `occurred_at` — never a 500."""
+
+    from app.core.base import utcnow
+    from app.inventory.public import commercial_changes_since
+    from app.sales.services.offer import reopen_offer
+
+    offer, item, group_id = _closed_stock_offer(db_session)
+    common = {
+        "event_type": "inventory.stock_item.commercial_changed",
+        "occurred_at": utcnow(),
+        "tenant_id": item.tenant_id,
+        "producer": "inventory",
+        "aggregate_type": "stock_item",
+        "aggregate_id": item.id,
+        "correlation_id": uuid.uuid4(),
+    }
+    db_session.add(OutboxMessage(payload={"changedFields": ["options"]}, **common))
+    db_session.add(OutboxMessage(payload={}, **common))
+    db_session.commit()
+
+    changes = commercial_changes_since(
+        db_session, tenant_id=item.tenant_id, stock_item_id=item.id, since=offer.vehicle_snapshot_frozen_at
+    )
+    assert changes is not None and changes.fields == ["options"]
+
+    reopened = reopen_offer(db_session, offer=offer, group_id=group_id, actor_id=uuid.uuid4())
+    assert "options" in (reopened.vehicle_changed_fields or [])
