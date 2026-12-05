@@ -42,8 +42,8 @@ import type { Rolldown } from 'vite'
 //
 // What still renames most files. A file name carries a hash of the file's
 // content, and a file names the files it imports. So a change inside
-// `shared`, `locale` or `vendor` renames every file that imports it, 120 or
-// more of 186, much as before this change. The three change often:
+// `shared`, `locale`, `vendor` or `icons` renames every file that imports
+// it, 120 or more of 186, much as before this change. They change like this:
 //
 //   vendor  when a dependency is updated, and also when any code, a lazily
 //           loaded screen included, starts using a part of a start-up
@@ -56,12 +56,16 @@ import type { Rolldown } from 'vite'
 //           (1,270 kB), against 216 of 241 (2,285 kB) before. This case got
 //           better.
 //   locale  with every English text.
+//   icons   when an icon joins or leaves the group: a screen starts using an
+//           icon that only the shell showed so far (143 of 186 files,
+//           1,299 kB, against 3 of 242 and 252 kB before; this case got
+//           worse), or the shell starts showing an icon of a screen. An icon
+//           that is new to the app renames two files on a screen and one in
+//           the shell, as before.
 //
-// `icons` changes when a screen starts using an icon that only the shell
-// showed so far, or the other way round; a new icon on a screen or in the
-// shell renames two files or one. `react` changes with its package. The cure
-// for all of it is to take the hashed names out of the files (an import
-// map), which the bundler offers as an experimental option only: KAN-1020.
+// `react` changes with its package. The cure for all of it is to take the
+// hashed names out of the files (an import map), which the bundler offers as
+// an experimental option only: KAN-1020.
 //
 // chunk-groups.test.ts holds the declaration and builds the app to hold the
 // result.
