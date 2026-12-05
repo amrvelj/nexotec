@@ -1,6 +1,5 @@
-import type { ResourceKey } from 'i18next'
 import { API_BASE_URL } from '../api/client'
-import i18n, { runtimeTranslationHooks, storedUiLanguage, SUPPORTED_LANGUAGES, type SupportedLanguage } from './index'
+import i18n, { runtimeTranslationHooks, storedUiLanguage, storeTexts, SUPPORTED_LANGUAGES, type SupportedLanguage } from './index'
 
 /**
  * KAN-209 (D-A-23, FR-A-30…32) — UI strings at runtime.
@@ -26,9 +25,14 @@ import i18n, { runtimeTranslationHooks, storedUiLanguage, SUPPORTED_LANGUAGES, t
  * The map is asked for without credentials: it is the same for everyone, and
  * the sign-in page needs it before there is a session.
  *
- * Merging keeps the shipped bundle intact (`pristine`): each language's
- * resources are rebuilt as bundle + published values, so a value the platform
- * takes back falls back to the bundle text on the next load of the map.
+ * Merging keeps the shipped bundle intact: each language's resources are
+ * rebuilt as bundle + published values (`storeTexts` in `index.ts`, which
+ * holds the bundles as fetched), so a value the platform takes back falls
+ * back to the bundle text on the next load of the map.
+ *
+ * KAN-992: English's bundle is fetched only when it is needed; its published
+ * values are fetched at start all the same and are stored on their own until
+ * (if ever) the bundle arrives, so they still back a key no bundle has.
  */
 
 export const FIRST_PAINT_BUDGET_MS = 1500
@@ -47,7 +51,6 @@ interface RuntimeMapBody {
   values: PublishedValues
 }
 
-const pristine = new Map<SupportedLanguage, ResourceKey>()
 const published = new Map<SupportedLanguage, { version: number; values: PublishedValues }>()
 const appliedVersion = new Map<SupportedLanguage, number>()
 const inFlight = new Map<SupportedLanguage, Promise<void>>()
@@ -58,43 +61,16 @@ function isSupported(language: string): language is SupportedLanguage {
   return (SUPPORTED_LANGUAGES as readonly string[]).includes(language)
 }
 
-function clone<T>(value: T): T {
-  return JSON.parse(JSON.stringify(value)) as T
-}
-
-/** The bundle with the published values written over it (dotted paths). */
-function merge(bundle: ResourceKey, values: PublishedValues): ResourceKey {
-  const merged = clone(bundle) as Record<string, unknown>
-  for (const [path, value] of Object.entries(values)) {
-    const segments = path.split('.')
-    let node = merged
-    for (const segment of segments.slice(0, -1)) {
-      const next = node[segment]
-      if (next === null || typeof next !== 'object') node[segment] = {}
-      node = node[segment] as Record<string, unknown>
-    }
-    node[segments[segments.length - 1]] = value
-  }
-  return merged as ResourceKey
-}
-
 function withBudget(work: Promise<void>): Promise<void> {
   return Promise.race([work, new Promise<void>((resolve) => setTimeout(resolve, FIRST_PAINT_BUDGET_MS))])
 }
 
-/** Writes bundle + published values into i18next for a language whose
- * bundle is in. A language not loaded yet is left alone: its bundle read
- * merges when it arrives (and a partial resource set would stop i18next from
- * ever fetching the bundle). */
+/** Has i18next rebuild a language's texts (bundle + published values) when a
+ * map newer than the one it holds has arrived. */
 function apply(language: SupportedLanguage): void {
   const current = published.get(language)
   if (!current || appliedVersion.get(language) === current.version) return
-  if (!pristine.has(language)) {
-    if (!i18n.hasResourceBundle(language, 'translation')) return
-    pristine.set(language, clone(i18n.getResourceBundle(language, 'translation') as ResourceKey))
-  }
-  i18n.addResourceBundle(language, 'translation', merge(pristine.get(language)!, current.values), false, true)
-  appliedVersion.set(language, current.version)
+  storeTexts(language)
 }
 
 /** Fetches a language's published values (one at a time per language). A
@@ -187,19 +163,17 @@ export async function flushMissingReports(): Promise<void> {
  */
 export function startRuntimeTranslations(): Promise<void> {
   if (started) return started
-  runtimeTranslationHooks.afterBundleRead = async (language, bundle) => {
-    pristine.set(language, clone(bundle))
-    await withBudget(fetchUnlessFresh(language))
+  runtimeTranslationHooks.beforeBundleStored = (language) => withBudget(fetchUnlessFresh(language))
+  runtimeTranslationHooks.publishedValues = (language) => {
     const current = published.get(language)
-    if (!current) return bundle
-    appliedVersion.set(language, current.version)
-    return merge(bundle, current.values)
+    if (current) appliedVersion.set(language, current.version)
+    return current?.values
   }
   runtimeTranslationHooks.onMissingKey = queueMissing
   i18n.on('languageChanged', refresh)
 
-  // The start language's bundle read began when i18n initialised, before
-  // these hooks existed, so its map is fetched here, beside it.
+  // The start language's map is fetched here, beside its bundle (whose fetch
+  // began when i18n initialised); English's too, bundle or not.
   const start = storedUiLanguage()
   if (start !== 'en') void fetchPublished('en')
   started = withBudget(fetchPublished(start))
@@ -218,13 +192,10 @@ export async function reloadPublishedTranslations(): Promise<void> {
 
 /** Test seam: forgets everything this module learnt and unhooks it. */
 export function resetRuntimeTranslationsForTests(): void {
-  for (const language of pristine.keys()) {
-    if (i18n.hasResourceBundle(language, 'translation')) {
-      i18n.addResourceBundle(language, 'translation', clone(pristine.get(language)!), false, true)
-    }
-  }
-  pristine.clear()
   published.clear()
+  for (const language of SUPPORTED_LANGUAGES) {
+    if (i18n.hasResourceBundle(language, 'translation')) storeTexts(language)
+  }
   appliedVersion.clear()
   inFlight.clear()
   fetchedAt.clear()
@@ -232,7 +203,8 @@ export function resetRuntimeTranslationsForTests(): void {
   pending.clear()
   if (reportTimer !== null) clearTimeout(reportTimer)
   reportTimer = null
-  delete runtimeTranslationHooks.afterBundleRead
+  delete runtimeTranslationHooks.beforeBundleStored
+  delete runtimeTranslationHooks.publishedValues
   delete runtimeTranslationHooks.onMissingKey
   i18n.off('languageChanged', refresh)
   started = null

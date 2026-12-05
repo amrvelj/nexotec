@@ -2,6 +2,7 @@
 paths:
   - "frontend/apps/dms/src/main.tsx"
   - "frontend/apps/dms/src/i18n/index.ts"
+  - "frontend/apps/dms/src/i18n/bundleLoaders.ts"
   - "frontend/apps/dms/src/i18n/runtimeTranslations*"
   - "frontend/apps/dms/src/i18n/onDemandBundles*"
   - "frontend/apps/dms/src/hooks/useUiPreferences.ts"
@@ -11,23 +12,35 @@ paths:
   - "app/platform/identity/api/user_preferences.py"
   - "tests/platform/test_user_preference.py"
 ---
-<!-- Maintainer note. FR-A-30…32; Anto's ruling on KAN-104 (decision 1 B). Split out of ui.md (KAN-615,
-2026-11-13). Last verified against main@2b15507 (2026-11-30). -->
+<!-- Maintainer note. FR-A-30…32; Anto's ruling on KAN-104 (decision 1 B); ADR-293 (KAN-992). Split out of
+ui.md (KAN-615, 2026-11-13). Last verified against main@943eb9a (2026-12-05). -->
 
 # Loading translations at runtime
 
-- **Only `en` (the fallback) ships with the app**; `de`, `fr`, `it` are chunks fetched when first
+- **No language ships with the app** (ADR-293): each of the four is one file, fetched when first
   needed. i18next starts in the `ui` preference mirror's language (`storedUiLanguage`, else `de`)
   and `main.tsx` paints only once `i18nReady` resolves, so nobody sees another language first
-  (`architecture/main-waits-for-i18n.test.ts`); a switch waits for its bundle. A bundle that cannot
-  be fetched is asked for twice more, then the language shows in English and the next switch
-  fetches again — no reload screen. No app code reads a non-active bundle.
+  (`architecture/main-waits-for-i18n.test.ts`); a switch waits for its bundle (`i18n/index.ts`
+  fetches and stores the bundles itself and replaces `changeLanguage`; there is no i18next backend).
+  A bundle that cannot be fetched is asked for twice more, then English is fetched and the language
+  shows in English, and the next switch fetches again — no reload screen; when English cannot be
+  fetched either, a switch does not happen. No app code reads a non-active bundle.
+- **English, the fallback, is fetched only when it is needed** (KAN-992): as the user's language,
+  when a bundle cannot be fetched, and when a key is missing from the active language — the marker
+  shows at once, the key is reported only once English is in and lacks it too. The four bundles hold
+  the same keys (`localeKeyParity.test.ts`), so that key is one no bundle has. A test reads English
+  texts because the shared setup fetches them (`loadFallbackTexts`).
+- **Only the entry names the language files**: `i18n/bundleLoaders.ts` is imported by `main.tsx`
+  alone, which hands it to `fetchTextsWith`. A file that names them is renamed with every changed
+  text; from start-up code other files import, that renamed 121 of 186 built files
+  (`architecture/chunk-groups.test.ts`, ADR-280).
 - **The platform's published UI strings override the bundles at runtime** (FR-A-30…32):
   `i18n/runtimeTranslations.ts`, started by `main.tsx`, fetches `GET /v1/i18n/{language}` beside
   the bundle; the first paint waits for both, at most `FIRST_PAINT_BUDGET_MS` for the map; a switch
   waits for that language's map and asks again (ETag). Resources are rebuilt as bundle + published
-  values, never patched. A key that renders the marker is reported, batched, to
-  `POST /v1/i18n/missing-translations`. Backend: `platform-notifications.md`.
+  values (`storeTexts`), never patched; English's published values are stored without its bundle
+  too. A key that renders the marker is reported, batched, to `POST /v1/i18n/missing-translations`.
+  Backend: `platform-notifications.md`.
 - **A new user starts in the home Betrieb's correspondence language** (Anto, KAN-104):
   `GET /v1/me/preferences/ui` for a user who never saved the scope answers
   `{"uiLanguage": <the Betrieb's default_correspondence_language>}` with `updatedAt: null` (a
