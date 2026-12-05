@@ -221,6 +221,7 @@
     "productionYears": "{{from}}–{{to}}",
     "inProduction": "since {{from}}",
     "listPriceOfYear": "List price {{year}}: {{price}}",
+    "notFittingRegistration": "does not fit first registration {{year}}",
     "notes": {
       "vin_decode_not_entitled": "VIN lookup not in the contract – identify the vehicle by plate, Stammnummer or Typenschein.",
       "no_provider_connection": "No vehicle-data provider is connected — browse the catalogue or configure manually.",
@@ -291,6 +292,10 @@
     "notLoaded": {
       "title": "Not loaded yet",
       "body": "This data has not been asked from auto-i-dat for this business yet."
+    },
+    "typeApprovalRequired": {
+      "title": "No Typenschein",
+      "body": "Nexotec asks auto-i-dat for tyres and the energy label by Typenschein. This vehicle has none; identifying it by Stammnummer or Typenschein links one."
     },
     "names": {
       "options": "Options",

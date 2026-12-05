@@ -10,8 +10,7 @@
   "mode": {
     "label": "Mode",
     "build": "New vehicle",
-    "record": "Used vehicle",
-    "tooltip": "New shows only in-production ranges; used shows everything."
+    "record": "Used vehicle"
   },
   "drilldown": {
     "brand": "Brand",
@@ -20,7 +19,8 @@
     "modelGroupPlaceholder": "All model groups",
     "modelGroupNeedsBrand": "Choose a brand first",
     "brandsLoadError": "Brands could not be loaded",
-    "vehicleKind": "Vehicle kind"
+    "vehicleKind": "Vehicle kind",
+    "currentOnly": "Current models only"
   },
   "searchPlaceholder": "Search the description…",
   "labelsLoadError": {
@@ -79,7 +79,7 @@
   "emptyStateBuild": {
     "title": "No variant in production",
     "description": "No version of this selection is being built.",
-    "recordHint": "«Used vehicle» shows every version."
+    "currentOnlyHint": "Turn off «Current models only» to see versions no longer produced as well."
   },
   "emptyFilteredState": {
     "title": "No results",

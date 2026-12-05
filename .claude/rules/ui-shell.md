@@ -24,16 +24,28 @@ of ui.md by KAN-615 (2026-11-13). Last verified against main@2b15507 (2026-11-30
   accessible name and tooltip — and names the dashboard once on the dashboard itself. A page's own
   segments: `ui-detail.md`. Account chrome lives only in the sidebar footer; the top bar carries
   the breadcrumb and search only.
-- **A state marker sits on its sidebar entry** (`NavItemConfig.indicator`: tone, count, label;
-  KAN-223): the status page's dot and count are on «Status» — managers only, a dot on the icon
-  when collapsed — because the top bar stays breadcrumb and search only.
+- **Collapsible sidebar groups** (KAN-910 PR-1, ADR-265; D-A-42 … D-A-46): only «Verwaltung» and
+  «Nexotec» collapse (`NavGroupConfig` with `collapsible: true`, `id`, `icon`, `open`, `onOpenChange`; the
+  word `collapsed` stays the narrow sidebar's). The app owns the state (`layout/useNavGroupsOpen.ts`):
+  closed at mount, open on arrival inside, closed on leaving, closable by hand while inside — in memory,
+  never stored. Wide, the heading is a `<button aria-expanded aria-controls>` sticking to the foot of the
+  navigation area and to its top once scrolled past (the scroll area's ends are spacer blocks, never padding);
+  opening a group, or arriving inside it, scrolls as far as the `aria-current` entry; closed entries are `hidden`. Narrow, a group is one icon opening a flyout of links.
+  «Verwaltung» is the active Betrieb's Betriebs-Admin's and staff's, «Nexotec» staff's (who sees which:
+  `platform-admin-access.md`); hiding a menu is presentation, never a permission.
+- **The account menu takes the app's entries** (`SidebarProps.accountEntries`): «Mein Konto», then
+  «Status» (`/status`, every user's). **Its state marker sits on the account card**
+  (`accountIndicator`: tone, count, label; KAN-223, moved by KAN-910): the status page's dot and count
+  at the right of the user card, a dot on the avatar when collapsed, the label the account button's
+  description and a polite live region (`aria-live`, not a second `role="status"`) — the Betriebs-Admin's only — because the top bar stays breadcrumb and search only.
 - **Global search (⌘K) covers every kind** (KAN-922, ADR-255): `layout/DmsShell.tsx::buildGlobalSearch` asks
   each context's own list read in parallel — contacts, `/vehicle-mdm/search`, and with `sales`
   `/inventory/stock-items`, `/sales/deals`, `/valuations` — one group per kind, each item opening its record. For
   those three sales kinds a 403 (the role, KAN-869) or 404 (the module) drops the group; any other failure, and any
   failure of contacts or vehicles, fails the search. No search endpoint or
-  projection joins contexts; a new kind is one more branch there. Stock's search finds a Stammnummer (as
-  `683.535.588` too) and a Kontrollschild through `vehicle.public.search_targets` (ids only); naming a plate's car
+  projection joins contexts; a new kind is one more branch there. Stock's search, own and group view (KAN-941: a sister's car
+  by its vehicle record; a sister's pipeline car stays private), finds a Stammnummer (as `683.535.588` too) and a
+  Kontrollschild through `vehicle.public.search_targets` (ids only); naming a plate's car
   is a plate read, audited and counted (purpose `stock_search`, ADR-085) — past the limit the plate finds nothing.
   A valuation is found by its car's make or model too.
 - **ADR-084 — one environment-notice slot.** `AppShell`'s optional `notice` strip (ui-kit
@@ -46,7 +58,7 @@ of ui.md by KAN-615 (2026-11-13). Last verified against main@2b15507 (2026-11-30
 - **Every screen but the sign-in loads on demand:** a new route's page goes into `App.tsx` through
   `lazyPage(() => import('./pages/X'), 'X')` — a module's page `import('./modules/<module>/pages/X')`
   (ADR-161) — never a static import. `LoginPage`, `ProtectedRoute`,
-  `RequireEntitlement`, `AuthProvider`, `DmsShell` and `RouteSuspense` stay eager, and
+  `RequireEntitlement`, `RequireBetriebsAdmin`, `MovedAddress` (KAN-910), `AuthProvider`, `DmsShell` and `RouteSuspense` stay eager, and
   `src/architecture/lazy-routes.test.ts` checks that none of them, nor `App.tsx` beyond
   `LoginPage`, imports a page statically. `RouteSuspense` shows the loading state on a hard load
   and a translated reload screen when a chunk cannot be fetched (a tab older than the deploy). On

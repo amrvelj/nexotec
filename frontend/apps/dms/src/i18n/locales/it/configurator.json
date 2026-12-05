@@ -221,6 +221,7 @@
     "productionYears": "{{from}}–{{to}}",
     "inProduction": "dal {{from}}",
     "listPriceOfYear": "Prezzo di listino {{year}}: {{price}}",
+    "notFittingRegistration": "non corrisponde alla 1ª immatricolazione {{year}}",
     "notes": {
       "vin_decode_not_entitled": "Interrogazione VIN non compresa nel contratto – identificare il veicolo tramite targa, numero di matricola o approvazione del tipo.",
       "no_provider_connection": "Nessun fornitore di dati veicolo collegato — sfogliare il catalogo o configurare manualmente.",
@@ -291,6 +292,10 @@
     "notLoaded": {
       "title": "Non ancora caricato",
       "body": "Questi dati non sono ancora stati richiesti ad auto-i-dat per questa azienda."
+    },
+    "typeApprovalRequired": {
+      "title": "Nessuna approvazione del tipo",
+      "body": "Nexotec chiede pneumatici ed etichetta energetica ad auto-i-dat tramite l'approvazione del tipo. Questo veicolo non ne ha; l'identificazione tramite numero di matricola o approvazione del tipo ne collega una."
     },
     "names": {
       "options": "Opzioni",

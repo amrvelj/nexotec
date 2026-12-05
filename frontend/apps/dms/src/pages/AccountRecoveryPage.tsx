@@ -48,8 +48,7 @@ async function allDealerships(): Promise<DealershipPage['items']> {
  * about — by its exact e-mail address or by Betrieb — and act on it from the
  * row menu, each action with a stated reason the Betrieb's manager will read.
  * The API is the control: anyone but staff with a second factor in the
- * session gets a 403, said on screen; the nav entry is never hidden
- * (A-RULE-7). The search and the sort live in the URL (ADR-056); the
+ * session gets a 403, said on screen (A-RULE-7); its entry is in the «Nexotec» group, platform staff's only (KAN-910, D-A-45). The search and the sort live in the URL (ADR-056); the
  * server sorts and the grid loads page after page by cursor.
  */
 export function AccountRecoveryPage() {

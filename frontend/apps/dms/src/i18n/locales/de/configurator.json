@@ -221,6 +221,7 @@
     "productionYears": "{{from}}–{{to}}",
     "inProduction": "seit {{from}}",
     "listPriceOfYear": "Listenpreis {{year}}: {{price}}",
+    "notFittingRegistration": "passt nicht zur 1. Inverkehrsetzung {{year}}",
     "notes": {
       "vin_decode_not_entitled": "VIN-Abfrage nicht im Vertrag – Fahrzeug über Kennzeichen, Stammnummer oder Typenschein identifizieren.",
       "no_provider_connection": "Kein Fahrzeugdaten-Anbieter verbunden — im Katalog suchen oder manuell konfigurieren.",
@@ -291,6 +292,10 @@
     "notLoaded": {
       "title": "Noch nicht geladen",
       "body": "Diese Daten wurden für diesen Betrieb noch nicht von auto-i-dat abgefragt."
+    },
+    "typeApprovalRequired": {
+      "title": "Kein Typenschein",
+      "body": "Reifen und Energieetikette fragt Nexotec bei auto-i-dat über den Typenschein ab. Dieses Fahrzeug hat keinen; die Identifikation per Stammnummer oder Typenschein verknüpft einen."
     },
     "names": {
       "options": "Optionen",
