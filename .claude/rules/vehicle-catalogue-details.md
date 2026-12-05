@@ -8,6 +8,7 @@ paths:
   - "app/integration/adapters/identapi_parse.py"
   - "tests/vehicle/test_catalogue_details*.py"
   - "tests/vehicle/test_kan917_*.py"
+  - "tests/vehicle/test_kan977_*.py"
   - "frontend/apps/dms/src/modules/vehicle/components/configurator/detailState.ts"
   - "frontend/apps/dms/src/modules/vehicle/components/configurator/*Detail*"
 ---
@@ -52,5 +53,8 @@ The master data, browse and codes: `vehicle-catalogue.md`.
   «Neu laden» fragt erneut», on the options, colours, tyre, images and summary notices, never as a
   clean empty load (Anto, 2026-11-11, KAN-598 option A). A colour answer with rows, none of them
   the FzKey asked (matched as a number, either spelling), is `present` with
-  `ProviderAnswerOutOfScopeError` — never «variant unknown», which only an empty answer or a 404 is
-  (KAN-917).
+  `ProviderAnswerOutOfScopeError` — never «variant unknown», which only a 404 is
+  (KAN-917). A 200 with no row is `present` with `ProviderAnswerEmptyError`, «auto-i-dat hat zu
+  dieser Variante keine Farben geliefert; «Neu laden» fragt erneut», its log naming the answer's
+  members and `meta`'s counts, never a value (KAN-977); `ad364485f17b` deleted the colour states an
+  empty answer had stored as «variant unknown», so each such car asks once more (as `e366d7069e30`).

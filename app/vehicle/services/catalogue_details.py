@@ -310,7 +310,8 @@ def _load_colours(
     try:
         answer = adapter.fetch_variant_with_colours(fz_key)
     except KeyError as exc:
-        # The provider no longer lists the key (a retired catalogue row):
+        # The provider no longer lists the key (a 404 — a retired catalogue
+        # row; a 200 with no row is `ProviderAnswerEmptyError`, KAN-977):
         # nothing to load, said so in the state, not a 500 and not a charge.
         raise _NothingToLoad(VARIANT_UNKNOWN_AT_PROVIDER) from exc
     # The same request carries the master data: a revisit fills what is still
