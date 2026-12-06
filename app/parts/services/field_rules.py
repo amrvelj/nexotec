@@ -92,6 +92,18 @@ def check_quantity(quantity: Decimal, *, takes_decimals: bool, field: str = "qua
     return quantity
 
 
+def check_level(level: Decimal, *, takes_decimals: bool, field: str = "level") -> Decimal:
+    """A level that may be zero — a minimum or a target (section 3.1: «not negative») — as it
+    may be stored, or 422: below zero, a fraction of a unit that takes none, more than three
+    decimals, or too large to be meant. A level is no quantity: zero is a level."""
+
+    if level.is_nan() or level < 0:
+        raise _refuse("parts_level_below_zero", "A minimum or a target is never below zero.", field=field)
+    if level == 0:
+        return level
+    return check_quantity(level, takes_decimals=takes_decimals, field=field)
+
+
 def check_price(price: Decimal, *, field: str = "price") -> Decimal:
     """A price per unit as it may be stored, or 422: below zero, more than four decimals, or
     too large to be meant. Zero is a price."""

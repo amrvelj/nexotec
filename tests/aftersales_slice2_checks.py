@@ -201,6 +201,24 @@ PROOFS: dict[tuple[str, int], tuple[str, ...]] = {
     ),
     # KAN-963 PR 3: the starting set of units, once ever.
     ("KAN-963", 201): ("tests/parts/test_kan963_starting_units.py::test_check_201_a_unit_removed_or_renamed_does_not_come_back",),
+    # KAN-963 PR 9: a price is a new row, never a change of one (decision 107) — the article's share;
+    # that a line keeps its price is KAN-964's, which builds the line.
+    ("KAN-963", 106): (
+        "tests/parts/test_kan963_article_prices.py::test_a_new_price_is_a_new_row_and_no_row_that_exists_changes",
+    ),
+    # KAN-963 PR 9: the stock article per location — storage place, minimum and target.
+    ("KAN-963", 197): (
+        "tests/parts/test_kan963_article_shelf.py::test_a_target_below_the_minimum_is_refused",
+        "tests/parts/test_kan963_article_shelf.py::test_a_save_that_does_not_touch_minimum_and_target_leaves_them_as_they_were",
+        "tests/parts/test_kan963_article_shelf.py::test_a_stock_article_without_a_storage_place_is_refused",
+    ),
+    # KAN-963 PR 9, at the API so far: the article's read carries no price for the technician (152)
+    # and no purchase price without «see purchase prices and cost» (153). The screens of «Teile»
+    # add theirs with the screens PR.
+    ("KAN-963", 152): ("tests/parts/test_kan963_article_prices.py::test_the_technician_reads_no_price_at_all",),
+    ("KAN-963", 153): (
+        "tests/parts/test_kan963_article_prices.py::test_a_reader_without_the_right_gets_no_purchase_price_and_the_rest",
+    ),
 }
 
 # (ticket, check) -> why this ticket has nothing to prove for a check of `EVERY_SCREEN`.

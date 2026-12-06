@@ -110,7 +110,7 @@ from app.labour_rate_agreement_merge import (
 from app.message_type_registry import register_message_types
 from app.ownership_registry import register_ownership_providers
 from app.parts import consumers as parts_consumers
-from app.parts.public import oldest_supplier_label_age_seconds as oldest_parts_supplier_label_age_seconds
+from app.parts import public as parts_public
 from app.planning.consumers import ORDER_VEHICLE_IDENTIFIED_CONSUMER_NAME as PLANNING_ORDER_VEHICLE_IDENTIFIED_CONSUMER
 from app.planning.consumers import SAMPLE_NAMES_CONSUMER_NAME as PLANNING_SAMPLE_NAMES_CONSUMER
 from app.planning.consumers import SAMPLE_NAMES_EVENT_TYPE as PLANNING_SAMPLE_NAMES_EVENT
@@ -658,7 +658,8 @@ def _heartbeat(db, transport: InProcessTransport) -> None:
     record_label_age_seconds("aftersales.package", package_label_age)
     agreement_label_age = oldest_agreement_contact_label_age_seconds(db)
     record_label_age_seconds("platform.labour_rate_agreement", agreement_label_age)
-    record_label_age_seconds("parts.supplier", oldest_parts_supplier_label_age_seconds(db))
+    record_label_age_seconds("parts.supplier", parts_public.oldest_supplier_label_age_seconds(db))
+    record_label_age_seconds("parts.location", parts_public.oldest_location_label_age_seconds(db))
 
     logger.info(
         "outbox heartbeat",

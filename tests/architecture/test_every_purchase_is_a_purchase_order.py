@@ -45,10 +45,13 @@ _PARTS_TABLES: dict[str, str] = {
     "parts_unit": "A unit a quantity is counted in, with «takes decimals»: a name in the Betrieb's list, nothing bought.",
     "parts_article_group": "A group of articles with its markup and two ticks: a setting of the Betrieb, nothing bought.",
     "parts_reason": "A reason offered for a return, a correction, closing a rest or a write-off: the word, not the event.",
-    "parts_starting_set": "The marker that Nexotec's five units were copied into the Betrieb's list once: no purchase.",
+    "parts_starting_set": "The marker that one of Nexotec's starting sets (the units, the article groups) was copied into the Betrieb's lists once: no purchase.",
     "parts_supplier": "What the parts store knows about a supplier — our customer number, his shop, his periods: whom one buys from, not something bought.",
     "parts_article": "What can be bought and sold as a part — number, name, group, unit, pack: the thing a purchase names, not a purchase.",
     "parts_article_supplier_number": "The number a supplier knows an article by: how one would order it, not that anyone did.",
+    "parts_location": "Parts' copy of a location's name, which the shelf rows and prices point at: a place, nothing bought.",
+    "parts_article_location": "Where a stock article is kept at a location — storage place, minimum, target, the supplier one would order from: a wish for the shelf, not an order.",
+    "parts_article_price": "A price of an article at a location as entered — purchase, list or by hand: what one would pay or ask, not a purchase (a purchase order line keeps its own price).",
 }
 
 

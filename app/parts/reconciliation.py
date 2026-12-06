@@ -6,11 +6,13 @@ repaired.
 - the actor columns of every table that has them (KAN-243).
 
 - a supplier row names a contact that exists (`parts_supplier.contact_id`; ADR-267 — the one
-  place in Parts that holds a contact's id).
+  place in Parts that holds a contact's id);
+- a location row names a location that exists (`parts_location.location_id`; ADR-267 (2) — the
+  one place in Parts that holds a location's id).
 
-Units, article groups, reasons, articles and their supplier numbers hold no other context's id
-(a supplier number names Parts' own supplier row). The location and the vehicle join here with
-the tables that name them.
+Units, article groups, reasons, articles, their supplier numbers, shelf rows and prices hold no
+other context's id (they name Parts' own supplier and location rows). The vehicle joins here
+with the tables that name it.
 """
 
 from sqlalchemy.orm import Session
@@ -18,15 +20,26 @@ from sqlalchemy.orm import Session
 from app.contact.public import contact_reference_check
 from app.core.reconciliation import ReconciliationRun, ReferenceCheck, StateCheck, run_reconciliation
 from app.parts.models.article import Article, ArticleSupplierNumber
+from app.parts.models.article_location import ArticleLocation, ArticlePrice, PartsLocation
 from app.parts.models.master_data import ArticleGroup, Reason, Unit
 from app.parts.models.starting_set import StartingSet
 from app.parts.models.supplier import Supplier
-from app.platform.public import actor_reference_checks, dealership_reference_check
+from app.platform.public import actor_reference_checks, dealership_reference_check, location_reference_check
 
 CONTEXT = "parts"
 
 # Every Parts table with created_by / updated_by (KAN-243).
-ACTOR_TABLES = (Unit, ArticleGroup, Reason, Supplier, Article, ArticleSupplierNumber)
+ACTOR_TABLES = (
+    Unit,
+    ArticleGroup,
+    Reason,
+    Supplier,
+    Article,
+    ArticleSupplierNumber,
+    PartsLocation,
+    ArticleLocation,
+    ArticlePrice,
+)
 
 CHECKS: list[ReferenceCheck | StateCheck] = [
     *(
@@ -36,13 +49,30 @@ CHECKS: list[ReferenceCheck | StateCheck] = [
             source_row_id_column=model.id,
             source_fk_column=model.tenant_id,
         )
-        for model in (Unit, ArticleGroup, Reason, StartingSet, Supplier, Article, ArticleSupplierNumber)
+        for model in (
+            Unit,
+            ArticleGroup,
+            Reason,
+            StartingSet,
+            Supplier,
+            Article,
+            ArticleSupplierNumber,
+            PartsLocation,
+            ArticleLocation,
+            ArticlePrice,
+        )
     ),
     contact_reference_check(
         label="parts_supplier.contact_id -> contact.id",
         source_model=Supplier,
         source_row_id_column=Supplier.id,
         source_fk_column=Supplier.contact_id,
+    ),
+    location_reference_check(
+        label="parts_location.location_id -> location.id",
+        source_model=PartsLocation,
+        source_row_id_column=PartsLocation.id,
+        source_fk_column=PartsLocation.location_id,
     ),
     *actor_reference_checks(*ACTOR_TABLES),
 ]

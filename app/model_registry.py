@@ -66,6 +66,9 @@ from app.inventory.models.stock_item_publishing import StockItemMedia, StockItem
 from app.inventory.models.website_listing import StockItemWebsiteListing
 from app.parts.models.article import Article as PartsArticle
 from app.parts.models.article import ArticleSupplierNumber as PartsArticleSupplierNumber
+from app.parts.models.article_location import ArticleLocation as PartsArticleLocation
+from app.parts.models.article_location import ArticlePrice as PartsArticlePrice
+from app.parts.models.article_location import PartsLocation
 from app.parts.models.master_data import ArticleGroup, Reason, Unit
 from app.parts.models.starting_set import StartingSet as PartsStartingSet
 from app.parts.models.supplier import Supplier as PartsSupplier
@@ -246,7 +249,10 @@ __all__ = [
     "OutboxMessage",
     "OverruledWarning",
     "PartsArticle",
+    "PartsArticleLocation",
+    "PartsArticlePrice",
     "PartsArticleSupplierNumber",
+    "PartsLocation",
     "PartsStartingSet",
     "PartsSupplier",
     "PlateLookupCacheEntry",

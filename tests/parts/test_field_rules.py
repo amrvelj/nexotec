@@ -193,3 +193,26 @@ def test_check_198_a_quantity_far_above_is_asked_once_with_the_figures():
     assert _reason(lambda: ask("400", "40"), ConflictError) == "parts_quantity_far_above"
     # Not far above: never asked.
     ask("30", None)
+
+
+# --- levels: a minimum or a target (section 3.1, check 197) -----------------------------------
+
+
+@pytest.mark.parametrize("level", [Decimal(0), Decimal(4), Decimal("2.5")])
+def test_a_level_is_zero_or_above(level):
+    assert rules.check_level(level, takes_decimals=True) == level
+
+
+def test_a_level_below_zero_is_refused_with_its_own_reason():
+    with pytest.raises(UnprocessableEntityError) as refused:
+        rules.check_level(Decimal(-1), takes_decimals=True, field="minimum")
+    assert refused.value.details == {"reason": "parts_level_below_zero", "field": "minimum"}
+
+
+def test_a_level_keeps_the_quantitys_scale_and_whole_units():
+    with pytest.raises(UnprocessableEntityError) as refused:
+        rules.check_level(Decimal("1.5"), takes_decimals=False, field="target")
+    assert refused.value.details["reason"] == "parts_quantity_not_whole"
+    with pytest.raises(UnprocessableEntityError) as refused:
+        rules.check_level(Decimal("1.2345"), takes_decimals=True, field="target")
+    assert refused.value.details["reason"] == "parts_quantity_too_precise"

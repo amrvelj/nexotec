@@ -10,7 +10,7 @@ from sqlalchemy import inspect
 from app.parts.models.article import Article, fold_search
 from app.parts.schemas.article import PartsArticleSummary
 from app.parts.services import article_search
-from app.parts.services.article_grid import ARTICLE_COLUMNS, ARTICLE_EXCLUDED_COLUMNS, CHIPS
+from app.parts.services.article_grid import ARTICLE_COLUMNS, ARTICLE_EXCLUDED_COLUMNS, CHIPS, ROW_MARKS
 from tests import parts_support as p
 from tests.parts import article_support as a
 from tests.stock_support import supplier_contact
@@ -157,7 +157,7 @@ def test_a_text_is_folded_to_one_word(typed, folded):
 
 
 def test_the_chips_narrow_the_list_and_all_is_no_chip(client, shelf):
-    assert CHIPS == ("without_stock", "unchecked", "inactive")
+    assert CHIPS == ("without_stock", "unchecked", "inactive", "list_price_old")
     assert len(a.found(client, shelf, chip="without_stock")) == 4
     assert a.found(client, shelf, chip="unchecked") == []
     assert a.found(client, shelf, chip="inactive") == []
@@ -249,6 +249,8 @@ def test_the_list_comes_in_pages_and_counts(client, shelf):
 def test_a_row_carries_the_fields_of_the_grid_and_no_more_than_the_list_needs(client, shelf):
     row = client.get(shelf.url, params={"q": "bbv1182"}, headers=shelf.boss).json()["items"][0]
 
-    assert set(row) == {spec.api_name for spec in ARTICLE_COLUMNS} | {"id"}
+    # The marks are no columns: each has its chip instead.
+    assert set(row) == {spec.api_name for spec in ARTICLE_COLUMNS} | {"id"} | set(ROW_MARKS)
+    assert set(ROW_MARKS.values()) <= set(CHIPS)
     assert uuid.UUID(row["id"])
     assert (row["articleGroupName"], row["unitName"], row["kind"]) == ("Bremsen", "Stk", "without_stock")

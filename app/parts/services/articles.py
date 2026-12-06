@@ -21,6 +21,13 @@ What this module keeps, and section 3.1's sentence for each:
 - **The purchase unit** (decisions 135, 210): a typed name and its content in stock units,
   both or neither; the content is a quantity in the stock unit (a unit without decimals takes
   a whole number) and more than one.
+- **«Keep on the shelf»** (module Parts): a stock article, with a storage place per location
+  (decision 93; `article_shelf.py`). The article is a stock article exactly while it has a
+  shelf row; taken off the last shelf it is without stock keeping again and its shelf rows
+  are gone. «The kind cannot be changed back while the article has stock, holds or an open
+  purchase» (decision 204) arrives with those (KAN-965 on).
+- **Prices per location** (`article_prices.py`): purchase price, list price, price set by
+  hand — append-only rows; a save names the prices it sets.
 - **A supplier's number**: one per article and supplier. The supplier is named by his
   contact; Parts' own row for him is made when the first article names him
   (`suppliers.ensure_supplier_row`, which also refuses a contact that is no business holding
@@ -30,15 +37,17 @@ What this module keeps, and section 3.1's sentence for each:
 Every write takes the locks of the supplier contacts it names — they come before every other
 lock in Parts (`locks.py`), in one order — then the Betrieb's master-data lock, so the number
 check, the double check and a group's or unit's «in use» cannot race; then the article's row,
-then its numbers (the order `supplier_references.move_to_survivor` keeps too). The article is
-the aggregate: its supplier numbers change with its one version (`If-Match`). A save that changes
+then its numbers, shelf rows and prices (the order `supplier_references.move_to_survivor`
+keeps too). The article is the aggregate: its supplier numbers, shelf rows and prices change
+with its one version (`If-Match`). A save that changes
 nothing writes nothing. Every write is audited; the caller checks the right and commits.
 """
 
 from __future__ import annotations
 
+import datetime as dt
 import uuid
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any
@@ -49,12 +58,16 @@ from sqlalchemy.orm import Session
 from app.core.audit import record_audit_event
 from app.core.concurrency import check_version
 from app.core.errors import ConflictError, NotFoundError, UnprocessableEntityError
+from app.core.money import PriceEntry
 from app.core.text_collation import TextSortKey
 from app.parts.models.article import Article, ArticleKind, ArticleSupplierNumber, fold_number
+from app.parts.models.article_location import ArticlePrice, PartsLocation, PriceKind
 from app.parts.models.master_data import ArticleGroup, Unit
 from app.parts.models.supplier import Supplier
-from app.parts.services import field_rules
+from app.parts.services import article_prices, article_shelf, field_rules
+from app.parts.services.article_prices import LocationPrices, SalesPrice
 from app.parts.services.article_search import rebuild_search_text
+from app.parts.services.article_shelf import ShelfChange
 from app.parts.services.locks import lock_master_data, lock_supplier_contacts
 from app.parts.services.suppliers import ensure_supplier_row
 
@@ -75,6 +88,7 @@ FIELDS = (
 _REQUIRED = frozenset({"number", "name", "article_group_id", "unit_id"})
 _TICKS = frozenset({"in_house", "is_active"})
 _CONTENT_SCALE = Decimal("0.001")
+_PRICE_SCALE = Decimal("0.0001")
 
 
 @dataclass(frozen=True)
@@ -93,10 +107,50 @@ class SupplierNumberView:
 
 
 @dataclass(frozen=True)
+class PriceView:
+    amount: Decimal
+    # How a list price or a price by hand was typed; None for a purchase price (always net).
+    entered: PriceEntry | None
+    since: dt.datetime
+    by_name: str | None
+
+
+@dataclass(frozen=True)
+class ShelfView:
+    storage_place: str
+    minimum: Decimal | None
+    target: Decimal | None
+    preferred_supplier_contact_id: uuid.UUID | None
+    preferred_supplier_label: str | None
+
+
+@dataclass(frozen=True)
+class LocationView:
+    """The article at one location of the Betrieb: where it is kept (a stock article) and its
+    prices in force."""
+
+    location_id: uuid.UUID
+    location_label: str
+    shelf: ShelfView | None
+    purchase_price: PriceView | None
+    list_price: PriceView | None
+    manual_price: PriceView | None
+    # The mark «list price old» (decision 122) at this location.
+    list_price_old: bool
+    # What a new line would propose here (ruling 69), or None: the advisor types.
+    sales_price: SalesPrice | None
+
+
+@dataclass(frozen=True)
 class ArticleView:
     article: Article
     unit_takes_decimals: bool
     supplier_numbers: list[SupplierNumberView]
+    locations: list[LocationView]
+
+    @property
+    def is_list_price_old(self) -> bool:
+        return any(location.list_price_old for location in self.locations)
 
 
 def _not_found() -> NotFoundError:
@@ -129,7 +183,59 @@ def _numbers(db: Session, article_id: uuid.UUID) -> list[tuple[ArticleSupplierNu
     return [(number, supplier) for number, supplier in rows]
 
 
-def view(db: Session, article: Article) -> ArticleView:
+def _price_view(row: ArticlePrice | None) -> PriceView | None:
+    if row is None or row.amount is None:
+        return None
+    return PriceView(amount=row.amount, entered=row.entered, since=row.created_at, by_name=row.created_by_name)
+
+
+def _locations(db: Session, article: Article, *, now: dt.datetime | None) -> list[LocationView]:
+    prices = article_prices.in_force(db, article.id)
+    shelf = {item.row.parts_location_id: item for item in article_shelf.shelf_rows(db, article.id)}
+    row_ids = {row_id for row_id, _kind in prices} | set(shelf)
+    if not row_ids:
+        return []
+    rows = list(
+        db.scalars(
+            select(PartsLocation)
+            .where(PartsLocation.id.in_(row_ids))
+            .order_by(TextSortKey(PartsLocation.location_label), PartsLocation.id)
+        )
+    )
+    cutoffs = article_prices.list_price_cutoffs(db, dealership_id=article.tenant_id, locations=rows, now=now)
+    markup = db.scalar(select(ArticleGroup.markup_percent).where(ArticleGroup.id == article.article_group_id))
+    views: list[LocationView] = []
+    for row in rows:
+        kept = shelf.get(row.id)
+        purchase = prices.get((row.id, PriceKind.PURCHASE))
+        list_price = prices.get((row.id, PriceKind.LIST))
+        manual = prices.get((row.id, PriceKind.MANUAL))
+        views.append(
+            LocationView(
+                location_id=row.location_id,
+                location_label=row.location_label,
+                shelf=None
+                if kept is None
+                else ShelfView(
+                    storage_place=kept.row.storage_place,
+                    minimum=kept.row.minimum,
+                    target=kept.row.target,
+                    preferred_supplier_contact_id=kept.preferred_supplier.contact_id if kept.preferred_supplier else None,
+                    preferred_supplier_label=kept.preferred_supplier.contact_label if kept.preferred_supplier else None,
+                ),
+                purchase_price=_price_view(purchase),
+                list_price=_price_view(list_price),
+                manual_price=_price_view(manual),
+                list_price_old=article_prices.is_old(list_price, cutoffs.get(row.id)),
+                sales_price=article_prices.propose_sales_price(
+                    manual=manual, list_price=list_price, purchase=purchase, markup_percent=markup
+                ),
+            )
+        )
+    return views
+
+
+def view(db: Session, article: Article, *, now: dt.datetime | None = None) -> ArticleView:
     takes_decimals = db.scalar(select(Unit.takes_decimals).where(Unit.id == article.unit_id))
     return ArticleView(
         article=article,
@@ -138,6 +244,7 @@ def view(db: Session, article: Article) -> ArticleView:
             SupplierNumberView(contact_id=supplier.contact_id, supplier_label=supplier.contact_label, number=number.number)
             for number, supplier in _numbers(db, article.id)
         ],
+        locations=_locations(db, article, now=now),
     )
 
 
@@ -157,7 +264,50 @@ def _audit(db: Session, article: Article) -> dict[str, Any]:
         ({"contactId": str(supplier.contact_id), "number": number.number} for number, supplier in _numbers(db, article.id)),
         key=lambda item: item["contactId"],
     )
+    snapshot["shelf"] = sorted(
+        (
+            {
+                "locationId": str(item.location.location_id),
+                "storagePlace": item.row.storage_place,
+                "minimum": _level(item.row.minimum),
+                "target": _level(item.row.target),
+                "preferredSupplierContactId": str(item.preferred_supplier.contact_id) if item.preferred_supplier else None,
+            }
+            for item in article_shelf.shelf_rows(db, article.id)
+        ),
+        key=lambda item: item["locationId"],
+    )
+    # The prices in force; `sequence` tells a price entered again from the one that stood.
+    locations = _location_ids(db, article.id)
+    snapshot["prices"] = sorted(
+        (
+            {
+                "locationId": str(locations[row.parts_location_id]),
+                "kind": row.kind.value,
+                "amount": str(row.amount.quantize(_PRICE_SCALE)) if row.amount is not None else None,
+                "entered": row.entered.value if row.entered is not None else None,
+                "sequence": row.sequence,
+            }
+            for row in article_prices.in_force(db, article.id).values()
+        ),
+        key=lambda item: (item["locationId"], item["kind"]),
+    )
     return snapshot
+
+
+def _level(value: Decimal | None) -> str | None:
+    return str(value.quantize(_CONTENT_SCALE)) if value is not None else None
+
+
+def _location_ids(db: Session, article_id: uuid.UUID) -> dict[uuid.UUID, uuid.UUID]:
+    """Parts' location row -> platform's location id, for the rows the article's prices name."""
+
+    rows = db.execute(
+        select(PartsLocation.id, PartsLocation.location_id).where(
+            PartsLocation.id.in_(select(ArticlePrice.parts_location_id).where(ArticlePrice.article_id == article_id))
+        )
+    )
+    return {row_id: location_id for row_id, location_id in rows}
 
 
 def _camel(name: str) -> str:
@@ -329,6 +479,36 @@ def _apply_supplier_numbers(
     db.flush()
 
 
+def _check_in_house(article: Article) -> None:
+    """Ruling 192: the tick is for an article without stock keeping."""
+
+    if article.in_house and article.kind is ArticleKind.STOCK:
+        raise _refuse(
+            "parts_in_house_stock_article",
+            "A stock article cannot be marked «in the house, is not ordered».",
+            field="inHouse",
+        )
+
+
+def _check_levels_fit(db: Session, article: Article, unit: Unit) -> None:
+    """A unit that takes no decimals cannot follow a minimum or a target that has them."""
+
+    if unit.takes_decimals:
+        return
+    for item in article_shelf.shelf_rows(db, article.id):
+        for level in (item.row.minimum, item.row.target):
+            if level is not None and level != level.to_integral_value():
+                raise _refuse("parts_quantity_not_whole", "This unit takes whole numbers only.", field="unitId")
+
+
+def _contacts(supplier_numbers: Iterable[uuid.UUID], shelf: Sequence[ShelfChange] | None) -> set[uuid.UUID]:
+    return set(supplier_numbers) | article_shelf.contacts_named(shelf or ())
+
+
+def _needs_a_shelf() -> UnprocessableEntityError:
+    return _refuse("parts_storage_place_required", "A stock article has a storage place.", field="locations")
+
+
 def create_article(
     db: Session,
     *,
@@ -337,18 +517,23 @@ def create_article(
     actor_id: uuid.UUID | None,
     values: dict[str, Any],
     supplier_numbers: list[SupplierNumber] | None = None,
+    prices: Sequence[LocationPrices] = (),
+    shelf: Sequence[ShelfChange] | None = None,
     confirm_double: bool = False,
     unchecked: bool = False,
 ) -> Article:
-    """A new article, active and without stock keeping. `unchecked` marks it «new, not
-    checked» (decision 122)."""
+    """A new article, active. With `shelf` it is a stock article kept where `shelf` says (the
+    caller is behind the module Parts) — at one location at least; without, it has no stock
+    keeping. `unchecked` marks it «new, not checked» (decision 122)."""
 
     cleaned = _values(values, creating=True)
     wanted = _clean_supplier_numbers(supplier_numbers or [])
-    _lock_for_write(db, dealership_id=dealership_id, contacts=wanted)
+    if shelf is not None and not shelf:
+        raise _needs_a_shelf()
+    _lock_for_write(db, dealership_id=dealership_id, contacts=_contacts(wanted, shelf))
     article = Article(
         tenant_id=dealership_id,
-        kind=ArticleKind.WITHOUT_STOCK,
+        kind=ArticleKind.STOCK if shelf is not None else ArticleKind.WITHOUT_STOCK,
         is_unchecked=unchecked,
         created_by=actor_id,
         updated_by=actor_id,
@@ -357,10 +542,14 @@ def create_article(
     _check_number(db, article)
     unit = _check_master_data(db, article)
     _check_purchase_unit(article, unit)
+    _check_in_house(article)
     _check_double(db, article, confirmed=confirm_double)
     db.add(article)
     db.flush()
     _apply_supplier_numbers(db, article, wanted, group_id=group_id, actor_id=actor_id)
+    if shelf is not None:
+        article_shelf.apply_shelf(db, article, unit, shelf, group_id=group_id, actor_id=actor_id)
+    article_prices.set_prices(db, article, prices, actor_id=actor_id)
     rebuild_search_text(db, article)
     db.flush()
     record_audit_event(
@@ -375,42 +564,25 @@ def create_article(
     return article
 
 
-def change_article(
+def _change(
     db: Session,
     *,
     dealership_id: uuid.UUID,
-    group_id: uuid.UUID,
     article_id: uuid.UUID,
     expected_version: int,
     actor_id: uuid.UUID | None,
-    changes: dict[str, Any],
-    supplier_numbers: list[SupplierNumber] | None = None,
-    confirm_double: bool = False,
-    checked: bool = False,
+    contacts: Iterable[uuid.UUID],
+    apply: Callable[[Article], None],
 ) -> Article:
-    """Applies the fields in `changes` (the PATCH's fields set); `supplier_numbers`, when
-    given, is the article's whole list afterwards. `checked` takes «new, not checked» away."""
+    """One change of the aggregate: the locks in their order, the version, `apply`, and — only
+    where something is different afterwards — the search text, the next version and the audit
+    entry."""
 
-    cleaned = _values(changes, creating=False)
-    wanted = _clean_supplier_numbers(supplier_numbers) if supplier_numbers is not None else None
-    _lock_for_write(db, dealership_id=dealership_id, contacts=wanted or ())
+    _lock_for_write(db, dealership_id=dealership_id, contacts=contacts)
     article = get_article_or_404(db, dealership_id=dealership_id, article_id=article_id, lock=True)
     check_version(article.version, expected_version, entity_name="Article")
     before = _audit(db, article)
-
-    identity = (article.manufacturer_key, article.manufacturer_number_key)
-    for name, value in cleaned.items():
-        if getattr(article, name) != value:
-            setattr(article, name, value)
-    if checked:
-        article.is_unchecked = False
-    _check_number(db, article)
-    unit = _check_master_data(db, article)
-    _check_purchase_unit(article, unit)
-    if (article.manufacturer_key, article.manufacturer_number_key) != identity:
-        _check_double(db, article, confirmed=confirm_double)
-    if wanted is not None:
-        _apply_supplier_numbers(db, article, wanted, group_id=group_id, actor_id=actor_id)
+    apply(article)
     db.flush()
     after = _audit(db, article)
     if after == before:
@@ -432,14 +604,163 @@ def change_article(
     return article
 
 
+def change_article(
+    db: Session,
+    *,
+    dealership_id: uuid.UUID,
+    group_id: uuid.UUID,
+    article_id: uuid.UUID,
+    expected_version: int,
+    actor_id: uuid.UUID | None,
+    changes: dict[str, Any],
+    supplier_numbers: list[SupplierNumber] | None = None,
+    prices: Sequence[LocationPrices] = (),
+    confirm_double: bool = False,
+    checked: bool = False,
+    refresh_prices: bool = False,
+) -> Article:
+    """Applies the fields in `changes` (the PATCH's fields set); `supplier_numbers`, when
+    given, is the article's whole list afterwards; `prices` are the prices the request names.
+    `checked` takes «new, not checked» away. `refresh_prices` enters a price again though it
+    stands (a part taken over from a supplier again, KAN-964)."""
+
+    cleaned = _values(changes, creating=False)
+    wanted = _clean_supplier_numbers(supplier_numbers) if supplier_numbers is not None else None
+
+    def apply(article: Article) -> None:
+        identity = (article.manufacturer_key, article.manufacturer_number_key)
+        unit_before = article.unit_id
+        for name, value in cleaned.items():
+            if getattr(article, name) != value:
+                setattr(article, name, value)
+        if checked:
+            article.is_unchecked = False
+        _check_number(db, article)
+        unit = _check_master_data(db, article)
+        _check_purchase_unit(article, unit)
+        _check_in_house(article)
+        if article.unit_id != unit_before:
+            _check_levels_fit(db, article, unit)
+        if (article.manufacturer_key, article.manufacturer_number_key) != identity:
+            _check_double(db, article, confirmed=confirm_double)
+        if wanted is not None:
+            _apply_supplier_numbers(db, article, wanted, group_id=group_id, actor_id=actor_id)
+        article_prices.set_prices(db, article, prices, actor_id=actor_id, refresh=refresh_prices)
+
+    return _change(
+        db,
+        dealership_id=dealership_id,
+        article_id=article_id,
+        expected_version=expected_version,
+        actor_id=actor_id,
+        contacts=wanted or (),
+        apply=apply,
+    )
+
+
+def confirm_list_price(
+    db: Session,
+    *,
+    dealership_id: uuid.UUID,
+    article_id: uuid.UUID,
+    location_id: uuid.UUID,
+    expected_version: int,
+    actor_id: uuid.UUID | None,
+) -> Article:
+    """«Listenpreis bestätigen» (ruling 220): the location's list price stands, re-dated — a new
+    price row, so a new version of the article and an audit entry."""
+
+    def apply(article: Article) -> None:
+        article_prices.confirm_list_price(db, article, location_id=location_id, actor_id=actor_id)
+
+    return _change(
+        db,
+        dealership_id=dealership_id,
+        article_id=article_id,
+        expected_version=expected_version,
+        actor_id=actor_id,
+        contacts=(),
+        apply=apply,
+    )
+
+
+def keep_on_the_shelf(
+    db: Session,
+    *,
+    dealership_id: uuid.UUID,
+    group_id: uuid.UUID,
+    article_id: uuid.UUID,
+    expected_version: int,
+    actor_id: uuid.UUID | None,
+    shelf: Sequence[ShelfChange],
+) -> Article:
+    """«Keep on the shelf» (module Parts): the article is a stock article afterwards, kept at
+    every location `shelf` names — a location named for the first time needs a storage place,
+    one the article is kept at already keeps what `shelf` does not name (check 197). An
+    article that is not kept anywhere yet needs one location at least."""
+
+    def apply(article: Article) -> None:
+        unit = _check_master_data(db, article)
+        article.kind = ArticleKind.STOCK
+        _check_in_house(article)
+        article_shelf.apply_shelf(db, article, unit, shelf, group_id=group_id, actor_id=actor_id)
+        if not article_shelf.shelf_rows(db, article.id):
+            raise _needs_a_shelf()
+
+    return _change(
+        db,
+        dealership_id=dealership_id,
+        article_id=article_id,
+        expected_version=expected_version,
+        actor_id=actor_id,
+        contacts=article_shelf.contacts_named(shelf),
+        apply=apply,
+    )
+
+
+def take_off_the_shelf(
+    db: Session,
+    *,
+    dealership_id: uuid.UUID,
+    article_id: uuid.UUID,
+    expected_version: int,
+    actor_id: uuid.UUID | None,
+    location_id: uuid.UUID | None = None,
+) -> Article:
+    """The article is no longer kept at `location_id` (None: anywhere). Kept nowhere, it is
+    without stock keeping again. Nothing can stand in the way yet: stock, holds and open
+    purchases — which refuse this (decision 204) — arrive with KAN-965 on."""
+
+    def apply(article: Article) -> None:
+        if article_shelf.remove_shelf(db, article, location_id=location_id) == 0:
+            article.kind = ArticleKind.WITHOUT_STOCK
+
+    return _change(
+        db,
+        dealership_id=dealership_id,
+        article_id=article_id,
+        expected_version=expected_version,
+        actor_id=actor_id,
+        contacts=(),
+        apply=apply,
+    )
+
+
 __all__ = [
     "ENTITY_TYPE",
     "FIELDS",
     "ArticleView",
+    "LocationPrices",
+    "LocationView",
+    "PriceView",
+    "ShelfChange",
+    "ShelfView",
     "SupplierNumber",
     "SupplierNumberView",
     "change_article",
     "create_article",
     "get_article_or_404",
+    "keep_on_the_shelf",
+    "take_off_the_shelf",
     "view",
 ]

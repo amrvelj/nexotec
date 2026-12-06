@@ -9,6 +9,12 @@ technician is not on the row (section 3.19): 403.
 
 The list is the grid standard (`services/article_grid.py`): `chip`, `q`, `filter`, `sort`,
 `limit`, `cursor`, and its columns at `…/grid-schema`. The search is decision 141's.
+
+**Per location** (section 3.1): the prices (purchase price, list price, price by hand; a save
+names the ones it sets — `prices`) and, for a stock article, where it is kept. The purchase
+price travels in one nested block that is null for a reader without «see purchase prices and
+cost» (`parts_purchase_prices`, section 3.19; checks 152, 153). «Listenpreis bestätigen»
+(ruling 220) records the list price in force again with today's date.
 """
 
 import uuid
@@ -22,19 +28,27 @@ from app.core.config import get_settings
 from app.core.errors import BadRequestError
 from app.core.idempotent_route import IdempotentRoute
 from app.core.list_query import GridSchemaRead, parse_list_query
-from app.core.permissions import ModuleCode, require_entitlement, require_read, require_write
+from app.core.permissions import ModuleCode, may_read, require_entitlement, require_read, require_write
 from app.db import get_db
 from app.parts.api.master_data import guard
 from app.parts.models.article import Article
+from app.parts.models.article_location import PriceKind
 from app.parts.schemas.article import (
     PartsArticleCreate,
+    PartsArticleListPriceConfirmation,
+    PartsArticleLocationRead,
     PartsArticlePage,
+    PartsArticlePriceRead,
+    PartsArticlePricesWrite,
+    PartsArticlePurchaseRead,
     PartsArticleRead,
+    PartsArticleSalesPriceRead,
+    PartsArticleShelfRead,
     PartsArticleSummary,
     PartsArticleSupplierNumberRead,
     PartsArticleUpdate,
 )
-from app.parts.services import article_grid, articles
+from app.parts.services import article_grid, article_prices, articles
 
 router = APIRouter(
     tags=["parts-articles"],
@@ -47,17 +61,30 @@ settings = get_settings()
 _BASE = "/dealerships/{dealership_id}/parts/articles"
 _READ = require_read("parts_articles")
 _WRITE = require_write("parts_articles")
-_SUMMARY_FIELDS = tuple(PartsArticleSummary.model_fields)
+# «List price old» is worked out per location and setting, not a column of the article.
+_SUMMARY_FIELDS = tuple(name for name in PartsArticleSummary.model_fields if name != "is_list_price_old")
 
 
-def _summary_values(article: Article) -> dict:
-    return {name: getattr(article, name) for name in _SUMMARY_FIELDS}
+def _summary_values(article: Article, *, is_list_price_old: bool) -> dict:
+    return {name: getattr(article, name) for name in _SUMMARY_FIELDS} | {"is_list_price_old": is_list_price_old}
 
 
-def _read(db: Session, article: Article) -> PartsArticleRead:
+def _price(view: articles.PriceView | None) -> PartsArticlePriceRead | None:
+    if view is None:
+        return None
+    return PartsArticlePriceRead(amount=view.amount, entered=view.entered, since=view.since, by_name=view.by_name)
+
+
+def read_article(db: Session, article: Article, principal: Principal) -> PartsArticleRead:
+    """The article as this reader may see it: its purchase prices only with
+    `parts_purchase_prices`."""
+
+    sees_purchase = may_read(
+        "parts_purchase_prices", roles=principal.roles, is_dealer_manager=principal.is_dealer_manager
+    )
     view = articles.view(db, article)
     return PartsArticleRead(
-        **_summary_values(article),
+        **_summary_values(article, is_list_price_old=view.is_list_price_old),
         article_group_id=article.article_group_id,
         unit_id=article.unit_id,
         unit_takes_decimals=view.unit_takes_decimals,
@@ -67,16 +94,61 @@ def _read(db: Session, article: Article) -> PartsArticleRead:
             )
             for number in view.supplier_numbers
         ],
+        locations=[
+            PartsArticleLocationRead(
+                location_id=location.location_id,
+                location_name=location.location_label,
+                shelf=None
+                if location.shelf is None
+                else PartsArticleShelfRead(
+                    storage_place=location.shelf.storage_place,
+                    minimum=location.shelf.minimum,
+                    target=location.shelf.target,
+                    preferred_supplier_contact_id=location.shelf.preferred_supplier_contact_id,
+                    preferred_supplier_name=location.shelf.preferred_supplier_label,
+                ),
+                purchase=PartsArticlePurchaseRead(price=_price(location.purchase_price)) if sees_purchase else None,
+                list_price=_price(location.list_price),
+                manual_price=_price(location.manual_price),
+                list_price_old=location.list_price_old,
+                sales_price=None
+                if location.sales_price is None
+                else PartsArticleSalesPriceRead(
+                    amount=location.sales_price.amount,
+                    source=location.sales_price.source,
+                    entered=location.sales_price.entered,
+                    since=location.sales_price.since,
+                ),
+            )
+            for location in view.locations
+        ],
         version=article.version,
     )
 
 
-def _supplier_numbers(body: PartsArticleCreate | PartsArticleUpdate) -> list[articles.SupplierNumber] | None:
+def supplier_numbers(body: PartsArticleCreate | PartsArticleUpdate) -> list[articles.SupplierNumber] | None:
     if body.supplier_numbers is None:
         return None
     return [
         articles.SupplierNumber(contact_id=item.supplier_contact_id, number=item.number)
         for item in body.supplier_numbers
+    ]
+
+
+_PRICE_FIELDS = {"purchase_price": PriceKind.PURCHASE, "list_price": PriceKind.LIST, "manual_price": PriceKind.MANUAL}
+
+
+def price_changes(items: list[PartsArticlePricesWrite]) -> list[article_prices.LocationPrices]:
+    """The prices each item names: a price named is set (null takes it away), one not named is
+    left as it is."""
+
+    return [
+        article_prices.LocationPrices(
+            location_id=item.location_id,
+            prices={kind: getattr(item, name) for name, kind in _PRICE_FIELDS.items() if name in item.model_fields_set},
+            entered=item.entered,
+        )
+        for item in items
     ]
 
 
@@ -98,7 +170,7 @@ def get_article_grid_schema(
 @router.get(_BASE, response_model=PartsArticlePage)
 def list_articles(
     dealership_id: uuid.UUID,
-    chip: str | None = Query(default=None, description="without_stock|unchecked|inactive"),
+    chip: str | None = Query(default=None, description="without_stock|unchecked|inactive|list_price_old"),
     filter: list[str] | None = Query(
         default=None,
         description=(
@@ -135,8 +207,11 @@ def list_articles(
     rows, next_cursor, total, total_is_estimate = article_grid.list_articles(
         db, dealership_id=dealership_id, chip=chip, q=q, query=query
     )
+    old = article_prices.articles_with_an_old_list_price(
+        db, dealership_id=dealership_id, article_ids=[row.id for row in rows]
+    )
     return PartsArticlePage(
-        items=[PartsArticleSummary(**_summary_values(row)) for row in rows],
+        items=[PartsArticleSummary(**_summary_values(row, is_list_price_old=row.id in old)) for row in rows],
         next_cursor=next_cursor,
         total=total,
         total_is_estimate=total_is_estimate,
@@ -157,12 +232,13 @@ def create_article(
         group_id=principal.group_id,
         actor_id=principal.user_id,
         values={name: getattr(body, name) for name in articles.FIELDS if name in PartsArticleCreate.model_fields},
-        supplier_numbers=_supplier_numbers(body),
+        supplier_numbers=supplier_numbers(body),
+        prices=price_changes(body.prices),
         confirm_double=body.confirm_double,
     )
     db.commit()
     db.refresh(article)
-    return _read(db, article)
+    return read_article(db, article, principal)
 
 
 @router.get(f"{_BASE}/{{article_id}}", response_model=PartsArticleRead)
@@ -170,7 +246,7 @@ def get_article(
     dealership_id: uuid.UUID, article_id: uuid.UUID, principal: Principal = Depends(_READ), db: Session = Depends(get_db)
 ):
     guard(db, dealership_id, principal)
-    return _read(db, articles.get_article_or_404(db, dealership_id=dealership_id, article_id=article_id))
+    return read_article(db, articles.get_article_or_404(db, dealership_id=dealership_id, article_id=article_id), principal)
 
 
 @router.patch(f"{_BASE}/{{article_id}}", response_model=PartsArticleRead)
@@ -191,10 +267,38 @@ def change_article(
         expected_version=if_match,
         actor_id=principal.user_id,
         changes={name: getattr(body, name) for name in body.model_fields_set if name in articles.FIELDS},
-        supplier_numbers=_supplier_numbers(body),
+        supplier_numbers=supplier_numbers(body),
+        prices=price_changes(body.prices),
         confirm_double=body.confirm_double,
         checked=body.checked,
     )
     db.commit()
     db.refresh(article)
-    return _read(db, article)
+    return read_article(db, article, principal)
+
+
+@router.post(f"{_BASE}/{{article_id}}/list-price-confirmation", response_model=PartsArticleRead)
+def confirm_list_price(
+    dealership_id: uuid.UUID,
+    article_id: uuid.UUID,
+    body: PartsArticleListPriceConfirmation,
+    if_match: int = Depends(require_if_match),
+    principal: Principal = Depends(_WRITE),
+    db: Session = Depends(get_db),
+):
+    """«Listenpreis bestätigen» (ruling 220): the list price in force at the location is still
+    right — recorded again with today's date and the user's name, so «list price old» goes. The
+    article gets a new version. 422 `parts_list_price_missing` where the location has none."""
+
+    guard(db, dealership_id, principal)
+    article = articles.confirm_list_price(
+        db,
+        dealership_id=dealership_id,
+        article_id=article_id,
+        location_id=body.location_id,
+        expected_version=if_match,
+        actor_id=principal.user_id,
+    )
+    db.commit()
+    db.refresh(article)
+    return read_article(db, article, principal)

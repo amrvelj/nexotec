@@ -76,6 +76,8 @@ def test_a_new_article_is_active_without_stock_keeping_and_carries_what_was_type
         "purchaseUnitName": None,
         "purchaseUnitContent": None,
         "supplierNumbers": [],
+        "isListPriceOld": False,
+        "locations": [],
         "version": 1,
         "createdAt": article["createdAt"],
         "updatedAt": article["updatedAt"],

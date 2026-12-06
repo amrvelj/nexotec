@@ -7,9 +7,11 @@ is a registry column or on `ARTICLE_EXCLUDED_COLUMNS` with the reason it is not 
 fails until someone decides). The article group and the unit are shown by their names, read
 where they live (`Article.article_group_name`, `Article.unit_name`).
 
-The chips narrow the list; the search (decision 141) is `article_search`. Stock, held and free,
-the marks «under minimum», «check stock» and «list price old» and their chips arrive with what
-they count (KAN-965; the prices). The article number is an identifier and keeps byte order;
+The chips narrow the list; the search (decision 141) is `article_search`. A row also carries
+the marks in `ROW_MARKS`: worked out per location and setting, they are no column of the
+article, so the grid neither sorts nor filters by them — their chip narrows the list instead.
+«List price old» (decision 122, P3) is here; stock, held and free, «under minimum» and «check
+stock» arrive with what they count (KAN-965). The article number is an identifier and keeps byte order;
 word columns sort under `nexotec_text_sort` (ADR-190).
 """
 
@@ -23,6 +25,7 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.core.list_query import ColumnSpec, GridSchemaRead, ListQuery, Registry, grid_schema, run_list_query
 from app.parts.models.article import Article, ArticleKind
+from app.parts.services.article_prices import list_price_old_clause
 from app.parts.services.article_search import search_clauses
 
 _GROUP_NAME = Article.article_group_name  # type: ignore[attr-defined]
@@ -67,8 +70,11 @@ ARTICLE_EXCLUDED_COLUMNS: dict[str, str] = {
 
 DEFAULT_ARTICLE_SORT = (("number", "asc"),)
 
-# «Alle» is no chip. The three marks of T2 that exist without stock and prices.
-CHIPS = ("without_stock", "unchecked", "inactive")
+# «Alle» is no chip. The marks of T2 that exist before stock.
+CHIPS = ("without_stock", "unchecked", "inactive", "list_price_old")
+
+# A row's marks that are no column (the module's docstring): API name → its chip.
+ROW_MARKS: dict[str, str] = {"isListPriceOld": "list_price_old"}
 
 
 def article_grid_schema() -> GridSchemaRead:
@@ -91,6 +97,8 @@ def list_articles(
         stmt = stmt.where(Article.is_unchecked.is_(True))
     elif chip == "inactive":
         stmt = stmt.where(Article.is_active.is_(False))
+    elif chip == "list_price_old":
+        stmt = stmt.where(list_price_old_clause(db, dealership_id=dealership_id))
     stmt = stmt.where(*search_clauses(db, dealership_id=dealership_id, q=q))
     return run_list_query(
         db,
@@ -107,6 +115,7 @@ __all__ = [
     "ARTICLE_EXCLUDED_COLUMNS",
     "CHIPS",
     "DEFAULT_ARTICLE_SORT",
+    "ROW_MARKS",
     "article_grid_schema",
     "list_articles",
 ]

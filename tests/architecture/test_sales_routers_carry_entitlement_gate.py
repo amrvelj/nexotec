@@ -71,13 +71,15 @@ _AFTERSALES_PACKAGES = tuple(_AFTERSALES_GATED)
 # to be ungated.
 _PARTS_PACKAGE = "app.parts."
 _PARTS = frozenset({ModuleCode.PARTS})
-_PARTS_SWITCH_ROUTERS: frozenset[str] = frozenset()
+_PARTS_SWITCH_ROUTERS: frozenset[str] = frozenset({"app.parts.api.article_shelf"})
 # (at least this many routes, exactly this many routers). KAN-963: the master data — units, article
 # groups and reasons, four routes each, and a unit sample's confirmation — behind `aftersales` alone;
 # the suppliers (list, one, change), a second router, the same: a supplier belongs to every Betrieb
 # with Aftersales, not to the module Parts. The article (grid schema, list, new, one, change), a
-# third: section 3.19's left column — «keep on the shelf» will sit on a switch router of its own.
-_PARTS_GATED = (21, 3)
+# third: section 3.19's left column, with the article groups' confirmation and default and «Listenpreis
+# bestätigen». «Keep on the shelf» (a new stock article, keep, off the shelf at one or every location)
+# sits on the first switch router, a fourth.
+_PARTS_GATED = (28, 4)
 
 
 def _is_gated_module(module: str) -> bool:

@@ -34,6 +34,7 @@ _JOBS_BEFORE_THE_MOVE = [
     "aftersales.package_labels",
     "platform.labour_rate_agreement_labels",
     "parts.supplier_labels",
+    "parts.location_labels",
     "reconciliation.run_all",
     "inventory.orphaned_reservations.release",
     "inventory.merged_record_items.repair",

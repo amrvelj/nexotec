@@ -135,6 +135,15 @@
         "own_mailbox_in_error"
       ]
     },
+    "app/parts/services/article_shelf.py::_refuse::reason": {
+      "kind": "refusal",
+      "values": [
+        "parts_article_supplier_unknown",
+        "parts_location_twice",
+        "parts_storage_place_required",
+        "parts_target_below_minimum"
+      ]
+    },
     "app/parts/services/articles.py::_refuse::reason": {
       "kind": "refusal",
       "values": [
@@ -142,8 +151,11 @@
         "parts_article_group_unknown",
         "parts_article_number_blank",
         "parts_article_supplier_unknown",
+        "parts_in_house_stock_article",
         "parts_purchase_unit_content_not_above_one",
         "parts_purchase_unit_incomplete",
+        "parts_quantity_not_whole",
+        "parts_storage_place_required",
         "parts_supplier_number_blank",
         "parts_supplier_number_twice",
         "parts_unit_unknown"
@@ -154,6 +166,7 @@
       "values": [
         "parts_date_in_the_past",
         "parts_date_too_far_ahead",
+        "parts_level_below_zero",
         "parts_price_below_zero",
         "parts_price_too_large",
         "parts_price_too_precise",
