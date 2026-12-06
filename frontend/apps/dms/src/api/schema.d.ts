@@ -2226,8 +2226,11 @@ export interface paths {
         put?: never;
         /**
          * Make Article Group The Default
-         * @description This group is the one a new article proposes from now on (rulings 213, 219); the group
-         *     that was stops being it, at a new version. Making the default the default changes nothing.
+         * @description «Als Standard festlegen»: this group is the one a new article proposes from now on, by the
+         *     manager's choice, which the starting set never overrides (rulings 213, 219); the group that
+         *     was stops being it, at a new version. Choosing the default again changes nothing; choosing a
+         *     default that only happened (the Betrieb's first group, the copy's «Ersatzteile») marks it
+         *     chosen, at a new version.
          */
         post: operations["make_article_group_the_default_v1_dealerships__dealership_id__parts_article_groups__entry_id__default_post"];
         delete?: never;

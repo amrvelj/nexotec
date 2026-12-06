@@ -327,6 +327,28 @@ def test_the_default_moves_with_if_match_and_only_the_manager_moves_it(client, d
     assert client.post(path, headers={**stranger, "If-Match": "2"}).status_code == 404
 
 
+def test_choosing_the_default_that_only_happened_marks_it_chosen_and_choosing_it_again_changes_nothing(
+    client, db_session, group_samples
+):
+    """The copy's «Ersatzteile» is the default by the copy, not by the manager; choosing it makes
+    it the manager's choice (a new version), which a later edition of the set leaves alone."""
+
+    dealership_id, boss, by_code = group_samples
+    spare_parts = by_code[groups_set.DEFAULT_CODE]
+    path = f"{p.base(dealership_id)}/article-groups/{spare_parts['id']}/default"
+    row = db_session.get(ArticleGroup, uuid.UUID(spare_parts["id"]))
+    assert (row.is_default, row.default_chosen) == (True, False)
+
+    chosen = client.post(path, headers={**boss, "If-Match": "1"})
+    assert chosen.status_code == 200, chosen.text
+    assert (chosen.json()["isDefault"], chosen.json()["version"]) == (True, 2)
+    db_session.refresh(row)
+    assert row.default_chosen is True
+
+    again = client.post(path, headers={**boss, "If-Match": "2"})
+    assert again.status_code == 200 and again.json()["version"] == 2
+
+
 def test_the_default_group_is_not_deleted_while_another_group_exists(client, group_samples):
     dealership_id, boss, by_code = group_samples
     spare_parts = by_code[groups_set.DEFAULT_CODE]
