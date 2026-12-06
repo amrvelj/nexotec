@@ -24,7 +24,7 @@ import { useFieldHint } from '../../../hooks/useFieldHint'
 import { useIdempotencyKey } from '../../../hooks/useIdempotencyKey'
 import { contactName } from '../../../shared/displayNames'
 import { apiRefusalText } from '../../../utils/apiRefusal'
-import { ConfiguratorOverlay, HostCommitError, VehicleCreateDialog } from '../../vehicle'
+import { ConfiguratorOverlay, HostCommitError, VehicleCreateDialog, vehicleLabel } from '../../vehicle'
 import { ContactChooseDialog, type ChosenContact } from './ContactChooseDialog'
 
 interface ServiceOrderCreateDialogProps {
@@ -46,11 +46,10 @@ const SEARCH_LIMIT = '8'
 // The shortest plate the exact «car in the house» lookup is asked for.
 const MIN_PLATE = 2
 
-/** A car before its VIN as the configurator named it (brand, model, type); the plate stands beside it. */
-function configurationName(configuration: ConfigurationRead): string {
-  const name = [configuration.brandDisplayName, configuration.modelGroupName, configuration.variantName]
-    .filter(Boolean)
-    .join(' ')
+/** A car before its VIN as the configurator named it (brand, model, type), each part said once
+ * (`vehicleLabel`, KAN-1004); the plate stands beside it. */
+function configurationName(configuration: Pick<ConfigurationRead, 'brandDisplayName' | 'modelGroupName' | 'variantName' | 'catalogueVariantLabel'>): string {
+  const name = vehicleLabel([configuration.brandDisplayName, configuration.modelGroupName, configuration.variantName])
   return name || configuration.catalogueVariantLabel || ''
 }
 

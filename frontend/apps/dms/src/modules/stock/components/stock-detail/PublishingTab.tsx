@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Alert, Loader, SegmentedControl, Text } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
-import { CounterTextarea, KeyValueRow, MediaGallery, OverviewCard, semantic, slate, spacing, type MediaGalleryLabels } from '@nexotec/ui-kit'
+import { CounterTextarea, KeyValueRow, MediaGallery, OverviewCard, semantic, slate, spacing, type MediaGalleryLabels, type RowMenuAction } from '@nexotec/ui-kit'
 import { useFieldHint } from '../../../../hooks/useFieldHint'
 import { api, ApiError } from '../../../../api/client'
 import { BlockingConditionBanner } from './BlockingConditionBanner'
@@ -36,6 +36,10 @@ interface PublishingTabProps {
    * actions are hidden, never what the role may read. The stock detail
    * passes the session's answer. */
   canPublish?: boolean
+  /** KAN-934: the way out when no make or model names the car («Marke»,
+   * «Typ»): the stock row menu's «Konfiguration zuordnen», or «Konfiguration
+   * bearbeiten» on a car that has one. Absent for a role that may do neither. */
+  identityAction?: RowMenuAction
 }
 
 function uniqueByField(conditions: BlockingCondition[]): BlockingCondition[] {
@@ -54,7 +58,7 @@ function uniqueByField(conditions: BlockingCondition[]): BlockingCondition[] {
  * a read-only equipment summary sourced from app.vehicle (equipment is a
  * fact about the car, per ADR-062's own three-concepts rule).
  */
-export function PublishingTab({ stockItemId, locale, canPublish = true }: PublishingTabProps) {
+export function PublishingTab({ stockItemId, locale, canPublish = true, identityAction }: PublishingTabProps) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const [activeChannel, setActiveChannel] = useState<MarketplaceChannel>('autoscout24')
@@ -244,7 +248,10 @@ export function PublishingTab({ stockItemId, locale, canPublish = true }: Publis
     <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.lg }}>
       <WebsiteListingCard stockItemId={stockItemId} canPublish={canPublish} />
 
-      <BlockingConditionBanner conditions={blockingConditions} />
+      <BlockingConditionBanner
+        conditions={blockingConditions}
+        fieldActions={identityAction ? { Marke: identityAction, Typ: identityAction } : undefined}
+      />
 
       <div>
         <div style={{ fontSize: 13, fontWeight: 600, color: slate[7], marginBottom: spacing.sm }}>
