@@ -3,6 +3,7 @@ import type { TFunction } from 'i18next'
 import { api } from '../api/client'
 import type { NotificationRead, UnreadCountRead } from '../api/types'
 import { checklistItemTitle } from '../utils/checklistItem'
+import { LIVE_QUERY } from '../api/queryClient'
 
 /** Staff notifications (KAN-216; D-A-40, FR-A-47…50): query keys and the
  * one way an inbox entry becomes text in the UI language. */
@@ -25,6 +26,7 @@ export function useUnreadNotificationCount(enabled: boolean) {
     queryFn: () => api.get<UnreadCountRead>('/me/notifications/unread-count', BACKGROUND_REQUEST_HEADERS),
     enabled,
     refetchInterval: enabled ? UNREAD_POLL_MS : false,
+    ...LIVE_QUERY,
   })
 }
 

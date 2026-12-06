@@ -14,6 +14,7 @@ import { useDealSaveQueue, type DealSaveQueue } from '../../../../shared/useSave
 import { useDebouncedTextField } from '../../../../hooks/useDebouncedTextField'
 import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
 import { apiRefusalText } from '../../../../utils/apiRefusal'
+import { LIVE_QUERY } from '../../../../api/queryClient'
 
 const CHANNELS: MarketplaceChannel[] = ['autoscout24', 'carmarket', 'autolina']
 
@@ -78,16 +79,19 @@ export function PublishingTab({ stockItemId, locale, canPublish = true, identity
     queryKey: ['stock-item', stockItemId, 'publishing', 'autoscout24'],
     queryFn: () => api.get<PublishingRead>(`/inventory/stock-items/${stockItemId}/publishing/autoscout24`),
     refetchInterval: refetchWhilePending,
+    ...LIVE_QUERY,
   })
   const carmarketQuery = useQuery({
     queryKey: ['stock-item', stockItemId, 'publishing', 'carmarket'],
     queryFn: () => api.get<PublishingRead>(`/inventory/stock-items/${stockItemId}/publishing/carmarket`),
     refetchInterval: refetchWhilePending,
+    ...LIVE_QUERY,
   })
   const autolinaQuery = useQuery({
     queryKey: ['stock-item', stockItemId, 'publishing', 'autolina'],
     queryFn: () => api.get<PublishingRead>(`/inventory/stock-items/${stockItemId}/publishing/autolina`),
     refetchInterval: refetchWhilePending,
+    ...LIVE_QUERY,
   })
   const publishingByChannel: Partial<Record<MarketplaceChannel, PublishingRead>> = {
     ...(autoscout24Query.data ? { autoscout24: autoscout24Query.data } : {}),

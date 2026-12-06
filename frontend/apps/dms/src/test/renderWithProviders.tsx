@@ -8,6 +8,7 @@ import { UiPreferencesProvider } from '../hooks/UiPreferencesContext'
 import '../i18n'
 import { TranslatedOverlayProvider } from './TranslatedOverlayProvider'
 import { testTheme } from './testTheme'
+import { DEFAULT_STALE_TIME_MS } from '../api/queryClient'
 
 export interface RenderOptions {
   /** Initial entry for the MemoryRouter — this IS the "pasted URL". */
@@ -42,7 +43,10 @@ export function renderWithProviders(ui: ReactElement, options: RenderOptions = {
     options.queryClient ??
     new QueryClient({
       defaultOptions: {
-        queries: { retry: false, gcTime: 0, staleTime: 0 },
+        // KAN-993: the app's own freshness, so a render test sees what a user
+        // sees — an edit shows because its mutation invalidates, never
+        // because the harness refetches everything on every mount.
+        queries: { retry: false, gcTime: 0, staleTime: DEFAULT_STALE_TIME_MS },
         mutations: { retry: false },
       },
     })

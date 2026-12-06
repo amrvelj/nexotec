@@ -365,7 +365,8 @@ export function ServiceOrderCreateDialog({ opened, onClose, onCreated }: Service
       // yet (a submit right after typing the plate): the plate as it stands now is asked first.
       const typed = found !== null ? normalisedPlate(plate) : ''
       if (found !== null && typed.length >= MIN_PLATE) {
-        const cars = await queryClient.fetchQuery(offerQuery(found.configurationId, typed))
+        // KAN-993: asked now, never answered from the cache (the app's freshness is 30 s).
+        const cars = await queryClient.fetchQuery({ ...offerQuery(found.configurationId, typed), staleTime: 0 })
         if (openOffers(cars).length > 0) {
           setMissing(true)
           return
