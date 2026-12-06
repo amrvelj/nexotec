@@ -24,9 +24,11 @@ from app.aftersales.models.service_order import (
     JobAnswerState,
     ServiceOrder,
     ServiceOrderJob,
+    ServiceOrderJobAnswerLine,
     ServiceOrderPosition,
     ServiceOrderQualityCheck,
     ServiceOrderState,
+    live_job,
 )
 from app.aftersales.models.service_stay import ServiceOrderStay, ServiceStay, WorkshopStatus
 from app.aftersales.schemas.service_order import (
@@ -35,6 +37,7 @@ from app.aftersales.schemas.service_order import (
     CancellationRead,
     HistoryEntryRead,
     HistoryRead,
+    JobAnswerLineRead,
     JobAnswerRead,
     JobPlanningRead,
     JobRead,
@@ -84,6 +87,23 @@ def _unit_price(price: Price | None) -> UnitPriceRead | None:
         return None
     return UnitPriceRead(amount=price.amount, entered=price.entered, vat_rate=price.vat_rate, net=figures[0],
                          gross=figures[1])
+
+
+def _answer_line(line: ServiceOrderJobAnswerLine) -> JobAnswerLineRead:
+    """ADR-278 (1): a kept line, read back as it was kept — never worked out again."""
+
+    unit_price = None
+    if line.unit_price is not None and line.price_entered is not None and line.vat_rate is not None:
+        assert line.unit_price_net is not None and line.unit_price_gross is not None
+        unit_price = UnitPriceRead(
+            amount=line.unit_price, entered=line.price_entered, vat_rate=line.vat_rate,
+            net=line.unit_price_net, gross=line.unit_price_gross,
+        )
+    return JobAnswerLineRead(
+        id=line.id, position_id=line.position_id, kind=line.kind, text=line.text, quantity=line.quantity,
+        time_unit=line.time_unit, work_units_per_hour=line.work_units_per_hour, unit_price=unit_price,
+        line_net=line.line_net, line_gross=line.line_gross,
+    )
 
 
 def _position(
@@ -281,7 +301,7 @@ def order_read(db: Session, *, order: ServiceOrder, group_id: uuid.UUID) -> Serv
     jobs = list(
         db.scalars(
             select(ServiceOrderJob)
-            .where(ServiceOrderJob.service_order_id == order.id)
+            .where(ServiceOrderJob.service_order_id == order.id, live_job())
             .order_by(ServiceOrderJob.sort_index, ServiceOrderJob.id)
         )
     )
@@ -308,6 +328,7 @@ def order_read(db: Session, *, order: ServiceOrder, group_id: uuid.UUID) -> Serv
             reason=order.cancel_reason or "",
         )
     answers = answer_service.answers_of(db, order_id=order.id)
+    answer_lines = answer_service.lines_of(db, order_id=order.id)
     users = _user_labels(
         db, order=order, group_id=group_id,
         user_ids={p.priced_by for p in positions if p.priced_by} | {a.recorded_by for a in answers if a.recorded_by},
@@ -339,6 +360,7 @@ def order_read(db: Session, *, order: ServiceOrder, group_id: uuid.UUID) -> Serv
                     amount=_amount(a.amount_net, a.amount_gross), hours_billed=a.hours_billed,
                     recorded_at=a.recorded_at, recorded_by=a.recorded_by,
                     recorded_by_label=users.get(a.recorded_by) if a.recorded_by else None,
+                    lines=[_answer_line(line) for line in answer_lines.get(a.id, [])],
                 )
                 for a in answers
                 if a.job_id == job.id

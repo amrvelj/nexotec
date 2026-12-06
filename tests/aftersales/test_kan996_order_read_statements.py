@@ -20,9 +20,10 @@ from tests.aftersales.service_order_support import (
 # The read's statements for an order on main after KAN-996: the session guard (2), the order,
 # its jobs, positions, time to bill, cash rounding, answers, the group's user labels (2), the
 # quality checks, the clocked jobs, the workshop status, the no-show refusal (2), the stays,
-# the mileage, the bookings and the no-show history. A new read on the path raises this
-# deliberately, never per job or position.
-CEILING = 19
+# the mileage, the bookings and the no-show history; KAN-1005: the lines kept with the answers
+# (one read for the whole order). A new read on the path raises this deliberately, never per
+# job or position.
+CEILING = 20
 
 
 def _order(client, db, *, jobs: int, positions: int):

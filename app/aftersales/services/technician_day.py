@@ -41,6 +41,7 @@ from app.aftersales.models.service_order import (
     ServiceOrderJob,
     ServiceOrderPosition,
     ServiceOrderState,
+    live_job,
 )
 from app.aftersales.models.service_stay import ServiceOrderStay, ServiceStay
 from app.aftersales.schemas.workshop import PlannedSlotRead, WorkshopJobCardRead
@@ -101,7 +102,7 @@ def _cards(db: Session, job_ids: list[uuid.UUID]) -> dict[uuid.UUID, JobCard]:
     rows = db.execute(
         select(ServiceOrderJob, ServiceOrder)
         .join(ServiceOrder, ServiceOrder.id == ServiceOrderJob.service_order_id)
-        .where(ServiceOrderJob.id.in_(job_ids), ServiceOrder.state != ServiceOrderState.CANCELLED)
+        .where(ServiceOrderJob.id.in_(job_ids), ServiceOrder.state != ServiceOrderState.CANCELLED, live_job())
     ).all()
     here = _car_here_by_order(db, [order.id for _, order in rows])
     cards = {job.id: JobCard(job=job, order=order, car_here=order.id in here) for job, order in rows}
@@ -279,7 +280,7 @@ def search_in_house(
     ]
     if not found:
         return []
-    job_ids = list(db.scalars(select(ServiceOrderJob.id).where(ServiceOrderJob.service_order_id.in_(found))))
+    job_ids = list(db.scalars(select(ServiceOrderJob.id).where(ServiceOrderJob.service_order_id.in_(found), live_job())))
     cards = list(_cards(db, job_ids).values())
     running = clocks.running_clock_of(db, tenant_id=tenant_id, user_id=user_id)
     for card in cards:

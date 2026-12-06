@@ -288,7 +288,11 @@
     "stoppedNotBilled": "Arrêté, heures non facturées",
     "workWithoutAnswerTitle": "Travail sans réponse",
     "workWithoutAnswerBody": "On travaille alors que la réponse manque encore : {{jobs}}.",
-    "changeAnyway": "Modifier quand même"
+    "changeAnyway": "Modifier quand même",
+    "lines": {
+      "toggle": "Tel que répondu : {{result}}, {{when}}",
+      "changedSince": "Modifié depuis la réponse"
+    }
   },
   "workshopStatus": {
     "planned": "Planifié",
