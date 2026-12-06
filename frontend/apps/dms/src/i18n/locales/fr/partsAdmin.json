@@ -7,7 +7,7 @@
   },
   "articleGroups": {
     "title": "Groupes d'articles",
-    "note": "Chaque article appartient à un groupe d'articles. Sans groupe d'articles, aucun article ne peut être saisi.",
+    "note": "Chaque article appartient à un groupe d'articles. Un nouvel article propose le groupe « Par défaut ». Sans groupe d'articles, aucun article ne peut être saisi.",
     "add": "Ajouter un groupe d'articles",
     "empty": "Aucun groupe d'articles pour l'instant. Saisissez le premier pour pouvoir saisir des articles.",
     "createTitle": "Ajouter un groupe d'articles",
@@ -16,14 +16,18 @@
     "noMarkup": "Pas de majoration",
     "markupValue": "{{percent}} %",
     "withoutAsking": "Sans demande",
-    "pairwise": "Par paire"
+    "pairwise": "Par paire",
+    "defaultBadge": "Par défaut",
+    "makeDefault": "Définir par défaut",
+    "makeDefaultNamed": "Définir par défaut : {{name}}",
+    "makeDefaultError": "Le groupe d'articles par défaut n'a pas pu être modifié."
   },
   "samples": {
     "badge": "Modèle",
     "confirm": "Confirmer",
     "confirmNamed": "Confirmer : {{name}}",
     "note": "Les entrées «Modèle» proviennent du jeu de départ de Nexotec. Confirmez-les ou adaptez-les.",
-    "confirmError": "L'unité n'a pas pu être confirmée."
+    "confirmError": "L'entrée n'a pas pu être confirmée."
   },
   "units": {
     "title": "Unités",

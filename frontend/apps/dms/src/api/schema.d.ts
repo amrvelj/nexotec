@@ -2194,6 +2194,48 @@ export interface paths {
         patch: operations["update_article_group_v1_dealerships__dealership_id__parts_article_groups__entry_id__patch"];
         trace?: never;
     };
+    "/v1/dealerships/{dealership_id}/parts/article-groups/{entry_id}/confirmation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm Article Group
+         * @description «Bestätigen»: a group of the starting set stays as it is and is the Betrieb's own from
+         *     now on (ruling 174). Confirming a group that is no sample changes nothing.
+         */
+        post: operations["confirm_article_group_v1_dealerships__dealership_id__parts_article_groups__entry_id__confirmation_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dealerships/{dealership_id}/parts/article-groups/{entry_id}/default": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make Article Group The Default
+         * @description This group is the one a new article proposes from now on (rulings 213, 219); the group
+         *     that was stops being it, at a new version. Making the default the default changes nothing.
+         */
+        post: operations["make_article_group_the_default_v1_dealerships__dealership_id__parts_article_groups__entry_id__default_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/dealerships/{dealership_id}/parts/articles": {
         parameters: {
             query?: never;
@@ -15467,6 +15509,10 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Isdefault */
+            isDefault: boolean;
+            /** Issample */
+            isSample: boolean;
             /** Markuppercent */
             markupPercent: string | null;
             /** Mayaddwithoutasking */
@@ -15479,6 +15525,8 @@ export interface components {
             };
             /** Pairwise */
             pairwise: boolean;
+            /** Seedcode */
+            seedCode: string | null;
             /** Sortorder */
             sortOrder: number;
             /** Version */
@@ -26871,6 +26919,84 @@ export interface operations {
                 "application/json": components["schemas"]["PartsArticleGroupUpdate"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartsArticleGroupRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_article_group_v1_dealerships__dealership_id__parts_article_groups__entry_id__confirmation_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                entry_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartsArticleGroupRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    make_article_group_the_default_v1_dealerships__dealership_id__parts_article_groups__entry_id__default_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                entry_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {

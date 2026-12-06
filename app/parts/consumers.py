@@ -1,19 +1,22 @@
 """The Parts context's outbox consumers, registered in `app/worker.py::register_handlers`:
 
 - `platform.module_entitlement.granted` -> `parts.starting_units_on_module_granted`
-  (`handle_module_entitlement_granted_message`, KAN-963; ruling 196, check 201): when a
-  Betrieb holds Aftersales, Nexotec's five units are copied into its list, once ever
-  (`services/starting_units.py`). **Aftersales, not the switch «Parts»** (ADR-258): the area
-  Parts works for every Betrieb with Aftersales. A grant of any other module is a no-op.
-  Idempotent twice over: by `eventId` (the harness, `consume_once`, which commits) and by the
-  Betrieb's marker row, so a re-grant or a restated fact with a new `eventId` copies nothing
-  either.
+  (`handle_module_entitlement_granted_message`, KAN-963; rulings 196, 213 and 219; checks 201
+  and 209): when a Betrieb holds Aftersales, Nexotec's five units and seven article groups
+  are copied into its lists, each set once ever (`services/starting_sets.py`), and the
+  Betrieb gets its default article group. **Aftersales, not the switch «Parts»** (ADR-258):
+  the area Parts works for every Betrieb with Aftersales. A grant of any other module is a
+  no-op. Idempotent twice over: by `eventId` (the harness, `consume_once`, which commits) and
+  by each set's marker row, so a re-grant or a restated fact with a new `eventId` copies
+  nothing again — and copies the set a Betrieb does not have yet. The consumer keeps its name
+  from when the units were the only set: a name is a contract with the processed-events
+  table.
 - `platform.dealership.updated` -> `parts.unit_sample_names_on_dealership_updated`
   (`handle_dealership_updated_message`; KAN-841's rule for a starting set): when the Betrieb's
-  default correspondence language changed, every unit still a sample is renamed into the
-  language as it now stands (`starting_units.rename_samples`, which re-reads the language
-  through `platform.public`). Any other change of the Betrieb is a no-op. Idempotent by
-  `eventId` and by itself: a sample already in the language is left alone.
+  default correspondence language changed, every unit and article group still a sample is
+  renamed into the language as it now stands (`starting_sets.rename_set_samples`, which
+  re-reads the language through `platform.public`). Any other change of the Betrieb is a
+  no-op. Idempotent by `eventId` and by itself: a sample already in the language is left alone.
 - `contact.merged` -> `parts.contact_merged` (`handle_contact_merged_message`; ADR-267): a
   supplier row naming the merged contact moves to the survivor, in Parts' own transaction
   (ADR-047; the merge writes nothing of Parts'). The fact's tenant is the **group**
@@ -34,8 +37,8 @@ from sqlalchemy.orm import Session
 from app.contact.public import resolve_live_contact_id
 from app.core.outbox_model import OutboxMessage
 from app.core.permissions import ModuleCode
+from app.parts.services import starting_article_groups, starting_units
 from app.parts.services.locks import lock_supplier_contacts
-from app.parts.services.starting_units import copy_starting_units, rename_samples
 from app.parts.services.suppliers import repoint_merged_supplier
 from app.platform.public import DEALERSHIP_UPDATED_EVENT, MODULE_ENTITLEMENT_GRANTED_EVENT
 
@@ -56,7 +59,10 @@ def handle_module_entitlement_granted_message(db: Session, message: OutboxMessag
         return
     if message.tenant_id is None:
         raise ValueError(f"{message.event_type} message {message.id} has no tenant_id.")
-    copy_starting_units(db, dealership_id=message.tenant_id, source_event_id=message.id)
+    starting_units.copy_starting_units(db, dealership_id=message.tenant_id, source_event_id=message.id)
+    starting_article_groups.copy_starting_article_groups(
+        db, dealership_id=message.tenant_id, source_event_id=message.id
+    )
 
 
 def handle_dealership_updated_message(db: Session, message: OutboxMessage) -> None:
@@ -64,7 +70,8 @@ def handle_dealership_updated_message(db: Session, message: OutboxMessage) -> No
         return
     if message.tenant_id is None:
         raise ValueError(f"{message.event_type} message {message.id} has no tenant_id.")
-    rename_samples(db, dealership_id=message.tenant_id, source_event_id=message.id)
+    starting_units.rename_samples(db, dealership_id=message.tenant_id, source_event_id=message.id)
+    starting_article_groups.rename_samples(db, dealership_id=message.tenant_id, source_event_id=message.id)
 
 
 def handle_contact_merged_message(db: Session, message: OutboxMessage) -> None:

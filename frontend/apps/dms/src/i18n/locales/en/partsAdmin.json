@@ -7,7 +7,7 @@
   },
   "articleGroups": {
     "title": "Article groups",
-    "note": "Every article belongs to an article group. Without an article group no article can be entered.",
+    "note": "Every article belongs to an article group. A new article proposes the «Default» group. Without an article group no article can be created.",
     "add": "Add article group",
     "empty": "No article groups yet. Enter the first one so that articles can be entered.",
     "createTitle": "Add article group",
@@ -16,14 +16,18 @@
     "noMarkup": "No markup",
     "markupValue": "{{percent}} %",
     "withoutAsking": "Without asking",
-    "pairwise": "In pairs"
+    "pairwise": "In pairs",
+    "defaultBadge": "Default",
+    "makeDefault": "Make default",
+    "makeDefaultNamed": "Make default: {{name}}",
+    "makeDefaultError": "The default article group could not be changed."
   },
   "samples": {
     "badge": "Sample",
     "confirm": "Confirm",
     "confirmNamed": "Confirm: {{name}}",
     "note": "Entries marked «Sample» come from Nexotec's starting set. Confirm or adapt them.",
-    "confirmError": "The unit could not be confirmed."
+    "confirmError": "The entry could not be confirmed."
   },
   "units": {
     "title": "Units",

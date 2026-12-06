@@ -5,15 +5,20 @@ A name typed once with optional translations (ruling 176), a place in the list, 
 its own fields: a unit's «takes decimals»; an article group's markup and its two ticks; a
 reason's kind. Names are unique per list, ignoring case — for reasons per kind.
 
-A unit copied from Nexotec's starting set is a **sample** until the manager changes or
-confirms it (ruling 174; ADR-222, as the planner's types): a real change ends the sample,
-«Bestätigen» ends it without a change. Article groups and reasons have no starting set.
+A unit or an article group copied from Nexotec's starting set is a **sample** until the
+manager changes or confirms it (ruling 174; ADR-222, as the planner's types): a real change
+ends the sample, «Bestätigen» ends it without a change. Reasons have no starting set (ruling
+202).
+
+**One article group is the default** (rulings 213, 219; section 10): a new article proposes
+it. The first group of a Betrieb that has no default becomes it; `make_default` moves it; the
+default is deleted only after another group was made the default — or as the Betrieb's last
+group (409 `parts_article_group_is_default` otherwise). So a default exists while there are
+groups. Being or not being the default is the list's, not the entry's: moving it ends no
+sample.
 
 A decimal figure is stored and audited at its column's scale: a markup typed `35.5` is
 `35.50`, so a PATCH naming the stored value in another spelling changes nothing.
-
-Nothing uses an entry before the article exists (the next pull request of KAN-963): until
-then every entry can be deleted. The refusal for an entry in use arrives with the article.
 
 A name is unique in its list ignoring case: compared on the model's `name_key`, the name
 folded in Python, so the rule does not depend on the database's ctype — the unique indexes
@@ -59,6 +64,8 @@ class ListSpec:
     # The article's column that names an entry of this list, or None: an entry an article
     # names cannot be deleted.
     article_column: str | None = None
+    # Whether one entry of the list is its default (`is_default`).
+    has_default: bool = False
 
 
 UNITS = ListSpec(Unit, "parts_unit", ("takes_decimals",), has_sample=True, article_column="unit_id")
@@ -66,7 +73,9 @@ ARTICLE_GROUPS = ListSpec(
     ArticleGroup,
     "parts_article_group",
     ("markup_percent", "may_add_without_asking", "pairwise"),
+    has_sample=True,
     article_column="article_group_id",
+    has_default=True,
 )
 REASONS = ListSpec(Reason, "parts_reason", (), partition="kind")
 
@@ -147,9 +156,26 @@ def _audit(spec: ListSpec, entry: Any) -> dict[str, Any]:
     if spec.has_sample:
         snapshot["seedCode"] = entry.seed_code
         snapshot["isSample"] = entry.is_sample
+    if spec.has_default:
+        snapshot["isDefault"] = entry.is_default
     for field in spec.figures:
         snapshot[_camel(field)] = _plain(getattr(entry, field))
     return snapshot
+
+
+def snapshot(spec: ListSpec, entry: Any) -> dict[str, Any]:
+    """An entry as its audit rows show it."""
+
+    return _audit(spec, entry)
+
+
+def default_article_group(db: Session, *, dealership_id: uuid.UUID) -> ArticleGroup | None:
+    """The group a new article of the Betrieb proposes (rulings 213, 219); None while the
+    Betrieb has no group — or none yet made the default."""
+
+    return db.scalar(
+        select(ArticleGroup).where(ArticleGroup.tenant_id == dealership_id, ArticleGroup.is_default.is_(True))
+    )
 
 
 def name_taken(
@@ -207,6 +233,9 @@ def create_entry(
         updated_by=actor_id,
         **{field: _at_scale(field, value) for field, value in fields.items()},
     )
+    if spec.has_default and default_article_group(db, dealership_id=dealership_id) is None:
+        # A default exists while there are groups (section 10): the first one is it.
+        entry.is_default = True
     db.add(entry)
     try:
         with db.begin_nested():
@@ -320,6 +349,65 @@ def confirm_entry(
     return entry
 
 
+def make_default(
+    db: Session,
+    *,
+    dealership_id: uuid.UUID,
+    entry_id: uuid.UUID,
+    expected_version: int,
+    actor_id: uuid.UUID | None,
+) -> ArticleGroup:
+    """Makes this article group the one a new article proposes (ruling 219: the Betrieb can
+    move the default). The group that was the default stops being it in the same write — both
+    rows get a new version, both are audited. Making the default the default changes nothing.
+    Neither group's sample state changes: the default is the list's, not the entry's."""
+
+    lock_master_data(db, dealership_id)
+    entry = get_entry_or_404(db, ARTICLE_GROUPS, dealership_id=dealership_id, entry_id=entry_id, lock=True)
+    check_version(entry.version, expected_version, entity_name="List entry")
+    if entry.is_default:
+        return entry
+    was = db.scalar(
+        select(ArticleGroup)
+        .where(ArticleGroup.tenant_id == dealership_id, ArticleGroup.is_default.is_(True))
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if was is not None:
+        before = _audit(ARTICLE_GROUPS, was)
+        was.is_default = False
+        was.version += 1
+        was.updated_by = actor_id
+        # Before the new default is written: the unique index allows one per Betrieb.
+        db.flush()
+        record_audit_event(
+            db,
+            entity_type=ARTICLE_GROUPS.entity_type,
+            entity_id=was.id,
+            tenant_id=dealership_id,
+            action="default_moved_away",
+            actor_id=actor_id,
+            before=before,
+            after=_audit(ARTICLE_GROUPS, was),
+        )
+    before = _audit(ARTICLE_GROUPS, entry)
+    entry.is_default = True
+    entry.version += 1
+    entry.updated_by = actor_id
+    db.flush()
+    record_audit_event(
+        db,
+        entity_type=ARTICLE_GROUPS.entity_type,
+        entity_id=entry.id,
+        tenant_id=dealership_id,
+        action="make_default",
+        actor_id=actor_id,
+        before=before,
+        after=_audit(ARTICLE_GROUPS, entry),
+    )
+    return entry
+
+
 def delete_entry(
     db: Session,
     spec: ListSpec,
@@ -331,7 +419,9 @@ def delete_entry(
 ) -> None:
     """Deletes an entry nothing uses. A unit or an article group an article names stays —
     409 `parts_list_entry_in_use`; every article write holds the same lock, so none can name
-    the entry between this check and the delete."""
+    the entry between this check and the delete. The default article group stays while the
+    Betrieb has another group — 409 `parts_article_group_is_default`: another one is made the
+    default first (section 10). The Betrieb's last group can go."""
 
     lock_master_data(db, dealership_id)
     entry = get_entry_or_404(db, spec, dealership_id=dealership_id, entry_id=entry_id, lock=True)
@@ -345,6 +435,15 @@ def delete_entry(
         if named is not None:
             raise ConflictError(
                 "An article uses this entry; it cannot be deleted.", details={"reason": "parts_list_entry_in_use"}
+            )
+    # In use is said first: such a group cannot go whichever group is the default.
+    if spec.has_default and entry.is_default:
+        model = spec.model
+        another = db.scalar(select(model.id).where(model.tenant_id == dealership_id, model.id != entry_id).limit(1))
+        if another is not None:
+            raise ConflictError(
+                "This is the default article group; make another group the default first.",
+                details={"reason": "parts_article_group_is_default"},
             )
     before = _audit(spec, entry)
     db.delete(entry)
@@ -369,9 +468,12 @@ __all__ = [
     "change_entry",
     "confirm_entry",
     "create_entry",
+    "default_article_group",
     "delete_entry",
     "get_entry_or_404",
     "has_entries",
     "list_entries",
+    "make_default",
     "name_taken",
+    "snapshot",
 ]

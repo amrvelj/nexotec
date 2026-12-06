@@ -40,15 +40,19 @@ def _with_units(client, db, engine) -> Dealership:
 
 
 def _renamed_rows(db, dealership_id) -> list[AuditEvent]:
-    return list(
-        db.scalars(
+    """The units' renamings (the article groups' samples are renamed under a row of their own)."""
+
+    return [
+        row
+        for row in db.scalars(
             select(AuditEvent).where(
                 AuditEvent.tenant_id == dealership_id,
                 AuditEvent.entity_type == "parts_starting_set",
                 AuditEvent.action == "starting_set_renamed",
             )
         )
-    )
+        if row.after["set"] == "units"
+    ]
 
 
 # --- a copied unit is a sample --------------------------------------------------------------------
@@ -95,7 +99,9 @@ def test_the_untouched_samples_take_the_new_language_the_old_name_moving_to_the_
         assert row.name_translations == {lang.value: name for lang, name in seed.names.items() if lang != FR}
         assert row.name_key == fold_name(seed.names[FR])
     [audit] = _renamed_rows(db_session, dealership.id)
-    marker = db_session.scalars(select(StartingSet).where(StartingSet.tenant_id == dealership.id)).one()
+    marker = db_session.scalars(
+        select(StartingSet).where(StartingSet.tenant_id == dealership.id, StartingSet.set_code == "units")
+    ).one()
     assert audit.actor_id is None and audit.entity_id == marker.id
     assert audit.after["language"] == "fr" and audit.after["sourceEventId"] == str(fact.id)
     assert audit.after["units"][0] == {

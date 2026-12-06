@@ -27,10 +27,12 @@ const tick = (on: boolean, label: string): ReactNode => (on ? <Badge tone="purpl
  * list, and — for who may write `parts_master_data` — adds, changes and deletes
  * an entry, every change of a row with If-Match; a refusal stays on
  * the dialog, and a stale version offers a reload there. Nexotec ships no
- * article group and no reason (ruling 202). A unit copied from Nexotec's
- * starting set (ruling 196) is a sample until the manager changes or confirms
- * it (ruling 174; ADR-222, as the planner's types): it carries «Muster» and
- * «Bestätigen».
+ * reason (ruling 202). A unit or an article group copied from Nexotec's
+ * starting sets (rulings 196, 213, 219) is a sample until the manager changes
+ * or confirms it (ruling 174; ADR-222, as the planner's types): it carries
+ * «Muster» and «Bestätigen». One article group is the default a new article
+ * proposes: it carries «Standard», every other group offers «Als Standard
+ * festlegen»; the default is deleted only after another one is the default.
  */
 export function PartsListSection({
   dealershipId,
@@ -60,8 +62,8 @@ export function PartsListSection({
   })
   const [dialog, setDialog] = useState<{ entry: PartsEntry | null } | null>(null)
   const [deleting, setDeleting] = useState<PartsEntry | null>(null)
-  const [confirmError, setConfirmError] = useState<unknown>(null)
-  const [confirming, setConfirming] = useState<string | null>(null)
+  const [actionError, setActionError] = useState<{ error: unknown; fallbackKey: string } | null>(null)
+  const [busy, setBusy] = useState<string | null>(null)
 
   const refresh = () => queryClient.invalidateQueries({ queryKey })
   // A stale version: the dialogs close and the list reads what is there now.
@@ -76,21 +78,22 @@ export function PartsListSection({
   const unit = list === 'units'
   const isSample = (entry: PartsEntry) => 'isSample' in entry && entry.isSample
   const anySample = entries.some(isSample)
-  // «Bestätigen» has no dialog: a refusal (someone changed the unit meanwhile) is said above
-  // the list, which then shows what is there now.
+  const isDefault = (entry: PartsEntry) => 'isDefault' in entry && entry.isDefault
+  // «Bestätigen» and «Als Standard festlegen» have no dialog: a refusal (someone changed the
+  // entry meanwhile) is said above the list, which then shows what is there now.
   // One request at a time: a second click while the first is under way would send a stale
   // version and answer a success with a refusal.
-  const confirm = async (entry: PartsEntry) => {
-    if (confirming !== null) return
-    setConfirming(entry.id)
-    setConfirmError(null)
+  const act = async (entry: PartsEntry, action: 'confirmation' | 'default', fallbackKey: string) => {
+    if (busy !== null) return
+    setBusy(`${action}:${entry.id}`)
+    setActionError(null)
     try {
-      await api.post(`${path}/${entry.id}/confirmation`, undefined, { 'If-Match': String(entry.version) })
+      await api.post(`${path}/${entry.id}/${action}`, undefined, { 'If-Match': String(entry.version) })
     } catch (error) {
-      setConfirmError(error)
+      setActionError({ error, fallbackKey })
     }
     await refresh()
-    setConfirming(null)
+    setBusy(null)
   }
 
   return (
@@ -121,9 +124,9 @@ export function PartsListSection({
           {apiRefusalText(t, query.error, 'partsAdmin.loadError')}
         </Alert>
       )}
-      {confirmError !== null && (
-        <Alert color="red" role="alert" withCloseButton closeButtonLabel={t('common.dismiss')} onClose={() => setConfirmError(null)}>
-          {apiRefusalText(t, confirmError, 'partsAdmin.samples.confirmError')}
+      {actionError !== null && (
+        <Alert color="red" role="alert" withCloseButton closeButtonLabel={t('common.dismiss')} onClose={() => setActionError(null)}>
+          {apiRefusalText(t, actionError.error, actionError.fallbackKey)}
         </Alert>
       )}
       {query.isLoading && <Skeleton height={80} radius="md" />}
@@ -155,6 +158,7 @@ export function PartsListSection({
                       <Group gap="xs">
                         <Text fz="sm">{shown}</Text>
                         {isSample(entry) && <Badge tone="warning">{t('partsAdmin.samples.badge')}</Badge>}
+                        {isDefault(entry) && <Badge tone="purple">{t('partsAdmin.articleGroups.defaultBadge')}</Badge>}
                       </Group>
                     </Table.Td>
                     {group && (
@@ -180,13 +184,24 @@ export function PartsListSection({
                     <Table.Td>
                       {canWrite && (
                         <Group gap="xs" justify="flex-end" wrap="nowrap">
+                          {group && !isDefault(entry) && (
+                            <Button
+                              size="compact-xs"
+                              variant="default"
+                              aria-label={t('partsAdmin.articleGroups.makeDefaultNamed', { name: shown })}
+                              loading={busy === `default:${entry.id}`}
+                              onClick={() => void act(entry, 'default', 'partsAdmin.articleGroups.makeDefaultError')}
+                            >
+                              {t('partsAdmin.articleGroups.makeDefault')}
+                            </Button>
+                          )}
                           {isSample(entry) && (
                             <Button
                               size="compact-xs"
                               variant="light"
                               aria-label={t('partsAdmin.samples.confirmNamed', { name: shown })}
-                              loading={confirming === entry.id}
-                              onClick={() => void confirm(entry)}
+                              loading={busy === `confirmation:${entry.id}`}
+                              onClick={() => void act(entry, 'confirmation', 'partsAdmin.samples.confirmError')}
                             >
                               {t('partsAdmin.samples.confirm')}
                             </Button>

@@ -37,8 +37,20 @@ const GROUPS = [
     mayAddWithoutAsking: false,
     pairwise: true,
     version: 3,
+    isDefault: true,
+    seedCode: null,
+    isSample: false,
   }),
-  entry('g-2', 'Öl', { markupPercent: null, mayAddWithoutAsking: true, pairwise: false }),
+  entry('g-2', 'Öl', { markupPercent: null, mayAddWithoutAsking: true, pairwise: false, isDefault: false, seedCode: null, isSample: false }),
+  // A group of Nexotec's starting set, still a sample (rulings 213, 219): names only.
+  entry('g-3', 'Zubehör', {
+    markupPercent: null,
+    mayAddWithoutAsking: false,
+    pairwise: false,
+    isDefault: false,
+    seedCode: 'article_group.accessories',
+    isSample: true,
+  }),
 ]
 const UNITS = [
   // Still Nexotec's sample (ruling 174); «Liter» was changed or confirmed, so it is the Betrieb's own.
@@ -232,6 +244,89 @@ describe('Verwaltung › Werkstatt › Artikelgruppen (KAN-963)', () => {
     await user.click(within(dialog).getByRole('button', { name: i18n.t('partsAdmin.actions.delete') }))
     await waitFor(() => expect(calls(backend, 'DELETE', /\/article-groups\/g-2$/)).toHaveLength(1))
     expect(calls(backend, 'DELETE', /\/article-groups\/g-2$/)[0].headers.get('If-Match')).toBe('1')
+  })
+
+  it('marks the default group and makes another the default with If-Match (rulings 213, 219)', async () => {
+    const user = userEvent.setup()
+    let groups: Array<Record<string, unknown>> = GROUPS
+    const backend = install({
+      extra: [
+        { method: 'GET', match: new RegExp(`${PARTS}/article-groups$`), handler: () => ({ items: groups }) },
+        {
+          method: 'POST',
+          match: new RegExp(`${PARTS}/article-groups/g-2/default$`),
+          handler: () => {
+            groups = [
+              { ...GROUPS[0], isDefault: false, version: 4 },
+              { ...GROUPS[1], isDefault: true, version: 2 },
+              GROUPS[2],
+            ]
+            return groups[1]
+          },
+        },
+      ],
+    })
+    renderWithProviders(<ArticleGroupsPage />)
+    const table_ = await table('partsAdmin.articleGroups.title')
+    const brakes = within(table_).getByRole('row', { name: (n) => n.includes('Bremsbeläge') })
+    expect(within(brakes).getByText(i18n.t('partsAdmin.articleGroups.defaultBadge'))).toBeInTheDocument()
+    // The default has no «make default» of its own.
+    expect(
+      within(brakes).queryByRole('button', { name: i18n.t('partsAdmin.articleGroups.makeDefaultNamed', { name: 'Bremsbeläge' }) }),
+    ).toBeNull()
+    const oil = within(table_).getByRole('row', { name: (n) => n.includes('Öl') })
+    expect(within(oil).queryByText(i18n.t('partsAdmin.articleGroups.defaultBadge'))).toBeNull()
+
+    await user.dblClick(within(oil).getByRole('button', { name: i18n.t('partsAdmin.articleGroups.makeDefaultNamed', { name: 'Öl' }) }))
+    await waitFor(() => expect(calls(backend, 'POST', /\/article-groups\/g-2\/default$/)).toHaveLength(1))
+    expect(calls(backend, 'POST', /\/article-groups\/g-2\/default$/)[0].headers.get('If-Match')).toBe('1')
+    await waitFor(() =>
+      expect(
+        within(within(table_).getByRole('row', { name: (n) => n.includes('Öl') })).getByText(
+          i18n.t('partsAdmin.articleGroups.defaultBadge'),
+        ),
+      ).toBeInTheDocument(),
+    )
+  })
+
+  it('marks a group of the starting set as a sample and confirms it with If-Match', async () => {
+    const user = userEvent.setup()
+    const backend = install({
+      extra: [
+        {
+          method: 'POST',
+          match: new RegExp(`${PARTS}/article-groups/g-3/confirmation$`),
+          handler: () => ({ ...GROUPS[2], isSample: false, version: 2 }),
+        },
+      ],
+    })
+    renderWithProviders(<ArticleGroupsPage />)
+    const table_ = await table('partsAdmin.articleGroups.title')
+    const accessories = within(table_).getByRole('row', { name: (n) => n.includes('Zubehör') })
+    expect(within(accessories).getByText(i18n.t('partsAdmin.samples.badge'))).toBeInTheDocument()
+    await user.click(within(accessories).getByRole('button', { name: i18n.t('partsAdmin.samples.confirmNamed', { name: 'Zubehör' }) }))
+    await waitFor(() => expect(calls(backend, 'POST', /\/article-groups\/g-3\/confirmation$/)).toHaveLength(1))
+    expect(calls(backend, 'POST', /\/article-groups\/g-3\/confirmation$/)[0].headers.get('If-Match')).toBe('1')
+  })
+
+  it('says why the default group is not deleted', async () => {
+    const user = userEvent.setup()
+    install({
+      extra: [
+        {
+          method: 'DELETE',
+          match: new RegExp(`${PARTS}/article-groups/g-1$`),
+          handler: () =>
+            status(409, { error: { code: 'conflict', message: 'default', details: { reason: 'parts_article_group_is_default' } } }),
+        },
+      ],
+    })
+    renderWithProviders(<ArticleGroupsPage />)
+    const groups = await table('partsAdmin.articleGroups.title')
+    await user.click(within(groups).getByRole('button', { name: i18n.t('partsAdmin.actions.deleteNamed', { name: 'Bremsbeläge' }) }))
+    const dialog = await screen.findByRole('dialog', { name: i18n.t('partsAdmin.articleGroups.deleteTitle') })
+    await user.click(within(dialog).getByRole('button', { name: i18n.t('partsAdmin.actions.delete') }))
+    expect(await within(dialog).findByText(i18n.t('apiRefusal.reasons.parts_article_group_is_default'))).toBeInTheDocument()
   })
 
   it('shows the entries without any write to who may only read', async () => {

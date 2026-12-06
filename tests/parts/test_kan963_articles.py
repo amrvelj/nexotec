@@ -587,7 +587,14 @@ def test_a_unit_or_group_an_article_names_is_not_deleted(client, shop, path, fie
     # Once no article names it, it goes.
     other = a.unit(client, shop.dealership_id, shop.boss, "Paar") if path == "units" else a.group(client, shop.dealership_id, shop.boss, "Übrige")
     a.change(client, shop, article, {field: other})
-    assert client.delete(f"{base}/{used}", headers={**shop.boss, "If-Match": "1"}).status_code == 204
+    version = "1"
+    if path == "article-groups":
+        # The shop's group is the Betrieb's first and so its default (rulings 213, 219): it goes
+        # only once another group is the default.
+        moved = client.post(f"{base}/{other}/default", headers={**shop.boss, "If-Match": "1"})
+        assert moved.status_code == 200, moved.text
+        version = "2"
+    assert client.delete(f"{base}/{used}", headers={**shop.boss, "If-Match": version}).status_code == 204
 
 
 # --- a contact merge --------------------------------------------------------------------------

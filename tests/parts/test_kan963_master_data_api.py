@@ -13,6 +13,7 @@ from app.core.permissions import ModuleCode
 from app.parts.api import master_data as master_data_api
 from app.parts.models.master_data import ArticleGroup, Unit, fold_name
 from app.parts.services import master_data as lists
+from app.parts.services import starting_article_groups as groups_set
 from app.parts.services import starting_units as units
 from app.platform.organisation.models.module_entitlement import ModuleEntitlement
 from tests import parts_support as p
@@ -277,6 +278,70 @@ def test_an_article_group_has_a_markup_and_the_two_ticks(client, db_session, sho
     row = db_session.get(ArticleGroup, uuid.UUID(group["id"]))
     db_session.refresh(row)
     assert row.markup_percent is None and row.version == 2
+
+
+@pytest.fixture()
+def group_samples(client, db_session, shop):
+    """The Betrieb with Nexotec's seven article groups copied, as the grant of Aftersales copies them."""
+
+    dealership_id, boss = shop
+    assert groups_set.copy_starting_article_groups(db_session, dealership_id=dealership_id, source_event_id=None) is True
+    db_session.commit()
+    listed = client.get(f"{p.base(dealership_id)}/article-groups", headers=boss).json()["items"]
+    return dealership_id, boss, {item["seedCode"]: item for item in listed}
+
+
+def test_the_groups_of_the_set_read_as_samples_and_ersatzteile_as_the_default(client, group_samples):
+    """Check 209 at the API: the seven groups, names only, «Ersatzteile» the default."""
+
+    dealership_id, boss, by_code = group_samples
+    assert list(by_code) == [seed.code for seed in groups_set.GROUPS_OF_THE_SET]
+    assert all(item["isSample"] is True for item in by_code.values())
+    assert [code for code, item in by_code.items() if item["isDefault"]] == [groups_set.DEFAULT_CODE]
+    assert all(
+        (item["markupPercent"], item["mayAddWithoutAsking"], item["pairwise"]) == (None, False, False)
+        for item in by_code.values()
+    )
+    own = _post(client, f"{p.base(dealership_id)}/article-groups", {"name": "Bremsen"}, boss)
+    assert (own["isSample"], own["seedCode"], own["isDefault"]) == (False, None, False)
+
+
+def test_the_default_moves_with_if_match_and_only_the_manager_moves_it(client, db_session, group_samples):
+    dealership_id, boss, by_code = group_samples
+    tyres = by_code["article_group.tyres_and_wheels"]
+    path = f"{p.base(dealership_id)}/article-groups/{tyres['id']}/default"
+    desk = p.headers(client, db_session, dealership_id, roles=frozenset({AccessRole.AFTERSALES, AccessRole.PARTS}))
+    assert client.post(path, headers={**desk, "If-Match": "1"}).status_code == 403
+    assert client.post(path, headers=boss).status_code == 400  # If-Match is required
+    stale = client.post(path, headers={**boss, "If-Match": "7"})
+    assert stale.status_code == 409, stale.text
+
+    moved = client.post(path, headers={**boss, "If-Match": "1", "Idempotency-Key": str(uuid.uuid4())})
+    assert moved.status_code == 200, moved.text
+    assert (moved.json()["isDefault"], moved.json()["version"], moved.json()["isSample"]) == (True, 2, True)
+    listed = client.get(f"{p.base(dealership_id)}/article-groups", headers=boss).json()["items"]
+    assert [item["seedCode"] for item in listed if item["isDefault"]] == ["article_group.tyres_and_wheels"]
+
+    other = p.betrieb(client, db_session)
+    stranger = p.headers(client, db_session, other, manager=True)
+    assert client.post(path, headers={**stranger, "If-Match": "2"}).status_code == 404
+
+
+def test_the_default_group_is_not_deleted_while_another_group_exists(client, group_samples):
+    dealership_id, boss, by_code = group_samples
+    spare_parts = by_code[groups_set.DEFAULT_CODE]
+    refused = client.delete(f"{p.base(dealership_id)}/article-groups/{spare_parts['id']}", headers={**boss, "If-Match": "1"})
+    assert (refused.status_code, _reason(refused)) == (409, "parts_article_group_is_default")
+
+
+def test_a_group_sample_is_confirmed_with_if_match(client, db_session, group_samples):
+    dealership_id, boss, by_code = group_samples
+    sundries = by_code["article_group.sundries"]
+    path = f"{p.base(dealership_id)}/article-groups/{sundries['id']}/confirmation"
+    confirmed = client.post(path, headers={**boss, "If-Match": "1"})
+    assert confirmed.status_code == 200, confirmed.text
+    assert (confirmed.json()["isSample"], confirmed.json()["version"], confirmed.json()["name"]) == (False, 2, "Kleinmaterial")
+    assert client.post(path, headers={**boss, "If-Match": "1"}).status_code == 409
 
 
 def test_a_markup_is_kept_at_two_decimals_and_the_same_figure_typed_otherwise_changes_nothing(client, db_session, shop):

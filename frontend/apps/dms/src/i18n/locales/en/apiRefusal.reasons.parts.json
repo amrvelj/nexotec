@@ -1,6 +1,7 @@
 {
   "parts_article_double": "An article of this manufacturer with this manufacturer's number already exists: {{number}} {{name}}. Confirm to save it all the same.",
   "parts_article_field_required": "An article needs its number, its name, an article group and a unit.",
+  "parts_article_group_is_default": "This is the default article group a new article proposes. Make another group the default first; then it can be deleted.",
   "parts_article_group_unknown": "The business does not have this article group (any more). Choose another.",
   "parts_article_number_blank": "An article number has at least one letter or digit.",
   "parts_article_number_taken": "The business already has an article with this number: {{number}}. Case, dashes and spaces do not count when numbers are compared.",

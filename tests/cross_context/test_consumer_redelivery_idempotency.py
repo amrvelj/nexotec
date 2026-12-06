@@ -1541,9 +1541,11 @@ def _starting_sets_on_module_granted(db_session, engine, monkeypatch):
 
 
 def _starting_units_on_module_granted(db_session, engine, monkeypatch):
-    """KAN-963 (ruling 196, check 201) — a Betrieb granted Aftersales: Nexotec's five units
-    copied once into Parts' list. The measure counts the marker row, written in the copy's
-    transaction; that the units are not copied twice is `tests/parts/test_kan963_starting_units.py`."""
+    """KAN-963 (rulings 196, 213 and 219; checks 201 and 209) — a Betrieb granted Aftersales:
+    Nexotec's five units and seven article groups copied once into Parts' lists. The measure
+    counts complete copies — the fewer of the two sets' marker rows, both written in the copy's
+    transaction; that nothing is copied twice is `tests/parts/test_kan963_starting_units.py` and
+    `test_kan963_starting_article_groups.py`."""
 
     from app.core.permissions import ModuleCode
     from app.parts.models.starting_set import StartingSet
@@ -1557,9 +1559,15 @@ def _starting_units_on_module_granted(db_session, engine, monkeypatch):
     row = db_session.scalars(select(ModuleEntitlement).where(ModuleEntitlement.dealership_id == dealership.id)).one()
 
     def markers(db: Session) -> int:
-        return db.scalar(
-            select(func.count()).select_from(StartingSet).where(StartingSet.tenant_id == dealership.id)
-        )
+        counts = {
+            set_code: count
+            for set_code, count in db.execute(
+                select(StartingSet.set_code, func.count())
+                .where(StartingSet.tenant_id == dealership.id)
+                .group_by(StartingSet.set_code)
+            ).all()
+        }
+        return min(counts.get("units", 0), counts.get("article_groups", 0))
 
     return _message(db_session, entitlement_facts.MODULE_ENTITLEMENT_GRANTED_EVENT, row.id), markers
 

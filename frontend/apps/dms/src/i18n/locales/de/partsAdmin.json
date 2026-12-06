@@ -7,7 +7,7 @@
   },
   "articleGroups": {
     "title": "Artikelgruppen",
-    "note": "Jeder Artikel gehört zu einer Artikelgruppe. Ohne Artikelgruppe lässt sich kein Artikel erfassen.",
+    "note": "Jeder Artikel gehört zu einer Artikelgruppe. Ein neuer Artikel schlägt die Gruppe «Standard» vor. Ohne Artikelgruppe lässt sich kein Artikel erfassen.",
     "add": "Artikelgruppe hinzufügen",
     "empty": "Noch keine Artikelgruppen. Erfassen Sie die erste, damit sich Artikel erfassen lassen.",
     "createTitle": "Artikelgruppe hinzufügen",
@@ -16,14 +16,18 @@
     "noMarkup": "Kein Aufschlag",
     "markupValue": "{{percent}} %",
     "withoutAsking": "Ohne Rückfrage",
-    "pairwise": "Paarweise"
+    "pairwise": "Paarweise",
+    "defaultBadge": "Standard",
+    "makeDefault": "Als Standard festlegen",
+    "makeDefaultNamed": "Als Standard festlegen: {{name}}",
+    "makeDefaultError": "Die Standard-Artikelgruppe konnte nicht geändert werden."
   },
   "samples": {
     "badge": "Muster",
     "confirm": "Bestätigen",
     "confirmNamed": "Bestätigen: {{name}}",
     "note": "Einträge mit «Muster» stammen aus der Startvorlage von Nexotec. Bestätigen Sie sie oder passen Sie sie an.",
-    "confirmError": "Die Einheit konnte nicht bestätigt werden."
+    "confirmError": "Der Eintrag konnte nicht bestätigt werden."
   },
   "units": {
     "title": "Einheiten",

@@ -11,7 +11,12 @@ Betrieb's own.
 - **Article group** (`parts_article_group`): a markup in percent on the purchase price (none:
   that source of a sales price is skipped, section 3.1), and the ticks «may be added without
   asking» (ruling 85) and «paarweise» (decision 215). Stored here; the limit and the order
-  read them from KAN-964 on.
+  read them from KAN-964 on. The seven groups of the starting set (rulings 213, 219) carry
+  their `seed_code` and are samples as the units are — with no markup and no tick while they
+  are (ruling 219: names only). **One group is the default** (`is_default`): a new article
+  proposes it; one per Betrieb at most, and one always while the Betrieb has groups (section
+  10) — the service keeps that under the Betrieb's lock, the partial unique index backs the
+  «at most».
 - **Reason** (`parts_reason`): one list per kind — a return, a stock correction, closing the
   rest of a purchase, a write-off. An empty list means the reason is typed.
 
@@ -123,6 +128,29 @@ class ArticleGroup(PrimaryKeyMixin, PartsTenantMixin, VersionedMixin, TimestampM
             "markup_percent IS NULL OR (markup_percent >= 0 AND markup_percent <= 9999.99)",
             name="ck_parts_article_group_markup_percent",
         ),
+        Index(
+            "uq_parts_article_group_tenant_seed_code",
+            "tenant_id",
+            "seed_code",
+            unique=True,
+            postgresql_where=text("seed_code IS NOT NULL"),
+            sqlite_where=text("seed_code IS NOT NULL"),
+        ),
+        # One default group per Betrieb at most (rulings 213, 219).
+        Index(
+            "uq_parts_article_group_tenant_default",
+            "tenant_id",
+            unique=True,
+            postgresql_where=text("is_default"),
+            sqlite_where=text("is_default"),
+        ),
+        CheckConstraint("is_sample = false OR seed_code IS NOT NULL", name="ck_parts_article_group_sample_has_seed"),
+        # Ruling 219: Nexotec ships the names only — a sample has no markup and no tick; the
+        # Betrieb's first change of either ends the sample.
+        CheckConstraint(
+            "is_sample = false OR (markup_percent IS NULL AND may_add_without_asking = false AND pairwise = false)",
+            name="ck_parts_article_group_sample_has_no_figure",
+        ),
     )
 
     # On the purchase price (always net, ruling 189). None: no markup — that source is skipped.
@@ -131,6 +159,12 @@ class ArticleGroup(PrimaryKeyMixin, PartsTenantMixin, VersionedMixin, TimestampM
         Boolean, nullable=False, default=False, server_default=text("false")
     )
     pairwise: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
+    seed_code: Mapped[str | None] = mapped_column(String(SEED_CODE_LENGTH), nullable=True, info=IDENTIFIER_TEXT)
+    # A group of the starting set is Nexotec's sample until the Betrieb changes or confirms it
+    # (ruling 174; ADR-222). A sample's name follows the Betrieb's language (KAN-841).
+    is_sample: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
+    # The group a new article proposes (rulings 213, 219).
+    is_default: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
     sort_order: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=0, server_default=text("0"))
 
 

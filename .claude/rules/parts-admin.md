@@ -40,24 +40,27 @@ Last verified against main@943eb9a (2026-12-05). -->
   under the Betrieb's lock (`services/locks.py`), audited, `If-Match`. API
   `/v1/dealerships/{id}/parts/{units,article-groups,reasons}` behind `aftersales` alone, matrix row
   `parts_master_data`, Dealer Administration to the session guard. Migrations: chain `parts`.
-- **Nexotec ships no figure** (section 5): the starting set of units has names and «takes
-  decimals» only. `consumers.py` copies it on `platform.module_entitlement.granted` for
-  `aftersales`, once ever (marker `parts_starting_set`; ruling 196, check 201): a unit renamed or
-  removed never comes back, a name the Betrieb already uses is left alone. Betriebe that held
-  Aftersales before get it by `scripts/restate_module_entitlements.py --module aftersales`.
-- **A copied unit is a sample** (`is_sample`; ruling 174, ADR-222) until the manager changes it
-  or confirms it (`POST …/units/{id}/confirmation`); while a sample it follows the Betrieb's
-  correspondence language (KAN-841's rule; consumer of `platform.dealership.updated`, audit
-  `starting_set_renamed`). Reasons have no starting set (ruling 202 — an empty list means the
-  reason is typed).
-- **Article groups get a starting set too, with a default (rulings 213, 219; check 209)** —
-  ruled, **not built yet** (KAN-963's next pull request; until then a Betrieb starts with no
-  group): seven groups — Ersatzteile, Verschleissteile, Reifen und Räder, Öle und Flüssigkeiten,
-  Batterien und Elektrik, Zubehör, Kleinmaterial — **names only: no markup, no tick**, copied
-  once like the units; «Ersatzteile» is the default a new article proposes (in the dialog, created
-  on demand, and in the count). The Betrieb renames, adds and deletes groups and moves the default;
-  the default is deleted only after another group is made the default. Build it on the units'
-  copy — one copy routine for both sets, never a second one.
+- **Nexotec ships no figure** (section 5). Two starting sets, each copied on
+  `platform.module_entitlement.granted` for `aftersales`, **once ever per Betrieb and set** (marker
+  `parts_starting_set`, one row per `set_code`): the five units with their «takes decimals»
+  (ruling 196, check 201), and seven article groups — Ersatzteile, Verschleissteile, Reifen und
+  Räder, Öle und Flüssigkeiten, Batterien und Elektrik, Zubehör, Kleinmaterial — **names only: no
+  markup, no tick** (a check refuses a sample with either; rulings 213, 219, check 209). An entry
+  renamed or removed never comes back; a name the Betrieb already uses is left alone. One engine
+  for both (`services/starting_sets.py`); a new set is a `SeedSet` there, never a second copy
+  routine. Betriebe that held Aftersales before get what they lack by
+  `scripts/restate_module_entitlements.py --module aftersales`.
+- **The default article group** (`is_default`, one per Betrieb by a partial unique index): the
+  copy makes «Ersatzteile» the default unless the Betrieb has one (a group of its own of that
+  name becomes it); the first group of a Betrieb without one is it; `POST …/article-groups/{id}/
+  default` moves it (both rows audited, no sample ended). The default is deleted only as the last
+  group — otherwise 409 `parts_article_group_is_default`, said after «in use». A new article
+  proposes it (the dialog, created on demand, the count) — `master_data.default_article_group`.
+- **A copied unit or group is a sample** (`is_sample`; ruling 174, ADR-222) until the manager
+  changes it or confirms it (`POST …/{units,article-groups}/{id}/confirmation`); while a sample
+  it follows the Betrieb's correspondence language (KAN-841's rule; consumer of
+  `platform.dealership.updated`, audit `starting_set_renamed`). Reasons have no starting set
+  (ruling 202 — an empty list means the reason is typed).
 - **Where they are configured (A-RULE-0; ruling 203):** two tabs of Verwaltung › «Werkstatt» —
   `/administration/workshop/article-groups` and `…/parts` (P1 to P7 through the shared
   `SettingRows`, the units, the four reason lists); `components/partsAdmin/`. The first article

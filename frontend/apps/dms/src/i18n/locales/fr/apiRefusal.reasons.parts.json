@@ -1,6 +1,7 @@
 {
   "parts_article_double": "Un article de ce fabricant avec ce numéro de fabricant existe déjà : {{number}} {{name}}. Confirmez pour l'enregistrer malgré tout.",
   "parts_article_field_required": "Un article a besoin d'un numéro, d'une désignation, d'un groupe d'articles et d'une unité.",
+  "parts_article_group_is_default": "C'est le groupe d'articles par défaut, proposé pour chaque nouvel article. Définissez d'abord un autre groupe par défaut ; il pourra ensuite être supprimé.",
   "parts_article_group_unknown": "Ce groupe d'articles n'existe pas (ou plus) dans l'entreprise. Choisissez-en un autre.",
   "parts_article_number_blank": "Un numéro d'article contient au moins une lettre ou un chiffre.",
   "parts_article_number_taken": "L'entreprise a déjà un article portant ce numéro : {{number}}. La casse, les tirets et les espaces ne comptent pas dans la comparaison.",

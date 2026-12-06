@@ -1,6 +1,7 @@
 {
   "parts_article_double": "Es gibt bereits einen Artikel dieses Herstellers mit dieser Herstellernummer: {{number}} {{name}}. Bestätigen Sie, um ihn trotzdem zu speichern.",
   "parts_article_field_required": "Ein Artikel braucht Artikelnummer, Bezeichnung, Artikelgruppe und Einheit.",
+  "parts_article_group_is_default": "Das ist die Standard-Artikelgruppe, die ein neuer Artikel vorschlägt. Legen Sie zuerst eine andere Gruppe als Standard fest, dann lässt sie sich löschen.",
   "parts_article_group_unknown": "Diese Artikelgruppe gibt es im Betrieb nicht (mehr). Wählen Sie eine andere.",
   "parts_article_number_blank": "Eine Artikelnummer enthält mindestens einen Buchstaben oder eine Ziffer.",
   "parts_article_number_taken": "Der Betrieb hat bereits einen Artikel mit dieser Nummer: {{number}}. Gross- und Kleinschreibung, Bindestriche und Leerzeichen zählen beim Vergleich nicht.",

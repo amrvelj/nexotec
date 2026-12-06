@@ -88,6 +88,9 @@ def _article_group(entry: Any) -> PartsArticleGroupRead:
         markup_percent=entry.markup_percent,
         may_add_without_asking=entry.may_add_without_asking,
         pairwise=entry.pairwise,
+        is_default=entry.is_default,
+        seed_code=entry.seed_code,
+        is_sample=entry.is_sample,
     )
 
 
@@ -246,6 +249,51 @@ def update_article_group(
     db: Session = Depends(get_db),
 ):
     return _article_group(_change(lists.ARTICLE_GROUPS, db, dealership_id, principal, entry_id, if_match, body))
+
+
+@router.post(f"{_BASE}/article-groups/{{entry_id}}/confirmation", response_model=PartsArticleGroupRead)
+def confirm_article_group(
+    dealership_id: uuid.UUID,
+    entry_id: uuid.UUID,
+    if_match: int = Depends(require_if_match),
+    principal: Principal = Depends(_WRITE),
+    db: Session = Depends(get_db),
+):
+    """«Bestätigen»: a group of the starting set stays as it is and is the Betrieb's own from
+    now on (ruling 174). Confirming a group that is no sample changes nothing."""
+
+    guard(db, dealership_id, principal)
+    entry = lists.confirm_entry(
+        db,
+        lists.ARTICLE_GROUPS,
+        dealership_id=dealership_id,
+        entry_id=entry_id,
+        expected_version=if_match,
+        actor_id=principal.user_id,
+    )
+    db.commit()
+    db.refresh(entry)
+    return _article_group(entry)
+
+
+@router.post(f"{_BASE}/article-groups/{{entry_id}}/default", response_model=PartsArticleGroupRead)
+def make_article_group_the_default(
+    dealership_id: uuid.UUID,
+    entry_id: uuid.UUID,
+    if_match: int = Depends(require_if_match),
+    principal: Principal = Depends(_WRITE),
+    db: Session = Depends(get_db),
+):
+    """This group is the one a new article proposes from now on (rulings 213, 219); the group
+    that was stops being it, at a new version. Making the default the default changes nothing."""
+
+    guard(db, dealership_id, principal)
+    entry = lists.make_default(
+        db, dealership_id=dealership_id, entry_id=entry_id, expected_version=if_match, actor_id=principal.user_id
+    )
+    db.commit()
+    db.refresh(entry)
+    return _article_group(entry)
 
 
 @router.delete(f"{_BASE}/article-groups/{{entry_id}}", status_code=204)

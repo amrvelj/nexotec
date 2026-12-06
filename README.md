@@ -351,9 +351,10 @@ ships it (moved here from the rule files by KAN-615; the script's docstring is t
 - `scripts/restate_module_entitlements.py --module aftersales` — restates
   `platform.module_entitlement.granted` for every Betrieb that holds Aftersales, so a consumer that
   arrived after a Betrieb got the module still acts on it: the planner's starting sets (KAN-808,
-  ADR-222) and Parts' five units (KAN-963, ruling 196). Run it once after the deploy that brings
-  such a consumer — for Parts' units every Betrieb given Aftersales before that deploy has none
-  until then. A repeat copies nothing.
+  ADR-222), Parts' five units (KAN-963, ruling 196) and its seven article groups with their
+  default (KAN-963, rulings 213 and 219). Run it once after the deploy that brings such a
+  consumer or set — for Parts' units and groups every Betrieb given Aftersales before that deploy
+  has none until then. A repeat copies nothing; a set already copied stays as the Betrieb left it.
 
 ## Conventions for entities built on this foundation (issues #2+)
 

@@ -83,7 +83,13 @@ def _units(db: Session, dealership_id) -> list[Unit]:
 
 
 def _markers(db: Session, dealership_id) -> int:
-    return db.scalar(select(func.count()).select_from(StartingSet).where(StartingSet.tenant_id == dealership_id))
+    """The units' markers of the Betrieb (the article groups have a marker of their own)."""
+
+    return db.scalar(
+        select(func.count())
+        .select_from(StartingSet)
+        .where(StartingSet.tenant_id == dealership_id, StartingSet.set_code == units.THE_SET.code)
+    )
 
 
 # --- the content -------------------------------------------------------------------------------
@@ -106,7 +112,8 @@ def test_an_entry_of_the_set_has_names_and_takes_decimals_and_nothing_else():
     """Nexotec ships no figure (section 5)."""
 
     for seed in units.UNITS_OF_THE_SET:
-        assert set(vars(seed)) == {"code", "takes_decimals", "names"}
+        assert set(vars(seed)) == {"code", "names", "fields"}
+        assert set(seed.fields) == {"takes_decimals"}
 
 
 # --- the copy ----------------------------------------------------------------------------------
@@ -128,7 +135,9 @@ def test_the_copy_arrives_in_four_languages_named_in_the_betriebs_language(clien
         assert row.version == 1 and row.created_by is None
         # Ruling 174: a sample until the manager changes or confirms it.
         assert row.is_sample is True
-    marker = db_session.scalars(select(StartingSet).where(StartingSet.tenant_id == dealership.id)).one()
+    marker = db_session.scalars(
+        select(StartingSet).where(StartingSet.tenant_id == dealership.id, StartingSet.set_code == "units")
+    ).one()
     assert (marker.edition, marker.source_event_id) == (units.EDITION, message.id)
 
 
@@ -137,13 +146,17 @@ def test_the_copy_is_audited_once_as_the_systems(client, db_session, engine):
     message = _aftersales(_grant(db_session, dealership, {ModuleCode.AFTERSALES}))
     _transport(engine).deliver(message)
 
-    [row] = db_session.scalars(
-        select(AuditEvent).where(
-            AuditEvent.tenant_id == dealership.id,
-            AuditEvent.entity_type == "parts_starting_set",
-            AuditEvent.action == "starting_set_copied",
+    [row] = [
+        row
+        for row in db_session.scalars(
+            select(AuditEvent).where(
+                AuditEvent.tenant_id == dealership.id,
+                AuditEvent.entity_type == "parts_starting_set",
+                AuditEvent.action == "starting_set_copied",
+            )
         )
-    ).all()
+        if row.after["set"] == units.THE_SET.code
+    ]
     assert row.actor_id is None and row.entity_type == "parts_starting_set"
     assert (row.after["edition"], row.after["language"]) == (units.EDITION, "de")
     assert row.after["sourceEventId"] == str(message.id)
@@ -285,11 +298,15 @@ def test_a_name_the_betrieb_already_uses_is_left_alone(client, db_session, engin
     assert [(row.seed_code, row.sort_order) for row in rows[1:]] == [
         (seed.code, 5 + i) for i, seed in enumerate(s for s in units.UNITS_OF_THE_SET if s.code != "unit.litre")
     ]
-    audit = db_session.scalars(
-        select(AuditEvent).where(
-            AuditEvent.tenant_id == dealership.id,
-            AuditEvent.entity_type == "parts_starting_set",
-            AuditEvent.action == "starting_set_copied",
+    [audit] = [
+        row
+        for row in db_session.scalars(
+            select(AuditEvent).where(
+                AuditEvent.tenant_id == dealership.id,
+                AuditEvent.entity_type == "parts_starting_set",
+                AuditEvent.action == "starting_set_copied",
+            )
         )
-    ).one()
+        if row.after["set"] == units.THE_SET.code
+    ]
     assert audit.after["skipped"] == ["unit.litre"]

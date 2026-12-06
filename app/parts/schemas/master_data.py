@@ -89,6 +89,12 @@ class PartsArticleGroupRead(_EntryRead):
     may_add_without_asking: bool
     # Decision 215: fitted in pairs.
     pairwise: bool
+    # The group a new article proposes (rulings 213, 219): one per Betrieb.
+    is_default: bool
+    # Set on a group that came with Nexotec's starting set (ruling 219); nothing depends on it.
+    seed_code: str | None
+    # Nexotec's sample until the manager changes or confirms it (ruling 174).
+    is_sample: bool
 
 
 class PartsArticleGroupList(CamelModel):

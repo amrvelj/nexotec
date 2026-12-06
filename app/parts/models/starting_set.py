@@ -1,13 +1,16 @@
-"""The marker of a Betrieb's starting set of units (KAN-963; ruling 196, check 201; ADR-222's
-pattern).
+"""The marker of a starting set copied into a Betrieb (KAN-963; rulings 196, 213 and 219;
+checks 201 and 209; ADR-222's pattern).
 
-When a Betrieb first holds Aftersales, Parts copies Nexotec's five units into its list
-(`services/starting_units.py`). This row says the copy happened: one per Betrieb, ever
-(`uq_parts_starting_set_tenant_id`). The copy checks it under the Betrieb's master-data lock,
-so a redelivered fact, a later re-grant or a restatement copies nothing again — and a unit the
-Betrieb renamed or removed never comes back.
+When a Betrieb first holds Aftersales, Parts copies Nexotec's five units and seven article
+groups into its lists (`services/starting_sets.py`). A row says one set's copy happened: one
+per Betrieb and set, ever (`uq_parts_starting_set_tenant_set`). The copy checks it under the
+Betrieb's master-data lock, so a redelivered fact, a later re-grant or a restatement copies
+nothing again — and an entry the Betrieb renamed or removed never comes back. Each set has its
+own row, so a Betrieb that got the units before the article groups existed gets the groups
+from the same restated fact.
 
-- `edition`: which version of the set was copied (`starting_units.EDITION`).
+- `set_code`: which set (`units`, `article_groups`).
+- `edition`: which version of the set was copied (the set's `EDITION`).
 - `source_event_id`: the outbox message whose fact caused the copy (core's
   `outbox_message.id`; no foreign key — the outbox is pruned, the marker is kept). None for a
   copy no fact caused.
@@ -28,15 +31,21 @@ from app.core.types import GUID, UTCDateTime
 from app.db import Base
 
 EDITION_LENGTH = 16
+SET_CODE_LENGTH = 32
+# The set every marker written before the article groups had a set of their own stands for.
+UNITS_SET_CODE = "units"
 
 
 class StartingSet(PrimaryKeyMixin, Base):
     __tablename__ = "parts_starting_set"
-    __table_args__ = (UniqueConstraint("tenant_id", name="uq_parts_starting_set_tenant_id"),)
+    __table_args__ = (UniqueConstraint("tenant_id", "set_code", name="uq_parts_starting_set_tenant_set"),)
 
-    # Unique, so not the mixin's plain index.
+    # Leads the unique constraint, so not the mixin's plain index.
     tenant_id: Mapped[uuid.UUID] = mapped_column(
         GUID(), nullable=False, comment="Owned by the platform context (Dealership.id). No DB-level FK."
+    )
+    set_code: Mapped[str] = mapped_column(
+        String(SET_CODE_LENGTH), nullable=False, default=UNITS_SET_CODE, server_default=UNITS_SET_CODE, info=IDENTIFIER_TEXT
     )
     edition: Mapped[str] = mapped_column(String(EDITION_LENGTH), nullable=False, info=IDENTIFIER_TEXT)
     copied_at: Mapped[dt.datetime] = mapped_column(UTCDateTime(), nullable=False, default=utcnow)

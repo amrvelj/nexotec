@@ -684,6 +684,8 @@ const REASON_KEYS: Record<string, string> = {
       'parts_article_number_taken',
       'parts_article_supplier_unknown',
       'parts_list_entry_in_use',
+      // KAN-963 (rulings 213, 219) — the default article group goes only after another is the default.
+      'parts_article_group_is_default',
       'parts_purchase_unit_content_not_above_one',
       'parts_purchase_unit_incomplete',
       'parts_supplier_number_blank',
