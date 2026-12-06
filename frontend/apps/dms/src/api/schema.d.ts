@@ -2317,6 +2317,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/dealerships/{dealership_id}/parts/articles/{article_id}/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Merge Articles
+         * @description Ruling 205: the article named in the body is merged into the one the path names, which stays (If-Match: its version; `articleVersion`: the other's). Refused while the two have different units.
+         */
+        post: operations["merge_articles_v1_dealerships__dealership_id__parts_articles__article_id__merge_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/dealerships/{dealership_id}/parts/articles/{article_id}/stock-keeping": {
         parameters: {
             query?: never;
@@ -15703,6 +15723,20 @@ export interface components {
             salesPrice: components["schemas"]["PartsArticleSalesPriceRead"] | null;
             shelf: components["schemas"]["PartsArticleShelfRead"] | null;
         };
+        /**
+         * PartsArticleMerge
+         * @description Ruling 205: the article merged into the one the path names (the one that stays), with the
+         *     version of it the user saw.
+         */
+        PartsArticleMerge: {
+            /**
+             * Articleid
+             * Format: uuid
+             */
+            articleId: string;
+            /** Articleversion */
+            articleVersion: number;
+        };
         /** PartsArticlePage */
         PartsArticlePage: {
             /** Items */
@@ -15755,6 +15789,8 @@ export interface components {
         };
         /** PartsArticleRead */
         PartsArticleRead: {
+            /** Alternatives */
+            alternatives: components["schemas"]["PartsArticleRefRead"][];
             /**
              * Articlegroupid
              * Format: uuid
@@ -15787,6 +15823,7 @@ export interface components {
             manufacturer: string | null;
             /** Manufacturernumber */
             manufacturerNumber: string | null;
+            mergedInto: components["schemas"]["PartsArticleRefRead"] | null;
             /** Name */
             name: string;
             /** Number */
@@ -15795,6 +15832,9 @@ export interface components {
             purchaseUnitContent: string | null;
             /** Purchaseunitname */
             purchaseUnitName: string | null;
+            replacedBy: components["schemas"]["PartsArticleRefRead"] | null;
+            /** Replacedbynumber */
+            replacedByNumber: string | null;
             /** Suppliernumbers */
             supplierNumbers: components["schemas"]["PartsArticleSupplierNumberRead"][];
             /**
@@ -15813,6 +15853,23 @@ export interface components {
             updatedAt: string;
             /** Version */
             version: number;
+        };
+        /**
+         * PartsArticleRefRead
+         * @description Another article an article names.
+         */
+        PartsArticleRefRead: {
+            /**
+             * Articleid
+             * Format: uuid
+             */
+            articleId: string;
+            /** Isactive */
+            isActive: boolean;
+            /** Name */
+            name: string;
+            /** Number */
+            number: string;
         };
         /**
          * PartsArticleSalesPriceRead
@@ -15911,6 +15968,8 @@ export interface components {
             purchaseUnitContent: string | null;
             /** Purchaseunitname */
             purchaseUnitName: string | null;
+            /** Replacedbynumber */
+            replacedByNumber: string | null;
             /** Unitname */
             unitName: string | null;
             /**
@@ -15950,6 +16009,8 @@ export interface components {
          *     when named, is the article's whole list afterwards.
          */
         PartsArticleUpdate: {
+            /** Alternativearticleids */
+            alternativeArticleIds?: string[] | null;
             /** Articlegroupid */
             articleGroupId?: string | null;
             /**
@@ -15980,6 +16041,8 @@ export interface components {
             purchaseUnitContent?: string | null;
             /** Purchaseunitname */
             purchaseUnitName?: string | null;
+            /** Replacedbyarticleid */
+            replacedByArticleId?: string | null;
             /** Suppliernumbers */
             supplierNumbers?: components["schemas"]["PartsArticleSupplierNumber"][] | null;
             /** Unitid */
@@ -27369,6 +27432,8 @@ export interface operations {
                 q?: string | null;
                 /** @description Any grid-schema field that sorts, e.g. 'name:asc' */
                 sort?: string | null;
+                /** @description A supplier's articles (T15): those with a number of this supplier contact, or that prefer him at a location. A contact the Betrieb keeps nothing about lists nothing. */
+                supplierContactId?: string | null;
                 limit?: number;
                 cursor?: string | null;
             };
@@ -27577,6 +27642,49 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["PartsArticleListPriceConfirmation"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartsArticleRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    merge_articles_v1_dealerships__dealership_id__parts_articles__article_id__merge_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                article_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartsArticleMerge"];
             };
         };
         responses: {

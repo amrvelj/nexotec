@@ -165,6 +165,19 @@
       },
       {
         "defaultVisible": false,
+        "field": "replacedByNumber",
+        "labelKey": "parts.articles.columns.replacedByNumber",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": false,
         "field": "createdAt",
         "labelKey": "parts.articles.columns.createdAt",
         "operators": [

@@ -702,6 +702,16 @@ const REASON_KEYS: Record<string, string> = {
       'parts_prices_entry_basis_changed',
       'parts_storage_place_required',
       'parts_target_below_minimum',
+      // KAN-963 — successor, alternatives and merging two articles (decisions 121, 178; ruling 205).
+      'parts_alternative_itself',
+      'parts_alternative_unknown',
+      'parts_article_merge_itself',
+      'parts_article_merge_retry',
+      'parts_article_merge_units_differ',
+      'parts_article_merged',
+      'parts_successor_cycle',
+      'parts_successor_itself',
+      'parts_successor_unknown',
     ].map((reason) => [reason, `apiRefusal.reasons.${reason}`]),
   ),
 }
@@ -758,6 +768,7 @@ const REASON_PARAMS: Record<string, (details: Details, t: TFunction) => Record<s
   parts_article_number_taken: (d) => ({ number: String(d.number ?? '—') }),
   parts_article_double: (d) => ({ number: String(d.number ?? '—'), name: String(d.name ?? '') }),
   parts_target_below_minimum: (d) => ({ target: String(d.target ?? '—'), minimum: String(d.minimum ?? '—') }),
+  parts_article_merge_units_differ: (d) => ({ unit: String(d.unit ?? '—'), otherUnit: String(d.otherUnit ?? '—') }),
   // KAN-539: the instant of the first request, as a day in the user's locale.
   invoice_already_requested: (d) => ({
     date:
