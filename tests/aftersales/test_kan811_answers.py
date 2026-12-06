@@ -259,6 +259,8 @@ def test_another_betriebs_order_is_not_found(client, db_session, betrieb):
 
 def _clocked(monkeypatch, *, stopped: list | None = None) -> None:
     monkeypatch.setattr(work_guard, "time_clocked_on_job", lambda db, *, tenant_id, job_id: True)
+    # The order's read asks for all its jobs at once (KAN-996): the same fact, every job clocked.
+    monkeypatch.setattr(work_guard, "jobs_with_time_clocked", lambda db, *, tenant_id, job_ids: set(job_ids))
 
     def stop(db, *, tenant_id, job_id, actor_id):
         person = work_guard.ClockedPerson(user_id=uuid.uuid4(), label="Marco Mechaniker")

@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import dataclasses
 import uuid
+from collections.abc import Iterable, Sequence
 
 from sqlalchemy import exists, select
 from sqlalchemy.orm import Session
@@ -116,13 +117,20 @@ def counted_labour(db: Session, order: ServiceOrder) -> list[ServiceOrderPositio
             )
         )
     )
-    counted_jobs = {job.id for job in accepted if job.stopped_at is None}
-    labour = [
-        p
-        for p in db.scalars(select(ServiceOrderPosition).where(ServiceOrderPosition.service_order_id == order.id))
-        if p.kind in _LABOUR and p.job_id in counted_jobs
-    ]
-    return labour
+    positions = db.scalars(select(ServiceOrderPosition).where(ServiceOrderPosition.service_order_id == order.id))
+    return counted_labour_of(accepted, positions)
+
+
+def counted_labour_of(
+    jobs: Iterable[ServiceOrderJob], positions: Iterable[ServiceOrderPosition]
+) -> list[ServiceOrderPosition]:
+    """`counted_labour` from the order's jobs and positions the caller has already read (the
+    order's read, KAN-996): the same rule, no read of its own."""
+
+    counted_jobs = {
+        job.id for job in jobs if job.answer_state is JobAnswerState.ACCEPTED and job.stopped_at is None
+    }
+    return [p for p in positions if p.kind in _LABOUR and p.job_id in counted_jobs]
 
 
 def labour_to_check(db: Session, order: ServiceOrder, labour: list[ServiceOrderPosition]) -> list[ServiceOrderPosition]:
@@ -158,9 +166,15 @@ def labour_to_check(db: Session, order: ServiceOrder, labour: list[ServiceOrderP
     return list(labour) + done_waiting
 
 
-def latest_check(db: Session, order: ServiceOrder) -> ServiceOrderQualityCheck | None:
-    """The order's latest quality check, whether or not it still holds."""
+def latest_check(
+    db: Session, order: ServiceOrder, *, checks: Sequence[ServiceOrderQualityCheck] | None = None
+) -> ServiceOrderQualityCheck | None:
+    """The order's latest quality check, whether or not it still holds. `checks`: the order's
+    checks newest first when the caller has read them (`quality_checks.checks_of`, the same
+    order), so the order's read asks once (KAN-996)."""
 
+    if checks is not None:
+        return checks[0] if checks else None
     return db.scalar(
         select(ServiceOrderQualityCheck)
         .where(ServiceOrderQualityCheck.service_order_id == order.id)
@@ -169,7 +183,9 @@ def latest_check(db: Session, order: ServiceOrder) -> ServiceOrderQualityCheck |
     )
 
 
-def fail_positions(db: Session, order: ServiceOrder) -> list[ServiceOrderPosition]:
+def fail_positions(
+    db: Session, order: ServiceOrder, *, checks: Sequence[ServiceOrderQualityCheck] | None = None
+) -> list[ServiceOrderPosition]:
     """The positions that hold a failed check open (Anto, 2026-12-01, KAN-891 Q3 option A): when
     the order's latest check failed, its labour carrying «Prüfung nötig» on a job that check judged
     (`judged_job_ids`) which the customer has neither declined nor stopped — whatever the job's
@@ -180,7 +196,7 @@ def fail_positions(db: Session, order: ServiceOrder) -> list[ServiceOrderPositio
     an edit at the desk: while it is open, «Prüfung nötig» on these positions is not unticked, and
     neither they nor their job are deleted (`positions.refuse_fail_held`)."""
 
-    latest = latest_check(db, order)
+    latest = latest_check(db, order, checks=checks)
     if latest is None or latest.passed:
         return []
     judged = {uuid.UUID(job_id) for job_id in latest.judged_job_ids}
@@ -212,7 +228,13 @@ def quality_check_failed(db: Session, order: ServiceOrder) -> bool:
     return bool(fail_positions(db, order))
 
 
-def current_check(db: Session, order: ServiceOrder, *, labour: list[ServiceOrderPosition]) -> ServiceOrderQualityCheck | None:
+def current_check(
+    db: Session,
+    order: ServiceOrder,
+    *,
+    labour: list[ServiceOrderPosition],
+    checks: Sequence[ServiceOrderQualityCheck] | None = None,
+) -> ServiceOrderQualityCheck | None:
     """The order's latest quality check while it still holds (KAN-815; decision 84; ADR-244).
     It no longer holds once, after it, a job was accepted (the recorded answers, never a job's
     current state: a later stop or decline does not bring the check back — unless the job is
@@ -223,7 +245,7 @@ def current_check(db: Session, order: ServiceOrder, *, labour: list[ServiceOrder
     customer refused the rework — and the car waits for a new check (otherwise a declined rework
     would hold it «in work» for good). A no to any other job ends nothing. None: no check holds."""
 
-    latest = latest_check(db, order)
+    latest = latest_check(db, order, checks=checks)
     if latest is None:
         return None
     after = latest.checked_at
