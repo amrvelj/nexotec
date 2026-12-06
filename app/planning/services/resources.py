@@ -42,6 +42,7 @@ from app.core.base import utcnow
 from app.core.concurrency import check_version
 from app.core.errors import ConflictError, NotFoundError, UnprocessableEntityError
 from app.core.text_collation import TextSortKey
+from app.core.text_fold import fold_name
 from app.planning.models.booking import ReplanCause
 from app.planning.models.resource import Resource, ResourceKind, ResourceQualification
 from app.planning.services import lists
@@ -158,14 +159,17 @@ def _refuse_name_taken() -> ConflictError:
 def _refuse_taken_name(
     db: Session, dealership_id: uuid.UUID, location_id: uuid.UUID, name: str, *, other_than: uuid.UUID | None = None
 ) -> None:
-    stmt = select(Resource.id).where(
+    # Ignoring case as the application folds it, never the database's
+    # `lower()` (KAN-985, `fold_name`); a location's workplaces are a handful.
+    stmt = select(Resource.name).where(
         Resource.tenant_id == dealership_id,
         Resource.location_id == location_id,
-        func.lower(Resource.name) == name.lower(),
+        Resource.name.is_not(None),
     )
     if other_than is not None:
         stmt = stmt.where(Resource.id != other_than)
-    if db.scalar(stmt.limit(1)) is not None:
+    wanted = fold_name(name)
+    if any(fold_name(existing) == wanted for existing in db.scalars(stmt) if existing is not None):
         raise _refuse_name_taken()
 
 
