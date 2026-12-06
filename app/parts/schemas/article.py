@@ -118,6 +118,8 @@ class PartsArticleLocationRead(CamelModel):
     manual_price: PartsArticlePriceRead | None
     # The mark «list price old» (decision 122) at this location.
     list_price_old: bool
+    # The price a new line proposes; null where there is none, and for a reader without «see
+    # purchase prices and cost» where it is worked out from the purchase price.
     sales_price: PartsArticleSalesPriceRead | None
 
 

@@ -16,7 +16,7 @@ paths:
 read the section behind a line before building against it. Its thirteen tickets (section 8):
 KAN-963, 964, 1006, 965, 1007, 966, 967, 1008, 968, 969, 1005, 1009, 1010, built in the order of
 «Depends on». Settings, master data and the starting sets: `parts-admin.md`.
-Last verified against main@943eb9a (2026-12-05). -->
+Last verified 2026-12-06 against KAN-963 PR 9's branch (main@ddd3bdaf merged in). -->
 
 # Parts (the article, the shelf, the parts store)
 
@@ -113,7 +113,7 @@ Last verified against main@943eb9a (2026-12-05). -->
   articles and prices», and what Parts keeps about a supplier): read aftersales, parts, auditor,
   manager; write parts, manager. `parts_master_data` (groups, units, reasons): the manager writes.
   The technician is on none; purchase price and cost travel in one nested block that is null
-  without the right. The advisor still creates an article on demand, marked «new, not checked»
+  without the right, and a sales price worked out from the purchase price is left out with it. The advisor still creates an article on demand, marked «new, not checked»
   (ruling 198).
 - **Supplier (ADR-262, ADR-267; section 3.2).** A **business** contact holding the role
   «supplier» (ruling 199; `contact.public.supplier_contact` / `list_supplier_businesses`, paged —

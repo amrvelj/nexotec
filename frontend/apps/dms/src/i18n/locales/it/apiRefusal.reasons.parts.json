@@ -32,6 +32,6 @@
   "parts_supplier_number_blank": "Il numero di articolo di un fornitore non è vuoto. Rimuovete la riga se non esiste.",
   "parts_supplier_number_twice": "Un articolo ha un numero per fornitore. Questo fornitore compare due volte nell'elenco.",
   "parts_supplier_role_required": "Questo contatto non ha il ruolo «Fornitore». I suoi dati ricambi si possono modificare solo quando lo ha.",
-  "parts_target_below_minimum": "La scorta obiettivo ({{target}}) non è inferiore alla scorta minima ({{minimum}}).",
+  "parts_target_below_minimum": "La scorta obiettivo ({{target}}) non può essere inferiore alla scorta minima ({{minimum}}).",
   "parts_unit_unknown": "Questa unità non esiste (più) nell'azienda. Sceglietene un'altra."
 }

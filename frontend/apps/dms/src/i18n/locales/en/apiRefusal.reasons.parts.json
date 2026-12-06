@@ -32,6 +32,6 @@
   "parts_supplier_number_blank": "A supplier's article number is not blank. Remove the line if there is none.",
   "parts_supplier_number_twice": "An article has one number per supplier. This supplier is on the list twice.",
   "parts_supplier_role_required": "This contact does not have the role «Supplier». Its parts data can be changed once it has it.",
-  "parts_target_below_minimum": "The target stock ({{target}}) is not below the minimum stock ({{minimum}}).",
+  "parts_target_below_minimum": "The target stock ({{target}}) may not be below the minimum stock ({{minimum}}).",
   "parts_unit_unknown": "The business does not have this unit (any more). Choose another."
 }

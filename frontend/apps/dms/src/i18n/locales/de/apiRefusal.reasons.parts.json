@@ -32,6 +32,6 @@
   "parts_supplier_number_blank": "Die Artikelnummer eines Lieferanten ist nicht leer. Entfernen Sie die Zeile, wenn es keine gibt.",
   "parts_supplier_number_twice": "Ein Artikel hat pro Lieferant eine Artikelnummer. Dieser Lieferant steht zweimal in der Liste.",
   "parts_supplier_role_required": "Dieser Kontakt hat die Rolle «Lieferant» nicht. Seine Teiledaten lassen sich erst ändern, wenn er sie hat.",
-  "parts_target_below_minimum": "Der Sollbestand ({{target}}) liegt nicht unter dem Mindestbestand ({{minimum}}).",
+  "parts_target_below_minimum": "Der Sollbestand ({{target}}) darf nicht unter dem Mindestbestand ({{minimum}}) liegen.",
   "parts_unit_unknown": "Diese Einheit gibt es im Betrieb nicht (mehr). Wählen Sie eine andere."
 }

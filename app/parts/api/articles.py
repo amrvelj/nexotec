@@ -75,9 +75,20 @@ def _price(view: articles.PriceView | None) -> PartsArticlePriceRead | None:
     return PartsArticlePriceRead(amount=view.amount, entered=view.entered, since=view.since, by_name=view.by_name)
 
 
+def _sales_price(price: article_prices.SalesPrice | None, *, sees_purchase: bool) -> PartsArticleSalesPriceRead | None:
+    """The proposed sales price as this reader may see it. One worked out from the purchase price
+    and the group's markup is cost (check 153: «no purchase price and no cost») — with the
+    markup, which the same reader can read, it gives the purchase price back — so a reader
+    without `parts_purchase_prices` gets none."""
+
+    if price is None or (price.source is article_prices.PriceSource.PURCHASE_MARKUP and not sees_purchase):
+        return None
+    return PartsArticleSalesPriceRead(amount=price.amount, source=price.source, entered=price.entered, since=price.since)
+
+
 def read_article(db: Session, article: Article, principal: Principal) -> PartsArticleRead:
-    """The article as this reader may see it: its purchase prices only with
-    `parts_purchase_prices`."""
+    """The article as this reader may see it: its purchase prices, and a sales price worked out
+    from one, only with `parts_purchase_prices`."""
 
     sees_purchase = may_read(
         "parts_purchase_prices", roles=principal.roles, is_dealer_manager=principal.is_dealer_manager
@@ -111,14 +122,7 @@ def read_article(db: Session, article: Article, principal: Principal) -> PartsAr
                 list_price=_price(location.list_price),
                 manual_price=_price(location.manual_price),
                 list_price_old=location.list_price_old,
-                sales_price=None
-                if location.sales_price is None
-                else PartsArticleSalesPriceRead(
-                    amount=location.sales_price.amount,
-                    source=location.sales_price.source,
-                    entered=location.sales_price.entered,
-                    since=location.sales_price.since,
-                ),
+                sales_price=_sales_price(location.sales_price, sees_purchase=sees_purchase),
             )
             for location in view.locations
         ],

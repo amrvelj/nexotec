@@ -629,3 +629,29 @@ def test_a_confirmation_takes_if_match_and_the_right_to_change_prices(client, db
 
     assert confirmed["version"] == article["version"] + 1
     assert len(_rows(db_session, article["id"])) == 2
+
+
+def test_without_the_right_no_sales_price_worked_out_from_the_purchase_price(client, db_session, shop, seat, monkeypatch):
+    """Check 153 («no purchase price and no cost»): a proposal from the purchase price and the
+    group's markup gives the purchase price back to whoever reads the markup, so it is left out
+    with the purchase price. A proposal from a list price or a price by hand stays."""
+
+    _markup(db_session, shop, "40")
+    only_bought = a.create(client, shop, "GL-H7-55W", "Glühlampe H7 55 W", **_prices(seat, purchasePrice="11.20"))
+    listed = a.create(client, shop, **_prices(seat, entered="gross", purchasePrice="11.20", listPrice="24.50"))
+    desk = p.headers(client, db_session, shop.dealership_id, roles=frozenset({AccessRole.AFTERSALES}))
+    assert _at(a.read(client, shop, only_bought, headers=desk), seat)["salesPrice"]["source"] == "purchase_markup"
+    row = permissions.CAPABILITY_MATRIX["parts_purchase_prices"]
+    monkeypatch.setitem(
+        permissions.CAPABILITY_MATRIX,
+        "parts_purchase_prices",
+        permissions.Capability(read_roles=row.read_roles - {AccessRole.AFTERSALES}, write_roles=row.write_roles),
+    )
+
+    seen = a.read(client, shop, only_bought, headers=desk)
+
+    assert (_at(seen, seat)["purchase"], _at(seen, seat)["salesPrice"]) == (None, None)
+    assert "11.2" not in str(seen) and "15.68" not in str(seen)
+    assert _at(a.read(client, shop, listed, headers=desk), seat)["salesPrice"]["source"] == "list"
+    # The manager still sees both.
+    assert _at(a.read(client, shop, only_bought), seat)["salesPrice"]["amount"] == "15.68"

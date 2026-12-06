@@ -1048,6 +1048,11 @@ def test_no_hard_delete_endpoint_exists_for_fk_target_entities(client):
         "/v1/dealerships/{dealership_id}/parts/units/{entry_id}",
         "/v1/dealerships/{dealership_id}/parts/article-groups/{entry_id}",
         "/v1/dealerships/{dealership_id}/parts/reasons/{entry_id}",
+        # KAN-963 PR 9: «off the shelf» — an article's shelf rows (`parts_article_location`, the
+        # article's own children; nothing outside Parts holds their ids). The article stays, its
+        # version moves and the change is audited on it.
+        "/v1/dealerships/{dealership_id}/parts/articles/{article_id}/stock-keeping",
+        "/v1/dealerships/{dealership_id}/parts/articles/{article_id}/stock-keeping/{location_id}",
         # KAN-196: sessions are revoked (`revoked_at`), never deleted — the
         # user's own revoke (platform staff's revoke-all and MFA reset are
         # POSTs at the recovery door since KAN-202). The second

@@ -57,6 +57,40 @@ def _columns() -> list[tuple[str, str, str | None]]:
     ]
 
 
+def own_row_columns_not_pointing_home(foreign_keys: Iterable[tuple[str, str, set[str]]]) -> list[str]:
+    """`foreign_keys` is (table, column, the tables its foreign keys name) for every column of a
+    `parts_*` table. A column named `parts_location_id` is let through above only because it
+    points at Parts' own row — this holds it to that."""
+
+    return [
+        f"{table}.{column} is named for Parts' location row but is no foreign key to {_HOME}"
+        for table, column, targets in sorted(foreign_keys, key=lambda item: item[:2])
+        if table.startswith(_PREFIX) and column == _OWN_ROW and _HOME not in targets
+    ]
+
+
+def _foreign_keys() -> list[tuple[str, str, set[str]]]:
+    import app.model_registry  # noqa: F401 — maps every context's models
+    from app.db import Base
+
+    return [
+        (table.name, column.name, {key.column.table.name for key in column.foreign_keys})
+        for table in Base.metadata.tables.values()
+        for column in table.columns
+    ]
+
+
+def test_every_column_named_for_the_location_row_points_at_it():
+    assert own_row_columns_not_pointing_home(_foreign_keys()) == []
+    planted = [
+        ("parts_article_price", "parts_location_id", {"parts_location"}),
+        ("parts_count", "parts_location_id", set()),  # platform's id under Parts' name
+    ]
+    assert own_row_columns_not_pointing_home(planted) == [
+        "parts_count.parts_location_id is named for Parts' location row but is no foreign key to parts_location"
+    ]
+
+
 def test_only_the_location_row_names_a_location():
     columns = _columns()
     at_home = {column for table, column, _comment in columns if table == _HOME}
