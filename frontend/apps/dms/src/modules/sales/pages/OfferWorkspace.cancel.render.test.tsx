@@ -6,8 +6,10 @@ import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import { installFakeBackend } from '../../../test/fakeBackend'
+import { BreadcrumbProvider, type BreadcrumbSegment } from '@nexotec/ui-kit'
 import type { SalesOfferRead } from '../../../api/types'
 import { OfferWorkspacePage } from './OfferWorkspacePage'
+import { OfferDetailPage } from './OfferDetailPage'
 
 // KAN-944 — the draft workspace's overflow is the offer's row menu (ADR-061): «Offerte
 // stornieren» asks for the reason and cancels the draft, which then leaves the workspace for the
@@ -59,5 +61,37 @@ describe('OfferWorkspace — «Offerte stornieren» in the draft’s overflow (K
     expect(call.body).toEqual({ reason: 'Kunde kauft nicht' })
     expect(call.headers.get('If-Match')).toBe('4')
     expect(await screen.findByTestId('offer-page')).toHaveTextContent('/sales/offers/o1')
+  })
+
+  it('a draft shows the workspace’s breadcrumb, and once cancelled in place the offer page’s', async () => {
+    const user = userEvent.setup()
+    installFakeBackend([
+      { method: 'GET', match: /^\/sales\/offers\/o1$/, handler: () => DRAFT },
+      { method: 'GET', match: /^\/sales\/offers\/o1\/line-items$/, handler: () => ({ items: [] }) },
+      { method: 'GET', match: /^\/sales\/offers\/o1\/documents$/, handler: () => ({ items: [], nextCursor: null }) },
+      { method: 'GET', match: /^\/integrations\/capabilities\//, handler: () => ({ capabilityCode: 'x', granted: false }) },
+      { method: 'POST', match: /^\/sales\/offers\/o1\/cancel$/, handler: () => ({ ...DRAFT, status: 'cancelled', version: 5 }) },
+    ])
+    const calls: string[][] = []
+    renderWithProviders(
+      <BreadcrumbProvider value={(segments: BreadcrumbSegment[]) => calls.push(segments.map((s) => (typeof s === 'string' ? s : s.label)))}>
+        <Routes>
+          <Route path="/sales/offers/:id" element={<OfferDetailPage />} />
+        </Routes>
+      </BreadcrumbProvider>,
+      { route: '/sales/offers/o1' },
+    )
+
+    // The draft is the workspace: its breadcrumb stands.
+    const more = await screen.findByRole('button', { name: i18n.t('common.moreActions') })
+    await waitFor(() => expect(calls.at(-1)).toEqual([i18n.t('shell.nav.sales'), i18n.t('offerWorkspace.title')]))
+    await user.click(more)
+    await user.click(await screen.findByRole('menuitem', { name: new RegExp(i18n.t('offerDetail.actions.cancel')) }))
+    const dialog = await screen.findByRole('dialog')
+    await user.type(within(dialog).getByRole('textbox'), 'Doppelt')
+    await user.click(within(dialog).getByRole('button', { name: i18n.t('offerDetail.actions.cancel') }))
+
+    await screen.findByRole('button', { name: i18n.t('offerDetail.actions.copy') })
+    await waitFor(() => expect(calls.at(-1)).toEqual([i18n.t('shell.nav.sales'), 'ANG-2026-0001']))
   })
 })

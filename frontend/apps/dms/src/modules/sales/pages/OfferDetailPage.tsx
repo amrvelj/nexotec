@@ -186,7 +186,10 @@ export function OfferDetailContent({ offerId: id, embedded = false }: OfferDetai
   // KAN-944 — «Offerte stornieren», the same action as the Sales list's offer row.
   const offerCancel = useCancelOffer()
 
-  useSetBreadcrumb(embedded ? null : [{ label: t('shell.nav.sales'), href: '/sales' }, offerQuery.data?.offerNumber ?? id])
+  // While a draft, the workspace below sets the breadcrumb; once the offer leaves draft in place
+  // (KAN-944: a draft cancelled from its overflow), this page's own is set again.
+  const workspaceShown = !embedded && offerQuery.data?.status === 'draft'
+  useSetBreadcrumb(embedded || workspaceShown ? null : [{ label: t('shell.nav.sales'), href: '/sales' }, offerQuery.data?.offerNumber ?? id])
 
   if (offerQuery.isLoading) return <Loader />
   if (offerQuery.isError || !offerQuery.data) {
