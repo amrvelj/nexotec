@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Alert, Button, Loader, Stack } from '@mantine/core'
 import { Copy, Handshake } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { DetailHeader, useOverlay, useSetBreadcrumb } from '@nexotec/ui-kit'
+import { DetailHeader, SalesStatusBadge, SalesTypeBadge, useOverlay, useSetBreadcrumb } from '@nexotec/ui-kit'
 import { api } from '../../../api/client'
 import { DealOwnerSelect } from '../components/deal-workspace/DealOwnerSelect'
 import { InventoryNumberLink } from '../components/deal-workspace/InventoryNumberLink'
@@ -24,6 +24,7 @@ import { OfferWorkspaceContent } from './OfferWorkspacePage'
 import { StockDetailContent } from '../../stock'
 import type { SalesOfferRead } from '../../../api/types'
 import { apiRefusalText } from '../../../utils/apiRefusal'
+import { translatedSalesDealStatusLabel, translatedSalesEntityTypeLabel } from '../salesOptions'
 import { VehicleChangedBanner } from '../components/deal-workspace/InventoryChangedBanner'
 
 /** `/sales/offers/new` — the confirmed reference prototype allocates a
@@ -223,21 +224,25 @@ export function OfferDetailContent({ offerId: id, embedded = false }: OfferDetai
         title={offer.vehicleLabel ?? t('offerDetail.untitled')}
         businessKey={offer.offerNumber}
         badges={
-          // KAN-570: the stock car's number beside the car (the title), the
-          // stock detail opened as an overlay (ADR-059).
-          offer.stockItemId && offer.stockItemLabel ? (
-            <InventoryNumberLink
-              stockNumber={offer.stockItemLabel}
-              onOpen={() =>
-                overlay.push({
-                  key: `stock-overlay-${offer.stockItemId}`,
-                  content: <StockDetailContent stockItemId={offer.stockItemId as string} embedded />,
-                })
-              }
-            />
-          ) : (
-            <></>
-          )
+          <>
+            {/* KAN-1002: the offer says what it is and its state («Offen»,
+                «Storniert»), as the contract detail's header does. */}
+            <SalesTypeBadge entityType="offer" label={translatedSalesEntityTypeLabel(t, 'offer')} />
+            <SalesStatusBadge status={offer.status} label={translatedSalesDealStatusLabel(t, offer.status)} />
+            {/* KAN-570: the stock car's number beside the car (the title), the
+                stock detail opened as an overlay (ADR-059). */}
+            {offer.stockItemId && offer.stockItemLabel && (
+              <InventoryNumberLink
+                stockNumber={offer.stockItemLabel}
+                onOpen={() =>
+                  overlay.push({
+                    key: `stock-overlay-${offer.stockItemId}`,
+                    content: <StockDetailContent stockItemId={offer.stockItemId as string} embedded />,
+                  })
+                }
+              />
+            )}
+          </>
         }
         primaryAction={
           createContractAction
