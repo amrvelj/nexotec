@@ -7,13 +7,16 @@
     "createFailed": "The new offer could not be created.",
     "createContractFailed": "The contract could not be created. Please try again.",
     "reopenFailed": "The offer could not be reopened. Please try again.",
-    "deleteFailed": "The offer could not be deleted. Please try again."
+    "deleteFailed": "The offer could not be deleted. Please try again.",
+    "cancelFailed": "The offer could not be cancelled. Please try again."
   },
   "actions": {
     "copy": "Copy offer",
     "createContract": "Create contract",
     "reopen": "Reopen",
-    "delete": "Delete"
+    "delete": "Delete",
+    "cancel": "Cancel offer",
+    "openContract": "Open contract"
   },
   "createContractDisabled": {
     "draft": "The offer is still a draft – generate and review it first.",
@@ -25,5 +28,15 @@
   "deleteDialog": {
     "title": "Delete offer {{offerNumber}}?",
     "body": "The cancelled offer disappears from every list and can no longer be opened. It is archived under the retention periods."
-  }
+  },
+  "cancelDisabled": {
+    "liveContract": "Contract {{contractNumber}} already exists for this offer – cancel the contract instead."
+  },
+  "cancelDialog": {
+    "title": "Cancel offer {{offerNumber}}?",
+    "body": "The offer is cancelled. It can then be reopened or deleted.",
+    "reason": "Reason",
+    "reasonMissing": "Please give a reason."
+  },
+  "liveContractBanner": "Contract {{contractNumber}} already exists for this offer."
 }

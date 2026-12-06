@@ -7,13 +7,16 @@
     "createFailed": "Non è stato possibile creare la nuova offerta.",
     "createContractFailed": "Non è stato possibile creare il contratto. Riprovare.",
     "reopenFailed": "Non è stato possibile riaprire l'offerta. Riprovare.",
-    "deleteFailed": "Non è stato possibile eliminare l'offerta. Riprovare."
+    "deleteFailed": "Non è stato possibile eliminare l'offerta. Riprovare.",
+    "cancelFailed": "Non è stato possibile annullare l'offerta. Riprovare."
   },
   "actions": {
     "copy": "Copia offerta",
     "createContract": "Crea contratto",
     "reopen": "Riapri",
-    "delete": "Elimina"
+    "delete": "Elimina",
+    "cancel": "Annulla offerta",
+    "openContract": "Apri il contratto"
   },
   "createContractDisabled": {
     "draft": "L’offerta è ancora una bozza – generarla e verificarla prima.",
@@ -25,5 +28,15 @@
   "deleteDialog": {
     "title": "Eliminare l'offerta {{offerNumber}}?",
     "body": "L'offerta annullata scompare da tutti gli elenchi e non può più essere aperta. Viene archiviata secondo i termini di conservazione."
-  }
+  },
+  "cancelDisabled": {
+    "liveContract": "Per questa offerta esiste già il contratto {{contractNumber}} – va annullato il contratto."
+  },
+  "cancelDialog": {
+    "title": "Annullare l'offerta {{offerNumber}}?",
+    "body": "L'offerta viene annullata. In seguito può essere riaperta o eliminata.",
+    "reason": "Motivo",
+    "reasonMissing": "Indicare un motivo."
+  },
+  "liveContractBanner": "Per questa offerta esiste già il contratto {{contractNumber}}."
 }

@@ -16,6 +16,7 @@ import {
   buildDealRowActions,
   translatedSalesDealStatusLabel,
   translatedSalesEntityTypeLabel,
+  useCancelOffer,
   useCreateContractRowMenu,
   useOfferLifecycle,
   useTakeOverDeal,
@@ -159,6 +160,8 @@ export function OffersContractsTab({
   // KAN-928 PR-2 — «Wieder öffnen» / «Löschen» on a cancelled offer's row.
   const canWriteOffers = useCanWrite('sales_offers')
   const offerLifecycle = useOfferLifecycle({ onReopened: () => onDealsChanged?.(), onDeleted: () => onDealsChanged?.() })
+  // KAN-944 — «Offerte stornieren» on a draft or sent offer's row.
+  const offerCancel = useCancelOffer({ onCancelled: () => onDealsChanged?.() })
   const rowActions = (row: ContactDealRow) =>
     buildDealRowActions(t, row, {
       currentUserId: takeOver.currentUserId,
@@ -174,6 +177,8 @@ export function OffersContractsTab({
       offerLifecycleBusy: offerLifecycle.pendingOfferId === row.offerId,
       onReopenOffer: (offerId) => void offerLifecycle.reopen(offerId),
       onDeleteOffer: (offerId) => offerLifecycle.askDelete(offerId, row.number),
+      cancellingOffer: offerCancel.pendingOfferId === row.offerId,
+      onCancelOffer: (offerId) => offerCancel.askCancel(offerId, row.number),
     })
 
   const columns: GridColumnDef<ContactDealRow>[] = useMemo(
@@ -250,6 +255,7 @@ export function OffersContractsTab({
         </Alert>
       )}
       {offerLifecycle.dialog}
+      {offerCancel.dialog}
       <DataGrid<ContactDealRow>
         columns={columns}
         rows={rows}

@@ -724,6 +724,53 @@ def _stock_item_unpublished(db_session, engine, monkeypatch):
     return _message(db_session, "inventory.stock_item.unpublished", item.id), lambda db: len(adapter.transmitted)
 
 
+def _delivered_published_item(db_session, monkeypatch):
+    """KAN-957: a published car whose publish feed has gone out."""
+
+    from app.inventory.services.marketplace_transmission import assemble_and_transmit
+
+    item, adapter = _published_item(db_session, monkeypatch)
+    assemble_and_transmit(db_session, tenant_id=item.tenant_id, channel=MarketplaceChannel.AUTOSCOUT24)
+    adapter.transmitted.clear()
+    return item, adapter
+
+
+def _stock_item_listing_changed(db_session, engine, monkeypatch):
+    """KAN-957: a published car's listing text changed — its feed goes out again."""
+
+    from app.inventory.schemas.publishing import ListingTextUpdate
+    from app.inventory.services.publishing import update_listing_text
+
+    item, adapter = _delivered_published_item(db_session, monkeypatch)
+    update_listing_text(
+        db_session, item=item, channel=MarketplaceChannel.AUTOSCOUT24,
+        data=ListingTextUpdate(zusatztitel="Neu"), actor_id=uuid.uuid4(),
+    )
+    message = _message(db_session, "inventory.stock_item.listing_changed", item.id)
+    return message, lambda db: len(adapter.transmitted)
+
+
+def _stock_item_commercial_changed_for_feed(db_session, engine, monkeypatch):
+    """KAN-957: a published car's price changed — its feed goes out again."""
+
+    from app.inventory.schemas.stock_item import StockItemUpdate
+    from app.inventory.services.stock_item import update_stock_item
+
+    item, adapter = _delivered_published_item(db_session, monkeypatch)
+    update_stock_item(
+        db_session, item=item, data=StockItemUpdate(effective_price=Decimal("18500.00")), actor_id=uuid.uuid4()
+    )
+    message = db_session.scalars(
+        select(OutboxMessage)
+        .where(
+            OutboxMessage.event_type == "inventory.stock_item.commercial_changed",
+            OutboxMessage.aggregate_id == item.id,
+        )
+        .order_by(OutboxMessage.occurred_at.desc(), OutboxMessage.id.desc())
+    ).first()
+    return message, lambda db: len(adapter.transmitted)
+
+
 def _website_listing_changed(db_session, engine, monkeypatch):
     """KAN-225: a car listed on the Betrieb's website — the public stock
     projection gains its row."""
@@ -1652,6 +1699,8 @@ _FIXTURES: dict[str, Fixture] = {
     "inventory.marketplace_transmission_on_publish": _stock_item_published,
     "reporting.public_stock_listing": _website_listing_changed,
     "inventory.marketplace_transmission_on_unpublish": _stock_item_unpublished,
+    "inventory.marketplace_transmission_on_listing_changed": _stock_item_listing_changed,
+    "inventory.marketplace_transmission_on_commercial_changed": _stock_item_commercial_changed_for_feed,
     "platform.web_push_on_notification": _notification_delivered,
     "platform.web_push_on_digest": _digest_released,
     "vehicle.plate_on_invoice_requested": _invoice_requested_with_plate,

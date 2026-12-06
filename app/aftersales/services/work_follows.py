@@ -48,6 +48,7 @@ from app.aftersales.models.service_order import PositionKind, ServiceOrder, Serv
 from app.aftersales.services import order_bookings
 from app.aftersales.services.appointment import reference_of
 from app.aftersales.services.order_money import position_hours
+from app.aftersales.services.service_order import live_planner_car_id
 from app.core.base import utcnow
 from app.core.own_session import own_session_factory
 from app.core.relative_dates import session_zone
@@ -128,7 +129,7 @@ def decide(
         job_id=job.id,
         clock_id=clock.id,
         user_id=clock.user_id,
-        vehicle_id=order.vehicle_id,
+        vehicle_id=live_planner_car_id(db, order),  # KAN-972: never a merged record
         started_at=clock.started_at,
         offered_minutes_left=offered_minutes_left(db, job=job, at=clock.started_at),
         requested_at=utcnow(),

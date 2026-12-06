@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 
 from app.contact.public import get_contact_or_404, resolve_live_contact_id
 from app.core.errors import NotFoundError
+from app.core.merge_chain import locked_end_of_chain
 from app.core.outbox_model import OutboxMessage
 from app.inventory.public import is_stock_item_purchased
 from app.sales.services.contact_attach_lock import lock_contact_for_attach
@@ -153,8 +154,13 @@ def handle_contact_merged_message(db: Session, message: OutboxMessage) -> None:
     # flight commits first (and its deal is moved below) or waits and reads it
     # merged (contact_attach_lock).
     lock_contact_for_attach(db, duplicate_id)
-    target_id = (
-        resolve_live_contact_id(db, group_id=message.tenant_id, contact_id=survivor_id) or survivor_id
+    group_id = message.tenant_id
+    # KAN-1001: the end of the chain read again under its lock, so a later
+    # merge's consumer cannot pass it before this one has moved its rows.
+    target_id = locked_end_of_chain(
+        survivor_id,
+        resolve_end=lambda start: resolve_live_contact_id(db, group_id=group_id, contact_id=start) or start,
+        lock=lambda contact_id: lock_contact_for_attach(db, contact_id),
     )
     # KAN-580 — the moved rows take the survivor's label, read from its owner
     # now (never from the payload). A survivor the group cannot read (a

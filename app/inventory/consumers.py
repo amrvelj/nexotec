@@ -33,11 +33,18 @@ and `consumer_name` of each:
 
 import uuid
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.contact.public import resolve_live_contact_id
+from app.core.merge_chain import locked_end_of_chain
 from app.core.outbox_model import OutboxMessage
-from app.inventory.models.stock_item_publishing import MarketplaceChannel
+from app.inventory.models.stock_item_publishing import (
+    MarketplaceChannel,
+    PublishingState,
+    StockItemPublishing,
+    TransmissionStatus,
+)
 from app.inventory.services import listing_withdrawal, marketplace_transmission, vehicle_merge
 from app.inventory.services.pipeline import handle_sales_contract_confirmed
 from app.inventory.services.reservation import record_contract_cancelled
@@ -72,6 +79,72 @@ def handle_stock_item_published_message(db: Session, message: OutboxMessage) -> 
 
 def handle_stock_item_unpublished_message(db: Session, message: OutboxMessage) -> None:
     _handle_marketplace_transmission_message(db, message)
+
+
+def _resend_feed_after_change(
+    db: Session, message: OutboxMessage, *, tenant_id: uuid.UUID, channel: MarketplaceChannel
+) -> None:
+    """KAN-957: the car (the message's aggregate) changed on `channel` at
+    `occurred_at`. AS24 takes a full delivery, so the channel's whole feed is
+    sent again — unless it need not be:
+
+    - the car is no longer published there: its unpublish has its own fact,
+      whose consumer sends the feed without it;
+    - a feed holding the car was delivered after the change (its row reads
+      TRANSMITTED with a later `last_attempted_at`): that feed already carried
+      the change. Ten edits in a minute so lead to one delivery once the first
+      of their consumers has sent it. A failed attempt does not count, so the
+      outbox's retry of a feed the connection refused still sends it.
+
+    Edits spaced further apart than the worker's poll each lead to their own
+    delivery: nothing waits for a later edit (ADR-297). `occurred_at` and the
+    feed's stamp come from the writer's and the worker's clocks."""
+
+    row = db.scalar(
+        select(StockItemPublishing).where(
+            StockItemPublishing.tenant_id == tenant_id,
+            StockItemPublishing.stock_item_id == message.aggregate_id,
+            StockItemPublishing.channel == channel,
+        )
+    )
+    if row is None or row.state != PublishingState.PUBLISHED:
+        return
+    if (
+        row.transmission_status == TransmissionStatus.TRANSMITTED
+        and row.last_attempted_at is not None
+        and row.last_attempted_at > message.occurred_at
+    ):
+        return
+    # The feed is built from what is committed now, not from the row this check loaded.
+    db.expire_all()
+    marketplace_transmission.assemble_and_transmit(db, tenant_id=tenant_id, channel=channel)
+
+
+def handle_stock_item_listing_changed_message(db: Session, message: OutboxMessage) -> None:
+    """KAN-957: a published listing's texts or photos changed on one channel."""
+
+    if message.tenant_id is None:
+        raise ValueError(f"{message.event_type} message {message.id} has no tenant_id.")
+    channel = MarketplaceChannel(message.payload["channel"])
+    _resend_feed_after_change(db, message, tenant_id=message.tenant_id, channel=channel)
+
+
+def handle_stock_item_commercial_changed_for_feed_message(db: Session, message: OutboxMessage) -> None:
+    """KAN-957: the car's price (or another commercial field the feed carries)
+    changed — `inventory.stock_item.commercial_changed` is already that fact
+    (KAN-553, ADR-115); every channel the car is published on is re-sent."""
+
+    if message.tenant_id is None:
+        raise ValueError(f"{message.event_type} message {message.id} has no tenant_id.")
+    channels = db.scalars(
+        select(StockItemPublishing.channel).where(
+            StockItemPublishing.tenant_id == message.tenant_id,
+            StockItemPublishing.stock_item_id == message.aggregate_id,
+            StockItemPublishing.state == PublishingState.PUBLISHED,
+        )
+    ).all()
+    for channel in sorted(channels, key=lambda c: c.value):
+        _resend_feed_after_change(db, message, tenant_id=message.tenant_id, channel=channel)
 
 
 def handle_sales_contract_cancelled_message(db: Session, message: OutboxMessage) -> None:
@@ -136,5 +209,12 @@ def handle_contact_merged_message(db: Session, message: OutboxMessage) -> None:
     # Before any stock item is read: a booking naming the duplicate in flight
     # commits first (and is moved below) or waits and reads it merged.
     lock_supplier_contact(db, duplicate_id)
-    target_id = resolve_live_contact_id(db, group_id=message.tenant_id, contact_id=survivor_id) or survivor_id
+    group_id = message.tenant_id
+    # KAN-1001: the end of the chain read again under its lock, so a later
+    # merge's consumer cannot pass it before this one has moved its items.
+    target_id = locked_end_of_chain(
+        survivor_id,
+        resolve_end=lambda start: resolve_live_contact_id(db, group_id=group_id, contact_id=start) or start,
+        lock=lambda contact_id: lock_supplier_contact(db, contact_id),
+    )
     repoint_merged_supplier(db, group_id=message.tenant_id, duplicate_id=duplicate_id, target_id=target_id)

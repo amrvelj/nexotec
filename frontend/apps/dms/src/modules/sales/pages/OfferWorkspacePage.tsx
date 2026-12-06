@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Alert, Button, Group, Loader, NumberInput, Stack, Text, Title } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
-import { ChfInput, OverviewCard, StickyActionFooter, useOverlay, useSetBreadcrumb } from '@nexotec/ui-kit'
+import { ChfInput, OverviewCard, RowMenu, StickyActionFooter, useOverlay, useSetBreadcrumb } from '@nexotec/ui-kit'
 import { api, ApiError } from '../../../api/client'
 import { OfferGenerateReviewModal } from '../components/OfferGenerateReviewModal'
 import {
@@ -15,6 +15,8 @@ import {
   useDealContact,
 } from '../components/deal-workspace/DealWorkspaceContainers'
 import { DealOwnerSelect } from '../components/deal-workspace/DealOwnerSelect'
+import { buildDealRowActions, useCancelOffer, useCreateContractRowMenu, useTakeOverDeal } from '../components/dealRowMenu'
+import { useCanWrite } from '../../../auth/useCanWrite'
 import { LockedWhile } from '../components/deal-workspace/LockedWhile'
 import { numberFieldError, useDebouncedNumberField } from '../../../hooks/useDebouncedNumberField'
 import { useDealSaveQueue } from '../../../shared/useSaveQueue'
@@ -50,6 +52,16 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
     queryFn: () => api.get<SalesOfferRead>(`/sales/offers/${id}`),
     enabled: Boolean(id),
   })
+
+  // KAN-944 (ADR-061) — the draft's overflow is its row menu: «Übernehmen»,
+  // «Vertrag erstellen» (disabled on a draft, with its reason) and «Offerte
+  // stornieren», the same definitions as the Sales list's offer row. A
+  // cancelled draft leaves the workspace for the offer's page.
+  const takeOver = useTakeOverDeal()
+  const canCreateContract = useCanWrite('sales_contracts')
+  const canWriteOffers = useCanWrite('sales_offers')
+  const contractFromOffer = useCreateContractRowMenu()
+  const offerCancel = useCancelOffer({ onCancelled: () => navigate(`/sales/offers/${id}`) })
 
   const overlay = useOverlay()
   const contactId = offerQuery.data?.contactId ?? null
@@ -209,8 +221,33 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
     <Stack gap="lg">
       <Group justify="space-between">
         <Title order={2}>{t('offerWorkspace.title')}</Title>
-        <Text c="dimmed">{offer.offerNumber} · {t(`salesEnums.dealStatus.${offer.status}`)}</Text>
+        <Group gap="sm" wrap="nowrap">
+          <Text c="dimmed">{offer.offerNumber} · {t(`salesEnums.dealStatus.${offer.status}`)}</Text>
+          <RowMenu
+            ariaLabel={t('common.moreActions')}
+            groups={(({ navigate: _open, ...rest }) => rest)(
+              buildDealRowActions(t, { entityType: 'offer', ...offer, offerId: id, contractId: null }, {
+                currentUserId: takeOver.currentUserId,
+                onOpen: () => {},
+                onTakeOver: () => void takeOver.takeOver('offer', id, offer),
+                canCreateContract,
+                creatingContract: contractFromOffer.pendingOfferId === id,
+                onCreateContract: (offerId) => void contractFromOffer.create(offerId),
+                canWriteOffers,
+                // An unsaved figure or a queued save would move the version under the cancel: it waits for them.
+                cancellingOffer: offerCancel.pendingOfferId === id || saves.pending > 0 || pricingUnsaved || leasingUnsaved,
+                onCancelOffer: () => offerCancel.askCancel(id, offer.offerNumber, offer),
+              })
+            )}
+          />
+        </Group>
       </Group>
+      {offerCancel.dialog}
+      {takeOver.error && (
+        <Alert color="red" role="alert" withCloseButton closeButtonLabel={t('common.dismiss')} onClose={takeOver.clearError}>
+          {takeOver.error}
+        </Alert>
+      )}
 
       {liveContractText && (
         <Alert color="gray" data-testid="offer-workspace-live-contract">

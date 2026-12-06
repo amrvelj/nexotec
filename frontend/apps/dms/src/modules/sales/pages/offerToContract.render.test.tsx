@@ -122,14 +122,15 @@ describe('the sent offer — «Vertrag erstellen» is its primary (KAN-921)', ()
   })
 
   it.each([
-    ['an offer with a live contract', { liveContractId: 'k7', liveContractNumber: 'V-2026-0007' }, () => i18n.t('offerDetail.createContractDisabled.liveContract', { contractNumber: 'V-2026-0007' })],
-    ['a cancelled offer', { status: 'cancelled' }, () => i18n.t('offerDetail.createContractDisabled.cancelled')],
-  ])('is disabled on %s, and the overflow says why', async (_name, offer, reason) => {
+    ['an offer with a live contract', { liveContractId: 'k7', liveContractNumber: 'V-2026-0007' }, () => i18n.t('offerDetail.createContractDisabled.liveContract', { contractNumber: 'V-2026-0007' }), () => i18n.t('offerDetail.actions.openContract')],
+    ['a cancelled offer', { status: 'cancelled' }, () => i18n.t('offerDetail.createContractDisabled.cancelled'), () => i18n.t('offerDetail.actions.copy')],
+  ])('is disabled on %s, and the overflow says why; the primary is the useful action (KAN-944)', async (_name, offer, reason, primary) => {
     const user = userEvent.setup()
     detail(offer as Partial<SalesOfferRead>)
     renderDetail()
 
-    expect(await screen.findByRole('button', { name: createContract() })).toBeDisabled()
+    expect((await screen.findAllByRole('button', { name: primary() })).length).toBeGreaterThan(0)
+    expect(screen.queryByRole('button', { name: createContract() })).toBeNull()
     await user.click(screen.getByRole('button', { name: i18n.t('common.moreActions') }))
     const item = await screen.findByRole('menuitem', { name: new RegExp(createContract()) })
     expect(item).toBeDisabled()
