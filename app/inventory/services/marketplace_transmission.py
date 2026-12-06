@@ -182,6 +182,9 @@ def assemble_and_transmit(db: Session, *, tenant_id: uuid.UUID, channel: Marketp
     clean unpublish, and keep `at_marketplace` for inventory's
     reconciliation and offboarding's withdrawal."""
 
+    # Stamped before anything is read (KAN-957): a re-send consumer skips a fact older than a
+    # delivered feed's `last_attempted_at`, so that time must not be later than the feed's content.
+    now = utcnow()
     rows = list(
         db.scalars(
             select(StockItemPublishing).where(
@@ -192,7 +195,6 @@ def assemble_and_transmit(db: Session, *, tenant_id: uuid.UUID, channel: Marketp
         ).all()
     )
     withdrawn = _withdrawn_rows(db, tenant_id=tenant_id, channel=channel)
-    now = utcnow()
 
     connection = get_enabled_connection(db, tenant_id=tenant_id, provider_code=channel.value)
     if connection is None:

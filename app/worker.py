@@ -88,6 +88,8 @@ from app.inventory.consumers import (
     handle_sales_contract_cancelled_message,
     handle_sales_contract_confirmed_message,
     handle_sales_contract_fact_message,
+    handle_stock_item_commercial_changed_for_feed_message,
+    handle_stock_item_listing_changed_message,
     handle_stock_item_published_message,
     handle_stock_item_unpublished_message,
 )
@@ -339,6 +341,18 @@ def register_handlers(transport: InProcessTransport) -> None:
         "inventory.stock_item.unpublished",
         consumer_name="inventory.marketplace_transmission_on_unpublish",
         handler=handle_stock_item_unpublished_message,
+    )
+    # KAN-957 — a published car's texts, photos or price changed: the same
+    # full-feed recompute, skipped when a later delivery already held it.
+    transport.register(
+        "inventory.stock_item.listing_changed",
+        consumer_name="inventory.marketplace_transmission_on_listing_changed",
+        handler=handle_stock_item_listing_changed_message,
+    )
+    transport.register(
+        "inventory.stock_item.commercial_changed",
+        consumer_name="inventory.marketplace_transmission_on_commercial_changed",
+        handler=handle_stock_item_commercial_changed_for_feed_message,
     )
     # KAN-523 — the plate a sold car leaves with, entered at «Rechnung
     # anfordern», is recorded on its vehicle-mdm record in the group register.

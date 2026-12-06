@@ -48,9 +48,8 @@ KAN-615 (2026-11-13); screens outside src/modules/sales/ listed by file. Last ve
 - **The buyer is picked inside a pending contract** as on the offer (`DealContactContainer`,
   shared). The stock detail's «Vertrag erstellen» creates a pending contract with the car;
   «Offerte erstellen» creates an offer and then sets the same car.
-- **«Vertrag erstellen» from an offer** (KAN-921, `dealRowMenu.tsx`): the sent offer's primary
-  and the Sales list's offer row; disabled, with its reason, on a draft or a cancelled or
-  contracted offer.
+- **«Vertrag erstellen» from an offer** (KAN-921, `dealRowMenu.tsx`): a sent offer's primary
+  and row (KAN-944: contracted → «Vertrag öffnen», cancelled → «Offerte kopieren»).
 - **«Rechnung anfordern»** is the contract page's primary action on a confirmed contract
   (`RequestInvoiceDialog`: the plate and canton, or «ohne Kontrollschild»; a plate current on
   another car asks before it moves). Once requested it stays visible but disabled, naming the day.
