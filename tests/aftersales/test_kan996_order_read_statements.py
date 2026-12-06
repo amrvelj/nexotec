@@ -79,3 +79,29 @@ def test_the_read_of_an_order_asks_no_statement_twice(client, db_session, engine
 
     repeated = {text: n for text, n in collections.Counter(statements).items() if n > 1}
     assert repeated == {}, repeated
+
+
+def test_time_clocked_is_true_on_the_clocked_job_only_and_not_in_another_betrieb(client, db_session):
+    # The read asks for every job's clock in one statement (KAN-996): a stopped clock on one job
+    # marks that job, not its sibling; a clock row of another Betrieb on the same job id is not
+    # counted (the tenant filter of time_clocked_on_job, kept).
+    import datetime as dt
+
+    from app.aftersales.models.service_clock import ClockStopCause, ServiceOrderClock
+    from app.core.base import utcnow
+
+    betrieb, order = _order(client, db_session, jobs=2, positions=1)
+    clocked, other = order["jobs"]
+    now = utcnow()
+    for tenant_id, job in ((betrieb.id, clocked), (make_betrieb(client, db_session).id, other)):
+        db_session.add(ServiceOrderClock(
+            tenant_id=tenant_id, service_order_id=order["id"], job_id=job["id"],
+            position_id=job["positions"][0]["id"], user_id=betrieb.user_id, user_label="Marco Mechaniker",
+            user_label_refreshed_at=now, started_at=now - dt.timedelta(hours=1), stopped_at=now,
+            stopped_by=betrieb.user_id, stop_cause=ClockStopCause.BY_PERSON,
+        ))
+    db_session.commit()
+
+    jobs = client.get(f"/v1/service-orders/{order['id']}", headers=headers(betrieb)).json()["jobs"]
+
+    assert {job["id"]: job["timeClocked"] for job in jobs} == {clocked["id"]: True, other["id"]: False}
