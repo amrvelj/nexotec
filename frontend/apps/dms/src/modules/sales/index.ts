@@ -8,4 +8,4 @@
 // shared/useSaveQueue.ts). architecture/module-boundaries.test.ts enforces it.
 export { translatedSalesDealStatusLabel, translatedSalesEntityTypeLabel } from './salesOptions'
 // KAN-953 — the deal row menu's one definition (ADR-061), rendered by the deals grid on Contact 360 and the stock car.
-export { buildDealRowActions, useCreateContractRowMenu, useOfferLifecycle, useTakeOverDeal, type DealRowMenuTarget } from './components/dealRowMenu'
+export { buildDealRowActions, useCancelOffer, useCreateContractRowMenu, useOfferLifecycle, useTakeOverDeal, type DealRowMenuTarget } from './components/dealRowMenu'

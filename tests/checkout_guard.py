@@ -22,7 +22,8 @@ refused here, at `pytest_configure`, before a table is touched:
   `_DERIVED`): `<own>_gw<n>` (a pytest-xdist worker's, `conftest.py`) and,
   optionally after it, a scratch `<own>_isolation_<pid>` or
   `<own>_leftover_<pid>` (`test_postgres_test_isolation.py`) or
-  `<own>_kan251_<12 hex>` (`test_migrated_schema_matches_models.py`).
+  `<own>_mig_<12 hex>` / `<own>_migtpl_<12 hex>` (`tests/migration_support.py`,
+  KAN-1017: a migration test's copy and the worker's migrated template).
   Anything else under `dms_test_` is refused — a sibling worktree's
   `dms_test_<own>_x` included. A name outside the `dms_test_` scheme (CI's
   `dms_platform_test`, the suite's `dms_kan<n>_<hex>` scratch databases) is
@@ -52,10 +53,10 @@ _PREFIX = "dms_test_"
 # What may follow this checkout's own name (KAN-802): a pytest-xdist worker's
 # `_gw<n>` (`conftest.py`), then optionally one scratch database the suite
 # derives from it — `_isolation_<pid>` / `_leftover_<pid>`
-# (`test_postgres_test_isolation.py`), `_kan251_<12 hex>`
-# (`test_migrated_schema_matches_models.py`). A new derived name is added
+# (`test_postgres_test_isolation.py`), `_mig_<12 hex>` / `_migtpl_<12 hex>`
+# (`tests/migration_support.py`, KAN-1017). A new derived name is added
 # here, with its unit case.
-_DERIVED = re.compile(r"(?:_gw\d+)?(?:_isolation_\d+|_leftover_\d+|_kan251_[0-9a-f]{12})?")
+_DERIVED = re.compile(r"(?:_gw\d+)?(?:_isolation_\d+|_leftover_\d+|_mig_[0-9a-f]{12}|_migtpl_[0-9a-f]{12})?")
 
 
 def _slug(text: str) -> str:

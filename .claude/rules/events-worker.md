@@ -63,6 +63,10 @@ small; ADR-047 addendum, ADR-081, ADR-105, ADR-107. Last verified against main@2
   current label only restamped, a deactivated user's label kept, an id naming nothing left
   alone, batches `FOR NO KEY UPDATE SKIP LOCKED` (the vehicle-party job locks in id order and
   waits — `contact-vehicle-party.md`).
+- **A merge consumer moves records to the chain's end read under its lock** (KAN-1001, ADR-296):
+  duplicate's lock first, then `app/core/merge_chain.py::locked_end_of_chain` (lock the end,
+  read it again, repeat; locks only down the chain). Sales, Stock, Aftersales and Valuation's
+  `contact.merged` consumers use it (`test_kan1001_merge_chain_race.py`).
 - **One consumer orders itself** (ADR-232): `platform.labour_rate_agreements_on_contact_merged` waits for earlier
   `contact.merged` into the same contacts by reading `outbox_message`/`processed_event` (a tie to the Postgres
   transport); replay its dead letters oldest first. Not a pattern to copy without an ADR.

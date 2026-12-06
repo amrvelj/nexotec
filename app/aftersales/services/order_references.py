@@ -83,6 +83,7 @@ from app.contact.public import (
 )
 from app.core.base import utcnow
 from app.core.errors import NotFoundError
+from app.core.merge_chain import locked_end_of_chain
 from app.core.outbox_model import OutboxMessage
 from app.platform.public import get_location_labels, get_user_display_labels, labour_category_labels
 from app.vehicle.public import (
@@ -165,7 +166,14 @@ def handle_contact_merged(db: Session, message: OutboxMessage) -> list[uuid.UUID
     duplicate_id = uuid.UUID(payload["contactId"])
     survivor_id = uuid.UUID(payload["duplicateOfContactId"])
     lock_order_contacts(db, [duplicate_id])
-    target_id = resolve_live_contact_id(db, group_id=message.tenant_id, contact_id=survivor_id) or survivor_id
+    group_id = message.tenant_id
+    # KAN-1001: the end of the chain read again under its lock, so a later
+    # merge's consumer cannot pass it before this one has moved its orders.
+    target_id = locked_end_of_chain(
+        survivor_id,
+        resolve_end=lambda start: resolve_live_contact_id(db, group_id=group_id, contact_id=start) or start,
+        lock=lambda contact_id: lock_order_contacts(db, [contact_id]),
+    )
     try:
         label: str | None = contact_display_name(get_contact_or_404(db, message.tenant_id, target_id))
     except NotFoundError:

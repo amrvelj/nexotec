@@ -474,7 +474,7 @@ export function ServiceOrderCreateDialog({ opened, onClose, onCreated }: Service
             {(contactVehicles.data?.items ?? [])
               .filter((row) => row.effectiveTo === null)
               .map((row) => {
-                const name = [row.vehicle.make, row.vehicle.model].filter(Boolean).join(' ')
+                const name = vehicleLabel([row.vehicle.make, row.vehicle.model])
                 const label = vehicleText([name || null, row.vehicle.vin, row.vehicle.vehicleNumber])
                 return (
                   <UnstyledButton

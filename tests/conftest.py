@@ -149,6 +149,14 @@ def _drop_worker_database() -> None:
         admin.dispose()
 
 
+def pytest_sessionfinish(session, exitstatus) -> None:
+    """KAN-1017: the worker's scratch databases and migrated template (`tests/migration_support.py`)."""
+    # Only a process that used the helper imports it (importing alembic.command logs its plugins).
+    migration_support = sys.modules.get("tests.migration_support")
+    if _TEST_DATABASE_URL and migration_support is not None:
+        migration_support.drop_all()
+
+
 def pytest_report_header(config) -> str:
     if _TEST_DATABASE_URL:
         url = make_url(_TEST_DATABASE_URL).render_as_string(hide_password=True)

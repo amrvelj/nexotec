@@ -36,7 +36,7 @@ import type { SalesDealPage, SalesDealRead } from '../../../api/types'
 import { useActionBarLabels } from '../../../hooks/useActionBarLabels'
 import { useCanWrite } from '../../../auth/useCanWrite'
 import { useDataGridLabels } from '../../../hooks/useDataGridLabels'
-import { buildDealRowActions, useCreateContractRowMenu, useOfferLifecycle, useTakeOverDeal } from '../components/dealRowMenu'
+import { buildDealRowActions, useCancelOffer, useCreateContractRowMenu, useOfferLifecycle, useTakeOverDeal } from '../components/dealRowMenu'
 
 const GRID_KEY = 'sales.deals.list'
 const DEFAULT_SORT: SortSpec[] = [{ field: 'updatedAt', direction: 'desc' }]
@@ -254,6 +254,8 @@ export function SalesListPage() {
   // KAN-928 PR-2 — «Wieder öffnen» / «Löschen» on a cancelled offer's row.
   const canWriteOffers = useCanWrite('sales_offers')
   const offerLifecycle = useOfferLifecycle()
+  // KAN-944 — «Offerte stornieren» on a draft or sent offer's row.
+  const offerCancel = useCancelOffer()
   const takeOverRow = (row: SalesDealRead) =>
     void takeOver.takeOver(row.entityType, row.entityType === 'contract' ? (row.contractId ?? row.id) : (row.offerId ?? row.id))
 
@@ -287,6 +289,7 @@ export function SalesListPage() {
         </Alert>
       )}
       {offerLifecycle.dialog}
+      {offerCancel.dialog}
 
       <Group gap="xs">
         <Button variant={dealType === 'all' ? 'filled' : 'default'} size="xs" onClick={() => updateUrl({ type: null })}>
@@ -444,6 +447,8 @@ export function SalesListPage() {
               offerLifecycleBusy: offerLifecycle.pendingOfferId === row.offerId,
               onReopenOffer: (offerId) => void offerLifecycle.reopen(offerId),
               onDeleteOffer: (offerId) => offerLifecycle.askDelete(offerId, row.number),
+              cancellingOffer: offerCancel.pendingOfferId === row.offerId,
+              onCancelOffer: (offerId) => offerCancel.askCancel(offerId, row.number),
             })
           }
         />

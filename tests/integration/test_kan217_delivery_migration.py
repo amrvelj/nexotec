@@ -33,7 +33,7 @@ def _identity(url) -> uuid.UUID:
 
 def test_existing_deliveries_become_emails_and_an_sms_holds_the_downgrade(migrated_url):
     down = _alembic(migrated_url, "downgrade", _BEFORE)
-    assert down.returncode == 0, down.stderr[-3000:]
+    assert down.returncode == 0, down.output[-3000:]
     identity = _identity(migrated_url)
     old = uuid.uuid4()
     _execute(
@@ -44,7 +44,7 @@ def test_existing_deliveries_become_emails_and_an_sms_holds_the_downgrade(migrat
         f"'[\"kunde@example.ch\"]', 'Offerte', 'offer', '{uuid.uuid4()}', 'sent', now())",
     )
     up = _alembic(migrated_url, "upgrade", "heads")
-    assert up.returncode == 0, up.stderr[-3000:]
+    assert up.returncode == 0, up.output[-3000:]
     assert _execute(migrated_url, f"SELECT channel FROM integration_message_delivery WHERE id = '{old}'") == [("email",)]
 
     connection = uuid.uuid4()
@@ -64,7 +64,7 @@ def test_existing_deliveries_become_emails_and_an_sms_holds_the_downgrade(migrat
         f"'offer', '{uuid.uuid4()}', 'sent', now())",
     )
     refused = _alembic(migrated_url, "downgrade", _BEFORE)
-    assert refused.returncode != 0 and "SMS or WhatsApp delivery record(s) exist" in refused.stderr
+    assert refused.returncode != 0 and "SMS or WhatsApp delivery record(s) exist" in refused.output
 
     _execute(
         migrated_url,

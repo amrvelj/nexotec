@@ -110,9 +110,48 @@ def update_listing_text(
         setattr(row, field, value)
     row.updated_by = actor_id
     row.version += 1
+    if changes and row.state == PublishingState.PUBLISHED:
+        # KAN-957: the channel's own texts go out in its next feed.
+        _state_listing_changed(db, item, [channel])
     db.commit()
     db.refresh(row)
     return row
+
+
+LISTING_CHANGED_EVENT = "inventory.stock_item.listing_changed"
+
+
+def published_channels(db: Session, item: StockItem) -> list[MarketplaceChannel]:
+    """The channels the item is published on now, in a stable order."""
+
+    return sorted(
+        db.scalars(
+            select(StockItemPublishing.channel).where(
+                StockItemPublishing.tenant_id == item.tenant_id,
+                StockItemPublishing.stock_item_id == item.id,
+                StockItemPublishing.state == PublishingState.PUBLISHED,
+            )
+        ).all(),
+        key=lambda channel: channel.value,
+    )
+
+
+def _state_listing_changed(db: Session, item: StockItem, channels: list[MarketplaceChannel]) -> None:
+    """KAN-957: what a published listing shows changed (its texts, its
+    photos) — one `inventory.stock_item.listing_changed` per channel, in the
+    caller's transaction (rule 4), the same `{channel}` payload as
+    `published` (ADR-202). The marketplace consumer re-sends that channel's
+    full feed; a channel the item is not published on has no feed to change."""
+
+    for channel in channels:
+        publish_event(db, stock_item_event(item, LISTING_CHANGED_EVENT, {"channel": channel.value}))
+
+
+def _state_media_changed(db: Session, item: StockItem) -> None:
+    """Photos are shared by every channel: each one the item is published on
+    learns of the change (KAN-957)."""
+
+    _state_listing_changed(db, item, published_channels(db, item))
 
 
 def publish(
@@ -244,6 +283,7 @@ def add_media(db: Session, *, item: StockItem, url: str) -> StockItemMedia:
     media = StockItemMedia(tenant_id=item.tenant_id, stock_item_id=item.id, position=next_position, url=url)
     db.add(media)
     website_listing.restate_if_listed(db, item)  # KAN-225: the website shows the photos
+    _state_media_changed(db, item)  # KAN-957: so does each marketplace feed
     db.commit()
     db.refresh(media)
     return media
@@ -266,6 +306,7 @@ def reorder_media(db: Session, *, item: StockItem, ordered_media_ids: list[uuid.
     for new_position, media_id in enumerate(ordered_media_ids, start=1):
         existing[media_id].position = new_position
     website_listing.restate_if_listed(db, item)
+    _state_media_changed(db, item)
     db.commit()
     return list_media(db, tenant_id=item.tenant_id, stock_item_id=item.id)
 
@@ -282,4 +323,5 @@ def remove_media(db: Session, *, item: StockItem, media_id: uuid.UUID) -> None:
         if m.position > removed_position:
             m.position -= 1
     website_listing.restate_if_listed(db, item)
+    _state_media_changed(db, item)
     db.commit()

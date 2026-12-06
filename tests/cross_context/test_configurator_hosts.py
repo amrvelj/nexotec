@@ -553,8 +553,8 @@ def test_a_trade_in_identified_from_its_plate_reaches_the_offer_as_a_valuation_r
 
         assert offer.trade_in_valuation_id == valuation.id
         assert offer.trade_in_configuration_id == trade_in_config.id
-        # brand · model group · variant, as the mock catalogue names them
-        assert offer.trade_in_label == "Volkswagen Golf Golf GTI 2.0 TSI DSG"
+        # brand · model group · variant, each part said once (KAN-1028)
+        assert offer.trade_in_label == "Volkswagen Golf GTI 2.0 TSI DSG"
         assert offer.trade_in_vehicle_id is None
         assert offer.trade_in_value == Decimal("31500.00")
 

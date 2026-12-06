@@ -7,13 +7,16 @@
     "createFailed": "La nouvelle offre n’a pas pu être créée.",
     "createContractFailed": "Le contrat n’a pas pu être créé. Veuillez réessayer.",
     "reopenFailed": "L'offre n'a pas pu être rouverte. Veuillez réessayer.",
-    "deleteFailed": "L'offre n'a pas pu être supprimée. Veuillez réessayer."
+    "deleteFailed": "L'offre n'a pas pu être supprimée. Veuillez réessayer.",
+    "cancelFailed": "L'offre n'a pas pu être annulée. Veuillez réessayer."
   },
   "actions": {
     "copy": "Copier l'offre",
     "createContract": "Créer un contrat",
     "reopen": "Rouvrir",
-    "delete": "Supprimer"
+    "delete": "Supprimer",
+    "cancel": "Annuler l'offre",
+    "openContract": "Ouvrir le contrat"
   },
   "createContractDisabled": {
     "draft": "L’offre est encore un brouillon – générez-la et vérifiez-la d’abord.",
@@ -25,5 +28,15 @@
   "deleteDialog": {
     "title": "Supprimer l'offre {{offerNumber}} ?",
     "body": "L'offre annulée disparaît de toutes les listes et ne peut plus être ouverte. Elle est archivée selon les délais de conservation."
-  }
+  },
+  "cancelDisabled": {
+    "liveContract": "Le contrat {{contractNumber}} existe déjà pour cette offre – c’est le contrat qu’il faut annuler."
+  },
+  "cancelDialog": {
+    "title": "Annuler l'offre {{offerNumber}} ?",
+    "body": "L'offre est annulée. Elle peut ensuite être rouverte ou supprimée.",
+    "reason": "Motif",
+    "reasonMissing": "Veuillez indiquer un motif."
+  },
+  "liveContractBanner": "Le contrat {{contractNumber}} existe déjà pour cette offre."
 }
