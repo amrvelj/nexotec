@@ -32,6 +32,9 @@ export default defineConfig({
     rolldownOptions: {
       treeshake: { moduleSideEffects: (id) => (DOOR.test(id) ? false : undefined) },
       // KAN-991: the files every visit loads, grouped by kind (chunkGroups.ts).
+      // KAN-1020 (ADR-299): `experimental.chunkImportMap` stays off. It would keep an edit to a
+      // start-up file from renaming the files that import it (measured: 120 renamed to 1), but
+      // Vite 8.2 then empties every lazy screen's preload list and does not inject the map.
       output: { codeSplitting: { groups: CHUNK_GROUPS } },
     },
   },

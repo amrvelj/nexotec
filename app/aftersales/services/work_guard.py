@@ -18,6 +18,7 @@ caller's transaction and does not commit.
 from __future__ import annotations
 
 import uuid
+from collections.abc import Collection
 from dataclasses import dataclass
 
 from sqlalchemy import exists, select
@@ -49,6 +50,21 @@ def time_clocked_on_job(db: Session, *, tenant_id: uuid.UUID, job_id: uuid.UUID)
     """A clock entry exists on any position of the job."""
 
     return _any(db, ServiceOrderClock.tenant_id == tenant_id, ServiceOrderClock.job_id == job_id)
+
+
+def jobs_with_time_clocked(db: Session, *, tenant_id: uuid.UUID, job_ids: Collection[uuid.UUID]) -> set[uuid.UUID]:
+    """Of these jobs, those with a clock entry on any position — `time_clocked_on_job` for a
+    whole order in one read (KAN-996: the order's read asked it once per job)."""
+
+    if not job_ids:
+        return set()
+    return set(
+        db.scalars(
+            select(ServiceOrderClock.job_id)
+            .where(ServiceOrderClock.tenant_id == tenant_id, ServiceOrderClock.job_id.in_(list(job_ids)))
+            .distinct()
+        )
+    )
 
 
 def time_clocked_on_position(db: Session, *, tenant_id: uuid.UUID, position_id: uuid.UUID) -> bool:
