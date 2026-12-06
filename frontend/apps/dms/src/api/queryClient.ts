@@ -1,4 +1,4 @@
-import { QueryClient } from '@tanstack/react-query'
+import { QueryClient, type Query } from '@tanstack/react-query'
 import { onApiWrite } from './client'
 
 /**
@@ -13,10 +13,11 @@ import { onApiWrite } from './client'
  *
  * - a mutation invalidates what it changes, and an invalidated query that is
  *   on screen refetches at once whatever its age (`invalidateQueries`);
- * - every write the server accepts marks the whole cache stale without
- *   refetching (`staleOnWrite`): a list a detail page's save never named is
- *   asked again on its next mount, as it was before — only navigation
- *   without a write is answered from the cache;
+ * - every write the server accepts marks every answer on the default
+ *   freshness stale without refetching (`staleOnWrite`): a list a detail
+ *   page's save never named is asked again on its next mount, as it was
+ *   before — only navigation without a write is answered from the cache. A
+ *   query that chose a longer freshness keeps it;
  * - every write of a versioned record carries `If-Match`, so an edit made on
  *   a 30-second-old copy is refused with 409 and the screen reloads it, as it
  *   always did;
@@ -34,13 +35,27 @@ export const DEFAULT_STALE_TIME_MS = 30_000
  * technician's day. Spread it into the query's options. */
 export const LIVE_QUERY = { staleTime: 0 } as const
 
-/** Marks every cached answer of `client` stale whenever the server accepts a
- * write (api/client.ts `onApiWrite`). Nothing refetches now — what is on
- * screen keeps its own invalidations — but the next mount or focus asks
- * again. Returns the unsubscribe. */
+/** Whether a query runs on the default freshness (or a shorter one) — the
+ * ones a write marks stale. A query that chose a longer one (reference data,
+ * a grid schema, an image fetched once as a `blob:` URL: 60 s, 5 min,
+ * `Infinity`) chose it knowing what it reads, and is left alone: invalidating
+ * it would refetch it on the next focus, which main never did. */
+export function followsTheDefaultFreshness(query: Query): boolean {
+  // The observer's options (staleTime included) are set on the query when it
+  // fetches; QueryOptions' type does not name the field.
+  const staleTime = (query.options as { staleTime?: unknown }).staleTime
+  if (staleTime === undefined || typeof staleTime === 'function') return true
+  return typeof staleTime === 'number' && staleTime <= DEFAULT_STALE_TIME_MS
+}
+
+/** Marks the cached answers of `client` that follow the default freshness
+ * stale whenever the server accepts a write (api/client.ts `onApiWrite`).
+ * Nothing refetches now — what is on screen keeps its own invalidations — but
+ * the next mount or focus asks again, as it did before KAN-993. Returns the
+ * unsubscribe. */
 export function staleOnWrite(client: QueryClient): () => void {
   return onApiWrite(() => {
-    void client.invalidateQueries({ refetchType: 'none' })
+    void client.invalidateQueries({ refetchType: 'none', predicate: followsTheDefaultFreshness })
   })
 }
 

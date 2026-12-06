@@ -94,4 +94,26 @@ describe('the app QueryClient (KAN-993)', () => {
 
     expect(load).toHaveBeenCalledTimes(1)
   })
+
+  it('leaves a query that chose a longer freshness alone on a write (no refetch on the next mount)', async () => {
+    // A grid schema or an image fetched once as a blob: URL (staleTime Infinity)
+    // must not be fetched again because some unrelated write was accepted.
+    installFakeBackend([{ method: 'POST', match: /^\/elsewhere$/, handler: () => ({}) }])
+    const queryClient = createQueryClient()
+    const load = vi.fn(async () => ['blob:1'])
+    function Once() {
+      const q = useQuery({ queryKey: ['kan993-once'], queryFn: load, staleTime: Infinity })
+      return <span>{q.data?.[0]}</span>
+    }
+    const first = mount(<Once />, queryClient)
+    await screen.findByText('blob:1')
+    first.unmount()
+
+    await api.post('/elsewhere', {})
+    mount(<Once />, queryClient)
+    await screen.findByText('blob:1')
+    await act(async () => {})
+
+    expect(load).toHaveBeenCalledTimes(1)
+  })
 })

@@ -75,7 +75,15 @@ export function onApiWrite(listener: WriteListener): () => void {
 
 function reportWrite(method: string | undefined) {
   if (!method || method.toUpperCase() === 'GET') return
-  for (const listener of [...writeListeners]) listener()
+  for (const listener of [...writeListeners]) {
+    // The server has committed the write: a listener's own failure must not
+    // turn it into an error for the caller, nor keep the others from running.
+    try {
+      listener()
+    } catch (err) {
+      console.error(err)
+    }
+  }
 }
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {

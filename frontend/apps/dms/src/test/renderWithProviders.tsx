@@ -20,6 +20,13 @@ export interface RenderOptions {
   strictMode?: boolean
 }
 
+/** KAN-993: the harness's client marks its cache stale on every accepted
+ * write, as the app's does; the subscription ends when the test unmounts. */
+function StaleOnWrite({ client }: { client: QueryClient }) {
+  useEffect(() => staleOnWrite(client), [client])
+  return null
+}
+
 export interface RenderWithProvidersResult extends RenderResult {
   queryClient: QueryClient
 }
@@ -38,13 +45,6 @@ export interface RenderWithProvidersResult extends RenderResult {
  * makes per candidate for its visibility check. Nothing a test can observe
  * changes: the variables are read by Mantine's CSS, never by its JS.
  */
-/** KAN-993: the harness's client marks its cache stale on every accepted
- * write, as the app's does; the subscription ends when the test unmounts. */
-function StaleOnWrite({ client }: { client: QueryClient }) {
-  useEffect(() => staleOnWrite(client), [client])
-  return null
-}
-
 export function renderWithProviders(ui: ReactElement, options: RenderOptions = {}): RenderWithProvidersResult {
   const queryClient =
     options.queryClient ??
