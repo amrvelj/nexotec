@@ -53,7 +53,7 @@ Last verified against main@943eb9a (2026-12-05). -->
   gate `parts` licenses **starting** shelf work (the stock article's own data, a new hold, a line
   taken from the shelf, goods receipt for the shelf, correction, the count, «Ins Lager nehmen»,
   the stock lists, the organised parts store) — those routers are listed in
-  `test_sales_routers_carry_entitlement_gate.py`. **Finishing** — book out, take a booking back,
+  `test_sales_routers_carry_entitlement_gate.py` as they land (none yet). **Finishing** — book out, take a booking back,
   «Teile klären» for a share that exists — needs `aftersales` alone; KAN-1007 brings those routes
   and names them in that test as its one exception (it has none yet). The service refuses a new
   share from the shelf while the module is off. Stock rows,

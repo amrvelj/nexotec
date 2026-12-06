@@ -32,27 +32,62 @@ _FRONTEND_TITLE = re.compile(r"""(?<![.\w$])(?:it|test)\(\s*(['"`])(.+?)\1""")
 _FRONTEND_COMMENT = re.compile(r"/\*.*?\*/|//[^\n]*", re.DOTALL)
 
 
-def _skipped(node: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
-    """`@pytest.mark.skip` without a condition: a test that never runs proves nothing."""
+def _never_runs(mark: ast.expr) -> bool:
+    """`pytest.mark.skip` without a condition, or `pytest.mark.xfail(run=False)`: a test so
+    marked never runs and proves nothing. `skipif` and a plain `xfail` run where they may."""
 
-    for decorator in node.decorator_list:
-        target = decorator.func if isinstance(decorator, ast.Call) else decorator
-        if isinstance(target, ast.Attribute) and target.attr == "skip":
-            return True
+    target = mark.func if isinstance(mark, ast.Call) else mark
+    if not isinstance(target, ast.Attribute):
+        return False
+    if target.attr == "skip":
+        return True
+    return (
+        target.attr == "xfail"
+        and isinstance(mark, ast.Call)
+        and any(
+            keyword.arg == "run" and isinstance(keyword.value, ast.Constant) and keyword.value.value is False
+            for keyword in mark.keywords
+        )
+    )
+
+
+def _marked_never_to_run(body: list[ast.stmt]) -> bool:
+    """A `pytestmark = …` (one mark or a list) in a module's or a class's body that never runs."""
+
+    for statement in body:
+        if isinstance(statement, ast.Assign) and any(
+            isinstance(target, ast.Name) and target.id == "pytestmark" for target in statement.targets
+        ):
+            value = statement.value
+            marks = value.elts if isinstance(value, ast.List | ast.Tuple) else [value]
+            if any(_never_runs(mark) for mark in marks):
+                return True
     return False
 
 
 def _python_tests(tree: ast.Module) -> frozenset[str]:
-    """The `test_` functions pytest collects: at module level and in a `Test…` class, unskipped."""
+    """The `test_` functions pytest collects and runs: at module level and in a `Test…` class,
+    with no mark that never runs on the function, its class or its module."""
 
+    if _marked_never_to_run(tree.body):
+        return frozenset()
     found: set[str] = set()
     for node in tree.body:
-        bodies = [node] if not isinstance(node, ast.ClassDef) else node.body if node.name.startswith("Test") else []
+        if isinstance(node, ast.ClassDef):
+            if (
+                not node.name.startswith("Test")
+                or any(_never_runs(mark) for mark in node.decorator_list)
+                or _marked_never_to_run(node.body)
+            ):
+                continue
+            bodies: list[ast.stmt] = node.body
+        else:
+            bodies = [node]
         for item in bodies:
             if (
                 isinstance(item, ast.FunctionDef | ast.AsyncFunctionDef)
                 and item.name.startswith("test_")
-                and not _skipped(item)
+                and not any(_never_runs(mark) for mark in item.decorator_list)
             ):
                 found.add(item.name)
     return frozenset(found)
@@ -129,7 +164,9 @@ def _tests_of_the_repository(
     """The tests of every file a proof names: a Python file's `test_` functions at module level
     and in a `Test…` class, without an unconditional `skip`; a frontend file's `it(…)` and
     `test(…)` titles outside comments. A file that is not there is left out, and the rules say
-    so. Not seen: an `it` inside a `describe.skip`, a skip written in the test's body."""
+    so. Not seen: an `it` inside a `describe.skip`, a skip written in the test's body or set by a
+    fixture, a `//` or `/*` inside a frontend test's title (it cuts the title, so the proof fails
+    loudly)."""
 
     found: dict[str, frozenset[str]] = {}
     for tests in proofs.values():
@@ -286,4 +323,29 @@ def test_the_reader_finds_python_tests_and_frontend_titles_and_leaves_out_what_i
         "frontend/apps/dms/src/Parts.render.test.tsx": frozenset(
             {"shows no price to the technician", "shows the price to the desk"}
         ),
+    }
+
+
+def test_a_test_that_never_runs_is_no_proof(tmp_path):
+    (tmp_path / "tests").mkdir()
+    (tmp_path / "tests" / "test_skipped_module.py").write_text(
+        "import pytest\n\npytestmark = [pytest.mark.slow, pytest.mark.skip(reason='later')]\n\n\ndef test_one():\n    pass\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "tests" / "test_marks.py").write_text(
+        "import pytest\n\n\n@pytest.mark.skip\nclass TestSkipped:\n    def test_a(self):\n        pass\n\n\n"
+        "class TestMarked:\n    pytestmark = pytest.mark.xfail(run=False)\n\n    def test_b(self):\n        pass\n\n\n"
+        "@pytest.mark.xfail(run=False)\ndef test_c():\n    pass\n\n\n"
+        "@pytest.mark.xfail(reason='known')\ndef test_d():\n    pass\n\n\n"
+        "@pytest.mark.skipif(True, reason='on SQLite')\ndef test_e():\n    pass\n",
+        encoding="utf-8",
+    )
+
+    found = _tests_of_the_repository(
+        {("KAN-1", 1): ("tests/test_skipped_module.py::test_one", "tests/test_marks.py::test_d")}, root=tmp_path
+    )
+
+    assert found == {
+        "tests/test_skipped_module.py": frozenset(),
+        "tests/test_marks.py": frozenset({"test_d", "test_e"}),
     }
