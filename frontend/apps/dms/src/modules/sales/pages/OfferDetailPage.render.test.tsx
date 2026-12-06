@@ -184,3 +184,41 @@ describe('OfferDetailContent — an offer with a live contract generates no docu
     expect(screen.getByText(i18n.t('salesDocuments.liveContract', { contractNumber: 'C-000003' }))).toBeInTheDocument()
   })
 })
+
+// KAN-1002 — the sent or cancelled offer's header says its state, as the
+// contract detail's does (SalesStatusBadge), in the UI language.
+describe('OfferDetailContent — the header carries the offer status badge (KAN-1002)', () => {
+  afterEach(async () => {
+    await i18n.changeLanguage('de')
+  })
+
+  function installOffer(offerStatus: 'open' | 'cancelled') {
+    installFakeBackend([
+      { method: 'GET', match: /^\/sales\/offers\/o1$/, handler: () => ({ ...OFFER, status: offerStatus }) },
+      { match: /^\/sales\/offers\/o1\/documents$/, handler: () => ({ items: [], nextCursor: null }) },
+    ])
+  }
+
+  it.each([
+    ['cancelled', 'de', 'Storniert'],
+    ['open', 'de', 'Offen'],
+  ] as const)('a %s offer shows its status in %s', async (offerStatus, language, expected) => {
+    await i18n.changeLanguage(language)
+    installOffer(offerStatus)
+    renderWithProviders(<OfferDetailContent offerId="o1" embedded />)
+
+    expect(await screen.findByText(expected)).toBeInTheDocument()
+    expect(screen.getByText(i18n.t('salesEnums.entityType.offer'))).toBeInTheDocument()
+  })
+
+  it.each(['fr', 'it', 'en'] as const)('a cancelled offer says so in %s', async (language) => {
+    await i18n.loadLanguages(language)
+    await i18n.changeLanguage(language)
+    installOffer('cancelled')
+    renderWithProviders(<OfferDetailContent offerId="o1" embedded />)
+
+    const label = i18n.getFixedT(language)('salesEnums.dealStatus.cancelled')
+    expect(label).not.toBe('salesEnums.dealStatus.cancelled')
+    expect(await screen.findByText(label)).toBeInTheDocument()
+  })
+})

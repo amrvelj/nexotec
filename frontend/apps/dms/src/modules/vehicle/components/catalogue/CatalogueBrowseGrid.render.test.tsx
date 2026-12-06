@@ -857,3 +857,24 @@ describe('CatalogueBrowseGrid drills down model → generation (KAN-981)', () =>
     }
   })
 })
+
+// KAN-1004 (KAN-919's rule): the row's selection checkbox names the car with
+// each part once — a variant named after its model reads «Volkswagen Golf GTI»,
+// never «Volkswagen Golf Golf GTI». It is what a screen reader says.
+describe('CatalogueBrowseGrid — the row label names the model once (KAN-1004)', () => {
+  it('the selection checkbox of a variant named after its model', async () => {
+    installFakeBackend([
+      { method: 'GET', match: /\/catalogue\/brands$/, handler: () => BRANDS },
+      { method: 'GET', match: /\/catalogue\/model-groups$/, handler: () => MODEL_GROUPS },
+      { method: 'GET', match: /\/catalogue\/facets$/, handler: () => FACETS },
+      { method: 'GET', match: /\/catalogue\/variants$/, handler: () => PAGE() },
+      { method: 'GET', match: /\/reference-data\//, handler: () => ({ items: [], nextCursor: null }) },
+    ])
+
+    renderWithProviders(<CatalogueBrowseGrid mode="build" />, { route: SCOPED })
+
+    const expected = i18n.t('common.selectRowLabel', { label: 'Volkswagen Golf GTI' })
+    expect(await screen.findByRole('checkbox', { name: expected })).toBeInTheDocument()
+    expect(screen.queryByRole('checkbox', { name: /Golf Golf/ })).not.toBeInTheDocument()
+  })
+})
