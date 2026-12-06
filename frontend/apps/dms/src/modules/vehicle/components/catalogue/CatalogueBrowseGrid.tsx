@@ -50,6 +50,7 @@ import type {
 } from '../../../../api/types'
 import { useActionBarLabels } from '../../../../hooks/useActionBarLabels'
 import { useDataGridLabels } from '../../../../hooks/useDataGridLabels'
+import { vehicleLabel } from '../../vehicleLabels'
 
 const GRID_KEY = 'mdm.catalogue.variants'
 // The server's default order (model, then version — KAN-892); a column sorts server-side.
@@ -737,7 +738,7 @@ export function CatalogueBrowseGrid({ mode, onSelectVariant }: CatalogueBrowseGr
             selectedIds,
             onSelectionChange: setSelectedIds,
             selectAllLabel: t('common.selectAllLabel'),
-            selectRowLabel: (row) => t('common.selectRowLabel', { label: `${row.brandDisplayName} ${row.modelGroupName} ${row.variantName}` }),
+            selectRowLabel: (row) => t('common.selectRowLabel', { label: vehicleLabel([row.brandDisplayName, row.modelGroupName, row.variantName]) }),
           }}
           columnLayout={columnLayout}
           onColumnLayoutChange={gridPrefs.setColumnLayout}
