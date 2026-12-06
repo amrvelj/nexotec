@@ -49,7 +49,8 @@ around one (its free variables are not read); an import by a name built at run t
 library outside `app`; `import app.x` followed by `app.parts.…` as an attribute chain; and an event
 of Aftersales whose name does not start with `aftersales.` (rule 5 and ADR-202 name every event by
 its context). A callable a `functools.partial` binds as an argument, or a bound method's object
-or a callable object holds, is read like the handler. Two refusals to know before they come:
+or a callable object holds in its attributes or `__slots__` — also inside a tuple, list, set or
+dict — is read like the handler, when it lives inside `app` (one from outside cannot be Parts). Two refusals to know before they come:
 a string naming `app.parts` in a module a handler's imports reach counts as a reach (one is in
 `app/platform/identity/session_guard.py`, which only `app.main` imports today); and once
 Aftersales calls `parts.public`, a root module registered on an Aftersales event that imports
@@ -252,13 +253,29 @@ def _handler_module(handler: object) -> str:
     return type(handler).__module__
 
 
-def _handler_modules(handler: object) -> list[str]:
-    """Where a handler and every callable it carries live: the handler itself, what a
-    `functools.partial` binds as an argument, what a bound method's object or a callable
-    object holds in its attributes — so the composition root cannot hand a Parts callable to
-    another context's handler unseen."""
+def _carried(value: object, _depth: int = 0) -> list[object]:
+    """What a value holds that could be a callable: itself, or the items of a tuple, list, set
+    or dict (its values), nested (to a depth no handler's wiring reaches)."""
 
-    found: list[str] = []
+    if _depth > 8:
+        return []
+    if isinstance(value, dict):
+        items: list[object] = list(value.values())
+    elif isinstance(value, tuple | list | set | frozenset):
+        items = list(value)
+    else:
+        return [value]
+    return [held for item in items for held in _carried(item, _depth + 1)]
+
+
+def _handler_modules(handler: object) -> list[str]:
+    """Where a handler lives, and where the callables it carries live inside `app`: what a
+    `functools.partial` binds (positional and keyword, also inside a tuple, list, set or dict),
+    what a bound method's object or a callable object holds in its attributes or `__slots__`
+    (likewise). A carried callable from outside `app` (a clock, a session factory) cannot be
+    Parts and is left out. Not read: a closure's free variables."""
+
+    found: list[str] = [_handler_module(handler)]
     todo: list[object] = [handler]
     done: set[int] = set()
     while todo:
@@ -266,13 +283,21 @@ def _handler_modules(handler: object) -> list[str]:
         if id(item) in done:
             continue
         done.add(id(item))
-        found.append(_handler_module(item))
+        if item is not handler:
+            module = _handler_module(item)
+            if module == "app" or module.startswith("app."):
+                found.append(module)
+        held: list[object] = []
         while isinstance(item, functools.partial):
-            todo.extend(value for value in (*item.args, *item.keywords.values()) if callable(value))
+            held.extend((*item.args, *item.keywords.values()))
             item = item.func
         owner = item.__self__ if inspect.ismethod(item) else None if inspect.isfunction(item) else item
-        if owner is not None and not isinstance(owner, type) and hasattr(owner, "__dict__"):
-            todo.extend(value for value in vars(owner).values() if callable(value))
+        if owner is not None and not isinstance(owner, type):
+            held.extend(vars(owner).values() if hasattr(owner, "__dict__") else ())
+            for slot in getattr(type(owner), "__slots__", ()):
+                if hasattr(owner, slot):
+                    held.append(getattr(owner, slot))
+        todo.extend(value for each in held for value in _carried(each) if callable(value) and not isinstance(value, type))
     return found
 
 
@@ -564,11 +589,33 @@ def test_a_parts_callable_bound_into_another_handler_is_read_too():
         def __call__(self, db, message):
             return None
 
+    class Hooks:
+        __slots__ = ("hooks",)
+
+        def __init__(self) -> None:
+            self.hooks = {"after": [handle_contact_merged_message]}
+
+        def __call__(self, db, message):
+            return None
+
+    class Clean:
+        def __init__(self) -> None:
+            self.then = planner
+            self.clock = __import__("datetime").datetime.now
+
+        def __call__(self, db, message):
+            return None
+
     bound = functools.partial(planner, on_change=handle_contact_merged_message)
     assert "app.parts.consumers" in _handler_modules(bound)
     assert "app.parts.consumers" in _handler_modules(functools.partial(planner, handle_contact_merged_message))
     assert "app.parts.consumers" in _handler_modules(Bridge())
     assert "app.parts.consumers" in _handler_modules(Bridge().__call__)
+    assert "app.parts.consumers" in _handler_modules(functools.partial(planner, hooks=(handle_contact_merged_message,)))
+    assert "app.parts.consumers" in _handler_modules(Hooks())
+    # A callable object carrying only a lower context's handler and a clock reads clean.
+    assert "app.parts.consumers" not in _handler_modules(Clean())
+    assert all(module == "app" or module.startswith("app.") for module in _handler_modules(Clean())[1:])
     assert _handler_modules(planner) == [planning_consumers.__name__]
     assert handed_to_parts(
         [("aftersales.service_order.cancelled", "planning.release", module) for module in _handler_modules(bound)],
