@@ -5,6 +5,8 @@ import userEvent from '@testing-library/user-event'
 import { QueryClientProvider, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { describe, expect, it, vi } from 'vitest'
 import { createQueryClient } from './queryClient'
+import { api } from './client'
+import { installFakeBackend } from '../test/fakeBackend'
 
 /**
  * KAN-993: with the app's own QueryClient (30 s fresh), a list the user just
@@ -58,5 +60,38 @@ describe('the app QueryClient (KAN-993)', () => {
     expect(await screen.findByText('Golf GTI')).toBeInTheDocument()
     await act(async () => {})
     await waitFor(() => expect(load).toHaveBeenCalledTimes(1))
+  })
+
+  it('asks a list again on its next mount once any write was accepted, even one that named no key of it', async () => {
+    // The screenshot of 2026-12-06: a contact's last name saved on its detail page
+    // (which updates only ['contact', id]) and the Contacts list, opened again
+    // inside the window, still showed the old name. Any accepted write now marks
+    // the whole cache stale, so the list is asked again on its next mount.
+    installFakeBackend([{ method: 'PATCH', match: /^\/contacts\/c1$/, handler: () => ({ id: 'c1', version: 2 }) }])
+    const queryClient = createQueryClient()
+    let server = ['Laura Brunner']
+    const load = vi.fn(async () => [...server])
+    const first = mount(<List load={load} save={async () => {}} />, queryClient)
+    await screen.findByText('Laura Brunner')
+    first.unmount()
+
+    server = ['Laura Brunner-Zürcher']
+    await api.patch('/contacts/c1', { lastName: 'Brunner-Zürcher' }, { 'If-Match': '1' })
+
+    mount(<List load={load} save={async () => {}} />, queryClient)
+    expect(await screen.findByText('Laura Brunner-Zürcher')).toBeInTheDocument()
+    expect(load).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not refetch what is on screen when a write is accepted', async () => {
+    installFakeBackend([{ method: 'POST', match: /^\/elsewhere$/, handler: () => ({}) }])
+    const load = vi.fn(async () => ['Golf GTI'])
+    mount(<List load={load} save={async () => {}} />, createQueryClient())
+    await screen.findByText('Golf GTI')
+
+    await api.post('/elsewhere', {})
+    await act(async () => {})
+
+    expect(load).toHaveBeenCalledTimes(1)
   })
 })

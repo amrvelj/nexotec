@@ -57,6 +57,27 @@ function reportUnauthorized(status: number) {
   for (const listener of [...unauthorizedListeners]) listener()
 }
 
+// KAN-993: "the server accepted a write". The app's QueryClient marks every
+// cached answer stale on it (api/queryClient.ts), so a list another screen
+// shows is asked again on its next mount — an edit made on a detail page is
+// never answered from a cache that predates it, whichever keys the save
+// itself invalidated.
+type WriteListener = () => void
+const writeListeners = new Set<WriteListener>()
+
+/** Subscribes to "a write (any method but GET) succeeded"; returns the unsubscribe. */
+export function onApiWrite(listener: WriteListener): () => void {
+  writeListeners.add(listener)
+  return () => {
+    writeListeners.delete(listener)
+  }
+}
+
+function reportWrite(method: string | undefined) {
+  if (!method || method.toUpperCase() === 'GET') return
+  for (const listener of [...writeListeners]) listener()
+}
+
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const response = await fetch(`${API_BASE_URL}${path}`, {
     ...init,
@@ -68,6 +89,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   })
 
   if (response.status === 204) {
+    reportWrite(init.method)
     return undefined as T
   }
 
@@ -78,6 +100,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     throw toApiError(response.status, body as ApiErrorBody | null)
   }
 
+  reportWrite(init.method)
   return body as T
 }
 
@@ -170,6 +193,7 @@ async function sendBinary<T>(
     reportUnauthorized(response.status)
     throw toApiError(response.status, json as ApiErrorBody | null)
   }
+  reportWrite(method)
   return json as T
 }
 
