@@ -109,6 +109,9 @@ export function OfferAccessoriesAndOptions<D extends SalesPricedDealRead>({
         const lines = await queryClient.fetchQuery({
           queryKey: lineItemsKey,
           queryFn: () => api.get<SalesLineItemPage>(lineItemsPath),
+          // KAN-993: always asked, never the cache — the app's 30-second
+          // freshness would otherwise hand back the list the render showed.
+          staleTime: 0,
         })
         return api.put<D>(lineItemsPath, build(lines.items), { 'If-Match': String(current.version) })
       })

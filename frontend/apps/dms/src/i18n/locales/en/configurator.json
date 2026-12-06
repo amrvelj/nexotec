@@ -293,6 +293,10 @@
       "title": "Not loaded yet",
       "body": "This data has not been asked from auto-i-dat for this business yet."
     },
+    "providerConnectionRequired": {
+      "title": "No auto-i-dat access",
+      "body": "Tyres and the energy label come with an auto-i-dat connection. None is active for this business; it is set up under Integrations."
+    },
     "typeApprovalRequired": {
       "title": "No Typenschein",
       "body": "Nexotec asks auto-i-dat for tyres and the energy label by Typenschein. This vehicle has none; identifying it by Stammnummer or Typenschein links one."

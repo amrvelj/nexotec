@@ -74,5 +74,5 @@ every rule file has only `paths` in its frontmatter.
     ticket (the question, the options, your recommendation, the evidence), Status **Anto Review**.
 - A finding whose fix needs Anto at the desk and holds no question (it edits a preserved file or
   the setup: `.claude/hooks/`, `.claude/agents/`, the settings files, `scripts/dev/`; or it needs
-  his sign-in in another system) gets its own ticket in the same format, Status **Attended
+  his sign-in, password or click in another system) gets its own ticket in the same format, Status **Attended
   Session** with the property «Attended Session» = Yes, never AI Review or Backlog (ADR-281).

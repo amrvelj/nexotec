@@ -142,6 +142,11 @@ ENERGY_LABEL_AMBIGUOUS: Final = "energy_label_ambiguous"  # gearboxes disagree o
 # KAN-982: on `notLoaded` only, never stored — a tyre or energy-label detail
 # with no state row whose car has no Typenschein: nothing can be asked (ADR-251).
 TYPE_APPROVAL_REQUIRED: Final = "type_approval_required"
+# KAN-1013 (Anto, 2026-12-05): on `notLoaded` only, never stored — a tyre or
+# energy-label detail with no state row at a Betrieb with no enabled
+# vehicle-data connection: they come with an auto-i-dat connection, and a
+# Typenschein alone brings nothing there. Wins over TYPE_APPROVAL_REQUIRED.
+PROVIDER_CONNECTION_REQUIRED: Final = "provider_connection_required"
 # Details the provider is asked for by Typenschein, not by FzKey (KAN-918):
 # without one no request can be sent, so nothing is logged and no state is
 # written — the detail stays unasked until a visit brings the Typenschein.

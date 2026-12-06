@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { api } from '../../api/client'
 import type { MySupportSessionRead } from '../../api/types'
 import { BACKGROUND_REQUEST_HEADERS } from '../../hooks/useNotifications'
+import { LIVE_QUERY } from '../../api/queryClient'
 
 export const MY_SUPPORT_SESSION_KEY = ['me', 'support-session'] as const
 
@@ -21,6 +22,7 @@ export function useSupportSession(enabled: boolean) {
     queryFn: () => api.get<MySupportSessionRead>('/me/support-session', BACKGROUND_REQUEST_HEADERS),
     enabled,
     refetchInterval: enabled ? SUPPORT_SESSION_POLL_MS : false,
+    ...LIVE_QUERY,
     refetchOnWindowFocus: true,
     retry: false,
   })

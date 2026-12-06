@@ -20,62 +20,9 @@ import type {
 // one list, shared with the reference-data screen.
 export { LANGUAGE_OPTIONS } from '../../i18n/languageEndonyms'
 
-export const CONTACT_TYPE_OPTIONS: { value: ContactType; label: string }[] = [
-  { value: 'individual', label: 'Individual' },
-  { value: 'business', label: 'Business' },
-]
-
-// 'merged' is excluded — neither ContactCreate nor ContactUpdate accepts
-// it; a contact can only reach that status via POST /contacts/{id}/merge.
-export const LIFECYCLE_OPTIONS: { value: ContactLifecycleStatus; label: string }[] = [
-  { value: 'prospect', label: 'Prospect' },
-  { value: 'active', label: 'Active' },
-  { value: 'inactive', label: 'Inactive' },
-  { value: 'do_not_contact', label: 'Do not contact' },
-]
-
-export const SOURCE_OPTIONS: { value: ContactSource; label: string }[] = [
-  { value: 'walk_in', label: 'Walk-in' },
-  { value: 'phone', label: 'Phone' },
-  { value: 'web_lead', label: 'Web lead' },
-  { value: 'marketplace', label: 'Marketplace' },
-  { value: 'other', label: 'Other' },
-]
-
-export const SALUTATION_OPTIONS: { value: Salutation; label: string }[] = [
-  { value: 'herr', label: 'Herr' },
-  { value: 'frau', label: 'Frau' },
-  { value: 'firma', label: 'Firma' },
-  { value: 'neutral', label: 'Neutral' },
-]
-
-// D-21 (ruled 2026-09-07) — email / phone / post / whatsapp. `message`
-// (legacy SMS, no clean target) is retained on the backend enum so old
-// rows load, but is never offered as a choice.
-export const PREFERRED_CHANNEL_OPTIONS: { value: PreferredChannel; label: string }[] = [
-  { value: 'email', label: 'Email' },
-  { value: 'phone', label: 'Phone' },
-  { value: 'post', label: 'Post' },
-  { value: 'whatsapp', label: 'WhatsApp' },
-]
-
-export const PHONE_TYPE_OPTIONS: { value: PhoneType; label: string }[] = [
-  { value: 'mobile', label: 'Mobile' },
-  { value: 'landline', label: 'Landline' },
-  { value: 'work', label: 'Work' },
-  { value: 'fax', label: 'Fax' },
-]
-
-export const EMAIL_TYPE_OPTIONS: { value: EmailType; label: string }[] = [
-  { value: 'personal', label: 'Personal' },
-  { value: 'work', label: 'Work' },
-  { value: 'invoicing', label: 'Invoicing' },
-]
-
-// FR-13: translated variants of the option lists above, for screens that
-// have adopted i18n (the Contacts List page so far — see contactEnums.*
-// in the locale bundles). The plain English constants above stay as-is
-// for screens not yet migrated, so this is additive, not a replacement.
+// FR-13: the option lists, labelled in the UI language (contactEnums.* in
+// the locale bundles). The plain English lists that stood beside them were
+// read by no screen and went in KAN-995.
 type Translate = (key: string) => string
 
 export function translatedContactTypeOptions(t: Translate): { value: ContactType; label: string }[] {
@@ -216,16 +163,8 @@ export function translatedConsentScopeOptions(t: Translate): { value: ConsentSco
   return CONSENT_SCOPE_VALUES.map((value) => ({ value, label: t(`contactEnums.consentScope.${value}`) }))
 }
 
-export function translatedConsentScopeLabel(t: Translate, value: ConsentScope): string {
-  return t(`contactEnums.consentScope.${value}`)
-}
-
 export function translatedConsentSourceOptions(t: Translate): { value: ConsentSource; label: string }[] {
   return CONSENT_SOURCE_VALUES.map((value) => ({ value, label: t(`contactEnums.consentSource.${value}`) }))
-}
-
-export function translatedConsentSourceLabel(t: Translate, value: ConsentSource): string {
-  return t(`contactEnums.consentSource.${value}`)
 }
 
 export function translatedVehiclePartyRoleLabel(t: Translate, role: 'owner' | 'keeper' | 'driver'): string {

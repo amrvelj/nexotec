@@ -396,3 +396,41 @@ describe('ColourWheelsTab — a car without a Typenschein (KAN-982)', () => {
     }
   })
 })
+
+// KAN-1013 (Anto, 2026-12-05): a Betrieb with no auto-i-dat connection reads
+// that tyres come with one — not «Kein Typenschein», which a Typenschein would
+// not cure there. The German text is written out, so a missing key fails here.
+describe('ColourWheelsTab — a Betrieb without an auto-i-dat connection (KAN-1013)', () => {
+  const noConnection = () =>
+    buildSpec({
+      hasProviderConnection: false,
+      tyreSpecs: [],
+      details: { ...detailsPresent, tyreSpecs: { state: 'notLoaded', note: 'provider_connection_required' } },
+    })
+
+  it('says tyres come with an auto-i-dat connection, and not that a Typenschein is missing', () => {
+    renderTab({ spec: noConnection() })
+    const notice = screen.getByTestId('detail-state-tyreSpecs')
+    expect(notice).toHaveAttribute('data-note', 'provider_connection_required')
+    expect(notice).toHaveTextContent('Kein auto-i-dat-Zugang')
+    expect(notice).toHaveTextContent(
+      'Reifen und Energieetikette kommen mit einer auto-i-dat-Verbindung. Für diesen Betrieb ist keine aktiv; sie wird unter Integrationen eingerichtet.'
+    )
+    expect(notice).not.toHaveTextContent('Kein Typenschein')
+    expect(notice).not.toHaveTextContent('Noch nicht geladen')
+    expect(notice).not.toHaveTextContent('provider_connection_required')
+  })
+
+  it('says it in French, Italian and English too', async () => {
+    try {
+      for (const [lng, title] of [['fr', "Pas d'accès auto-i-dat"], ['it', 'Nessun accesso auto-i-dat'], ['en', 'No auto-i-dat access']] as const) {
+        await i18n.changeLanguage(lng)
+        renderTab({ spec: noConnection() })
+        expect(screen.getByTestId('detail-state-tyreSpecs')).toHaveTextContent(title)
+        cleanup()
+      }
+    } finally {
+      await i18n.changeLanguage('de')
+    }
+  })
+})

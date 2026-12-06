@@ -167,6 +167,9 @@ export function DetailsTab({
         .fetchQuery({
           queryKey: ['configuration', configurationId],
           queryFn: () => api.get<ConfigurationRead>(`/configurations/${configurationId}`),
+          // KAN-993: the editor writes under this version (If-Match) — read it
+          // now, not from a cache up to 30 s old.
+          staleTime: 0,
         })
         .then((configuration) => editConfiguration(configuration))
         .catch(() => undefined) // the card says the configuration could not be read

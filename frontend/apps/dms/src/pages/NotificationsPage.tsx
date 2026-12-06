@@ -8,6 +8,7 @@ import { api } from '../api/client'
 import type { NotificationPage, NotificationRead } from '../api/types'
 import { NOTIFICATIONS_KEY, UNREAD_COUNT_KEY, notificationBody, notificationTitle } from '../hooks/useNotifications'
 import { formatDateTime } from '../utils/format'
+import { LIVE_QUERY } from '../api/queryClient'
 
 const PAGE_SIZE = 25
 
@@ -36,6 +37,7 @@ export function NotificationsPage() {
       ),
     initialPageParam: '' as string,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
+    ...LIVE_QUERY,
   })
 
   const refresh = () =>
