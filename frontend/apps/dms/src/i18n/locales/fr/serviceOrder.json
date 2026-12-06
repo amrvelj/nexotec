@@ -290,7 +290,7 @@
     "workWithoutAnswerBody": "On travaille alors que la réponse manque encore : {{jobs}}.",
     "changeAnyway": "Modifier quand même",
     "lines": {
-      "toggle": "Ce que le client a répondu : {{result}}, {{when}}",
+      "toggle": "Tel que répondu : {{result}}, {{when}}",
       "changedSince": "Modifié depuis la réponse"
     }
   },

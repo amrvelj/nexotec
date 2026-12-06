@@ -290,7 +290,7 @@
     "workWithoutAnswerBody": "Es wird gearbeitet, obwohl die Antwort noch fehlt: {{jobs}}.",
     "changeAnyway": "Trotzdem ändern",
     "lines": {
-      "toggle": "Was der Kunde beantwortet hat: {{result}}, {{when}}",
+      "toggle": "Wie beantwortet: {{result}}, {{when}}",
       "changedSince": "Seit der Antwort geändert"
     }
   },

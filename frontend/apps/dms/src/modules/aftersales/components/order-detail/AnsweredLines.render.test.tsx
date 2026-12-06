@@ -73,7 +73,7 @@ describe('«Was der Kunde beantwortet hat» (KAN-1005, check 213)', () => {
     expect(within(block).getByText(t('serviceOrder.answer.lines.changedSince'))).toBeInTheDocument()
     expect(screen.queryByTestId(`answered-lines-table-${JOB_ID}`)).not.toBeInTheDocument()
 
-    await user.click(within(block).getByRole('button', { name: /^Was der Kunde beantwortet hat: Angenommen/ }))
+    await user.click(within(block).getByRole('button', { name: /^Wie beantwortet: Angenommen/ }))
 
     const table = await screen.findByTestId(`answered-lines-table-${JOB_ID}`)
     // As answered: 6 AW and CHF 54.05 — the job now holds 9 AW and CHF 81.08.
