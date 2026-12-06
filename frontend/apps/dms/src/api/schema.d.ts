@@ -2295,6 +2295,72 @@ export interface paths {
         patch: operations["change_article_v1_dealerships__dealership_id__parts_articles__article_id__patch"];
         trace?: never;
     };
+    "/v1/dealerships/{dealership_id}/parts/articles/{article_id}/list-price-confirmation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm List Price
+         * @description «Listenpreis bestätigen» (ruling 220): the list price in force at the location is still
+         *     right — recorded again with today's date and the user's name, so «list price old» goes. The
+         *     article gets a new version. 422 `parts_list_price_missing` where the location has none.
+         */
+        post: operations["confirm_list_price_v1_dealerships__dealership_id__parts_articles__article_id__list_price_confirmation_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dealerships/{dealership_id}/parts/articles/{article_id}/stock-keeping": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Keep On The Shelf
+         * @description «Keep on the shelf»: the article is a stock article afterwards, kept at every location named — in addition to those it is kept at already. A location named for the first time needs a storage place; a field not named is left as it is.
+         */
+        put: operations["keep_on_the_shelf_v1_dealerships__dealership_id__parts_articles__article_id__stock_keeping_put"];
+        post?: never;
+        /**
+         * Stop Stock Keeping
+         * @description The article is without stock keeping again: it is kept at no location any more.
+         */
+        delete: operations["stop_stock_keeping_v1_dealerships__dealership_id__parts_articles__article_id__stock_keeping_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dealerships/{dealership_id}/parts/articles/{article_id}/stock-keeping/{location_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Stop Stock Keeping At
+         * @description The article is no longer kept at this location. Kept at no other, it is without stock keeping again.
+         */
+        delete: operations["stop_stock_keeping_at_v1_dealerships__dealership_id__parts_articles__article_id__stock_keeping__location_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/dealerships/{dealership_id}/parts/reasons": {
         parameters: {
             query?: never;
@@ -2329,6 +2395,26 @@ export interface paths {
         head?: never;
         /** Update Reason */
         patch: operations["update_reason_v1_dealerships__dealership_id__parts_reasons__entry_id__patch"];
+        trace?: never;
+    };
+    "/v1/dealerships/{dealership_id}/parts/stock-articles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Stock Article
+         * @description A new article that is kept on the shelf from the start: one location at least, each with its storage place.
+         */
+        post: operations["create_stock_article_v1_dealerships__dealership_id__parts_stock_articles_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/dealerships/{dealership_id}/parts/suppliers": {
@@ -15492,6 +15578,8 @@ export interface components {
             name: string;
             /** Number */
             number: string;
+            /** Prices */
+            prices?: components["schemas"]["PartsArticlePricesWrite"][];
             /** Purchaseunitcontent */
             purchaseUnitContent?: string | null;
             /** Purchaseunitname */
@@ -15587,6 +15675,34 @@ export interface components {
             /** Sortorder */
             sortOrder?: number | null;
         };
+        /**
+         * PartsArticleListPriceConfirmation
+         * @description «Listenpreis bestätigen» (ruling 220): the location whose list price is still right.
+         */
+        PartsArticleListPriceConfirmation: {
+            /**
+             * Locationid
+             * Format: uuid
+             */
+            locationId: string;
+        };
+        /** PartsArticleLocationRead */
+        PartsArticleLocationRead: {
+            listPrice: components["schemas"]["PartsArticlePriceRead"] | null;
+            /** Listpriceold */
+            listPriceOld: boolean;
+            /**
+             * Locationid
+             * Format: uuid
+             */
+            locationId: string;
+            /** Locationname */
+            locationName: string;
+            manualPrice: components["schemas"]["PartsArticlePriceRead"] | null;
+            purchase: components["schemas"]["PartsArticlePurchaseRead"] | null;
+            salesPrice: components["schemas"]["PartsArticleSalesPriceRead"] | null;
+            shelf: components["schemas"]["PartsArticleShelfRead"] | null;
+        };
         /** PartsArticlePage */
         PartsArticlePage: {
             /** Items */
@@ -15597,6 +15713,45 @@ export interface components {
             total: number;
             /** Totalisestimate */
             totalIsEstimate: boolean;
+        };
+        /** PartsArticlePriceRead */
+        PartsArticlePriceRead: {
+            /** Amount */
+            amount: string;
+            /** Byname */
+            byName: string | null;
+            entered: components["schemas"]["PriceEntry"] | null;
+            /**
+             * Since
+             * Format: date-time
+             */
+            since: string;
+        };
+        /**
+         * PartsArticlePricesWrite
+         * @description The prices a request sets at one location. A price named is set — typed again as it
+         *     stands it changes nothing; null takes it away; one not named is left as it is.
+         */
+        PartsArticlePricesWrite: {
+            entered?: components["schemas"]["PriceEntry"] | null;
+            /** Listprice */
+            listPrice?: string | null;
+            /**
+             * Locationid
+             * Format: uuid
+             */
+            locationId: string;
+            /** Manualprice */
+            manualPrice?: string | null;
+            /** Purchaseprice */
+            purchasePrice?: string | null;
+        };
+        /**
+         * PartsArticlePurchaseRead
+         * @description What only «see purchase prices and cost» shows (section 3.19).
+         */
+        PartsArticlePurchaseRead: {
+            price: components["schemas"]["PartsArticlePriceRead"] | null;
         };
         /** PartsArticleRead */
         PartsArticleRead: {
@@ -15621,9 +15776,13 @@ export interface components {
             inHouse: boolean;
             /** Isactive */
             isActive: boolean;
+            /** Islistpriceold */
+            isListPriceOld: boolean;
             /** Isunchecked */
             isUnchecked: boolean;
             kind: components["schemas"]["ArticleKind"];
+            /** Locations */
+            locations: components["schemas"]["PartsArticleLocationRead"][];
             /** Manufacturer */
             manufacturer: string | null;
             /** Manufacturernumber */
@@ -15656,6 +15815,65 @@ export interface components {
             version: number;
         };
         /**
+         * PartsArticleSalesPriceRead
+         * @description What a new line would propose (ruling 69): the price by hand, else the list price, else
+         *     the purchase price with the group's markup, to the Rappen.
+         */
+        PartsArticleSalesPriceRead: {
+            /** Amount */
+            amount: string;
+            entered: components["schemas"]["PriceEntry"];
+            /**
+             * Since
+             * Format: date-time
+             */
+            since: string;
+            source: components["schemas"]["PriceSource"];
+        };
+        /** PartsArticleShelfRead */
+        PartsArticleShelfRead: {
+            /** Minimum */
+            minimum: string | null;
+            /** Preferredsuppliercontactid */
+            preferredSupplierContactId: string | null;
+            /** Preferredsuppliername */
+            preferredSupplierName: string | null;
+            /** Storageplace */
+            storagePlace: string;
+            /** Target */
+            target: string | null;
+        };
+        /**
+         * PartsArticleShelfWrite
+         * @description Where a stock article is kept at one location. A location named for the first time
+         *     needs `storagePlace`; a field not named is left as it is (check 197); null clears a
+         *     minimum, a target or the preferred supplier.
+         */
+        PartsArticleShelfWrite: {
+            /**
+             * Locationid
+             * Format: uuid
+             */
+            locationId: string;
+            /** Minimum */
+            minimum?: string | null;
+            /** Preferredsuppliercontactid */
+            preferredSupplierContactId?: string | null;
+            /** Storageplace */
+            storagePlace?: string | null;
+            /** Target */
+            target?: string | null;
+        };
+        /**
+         * PartsArticleStockKeeping
+         * @description «Keep on the shelf»: the locations named are where the article is kept afterwards, in
+         *     addition to those it is kept at already.
+         */
+        PartsArticleStockKeeping: {
+            /** Locations */
+            locations?: components["schemas"]["PartsArticleShelfWrite"][];
+        };
+        /**
          * PartsArticleSummary
          * @description A row of the articles list: the fields of the grid schema.
          */
@@ -15676,6 +15894,8 @@ export interface components {
             inHouse: boolean;
             /** Isactive */
             isActive: boolean;
+            /** Islistpriceold */
+            isListPriceOld: boolean;
             /** Isunchecked */
             isUnchecked: boolean;
             kind: components["schemas"]["ArticleKind"];
@@ -15754,6 +15974,8 @@ export interface components {
             name?: string | null;
             /** Number */
             number?: string | null;
+            /** Prices */
+            prices?: components["schemas"]["PartsArticlePricesWrite"][];
             /** Purchaseunitcontent */
             purchaseUnitContent?: string | null;
             /** Purchaseunitname */
@@ -15823,6 +16045,51 @@ export interface components {
             } | null;
             /** Sortorder */
             sortOrder?: number | null;
+        };
+        /**
+         * PartsStockArticleCreate
+         * @description A new article kept on the shelf (module Parts): at one location at least, each with its
+         *     storage place.
+         */
+        PartsStockArticleCreate: {
+            /**
+             * Articlegroupid
+             * Format: uuid
+             */
+            articleGroupId: string;
+            /**
+             * Confirmdouble
+             * @default false
+             */
+            confirmDouble?: boolean;
+            /**
+             * Inhouse
+             * @default false
+             */
+            inHouse?: boolean;
+            /** Locations */
+            locations: components["schemas"]["PartsArticleShelfWrite"][];
+            /** Manufacturer */
+            manufacturer?: string | null;
+            /** Manufacturernumber */
+            manufacturerNumber?: string | null;
+            /** Name */
+            name: string;
+            /** Number */
+            number: string;
+            /** Prices */
+            prices?: components["schemas"]["PartsArticlePricesWrite"][];
+            /** Purchaseunitcontent */
+            purchaseUnitContent?: string | null;
+            /** Purchaseunitname */
+            purchaseUnitName?: string | null;
+            /** Suppliernumbers */
+            supplierNumbers?: components["schemas"]["PartsArticleSupplierNumber"][];
+            /**
+             * Unitid
+             * Format: uuid
+             */
+            unitId: string;
         };
         /** PartsSupplierPage */
         PartsSupplierPage: {
@@ -16489,6 +16756,12 @@ export interface components {
          * @enum {string}
          */
         PriceEntry: "net" | "gross";
+        /**
+         * PriceSource
+         * @description Where a proposed sales price comes from (ruling 18: the line names its source).
+         * @enum {string}
+         */
+        PriceSource: "manual" | "list" | "purchase_markup";
         /**
          * ProbeOutcome
          * @description What one licence-option probe of «Test connection» came to (KAN-918).
@@ -27059,7 +27332,7 @@ export interface operations {
     list_articles_v1_dealerships__dealership_id__parts_articles_get: {
         parameters: {
             query?: {
-                /** @description without_stock|unchecked|inactive */
+                /** @description without_stock|unchecked|inactive|list_price_old */
                 chip?: string | null;
                 /** @description One predicate per parameter, `field:operator[:value]`, repeatable (ANDed). Fields, operators and enum values come from `…/parts/articles/grid-schema`; anything else is 422. */
                 filter?: string[] | null;
@@ -27255,6 +27528,165 @@ export interface operations {
             };
         };
     };
+    confirm_list_price_v1_dealerships__dealership_id__parts_articles__article_id__list_price_confirmation_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                article_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartsArticleListPriceConfirmation"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartsArticleRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    keep_on_the_shelf_v1_dealerships__dealership_id__parts_articles__article_id__stock_keeping_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                article_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartsArticleStockKeeping"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartsArticleRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_stock_keeping_v1_dealerships__dealership_id__parts_articles__article_id__stock_keeping_delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                article_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartsArticleRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_stock_keeping_at_v1_dealerships__dealership_id__parts_articles__article_id__stock_keeping__location_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                article_id: string;
+                location_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartsArticleRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_reasons_v1_dealerships__dealership_id__parts_reasons_get: {
         parameters: {
             query?: {
@@ -27396,6 +27828,47 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PartsReasonRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_stock_article_v1_dealerships__dealership_id__parts_stock_articles_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                dealership_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartsStockArticleCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartsArticleRead"];
                 };
             };
             /** @description Validation Error */

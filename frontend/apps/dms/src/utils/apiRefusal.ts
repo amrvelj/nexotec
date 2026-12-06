@@ -691,6 +691,17 @@ const REASON_KEYS: Record<string, string> = {
       'parts_supplier_number_blank',
       'parts_supplier_number_twice',
       'parts_unit_unknown',
+      // KAN-963 — the article per location: the shelf (storage place, minimum and target, a
+      // location named once, «in the house» never on the shelf) and its prices (P7's basis,
+      // «Listenpreis bestätigen», ruling 220).
+      'parts_in_house_stock_article',
+      'parts_level_below_zero',
+      'parts_list_price_missing',
+      'parts_location_twice',
+      'parts_price_entry_basis_required',
+      'parts_prices_entry_basis_changed',
+      'parts_storage_place_required',
+      'parts_target_below_minimum',
     ].map((reason) => [reason, `apiRefusal.reasons.${reason}`]),
   ),
 }
@@ -746,6 +757,7 @@ const REASON_PARAMS: Record<string, (details: Details, t: TFunction) => Record<s
   // KAN-963: the article the number or the manufacturer's number belongs to already.
   parts_article_number_taken: (d) => ({ number: String(d.number ?? '—') }),
   parts_article_double: (d) => ({ number: String(d.number ?? '—'), name: String(d.name ?? '') }),
+  parts_target_below_minimum: (d) => ({ target: String(d.target ?? '—'), minimum: String(d.minimum ?? '—') }),
   // KAN-539: the instant of the first request, as a day in the user's locale.
   invoice_already_requested: (d) => ({
     date:
