@@ -42,13 +42,16 @@ If the argument ends in `land`, skip to **Land before the merge**; if it ends in
    `SELECT url, Name, Status FROM "collection://3cf3e793-34dd-805c-9017-000b5a24915f" WHERE "userDefined:ID" = <n>`
    via the Notion query tool, then fetch the page and read **all** of it: What is wrong, Root
    cause, Why it matters, Exit criterion, Do not touch, the prompt block.
-2. Status gate: **Ready for Development** or **In Progress** → continue. **Backlog** or **AI
+2. Status gate: **Ready for Development** or **In Progress** → continue — unless the property
+   «Attended Session» is Yes: then only in an attended mode, or on Anto's word as the exception
+   below says; otherwise stop before any work, as for an **Attended Session** ticket. **Backlog** or **AI
    Review** → stop and ask Anto: the ticket may not be vetted yet. **Anto Review** → a business
    question waits for him: stop and show him the open question from the callout at the top of
    the page; continue only once the callout carries his answer (then Status → In Progress, and
    build on the branch the callout names, if it names one). An answered ticket whose property
    «Attended Session» is Yes goes on as an **Attended Session** ticket: a session that is not
-   attended sets that Status and stops as said next. **Attended Session** → the ticket needs
+   attended sets that Status and stops as said next (unless Anto asked for it in words: the
+   exception below). **Attended Session** → the ticket needs
    Anto at the desk and holds no question (ADR-281; the signs are under **Needs Anto
    at the desk** in «3. Re-verify, then plan»). In an attended
    permission mode (`default`, `acceptEdits`, `plan`) continue: Status → In Progress, the
@@ -60,7 +63,9 @@ If the argument ends in `land`, skip to **Land before the merge**; if it ends in
    him what it cannot do there (the hook denies a preserved or setup edit; his sign-in,
    password or click stays his), then builds only the parts that need no desk (Status → In
    Progress meanwhile, the property stays Yes) and parks the rest again as **Needs Anto at the
-   desk** says. A scheduled run's prompt is never his asking. Whether the session is attended: the `Mode`
+   desk** says. A ticket in the column only because Anto asked to watch it is built in the
+   thread he asked in, because he watches there; the hand-over says so and he can correct it.
+   A scheduled run's prompt is never his asking. Whether the session is attended: the `Mode`
    line of `scripts/dev/gate status` prints the permission mode the Bash hook was last told (it
    is not established that it follows a change Anto makes while the session runs); a scheduled
    run counts as not attended, and a preserved or setup edit the hook denies settles it. **In Review** or **Done** → ask what he wants (a
@@ -103,10 +108,12 @@ If the argument ends in `land`, skip to **Land before the merge**; if it ends in
     contract matters (the auto-i-dat agreement included), retention and privacy, anything that
     changes a ruling of Anto's: ask him — **Asking Anto** below.
   - **Mixed** — split it: decide the technical part, ask only the business part.
-- **Asking Anto.** Present → one pop-up choice (AskUserQuestion) per question: the options, your
-  recommendation first, and what each option costs. Nobody present — a scheduled run, a cloud
-  session, or a question already asked and unanswered → first finish the work that does not
-  depend on the answer, then put the question in a callout at the top of the ticket (the
+- **Asking Anto.** Anto in the conversation and answering — a session at his desk, a project
+  thread — → the question is put to him there as a choice (AskUserQuestion where the session has
+  it, else a numbered choice in the reply): the options, your recommendation first, and what each
+  option costs; his answer is recorded on the ticket. Nobody reads the session — a scheduled run,
+  a cloud session nobody watches — or the question stays unanswered → first finish the work that
+  does not depend on the answer, then put the question in a callout at the top of the ticket (the
   question, the options, your recommendation, what is done so far, the branch and head), set
   Status → **Anto Review**, and stop that ticket. A run with several tickets goes on with the
   next one (`scripts/dev/gate start` for it); the run's final reply ends with a
@@ -124,7 +131,8 @@ If the argument ends in `land`, skip to **Land before the merge**; if it ends in
   what is left. A ticket that also holds an open question goes to **Anto Review** first, with
   the property already set to Yes and what needs the desk named in the question's callout;
   once the callout carries his answer, the session that reads it moves the ticket to
-  **Attended Session** (step 2), unless it is attended itself and continues. The property stays
+  **Attended Session** (step 2), unless it is attended itself and continues, or Anto asked for
+  it in words (step 2's exception). The property stays
   Yes for the ticket's life.
 
 ## 4. Build
