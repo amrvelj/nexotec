@@ -31,7 +31,7 @@ def test_the_statements_name_the_table_and_refuse_both_operations():
     ]
 
 
-@pytest.mark.parametrize("name", ["Probe", "probe; DROP TABLE x", "probe-table", "", "a" * 41])
+@pytest.mark.parametrize("name", ["Probe", "probe; DROP TABLE x", "probe-table", "", "a" * 41, "probe\n", " probe"])
 def test_only_a_plain_identifier_is_written_into_ddl(name):
     with pytest.raises(ValueError):
         refuse_changes_sql(name)

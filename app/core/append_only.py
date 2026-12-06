@@ -35,13 +35,13 @@ REFUSED_SQLSTATE = "23001"
 # Every table a model declared with `refuse_changes_on`: name → the columns an UPDATE may change.
 REFUSING_TABLES: dict[str, tuple[str, ...]] = {}
 
-_IDENTIFIER = re.compile(r"^[a-z_][a-z0-9_]*$")
+_IDENTIFIER = re.compile(r"[a-z_][a-z0-9_]*")
 
 
 def _identifier(name: str) -> str:
     """Table and column names are written into DDL, so only plain lower-case identifiers pass."""
 
-    if not _IDENTIFIER.match(name) or len(name) > 40:
+    if not _IDENTIFIER.fullmatch(name) or len(name) > 40:
         raise ValueError(f"not a plain identifier: {name!r}")
     return name
 
@@ -99,7 +99,7 @@ def allow_changes_sql(table: str) -> list[str]:
 
 
 def refuse_changes(connection: Connection, table: str, *, updatable_columns: Sequence[str] = ()) -> None:
-    """Install the refusal on Postgres (from a migration: `refuse_changes(op.get_bind(), ...)`).
+    """Install the refusal on Postgres (a migration passes its own connection).
     Does nothing on another dialect: SQLite proves nothing (ADR-276 (4))."""
 
     if connection.dialect.name != "postgresql":
