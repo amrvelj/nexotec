@@ -50,7 +50,11 @@ KAN-615 (2026-11-13); screens outside src/modules/sales/ listed by file. Last ve
   «Offerte erstellen» creates an offer and then sets the same car.
 - **«Vertrag erstellen» from an offer** (KAN-921, `dealRowMenu.tsx`): the sent offer's primary
   and the Sales list's offer row; disabled, with its reason, on a draft or a cancelled or
-  contracted offer.
+  contracted offer. A sent offer's primary follows its state (KAN-944): with a live contract
+  «Vertrag öffnen» (and the banner), cancelled «Offerte kopieren» (hidden without `sales_offers` write).
+- **«Offerte stornieren»** (KAN-944, `dealRowMenu.tsx`): one action in the sent offer's overflow,
+  the draft workspace's overflow (its row menu) and the offer row menus; asks the reason the API
+  takes; disabled with its reason on a contracted offer; hidden without `sales_offers` write.
 - **«Rechnung anfordern»** is the contract page's primary action on a confirmed contract
   (`RequestInvoiceDialog`: the plate and canton, or «ohne Kontrollschild»; a plate current on
   another car asks before it moves). Once requested it stays visible but disabled, naming the day.

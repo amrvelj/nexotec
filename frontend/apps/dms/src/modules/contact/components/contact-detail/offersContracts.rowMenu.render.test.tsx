@@ -58,7 +58,7 @@ function renderDetail() {
 }
 
 describe('Contact 360 — the deals grid row menu and paging (KAN-953)', () => {
-  it('an offer row carries the Sales list menu: «Öffnen», «Übernehmen», «Vertrag erstellen», in that order', async () => {
+  it('an offer row carries the Sales list menu: «Öffnen», «Übernehmen», «Vertrag erstellen», «Offerte stornieren», in that order', async () => {
     const user = userEvent.setup()
     install([[offer('o1')]])
     renderDetail()
@@ -71,6 +71,7 @@ describe('Contact 360 — the deals grid row menu and paging (KAN-953)', () => {
       i18n.t('salesList.rowActions.open'),
       i18n.t('dealOwner.takeOver'),
       i18n.t('offerDetail.actions.createContract'),
+      i18n.t('offerDetail.actions.cancel'), // KAN-944
     ])
   })
 

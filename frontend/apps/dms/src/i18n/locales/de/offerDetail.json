@@ -7,13 +7,16 @@
     "createFailed": "Die neue Offerte konnte nicht angelegt werden.",
     "createContractFailed": "Der Vertrag konnte nicht angelegt werden. Bitte erneut versuchen.",
     "reopenFailed": "Die Offerte konnte nicht wieder geöffnet werden. Bitte erneut versuchen.",
-    "deleteFailed": "Die Offerte konnte nicht gelöscht werden. Bitte erneut versuchen."
+    "deleteFailed": "Die Offerte konnte nicht gelöscht werden. Bitte erneut versuchen.",
+    "cancelFailed": "Die Offerte konnte nicht storniert werden. Bitte erneut versuchen."
   },
   "actions": {
     "copy": "Offerte kopieren",
     "createContract": "Vertrag erstellen",
     "reopen": "Wieder öffnen",
-    "delete": "Löschen"
+    "delete": "Löschen",
+    "cancel": "Offerte stornieren",
+    "openContract": "Vertrag öffnen"
   },
   "createContractDisabled": {
     "draft": "Die Offerte ist noch ein Entwurf – zuerst generieren und prüfen.",
@@ -25,5 +28,15 @@
   "deleteDialog": {
     "title": "Offerte {{offerNumber}} löschen?",
     "body": "Die stornierte Offerte verschwindet aus allen Listen und kann nicht mehr geöffnet werden. Sie wird gemäss den Aufbewahrungsfristen archiviert."
-  }
+  },
+  "cancelDisabled": {
+    "liveContract": "Zu dieser Offerte gibt es den Vertrag {{contractNumber}} – storniert wird der Vertrag."
+  },
+  "cancelDialog": {
+    "title": "Offerte {{offerNumber}} stornieren?",
+    "body": "Die Offerte wird storniert. Danach kann sie wieder geöffnet oder gelöscht werden.",
+    "reason": "Grund",
+    "reasonMissing": "Bitte einen Grund angeben."
+  },
+  "liveContractBanner": "Zu dieser Offerte gibt es den Vertrag {{contractNumber}}."
 }

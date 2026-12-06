@@ -1,18 +1,21 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, Button, Loader, Stack } from '@mantine/core'
-import { Copy, Handshake } from 'lucide-react'
+import { Alert, Button, Group, Loader, Stack, Text } from '@mantine/core'
+import { Copy, ExternalLink, Handshake } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { DetailHeader, SalesStatusBadge, SalesTypeBadge, useOverlay, useSetBreadcrumb } from '@nexotec/ui-kit'
 import { api } from '../../../api/client'
 import { DealOwnerSelect } from '../components/deal-workspace/DealOwnerSelect'
 import { InventoryNumberLink } from '../components/deal-workspace/InventoryNumberLink'
 import {
+  buildCancelOfferAction,
   buildCreateContractFromOfferAction,
   buildDealTakeOverAction,
   buildDeleteOfferAction,
   buildReopenOfferAction,
+  isCancellableOffer,
+  useCancelOffer,
   useCreateContractRowMenu,
   useOfferLifecycle,
   useTakeOverDeal,
@@ -128,7 +131,7 @@ export function OfferDetailContent({ offerId: id, embedded = false }: OfferDetai
   // KAN-12 / PRD-Sales v2's own lifecycle table: "Pending Offer -> Generate
   // Contract · Copy Offer (new offerId, prefilled) · Cancel". KAN-921 adds
   // «Vertrag erstellen» as the primary, «Offerte kopieren» the alternative;
-  // Cancel Offer is still a separate gap, not built here.
+  // KAN-944 «Offerte stornieren» in the overflow (dealRowMenu.tsx).
   // KAN-273 (ADR-035): a failed copy says so; the retry carries its key.
   const copyOffer = async () => {
     setCopying(true)
@@ -180,6 +183,9 @@ export function OfferDetailContent({ offerId: id, embedded = false }: OfferDetai
     },
   })
 
+  // KAN-944 — «Offerte stornieren», the same action as the Sales list's offer row.
+  const offerCancel = useCancelOffer()
+
   useSetBreadcrumb(embedded ? null : [{ label: t('shell.nav.sales'), href: '/sales' }, offerQuery.data?.offerNumber ?? id])
 
   if (offerQuery.isLoading) return <Loader />
@@ -200,12 +206,20 @@ export function OfferDetailContent({ offerId: id, embedded = false }: OfferDetai
     return <OfferWorkspaceContent offerId={id} />
   }
 
-  const copyAction = {
-    label: t('offerDetail.actions.copy'),
-    icon: <Copy size={16} />,
-    onClick: () => void copyOffer(),
-    disabled: copying,
-  }
+  // KAN-944 (ADR-104): a write the role may not make is hidden, the copy too.
+  const copyAction = canWriteOffers
+    ? {
+        label: t('offerDetail.actions.copy'),
+        icon: <Copy size={16} />,
+        onClick: () => void copyOffer(),
+        disabled: copying,
+      }
+    : undefined
+  const liveContractId = offer.liveContractId ?? null
+  const cancelAction =
+    canWriteOffers && isCancellableOffer(offer)
+      ? buildCancelOfferAction(t, offer, offerCancel.pendingOfferId === id, () => offerCancel.askCancel(id, offer.offerNumber, offer))
+      : null
   const createContractAction = canCreateContract
     ? buildCreateContractFromOfferAction(t, offer, contractFromOffer.pendingOfferId === id, () => void contractFromOffer.create(id))
     : null
@@ -215,6 +229,12 @@ export function OfferDetailContent({ offerId: id, embedded = false }: OfferDetai
   const deleteAction = cancelledOffer
     ? buildDeleteOfferAction(t, lifecycleBusy, () => offerLifecycle.askDelete(id, offer.offerNumber, offer))
     : null
+  // KAN-944 — the header's one primary and one alternative (ADR-061) follow the
+  // offer's state: with a live contract «Vertrag öffnen» (the contract is the
+  // deal now, KAN-408); a cancelled offer's useful action is «Offerte kopieren»;
+  // a sent one's «Vertrag erstellen», the copy beside it. Everything stays in
+  // the overflow, disabled with its reason where the state says no.
+  const destructive = [...(cancelAction ? [cancelAction] : []), ...(deleteAction ? [deleteAction] : [])]
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
@@ -245,20 +265,43 @@ export function OfferDetailContent({ offerId: id, embedded = false }: OfferDetai
           </>
         }
         primaryAction={
-          createContractAction
-            ? { ...createContractAction, onClick: () => void contractFromOffer.create(id) }
-            : { ...copyAction, onClick: () => void copyOffer() }
+          liveContractId
+            ? {
+                label: t('offerDetail.actions.openContract'),
+                icon: <ExternalLink size={16} />,
+                onClick: () => navigate(`/sales/contracts/${liveContractId}`),
+              }
+            : offer.status !== 'cancelled' && createContractAction
+              ? { ...createContractAction, onClick: () => void contractFromOffer.create(id) }
+              : copyAction
+                ? { ...copyAction, onClick: () => void copyOffer() }
+                : undefined
         }
-        alternativeAction={createContractAction ? copyAction : undefined}
+        alternativeAction={liveContractId || (offer.status !== 'cancelled' && createContractAction) ? copyAction : undefined}
         overflowActions={{
           edit: [
             buildDealTakeOverAction(t, { entityType: 'offer', ...offer }, takeOver.currentUserId, () => void takeOver.takeOver('offer', id, offer)),
             ...(reopenAction ? [reopenAction] : []),
           ],
           ...(createContractAction ? { createFrom: [createContractAction] } : {}),
-          ...(deleteAction ? { destructive: [deleteAction] } : {}),
+          ...(destructive.length > 0 ? { destructive } : {}),
         }}
       />
+
+      {/* KAN-944 — the way to the contract, as the draft workspace has it. */}
+      {offer.liveContractNumber != null && (
+        <Alert color="gray" data-testid="offer-detail-live-contract">
+          <Group justify="space-between" wrap="nowrap">
+            <Text size="sm">{t('offerDetail.liveContractBanner', { contractNumber: offer.liveContractNumber })}</Text>
+            {liveContractId && (
+              <Button size="xs" variant="light" onClick={() => navigate(`/sales/contracts/${liveContractId}`)}>
+                {t('offerDetail.actions.openContract')}
+              </Button>
+            )}
+          </Group>
+        </Alert>
+      )}
+      {offerCancel.dialog}
 
       {offerLifecycle.error && (
         <Alert color="red" role="alert" withCloseButton closeButtonLabel={t('common.dismiss')} onClose={offerLifecycle.clearError}>

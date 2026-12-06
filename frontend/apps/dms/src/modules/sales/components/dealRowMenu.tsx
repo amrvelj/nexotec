@@ -2,14 +2,15 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { ExternalLink, FileSignature, RotateCcw, Trash2, UserCheck } from 'lucide-react'
-import { Stack, Text } from '@mantine/core'
+import { Ban, ExternalLink, FileSignature, RotateCcw, Trash2, UserCheck } from 'lucide-react'
+import { Stack, Text, Textarea } from '@mantine/core'
 import { FormDialog, type RowMenuAction, type RowMenuGroups } from '@nexotec/ui-kit'
 import { api } from '../../../api/client'
 import { useAuth } from '../../../auth/AuthContext'
 import type { SalesContractRead, SalesOfferRead } from '../../../api/types'
 import { apiRefusalText } from '../../../utils/apiRefusal'
 import { useIdempotencyKey } from '../../../hooks/useIdempotencyKey'
+import { useMissingFields } from '../../../shared/useMissingFields'
 
 /** The statuses a deal is still worked on in: a draft or sent offer, a
  * pending contract (the unassigned queue's own definition, KAN-200). */
@@ -311,6 +312,134 @@ export function useOfferLifecycle(options: { onReopened?: (offer: SalesOfferRead
   return { reopen, askDelete, dialog, error, clearError: () => setError(null), pendingOfferId }
 }
 
+export interface CancelOfferTarget {
+  status: string
+  liveContractNumber?: string | null
+}
+
+/** Whether «Offerte stornieren» belongs on an offer at all: a draft or a sent
+ * offer. A cancelled one is closed already (its actions are «Wieder öffnen»
+ * and «Löschen»). The caller also hides it for a role without the
+ * `sales_offers` write (ADR-104). */
+export function isCancellableOffer(offer: CancelOfferTarget): boolean {
+  return offer.status === 'draft' || offer.status === 'open'
+}
+
+/**
+ * KAN-944 (ADR-061) — «Offerte stornieren», the ONE definition the sent
+ * offer's overflow, the draft workspace's overflow and the Sales list's offer
+ * row render. Disabled with its reason on an offer with a live contract: the
+ * offer is read-only then (KAN-408) and the API refuses it
+ * (`offer_has_contract`); the contract is cancelled instead.
+ */
+export function buildCancelOfferAction(
+  t: (key: string, options?: Record<string, unknown>) => string,
+  offer: CancelOfferTarget,
+  busy: boolean,
+  onCancel: () => void
+): RowMenuAction {
+  const disabledReason = busy
+    ? t('offerDetail.lifecycleBusy')
+    : offer.liveContractNumber != null
+      ? t('offerDetail.cancelDisabled.liveContract', { contractNumber: offer.liveContractNumber })
+      : undefined
+  return {
+    label: t('offerDetail.actions.cancel'),
+    icon: <Ban size={16} />,
+    onClick: onCancel,
+    disabled: disabledReason !== undefined,
+    disabledReason,
+  }
+}
+
+/** «Offerte stornieren» (KAN-944): asks for the reason the API takes
+ * (`POST /sales/offers/{id}/cancel {reason}`, If-Match) in a dialog naming the
+ * offer — `dialog` is rendered by the host. A list row carries no version, so
+ * the offer is read first; a screen that holds it passes it as `known`. One
+ * Idempotency-Key per submission: a retry after a lost response replays the
+ * cancellation. A refusal is said in the UI language; the reason typed stays
+ * in the dialog for another try. */
+export function useCancelOffer(options: { onCancelled?: (offer: SalesOfferRead) => void } = {}) {
+  const { t } = useTranslation()
+  const queryClient = useQueryClient()
+  const key = useIdempotencyKey()
+  const [asking, setAsking] = useState<{ offerId: string; offerNumber: string; known?: OfferVersion } | null>(null)
+  const [reason, setReason] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [pendingOfferId, setPendingOfferId] = useState<string | null>(null)
+  const missing = useMissingFields({ reason: reason.trim() ? undefined : t('offerDetail.cancelDialog.reasonMissing') })
+
+  const askCancel = (offerId: string, offerNumber: string, known?: OfferVersion) => {
+    setError(null)
+    missing.reset()
+    setAsking({ offerId, offerNumber, known })
+  }
+
+  const confirmCancel = async () => {
+    if (!asking || !missing.guard()) return
+    const { offerId, known } = asking
+    setPendingOfferId(offerId)
+    setError(null)
+    try {
+      const version = (known ?? (await api.get<SalesOfferRead>(`/sales/offers/${offerId}`))).version
+      const path = `/sales/offers/${offerId}/cancel`
+      const body = { reason: reason.trim() }
+      const cancelled = await api.post<SalesOfferRead>(path, body, {
+        ...key.headers([path, body, version]),
+        'If-Match': String(version),
+      })
+      key.renew()
+      setAsking(null)
+      setReason('')
+      queryClient.setQueryData(['sales-offer', offerId], cancelled)
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['sales-deals'] }),
+        queryClient.invalidateQueries({ queryKey: ['sales-deals-counts'] }),
+        queryClient.invalidateQueries({ queryKey: ['sales-offers'] }),
+      ])
+      options.onCancelled?.(cancelled)
+    } catch (err) {
+      setError(apiRefusalText(t, err, 'offerDetail.errors.cancelFailed'))
+    } finally {
+      setPendingOfferId(null)
+    }
+  }
+
+  const dialog = asking ? (
+    <FormDialog
+      opened
+      destructive
+      onClose={() => setAsking(null)}
+      title={t('offerDetail.cancelDialog.title', { offerNumber: asking.offerNumber })}
+      submitLabel={t('offerDetail.actions.cancel')}
+      cancelLabel={t('common.cancel')}
+      submitting={pendingOfferId === asking.offerId}
+      onSubmit={() => void confirmCancel()}
+    >
+      <Stack gap="sm">
+        <Text fz="sm">{t('offerDetail.cancelDialog.body')}</Text>
+        <Textarea
+          label={t('offerDetail.cancelDialog.reason')}
+          required
+          autosize
+          minRows={2}
+          value={reason}
+          onChange={(event) => setReason(event.currentTarget.value)}
+          error={missing.error('reason')}
+          data-autofocus
+        />
+        {error && (
+          <Text fz="sm" c="red" role="alert">
+            {error}
+          </Text>
+        )}
+      </Stack>
+    </FormDialog>
+  ) : null
+
+  return { askCancel, dialog, pendingOfferId }
+}
+
 /** One deal row as a row menu needs it — a Sales list row, or a row of the
  * deals grid on Contact 360 and on the stock car (KAN-953). */
 export interface DealRowMenuTarget extends TakeOverTarget, CreateContractTarget {
@@ -345,12 +474,25 @@ export function buildDealRowActions(
     offerLifecycleBusy?: boolean
     onReopenOffer?: (offerId: string) => void
     onDeleteOffer?: (offerId: string) => void
+    /** KAN-944 — «Offerte stornieren» on a draft or sent offer row, for a role that may write offers. */
+    cancellingOffer?: boolean
+    onCancelOffer?: (offerId: string) => void
   }
 ): RowMenuGroups {
   const { offerId } = row
   const cancelledOffer =
     handlers.canWriteOffers === true && row.entityType === 'offer' && row.status === 'cancelled' && offerId != null
   const busy = handlers.offerLifecycleBusy === true
+  const cancellableOffer =
+    handlers.canWriteOffers === true && row.entityType === 'offer' && isCancellableOffer(row) && offerId != null
+  const destructive = [
+    ...(cancellableOffer && handlers.onCancelOffer
+      ? [buildCancelOfferAction(t, row, handlers.cancellingOffer === true, () => handlers.onCancelOffer?.(offerId))]
+      : []),
+    ...(cancelledOffer && handlers.onDeleteOffer
+      ? [buildDeleteOfferAction(t, busy, () => handlers.onDeleteOffer?.(offerId))]
+      : []),
+  ]
   return {
     navigate: [{ label: t('salesList.rowActions.open'), icon: <ExternalLink size={16} />, onClick: handlers.onOpen }],
     edit: [
@@ -369,8 +511,6 @@ export function buildDealRowActions(
           ],
         }
       : {}),
-    ...(cancelledOffer && handlers.onDeleteOffer
-      ? { destructive: [buildDeleteOfferAction(t, busy, () => handlers.onDeleteOffer?.(offerId))] }
-      : {}),
+    ...(destructive.length > 0 ? { destructive } : {}),
   }
 }
