@@ -3,6 +3,7 @@ import { Info, Plug, Unplug } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
   DETAIL_NOTE_I18N_KEY,
+  PROVIDER_CONNECTION_REQUIRED,
   TYPE_APPROVAL_REQUIRED,
   hasNoteToShow,
   type CatalogueDetailName,
@@ -20,7 +21,9 @@ export interface DetailStateNoticeProps {
  * Vertrag» when the provider's licence refused it, «derzeit nicht verfügbar»
  * when the request failed (the next open asks again), «noch nicht geladen»
  * when this Betrieb never asked, «Kein Typenschein» when tyres or the
- * energy label cannot be asked for a car without one (KAN-982). A loaded detail renders nothing — unless
+ * energy label cannot be asked for a car without one (KAN-982), «Kein
+ * auto-i-dat-Zugang» when they cannot be asked because the Betrieb has no
+ * connection (KAN-1013). A loaded detail renders nothing — unless
  * its note says the provider answered a coherent «nothing» (a key it no
  * longer lists, a request it refused with a 400/422 — KAN-598), which reads
  * as an information line. Every note is translated or left out: a failure's
@@ -35,6 +38,23 @@ export function DetailStateNotice({ detail, state }: DetailStateNoticeProps) {
     return (
       <Alert color="gray" icon={<Info size={16} />} data-testid={`detail-state-${detail}`} data-state="present">
         <Text size="sm">{t(noteKey)}</Text>
+      </Alert>
+    )
+  }
+
+  // KAN-1013: a Betrieb with no auto-i-dat connection — tyres and the energy
+  // label come with one; nothing the dealer does to the car brings them.
+  if (state.state === 'notLoaded' && state.note === PROVIDER_CONNECTION_REQUIRED) {
+    return (
+      <Alert
+        color="gray"
+        icon={<Plug size={16} />}
+        title={t('configurator.details.providerConnectionRequired.title')}
+        data-testid={`detail-state-${detail}`}
+        data-state="notLoaded"
+        data-note={PROVIDER_CONNECTION_REQUIRED}
+      >
+        <Text size="sm">{t('configurator.details.providerConnectionRequired.body')}</Text>
       </Alert>
     )
   }

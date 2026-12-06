@@ -721,12 +721,6 @@ def apply_resolved_code_to_colours_and_tyres(
     return len(filled)
 
 
-def _is(column, value: str | None):
-    """`column = value`, or `IS NULL` for a code the provider did not send."""
-
-    return column.is_(None) if value is None else column == value
-
-
 def _link_type_approvals(db: Session, *, variant: ModelVariant, type_approval_numbers: list[str]) -> None:
     """KAN-42 (C-D): records the variant's Typenscheine so FR-C-02 step 4's
     reverse lookup (`find_model_variants_by_type_approval`) can find a

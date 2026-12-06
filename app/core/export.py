@@ -267,10 +267,6 @@ def exporters() -> list[Exporter]:
     return [_REGISTRY[context] for context in sorted(_REGISTRY)]
 
 
-def registered_export_contexts() -> list[str]:
-    return sorted(_REGISTRY)
-
-
 # --- writing the archive --------------------------------------------------------
 
 

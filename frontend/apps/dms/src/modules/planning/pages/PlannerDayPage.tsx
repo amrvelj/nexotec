@@ -21,6 +21,7 @@ import { useCanWrite } from '../../../auth/useCanWrite'
 import { BlockResourceDialog } from '../components/BlockResourceDialog'
 import { BookingDialog, type PlannerOption } from '../components/BookingDialog'
 import { clockOf, isoWeekday, minuteOfDay, minutesOf, shiftDay, wallClock, zurichToday } from '../plannerTime'
+import { LIVE_QUERY } from '../../../api/queryClient'
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/
 const DAY_MINUTES = 24 * 60
@@ -108,6 +109,7 @@ export function PlannerDayPage() {
     queryKey: ['planner', dealershipId, 'day', locationId, day],
     queryFn: () => api.get<PlannerDayRead>(`${planningPath}/day?locationId=${locationId}&date=${day}`),
     enabled: enabled && !!locationId,
+    ...LIVE_QUERY,
   })
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['planner', dealershipId] })
 

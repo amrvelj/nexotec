@@ -293,6 +293,10 @@
       "title": "Non ancora caricato",
       "body": "Questi dati non sono ancora stati richiesti ad auto-i-dat per questa azienda."
     },
+    "providerConnectionRequired": {
+      "title": "Nessun accesso auto-i-dat",
+      "body": "Pneumatici ed etichetta energetica sono forniti con una connessione auto-i-dat. Per questa azienda non ne è attiva nessuna; si configura in Integrazioni."
+    },
     "typeApprovalRequired": {
       "title": "Nessuna approvazione del tipo",
       "body": "Nexotec chiede pneumatici ed etichetta energetica ad auto-i-dat tramite l'approvazione del tipo. Questo veicolo non ne ha; l'identificazione tramite numero di matricola o approvazione del tipo ne collega una."
