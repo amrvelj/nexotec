@@ -26,10 +26,6 @@ paths:
   teardown drains React's queued Scheduler work (`src/test/setup.ts`). The ui-kit does the same
   with its own `testTheme`, a setup whose `matchMedia` reports reduced motion and
   `renderTestsMountMantineWithTestTheme.test.ts`; it has no teardown drain.
-- **Query freshness** (KAN-993): `renderWithProviders`' client counts an answer fresh for the app's
-  30 s (`api/queryClient.ts`), so a test sees an edit only because the mutation invalidates, as a
-  user does. A live screen spreads `LIVE_QUERY`; a `fetchQuery` names its `staleTime`
-  (`architecture/live-queries.test.ts`).
 - **i18n in tests:** `src/test/setup.ts` waits for `i18nReady`, so every test starts in German. A
   test that reads `fr`/`it` text through `getFixedT` or `getResource` before anything switched to
   it calls `await i18n.loadLanguages(lng)` first. Tests never start the runtime translations
