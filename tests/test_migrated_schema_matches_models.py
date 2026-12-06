@@ -135,7 +135,7 @@ def test_a_drifted_database_is_reported(migrated_url):
 
     # Back in step, `--fail` is quiet: exit 0 and an empty list.
     restored = _compare_cli(migrated_url, "--fail")
-    assert restored.returncode == 0, restored.output[-3000:]
+    assert restored.returncode == 0, restored.stderr[-3000:]
     assert json.loads(restored.stdout.strip().splitlines()[-1]) == []
 
     assert found == [

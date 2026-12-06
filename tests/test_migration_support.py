@@ -102,3 +102,49 @@ def test_the_test_runs_logging_is_left_as_it_was():
     assert root.handlers == handlers
     assert alembic_logger.level == level
     assert alembic_logger.handlers == alembic_handlers and alembic_logger.propagate == propagate
+
+
+def test_a_killed_runs_scratch_databases_are_dropped_before_the_next_creates_its_first(monkeypatch):
+    # KAN-1017 review: deferred drops never happen when a run is killed; the next run sweeps them.
+    own = make_url(os.environ["DMS_TEST_DATABASE_URL"]).database
+    leftover = f"{own}_mig_{'0' * 12}"
+    foreign = f"{own}_x_mig_{'0' * 12}"  # another worker's or checkout's name: never swept
+    with psycopg.connect(migration_support._admin_url(), autocommit=True) as admin:
+        for name in (leftover, foreign):
+            admin.execute(f'CREATE DATABASE "{name}"')
+    try:
+        with migrated_copy() as ours:
+            monkeypatch.setattr(migration_support, "_SWEPT", False)
+            with migration_support.scratch_database():
+                assert not _exists(leftover)
+                assert _exists(foreign)
+                # what this process still holds is never swept: its copy and its template
+                assert _exists(make_url(ours).database) and _exists(migration_support._TEMPLATE.name)
+    finally:
+        with psycopg.connect(migration_support._admin_url(), autocommit=True) as admin:
+            for name in (leftover, foreign):
+                admin.execute(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
+
+
+def test_a_migration_waiting_on_a_lock_the_test_holds_fails_instead_of_hanging(monkeypatch):
+    # KAN-1017 review: the subprocess had a 300 s timeout; in process, a database setting does it.
+    with migrated_copy() as url:
+        engine = create_engine(url)
+        try:
+            with engine.connect() as conn:
+                assert conn.execute(text("SHOW lock_timeout")).scalar_one() == migration_support.LOCK_TIMEOUT
+        finally:
+            engine.dispose()
+
+    monkeypatch.setattr(migration_support, "LOCK_TIMEOUT", "1s")
+    with migrated_copy() as url:
+        engine = create_engine(url)
+        try:
+            with engine.connect() as holder:
+                holder.execute(text("LOCK TABLE alembic_version IN ACCESS EXCLUSIVE MODE"))
+                run = run_alembic(url, "downgrade", "aftersales@-1")
+                holder.rollback()
+        finally:
+            engine.dispose()
+    assert run.returncode == 1
+    assert "lock timeout" in run.output

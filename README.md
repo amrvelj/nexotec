@@ -308,7 +308,8 @@ from KAN-204 up — `7d763a542516:<platform head>` — is held to it by
 `tests/platform/test_platform_chain_renders_offline.py`. To see the whole
 schema applied, run `alembic upgrade heads` against a throwaway database
 (`DMS_DATABASE_URL` pointed at one), as `scripts/dev/check`'s migration
-lane and `tests/test_migrated_enum_checks.py` do.
+lane does; the migration tests get theirs from `tests/migration_support.py`,
+which runs the same upgrade in process once per pytest worker (KAN-1017).
 
 `--head <context>@head` matters for new revisions: without it, Alembic
 doesn't know which chain (i.e. which `alembic/versions/<context>/`

@@ -151,9 +151,9 @@ def _drop_worker_database() -> None:
 
 def pytest_sessionfinish(session, exitstatus) -> None:
     """KAN-1017: the worker's scratch databases and migrated template (`tests/migration_support.py`)."""
-    if _TEST_DATABASE_URL:
-        from tests import migration_support
-
+    # Only a process that used the helper imports it (importing alembic.command logs its plugins).
+    migration_support = sys.modules.get("tests.migration_support")
+    if _TEST_DATABASE_URL and migration_support is not None:
         migration_support.drop_all()
 
 

@@ -34,6 +34,7 @@ import io
 import logging
 import os
 import pathlib
+import re
 import threading
 import traceback
 import uuid
@@ -125,6 +126,37 @@ def _derived_name(kind: str) -> str:
     return f"{make_url(_base_url()).database}_{kind}_{uuid.uuid4().hex[:12]}"
 
 
+# A run killed before its session end (SIGKILL, a timeout, a crashed xdist worker) leaves its
+# scratch databases behind under random names. The next run of the same worker drops them before
+# it creates its first one, as conftest drops a killed run's worker database (KAN-773). The pattern
+# is anchored on this worker's own database name, so another worker's databases never match.
+def _leftovers(admin: psycopg.Connection) -> list[str]:
+    own = re.escape(make_url(_base_url()).database)
+    pattern = re.compile(rf"{own}_(?:mig|migtpl)_[0-9a-f]{{12}}")
+    names = admin.execute("SELECT datname FROM pg_database").fetchall()
+    return [name for (name,) in names if pattern.fullmatch(name)]
+
+
+_SWEPT = False
+
+
+def _sweep_once(admin: psycopg.Connection) -> None:
+    """Before this process creates its first scratch database, drop what a killed run left."""
+
+    global _SWEPT
+    if not _SWEPT:
+        ours = {*_TO_DROP, _TEMPLATE.name}  # never this process's own, whenever the sweep runs
+        for leftover in _leftovers(admin):
+            if leftover not in ours:
+                admin.execute(f'DROP DATABASE IF EXISTS "{leftover}" WITH (FORCE)')
+        _SWEPT = True
+
+
+# A migration that waits on a lock the test itself holds fails after this, as the subprocess's
+# 300 s timeout did, instead of hanging the worker (the server's own lock_timeout is 0).
+LOCK_TIMEOUT = "5min"
+
+
 def _drop(name: str) -> None:
     with psycopg.connect(_admin_url(), autocommit=True) as admin:
         admin.execute(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
@@ -146,6 +178,7 @@ def scratch_database(*, template: str | None = None) -> Iterator[str]:
 
     name = _derived_name("mig")
     with psycopg.connect(_admin_url(), autocommit=True) as admin:
+        _sweep_once(admin)
         if template is None:
             admin.execute(f'CREATE DATABASE "{name}"')
         else:
@@ -153,7 +186,9 @@ def scratch_database(*, template: str | None = None) -> Iterator[str]:
             # to create and 0.03 s to drop, against 0.2-0.9 s and 0.13-0.2 s for FILE_COPY, whose
             # checkpoints wait for the disk (KAN-1017).
             admin.execute(f'CREATE DATABASE "{name}" TEMPLATE "{template}"')
-    _TO_DROP.append(name)
+        _TO_DROP.append(name)
+        # A database's settings are not copied by TEMPLATE: each one gets its own.
+        admin.execute(f"ALTER DATABASE \"{name}\" SET lock_timeout = '{LOCK_TIMEOUT}'")
     yield sqlalchemy_url_for(_base_url(), name)
 
 
@@ -169,7 +204,9 @@ class _Template:
             if self.name is None:
                 name = _derived_name("migtpl")
                 with psycopg.connect(_admin_url(), autocommit=True) as admin:
+                    _sweep_once(admin)
                     admin.execute(f'CREATE DATABASE "{name}"')
+                    admin.execute(f"ALTER DATABASE \"{name}\" SET lock_timeout = '{LOCK_TIMEOUT}'")
                 try:
                     run_alembic(sqlalchemy_url_for(_base_url(), name), "upgrade", "heads").expect_ok()
                 except BaseException:

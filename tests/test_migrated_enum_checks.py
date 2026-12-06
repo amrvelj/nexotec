@@ -49,7 +49,8 @@ def _differences(models: dict[tuple[str, str], str], migrated: dict[tuple[str, s
 
 @pytest.fixture(scope="module")
 def migrated_url():
-    """A database built by `alembic upgrade heads` from empty, dropped afterwards."""
+    """A copy of the worker's database built by `alembic upgrade heads` from empty (KAN-1017:
+    `tests/migration_support.py` builds it once per worker and asserts the upgrade green)."""
 
     with migrated_copy() as url:  # at the heads (KAN-1017)
         yield url
