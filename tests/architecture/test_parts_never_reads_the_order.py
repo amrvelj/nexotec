@@ -53,7 +53,8 @@ binds, the object behind a bound method, what a callable object or an object of 
 `app` holds in its attributes or `__slots__`, the items of containers among them — each counted
 where it lives (a module by its name, a function or class by its module, an object by its
 class's) when that lies inside `app`; a built-in bound method's object and a function's default
-arguments count too. Among what it does not read: a closure's free variables, a class's or a
+arguments count too (also behind a bound method or a `functools.wraps`
+wrapper). Among what it does not read: a closure's free variables, a class's or a
 module's own attributes, what a non-callable object of a class outside `app` (a
 `SimpleNamespace`) holds.
 
@@ -300,7 +301,7 @@ def _slots(owner: object) -> list[object]:
         declared = cls.__dict__.get("__slots__", ())
         for name in [declared] if isinstance(declared, str) else declared:
             # A private slot is stored under its mangled name.
-            private = name.startswith("__") and not name.endswith("__")
+            private = name.startswith("__") and not name.endswith("__") and cls.__name__.strip("_") != ""
             names.append(f"_{cls.__name__.lstrip('_')}{name}" if private else name)
     return [getattr(owner, name) for name in names if hasattr(owner, name)]
 
@@ -309,7 +310,8 @@ def _handler_modules(handler: object) -> list[str]:
     """Where a handler lives, and where what it carries lives inside `app`.
 
     Carried: what a `functools.partial` binds (positional and keyword), the object behind a
-    bound method (a built-in one's too), a function's default arguments, what a callable
+    bound method (a built-in one's too), a function's default arguments (a bound method's and a
+    wrapped function's too), what a callable
     object — or any object whose class lives inside `app` — holds in its attributes and
     `__slots__` (its class's and its bases', private ones by their mangled name), and the items
     of a tuple, list, set or dict among those, nested. Each counts where it lives (`_home`: a
@@ -336,8 +338,8 @@ def _handler_modules(handler: object) -> list[str]:
         continue_with: object | None
         if inspect.ismethod(item):
             # The object behind the method is carried: counted where its class lives, walked
-            # below when it is pushed.
-            held.append(item.__self__)
+            # below when it is pushed; so is the function, for its defaults.
+            held.extend((item.__self__, item.__func__))
             continue_with = None
         elif inspect.isbuiltin(item):
             # A built-in bound method (`{…}.get`, `[…].copy`) carries its object too.
@@ -346,8 +348,11 @@ def _handler_modules(handler: object) -> list[str]:
                 held.append(behind)
             continue_with = None
         elif inspect.isfunction(item):
-            # A function's default arguments are carried; its closure is not read.
+            # A function's default arguments are carried, and the function a `functools.wraps`
+            # wrapper wraps; its closure is not read.
             held.extend((*(item.__defaults__ or ()), *(item.__kwdefaults__ or {}).values()))
+            if (wrapped := getattr(item, "__wrapped__", None)) is not None:
+                held.append(wrapped)
             continue_with = None
         else:
             continue_with = item
@@ -743,6 +748,19 @@ def test_a_parts_callable_bound_into_another_handler_is_read_too():
         return None
 
     assert "app.parts.consumers" in _handler_modules(functools.partial(planner, with_default))
+
+    class Service:
+        def handle(self, db, message, after=handle_contact_merged_message):
+            return None
+
+    assert "app.parts.consumers" in _handler_modules(Service().handle)
+    assert "app.parts.consumers" in _handler_modules(functools.partial(planner, Service().handle))
+
+    @functools.wraps(with_default)
+    def wrapping(*args, **kwargs):
+        return with_default(*args, **kwargs)
+
+    assert "app.parts.consumers" in _handler_modules(functools.partial(planner, wrapping))
 
     looping: list[object] = []
     looping.extend([looping] * 10)
