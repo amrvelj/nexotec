@@ -383,10 +383,11 @@ export function useCancelOffer(options: { onCancelled?: (offer: SalesOfferRead) 
     setPendingOfferId(offerId)
     setError(null)
     try {
-      // The version as it stands at the submit: a screen's save that landed after the dialog
-      // opened moved it (the screen's query holds the latest); a list row holds none.
-      const cached = queryClient.getQueryData<SalesOfferRead>(['sales-offer', offerId])
-      const version = (cached ?? known ?? (await api.get<SalesOfferRead>(`/sales/offers/${offerId}`))).version
+      // The version as it stands at the submit: a screen that holds the offer (`known`) keeps it
+      // current in its query, so a save that landed after the dialog opened counts; a list row
+      // holds none, so the offer is read fresh (a cached copy from an earlier visit may be stale).
+      const held = known ? (queryClient.getQueryData<SalesOfferRead>(['sales-offer', offerId]) ?? known) : null
+      const version = (held ?? (await api.get<SalesOfferRead>(`/sales/offers/${offerId}`))).version
       const path = `/sales/offers/${offerId}/cancel`
       const body = { reason: reason.trim() }
       const cancelled = await api.post<SalesOfferRead>(path, body, {
