@@ -24,6 +24,7 @@ from app.aftersales.models.service_order import (
     ServiceOrder,
     ServiceOrderJob,
     ServiceOrderJobAnswer,
+    ServiceOrderJobAnswerLine,
     ServiceOrderPosition,
     ServiceOrderQualityCheck,
 )
@@ -45,6 +46,7 @@ class AftersalesExporter(TableExporter):
             _tenant(ServiceOrder),
             _tenant(ServiceOrderJob),
             _tenant(ServiceOrderJobAnswer),
+            _tenant(ServiceOrderJobAnswerLine),
             _tenant(ServiceOrderPosition),
             _tenant(ServicePackage),
             _tenant(ServicePackagePosition),

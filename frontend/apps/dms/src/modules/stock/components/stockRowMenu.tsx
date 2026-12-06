@@ -1,4 +1,4 @@
-import { FileSignature, FingerprintPattern, Handshake, PackagePlus, RefreshCcw, Undo2, Workflow } from 'lucide-react'
+import { FileSignature, FingerprintPattern, Handshake, PackagePlus, Presentation, RefreshCcw, Undo2, Workflow } from 'lucide-react'
 import type { DetailHeaderAction, RowMenuAction, RowMenuGroups } from '@nexotec/ui-kit'
 import type { StockItemRead } from '../../../api/types'
 
@@ -39,6 +39,7 @@ export type StockOpenAction =
   | 'attachConfiguration'
   | 'editConfiguration'
   | 'correctVin'
+  | 'present'
 
 const OPEN_ACTIONS: readonly StockOpenAction[] = [
   'createContract',
@@ -49,6 +50,7 @@ const OPEN_ACTIONS: readonly StockOpenAction[] = [
   'attachConfiguration',
   'editConfiguration',
   'correctVin',
+  'present',
 ]
 
 /** The Stock list opens the car with the action picked there in the router
@@ -138,6 +140,16 @@ export function buildStockRowMenu(
     return action
   }
 
+  // KAN-927 (FR-I-23): what is on the screen while a customer looks at it —
+  // never gated by role, never by the car's state.
+  const navigate: NonNullable<RowMenuGroups['navigate']> = [
+    register('present', {
+      label: t('stockDetail.present.action'),
+      icon: <Presentation size={16} />,
+      onClick: handlers.present,
+    }),
+  ]
+
   const edit: NonNullable<RowMenuGroups['edit']> = []
   if (permissions.canBookPurchase) {
     const reason = leftStockReason ?? (booked ? t('stockDetail.rowMenu.purchaseAlreadyBooked') : undefined)
@@ -214,7 +226,7 @@ export function buildStockRowMenu(
   return {
     primary: permissions.canCreateContract ? contract : undefined,
     alternative: permissions.canCreateOffer ? offer : undefined,
-    overflow: { edit, createFrom, destructive },
+    overflow: { navigate, edit, createFrom, destructive },
     offered,
   }
 }

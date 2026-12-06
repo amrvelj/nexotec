@@ -36,6 +36,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
+from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import select
@@ -46,10 +47,13 @@ from app.aftersales.models.service_order import (
     AnswerChannel,
     AnswerResult,
     JobAnswerState,
+    PositionKind,
     ServiceOrder,
     ServiceOrderJob,
     ServiceOrderJobAnswer,
+    ServiceOrderJobAnswerLine,
     ServiceOrderPosition,
+    live_job,
 )
 from app.aftersales.services import booking_releases, order_money, work_guard
 from app.aftersales.services.service_order import (
@@ -61,6 +65,7 @@ from app.aftersales.services.service_order import (
 from app.core.base import utcnow
 from app.core.errors import ConflictError, NotFoundError, UnprocessableEntityError
 from app.core.outbox import OutboxEvent, publish
+from app.core.uuid7 import uuid7
 
 JOB_ENTITY_TYPE = "service_order_job"
 JOB_STOPPED_EVENT = "aftersales.service_order_job.stopped"
@@ -109,6 +114,63 @@ def accepted_before(job: ServiceOrderJob, answers: list[ServiceOrderJobAnswer]) 
 
 def _job_positions(db: Session, job: ServiceOrderJob) -> list[ServiceOrderPosition]:
     return list(db.scalars(select(ServiceOrderPosition).where(ServiceOrderPosition.job_id == job.id)))
+
+
+def lines_of(db: Session, *, order_id: uuid.UUID) -> dict[uuid.UUID, list[ServiceOrderJobAnswerLine]]:
+    """The lines kept with each answer of the order (ADR-278 (1)), by answer, in the job's
+    order as it stood. An answer recorded before KAN-1005 has none."""
+
+    lines: dict[uuid.UUID, list[ServiceOrderJobAnswerLine]] = {}
+    for line in db.scalars(
+        select(ServiceOrderJobAnswerLine)
+        .where(ServiceOrderJobAnswerLine.service_order_id == order_id)
+        .order_by(ServiceOrderJobAnswerLine.sort_index, ServiceOrderJobAnswerLine.id)
+    ):
+        lines.setdefault(line.answer_id, []).append(line)
+    return lines
+
+
+def _keep_lines(
+    db: Session, *, answer: ServiceOrderJobAnswer, job: ServiceOrderJob, positions: list[ServiceOrderPosition],
+    actor_id: uuid.UUID,
+) -> None:
+    """ADR-278 (1), check 213: every line of the job is copied beside the answer — text,
+    kind, quantity, unit, the price as typed and as shown, the VAT rate — so the order shows
+    what the customer answered whatever the lines become. A copy, never a link."""
+
+    for position in sorted(positions, key=lambda p: (p.sort_index, p.id)):
+        line = order_money.position_line(position, payer=job.billing_category.value)
+        figures = order_money.line_figures(line)
+        unit = order_money.unit_price_figures(order_money.position_price(position))
+        quantity = (
+            None if position.kind is PositionKind.TEXT
+            else Decimal(1) if position.kind is PositionKind.LABOUR_FIXED
+            else position.time_quantity
+        )
+        db.add(
+            ServiceOrderJobAnswerLine(
+                tenant_id=answer.tenant_id,
+                answer_id=answer.id,
+                service_order_id=answer.service_order_id,
+                job_id=job.id,
+                position_id=position.id,
+                sort_index=position.sort_index,
+                kind=position.kind,
+                text=position.text,
+                quantity=quantity,
+                time_unit=position.time_unit if position.kind is PositionKind.LABOUR_TIME else None,
+                work_units_per_hour=position.work_units_per_hour if position.kind is PositionKind.LABOUR_TIME else None,
+                unit_price=position.unit_price,
+                price_entered=position.price_entered,
+                vat_rate=position.vat_rate,
+                unit_price_net=unit[0] if unit else None,
+                unit_price_gross=unit[1] if unit else None,
+                line_net=figures.net if figures else None,
+                line_gross=figures.gross if figures else None,
+                created_by=actor_id,
+                updated_by=actor_id,
+            )
+        )
 
 
 # --- the rules -------------------------------------------------------------------------------------
@@ -297,8 +359,8 @@ def _answer(
         released = [str(row.booking_id) for row in decided]
         kept = [str(record.id) for record in booking_releases.kept_started(db, order=order, job_id=job.id)]
     job.answered_at, job.answered_by, job.updated_by = now, actor_id, actor_id
-    db.add(
-        ServiceOrderJobAnswer(
+    answer = ServiceOrderJobAnswer(
+            id=uuid7(),
             tenant_id=order.tenant_id,
             service_order_id=order.id,
             job_id=job.id,
@@ -312,8 +374,9 @@ def _answer(
             recorded_by=actor_id,
             created_by=actor_id,
             updated_by=actor_id,
-        )
     )
+    db.add(answer)
+    _keep_lines(db, answer=answer, job=job, positions=_job_positions(db, job), actor_id=actor_id)
     record_order_change(
         db, order, action="service_order_job_answered", actor_id=actor_id, before=before,
         after={
@@ -356,7 +419,9 @@ def record_answers(
     jobs = {
         job.id: job
         for job in db.scalars(
-            select(ServiceOrderJob).where(ServiceOrderJob.service_order_id == order.id, ServiceOrderJob.id.in_(job_ids))
+            select(ServiceOrderJob).where(
+                ServiceOrderJob.service_order_id == order.id, ServiceOrderJob.id.in_(job_ids), live_job()
+            )
         )
     }
     now = utcnow()

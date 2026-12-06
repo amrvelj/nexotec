@@ -63,6 +63,7 @@ from app.aftersales.models.service_order import (
     ServiceOrderPosition,
     ServiceOrderQualityCheck,
     ServiceOrderState,
+    live_job,
 )
 from app.aftersales.models.service_stay import ServiceOrderStay
 from app.aftersales.services import order_money, work_guard, workshop_status
@@ -445,7 +446,7 @@ def _jobs(db: Session, order: ServiceOrder) -> list[ServiceOrderJob]:
     return list(
         db.scalars(
             select(ServiceOrderJob)
-            .where(ServiceOrderJob.service_order_id == order.id)
+            .where(ServiceOrderJob.service_order_id == order.id, live_job())
             .order_by(ServiceOrderJob.sort_index, ServiceOrderJob.id)
         )
     )

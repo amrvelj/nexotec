@@ -3,7 +3,7 @@ import { AlertTriangle, PencilRuler } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
 import { formatCurrencyChf, formatDateOnly, formatNumber } from '../../../../utils/format'
-import { SpecGrid, slate } from '@nexotec/ui-kit'
+import { SpecGrid, slate, usePresentMode } from '@nexotec/ui-kit'
 import type { ConfigurationRead } from '../../../../api/types'
 import {
   CODED_FIELDS,
@@ -68,6 +68,11 @@ function formatSpecValue(field: SpecFieldDef, value: unknown): string {
  */
 export function ConfigurationSummaryCard({ configuration, onOpenConfigurator, openConfiguratorLabel, technicalDataColumns }: ConfigurationSummaryCardProps) {
   const { t, i18n } = useTranslation()
+  // KAN-927 (PRD-Stock FR-I-23): under PresentMode the customer is reading —
+  // the advisor's note, the catalogue-match and mode badges and the way into
+  // the configurator are not on the screen (a presentation boundary, not a
+  // permission one).
+  const presenting = usePresentMode()
   const locale = toSwissLocale(i18n.language as SupportedLanguage)
   const labels = useReferenceLabelLookup(CODED_REF_LIST_CODES)
   const showTechnical = technicalDataColumns != null
@@ -206,7 +211,8 @@ export function ConfigurationSummaryCard({ configuration, onOpenConfigurator, op
             <Text fw={700} size="lg">
               {heroParts.join(' · ') || t('configurator.summary.untitled')}
             </Text>
-            <Group gap="xs">
+            {!presenting && (
+            <Group gap="xs" data-testid="configuration-internal-badges">
               {c.catalogueMatchStatus === 'unverified' && (
                 <Badge color="yellow" variant="light" leftSection={<AlertTriangle size={12} />}>
                   {t('configurator.badges.unverified')}
@@ -224,8 +230,9 @@ export function ConfigurationSummaryCard({ configuration, onOpenConfigurator, op
               )}
               <Badge variant="light">{t(`configurator.mode.${c.mode}`)}</Badge>
             </Group>
+            )}
           </Stack>
-          {onOpenConfigurator && (
+          {onOpenConfigurator && !presenting && (
             <Text
               component="button"
               type="button"
@@ -276,7 +283,7 @@ export function ConfigurationSummaryCard({ configuration, onOpenConfigurator, op
           </Stack>
         )}
 
-        {c.notes && (
+        {c.notes && !presenting && (
           <Text size="sm" c="dimmed">
             {c.notes}
           </Text>

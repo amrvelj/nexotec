@@ -15,6 +15,7 @@ import { formatCurrencyChf } from '../../../../utils/format'
 import { clockDateTime } from '../../phone/workshopTime'
 import { decimal, formatLabourTime } from '../../serviceOrderOptions'
 import { ConfirmDeleteDialog, JobNameDialog } from './OrderDialogs'
+import { AnsweredLines } from './AnsweredLines'
 import { OrderTotalsCard } from './OrderTotalsCard'
 import { PositionDialog } from './PositionDialog'
 import { formatBillMinutes } from './billingTime'
@@ -263,6 +264,7 @@ export function PositionsTab({ order, canWrite, frozen, onOrder, onReload, onAdd
           </Table.Tbody>
         </Table>
       )}
+      <AnsweredLines job={job} locale={locale} />
     </Paper>
   )
 
