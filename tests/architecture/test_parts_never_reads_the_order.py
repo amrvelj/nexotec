@@ -48,9 +48,12 @@ around a Parts handler (it reads as the wrapper's module), and a closure a handl
 around one (its free variables are not read); an import by a name built at run time, or through a
 library outside `app`; `import app.x` followed by `app.parts.…` as an attribute chain; and an event
 of Aftersales whose name does not start with `aftersales.` (rule 5 and ADR-202 name every event by
-its context). A callable a `functools.partial` binds as an argument, or a bound method's object
-or a callable object holds in its attributes or `__slots__` — also inside a tuple, list, set or
-dict — is read like the handler, when it lives inside `app` (one from outside cannot be Parts). Two refusals to know before they come:
+its context). What a handler carries is read too (`_handler_modules`): what a `functools.partial`
+binds, what a bound method's object or a callable object holds in its attributes or `__slots__`,
+the items of containers among them — a function or class by its module, any other object by its
+class's, when that lies inside `app`, and an object of a class inside `app` walked in turn. Not
+read: a closure's free variables, a class's own attributes, and what an object from outside
+`app` (a `SimpleNamespace`, a library's object) holds. Two refusals to know before they come:
 a string naming `app.parts` in a module a handler's imports reach counts as a reach (one is in
 `app/platform/identity/session_guard.py`, which only `app.main` imports today); and once
 Aftersales calls `parts.public`, a root module registered on an Aftersales event that imports
@@ -268,12 +271,21 @@ def _carried(value: object, _depth: int = 0) -> list[object]:
     return [held for item in items for held in _carried(item, _depth + 1)]
 
 
+def _in_app(module: str) -> bool:
+    return module == "app" or module.startswith("app.")
+
+
 def _handler_modules(handler: object) -> list[str]:
-    """Where a handler lives, and where the callables it carries live inside `app`: what a
-    `functools.partial` binds (positional and keyword, also inside a tuple, list, set or dict),
-    what a bound method's object or a callable object holds in its attributes or `__slots__`
-    (likewise). A carried callable from outside `app` (a clock, a session factory) cannot be
-    Parts and is left out. Not read: a closure's free variables."""
+    """Where a handler lives, and where everything it carries lives inside `app`.
+
+    Carried: what a `functools.partial` binds (positional and keyword), what the handler's
+    object (a callable object, a bound method's `__self__`) holds in its attributes and
+    `__slots__`, and the items of a tuple, list, set or dict among those, nested. Each carried
+    value counts where it lives — a function or class by its module, any other object by its
+    class's — when that is inside `app`; an object whose class lives inside `app` is walked in
+    turn. A value from outside `app` (a clock, a session factory, a `SimpleNamespace`) cannot be
+    Parts and is neither counted nor walked. Not read: a closure's free variables, a class's own
+    attributes, what an object from outside `app` holds."""
 
     found: list[str] = [_handler_module(handler)]
     todo: list[object] = [handler]
@@ -284,20 +296,29 @@ def _handler_modules(handler: object) -> list[str]:
             continue
         done.add(id(item))
         if item is not handler:
-            module = _handler_module(item)
-            if module == "app" or module.startswith("app."):
+            module = item.__module__ if isinstance(item, type) else _handler_module(item)
+            if _in_app(module):
                 found.append(module)
+        if isinstance(item, type):
+            continue
         held: list[object] = []
         while isinstance(item, functools.partial):
             held.extend((*item.args, *item.keywords.values()))
             item = item.func
-        owner = item.__self__ if inspect.ismethod(item) else None if inspect.isfunction(item) else item
-        if owner is not None and not isinstance(owner, type):
+        if inspect.ismethod(item):
+            owner: object | None = item.__self__
+        elif inspect.isfunction(item) or inspect.isbuiltin(item):
+            owner = None
+        else:
+            owner = item
+        if owner is not None and not isinstance(owner, type) and (
+            owner is handler or item is handler or _in_app(type(owner).__module__)
+        ):
             held.extend(vars(owner).values() if hasattr(owner, "__dict__") else ())
             for slot in getattr(type(owner), "__slots__", ()):
                 if hasattr(owner, slot):
                     held.append(getattr(owner, slot))
-        todo.extend(value for each in held for value in _carried(each) if callable(value) and not isinstance(value, type))
+        todo.extend(value for each in held for value in _carried(each))
     return found
 
 
@@ -314,7 +335,7 @@ def handed_to_parts(
         if consumer_name.lower().startswith("parts."):
             found.append(f"{event_type} → {consumer_name}: a consumer of Parts")
         elif module == "app.parts" or module.startswith("app.parts."):
-            found.append(f"{event_type} → {consumer_name}: its handler lives in {module}")
+            found.append(f"{event_type} → {consumer_name}: its handler, or what it carries, lives in {module}")
         elif module != "app" and not module.startswith("app."):
             found.append(f"{event_type} → {consumer_name}: where its handler lives cannot be told ({module or 'no module'})")
         elif not module.startswith("app.aftersales.") and imports_parts(module):
@@ -371,7 +392,7 @@ def test_the_worker_rule_refuses_every_way_an_aftersales_event_reaches_parts():
 
     assert found == [
         "aftersales.service_order_job.accepted → parts.job_accepted: a consumer of Parts",
-        "aftersales.service_order.cancelled → shelf.order_cancelled: its handler lives in app.parts.consumers",
+        "aftersales.service_order.cancelled → shelf.order_cancelled: its handler, or what it carries, lives in app.parts.consumers",
         (
             "Aftersales.service_order_position.removed → order_changes.release: its handler's module "
             "app.parts_order_changes imports app.parts"
@@ -614,10 +635,22 @@ def test_a_parts_callable_bound_into_another_handler_is_read_too():
     assert "app.parts.consumers" in _handler_modules(functools.partial(planner, hooks=(handle_contact_merged_message,)))
     assert "app.parts.consumers" in _handler_modules(Hooks())
     # A callable object carrying only a lower context's handler and a clock reads clean.
-    assert "app.parts.consumers" not in _handler_modules(Clean())
-    assert all(module == "app" or module.startswith("app.") for module in _handler_modules(Clean())[1:])
+    assert _handler_modules(Clean()) == [__name__, planning_consumers.__name__]
+    # A Parts class handed in (calling it runs Parts), a Parts object that is not callable, and
+    # a Parts callable inside a holder whose class lives inside `app`.
+    from app.parts.services import data_export as parts_export
+    from app.parts.services.articles import SupplierNumber
+
+    parts_class = next(
+        value for value in vars(parts_export).values() if isinstance(value, type) and value.__module__ == parts_export.__name__
+    )
+    assert parts_export.__name__ in _handler_modules(functools.partial(planner, exporter=parts_class))
+    assert "app.parts.services.articles" in _handler_modules(functools.partial(planner, SupplierNumber(None, "N-1")))
+    holder = type("Holder", (), {"__module__": "app.planning.kan963_probe"})()
+    holder.after = handle_contact_merged_message
+    assert "app.parts.consumers" in _handler_modules(functools.partial(planner, holder))
     assert _handler_modules(planner) == [planning_consumers.__name__]
     assert handed_to_parts(
         [("aftersales.service_order.cancelled", "planning.release", module) for module in _handler_modules(bound)],
         imports_parts=lambda module: False,
-    ) == ["aftersales.service_order.cancelled → planning.release: its handler lives in app.parts.consumers"]
+    ) == ["aftersales.service_order.cancelled → planning.release: its handler, or what it carries, lives in app.parts.consumers"]
