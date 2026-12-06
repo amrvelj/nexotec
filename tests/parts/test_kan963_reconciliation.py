@@ -29,7 +29,7 @@ def stocked(client, db_session):
         db_session, lists.REASONS, dealership_id=dealership_id, actor_id=boss, name="Falsch geliefert",
         kind=PartsReasonKind.RETURN,
     )
-    db_session.add(StartingSet(tenant_id=dealership_id, edition="test", source_event_id=None))
+    db_session.add(StartingSet(tenant_id=dealership_id, set_code="units", edition="test", source_event_id=None))
     db_session.commit()
     return dealership_id, unit.id, group.id, reason.id
 
@@ -53,7 +53,7 @@ def test_a_row_of_a_betrieb_that_does_not_exist_is_reported(db_session, stocked)
     reason = lists.create_entry(
         db_session, lists.REASONS, dealership_id=nowhere, actor_id=None, name="X", kind=PartsReasonKind.WRITE_OFF
     )
-    marker = StartingSet(tenant_id=nowhere, edition="test", source_event_id=None)
+    marker = StartingSet(tenant_id=nowhere, set_code="units", edition="test", source_event_id=None)
     db_session.add(marker)
     db_session.commit()
     assert _findings(db_session) == {

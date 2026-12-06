@@ -7,7 +7,7 @@
   },
   "articleGroups": {
     "title": "Article groups",
-    "note": "Every article belongs to an article group. A new article proposes the «Default» group. Without an article group no article can be created.",
+    "note": "Every article belongs to an article group. A new article proposes the «Default» group. Without an article group no article can be entered.",
     "add": "Add article group",
     "empty": "No article groups yet. Enter the first one so that articles can be entered.",
     "createTitle": "Add article group",

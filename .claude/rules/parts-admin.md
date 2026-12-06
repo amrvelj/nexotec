@@ -50,12 +50,14 @@ Last verified against main@943eb9a (2026-12-05). -->
   for both (`services/starting_sets.py`); a new set is a `SeedSet` there, never a second copy
   routine. Betriebe that held Aftersales before get what they lack by
   `scripts/restate_module_entitlements.py --module aftersales`.
-- **The default article group** (`is_default`, one per Betrieb by a partial unique index): the
-  copy makes «Ersatzteile» the default unless the Betrieb has one (a group of its own of that
-  name becomes it); the first group of a Betrieb without one is it; `POST …/article-groups/{id}/
-  default` moves it (both rows audited, no sample ended). The default is deleted only as the last
-  group — otherwise 409 `parts_article_group_is_default`, said after «in use». A new article
-  proposes it (the dialog, created on demand, the count) — `master_data.default_article_group`.
+- **The default article group** (`is_default`, one per Betrieb by a partial unique index;
+  `default_chosen` when the manager set it): the first group of a Betrieb without one is it;
+  `POST …/article-groups/{id}/default` moves it and marks it chosen (both rows audited, no sample
+  ended; `master_data.move_default` is the one writer); the copy makes «Ersatzteile» the default
+  unless one was **chosen** (a group of the Betrieb's own of that name becomes it). The default is
+  deleted only as the last group — otherwise 409 `parts_article_group_is_default`, said after «in
+  use». **Not built yet:** a new article proposing it — the article dialog (KAN-963's screens
+  PR), created on demand (KAN-1006), the count (KAN-1007) read `master_data.default_article_group`.
 - **A copied unit or group is a sample** (`is_sample`; ruling 174, ADR-222) until the manager
   changes it or confirms it (`POST …/{units,article-groups}/{id}/confirmation`); while a sample
   it follows the Betrieb's correspondence language (KAN-841's rule; consumer of

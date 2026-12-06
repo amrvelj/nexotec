@@ -1,7 +1,7 @@
 {
   "parts_article_double": "Esiste già un articolo di questo produttore con questo numero del produttore: {{number}} {{name}}. Confermate per salvarlo comunque.",
   "parts_article_field_required": "Un articolo richiede numero, descrizione, gruppo di articoli e unità.",
-  "parts_article_group_is_default": "È il gruppo di articoli predefinito, proposto per ogni nuovo articolo. Imposti prima un altro gruppo come predefinito; poi lo si potrà eliminare.",
+  "parts_article_group_is_default": "È il gruppo di articoli predefinito, proposto per ogni nuovo articolo. Impostate prima un altro gruppo come predefinito; poi lo potrete eliminare.",
   "parts_article_group_unknown": "Questo gruppo di articoli non esiste (più) nell'azienda. Sceglietene un altro.",
   "parts_article_number_blank": "Un numero di articolo contiene almeno una lettera o una cifra.",
   "parts_article_number_taken": "L'azienda ha già un articolo con questo numero: {{number}}. Maiuscole, trattini e spazi non contano nel confronto.",

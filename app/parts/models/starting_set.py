@@ -32,7 +32,7 @@ from app.db import Base
 
 EDITION_LENGTH = 16
 SET_CODE_LENGTH = 32
-# The set every marker written before the article groups had a set of their own stands for.
+# The units' set: every marker written before the article groups had a set of their own.
 UNITS_SET_CODE = "units"
 
 
@@ -44,9 +44,8 @@ class StartingSet(PrimaryKeyMixin, Base):
     tenant_id: Mapped[uuid.UUID] = mapped_column(
         GUID(), nullable=False, comment="Owned by the platform context (Dealership.id). No DB-level FK."
     )
-    set_code: Mapped[str] = mapped_column(
-        String(SET_CODE_LENGTH), nullable=False, default=UNITS_SET_CODE, server_default=UNITS_SET_CODE, info=IDENTIFIER_TEXT
-    )
+    # Named by every writer (no default: a marker that forgot its set must not claim the units').
+    set_code: Mapped[str] = mapped_column(String(SET_CODE_LENGTH), nullable=False, info=IDENTIFIER_TEXT)
     edition: Mapped[str] = mapped_column(String(EDITION_LENGTH), nullable=False, info=IDENTIFIER_TEXT)
     copied_at: Mapped[dt.datetime] = mapped_column(UTCDateTime(), nullable=False, default=utcnow)
     source_event_id: Mapped[uuid.UUID | None] = mapped_column(

@@ -158,6 +158,7 @@ def _audit(spec: ListSpec, entry: Any) -> dict[str, Any]:
         snapshot["isSample"] = entry.is_sample
     if spec.has_default:
         snapshot["isDefault"] = entry.is_default
+        snapshot["defaultChosen"] = entry.default_chosen
     for field in spec.figures:
         snapshot[_camel(field)] = _plain(getattr(entry, field))
     return snapshot
@@ -234,7 +235,8 @@ def create_entry(
         **{field: _at_scale(field, value) for field, value in fields.items()},
     )
     if spec.has_default and default_article_group(db, dealership_id=dealership_id) is None:
-        # A default exists while there are groups (section 10): the first one is it.
+        # A default exists while there are groups (section 10): the first one is it — not
+        # chosen, so the starting set's «Ersatzteile» takes its place when it is copied.
         entry.is_default = True
     db.add(entry)
     try:
@@ -349,36 +351,36 @@ def confirm_entry(
     return entry
 
 
-def make_default(
+def move_default(
     db: Session,
     *,
     dealership_id: uuid.UUID,
-    entry_id: uuid.UUID,
-    expected_version: int,
+    to: ArticleGroup,
     actor_id: uuid.UUID | None,
-) -> ArticleGroup:
-    """Makes this article group the one a new article proposes (ruling 219: the Betrieb can
-    move the default). The group that was the default stops being it in the same write — both
-    rows get a new version, both are audited. Making the default the default changes nothing.
+    chosen: bool,
+    reason: str | None = None,
+    written_now: bool = False,
+) -> None:
+    """Makes `to` the Betrieb's default article group; the group that was stops being it in the
+    same write (flushed first: the unique index allows one per Betrieb). Both rows get a new
+    version and an audit row — except a row the caller wrote a moment ago (`written_now`: the
+    copy's «Ersatzteile», at version 1, whose copy is audited as a whole). `chosen`: the manager made this group the default («Als Standard
+    festlegen»); a default that only happened (the first group, the copy's «Ersatzteile») is
+    not chosen and gives way to the starting set. The caller holds the master-data lock.
     Neither group's sample state changes: the default is the list's, not the entry's."""
 
-    lock_master_data(db, dealership_id)
-    entry = get_entry_or_404(db, ARTICLE_GROUPS, dealership_id=dealership_id, entry_id=entry_id, lock=True)
-    check_version(entry.version, expected_version, entity_name="List entry")
-    if entry.is_default:
-        return entry
     was = db.scalar(
         select(ArticleGroup)
         .where(ArticleGroup.tenant_id == dealership_id, ArticleGroup.is_default.is_(True))
         .with_for_update()
         .execution_options(populate_existing=True)
     )
-    if was is not None:
-        before = _audit(ARTICLE_GROUPS, was)
+    if was is not None and was.id != to.id:
+        was_before = _audit(ARTICLE_GROUPS, was)
         was.is_default = False
+        was.default_chosen = False
         was.version += 1
         was.updated_by = actor_id
-        # Before the new default is written: the unique index allows one per Betrieb.
         db.flush()
         record_audit_event(
             db,
@@ -387,24 +389,49 @@ def make_default(
             tenant_id=dealership_id,
             action="default_moved_away",
             actor_id=actor_id,
-            before=before,
+            before=was_before,
             after=_audit(ARTICLE_GROUPS, was),
+            reason=reason,
         )
-    before = _audit(ARTICLE_GROUPS, entry)
-    entry.is_default = True
-    entry.version += 1
-    entry.updated_by = actor_id
+    if to.is_default and to.default_chosen == chosen:
+        return
+    before: dict[str, Any] | None = None if written_now else _audit(ARTICLE_GROUPS, to)
+    to.is_default = True
+    to.default_chosen = chosen
+    if not written_now:
+        to.version += 1
+        to.updated_by = actor_id
     db.flush()
-    record_audit_event(
-        db,
-        entity_type=ARTICLE_GROUPS.entity_type,
-        entity_id=entry.id,
-        tenant_id=dealership_id,
-        action="make_default",
-        actor_id=actor_id,
-        before=before,
-        after=_audit(ARTICLE_GROUPS, entry),
-    )
+    if before is not None:
+        record_audit_event(
+            db,
+            entity_type=ARTICLE_GROUPS.entity_type,
+            entity_id=to.id,
+            tenant_id=dealership_id,
+            action="make_default",
+            actor_id=actor_id,
+            before=before,
+            after=_audit(ARTICLE_GROUPS, to),
+            reason=reason,
+        )
+
+
+def make_default(
+    db: Session,
+    *,
+    dealership_id: uuid.UUID,
+    entry_id: uuid.UUID,
+    expected_version: int,
+    actor_id: uuid.UUID | None,
+) -> ArticleGroup:
+    """«Als Standard festlegen»: this article group is the one a new article proposes, by the
+    manager's choice (ruling 219: the Betrieb can move the default) — a choice the starting
+    set never overrides. Making the chosen default the default again changes nothing."""
+
+    lock_master_data(db, dealership_id)
+    entry = get_entry_or_404(db, ARTICLE_GROUPS, dealership_id=dealership_id, entry_id=entry_id, lock=True)
+    check_version(entry.version, expected_version, entity_name="List entry")
+    move_default(db, dealership_id=dealership_id, to=entry, actor_id=actor_id, chosen=True)
     return entry
 
 
@@ -474,6 +501,7 @@ __all__ = [
     "has_entries",
     "list_entries",
     "make_default",
+    "move_default",
     "name_taken",
     "snapshot",
 ]

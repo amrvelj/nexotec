@@ -227,15 +227,39 @@ def _own_group(db, dealership_id, name: str, **fields) -> ArticleGroup:
     return group
 
 
-def test_the_betriebs_own_default_is_never_overridden_by_the_copy(client, db_session, engine):
+def test_a_default_that_only_happened_gives_way_to_ersatzteile(client, db_session, engine):
+    """Check 209: switching Aftersales on brings «Ersatzteile» as the default. A group the
+    manager created before the copy ran (between the grant and the worker) became the default
+    only because it was the first; that is no choice, and it gives way."""
+
     dealership = _betrieb(client, db_session)
     own = _own_group(db_session, dealership.id, "Bremsen")
-    assert own.is_default is True  # the first group of a Betrieb is its default
+    assert (own.is_default, own.default_chosen) == (True, False)  # the first group of a Betrieb
 
     _transport(engine).deliver(_aftersales(_grant(db_session, dealership, {ModuleCode.AFTERSALES})))
 
     assert [group.name for group in _groups(db_session, dealership.id)] == ["Bremsen", *ANTO_GROUPS]
-    assert _default(db_session, dealership.id) == "Bremsen"
+    assert _default(db_session, dealership.id) == "Ersatzteile"
+    db_session.refresh(own)
+    assert (own.is_default, own.version) == (False, 2)
+    moved_away = db_session.scalars(
+        select(AuditEvent).where(AuditEvent.entity_id == own.id, AuditEvent.action == "default_moved_away")
+    ).one()
+    assert moved_away.actor_id is None
+
+
+def test_the_default_the_manager_chose_is_never_overridden_by_the_copy(client, db_session, engine):
+    dealership = _betrieb(client, db_session)
+    _own_group(db_session, dealership.id, "Bremsen")
+    chosen = _own_group(db_session, dealership.id, "Öl")
+    lists.make_default(
+        db_session, dealership_id=dealership.id, entry_id=chosen.id, expected_version=1, actor_id=uuid.uuid4()
+    )
+    db_session.commit()
+
+    _transport(engine).deliver(_aftersales(_grant(db_session, dealership, {ModuleCode.AFTERSALES})))
+
+    assert _default(db_session, dealership.id) == "Öl"
 
 
 def test_a_group_of_the_betriebs_own_named_ersatzteile_is_left_alone_and_becomes_the_default(
@@ -247,9 +271,7 @@ def test_a_group_of_the_betriebs_own_named_ersatzteile_is_left_alone_and_becomes
     dealership = _betrieb(client, db_session)
     first = _own_group(db_session, dealership.id, "Bremsen")
     own = _own_group(db_session, dealership.id, "ERSATZTEILE", markup_percent="35")
-    # The Betrieb has no default: as a list made before the default existed.
-    first.is_default = False
-    db_session.commit()
+    assert (first.is_default, first.default_chosen) == (True, False)  # the first, not chosen
 
     _transport(engine).deliver(_aftersales(_grant(db_session, dealership, {ModuleCode.AFTERSALES})))
 
@@ -262,6 +284,9 @@ def test_a_group_of_the_betriebs_own_named_ersatzteile_is_left_alone_and_becomes
         select(AuditEvent).where(AuditEvent.entity_id == own.id, AuditEvent.action == "make_default")
     ).one()
     assert audit.actor_id is None and (audit.before["isDefault"], audit.after["isDefault"]) == (False, True)
+    assert audit.after["defaultChosen"] is False
+    db_session.refresh(first)
+    assert first.is_default is False
 
 
 def test_the_first_group_of_a_betrieb_without_groups_is_its_default(client, db_session, engine):
@@ -302,7 +327,7 @@ def test_the_default_moves_and_both_groups_get_a_new_version(client, db_session,
     )
     db_session.commit()
 
-    assert (moved.is_default, moved.version) == (True, 2)
+    assert (moved.is_default, moved.default_chosen, moved.version) == (True, True, 2)
     was = db_session.get(ArticleGroup, by_name["Ersatzteile"].id)
     db_session.refresh(was)
     assert (was.is_default, was.version) == (False, 2)

@@ -7,7 +7,7 @@
   },
   "articleGroups": {
     "title": "Gruppi di articoli",
-    "note": "Ogni articolo appartiene a un gruppo di articoli. Un nuovo articolo propone il gruppo «Predefinito». Senza gruppo di articoli non si può registrare alcun articolo.",
+    "note": "Ogni articolo appartiene a un gruppo di articoli. Un nuovo articolo propone il gruppo «Predefinito». Senza un gruppo di articoli non è possibile inserire articoli.",
     "add": "Aggiungere un gruppo di articoli",
     "empty": "Ancora nessun gruppo di articoli. Inserite il primo per poter inserire articoli.",
     "createTitle": "Aggiungere un gruppo di articoli",
@@ -18,8 +18,8 @@
     "withoutAsking": "Senza richiesta",
     "pairwise": "A coppie",
     "defaultBadge": "Predefinito",
-    "makeDefault": "Imposta come predefinito",
-    "makeDefaultNamed": "Imposta come predefinito: {{name}}",
+    "makeDefault": "Impostare come predefinito",
+    "makeDefaultNamed": "Impostare come predefinito: {{name}}",
     "makeDefaultError": "Non è stato possibile modificare il gruppo di articoli predefinito."
   },
   "samples": {

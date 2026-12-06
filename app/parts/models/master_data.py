@@ -145,6 +145,7 @@ class ArticleGroup(PrimaryKeyMixin, PartsTenantMixin, VersionedMixin, TimestampM
             sqlite_where=text("is_default"),
         ),
         CheckConstraint("is_sample = false OR seed_code IS NOT NULL", name="ck_parts_article_group_sample_has_seed"),
+        CheckConstraint("default_chosen = false OR is_default", name="ck_parts_article_group_chosen_is_default"),
         # Ruling 219: Nexotec ships the names only — a sample has no markup and no tick; the
         # Betrieb's first change of either ends the sample.
         CheckConstraint(
@@ -165,6 +166,9 @@ class ArticleGroup(PrimaryKeyMixin, PartsTenantMixin, VersionedMixin, TimestampM
     is_sample: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
     # The group a new article proposes (rulings 213, 219).
     is_default: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
+    # The manager made it the default («Als Standard festlegen»). A default that only happened —
+    # the Betrieb's first group — gives way to the starting set's «Ersatzteile»; a chosen one not.
+    default_chosen: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
     sort_order: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=0, server_default=text("0"))
 
 

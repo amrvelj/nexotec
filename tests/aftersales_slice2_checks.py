@@ -191,7 +191,9 @@ PROOFS: dict[tuple[str, int], tuple[str, ...]] = {
     ("KAN-963", 198): ("tests/parts/test_field_rules.py::test_check_198_a_quantity_far_above_is_asked_once_with_the_figures",),
     # KAN-963 PR 8: the seven article groups, once ever, «Ersatzteile» the default; it moves, and
     # the default goes only after another group is the default. «A new article proposes the
-    # default» is the article dialog's (the screens PR of KAN-963), and the count's (KAN-1007).
+    # default» is still owed: the article dialog is KAN-963's screens PR; an article created on
+    # demand (KAN-1006) and in the count (KAN-1007) propose it too, but section 7 names only
+    # AS2-01 for check 209 — KAN-1041 adds the two owners.
     ("KAN-963", 209): (
         "tests/parts/test_kan963_starting_article_groups.py::test_check_209_the_copy_brings_seven_groups_and_ersatzteile_is_the_default",
         "tests/parts/test_kan963_starting_article_groups.py::test_check_209_a_group_renamed_or_deleted_does_not_come_back",
