@@ -66,6 +66,7 @@
     "rename": "Rinomina",
     "delete": "Elimina il gruppo",
     "deleteBody": "Eliminare «{{name}}» con tutte le sue posizioni?",
+    "deleteBodyKept": "Eliminare «{{name}}» con tutte le sue posizioni? La risposta resta visibile in «Gruppi rimossi».",
     "noPositions": "Ancora nessuna posizione.",
     "dialog": {
       "addTitle": "Aggiungi gruppo",
@@ -501,5 +502,9 @@
       "loading": "Caricamento degli altri ordini",
       "loadError": "Non è stato possibile caricare gli altri ordini di questo veicolo."
     }
+  },
+  "removedJobs": {
+    "toggle": "Gruppi rimossi ({{count, number}})",
+    "removedBy": "Rimosso da {{who}}, {{when}}"
   }
 }

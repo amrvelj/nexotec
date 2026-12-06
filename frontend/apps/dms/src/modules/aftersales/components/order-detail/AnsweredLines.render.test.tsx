@@ -101,3 +101,53 @@ describe('«Was der Kunde beantwortet hat» (KAN-1005, check 213)', () => {
     expect(screen.queryByTestId(`answered-lines-${JOB_ID}`)).not.toBeInTheDocument()
   })
 })
+
+// KAN-1005, D1 = A (Anto, 2026-12-06): «Entfernte Gruppen» at the end of «Positionen» — a removed
+// job, read-only, with who removed it and when, its answers and the lines as answered.
+describe('«Entfernte Gruppen» (KAN-1005, D1 = A)', () => {
+  const removedJob = {
+    id: 'job-removed', name: 'Klimaservice', billingCategory: 'customer', removedAt: '2026-12-06T15:00:00Z',
+    removedBy: 'user-1', removedByLabel: 'Sandra Keller',
+    answers: [{
+      ...order().jobs[0].answers![0], id: 'answer-removed', result: 'declined', note: 'Später', lines: ANSWERED,
+    }],
+  } as NonNullable<ServiceOrderRead['removedJobs']>[number]
+
+  it('is closed by default, and opens to the removed job with who, when, the answer and its lines', async () => {
+    const user = userEvent.setup()
+    renderOrder(order({ removedJobs: [removedJob] }))
+
+    const section = await screen.findByTestId('removed-jobs')
+    expect(screen.queryByTestId('removed-job-job-removed')).not.toBeInTheDocument()
+    await user.click(within(section).getByRole('button', { name: t('serviceOrder.removedJobs.toggle', { count: 1 }) }))
+
+    const card = await screen.findByTestId('removed-job-job-removed')
+    expect(within(card).getByText('Klimaservice')).toBeInTheDocument()
+    expect(within(card).getByText(/^Entfernt von Sandra Keller, /)).toBeInTheDocument()
+    expect(within(card).getByText('Später')).toBeInTheDocument()
+    const lines = within(card).getByTestId('removed-answer-lines-answer-removed')
+    expect(within(lines).getByText('6 AW')).toBeInTheDocument()
+    expect(within(lines).getByText('CHF 54.05')).toBeInTheDocument()
+    // Read-only: nothing in it edits or deletes.
+    expect(within(card).queryByRole('button')).not.toBeInTheDocument()
+  })
+
+  it('is absent when the order has no removed job', async () => {
+    renderOrder(order({ removedJobs: [] }))
+    await screen.findByTestId(`last-answer-${JOB_ID}`)
+    expect(screen.queryByTestId('removed-jobs')).not.toBeInTheDocument()
+  })
+
+  it('«Gruppe löschen» on a job with an answer says the answer stays under «Entfernte Gruppen»', async () => {
+    const user = userEvent.setup()
+    // A declined job may be deleted (table 3.2); it has an answer, so it is kept.
+    const declined = withLines(ANSWERED)
+    renderOrder({ ...declined, jobs: declined.jobs.map((job) => ({ ...job, answerState: 'declined' as const })) })
+    const card = await screen.findByTestId(`job-${JOB_ID}`)
+
+    await user.click(within(card).getByRole('button', { name: t('serviceOrder.jobs.delete') }))
+
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText(t('serviceOrder.jobs.deleteBodyKept', { name: order().jobs[0].name }))).toBeInTheDocument()
+  })
+})

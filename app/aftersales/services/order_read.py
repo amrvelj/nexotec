@@ -28,7 +28,6 @@ from app.aftersales.models.service_order import (
     ServiceOrderPosition,
     ServiceOrderQualityCheck,
     ServiceOrderState,
-    live_job,
 )
 from app.aftersales.models.service_stay import ServiceOrderStay, ServiceStay, WorkshopStatus
 from app.aftersales.schemas.service_order import (
@@ -53,6 +52,7 @@ from app.aftersales.schemas.service_order import (
     PositionRead,
     QualityCheckRead,
     QualityCheckRefusal,
+    RemovedJobRead,
     ServiceOrderRead,
     ServiceOrderSummary,
     StayOrderRead,
@@ -298,13 +298,17 @@ def order_read(db: Session, *, order: ServiceOrder, group_id: uuid.UUID) -> Serv
     # the stays, the quality checks, the no-show refusal, the clocked jobs — so the read's
     # statement count stays the same however many jobs and positions the order holds.
     now = utcnow()
-    jobs = list(
+    # KAN-1005 (D1 = A): the removed jobs come with the same read, kept apart from the live ones —
+    # every part below reads the live jobs only (ADR-278 (2)).
+    every_job = list(
         db.scalars(
             select(ServiceOrderJob)
-            .where(ServiceOrderJob.service_order_id == order.id, live_job())
+            .where(ServiceOrderJob.service_order_id == order.id)
             .order_by(ServiceOrderJob.sort_index, ServiceOrderJob.id)
         )
     )
+    jobs = [job for job in every_job if job.removed_at is None]
+    removed = sorted((job for job in every_job if job.removed_at is not None), key=lambda job: (job.removed_at, job.id))
     positions = list(
         db.scalars(
             select(ServiceOrderPosition)
@@ -331,12 +335,34 @@ def order_read(db: Session, *, order: ServiceOrder, group_id: uuid.UUID) -> Serv
     answer_lines = answer_service.lines_of(db, order_id=order.id)
     users = _user_labels(
         db, order=order, group_id=group_id,
-        user_ids={p.priced_by for p in positions if p.priced_by} | {a.recorded_by for a in answers if a.recorded_by},
+        user_ids={p.priced_by for p in positions if p.priced_by} | {a.recorded_by for a in answers if a.recorded_by}
+        | {job.removed_by for job in removed if job.removed_by},
     )
     without_answer = answer_service.work_without_answer(db, order=order, jobs=jobs)
     checks = quality_checks.checks_of(db, order.id)
     held = frozenset(p.id for p in workshop_status.fail_positions(db, order, checks=checks))
     clocked_jobs = work_guard.jobs_with_time_clocked(db, tenant_id=order.tenant_id, job_ids=[job.id for job in jobs])
+
+    def answers_read(job: ServiceOrderJob) -> list[JobAnswerRead]:
+        return [
+            JobAnswerRead(
+                id=a.id, result=a.result, channel=a.channel, note=a.note,
+                amount=_amount(a.amount_net, a.amount_gross), hours_billed=a.hours_billed,
+                recorded_at=a.recorded_at, recorded_by=a.recorded_by,
+                recorded_by_label=users.get(a.recorded_by) if a.recorded_by else None,
+                lines=[_answer_line(line) for line in answer_lines.get(a.id, [])],
+            )
+            for a in answers
+            if a.job_id == job.id
+        ]
+
+    def removed_read(job: ServiceOrderJob) -> RemovedJobRead:
+        assert job.removed_at is not None
+        return RemovedJobRead(
+            id=job.id, name=job.name, billing_category=job.billing_category, removed_at=job.removed_at,
+            removed_by=job.removed_by, removed_by_label=users.get(job.removed_by) if job.removed_by else None,
+            answers=answers_read(job),
+        )
 
     def job_read(job: ServiceOrderJob) -> JobRead:
         amount = order_money.job_amount(job, positions)
@@ -354,17 +380,7 @@ def order_read(db: Session, *, order: ServiceOrder, group_id: uuid.UUID) -> Serv
             ],
             amount=_amount(amount.net, amount.gross) if amount else None,
             accepted_before=_amount(before.amount_net, before.amount_gross) if before else None,
-            answers=[
-                JobAnswerRead(
-                    id=a.id, result=a.result, channel=a.channel, note=a.note,
-                    amount=_amount(a.amount_net, a.amount_gross), hours_billed=a.hours_billed,
-                    recorded_at=a.recorded_at, recorded_by=a.recorded_by,
-                    recorded_by_label=users.get(a.recorded_by) if a.recorded_by else None,
-                    lines=[_answer_line(line) for line in answer_lines.get(a.id, [])],
-                )
-                for a in answers
-                if a.job_id == job.id
-            ],
+            answers=answers_read(job),
             stopped=job.stopped_at is not None,
             hours_billed=job.hours_billed,
             time_clocked=job.id in clocked_jobs,
@@ -382,6 +398,7 @@ def order_read(db: Session, *, order: ServiceOrder, group_id: uuid.UUID) -> Serv
     return ServiceOrderRead(
         **base.model_dump(),
         jobs=[job_read(job) for job in jobs],
+        removed_jobs=[removed_read(job) for job in removed],
         totals=OrderTotalsRead(
             accepted=[_payer_total(t) for t in totals.accepted], open=[_payer_total(t) for t in totals.open]
         ),

@@ -271,6 +271,20 @@ class JobAnswerRead(CamelModel):
     lines: list[JobAnswerLineRead] = Field(default_factory=list)
 
 
+class RemovedJobRead(CamelModel):
+    """A job that had an answer and was removed (ADR-278 (2); KAN-1005 D1 = A, Anto
+    2026-12-06): read-only, with who removed it and when, and its answers with the lines as
+    the customer answered them. Never changed again."""
+
+    id: uuid.UUID
+    name: str
+    billing_category: BillingCategory
+    removed_at: dt.datetime
+    removed_by: uuid.UUID | None
+    removed_by_label: str | None
+    answers: list[JobAnswerRead]
+
+
 class JobRead(CamelModel):
     id: uuid.UUID
     sort_index: int
@@ -613,6 +627,8 @@ class ServiceOrderRead(ServiceOrderSummary):
     invoice_recipient: PartyRead
     driver: PartyRead | None
     jobs: list[JobRead]
+    # KAN-1005 (D1 = A): «Entfernte Gruppen», removed jobs with their answers, oldest removal first.
+    removed_jobs: list[RemovedJobRead] = Field(default_factory=list)
     totals: OrderTotalsRead
     cancellation: CancellationRead | None
     # «Arbeit ohne Antwort» on the order (section 3.9): a job of it has work without an answer.

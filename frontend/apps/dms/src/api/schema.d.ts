@@ -17695,6 +17695,33 @@ export interface components {
             /** Sortorder */
             sortOrder?: number | null;
         };
+        /**
+         * RemovedJobRead
+         * @description A job that had an answer and was removed (ADR-278 (2); KAN-1005 D1 = A, Anto
+         *     2026-12-06): read-only, with who removed it and when, and its answers with the lines as
+         *     the customer answered them. Never changed again.
+         */
+        RemovedJobRead: {
+            /** Answers */
+            answers: components["schemas"]["JobAnswerRead"][];
+            billingCategory: components["schemas"]["BillingCategory"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Removedat
+             * Format: date-time
+             */
+            removedAt: string;
+            /** Removedby */
+            removedBy: string | null;
+            /** Removedbylabel */
+            removedByLabel: string | null;
+        };
         /** ReorderMediaRequest */
         ReorderMediaRequest: {
             /** Orderedmediaids */
@@ -18081,6 +18108,8 @@ export interface components {
             qualityChecks?: components["schemas"]["QualityCheckRead"][];
             /** Readyforbillingat */
             readyForBillingAt?: string | null;
+            /** Removedjobs */
+            removedJobs?: components["schemas"]["RemovedJobRead"][];
             state: components["schemas"]["ServiceOrderState"];
             stay?: components["schemas"]["StayRead"] | null;
             totals: components["schemas"]["OrderTotalsRead"];
