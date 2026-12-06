@@ -53,11 +53,11 @@ Last verified against main@943eb9a (2026-12-05). -->
   gate `parts` licenses **starting** shelf work (the stock article's own data, a new hold, a line
   taken from the shelf, goods receipt for the shelf, correction, the count, «Ins Lager nehmen»,
   the stock lists, the organised parts store) — those routers are listed in
-  `test_sales_routers_carry_entitlement_gate.py` as they land (none yet). **Finishing** — book out, take a booking back,
-  «Teile klären» for a share that exists — needs `aftersales` alone; KAN-1007 brings those routes
-  and names them in that test as its one exception (it has none yet). The service refuses a new
-  share from the shelf while the module is off. Stock rows,
-  the journal and open holds stay stored. Settings are keys `parts.*` declared with module
+  `test_sales_routers_carry_entitlement_gate.py` as they land (`api/article_shelf.py` so far).
+  **Finishing** — book out, take a booking back, «Teile klären» for a share that exists — needs
+  `aftersales` alone; KAN-1007 brings those routes and names them in that test as its one
+  exception (it has none yet). The service refuses a new share from the shelf while the module is
+  off. Stock rows, the journal and open holds stay stored. Settings are keys `parts.*` declared with module
   `aftersales`.
 - **One rule for every field** (section 3.1; `services/field_rules.py`): quantity, price, coming
   date and «far above» refuse behind the screen with a reason; the caller reads P4 and P5 and the
@@ -99,6 +99,15 @@ Last verified against main@943eb9a (2026-12-05). -->
   `parts_supplier` (`suppliers.ensure_supplier_row`). The list is the grid standard
   (`article_grid.py`: a new column is a registry column or excluded with its reason). Lock
   order for every Parts writer: `locks.py`. A unit or group in use is not deleted.
+- **The article per location (ADR-267 (2), (6)).** `parts_location` is the only Parts table
+  holding a location's id (`test_parts_names_a_location_once.py`; nightly `parts.location_labels`,
+  gauge `parts.location`); shelf rows `parts_article_location` and prices point at it. A stock
+  article has per location a storage place (check 197; the search reads it), minimum and target
+  (`check_level`: zero allowed; target not below minimum; a field not named is left alone) and a
+  preferred supplier (a contact merge re-points it). «List price old» (P3, per location) is worked
+  out on read — `isListPriceOld` and the chip `list_price_old`, no column — and ends with a new list
+  price or «Listenpreis bestätigen» (ruling 220: the price in force entered again, same amount and
+  basis, today's date and name).
 - **Rights (ADR-262, ADR-267; Anto, 2026-12-04, ruling 204).** `parts_purchase_prices` («see
   purchase prices and cost»): aftersales, parts, auditor, manager. `parts_articles` («change
   articles and prices», and what Parts keeps about a supplier): read aftersales, parts, auditor,
