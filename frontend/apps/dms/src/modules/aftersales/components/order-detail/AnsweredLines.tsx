@@ -8,7 +8,7 @@ import { formatCurrencyChf } from '../../../../utils/format'
 import { clockDateTime } from '../../phone/workshopTime'
 import { decimal, formatLabourTime } from '../../serviceOrderOptions'
 
-type AnsweredLine = NonNullable<ServiceOrderJobAnswerRead['lines']>[number]
+export type AnsweredLine = NonNullable<ServiceOrderJobAnswerRead['lines']>[number]
 
 /** The kept lines differ from the job's lines now: a line gone, added, or with another
  * text, quantity or price. Worked out on read, never stored. */
@@ -44,12 +44,6 @@ export function AnsweredLines({ job, locale }: { job: ServiceOrderJobRead; local
   const answer = answers[answers.length - 1]
   if (!answer || (answer.lines ?? []).length === 0) return null
   const changed = linesChangedSince(answer, job)
-  const money = (value: string | null | undefined) => (value == null ? '' : formatCurrencyChf(decimal(value)))
-  const quantity = (line: AnsweredLine) => {
-    if (line.kind === 'text' || line.quantity == null) return ''
-    if (line.kind === 'labour_fixed') return '1'
-    return line.timeUnit ? formatLabourTime(t, line.quantity, line.timeUnit) : line.quantity
-  }
 
   return (
     <Stack gap={4} px="md" pb="md" data-testid={`answered-lines-${job.id}`}>
@@ -73,38 +67,53 @@ export function AnsweredLines({ job, locale }: { job: ServiceOrderJobRead; local
         )}
       </Group>
       {open && (
-        <Table verticalSpacing={4} horizontalSpacing="md" withTableBorder data-testid={`answered-lines-table-${job.id}`}>
-          <Table.Thead>
-            <Table.Tr>
-              <Table.Th>{t('serviceOrder.positions.columns.kind')}</Table.Th>
-              <Table.Th>{t('serviceOrder.positions.columns.text')}</Table.Th>
-              <Table.Th style={{ textAlign: 'right' }}>{t('serviceOrder.positions.columns.quantity')}</Table.Th>
-              <Table.Th style={{ textAlign: 'right' }}>{t('serviceOrder.positions.columns.unitPriceNet')}</Table.Th>
-              <Table.Th style={{ textAlign: 'right' }}>{t('serviceOrder.positions.columns.net')}</Table.Th>
-              <Table.Th style={{ textAlign: 'right' }}>{t('serviceOrder.positions.columns.gross')}</Table.Th>
-            </Table.Tr>
-          </Table.Thead>
-          <Table.Tbody>
-            {(answer.lines ?? []).map((line) => (
-              <Table.Tr key={line.id}>
-                <Table.Td>
-                  <Group gap={6} wrap="nowrap">
-                    {line.kind === 'text' ? <FileText size={14} /> : <Wrench size={14} />}
-                    <Text size="sm">{t(`serviceOrder.kind.${line.kind}`)}</Text>
-                  </Group>
-                </Table.Td>
-                <Table.Td>
-                  <Text size="sm">{line.text}</Text>
-                </Table.Td>
-                <Table.Td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>{quantity(line)}</Table.Td>
-                <Table.Td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>{money(line.unitPrice?.net)}</Table.Td>
-                <Table.Td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>{money(line.lineNet)}</Table.Td>
-                <Table.Td style={{ textAlign: 'right', whiteSpace: 'nowrap', fontWeight: 600 }}>{money(line.lineGross)}</Table.Td>
-              </Table.Tr>
-            ))}
-          </Table.Tbody>
-        </Table>
+        <AnsweredLinesTable lines={answer.lines ?? []} testId={`answered-lines-table-${job.id}`} />
       )}
     </Stack>
+  )
+}
+
+/** The lines kept with one answer (ADR-278 (1)), read back as kept: on a live job's
+ * «Wie beantwortet» and on a removed job in «Entfernte Gruppen» (KAN-1005 D1 = A). */
+export function AnsweredLinesTable({ lines, testId }: { lines: AnsweredLine[]; testId?: string }) {
+  const { t } = useTranslation()
+  const money = (value: string | null | undefined) => (value == null ? '' : formatCurrencyChf(decimal(value)))
+  const quantity = (line: AnsweredLine) => {
+    if (line.kind === 'text' || line.quantity == null) return ''
+    if (line.kind === 'labour_fixed') return '1'
+    return line.timeUnit ? formatLabourTime(t, line.quantity, line.timeUnit) : line.quantity
+  }
+  return (
+    <Table verticalSpacing={4} horizontalSpacing="md" withTableBorder data-testid={testId}>
+      <Table.Thead>
+        <Table.Tr>
+          <Table.Th>{t('serviceOrder.positions.columns.kind')}</Table.Th>
+          <Table.Th>{t('serviceOrder.positions.columns.text')}</Table.Th>
+          <Table.Th style={{ textAlign: 'right' }}>{t('serviceOrder.positions.columns.quantity')}</Table.Th>
+          <Table.Th style={{ textAlign: 'right' }}>{t('serviceOrder.positions.columns.unitPriceNet')}</Table.Th>
+          <Table.Th style={{ textAlign: 'right' }}>{t('serviceOrder.positions.columns.net')}</Table.Th>
+          <Table.Th style={{ textAlign: 'right' }}>{t('serviceOrder.positions.columns.gross')}</Table.Th>
+        </Table.Tr>
+      </Table.Thead>
+      <Table.Tbody>
+        {lines.map((line) => (
+          <Table.Tr key={line.id}>
+            <Table.Td>
+              <Group gap={6} wrap="nowrap">
+                {line.kind === 'text' ? <FileText size={14} /> : <Wrench size={14} />}
+                <Text size="sm">{t(`serviceOrder.kind.${line.kind}`)}</Text>
+              </Group>
+            </Table.Td>
+            <Table.Td>
+              <Text size="sm">{line.text}</Text>
+            </Table.Td>
+            <Table.Td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>{quantity(line)}</Table.Td>
+            <Table.Td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>{money(line.unitPrice?.net)}</Table.Td>
+            <Table.Td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>{money(line.lineNet)}</Table.Td>
+            <Table.Td style={{ textAlign: 'right', whiteSpace: 'nowrap', fontWeight: 600 }}>{money(line.lineGross)}</Table.Td>
+          </Table.Tr>
+        ))}
+      </Table.Tbody>
+    </Table>
   )
 }

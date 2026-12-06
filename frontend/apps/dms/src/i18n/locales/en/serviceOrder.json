@@ -66,6 +66,7 @@
     "rename": "Rename",
     "delete": "Delete group",
     "deleteBody": "Delete “{{name}}” with all its positions?",
+    "deleteBodyKept": "Delete “{{name}}” with all its positions? The answer stays under “Removed groups”.",
     "noPositions": "No position yet.",
     "dialog": {
       "addTitle": "Add group",
@@ -501,5 +502,9 @@
       "loading": "Loading the other orders",
       "loadError": "The other orders of this car could not be loaded."
     }
+  },
+  "removedJobs": {
+    "toggle": "Removed groups ({{count, number}})",
+    "removedBy": "Removed by {{who}}, {{when}}"
   }
 }

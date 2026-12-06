@@ -223,3 +223,33 @@ def test_check_213_an_answer_and_its_lines_cannot_be_changed_directly_in_the_dat
     assert_delete_refused(engine, "service_order_job_answer", answer.id)
     assert_update_refused(engine, "service_order_job_answer_line", line.id, "line_gross", "1.00")
     assert_delete_refused(engine, "service_order_job_answer_line", line.id)
+
+
+# --- D1 = A (Anto, 2026-12-06): «Entfernte Gruppen» — the removed job is read with its answers ------
+
+
+def test_d1_a_the_order_reads_a_removed_job_with_who_when_its_answers_and_their_lines(client, db_session, betrieb):
+    order, job_id = _three_lines(client, db_session, betrieb)
+    order = add_job(client, betrieb, order, "Bremsen")
+    order = _answer(client, betrieb, order, job_id, result="declined", note="Später")
+    order = _ok(client.delete(
+        f"/v1/service-orders/{order['id']}/jobs/{job_id}", headers=headers(betrieb, if_match=order["version"])
+    ))
+
+    (removed,) = order["removedJobs"]
+    assert (removed["id"], removed["name"]) == (job_id, "Service 30'000 km")
+    assert removed["removedAt"] and removed["removedBy"] == str(betrieb.user_id)
+    assert removed["removedByLabel"] == "Sandra Kundendienst"
+    (answer,) = removed["answers"]
+    assert (answer["result"], answer["note"]) == ("declined", "Später")
+    assert [line["text"] for line in answer["lines"]] == ["Arbeit", "Pauschale Klima", "Kunde wartet"]
+    # The live jobs are untouched: only «Bremsen» is there.
+    assert [job["name"] for job in order["jobs"]] == ["Bremsen"]
+    # A fresh read says the same.
+    again = _ok(client.get(f"/v1/service-orders/{order['id']}", headers=headers(betrieb)))
+    assert [job["id"] for job in again["removedJobs"]] == [job_id]
+
+
+def test_d1_a_an_order_without_removed_jobs_reads_none(client, db_session, betrieb):
+    order, _job_id = _three_lines(client, db_session, betrieb)
+    assert order["removedJobs"] == []
