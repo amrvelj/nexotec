@@ -51,18 +51,31 @@ def _never_runs(mark: ast.expr) -> bool:
     )
 
 
-def _marked_never_to_run(body: list[ast.stmt]) -> bool:
-    """A `pytestmark = …` (one mark or a list) in a module's or a class's body that never runs."""
+def _assigned(body: list[ast.stmt], name: str) -> list[ast.expr]:
+    """What a module's or class's body assigns to `name` (plain or annotated assignment)."""
 
+    found: list[ast.expr] = []
     for statement in body:
-        if isinstance(statement, ast.Assign) and any(
-            isinstance(target, ast.Name) and target.id == "pytestmark" for target in statement.targets
-        ):
-            value = statement.value
-            marks = value.elts if isinstance(value, ast.List | ast.Tuple) else [value]
-            if any(_never_runs(mark) for mark in marks):
-                return True
-    return False
+        if isinstance(statement, ast.Assign):
+            targets, value = statement.targets, statement.value
+        elif isinstance(statement, ast.AnnAssign) and statement.value is not None:
+            targets, value = [statement.target], statement.value
+        else:
+            continue
+        if any(isinstance(target, ast.Name) and target.id == name for target in targets):
+            found.append(value)
+    return found
+
+
+def _marked_never_to_run(body: list[ast.stmt]) -> bool:
+    """A `pytestmark` (one mark or a list) that never runs, or `__test__ = False`, in a
+    module's or a class's body."""
+
+    for value in _assigned(body, "pytestmark"):
+        marks = value.elts if isinstance(value, ast.List | ast.Tuple) else [value]
+        if any(_never_runs(mark) for mark in marks):
+            return True
+    return any(isinstance(value, ast.Constant) and value.value is False for value in _assigned(body, "__test__"))
 
 
 def _python_tests(tree: ast.Module) -> frozenset[str]:
@@ -164,9 +177,13 @@ def _tests_of_the_repository(
     """The tests of every file a proof names: a Python file's `test_` functions at module level
     and in a `Test…` class, without an unconditional `skip`; a frontend file's `it(…)` and
     `test(…)` titles outside comments. A file that is not there is left out, and the rules say
-    so. Not seen: an `it` inside a `describe.skip`, a skip written in the test's body or set by a
-    fixture, a `//` or `/*` inside a frontend test's title (it cuts the title, so the proof fails
-    loudly)."""
+    so. Not seen (each makes a test that never runs count as one): an `it` inside a
+    `describe.skip`; a skip written in the test's body, set by a fixture or at module level
+    (`pytest.skip(allow_module_level=True)`, `pytest.importorskip`); a skip mark bound to a name
+    first (`later = pytest.mark.skip`); a `Test…` class with an `__init__`; a `parametrize` over
+    nothing. The other way round, a mark named `skip` that is no pytest skip, or
+    `xfail(False, run=False)`, drops a test that runs — the proof then fails loudly. A `//` or
+    `/*` inside a frontend test's title cuts it — loudly too."""
 
     found: dict[str, frozenset[str]] = {}
     for tests in proofs.values():
@@ -337,15 +354,27 @@ def test_a_test_that_never_runs_is_no_proof(tmp_path):
         "class TestMarked:\n    pytestmark = pytest.mark.xfail(run=False)\n\n    def test_b(self):\n        pass\n\n\n"
         "@pytest.mark.xfail(run=False)\ndef test_c():\n    pass\n\n\n"
         "@pytest.mark.xfail(reason='known')\ndef test_d():\n    pass\n\n\n"
-        "@pytest.mark.skipif(True, reason='on SQLite')\ndef test_e():\n    pass\n",
+        "@pytest.mark.skipif(True, reason='on SQLite')\ndef test_e():\n    pass\n\n\n"
+        "class TestOff:\n    __test__ = False\n\n    def test_f(self):\n        pass\n",
         encoding="utf-8",
+    )
+    (tmp_path / "tests" / "test_annotated.py").write_text(
+        "import pytest\n\npytestmark: list = [pytest.mark.skip]\n\n\ndef test_g():\n    pass\n", encoding="utf-8"
     )
 
     found = _tests_of_the_repository(
-        {("KAN-1", 1): ("tests/test_skipped_module.py::test_one", "tests/test_marks.py::test_d")}, root=tmp_path
+        {
+            ("KAN-1", 1): (
+                "tests/test_skipped_module.py::test_one",
+                "tests/test_marks.py::test_d",
+                "tests/test_annotated.py::test_g",
+            )
+        },
+        root=tmp_path,
     )
 
     assert found == {
         "tests/test_skipped_module.py": frozenset(),
         "tests/test_marks.py": frozenset({"test_d", "test_e"}),
+        "tests/test_annotated.py": frozenset(),
     }

@@ -36,16 +36,17 @@ module is read after unwrapping `functools.partial` and `functools.wraps`, from 
 callable object; a handler whose module is not under `app` (a library callable, a class object)
 is refused, since it cannot be told where it lives. «Reaches»: imports `app.parts` in any form,
 names it in a string that is no docstring (`import_module("app.parts…")`), or imports a module
-that does — another module at `app`'s root, or a module of the handler's own context (a context
-ranked above Parts may import `parts.public`) — followed to any depth. So a lambda or closure
-defined in `app/worker.py`, which imports Parts' consumers, is refused too. Not seen there: a
+inside `app` that does — any context's or the root's, the parent packages on the way included
+(importing a module runs their `__init__.py`), followed to any depth. So a lambda or closure
+defined in `app/worker.py`, which imports Parts' consumers, is refused too; and a handler of a
+context below Parts that imported a composition registry (`app.setting_registry` …) would be
+refused, which the layers forbid anyway. Not seen there: a
 handler of Aftersales itself (`app.aftersales.…`) that calls `parts.public` when it consumes its
 own event — the order calling Parts is the ruled direction, and whether it does so from an
 instruction row (ADR-273 (2)) is the reviewer's; a wrapper under `app` without `functools.wraps`
-around a Parts handler (it reads as the wrapper's module); a reach through another context's
-package (the import-linter's and the layers' test refuse what a context may not import); and an
-event of Aftersales whose name does not start with `aftersales.` (rule 5 and ADR-202 name every
-event by its context).
+around a Parts handler (it reads as the wrapper's module); an import by a name built at run time,
+or through a library outside `app`; and an event of Aftersales whose name does not start with
+`aftersales.` (rule 5 and ADR-202 name every event by its context).
 
 Docstrings are prose and are not judged. Not seen (stated, not hidden): a name built at run
 time; `import app` followed by `app.aftersales.…` as an attribute chain; a mapped class looked up
@@ -192,21 +193,20 @@ def _origin(name: str) -> str | None:
     return spec.origin
 
 
-def _imports_parts(module_name: str, *, _own: str | None = None, _seen: set[str] | None = None) -> bool:
+def _imports_parts(module_name: str, *, _seen: set[str] | None = None) -> bool:
     """Whether the module reaches `app.parts`: imports it in any form, at any depth of its code;
-    names it in a string that is not a docstring; or imports a module that does — another module
-    at `app`'s root, or a module of the handler's own context (a context ranked above Parts may
-    import `parts.public` from its services). Other contexts' packages are the import-linter's."""
+    names it in a string that is no docstring; or imports — directly or through any chain of
+    modules inside `app`, any context's or the root's — a module that does. A module's parent
+    packages are on the chain too: importing a module runs their `__init__.py`."""
 
-    # One visited set for the whole search: a module read once is not read again (reachability
-    # needs each module once; a cycle ends there).
+    # One visited set for the whole search: reachability needs each module read once, and
+    # whether an import is followed depends on the import alone, never on the path.
     seen = _seen if _seen is not None else set()
     seen.add(module_name)
     origin = _origin(module_name)
     if origin is None:
         return False
     parts = module_name.split(".")
-    own = _own if _own is not None else (".".join(parts[:2]) if len(parts) >= 3 and parts[0] == "app" else "")
     package = tuple(parts) if origin.endswith("__init__.py") else tuple(parts[:-1])
     tree = ast.parse(Path(origin).read_text(encoding="utf-8"), filename=origin)
     prose = _docstrings(tree)
@@ -223,19 +223,12 @@ def _imports_parts(module_name: str, *, _own: str | None = None, _seen: set[str]
                 return True
             if len(module) < 2 or module[0] != "app":
                 continue
-            root = ".".join(module[:2])
-            if len(module) == 2 or not (own and ".".join(module).startswith(own + ".")):
-                # At most a module at the root: followed when it is one (not a context's package).
-                candidates = [root] if (_origin(root) or "").endswith("__init__.py") is False else []
-            else:
-                # Inside the handler's own context: the module named, or the one its name is in.
-                candidates = [".".join(module), ".".join(module[:-1])]
-            for name in candidates:
-                if name in seen or _origin(name) is None:
-                    continue
-                if _imports_parts(name, _own=own, _seen=seen):
+            # The module named and every package above it inside `app` (`from x import name`
+            # also names `x.name`, which may be a module or only a name — `_origin` tells).
+            for depth in range(2, len(module) + 1):
+                name = ".".join(module[:depth])
+                if name not in seen and _origin(name) is not None and _imports_parts(name, _seen=seen):
                     return True
-                break
     return False
 
 
@@ -452,22 +445,65 @@ def test_the_import_reader_follows_root_modules_and_strings(tmp_path, monkeypatc
     assert not _imports_parts("app.kan963_probe_none")
 
 
-def test_the_import_reader_follows_the_handlers_own_context_and_skips_docstrings(tmp_path, monkeypatch):
-    """A context ranked above Parts may import `parts.public` in its services: a consumer of
-    it that reaches Parts that way reaches it. A docstring that speaks of `app.parts` does not."""
+def test_the_import_reader_follows_every_import_inside_app_and_skips_docstrings(tmp_path, monkeypatch):
+    """A handler reaches Parts through its own context's services, through another context's
+    `public` (a context ranked above Parts may import `parts.public`), through a module at the
+    root, or through a package's `__init__.py` on the way. A docstring that speaks of
+    `app.parts` reaches nothing."""
+
+    import sys
 
     import app
 
     root = tmp_path / "app"
-    (root / "kan963_ctx" / "services").mkdir(parents=True)
-    (root / "kan963_ctx" / "__init__.py").write_text("")
-    (root / "kan963_ctx" / "services" / "__init__.py").write_text("")
-    (root / "kan963_ctx" / "services" / "lines.py").write_text("from app.parts import public\n")
-    (root / "kan963_ctx" / "consumers.py").write_text("from app.kan963_ctx.services.lines import public\n")
-    (root / "kan963_ctx" / "relative.py").write_text("from .services import lines\n")
-    (root / "kan963_ctx" / "prose.py").write_text('"""Parts refreshes its labels from these facts (app.parts)."""\n')
-    monkeypatch.setattr(app, "__path__", [*app.__path__, str(root)])
 
-    assert _imports_parts("app.kan963_ctx.consumers")
-    assert _imports_parts("app.kan963_ctx.relative")
-    assert not _imports_parts("app.kan963_ctx.prose")
+    def write(path: str, text: str) -> None:
+        file = root / path
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text(text, encoding="utf-8")
+
+    write("kan963_low/__init__.py", "")
+    write("kan963_low/services/__init__.py", "")
+    write("kan963_low/services/lines.py", "from app.parts import public\n")
+    write("kan963_low/public.py", "from app.kan963_low.services.lines import public\n")
+    write("kan963_low/consumers.py", "from app.kan963_low.services.lines import public\n")
+    write("kan963_low/relative.py", "from .services import lines\n")
+    write("kan963_up/__init__.py", "")
+    write("kan963_up/consumers.py", "from app.kan963_low.public import public\n")
+    write("kan963_bridge.py", "from app.kan963_low import public\n")
+    write("kan963_pkg/__init__.py", "")
+    write("kan963_pkg/services/__init__.py", "from . import wiring\n")
+    write("kan963_pkg/services/wiring.py", "from app.parts import public as _parts\n")
+    write("kan963_pkg/services/plain.py", "VALUE = 1\n")
+    write("kan963_pkg/consumers.py", "from app.kan963_pkg.services.plain import VALUE\n")
+    write("kan963_quiet/__init__.py", "")
+    write("kan963_quiet/consumers.py", '"""Parts refreshes its labels from these facts (app.parts)."""\nfrom app.core import errors\n')
+    monkeypatch.setattr(app, "__path__", [*app.__path__, str(root)])
+    try:
+        assert _imports_parts("app.kan963_low.consumers")  # its own context's services
+        assert _imports_parts("app.kan963_low.relative")  # the same, by a relative import
+        assert _imports_parts("app.kan963_up.consumers")  # another context's public
+        assert _imports_parts("app.kan963_bridge")  # a root module through a context
+        assert _imports_parts("app.kan963_pkg.consumers")  # a package's __init__ on the way
+        assert not _imports_parts("app.kan963_quiet.consumers")  # a docstring is prose
+    finally:
+        # `find_spec` imported the probe packages: they leave with the test.
+        for name in [name for name in sys.modules if name.startswith("app.kan963_")]:
+            del sys.modules[name]
+
+
+def test_a_packages_own_relative_import_resolves_inside_the_package(tmp_path, monkeypatch):
+    import sys
+
+    import app
+
+    package = tmp_path / "app" / "kan963_init"
+    package.mkdir(parents=True)
+    (package / "__init__.py").write_text("from .wiring import public\n", encoding="utf-8")
+    (package / "wiring.py").write_text("from app.parts import public\n", encoding="utf-8")
+    monkeypatch.setattr(app, "__path__", [*app.__path__, str(tmp_path / "app")])
+    try:
+        assert _imports_parts("app.kan963_init")
+    finally:
+        for name in [name for name in sys.modules if name.startswith("app.kan963_")]:
+            del sys.modules[name]
