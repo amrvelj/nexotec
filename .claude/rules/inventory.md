@@ -117,6 +117,9 @@ inventory-screens.md. Last verified against main@2b15507 (2026-11-30). -->
   AutoScout24 transmits; Carmarket and Autolina have no provider specification (KAN-72).
   **The dealer's unpublish is refused while the channel has no enabled connection** and the marketplace
   holds the listing (409 `marketplace_connection_disabled`, KAN-735); offboarding's withdrawal is not.
+  **A published car's edit re-sends the feed** (KAN-957): a listing-text PATCH on a published channel and
+  each photo write state `inventory.stock_item.listing_changed` `{channel}` (per published channel); the
+  price's `commercial_changed` is consumed too. The consumer skips a fact a later TRANSMITTED feed already held.
 - **What a listing names about the car** (KAN-925, `services/listing_identity.py`): make, model and
   `ModellBez` from the configuration (brand, model group, variant), else the vehicle record (make,
   model, trim) — all from one source, **never a split `vehicle_label`**; the kind is the
