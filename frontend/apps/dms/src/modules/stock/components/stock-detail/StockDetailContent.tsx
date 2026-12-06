@@ -395,7 +395,15 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
       {/* KAN-557 — the dialog updates the stock item's cache and re-reads the
           configuration and the vehicle-mdm record the correction rewrote. */}
       <VinCorrectionDialog opened={vinCorrectionOpen} onClose={() => setVinCorrectionOpen(false)} item={item} />
-      {activeTab === 'publishing' && <PublishingTab stockItemId={item.id} locale={locale} canPublish={canPublish} />}
+      {activeTab === 'publishing' && (
+        <PublishingTab
+          stockItemId={item.id}
+          locale={locale}
+          canPublish={canPublish}
+          // KAN-934: «Marke»/«Typ» missing — the row menu's own way out.
+          identityAction={rowMenu.offered.attachConfiguration ?? rowMenu.offered.editConfiguration}
+        />
+      )}
       {activeTab === 'wagenbuch' && (
         <WagenbuchTab
           entries={ledgerEntries}

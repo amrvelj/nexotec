@@ -1,7 +1,8 @@
 import { AlertTriangle } from 'lucide-react'
+import { Button } from '@mantine/core'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
-import { radius, semantic, spacing } from '@nexotec/ui-kit'
+import { radius, semantic, spacing, type RowMenuAction } from '@nexotec/ui-kit'
 import type { BlockingCondition } from '../../../../api/types'
 
 // The marketplace fields the API names a blocking condition by
@@ -23,7 +24,17 @@ function blockingConditionText(t: TFunction, field: string): string {
  * SEND using the marketplace's own field name (ADR-062), shown as it is.
  * Confirmed verbatim against the live reference prototype's own banner.
  */
-export function BlockingConditionBanner({ conditions }: { conditions: BlockingCondition[] }) {
+export function BlockingConditionBanner({
+  conditions,
+  fieldActions = {},
+}: {
+  conditions: BlockingCondition[]
+  /** KAN-934: the way out of a condition, by its field — the stock row
+   * menu's own action (ADR-061), never a second definition. A disabled one
+   * shows its reason instead of a button; a hidden one (the role) is absent.
+   * One action for several fields (no make and no model) is offered once. */
+  fieldActions?: Partial<Record<string, RowMenuAction>>
+}) {
   const { t } = useTranslation()
   if (conditions.length === 0) return null
 
@@ -45,11 +56,22 @@ export function BlockingConditionBanner({ conditions }: { conditions: BlockingCo
         <span>{t('stockDetail.publishing.blockingBannerTitle', { count: conditions.length })}</span>
       </div>
       <ul style={{ margin: 0, paddingLeft: 20 }}>
-        {conditions.map((c) => (
-          <li key={c.field}>
-            <strong>{c.field}</strong> — {blockingConditionText(t, c.field)}
-          </li>
-        ))}
+        {conditions.map((c, index) => {
+          const own = fieldActions[c.field]
+          const offeredBefore = conditions.slice(0, index).some((earlier) => fieldActions[earlier.field] === own)
+          const action = offeredBefore ? undefined : own
+          return (
+            <li key={c.field}>
+              <strong>{c.field}</strong> — {blockingConditionText(t, c.field)}
+              {action && !action.disabled && (
+                <Button variant="subtle" size="compact-sm" ml="xs" leftSection={action.icon} onClick={action.onClick}>
+                  {action.label}
+                </Button>
+              )}
+              {action?.disabled && action.disabledReason && <span> ({action.disabledReason})</span>}
+            </li>
+          )
+        })}
       </ul>
     </div>
   )

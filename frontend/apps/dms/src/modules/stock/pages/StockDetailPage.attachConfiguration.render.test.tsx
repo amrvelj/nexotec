@@ -144,3 +144,57 @@ describe('StockDetailPage — «Konfiguration zuordnen» (KAN-463)', () => {
     expect(within(overlay).queryByText('This stock item already has a configuration.')).not.toBeInTheDocument()
   })
 })
+
+// KAN-934 — a car whose configuration names no make or model stops the
+// Betrieb's whole AutoScout24 feed. The Publishing tab's warning names
+// «Marke» and «Typ» and offers the way out once: the stock row menu's own
+// «Konfiguration zuordnen» (ADR-061), which opens the configurator.
+describe('StockDetailPage — «Marke fehlt» offers «Konfiguration zuordnen» (KAN-934)', () => {
+  const PUBLISHING_ROW = (channel: string) => ({
+    id: `pub-${channel}`, stockItemId: ID, channel, state: 'published', transmissionStatus: 'failed',
+    lastPublishedAt: null, lastAttemptedAt: null, lastTransmissionError: 'Marke: Keine Marke hinterlegt.', zusatztitel: null,
+    bemerkungen: null, zustandsbeschreibung: null, haendlerbemerkungen: null, youtubeUrl: null,
+    pdfDocumentRef: null, version: 1,
+    blockingConditions: [
+      { field: 'Marke', message: 'Keine Marke hinterlegt.' },
+      { field: 'Typ', message: 'Kein Modell hinterlegt.' },
+    ],
+  })
+  const PUBLISHING: FakeRoute[] = [
+    { method: 'GET', match: new RegExp(`^/inventory/stock-items/${ID}/publishing/(\\w+)$`), handler: (req) => PUBLISHING_ROW(req.pathname.split('/').at(-1) as string) },
+    { method: 'GET', match: new RegExp(`^/inventory/stock-items/${ID}/media$`), handler: () => [] },
+    { method: 'GET', match: new RegExp(`^/inventory/stock-items/${ID}/equipment$`), handler: () => ({ ausstattungCodes: [], extras: [], eigenschaften: [], providerAusstattung: {} }) },
+  ]
+
+  it.each(['de', 'fr'] as const)('the banner names the missing make and model and opens the configurator (%s)', async (language) => {
+    await i18n.loadLanguages(language)
+    await i18n.changeLanguage(language)
+    const user = userEvent.setup()
+    installFakeBackend([
+      ...PUBLISHING,
+      { method: 'GET', match: new RegExp(`^/inventory/stock-items/${ID}$`), handler: () => ITEM },
+      { method: 'GET', match: new RegExp(`^/inventory/stock-items/${ID}/ledger-entries$`), handler: () => ({ items: [] }) },
+      ...CONFIGURATOR,
+    ])
+    render()
+
+    await user.click(await screen.findByRole('tab', { name: i18n.t('stockDetail.tabs.publishing') }))
+    const items = async () => (await screen.findAllByRole('listitem')).map((li) => li.textContent ?? '')
+    await waitFor(async () =>
+      expect(await items()).toEqual(
+        expect.arrayContaining([
+          expect.stringContaining(`Marke — ${i18n.t('stockDetail.publishing.blockingCondition.Marke')}`),
+          expect.stringContaining(`Typ — ${i18n.t('stockDetail.publishing.blockingCondition.Typ')}`),
+        ]),
+      ),
+    )
+
+    const attach = await screen.findAllByRole('button', { name: i18n.t('stockDetail.configuration.attach') })
+    expect(attach, 'one way out for both fields').toHaveLength(1)
+    await user.click(attach[0])
+
+    const overlay = await screen.findByRole('dialog')
+    expect(within(overlay).getByRole('radio', { name: i18n.t('configurator.mode.record') })).toBeChecked()
+    expect(within(overlay).getByDisplayValue(VIN)).toBeInTheDocument()
+  })
+})
