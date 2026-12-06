@@ -52,13 +52,14 @@ its context). What a handler carries is read too (`_handler_modules`): what a `f
 binds, the object behind a bound method, what a callable object or an object of a class inside
 `app` holds in its attributes or `__slots__`, the items of containers among them — each counted
 where it lives (a module by its name, a function or class by its module, an object by its
-class's) when that lies inside `app`. Not read: a closure's free variables, a class's or a
+class's) when that lies inside `app`; a built-in bound method's object and a function's default
+arguments count too. Among what it does not read: a closure's free variables, a class's or a
 module's own attributes, what a non-callable object of a class outside `app` (a
 `SimpleNamespace`) holds.
 
 This is a guard against a wiring mistake in the composition root, not a proof against every
-construct Python allows; what it does not read is listed above, and the reviewer reads the
-worker's registrations beside it. Two refusals to know before they come:
+construct Python allows: the lists above name the blind spots known when it was written, not
+all there are, and the reviewer reads the worker's registrations beside it. Two refusals to know before they come:
 a string naming `app.parts` in a module a handler's imports reach counts as a reach (one is in
 `app/platform/identity/session_guard.py`, which only `app.main` imports today); and once
 Aftersales calls `parts.public`, a root module registered on an Aftersales event that imports
@@ -297,7 +298,10 @@ def _slots(owner: object) -> list[object]:
     names: list[str] = []
     for cls in type(owner).__mro__:
         declared = cls.__dict__.get("__slots__", ())
-        names.extend([declared] if isinstance(declared, str) else declared)
+        for name in [declared] if isinstance(declared, str) else declared:
+            # A private slot is stored under its mangled name.
+            private = name.startswith("__") and not name.endswith("__")
+            names.append(f"_{cls.__name__.lstrip('_')}{name}" if private else name)
     return [getattr(owner, name) for name in names if hasattr(owner, name)]
 
 
@@ -305,12 +309,13 @@ def _handler_modules(handler: object) -> list[str]:
     """Where a handler lives, and where what it carries lives inside `app`.
 
     Carried: what a `functools.partial` binds (positional and keyword), the object behind a
-    bound method, what a callable object — or any object whose class lives inside `app` —
-    holds in its attributes and `__slots__` (its class's and its bases'), and the items of a
-    tuple, list, set or dict among those, nested. Each counts where it lives (`_home`: a module
-    by its name, a function or class by its module, any other object by its class's) when that
-    lies inside `app`. Not read: a closure's free variables, a class's or a module's own
-    attributes, what a non-callable object of a class outside `app` holds."""
+    bound method (a built-in one's too), a function's default arguments, what a callable
+    object — or any object whose class lives inside `app` — holds in its attributes and
+    `__slots__` (its class's and its bases', private ones by their mangled name), and the items
+    of a tuple, list, set or dict among those, nested. Each counts where it lives (`_home`: a
+    module by its name, a function or class by its module, any other object by its class's)
+    when that lies inside `app`. Among what is not read: a closure's free variables, a class's
+    or a module's own attributes, what a non-callable object of a class outside `app` holds."""
 
     found: list[str] = [_handler_module(handler)]
     todo: list[object] = [handler]
@@ -334,7 +339,15 @@ def _handler_modules(handler: object) -> list[str]:
             # below when it is pushed.
             held.append(item.__self__)
             continue_with = None
-        elif inspect.isfunction(item) or inspect.isbuiltin(item):
+        elif inspect.isbuiltin(item):
+            # A built-in bound method (`{…}.get`, `[…].copy`) carries its object too.
+            behind = getattr(item, "__self__", None)
+            if behind is not None and not isinstance(behind, types.ModuleType):
+                held.append(behind)
+            continue_with = None
+        elif inspect.isfunction(item):
+            # A function's default arguments are carried; its closure is not read.
+            held.extend((*(item.__defaults__ or ()), *(item.__kwdefaults__ or {}).values()))
             continue_with = None
         else:
             continue_with = item
@@ -708,6 +721,28 @@ def test_a_parts_callable_bound_into_another_handler_is_read_too():
     slotted = SlotChild()
     slotted.hook = handle_contact_merged_message
     assert "app.parts.consumers" in _handler_modules(slotted)
+
+    # A built-in bound method's object, a private slot, a function's default argument.
+    assert "app.parts.consumers" in _handler_modules(
+        functools.partial(planner, resolve={"after": handle_contact_merged_message}.get)
+    )
+    assert "app.parts.consumers" in _handler_modules(functools.partial(planner, [handle_contact_merged_message].copy))
+
+    class Private:
+        __slots__ = ("__hook",)
+
+        def __init__(self) -> None:
+            self.__hook = handle_contact_merged_message
+
+        def __call__(self, db, message):
+            return None
+
+    assert "app.parts.consumers" in _handler_modules(Private())
+
+    def with_default(db, message, after=handle_contact_merged_message):
+        return None
+
+    assert "app.parts.consumers" in _handler_modules(functools.partial(planner, with_default))
 
     looping: list[object] = []
     looping.extend([looping] * 10)
