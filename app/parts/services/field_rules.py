@@ -25,7 +25,7 @@ languages). They are plain functions over plain values: the caller reads the set
   so the caller names **one** measure, and the figures are only shown. **Ruling 201:** against
   a figure of zero the factor asks nothing. Without P5 nothing is far above by the factor.
   Section 5's «a delivery above what is open is always asked» holds whatever P5 and whatever
-  the figure; it is the delivery's own rule (KAN-967), not this one.
+  the figure; it is the delivery's own rule (KAN-967, KAN-1008), not this one.
 
 A value that is not a finite number never arrives from the API (the request's decimal type
 refuses it); it is refused here all the same: infinity as «too large», not-a-number with the

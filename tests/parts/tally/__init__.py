@@ -10,7 +10,8 @@ Neither is read from Nexotec's movements: a tally that asked the code under test
 would repeat the code's own mistake. `runner.run` applies a seeded run of random actions and
 compares the tallies with Nexotec's own figures after every one of them.
 
-**How a later ticket extends them** (KAN-964 … KAN-969):
+**How a later ticket extends them** (every later ticket of slice 2; a third tally, of money,
+starts with KAN-1006):
 
 1. an `Action` per thing a user can do (`runner.Action`): it does the thing in Nexotec — through
    the API, as a user would — and records the same thing in **both** tallies (`runner.compare`

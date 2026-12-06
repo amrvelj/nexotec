@@ -6,7 +6,8 @@ out functions, enums and plain values, never a mapped class.
 Today: the registration of Parts' settings P1 to P7 (`app/setting_registry.py`), Parts'
 export declaration (`app/export_registry.py`) and its item on the setup checklist — «at least
 one article group» (`app/checklist_registry.py`, ADR-266). What Aftersales calls — search, hold, release,
-order, book out, take back (decision 92) — joins with the tickets that build it (KAN-964 on).
+order, book out, take back (decision 92) — joins with the tickets that build it (KAN-1006 on;
+ADR-273: by calls of the order only).
 Parts never calls Aftersales back. For the worker's heartbeat: the age of the stalest supplier
 label (`oldest_supplier_label_age_seconds`, ADR-267). For the type generator: the articles
 list's grid schema (`article_grid_schema`).

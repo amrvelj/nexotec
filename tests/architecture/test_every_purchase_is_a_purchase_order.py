@@ -23,7 +23,7 @@ does so by a **closed list** rather than by guessing from column names:
 
 Not seen here (stated, not hidden): a table **outside** `parts_*` — Aftersales' position keeps
 the supplier and the purchase price the advisor chose before anything is ordered, and that it
-then orders through Parts' purchase order is behaviour, proved in ticket 2 (KAN-964) and by the
+then orders through Parts' purchase order is behaviour, proved in KAN-1006 (AS2-03) and by the
 pieces tally, which refuses a piece «owed by a supplier» that names no purchase order
 (`tests/parts/tally/pieces.py`); and a table classified with a sentence that is not true — the
 reviewer reads the sentence.

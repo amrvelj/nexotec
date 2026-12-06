@@ -16,7 +16,7 @@ and settings» 8.2; rulings 175 and 189; ADR-214, ADR-258) and their readers.
   Aftersales and Parts (decision 210). Quiet: a real date that is not past is enough.
 - **P5** `parts.far_above_factor`: the factor from which a quantity is asked once more
   (decision 210). Quiet: nothing is «far above» by the factor — «a delivery above what is open
-  is always asked» (section 5) whatever P5 says; that rule is the delivery's (KAN-967).
+  is always asked» (section 5) whatever P5 says; that rule is the delivery's (KAN-967, KAN-1008).
 - **P6** `parts.cancellation_unanswered_hours`: hours after which an open cancellation at the
   supplier counts as unanswered (decision 217). Quiet: never marked.
 
@@ -34,8 +34,8 @@ cannot be meant; that a factor keeps two decimals and the others none is the dec
 own choice of how fine a number is typed. Declared here, where they are read, and registered by the
 composition root `app/setting_registry.py` through `parts.public.register_settings`. P7, P3,
 P4 and P5 are read by this ticket's article and field rules; P1 and P2 by the tickets that
-build the order shelf and the list «parts without an order» (KAN-964, KAN-965), P6 by the one
-that builds the cancellation at the supplier (KAN-967) — their readers ship here with the
+build the order shelf and the list «parts without an order» (KAN-1006), P6 by the one
+that builds the cancellation at the supplier (KAN-1008) — their readers ship here with the
 declaration (`test_setting_keys_declared_and_read.py`).
 """
 

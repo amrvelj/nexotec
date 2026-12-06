@@ -1,0 +1,253 @@
+"""KAN-963 (finding U5; ruling 214): the index of slice 2's checks holds.
+
+`tests/aftersales_slice2_checks.py` names for each check from 101 to 223 the tickets that own it and, once
+built, the tests that prove it. This test fails on:
+
+- a check of the range without a row, a row outside the range, a row without an owner, an owner
+  that is no ticket of the slice;
+- a proof for a check its ticket does not own, a proof that names no test (a file that is not
+  there, a function the file does not define), a proof named twice;
+- a ticket marked built that leaves a check it owns without a proof — unless the check is one
+  of «every ticket with a screen or a quantity field» and the index says in a sentence why the
+  ticket has none.
+
+What it cannot see: whether a test proves the check it is named for. That is the reviewer's,
+with the check's sentence on the slice page beside the test.
+"""
+
+from __future__ import annotations
+
+import ast
+import re
+from pathlib import Path
+
+import pytest
+
+from tests import aftersales_slice2_checks as index
+
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+# The title of a frontend test: `it('…')` or `test('…')`.
+_FRONTEND_TITLE = re.compile(r"""\b(?:it|test)\(\s*(['"`])(.+?)\1""")
+
+
+def problems(
+    *,
+    owners: dict[int, tuple[str, ...]],
+    proofs: dict[tuple[str, int], tuple[str, ...]],
+    excused: dict[tuple[str, int], str],
+    built: frozenset[str],
+    tickets: dict[str, str],
+    shared: tuple[str, ...],
+    tests_of: dict[str, frozenset[str]],
+    first: int = index.FIRST_CHECK,
+    last: int = index.LAST_CHECK,
+) -> list[str]:
+    """Everything wrong with an index. `tests_of` maps a test file's path to the test functions
+    it defines."""
+
+    found: list[str] = []
+    for check in range(first, last + 1):
+        if check not in owners:
+            found.append(f"check {check} has no row")
+        elif not owners[check]:
+            found.append(f"check {check} has no owner")
+    for check, named in sorted(owners.items()):
+        if not first <= check <= last:
+            found.append(f"row {check} is no check of the slice ({first} to {last})")
+        for ticket in named:
+            if ticket not in tickets:
+                found.append(f"check {check} is owned by {ticket}, which is no ticket of the slice")
+        if len(set(named)) != len(named):
+            found.append(f"check {check} names an owner twice")
+
+    seen: dict[str, tuple[str, int]] = {}
+    for (ticket, check), tests in sorted(proofs.items()):
+        if ticket not in owners.get(check, ()):
+            found.append(f"{ticket} proves check {check}, which it does not own")
+        if not tests:
+            found.append(f"{ticket} names no test for check {check}")
+        for test in tests:
+            path, _, function = test.partition("::")
+            if path not in tests_of:
+                found.append(f"check {check} ({ticket}): {path} is no test file")
+            elif function not in tests_of[path]:
+                found.append(f"check {check} ({ticket}): {path} defines no test {function!r}")
+            if test in seen and seen[test] == (ticket, check):
+                found.append(f"check {check} ({ticket}) names {test} twice")
+            seen[test] = (ticket, check)
+
+    for (ticket, check), why in sorted(excused.items()):
+        if owners.get(check) != shared:
+            found.append(f"check {check} cannot be excused for {ticket}: only a check of every ticket with a screen can")
+        if (ticket, check) in proofs:
+            found.append(f"check {check} is both proven and excused for {ticket}")
+        if len(why.split()) < 4:
+            found.append(f"check {check} is excused for {ticket} without a sentence")
+
+    for ticket in sorted(built):
+        if ticket not in tickets:
+            found.append(f"{ticket} is marked built and is no ticket of the slice")
+        for check, named in sorted(owners.items()):
+            if ticket in named and (ticket, check) not in proofs and (ticket, check) not in excused:
+                found.append(f"{ticket} is built and check {check} has no proof by it")
+    return found
+
+
+def _tests_of_the_repository(
+    proofs: dict[tuple[str, int], tuple[str, ...]], *, root: Path = _REPO_ROOT
+) -> dict[str, frozenset[str]]:
+    """The tests of every file a proof names: a Python file's `test_` functions (module level and
+    inside a class), a frontend file's titles. A file that is not there is left out, and the
+    rules say so."""
+
+    found: dict[str, frozenset[str]] = {}
+    for tests in proofs.values():
+        for test in tests:
+            path = test.partition("::")[0]
+            file = root / path
+            if path in found or not file.is_file():
+                continue
+            if file.suffix != ".py":
+                # A frontend test: the titles of its `it(...)` and `test(...)`.
+                text = file.read_text(encoding="utf-8")
+                found[path] = frozenset(match.group(2) for match in _FRONTEND_TITLE.finditer(text))
+                continue
+            if not path.startswith("tests/"):
+                continue
+            tree = ast.parse(file.read_text(encoding="utf-8"), filename=path)
+            found[path] = frozenset(
+                node.name
+                for node in ast.walk(tree)
+                if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef) and node.name.startswith("test_")
+            )
+    return found
+
+
+def test_the_index_of_slice_2_holds():
+    found = problems(
+        owners=index.OWNERS,
+        proofs=index.PROOFS,
+        excused=index.NOT_THIS_TICKET,
+        built=index.BUILT,
+        tickets=index.TICKETS,
+        shared=index.EVERY_SCREEN,
+        tests_of=_tests_of_the_repository(index.PROOFS),
+    )
+
+    assert not found, "The index of checks of slice 2 (tests/aftersales_slice2_checks.py):\n" + "\n".join(found)
+
+
+def test_the_index_has_one_row_per_check_and_the_owners_of_section_7():
+    assert sorted(index.OWNERS) == list(range(101, 224))
+    # The table «Who owns which check», read the other way round: what each ticket owns.
+    owned = {ticket: sorted(check for check, named in index.OWNERS.items() if ticket in named) for ticket in index.TICKETS}
+    shared = [152, 153, 198]
+    assert owned["KAN-963"] == sorted({101, 102, 106, 107, 196, 197, 198, 201, 209, *shared})
+    assert owned["KAN-969"] == sorted({*range(188, 194), 195, 199, 205, *shared})
+    assert owned["KAN-1010"] == []
+    assert all(index.OWNERS[check] == index.EVERY_SCREEN for check in (152, 153))
+
+
+# --- the rules on the shapes they must judge ---------------------------------------
+
+_TICKETS = {"KAN-1": "A", "KAN-2": "B"}
+_SHARED = ("KAN-1", "KAN-2")
+_FILES = {"tests/parts/test_a.py": frozenset({"test_one", "test_two"})}
+
+
+def _problems(**given):
+    base = {
+        "owners": {1: ("KAN-1",), 2: ("KAN-1", "KAN-2"), 3: _SHARED},
+        "proofs": {},
+        "excused": {},
+        "built": frozenset(),
+        "tickets": _TICKETS,
+        "shared": _SHARED,
+        "tests_of": _FILES,
+        "first": 1,
+        "last": 3,
+    }
+    return problems(**{**base, **given})
+
+
+def test_an_index_without_proofs_and_without_a_built_ticket_holds():
+    assert _problems() == []
+
+
+@pytest.mark.parametrize(
+    ("given", "said"),
+    [
+        ({"owners": {1: ("KAN-1",), 3: _SHARED}}, ["check 2 has no row"]),
+        ({"owners": {1: (), 2: ("KAN-1",), 3: _SHARED}}, ["check 1 has no owner"]),
+        (
+            {"owners": {1: ("KAN-9",), 2: ("KAN-1",), 3: _SHARED}},
+            ["check 1 is owned by KAN-9, which is no ticket of the slice"],
+        ),
+        (
+            {"owners": {1: ("KAN-1",), 2: ("KAN-1",), 3: _SHARED, 4: ("KAN-1",)}},
+            ["row 4 is no check of the slice (1 to 3)"],
+        ),
+        ({"proofs": {("KAN-2", 1): ("tests/parts/test_a.py::test_one",)}}, ["KAN-2 proves check 1, which it does not own"]),
+        (
+            {"proofs": {("KAN-1", 1): ("tests/parts/test_b.py::test_one",)}},
+            ["check 1 (KAN-1): tests/parts/test_b.py is no test file"],
+        ),
+        (
+            {"proofs": {("KAN-1", 1): ("tests/parts/test_a.py::test_three",)}},
+            ["check 1 (KAN-1): tests/parts/test_a.py defines no test 'test_three'"],
+        ),
+        ({"proofs": {("KAN-1", 1): ()}}, ["KAN-1 names no test for check 1"]),
+        (
+            {"built": frozenset({"KAN-2"})},
+            ["KAN-2 is built and check 2 has no proof by it", "KAN-2 is built and check 3 has no proof by it"],
+        ),
+        (
+            {"excused": {("KAN-1", 1): "This ticket adds no screen at all."}},
+            ["check 1 cannot be excused for KAN-1: only a check of every ticket with a screen can"],
+        ),
+        ({"excused": {("KAN-1", 3): "no screen"}}, ["check 3 is excused for KAN-1 without a sentence"]),
+    ],
+)
+def test_the_rules_refuse(given, said):
+    assert _problems(**given) == said
+
+
+def test_a_built_ticket_holds_with_a_proof_of_each_share_and_a_sentence_for_a_screen_it_has_not():
+    assert (
+        _problems(
+            built=frozenset({"KAN-2"}),
+            proofs={("KAN-2", 2): ("tests/parts/test_a.py::test_two",)},
+            excused={("KAN-2", 3): "This ticket adds no screen and no quantity field."},
+        )
+        == []
+    )
+
+
+def test_the_reader_finds_python_tests_and_frontend_titles_and_leaves_out_what_is_not_there(tmp_path):
+    (tmp_path / "tests" / "parts").mkdir(parents=True)
+    (tmp_path / "tests" / "parts" / "test_a.py").write_text(
+        "def helper():\n    pass\n\n\ndef test_one():\n    pass\n\n\nclass TestB:\n    def test_two(self):\n        pass\n",
+        encoding="utf-8",
+    )
+    screen = tmp_path / "frontend" / "apps" / "dms" / "src" / "Parts.render.test.tsx"
+    screen.parent.mkdir(parents=True)
+    screen.write_text(
+        "describe('T2', () => {\n  it('shows no price to the technician', () => {})\n"
+        "  test(\"shows the price to the desk\", () => {})\n})\n",
+        encoding="utf-8",
+    )
+
+    found = _tests_of_the_repository(
+        {
+            ("KAN-1", 1): ("tests/parts/test_a.py::test_one", "tests/parts/test_gone.py::test_x"),
+            ("KAN-1", 2): ("frontend/apps/dms/src/Parts.render.test.tsx::shows no price to the technician",),
+        },
+        root=tmp_path,
+    )
+
+    assert found == {
+        "tests/parts/test_a.py": frozenset({"test_one", "test_two"}),
+        "frontend/apps/dms/src/Parts.render.test.tsx": frozenset(
+            {"shows no price to the technician", "shows the price to the desk"}
+        ),
+    }

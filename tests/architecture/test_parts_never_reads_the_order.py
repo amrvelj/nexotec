@@ -1,11 +1,13 @@
-"""KAN-963 (ADR-257; Aftersales build slice 2, section 10, decision 92): Parts never reads the
-order.
+"""KAN-963 (ADR-257, ADR-273, ADR-275; Aftersales build slice 2, section 10, decision 92): Parts
+never reads the order, and nothing reaches it from the order but a call.
 
 Aftersales calls `parts.public` to search, hold, release, order, book out and take back. Parts
-keeps what a hold, a purchase or a booking is for **as it was given** — an opaque purpose
-reference, the order number, a label with the plate — and never looks the order up. What changes
-on the order reaches Parts as an Aftersales event, whose name the composition root
-`app/worker.py` hands to Parts' consumer (as it does for `planning`).
+keeps what a share is for as it was given — an opaque purpose reference and the order number —
+and the car by the three-column pattern, refreshed from Vehicle's facts, which lie below Parts
+(ADR-275 (3)). It never looks the order up. **Effects travel one way (ADR-273):** what changes
+on the order reaches Parts by a call of the order; Parts consumes no Aftersales event, and the
+composition root `app/worker.py` hands it none — the exception ADR-257 (3) made for the worker
+is withdrawn.
 
 `test_context_dependency_direction.py` already refuses an import up the layers, but it exempts
 every context's `reconciliation.py` (ADR-107). **For this pair the exemption is closed:**
@@ -26,6 +28,14 @@ Table names are matched whatever their case (Postgres folds an unquoted name). A
 a string — `importlib.import_module("app.aftersales.public")`, `import_module("app.aftersales")`,
 `import_module(".aftersales", "app")` — is caught as a string that names the package.
 
+**The worker** (`test_the_worker_hands_parts_no_aftersales_event`): of what `register_handlers`
+registers on an event named `aftersales.…`, no consumer is named `parts.…`, no handler lives
+under `app.parts`, and no handler's own module imports `app.parts` — which is how a composition
+module at the root (`app/<name>.py`) would carry an Aftersales event into Parts. Not seen there:
+a handler of Aftersales itself (`app.aftersales.…`) that calls `parts.public` when it consumes its
+own event — the order calling Parts is the ruled direction, and whether it does so from an
+instruction row (ADR-273 (2)) is the reviewer's.
+
 Docstrings are prose and are not judged. Not seen (stated, not hidden): a name built at run
 time; `import app` followed by `app.aftersales.…` as an attribute chain; a mapped class looked up
 by its class name in a string (`registry["ServiceOrder"]`); and the bare prefix `"aftersales."`
@@ -36,7 +46,9 @@ the import-linter's layer contract refuses the import itself.
 from __future__ import annotations
 
 import ast
+import importlib.util
 import re
+from collections.abc import Callable, Iterable
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -128,9 +140,116 @@ def test_nothing_under_app_parts_reads_the_order():
 
     assert not found, (
         "Parts never reads the order (ADR-257, decision 92): keep what the caller gave "
-        "(purpose reference, order number, label) and take changes from an event whose name "
-        "app/worker.py hands in.\n" + "\n".join(found)
+        "(purpose reference, order number; the car by the three-column pattern, ADR-275). What "
+        "changes on the order reaches Parts by a call of the order, never by an Aftersales event "
+        "(ADR-273).\n" + "\n".join(found)
     )
+
+
+# --- the worker hands Parts no Aftersales event (ADR-273 (1)) -----------------------
+
+
+def _imports_parts(module_name: str) -> bool:
+    """Whether the module's own source imports `app.parts` (in any form, at any depth)."""
+
+    spec = importlib.util.find_spec(module_name)
+    if spec is None or spec.origin is None or not spec.origin.endswith(".py"):
+        return False
+    package = tuple(module_name.split(".")[:-1])
+    for node in ast.walk(ast.parse(Path(spec.origin).read_text(encoding="utf-8"), filename=spec.origin)):
+        if isinstance(node, ast.Import) and any(
+            alias.name == "app.parts" or alias.name.startswith("app.parts.") for alias in node.names
+        ):
+            return True
+        if isinstance(node, ast.ImportFrom):
+            if node.level:
+                base = package[: len(package) - (node.level - 1)]
+                module = (*base, *(node.module.split(".") if node.module else ()))
+            else:
+                module = tuple((node.module or "").split("."))
+            if module[:2] == ("app", "parts") or (module == ("app",) and any(a.name == "parts" for a in node.names)):
+                return True
+    return False
+
+
+def handed_to_parts(
+    registrations: Iterable[tuple[str, str, str]], *, imports_parts: Callable[[str], bool]
+) -> list[str]:
+    """Every registration (event type, consumer name, the handler's module) that carries an
+    Aftersales event into Parts."""
+
+    found: list[str] = []
+    for event_type, consumer_name, module in registrations:
+        if not event_type.lower().startswith("aftersales."):
+            continue
+        if consumer_name.lower().startswith("parts."):
+            found.append(f"{event_type} → {consumer_name}: a consumer of Parts")
+        elif module == "app.parts" or module.startswith("app.parts."):
+            found.append(f"{event_type} → {consumer_name}: its handler lives in {module}")
+        elif not module.startswith("app.aftersales.") and imports_parts(module):
+            found.append(f"{event_type} → {consumer_name}: its handler's module {module} imports app.parts")
+    return found
+
+
+def test_the_worker_hands_parts_no_aftersales_event():
+    from app.core.consumer import Handler
+    from app.core.outbox_transport import InProcessTransport
+    from app.worker import register_handlers
+
+    class _Recording(InProcessTransport):
+        def __init__(self) -> None:
+            super().__init__(session_factory=None)  # type: ignore[arg-type]
+            self.registrations: list[tuple[str, str, str]] = []
+
+        def register(self, event_type: str, *, consumer_name: str, handler: Handler) -> None:
+            super().register(event_type, consumer_name=consumer_name, handler=handler)
+            self.registrations.append((event_type, consumer_name, handler.__module__))
+
+    transport = _Recording()
+    register_handlers(transport)
+    registrations = transport.registrations
+    # The scan saw the worker: Parts' own consumers are registered, on events from below.
+    assert any(consumer.startswith("parts.") for _event, consumer, _module in registrations)
+
+    found = handed_to_parts(registrations, imports_parts=_imports_parts)
+
+    assert not found, (
+        "Parts consumes no Aftersales event (ADR-273 (1)): what changes on the order reaches Parts "
+        "by a call of the order through parts.public.\n" + "\n".join(found)
+    )
+
+
+def test_the_worker_rule_refuses_every_way_an_aftersales_event_reaches_parts():
+    composed = {"app.parts_order_changes"}
+
+    found = handed_to_parts(
+        [
+            ("aftersales.service_order_job.accepted", "parts.job_accepted", "app.parts.consumers"),
+            ("aftersales.service_order.cancelled", "shelf.order_cancelled", "app.parts.consumers"),
+            ("Aftersales.service_order_position.removed", "order_changes.release", "app.parts_order_changes"),
+            # Let through: Aftersales' own consumer, Planning's (the event is handed in, ADR-242),
+            # and Parts' consumers of facts from below.
+            ("aftersales.service_order.vehicle_identified", "aftersales.own", "app.aftersales.consumers"),
+            ("aftersales.service_order.vehicle_identified", "planning.order_vehicle", "app.planning.consumers"),
+            ("contact.merged", "parts.contact_merged", "app.parts.consumers"),
+            ("platform.module_entitlement.granted", "parts.starting_units", "app.parts.consumers"),
+        ],
+        imports_parts=lambda module: module in composed,
+    )
+
+    assert found == [
+        "aftersales.service_order_job.accepted → parts.job_accepted: a consumer of Parts",
+        "aftersales.service_order.cancelled → shelf.order_cancelled: its handler lives in app.parts.consumers",
+        (
+            "Aftersales.service_order_position.removed → order_changes.release: its handler's module "
+            "app.parts_order_changes imports app.parts"
+        ),
+    ]
+
+
+def test_the_import_reader_sees_an_import_of_parts_and_none_where_there_is_none():
+    assert _imports_parts("app.worker")  # the composition root registers Parts' consumers
+    assert not _imports_parts("app.planning.consumers")
 
 
 # --- the scan on the shapes it must judge ------------------------------------------

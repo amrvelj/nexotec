@@ -1,5 +1,5 @@
 """KAN-963: the one rule for every field (slice 2, section 3.1; decisions 189 and 210;
-checks 107 and 198 at the level of the rule — no booking exists before KAN-964)."""
+checks 107 and 198 at the level of the rule — no booking exists before KAN-965)."""
 
 import datetime as dt
 from decimal import Decimal

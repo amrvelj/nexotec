@@ -471,8 +471,9 @@ def test_the_consumer_of_a_merge_takes_an_articles_lock_only_where_two_rows_fold
     with factory() as holding, factory() as consuming:
         # Someone's save holds the article that has the duplicate's number.
         holding.execute(select(Article.id).where(Article.number == "BB-V-1182").with_for_update())
-        consuming.execute(text("SET lock_timeout = '1500ms'"))
-        consuming.commit()
+        # In the consumer's own transaction: a setting committed on its own could stay with a
+        # connection the next transaction does not get from the pool.
+        consuming.execute(text("SET LOCAL lock_timeout = '1500ms'"))
         try:
             if survivor_has_a_row:
                 with pytest.raises(OperationalError, match="lock timeout"):
@@ -481,9 +482,54 @@ def test_the_consumer_of_a_merge_takes_an_articles_lock_only_where_two_rows_fold
                 _consume(consuming, duplicate)
         finally:
             consuming.rollback()
-            consuming.execute(text("RESET lock_timeout"))
-            consuming.commit()
             holding.rollback()
 
     if not survivor_has_a_row:
         assert _numbers(db_session) == [("BB-V-1182", survivor, "N-1")]
+
+
+def test_where_one_betrieb_folds_the_consumer_waits_for_no_article_of_a_betrieb_that_is_only_re_pointed(
+    client, db_session, shop, factory
+):
+    """The duplicate has a supplier row in this Betrieb and in its sister, the survivor only at
+    the sister's: there the two rows fold, here the duplicate's row is only re-pointed. The
+    consumer locks the sister's articles and none of this Betrieb's, so a save holding this
+    Betrieb's article does not stop it (fourth review of PR 6, finding A)."""
+
+    sister_id = uuid.UUID(create_dealership(client, "Garage Schwester AG", group_of=str(shop.dealership_id)))
+    db_session.add(ModuleEntitlement(dealership_id=sister_id, module=ModuleCode.AFTERSALES))
+    db_session.commit()
+    sister = a.make_shop(client, db_session, sister_id)
+    duplicate, survivor = _two_suppliers(db_session, shop)
+    _create(factory, shop, "BB-V-1182", supplier_numbers=[articles_service.SupplierNumber(duplicate, "N-1")])
+    _create(
+        factory,
+        sister,
+        "BS-V-3340",
+        supplier_numbers=[
+            articles_service.SupplierNumber(duplicate, "N-1"),
+            articles_service.SupplierNumber(survivor, "N-9"),
+        ],
+    )
+    with factory() as merging:
+        _merge(merging, duplicate, survivor, dealer_group_of(shop.dealership_id))
+
+    with factory() as holding, factory() as consuming:
+        # Someone's save holds this Betrieb's article, whose supplier row is only re-pointed.
+        holding.execute(
+            select(Article.id)
+            .where(Article.tenant_id == shop.dealership_id, Article.number == "BB-V-1182")
+            .with_for_update()
+        )
+        # In the consumer's own transaction: a setting committed on its own could stay with a
+        # connection the next transaction does not get from the pool.
+        consuming.execute(text("SET LOCAL lock_timeout = '1500ms'"))
+        try:
+            _consume(consuming, duplicate)
+        finally:
+            consuming.rollback()
+            holding.rollback()
+
+    # Here the number moved with the re-pointed row; at the sister's the duplicate's was dropped
+    # for the survivor's (one number per article and supplier).
+    assert sorted(_numbers(db_session)) == sorted([("BB-V-1182", survivor, "N-1"), ("BS-V-3340", survivor, "N-9")])

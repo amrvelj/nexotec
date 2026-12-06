@@ -3,7 +3,7 @@ accepted work is one function in Aftersales. The line dialog, the booking, the a
 request, «Rechnungsbereit» and the handover record all ask it; no screen and no other module
 works it out on its own.
 
-**What this test can say today, and what it cannot.** The limit is built in ticket 6 of the slice
+**What this test can say today, and what it cannot.** The limit is built in AS2-09 of the slice
 (KAN-968). Until then nothing reads it, and this test is empty of behaviour — it binds the names,
 so that the limit cannot be built in two places:
 
@@ -13,10 +13,10 @@ so that the limit cannot be built in two places:
 - any other setting whose key starts with `aftersales.addition_limit` is refused — a third figure
   of the limit read elsewhere would be a second place that works it out.
 
-That every one of the five callers asks that function is ticket 6's own test. That Parts never
+That every one of the five callers asks that function is KAN-968's own test. That Parts never
 names the keys is `test_parts_never_reads_the_order.py`. **The SPA is not scanned:** that no
 screen works the limit out on its own is not proved here — the screens get the answer from the
-API, and ticket 6 says how that is held.
+API, and KAN-968 says how that is held.
 """
 
 from __future__ import annotations

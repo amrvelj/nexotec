@@ -16,7 +16,8 @@ Last verified against main@2b15507 (2026-11-30); KAN-963 (2026-12-04) only moved
 
 # Aftersales (workshop orders)
 
-- **`aftersales` holds the workshop order (`services/service_order.py`); Parts and slice 2: `parts.md`.** Slice 1 is one
+- **`aftersales` holds the workshop order (`services/service_order.py`); Parts and slice 2:
+  `parts.md`; slice 2's checks, owners and proofs: `tests/aftersales_slice2_checks.py`.** Slice 1 is one
   road: an order for a customer's car, jobs and positions, the customer's yes at the desk, the work
   planned, «Fahrzeug ist da», the technician's clock, the quality check, «Rechnungsbereit», the
   handover. Parts, offers and the customer's page, findings, other payers, internal orders and

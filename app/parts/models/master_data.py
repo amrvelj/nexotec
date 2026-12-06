@@ -11,7 +11,7 @@ Betrieb's own.
 - **Article group** (`parts_article_group`): a markup in percent on the purchase price (none:
   that source of a sales price is skipped, section 3.1), and the ticks «may be added without
   asking» (ruling 85) and «paarweise» (decision 215). Stored here; the limit and the order
-  read them from ticket 2 on.
+  read them from KAN-964 on.
 - **Reason** (`parts_reason`): one list per kind — a return, a stock correction, closing the
   rest of a purchase, a write-off. An empty list means the reason is typed.
 
