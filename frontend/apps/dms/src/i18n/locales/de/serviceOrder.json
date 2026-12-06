@@ -288,7 +288,11 @@
     "stoppedNotBilled": "Gestoppt, Stunden nicht verrechnet",
     "workWithoutAnswerTitle": "Arbeit ohne Antwort",
     "workWithoutAnswerBody": "Es wird gearbeitet, obwohl die Antwort noch fehlt: {{jobs}}.",
-    "changeAnyway": "Trotzdem ändern"
+    "changeAnyway": "Trotzdem ändern",
+    "lines": {
+      "toggle": "Was der Kunde beantwortet hat: {{result}}, {{when}}",
+      "changedSince": "Seit der Antwort geändert"
+    }
   },
   "workshopStatus": {
     "planned": "Geplant",

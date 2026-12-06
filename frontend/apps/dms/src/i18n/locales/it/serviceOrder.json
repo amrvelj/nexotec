@@ -288,7 +288,11 @@
     "stoppedNotBilled": "Fermato, ore non fatturate",
     "workWithoutAnswerTitle": "Lavoro senza risposta",
     "workWithoutAnswerBody": "Si lavora anche se la risposta manca ancora: {{jobs}}.",
-    "changeAnyway": "Modificare comunque"
+    "changeAnyway": "Modificare comunque",
+    "lines": {
+      "toggle": "Cosa ha risposto il cliente: {{result}}, {{when}}",
+      "changedSince": "Modificato dopo la risposta"
+    }
   },
   "workshopStatus": {
     "planned": "Pianificato",

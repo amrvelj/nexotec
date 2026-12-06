@@ -53,6 +53,7 @@ from app.aftersales.models.service_order import (
     ServiceOrderJob,
     ServiceOrderJobAnswer,
     ServiceOrderPosition,
+    live_job,
 )
 from app.aftersales.services import answers, billing, booking_releases, work_ends, work_guard, workshop_status
 from app.aftersales.services.service_order import record_order_change, refuse_frozen
@@ -82,7 +83,9 @@ def _places(value: Decimal) -> int:
 
 def get_job_or_404(db: Session, *, order: ServiceOrder, job_id: uuid.UUID) -> ServiceOrderJob:
     job = db.scalar(
-        select(ServiceOrderJob).where(ServiceOrderJob.id == job_id, ServiceOrderJob.service_order_id == order.id)
+        select(ServiceOrderJob).where(
+            ServiceOrderJob.id == job_id, ServiceOrderJob.service_order_id == order.id, live_job()
+        )
     )
     if job is None:
         raise NotFoundError(f"Job {job_id} was not found.")
@@ -146,6 +149,9 @@ def delete_job(
 ) -> None:
     """Table 3.2: gone while draft, waiting or declined; never with clocked time (decision 64), nor
     while it holds a failed check open (KAN-891: declining it ends the fail, deleting does not).
+    ADR-278 (2), check 213 (KAN-1005): a job that has an answer is never deleted — it is marked
+    removed, and stays with its answers, their lines and its history; its positions go (what
+    the customer answered is kept in the answer's lines). A job without an answer is deleted.
     KAN-812 (decision 18, check 20): its work that has not started is released in the planner
     after the commit, each on a session of its own; what has started is kept."""
 
@@ -168,15 +174,18 @@ def delete_job(
     kept = booking_releases.kept_started(db, order=order, job_id=job.id)
     for position in db.scalars(select(ServiceOrderPosition).where(ServiceOrderPosition.job_id == job.id)):
         db.delete(position)
-    # Its answers go with it; the history keeps them (the audit rows of the order).
-    for answer in db.scalars(select(ServiceOrderJobAnswer).where(ServiceOrderJobAnswer.job_id == job.id)):
-        db.delete(answer)
+    answered = db.scalar(select(ServiceOrderJobAnswer.id).where(ServiceOrderJobAnswer.job_id == job.id).limit(1))
     db.flush()
-    db.delete(job)
+    if answered is None:
+        db.delete(job)
+    else:
+        job.removed_at, job.removed_by, job.updated_by = utcnow(), actor_id, actor_id
     record_order_change(
         db, order, action="service_order_job_deleted", actor_id=actor_id, before=before,
         after={"bookingsReleased": [str(row.booking_id) for row in decided],
-               "bookingsKept": [str(record.id) for record in kept]},
+               "bookingsKept": [str(record.id) for record in kept],
+               # ADR-278 (2): kept, marked removed, with its answers.
+               "removed": answered is not None},
     )
     db.commit()
     booking_releases.carry_out(session_factory, [row.id for row in decided])

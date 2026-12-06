@@ -288,7 +288,11 @@
     "stoppedNotBilled": "Stopped, hours not billed",
     "workWithoutAnswerTitle": "Work without an answer",
     "workWithoutAnswerBody": "Work goes on while the answer is still missing: {{jobs}}.",
-    "changeAnyway": "Change anyway"
+    "changeAnyway": "Change anyway",
+    "lines": {
+      "toggle": "What the customer answered: {{result}}, {{when}}",
+      "changedSince": "Changed since the answer"
+    }
   },
   "workshopStatus": {
     "planned": "Planned",

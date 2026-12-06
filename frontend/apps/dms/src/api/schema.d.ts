@@ -12390,9 +12390,42 @@ export interface components {
             result: components["schemas"]["AnswerResult"];
         };
         /**
+         * JobAnswerLineRead
+         * @description One line of the job as the customer answered it (ADR-278 (1), check 213; KAN-1005):
+         *     copied when the answer was recorded, whatever the job's lines became since. `quantity`
+         *     is the time as typed (with `timeUnit`), 1 at a fixed price, null for a text;
+         *     `unitPrice` and the line's figures as they were shown then.
+         */
+        JobAnswerLineRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            kind: components["schemas"]["PositionKind"];
+            /** Linegross */
+            lineGross: string | null;
+            /** Linenet */
+            lineNet: string | null;
+            /**
+             * Positionid
+             * Format: uuid
+             */
+            positionId: string;
+            /** Quantity */
+            quantity: string | null;
+            /** Text */
+            text: string;
+            timeUnit: components["schemas"]["LabourTimeUnit"] | null;
+            unitPrice: components["schemas"]["UnitPriceRead"] | null;
+            /** Workunitsperhour */
+            workUnitsPerHour: string | null;
+        };
+        /**
          * JobAnswerRead
          * @description One recorded answer (KAN-811): who, how and when, and the amount said yes to
-         *     (null when the job had no price yet, ruling 167).
+         *     (null when the job had no price yet, ruling 167). `lines`: the job's lines as they
+         *     stood (KAN-1005); empty for an answer recorded before they were kept.
          */
         JobAnswerRead: {
             amount: components["schemas"]["AmountRead"] | null;
@@ -12404,6 +12437,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Lines */
+            lines?: components["schemas"]["JobAnswerLineRead"][];
             /** Note */
             note: string | null;
             /**

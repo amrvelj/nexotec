@@ -48,6 +48,7 @@ from app.aftersales.models.service_order import (
     ServiceOrder,
     ServiceOrderJob,
     ServiceOrderState,
+    live_job,
 )
 from app.aftersales.models.service_stay import ServiceOrderStay, ServiceStay
 from app.aftersales.services import advisor as order_advisor
@@ -110,6 +111,7 @@ def _waiting_for_answer(order_id_column: Any) -> Exists:
     return exists().where(
         ServiceOrderJob.service_order_id == order_id_column,
         ServiceOrderJob.answer_state == JobAnswerState.WAITING,
+        live_job(),
     )
 
 
@@ -121,6 +123,7 @@ def waiting_for_answer_ids(db: Session, order_ids: list[uuid.UUID]) -> set[uuid.
             select(ServiceOrderJob.service_order_id).where(
                 ServiceOrderJob.service_order_id.in_(order_ids),
                 ServiceOrderJob.answer_state == JobAnswerState.WAITING,
+                live_job(),
             )
         )
     )

@@ -64,8 +64,10 @@ from sqlalchemy import (
     select,
 )
 from sqlalchemy.orm import Mapped, column_property, mapped_column
+from sqlalchemy.sql.elements import ColumnElement
 
 from app.aftersales.models.service_stay import ServiceOrderWorkshopStatus
+from app.core.append_only import refuse_changes_on
 from app.core.base import PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, VersionedMixin
 from app.core.enum_type import StoredEnum
 from app.core.money import PriceEntry
@@ -324,12 +326,30 @@ class ServiceOrderJob(PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, Base):
     stopped_by: Mapped[uuid.UUID | None] = mapped_column(GUID(), nullable=True)
     hours_billed: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
 
+    # «Removed» (ADR-278 (2), check 213; KAN-1005): a job that has an answer is never deleted.
+    # «Delete» marks it removed: its answers, their lines and its history stay; its positions
+    # go, as before (what the customer answered is kept in the answer's lines). A removed job
+    # is in no read, total, list or planner of the order (`live_job`), and is never changed
+    # again. A job without an answer is still deleted.
+    removed_at: Mapped[dt.datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    removed_by: Mapped[uuid.UUID | None] = mapped_column(
+        GUID(), nullable=True, comment="Owned by the platform context (User.id). No DB-level FK."
+    )
+
+
+def live_job() -> ColumnElement[bool]:
+    """The condition every read of an order's jobs carries: not removed (ADR-278 (2))."""
+
+    return ServiceOrderJob.removed_at.is_(None)
+
 
 class ServiceOrderJobAnswer(PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, Base):
     """One answer of the customer to a job (KAN-811; table 3.2, checks 3 to 5).
 
-    Its own record, never changed: every answer of a job is kept while the job
-    exists (deleting a job deletes its answers; the order's history keeps them), so «accepted before: CHF x»
+    Its own record, never changed — and refused by the database (ADR-276, KAN-1005): an
+    UPDATE or DELETE of a row raises. A job that has an answer is never deleted, only
+    marked removed (ADR-278 (2)), so its answers stay. Each answer keeps the job's lines as
+    they stood (`ServiceOrderJobAnswerLine`, ADR-278 (1)), so «accepted before: CHF x»
     (ruling 30) and who answered how and when are read from here, never typed.
     `amount_net`/`amount_gross` are the job's amount the customer said yes to, to the
     Rappen — null when the job had no price yet (ruling 167): such a job never waits
@@ -352,6 +372,50 @@ class ServiceOrderJobAnswer(PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, 
     hours_billed: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     recorded_at: Mapped[dt.datetime] = mapped_column(UTCDateTime(), nullable=False)
     recorded_by: Mapped[uuid.UUID | None] = mapped_column(GUID(), nullable=True)
+
+
+class ServiceOrderJobAnswerLine(PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, Base):
+    """One line of the job as it stood when the answer was recorded (ADR-278 (1), check 213;
+    KAN-1005): what the customer answered, kept beside the answer whatever the lines become.
+
+    A copy, never a link: `position_id` names the position it was copied from (it may be
+    changed or deleted since). The price as typed (`unit_price`, `price_entered`, `vat_rate`)
+    and the figures shown then (per unit and for the line, net and gross, to the Rappen for
+    the line); `quantity` and `time_unit`/`work_units_per_hour` as typed (null for a text,
+    1 for a fixed price). Never changed, refused by the database (ADR-276). The article comes
+    with the article position (AS2-02)."""
+
+    __tablename__ = "service_order_job_answer_line"
+
+    answer_id: Mapped[uuid.UUID] = mapped_column(
+        GUID(), ForeignKey("service_order_job_answer.id"), nullable=False, index=True
+    )
+    service_order_id: Mapped[uuid.UUID] = mapped_column(
+        GUID(), ForeignKey("service_order.id"), nullable=False, index=True
+    )
+    job_id: Mapped[uuid.UUID] = mapped_column(GUID(), ForeignKey("service_order_job.id"), nullable=False)
+    position_id: Mapped[uuid.UUID] = mapped_column(
+        GUID(), nullable=False, comment="The service_order_position copied (same context); no FK: the position may go."
+    )
+    sort_index: Mapped[int] = mapped_column(Integer, nullable=False)
+    kind: Mapped[PositionKind] = mapped_column(StoredEnum(PositionKind, length=16), nullable=False)
+    text: Mapped[str] = mapped_column(String(1000), nullable=False)
+    quantity: Mapped[Decimal | None] = mapped_column(TIME_TYPE, nullable=True)
+    time_unit: Mapped[LabourTimeUnit | None] = mapped_column(StoredEnum(LabourTimeUnit, length=16), nullable=True)
+    work_units_per_hour: Mapped[Decimal | None] = mapped_column(WORK_UNITS_PER_HOUR_TYPE, nullable=True)
+    unit_price: Mapped[Decimal | None] = mapped_column(UNIT_PRICE_TYPE, nullable=True)
+    price_entered: Mapped[PriceEntry | None] = mapped_column(StoredEnum(PriceEntry, length=8), nullable=True)
+    vat_rate: Mapped[Decimal | None] = mapped_column(VAT_RATE_TYPE, nullable=True)
+    unit_price_net: Mapped[Decimal | None] = mapped_column(UNIT_PRICE_TYPE, nullable=True)
+    unit_price_gross: Mapped[Decimal | None] = mapped_column(UNIT_PRICE_TYPE, nullable=True)
+    line_net: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
+    line_gross: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
+
+
+# ADR-276, ADR-278 (7): the answer and its lines are refused UPDATE and DELETE by the database
+# (the migration `fd5db9e1b7dd` installs the same trigger).
+refuse_changes_on(ServiceOrderJobAnswer.__table__)  # type: ignore[arg-type]
+refuse_changes_on(ServiceOrderJobAnswerLine.__table__)  # type: ignore[arg-type]
 
 
 class ServiceOrderPosition(PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, Base):

@@ -35,6 +35,7 @@ from app.aftersales.models.service_order import (
     ServiceOrderPosition,
     ServiceOrderQualityCheck,
     ServiceOrderState,
+    live_job,
 )
 from app.aftersales.models.service_stay import (
     ServiceOrderStay,
@@ -114,6 +115,7 @@ def counted_labour(db: Session, order: ServiceOrder) -> list[ServiceOrderPositio
             select(ServiceOrderJob).where(
                 ServiceOrderJob.service_order_id == order.id,
                 ServiceOrderJob.answer_state == JobAnswerState.ACCEPTED,
+                live_job(),
             )
         )
     )
@@ -155,6 +157,7 @@ def labour_to_check(db: Session, order: ServiceOrder, labour: list[ServiceOrderP
                 ServiceOrderJob.service_order_id == order.id,
                 ServiceOrderJob.answer_state == JobAnswerState.WAITING,
                 ServiceOrderJob.stopped_at.is_(None),
+                live_job(),
             )
         )
     ) & ever_accepted

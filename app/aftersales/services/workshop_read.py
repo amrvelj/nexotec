@@ -16,7 +16,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.aftersales.models.service_clock import ServiceOrderClock
-from app.aftersales.models.service_order import ServiceOrder, ServiceOrderJob, ServiceOrderPosition
+from app.aftersales.models.service_order import ServiceOrder, ServiceOrderJob, ServiceOrderPosition, live_job
 from app.aftersales.schemas.service_order import LabourTimeRead
 from app.aftersales.schemas.workshop import (
     ClockCorrectionRead,
@@ -38,7 +38,7 @@ from app.vehicle.public import current_plates_in_house
 
 
 def get_job_or_404(db: Session, *, tenant_id: uuid.UUID, job_id: uuid.UUID) -> ServiceOrderJob:
-    job = db.scalar(select(ServiceOrderJob).where(ServiceOrderJob.tenant_id == tenant_id, ServiceOrderJob.id == job_id))
+    job = db.scalar(select(ServiceOrderJob).where(ServiceOrderJob.tenant_id == tenant_id, ServiceOrderJob.id == job_id, live_job()))
     if job is None:
         raise NotFoundError(f"Job {job_id} was not found.")
     return job
