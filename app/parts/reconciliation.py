@@ -10,7 +10,7 @@ repaired.
 - a location row names a location that exists (`parts_location.location_id`; ADR-267 (2) — the
   one place in Parts that holds a location's id).
 
-Units, article groups, reasons, articles, their supplier numbers, shelf rows and prices hold no
+Units, article groups, reasons, articles, their supplier numbers, shelf rows, prices and alternatives hold no
 other context's id (they name Parts' own supplier and location rows). The vehicle joins here
 with the tables that name it.
 """
@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 
 from app.contact.public import contact_reference_check
 from app.core.reconciliation import ReconciliationRun, ReferenceCheck, StateCheck, run_reconciliation
-from app.parts.models.article import Article, ArticleSupplierNumber
+from app.parts.models.article import Article, ArticleAlternative, ArticleSupplierNumber
 from app.parts.models.article_location import ArticleLocation, ArticlePrice, PartsLocation
 from app.parts.models.master_data import ArticleGroup, Reason, Unit
 from app.parts.models.starting_set import StartingSet
@@ -39,6 +39,7 @@ ACTOR_TABLES = (
     PartsLocation,
     ArticleLocation,
     ArticlePrice,
+    ArticleAlternative,
 )
 
 CHECKS: list[ReferenceCheck | StateCheck] = [
@@ -60,6 +61,7 @@ CHECKS: list[ReferenceCheck | StateCheck] = [
             PartsLocation,
             ArticleLocation,
             ArticlePrice,
+            ArticleAlternative,
         )
     ),
     contact_reference_check(

@@ -196,7 +196,7 @@ def test_the_grid_schema_names_the_columns_their_types_and_what_shows_by_default
     assert {name: field["type"] for name, field in fields.items()} == {
         "number": "text", "name": "text", "articleGroupName": "text", "kind": "enum", "unitName": "text",
         "manufacturer": "text", "manufacturerNumber": "text", "isActive": "boolean", "isUnchecked": "boolean",
-        "inHouse": "boolean", "purchaseUnitName": "text", "purchaseUnitContent": "number", "createdAt": "datetime",
+        "inHouse": "boolean", "purchaseUnitName": "text", "purchaseUnitContent": "number", "replacedByNumber": "text", "createdAt": "datetime",
         "updatedAt": "datetime",
     }
     assert all(field["sortable"] for field in fields.values())

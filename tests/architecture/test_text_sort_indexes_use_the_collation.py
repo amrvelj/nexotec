@@ -31,6 +31,11 @@ _DERIVED_WORD_SORTS: dict[tuple[str, str], str] = {
     ("app.parts.services.article_grid.ARTICLE_COLUMNS", "unit_name"): (
         "KAN-963: the unit's name, read from `parts_unit` — as the article group's"
     ),
+    ("app.parts.services.article_grid.ARTICLE_COLUMNS", "replaced_by_number"): (
+        "KAN-963 (decision 121): the successor's number, read from the successor's own row — never copied onto "
+        "the old article; one Betrieb's articles are sorted. A read-only expression carries no `IDENTIFIER_TEXT`, "
+        "so it sorts as a word, where the article's own number keeps byte order"
+    ),
 }
 
 

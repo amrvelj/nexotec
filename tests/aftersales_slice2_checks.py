@@ -212,6 +212,12 @@ PROOFS: dict[tuple[str, int], tuple[str, ...]] = {
         "tests/parts/test_kan963_article_shelf.py::test_a_save_that_does_not_touch_minimum_and_target_leaves_them_as_they_were",
         "tests/parts/test_kan963_article_shelf.py::test_a_stock_article_without_a_storage_place_is_refused",
     ),
+    # KAN-963 PR 10: the old number's search names the successor; alternatives are linked both ways.
+    # How many of the old one are on hand, and «offered when not free», need the shelf (KAN-1007).
+    ("KAN-963", 196): (
+        "tests/parts/test_kan963_article_links.py::test_check_196_the_old_number_finds_the_article_and_names_its_successor",
+        "tests/parts/test_kan963_article_links.py::test_alternatives_are_read_both_ways_and_belong_to_the_save_that_names_them",
+    ),
     # KAN-963 PR 9, at the API so far: the article's read carries no price for the technician (152)
     # and no purchase price without «see purchase prices and cost» (153). The screens of «Teile»
     # add theirs with the screens PR.

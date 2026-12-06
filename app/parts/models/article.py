@@ -26,10 +26,18 @@ Parts; arrives with the article's shelf data), and **active** or **inactive**.
 **A supplier's article number** (`parts_article_supplier_number`): one per article and
 supplier, pointing at Parts' own supplier row (ADR-267 (1)) — never the contact's id again.
 
+**Successor, alternatives, merge** (decisions 121 and 178; ruling 205; ADR-267 (6), (o)–(s)):
+`replaced_by_article_id` is the one link from an old article to the one that replaces it;
+`parts_article_alternative` holds a pair of articles that stand in for each other, stored once
+(the lower id first) and read both ways; `merged_into_article_id` names the article another
+was merged into — a merged article is inactive, is no longer listed, and its number finds the
+one it was merged into.
+
 The `(id, tenant_id)` unique constraint is the target of the composite foreign keys of the
 tables that name an article: a row can only name an article of its own Betrieb.
 """
 
+import datetime as dt
 import enum
 import unicodedata
 import uuid
@@ -47,12 +55,12 @@ from sqlalchemy import (
     select,
     text,
 )
-from sqlalchemy.orm import Mapped, column_property, mapped_column, validates
+from sqlalchemy.orm import Mapped, aliased, column_property, mapped_column, validates
 
-from app.core.base import PrimaryKeyMixin, TimestampMixin, VersionedMixin
+from app.core.base import PrimaryKeyMixin, TimestampMixin, VersionedMixin, utcnow
 from app.core.enum_type import StoredEnum
 from app.core.text_collation import IDENTIFIER_TEXT
-from app.core.types import GUID
+from app.core.types import GUID, UTCDateTime
 from app.db import Base
 from app.parts.models.master_data import NAME_LENGTH as UNIT_NAME_LENGTH
 from app.parts.models.master_data import ArticleGroup, Unit, fold_name
@@ -124,6 +132,23 @@ class Article(PrimaryKeyMixin, PartsTenantMixin, VersionedMixin, TimestampMixin,
             "purchase_unit_content IS NULL OR purchase_unit_content > 1",
             name="ck_parts_article_purchase_unit_content",
         ),
+        ForeignKeyConstraint(
+            ["replaced_by_article_id", "tenant_id"],
+            ["parts_article.id", "parts_article.tenant_id"],
+            name="fk_parts_article_replaced_by",
+            ondelete="RESTRICT",
+        ),
+        ForeignKeyConstraint(
+            ["merged_into_article_id", "tenant_id"],
+            ["parts_article.id", "parts_article.tenant_id"],
+            name="fk_parts_article_merged_into",
+            ondelete="RESTRICT",
+        ),
+        CheckConstraint("replaced_by_article_id <> id", name="ck_parts_article_not_its_own_successor"),
+        CheckConstraint("merged_into_article_id <> id", name="ck_parts_article_not_merged_into_itself"),
+        CheckConstraint(
+            "merged_into_article_id IS NULL OR is_active = false", name="ck_parts_article_merged_inactive"
+        ),
     )
 
     number: Mapped[str] = mapped_column(String(NUMBER_LENGTH), nullable=False, info=IDENTIFIER_TEXT)
@@ -155,6 +180,11 @@ class Article(PrimaryKeyMixin, PartsTenantMixin, VersionedMixin, TimestampMixin,
 
     search_text: Mapped[str] = mapped_column(Text, nullable=False, default="", info=IDENTIFIER_TEXT)
 
+    # Decision 121: the article that replaces this one. Decision 178, ruling 205: the article this
+    # one was merged into.
+    replaced_by_article_id: Mapped[uuid.UUID | None] = mapped_column(GUID(), nullable=True, index=True)
+    merged_into_article_id: Mapped[uuid.UUID | None] = mapped_column(GUID(), nullable=True, index=True)
+
     @validates("number")
     def _keep_the_number_key(self, _attribute: str, value: str) -> str:
         self.number_key = fold_number(value)
@@ -178,6 +208,42 @@ Article.article_group_name = column_property(  # type: ignore[attr-defined]
 Article.unit_name = column_property(  # type: ignore[attr-defined]
     select(Unit.name).where(Unit.id == Article.unit_id).correlate_except(Unit).scalar_subquery()
 )
+
+_Successor = aliased(Article)
+Article.replaced_by_number = column_property(  # type: ignore[attr-defined]
+    select(_Successor.number)
+    .where(_Successor.id == Article.replaced_by_article_id)
+    .correlate_except(_Successor)
+    .scalar_subquery()
+)
+
+
+class ArticleAlternative(PrimaryKeyMixin, PartsTenantMixin, Base):
+    """Two articles that stand in for each other (decision 121): stored once, the lower id
+    first, and read both ways. Created and removed, never changed."""
+
+    __tablename__ = "parts_article_alternative"
+    __table_args__ = (
+        UniqueConstraint("article_id", "other_article_id", name="uq_parts_article_alternative_pair"),
+        ForeignKeyConstraint(
+            ["article_id", "tenant_id"],
+            ["parts_article.id", "parts_article.tenant_id"],
+            name="fk_parts_article_alternative_article",
+            ondelete="RESTRICT",
+        ),
+        ForeignKeyConstraint(
+            ["other_article_id", "tenant_id"],
+            ["parts_article.id", "parts_article.tenant_id"],
+            name="fk_parts_article_alternative_other",
+            ondelete="RESTRICT",
+        ),
+        CheckConstraint("article_id < other_article_id", name="ck_parts_article_alternative_stored_once"),
+    )
+
+    article_id: Mapped[uuid.UUID] = mapped_column(GUID(), nullable=False, index=True)
+    other_article_id: Mapped[uuid.UUID] = mapped_column(GUID(), nullable=False, index=True)
+    created_at: Mapped[dt.datetime] = mapped_column(UTCDateTime(), nullable=False, default=utcnow)
+    created_by: Mapped[uuid.UUID | None] = mapped_column(GUID(), nullable=True)
 
 
 class ArticleSupplierNumber(PrimaryKeyMixin, PartsTenantMixin, TimestampMixin, Base):

@@ -533,3 +533,57 @@ def test_where_one_betrieb_folds_the_consumer_waits_for_no_article_of_a_betrieb_
     # Here the number moved with the re-pointed row; at the sister's the duplicate's was dropped
     # for the survivor's (one number per article and supplier).
     assert sorted(_numbers(db_session)) == sorted([("BB-V-1182", survivor, "N-1"), ("BS-V-3340", survivor, "N-9")])
+
+
+def test_an_article_merge_moving_a_suppliers_number_and_his_contact_merge_wait_in_turn(
+    engine, db_session, shop, factory, monkeypatch
+):
+    """Ruling 205 and ADR-267 (e), (q): a contact merge consumed while an article merge moves that
+    supplier's number waits for the article merge — on the contact lock the merge takes first, as
+    every Parts writer does, and behind it on the article rows the merge holds (so this test would
+    also pass on the rows alone: it pins the outcome, not which lock is met first) — and then
+    folds the number where the article merge left it: on the article that stays."""
+
+    from app.parts.services import article_merge
+
+    duplicate, survivor = _two_suppliers(db_session, shop)
+    _create(factory, shop, "A-1")
+    _create(factory, shop, "A-2", supplier_numbers=[articles_service.SupplierNumber(duplicate, "K-1")])
+    ids = {number: article_id for number, article_id in db_session.execute(select(Article.number, Article.id))}
+    # The article merge holds the duplicate's lock and has moved the number; it has not committed.
+    reached, release = _pause(monkeypatch, article_merge, "_move_supplier_numbers", "merging")
+    errors: list[Exception] = []
+
+    def merging():
+        with factory() as session:
+            article_merge.merge_articles(
+                session,
+                dealership_id=shop.dealership_id,
+                survivor_id=ids["A-1"],
+                survivor_version=1,
+                merged_id=ids["A-2"],
+                merged_version=1,
+                actor_id=None,
+            )
+            session.commit()
+
+    def consuming():
+        with factory() as session:
+            _consume(session, duplicate)
+
+    merger = _run("merging", errors, merging)
+    try:
+        assert reached.wait(timeout=10), "the article merge never moved the numbers"
+        with factory() as contacts:
+            _merge(contacts, duplicate, survivor, dealer_group_of(shop.dealership_id))  # commits; no Parts lock
+        consumer = _run("consumer", errors, consuming)
+        _wait_until_a_backend_waits_on_a_lock(engine)  # the consumer waits on the article merge's lock
+        release.set()
+        merger.join(timeout=10)
+        consumer.join(timeout=10)
+    finally:
+        release.set()
+
+    assert not merger.is_alive() and not consumer.is_alive()
+    assert errors == []
+    assert _numbers(db_session) == [("A-1", survivor, "K-1")]

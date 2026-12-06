@@ -1,7 +1,8 @@
 """The article search (KAN-963; slice 2, section 3.1, decision 141; ADR-261 (5); check 101).
 
-The search covers our number, the name, the manufacturer's number, every supplier's number
-and, for a stock article, its storage place at every location. Case, spaces, dots and dashes are ignored; «ü», «ä» and «ö» also match «ue», «ae» and
+The search covers our number, the name, the manufacturer's number, every supplier's number,
+for a stock article its storage place at every location, and the numbers of every article
+merged into it (ruling 205). Case, spaces, dots and dashes are ignored; «ü», «ä» and «ö» also match «ue», «ae» and
 «oe»; words can come in any order. It also finds by article group (section 3.1, «A stock
 article»).
 
@@ -48,7 +49,16 @@ def rebuild_search_text(db: Session, article: Article) -> None:
     db.flush()
     numbers = db.scalars(select(ArticleSupplierNumber.number).where(ArticleSupplierNumber.article_id == article.id))
     places = db.scalars(select(ArticleLocation.storage_place).where(ArticleLocation.article_id == article.id))
-    article.search_text = search_text_of(article, numbers, places)
+    # Ruling 205: the number of an article merged into this one keeps finding this one.
+    merged = [
+        number
+        for row in db.execute(
+            select(Article.number, Article.manufacturer_number).where(Article.merged_into_article_id == article.id)
+        )
+        for number in row
+        if number
+    ]
+    article.search_text = search_text_of(article, [*numbers, *merged], places)
 
 
 def query_words(q: str | None) -> list[str]:

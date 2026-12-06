@@ -2,13 +2,13 @@
 and reasons, the marker of the starting set copied, what it keeps about its suppliers
 (`parts_supplier`; the contact itself is Contact's to export), Parts' copy of its locations'
 names, and its articles with the numbers their suppliers know them by, where each is kept on
-the shelf and its prices. Every Parts table carries
+the shelf, its prices and its alternatives. Every Parts table carries
 `tenant_id`, so each is scoped by it."""
 
 from collections.abc import Sequence
 
 from app.core.export import ExportedTable, TableExporter, table_of
-from app.parts.models.article import Article, ArticleSupplierNumber
+from app.parts.models.article import Article, ArticleAlternative, ArticleSupplierNumber
 from app.parts.models.article_location import ArticleLocation, ArticlePrice, PartsLocation
 from app.parts.models.master_data import ArticleGroup, Reason, Unit
 from app.parts.models.starting_set import StartingSet
@@ -35,4 +35,5 @@ class PartsExporter(TableExporter):
             _tenant(PartsLocation),
             _tenant(ArticleLocation),
             _tenant(ArticlePrice),
+            _tenant(ArticleAlternative),
         )

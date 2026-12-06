@@ -102,6 +102,21 @@ def in_force(db: Session, article_id: uuid.UUID) -> dict[tuple[uuid.UUID, PriceK
     return latest
 
 
+def price_history(db: Session, article: Article) -> list[ArticlePrice]:
+    """Every price row of the article, and of every article merged into it (ruling 205: the
+    other's price history moves over — read, never moved: the rows are append-only), newest
+    first. Only the article's own rows are ever in force."""
+
+    merged = select(Article.id).where(Article.merged_into_article_id == article.id)
+    return list(
+        db.scalars(
+            select(ArticlePrice)
+            .where((ArticlePrice.article_id == article.id) | ArticlePrice.article_id.in_(merged))
+            .order_by(ArticlePrice.created_at.desc(), ArticlePrice.sequence.desc(), ArticlePrice.id.desc())
+        )
+    )
+
+
 def _actor_name(db: Session, *, dealership_id: uuid.UUID, user_id: uuid.UUID | None) -> str | None:
     """The name a price row freezes: the user as the Betrieb knows them; someone acting without
     working in it (Nexotec staff in a support session) by their account's name."""

@@ -37,18 +37,21 @@ from app.parts.schemas.article import (
     PartsArticleCreate,
     PartsArticleListPriceConfirmation,
     PartsArticleLocationRead,
+    PartsArticleMerge,
     PartsArticlePage,
     PartsArticlePriceRead,
     PartsArticlePricesWrite,
     PartsArticlePurchaseRead,
     PartsArticleRead,
+    PartsArticleRefRead,
     PartsArticleSalesPriceRead,
     PartsArticleShelfRead,
     PartsArticleSummary,
     PartsArticleSupplierNumberRead,
     PartsArticleUpdate,
 )
-from app.parts.services import article_grid, article_prices, articles
+from app.parts.services import article_grid, article_merge, article_prices, articles
+from app.parts.services.article_links import ArticleRef
 
 router = APIRouter(
     tags=["parts-articles"],
@@ -86,6 +89,12 @@ def _sales_price(price: article_prices.SalesPrice | None, *, sees_purchase: bool
     return PartsArticleSalesPriceRead(amount=price.amount, source=price.source, entered=price.entered, since=price.since)
 
 
+def _ref(item: ArticleRef | None) -> PartsArticleRefRead | None:
+    if item is None:
+        return None
+    return PartsArticleRefRead(article_id=item.article_id, number=item.number, name=item.name, is_active=item.is_active)
+
+
 def read_article(db: Session, article: Article, principal: Principal) -> PartsArticleRead:
     """The article as this reader may see it: its purchase prices, and a sales price worked out
     from one, only with `parts_purchase_prices`."""
@@ -105,6 +114,9 @@ def read_article(db: Session, article: Article, principal: Principal) -> PartsAr
             )
             for number in view.supplier_numbers
         ],
+        replaced_by=_ref(view.replaced_by),
+        alternatives=[ref for item in view.alternatives if (ref := _ref(item)) is not None],
+        merged_into=_ref(view.merged_into),
         locations=[
             PartsArticleLocationRead(
                 location_id=location.location_id,
@@ -192,6 +204,14 @@ def list_articles(
         ),
     ),
     sort: str | None = Query(default=None, description="Any grid-schema field that sorts, e.g. 'name:asc'"),
+    supplier_contact_id: uuid.UUID | None = Query(
+        default=None,
+        alias="supplierContactId",
+        description=(
+            "A supplier's articles (T15): those with a number of this supplier contact, or that prefer him at a "
+            "location. A contact the Betrieb keeps nothing about lists nothing."
+        ),
+    ),
     limit: int = Query(default=settings.pagination_default_limit, ge=1, le=settings.pagination_max_limit),
     cursor: str | None = Query(default=None),
     principal: Principal = Depends(_READ),
@@ -209,7 +229,7 @@ def list_articles(
         cursor=cursor,
     )
     rows, next_cursor, total, total_is_estimate = article_grid.list_articles(
-        db, dealership_id=dealership_id, chip=chip, q=q, query=query
+        db, dealership_id=dealership_id, chip=chip, q=q, query=query, supplier_contact_id=supplier_contact_id
     )
     old = article_prices.articles_with_an_old_list_price(
         db, dealership_id=dealership_id, article_ids=[row.id for row in rows]
@@ -275,6 +295,38 @@ def change_article(
         prices=price_changes(body.prices),
         confirm_double=body.confirm_double,
         checked=body.checked,
+        alternatives=body.alternative_article_ids,
+    )
+    db.commit()
+    db.refresh(article)
+    return read_article(db, article, principal)
+
+
+@router.post(
+    f"{_BASE}/{{article_id}}/merge",
+    response_model=PartsArticleRead,
+    description=(
+        "Ruling 205: the article named in the body is merged into the one the path names, which stays (If-Match: its "
+        "version; `articleVersion`: the other's). Refused while the two have different units."
+    ),
+)
+def merge_articles(
+    dealership_id: uuid.UUID,
+    article_id: uuid.UUID,
+    body: PartsArticleMerge,
+    if_match: int = Depends(require_if_match),
+    principal: Principal = Depends(_WRITE),
+    db: Session = Depends(get_db),
+):
+    guard(db, dealership_id, principal)
+    article = article_merge.merge_articles(
+        db,
+        dealership_id=dealership_id,
+        survivor_id=article_id,
+        survivor_version=if_match,
+        merged_id=body.article_id,
+        merged_version=body.article_version,
+        actor_id=principal.user_id,
     )
     db.commit()
     db.refresh(article)

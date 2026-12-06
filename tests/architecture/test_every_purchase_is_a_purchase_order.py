@@ -49,6 +49,7 @@ _PARTS_TABLES: dict[str, str] = {
     "parts_supplier": "What the parts store knows about a supplier — our customer number, his shop, his periods: whom one buys from, not something bought.",
     "parts_article": "What can be bought and sold as a part — number, name, group, unit, pack: the thing a purchase names, not a purchase.",
     "parts_article_supplier_number": "The number a supplier knows an article by: how one would order it, not that anyone did.",
+    "parts_article_alternative": "Two articles that stand in for each other: which part one could take instead, not that anything was bought.",
     "parts_location": "Parts' copy of a location's name, which the shelf rows and prices point at: a place, nothing bought.",
     "parts_article_location": "Where a stock article is kept at a location — storage place, minimum, target, the supplier one would order from: a wish for the shelf, not an order.",
     "parts_article_price": "A price of an article at a location as entered — purchase, list or by hand: what one would pay or ask, not a purchase (a purchase order line keeps its own price).",

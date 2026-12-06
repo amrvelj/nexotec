@@ -24,12 +24,15 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.list_query import ColumnSpec, GridSchemaRead, ListQuery, Registry, grid_schema, run_list_query
-from app.parts.models.article import Article, ArticleKind
+from app.parts.models.article import Article, ArticleKind, ArticleSupplierNumber
+from app.parts.models.article_location import ArticleLocation
+from app.parts.models.supplier import Supplier
 from app.parts.services.article_prices import list_price_old_clause
 from app.parts.services.article_search import search_clauses
 
 _GROUP_NAME = Article.article_group_name  # type: ignore[attr-defined]
 _UNIT_NAME = Article.unit_name  # type: ignore[attr-defined]
+_SUCCESSOR_NUMBER = Article.replaced_by_number  # type: ignore[attr-defined]
 
 _L = "parts.articles.columns."
 
@@ -50,6 +53,7 @@ ARTICLE_COLUMNS: Registry = (
     ColumnSpec("inHouse", Article.in_house, "boolean", _L + "inHouse"),
     ColumnSpec("purchaseUnitName", Article.purchase_unit_name, "text", _L + "purchaseUnitName"),
     ColumnSpec("purchaseUnitContent", Article.purchase_unit_content, "number", _L + "purchaseUnitContent"),
+    ColumnSpec("replacedByNumber", _SUCCESSOR_NUMBER, "text", _L + "replacedByNumber"),
     ColumnSpec("createdAt", Article.created_at, "datetime", _L + "createdAt"),
     ColumnSpec("updatedAt", Article.updated_at, "datetime", _L + "updatedAt"),
 )
@@ -66,6 +70,8 @@ ARTICLE_EXCLUDED_COLUMNS: dict[str, str] = {
     "search_text": "the folded text the search reads (decision 141); every part of it is a column or the search's",
     "created_by": "a user id with no label column; the article's history names who created it",
     "updated_by": "a user id with no label column; the article's history names who changed it",
+    "replaced_by_article_id": "the successor's id; shown by `replacedByNumber`, the article's read names it whole",
+    "merged_into_article_id": "a merged article is no longer listed (ruling 205); its read names the one it went into",
 }
 
 DEFAULT_ARTICLE_SORT = (("number", "asc"),)
@@ -85,12 +91,20 @@ def article_grid_schema() -> GridSchemaRead:
 
 
 def list_articles(
-    db: Session, *, dealership_id: uuid.UUID, chip: str | None, q: str | None, query: ListQuery
+    db: Session,
+    *,
+    dealership_id: uuid.UUID,
+    chip: str | None,
+    q: str | None,
+    query: ListQuery,
+    supplier_contact_id: uuid.UUID | None = None,
 ) -> tuple[list[Article], str | None, int, bool]:
-    """A page of the Betrieb's articles: the chip and the search narrow it, `query` filters
-    and sorts over `ARTICLE_COLUMNS`."""
+    """A page of the Betrieb's articles: the chip, the search and a supplier (T15's articles: a
+    number of his, or preferred at a location) narrow it, `query` filters and sorts over
+    `ARTICLE_COLUMNS`."""
 
-    stmt: Select = select(Article)
+    # A merged article is no longer listed: its number finds the one it was merged into.
+    stmt: Select = select(Article).where(Article.merged_into_article_id.is_(None))
     if chip == "without_stock":
         stmt = stmt.where(Article.kind == ArticleKind.WITHOUT_STOCK)
     elif chip == "unchecked":
@@ -100,6 +114,12 @@ def list_articles(
     elif chip == "list_price_old":
         stmt = stmt.where(list_price_old_clause(db, dealership_id=dealership_id))
     stmt = stmt.where(*search_clauses(db, dealership_id=dealership_id, q=q))
+    if supplier_contact_id is not None:
+        his = select(Supplier.id).where(Supplier.tenant_id == dealership_id, Supplier.contact_id == supplier_contact_id)
+        stmt = stmt.where(
+            Article.id.in_(select(ArticleSupplierNumber.article_id).where(ArticleSupplierNumber.supplier_id.in_(his)))
+            | Article.id.in_(select(ArticleLocation.article_id).where(ArticleLocation.preferred_supplier_id.in_(his)))
+        )
     return run_list_query(
         db,
         stmt,

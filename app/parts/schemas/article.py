@@ -143,6 +143,8 @@ class PartsArticleSummary(CamelModel):
     purchase_unit_content: Decimal | None
     # «List price old» (decision 122) at one of the Betrieb's locations.
     is_list_price_old: bool
+    # «Replaced by» (decision 121): the successor's number; the article's read names it whole.
+    replaced_by_number: str | None
     created_at: dt.datetime
     updated_at: dt.datetime
 
@@ -155,6 +157,15 @@ class PartsArticlePage(CamelModel):
     total_is_estimate: bool
 
 
+class PartsArticleRefRead(CamelModel):
+    """Another article an article names."""
+
+    article_id: uuid.UUID
+    number: str
+    name: str
+    is_active: bool
+
+
 class PartsArticleRead(PartsArticleSummary):
     article_group_id: uuid.UUID
     unit_id: uuid.UUID
@@ -163,6 +174,12 @@ class PartsArticleRead(PartsArticleSummary):
     supplier_numbers: list[PartsArticleSupplierNumberRead]
     # Every location the article has a price or a place on the shelf at.
     locations: list[PartsArticleLocationRead]
+    # Decision 121: the article that replaces this one, and the articles that stand in for it
+    # (read both ways). Offered in the search; neither changes a line by itself.
+    replaced_by: PartsArticleRefRead | None
+    alternatives: list[PartsArticleRefRead]
+    # Ruling 205: the article this one was merged into; a merged article is changed no more.
+    merged_into: PartsArticleRefRead | None
     version: int
 
 
@@ -221,10 +238,24 @@ class PartsArticleUpdate(CamelModel):
     purchase_unit_name: Annotated[str, Field(max_length=NAME_LENGTH)] | None = None
     purchase_unit_content: Content | None = None
     supplier_numbers: Annotated[list[PartsArticleSupplierNumber], Field(max_length=50)] | None = None
+    # «Replaced by» (decision 121): another article of the Betrieb; null takes it away.
+    replaced_by_article_id: uuid.UUID | None = None
+    # The alternatives (decision 121), when named: the article's whole list afterwards.
+    alternative_article_ids: Annotated[list[uuid.UUID], Field(max_length=50)] | None = None
     prices: list[PartsArticlePricesWrite] = Field(default_factory=list, max_length=50)
     confirm_double: bool = False
     # Takes «new, not checked» away (decision 122). It is never set here.
     checked: bool = False
+
+
+class PartsArticleMerge(CamelModel):
+    """Ruling 205: the article merged into the one the path names (the one that stays), with the
+    version of it the user saw."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    article_id: uuid.UUID
+    article_version: int = Field(ge=1)
 
 
 class PartsArticleListPriceConfirmation(CamelModel):

@@ -64,7 +64,8 @@ from app.parts.models.article import Article, ArticleKind, ArticleSupplierNumber
 from app.parts.models.article_location import ArticlePrice, PartsLocation, PriceKind
 from app.parts.models.master_data import ArticleGroup, Unit
 from app.parts.models.supplier import Supplier
-from app.parts.services import article_prices, article_shelf, field_rules
+from app.parts.services import article_links, article_prices, article_shelf, field_rules
+from app.parts.services.article_links import ArticleRef
 from app.parts.services.article_prices import LocationPrices, SalesPrice
 from app.parts.services.article_search import rebuild_search_text
 from app.parts.services.article_shelf import ShelfChange
@@ -84,6 +85,8 @@ FIELDS = (
     "purchase_unit_name",
     "purchase_unit_content",
     "is_active",
+    # Decision 121: the article that replaces this one (`article_links.check_successor`).
+    "replaced_by_article_id",
 )
 _REQUIRED = frozenset({"number", "name", "article_group_id", "unit_id"})
 _TICKS = frozenset({"in_house", "is_active"})
@@ -147,6 +150,9 @@ class ArticleView:
     unit_takes_decimals: bool
     supplier_numbers: list[SupplierNumberView]
     locations: list[LocationView]
+    replaced_by: ArticleRef | None
+    alternatives: list[ArticleRef]
+    merged_into: ArticleRef | None
 
     @property
     def is_list_price_old(self) -> bool:
@@ -171,6 +177,17 @@ def get_article_or_404(db: Session, *, dealership_id: uuid.UUID, article_id: uui
     if article is None:
         raise _not_found()
     return article
+
+
+def refuse_if_merged(article: Article) -> None:
+    """A merged article is no longer changed (ruling 205): its number finds the one it was
+    merged into, which is the article to change."""
+
+    if article.merged_into_article_id is not None:
+        raise ConflictError(
+            "This article was merged into another one; change that one.",
+            details={"reason": "parts_article_merged", "mergedIntoArticleId": str(article.merged_into_article_id)},
+        )
 
 
 def _numbers(db: Session, article_id: uuid.UUID) -> list[tuple[ArticleSupplierNumber, Supplier]]:
@@ -245,7 +262,15 @@ def view(db: Session, article: Article, *, now: dt.datetime | None = None) -> Ar
             for number, supplier in _numbers(db, article.id)
         ],
         locations=_locations(db, article, now=now),
+        replaced_by=_ref(db, article.replaced_by_article_id),
+        alternatives=article_links.refs(db, article_links.alternative_ids(db, article.id)),
+        merged_into=_ref(db, article.merged_into_article_id),
     )
+
+
+def _ref(db: Session, article_id: uuid.UUID | None) -> ArticleRef | None:
+    found = article_links.refs(db, [article_id]) if article_id is not None else []
+    return found[0] if found else None
 
 
 def _audit(db: Session, article: Article) -> dict[str, Any]:
@@ -260,6 +285,8 @@ def _audit(db: Session, article: Article) -> dict[str, Any]:
         elif isinstance(value, ArticleKind):
             value = value.value
         snapshot[_camel(name)] = value
+    snapshot["alternativeArticleIds"] = sorted(str(other) for other in article_links.alternative_ids(db, article.id))
+    snapshot["mergedIntoArticleId"] = str(article.merged_into_article_id) if article.merged_into_article_id else None
     snapshot["supplierNumbers"] = sorted(
         ({"contactId": str(supplier.contact_id), "number": number.number} for number, supplier in _numbers(db, article.id)),
         key=lambda item: item["contactId"],
@@ -398,6 +425,8 @@ def _check_double(db: Session, article: Article, *, confirmed: bool) -> None:
             Article.manufacturer_number_key == article.manufacturer_number_key,
             Article.manufacturer_key == article.manufacturer_key,
             Article.id != article.id,
+            # A merged article is the one it was merged into, which the search finds by it.
+            Article.merged_into_article_id.is_(None),
         )
         .order_by(Article.number_key)
     ).first()
@@ -581,6 +610,7 @@ def _change(
     _lock_for_write(db, dealership_id=dealership_id, contacts=contacts)
     article = get_article_or_404(db, dealership_id=dealership_id, article_id=article_id, lock=True)
     check_version(article.version, expected_version, entity_name="Article")
+    refuse_if_merged(article)
     before = _audit(db, article)
     apply(article)
     db.flush()
@@ -618,9 +648,11 @@ def change_article(
     confirm_double: bool = False,
     checked: bool = False,
     refresh_prices: bool = False,
+    alternatives: list[uuid.UUID] | None = None,
 ) -> Article:
-    """Applies the fields in `changes` (the PATCH's fields set); `supplier_numbers`, when
-    given, is the article's whole list afterwards; `prices` are the prices the request names.
+    """Applies the fields in `changes` (the PATCH's fields set); `supplier_numbers` and
+    `alternatives`, when given, are the article's whole lists afterwards; `prices` are the prices
+    the request names.
     `checked` takes «new, not checked» away. `refresh_prices` enters a price again though it
     stands (a part taken over from a supplier again, KAN-964)."""
 
@@ -643,6 +675,11 @@ def change_article(
             _check_levels_fit(db, article, unit)
         if (article.manufacturer_key, article.manufacturer_number_key) != identity:
             _check_double(db, article, confirmed=confirm_double)
+        if "replaced_by_article_id" in cleaned:
+            article_links.check_successor(db, article)
+        if alternatives is not None:
+            linked, unlinked = article_links.set_alternatives(db, article, alternatives, actor_id=actor_id)
+            article_links.audit_the_other_side(db, article, linked=linked, unlinked=unlinked, actor_id=actor_id)
         if wanted is not None:
             _apply_supplier_numbers(db, article, wanted, group_id=group_id, actor_id=actor_id)
         article_prices.set_prices(db, article, prices, actor_id=actor_id, refresh=refresh_prices)

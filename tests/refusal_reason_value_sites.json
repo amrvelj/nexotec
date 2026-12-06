@@ -135,6 +135,16 @@
         "own_mailbox_in_error"
       ]
     },
+    "app/parts/services/article_links.py::_refuse::reason": {
+      "kind": "refusal",
+      "values": [
+        "parts_alternative_itself",
+        "parts_alternative_unknown",
+        "parts_successor_cycle",
+        "parts_successor_itself",
+        "parts_successor_unknown"
+      ]
+    },
     "app/parts/services/article_shelf.py::_refuse::reason": {
       "kind": "refusal",
       "values": [

@@ -65,6 +65,7 @@ from app.inventory.models.stock_item_option import StockItemOption
 from app.inventory.models.stock_item_publishing import StockItemMedia, StockItemPublishing
 from app.inventory.models.website_listing import StockItemWebsiteListing
 from app.parts.models.article import Article as PartsArticle
+from app.parts.models.article import ArticleAlternative as PartsArticleAlternative
 from app.parts.models.article import ArticleSupplierNumber as PartsArticleSupplierNumber
 from app.parts.models.article_location import ArticleLocation as PartsArticleLocation
 from app.parts.models.article_location import ArticlePrice as PartsArticlePrice
@@ -249,6 +250,7 @@ __all__ = [
     "OutboxMessage",
     "OverruledWarning",
     "PartsArticle",
+    "PartsArticleAlternative",
     "PartsArticleLocation",
     "PartsArticlePrice",
     "PartsArticleSupplierNumber",
