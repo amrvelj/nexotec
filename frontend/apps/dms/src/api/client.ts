@@ -86,7 +86,18 @@ function reportWrite(method: string | undefined) {
   }
 }
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+// KAN-1037: a few endpoints are reads the API takes as a POST because the
+// question is a body (the standard-text preview). Such a call passes
+// `{ readOnly: true }`: it is not announced as a write, so asking it does not
+// mark the whole cache stale. Only for an endpoint whose server side writes
+// nothing at all — a POST that stores a row, a call log line or a status is
+// a write and keeps its announcement.
+type RequestOptions = { readOnly?: boolean }
+
+async function request<T>(path: string, init: RequestInit = {}, options: RequestOptions = {}): Promise<T> {
+  const announce = () => {
+    if (!options.readOnly) reportWrite(init.method)
+  }
   const response = await fetch(`${API_BASE_URL}${path}`, {
     ...init,
     credentials: 'include',
@@ -97,7 +108,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   })
 
   if (response.status === 204) {
-    reportWrite(init.method)
+    announce()
     return undefined as T
   }
 
@@ -108,7 +119,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     throw toApiError(response.status, body as ApiErrorBody | null)
   }
 
-  reportWrite(init.method)
+  announce()
   return body as T
 }
 
@@ -213,8 +224,8 @@ export const api = {
   getDocumentLinkLogo,
   putBinary,
   postBinary,
-  post: <T>(path: string, body?: unknown, extraHeaders?: HeadersInit) =>
-    request<T>(path, { method: 'POST', body: body ? JSON.stringify(body) : undefined, headers: extraHeaders }),
+  post: <T>(path: string, body?: unknown, extraHeaders?: HeadersInit, options?: RequestOptions) =>
+    request<T>(path, { method: 'POST', body: body ? JSON.stringify(body) : undefined, headers: extraHeaders }, options),
   patch: <T>(path: string, body: unknown, extraHeaders?: HeadersInit) =>
     request<T>(path, { method: 'PATCH', body: JSON.stringify(body), headers: extraHeaders }),
   put: <T>(path: string, body: unknown, extraHeaders?: HeadersInit, options?: { keepalive?: boolean }) =>

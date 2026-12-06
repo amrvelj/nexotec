@@ -71,3 +71,33 @@ describe('query freshness (KAN-993)', () => {
     expect(offenders).toEqual([])
   })
 })
+
+describe('reads made over POST (KAN-1037, ADR-300)', () => {
+  // The endpoints whose server side writes nothing at all. A POST to one of them passes
+  // `{ readOnly: true }` so it does not mark the whole cache stale; any other POST is a write.
+  const READS_OVER_POST: Array<[file: string, path: RegExp]> = [
+    ['components/standardTexts/StandardTextEditor.tsx', /\/standard-text-previews`/],
+    ['components/numberRanges/NumberRangeDialog.tsx', /\/number-range-previews`/],
+  ]
+  // A call from `api` / `.post` up to the end of its argument list, closing paren included.
+  const postCalls = (source: string) => [...source.matchAll(/api\s*\.post(?:<[^>]*>)?\(([\s\S]*?)\)\s*(?:\n|\.then|$)/g)].map((m) => m[1])
+
+  it.each(READS_OVER_POST)('%s sends its preview as a read', (file, path) => {
+    const calls = postCalls(read(file)).filter((args) => path.test(args))
+    expect(calls).toHaveLength(1)
+    expect(calls[0]).toMatch(/\{\s*readOnly: true,?\s*\}/)
+  })
+
+  it('every POST to a preview endpoint is one of them, and nothing else claims readOnly', () => {
+    const offenders: string[] = []
+    for (const file of productionFiles(SRC)) {
+      for (const args of postCalls(read(file))) {
+        const isPreview = /-previews`/.test(args)
+        const claimsRead = /readOnly: true/.test(args)
+        const listed = READS_OVER_POST.some(([f, path]) => f === file && path.test(args))
+        if ((isPreview || claimsRead) && !listed) offenders.push(`${file}: ${args.slice(0, 80)}`)
+      }
+    }
+    expect(offenders).toEqual([])
+  })
+})
