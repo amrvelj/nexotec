@@ -12,20 +12,15 @@ row exists — correcting such a row rewrites history, which is Anto's decision.
 
 import datetime as dt
 import os
-import pathlib
-import subprocess
-import sys
 import uuid
 
-import psycopg
 import pytest
 from sqlalchemy import create_engine, text
 from sqlalchemy.exc import IntegrityError
 
 from app.contact.models.vehicle_party import VehicleParty, VehiclePartyRole
-from scripts.check_concurrent_alembic_upgrade import UPGRADE_TIMEOUT_S, libpq_url, sqlalchemy_url_for
+from tests.migration_support import AlembicRun, migrated_copy, run_alembic
 
-_REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 _REVISION = "c7e2a9f4b1d3"
 _DOWN_REVISION = "a4c1e6b9d2f7"
 _T0 = dt.datetime(2026, 3, 1, 9, 0, tzinfo=dt.UTC)
@@ -71,33 +66,14 @@ def test_open_zero_length_and_forward_periods_are_allowed(db_session, effective_
     assert db_session.query(VehicleParty).count() == 1
 
 
-def _alembic(url: str, *args: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
-        [sys.executable, "-m", "alembic", *args],
-        cwd=_REPO_ROOT,
-        env=dict(os.environ, DMS_DATABASE_URL=url),
-        capture_output=True,
-        text=True,
-        timeout=UPGRADE_TIMEOUT_S,
-        check=False,
-    )
+def _alembic(url: str, verb: str, revision: str) -> AlembicRun:
+    return run_alembic(url, verb, revision)
 
 
 @pytest.fixture(scope="module")
 def migrated_url():
-    base = os.environ["DMS_TEST_DATABASE_URL"]
-    name = "dms_kan643_" + uuid.uuid4().hex[:12]
-    admin_url = libpq_url(base, "postgres")
-    with psycopg.connect(admin_url, autocommit=True) as admin:
-        admin.execute(f'CREATE DATABASE "{name}"')
-    try:
-        url = sqlalchemy_url_for(base, name)
-        upgrade = _alembic(url, "upgrade", "heads")
-        assert upgrade.returncode == 0, upgrade.stderr[-3000:]
+    with migrated_copy() as url:  # at the heads (KAN-1017)
         yield url
-    finally:
-        with psycopg.connect(admin_url, autocommit=True) as admin:
-            admin.execute(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
 
 
 def _constraint_exists(url: str) -> bool:
@@ -116,7 +92,7 @@ def _constraint_exists(url: str) -> bool:
 def test_the_migration_refuses_to_run_over_an_inverted_row_and_adds_nothing(migrated_url):
     assert _constraint_exists(migrated_url)
     down = _alembic(migrated_url, "downgrade", _DOWN_REVISION)
-    assert down.returncode == 0, down.stderr[-3000:]
+    assert down.returncode == 0, down.output[-3000:]
     assert not _constraint_exists(migrated_url)
 
     engine = create_engine(migrated_url)
@@ -132,7 +108,7 @@ def test_the_migration_refuses_to_run_over_an_inverted_row_and_adds_nothing(migr
             )
         refused = _alembic(migrated_url, "upgrade", _REVISION)
         assert refused.returncode != 0
-        assert "KAN-643: vehicle_party holds 1 row(s)" in refused.stderr
+        assert "KAN-643: vehicle_party holds 1 row(s)" in refused.output
         assert not _constraint_exists(migrated_url)
 
         with engine.begin() as conn:
@@ -140,5 +116,5 @@ def test_the_migration_refuses_to_run_over_an_inverted_row_and_adds_nothing(migr
     finally:
         engine.dispose()
     again = _alembic(migrated_url, "upgrade", "heads")
-    assert again.returncode == 0, again.stderr[-3000:]
+    assert again.returncode == 0, again.output[-3000:]
     assert _constraint_exists(migrated_url)

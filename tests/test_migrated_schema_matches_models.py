@@ -29,14 +29,12 @@ import os
 import pathlib
 import subprocess
 import sys
-import uuid
 
-import psycopg
 import pytest
 from sqlalchemy import create_engine, text
-from sqlalchemy.engine import make_url
 
-from scripts.check_concurrent_alembic_upgrade import UPGRADE_TIMEOUT_S, libpq_url, sqlalchemy_url_for
+from scripts.check_concurrent_alembic_upgrade import UPGRADE_TIMEOUT_S
+from tests.migration_support import migrated_copy
 
 _REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]  # alembic.ini
 
@@ -79,21 +77,11 @@ def schema_differences(url: str) -> list[str]:
 
 @pytest.fixture(scope="module")
 def migrated_url():
-    """A database built by `alembic upgrade heads` from empty, dropped afterwards."""
+    """A copy of the worker's database built by `alembic upgrade heads` from empty (KAN-1017:
+    `tests/migration_support.py` builds it once per worker and asserts the upgrade green)."""
 
-    base = os.environ["DMS_TEST_DATABASE_URL"]
-    name = f"{make_url(base).database}_kan251_{uuid.uuid4().hex[:12]}"
-    admin_url = libpq_url(base, "postgres")
-    with psycopg.connect(admin_url, autocommit=True) as admin:
-        admin.execute(f'CREATE DATABASE "{name}"')
-    try:
-        url = sqlalchemy_url_for(base, name)
-        upgrade = _alembic(["upgrade", "heads"], url)
-        assert upgrade.returncode == 0, upgrade.stderr[-3000:]
+    with migrated_copy() as url:  # at the heads (KAN-1017)
         yield url
-    finally:
-        with psycopg.connect(admin_url, autocommit=True) as admin:
-            admin.execute(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
 
 
 def test_a_migrated_database_is_exactly_the_schema_the_models_declare(migrated_url):
@@ -147,7 +135,7 @@ def test_a_drifted_database_is_reported(migrated_url):
 
     # Back in step, `--fail` is quiet: exit 0 and an empty list.
     restored = _compare_cli(migrated_url, "--fail")
-    assert restored.returncode == 0, restored.stderr[-3000:]
+    assert restored.returncode == 0, restored.output[-3000:]
     assert json.loads(restored.stdout.strip().splitlines()[-1]) == []
 
     assert found == [

@@ -11,11 +11,8 @@ else."""
 import importlib.util
 import os
 import pathlib
-import subprocess
-import sys
 import uuid
 
-import psycopg
 import pytest
 from sqlalchemy import create_engine, text
 
@@ -32,7 +29,6 @@ from app.platform.organisation.models.dealership import (
 )
 from app.platform.organisation.services import dealership as dealership_service
 from app.platform.organisation.services import entitlement as entitlement_service
-from scripts.check_concurrent_alembic_upgrade import UPGRADE_TIMEOUT_S, libpq_url, sqlalchemy_url_for
 from tests.dealership_support import valid_uid
 from tests.identity_support import (
     PasswordLogin,
@@ -40,6 +36,7 @@ from tests.identity_support import (
     create_user,
     platform_admin_headers,
 )
+from tests.migration_support import AlembicRun, run_alembic, scratch_database
 from tests.platform_tenant_support import create_staff, ensure_platform_tenant, platform_tenant_rows
 from tests.token_support import dealer_group_of
 
@@ -79,28 +76,12 @@ def test_the_migration_writes_the_models_platform_tenant():
 
 @pytest.fixture
 def scratch_url():
-    base = os.environ["DMS_TEST_DATABASE_URL"]
-    name = "dms_kan221_" + uuid.uuid4().hex[:12]
-    admin_url = libpq_url(base, "postgres")
-    with psycopg.connect(admin_url, autocommit=True) as admin:
-        admin.execute(f'CREATE DATABASE "{name}"')
-    try:
-        yield sqlalchemy_url_for(base, name)
-    finally:
-        with psycopg.connect(admin_url, autocommit=True) as admin:
-            admin.execute(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
+    with scratch_database() as url:  # empty: the test climbs to the revision before (KAN-1017)
+        yield url
 
 
-def _alembic(url: str, *args: str) -> subprocess.CompletedProcess:
-    return subprocess.run(
-        [sys.executable, "-m", "alembic", *args],
-        cwd=_REPO_ROOT,
-        env=dict(os.environ, DMS_DATABASE_URL=url),
-        capture_output=True,
-        text=True,
-        timeout=UPGRADE_TIMEOUT_S,
-        check=False,
-    )
+def _alembic(url: str, verb: str, revision: str) -> AlembicRun:
+    return run_alembic(url, verb, revision)
 
 
 @pytest.mark.skipif(not os.environ.get("DMS_TEST_DATABASE_URL"), reason="Postgres-only (ADR-011)")
@@ -191,7 +172,7 @@ def test_the_migration_creates_one_platform_tenant_keeps_dealers_and_reverses(sc
                 {"id": (staff_id := uuid.uuid4()), "tenant": PLATFORM_DEALERSHIP_ID, "sub": f"local:{staff_id}"},
             )
         refused = _alembic(scratch_url, "downgrade", f"{current}-1")
-        assert refused.returncode != 0 and "homed in the platform tenant" in refused.stderr
+        assert refused.returncode != 0 and "homed in the platform tenant" in refused.output
     finally:
         engine.dispose()
 

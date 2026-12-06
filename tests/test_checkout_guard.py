@@ -45,8 +45,10 @@ def test_another_checkouts_venv_is_refused(tmp_path):
         "dms_test_agent_a1b2_isolation_4711",  # test_postgres_test_isolation.py
         "dms_test_agent_a1b2_gw3_isolation_4711",
         "dms_test_agent_a1b2_leftover_4711",
-        "dms_test_agent_a1b2_kan251_0123456789ab",  # test_migrated_schema_matches_models.py
-        "dms_test_agent_a1b2_gw0_kan251_0123456789ab",
+        "dms_test_agent_a1b2_mig_0123456789ab",  # tests/migration_support.py (KAN-1017)
+        "dms_test_agent_a1b2_gw0_mig_0123456789ab",
+        "dms_test_agent_a1b2_migtpl_0123456789ab",
+        "dms_test_agent_a1b2_gw3_migtpl_0123456789ab",
         "dms_platform_test",  # CI's: outside the per-checkout scheme
         "dms_kan627_0123456789ab",  # the suite's own scratch scheme
         None,
@@ -68,7 +70,9 @@ def test_this_checkouts_database_passes(database):
         # a suffix the suite never makes
         "dms_test_agent_a1b2_scratch",
         "dms_test_agent_a1b2_gw",
-        "dms_test_agent_a1b2_kan251_xyz",
+        "dms_test_agent_a1b2_mig_xyz",
+        "dms_test_agent_a1b2_migtpl_0123",
+        "dms_test_agent_a1b2_kan251_0123456789ab",  # retired with KAN-1017
     ],
 )
 def test_another_checkouts_database_is_refused(database):
@@ -89,8 +93,9 @@ def test_every_derived_name_the_suite_makes_is_listed():
     isolation = (_ROOT / "tests" / "test_postgres_test_isolation.py").read_text()
     assert '{url.database}_isolation_{os.getpid()}' in isolation
     assert '{url.database}_leftover_{os.getpid()}' in isolation
-    schema = (_ROOT / "tests" / "test_migrated_schema_matches_models.py").read_text()
-    assert "{make_url(base).database}_kan251_{uuid.uuid4().hex[:12]}" in schema
+    migrations = (_ROOT / "tests" / "migration_support.py").read_text()
+    assert 'f"{make_url(_base_url()).database}_{kind}_{uuid.uuid4().hex[:12]}"' in migrations
+    assert '_derived_name("mig")' in migrations and '_derived_name("migtpl")' in migrations
 
 
 def _git_fails(*args, **kwargs):

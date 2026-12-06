@@ -17,22 +17,15 @@ of it: Alembic's comparison does not see CHECK constraints.
 """
 
 import os
-import pathlib
-import subprocess
-import sys
-import uuid
 
-import psycopg
 import pytest
 from sqlalchemy import create_engine, text
 
 import app.model_registry  # noqa: F401  registers every model on Base.metadata
 from app.core.enum_type import StoredEnum, enum_check_name
 from app.db import Base
-from scripts.check_concurrent_alembic_upgrade import UPGRADE_TIMEOUT_S, libpq_url, sqlalchemy_url_for
 from tests.enum_test_support import enum_checks
-
-_REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]  # alembic.ini
+from tests.migration_support import migrated_copy
 
 pytestmark = pytest.mark.skipif(not os.environ.get("DMS_TEST_DATABASE_URL"), reason="Postgres-only (ADR-011)")
 
@@ -58,27 +51,8 @@ def _differences(models: dict[tuple[str, str], str], migrated: dict[tuple[str, s
 def migrated_url():
     """A database built by `alembic upgrade heads` from empty, dropped afterwards."""
 
-    base = os.environ["DMS_TEST_DATABASE_URL"]
-    name = "dms_kan296_" + uuid.uuid4().hex[:12]
-    admin_url = libpq_url(base, "postgres")
-    with psycopg.connect(admin_url, autocommit=True) as admin:
-        admin.execute(f'CREATE DATABASE "{name}"')
-    try:
-        url = sqlalchemy_url_for(base, name)
-        upgrade = subprocess.run(
-            [sys.executable, "-m", "alembic", "upgrade", "heads"],
-            cwd=_REPO_ROOT,
-            env=dict(os.environ, DMS_DATABASE_URL=url),
-            capture_output=True,
-            text=True,
-            timeout=UPGRADE_TIMEOUT_S,
-            check=False,
-        )
-        assert upgrade.returncode == 0, upgrade.stderr[-3000:]
+    with migrated_copy() as url:  # at the heads (KAN-1017)
         yield url
-    finally:
-        with psycopg.connect(admin_url, autocommit=True) as admin:
-            admin.execute(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
 
 
 def _migrated_checks(url: str) -> dict[tuple[str, str], str]:

@@ -9,13 +9,9 @@ still to be migrated (KAN-208 and KAN-519 in one upgrade) and one where
 KAN-208 ran already."""
 
 import os
-import pathlib
-import subprocess
-import sys
 import uuid
 from decimal import Decimal
 
-import psycopg
 import pytest
 from sqlalchemy import bindparam, create_engine, insert, text
 from sqlalchemy.orm import Session
@@ -27,10 +23,9 @@ from app.platform.organisation.models.dealership import DealerGroup, Dealership,
 from app.sales.models.contract import ContractStatus, SalesContract
 from app.sales.models.offer import OfferStatus, SalesOffer
 from app.sales.services.document import generate_contract_document, generate_offer_document
-from scripts.check_concurrent_alembic_upgrade import UPGRADE_TIMEOUT_S, libpq_url, sqlalchemy_url_for
 from tests.dealership_support import valid_uid
+from tests.migration_support import run_alembic, scratch_database
 
-_REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 _BEFORE_KAN208 = "444ddb84d8c9"  # the platform head before the footers were carried over
 _BEFORE_KAN519 = "2b478e186431"  # the platform head before this migration
 _CODES = ("invoice.footer.carried_over", "offer.footer.carried_over", "contract.footer.carried_over")
@@ -38,32 +33,15 @@ _CODES = ("invoice.footer.carried_over", "offer.footer.carried_over", "contract.
 pytestmark = pytest.mark.skipif(not os.environ.get("DMS_TEST_DATABASE_URL"), reason="Postgres-only (ADR-011)")
 
 
-def _alembic(url: str, *args: str) -> str:
-    run = subprocess.run(
-        [sys.executable, "-m", "alembic", *args],
-        cwd=_REPO_ROOT,
-        env=dict(os.environ, DMS_DATABASE_URL=url),
-        capture_output=True,
-        text=True,
-        timeout=UPGRADE_TIMEOUT_S,
-        check=False,
-    )
-    assert run.returncode == 0, run.stderr[-3000:]
-    return run.stdout
+def _alembic(url: str, verb: str, revision: str) -> str:
+    run = run_alembic(url, verb, revision).expect_ok()
+    return run.output
 
 
 @pytest.fixture
 def scratch_url():
-    base = os.environ["DMS_TEST_DATABASE_URL"]
-    name = "dms_kan519_" + uuid.uuid4().hex[:12]
-    admin_url = libpq_url(base, "postgres")
-    with psycopg.connect(admin_url, autocommit=True) as admin:
-        admin.execute(f'CREATE DATABASE "{name}"')
-    try:
-        yield sqlalchemy_url_for(base, name)
-    finally:
-        with psycopg.connect(admin_url, autocommit=True) as admin:
-            admin.execute(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
+    with scratch_database() as url:  # empty (KAN-1017)
+        yield url
 
 
 def _dealership(session: Session, name: str) -> uuid.UUID:

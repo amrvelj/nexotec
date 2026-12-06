@@ -40,7 +40,14 @@ MIGRATION_LOCK_POLL_INTERVAL_S = 0.25
 # Postgres providers (Render's connectionString included) hand out a bare
 # postgres://ish URL that SQLAlchemy would otherwise default to psycopg2,
 # which isn't installed here (see app/db.py for the full rationale).
-config.set_main_option("sqlalchemy.url", with_psycopg_driver(get_settings().database_url))
+#
+# One exception, for the test suite only (KAN-1017): a caller that runs Alembic in its own
+# process (`tests/migration_support.py`) names the database in `config.attributes["database_url"]`
+# instead of swapping the process's settings. The command line never sets it.
+config.set_main_option(
+    "sqlalchemy.url",
+    with_psycopg_driver(config.attributes.get("database_url") or get_settings().database_url),
+)
 
 # other values from the config, defined by the needs of env.py,
 # can be acquired:
