@@ -116,4 +116,36 @@ describe('the app QueryClient (KAN-993)', () => {
 
     expect(load).toHaveBeenCalledTimes(1)
   })
+
+  describe('a read made over POST (KAN-1037)', () => {
+    const remountAfter = async (post: () => Promise<unknown>) => {
+      installFakeBackend([
+        { method: 'POST', match: /^\/dealerships\/d1\/standard-text-previews$/, handler: () => ({ text: 'Guten Tag' }) },
+      ])
+      const queryClient = createQueryClient()
+      const load = vi.fn(async () => ['Golf GTI'])
+      const first = mount(<List load={load} save={async () => {}} />, queryClient)
+      await screen.findByText('Golf GTI')
+      first.unmount()
+
+      await post()
+      mount(<List load={load} save={async () => {}} />, queryClient)
+      await screen.findByText('Golf GTI')
+      await act(async () => {})
+      return load
+    }
+    const preview = { category: 'offer_footer', appliesTo: 'offer', language: 'de', body: 'Guten Tag' }
+
+    it('leaves a cached list fresh when the standard-text preview is asked', async () => {
+      const load = await remountAfter(() =>
+        api.post('/dealerships/d1/standard-text-previews', preview, undefined, { readOnly: true }),
+      )
+      expect(load).toHaveBeenCalledTimes(1)
+    })
+
+    it('still marks the list stale for the same POST sent as a write (the default)', async () => {
+      const load = await remountAfter(() => api.post('/dealerships/d1/standard-text-previews', preview))
+      expect(load).toHaveBeenCalledTimes(2)
+    })
+  })
 })
