@@ -216,8 +216,10 @@ PROOFS: dict[tuple[str, int], tuple[str, ...]] = {
     # and no purchase price without «see purchase prices and cost» (153). The screens of «Teile»
     # add theirs with the screens PR.
     ("KAN-963", 152): ("tests/parts/test_kan963_article_prices.py::test_the_technician_reads_no_price_at_all",),
+    # A sales price proposed from the purchase price and the markup counts as cost.
     ("KAN-963", 153): (
         "tests/parts/test_kan963_article_prices.py::test_a_reader_without_the_right_gets_no_purchase_price_and_the_rest",
+        "tests/parts/test_kan963_article_prices.py::test_without_the_right_no_sales_price_worked_out_from_the_purchase_price",
     ),
 }
 
