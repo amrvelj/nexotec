@@ -286,6 +286,30 @@ describe('ConfiguratorOverlay — colour type on a reopened configuration (KAN-2
     expect(notice).not.toHaveTextContent('type_approval_required')
   })
 
+  it('says on the summary that the Energieetikette comes with an auto-i-dat connection (KAN-1013)', async () => {
+    const user = userEvent.setup()
+    installFakeBackend([
+      {
+        method: 'GET',
+        match: /\/catalogue\/variants\/v1\/specification$/,
+        handler: () => ({
+          hasCatalogueMatch: true, hasProviderConnection: false, packagesAvailable: false, imagesAvailable: false,
+          details: { ...detailsPresent, energyLabel: { state: 'notLoaded', note: 'provider_connection_required' } },
+          dealerCanUploadImages: true, options: [], colours: [], tyreSpecs: [], images: [], optionRelations: [],
+        }),
+      },
+      ...BASE_ROUTES,
+    ])
+    renderWithProviders(<ConfiguratorOverlay allowedModes={['build']} existing={configurationRead()} onCommitted={vi.fn()} onClose={vi.fn()} />)
+
+    await user.click(await screen.findByText(i18n.t('configurator.sections.summary')))
+    const notice = await screen.findByTestId('detail-state-energyLabel')
+    expect(notice).toHaveTextContent('Kein auto-i-dat-Zugang')
+    expect(notice).not.toHaveTextContent('Kein Typenschein')
+    expect(notice).not.toHaveTextContent('Noch nicht geladen')
+    expect(notice).not.toHaveTextContent('provider_connection_required')
+  })
+
   it('renders no energy-label notice on the summary when the label is simply loaded', async () => {
     const user = userEvent.setup()
     installFakeBackend(BASE_ROUTES)

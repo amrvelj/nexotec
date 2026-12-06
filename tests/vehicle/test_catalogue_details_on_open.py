@@ -1120,6 +1120,54 @@ def test_a_betrieb_without_a_connection_reads_not_loaded_states(client, db_sessi
     )
 
 
+def test_kan1013_a_betrieb_without_a_connection_reads_that_tyres_and_label_come_with_one(client, db_session):
+    """KAN-1013 (Anto, 2026-12-05): without an enabled vehicle-data connection,
+    tyres and the energy label say they come with an auto-i-dat connection —
+    not «Kein Typenschein», which a Typenschein would not cure there. The car
+    here HAS a Typenschein, so «noch nicht geladen» is replaced as well. The
+    other details stay plain «noch nicht geladen»; nothing is stored."""
+
+    variant = see_demo_variant(db_session, "FZ100001")
+    assert variant.type_approval_links, "the demo variant carries a Typenschein"
+    tenant_id = uuid.uuid4()
+
+    response = client.get(
+        f"/v1/catalogue/variants/{variant.id}/specification", headers=_bearer(_token(tenant_id, manager=False))
+    )
+
+    assert response.status_code == 200
+    details = response.json()["details"]
+    for name in ("tyreSpecs", "energyLabel"):
+        assert details[name] == {
+            "state": "notLoaded",
+            "loadedAt": None,
+            "note": catalogue_details.PROVIDER_CONNECTION_REQUIRED,
+        }
+    for name in ("options", "colours", "images"):
+        assert (details[name]["state"], details[name]["note"]) == ("notLoaded", None)
+    stored = catalogue_details.detail_states(db_session, tenant_id=tenant_id, model_variant_id=variant.id)
+    assert stored.state_of(catalogue_details.CatalogueDetail.TYRE_SPECS) is None, "a note on read, never stored"
+
+
+def test_kan1013_without_a_connection_a_car_without_a_typenschein_does_not_read_kein_typenschein(db_session):
+    """The connection note wins over the Typenschein note: a dealer without
+    auto-i-dat is never told to identify the car to link a Typenschein."""
+
+    variant = see_demo_variant(db_session, "FZ100001")
+    for link in list(variant.type_approval_links):
+        db_session.delete(link)
+    db_session.commit()
+    db_session.refresh(variant)
+
+    spec = catalogue_entitlements.get_catalogue_specification(
+        db_session, tenant_id=uuid.uuid4(), model_variant_id=variant.id, actor_id=None
+    )
+
+    assert spec.has_provider_connection is False
+    for detail in (spec.details.tyre_specs, spec.details.energy_label):
+        assert (detail.state, detail.note) == ("notLoaded", catalogue_details.PROVIDER_CONNECTION_REQUIRED)
+
+
 @NEEDS_ITS_OWN_CONNECTION
 def test_reload_is_the_dealer_managers_and_platform_staffs_only(client, db_session):
     provider = _make_mock_provider(db_session)
@@ -1189,3 +1237,19 @@ def test_kan982_the_type_approval_note_is_the_one_the_spa_tests_for():
         Path(__file__).resolve().parent.parent.parent / "frontend/apps/dms/src/modules/vehicle/components/configurator/detailState.ts"
     ).read_text()
     assert f"export const TYPE_APPROVAL_REQUIRED = '{catalogue_details.TYPE_APPROVAL_REQUIRED}'" in source
+
+
+def test_kan1013_the_connection_note_is_the_one_the_spa_tests_for():
+    """KAN-1013: the SPA shows «Kein auto-i-dat-Zugang» on tyres and the energy
+    label only for the note it spells in `PROVIDER_CONNECTION_REQUIRED`
+    (detailState.ts). A renamed backend constant would otherwise read on
+    screen as «Noch nicht geladen» with every test green."""
+
+    from pathlib import Path
+
+    source = (
+        Path(__file__).resolve().parent.parent.parent / "frontend/apps/dms/src/modules/vehicle/components/configurator/detailState.ts"
+    ).read_text()
+    assert (
+        f"export const PROVIDER_CONNECTION_REQUIRED = '{catalogue_details.PROVIDER_CONNECTION_REQUIRED}'" in source
+    )

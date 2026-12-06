@@ -13,6 +13,7 @@ import { PhoneMenu } from '../phone/PhoneMenu'
 import { clockTime, MIN_SEARCH, workshopKeys } from '../phone/workshopTime'
 import { useSessionNotice } from '../../../shared/sessionDuties'
 import { formatDocumentTitle } from '../../../shared/documentTitle'
+import { LIVE_QUERY } from '../../../api/queryClient'
 
 /** The search waits this long after the last key: each search is an audited plate read. */
 const SEARCH_DEBOUNCE_MS = 400
@@ -44,6 +45,7 @@ export function WorkshopMyDayPage() {
   const day = useQuery({
     queryKey: workshopKeys.today,
     queryFn: () => api.get<MyDayRead>('/technician/today'),
+    ...LIVE_QUERY,
     refetchOnWindowFocus: true,
   })
   const found = useQuery({

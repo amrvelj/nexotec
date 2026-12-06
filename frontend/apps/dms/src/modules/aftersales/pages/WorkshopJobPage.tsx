@@ -25,6 +25,7 @@ import { clockDateTime, clockDuration, clockTime, isToday, workshopKeys } from '
 import { useSessionNotice } from '../../../shared/sessionDuties'
 import { formatDocumentTitle } from '../../../shared/documentTitle'
 import { formatLabourTime } from '../serviceOrderOptions'
+import { LIVE_QUERY } from '../../../api/queryClient'
 
 type ColleaguesAsked = { position: WorkshopPositionRead; names: string }
 
@@ -58,6 +59,7 @@ export function WorkshopJobPage() {
   const job = useQuery({
     queryKey: workshopKeys.job(jobId),
     queryFn: () => api.get<WorkshopJobRead>(`/technician/jobs/${jobId}`),
+    ...LIVE_QUERY,
     refetchOnWindowFocus: true,
   })
   const reload = () => {

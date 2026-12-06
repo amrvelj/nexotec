@@ -8700,7 +8700,9 @@ export interface components {
          *     `ProviderAnswerEmptyError` (a 200 with no row, KAN-977)
          *     or `energy_label_ambiguous` — which looks like a clean empty load otherwise;
          *     on `notLoaded`, `type_approval_required` for tyres and the energy label of
-         *     a car with no Typenschein, which cannot be asked for them (KAN-982, ADR-251).
+         *     a car with no Typenschein, which cannot be asked for them (KAN-982, ADR-251),
+         *     and `provider_connection_required` for the same two details at a Betrieb with
+         *     no enabled vehicle-data connection, which they come with (KAN-1013).
          */
         CatalogueDetailStateRead: {
             /** Loadedat */
