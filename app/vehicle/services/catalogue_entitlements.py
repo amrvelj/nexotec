@@ -196,12 +196,18 @@ def get_catalogue_entitlements(db: Session, *, tenant_id: uuid.UUID) -> Catalogu
     )
 
 
-def _detail_states(db: Session, *, tenant_id: uuid.UUID, model_variant_id: uuid.UUID) -> DetailStatesSpec:
+def _detail_states(
+    db: Session, *, tenant_id: uuid.UUID, model_variant_id: uuid.UUID, has_connection: bool
+) -> DetailStatesSpec:
     rows = catalogue_details.detail_states(db, tenant_id=tenant_id, model_variant_id=model_variant_id).rows
     # KAN-982 (ADR-251): tyres and the energy label are asked by Typenschein.
     # A car without one was never asked and never will be until a visit links
     # one: «noch nicht geladen» would promise a load that cannot come, so the
     # state carries why. Asked only when such a detail has no row.
+    # KAN-1013 (Anto, 2026-12-05): a Betrieb with no enabled connection reads
+    # that they come with an auto-i-dat connection instead — a Typenschein
+    # brings nothing there. `has_connection` is the one connection read of
+    # this specification read (get_catalogue_entitlements); never stored.
     type_approval: bool | None = None
 
     def spec(detail: CatalogueDetail) -> DetailStateSpec:
@@ -209,6 +215,8 @@ def _detail_states(db: Session, *, tenant_id: uuid.UUID, model_variant_id: uuid.
         row = rows.get(detail)
         if row is None:
             if catalogue_details.asked_by_type_approval(detail):
+                if not has_connection:
+                    return DetailStateSpec(state="notLoaded", note=catalogue_details.PROVIDER_CONNECTION_REQUIRED)
                 if type_approval is None:
                     type_approval = catalogue_details.has_type_approval(db, model_variant_id=model_variant_id)
                 if not type_approval:
@@ -355,7 +363,9 @@ def get_catalogue_specification(
         tyre_specs=tyre_specs,
         images=images,
         option_relations=option_relations,
-        details=_detail_states(db, tenant_id=tenant_id, model_variant_id=model_variant_id),
+        details=_detail_states(
+            db, tenant_id=tenant_id, model_variant_id=model_variant_id, has_connection=entitlements.has_connection
+        ),
     )
 
 

@@ -293,6 +293,10 @@
       "title": "Noch nicht geladen",
       "body": "Diese Daten wurden für diesen Betrieb noch nicht von auto-i-dat abgefragt."
     },
+    "providerConnectionRequired": {
+      "title": "Kein auto-i-dat-Zugang",
+      "body": "Reifen und Energieetikette kommen mit einer auto-i-dat-Verbindung. Für diesen Betrieb ist keine aktiv; sie wird unter Integrationen eingerichtet."
+    },
     "typeApprovalRequired": {
       "title": "Kein Typenschein",
       "body": "Reifen und Energieetikette fragt Nexotec bei auto-i-dat über den Typenschein ab. Dieses Fahrzeug hat keinen; die Identifikation per Stammnummer oder Typenschein verknüpft einen."

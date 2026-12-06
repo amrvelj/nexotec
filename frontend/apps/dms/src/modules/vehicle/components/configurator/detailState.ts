@@ -34,6 +34,12 @@ export const DETAIL_NOTE_I18N_KEY: Record<string, string> = {
  * why instead of «noch nicht geladen». */
 export const TYPE_APPROVAL_REQUIRED = 'type_approval_required'
 
+/** KAN-1013 (Anto, 2026-12-05): the note on a `notLoaded` tyre or
+ * energy-label detail at a Betrieb with no enabled vehicle-data connection —
+ * they come with an auto-i-dat connection, so the notice says that instead of
+ * «Kein Typenschein» (a Typenschein brings nothing there). */
+export const PROVIDER_CONNECTION_REQUIRED = 'provider_connection_required'
+
 /** Whether a loaded (`present`) detail carries a note worth a line on
  * screen — the provider's coherent «nothing» (a key it no longer lists, a
  * request it refused). */
