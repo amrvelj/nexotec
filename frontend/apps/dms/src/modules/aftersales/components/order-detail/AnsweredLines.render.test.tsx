@@ -33,7 +33,7 @@ const me: FakeRoute = {
 }
 
 /** The answer as the customer gave it: 6 AW at CHF 100 net, and the text. */
-const ANSWERED: ServiceOrderJobAnswerRead['lines'] = [
+const ANSWERED: NonNullable<ServiceOrderJobAnswerRead['lines']> = [
   {
     id: 'line-1', positionId: LABOUR_BY_TIME.id, kind: 'labour_time', text: LABOUR_BY_TIME.text, quantity: '6.00',
     timeUnit: 'work_units', workUnitsPerHour: '12', unitPrice: LABOUR_BY_TIME.unitPrice, lineNet: '50.00', lineGross: '54.05',
@@ -44,10 +44,10 @@ const ANSWERED: ServiceOrderJobAnswerRead['lines'] = [
   },
 ]
 
-function withLines(lines: ServiceOrderJobAnswerRead['lines']): ServiceOrderRead {
+function withLines(lines: NonNullable<ServiceOrderJobAnswerRead['lines']>): ServiceOrderRead {
   const base = order()
   const job = base.jobs[0]
-  return order({ jobs: [{ ...job, answers: job.answers.map((answer) => ({ ...answer, lines })) }] })
+  return order({ jobs: [{ ...job, answers: (job.answers ?? []).map((answer) => ({ ...answer, lines })) }] })
 }
 
 function renderOrder(current: ServiceOrderRead) {
@@ -84,7 +84,7 @@ describe('«Was der Kunde beantwortet hat» (KAN-1005, check 213)', () => {
   })
 
   it('says nothing changed when the lines are as answered', async () => {
-    const same: ServiceOrderJobAnswerRead['lines'] = [
+    const same: NonNullable<ServiceOrderJobAnswerRead['lines']> = [
       { ...ANSWERED[0], quantity: '9.00', lineNet: LABOUR_BY_TIME.lineNet, lineGross: LABOUR_BY_TIME.lineGross },
       ANSWERED[1],
     ]

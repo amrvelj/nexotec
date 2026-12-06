@@ -8,7 +8,7 @@ import { formatCurrencyChf } from '../../../../utils/format'
 import { clockDateTime } from '../../phone/workshopTime'
 import { decimal, formatLabourTime } from '../../serviceOrderOptions'
 
-type AnsweredLine = ServiceOrderJobAnswerRead['lines'][number]
+type AnsweredLine = NonNullable<ServiceOrderJobAnswerRead['lines']>[number]
 
 /** The kept lines differ from the job's lines now: a line gone, added, or with another
  * text, quantity or price. Worked out on read, never stored. */
@@ -85,7 +85,7 @@ export function AnsweredLines({ job, locale }: { job: ServiceOrderJobRead; local
             </Table.Tr>
           </Table.Thead>
           <Table.Tbody>
-            {answer.lines.map((line) => (
+            {(answer.lines ?? []).map((line) => (
               <Table.Tr key={line.id}>
                 <Table.Td>
                   <Group gap={6} wrap="nowrap">
