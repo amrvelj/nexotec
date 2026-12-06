@@ -637,6 +637,7 @@ export function StockListPage() {
                 attachConfiguration: openAt('attachConfiguration'),
                 editConfiguration: openAt('editConfiguration'),
                 correctVin: openAt('correctVin'),
+                present: openAt('present'),
               },
               {
                 canCreateContract,
@@ -650,14 +651,16 @@ export function StockListPage() {
               row.leftStockAt ? formatDate(row.leftStockAt, locale) : null,
             )
             return {
+              ...menu.overflow,
+              // «Öffnen» is the list's own; «Präsentieren» (KAN-927) is the menu's.
               navigate: [
                 {
                   label: t('stockList.rowActions.open'),
                   icon: <ExternalLink size={16} />,
                   onClick: () => navigate(`/stock/${row.id}`),
                 },
+                ...(menu.overflow.navigate ?? []),
               ],
-              ...menu.overflow,
             }
           }}
         />

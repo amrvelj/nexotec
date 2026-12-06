@@ -117,6 +117,8 @@ describe('Stock — one row menu for list and detail (KAN-571)', () => {
     expect(listItems[0]).toContain(i18n.t('stockList.rowActions.open'))
     expect(listItems.slice(1)).toEqual(detailItems)
     const expected = [
+      // KAN-927 (FR-I-23): the menu's own navigate group, after the list's «Öffnen».
+      'stockDetail.present.action',
       'stockDetail.purchase.recordButton',
       'stockDetail.rowMenu.changeCondition',
       'stockDetail.configuration.attach',

@@ -21,6 +21,7 @@ function handlers(): StockRowMenuHandlers {
     attachConfiguration: vi.fn(),
     editConfiguration: vi.fn(),
     correctVin: vi.fn(),
+    present: vi.fn(),
   }
 }
 
@@ -46,6 +47,7 @@ describe('buildStockRowMenu (KAN-571; ADR-061, PRD-Stock FR-I-07)', () => {
 
     expect(menu.primary?.label).toBe('stockDetail.actions.createContract')
     expect(menu.alternative?.label).toBe('stockDetail.actions.createOffer')
+    expect((menu.overflow.navigate ?? []).map((a) => a.label)).toEqual(['stockDetail.present.action'])
     expect((menu.overflow.edit ?? []).map((a) => a.label)).toEqual([
       'stockDetail.purchase.recordButton',
       'stockDetail.rowMenu.changeCondition',
@@ -78,7 +80,8 @@ describe('buildStockRowMenu (KAN-571; ADR-061, PRD-Stock FR-I-07)', () => {
   it('a car that left stock allows no deal, purchase, condition or configuration edit, and says why on each', () => {
     const menu = buildStockRowMenu(t, { ...BOUGHT, leftStockAt: '2026-10-01T00:00:00Z' }, handlers(), ALL, '01.10.2026')
 
-    for (const action of [menu.primary!, menu.alternative!, ...all(menu)]) {
+    // «Präsentieren» (KAN-927) stays open on a sold car: it changes nothing.
+    for (const action of [menu.primary!, menu.alternative!, ...all(menu).filter((a) => a.label !== 'stockDetail.present.action')]) {
       expect(action.disabled, action.label).toBe(true)
       expect(action.disabledReason, action.label).toBeTruthy()
     }
@@ -115,8 +118,8 @@ describe('buildStockRowMenu (KAN-571; ADR-061, PRD-Stock FR-I-07)', () => {
       canEditConfiguration: false,
       canCorrectVin: false,
     }, null)
-    expect(all(menu).map((a) => a.label)).toEqual(['stockDetail.actions.createContract', 'stockDetail.actions.createOffer'])
-    expect(Object.keys(menu.offered).sort()).toEqual(['createContract', 'createOffer'])
+    expect(all(menu).map((a) => a.label)).toEqual(['stockDetail.present.action', 'stockDetail.actions.createContract', 'stockDetail.actions.createOffer'])
+    expect(Object.keys(menu.offered).sort()).toEqual(['createContract', 'createOffer', 'present'])
   })
 
   it('a role that may not create offers or contracts gets neither header button nor menu entry (sales_offers, sales_contracts)', () => {
@@ -168,6 +171,23 @@ describe('buildStockRowMenu (KAN-571; ADR-061, PRD-Stock FR-I-07)', () => {
     const hidden = buildStockRowMenu(t, BOUGHT, handlers(), { ...ALL, canCorrectVin: false }, null)
     expect(all(hidden).some((a) => a.label === 'stockDetail.vinCorrection.action')).toBe(false)
     expect(hidden.offered.correctVin).toBeUndefined()
+  })
+
+  it('«Präsentieren» (KAN-927, FR-I-23) is offered to every role on every car — a presentation boundary, not a permission', () => {
+    const none: StockRowMenuPermissions = Object.fromEntries(Object.keys(ALL).map((key) => [key, false])) as unknown as StockRowMenuPermissions
+    const h = handlers()
+    for (const menu of [
+      buildStockRowMenu(t, BOUGHT, h, ALL, null),
+      buildStockRowMenu(t, PIPELINE, h, none, null),
+      buildStockRowMenu(t, { ...BOUGHT, leftStockAt: '2026-10-01T00:00:00Z' }, h, none, '01.10.2026'),
+    ]) {
+      const entry = find(menu, 'stockDetail.present.action')
+      expect(entry.disabled).toBeFalsy()
+      expect(menu.offered.present).toBe(entry)
+      entry.onClick()
+    }
+    expect(h.present).toHaveBeenCalledTimes(3)
+    expect(readStockOpenAction(stockOpenState('present'))).toBe('present')
   })
 
   it('the router state round-trips, and anything else reads as no action', () => {

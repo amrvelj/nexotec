@@ -312,5 +312,13 @@
       "title": "Noch keine Offerten oder Verträge",
       "description": "Für dieses Fahrzeug gibt es bei diesem Betrieb noch keine Offerten oder Verträge."
     }
+  },
+  "present": {
+    "action": "Präsentieren",
+    "exit": "Präsentation beenden",
+    "condition": "Zustand",
+    "colour": "Farbe",
+    "priceOnRequest": "Preis auf Anfrage",
+    "discount": "Sie sparen {{amount}}"
   }
 }
