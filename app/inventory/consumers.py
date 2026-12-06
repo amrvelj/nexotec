@@ -94,7 +94,11 @@ def _resend_feed_after_change(
       TRANSMITTED with a later `last_attempted_at`): that feed already carried
       the change. Ten edits in a minute so lead to one delivery once the first
       of their consumers has sent it. A failed attempt does not count, so the
-      outbox's retry of a feed the connection refused still sends it."""
+      outbox's retry of a feed the connection refused still sends it.
+
+    Edits spaced further apart than the worker's poll each lead to their own
+    delivery: nothing waits for a later edit (ADR-297). `occurred_at` and the
+    feed's stamp come from the writer's and the worker's clocks."""
 
     row = db.scalar(
         select(StockItemPublishing).where(
@@ -111,6 +115,8 @@ def _resend_feed_after_change(
         and row.last_attempted_at > message.occurred_at
     ):
         return
+    # The feed is built from what is committed now, not from the row this check loaded.
+    db.expire_all()
     marketplace_transmission.assemble_and_transmit(db, tenant_id=tenant_id, channel=channel)
 
 

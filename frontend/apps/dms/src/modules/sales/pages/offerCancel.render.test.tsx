@@ -233,6 +233,24 @@ describe('the Sales list — «Offerte stornieren» in an offer row menu (KAN-94
     expect(call.headers.get('If-Match')).toBe('7')
   })
 
+  it('a reason typed and abandoned does not come back in the next dialog', async () => {
+    const user = userEvent.setup()
+    list([deal({}), deal({ id: 'd-2', offerId: 'o-8', number: 'O-2026-0008', offerNumber: 'O-2026-0008', contactLabel: 'Beat Brunner' })])
+
+    await screen.findByText('Ursula Vogt')
+    const [first, second] = screen.getAllByRole('button', { name: 'Zeilenaktionen' })
+    await user.click(first)
+    await user.click(await screen.findByRole('menuitem', { name: new RegExp(cancelLabel()) }))
+    await user.type(within(await screen.findByRole('dialog')).getByRole('textbox'), 'Doppelt erfasst')
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: i18n.t('common.cancel') }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+
+    await user.click(second)
+    await user.click(await screen.findByRole('menuitem', { name: new RegExp(cancelLabel()) }))
+    const dialog = await screen.findByRole('dialog', { name: i18n.t('offerDetail.cancelDialog.title', { offerNumber: 'O-2026-0008' }) })
+    expect(within(dialog).getByRole('textbox')).toHaveValue('')
+  })
+
   it('is not on a cancelled offer’s row, nor for a role that may not write offers', async () => {
     const user = userEvent.setup()
     list([deal({ status: 'cancelled' })])

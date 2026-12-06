@@ -16,22 +16,16 @@ from app.core.outbox_model import OutboxMessage
 from app.planning_vehicle_merge import move_planner_bookings_on_vehicle_merged
 from app.vehicle.services.merge import MERGED_EVENT, merge_vehicles
 from app.vehicle.services.vehicle_mdm import create_vehicle_mdm
-from tests.aftersales.test_kan814_follow_start import (  # noqa: F401 — fixtures
-    _book,
-    _follows,
-    _labour,
-    _order,
-    _start,
-    _user,
-    _work,
-    at,
-    betrieb,
-    clock_at,
-    planner,
-    session_factory,
-)
+from tests.aftersales import test_kan814_follow_start as follow_start
+from tests.aftersales.test_kan814_follow_start import _book, _follows, _labour, _order, _start, _user, _work, at
 from tests.aftersales.test_kan814_follow_start import _ok as ok
 from tests.vin_support import unique_vin
+
+# The fixtures of the KAN-814 follow tests, used here as they are.
+betrieb = follow_start.betrieb
+planner = follow_start.planner
+clock_at = follow_start.clock_at
+session_factory = follow_start.session_factory
 
 
 def _merge_the_orders_car_away(db, order: dict) -> uuid.UUID:

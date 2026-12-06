@@ -234,7 +234,10 @@ def advisory_lock(db: Session, key: str) -> None:
 def lock_order_contacts(db: Session, contact_ids: Iterable[uuid.UUID | None]) -> None:
     """Serialises a write naming these contacts with `aftersales.contact_merged`
     moving them (until the transaction ends). Taken before the contact is read
-    and before the order row; in id order, so two writes never wait on each other."""
+    and before the order row; in id order, so two writes never wait on each other.
+    The consumer takes them down the merge chain instead (duplicate, then survivor;
+    ADR-296): a write naming both a merged contact and its survivor, survivor's id first,
+    can deadlock with it — Postgres aborts one side, and an aborted consumer is retried."""
 
     for contact_id in sorted({c for c in contact_ids if c is not None}):
         _advisory_lock(db, f"aftersales.order_contact:{contact_id}")

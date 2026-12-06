@@ -358,7 +358,8 @@ export function buildCancelOfferAction(
  * the offer is read first; a screen that holds it passes it as `known`. One
  * Idempotency-Key per submission: a retry after a lost response replays the
  * cancellation. A refusal is said in the UI language; the reason typed stays
- * in the dialog for another try. */
+ * in the dialog for another try; another offer's dialog starts empty. The
+ * version is read at the submit, so a save that landed meanwhile is no 409. */
 export function useCancelOffer(options: { onCancelled?: (offer: SalesOfferRead) => void } = {}) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
@@ -371,6 +372,7 @@ export function useCancelOffer(options: { onCancelled?: (offer: SalesOfferRead) 
 
   const askCancel = (offerId: string, offerNumber: string, known?: OfferVersion) => {
     setError(null)
+    setReason('')
     missing.reset()
     setAsking({ offerId, offerNumber, known })
   }
@@ -381,7 +383,10 @@ export function useCancelOffer(options: { onCancelled?: (offer: SalesOfferRead) 
     setPendingOfferId(offerId)
     setError(null)
     try {
-      const version = (known ?? (await api.get<SalesOfferRead>(`/sales/offers/${offerId}`))).version
+      // The version as it stands at the submit: a screen's save that landed after the dialog
+      // opened moved it (the screen's query holds the latest); a list row holds none.
+      const cached = queryClient.getQueryData<SalesOfferRead>(['sales-offer', offerId])
+      const version = (cached ?? known ?? (await api.get<SalesOfferRead>(`/sales/offers/${offerId}`))).version
       const path = `/sales/offers/${offerId}/cancel`
       const body = { reason: reason.trim() }
       const cancelled = await api.post<SalesOfferRead>(path, body, {
@@ -409,7 +414,10 @@ export function useCancelOffer(options: { onCancelled?: (offer: SalesOfferRead) 
     <FormDialog
       opened
       destructive
-      onClose={() => setAsking(null)}
+      onClose={() => {
+        setAsking(null)
+        setReason('')
+      }}
       title={t('offerDetail.cancelDialog.title', { offerNumber: asking.offerNumber })}
       submitLabel={t('offerDetail.actions.cancel')}
       cancelLabel={t('common.cancel')}

@@ -33,7 +33,7 @@ flows events-stock-sales.md (KAN-615). Last verified against main@2b15507 (2026-
 - **Consumers are idempotent** by `eventId`; delivery is at-least-once and unordered. Every
   registered consumer needs its fixture in `tests/cross_context/test_consumer_redelivery_idempotency.py`,
   which fails without one.
-- **A merge consumer moves records to the chain's end read under its lock** (KAN-1001):
+- **A merge consumer moves records to the chain's end read under its lock** (KAN-1001, ADR-296):
   duplicate's lock first, then `app/core/merge_chain.py::locked_end_of_chain` (lock the end,
   read it again, repeat; locks only down the chain). Sales, Stock, Aftersales and Valuation's
   `contact.merged` consumers use it (`test_kan1001_merge_chain_race.py`).

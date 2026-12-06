@@ -234,8 +234,8 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
                 creatingContract: contractFromOffer.pendingOfferId === id,
                 onCreateContract: (offerId) => void contractFromOffer.create(offerId),
                 canWriteOffers,
-                // A queued save would move the version under the cancel: it waits for them.
-                cancellingOffer: offerCancel.pendingOfferId === id || saves.pending > 0,
+                // An unsaved figure or a queued save would move the version under the cancel: it waits for them.
+                cancellingOffer: offerCancel.pendingOfferId === id || saves.pending > 0 || pricingUnsaved || leasingUnsaved,
                 onCancelOffer: () => offerCancel.askCancel(id, offer.offerNumber, offer),
               })
             )}

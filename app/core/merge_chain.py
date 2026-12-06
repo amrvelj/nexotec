@@ -1,4 +1,4 @@
-"""The end of a merge chain, read under its lock (KAN-1001).
+"""The end of a merge chain, read under its lock (KAN-1001, ADR-296).
 
 A consumer of a merge fact (`contact.merged`: X merged into Y) moves its
 context's records from the duplicate to the record the chain ends at now —
