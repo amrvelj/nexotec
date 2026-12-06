@@ -37,6 +37,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.contact.public import resolve_live_contact_id
+from app.core.merge_chain import locked_end_of_chain
 from app.core.outbox_model import OutboxMessage
 from app.inventory.models.stock_item_publishing import (
     MarketplaceChannel,
@@ -202,5 +203,12 @@ def handle_contact_merged_message(db: Session, message: OutboxMessage) -> None:
     # Before any stock item is read: a booking naming the duplicate in flight
     # commits first (and is moved below) or waits and reads it merged.
     lock_supplier_contact(db, duplicate_id)
-    target_id = resolve_live_contact_id(db, group_id=message.tenant_id, contact_id=survivor_id) or survivor_id
+    group_id = message.tenant_id
+    # KAN-1001: the end of the chain read again under its lock, so a later
+    # merge's consumer cannot pass it before this one has moved its items.
+    target_id = locked_end_of_chain(
+        survivor_id,
+        resolve_end=lambda start: resolve_live_contact_id(db, group_id=group_id, contact_id=start) or start,
+        lock=lambda contact_id: lock_supplier_contact(db, contact_id),
+    )
     repoint_merged_supplier(db, group_id=message.tenant_id, duplicate_id=duplicate_id, target_id=target_id)
