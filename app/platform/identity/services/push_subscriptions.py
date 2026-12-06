@@ -175,13 +175,3 @@ def push_to_user(db: Session, *, user_id: uuid.UUID, message: PushMessage) -> di
             logger.warning("web_push_failed", extra={"pushSubscriptionId": str(row.id), "userId": str(user_id)})
     db.flush()
     return counts
-
-
-def for_session(db: Session, *, user_id: uuid.UUID, session_id: uuid.UUID) -> list[PushSubscription]:
-    return list(
-        db.scalars(
-            select(PushSubscription).where(
-                PushSubscription.user_id == user_id, PushSubscription.session_id == session_id
-            )
-        ).all()
-    )

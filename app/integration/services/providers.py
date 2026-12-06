@@ -36,13 +36,6 @@ def get_provider_for_update_or_404(db: Session, provider_id: uuid.UUID) -> Integ
     return provider
 
 
-def get_provider_by_code_or_404(db: Session, provider_code: str) -> IntegrationProvider:
-    provider = db.scalar(select(IntegrationProvider).where(IntegrationProvider.provider_code == provider_code))
-    if provider is None:
-        raise NotFoundError(f"Integration provider '{provider_code}' was not found.")
-    return provider
-
-
 def list_providers(db: Session) -> list[IntegrationProvider]:
     return list(db.scalars(select(IntegrationProvider).order_by(TextSortKey(IntegrationProvider.display_name), IntegrationProvider.id)).all())
 

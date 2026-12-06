@@ -6,13 +6,6 @@ export function translatedSalesEntityTypeLabel(t: Translate, entityType: 'offer'
   return t(`salesEnums.entityType.${entityType}`)
 }
 
-export function translatedSalesEntityTypeOptions(t: Translate): { value: 'offer' | 'contract'; label: string }[] {
-  return [
-    { value: 'offer', label: t('salesEnums.entityType.offer') },
-    { value: 'contract', label: t('salesEnums.entityType.contract') },
-  ]
-}
-
 // The grid's ONE shared status column spans both vocabularies (see
 // SalesStatusBadge's own docstring) — the i18n key is looked up by the raw
 // status string sales_deal actually stores, disambiguated where the two

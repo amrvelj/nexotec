@@ -15,8 +15,6 @@ export const USER_ROLE_VALUES: UserRole[] = ['sales', 'service_advisor', 'financ
  * Nexotec staff only (KAN-97) and never offered here. */
 export const GRANTABLE_ACCESS_ROLES: AccessRole[] = ['sales', 'aftersales', 'parts', 'inventory', 'finance', 'technician', 'auditor']
 
-export const EMPLOYMENT_STATUS_VALUES: EmploymentStatus[] = ['active', 'on_leave', 'terminated']
-
 export const USER_STATUS_VALUES: UserStatus[] = ['invited', 'active', 'suspended', 'deactivated']
 
 export const TEXT_CATEGORY_VALUES: StandardTextCategory[] = ['document', 'email', 'sms', 'whatsapp', 'internal_note', 'workshop']
