@@ -44,9 +44,17 @@ refused, which the layers forbid anyway. Not seen there: a
 handler of Aftersales itself (`app.aftersales.…`) that calls `parts.public` when it consumes its
 own event — the order calling Parts is the ruled direction, and whether it does so from an
 instruction row (ADR-273 (2)) is the reviewer's; a wrapper under `app` without `functools.wraps`
-around a Parts handler (it reads as the wrapper's module); an import by a name built at run time,
-or through a library outside `app`; and an event of Aftersales whose name does not start with
-`aftersales.` (rule 5 and ADR-202 name every event by its context).
+around a Parts handler (it reads as the wrapper's module), and a closure a handler factory made
+around one (its free variables are not read); an import by a name built at run time, or through a
+library outside `app`; `import app.x` followed by `app.parts.…` as an attribute chain; and an event
+of Aftersales whose name does not start with `aftersales.` (rule 5 and ADR-202 name every event by
+its context). A callable a `functools.partial` binds as an argument, or a bound method's object
+or a callable object holds, is read like the handler. Two refusals to know before they come:
+a string naming `app.parts` in a module a handler's imports reach counts as a reach (one is in
+`app/platform/identity/session_guard.py`, which only `app.main` imports today); and once
+Aftersales calls `parts.public`, a root module registered on an Aftersales event that imports
+`aftersales.public` reads as reaching Parts — the order calling Parts is the ruled direction, so
+such a handler belongs to Aftersales itself.
 
 Docstrings are prose and are not judged. Not seen (stated, not hidden): a name built at run
 time; `import app` followed by `app.aftersales.…` as an attribute chain; a mapped class looked up
@@ -244,6 +252,30 @@ def _handler_module(handler: object) -> str:
     return type(handler).__module__
 
 
+def _handler_modules(handler: object) -> list[str]:
+    """Where a handler and every callable it carries live: the handler itself, what a
+    `functools.partial` binds as an argument, what a bound method's object or a callable
+    object holds in its attributes — so the composition root cannot hand a Parts callable to
+    another context's handler unseen."""
+
+    found: list[str] = []
+    todo: list[object] = [handler]
+    done: set[int] = set()
+    while todo:
+        item = todo.pop()
+        if id(item) in done:
+            continue
+        done.add(id(item))
+        found.append(_handler_module(item))
+        while isinstance(item, functools.partial):
+            todo.extend(value for value in (*item.args, *item.keywords.values()) if callable(value))
+            item = item.func
+        owner = item.__self__ if inspect.ismethod(item) else None if inspect.isfunction(item) else item
+        if owner is not None and not isinstance(owner, type) and hasattr(owner, "__dict__"):
+            todo.extend(value for value in vars(owner).values() if callable(value))
+    return found
+
+
 def handed_to_parts(
     registrations: Iterable[tuple[str, str, str]], *, imports_parts: Callable[[str], bool]
 ) -> list[str]:
@@ -277,7 +309,8 @@ def test_the_worker_hands_parts_no_aftersales_event():
 
         def register(self, event_type: str, *, consumer_name: str, handler: Handler) -> None:
             super().register(event_type, consumer_name=consumer_name, handler=handler)
-            self.registrations.append((event_type, consumer_name, _handler_module(handler)))
+            for module in _handler_modules(handler):
+                self.registrations.append((event_type, consumer_name, module))
 
     transport = _Recording()
     register_handlers(transport)
@@ -476,6 +509,10 @@ def test_the_import_reader_follows_every_import_inside_app_and_skips_docstrings(
     write("kan963_pkg/services/wiring.py", "from app.parts import public as _parts\n")
     write("kan963_pkg/services/plain.py", "VALUE = 1\n")
     write("kan963_pkg/consumers.py", "from app.kan963_pkg.services.plain import VALUE\n")
+    write("kan963_deep/__init__.py", "from app.parts import public\n")
+    write("kan963_deep/a/__init__.py", "")
+    write("kan963_deep/a/b.py", "VALUE = 1\n")
+    write("kan963_deep_consumers.py", "from app.kan963_deep.a.b import VALUE\n")
     write("kan963_quiet/__init__.py", "")
     write("kan963_quiet/consumers.py", '"""Parts refreshes its labels from these facts (app.parts)."""\nfrom app.core import errors\n')
     monkeypatch.setattr(app, "__path__", [*app.__path__, str(root)])
@@ -485,6 +522,7 @@ def test_the_import_reader_follows_every_import_inside_app_and_skips_docstrings(
         assert _imports_parts("app.kan963_up.consumers")  # another context's public
         assert _imports_parts("app.kan963_bridge")  # a root module through a context
         assert _imports_parts("app.kan963_pkg.consumers")  # a package's __init__ on the way
+        assert _imports_parts("app.kan963_deep_consumers")  # one two levels up
         assert not _imports_parts("app.kan963_quiet.consumers")  # a docstring is prose
     finally:
         # `find_spec` imported the probe packages: they leave with the test.
@@ -507,3 +545,32 @@ def test_a_packages_own_relative_import_resolves_inside_the_package(tmp_path, mo
     finally:
         for name in [name for name in sys.modules if name.startswith("app.kan963_")]:
             del sys.modules[name]
+
+
+def test_a_parts_callable_bound_into_another_handler_is_read_too():
+    from app.parts.consumers import handle_contact_merged_message
+    from app.planning import consumers as planning_consumers
+
+    planner = next(
+        value
+        for name, value in vars(planning_consumers).items()
+        if name.startswith("handle_") and callable(value) and value.__module__ == planning_consumers.__name__
+    )
+
+    class Bridge:
+        def __init__(self) -> None:
+            self.after = handle_contact_merged_message
+
+        def __call__(self, db, message):
+            return None
+
+    bound = functools.partial(planner, on_change=handle_contact_merged_message)
+    assert "app.parts.consumers" in _handler_modules(bound)
+    assert "app.parts.consumers" in _handler_modules(functools.partial(planner, handle_contact_merged_message))
+    assert "app.parts.consumers" in _handler_modules(Bridge())
+    assert "app.parts.consumers" in _handler_modules(Bridge().__call__)
+    assert _handler_modules(planner) == [planning_consumers.__name__]
+    assert handed_to_parts(
+        [("aftersales.service_order.cancelled", "planning.release", module) for module in _handler_modules(bound)],
+        imports_parts=lambda module: False,
+    ) == ["aftersales.service_order.cancelled → planning.release: its handler lives in app.parts.consumers"]
