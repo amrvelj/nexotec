@@ -7,7 +7,7 @@
   },
   "articleGroups": {
     "title": "Gruppi di articoli",
-    "note": "Ogni articolo appartiene a un gruppo di articoli. Un nuovo articolo propone il gruppo «Predefinito». Senza un gruppo di articoli non è possibile inserire articoli.",
+    "note": "Ogni articolo appartiene a un gruppo di articoli. Un nuovo articolo propone il gruppo contrassegnato come «Predefinito». Senza un gruppo di articoli non è possibile inserire articoli.",
     "add": "Aggiungere un gruppo di articoli",
     "empty": "Ancora nessun gruppo di articoli. Inserite il primo per poter inserire articoli.",
     "createTitle": "Aggiungere un gruppo di articoli",

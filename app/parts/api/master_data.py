@@ -284,8 +284,10 @@ def make_article_group_the_default(
     principal: Principal = Depends(_WRITE),
     db: Session = Depends(get_db),
 ):
-    """This group is the one a new article proposes from now on (rulings 213, 219); the group
-    that was stops being it, at a new version. Making the default the default changes nothing."""
+    """«Als Standard festlegen»: this group is the one a new article proposes from now on, by the
+    manager's choice, which the starting set never overrides (rulings 213, 219); the group that
+    was stops being it, at a new version. Choosing the default again changes nothing; choosing a
+    default that only happened (the Betrieb's first group) marks it chosen, at a new version."""
 
     guard(db, dealership_id, principal)
     entry = lists.make_default(

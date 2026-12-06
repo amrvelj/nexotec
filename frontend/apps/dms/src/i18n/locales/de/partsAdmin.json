@@ -7,7 +7,7 @@
   },
   "articleGroups": {
     "title": "Artikelgruppen",
-    "note": "Jeder Artikel gehört zu einer Artikelgruppe. Ein neuer Artikel schlägt die Gruppe «Standard» vor. Ohne Artikelgruppe lässt sich kein Artikel erfassen.",
+    "note": "Jeder Artikel gehört zu einer Artikelgruppe. Ein neuer Artikel schlägt die mit «Standard» markierte Gruppe vor. Ohne Artikelgruppe lässt sich kein Artikel erfassen.",
     "add": "Artikelgruppe hinzufügen",
     "empty": "Noch keine Artikelgruppen. Erfassen Sie die erste, damit sich Artikel erfassen lassen.",
     "createTitle": "Artikelgruppe hinzufügen",

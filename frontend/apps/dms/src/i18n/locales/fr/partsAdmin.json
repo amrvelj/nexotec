@@ -7,7 +7,7 @@
   },
   "articleGroups": {
     "title": "Groupes d'articles",
-    "note": "Chaque article appartient à un groupe d'articles. Un nouvel article propose le groupe « Par défaut ». Sans groupe d'articles, aucun article ne peut être saisi.",
+    "note": "Chaque article appartient à un groupe d'articles. Un nouvel article propose le groupe marqué « Par défaut ». Sans groupe d'articles, aucun article ne peut être saisi.",
     "add": "Ajouter un groupe d'articles",
     "empty": "Aucun groupe d'articles pour l'instant. Saisissez le premier pour pouvoir saisir des articles.",
     "createTitle": "Ajouter un groupe d'articles",
