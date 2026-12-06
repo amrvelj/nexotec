@@ -271,6 +271,18 @@ def planner_car_id(order: ServiceOrder) -> uuid.UUID:
     return car_id
 
 
+def live_planner_car_id(db: Session, order: ServiceOrder) -> uuid.UUID:
+    """`planner_car_id` for a booking written now (KAN-972): a record merged into another is
+    followed to the record the car lives on (`vehicle.public.resolve_merged_vehicle_id`). The
+    order may still name the merged record — `aftersales.vehicle_merged` and Planning's
+    `planning.bookings_on_vehicle_merged` consume the merge in no fixed order — and a booking
+    written after Planning's consumer ran would otherwise keep the merged record for good."""
+
+    if order.vehicle_id is not None:
+        return resolve_merged_vehicle_id(db, order.vehicle_id)
+    return planner_car_id(order)
+
+
 def lock_stay_car(db: Session, *, tenant_id: uuid.UUID, car: CarRef) -> None:
     """KAN-813: serialises everything that begins a stay of this car at this Betrieb or
     joins one (decision 61). Taken before any order row of the car. A car before its VIN is
