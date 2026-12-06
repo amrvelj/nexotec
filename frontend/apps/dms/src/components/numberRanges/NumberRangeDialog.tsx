@@ -79,7 +79,7 @@ export function NumberRangeDialog({
           pattern: pattern.trim(),
           startValue,
           yearlyReset,
-        })
+        }, undefined, { readOnly: true }) // KAN-1037: the preview writes nothing (rolled back)
         .then((preview) => {
           if (cancelled) return
           setExample(preview.nextNumber)
