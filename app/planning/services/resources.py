@@ -169,7 +169,7 @@ def _refuse_taken_name(
     if other_than is not None:
         stmt = stmt.where(Resource.id != other_than)
     wanted = fold_name(name)
-    if any(fold_name(existing) == wanted for existing in db.scalars(stmt)):
+    if any(existing is not None and fold_name(existing) == wanted for existing in db.scalars(stmt)):
         raise _refuse_name_taken()
 
 
