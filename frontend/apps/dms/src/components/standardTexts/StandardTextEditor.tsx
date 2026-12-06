@@ -140,7 +140,10 @@ export function StandardTextEditor({ opened, onClose, dealershipId, category, en
     queryKey: ['standard-text-preview', dealershipId, category, appliesTo, language, previewBody],
     queryFn: () => {
       const request = { category, appliesTo: appliesTo as StandardTextAppliesTo, language, body: previewBody }
-      return api.post<StandardTextPreviewRead>(`/dealerships/${dealershipId}/standard-text-previews`, request, previewKey.headers(request))
+      // KAN-1037: the preview writes nothing (server docstring), so it is no write announcement.
+      return api.post<StandardTextPreviewRead>(`/dealerships/${dealershipId}/standard-text-previews`, request, previewKey.headers(request), {
+        readOnly: true,
+      })
     },
     enabled: opened && appliesTo !== null && previewBody.trim() !== '',
     retry: false,
