@@ -49,11 +49,16 @@ around one (its free variables are not read); an import by a name built at run t
 library outside `app`; `import app.x` followed by `app.parts.…` as an attribute chain; and an event
 of Aftersales whose name does not start with `aftersales.` (rule 5 and ADR-202 name every event by
 its context). What a handler carries is read too (`_handler_modules`): what a `functools.partial`
-binds, what a bound method's object or a callable object holds in its attributes or `__slots__`,
-the items of containers among them — a function or class by its module, any other object by its
-class's, when that lies inside `app`, and an object of a class inside `app` walked in turn. Not
-read: a closure's free variables, a class's own attributes, and what an object from outside
-`app` (a `SimpleNamespace`, a library's object) holds. Two refusals to know before they come:
+binds, the object behind a bound method, what a callable object or an object of a class inside
+`app` holds in its attributes or `__slots__`, the items of containers among them — each counted
+where it lives (a module by its name, a function or class by its module, an object by its
+class's) when that lies inside `app`. Not read: a closure's free variables, a class's or a
+module's own attributes, what a non-callable object of a class outside `app` (a
+`SimpleNamespace`) holds.
+
+This is a guard against a wiring mistake in the composition root, not a proof against every
+construct Python allows; what it does not read is listed above, and the reviewer reads the
+worker's registrations beside it. Two refusals to know before they come:
 a string naming `app.parts` in a module a handler's imports reach counts as a reach (one is in
 `app/platform/identity/session_guard.py`, which only `app.main` imports today); and once
 Aftersales calls `parts.public`, a root module registered on an Aftersales event that imports
@@ -74,6 +79,7 @@ import functools
 import importlib.util
 import inspect
 import re
+import types
 from collections.abc import Callable, Iterable
 from pathlib import Path
 
@@ -256,36 +262,55 @@ def _handler_module(handler: object) -> str:
     return type(handler).__module__
 
 
-def _carried(value: object, _depth: int = 0) -> list[object]:
-    """What a value holds that could be a callable: itself, or the items of a tuple, list, set
-    or dict (its values), nested (to a depth no handler's wiring reaches)."""
+def _carried(value: object, _seen: set[int] | None = None) -> list[object]:
+    """What a value holds that could reach Parts: itself, or the items of a tuple, list, set or
+    dict (its values), nested; a container seen once is not opened again."""
 
-    if _depth > 8:
-        return []
-    if isinstance(value, dict):
-        items: list[object] = list(value.values())
-    elif isinstance(value, tuple | list | set | frozenset):
-        items = list(value)
-    else:
+    seen = _seen if _seen is not None else set()
+    if not isinstance(value, dict | tuple | list | set | frozenset):
         return [value]
-    return [held for item in items for held in _carried(item, _depth + 1)]
+    if id(value) in seen:
+        return []
+    seen.add(id(value))
+    items = list(value.values()) if isinstance(value, dict) else list(value)
+    return [held for item in items for held in _carried(item, seen)]
 
 
 def _in_app(module: str) -> bool:
     return module == "app" or module.startswith("app.")
 
 
-def _handler_modules(handler: object) -> list[str]:
-    """Where a handler lives, and where everything it carries lives inside `app`.
+def _home(value: object) -> str:
+    """Where a carried value lives: a module by its name, a function or class by its module,
+    any other object by its class's."""
 
-    Carried: what a `functools.partial` binds (positional and keyword), what the handler's
-    object (a callable object, a bound method's `__self__`) holds in its attributes and
-    `__slots__`, and the items of a tuple, list, set or dict among those, nested. Each carried
-    value counts where it lives — a function or class by its module, any other object by its
-    class's — when that is inside `app`; an object whose class lives inside `app` is walked in
-    turn. A value from outside `app` (a clock, a session factory, a `SimpleNamespace`) cannot be
-    Parts and is neither counted nor walked. Not read: a closure's free variables, a class's own
-    attributes, what an object from outside `app` holds."""
+    if isinstance(value, types.ModuleType):
+        return value.__name__
+    if isinstance(value, type):
+        return value.__module__
+    return _handler_module(value)
+
+
+def _slots(owner: object) -> list[object]:
+    """The values of an object's `__slots__`, declared on its class or any base."""
+
+    names: list[str] = []
+    for cls in type(owner).__mro__:
+        declared = cls.__dict__.get("__slots__", ())
+        names.extend([declared] if isinstance(declared, str) else declared)
+    return [getattr(owner, name) for name in names if hasattr(owner, name)]
+
+
+def _handler_modules(handler: object) -> list[str]:
+    """Where a handler lives, and where what it carries lives inside `app`.
+
+    Carried: what a `functools.partial` binds (positional and keyword), the object behind a
+    bound method, what a callable object — or any object whose class lives inside `app` —
+    holds in its attributes and `__slots__` (its class's and its bases'), and the items of a
+    tuple, list, set or dict among those, nested. Each counts where it lives (`_home`: a module
+    by its name, a function or class by its module, any other object by its class's) when that
+    lies inside `app`. Not read: a closure's free variables, a class's or a module's own
+    attributes, what a non-callable object of a class outside `app` holds."""
 
     found: list[str] = [_handler_module(handler)]
     todo: list[object] = [handler]
@@ -295,29 +320,27 @@ def _handler_modules(handler: object) -> list[str]:
         if id(item) in done:
             continue
         done.add(id(item))
-        if item is not handler:
-            module = item.__module__ if isinstance(item, type) else _handler_module(item)
-            if _in_app(module):
-                found.append(module)
-        if isinstance(item, type):
+        if item is not handler and _in_app(home := _home(item)):
+            found.append(home)
+        if isinstance(item, type | types.ModuleType):
             continue
         held: list[object] = []
         while isinstance(item, functools.partial):
             held.extend((*item.args, *item.keywords.values()))
             item = item.func
+        continue_with: object | None
         if inspect.ismethod(item):
-            owner: object | None = item.__self__
+            # The object behind the method is carried: counted where its class lives, walked
+            # below when it is pushed.
+            held.append(item.__self__)
+            continue_with = None
         elif inspect.isfunction(item) or inspect.isbuiltin(item):
-            owner = None
+            continue_with = None
         else:
-            owner = item
-        if owner is not None and not isinstance(owner, type) and (
-            owner is handler or item is handler or _in_app(type(owner).__module__)
-        ):
-            held.extend(vars(owner).values() if hasattr(owner, "__dict__") else ())
-            for slot in getattr(type(owner), "__slots__", ()):
-                if hasattr(owner, slot):
-                    held.append(getattr(owner, slot))
+            continue_with = item
+        if continue_with is not None and (callable(continue_with) or _in_app(type(continue_with).__module__)):
+            held.extend(vars(continue_with).values() if hasattr(continue_with, "__dict__") else ())
+            held.extend(_slots(continue_with))
         todo.extend(value for each in held for value in _carried(each))
     return found
 
@@ -649,6 +672,47 @@ def test_a_parts_callable_bound_into_another_handler_is_read_too():
     holder = type("Holder", (), {"__module__": "app.planning.kan963_probe"})()
     holder.after = handle_contact_merged_message
     assert "app.parts.consumers" in _handler_modules(functools.partial(planner, holder))
+    # A Parts module handed in; the object behind a bound method whose method is inherited from
+    # a base outside Parts; a callable object of a class outside `app` holding a Parts function;
+    # a slot declared on a base class, and a single slot named by a string.
+    from app.parts import public as parts_public
+
+    assert "app.parts.public" in _handler_modules(functools.partial(planner, parts=parts_public))
+
+    class Base:
+        def run(self, db, message):
+            return None
+
+    parts_object = type("PartsService", (Base,), {"__module__": "app.parts.kan963_probe"})()
+    assert "app.parts.kan963_probe" in _handler_modules(parts_object.run)
+    assert "app.parts.kan963_probe" in _handler_modules(functools.partial(planner, parts_object.run))
+
+    class Outside:
+        def __init__(self) -> None:
+            self.after = handle_contact_merged_message
+
+        def __call__(self):
+            return None
+
+    assert "app.parts.consumers" in _handler_modules(functools.partial(planner, Outside()))
+
+    class SlotBase:
+        __slots__ = "hook"  # noqa: PLC0205 — a single slot named by a string is what is read here
+
+    class SlotChild(SlotBase):
+        __slots__ = ()
+
+        def __call__(self, db, message):
+            return None
+
+    slotted = SlotChild()
+    slotted.hook = handle_contact_merged_message
+    assert "app.parts.consumers" in _handler_modules(slotted)
+
+    looping: list[object] = []
+    looping.extend([looping] * 10)
+    looping.append(handle_contact_merged_message)
+    assert "app.parts.consumers" in _handler_modules(functools.partial(planner, looping))
     assert _handler_modules(planner) == [planning_consumers.__name__]
     assert handed_to_parts(
         [("aftersales.service_order.cancelled", "planning.release", module) for module in _handler_modules(bound)],
