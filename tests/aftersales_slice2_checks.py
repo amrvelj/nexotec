@@ -144,7 +144,7 @@ OWNERS: dict[int, tuple[str, ...]] = {
     195: ('KAN-969',),
     196: ('KAN-963', 'KAN-1007',),
     197: ('KAN-963',),
-    198: EVERY_SCREEN,  # named for AS2-01 too (the article's price right)
+    198: EVERY_SCREEN,  # «far above … asked once, with the figures»; named for AS2-01 too
     199: ('KAN-969',),
     200: ('KAN-964',),
     201: ('KAN-963',),
@@ -187,7 +187,7 @@ PROOFS: dict[tuple[str, int], tuple[str, ...]] = {
         "tests/parts/test_field_rules.py::test_check_107_a_quantity_is_a_number_above_zero",
         "tests/parts/test_kan963_articles.py::test_a_unit_without_decimals_refuses_a_pack_of_a_fraction_also_when_only_the_unit_changes",
     ),
-    # KAN-963 PR 2: «far above» at the rule; the price right of check 198 comes with the prices.
+    # KAN-963 PR 2: «far above» at the rule only; KAN-963's quantity fields ask it with the screens.
     ("KAN-963", 198): ("tests/parts/test_field_rules.py::test_check_198_a_quantity_far_above_is_asked_once_with_the_figures",),
     # KAN-963 PR 3: the starting set of units, once ever.
     ("KAN-963", 201): ("tests/parts/test_kan963_starting_units.py::test_check_201_a_unit_removed_or_renamed_does_not_come_back",),

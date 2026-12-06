@@ -29,12 +29,19 @@ a string — `importlib.import_module("app.aftersales.public")`, `import_module(
 `import_module(".aftersales", "app")` — is caught as a string that names the package.
 
 **The worker** (`test_the_worker_hands_parts_no_aftersales_event`): of what `register_handlers`
-registers on an event named `aftersales.…`, no consumer is named `parts.…`, no handler lives
-under `app.parts`, and no handler's own module imports `app.parts` — which is how a composition
-module at the root (`app/<name>.py`) would carry an Aftersales event into Parts. Not seen there:
-a handler of Aftersales itself (`app.aftersales.…`) that calls `parts.public` when it consumes its
+registers on an event named `aftersales.…` (any case), no consumer is named `parts.…`, no handler
+lives under `app.parts`, and no handler's module reaches `app.parts` — which is how a composition
+module at the root (`app/<name>.py`) would carry an Aftersales event into Parts. The handler's
+module is read after unwrapping `functools.partial` and `functools.wraps`, from the class of a
+callable object; a handler whose module is not under `app` (a lambda's is the worker's; a wrapper
+without `wraps` is the wrapper's) is refused, since it cannot be told where it lives. «Reaches»:
+imports `app.parts` in any form, names it in a string (`import_module("app.parts…")`), or
+imports another module at `app`'s root that does, followed to any depth. Not seen there: a
+handler of Aftersales itself (`app.aftersales.…`) that calls `parts.public` when it consumes its
 own event — the order calling Parts is the ruled direction, and whether it does so from an
-instruction row (ADR-273 (2)) is the reviewer's.
+instruction row (ADR-273 (2)) is the reviewer's; a wrapper under `app` without `functools.wraps`
+around a Parts handler (it reads as the wrapper's module); and an event of Aftersales whose name
+does not start with `aftersales.` (rule 5 and ADR-202 name every event by its context).
 
 Docstrings are prose and are not judged. Not seen (stated, not hidden): a name built at run
 time; `import app` followed by `app.aftersales.…` as an attribute chain; a mapped class looked up
@@ -46,7 +53,9 @@ the import-linter's layer contract refuses the import itself.
 from __future__ import annotations
 
 import ast
+import functools
 import importlib.util
+import inspect
 import re
 from collections.abc import Callable, Iterable
 from pathlib import Path
@@ -149,27 +158,65 @@ def test_nothing_under_app_parts_reads_the_order():
 # --- the worker hands Parts no Aftersales event (ADR-273 (1)) -----------------------
 
 
-def _imports_parts(module_name: str) -> bool:
-    """Whether the module's own source imports `app.parts` (in any form, at any depth)."""
+_NAMES_PARTS = re.compile(r"\bapp\.parts\b")
+
+
+def _imported(node: ast.AST, package: tuple[str, ...]) -> list[tuple[str, ...]]:
+    """The dotted modules an import statement names (for `from x import a, b` also `x.a`, `x.b`)."""
+
+    if isinstance(node, ast.Import):
+        return [tuple(alias.name.split(".")) for alias in node.names]
+    if not isinstance(node, ast.ImportFrom):
+        return []
+    if node.level:
+        base = package[: len(package) - (node.level - 1)]
+        module = (*base, *(node.module.split(".") if node.module else ()))
+    else:
+        module = tuple((node.module or "").split("."))
+    return [module, *((*module, alias.name) for alias in node.names)]
+
+
+def _imports_parts(module_name: str, _seen: frozenset[str] = frozenset()) -> bool:
+    """Whether the module reaches `app.parts`: imports it in any form, at any depth of its
+    code; names it in a string; or imports another module at `app`'s root that does."""
 
     spec = importlib.util.find_spec(module_name)
     if spec is None or spec.origin is None or not spec.origin.endswith(".py"):
         return False
     package = tuple(module_name.split(".")[:-1])
+    seen = _seen | {module_name}
     for node in ast.walk(ast.parse(Path(spec.origin).read_text(encoding="utf-8"), filename=spec.origin)):
-        if isinstance(node, ast.Import) and any(
-            alias.name == "app.parts" or alias.name.startswith("app.parts.") for alias in node.names
-        ):
+        if isinstance(node, ast.Constant) and isinstance(node.value, str) and _NAMES_PARTS.search(node.value):
             return True
-        if isinstance(node, ast.ImportFrom):
-            if node.level:
-                base = package[: len(package) - (node.level - 1)]
-                module = (*base, *(node.module.split(".") if node.module else ()))
-            else:
-                module = tuple((node.module or "").split("."))
-            if module[:2] == ("app", "parts") or (module == ("app",) and any(a.name == "parts" for a in node.names)):
+        for module in _imported(node, package):
+            if module[:2] == ("app", "parts"):
+                return True
+            # Another composition module at the root: followed. A context's package is not —
+            # it is the import-linter's, and a context below Parts cannot import it.
+            name = ".".join(module[:2])
+            if (
+                len(module) >= 2
+                and module[0] == "app"
+                and name not in seen
+                and (root := importlib.util.find_spec(name)) is not None
+                and root.origin is not None
+                and not root.origin.endswith("__init__.py")
+                and _imports_parts(name, seen)
+            ):
                 return True
     return False
+
+
+def _handler_module(handler: object) -> str:
+    """Where a registered handler lives: unwrapped from `functools.partial` and from
+    `functools.wraps`; a callable object by its class."""
+
+    while isinstance(handler, functools.partial):
+        handler = handler.func
+    handler = inspect.unwrap(handler) if callable(handler) else handler
+    if inspect.isfunction(handler) or inspect.ismethod(handler) or inspect.isbuiltin(handler):
+        return getattr(handler, "__module__", None) or ""
+    return type(handler).__module__
 
 
 def handed_to_parts(
@@ -186,6 +233,8 @@ def handed_to_parts(
             found.append(f"{event_type} → {consumer_name}: a consumer of Parts")
         elif module == "app.parts" or module.startswith("app.parts."):
             found.append(f"{event_type} → {consumer_name}: its handler lives in {module}")
+        elif module != "app" and not module.startswith("app."):
+            found.append(f"{event_type} → {consumer_name}: where its handler lives cannot be told ({module or 'no module'})")
         elif not module.startswith("app.aftersales.") and imports_parts(module):
             found.append(f"{event_type} → {consumer_name}: its handler's module {module} imports app.parts")
     return found
@@ -203,7 +252,7 @@ def test_the_worker_hands_parts_no_aftersales_event():
 
         def register(self, event_type: str, *, consumer_name: str, handler: Handler) -> None:
             super().register(event_type, consumer_name=consumer_name, handler=handler)
-            self.registrations.append((event_type, consumer_name, handler.__module__))
+            self.registrations.append((event_type, consumer_name, _handler_module(handler)))
 
     transport = _Recording()
     register_handlers(transport)
@@ -317,3 +366,55 @@ def test_the_scan_lets_parts_own_words_and_what_it_was_given_through():
     )
 
     assert found == []
+
+
+def test_the_handler_is_read_through_its_wrappers():
+    from app.parts.consumers import handle_contact_merged_message
+
+    @functools.wraps(handle_contact_merged_message)
+    def wrapped(*args, **kwargs):
+        return handle_contact_merged_message(*args, **kwargs)
+
+    class Handler:
+        def __call__(self, db, message):
+            return None
+
+    assert _handler_module(functools.partial(handle_contact_merged_message)) == "app.parts.consumers"
+    assert _handler_module(functools.partial(functools.partial(handle_contact_merged_message))) == "app.parts.consumers"
+    assert _handler_module(wrapped) == "app.parts.consumers"
+    assert _handler_module(Handler()) == __name__
+    assert _handler_module(lambda db, message: None) == __name__
+
+
+def test_a_handler_whose_home_cannot_be_told_is_refused_on_an_aftersales_event():
+    found = handed_to_parts(
+        [
+            ("aftersales.service_order.cancelled", "order_changes.release", "functools"),
+            ("aftersales.service_order.cancelled", "order_changes.close", ""),
+            ("platform.dealership.updated", "anything", "functools"),
+        ],
+        imports_parts=lambda module: False,
+    )
+
+    assert found == [
+        "aftersales.service_order.cancelled → order_changes.release: where its handler lives cannot be told (functools)",
+        "aftersales.service_order.cancelled → order_changes.close: where its handler lives cannot be told (no module)",
+    ]
+
+
+def test_the_import_reader_follows_root_modules_and_strings(tmp_path, monkeypatch):
+    """A module at `app`'s root that reaches Parts through another root module, or by a string
+    handed to importlib, reaches it."""
+
+    import app
+
+    root = tmp_path / "app"
+    root.mkdir()
+    (root / "kan963_probe_far.py").write_text("import importlib\nimportlib.import_module('app.parts.consumers')\n")
+    (root / "kan963_probe_near.py").write_text("from app import kan963_probe_far\n")
+    (root / "kan963_probe_none.py").write_text("from app.core import errors\n")
+    monkeypatch.setattr(app, "__path__", [*app.__path__, str(root)])
+
+    assert _imports_parts("app.kan963_probe_far")
+    assert _imports_parts("app.kan963_probe_near")
+    assert not _imports_parts("app.kan963_probe_none")

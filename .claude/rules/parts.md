@@ -51,11 +51,12 @@ Last verified against main@943eb9a (2026-12-05). -->
 - **The switch «Parts» is not the area (ADR-258, ADR-279; rulings 190, 195, 215).** Every route
   served from `app.parts` carries the gate `aftersales`; none carries `parts` alone. The second
   gate `parts` licenses **starting** shelf work (the stock article's own data, a new hold, a line
-  taken from the shelf, goods receipt for the shelf, correction, the count, the stock lists, the
-  organised parts store) — those routers are listed in
+  taken from the shelf, goods receipt for the shelf, correction, the count, «Ins Lager nehmen»,
+  the stock lists, the organised parts store) — those routers are listed in
   `test_sales_routers_carry_entitlement_gate.py`. **Finishing** — book out, take a booking back,
-  «Teile klären» for a share that exists — needs `aftersales` alone and is named there as the one
-  exception; the service refuses a new share from the shelf while the module is off. Stock rows,
+  «Teile klären» for a share that exists — needs `aftersales` alone; KAN-1007 brings those routes
+  and names them in that test as its one exception (it has none yet). The service refuses a new
+  share from the shelf while the module is off. Stock rows,
   the journal and open holds stay stored. Settings are keys `parts.*` declared with module
   `aftersales`.
 - **One rule for every field** (section 3.1; `services/field_rules.py`): quantity, price, coming
