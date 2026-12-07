@@ -33,9 +33,9 @@ from app.parts.consumers import handle_contact_merged_message
 from app.parts.models.supplier import Supplier
 from app.parts.services import suppliers as suppliers_service
 from tests import parts_support as p
-from tests.contact.test_contact_vehicle_party_close_rule import _merge, _run, _wait_until_a_backend_waits_on_a_lock
+from tests.contact.test_contact_vehicle_party_close_rule import _merge, _run
 from tests.postgres_only import ROW_LOCKS
-from tests.race_support import hold_until_released
+from tests.race_support import hold_until_released, wait_until_a_backend_waits_on_a_lock
 from tests.stock_support import supplier_contact
 from tests.token_support import dealer_group_of
 
@@ -119,7 +119,7 @@ def test_a_save_in_flight_during_the_merge_is_moved_to_the_survivor(engine, db_s
         with factory() as merging:
             _merge(merging, duplicate, survivor, group_id)  # commits; takes no Parts lock
         consumer = _run("consumer", errors, consuming)
-        _wait_until_a_backend_waits_on_a_lock(engine)  # the consumer waits on the save's lock
+        wait_until_a_backend_waits_on_a_lock(engine)  # the consumer waits on the save's lock
         release.set()
         saver.join(timeout=10)
         consumer.join(timeout=10)
@@ -154,7 +154,7 @@ def test_a_save_while_the_consumer_moves_the_row_waits_and_reads_the_contact_mer
     try:
         assert reached.wait(timeout=10), "the consumer never ran"
         saver = _run("saving", errors, saving)
-        _wait_until_a_backend_waits_on_a_lock(engine)  # the save waits on the consumer's lock
+        wait_until_a_backend_waits_on_a_lock(engine)  # the save waits on the consumer's lock
         release.set()
         consumer.join(timeout=10)
         saver.join(timeout=10)
@@ -187,7 +187,7 @@ def test_two_first_saves_for_one_contact_keep_one_row_and_tell_the_second_it_is_
     try:
         assert reached.wait(timeout=10), "the first save never read its contact"
         two = _run("second", errors, second)
-        _wait_until_a_backend_waits_on_a_lock(engine)  # the second waits on the contact's lock
+        wait_until_a_backend_waits_on_a_lock(engine)  # the second waits on the contact's lock
         release.set()
         one.join(timeout=10)
         two.join(timeout=10)
@@ -228,7 +228,7 @@ def test_a_first_save_for_the_survivor_while_the_consumer_runs_waits_and_meets_t
     try:
         assert reached.wait(timeout=10), "the consumer never read the survivor's name"
         saver = _run("saving", errors, saving)
-        _wait_until_a_backend_waits_on_a_lock(engine)  # the save waits on the survivor's lock
+        wait_until_a_backend_waits_on_a_lock(engine)  # the save waits on the survivor's lock
         release.set()
         consumer.join(timeout=10)
         saver.join(timeout=10)
