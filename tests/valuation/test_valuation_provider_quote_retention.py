@@ -12,7 +12,6 @@ provider, as KAN-552's own tests do.
 import datetime as dt
 import logging
 import threading
-import time
 import uuid
 from decimal import Decimal
 
@@ -41,6 +40,7 @@ from app.valuation.services.provider_quote_retention import (
 )
 from app.worker import register_daily_jobs
 from tests.postgres_only import ROW_LOCKS
+from tests.race_support import wait_until_a_backend_waits_on_a_lock
 from tests.valuation.test_valuation_provider_quote import (
     _connected,
     _fresh_breakers,  # noqa: F401 - autouse fixture, reset after each test here too
@@ -251,22 +251,6 @@ def test_a_quote_a_valuation_create_is_holding_is_skipped(engine, db_session):
     assert purge_unused_quotes(db_session, now=NOW).purged == 1  # the next night
 
 
-def _wait_until_a_backend_waits_on_a_lock(engine, *, seconds: float = 10.0) -> None:
-    deadline = time.monotonic() + seconds
-    with engine.connect() as watcher:
-        while time.monotonic() < deadline:
-            waiting = watcher.execute(
-                text(
-                    "SELECT count(*) FROM pg_stat_activity "
-                    "WHERE datname = current_database() AND wait_event_type = 'Lock'"
-                )
-            ).scalar_one()
-            if waiting:
-                return
-            watcher.rollback()
-            time.sleep(0.05)
-    raise AssertionError("the valuation create never waited for the purge's lock")
-
 
 @ROW_LOCKS
 def test_a_valuation_created_on_a_quote_the_purge_is_deleting_is_refused_not_a_500(client, engine, db_session):
@@ -307,7 +291,7 @@ def test_a_valuation_created_on_a_quote_the_purge_is_deleting_is_refused_not_a_5
 
         creator = threading.Thread(target=_create)
         creator.start()
-        _wait_until_a_backend_waits_on_a_lock(engine)
+        wait_until_a_backend_waits_on_a_lock(engine, "the valuation create never waited for the purge's lock")
         job_db.commit()
         creator.join(timeout=15)
         assert not creator.is_alive(), "the valuation create hung"

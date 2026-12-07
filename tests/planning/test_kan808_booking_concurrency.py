@@ -6,9 +6,8 @@ lock is a no-op on SQLite, whose one shared connection has no second
 session."""
 
 import threading
-import time
 
-from sqlalchemy import func, select, text
+from sqlalchemy import func, select
 from sqlalchemy.orm import sessionmaker
 
 from app.core.errors import ConflictError
@@ -16,23 +15,7 @@ from app.planning.models.booking import Booking
 from app.planning.services import bookings
 from tests import planning_support as p
 from tests.postgres_only import ROW_LOCKS
-
-
-def _wait_until_a_backend_waits_on_a_lock(engine, seconds: float = 10.0) -> None:
-    deadline = time.monotonic() + seconds
-    with engine.connect() as watcher:
-        while time.monotonic() < deadline:
-            waiting = watcher.execute(
-                text(
-                    "SELECT count(*) FROM pg_stat_activity "
-                    "WHERE datname = current_database() AND wait_event_type = 'Lock'"
-                )
-            ).scalar_one()
-            if waiting:
-                return
-            watcher.rollback()
-            time.sleep(0.05)
-    raise AssertionError("the second booking never waited for the first one's lock")
+from tests.race_support import wait_until_a_backend_waits_on_a_lock
 
 
 @ROW_LOCKS
@@ -72,7 +55,7 @@ def test_two_cars_booked_onto_one_workplace_at_once_are_one_booking_and_one_conf
     try:
         assert first_holds_the_lock.wait(30)
         second.start()
-        _wait_until_a_backend_waits_on_a_lock(engine)
+        wait_until_a_backend_waits_on_a_lock(engine, "the second booking never waited for the first one's lock")
     finally:
         release_the_first.set()
         first.join(timeout=30)

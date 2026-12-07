@@ -43,6 +43,7 @@ from app.sales.services.offer import create_offer, update_offer
 _CONFIRMED_CONSUMER = "inventory.sales_contract_confirmed"
 _CANCELLED_CONSUMER = "inventory.sales_contract_cancelled"
 from tests.dealership_support import valid_uid
+from tests.race_support import LOCK_WAIT_SECONDS
 from tests.sales.test_sales_lifecycle_reservation import _contact
 
 
@@ -134,7 +135,7 @@ def _re_emission(db_session, original: OutboxMessage) -> OutboxMessage:
     return duplicate
 
 
-def _waits_on_an_advisory_lock(engine, *, timeout: float = 10.0) -> bool:
+def _waits_on_an_advisory_lock(engine, *, timeout: float = LOCK_WAIT_SECONDS) -> bool:
     """True once some session is blocked on an advisory lock — the proof that
     the second consumer reached the lock and is waiting, not merely slow."""
 

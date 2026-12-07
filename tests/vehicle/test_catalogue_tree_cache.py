@@ -34,6 +34,7 @@ from tests import identapi_fixtures as fix
 from tests import identapi_support as fx
 from tests.identapi_support import FakeAutoi
 from tests.postgres_only import NEEDS_ITS_OWN_CONNECTION
+from tests.race_support import hold_until_released
 from tests.vehicle.test_provider_code_map_seed import _seed_migration
 
 KIND_CODE = "01"
@@ -318,7 +319,7 @@ class _GatedAutoi(FakeAutoi):
     def _ident_api(self, request: httpx.Request) -> httpx.Response:
         if request.url.path == fix.TREE_PATH:
             self.entered.set()
-            self.release.wait(20)
+            hold_until_released(self.release)
         return super()._ident_api(request)
 
 

@@ -3,12 +3,11 @@ platform.public, «not set» as a state, values per Betrieb and per location,
 history, restore as a change, concurrency, the export."""
 
 import threading
-import time
 import uuid
 from decimal import Decimal
 
 import pytest
-from sqlalchemy import func, select, text
+from sqlalchemy import func, select
 
 from app.core.audit_model import AuditEvent
 from app.core.errors import ConflictError, NotFoundError
@@ -33,6 +32,7 @@ from app.platform.organisation.services.setting_declarations import (
 from tests import setting_store_support as s
 from tests.identity_support import create_dealership
 from tests.postgres_only import ROW_LOCKS
+from tests.race_support import wait_until_a_backend_waits_on_a_lock
 
 
 @pytest.fixture()
@@ -357,25 +357,6 @@ def test_the_version_checked_is_the_committed_one_not_a_row_the_session_holds(en
     assert held.version == 2  # read again under the lock
 
 
-def _wait_until_a_backend_waits_on_a_lock(engine, seconds: float = 10.0) -> None:
-    """Returns once a session of this test database is blocked on a lock, so
-    the race below is really contended instead of hoping a sleep was enough."""
-
-    deadline = time.monotonic() + seconds
-    with engine.connect() as watcher:
-        while time.monotonic() < deadline:
-            waiting = watcher.execute(
-                text(
-                    "SELECT count(*) FROM pg_stat_activity "
-                    "WHERE datname = current_database() AND wait_event_type = 'Lock'"
-                )
-            ).scalar_one()
-            if waiting:
-                return
-            watcher.rollback()
-            time.sleep(0.05)
-    raise AssertionError("the second write never waited for the first one's lock")
-
 
 @ROW_LOCKS
 def test_two_first_writes_at_once_are_one_change_and_one_conflict(engine, betrieb, samples):
@@ -415,7 +396,7 @@ def test_two_first_writes_at_once_are_one_change_and_one_conflict(engine, betrie
         )  # flushed, not committed: it holds the Betrieb's lock
         thread = threading.Thread(target=second)
         thread.start()
-        _wait_until_a_backend_waits_on_a_lock(engine)
+        wait_until_a_backend_waits_on_a_lock(engine, "the second write never waited for the first one's lock")
         first.commit()
     finally:
         first.close()
