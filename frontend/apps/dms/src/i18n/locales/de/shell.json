@@ -43,9 +43,7 @@
     "contactMail": "Mails an Kontakte",
     "supportSessions": "Support-Sitzungen",
     "platformUsers": "Plattform-Benutzer",
-    "labourRates": "Stundenansätze",
-    "plannerResources": "Planer-Ressourcen",
-    "serviceCatalogue": "Servicekatalog"
+    "workshop": "Werkstatt"
   },
   "signOut": "Abmelden",
   "environmentNotice": {

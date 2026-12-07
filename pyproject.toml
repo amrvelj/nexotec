@@ -508,7 +508,14 @@ source_modules = [
     "app.compliance",
 ]
 forbidden_modules = [
+    "app.parts.api",
+    "app.parts.consumers",
+    "app.parts.daily_jobs",
+    "app.parts.models",
     "app.parts.ownership",
+    "app.parts.reconciliation",
+    "app.parts.schemas",
+    "app.parts.services",
 ]
 allow_indirect_imports = true
 

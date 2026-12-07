@@ -1,7 +1,6 @@
 ---
 paths:
   - "app/aftersales/**"
-  - "app/parts/**"
   - "alembic/versions/aftersales/**"
   - "tests/aftersales/**"
   - "frontend/apps/dms/src/modules/aftersales/**"

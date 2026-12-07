@@ -1,0 +1,265 @@
+{
+  "tabs": {
+    "articles": "Articles",
+    "suppliers": "Suppliers"
+  },
+  "articles": {
+    "title": "Articles",
+    "allView": "All articles",
+    "searchPlaceholder": "Search …",
+    "loadError": "The articles could not be loaded.",
+    "chips": {
+      "all": "All",
+      "without_stock": "Without stock keeping",
+      "unchecked": "New, not checked",
+      "list_price_old": "List price old",
+      "inactive": "Inactive"
+    },
+    "columns": {
+      "number": "Article number",
+      "name": "Name",
+      "articleGroup": "Article group",
+      "kind": "Kind",
+      "unit": "Unit",
+      "manufacturer": "Manufacturer",
+      "manufacturerNumber": "Manufacturer's number",
+      "isActive": "Active",
+      "isUnchecked": "New, not checked",
+      "inHouse": "In the house, not ordered",
+      "purchaseUnitName": "Purchase unit",
+      "purchaseUnitContent": "Content in stock units",
+      "replacedByNumber": "Replaced by",
+      "createdAt": "Created on",
+      "updatedAt": "Changed on"
+    },
+    "marks": {
+      "listPriceOld": "List price old",
+      "unchecked": "New, not checked",
+      "inactive": "Inactive"
+    },
+    "actions": {
+      "open": "Open",
+      "edit": "Edit",
+      "successor": "Set successor",
+      "alternative": "Add alternative",
+      "check": "Mark as checked",
+      "deactivate": "Deactivate",
+      "activate": "Activate",
+      "removeSuccessor": "Remove successor",
+      "removeAlternative": "Remove alternative",
+      "keep": "Keep in stock",
+      "takeOff": "Take out of stock",
+      "merge": "Merge"
+    },
+    "emptyState": {
+      "title": "No articles yet",
+      "description": "The business's articles are listed here once one is entered."
+    },
+    "emptyFilteredState": {
+      "title": "No article matches",
+      "description": "No article matches the search or the filters.",
+      "action": "Reset search and filters"
+    },
+    "newArticle": "New article"
+  },
+  "article": {
+    "kind": {
+      "stock": "Stock article",
+      "without_stock": "Without stock keeping"
+    },
+    "loadError": "The article could not be loaded.",
+    "loadErrorHint": "Reload the page or open the article from the list.",
+    "pack": "{{name}} of {{content}} {{unit}}",
+    "inHouse": "In the house, not ordered",
+    "merged": {
+      "title": "Merged",
+      "body": "This article was merged into:",
+      "noChanges": "A merged article is no longer changed; change the article that stayed."
+    },
+    "tabs": {
+      "overview": "Overview",
+      "prices": "Prices"
+    },
+    "fields": {
+      "articleGroup": "Article group",
+      "unit": "Unit",
+      "manufacturer": "Manufacturer",
+      "manufacturerNumber": "Manufacturer's number",
+      "supplierNumbers": "Suppliers' numbers",
+      "pack": "Pack",
+      "replacedBy": "Replaced by",
+      "alternatives": "Alternatives",
+      "supplierNumber": "{{supplier}}: {{number}}"
+    },
+    "shelf": {
+      "title": "Stock",
+      "storagePlace": "Storage place ({{location}})",
+      "levels": "Minimum / target stock",
+      "preferredSupplier": "Preferred supplier"
+    },
+    "prices": {
+      "none": "No price is entered for this article at any location.",
+      "purchase": "Purchase price",
+      "list": "List price",
+      "manual": "Price set by hand",
+      "sales": "Sales price",
+      "noSalesPrice": "No price: neither a list price nor a purchase price with markup",
+      "source": {
+        "manual": "by hand",
+        "list": "list price",
+        "purchase_markup": "purchase price with markup"
+      },
+      "entered": {
+        "net": "net",
+        "gross": "incl. VAT"
+      },
+      "since": "since {{date}}, {{name}}",
+      "confirmList": "Confirm list price",
+      "confirmError": "The list price could not be confirmed."
+    },
+    "reload": "Reload"
+  },
+  "dialog": {
+    "newTitle": "New article",
+    "editTitle": "Edit article",
+    "number": "Article number",
+    "name": "Name",
+    "articleGroup": "Article group",
+    "unit": "Unit",
+    "kind": "Kind",
+    "manufacturer": "Manufacturer",
+    "manufacturerNumber": "Manufacturer's number",
+    "supplier": "Supplier",
+    "preferredSupplier": "Preferred supplier",
+    "supplierNumber": "Supplier's article no.",
+    "severalSupplierNumbers": "The article has numbers of several suppliers; they are not changed here.",
+    "prices": "Prices",
+    "location": "Location",
+    "purchasePrice": "Purchase price (net)",
+    "listPrice": "List price ({{entered}})",
+    "manualPrice": "Price set by hand ({{entered}})",
+    "basisNotSet": "Whether article prices are entered net or incl. VAT is not set yet (Administration › Workshop › Parts).",
+    "shelf": "Stock",
+    "minimum": "Minimum",
+    "target": "Target stock",
+    "storagePlace": "Storage place",
+    "purchaseUnitName": "Purchase unit",
+    "purchaseUnitContent": "Content in stock units",
+    "inHouse": "In the house, not ordered",
+    "error": "The article could not be saved.",
+    "saveAnyway": "Save anyway",
+    "choose": "Please choose",
+    "required": "Please fill in.",
+    "salesPrice": "Sales price: {{value}}",
+    "salesPriceAfterSave": "Sales price: worked out on saving – the price by hand, else the list price, else the purchase price with markup.",
+    "storedOtherBasis": "A stored price was entered {{stored}}; a price entered now counts {{entered}}.",
+    "notKeptHere": "Not kept in stock at this location.",
+    "shelfNeedsParts": "The stock is changed with the Parts module.",
+    "shelfNotSaved": "The article's data is saved, its stock at this location is not:",
+    "salesPriceFrom": "Sales price: {{amount}} {{entered}}, {{source}} of {{date}}.",
+    "salesSource": {
+      "manual": "price set by hand",
+      "list": "list price",
+      "purchase_markup": "purchase price with markup"
+    },
+    "noLocation": "Prices and stock are kept per location, and the dealership has no active location.",
+    "locationsError": "The locations could not be read; prices and stock are kept per location.",
+    "locationsLoading": "The locations are still being read."
+  },
+  "choose": {
+    "successorTitle": "Choose the successor",
+    "alternativeTitle": "Choose an alternative",
+    "searchLabel": "Search articles",
+    "placeholder": "Number, name or storage place",
+    "noMatches": "No article found.",
+    "searchError": "The search failed."
+  },
+  "state": {
+    "check": {
+      "title": "Mark as checked",
+      "text": "{{number}} · {{name}} loses the mark «New, not checked»."
+    },
+    "deactivate": {
+      "title": "Deactivate article",
+      "text": "{{number}} · {{name}} becomes inactive. It keeps all its data and can be activated again."
+    },
+    "activate": {
+      "title": "Activate article",
+      "text": "{{number}} · {{name}} becomes active again."
+    },
+    "error": "The change could not be saved."
+  },
+  "shelf": {
+    "keepTitle": "Keep in stock",
+    "keepText": "{{number}} · {{name}} is kept in stock at this location.",
+    "keptEverywhere": "The article is kept in stock at every active location.",
+    "keepError": "The article could not be taken into stock.",
+    "inHouse": "An article «in the house, not ordered» is not kept in stock.",
+    "takeOffTitle": "Take out of stock",
+    "everywhere": "At all locations",
+    "takeOffText": "{{number}} · {{name}} is no longer kept in stock at {{location}}; the storage place {{place}}, minimum, target and preferred supplier there are dropped.",
+    "takeOffAllText": "{{number}} · {{name}} is no longer kept in stock at any location; storage places, minimum, target and preferred suppliers are dropped.",
+    "withoutStockAfter": "Afterwards it is an article without stock keeping.",
+    "takeOffError": "The article could not be taken out of stock.",
+    "close": "Close",
+    "proposalNotListed": "The supplier of the article number is not among the suppliers and is not proposed."
+  },
+  "merge": {
+    "chooseTitle": "Merge with which article?",
+    "title": "Merge articles",
+    "stays": "Which article stays?",
+    "explain": "The article that stays keeps its data and prices. From {{goes}} it takes the supplier numbers, the storage places, the alternatives and, if it has none, the successor. Where both have a number of the same supplier or a storage place at the same location, its own stays and that of {{goes}} is dropped, for a storage place with its minimum, target and preferred supplier. If {{goes}} is kept on a shelf, the article that stays is a stock article afterwards. {{goes}} becomes inactive and can no longer be changed; its number finds the article that stays. Its prices do not move over; they are kept as price history.",
+    "error": "The articles could not be merged.",
+    "loadError": "The other article could not be read."
+  },
+  "suppliers": {
+    "title": "Suppliers",
+    "subtitle": "Business contacts with the role «Supplier»",
+    "loadError": "The suppliers could not be loaded.",
+    "none": "No business contact holds the role «Supplier».",
+    "note": "A supplier is a business contact. Only what the parts store needs is kept here; the address and the people are with the contact.",
+    "columns": {
+      "name": "Supplier"
+    },
+    "noneHint": "The role «Supplier» is given to a business contact in Contacts.",
+    "searchPlaceholder": "Search supplier, number or «order by» …"
+  },
+  "supplier": {
+    "accountNumber": "Our customer number",
+    "accountNumberInline": "Our customer number: {{number}}",
+    "shopUrl": "Shop address",
+    "orderEmail": "E-mail for orders",
+    "deliveryTimes": "Usual delivery time and rounds",
+    "orderCutoff": "Order by",
+    "returnDays": "Return period (days)",
+    "oldPartsReturnDays": "Period for old parts (days)",
+    "days_one": "{{count, number}} day",
+    "days_other": "{{count, number}} days",
+    "partsTitle": "Parts",
+    "edit": "Edit",
+    "editTitle": "{{name}}: edit parts data",
+    "openContact": "Open contact",
+    "badge": "Supplier",
+    "notSupplierBadge": "No longer a supplier",
+    "notSupplier": "This contact no longer holds the role «Supplier». What the parts store knows about it stays readable and cannot be changed.",
+    "tabs": {
+      "parts": "Parts",
+      "articles": "Articles"
+    },
+    "loadError": "The supplier could not be loaded.",
+    "loadErrorHint": "Reload the page or open the supplier from the list.",
+    "articlesError": "The articles could not be loaded.",
+    "noArticles": "No article has a number of this supplier.",
+    "saveError": "The parts data could not be saved.",
+    "noArticlesHint": "A supplier's number is entered on the article.",
+    "open": "Open",
+    "invalid": {
+      "shopUrl": "An address starting with http:// or https://, without spaces or login.",
+      "orderEmail": "An e-mail address, e.g. orders@supplier.ch.",
+      "days": "Whole days, 1 to {{max, number}}."
+    },
+    "openInParts": "Open in Parts",
+    "sectionLoadError": "The supplier's parts data could not be loaded.",
+    "sectionLoadErrorHint": "Try again, or open the supplier under Parts › Suppliers."
+  }
+}

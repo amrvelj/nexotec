@@ -1,0 +1,201 @@
+// @vitest-environment jsdom
+import { describe, expect, it, vi } from 'vitest'
+import { Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import i18n from '../../../i18n'
+import { renderWithProviders } from '../../../test/renderWithProviders'
+import { installFakeBackend, status } from '../../../test/fakeBackend'
+import { SuppliersListPage } from './SuppliersListPage'
+import { DEALERSHIP } from '../test/articleFixtures'
+
+// KAN-963 (T14): the suppliers — the group's company contacts with the role «supplier» (ruling 199),
+// our customer number there and «order by»: the data grid, read whole and sorted in the browser.
+
+vi.mock('@tanstack/react-virtual', () => ({
+  useVirtualizer: ({ count, estimateSize }: { count: number; estimateSize: () => number }) => {
+    const size = estimateSize()
+    return {
+      getVirtualItems: () => Array.from({ length: count }, (_, index) => ({ index, key: index, start: index * size, size })),
+      getTotalSize: () => count * size,
+      measure: () => {},
+    }
+  },
+}))
+
+const t = (key: string, options?: Record<string, unknown>) => i18n.t(key, options)
+const SUPPLIERS = new RegExp(`^/dealerships/${DEALERSHIP}/parts/suppliers$`)
+
+const supplier = (over: Record<string, unknown> = {}) => ({
+  contactId: 'contact-9',
+  name: 'Teile Muster AG',
+  isSupplier: true,
+  accountNumber: '104482',
+  shopUrl: null,
+  orderEmail: null,
+  deliveryTimes: null,
+  orderCutoff: 'Bis 11:00 für die Tour 14:00',
+  returnDays: null,
+  oldPartsReturnDays: null,
+  version: 1,
+  ...over,
+})
+
+function SupplierStandIn() {
+  return <p>supplier page {useParams().contactId}{useLocation().search}</p>
+}
+
+function Where() {
+  const navigate = useNavigate()
+  return (
+    <>
+      <p data-testid="where">{`${useLocation().pathname}${useLocation().search}`}</p>
+      <button type="button" onClick={() => navigate('/parts/suppliers?q=Beispiel')}>
+        link with a search
+      </button>
+      <button type="button" onClick={() => navigate(-1)}>
+        back
+      </button>
+    </>
+  )
+}
+
+function renderList() {
+  renderWithProviders(
+    <Routes>
+      <Route
+        path="/parts/suppliers"
+        element={
+          <>
+            <SuppliersListPage />
+            <Where />
+          </>
+        }
+      />
+      <Route path="/parts/suppliers/:contactId" element={<SupplierStandIn />} />
+    </Routes>,
+    { route: '/parts/suppliers' },
+  )
+}
+
+describe('the suppliers (KAN-963, T14)', () => {
+  it('lists each supplier with our customer number and «order by», each row a link to him', async () => {
+    installFakeBackend([
+      {
+        method: 'GET',
+        match: SUPPLIERS,
+        handler: () => ({
+          items: [supplier(), supplier({ contactId: 'contact-8', name: 'Beispiel Autoteile AG', accountNumber: null, orderCutoff: null })],
+          nextCursor: null,
+          total: 2,
+          totalIsEstimate: false,
+        }),
+      },
+    ])
+    renderList()
+    expect(await screen.findByText('Teile Muster AG')).toBeTruthy()
+    expect(screen.getByText('104482')).toBeTruthy()
+    expect(screen.getByText('Bis 11:00 für die Tour 14:00')).toBeTruthy()
+    expect(screen.getByText(t('parts.suppliers.note'))).toBeTruthy()
+    // Sorted by name: «Beispiel» before «Teile».
+    const names = screen.getAllByText(/Teile Muster AG|Beispiel Autoteile AG/).map((node) => node.textContent)
+    expect(names).toEqual(['Beispiel Autoteile AG', 'Teile Muster AG'])
+    // Each row is a link to the supplier (T15).
+    const hrefs = [...document.querySelectorAll('a.dg-row-link')].map((link) => link.getAttribute('href'))
+    expect(hrefs).toEqual(expect.arrayContaining(['/parts/suppliers/contact-8', '/parts/suppliers/contact-9']))
+  })
+
+  it('reads every page with the cursor the server gave (a short list, sorted in the browser)', async () => {
+    const backend = installFakeBackend([
+      {
+        method: 'GET',
+        match: SUPPLIERS,
+        handler: (request: { params: URLSearchParams }) =>
+          request.params.get('cursor') === 'c-2'
+            ? { items: [supplier({ contactId: 'contact-8', name: 'Zweite Teile GmbH' })], nextCursor: null, total: 2, totalIsEstimate: false }
+            : { items: [supplier()], nextCursor: 'c-2', total: 2, totalIsEstimate: false },
+      },
+    ])
+    renderList()
+    expect(await screen.findByText('Zweite Teile GmbH')).toBeTruthy()
+    expect(screen.getByText('Teile Muster AG')).toBeTruthy()
+    await waitFor(() => expect(backend.callsTo(SUPPLIERS, 'GET').map((call) => call.params.get('cursor'))).toEqual([null, 'c-2']))
+  })
+
+  it('the row menu opens the supplier, his edit and his contact (ADR-061)', async () => {
+    const user = userEvent.setup()
+    installFakeBackend([{ method: 'GET', match: SUPPLIERS, handler: () => ({ items: [supplier()], nextCursor: null, total: 1, totalIsEstimate: false }) }])
+    renderList()
+    await screen.findByText('Teile Muster AG')
+    await user.click(screen.getByRole('button', { name: i18n.t('common.rowActionsLabel') }))
+    await user.click(await screen.findByRole('menuitem', { name: new RegExp(t('parts.supplier.edit')) }))
+    expect(await screen.findByText('supplier page contact-9?dialog=edit')).toBeTruthy()
+  })
+
+  it('says when no contact holds the role', async () => {
+    installFakeBackend([{ method: 'GET', match: SUPPLIERS, handler: () => ({ items: [], nextCursor: null, total: 0, totalIsEstimate: false }) }])
+    renderList()
+    expect(await screen.findByText(t('parts.suppliers.none'))).toBeTruthy()
+  })
+
+  it('check 152: the technician, refused the suppliers, sees no price', async () => {
+    installFakeBackend([{ method: 'GET', match: SUPPLIERS, handler: () => status(403, { error: { code: 'forbidden', message: 'no' } }) }])
+    renderList()
+    expect(await screen.findByText(t('parts.suppliers.loadError'))).toBeTruthy()
+    expect(screen.queryByText(/CHF/)).toBeNull()
+  })
+
+  it('every field is a column the Columns panel can show; the search narrows the rows and lives in the URL', async () => {
+    const user = userEvent.setup()
+    installFakeBackend([
+      {
+        method: 'GET',
+        match: SUPPLIERS,
+        handler: () => ({
+          items: [supplier({ shopUrl: 'https://shop.teile-muster.example' }), supplier({ contactId: 'contact-8', name: 'Beispiel Autoteile AG', accountNumber: null })],
+          nextCursor: null,
+          total: 2,
+          totalIsEstimate: false,
+        }),
+      },
+    ])
+    renderList()
+    await screen.findByText('Teile Muster AG')
+    // The shop is hidden by default and can be put on screen (ADR-060).
+    expect(screen.queryByText('https://shop.teile-muster.example')).toBeNull()
+    await user.click(screen.getByRole('button', { name: new RegExp(i18n.t('common.columnPanel.trigger')) }))
+    await user.click(await screen.findByRole('checkbox', { name: t('parts.supplier.shopUrl') }))
+    expect(await screen.findByText('https://shop.teile-muster.example')).toBeTruthy()
+    await user.keyboard('{Escape}')
+    await user.type(screen.getByPlaceholderText(t('parts.suppliers.searchPlaceholder')), '1044')
+    await waitFor(() => expect(screen.queryByText('Beispiel Autoteile AG')).toBeNull())
+    expect(screen.getByText('Teile Muster AG')).toBeTruthy()
+    expect(screen.getByTestId('where').textContent).toBe('/parts/suppliers?q=1044')
+  })
+
+  it('the search box follows a link and the way back, not only what is typed (ADR-056)', async () => {
+    const user = userEvent.setup()
+    installFakeBackend([
+      {
+        method: 'GET',
+        match: SUPPLIERS,
+        handler: () => ({
+          items: [supplier(), supplier({ contactId: 'contact-8', name: 'Beispiel Autoteile AG', accountNumber: null })],
+          nextCursor: null,
+          total: 2,
+          totalIsEstimate: false,
+        }),
+      },
+    ])
+    renderList()
+    await screen.findByText('Teile Muster AG')
+    const box = screen.getByPlaceholderText(t('parts.suppliers.searchPlaceholder')) as HTMLInputElement
+    await user.click(screen.getByRole('button', { name: 'link with a search' }))
+    await waitFor(() => expect(box.value).toBe('Beispiel'))
+    await waitFor(() => expect(screen.queryByText('Teile Muster AG')).toBeNull())
+    await user.click(screen.getByRole('button', { name: 'back' }))
+    await waitFor(() => expect(box.value).toBe(''))
+    expect(await screen.findByText('Teile Muster AG')).toBeTruthy()
+    expect(screen.getByTestId('where').textContent).toBe('/parts/suppliers')
+  })
+})

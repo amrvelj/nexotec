@@ -17,6 +17,7 @@ import {
   translatedSourceOptions,
   translatedLegalFormOptions,
   holdsCustomerRole,
+  isSupplierBusiness,
   translatedLifecycleLabel,
 } from '../../contactOptions'
 import { formatCurrencyChf, formatDate, formatDateOnly } from '../../../../utils/format'
@@ -32,6 +33,7 @@ import { AddressSearchField } from '../../../../components/AddressSearchField'
 import { PHONE_INPUT_MIN_WIDTH, PhoneInput } from '../../../../components/PhoneInput'
 import type { ContactEmailRead, ContactPhoneRead, ContactRead, ContactUpdateInput, EmailType, PhoneType } from '../../../../api/types'
 import { apiRefusalText } from '../../../../utils/apiRefusal'
+import { SupplierPartsSection } from '../../../parts'
 
 /** The domicile address form's own field names — mapped onto
  * ContactAddressCreate/Update's addressStreet/addressHouseNumber/... at
@@ -789,6 +791,15 @@ export function OverviewTab({
         </Stack>
       </OverviewCard>
       </div>
+
+      {/* KAN-963 (Parts, section 3.2): a company contact holding the role «supplier» gets the
+          section Parts adds; the section itself hides where the Betrieb holds no Aftersales or the
+          user may not read it. Full width, after the contact points. */}
+      {isSupplierBusiness(contact) && (
+        <div data-card="supplier-parts" style={{ gridColumn: '1 / -1' }}>
+          <SupplierPartsSection contactId={contact.id} />
+        </div>
+      )}
       </SimpleGrid>
     </Stack>
   )

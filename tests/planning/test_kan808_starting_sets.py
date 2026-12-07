@@ -161,7 +161,12 @@ def test_the_copy_is_audited_once_as_the_systems(client, db_session, engine):
     _transport(engine).deliver(message)
 
     [row] = db_session.scalars(
-        select(AuditEvent).where(AuditEvent.tenant_id == dealership.id, AuditEvent.action == "starting_set_copied")
+        select(AuditEvent).where(
+            AuditEvent.tenant_id == dealership.id,
+            # Planning's own row: Parts audits its copy of the units under the same action (KAN-963).
+            AuditEvent.entity_type == "planning_starting_set",
+            AuditEvent.action == "starting_set_copied",
+        )
     ).all()
     assert row.actor_id is None and row.entity_type == "planning_starting_set"
     assert row.after["edition"] == sets.EDITION and row.after["language"] == "de"
@@ -297,7 +302,11 @@ def test_a_name_the_betrieb_already_uses_is_left_alone(client, db_session, engin
     assert [(row.seed_code, row.sort_order) for row in rows[1:]] == [
         (e.code, 5 + i) for i, e in enumerate(e for e in sets.WORKPLACE_TYPES if e.code != "workplace.lift")
     ]
-    audit = db_session.scalars(select(AuditEvent).where(AuditEvent.action == "starting_set_copied")).one()
+    audit = db_session.scalars(
+        select(AuditEvent).where(
+            AuditEvent.entity_type == "planning_starting_set", AuditEvent.action == "starting_set_copied"
+        )
+    ).one()
     assert audit.after["skipped"] == {"technicianTypes": [], "workplaceTypes": ["workplace.lift"]}
 
 

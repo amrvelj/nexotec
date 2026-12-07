@@ -7,7 +7,7 @@ import uuid
 from typing import Any
 
 from sqlalchemy import ColumnElement, func, or_, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, load_only
 
 from app.contact.models.contact import (
     AddressType,
@@ -30,7 +30,7 @@ from app.core.blind_index import uid_search_key
 from app.core.config import get_settings
 from app.core.pagination import SortPageParams, count_capped, paginate_query_sorted
 from app.core.relative_dates import start_of_current_period, start_of_day_days_ago
-from app.core.sorting import build_page_for_sort
+from app.core.sorting import SortField, build_page_for_sort, decode_cursor_for_sort, sort_field_nullable
 from app.core.text_collation import sort_by_text
 from app.core.validators import normalise_phone
 
@@ -279,6 +279,41 @@ def list_contacts(
                 continue
             if contact is not None:
                 rows.append(contact)
+    items, next_cursor = build_page_for_sort(rows, params)
+    return items, next_cursor, total, total_is_estimate
+
+
+def businesses_holding_role(
+    db: Session, *, group_id: uuid.UUID, role: ContactRole, limit: int, cursor: str | None
+) -> tuple[list[Contact], str | None, int, bool]:
+    """A page of the business contacts of the caller's own group that hold `role` today, by
+    company name (the word sort of every list); a merged contact is left out — its survivor
+    stands for it. Returns the page, the next cursor, and the count as `list_contacts` gives it
+    (exact below the threshold). The cursor is this function's own: a caller hands back what
+    it was given and never builds one. Only the columns a label needs are loaded — a whole
+    row would decrypt `tax_id`. An unreadable cursor is 400 `cursor_invalid`."""
+
+    sort_fields = [
+        SortField(
+            api_name="companyName",
+            column=Contact.company_name,
+            direction="asc",
+            nullable=sort_field_nullable(Contact.company_name),
+        )
+    ]
+    params = SortPageParams(limit=limit, cursor=decode_cursor_for_sort(cursor, sort_fields), sort_fields=sort_fields)
+    stmt = (
+        select(Contact)
+        .options(load_only(Contact.company_name, Contact.first_name, Contact.last_name))
+        .where(
+            Contact.group_id == group_id,
+            Contact.contact_type == ContactType.BUSINESS,
+            Contact.lifecycle_status != ContactLifecycleStatus.MERGED,
+            holds_role(role),
+        )
+    )
+    total, total_is_estimate = count_capped(db, stmt, threshold=get_settings().count_exact_threshold)
+    rows = list(db.scalars(paginate_query_sorted(stmt, model=Contact, params=params)).all())
     items, next_cursor = build_page_for_sort(rows, params)
     return items, next_cursor, total, total_is_estimate
 

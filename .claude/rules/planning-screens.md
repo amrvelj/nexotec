@@ -12,8 +12,8 @@ Last verified against main@ddd3bda (2026-12-07). -->
 
 # Planning's screens: S7 resources and the planner page
 
-- **Built (KAN-808 PR-2): the S7 screen** `/administration/planner-resources` (`PlannerResourcesPage`,
-  `components/plannerResources/`; Verwaltung entry shown with `aftersales`, capability `planner_resources` — read-only
+- **Built (KAN-808 PR-2): the S7 screen** `/administration/workshop/planner-resources` (`PlannerResourcesPage`,
+  `components/plannerResources/`; a «Werkstatt» tab since KAN-963, shown with `aftersales`, capability `planner_resources` — read-only
   without the write). It embeds the shared `SettingRows` for O6 and O7 (the same rows as
   `/administration/settings/planning`; their `divides`/`multipleOf` hinted and checked, `platform-settings.md`), then
   the three lists — a name in the UI language from `nameTranslations`, else `name`; a sample badge with «Bestätigen»;

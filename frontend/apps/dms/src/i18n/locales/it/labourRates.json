@@ -1,5 +1,4 @@
 {
-  "title": "Tariffe orarie",
   "subtitle": "Le categorie di manodopera dell'azienda, le loro tariffe orarie per sede a partire da una data, le persone di ogni categoria e le tariffe concordate con i contatti.",
   "loadError": "Non è stato possibile caricare le tariffe orarie.",
   "saveError": "Non è stato possibile salvare la modifica.",
