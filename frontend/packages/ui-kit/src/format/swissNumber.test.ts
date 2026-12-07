@@ -31,3 +31,50 @@ describe("formatCurrencyChf", () => {
     expect(formatCurrencyChf(-1500)).toBe("− CHF 1'500.00");
   });
 });
+
+// KAN-1049 (ADR-076): half-up to the Rappen, from the decimal digits — the same
+// text app.core.i18n.format_currency_chf prints for the same amount
+// (tests/core/test_i18n_formatting.py pins the identical cases).
+describe("formatCurrencyChf rounds half-up to the Rappen, as the backend", () => {
+  const cases: [number | string, string][] = [
+    [0.145, "CHF 0.15"],
+    [0.425, "CHF 0.43"],
+    [1.005, "CHF 1.01"],
+    [999.995, "CHF 1'000.00"],
+    ["0.1450", "CHF 0.15"],
+    ["0.4250", "CHF 0.43"],
+    ["1.0050", "CHF 1.01"],
+    ["999.9950", "CHF 1'000.00"],
+    [-1.005, "− CHF 1.01"],
+    ["-0.4250", "− CHF 0.43"],
+    [1.0049, "CHF 1.00"],
+    [-0.004, "CHF 0.00"],
+    [0, "CHF 0.00"],
+    [1e-7, "CHF 0.00"],
+    [1234567.125, "CHF 1'234'567.13"],
+  ];
+  it.each(cases)("%s → %s", (value, text) => {
+    expect(formatCurrencyChf(value)).toBe(text);
+  });
+
+  // The ticket counted 4,588 of the 100,000 x.xx50 below CHF 1000 rounding down; the
+  // sweep covers the francs where the old code failed most densely (0–20) and the top (990–999).
+  it("rounds every x.xx50 up, as a number and as the API's decimal string", () => {
+    const wrong: string[] = [];
+    const francsSwept = [...Array.from({ length: 21 }, (_, i) => i), ...Array.from({ length: 10 }, (_, i) => 990 + i)];
+    for (const francs of francsSwept) {
+      for (let rappen = 0; rappen < 100; rappen += 1) {
+        const text = `${francs}.${String(rappen).padStart(2, "0")}50`;
+        const up = francs * 100 + rappen + 1;
+        const expected = `CHF ${formatNumber(Math.floor(up / 100))}.${String(up % 100).padStart(2, "0")}`;
+        if (formatCurrencyChf(Number(text)) !== expected || formatCurrencyChf(text) !== expected) wrong.push(text);
+      }
+    }
+    expect(wrong).toEqual([]);
+  });
+
+  it("shows a non-finite value as before, never throwing in a render", () => {
+    expect(formatCurrencyChf(Number.NaN)).toBe("CHF NaN");
+  });
+});
+

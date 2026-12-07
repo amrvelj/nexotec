@@ -9,6 +9,8 @@ document.
 import datetime as dt
 from decimal import Decimal
 
+import pytest
+
 from app.core.i18n import SwissLanguage, format_currency_chf, format_date_ch, format_number_ch
 
 
@@ -54,3 +56,24 @@ def test_format_currency_chf_negative_uses_the_real_minus_sign():
     result = format_currency_chf(Decimal(-1200))
     assert result == "− CHF 1'200.00"
     assert "-CHF" not in result
+
+
+# KAN-1049 (ADR-076): half-up to the Rappen, the same text the UI kit's
+# formatCurrencyChf prints (frontend/packages/ui-kit/src/format/swissNumber.test.ts).
+@pytest.mark.parametrize(
+    ("amount", "text"),
+    [
+        ("0.1450", "CHF 0.15"),
+        ("0.4250", "CHF 0.43"),
+        ("1.0050", "CHF 1.01"),
+        ("999.9950", "CHF 1'000.00"),
+        ("-1.0050", "− CHF 1.01"),
+        ("-0.4250", "− CHF 0.43"),
+        ("1.0049", "CHF 1.00"),
+        ("-0.004", "CHF 0.00"),
+        ("1234567.125", "CHF 1'234'567.13"),
+    ],
+)
+def test_kan1049_format_currency_chf_rounds_half_up_to_the_rappen(amount: str, text: str) -> None:
+    assert format_currency_chf(Decimal(amount)) == text
+
