@@ -159,12 +159,30 @@ if (typeof window !== 'undefined') {
 // this file loads, as React's Scheduler does: a test that leaves fake timers on
 // past its own `afterEach` (`vi.useFakeTimers()` fakes `setImmediate` too)
 // would otherwise hang the shared teardown.
+// The reference-data batch (KAN-940, hooks/referenceValuesBatch.ts) sends its
+// request from a setTimeout(0), not an immediate: a page still mounted when the
+// test's own afterEach changes the language (ContractDetailPage's «in Italian»)
+// asks for its lists again, and that timer could fire after the fake backend was
+// removed — «called fetch without a fake backend», under load only. So the drain
+// also waits real zero-delay timers (taken at load, as above), each followed by
+// immediate rounds for the request's own follow-up; a request queued during the
+// test belongs to it (KAN-172).
 const SCHEDULER_DRAIN_ROUNDS = 5
+const TIMER_DRAIN_ROUNDS = 2
 const realSetImmediate = globalThis.setImmediate
+const realSetTimeout = globalThis.setTimeout
 
-async function drainReactScheduler(): Promise<void> {
+async function drainImmediates(): Promise<void> {
   for (let round = 0; round < SCHEDULER_DRAIN_ROUNDS; round++) {
     await new Promise<void>((resolve) => realSetImmediate(resolve))
+  }
+}
+
+async function drainReactScheduler(): Promise<void> {
+  await drainImmediates()
+  for (let round = 0; round < TIMER_DRAIN_ROUNDS; round++) {
+    await new Promise<void>((resolve) => realSetTimeout(resolve, 0))
+    await drainImmediates()
   }
 }
 
