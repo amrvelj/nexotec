@@ -257,6 +257,9 @@
       "shopUrl": "An address starting with http:// or https://, without spaces or login.",
       "orderEmail": "An e-mail address, e.g. orders@supplier.ch.",
       "days": "Whole days, 1 to {{max, number}}."
-    }
+    },
+    "openInParts": "Open in Parts",
+    "sectionLoadError": "The supplier's parts data could not be loaded.",
+    "sectionLoadErrorHint": "Try again, or open the supplier under Parts › Suppliers."
   }
 }

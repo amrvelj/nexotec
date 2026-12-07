@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Anchor, Text } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { OverviewCard, SpecGrid } from '@nexotec/ui-kit'
@@ -9,13 +10,22 @@ const DASH = '–'
  * What Parts keeps about a supplier (KAN-963, T15 «Teile»; section 3.2), as T15 draws it: our customer
  * number there, the shop's address (opened in a new tab, decision 112), the e-mail for orders, the
  * usual delivery times, «order by», the return period and the period for old parts; and the note
- * that the address and the people are the contact's.
+ * that the address and the people are the contact's (left out where the card stands on the contact
+ * itself, which passes a link to T15 into the header instead).
  */
-export function SupplierPartsCard({ supplier }: { supplier: PartsSupplierRead }) {
+export function SupplierPartsCard({
+  supplier,
+  withNote = true,
+  headerAction,
+}: {
+  supplier: PartsSupplierRead
+  withNote?: boolean
+  headerAction?: ReactNode
+}) {
   const { t } = useTranslation()
   const days = (value: number | null) => (value === null ? DASH : t('parts.supplier.days', { count: value }))
   return (
-    <OverviewCard title={t('parts.supplier.partsTitle')}>
+    <OverviewCard title={t('parts.supplier.partsTitle')} badge={headerAction}>
       <SpecGrid
         columns={3}
         items={[
@@ -40,9 +50,11 @@ export function SupplierPartsCard({ supplier }: { supplier: PartsSupplierRead })
           { label: t('parts.supplier.oldPartsReturnDays'), value: days(supplier.oldPartsReturnDays) },
         ]}
       />
-      <Text c="dimmed" fz="xs" mt="sm">
-        {t('parts.suppliers.note')}
-      </Text>
+      {withNote && (
+        <Text c="dimmed" fz="xs" mt="sm">
+          {t('parts.suppliers.note')}
+        </Text>
+      )}
     </OverviewCard>
   )
 }

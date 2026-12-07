@@ -3,3 +3,5 @@
 // (App.tsx) lazy-loads the pages by path so each stays its own chunk. A door never names a page
 // and holds re-exports only (architecture/module-boundaries.test.ts).
 export { PARTS_PATH, partsTabPath } from './partsOptions'
+// KAN-963: the Parts section a supplier contact's page renders (section 3.2).
+export { SupplierPartsSection } from './components/SupplierPartsSection'

@@ -257,6 +257,9 @@
       "shopUrl": "Eine Adresse mit http:// oder https://, ohne Leerzeichen und ohne Anmeldedaten.",
       "orderEmail": "Eine E-Mail-Adresse, z. B. bestellung@lieferant.ch.",
       "days": "Ganze Tage, 1 bis {{max, number}}."
-    }
+    },
+    "openInParts": "Im Bereich Teile öffnen",
+    "sectionLoadError": "Die Teiledaten des Lieferanten konnten nicht geladen werden.",
+    "sectionLoadErrorHint": "Versuchen Sie es erneut oder öffnen Sie den Lieferanten unter Teile › Lieferanten."
   }
 }

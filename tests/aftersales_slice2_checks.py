@@ -228,6 +228,8 @@ PROOFS: dict[tuple[str, int], tuple[str, ...]] = {
         # KAN-963 PR 15: the suppliers (T14) and the supplier (T15) show the technician no price.
         "frontend/apps/dms/src/modules/parts/pages/SuppliersListPage.render.test.tsx::check 152: the technician, refused the suppliers, sees no price",
         "frontend/apps/dms/src/modules/parts/pages/SupplierDetailPage.render.test.tsx::check 152: the technician, refused the supplier, sees no price",
+        # KAN-963 PR 16: the Parts section on a supplier contact shows the technician nothing.
+        "frontend/apps/dms/src/modules/contact/components/contact-detail/supplierPartsSection.render.test.tsx::check 152: a user Parts refuses (the technician) sees no section and no error",
     ),
     # A sales price proposed from the purchase price and the markup counts as cost.
     ("KAN-963", 153): (

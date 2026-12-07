@@ -257,6 +257,9 @@
       "shopUrl": "Un indirizzo che inizia con http:// o https://, senza spazi né credenziali.",
       "orderEmail": "Un indirizzo e-mail, p. es. ordini@fornitore.ch.",
       "days": "Giorni interi, da 1 a {{max, number}}."
-    }
+    },
+    "openInParts": "Aprire in Ricambi",
+    "sectionLoadError": "Non è stato possibile caricare i dati ricambi del fornitore.",
+    "sectionLoadErrorHint": "Riprovi oppure apra il fornitore in Ricambi › Fornitori."
   }
 }
