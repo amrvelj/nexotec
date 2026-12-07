@@ -30687,6 +30687,8 @@ export interface operations {
                 sort?: string | null;
                 limit?: number;
                 cursor?: string | null;
+                /** @description KAN-1054: only rows whose `updatedAt` is at or after this instant — RFC 3339 with an offset, e.g. `2026-12-07T08:00:00Z`. For incremental sync: page with `sort=updatedAt:asc` and resume from the largest `updatedAt` seen (at or after, so a row on that instant comes again). A value without an offset, or one that does not parse, is 422. Combines with every other filter, the sort and the cursor. */
+                updatedSince?: string | null;
             };
             header?: {
                 authorization?: string | null;
@@ -34279,6 +34281,8 @@ export interface operations {
                 cursor?: string | null;
                 contactId?: string | null;
                 stockItemId?: string | null;
+                /** @description KAN-1054: only rows whose `updatedAt` is at or after this instant — RFC 3339 with an offset, e.g. `2026-12-07T08:00:00Z`. For incremental sync: page with `sort=updatedAt:asc` and resume from the largest `updatedAt` seen (at or after, so a row on that instant comes again). A value without an offset, or one that does not parse, is 422. Combines with every other filter, the sort and the cursor. */
+                updatedSince?: string | null;
             };
             header?: {
                 authorization?: string | null;
@@ -34867,6 +34871,8 @@ export interface operations {
                 sort?: string | null;
                 limit?: number;
                 cursor?: string | null;
+                /** @description KAN-1054: only rows whose `updatedAt` is at or after this instant — RFC 3339 with an offset, e.g. `2026-12-07T08:00:00Z`. For incremental sync: page with `sort=updatedAt:asc` and resume from the largest `updatedAt` seen (at or after, so a row on that instant comes again). A value without an offset, or one that does not parse, is 422. Combines with every other filter, the sort and the cursor. */
+                updatedSince?: string | null;
             };
             header?: {
                 authorization?: string | null;
@@ -35017,6 +35023,8 @@ export interface operations {
                 cursor?: string | null;
                 contactId?: string | null;
                 stockItemId?: string | null;
+                /** @description KAN-1054: only rows whose `updatedAt` is at or after this instant — RFC 3339 with an offset, e.g. `2026-12-07T08:00:00Z`. For incremental sync: page with `sort=updatedAt:asc` and resume from the largest `updatedAt` seen (at or after, so a row on that instant comes again). A value without an offset, or one that does not parse, is 422. Combines with every other filter, the sort and the cursor. */
+                updatedSince?: string | null;
             };
             header?: {
                 authorization?: string | null;

@@ -3,6 +3,7 @@ autosave/completeness mechanics are split deliberately: PR-1 ships the bare
 entity + grid; PR-2 adds `update_offer`'s container-completeness contract.
 """
 
+import datetime as dt
 import logging
 import uuid
 
@@ -18,6 +19,7 @@ from app.core.outbox import OutboxEvent, publish
 from app.core.own_session import own_session
 from app.core.pagination import SortPageParams, count_capped, paginate_query_sorted
 from app.core.sorting import build_page_for_sort
+from app.core.updated_since import updated_since_clause
 from app.sales.models.contract import SalesContract
 from app.sales.models.offer import OfferStatus, SalesOffer
 from app.sales.schemas.offer import OfferUpdate
@@ -586,6 +588,7 @@ def list_offers(
     tenant_id: uuid.UUID,
     contact_id: uuid.UUID | None = None,
     stock_item_id: uuid.UUID | None = None,
+    updated_since: dt.datetime | None = None,
     params: SortPageParams,
 ) -> tuple[list[SalesOffer], str | None, int, bool]:
     stmt = select(SalesOffer).where(SalesOffer.tenant_id == tenant_id, SalesOffer.deleted_at.is_(None))
@@ -594,6 +597,9 @@ def list_offers(
     # KAN-927 (FR-I-10, FR-S-14): the stock car's «Offerten & Verträge» tab.
     if stock_item_id is not None:
         stmt = stmt.where(SalesOffer.stock_item_id == stock_item_id)
+    # KAN-1054 (FR-S-18): the incremental-sync filter.
+    if updated_since is not None:
+        stmt = stmt.where(updated_since_clause(SalesOffer.updated_at, updated_since))
     total, total_is_estimate = count_capped(db, stmt, threshold=get_settings().count_exact_threshold)
     stmt = paginate_query_sorted(stmt, model=SalesOffer, params=params)
     rows = list(db.scalars(stmt).all())

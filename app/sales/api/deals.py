@@ -13,6 +13,7 @@ from app.core.config import get_settings
 from app.core.pagination import SortPageParams
 from app.core.permissions import ModuleCode, require_entitlement, require_read
 from app.core.sorting import SortField, decode_cursor_for_sort, parse_sort
+from app.core.updated_since import UpdatedSince
 from app.db import get_db
 from app.sales.models.deal import SalesDeal
 from app.sales.schemas.deal import DealPage, DealRead
@@ -53,6 +54,7 @@ def list_deals(
     sort: str | None = Query(default=None, description="e.g. 'updatedAt:desc'"),
     limit: int = Query(default=settings.pagination_default_limit, ge=1, le=settings.pagination_max_limit),
     cursor: str | None = Query(default=None),
+    updated_since: UpdatedSince = None,
     principal: Principal = Depends(get_current_principal),
     db: Session = Depends(get_db),
 ):
@@ -69,6 +71,7 @@ def list_deals(
         owner_user_id=owner_user_id,
         unassigned=unassigned,
         vehicle_changed=vehicle_changed,
+        updated_since=updated_since,
     )
     return DealPage(
         items=[DealRead.model_validate(r, from_attributes=True) for r in rows],
