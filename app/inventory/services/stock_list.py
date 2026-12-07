@@ -3,6 +3,7 @@
 (KAN-922: a Stammnummer or a Kontrollschild through Vehicle), the grid's
 filters and sort."""
 
+import datetime as dt
 import uuid
 
 from sqlalchemy import or_, select
@@ -10,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.list_query import ListQuery, run_list_query
+from app.core.updated_since import updated_since_clause
 from app.inventory.models.stock_item import StockItem
 from app.vehicle.public import search_targets
 
@@ -22,6 +24,7 @@ def list_stock_items(
     group_id: uuid.UUID,
     q: str | None,
     query: ListQuery,
+    updated_since: dt.datetime | None = None,
 ) -> tuple[list[StockItem], str | None, int, bool]:
     """The Betrieb's stock grid: its own items not yet out of stock, the
     free-text search, and the grid's filters and sort over the column
@@ -39,6 +42,10 @@ def list_stock_items(
     # directly fetchable by id (get_stock_item_or_404 is unaffected) for
     # whoever holds a historical link to it.
     stmt = select(StockItem).where(StockItem.left_stock_at.is_(None))
+    # KAN-1054 (FR-I-20): the incremental-sync filter. A configuration-label
+    # refresh moves updated_at (services/configuration_label.py), so it counts.
+    if updated_since is not None:
+        stmt = stmt.where(updated_since_clause(StockItem.updated_at, updated_since))
     if q:
         targets = search_targets(db, q, actor_id=actor_id, tenant_id=tenant_id, group_id=group_id)
         matches = [

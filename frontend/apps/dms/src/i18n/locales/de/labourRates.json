@@ -1,5 +1,4 @@
 {
-  "title": "Stundenansätze",
   "subtitle": "Arbeitskategorien des Betriebs, ihre Stundenansätze je Standort ab einem Datum, die Personen in jeder Kategorie und mit Kontakten vereinbarte Ansätze.",
   "loadError": "Die Stundenansätze konnten nicht geladen werden.",
   "saveError": "Die Änderung konnte nicht gespeichert werden.",

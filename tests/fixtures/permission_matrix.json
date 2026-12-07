@@ -342,6 +342,39 @@
       "write": []
     },
     {
+      "label": "Parts master data (units, article groups, reasons)",
+      "key": "parts_master_data",
+      "read": [
+        "aftersales",
+        "parts",
+        "auditor"
+      ],
+      "write": []
+    },
+    {
+      "label": "Parts articles and suppliers (change articles and prices; what Parts keeps about a supplier)",
+      "key": "parts_articles",
+      "read": [
+        "aftersales",
+        "parts",
+        "auditor"
+      ],
+      "write": [
+        "parts"
+      ]
+    },
+    {
+      "label": "Parts purchase prices and cost (see purchase prices and cost)",
+      "key": "parts_purchase_prices",
+      "read": [
+        "aftersales",
+        "parts",
+        "auditor"
+      ],
+      "write": [],
+      "manager_can_write": false
+    },
+    {
       "label": "Planner",
       "key": "planner",
       "read": [

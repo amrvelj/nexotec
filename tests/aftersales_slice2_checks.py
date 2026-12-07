@@ -1,0 +1,251 @@
+"""The index of checks of Aftersales build slice 2 (ruling 214, finding U5 of the review of
+5.12.2026; slice page version 1.1, section 7: https://app.notion.com/p/42b3e79334dd81feb743de0899e0f593).
+
+«Every check is proven by an automated test. An index in the code names for each check the
+ticket that owns it and the test that proves it, and a check without an owner fails the index.»
+
+- `OWNERS`: one row per check from 101 to 223 — the tickets that own it, copied from the
+  table «Who owns which check». A check named for several tickets is proven in parts: each
+  proves its share.
+- `PROOFS`: per ticket and check, the tests that prove that ticket's share
+  (`path::test_function`). A row is added by the pull request that builds the rule.
+- `BUILT`: the tickets whose work is merged. For each of them every check it owns has a proof
+  or a sentence in `NOT_THIS_TICKET` why the check has nothing to prove there (a ticket
+  without a screen has no check 152).
+
+`tests/architecture/test_aftersales_slice2_checks.py` holds the index to that. AS2-10 (KAN-969)
+closes it: «the index complete». Checks of slice 1 that slice 2's tickets touch (5, 6, 50 to
+54) are slice 1's and not in this index.
+
+What the test cannot judge: whether a test proves the check it is named for, and whether a
+ticket's share is all of its share. That is the reviewer's, with the check's sentence on the
+slice page beside the test.
+"""
+
+# The thirteen tickets of the slice, in building order (section 8). AS2-13 owns no check.
+TICKETS: dict[str, str] = {
+    "KAN-963": "AS2-01",
+    "KAN-964": "AS2-02",
+    "KAN-1006": "AS2-03",
+    "KAN-965": "AS2-04",
+    "KAN-1007": "AS2-05",
+    "KAN-966": "AS2-06",
+    "KAN-967": "AS2-07",
+    "KAN-1008": "AS2-08",
+    "KAN-968": "AS2-09",
+    "KAN-969": "AS2-10",
+    "KAN-1005": "AS2-11",
+    "KAN-1009": "AS2-12",
+    "KAN-1010": "AS2-13",
+}
+
+FIRST_CHECK, LAST_CHECK = 101, 223
+
+# «Every ticket with a screen or a quantity field» owns checks 152, 153 and 198: the technician
+# sees no price (152, 153) and the one rule for every quantity field (198). AS2-13 builds the
+# robot and has neither.
+EVERY_SCREEN: tuple[str, ...] = tuple(ticket for ticket in TICKETS if ticket != "KAN-1010")
+
+OWNERS: dict[int, tuple[str, ...]] = {
+    101: ('KAN-963',),
+    102: ('KAN-963',),
+    103: ('KAN-964',),
+    104: ('KAN-964',),
+    105: ('KAN-964',),
+    106: ('KAN-963', 'KAN-964',),
+    107: ('KAN-963',),
+    108: ('KAN-1006',),
+    109: ('KAN-1006',),
+    110: ('KAN-1006',),
+    111: ('KAN-1006',),
+    112: ('KAN-1006',),
+    113: ('KAN-1006',),
+    114: ('KAN-1006',),
+    115: ('KAN-1006',),
+    116: ('KAN-965',),
+    117: ('KAN-965',),
+    118: ('KAN-965',),
+    119: ('KAN-965',),
+    120: ('KAN-965',),
+    121: ('KAN-965',),
+    122: ('KAN-965',),
+    123: ('KAN-965', 'KAN-966', 'KAN-967',),
+    124: ('KAN-964',),
+    125: ('KAN-965',),
+    126: ('KAN-1006',),
+    127: ('KAN-1007',),
+    128: ('KAN-1006',),
+    129: ('KAN-1006',),
+    130: ('KAN-1006', 'KAN-1007',),
+    131: ('KAN-1006',),
+    132: ('KAN-1006', 'KAN-965',),
+    133: ('KAN-1006',),
+    134: ('KAN-1006',),
+    135: ('KAN-964',),
+    136: ('KAN-1005',),
+    137: ('KAN-968',),
+    138: ('KAN-968',),
+    139: ('KAN-968',),
+    140: ('KAN-968',),
+    141: ('KAN-968',),
+    142: ('KAN-1005',),
+    143: ('KAN-1005',),
+    144: ('KAN-968',),
+    145: ('KAN-968',),
+    146: ('KAN-968',),
+    147: ('KAN-968',),
+    148: ('KAN-968',),
+    149: ('KAN-968',),
+    150: ('KAN-1005',),
+    151: ('KAN-964', 'KAN-965',),
+    152: EVERY_SCREEN,
+    153: EVERY_SCREEN,
+    154: ('KAN-967',),
+    155: ('KAN-967',),
+    156: ('KAN-967',),
+    157: ('KAN-967',),
+    158: ('KAN-967',),
+    159: ('KAN-967',),
+    160: ('KAN-1007', 'KAN-967',),
+    161: ('KAN-967',),
+    162: ('KAN-1008',),
+    163: ('KAN-966', 'KAN-1008',),
+    164: ('KAN-967',),
+    165: ('KAN-1008',),
+    166: ('KAN-1008',),
+    167: ('KAN-1008',),
+    168: ('KAN-1008',),
+    169: ('KAN-1008',),
+    170: ('KAN-1008',),
+    171: ('KAN-1008',),
+    172: ('KAN-1008',),
+    173: ('KAN-1008',),
+    174: ('KAN-966',),
+    175: ('KAN-966',),
+    176: ('KAN-966',),
+    177: ('KAN-966',),
+    178: ('KAN-966',),
+    179: ('KAN-966',),
+    180: ('KAN-966',),
+    181: ('KAN-968',),
+    182: ('KAN-968',),
+    183: ('KAN-968',),
+    184: ('KAN-1007',),
+    185: ('KAN-1007',),
+    186: ('KAN-1007',),
+    187: ('KAN-1007',),
+    188: ('KAN-969',),
+    189: ('KAN-1007', 'KAN-969',),
+    190: ('KAN-969',),
+    191: ('KAN-969',),
+    192: ('KAN-969',),
+    193: ('KAN-969',),
+    194: ('KAN-1007',),
+    195: ('KAN-969',),
+    196: ('KAN-963', 'KAN-1007',),
+    197: ('KAN-963',),
+    198: EVERY_SCREEN,  # «far above … asked once, with the figures»; named for AS2-01 too
+    199: ('KAN-969',),
+    200: ('KAN-964',),
+    201: ('KAN-963',),
+    202: ('KAN-965',),
+    203: ('KAN-965',),
+    204: ('KAN-1008',),
+    205: ('KAN-965', 'KAN-969',),
+    206: ('KAN-965', 'KAN-1007', 'KAN-966',),
+    207: ('KAN-1007',),
+    208: ('KAN-1007',),
+    209: ('KAN-963',),
+    210: ('KAN-968',),
+    211: ('KAN-968',),
+    212: ('KAN-968',),
+    213: ('KAN-1005',),
+    214: ('KAN-1007',),
+    215: ('KAN-1009',),
+    216: ('KAN-1009',),
+    217: ('KAN-1009',),
+    218: ('KAN-1009',),
+    219: ('KAN-1009',),
+    220: ('KAN-1006',),
+    221: ('KAN-1009',),
+    222: ('KAN-1006',),
+    223: ('KAN-1006', 'KAN-965', 'KAN-1007', 'KAN-966', 'KAN-967', 'KAN-1008',),
+}
+
+# (ticket, check) -> the tests that prove this ticket's share of the check, so far. A
+# frontend test is named by its file and the title of its `it(...)`.
+PROOFS: dict[tuple[str, int], tuple[str, ...]] = {
+    # KAN-963 PR 6: the search of decision 141.
+    ("KAN-963", 101): ("tests/parts/test_kan963_article_grid.py::test_an_article_is_found_as_decision_141_says",),
+    # KAN-963 PR 6: the double of decision 94.
+    ("KAN-963", 102): (
+        "tests/parts/test_kan963_articles.py::test_a_second_article_of_the_same_manufacturer_and_number_warns_before_it_is_saved",
+    ),
+    # KAN-963 PR 2 (the rule) and PR 6 (the article's pack).
+    ("KAN-963", 107): (
+        "tests/parts/test_field_rules.py::test_check_107_a_unit_without_decimals_refuses_one_and_a_half",
+        "tests/parts/test_field_rules.py::test_check_107_a_quantity_is_a_number_above_zero",
+        "tests/parts/test_kan963_articles.py::test_a_unit_without_decimals_refuses_a_pack_of_a_fraction_also_when_only_the_unit_changes",
+    ),
+    # KAN-963 PR 2: «far above» at the rule only; KAN-963's quantity fields ask it with the screens.
+    ("KAN-963", 198): ("tests/parts/test_field_rules.py::test_check_198_a_quantity_far_above_is_asked_once_with_the_figures",),
+    # KAN-963 PR 8: the seven article groups, once ever, «Ersatzteile» the default; it moves, and
+    # the default goes only after another group is the default. «A new article proposes the
+    # default» is still owed: the article dialog is KAN-963's screens PR; an article created on
+    # demand (KAN-1006) and in the count (KAN-1007) propose it too, but section 7 names only
+    # AS2-01 for check 209 — KAN-1041 adds the two owners.
+    ("KAN-963", 209): (
+        "tests/parts/test_kan963_starting_article_groups.py::test_check_209_the_copy_brings_seven_groups_and_ersatzteile_is_the_default",
+        "tests/parts/test_kan963_starting_article_groups.py::test_check_209_a_group_renamed_or_deleted_does_not_come_back",
+        "tests/parts/test_kan963_starting_article_groups.py::test_the_default_is_deleted_only_after_another_group_was_made_the_default",
+    ),
+    # KAN-963 PR 3: the starting set of units, once ever.
+    ("KAN-963", 201): ("tests/parts/test_kan963_starting_units.py::test_check_201_a_unit_removed_or_renamed_does_not_come_back",),
+    # KAN-963 PR 9: a price is a new row, never a change of one (decision 107) — the article's share;
+    # that a line keeps its price is KAN-964's, which builds the line.
+    ("KAN-963", 106): (
+        "tests/parts/test_kan963_article_prices.py::test_a_new_price_is_a_new_row_and_no_row_that_exists_changes",
+    ),
+    # KAN-963 PR 9: the stock article per location — storage place, minimum and target.
+    ("KAN-963", 197): (
+        "tests/parts/test_kan963_article_shelf.py::test_a_target_below_the_minimum_is_refused",
+        "tests/parts/test_kan963_article_shelf.py::test_a_save_that_does_not_touch_minimum_and_target_leaves_them_as_they_were",
+        "tests/parts/test_kan963_article_shelf.py::test_a_stock_article_without_a_storage_place_is_refused",
+    ),
+    # KAN-963 PR 10: the old number's search names the successor; alternatives are linked both ways.
+    # How many of the old one are on hand, and «offered when not free», need the shelf (KAN-1007).
+    ("KAN-963", 196): (
+        "tests/parts/test_kan963_article_links.py::test_check_196_the_old_number_finds_the_article_and_names_its_successor",
+        "tests/parts/test_kan963_article_links.py::test_alternatives_are_read_both_ways_and_belong_to_the_save_that_names_them",
+    ),
+    # KAN-963 PR 9, at the API so far: the article's read carries no price for the technician (152)
+    # and no purchase price without «see purchase prices and cost» (153). The screens of «Teile»
+    # add theirs with the screens PR.
+    ("KAN-963", 152): (
+        "tests/parts/test_kan963_article_prices.py::test_the_technician_reads_no_price_at_all",
+        # KAN-963 PR 12: the article's page (T3) shows the technician no price.
+        "frontend/apps/dms/src/modules/parts/pages/ArticleDetailPage.render.test.tsx::check 152: the technician, refused the article, sees no price",
+        # KAN-963 PR 15: the suppliers (T14) and the supplier (T15) show the technician no price.
+        "frontend/apps/dms/src/modules/parts/pages/SuppliersListPage.render.test.tsx::check 152: the technician, refused the suppliers, sees no price",
+        "frontend/apps/dms/src/modules/parts/pages/SupplierDetailPage.render.test.tsx::check 152: the technician, refused the supplier, sees no price",
+        # KAN-963 PR 16: the Parts section on a supplier contact shows the technician nothing.
+        "frontend/apps/dms/src/modules/contact/components/contact-detail/supplierPartsSection.render.test.tsx::check 152: a user Parts refuses (the technician) sees no section and no error",
+    ),
+    # A sales price proposed from the purchase price and the markup counts as cost.
+    ("KAN-963", 153): (
+        "tests/parts/test_kan963_article_prices.py::test_a_reader_without_the_right_gets_no_purchase_price_and_the_rest",
+        "tests/parts/test_kan963_article_prices.py::test_without_the_right_no_sales_price_worked_out_from_the_purchase_price",
+        # KAN-963 PR 11: the article's page (T3) shows no purchase price where the API sends none.
+        "frontend/apps/dms/src/modules/parts/pages/ArticleDetailPage.render.test.tsx::check 153: without the right the API sends no purchase block, and the page shows no purchase price",
+        # KAN-963 PR 12: the article dialog (T4) offers no purchase price to such a reader.
+        "frontend/apps/dms/src/modules/parts/components/ArticleDialog.render.test.tsx::check 153: a reader without «see purchase prices» is offered no purchase price",
+        # KAN-963 PR 15: T15's articles grid shows no price to anyone.
+        "frontend/apps/dms/src/modules/parts/pages/SupplierDetailPage.render.test.tsx::«Artikel» lists his articles, each opening its page, the tab in the URL",
+    ),
+}
+
+# (ticket, check) -> why this ticket has nothing to prove for a check of `EVERY_SCREEN`.
+NOT_THIS_TICKET: dict[tuple[str, int], str] = {}
+
+# Tickets whose work is merged: every check they own is proven (or excused above).
+BUILT: frozenset[str] = frozenset()

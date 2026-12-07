@@ -21,6 +21,11 @@ import { ALL_SPEC_FIELDS } from '../modules/vehicle/configurationOptions'
 const APP_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 
 const NOT_MONEY_LABELS = new Set([
+  "t('parts.dialog.minimum')", // a stock level in the article's unit (KAN-963)
+  "t('parts.supplier.returnDays')", // a period in days (KAN-963, T15)
+  "t('parts.supplier.oldPartsReturnDays')", // a period in days (KAN-963, T15)
+  "t('parts.dialog.target')", // a stock level in the article's unit (KAN-963)
+  "t('parts.dialog.purchaseUnitContent')", // a quantity in stock units (KAN-963)
   "t('offerWorkspace.lineItems.accessoryQuantity')", // a count
   "t('offerWorkspace.leasing.termMonths')", // months
   "t('offerWorkspace.leasing.kmPerYear')", // kilometres
@@ -44,6 +49,7 @@ const NOT_MONEY_LABELS = new Set([
   "t('plannerResources.entryDialog.rank')", // a rank, 1–99 (KAN-808)
   "t('plannerResources.entryDialog.factor')", // a counted-time factor, 0.01–9.99 (KAN-808)
   "t('plannerResources.resourceDialog.sortOrder')", // a position in the planner (KAN-808)
+  "t('partsAdmin.entryDialog.markup')", // an article group's markup, a percentage (KAN-963)
   // The workshop order's position dialog: a labour time in hours or work units (KAN-810, ruling 183);
   // its two prices render ChfInputs (the CHF file list below).
   'labourTimeLabel',
@@ -125,6 +131,8 @@ describe('a CHF amount is never typed into a bare NumberInput (KAN-168)', () => 
       [
         // KAN-806: a labour rate and an agreed rate, per hour.
         'components/labourRates/LabourRateDialogs.tsx',
+        // KAN-1005: the amount paid at the handover, and its correction.
+        'modules/aftersales/components/order-detail/HandoverPayment.tsx',
         'components/settings/SettingCell.tsx',
         'modules/sales/components/OfferAccessoriesAndOptions.tsx',
         'modules/sales/components/PriceBuildUp.tsx',
@@ -142,6 +150,8 @@ describe('a CHF amount is never typed into a bare NumberInput (KAN-168)', () => 
         'modules/sales/pages/OfferWorkspacePage.tsx',
         // KAN-810: a position's price, net and incl. VAT (D13).
         'modules/aftersales/components/order-detail/PositionDialog.tsx',
+        // KAN-963: an article's purchase price, list price and price set by hand (T4).
+        'modules/parts/components/ArticleDialog.tsx',
         // KAN-816: the order's cost ceiling «Kostendach» (D11).
         'modules/aftersales/components/order-detail/BillingTab.tsx',
       ].sort(),

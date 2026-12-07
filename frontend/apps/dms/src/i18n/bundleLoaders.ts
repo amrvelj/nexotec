@@ -16,6 +16,7 @@ export const onDemandTexts: TextSource = {
       workshop: () => import('./locales/de.workshop'),
       admin: () => import('./locales/de.admin'),
       account: () => import('./locales/de.account'),
+      parts: () => import('./locales/de.parts'),
     },
     fr: {
       core: () => import('./locales/fr.core'),
@@ -23,6 +24,7 @@ export const onDemandTexts: TextSource = {
       workshop: () => import('./locales/fr.workshop'),
       admin: () => import('./locales/fr.admin'),
       account: () => import('./locales/fr.account'),
+      parts: () => import('./locales/fr.parts'),
     },
     it: {
       core: () => import('./locales/it.core'),
@@ -30,6 +32,7 @@ export const onDemandTexts: TextSource = {
       workshop: () => import('./locales/it.workshop'),
       admin: () => import('./locales/it.admin'),
       account: () => import('./locales/it.account'),
+      parts: () => import('./locales/it.parts'),
     },
     en: {
       core: () => import('./locales/en.core'),
@@ -37,6 +40,7 @@ export const onDemandTexts: TextSource = {
       workshop: () => import('./locales/en.workshop'),
       admin: () => import('./locales/en.admin'),
       account: () => import('./locales/en.account'),
+      parts: () => import('./locales/en.parts'),
     },
   },
   partOf: {
@@ -79,6 +83,8 @@ export const onDemandTexts: TextSource = {
     offerDetail: 'sales',
     offerWorkspace: 'core',
     onboarding: 'core',
+    parts: 'parts',
+    partsAdmin: 'admin',
     planner: 'workshop',
     plannerResources: 'admin',
     providerCaptions: 'sales',
@@ -115,5 +121,6 @@ export const onDemandTexts: TextSource = {
     vehicleDetail: 'core',
     vehiclesList: 'core',
     workshop: 'workshop',
+    workshopAdmin: 'admin',
   },
 }

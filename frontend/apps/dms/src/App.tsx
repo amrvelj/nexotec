@@ -32,7 +32,7 @@ const NotificationsPage = lazyPage(() => import('./pages/NotificationsPage'), 'N
 const DashboardPage = lazyPage(() => import('./pages/DashboardPage'), 'DashboardPage', [])
 const ContactsListPage = lazyPage(() => import('./modules/contact/pages/ContactsListPage'), 'ContactsListPage', ['sales'])
 const ContactCreatePage = lazyPage(() => import('./modules/contact/pages/ContactCreatePage'), 'ContactCreatePage', ['sales'])
-const ContactDetailPage = lazyPage(() => import('./modules/contact/pages/ContactDetailPage'), 'ContactDetailPage', ['sales'])
+const ContactDetailPage = lazyPage(() => import('./modules/contact/pages/ContactDetailPage'), 'ContactDetailPage', ['sales', 'parts'])
 const CatalogueBrowsePage = lazyPage(() => import('./modules/vehicle/pages/CatalogueBrowsePage'), 'CatalogueBrowsePage', ['sales'])
 const ReferenceDataPage = lazyPage(() => import('./pages/ReferenceDataPage'), 'ReferenceDataPage', ['admin'])
 const AccountRecoveryPage = lazyPage(() => import('./pages/AccountRecoveryPage'), 'AccountRecoveryPage', ['account'])
@@ -55,6 +55,10 @@ const LabourRatesPage = lazyPage(() => import('./pages/LabourRatesPage'), 'Labou
 const PlannerResourcesPage = lazyPage(() => import('./pages/PlannerResourcesPage'), 'PlannerResourcesPage', ['admin'])
 const PlannerDayPage = lazyPage(() => import('./modules/planning/pages/PlannerDayPage'), 'PlannerDayPage', ['workshop'])
 const ServicePackagesPage = lazyPage(() => import('./pages/ServicePackagesPage'), 'ServicePackagesPage', ['admin'])
+const WorkshopLayout = lazyPage(() => import('./pages/workshop/WorkshopLayout'), 'WorkshopLayout', ['admin'])
+const OldWorkshopAddress = lazyPage(() => import('./pages/workshop/OldWorkshopAddress'), 'OldWorkshopAddress', ['admin'])
+const ArticleGroupsPage = lazyPage(() => import('./pages/workshop/ArticleGroupsPage'), 'ArticleGroupsPage', ['admin'])
+const PartsSettingsPage = lazyPage(() => import('./pages/workshop/PartsSettingsPage'), 'PartsSettingsPage', ['admin'])
 const SetupChecklistPage = lazyPage(() => import('./pages/SetupChecklistPage'), 'SetupChecklistPage', [])
 const LegalAcceptancePage = lazyPage(() => import('./pages/LegalAcceptancePage'), 'LegalAcceptancePage', [])
 const SetupInProgressPage = lazyPage(() => import('./pages/SetupInProgressPage'), 'SetupInProgressPage', [])
@@ -72,16 +76,22 @@ const AdministrationIntegrationsPage = lazyPage(() => import('./pages/Integratio
 const PlatformProvidersPage = lazyPage(() => import('./pages/IntegrationsPage'), 'PlatformProvidersPage', ['admin'])
 const IntegrationsRedirect = lazyPage(() => import('./pages/IntegrationsPage'), 'IntegrationsRedirect', ['admin'])
 const VehiclesListPage = lazyPage(() => import('./modules/vehicle/pages/VehiclesListPage'), 'VehiclesListPage', [])
-const VehicleDetailPage = lazyPage(() => import('./modules/vehicle/pages/VehicleDetailPage'), 'VehicleDetailPage', ['sales'])
+const VehicleDetailPage = lazyPage(() => import('./modules/vehicle/pages/VehicleDetailPage'), 'VehicleDetailPage', ['sales', 'parts'])
 const StockListPage = lazyPage(() => import('./modules/stock/pages/StockListPage'), 'StockListPage', ['sales'])
 const StockDetailPage = lazyPage(() => import('./modules/stock/pages/StockDetailPage'), 'StockDetailPage', ['sales'])
 const SalesListPage = lazyPage(() => import('./modules/sales/pages/SalesListPage'), 'SalesListPage', ['sales'])
-const OfferCreateRedirectPage = lazyPage(() => import('./modules/sales/pages/OfferDetailPage'), 'OfferCreateRedirectPage', ['sales'])
-const OfferDetailPage = lazyPage(() => import('./modules/sales/pages/OfferDetailPage'), 'OfferDetailPage', ['sales'])
-const ContractDetailPage = lazyPage(() => import('./modules/sales/pages/ContractDetailPage'), 'ContractDetailPage', ['sales'])
+const OfferCreateRedirectPage = lazyPage(() => import('./modules/sales/pages/OfferDetailPage'), 'OfferCreateRedirectPage', ['sales', 'parts'])
+const OfferDetailPage = lazyPage(() => import('./modules/sales/pages/OfferDetailPage'), 'OfferDetailPage', ['sales', 'parts'])
+const ContractDetailPage = lazyPage(() => import('./modules/sales/pages/ContractDetailPage'), 'ContractDetailPage', ['sales', 'parts'])
 const ValuationsListPage = lazyPage(() => import('./modules/valuation/pages/ValuationsListPage'), 'ValuationsListPage', ['sales'])
 const ValuationCreatePage = lazyPage(() => import('./modules/valuation/pages/ValuationCreatePage'), 'ValuationCreatePage', ['sales'])
-const ValuationDetailPage = lazyPage(() => import('./modules/valuation/pages/ValuationDetailPage'), 'ValuationDetailPage', ['sales'])
+const ValuationDetailPage = lazyPage(() => import('./modules/valuation/pages/ValuationDetailPage'), 'ValuationDetailPage', ['sales', 'parts'])
+const PartsLayout = lazyPage(() => import('./modules/parts/pages/PartsLayout'), 'PartsLayout', ['parts'])
+const PartsIndexRedirect = lazyPage(() => import('./modules/parts/pages/PartsIndexRedirect'), 'PartsIndexRedirect', ['parts'])
+const ArticlesListPage = lazyPage(() => import('./modules/parts/pages/ArticlesListPage'), 'ArticlesListPage', ['parts'])
+const ArticleDetailPage = lazyPage(() => import('./modules/parts/pages/ArticleDetailPage'), 'ArticleDetailPage', ['parts'])
+const SuppliersListPage = lazyPage(() => import('./modules/parts/pages/SuppliersListPage'), 'SuppliersListPage', ['parts'])
+const SupplierDetailPage = lazyPage(() => import('./modules/parts/pages/SupplierDetailPage'), 'SupplierDetailPage', ['parts'])
 const ServiceOrdersListPage = lazyPage(() => import('./modules/aftersales/pages/ServiceOrdersListPage'), 'ServiceOrdersListPage', ['sales', 'workshop'])
 const ServiceOrderDetailPage = lazyPage(() => import('./modules/aftersales/pages/ServiceOrderDetailPage'), 'ServiceOrderDetailPage', ['sales', 'workshop'])
 const WorkshopMyDayPage = lazyPage(() => import('./modules/aftersales/pages/WorkshopMyDayPage'), 'WorkshopMyDayPage', ['workshop'])
@@ -166,13 +176,25 @@ export default function App() {
                 {/* KAN-215: the Betrieb's shared mailbox. */}
                 <Route path="/administration/mail" element={<MailAdministrationPage />} />
                 <Route path="/administration/number-ranges" element={<NumberRangesPage />} />
-                {/* KAN-806: the labour-rates screen embeds the settings rows of O16, O18 and O19; the area
-                    itself is /administration/settings/labour_rates (KAN-805 criterion 6). */}
-                <Route path="/administration/labour-rates" element={<LabourRatesPage />} />
-                {/* KAN-808: the planner's resources and lists, embedding the settings rows of O6 and O7;
-                    the area itself is /administration/settings/planning (KAN-805 criterion 6). */}
-                <Route path="/administration/planner-resources" element={<PlannerResourcesPage />} />
-                <Route path="/administration/service-catalogue" element={<ServicePackagesPage />} />
+                {/* KAN-963 (ruling 197; Dealer Administration, revision 1.3): Verwaltung › Werkstatt —
+                    one layout, one address per tab (ADR-266). The three screens that were entries of
+                    their own keep their content; their old addresses redirect for good (FR-A-57). */}
+                <Route path="/administration/workshop" element={<WorkshopLayout />}>
+                  <Route index element={<OldWorkshopAddress />} />
+                  {/* KAN-806: embeds the settings rows of O16, O18 and O19; the area itself is
+                      /administration/settings/labour_rates (KAN-805 criterion 6). */}
+                  <Route path="labour-rates" element={<LabourRatesPage />} />
+                  <Route path="service-catalogue" element={<ServicePackagesPage />} />
+                  {/* KAN-808: embeds the settings rows of O6 and O7; the area itself is
+                      /administration/settings/planning (KAN-805 criterion 6). */}
+                  <Route path="planner-resources" element={<PlannerResourcesPage />} />
+                  {/* KAN-963: Parts' settings (slice 2, section 5; ruling 203). */}
+                  <Route path="article-groups" element={<ArticleGroupsPage />} />
+                  <Route path="parts" element={<PartsSettingsPage />} />
+                </Route>
+                <Route path="/administration/labour-rates" element={<OldWorkshopAddress />} />
+                <Route path="/administration/planner-resources" element={<OldWorkshopAddress />} />
+                <Route path="/administration/service-catalogue" element={<OldWorkshopAddress />} />
                 {/* KAN-214 — the setup checklist and «Betrieb aktivieren» (D-A-21, FR-A-34). */}
                 <Route path="/administration/setup" element={<SetupChecklistPage />} />
                 <Route path="/administration/contact-groups" element={<ContactGroupsPage />} />
@@ -233,6 +255,16 @@ export default function App() {
                 <Route path="/planner" element={<PlannerDayPage />} />
                 <Route path="/aftersales" element={<ServiceOrdersListPage />} />
                 <Route path="/aftersales/orders/:id" element={<ServiceOrderDetailPage />} />
+                {/* KAN-963: «Teile» — Aftersales' area (ADR-258; the switch «Parts» only adds shelf
+                    work): one layout with a tab per screen that has shipped (decision 185), and
+                    the article's page (T3) and the supplier's (T15) outside it. */}
+                <Route path="/parts" element={<PartsLayout />}>
+                  <Route index element={<PartsIndexRedirect />} />
+                  <Route path="articles" element={<ArticlesListPage />} />
+                  <Route path="suppliers" element={<SuppliersListPage />} />
+                </Route>
+                <Route path="/parts/articles/:id" element={<ArticleDetailPage />} />
+                <Route path="/parts/suppliers/:contactId" element={<SupplierDetailPage />} />
               </Route>
             </Route>
             {/* KAN-814 part 4b: the technician's phone, P1 and P2 — Aftersales' (404 without it). */}

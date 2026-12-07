@@ -2,7 +2,6 @@ import { useRef, useState } from 'react'
 import { Alert, Skeleton, Stack, Text, Title } from '@mantine/core'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { useSetBreadcrumb } from '@nexotec/ui-kit'
 import { api } from '../api/client'
 import type {
   LocationList,
@@ -13,7 +12,6 @@ import type {
   TechnicianTypeList,
   WorkplaceTypeList,
 } from '../api/types'
-import { useAuth } from '../auth/AuthContext'
 import { useCanWrite } from '../auth/useCanWrite'
 import {
   ConfirmDialog,
@@ -29,6 +27,7 @@ import { RefusalAlert } from '../components/plannerResources/RefusalAlert'
 import { entryName, useRefusal } from '../components/plannerResources/refusal'
 import { SettingRows } from '../components/settings/SettingRows'
 import { useSettingArea } from '../components/settings/useSettings'
+import { useAdministeredDealership } from '../shared/useAdministeredDealership'
 import { apiRefusalText } from '../utils/apiRefusal'
 
 const GRID_MINUTES = 'planning.grid_minutes'
@@ -58,9 +57,7 @@ const LIST_PATHS: Record<PlannerList, string> = {
  */
 export function PlannerResourcesPage() {
   const { t, i18n } = useTranslation()
-  useSetBreadcrumb([t('shell.nav.administration'), t('plannerResources.title')])
-  const { activeDealership } = useAuth()
-  const dealershipId = activeDealership?.id ?? ''
+  const { dealershipId } = useAdministeredDealership()
   const canWrite = useCanWrite('planner_resources')
   const queryClient = useQueryClient()
   const base = `/dealerships/${dealershipId}`
@@ -163,12 +160,9 @@ export function PlannerResourcesPage() {
 
   return (
     <Stack gap="md">
-      <div>
-        <Title order={2}>{t('plannerResources.title')}</Title>
-        <Text c="dimmed" fz="sm">
-          {t('plannerResources.subtitle')}
-        </Text>
-      </div>
+      <Text c="dimmed" fz="sm">
+        {t('plannerResources.subtitle')}
+      </Text>
       {loadError && (
         <Alert color="red" role="alert">
           {apiRefusalText(t, loadError.error, 'plannerResources.loadError')}

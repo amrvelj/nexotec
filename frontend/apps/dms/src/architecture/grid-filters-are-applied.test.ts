@@ -10,6 +10,7 @@ import { conditionsForField, type FilterFieldDef, type FilterPredicate } from '@
 import { applyGroupStockFilters, applyStockFilters, buildGroupStockFilterFields, buildStockFilterFields } from '../modules/stock/stockOptions'
 import { applyContactFilters } from '../modules/contact/contactOptions'
 import { applyServiceOrderFilters, buildServiceOrderFilterFields } from '../modules/aftersales/serviceOrderOptions'
+import { applyArticleFilters, buildArticleFilterFields } from '../modules/parts/partsOptions'
 import { applyCatalogueFilters, buildCatalogueFilterFields, CATALOGUE_FILTER_SCOPE, FACET_LIST_CODE } from '../modules/vehicle/catalogueOptions'
 import type { CatalogueFacetsRead, GridSchemaRead } from '../api/types'
 import gridSchemas from '../api/gridSchemas.json'
@@ -48,6 +49,7 @@ const COVERED_GRIDS: Record<string, string> = {
   'modules/contact/pages/ContactsListPage.tsx': 'applyContactFilters',
   'modules/vehicle/components/catalogue/CatalogueBrowseGrid.tsx': 'applyCatalogueFilters',
   'modules/aftersales/pages/ServiceOrdersListPage.tsx': 'applyServiceOrderFilters',
+  'modules/parts/pages/ArticlesListPage.tsx': 'applyArticleFilters',
 }
 
 /** Mapper → the module that defines it and the list endpoint it feeds. */
@@ -57,6 +59,7 @@ const MAPPERS: Record<string, { module: string; endpoint: string }> = {
   applyContactFilters: { module: 'modules/contact/contactOptions.ts', endpoint: '/v1/contacts' },
   applyCatalogueFilters: { module: 'modules/vehicle/catalogueOptions.ts', endpoint: '/v1/catalogue/variants' },
   applyServiceOrderFilters: { module: 'modules/aftersales/serviceOrderOptions.ts', endpoint: '/v1/service-orders' },
+  applyArticleFilters: { module: 'modules/parts/partsOptions.ts', endpoint: '/v1/dealerships/{dealership_id}/parts/articles' },
 }
 
 const SCHEMA = readFileSync(join(SRC_ROOT, 'api/schema.d.ts'), 'utf8')
@@ -337,8 +340,13 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
   it('reads the endpoints\' declared query parameters from schema.d.ts', () => {
     // KAN-461: `filter` is the grid's one parameter; the four hand-wired
     // ones stay one release as deprecated aliases the SPA no longer sends.
+    // KAN-1054: `updatedSince` is the incremental-sync filter for API consumers, not a grid
+    // filter; the stock grid never offers or sends it.
     expect(queryParamsOf('/v1/inventory/stock-items')).toEqual(
-      new Set(['q', 'filter', 'lifecycle_status', 'condition', 'lifecycle_status_not', 'condition_not', 'sort', 'limit', 'cursor']),
+      new Set([
+        'q', 'filter', 'lifecycle_status', 'condition', 'lifecycle_status_not', 'condition_not', 'sort', 'limit', 'cursor',
+        'updatedSince',
+      ]),
     )
     // KAN-476: the exclusions «ist nicht» is sent as.
     expect(queryParamsOf('/v1/contacts')).toContain('advisorUserIdNot')
@@ -356,10 +364,32 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
     expect(found).toEqual([])
   })
 
+  it('Parts articles: every field and condition of the served grid schema is offered and sent (KAN-963)', () => {
+    const schema = (gridSchemas as Record<string, GridSchemaRead>)['/v1/dealerships/{dealership_id}/parts/articles']
+    const fields = buildArticleFilterFields(t, schema)
+    expect(fields.map((f) => f.id)).toEqual(schema.fields.map((f) => f.field))
+    for (const field of schema.fields) {
+      const offered = conditionsForField(fields.find((f) => f.id === field.field)!)
+      expect([...offered].sort(), field.field).toEqual(field.operators.filter((op) => op !== 'in').sort())
+    }
+    const apply: Mapper = (params, predicates) => applyArticleFilters(params, predicates, fields)
+    expect(unmapped(fields, apply, queryParamsOf(MAPPERS.applyArticleFilters.endpoint))).toEqual([])
+    const params = new URLSearchParams()
+    applyArticleFilters(
+      params,
+      [
+        { id: 'a', fieldId: 'kind', type: 'select', condition: 'is', value: 'stock' },
+        { id: 'b', fieldId: 'name', type: 'text', condition: 'contains', value: 'brems' },
+      ],
+      fields,
+    )
+    expect(params.getAll('filter')).toEqual(['kind:is:stock', 'name:contains:brems'])
+  })
+
   it('every covered grid names a mapper whose behaviour this file runs above', () => {
     // A new grid is covered by adding its mapper to MAPPERS and a behaviour
     // case above — never by a COVERED_GRIDS entry alone.
-    const BEHAVIOUR_TESTED = ['applyStockFilters', 'applyGroupStockFilters', 'applyContactFilters', 'applyCatalogueFilters', 'applyServiceOrderFilters']
+    const BEHAVIOUR_TESTED = ['applyStockFilters', 'applyGroupStockFilters', 'applyContactFilters', 'applyCatalogueFilters', 'applyServiceOrderFilters', 'applyArticleFilters']
     expect(Object.keys(MAPPERS).sort()).toEqual([...BEHAVIOUR_TESTED].sort())
     expect([...new Set(Object.values(COVERED_GRIDS))].sort()).toEqual([...BEHAVIOUR_TESTED].sort())
   })

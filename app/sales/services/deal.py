@@ -5,6 +5,7 @@ spans both an offer's vocabulary (draft/open/cancelled) and a contract's
 stores status as a plain string rather than either entity's own enum type.
 """
 
+import datetime as dt
 import uuid
 
 from sqlalchemy import and_, or_, select
@@ -13,6 +14,7 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.core.pagination import SortPageParams, count_capped, paginate_query_sorted
 from app.core.sorting import build_page_for_sort
+from app.core.updated_since import updated_since_clause
 from app.sales.models.deal import SalesDeal
 
 # An offer that's never been opened for real work — nothing a seller has
@@ -37,6 +39,7 @@ def list_deals(
     owner_user_id: uuid.UUID | None = None,
     unassigned: bool = False,
     vehicle_changed: bool | None = None,
+    updated_since: dt.datetime | None = None,
 ) -> tuple[list[SalesDeal], str | None, int, bool]:
     """`owner_user_id` narrows to one seller's deals; `unassigned` to the
     queue FR-A-37 names — OPEN deals (an open offer, a pending contract) with
@@ -63,6 +66,9 @@ def list_deals(
         stmt = stmt.where(SalesDeal.entity_type == entity_type)
     if owner_user_id is not None:
         stmt = stmt.where(SalesDeal.owner_user_id == owner_user_id)
+    # KAN-1054 (FR-S-18): the incremental-sync filter.
+    if updated_since is not None:
+        stmt = stmt.where(updated_since_clause(SalesDeal.updated_at, updated_since))
     if vehicle_changed is not None:
         stmt = stmt.where(
             SalesDeal.vehicle_changed_at.is_not(None) if vehicle_changed else SalesDeal.vehicle_changed_at.is_(None)

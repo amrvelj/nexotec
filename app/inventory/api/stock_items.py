@@ -12,6 +12,7 @@ from app.core.idempotent_route import IdempotentRoute
 from app.core.list_query import GridSchemaRead, parse_list_query
 from app.core.permissions import ModuleCode, require_entitlement, require_read, require_write
 from app.core.sorting import SortField
+from app.core.updated_since import UpdatedSince
 from app.db import get_db
 from app.inventory.api.stock_item_read import stock_item_read as _stock_item_read
 from app.inventory.api.stock_item_read import stock_item_reads as _stock_item_reads
@@ -147,6 +148,7 @@ def list_stock_items(
     ),
     limit: int = Query(default=settings.pagination_default_limit, ge=1, le=settings.pagination_max_limit),
     cursor: str | None = Query(default=None),
+    updated_since: UpdatedSince = None,
     principal: Principal = Depends(get_current_principal),
     db: Session = Depends(get_db),
 ):
@@ -159,7 +161,13 @@ def list_stock_items(
         cursor=cursor,
     )
     rows, next_cursor, total, total_is_estimate = stock_list.list_stock_items(
-        db, actor_id=principal.user_id, tenant_id=principal.tenant_id, group_id=principal.group_id, q=q, query=query
+        db,
+        actor_id=principal.user_id,
+        tenant_id=principal.tenant_id,
+        group_id=principal.group_id,
+        q=q,
+        query=query,
+        updated_since=updated_since,
     )
     return StockItemPage(
         items=_stock_item_reads(db, list(rows)),

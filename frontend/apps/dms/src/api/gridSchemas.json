@@ -1,4 +1,221 @@
 {
+  "/v1/dealerships/{dealership_id}/parts/articles": {
+    "fields": [
+      {
+        "defaultVisible": true,
+        "field": "number",
+        "labelKey": "parts.articles.columns.number",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": true,
+        "field": "name",
+        "labelKey": "parts.articles.columns.name",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": true,
+        "field": "articleGroupName",
+        "labelKey": "parts.articles.columns.articleGroup",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": true,
+        "field": "kind",
+        "labelKey": "parts.articles.columns.kind",
+        "operators": [
+          "is",
+          "isNot",
+          "in"
+        ],
+        "options": [
+          {
+            "labelKey": "parts.article.kind.without_stock",
+            "value": "without_stock"
+          },
+          {
+            "labelKey": "parts.article.kind.stock",
+            "value": "stock"
+          }
+        ],
+        "sortable": true,
+        "type": "enum"
+      },
+      {
+        "defaultVisible": false,
+        "field": "unitName",
+        "labelKey": "parts.articles.columns.unit",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": false,
+        "field": "manufacturer",
+        "labelKey": "parts.articles.columns.manufacturer",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": false,
+        "field": "manufacturerNumber",
+        "labelKey": "parts.articles.columns.manufacturerNumber",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": false,
+        "field": "isActive",
+        "labelKey": "parts.articles.columns.isActive",
+        "operators": [
+          "is"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "boolean"
+      },
+      {
+        "defaultVisible": false,
+        "field": "isUnchecked",
+        "labelKey": "parts.articles.columns.isUnchecked",
+        "operators": [
+          "is"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "boolean"
+      },
+      {
+        "defaultVisible": false,
+        "field": "inHouse",
+        "labelKey": "parts.articles.columns.inHouse",
+        "operators": [
+          "is"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "boolean"
+      },
+      {
+        "defaultVisible": false,
+        "field": "purchaseUnitName",
+        "labelKey": "parts.articles.columns.purchaseUnitName",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": false,
+        "field": "purchaseUnitContent",
+        "labelKey": "parts.articles.columns.purchaseUnitContent",
+        "operators": [
+          "equals",
+          "greaterThan",
+          "lessThan",
+          "atLeast",
+          "atMost",
+          "between"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "number"
+      },
+      {
+        "defaultVisible": false,
+        "field": "replacedByNumber",
+        "labelKey": "parts.articles.columns.replacedByNumber",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": false,
+        "field": "createdAt",
+        "labelKey": "parts.articles.columns.createdAt",
+        "operators": [
+          "today",
+          "thisWeek",
+          "thisMonth",
+          "thisYear",
+          "inTheLastDays",
+          "moreThanDaysAgo",
+          "on",
+          "before",
+          "after"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "datetime"
+      },
+      {
+        "defaultVisible": false,
+        "field": "updatedAt",
+        "labelKey": "parts.articles.columns.updatedAt",
+        "operators": [
+          "today",
+          "thisWeek",
+          "thisMonth",
+          "thisYear",
+          "inTheLastDays",
+          "moreThanDaysAgo",
+          "on",
+          "before",
+          "after"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "datetime"
+      }
+    ]
+  },
   "/v1/inventory/stock-items": {
     "fields": [
       {

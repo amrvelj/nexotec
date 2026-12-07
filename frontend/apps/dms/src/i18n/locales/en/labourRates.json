@@ -1,5 +1,4 @@
 {
-  "title": "Labour rates",
   "subtitle": "The business's labour categories, their hourly rates per location from a date, the people in each category, and rates agreed with contacts.",
   "loadError": "The labour rates could not be loaded.",
   "saveError": "The change could not be saved.",

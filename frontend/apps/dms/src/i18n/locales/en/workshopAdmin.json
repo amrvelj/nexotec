@@ -1,0 +1,11 @@
+{
+  "title": "Workshop",
+  "subtitle": "What the workshop and the parts store of the business build on: labour rates, service catalogue, planner resources, article groups and the parts settings.",
+  "tabs": {
+    "labourRates": "Labour rates",
+    "serviceCatalogue": "Service catalogue",
+    "plannerResources": "Planner resources",
+    "articleGroups": "Article groups",
+    "parts": "Parts"
+  }
+}

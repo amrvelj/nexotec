@@ -31,16 +31,47 @@
       "billing_step_minutes": {
         "label": "Rundungsschritt der Zeit zum Verrechnen"
       }
+    },
+    "parts": {
+      "prices_entered": {
+        "label": "Artikelpreise erfasst",
+        "options": {
+          "net": "netto",
+          "gross": "inkl. MwSt."
+        }
+      },
+      "order_shelf_name": {
+        "label": "Name des Auftragsregals"
+      },
+      "not_fitted_days": {
+        "label": "Eingetroffenes Teil gilt als «nicht verbaut» nach"
+      },
+      "list_price_old_months": {
+        "label": "Listenpreis gilt als alt nach"
+      },
+      "date_ahead_days": {
+        "label": "Ein Datum darf höchstens so weit voraus liegen"
+      },
+      "far_above_factor": {
+        "label": "Faktor, ab dem eine Menge nochmals bestätigt wird"
+      },
+      "cancellation_unanswered_hours": {
+        "label": "Offene Stornierung gilt als unbeantwortet nach"
+      }
     }
   },
   "areas": {
     "labour_rates": "Stundensätze",
     "planning": "Planer",
-    "aftersales": "Werkstatt"
+    "aftersales": "Werkstatt",
+    "parts": "Teile"
   },
   "units": {
     "work_units_per_hour": "AW pro Stunde",
-    "minutes": "Minuten"
+    "minutes": "Minuten",
+    "days": "Tage",
+    "months": "Monate",
+    "hours": "Stunden"
   },
   "title": "Einstellungen",
   "subtitle": "Die Einstellungen der Bereiche, die dieser Betrieb nutzt. Jeder Wert gilt für den Betrieb und kann je Standort abweichen.",

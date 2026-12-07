@@ -3,4 +3,4 @@
 
 /** A group of namespaces fetched as one file per language (ADR-305). `core` is fetched before the
  * first paint; a screen names the others it needs in App.tsx (`lazyPage`). */
-export type TextPart = 'core' | 'sales' | 'workshop' | 'admin' | 'account'
+export type TextPart = 'core' | 'sales' | 'workshop' | 'admin' | 'account' | 'parts'

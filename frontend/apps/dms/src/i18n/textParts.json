@@ -87,11 +87,16 @@
       "standardTexts",
       "plannerResources",
       "serviceCatalogue",
-      "labourRates"
+      "labourRates",
+      "partsAdmin",
+      "workshopAdmin"
     ],
     "account": [
       "account",
       "recovery"
+    ],
+    "parts": [
+      "parts"
     ]
   }
 }

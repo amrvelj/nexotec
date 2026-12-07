@@ -7,10 +7,12 @@ import ns_labourRates from './fr/labourRates.json'
 import ns_letterhead from './fr/letterhead.json'
 import ns_locations from './fr/locations.json'
 import ns_numberRanges from './fr/numberRanges.json'
+import ns_partsAdmin from './fr/partsAdmin.json'
 import ns_plannerResources from './fr/plannerResources.json'
 import ns_referenceData from './fr/referenceData.json'
 import ns_serviceCatalogue from './fr/serviceCatalogue.json'
 import ns_standardTexts from './fr/standardTexts.json'
+import ns_workshopAdmin from './fr/workshopAdmin.json'
 
 const bundle = {
   branding: ns_branding,
@@ -18,10 +20,12 @@ const bundle = {
   letterhead: ns_letterhead,
   locations: ns_locations,
   numberRanges: ns_numberRanges,
+  partsAdmin: ns_partsAdmin,
   plannerResources: ns_plannerResources,
   referenceData: ns_referenceData,
   serviceCatalogue: ns_serviceCatalogue,
   standardTexts: ns_standardTexts,
+  workshopAdmin: ns_workshopAdmin,
 }
 
 export default bundle
