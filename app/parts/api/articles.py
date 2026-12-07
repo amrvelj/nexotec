@@ -358,7 +358,9 @@ def get_price_history(
     response_model=PartsArticleRead,
     description=(
         "Ruling 205: the article named in the body is merged into the one the path names, which stays (If-Match: its "
-        "version; `articleVersion`: the other's). Refused while the two have different units."
+        "version; `articleVersion`: the other's). Refused while the two have different units, and — moving a shelf is "
+        "shelf work — while the other is kept on a shelf and the Betrieb does not hold the module Parts "
+        "(`parts_article_merge_needs_parts`)."
     ),
 )
 def merge_articles(

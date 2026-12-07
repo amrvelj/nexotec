@@ -2328,7 +2328,7 @@ export interface paths {
         put?: never;
         /**
          * Merge Articles
-         * @description Ruling 205: the article named in the body is merged into the one the path names, which stays (If-Match: its version; `articleVersion`: the other's). Refused while the two have different units.
+         * @description Ruling 205: the article named in the body is merged into the one the path names, which stays (If-Match: its version; `articleVersion`: the other's). Refused while the two have different units, and — moving a shelf is shelf work — while the other is kept on a shelf and the Betrieb does not hold the module Parts (`parts_article_merge_needs_parts`).
          */
         post: operations["merge_articles_v1_dealerships__dealership_id__parts_articles__article_id__merge_post"];
         delete?: never;

@@ -20,7 +20,9 @@ What a merge does, in one transaction:
 - **The other** is inactive, names the one that stays in `merged_into_article_id`, is without
   stock keeping, and is changed no more (`articles.refuse_if_merged`); it is no longer listed,
   and its number and manufacturer's number are in the search text of the one that stays.
-  Articles merged into it before now name the one that stays (one step, never a chain).
+  Articles merged into it before now name the one that stays (one step, never a chain), each
+  with an audit entry (`merged_into_moved`); a merged article's version does not move — it is
+  changed no more.
 - Both versions move; each gets its audit entry; the fact `parts.article.merged` is stated in
   the outbox in the same transaction (rule 4).
 - Stock, holds and movements move over with KAN-965, which brings them.
@@ -276,6 +278,16 @@ def _move_successors(
         if article.merged_into_article_id == merged.id:
             article.merged_into_article_id = survivor.id
             rebuild_search_text(db, article)
+            record_audit_event(
+                db,
+                entity_type=articles.ENTITY_TYPE,
+                entity_id=article.id,
+                tenant_id=article.tenant_id,
+                action="merged_into_moved",
+                actor_id=actor_id,
+                before={"mergedIntoArticleId": str(merged.id)},
+                after={"mergedIntoArticleId": str(survivor.id)},
+            )
         if article.replaced_by_article_id == merged.id:
             before = articles._audit(db, article)
             article.replaced_by_article_id = survivor.id

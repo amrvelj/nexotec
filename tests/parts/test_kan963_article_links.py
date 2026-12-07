@@ -283,6 +283,7 @@ def test_merged_into_a_merged_one_names_the_last_one_that_stays(client, db_sessi
     _merge(client, shop, third, second)
 
     assert a.read(client, shop, first)["mergedInto"]["number"] == "A-3"
+    assert _actions(db_session, first["id"])[-1] == "merged_into_moved"
     assert a.found(client, shop, "a1") == ["A-3"]
     assert a.found(client, shop) == ["A-3"]
 
@@ -454,7 +455,9 @@ def test_the_price_history_holds_the_merged_articles_rows_and_hides_purchase_pri
     assert {item["kind"] for item in _history(client, shop, stays, headers=desk)} == {"list"}
     technician = p.headers(client, db_session, shop.dealership_id, roles=frozenset({AccessRole.TECHNICIAN}))
     _history(client, shop, stays, headers=technician, status=403)
-    _history(client, shop, {"id": str(uuid.uuid4())}, status=404)
+    # Another Betrieb's article is not found (rule 7).
+    foreign = a.create(client, a.make_shop(client, db_session), "F-1", "Fremd")
+    _history(client, shop, foreign, status=404)
 
 
 def test_a_merge_tells_the_third_articles_whose_alternative_moved(client, db_session, shop):
