@@ -5,7 +5,7 @@ paths:
 ---
 <!-- Maintainer note. Moved out of tests.md by KAN-615 (2026-11-13): the enumeration of what the
 architecture tests guard became the directory itself; kept here is only what a test's name does
-not say. Last verified against main@ddd3bda (2026-12-07). -->
+not say. ADR-249. Last verified against main@ddd3bda (2026-12-07). -->
 
 # Architecture tests
 

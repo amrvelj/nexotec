@@ -7,8 +7,7 @@ paths:
   - "tests/checkout_guard.py"
   - "tests/test_postgres_test_isolation.py"
   - "tests/test_demo_models_off_production_base.py"
-  - "tests/test_migration_*.py"
-  - "tests/**/test_migrated_*.py"
+  - "tests/**/test_*migrat*.py"
 ---
 <!-- Maintainer note. ADR-011, ADR-130 (per-worker databases), ADR-301. Moved out of tests.md by KAN-615
 (2026-11-13). Last verified against main@ddd3bda (2026-12-07). -->

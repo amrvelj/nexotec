@@ -11,7 +11,7 @@ paths:
   - "frontend/packages/ui-kit/src/components/Valuation*Badge.tsx"
   - "tests/valuation/test_kan9*.py"
 ---
-<!-- Maintainer note. PRD-Vehicles (FR-V-09, FR-V-17); ADR-029, ADR-048 as amended, ADR-066, ADR-070.
+<!-- Maintainer note. PRD-Vehicles (FR-V-09, FR-V-17); ADR-029, ADR-048 as amended, ADR-066, ADR-070, ADR-270.
 KAN-615 (2026-11-13) cut it to the invariants; what the confirmation, Sales and Stock do with a
 valuation is valuation-trade-in.md. Last verified against main@ddd3bda (2026-12-07). -->
 

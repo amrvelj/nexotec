@@ -76,6 +76,7 @@ paths:
   ADR-190): `alembic/env.py`'s `include_object` keeps it out of autogenerate and `alembic check`, so
   its migration is hand-written and it is compared by `pg_get_indexdef`
   (`schema_diff_support.py`, run by `test_migrated_schema_matches_models.py`).
+- Migration tests: `tests/migration_support.py` (`tests-harness.md`).
 - `Settings.legacy_vehicle_write_frozen` is read by nothing since the legacy `vehicle` table went
   (ADR-021 amended); its removal waits on a preserved-file edit (`config.py`).
 - `scripts/dev/check` mirrors CI's two migration runs when migrations, models or what a migration

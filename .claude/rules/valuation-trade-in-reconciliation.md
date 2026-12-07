@@ -16,4 +16,5 @@ paths:
   (`sales-reconciliation.md`); a `valuation_ref` naming no valuation or differing from its
   `final_offer`; a `vehicle_vin` differing from its vehicle's VIN; carry rows disagreeing with Sales; a valuation
   naming no contact behind a signed carry row over an hour old (the buyer hand-over failed;
-  `scripts/backfill_valuation_contact_from_signed_contract.py` repairs it).
+  `scripts/backfill_valuation_contact_from_signed_contract.py` repairs it). The stamp, the carry rows and the
+  hand-over these checks watch: `valuation-trade-in.md`.

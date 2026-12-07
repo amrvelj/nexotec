@@ -31,8 +31,8 @@ Last verified against main@ddd3bda (2026-12-07). -->
   one money calculation in `app/core` (KAN-807): per payer the net sum, VAT once on the sum, rounded to
   the Rappen, then the Betrieb's cash rounding as its own line «Rundung»; VAT is never changed by the
   rounding. A typed price leads: typed net, gross follows; typed gross, net follows; the saved price is
-  the typed one, up to four decimals per unit. `aftersales` and `parts` are the only contexts that may
-  declare a net amount (`test_net_line_only_where_ruled.py`). **There is no `vatTreatment`** here either.
+  the typed one, up to four decimals per unit. Only `aftersales` and `parts` declare a net amount
+  (`test_net_line_only_where_ruled.py`; ADR-287 adds `finance`). **There is no `vatTreatment`** here either.
 - **Labour (ruling 183, section 10).** A labour amount is **hours × the hourly rate**, whatever unit
   the Betrieb shows (hours, or work units AW with its work units per hour); a rate per work unit is
   shown and never calculated with. A position keeps the unit and the AW-per-hour it was entered with.

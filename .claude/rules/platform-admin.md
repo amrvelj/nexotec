@@ -98,7 +98,7 @@ Categories, rates per location from a date, agreed rates, allocations, «which r
 
 ## Planner resources (KAN-808, S7) — built, screen too
 The planner's lists at `/administration/planner-resources` (owned by `planning`, configured
-here, A-RULE-0): `planning.md`.
+here, A-RULE-0): `planning-screens.md`.
 
 ## Business master data (D-A-22, D-A-25, D-A-27, FR-A-25) — built
 - `/administration/business` is the one screen for the Betrieb's own data: legal identity,
