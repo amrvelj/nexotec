@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { Anchor, Stack, Text, Title } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
 import { Building2 } from 'lucide-react'
@@ -42,11 +42,11 @@ export function SuppliersListPage() {
   const actionBarLabels = useActionBarLabels()
   const columnPanelLabels = useColumnPanelLabels()
   const { density, setDensity } = useUiPreferencesContext()
-  // The search lives in the URL (ADR-056); a short list is searched where it is sorted, in the browser.
+  // The search lives in the URL (ADR-056) and is read from it, so back and forward carry it; a short
+  // list is searched where it is sorted, in the browser.
   const [searchParams, setSearchParams] = useSearchParams()
-  const [query, setQuery] = useState(() => searchParams.get('q') ?? '')
+  const query = searchParams.get('q') ?? ''
   const search = (next: string) => {
-    setQuery(next)
     setSearchParams(
       (prev) => {
         const params = new URLSearchParams(prev)

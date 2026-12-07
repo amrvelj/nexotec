@@ -45,10 +45,22 @@ function SupplierStandIn() {
   return <p>supplier page {useParams().contactId}{useLocation().search}</p>
 }
 
+function Where() {
+  return <p data-testid="where">{`${useLocation().pathname}${useLocation().search}`}</p>
+}
+
 function renderList() {
   renderWithProviders(
     <Routes>
-      <Route path="/parts/suppliers" element={<SuppliersListPage />} />
+      <Route
+        path="/parts/suppliers"
+        element={
+          <>
+            <SuppliersListPage />
+            <Where />
+          </>
+        }
+      />
       <Route path="/parts/suppliers/:contactId" element={<SupplierStandIn />} />
     </Routes>,
     { route: '/parts/suppliers' },
@@ -147,5 +159,6 @@ describe('the suppliers (KAN-963, T14)', () => {
     await user.type(screen.getByPlaceholderText(t('parts.suppliers.searchPlaceholder')), '1044')
     await waitFor(() => expect(screen.queryByText('Beispiel Autoteile AG')).toBeNull())
     expect(screen.getByText('Teile Muster AG')).toBeTruthy()
+    expect(screen.getByTestId('where').textContent).toBe('/parts/suppliers?q=1044')
   })
 })
