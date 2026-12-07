@@ -6,6 +6,7 @@
   "download": "Herunterladen",
   "version": "Version {{version}}",
   "liveContract": "Zu dieser Offerte gibt es den Vertrag {{contractNumber}} – Dokumente werden im Vertrag erzeugt.",
+  "offerCancelled": "Diese Offerte ist storniert – es werden keine Dokumente mehr erzeugt. Die bisherigen bleiben hier aufgeführt.",
   "errors": {
     "missingVehicle": "Ohne Fahrzeug kann kein Vertragsdokument erzeugt werden. Bitte zuerst ein Fahrzeug erfassen.",
     "missingPrice": "Ohne Preis kann kein Vertragsdokument erzeugt werden. Bitte zuerst den Preisaufbau vervollständigen.",

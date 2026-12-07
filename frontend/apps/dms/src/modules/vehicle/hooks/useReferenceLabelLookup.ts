@@ -24,8 +24,9 @@ export interface ReferenceLabelLookup {
  * KAN-260 — the shared, cached label lookup for stored reference codes. One
  * query per list, keyed `['reference-data', <list>, 'all']`, so every
  * component that asks for the same list — four summary cards on one screen,
- * say — shares one request. Each list is paged within the API's cap
- * (`fetchAllReferenceValues`) and **includes retired values**: a code
+ * say — shares one fetch, and the lists asked for together travel in one
+ * batched request (KAN-940, `referenceValuesBatch.ts`). Each list
+ * (`fetchAllReferenceValues`) **includes retired values**: a code
  * retired since it was stored still finds its label. (A picker offers
  * active values only — that is `fetchActiveReferenceValues`, not this.)
  */

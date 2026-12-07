@@ -5786,6 +5786,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/reference-data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Reference Values Batch
+         * @description KAN-940 — the values of several lists in one request: every value,
+         *     retired included, so a stored code still finds its label (a picker keeps
+         *     the active ones). A code no list carries is named in `unknownListCodes`
+         *     rather than failing the read, so one missing list leaves the others'
+         *     labels intact. Not paged: reference lists are curated taxonomies, and the
+         *     number of lists is capped.
+         */
+        get: operations["list_reference_values_batch_v1_reference_data_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/reference-data/{list_code}": {
         parameters: {
             query?: never;
@@ -17718,6 +17743,17 @@ export interface components {
             type: string;
         };
         /**
+         * ReferenceValueBatch
+         * @description KAN-940 — the batched read: each list asked that exists, in the order
+         *     asked, with every value (retired included); the codes no list carries.
+         */
+        ReferenceValueBatch: {
+            /** Lists */
+            lists: components["schemas"]["ReferenceValueList"][];
+            /** Unknownlistcodes */
+            unknownListCodes: string[];
+        };
+        /**
          * ReferenceValueCreate
          * @description list_code is not part of the body — it comes from the
          *     POST /v1/reference-data/{list_code} path, same shape as User under Dealership.
@@ -17743,6 +17779,13 @@ export interface components {
             sortOrder?: number;
             /** Valuecode */
             valueCode: string;
+        };
+        /** ReferenceValueList */
+        ReferenceValueList: {
+            /** Items */
+            items: components["schemas"]["ReferenceValueRead"][];
+            /** Listcode */
+            listCode: string;
         };
         /** ReferenceValuePage */
         ReferenceValuePage: {
@@ -36381,6 +36424,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+        };
+    };
+    list_reference_values_batch_v1_reference_data_get: {
+        parameters: {
+            query: {
+                /** @description Comma-separated list codes, at most 25. */
+                listCodes: string;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReferenceValueBatch"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

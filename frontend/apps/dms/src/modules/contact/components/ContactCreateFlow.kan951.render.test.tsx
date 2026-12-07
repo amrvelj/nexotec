@@ -1,0 +1,278 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import i18n from '../../../i18n'
+import { renderWithProviders } from '../../../test/renderWithProviders'
+import { installFakeBackend, status } from '../../../test/fakeBackend'
+import { contact } from '../../../test/fixtures'
+import { ContactCreateFlow } from './ContactCreateFlow'
+import { ContactCreateDialog } from './ContactCreateDialog'
+import { COMPACT_PHONE_INPUT_MIN_WIDTH } from '../../../components/PhoneInput'
+import { OverviewTab } from './contact-detail/OverviewTab'
+
+// KAN-951 (E2E on staging, 2026-12-03) — in the new-contact dialog «keine-email»
+// with its row's «Speichern» was taken as a saved row with no word, and «12»
+// in a phone row was refused (by the create's 422) with no word on why; the
+// create form held fewer fields than the record on Contact 360; step 2 opened
+// with the focus on «Kontakt erstellen».
+
+const DE = {
+  email: 'E-Mail-Adresse: Geben Sie eine vollständige Adresse mit @ und Domain ein, z. B. name@beispiel.ch.',
+  phone: 'Telefonnummer: Geben Sie die ganze Nummer mit Vorwahl ein, z. B. 079 123 45 67 – mit Landesvorwahl 7 bis 15 Ziffern.',
+}
+
+function installCreateBackend(post: (body: unknown) => unknown = (body) => ({ id: 'new-1', ...(body as object) })) {
+  return installFakeBackend([
+    { match: /^\/contacts\/duplicate-check$/, handler: () => ({ items: [], nextCursor: null }) },
+    { match: /^\/contacts\/advisor-options$/, handler: () => ({ items: [{ id: 'user-1', label: 'Test Advisor' }, { id: 'user-2', label: 'Rita Rossi' }] }) },
+    {
+      match: /^\/dealerships\/dealership-1\/contact-groups$/,
+      handler: () => ({ items: [{ valueCode: 'fleet', labelDe: 'Flotte', labelFr: 'Flotte', labelIt: 'Flotta', labelEn: 'Fleet', sortOrder: 0, active: true, enabled: true }] }),
+    },
+    { method: 'POST', match: /^\/contacts$/, handler: (req) => post(req.body) },
+  ])
+}
+
+async function toDetails(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole('button', { name: i18n.t('contactCreate.actions.next') }))
+  await screen.findByText(i18n.t('contactDetail.contactPoints.phoneNumbers'))
+}
+
+async function fillName(user: ReturnType<typeof userEvent.setup>, container: HTMLElement) {
+  await toDetails(user)
+  await user.type(container.querySelector<HTMLInputElement>('input[data-path="firstName"]')!, 'Anna')
+  await user.type(container.querySelector<HTMLInputElement>('input[data-path="lastName"]')!, 'Muster')
+}
+
+/** The channel group headed `heading` (its row group sits beside the heading). */
+function channelGroup(heading: string): HTMLElement {
+  return screen.getAllByText(heading)[0].parentElement as HTMLElement
+}
+
+afterEach(async () => {
+  await i18n.changeLanguage('de')
+})
+
+describe('ContactCreateFlow — a channel row refuses a value without its format (KAN-951)', () => {
+  it('refuses «keine-email» in its row, says what is expected, and keeps it out of the rows', async () => {
+    const user = userEvent.setup()
+    installCreateBackend()
+    renderWithProviders(<ContactCreateFlow onSuccess={() => {}} onCancel={() => {}} />)
+    await toDetails(user)
+
+    const emails = channelGroup(i18n.t('contactDetail.contactPoints.emailAddresses'))
+    await user.click(within(emails).getByRole('button', { name: new RegExp(i18n.t('contactDetail.contactPoints.addEmail'), 'i') }))
+    await user.type(within(emails).getByRole('textbox', { name: i18n.t('contactDetail.contactPoints.emailValueColumn') }), 'keine-email')
+    await user.click(within(emails).getByRole('button', { name: i18n.t('contactDetail.contactPoints.save') }))
+
+    const alert = await within(emails).findByRole('alert')
+    expect(alert).toHaveTextContent(DE.email)
+    // Still the add row: nothing was taken over as a saved row.
+    expect(within(emails).getByRole('button', { name: i18n.t('contactDetail.contactPoints.save') })).toBeInTheDocument()
+    expect(within(emails).queryByRole('button', { name: new RegExp(i18n.t('contactDetail.contactPoints.addEmail'), 'i') })).not.toBeInTheDocument()
+  })
+
+  it('refuses «12» in a phone row and says what is expected', async () => {
+    const user = userEvent.setup()
+    installCreateBackend()
+    renderWithProviders(<ContactCreateFlow onSuccess={() => {}} onCancel={() => {}} />)
+    await toDetails(user)
+
+    const phones = channelGroup(i18n.t('contactDetail.contactPoints.phoneNumbers'))
+    await user.click(within(phones).getByRole('button', { name: new RegExp(i18n.t('contactDetail.contactPoints.addPhone'), 'i') }))
+    await user.type(within(phones).getByRole('textbox', { name: i18n.t('contactDetail.phoneInput.number') }), '12')
+    await user.click(within(phones).getByRole('button', { name: i18n.t('contactDetail.contactPoints.save') }))
+
+    expect(await within(phones).findByRole('alert')).toHaveTextContent(DE.phone)
+  })
+
+  for (const lng of ['fr', 'it', 'en'] as const) {
+    it(`says the e-mail format in the user's language (${lng})`, async () => {
+      await i18n.changeLanguage(lng)
+      const user = userEvent.setup()
+      installCreateBackend()
+      renderWithProviders(<ContactCreateFlow onSuccess={() => {}} onCancel={() => {}} />)
+      await toDetails(user)
+      const emails = channelGroup(i18n.t('contactDetail.contactPoints.emailAddresses'))
+      await user.click(within(emails).getByRole('button', { name: new RegExp(i18n.t('contactDetail.contactPoints.addEmail'), 'i') }))
+      await user.type(within(emails).getByRole('textbox', { name: i18n.t('contactDetail.contactPoints.emailValueColumn') }), 'keine-email')
+      await user.click(within(emails).getByRole('button', { name: i18n.t('contactDetail.contactPoints.save') }))
+      const alert = await within(emails).findByRole('alert')
+      expect(alert).toHaveTextContent(i18n.t('apiRefusal.fields.emailAddress'))
+      expect(alert).not.toHaveTextContent(DE.email)
+    })
+  }
+
+  it('refuses an unsaved invalid e-mail at «Kontakt erstellen», sending nothing', async () => {
+    const user = userEvent.setup()
+    const backend = installCreateBackend()
+    const { container } = renderWithProviders(<ContactCreateFlow onSuccess={() => {}} onCancel={() => {}} />)
+    await fillName(user, container)
+    const emails = channelGroup(i18n.t('contactDetail.contactPoints.emailAddresses'))
+    await user.click(within(emails).getByRole('button', { name: new RegExp(i18n.t('contactDetail.contactPoints.addEmail'), 'i') }))
+    await user.type(within(emails).getByRole('textbox', { name: i18n.t('contactDetail.contactPoints.emailValueColumn') }), 'keine-email')
+    await user.click(screen.getByRole('button', { name: i18n.t('contactCreate.actions.submit') }))
+
+    expect(await screen.findByText(DE.email)).toBeInTheDocument()
+    expect(backend.callsTo(/^\/contacts$/, 'POST')).toHaveLength(0)
+  })
+
+  it('names the field when the API refuses a value the form let through', async () => {
+    const user = userEvent.setup()
+    installCreateBackend(() =>
+      status(422, {
+        error: {
+          code: 'unprocessable_entity',
+          message: 'Request validation failed.',
+          details: { errors: [{ type: 'value_error', loc: ['body', 'emails', 0, 'emailAddress'], msg: 'value is not a valid email address' }] },
+        },
+      }),
+    )
+    const { container } = renderWithProviders(<ContactCreateFlow onSuccess={() => {}} onCancel={() => {}} />)
+    await fillName(user, container)
+    const emails = channelGroup(i18n.t('contactDetail.contactPoints.emailAddresses'))
+    await user.click(within(emails).getByRole('button', { name: new RegExp(i18n.t('contactDetail.contactPoints.addEmail'), 'i') }))
+    await user.type(within(emails).getByRole('textbox', { name: i18n.t('contactDetail.contactPoints.emailValueColumn') }), 'anna@example.invalid')
+    await user.click(screen.getByRole('button', { name: i18n.t('contactCreate.actions.submit') }))
+
+    expect(await screen.findByText(DE.email)).toBeInTheDocument()
+    expect(screen.queryByText(i18n.t('apiRefusal.invalid'))).not.toBeInTheDocument()
+  })
+})
+
+describe('ContactCreateFlow — the create form is the edit form (KAN-951)', () => {
+  // The record's fields that are not entered: numbered, stamped or derived by
+  // the server, or the address card's read line (the create form enters the
+  // address field by field below «Adresse hinzufügen»).
+  const NOT_ENTERED = new Set(['address', 'canton', 'cantonDerived', 'contactNumber', 'created', 'lastChanged'])
+
+  const ownText = (label: string) => (_: string, el: Element | null) =>
+    !!el && Array.from(el.childNodes).some((n) => n.nodeType === 3 && n.textContent?.trim() === label)
+
+  it('shows every field Contact 360 shows for the record (an individual contact)', async () => {
+    const user = userEvent.setup()
+    installCreateBackend()
+    const fields = i18n.t('contactDetail.overview.fields', { returnObjects: true }) as Record<string, string>
+
+    // What the record's edit form shows …
+    const save = vi.fn().mockResolvedValue(undefined)
+    const overview = renderWithProviders(
+      <OverviewTab
+        contact={contact({ roles: ['customer'] })}
+        phones={[]}
+        emails={[]}
+        onSaveField={save}
+        isConflict={() => false}
+        onReload={vi.fn()}
+        onSaveAddress={save}
+        onCreatePhone={save}
+        onUpdatePhone={save}
+        onDeletePhone={save}
+        onCreateEmail={save}
+        onUpdateEmail={save}
+        onDeleteEmail={save}
+        countryOptions={[]}
+        locale="de-CH"
+      />,
+    )
+    await screen.findAllByText(fields.firstName)
+    const shown = Object.entries(fields).filter(([key, label]) => !NOT_ENTERED.has(key) && screen.queryAllByText(ownText(label)).length > 0)
+    overview.unmount()
+    // (the guard has teeth: the record shows the fields the ticket found missing)
+    expect(shown.map(([key]) => key)).toEqual(expect.arrayContaining(['title', 'gender', 'website', 'contactGroups', 'advisor', 'paymentTerms']))
+
+    // … the create form shows too.
+    renderWithProviders(<ContactCreateFlow onSuccess={() => {}} onCancel={() => {}} />)
+    await toDetails(user)
+    const missing = shown.filter(([, label]) => screen.queryAllByText(ownText(label)).length === 0).map(([key]) => key)
+    expect(missing).toEqual([])
+  })
+
+  it('sends the record\'s fields with the create', async () => {
+    const user = userEvent.setup()
+    const created = vi.fn()
+    const backend = installCreateBackend()
+    const { container } = renderWithProviders(<ContactCreateFlow onSuccess={created} onCancel={() => {}} />)
+    await fillName(user, container)
+    await user.type(screen.getByRole('textbox', { name: i18n.t('contactDetail.overview.fields.title') }), 'Dr.')
+    await user.type(screen.getByRole('textbox', { name: i18n.t('contactDetail.overview.fields.website') }), 'muster.ch')
+    await user.type(screen.getByRole('textbox', { name: i18n.t('contactDetail.overview.fields.iban') }), 'CH93 0076 2011 6238 5295 7')
+    await user.click(screen.getByRole('checkbox', { name: i18n.t('contactDetail.overview.fields.newsletter') }))
+    const emails = channelGroup(i18n.t('contactDetail.contactPoints.emailAddresses'))
+    await user.click(within(emails).getByRole('button', { name: new RegExp(i18n.t('contactDetail.contactPoints.addEmail'), 'i') }))
+    await user.type(within(emails).getByRole('textbox', { name: i18n.t('contactDetail.contactPoints.emailValueColumn') }), 'anna@example.ch')
+    await user.click(screen.getByRole('button', { name: i18n.t('contactCreate.actions.submit') }))
+
+    await waitFor(() => expect(created).toHaveBeenCalledTimes(1))
+    const [post] = backend.callsTo(/^\/contacts$/, 'POST')
+    expect(post.body).toMatchObject({
+      title: 'Dr.',
+      gender: 'unspecified',
+      website: 'muster.ch',
+      iban: 'CH93 0076 2011 6238 5295 7',
+      newsletter: true,
+      contactGroups: [],
+      tags: [],
+    })
+    // D-24: the advisor is left to the API (the acting user) until the user picks another.
+    expect(post.body).not.toHaveProperty('advisorId')
+  })
+})
+
+describe('ContactCreateFlow — step 2 opens on its first field (KAN-951)', () => {
+  it('puts the focus on the first field, not on «Kontakt erstellen»', async () => {
+    const user = userEvent.setup()
+    installCreateBackend()
+    renderWithProviders(<ContactCreateFlow onSuccess={() => {}} onCancel={() => {}} />)
+    await toDetails(user)
+
+    const submit = screen.getByRole('button', { name: i18n.t('contactCreate.actions.submit') })
+    await waitFor(() => expect(document.activeElement).not.toBe(submit))
+    const language = screen.getByRole('textbox', { name: (n) => n.startsWith(i18n.t('contactCreate.fields.correspondenceLanguage')) })
+    expect(document.activeElement).toBe(language)
+  })
+})
+
+describe('ContactCreateDialog — a saved channel row stays on one line (KAN-951)', () => {
+  // Mantine's modal widths (px) and its body padding on either side.
+  const MODAL_WIDTH = { lg: 620, xl: 780 } as const
+  const BODY_PADDING = 16
+
+  it('is wide enough for the rows\' column template, so consent and the row menu keep their line', async () => {
+    const user = userEvent.setup()
+    installCreateBackend()
+    renderWithProviders(<ContactCreateDialog opened onClose={() => {}} onCreated={() => {}} />)
+    await toDetails(user)
+    const emails = channelGroup(i18n.t('contactDetail.contactPoints.emailAddresses'))
+    await user.click(within(emails).getByRole('button', { name: new RegExp(i18n.t('contactDetail.contactPoints.addEmail'), 'i') }))
+    await user.type(within(emails).getByRole('textbox', { name: i18n.t('contactDetail.contactPoints.emailValueColumn') }), 'anna@example.ch')
+    await user.click(within(emails).getByRole('button', { name: i18n.t('contactDetail.contactPoints.save') }))
+
+    // The saved row's template (KAN-460): its fixed columns, the value column's
+    // minimum and five 4px gaps — the narrowest group that keeps one line.
+    const row = (await within(emails).findByRole('checkbox', { name: i18n.t('contactDetail.contactPoints.consent') })).closest('[data-row-layout]') as HTMLElement
+    const template = row.dataset.columnTemplate!
+    expect(template).toContain(`min(${COMPACT_PHONE_INPUT_MIN_WIDTH}px`)
+    const fixed = template.replace(/minmax\(.*?1fr\)/, '').match(/\d+px/g)!.map((px) => Number.parseInt(px, 10))
+    const needed = fixed.reduce((a, b) => a + b, 0) + COMPACT_PHONE_INPUT_MIN_WIDTH + 5 * 4
+
+    const sized = Array.from(document.querySelectorAll<HTMLElement>('[style*="--modal-size"]'))
+    const size = sized[0]?.style.getPropertyValue('--modal-size')
+    expect(size).toBe('var(--modal-size-xl)')
+    expect(MODAL_WIDTH.xl - 2 * BODY_PADDING).toBeGreaterThanOrEqual(needed)
+    // (at «lg» the rows stacked: the defect)
+    expect(MODAL_WIDTH.lg - 2 * BODY_PADDING).toBeLessThan(needed)
+  })
+})
+
+describe('Contacts — one term for the next follow-up (KAN-951)', () => {
+  it('names the list column as Contact 360 names the field, in every language', async () => {
+    for (const lng of ['de', 'fr', 'it', 'en'] as const) {
+      await i18n.loadLanguages(lng)
+      const fixed = i18n.getFixedT(lng)
+      expect(fixed('contactsList.columns.nextFollowUp')).toBe(fixed('contactDetail.overview.fields.nextFollowUp'))
+    }
+    expect(i18n.getFixedT('de')('contactsList.columns.nextFollowUp')).toBe('Nächste Kontaktaufnahme')
+  })
+})

@@ -14,7 +14,6 @@ bypasses ADR-064's close-the-previous-holder rule.
 
 import datetime as dt
 import threading
-import time
 import uuid
 
 import pytest
@@ -41,7 +40,7 @@ from app.core.base import utcnow
 from app.core.errors import ConflictError
 from app.core.outbox_model import OutboxMessage
 from app.vehicle.services.vehicle_mdm import create_vehicle_mdm
-from tests.race_support import LOCK_WAIT_SECONDS, hold_until_released
+from tests.race_support import hold_until_released, wait_until_a_backend_waits_on_a_lock
 
 OWNER = VehiclePartyRole.OWNER
 
@@ -451,24 +450,8 @@ def _pause_thread_after_closing(monkeypatch, thread_name: str):
     return reached, release
 
 
-def _wait_until_a_backend_waits_on_a_lock(engine, timeout: float = LOCK_WAIT_SECONDS) -> None:
-    """Returns once a session of this test database is blocked on a lock
-    (pg_locks, not granted) — so a race test really exercises the contended
-    path instead of hoping a sleep was long enough."""
-
-    deadline = time.monotonic() + timeout
-    with engine.connect() as conn:
-        while time.monotonic() < deadline:
-            if conn.execute(text(
-                # This database only: worktrees share the cluster, and a row-lock
-                # wait (a transactionid lock) has no database of its own in pg_locks.
-                "SELECT count(*) FROM pg_locks l JOIN pg_stat_activity a ON a.pid = l.pid "
-                "WHERE NOT l.granted AND a.datname = current_database()"
-            )).scalar():
-                return
-            conn.rollback()
-            time.sleep(0.02)
-    raise AssertionError("no session ever waited on a lock — the race was not exercised")
+# KAN-1003: one shared poll; this name stays for the modules that import it from here.
+_wait_until_a_backend_waits_on_a_lock = wait_until_a_backend_waits_on_a_lock
 
 
 def _run(name: str, errors: list[Exception], target) -> threading.Thread:

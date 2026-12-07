@@ -148,9 +148,8 @@ describe('CatalogueBrowseGrid reference labels (KAN-239)', () => {
     expect(screen.getByText('Compacte')).toBeInTheDocument()
     expect(screen.queryByText('petrol')).not.toBeInTheDocument()
     expect(screen.queryByText(i18n.t('catalogueBrowse.labelsLoadError.title'))).not.toBeInTheDocument()
-    for (const call of backend.callsTo(/\/reference-data\//)) {
-      expect(Number(call.params.get('limit'))).toBeLessThanOrEqual(100)
-    }
+    // KAN-940: the grid's lists travel in one batched read, not one per list.
+    expect(backend.callsTo(/\/reference-data/).map((call) => call.pathname)).toEqual(['/reference-data'])
 
     // The brand drill-down lists the provider's brands for the vehicle kind.
     await user.click(screen.getByRole('textbox', { name: i18n.t('catalogueBrowse.drilldown.brand') }))

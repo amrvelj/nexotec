@@ -36,8 +36,8 @@ from app.platform.organisation.services.entitlement_facts import (
 )
 from app.worker import register_handlers
 from tests.identity_support import create_dealership
-from tests.planning.test_kan808_booking_concurrency import _wait_until_a_backend_waits_on_a_lock
 from tests.postgres_only import ROW_LOCKS
+from tests.race_support import wait_until_a_backend_waits_on_a_lock
 
 ANTO_TECHNICIAN_TYPES = [
     "Lernender",
@@ -271,7 +271,7 @@ def test_two_copies_racing_for_one_betrieb_end_in_one(client, db_session, engine
 
         thread = threading.Thread(target=second)
         thread.start()
-        _wait_until_a_backend_waits_on_a_lock(engine)
+        wait_until_a_backend_waits_on_a_lock(engine)
         first.commit()
         thread.join(30)
     finally:

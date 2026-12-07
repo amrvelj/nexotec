@@ -348,7 +348,12 @@ export function OfferDetailContent({ offerId: id, embedded = false }: OfferDetai
         </Alert>
       )}
 
-      <SalesDocumentsSection ownerType="offer" ownerId={id} liveContractNumber={offer.liveContractNumber} />
+      <SalesDocumentsSection
+        ownerType="offer"
+        ownerId={id}
+        liveContractNumber={offer.liveContractNumber}
+        offerCancelled={offer.status === 'cancelled'}
+      />
     </div>
   )
 }

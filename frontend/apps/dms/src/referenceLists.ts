@@ -2,9 +2,9 @@
  * The canonical reference lists a `platform_admin` administers on
  * `/settings/reference` (UI spec Screen Inventory, FR-V-11).
  *
- * **Hardcoded on purpose, for now.** There is no `GET /v1/reference-data`
- * that enumerates the list codes — only `GET /v1/reference-data/{list_code}`
- * for the values of one known list — and `reference_list` carries nothing
+ * **Hardcoded on purpose, for now.** No endpoint enumerates the list codes —
+ * `GET /v1/reference-data/{list_code}` reads the values of one known list and
+ * `GET /v1/reference-data?listCodes=…` those of several (KAN-940) — and `reference_list` carries nothing
  * but the code (no label, no description). A dealer never creates a list,
  * only values; the set below is frozen by spec and by the seed migrations
  * that create it:

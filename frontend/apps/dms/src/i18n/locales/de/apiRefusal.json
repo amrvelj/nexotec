@@ -2,5 +2,10 @@
   "staleVersion": "Dieser Datensatz wurde in der Zwischenzeit geändert. Laden Sie ihn neu und versuchen Sie es erneut.",
   "forbidden": "Ihre Rolle erlaubt diese Aktion nicht.",
   "notFound": "Dieser Datensatz existiert nicht mehr oder ist für Sie nicht verfügbar.",
-  "invalid": "Einige Angaben sind ungültig. Bitte prüfen Sie sie und versuchen Sie es erneut."
+  "invalid": "Einige Angaben sind ungültig. Bitte prüfen Sie sie und versuchen Sie es erneut.",
+  "fields": {
+    "iban": "IBAN: Geben Sie eine gültige IBAN ein – Ländercode, zwei Prüfziffern und Kontonummer, z. B. CH93 0076 2011 6238 5295 7 (eine Schweizer IBAN hat 21 Zeichen).",
+    "emailAddress": "E-Mail-Adresse: Geben Sie eine vollständige Adresse mit @ und Domain ein, z. B. name@beispiel.ch.",
+    "phoneE164": "Telefonnummer: Geben Sie die ganze Nummer mit Vorwahl ein, z. B. 079 123 45 67 – mit Landesvorwahl 7 bis 15 Ziffern."
+  }
 }

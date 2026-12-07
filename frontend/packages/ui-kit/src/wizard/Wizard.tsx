@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { Check } from "lucide-react";
 import { Button, Group } from "@mantine/core";
 import { purple, radius, semantic, slate, spacing, typography, white } from "../tokens";
@@ -24,6 +24,14 @@ export interface WizardProps {
   error?: ReactNode;
 }
 
+// The step's first control in document order: a field, or a choice (the type tiles).
+const FIRST_FIELD = [
+  'input:not([type="hidden"]):not([disabled])',
+  "select:not([disabled])",
+  "textarea:not([disabled])",
+  "button:not([disabled])",
+].join(", ");
+
 /**
  * § UI/UX Core Principles — "Multi-step forms show a numbered step header.
  * Steps are validated on advance, not at the end." This is the generic
@@ -48,6 +56,17 @@ export function Wizard({
   error,
 }: WizardProps) {
   const isLastStep = activeIndex === steps.length - 1;
+  // KAN-951: a step that is entered puts the focus on its first field. The
+  // «Weiter» the user just pressed becomes the next step's submit in place,
+  // so without this the focus sat on «Kontakt erstellen», one Enter away
+  // from submitting a form the user had not seen.
+  const contentRef = useRef<HTMLDivElement>(null);
+  const shownIndex = useRef(activeIndex);
+  useEffect(() => {
+    if (shownIndex.current === activeIndex) return;
+    shownIndex.current = activeIndex;
+    contentRef.current?.querySelector<HTMLElement>(FIRST_FIELD)?.focus();
+  }, [activeIndex]);
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: spacing.xl }}>
@@ -96,7 +115,7 @@ export function Wizard({
         })}
       </div>
 
-      <div>{children}</div>
+      <div ref={contentRef}>{children}</div>
 
       {error && (
         <div

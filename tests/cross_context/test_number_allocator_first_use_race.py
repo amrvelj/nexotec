@@ -28,6 +28,7 @@ from app.inventory.services.stock_item import allocate_stock_number
 from app.sales.services.numbering import allocate_contract_number, allocate_offer_number
 from app.valuation.services.valuation import allocate_valuation_number
 from app.vehicle.services.vehicle_mdm import allocate_vehicle_number
+from tests.race_support import LOCK_WAIT_SECONDS
 
 _KEY = uuid.UUID("01900000-0000-7000-8000-000000000070")
 
@@ -41,7 +42,7 @@ ALLOCATORS: dict[str, tuple[Callable[[Session], str], str]] = {
 }
 
 
-def _wait_for_a_blocked_lock(engine, timeout: float = 10.0) -> bool:
+def _wait_for_a_blocked_lock(engine, timeout: float = LOCK_WAIT_SECONDS) -> bool:
     deadline = time.monotonic() + timeout
     with engine.connect() as conn:
         while time.monotonic() < deadline:
