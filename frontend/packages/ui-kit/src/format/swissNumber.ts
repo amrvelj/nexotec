@@ -74,8 +74,11 @@ function roundHalfUpToRappen(value: number | string): { negative: boolean; franc
 export function formatCurrencyChf(value: number | string): string {
   const rounded = roundHalfUpToRappen(value);
   if (rounded === null) {
-    // Not a finite amount: shown as Intl shows it («CHF NaN»), as before KAN-1049 — never a throw in a render.
-    return `CHF ${formatSwiss(Number(value), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    // Not a finite decimal amount: a non-finite number shows as Intl shows it («CHF NaN»), as before
+    // KAN-1049, and a string that is no decimal («», «0x10») as NaN too — never as a real amount
+    // (the backend's Decimal refuses it), never a throw in a render.
+    const shown = typeof value === "number" ? value : Number.NaN;
+    return `CHF ${formatSwiss(shown, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   }
   const { negative, francs, rappen } = rounded;
   const sign = negative ? "− " : ""; // real minus sign U+2212, matching format_currency_chf

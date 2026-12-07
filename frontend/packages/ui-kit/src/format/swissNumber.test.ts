@@ -75,6 +75,9 @@ describe("formatCurrencyChf rounds half-up to the Rappen, as the backend", () =>
 
   it("shows a non-finite value as before, never throwing in a render", () => {
     expect(formatCurrencyChf(Number.NaN)).toBe("CHF NaN");
+    // A string that is no decimal never reads as an amount (review of KAN-1049).
+    expect(formatCurrencyChf("")).toBe("CHF NaN");
+    expect(formatCurrencyChf("0x10")).toBe("CHF NaN");
   });
 });
 
