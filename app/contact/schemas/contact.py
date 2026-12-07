@@ -429,8 +429,9 @@ class ContactCreate(CamelModel):
     advisor_id: uuid.UUID | None = Field(
         default=None,
         description=(
-            "Omitted: the acting user becomes the advisor (D-24; only when the contact holds the "
-            "customer role). null: the contact has no advisor."
+            "Omitted: the acting user becomes the advisor (D-24) when the contact holds the customer "
+            "role and that user may advise in the acting business; otherwise none. null: the contact "
+            "has no advisor."
         ),
     )
     contact_since: dt.date | None = None

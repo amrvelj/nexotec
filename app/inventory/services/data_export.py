@@ -48,6 +48,6 @@ class InventoryExporter(TableExporter):
             # KAN-1032 (ADR-307): the worker's queue of feeds still to send.
             MarketplaceFeedDue.__tablename__: (
                 "The worker's queue of marketplace feeds still to send: delivery state emptied by the next "
-                "delivery, holding no record of the Betrieb's (the listings and their delivery status are exported)."
+                "delivery, holding no record of the business's (the listings and their delivery status are exported)."
             ),
         }

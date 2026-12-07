@@ -67,9 +67,9 @@ def drain_pending_events(session_factory: sessionmaker[Session], *, max_rounds: 
         dead += result.dead
         if result.claimed == 0:
             break
-    # KAN-1032 (ADR-307): the change consumers only record a feed as due; on staging, whose
-    # facts are usually older than the window, the drain sends those that are due now.
-    feeds = send_due_marketplace_feeds(session_factory)
+    # KAN-1032 (ADR-307): the change consumers only record a feed as due; the drain delivers
+    # everything once and stops, so it sends every recorded feed now, window or not.
+    feeds = send_due_marketplace_feeds(session_factory, flush=True)
     drained = DrainResult(
         rounds=rounds, claimed=claimed, published=published, retried=retried, dead=dead,
         more_pending=rounds >= max_rounds and last_claimed > 0,

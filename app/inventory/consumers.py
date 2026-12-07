@@ -125,12 +125,13 @@ def _resend_feed_after_change(
     feed_window.record_change(db, tenant_id=tenant_id, channel=channel, occurred_at=message.occurred_at)
 
 
-def send_due_marketplace_feeds(session_factory: sessionmaker[Session]) -> int:
-    """KAN-1032 (ADR-307): the worker's pass (and staging's drain) over the
-    feeds the change consumers recorded as due — each sent once its window has
-    ended (app.inventory.services.feed_window). Returns how many were tried."""
+def send_due_marketplace_feeds(session_factory: sessionmaker[Session], *, flush: bool = False) -> int:
+    """KAN-1032 (ADR-307): the worker's pass over the feeds the change consumers
+    recorded as due — each sent once its window has ended
+    (app.inventory.services.feed_window); `flush` (staging's drain) sends every
+    one now. Returns how many were tried."""
 
-    return feed_window.send_due(session_factory)
+    return feed_window.send_due(session_factory, flush=flush)
 
 
 def handle_stock_item_listing_changed_message(db: Session, message: OutboxMessage) -> None:

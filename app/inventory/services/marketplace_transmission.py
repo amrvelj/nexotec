@@ -277,10 +277,10 @@ def assemble_and_transmit(db: Session, *, tenant_id: uuid.UUID, channel: Marketp
         # configured), everything reaching this except clause is by
         # definition about the CONNECTION, at a moment every listing had
         # already validated cleanly. That is exactly the kind of transient
-        # failure the outbox's own retry/backoff/dead-letter mechanism
-        # (app/core/outbox_worker.py, MAX_ATTEMPTS=5) exists for — catching
-        # it here and returning normally would tell consume_once nothing
-        # went wrong, permanently skipping any retry.
+        # failure a retry exists for: the outbox's (app/core/outbox_worker.py,
+        # MAX_ATTEMPTS=5) for the publish/unpublish consumers, the feed
+        # window's backoff for a change's feed (KAN-1032) — catching it here
+        # and returning normally would tell either nothing went wrong.
         _mark([*rows, *withdrawn], status=TransmissionStatus.FAILED, error=str(exc), now=now)
         db.commit()
         raise

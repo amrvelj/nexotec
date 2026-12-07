@@ -72,32 +72,40 @@ def record_change(db: Session, *, tenant_id: uuid.UUID, channel: MarketplaceChan
 
     insert = postgresql_insert if db.get_bind().dialect.name == "postgresql" else sqlite_insert
     now = utcnow()
-    inserted = db.execute(
-        insert(MarketplaceFeedDue)
-        .values(
-            id=uuid7(),
-            tenant_id=tenant_id,
-            channel=channel,
-            first_change_at=occurred_at,
-            last_change_at=occurred_at,
-            due_at=_window_end(first_change_at=occurred_at, last_change_at=occurred_at),
-            changes=1,
-            attempts=0,
-            created_at=now,
-            updated_at=now,
-        )
-        .on_conflict_do_nothing(index_elements=["tenant_id", "channel"])
-        .returning(MarketplaceFeedDue.id)
-    ).scalar_one_or_none()
-    if inserted is not None:
-        return
-
-    row = db.scalars(
-        select(MarketplaceFeedDue)
-        .where(MarketplaceFeedDue.tenant_id == tenant_id, MarketplaceFeedDue.channel == channel)
-        .with_for_update()
-        .execution_options(populate_existing=True)
-    ).one()
+    # The row can be deleted (a pass's `_finish`) between the conflicting insert and the lock: the
+    # select then finds nothing, and the insert is tried again — never a failure for the harness
+    # to retry. A few rounds are enough: a deleted row is not deleted again before a new insert lands.
+    row: MarketplaceFeedDue | None = None
+    for _ in range(3):
+        inserted = db.execute(
+            insert(MarketplaceFeedDue)
+            .values(
+                id=uuid7(),
+                tenant_id=tenant_id,
+                channel=channel,
+                first_change_at=occurred_at,
+                last_change_at=occurred_at,
+                due_at=_window_end(first_change_at=occurred_at, last_change_at=occurred_at),
+                changes=1,
+                attempts=0,
+                created_at=now,
+                updated_at=now,
+            )
+            .on_conflict_do_nothing(index_elements=["tenant_id", "channel"])
+            .returning(MarketplaceFeedDue.id)
+        ).scalar_one_or_none()
+        if inserted is not None:
+            return
+        row = db.scalars(
+            select(MarketplaceFeedDue)
+            .where(MarketplaceFeedDue.tenant_id == tenant_id, MarketplaceFeedDue.channel == channel)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        ).one_or_none()
+        if row is not None:
+            break
+    if row is None:
+        raise RuntimeError(f"marketplace_feed_due for {tenant_id}/{channel.value} kept vanishing")
     row.first_change_at = min(row.first_change_at, occurred_at)
     row.last_change_at = max(row.last_change_at, occurred_at)
     window = _window_end(first_change_at=row.first_change_at, last_change_at=row.last_change_at)
@@ -111,17 +119,16 @@ def record_change(db: Session, *, tenant_id: uuid.UUID, channel: MarketplaceChan
 _Claim = tuple[uuid.UUID, uuid.UUID, MarketplaceChannel, int]
 
 
-def _claim(db: Session, *, now: dt.datetime, skip: set[uuid.UUID]) -> _Claim | None:
+def _claim(db: Session, *, now: dt.datetime, skip: set[uuid.UUID], flush: bool) -> _Claim | None:
     query = (
         select(MarketplaceFeedDue)
-        .where(
-            MarketplaceFeedDue.due_at <= now,
-            (MarketplaceFeedDue.claimed_until.is_(None)) | (MarketplaceFeedDue.claimed_until <= now),
-        )
+        .where((MarketplaceFeedDue.claimed_until.is_(None)) | (MarketplaceFeedDue.claimed_until <= now))
         .order_by(MarketplaceFeedDue.due_at, MarketplaceFeedDue.id)
         .limit(1)
         .with_for_update(skip_locked=True)
     )
+    if not flush:
+        query = query.where(MarketplaceFeedDue.due_at <= now)
     if skip:
         query = query.where(MarketplaceFeedDue.id.not_in(skip))
     row = db.scalars(query).one_or_none()
@@ -183,10 +190,14 @@ def _refused(db: Session, *, row_id: uuid.UUID, error: str, now: dt.datetime) ->
     return attempts
 
 
-def send_due(session_factory: sessionmaker[Session], *, now: dt.datetime | None = None) -> int:
+def send_due(
+    session_factory: sessionmaker[Session], *, now: dt.datetime | None = None, flush: bool = False
+) -> int:
     """Send every feed whose window has ended, each once; returns how many were
     attempted. Each row in sessions of its own: the claim, the delivery
-    (`assemble_and_transmit` commits its own marks), then the end of the row."""
+    (`assemble_and_transmit` commits its own marks), then the end of the row.
+    `flush`: every recorded feed not claimed by another worker, window or backoff
+    not awaited — staging's drain, which delivers everything once and stops."""
 
     attempted = 0
     seen: set[uuid.UUID] = set()
@@ -194,7 +205,7 @@ def send_due(session_factory: sessionmaker[Session], *, now: dt.datetime | None 
         at = now or utcnow()
         db = session_factory()
         try:
-            claimed = _claim(db, now=at, skip=seen)
+            claimed = _claim(db, now=at, skip=seen, flush=flush)
             if claimed is None:
                 return attempted
             row_id, tenant_id, channel, changes_at_claim = claimed
