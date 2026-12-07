@@ -135,7 +135,7 @@ describe('D12 «Fahrzeug übergeben» (KAN-817)', () => {
 
     await waitFor(() => expect(backend.callsTo(/\/handover$/, 'POST')).toHaveLength(1))
     const call = backend.callsTo(/\/handover$/, 'POST')[0]
-    expect(call.body).toEqual({ takenBy: 'other', takenByName: 'Lisa Fahrer', keyHandedOver: true, mileage: 63100, paymentReceived: false })
+    expect(call.body).toEqual({ takenBy: 'other', takenByName: 'Lisa Fahrer', keyHandedOver: true, mileage: 63100 })
     expect(call.headers.get('If-Match')).toBe('3')
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
@@ -152,7 +152,7 @@ describe('D12 «Fahrzeug übergeben» (KAN-817)', () => {
     expect(backend.callsTo(/\/handover$/, 'POST')).toHaveLength(0)
   })
 
-  it('with a Kreditsperre the dialog asks for «Zahlung erhalten» and sends it (check 38)', async () => {
+  it('with a Kreditsperre the dialog records the amount and how it was paid (check 38, check 52; KAN-1005)', async () => {
     const backend = install(ready({ stay: { ...STAY, handoverNeedsPayment: true } }), [
       { method: 'POST', match: /\/handover$/, handler: () => ready() },
     ])
@@ -160,12 +160,88 @@ describe('D12 «Fahrzeug übergeben» (KAN-817)', () => {
     renderPage('?dialog=handover')
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByTestId('handover-credit-block')).toHaveTextContent(t('serviceOrder.handover.creditBlock'))
-    await user.click(within(dialog).getByRole('checkbox', { name: t('serviceOrder.handover.paymentReceived') }))
+    expect(within(dialog).queryByRole('checkbox', { name: 'Zahlung erhalten' })).toBeNull()
+    await user.type(within(dialog).getByRole('textbox', { name: (n) => n.startsWith(t('serviceOrder.payment.amount')) }), '129.25')
+    await user.click(within(dialog).getByText(t('serviceOrder.payment.methods.twint')))
     await user.click(within(dialog).getByRole('checkbox', { name: t('serviceOrder.handover.keyWithTag', { tag: 'Schlüssel 03' }) }))
     await user.type(within(dialog).getByRole('textbox', { name: (n) => n.startsWith(t('serviceOrder.handover.mileage')) }), '63200')
     await user.click(within(dialog).getByRole('button', { name: t('serviceOrder.handover.submit') }))
     await waitFor(() => expect(backend.callsTo(/\/handover$/, 'POST')).toHaveLength(1))
-    expect(backend.callsTo(/\/handover$/, 'POST')[0].body).toMatchObject({ takenBy: 'contact', paymentReceived: true })
+    expect(backend.callsTo(/\/handover$/, 'POST')[0].body).toMatchObject({
+      takenBy: 'contact',
+      payment: { amount: '129.25', method: 'twint' },
+    })
+  })
+
+  it('the reception tab shows the payment record and corrects an entry with a reason (KAN-1005)', async () => {
+    const first = {
+      id: 'pay-1', amount: '120.00', method: 'cash' as const, takenBy: 'user-1', takenByLabel: 'Sandra Keller',
+      takenAt: '2026-11-27T10:00:00Z', correctsPaymentId: null, correctionReason: null, correctedById: null,
+    }
+    const departed = (payments: (typeof first)[]) =>
+      ready({
+        workshopStatus: 'handed_over',
+        stay: {
+          ...STAY, departedAt: '2026-11-27T10:00:00Z', departureKind: 'handover', departedBy: 'user-1',
+          departedByLabel: 'Sandra Keller', takenByKind: 'contact', takenByName: 'Nicola Croci', keyHandedOver: true,
+          departureMileage: 63100, paymentReceived: true, payments, paymentAmountUnknown: false,
+        },
+      })
+    const second = {
+      ...first, id: 'pay-2', amount: '129.25', method: 'card' as const, correctsPaymentId: 'pay-1',
+      correctionReason: 'Falscher Betrag getippt',
+    }
+    const backend = install(departed([first]), [
+      {
+        method: 'POST',
+        match: /\/handover-payments\/pay-1\/corrections$/,
+        handler: () => departed([{ ...first, correctedById: 'pay-2' }, second]),
+      },
+    ])
+    const user = userEvent.setup()
+    renderPage('?tab=reception')
+    const payment = await screen.findByTestId('departure-payment')
+    expect(within(payment).getByTestId('payment-pay-1')).toHaveTextContent("CHF 120.00 · Bar")
+    expect(within(payment).getByTestId('payment-pay-1')).toHaveTextContent('Sandra Keller')
+
+    await user.click(within(payment).getByTestId('payment-correct'))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByTestId('payment-correct-was')).toHaveTextContent('CHF 120.00')
+    // Nothing is sent without a reason; the field says so.
+    await user.click(within(dialog).getByRole('button', { name: t('serviceOrder.payment.correctSubmit') }))
+    expect(await within(dialog).findByText(t('serviceOrder.payment.reasonMissing'))).toBeInTheDocument()
+    expect(backend.callsTo(/\/corrections$/, 'POST')).toHaveLength(0)
+
+    const amount = within(dialog).getByRole('textbox', { name: (n) => n.startsWith(t('serviceOrder.payment.amount')) })
+    await user.clear(amount)
+    await user.type(amount, '129.25')
+    await user.click(within(dialog).getByText(t('serviceOrder.payment.methods.card')))
+    await user.type(within(dialog).getByRole('textbox', { name: (n) => n.startsWith(t('serviceOrder.payment.reason')) }), 'Falscher Betrag getippt')
+    await user.click(within(dialog).getByRole('button', { name: t('serviceOrder.payment.correctSubmit') }))
+    await waitFor(() => expect(backend.callsTo(/\/corrections$/, 'POST')).toHaveLength(1))
+    const call = backend.callsTo(/\/corrections$/, 'POST')[0]
+    expect(call.body).toEqual({ amount: '129.25', method: 'card', reason: 'Falscher Betrag getippt' })
+    expect(call.headers.get('If-Match')).toBe('3')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    const after = await screen.findByTestId('departure-payment')
+    expect(within(after).getByTestId('payment-pay-1')).toHaveTextContent(t('serviceOrder.payment.corrected'))
+    expect(within(after).getByTestId('payment-pay-2')).toHaveTextContent('Falscher Betrag getippt')
+  })
+
+  it('a handover ticked before KAN-1005 reads «amount not known»', async () => {
+    install(
+      ready({
+        workshopStatus: 'handed_over',
+        stay: {
+          ...STAY, departedAt: '2026-11-27T10:00:00Z', departureKind: 'handover', paymentReceived: true,
+          payments: [], paymentAmountUnknown: true,
+        },
+      }),
+    )
+    renderPage('?tab=reception')
+    const payment = await screen.findByTestId('departure-payment')
+    expect(within(payment).getByTestId('payment-amount-unknown')).toHaveTextContent(t('serviceOrder.payment.amountUnknown'))
+    expect(within(payment).queryByTestId('payment-correct')).toBeNull()
   })
 
   it("the gate's refusal is said in one sentence, naming the order that is not ready (check 39)", async () => {

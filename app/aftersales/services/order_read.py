@@ -30,6 +30,7 @@ from app.aftersales.models.service_order import (
     ServiceOrderState,
 )
 from app.aftersales.models.service_stay import ServiceOrderStay, ServiceStay, WorkshopStatus
+from app.aftersales.models.stay_payment import ServiceStayPayment
 from app.aftersales.schemas.service_order import (
     AmountRead,
     AppointmentSlotRead,
@@ -56,6 +57,7 @@ from app.aftersales.schemas.service_order import (
     ServiceOrderRead,
     ServiceOrderSummary,
     StayOrderRead,
+    StayPaymentRead,
     StayRead,
     UnitPriceRead,
     VatLineRead,
@@ -236,6 +238,8 @@ def _stay_read(db: Session, *, order: ServiceOrder, group_id: uuid.UUID, stays: 
         .where(ServiceOrderStay.stay_id == stay.id)
         .order_by(ServiceOrder.order_number)
     ).all()
+    # KAN-1005: a payment is recorded only at a handover, so a running stay has none (no read).
+    payments = _payments(db, stay.id) if stay.departed_at is not None else []
     return StayRead(
         id=stay.id,
         arrived_at=stay.arrived_at,
@@ -264,11 +268,32 @@ def _stay_read(db: Session, *, order: ServiceOrder, group_id: uuid.UUID, stays: 
             and stay.departure_mileage < stay.departure_previous_mileage
         ),
         payment_received=stay.payment_received,
+        payments=payments,
+        payment_amount_unknown=bool(stay.payment_received) and not payments,
         handover_needs_payment=stay.departed_at is None
         and departure.credit_blocked(db, group_id=group_id, held=_held_orders(db, stay.id)),
         contact_is_business=businesses[0],
         driver_is_business=businesses[1],
     )
+
+
+def _payments(db: Session, stay_id: uuid.UUID) -> list[StayPaymentRead]:
+    entries = list(
+        db.scalars(
+            select(ServiceStayPayment)
+            .where(ServiceStayPayment.stay_id == stay_id)
+            .order_by(ServiceStayPayment.taken_at, ServiceStayPayment.id)
+        )
+    )
+    corrected_by = {entry.corrects_payment_id: entry.id for entry in entries if entry.corrects_payment_id}
+    return [
+        StayPaymentRead(
+            id=entry.id, amount=entry.amount, method=entry.method, taken_by=entry.taken_by,
+            taken_by_label=entry.taken_by_label, taken_at=entry.taken_at, corrects_payment_id=entry.corrects_payment_id,
+            correction_reason=entry.correction_reason, corrected_by_id=corrected_by.get(entry.id),
+        )
+        for entry in entries
+    ]
 
 
 def _held_orders(db: Session, stay_id: uuid.UUID) -> list[ServiceOrder]:

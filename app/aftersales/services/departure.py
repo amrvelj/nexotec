@@ -30,14 +30,17 @@ from __future__ import annotations
 import datetime as dt
 import uuid
 from dataclasses import dataclass
+from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import and_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.aftersales.models.service_billing import PaymentTermsSource
 from app.aftersales.models.service_order import ServiceOrder, ServiceOrderState
 from app.aftersales.models.service_stay import DepartureKind, ServiceOrderStay, ServiceStay, TakerKind
+from app.aftersales.models.stay_payment import CORRECTION_REASON_LENGTH, PaymentMethod, ServiceStayPayment
 from app.aftersales.services import billing, stays
 from app.aftersales.services import service_order as orders
 from app.contact.public import contact_display_name, get_contact_or_404
@@ -45,12 +48,33 @@ from app.core.base import utcnow
 from app.core.concurrency import check_version
 from app.core.errors import ConflictError, NotFoundError, UnprocessableEntityError
 from app.core.outbox import OutboxEvent, publish
+from app.platform.public import get_active_user_acting_in
 from app.vehicle.public import current_mileage
 
 DEPARTED_EVENT = "aftersales.service_stay.departed"
 _NAME_LENGTH = 200
 # A departure time typed a moment ahead of the server's clock is the same moment, not the future.
 _CLOCK_SKEW = dt.timedelta(minutes=2)
+# KAN-1005 (ruling 210): the largest amount the record holds (Numeric(12, 2)).
+_MAX_PAYMENT = Decimal("9999999999.99")
+
+
+@dataclass(frozen=True)
+class PaymentInput:
+    """KAN-1005 (ruling 210, check 52): what the customer with a Kreditsperre paid at the
+    handover — the amount in CHF and how. Who took it and when are the desk's user and now."""
+
+    amount: Decimal
+    method: PaymentMethod
+
+
+@dataclass(frozen=True)
+class PaymentCorrectionInput:
+    """A wrong payment entry is corrected by a new entry with a reason (ruling 210)."""
+
+    amount: Decimal
+    method: PaymentMethod
+    reason: str
 
 
 @dataclass(frozen=True)
@@ -59,7 +83,8 @@ class HandoverInput:
     key_handed_over: bool
     mileage: int
     taken_by_name: str | None = None
-    payment_received: bool = False
+    # KAN-1005: replaces the tick «payment received» (ruling 210).
+    payment: PaymentInput | None = None
 
 
 @dataclass(frozen=True)
@@ -343,12 +368,20 @@ def hand_over(
             "Confirm that the key was handed over.", details={"reason": "service_stay_key_not_handed_over"}
         )
     blocked = credit_blocked(db, group_id=group_id, held=held)
-    if blocked and not data.payment_received:
+    if blocked and data.payment is None:
         raise ConflictError(
-            "The invoice recipient has a credit block: the car leaves only once the payment is received — "
-            "tick «Zahlung erhalten».",
-            details={"reason": "service_stay_payment_not_received"},
+            "The invoice recipient has a credit block: the car leaves only once the payment is recorded — "
+            "enter the amount and how it was paid.",
+            details={"reason": "service_stay_payment_not_recorded"},
         )
+    if not blocked and data.payment is not None:
+        raise UnprocessableEntityError(
+            "Only a handover with a credit block records a payment here; this one has none.",
+            details={"reason": "service_stay_payment_not_asked"},
+        )
+    if data.payment is not None:
+        _refuse_invalid_amount(data.payment.amount)
+        taker_label = _payment_taker_label(db, tenant_id=tenant_id, user_id=actor_id)
     contact_id, name = _taker(db, group_id=group_id, order=order, kind=data.taken_by, name=data.taken_by_name)
     # KAN-862: a car before its VIN has no record and no mileage of its own yet.
     previous = current_mileage(db, stay.vehicle_id) if stay.vehicle_id is not None else None
@@ -362,18 +395,150 @@ def hand_over(
         "mileage": data.mileage,
         "previousMileage": previous,
         "creditBlock": blocked,
-        "paymentReceived": data.payment_received if blocked else None,
+        "paymentReceived": True if blocked else None,
+        # KAN-1005 (ruling 210): the payment as recorded — amount, method, who took it, when.
+        "payment": _payment_record(data.payment, taker_label, at) if data.payment is not None else None,
     }
     _depart(
         db, stay=stay, held=held, actor_id=actor_id,
         departure=_Departure(
             kind=DepartureKind.HANDOVER, at=at, taker=data.taken_by, taker_contact_id=contact_id, taker_name=name,
             key_handed_over=True, mileage=data.mileage, previous_mileage=previous,
-            payment_received=data.payment_received if blocked else None, record=record,
+            payment_received=True if blocked else None, record=record,
         ),
     )
+    if data.payment is not None:
+        db.add(
+            ServiceStayPayment(
+                tenant_id=stay.tenant_id, stay_id=stay.id, amount=data.payment.amount, method=data.payment.method,
+                taken_by=actor_id, taken_by_label=taker_label, taken_at=at, created_by=actor_id,
+                updated_by=actor_id,
+            )
+        )
+        db.flush()
     db.commit()
     return stay
+
+
+# --- the payment at the handover (KAN-1005 criterion 9; ruling 210, check 52) ---------------------
+
+
+def _refuse_invalid_amount(amount: Decimal) -> None:
+    if not amount.is_finite() or amount <= 0 or amount > _MAX_PAYMENT or amount != amount.quantize(Decimal("0.01")):
+        raise UnprocessableEntityError(
+            "An amount is more than CHF 0.00, in francs and Rappen.",
+            details={"reason": "service_stay_payment_amount_invalid"},
+        )
+
+
+def _payment_taker_label(db: Session, *, tenant_id: uuid.UUID, user_id: uuid.UUID) -> str:
+    """Who took the payment: the user recording it, the name as it stands now (kept as it was)."""
+
+    person = get_active_user_acting_in(db, dealership_id=tenant_id, user_id=user_id)
+    if person is None:
+        raise ConflictError(
+            "You do not work in this business, so you cannot take a payment here.",
+            details={"reason": "service_stay_payment_taker_not_acting"},
+        )
+    return person.label
+
+
+def _payment_record(payment: PaymentInput | PaymentCorrectionInput, taker_label: str, at: dt.datetime) -> dict:
+    return {
+        "amount": str(payment.amount),
+        "method": payment.method.value,
+        "takenByLabel": taker_label,
+        "takenAt": at.isoformat(),
+    }
+
+
+def latest_payments(entries: list[ServiceStayPayment]) -> list[ServiceStayPayment]:
+    """The entries no later entry corrects: what counts as paid."""
+
+    corrected = {entry.corrects_payment_id for entry in entries if entry.corrects_payment_id is not None}
+    return [entry for entry in entries if entry.id not in corrected]
+
+
+def correct_payment(
+    db: Session, *, tenant_id: uuid.UUID, order_id: uuid.UUID, payment_id: uuid.UUID, expected_version: int,
+    actor_id: uuid.UUID, data: PaymentCorrectionInput,
+) -> ServiceStayPayment:
+    """A wrong payment entry is corrected by a new entry with a reason (ruling 210, check 52); the
+    entry itself is never changed — the database refuses it (ADR-276). The order's If-Match is
+    judged; every order the stay held gets its history row (the order is the aggregate). An entry is
+    corrected once: correct the latest. Commits."""
+
+    entry = db.scalar(
+        select(ServiceStayPayment)
+        .join(ServiceOrderStay, ServiceOrderStay.stay_id == ServiceStayPayment.stay_id)
+        .join(ServiceOrder, ServiceOrder.id == ServiceOrderStay.service_order_id)
+        .where(
+            ServiceStayPayment.id == payment_id,
+            ServiceStayPayment.tenant_id == tenant_id,
+            ServiceOrder.id == order_id,
+            ServiceOrder.tenant_id == tenant_id,
+        )
+    )
+    if entry is None:
+        raise NotFoundError(f"Payment {payment_id} was not found on this order.")
+    # The stay's orders in id order (ADR-237's order of locks), read afresh.
+    held = list(
+        db.scalars(
+            select(ServiceOrder)
+            .join(ServiceOrderStay, ServiceOrderStay.service_order_id == ServiceOrder.id)
+            .where(ServiceOrderStay.stay_id == entry.stay_id)
+            .order_by(ServiceOrder.id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+    )
+    order = next(o for o in held if o.id == order_id)
+    check_version(order.version, expected_version, entity_name="Service order")
+    reason = (data.reason or "").strip()
+    if not reason:
+        raise UnprocessableEntityError(
+            "Say why the payment is corrected.", details={"reason": "service_stay_payment_correction_reason_required"}
+        )
+    if len(reason) > CORRECTION_REASON_LENGTH:
+        raise UnprocessableEntityError(
+            f"A reason has at most {CORRECTION_REASON_LENGTH} characters.",
+            details={"reason": "service_stay_text_too_long", "field": "reason", "maxLength": CORRECTION_REASON_LENGTH},
+        )
+    _refuse_invalid_amount(data.amount)
+    already = db.scalar(select(ServiceStayPayment.id).where(ServiceStayPayment.corrects_payment_id == entry.id))
+    if already is not None:
+        raise ConflictError(
+            "This entry was corrected already — correct the latest entry.",
+            details={"reason": "service_stay_payment_already_corrected", "correctedBy": str(already)},
+        )
+    at = utcnow()
+    taker_label = _payment_taker_label(db, tenant_id=tenant_id, user_id=actor_id)
+    correction = ServiceStayPayment(
+        tenant_id=tenant_id, stay_id=entry.stay_id, amount=data.amount, method=data.method, taken_by=actor_id,
+        taken_by_label=taker_label, taken_at=at, corrects_payment_id=entry.id, correction_reason=reason,
+        created_by=actor_id, updated_by=actor_id,
+    )
+    db.add(correction)
+    try:
+        db.flush()
+    except IntegrityError as exc:  # a second correction of the same entry, racing this one
+        db.rollback()
+        raise ConflictError(
+            "This entry was corrected already — correct the latest entry.",
+            details={"reason": "service_stay_payment_already_corrected"},
+        ) from exc
+    before = {"paymentId": str(entry.id), "amount": str(entry.amount), "method": entry.method.value}
+    after = {
+        "stayId": str(entry.stay_id), "paymentId": str(correction.id), "correctsPaymentId": str(entry.id),
+        **_payment_record(data, taker_label, at),
+    }
+    for held_order in held:
+        orders.record_order_change(
+            db, held_order, action="service_stay_payment_corrected", actor_id=actor_id, before=before, after=after,
+            reason=reason,
+        )
+    db.commit()
+    return correction
 
 
 def record_cancelled_departure(

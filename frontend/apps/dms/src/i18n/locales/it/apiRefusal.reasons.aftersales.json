@@ -102,7 +102,6 @@
   "service_stay_order_not_ready_for_billing": "Il veicolo non può essere consegnato: l'ordine {{orderNumbers}} non è pronto per la fatturazione.",
   "service_stay_departure_before_arrival": "Il veicolo non può partire prima di essere arrivato: l'ora è precedente all'accettazione.",
   "service_stay_departure_in_future": "Una partenza si registra quando è avvenuta, mai in anticipo.",
-  "service_stay_payment_not_received": "Il destinatario della fattura ha un blocco del credito: il veicolo parte solo a pagamento ricevuto. Spunti «Pagamento ricevuto».",
   "service_stay_taker_is_company": "Un'azienda non può ritirare un veicolo. Indichi la persona che lo ritira.",
   "service_stay_no_driver": "L'ordine non ha un conducente. Indichi la persona che ritira il veicolo.",
   "service_stay_taker_name_required": "Indichi la persona che ritira il veicolo.",
@@ -115,5 +114,11 @@
   "service_order_vin_orders_changed": "Gli ordini di questo veicolo sono cambiati durante l'inserimento del VIN. Ricaricateli e riprovate.",
   "service_order_vin_entry_unfinished": "Il VIN di questo veicolo è già stato inserito, ma la ripresa non è stata completata. Inseritelo di nuovo, con tutti gli ordini di questo veicolo.",
   "service_order_car_changed": "La scheda del veicolo è cambiata durante l'inserimento del VIN. Riprovate.",
-  "service_order_vin_car_here": "Il veicolo con questo VIN è già qui, accettato con un altro ordine. Inserite il VIN con «Inserire il VIN»: l'ordine si aggiunge allora alla sua permanenza."
+  "service_order_vin_car_here": "Il veicolo con questo VIN è già qui, accettato con un altro ordine. Inserite il VIN con «Inserire il VIN»: l'ordine si aggiunge allora alla sua permanenza.",
+  "service_stay_payment_not_recorded": "Il destinatario della fattura ha un blocco del credito: il veicolo parte solo quando il pagamento è registrato. Inserisca l'importo e il modo di pagamento.",
+  "service_stay_payment_not_asked": "Questa consegna non ha un blocco del credito: qui non si registra alcun pagamento.",
+  "service_stay_payment_amount_invalid": "L'importo deve essere superiore a CHF 0.00, in franchi e centesimi.",
+  "service_stay_payment_taker_not_acting": "Lei non lavora in questa azienda e non può incassare un pagamento qui.",
+  "service_stay_payment_correction_reason_required": "Indichi il motivo della correzione.",
+  "service_stay_payment_already_corrected": "Questa voce è già corretta. Corregga la voce più recente."
 }

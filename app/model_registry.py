@@ -23,6 +23,7 @@ from app.aftersales.models.service_order import (
 )
 from app.aftersales.models.service_package import ServicePackage, ServicePackagePosition
 from app.aftersales.models.service_stay import ServiceOrderStay, ServiceOrderWorkshopStatus, ServiceStay
+from app.aftersales.models.stay_payment import ServiceStayPayment
 from app.contact.models.contact import (
     Contact,
     ContactAddress,
@@ -274,6 +275,7 @@ __all__ = [
     "ServiceOrderNoShow",
     "ServiceOrderPosition",
     "ServiceOrderQualityCheck",
+    "ServiceStayPayment",
     "ServiceOrderStay",
     "ServiceOrderTimeToBill",
     "ServiceOrderWorkEnd",

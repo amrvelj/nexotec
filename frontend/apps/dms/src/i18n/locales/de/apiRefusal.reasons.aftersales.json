@@ -102,7 +102,6 @@
   "service_stay_order_not_ready_for_billing": "Das Fahrzeug kann nicht übergeben werden: Auftrag {{orderNumbers}} ist nicht rechnungsbereit.",
   "service_stay_departure_before_arrival": "Das Fahrzeug kann nicht gehen, bevor es angekommen ist: Die Zeit liegt vor der Annahme.",
   "service_stay_departure_in_future": "Ein Abgang wird festgehalten, wenn er geschehen ist, nie im Voraus.",
-  "service_stay_payment_not_received": "Der Rechnungsempfänger hat eine Kreditsperre: Das Fahrzeug geht erst, wenn die Zahlung erhalten ist. Setzen Sie «Zahlung erhalten».",
   "service_stay_taker_is_company": "Eine Firma kann kein Fahrzeug mitnehmen. Nennen Sie die Person, die es abholt.",
   "service_stay_no_driver": "Der Auftrag hat keinen Fahrer. Nennen Sie die Person, die das Fahrzeug abholt.",
   "service_stay_taker_name_required": "Nennen Sie die Person, die das Fahrzeug mitnimmt.",
@@ -115,5 +114,11 @@
   "service_order_vin_orders_changed": "Die Aufträge dieses Fahrzeugs haben sich geändert, während die VIN eingetragen wurde. Laden Sie sie neu und versuchen Sie es nochmals.",
   "service_order_vin_entry_unfinished": "Die VIN dieses Fahrzeugs wurde schon einmal eingetragen, aber nicht fertig übernommen. Tragen Sie sie nochmals ein, mit allen Aufträgen dieses Fahrzeugs.",
   "service_order_car_changed": "Der Fahrzeugdatensatz hat sich geändert, während die VIN eingetragen wurde. Versuchen Sie es nochmals.",
-  "service_order_vin_car_here": "Das Fahrzeug mit dieser VIN ist schon da, angenommen mit einem anderen Auftrag. Tragen Sie die VIN mit «VIN eintragen» ein: der Auftrag kommt dann zu seinem Aufenthalt."
+  "service_order_vin_car_here": "Das Fahrzeug mit dieser VIN ist schon da, angenommen mit einem anderen Auftrag. Tragen Sie die VIN mit «VIN eintragen» ein: der Auftrag kommt dann zu seinem Aufenthalt.",
+  "service_stay_payment_not_recorded": "Der Rechnungsempfänger hat eine Kreditsperre: Das Fahrzeug geht erst, wenn die Zahlung erfasst ist. Geben Sie Betrag und Zahlungsart ein.",
+  "service_stay_payment_not_asked": "Diese Übergabe hat keine Kreditsperre: Hier wird keine Zahlung erfasst.",
+  "service_stay_payment_amount_invalid": "Der Betrag muss grösser als CHF 0.00 sein, in Franken und Rappen.",
+  "service_stay_payment_taker_not_acting": "Sie arbeiten nicht in diesem Betrieb und können hier keine Zahlung entgegennehmen.",
+  "service_stay_payment_correction_reason_required": "Geben Sie den Grund der Korrektur an.",
+  "service_stay_payment_already_corrected": "Dieser Eintrag ist schon korrigiert. Korrigieren Sie den neusten Eintrag."
 }
