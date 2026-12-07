@@ -13,10 +13,13 @@ import type { Rolldown } from 'vite'
 //           screen use, with lucide's own core, one file (17 kB).
 //   vendor  The other dependencies the entry reaches (Mantine, TanStack,
 //           i18next, the router).
-//   locale  The English texts, which the entry imports as the fallback
-//           language (KAN-992 is about loading less of them).
 //   shared  The app's and the UI kit's own code that the entry reaches and
 //           at least one lazily loaded screen uses too.
+//
+// The texts are in no group: no language is start-up code. Each of the four
+// is a file of its own that `src/i18n` fetches when it is needed (KAN-438,
+// KAN-992, ADR-293), English included, which was a fifth group here
+// (`locale`, 268 kB) while the entry imported it as the fallback language.
 //
 // What only the entry uses (the router with its route table, the shell and
 // the icons only the shell shows, the sign-in screen) stays in the entry
@@ -49,8 +52,8 @@ import type { Rolldown } from 'vite'
 //
 // What still renames most files. A file name carries a hash of the file's
 // content, and a file names the files it imports. So a change inside
-// `shared`, `locale`, `vendor` or `icons` renames every file that imports
-// it, 120 or more of 186, much as before this change. They change like this:
+// `shared`, `vendor` or `icons` renames every file that imports it, 120 or
+// more of 186, much as before this change. They change like this:
 //
 //   vendor  when a dependency is updated, and also when any code, a lazily
 //           loaded screen included, starts using a part of a start-up
@@ -62,13 +65,18 @@ import type { Rolldown } from 'vite'
 //           module that only the entry used so far: 120 of 186 files
 //           (1,270 kB), against 216 of 241 (2,285 kB) before. This case got
 //           better.
-//   locale  with every English text.
 //   icons   when an icon joins or leaves the group: a screen starts using an
 //           icon that only the shell showed so far (143 of 186 files,
 //           1,299 kB, against 3 of 242 and 252 kB before; this case got
 //           worse), or the shell starts showing an icon of a screen. An icon
 //           that is new to the app renames two files on a screen and one in
 //           the shell, as before.
+//
+// A changed text renames two files: its language's and the entry, which
+// alone names the four language files (src/i18n/bundleLoaders.ts). Until
+// KAN-992 it renamed 121 of 186 (1,539 kB for an English text, 1,570 kB for
+// a German one): English was a start-up file, and the other three were named
+// by `shared`.
 //
 // `react` changes with its package. The cure for all of it is to take the
 // hashed names out of the files (an import map), which the bundler offers as
@@ -81,12 +89,13 @@ export const ICONS = /node_modules[\\/]lucide-react[\\/]/
 export const DEPENDENCY = /node_modules[\\/]/
 /** Every dependency but the icons, which never go into `vendor`. */
 export const VENDOR = /node_modules[\\/](?!lucide-react[\\/])/
+/** The text bundles. No group takes them (see above); chunk-groups.test.ts
+ * holds with this pattern that none of them is in a start-up file. */
 export const LOCALE = /[\\/]src[\\/]i18n[\\/]locales[\\/]/
 
 export const CHUNK_GROUPS: Rolldown.CodeSplittingGroup[] = [
-  { name: 'react', test: REACT, priority: 5 },
-  { name: 'icons', test: ICONS, tags: ['$initial'], minShareCount: 2, priority: 4 },
-  { name: 'vendor', test: VENDOR, tags: ['$initial'], priority: 3 },
-  { name: 'locale', test: LOCALE, tags: ['$initial'], priority: 2 },
+  { name: 'react', test: REACT, priority: 4 },
+  { name: 'icons', test: ICONS, tags: ['$initial'], minShareCount: 2, priority: 3 },
+  { name: 'vendor', test: VENDOR, tags: ['$initial'], priority: 2 },
   { name: 'shared', tags: ['$initial'], minShareCount: 2, priority: 1 },
 ]
