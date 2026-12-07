@@ -30,6 +30,7 @@ from app.aftersales.schemas.service_order import (
     JobCreate,
     JobUpdate,
     LabourRateProposalRead,
+    PaymentCorrectionCreate,
     PositionCreate,
     PositionUpdate,
     QualityCheckCreate,
@@ -426,8 +427,40 @@ def hand_over_car(
         expected_version=if_match, actor_id=principal.user_id,
         data=departure.HandoverInput(
             taken_by=body.taken_by, taken_by_name=body.taken_by_name, key_handed_over=body.key_handed_over,
-            mileage=body.mileage, payment_received=body.payment_received,
+            mileage=body.mileage,
+            payment=(
+                departure.PaymentInput(amount=body.payment.amount, method=body.payment.method)
+                if body.payment is not None
+                else None
+            ),
         ),
+    )
+    return _read(db, principal, order_id)
+
+
+@router.post(
+    "/service-orders/{order_id}/handover-payments/{payment_id}/corrections",
+    response_model=ServiceOrderRead,
+    status_code=201,
+)
+def correct_handover_payment(
+    order_id: uuid.UUID,
+    payment_id: uuid.UUID,
+    body: PaymentCorrectionCreate,
+    if_match: int = Depends(require_if_match),
+    principal: Principal = Depends(require_write(_READ)),
+    db: Session = Depends(get_db),
+):
+    """KAN-1005 (ruling 210, check 52): a wrong payment entry of the handover is corrected by a new
+    entry with a reason — amount, method, who took it (the signed-in user) and when. The entry itself
+    is never changed (the database refuses it, ADR-276); an entry is corrected once (409
+    `service_stay_payment_already_corrected`: correct the latest). Takes the order's If-Match; every
+    order of the stay gets its history row."""
+
+    departure.correct_payment(
+        db, tenant_id=principal.tenant_id, order_id=order_id, payment_id=payment_id, expected_version=if_match,
+        actor_id=principal.user_id,
+        data=departure.PaymentCorrectionInput(amount=body.amount, method=body.method, reason=body.reason),
     )
     return _read(db, principal, order_id)
 

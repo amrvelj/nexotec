@@ -4,11 +4,12 @@ import { Car } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { slate } from '@nexotec/ui-kit'
-import type { ServiceOrderRead } from '../../../../api/types'
+import type { ServiceOrderRead, StayPaymentRead } from '../../../../api/types'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
 import { formatNumber } from '../../../../utils/format'
 import { clockDateTime } from '../../phone/workshopTime'
 import { serviceOrderHref } from '../../serviceOrderOptions'
+import { PaymentRecord } from './HandoverPayment'
 
 function Row({ label, children, testId }: { label: string; children: ReactNode; testId?: string }) {
   return (
@@ -28,15 +29,20 @@ function Row({ label, children, testId }: { label: string; children: ReactNode; 
  * it, when and how — the mileage (flagged when lower than the last, check
  * 22), key tag, parking place, the remark, and every order the stay holds
  * (check 23). Without a stay, the way to «Fahrzeug ist da». KAN-817: once the car left, the
- * departure as stored — when, who recorded it, how, who took it, the key, the mileage, the payment.
+ * departure as stored — when, who recorded it, how, who took it, the key, the mileage, the payment
+ * (KAN-1005: amount, method, who took it and when, each correction beneath; a handover from before
+ * reads «recorded as a tick, amount not known»).
  */
 export function ReceptionTab({
   order,
   onArrive,
+  onCorrectPayment,
 }: {
   order: ServiceOrderRead
   /** Omitted when «Fahrzeug ist da» is not open to this user or this order. */
   onArrive?: () => void
+  /** Omitted when the user may not correct a payment (KAN-1005). */
+  onCorrectPayment?: (payment: StayPaymentRead) => void
 }) {
   const { t, i18n } = useTranslation()
   const locale = toSwissLocale(i18n.language as SupportedLanguage)
@@ -116,7 +122,13 @@ export function ReceptionTab({
               </Row>
             )}
             {stay.paymentReceived != null && (
-              <Row label={t('serviceOrder.departure.paymentReceived')}>{stay.paymentReceived ? t('serviceOrder.departure.yes') : dash}</Row>
+              <Row label={t('serviceOrder.departure.paymentReceived')} testId="departure-payment">
+                <PaymentRecord
+                  payments={stay.payments ?? []}
+                  amountUnknown={Boolean(stay.paymentAmountUnknown)}
+                  onCorrect={onCorrectPayment}
+                />
+              </Row>
             )}
           </>
         )}

@@ -122,6 +122,11 @@ CHECKS: dict[int, list[str]] = {
          # P2, «1 h 53 min» beside «1.5 h») and one on work units (the desk's «Arbeit & Zeit», AW).
          F + "pages/WorkshopPhone.render.test.tsx::heads with the plate and the job, shows the times per position",
          F + "components/order-detail/WorkTimeTab.render.test.tsx::shows each labour position with its offered time in AW"],
+    # Version 0.9 (5.12.2026) added checks 50 to 54, each built by its ticket of slice 2; listed as they land.
+    52: [A + "test_kan1005_handover_payment.py::test_check_52_the_handover_records_amount_method_who_and_when",
+         A + "test_kan1005_handover_payment.py::test_a_wrong_entry_is_corrected_by_a_new_entry_with_a_reason",
+         A + "test_kan1005_handover_payment.py::test_the_database_refuses_a_change_of_a_payment",
+         A + "test_kan1005_handover_payment.py::test_a_stay_ticked_before_reads_as_amount_not_known"],
 }
 
 
@@ -138,7 +143,9 @@ def _tests_in(path: str) -> frozenset[str]:
 
 
 def test_every_check_of_section_7_has_its_tests():
-    assert sorted(CHECKS) == list(range(1, 50))
+    # Checks 1 to 49 all have tests; of version 0.9's checks 50 to 54, those built so far (KAN-1005: 52).
+    assert set(range(1, 50)) <= set(CHECKS) <= set(range(1, 55))
+    assert {52} <= set(CHECKS)
     assert all(CHECKS[n] for n in CHECKS)
 
 

@@ -58,6 +58,7 @@ const KNOWN_ACTIONS = new Set([
   'service_order_ready_for_billing',
   // KAN-817 (departure.py): the car left — handed over, or «Fahrzeug geht: festhalten» on a cancelled order.
   'service_order_handed_over',
+  'service_stay_payment_corrected',
   'service_order_car_left',
   // KAN-862 (vin_arrival.py): the VIN entered; an order joined or left a stay when it was entered on another.
   'service_order_vin_entered',

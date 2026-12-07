@@ -219,6 +219,7 @@
       "service_order_billing_terms_set": "Plafond de coûts ou conditions de paiement modifiés",
       "service_order_ready_for_billing": "Prêt à facturer",
       "service_order_handed_over": "Véhicule remis",
+      "service_stay_payment_corrected": "Paiement corrigé",
       "service_order_car_left": "Départ du véhicule enregistré",
       "service_order_vin_entered": "VIN saisi",
       "service_order_left_stay": "Détaché du séjour"
@@ -443,14 +444,13 @@
     "noLastMileage": "Aucun kilométrage enregistré.",
     "mileageMissing": "Saisissez le kilométrage.",
     "belowLast": "Inférieur au dernier relevé : il est repris et signalé sur le véhicule.",
-    "creditBlock": "Blocage de crédit : paiement au retrait. Le véhicule ne part qu'une fois le paiement reçu.",
-    "paymentReceived": "Paiement reçu",
+    "creditBlock": "Blocage de crédit : paiement au retrait. Le véhicule ne part qu'une fois le paiement enregistré : le montant et le mode de paiement.",
     "noSignature": "Aucune signature nécessaire.",
     "notReady": "Remise seulement quand chaque ordre de ce véhicule est prêt à facturer.",
     "error": "Le véhicule n'a pas pu être remis.",
     "alreadyLeft": "Le véhicule est déjà parti.",
     "keyMissing": "Confirmez que la clé a été remise.",
-    "paymentMissing": "Confirmez que le paiement a été reçu."
+    "paymentMissing": "Saisissez le montant payé."
   },
   "carLeaves": {
     "bannerTitle": "Annulé : le véhicule est encore chez nous",
@@ -506,5 +506,28 @@
   "removedJobs": {
     "toggle": "Groupes retirés ({{count, number}})",
     "removedBy": "Retiré par {{who}}, {{when}}"
+  },
+  "payment": {
+    "amount": "Montant payé",
+    "method": "Mode de paiement",
+    "methods": {
+      "cash": "Espèces",
+      "card": "Carte",
+      "twint": "TWINT",
+      "transfer": "Virement"
+    },
+    "takenBy": "Encaissé par {{name}}, {{when}}",
+    "correctionReason": "Correction : {{reason}}",
+    "corrected": "Corrigé",
+    "amountUnknown": "Enregistré par une coche, montant inconnu",
+    "correct": "Corriger le paiement",
+    "correctTitle": "Corriger le paiement",
+    "correctSubmit": "Enregistrer la correction",
+    "was": "Enregistré jusqu'ici : {{amount}} · {{method}}. Cette entrée reste ; la correction s'ajoute comme nouvelle entrée.",
+    "reason": "Motif de la correction",
+    "reasonMissing": "Indiquez le motif de la correction.",
+    "amountMissing": "Saisissez le montant correct.",
+    "noReceipt": "Aucune quittance n'est imprimée ; la quittance numérotée viendra avec la comptabilité.",
+    "correctError": "La correction n'a pas pu être enregistrée."
   }
 }

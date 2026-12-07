@@ -219,6 +219,7 @@
       "service_order_billing_terms_set": "Kostendach oder Zahlungsbedingungen geändert",
       "service_order_ready_for_billing": "Rechnungsbereit",
       "service_order_handed_over": "Fahrzeug übergeben",
+      "service_stay_payment_corrected": "Zahlung korrigiert",
       "service_order_car_left": "Fahrzeug gegangen (festgehalten)",
       "service_order_vin_entered": "VIN eingetragen",
       "service_order_left_stay": "Vom Aufenthalt gelöst"
@@ -443,14 +444,13 @@
     "noLastMileage": "Noch kein Kilometerstand erfasst.",
     "mileageMissing": "Geben Sie den Kilometerstand ein.",
     "belowLast": "Tiefer als der letzte Stand: wird übernommen und beim Fahrzeug markiert.",
-    "creditBlock": "Kreditsperre: Zahlung bei Abholung. Das Fahrzeug geht erst, wenn die Zahlung erhalten ist.",
-    "paymentReceived": "Zahlung erhalten",
+    "creditBlock": "Kreditsperre: Zahlung bei Abholung. Das Fahrzeug geht erst, wenn die Zahlung erfasst ist: Betrag und Zahlungsart.",
     "noSignature": "Keine Unterschrift nötig.",
     "notReady": "Übergabe erst, wenn jeder Auftrag dieses Fahrzeugs rechnungsbereit ist.",
     "error": "Das Fahrzeug konnte nicht übergeben werden.",
     "alreadyLeft": "Das Fahrzeug ist schon gegangen.",
     "keyMissing": "Bestätigen Sie, dass der Schlüssel übergeben wurde.",
-    "paymentMissing": "Bestätigen Sie, dass die Zahlung erhalten ist."
+    "paymentMissing": "Geben Sie den bezahlten Betrag ein."
   },
   "carLeaves": {
     "bannerTitle": "Storniert: Fahrzeug steht noch bei uns",
@@ -506,5 +506,28 @@
   "removedJobs": {
     "toggle": "Entfernte Gruppen ({{count, number}})",
     "removedBy": "Entfernt von {{who}}, {{when}}"
+  },
+  "payment": {
+    "amount": "Bezahlter Betrag",
+    "method": "Zahlungsart",
+    "methods": {
+      "cash": "Bar",
+      "card": "Karte",
+      "twint": "TWINT",
+      "transfer": "Überweisung"
+    },
+    "takenBy": "Entgegengenommen von {{name}}, {{when}}",
+    "correctionReason": "Korrektur: {{reason}}",
+    "corrected": "Korrigiert",
+    "amountUnknown": "Als Häkchen erfasst, Betrag nicht bekannt",
+    "correct": "Zahlung korrigieren",
+    "correctTitle": "Zahlung korrigieren",
+    "correctSubmit": "Korrektur erfassen",
+    "was": "Bisher erfasst: {{amount}} · {{method}}. Dieser Eintrag bleibt; die Korrektur kommt als neuer Eintrag dazu.",
+    "reason": "Grund der Korrektur",
+    "reasonMissing": "Geben Sie den Grund der Korrektur an.",
+    "amountMissing": "Geben Sie den richtigen Betrag ein.",
+    "noReceipt": "Es wird keine Quittung gedruckt; die nummerierte Quittung kommt mit der Buchhaltung.",
+    "correctError": "Die Korrektur konnte nicht erfasst werden."
   }
 }
