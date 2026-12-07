@@ -16,7 +16,6 @@ import {
   offeredPredicates,
   OverviewShellRegion,
   type SavedView,
-  semantic,
   type SortSpec,
   sortSpecFromQueryParam,
   sortSpecToQueryParam,
@@ -27,6 +26,7 @@ import {
   ViewsAndFilters,
 } from '@nexotec/ui-kit'
 import { useUiPreferencesContext } from '../../../hooks/UiPreferencesContext'
+import { AgeingDot } from '../components/AgeingDot'
 import { useGridPreferences } from '../../../hooks/useGridPreferences'
 import { useColumnPanelLabels } from '../../../hooks/useColumnPanelLabels'
 import { useViewsAndFiltersLabels } from '../../../hooks/useViewsAndFiltersLabels'
@@ -263,26 +263,7 @@ export function StockListPage() {
       {
         id: 'ageingBucket',
         header: t('stockList.columns.ageingBucket'),
-        cell: ({ row }) =>
-          row.original.ageingBucket ? (
-            <span
-              aria-label={row.original.ageingBucket}
-              style={{
-                display: 'inline-block',
-                width: 10,
-                height: 10,
-                borderRadius: '50%',
-                backgroundColor:
-                  row.original.ageingBucket === 'green'
-                    ? semantic.success.text
-                    : row.original.ageingBucket === 'amber'
-                      ? semantic.warning.text
-                      : semantic.destructive.text,
-              }}
-            />
-          ) : (
-            '—'
-          ),
+        cell: ({ row }) => (row.original.ageingBucket ? <AgeingDot bucket={row.original.ageingBucket} /> : '—'),
       },
       // KAN-926 (PRD-Stock FR-I-14): whole days on the lot, derived on read —
       // to today, or to the day the car left stock; «—» for a pipeline car.

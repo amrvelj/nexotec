@@ -25,7 +25,8 @@
     "odometerKm": "Mileage",
     "stockNumber": "Stock number",
     "chassisNumber": "Chassis number",
-    "vin": "VIN"
+    "vin": "VIN",
+    "daysInStock": "Days in stock"
   },
   "commercial": {
     "title": "Commercial",
