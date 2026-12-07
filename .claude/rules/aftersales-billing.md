@@ -9,7 +9,8 @@ paths:
   - "frontend/apps/dms/src/modules/aftersales/components/order-detail/BillingTab*"
 ---
 <!-- Maintainer note. KAN-816 (AS1-13); sections 3.1, 3.3 and 3.7 of «Build slice 1 - the order backbone»
-https://app.notion.com/p/4223e79334dd81d8b83bc1fbf4376c74 (version 0.6), rulings 179, 185, 186; decisions 72, 74, 81. -->
+https://app.notion.com/p/4223e79334dd81d8b83bc1fbf4376c74 (version 0.6), rulings 179, 185, 186; decisions 72, 74, 81.
+Last verified against main@ddd3bda (2026-12-07). -->
 
 # Aftersales: «Rechnungsbereit» (KAN-816, ADR-246; D11 on the tab «Verrechnung»)
 

@@ -16,11 +16,12 @@ paths:
   - "tests/platform/test_kan806_setting_*.py"
   - "tests/platform/test_kan808_setting_*.py"
   - "frontend/apps/dms/src/utils/checklistItem.ts"
+  - "app/aftersales/services/billing_settings.py"
 ---
 <!-- Maintainer note. ADR-214, ADR-216; Anto's rulings of 2026-11-24 on KAN-805 (restore for the store
 only, history read by every role, checklist settings declared after activation only notify, the
 per-location column while any location holds a value). Split out of platform-admin.md by KAN-805 PR-2.
-Last verified against main@2b15507 (2026-11-30); O6/O7 and `divides` added by KAN-808 PR-1c; the multiple's
+Last verified against main@ddd3bda (2026-12-07); O6/O7 and `divides` added by KAN-808 PR-1c; the multiple's
 screen hint and check by KAN-808 PR-2; the check made the store's exactly (newly broken scope, stale slot, clear) by KAN-842. -->
 
 # The settings store (KAN-805) — built: store, API, checklist, copy, screen

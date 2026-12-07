@@ -28,7 +28,7 @@ paths:
   - "frontend/apps/dms/src/modules/sales/pages/SalesListPage.inventoryChanged.render.test.tsx"
 ---
 <!-- Maintainer note. ADR-115, ADR-131, ADR-145. Moved out of events.md by KAN-615 (2026-11-13).
-Last verified against main@2b15507 (2026-11-30). -->
+Last verified against main@ddd3bda (2026-12-07). -->
 
 # Stock ↔ Sales fact flows
 

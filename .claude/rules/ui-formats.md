@@ -12,7 +12,7 @@ paths:
   - "frontend/apps/dms/src/architecture/no-utc-calendar-day*"
   - "frontend/apps/dms/src/architecture/no-locale-number-format*"
 ---
-<!-- Maintainer note. ADR-076. Split out of ui.md by KAN-615 (2026-11-13). Last verified against main@2b15507 (2026-11-30). -->
+<!-- Maintainer note. ADR-076. Split out of ui.md by KAN-615 (2026-11-13). Last verified against main@ddd3bda (2026-12-07). -->
 
 # Money, numbers and dates on screen
 

@@ -10,7 +10,8 @@ paths:
   - "frontend/apps/dms/src/modules/aftersales/components/order-detail/CarLeavesDialog*"
 ---
 <!-- Maintainer note. KAN-817 (AS1-14); section 3.4, D12 and checks 38-42 of «Build slice 1 - the order backbone»
-https://app.notion.com/p/4223e79334dd81d8b83bc1fbf4376c74 (version 0.6); ADR-213 (Decision C), decisions 77, 318, ruling 63. -->
+https://app.notion.com/p/4223e79334dd81d8b83bc1fbf4376c74 (version 0.6); ADR-213 (Decision C), decisions 77, 318, ruling 63.
+Last verified against main@ddd3bda (2026-12-07). -->
 
 # Aftersales: the car leaves
 

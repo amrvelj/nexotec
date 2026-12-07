@@ -5,27 +5,26 @@ paths:
   - "app/sales/services/contract.py"
   - "app/sales/services/contract_compensation.py"
   - "app/sales/services/valuation_carry.py"
-  - "app/sales/reconciliation.py"
   - "app/valuation/services/contract_carry.py"
   - "app/valuation/public.py"
   - "app/valuation/services/valuation.py"
   - "app/valuation/api/**"
-  - "app/valuation/reconciliation.py"
   - "app/inventory/services/pipeline.py"
   - "app/inventory/services/valuation.py"
   - "app/inventory/schemas/valuation.py"
-  - "app/inventory/reconciliation.py"
   - "tests/sales/test_sales_trade_in*.py"
   - "tests/cross_context/test_kan189_trade_in_without_register.py"
-  - "tests/cross_context/test_trade_in_valuation_reconciliation.py"
   - "tests/valuation/test_valuation_contract_carry.py"
   - "tests/inventory/test_inventory_valuation_ref.py"
   - "frontend/apps/dms/src/modules/sales/components/deal-workspace/DealWorkspaceContainers.tsx"
   - "frontend/apps/dms/src/modules/stock/components/stock-detail/EvaluationTab*"
   - "frontend/apps/dms/src/modules/sales/pages/OfferWorkspace.tradeIn*"
+  - "tests/cross_context/test_kan928_*.py"
+  - "tests/valuation/test_kan928_*.py"
+  - "tests/valuation/test_kan970_*.py"
 ---
 <!-- Maintainer note. ADR-047, ADR-066, ADR-070, ADR-074; FR-S-08. Moved out of valuation.md by
-KAN-615. Last verified against main@2b15507 (2026-11-30). -->
+KAN-615. Last verified against main@ddd3bda (2026-12-07). -->
 
 # A valuation as a trade-in
 
@@ -69,8 +68,5 @@ KAN-615. Last verified against main@2b15507 (2026-11-30). -->
   transaction — Sales never writes it (`inventory.public.set_valuation_ref` has no production
   caller). The event's `tradeIn` block names the valuation by id, never its figure; Stock takes the
   figure from the valuation (`pricingSnapshot.tradeInValue` is the deal's credit, ignored by Stock).
-- **Nightly reconciliation reports, never repairs:** a stamp over an hour old that no signed
-  contract of its dealership carries; a signed contract's unstamped trade-in valuation
-  (`sales-reconciliation.md`); a `valuation_ref` naming no valuation or differing from its
-  `final_offer`; a `vehicle_vin` differing from its vehicle's VIN; carry rows disagreeing with Sales.
-  A manual figure is marked manual wherever it renders (`valuation.md`).
+- **Nightly reconciliation of trade-ins** (reports, never repairs): `valuation-trade-in-reconciliation.md`.
+- A manual figure is marked manual wherever it renders (`valuation.md`).
