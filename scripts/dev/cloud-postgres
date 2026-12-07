@@ -38,4 +38,19 @@ BEGIN
 END
 $$;
 SQL
-echo "ok: this machine's Postgres runs on localhost:5432 with the project's dms user"
+
+# KAN-1015 (ADR-309): no crash safety. Every test begins with a TRUNCATE of the tables it used,
+# which gives each table and index a new file; with fsync on, that file work is about a quarter
+# of the backend suite's wall time (19:23 -> 14:56 measured, 8,364 tests). This machine and every
+# database on it are thrown away with the session, and bootstrap rebuilds the development
+# database, so a crash loses nothing that outlives it. Same server, version, constraints,
+# isolation and locking: only durability after a crash is given up, as in the nightly job
+# (.github/workflows/test.yml, tmpfs). All three take effect on a reload; ALTER SYSTEM keeps them
+# across a restart of this machine's server. Never on a server that holds data worth keeping.
+su postgres -c "psql -q -X -v ON_ERROR_STOP=1 -d postgres" <<'SQL'
+ALTER SYSTEM SET fsync = off;
+ALTER SYSTEM SET full_page_writes = off;
+ALTER SYSTEM SET synchronous_commit = off;
+DO $$ BEGIN PERFORM pg_reload_conf(); END $$;
+SQL
+echo "ok: this machine's Postgres runs on localhost:5432 with the project's dms user (fsync, full_page_writes, synchronous_commit off - KAN-1015)"

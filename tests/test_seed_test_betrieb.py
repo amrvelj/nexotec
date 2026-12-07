@@ -1,0 +1,408 @@
+"""KAN-962 PR-1 (ADR-310): scripts/seed_test_betrieb.py - Claude Code's test Betrieb «Claude
+Testgarage AG» and its three users, who sign in with a password and no second factor. The tests run
+the real main() against the test database, as tests/test_seed_staging_demo.py does for the demo
+seed: create, no-op, reconcile, refuse; then the boundary between the test Betrieb and the demo one.
+"""
+
+import pathlib
+import uuid
+
+import pytest
+import yaml
+from sqlalchemy import func, select
+from sqlalchemy.orm import sessionmaker
+
+from app.core.audit_model import AuditEvent
+from app.core.auth import AccessRole
+from app.core.outbox_model import OutboxMessage
+from app.core.permissions import ModuleCode
+from app.integration.models.connection import IntegrationConnection
+from app.inventory.models.stock_item import StockItemCondition
+from app.inventory.schemas.stock_item import StockItemCreate
+from app.inventory.services.stock_item import create_stock_item
+from app.platform import reconciliation as platform_reconciliation
+from app.platform.identity.models.auth_event import AuthEvent
+from app.platform.identity.models.credential import Credential
+from app.platform.identity.models.dealership_auth_config import DealershipAuthConfig
+from app.platform.identity.models.user import User, UserRole, UserStatus
+from app.platform.organisation.models.dealership import Dealership, DealershipStatus, Location
+from app.platform.organisation.models.module_entitlement import ModuleEntitlement
+from scripts import seed_staging_demo, seed_test_betrieb
+from tests.vin_support import unique_vin
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+PASSWORDS = {
+    "MANAGER": "garage-lantern-orbit-2026",
+    "SELLER": "garage-pebble-violin-2026",
+    "TECHNICIAN": "garage-copper-meadow-2026",
+}
+DEMO_PASSWORD = "staging-horse-secret-2026"
+SPECS = {spec.key: spec for spec in seed_test_betrieb.USERS}
+
+
+@pytest.fixture()
+def seed(engine, monkeypatch):
+    """main() opens its own app.db.SessionLocal; point it at the test engine. `environment` and the
+    passwords are per run, so a test can rotate one or take one away."""
+
+    monkeypatch.setattr(
+        seed_test_betrieb,
+        "SessionLocal",
+        sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False),
+    )
+
+    def run(environment: str = "staging", **passwords: str | None) -> None:
+        monkeypatch.setattr(seed_test_betrieb, "_environment", lambda: environment)
+        for key, default in PASSWORDS.items():
+            value = passwords.get(key.lower(), default)
+            if value is None:
+                monkeypatch.delenv(f"DMS_TEST_BETRIEB_{key}_PASSWORD", raising=False)
+            else:
+                monkeypatch.setenv(f"DMS_TEST_BETRIEB_{key}_PASSWORD", value)
+        seed_test_betrieb.main()
+
+    return run
+
+
+@pytest.fixture()
+def demo_seed(engine, monkeypatch):
+    """The demo Betrieb beside it, through the demo seed's local path (a password user)."""
+
+    monkeypatch.setattr(
+        seed_staging_demo,
+        "SessionLocal",
+        sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False),
+    )
+    monkeypatch.setattr(seed_staging_demo, "_environment", lambda: "development")
+    monkeypatch.setenv("DMS_SEED_DEMO_PASSWORD", DEMO_PASSWORD)
+    return seed_staging_demo.main
+
+
+def _login(client, email: str, password: str):
+    return client.post("/v1/auth/login", json={"email": email, "password": password})
+
+
+def _session(client, email: str, password: str) -> dict[str, str]:
+    response = _login(client, email, password)
+    assert response.status_code == 200, response.text
+    return {"Cookie": f"dms_session={response.cookies.get('dms_session')}"}
+
+
+def _betrieb(db_session) -> Dealership:
+    dealership = db_session.scalar(select(Dealership).where(Dealership.legal_name == seed_test_betrieb.LEGAL_NAME))
+    assert dealership is not None
+    return dealership
+
+
+def _user(db_session, key: str) -> User:
+    user = db_session.scalar(select(User).where(User.email == SPECS[key].email))
+    assert user is not None
+    return user
+
+
+def _counts(db_session) -> tuple[int, ...]:
+    return tuple(
+        db_session.scalar(select(func.count()).select_from(model))
+        for model in (Dealership, User, Credential, AuditEvent, OutboxMessage, AuthEvent)
+    )
+
+
+def _mfa_enforced(db_session, dealership: Dealership) -> bool:
+    db_session.expire_all()
+    config = db_session.scalar(select(DealershipAuthConfig).where(DealershipAuthConfig.dealership_id == dealership.id))
+    assert config is not None
+    return config.mfa_enforced
+
+
+# --- what a first run makes -------------------------------------------------------------------
+
+
+def test_a_first_run_makes_the_betrieb_and_three_users_who_sign_in_without_a_second_factor(seed, db_session, client):
+    seed()
+
+    dealership = _betrieb(db_session)
+    assert dealership.status == DealershipStatus.ACTIVE
+    assert dealership.uid == seed_test_betrieb.UID
+    assert not _mfa_enforced(db_session, dealership)
+    assert db_session.scalar(select(func.count()).select_from(Location).where(Location.tenant_id == dealership.id)) == 1
+    for key, password in PASSWORDS.items():
+        user = _user(db_session, key)
+        assert user.tenant_id == dealership.id
+        assert user.status == UserStatus.ACTIVE
+        response = _login(client, user.email, password)
+        assert response.status_code == 200, response.text
+        assert response.json()["mfaRequired"] is False
+        assert response.json()["session"]["mfaEnrolmentRequired"] is False
+
+
+def test_the_three_users_hold_the_roles_anto_named(seed, db_session):
+    seed()
+
+    manager, seller, technician = (_user(db_session, key) for key in ("MANAGER", "SELLER", "TECHNICIAN"))
+    assert (manager.role, manager.is_dealer_manager) == (UserRole.GM, True)
+    assert {AccessRole.SALES, AccessRole.AFTERSALES, AccessRole.INVENTORY} <= set(manager.access_roles)
+    assert (seller.role, seller.is_dealer_manager) == (UserRole.SALES, False)
+    assert AccessRole.SALES in set(seller.access_roles)
+    assert (technician.role, technician.is_dealer_manager) == (UserRole.TECHNICIAN, False)
+    assert set(technician.access_roles) == {AccessRole.TECHNICIAN}
+
+
+def test_the_betrieb_holds_every_module_and_no_provider_connection(seed, db_session):
+    seed()
+
+    dealership = _betrieb(db_session)
+    licensed = set(
+        db_session.scalars(
+            select(ModuleEntitlement.module).where(
+                ModuleEntitlement.dealership_id == dealership.id, ModuleEntitlement.valid_to.is_(None)
+            )
+        )
+    )
+    assert licensed == {module.value for module in ModuleCode}
+    # No identAPI (nor any other) connection: nothing this Betrieb does can call auto-i-dat.
+    connections = select(func.count()).select_from(IntegrationConnection)
+    assert db_session.scalar(connections.where(IntegrationConnection.tenant_id == dealership.id)) == 0
+
+
+def test_the_seeds_creates_are_system_writes_and_its_rows_name_the_geschaeftsfuehrer(seed, db_session):
+    seed()
+
+    dealership = _betrieb(db_session)
+    manager = _user(db_session, "MANAGER")
+    creates = db_session.scalars(
+        select(AuditEvent).where(AuditEvent.action == "create", AuditEvent.reason == seed_test_betrieb.AUDIT_REASON)
+    ).all()
+    assert {event.entity_type for event in creates} >= {"dealership", "user"}
+    assert all(event.actor_id is None for event in creates)
+    db_session.expire_all()
+    assert (dealership.created_by, dealership.updated_by) == (manager.id, manager.id)
+    for key in PASSWORDS:
+        assert _user(db_session, key).created_by == manager.id
+    assert platform_reconciliation.run(db_session).orphans_found == 0
+
+
+# --- later runs -------------------------------------------------------------------------------
+
+
+def test_a_second_run_writes_nothing(seed, db_session):
+    seed()
+    before = _counts(db_session)
+
+    seed()
+
+    assert _counts(db_session) == before
+
+
+def test_a_rotated_password_takes_effect_on_the_next_run_and_the_old_one_stops(seed, db_session, client):
+    seed()
+    rotated = "garage-thistle-harbour-2026"
+
+    seed(seller=rotated)
+
+    email = SPECS["SELLER"].email
+    assert _login(client, email, rotated).status_code == 200
+    assert _login(client, email, PASSWORDS["SELLER"]).status_code == 401
+    assert _login(client, SPECS["MANAGER"].email, PASSWORDS["MANAGER"]).status_code == 200
+
+
+def test_a_run_switches_mfa_enforcement_back_off_audited(seed, db_session):
+    seed()
+    dealership = _betrieb(db_session)
+    config = db_session.scalar(select(DealershipAuthConfig).where(DealershipAuthConfig.dealership_id == dealership.id))
+    config.mfa_enforced = True
+    db_session.commit()
+
+    seed()
+
+    assert not _mfa_enforced(db_session, dealership)
+    event = db_session.scalar(
+        select(AuditEvent).where(AuditEvent.action == "auth_config_set", AuditEvent.entity_id == dealership.id)
+    )
+    assert event is not None
+    assert (event.before, event.after, event.actor_id) == ({"mfa_enforced": True}, {"mfa_enforced": False}, None)
+
+
+def test_a_manager_who_suspended_a_test_user_is_not_overruled(seed, db_session, client):
+    """The seed creates a user active once; a later status is the Geschäftsführer's, not the deploy's."""
+
+    seed()
+    seller = _user(db_session, "SELLER")
+    seller.status = UserStatus.SUSPENDED
+    db_session.commit()
+
+    seed()
+
+    db_session.expire_all()
+    assert _user(db_session, "SELLER").status == UserStatus.SUSPENDED
+
+
+# --- refusals ---------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("missing", ["manager", "seller", "technician"])
+def test_a_missing_password_exits_1_and_writes_nothing(seed, db_session, capsys, missing):
+    before = _counts(db_session)
+
+    with pytest.raises(SystemExit) as exited:
+        seed(**{missing: None})
+
+    assert exited.value.code == 1
+    assert _counts(db_session) == before
+    assert f"DMS_TEST_BETRIEB_{missing.upper()}_PASSWORD is not set" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    "password",
+    ["short-2026", "claude-testgarage-2026-x", "claude-werkstatt-2026-x"],
+    ids=["too-short", "betrieb-name", "email-local-part"],
+)
+def test_a_password_the_policy_refuses_exits_1_before_anything_is_written(seed, db_session, capsys, password):
+    before = _counts(db_session)
+
+    with pytest.raises(SystemExit) as exited:
+        seed(technician=password)
+
+    assert exited.value.code == 1
+    assert _counts(db_session) == before
+    out = capsys.readouterr().out
+    assert "fails the password policy" in out
+    assert password not in out
+
+
+@pytest.mark.parametrize("environment", ["production", "prod", ""])
+def test_every_environment_but_staging_and_the_local_ones_is_refused(seed, db_session, environment):
+    before = _counts(db_session)
+
+    with pytest.raises(SystemExit) as exited:
+        seed(environment=environment)
+
+    assert exited.value.code == 1
+    assert _counts(db_session) == before
+
+
+@pytest.mark.parametrize("environment", ["development", "test"])
+def test_the_local_environments_get_the_test_betrieb_too(seed, db_session, environment):
+    seed(environment=environment)
+
+    assert _betrieb(db_session).status == DealershipStatus.ACTIVE
+
+
+def test_an_address_another_betriebs_user_holds_is_never_taken_over(seed, demo_seed, db_session, client):
+    demo_seed()
+    demo = db_session.scalar(select(Dealership).where(Dealership.legal_name == seed_staging_demo.DEMO_LEGAL_NAME))
+    other = db_session.scalar(select(User).where(User.email == seed_staging_demo.DEMO_EMAIL))
+    other.email = SPECS["SELLER"].email
+    db_session.commit()
+    hash_before = db_session.scalar(select(Credential.password_hash).where(Credential.user_id == other.id))
+
+    with pytest.raises(SystemExit) as exited:
+        seed()
+
+    assert exited.value.code == 1
+    db_session.expire_all()
+    assert other.tenant_id == demo.id
+    assert db_session.scalar(select(Credential.password_hash).where(Credential.user_id == other.id)) == hash_before
+
+
+# --- the boundary with the demo Betrieb -------------------------------------------------------
+
+
+def _records(client, db, tenant_id: uuid.UUID, headers: dict[str, str]) -> dict[str, str]:
+    """A contact, an offer, a valuation and a stock item of the Betrieb whose session this is."""
+
+    contact = client.post(
+        "/v1/contacts",
+        json={
+            "firstName": "Anna",
+            "lastName": "Muster",
+            "language": "de",
+            "emails": [{"emailType": "personal", "emailAddress": "anna@example.ch"}],
+        },
+        headers=headers,
+    )
+    assert contact.status_code == 201, contact.text
+    offer = client.post("/v1/sales/offers", headers=headers)
+    assert offer.status_code == 201, offer.text
+    valuation = client.post(
+        "/v1/valuations",
+        json={
+            "vin": unique_vin(),
+            "vehicleMake": "VW",
+            "vehicleModel": "Golf",
+            "finalOffer": "1000.00",
+            "source": "manual",
+            "validForDays": 30,
+        },
+        headers=headers,
+    )
+    assert valuation.status_code == 201, valuation.text
+    # A stock vehicle a user adds comes through the configurator (KAN-463): the boundary needs only
+    # an item, so it is created in the service, as the inventory tests do.
+    stock = create_stock_item(
+        db,
+        tenant_id=tenant_id,
+        data=StockItemCreate(vehicle_label="Škoda Octavia", condition=StockItemCondition.NEW),
+        actor_id=None,
+    )
+    return {
+        "contact": f"/v1/contacts/{contact.json()['id']}",
+        "offer": f"/v1/sales/offers/{offer.json()['id']}",
+        "valuation": f"/v1/valuations/{valuation.json()['id']}",
+        "stock": f"/v1/inventory/stock-items/{stock.id}",
+    }
+
+
+def test_the_test_betrieb_and_the_demo_betrieb_cannot_read_each_others_records(seed, demo_seed, db_session, client):
+    """Its own Betrieb in its own group (Anto, 2026-12-03): every read across is a 404, both ways -
+    contacts are group-scoped, and the two Betriebe share no group."""
+
+    demo_seed()
+    seed()
+    demo = db_session.scalar(select(Dealership).where(Dealership.legal_name == seed_staging_demo.DEMO_LEGAL_NAME))
+    assert _betrieb(db_session).dealer_group_id != demo.dealer_group_id
+
+    demo_session = _session(client, seed_staging_demo.DEMO_EMAIL, DEMO_PASSWORD)
+    manager_session = _session(client, SPECS["MANAGER"].email, PASSWORDS["MANAGER"])
+    demo_records = _records(client, db_session, demo.id, demo_session)
+    test_records = _records(client, db_session, _betrieb(db_session).id, manager_session)
+
+    for name, path in demo_records.items():
+        assert client.get(path, headers=demo_session).status_code == 200, name
+        assert client.get(path, headers=manager_session).status_code == 404, name
+    for name, path in test_records.items():
+        assert client.get(path, headers=manager_session).status_code == 200, name
+        assert client.get(path, headers=demo_session).status_code == 404, name
+    listed = client.get("/v1/contacts", headers=manager_session).json()["items"]
+    assert {item["id"] for item in listed} == {test_records["contact"].rsplit("/", 1)[1]}
+
+
+def test_switching_into_the_demo_betrieb_is_refused(seed, demo_seed, db_session, client):
+    """No membership joins them: the test users cannot act in «Demo Garage AG»."""
+
+    demo_seed()
+    seed()
+    demo = db_session.scalar(select(Dealership).where(Dealership.legal_name == seed_staging_demo.DEMO_LEGAL_NAME))
+    manager_session = _session(client, SPECS["MANAGER"].email, PASSWORDS["MANAGER"])
+
+    response = client.post("/v1/auth/switch-dealership", json={"dealershipId": str(demo.id)}, headers=manager_session)
+
+    assert response.status_code in (403, 404), response.text
+
+
+# --- the deploy -------------------------------------------------------------------------------
+
+
+def test_every_staging_deploy_runs_the_seed_without_stopping_the_start():
+    service = next(
+        s for s in yaml.safe_load((ROOT / "render.yaml").read_text())["services"] if s["name"] == "dms-staging"
+    )
+    start = service["startCommand"]
+    assert "(python scripts/seed_test_betrieb.py || true)" in start
+    assert start.index("seed_test_betrieb.py") < start.index("uvicorn")
+    declared = {var["key"]: var for var in service["envVars"]}
+    for key in PASSWORDS:
+        # A secret: declared, never valued in the repository.
+        assert declared[f"DMS_TEST_BETRIEB_{key}_PASSWORD"] == {
+            "key": f"DMS_TEST_BETRIEB_{key}_PASSWORD",
+            "sync": False,
+        }

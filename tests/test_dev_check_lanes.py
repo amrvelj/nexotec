@@ -100,6 +100,21 @@ def test_the_backend_lane_runs_pytest_with_exactly_backend_pytest(check, monkeyp
     assert pytest_runs == [[check.PY, *check.backend_pytest()]], pytest_runs
 
 
+# KAN-997: a selection reaches pytest as its test modules; a full one runs every test.
+def test_the_backend_lane_runs_the_selected_test_modules(check, monkeypatch):
+    selection = check.selection_module()
+    ran: list[list[str]] = []
+    monkeypatch.setattr(check, "step", lambda label, cmd, **kw: ran.append(list(cmd)) or True)
+    monkeypatch.setattr(check, "ensure_postgres", lambda: True)
+    monkeypatch.setattr(check, "recreate_db", lambda name: True)
+    picked = selection.Selection(False, "", ["sales"], ["sales"], ["tests/sales/test_a.py", "tests/test_b.py"], 9)
+    assert check.lane_backend(fast=False, selection=picked)
+    assert check.lane_backend(fast=False, selection=selection.Selection(True, "--full"))
+    pytest_runs = [cmd for cmd in ran if "pytest" in cmd]
+    assert pytest_runs == [[check.PY, *check.backend_pytest(), "tests/sales/test_a.py", "tests/test_b.py"],
+                           [check.PY, *check.backend_pytest()]], pytest_runs
+
+
 # KAN-530: a frontend-only diff never ran the backend tests that read the SPA's source
 # (tests/architecture/test_no_vat_treatment_field.py among them), so a `vatTreatment` in
 # frontend/ recorded a PASS locally. The cross-tree lane runs them when the backend lane does not.
@@ -240,3 +255,79 @@ def test_a_backend_file_the_spa_tests_read_runs_the_frontend_lane(check):
     assert "tests/test_frontend_knows_backend_refusals.py" in read
     assert all((_CHECK.parents[2] / path).exists() for path in read), read
     assert "frontend" in check.lanes_for(["tests/test_frontend_knows_backend_refusals.py"])
+
+
+# KAN-999: the frontend lanes run beside the others. api-types regenerates schema.d.ts before the
+# frontend lane type-checks against it; the side lanes' output is replayed whole, after the rest.
+def test_the_side_lanes_run_beside_the_others_in_order_and_are_replayed(check, tmp_path, capsys):
+    import threading
+
+    frontend_started = threading.Event()
+    order: list[str] = []
+
+    def backend():
+        print("backend says hello")
+        # waits for the frontend lane: one after the other, this would time out and fail
+        return frontend_started.wait(timeout=20)
+
+    def api_types():
+        order.append("api-types")
+        print("api-types regenerated")
+        return True
+
+    def frontend():
+        order.append("frontend")
+        frontend_started.set()
+        print("frontend checked")
+        return True
+
+    runners = {"backend": backend, "api-types": api_types, "frontend": frontend}
+    log = tmp_path / "side.log"
+    results = check.run_lanes(["backend", "api-types", "frontend"], runners, str(log))
+    assert results == {"backend": True, "api-types": True, "frontend": True}
+    assert order == ["api-types", "frontend"]
+    out = capsys.readouterr().out
+    assert "backend says hello" not in log.read_text() and "frontend checked" in log.read_text()
+    assert out.index("backend says hello") < out.index("==== output of api-types, frontend") < \
+        out.index("api-types regenerated") < out.index("frontend checked")
+
+
+def test_a_side_lane_that_fails_or_crashes_is_a_fail(check, tmp_path, capsys):
+    def boom():
+        raise RuntimeError("lane crashed")
+
+    results = check.run_lanes(["backend", "api-types", "frontend"],
+                              {"backend": lambda: True, "api-types": lambda: False, "frontend": boom},
+                              str(tmp_path / "side.log"))
+    assert results == {"backend": True, "api-types": False, "frontend": False}
+    assert "RuntimeError: lane crashed" in capsys.readouterr().out
+
+
+def test_without_a_lane_to_run_beside_the_lanes_run_one_after_the_other(check, tmp_path):
+    log = tmp_path / "side.log"
+    assert check.run_lanes(["api-types", "frontend"], {"api-types": lambda: True, "frontend": lambda: True},
+                           str(log)) == {"api-types": True, "frontend": True}
+    assert not log.exists()
+
+
+def test_a_step_in_a_side_lane_pipes_its_command_into_the_lane_log(check, tmp_path, capsys):
+    out = check.LaneOutput(sys.stdout)
+    log = tmp_path / "side.log"
+    real = sys.stdout
+    with open(log, "w") as fh:
+        out.local.sink = fh
+        sys.stdout = out
+        try:
+            assert check.step("echo", [sys.executable, "-c", "print('from the command')"])
+        finally:
+            sys.stdout = real
+            out.local.sink = None
+    assert "from the command" in log.read_text()
+    assert "from the command" not in capsys.readouterr().out
+
+
+def test_the_counts_are_recorded_in_lane_order(check, monkeypatch):
+    monkeypatch.setattr(check, "COUNTS", ["dms vitest 9 passed", "pytest cross-tree 2 passed", "ui-kit vitest 3 passed",
+                                          "pytest 5 passed"])
+    assert check.ordered_counts() == ["pytest 5 passed", "pytest cross-tree 2 passed", "ui-kit vitest 3 passed",
+                                      "dms vitest 9 passed"]

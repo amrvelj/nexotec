@@ -84,8 +84,8 @@ by KAN-614, 2026-11-10. Last verified against main@ddd3bda (2026-12-07). -->
 - `credential` holds the hash and the last five; **no other column may be password-shaped**
   (`test_no_password_credential_storage.py`; the terminal PIN's `device_technician_pin` is the one
   other allowed table, a `pin` column counts). Nobody sets another person's password (FR-AU-10):
-  only a single-use invitation or reset token (stored as SHA-256); the staging seed's local path is
-  the one bootstrap exception.
+  only a single-use invitation or reset token (stored as SHA-256); two seeds are
+  the exceptions (`platform-users.md`).
 - Password policy: ≥ 12 characters, no composition rules; the Betrieb's and the user's names and the
   e-mail local part refused; Have I Been Pwned at set-time **fails open and flags**
   (`breach_check_pending`; tests: `tests.md`).

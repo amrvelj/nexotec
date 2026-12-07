@@ -1,0 +1,146 @@
+#!/usr/bin/env python3
+"""Sign in to staging as one of the test Betrieb's users and write a Playwright storage state
+(KAN-962, ADR-310).
+
+    scripts/dev/staging-session manager       the Geschäftsführer (Betriebs-Admin, service advisor)
+    scripts/dev/staging-session seller        the seller
+    scripts/dev/staging-session technician    the technician (the phone screens)
+        [--out PATH]                          default: <git dir>/nexotec-staging-<user>.json
+        [--base-url URL]                      default: staging's; only staging or a loopback address
+
+The password comes from `DMS_TEST_BETRIEB_<USER>_PASSWORD`, a secret of the Claude Code environment
+(the same value Render's dms-staging holds; scripts/seed_test_betrieb.py sets it on every deploy).
+The test Betrieb's users sign in without a second factor, so one POST /v1/auth/login is the whole
+sign-in. The storage state holds the session cookie; hand it to Playwright as
+`browser.new_context(storage_state=PATH)`. It is written owner-only into the git directory, outside
+the work tree, and never printed - nor is the password. A session ends at the next midnight
+Europe/Zurich (platform-sessions.md): run this again the next day.
+
+It refuses every base URL but staging's and a loopback address (a local run of the seed): the test
+users exist nowhere else, and production must never see this sign-in. Standard library only.
+"""
+
+import argparse
+import http.cookies
+import json
+import os
+import subprocess
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+
+STAGING_BASE_URL = "https://dms-staging-tb9w.onrender.com"
+LOOPBACK_HOSTS = ("localhost", "127.0.0.1", "::1")
+USERS = ("manager", "seller", "technician")
+# The addresses scripts/seed_test_betrieb.py gives them.
+EMAIL_DOMAIN = "testgarage.nexotec-staging.example"
+EMAILS = {
+    "manager": "claude-geschaeftsfuehrer@" + EMAIL_DOMAIN,
+    "seller": "claude-verkauf@" + EMAIL_DOMAIN,
+    "technician": "claude-werkstatt@" + EMAIL_DOMAIN,
+}
+SESSION_COOKIE = "dms_session"
+
+
+def base_url_refusal(url):
+    """None for staging's own origin or a loopback address; else why not."""
+
+    parsed = urllib.parse.urlsplit(url)
+    origin = "{}://{}".format(parsed.scheme, parsed.netloc)
+    if origin == STAGING_BASE_URL and parsed.path in ("", "/"):
+        return None
+    if parsed.scheme in ("http", "https") and parsed.hostname in LOOPBACK_HOSTS and parsed.path in ("", "/"):
+        return None
+    return ("{} is not staging ({}) or a loopback address: the test Betrieb's users exist nowhere else, "
+            "and this sign-in never goes anywhere else.").format(url, STAGING_BASE_URL)
+
+
+def storage_state(set_cookies, base_url):
+    """Playwright's storage-state shape for the cookies one response set."""
+
+    host = urllib.parse.urlsplit(base_url).hostname
+    cookies = []
+    for header in set_cookies:
+        jar = http.cookies.SimpleCookie()
+        jar.load(header)
+        for name, morsel in jar.items():
+            same_site = (morsel["samesite"] or "Lax").capitalize()
+            cookies.append({
+                "name": name,
+                "value": morsel.value,
+                "domain": host,
+                "path": morsel["path"] or "/",
+                "expires": -1,
+                "httpOnly": bool(morsel["httponly"]),
+                "secure": bool(morsel["secure"]),
+                "sameSite": same_site if same_site in ("Strict", "Lax", "None") else "Lax",
+            })
+    return {"cookies": cookies, "origins": []}
+
+
+def git_dir():
+    return subprocess.run(["git", "rev-parse", "--absolute-git-dir"], stdout=subprocess.PIPE,
+                          universal_newlines=True, check=True).stdout.strip()
+
+
+def sign_in(base_url, email, password):
+    """The Set-Cookie headers of a successful sign-in; SystemExit with a plain reason otherwise."""
+
+    request = urllib.request.Request(
+        base_url.rstrip("/") + "/v1/auth/login",
+        data=json.dumps({"email": email, "password": password}).encode(),
+        headers={"Content-Type": "application/json", "Accept": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=60) as response:
+            body = json.loads(response.read() or b"{}")
+            set_cookies = response.headers.get_all("Set-Cookie") or []
+    except urllib.error.HTTPError as exc:
+        raise SystemExit("The sign-in was refused (HTTP {}): a wrong or rotated password, a suspended user, "
+                         "or a test Betrieb the seed has not made yet (README › Staging › The test Betrieb)."
+                         .format(exc.code))
+    except urllib.error.URLError as exc:
+        raise SystemExit("{} could not be reached: {}".format(base_url, exc.reason))
+    if body.get("mfaRequired"):
+        raise SystemExit("Staging asks this user for a second factor: the test Betrieb's MFA enforcement is on. "
+                         "The next deploy switches it off again (scripts/seed_test_betrieb.py).")
+    if not any(header.startswith(SESSION_COOKIE + "=") for header in set_cookies):
+        raise SystemExit("The sign-in answered without a session cookie.")
+    return set_cookies
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("user", choices=USERS)
+    parser.add_argument("--out")
+    parser.add_argument("--base-url", default=STAGING_BASE_URL)
+    args = parser.parse_args(argv)
+
+    refusal = base_url_refusal(args.base_url)
+    if refusal:
+        print(refusal, file=sys.stderr)
+        return 2
+    variable = "DMS_TEST_BETRIEB_{}_PASSWORD".format(args.user.upper())
+    password = os.environ.get(variable)
+    if not password:
+        print("{} is not set in this environment: Anto adds it as a secret of the Claude Code environment "
+              "(README › Staging › The test Betrieb).".format(variable), file=sys.stderr)
+        return 2
+    try:
+        set_cookies = sign_in(args.base_url, EMAILS[args.user], password)
+    except SystemExit as exc:
+        print(exc.code, file=sys.stderr)
+        return 1
+    out = args.out or os.path.join(git_dir(), "nexotec-staging-{}.json".format(args.user))
+    descriptor = os.open(out, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(descriptor, "w") as handle:
+        json.dump(storage_state(set_cookies, args.base_url), handle)
+    os.chmod(out, 0o600)
+    print("Signed in as {} ({}); storage state: {}".format(args.user, EMAILS[args.user], out))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -152,6 +152,9 @@ Roles, capabilities, the permission matrix and what the SPA may offer: `platform
   `scripts/` only — `test_system_actor_only_from_scripts.py`). Any other environment but `staging`
   is refused. **Staging has no shared login** (ADR-113): the seed invites the first manager and keeps
   `mfa_enforced` on; README › Staging sign-in is the runbook.
+- The second exception (ADR-310, KAN-962): `scripts/seed_test_betrieb.py` activates the three users of
+  Claude Code's test Betrieb «Claude Testgarage AG» (its own group) on staging and locally, sets their
+  passwords from `DMS_TEST_BETRIEB_*_PASSWORD` and keeps that Betrieb's `mfa_enforced` off; no one else.
 - `user_location`: primary + additional (FR-A-02); a deactivated location is refused for a new
   assignment and kept where held.
 
