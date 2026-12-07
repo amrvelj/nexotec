@@ -10,22 +10,20 @@ const DASH = '–'
  * What Parts keeps about a supplier (KAN-963, T15 «Teile»; section 3.2), as T15 draws it: our customer
  * number there, the shop's address (opened in a new tab, decision 112), the e-mail for orders, the
  * usual delivery times, «order by», the return period and the period for old parts; and the note
- * that the address and the people are the contact's (left out where the card stands on the contact
- * itself, which passes a link to T15 into the header instead).
+ * that the address and the people are the contact's — where the card stands on the contact itself,
+ * the caller puts a link to T15 in that place instead (`footer`).
  */
 export function SupplierPartsCard({
   supplier,
-  withNote = true,
-  headerAction,
+  footer,
 }: {
   supplier: PartsSupplierRead
-  withNote?: boolean
-  headerAction?: ReactNode
+  footer?: ReactNode
 }) {
   const { t } = useTranslation()
   const days = (value: number | null) => (value === null ? DASH : t('parts.supplier.days', { count: value }))
   return (
-    <OverviewCard title={t('parts.supplier.partsTitle')} badge={headerAction}>
+    <OverviewCard title={t('parts.supplier.partsTitle')}>
       <SpecGrid
         columns={3}
         items={[
@@ -50,7 +48,7 @@ export function SupplierPartsCard({
           { label: t('parts.supplier.oldPartsReturnDays'), value: days(supplier.oldPartsReturnDays) },
         ]}
       />
-      {withNote && (
+      {footer ?? (
         <Text c="dimmed" fz="xs" mt="sm">
           {t('parts.suppliers.note')}
         </Text>

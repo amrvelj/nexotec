@@ -114,9 +114,27 @@ describe('the Parts section on a supplier contact (KAN-963, section 3.2)', () =>
     renderDetail()
     await overviewShown()
     await waitFor(() => expect(backend.callsTo(SUPPLIER, 'GET')).toHaveLength(1))
+    // A refusal is final: the query's own retry (which the test client's `retry: false` does not
+    // override) asks nothing again past its first delay (1 s).
+    await new Promise((resolve) => setTimeout(resolve, 1_500))
+    expect(backend.callsTo(SUPPLIER, 'GET')).toHaveLength(1)
     expect(screen.queryByText(t('parts.supplier.partsTitle'))).toBeNull()
     expect(screen.queryByText(t('parts.supplier.sectionLoadError'))).toBeNull()
     expect(screen.queryByText(/CHF/)).toBeNull()
+  })
+
+  it('a supplier Parts does not know (404) is final too: no section, no error, asked once', async () => {
+    const backend = installFakeBackend([
+      ...contactRoutes(SUPPLIER_BUSINESS),
+      { method: 'GET', match: SUPPLIER, handler: () => status(404, { error: { code: 'not_found', message: 'no' } }) },
+    ])
+    renderDetail()
+    await overviewShown()
+    await waitFor(() => expect(backend.callsTo(SUPPLIER, 'GET')).toHaveLength(1))
+    await new Promise((resolve) => setTimeout(resolve, 1_500))
+    expect(backend.callsTo(SUPPLIER, 'GET')).toHaveLength(1)
+    expect(screen.queryByText(t('parts.supplier.partsTitle'))).toBeNull()
+    expect(screen.queryByText(t('parts.supplier.sectionLoadError'))).toBeNull()
   })
 
   it('another failure is said, and «Neu laden» asks again', async () => {

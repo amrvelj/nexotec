@@ -48,9 +48,8 @@ export function SupplierPartsSection({ contactId }: { contactId: string }) {
   return (
     <SupplierPartsCard
       supplier={supplierQuery.data}
-      withNote={false}
-      headerAction={
-        <Anchor component={Link} to={supplierHref(contactId)} fz="sm">
+      footer={
+        <Anchor component={Link} to={supplierHref(contactId)} fz="sm" mt="sm">
           {t('parts.supplier.openInParts')}
         </Anchor>
       }
