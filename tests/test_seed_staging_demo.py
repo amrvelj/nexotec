@@ -960,12 +960,14 @@ def test_a_second_deployed_run_leaves_the_staff_user_alone_and_mails_nobody(
 
 
 def test_an_address_a_dealer_user_holds_is_never_turned_into_staff(
-    deployed_seed, staff_env, client, db_session, mailbox
+    deployed_seed, staff_env, client, db_session, mailbox, capsys
 ):
     ensure_platform_tenant(client)
     staff_env(MANAGER_EMAIL)
 
     deployed_seed()
+
+    assert f"{seed_staging_demo.PLATFORM_ADMIN_EMAIL_VAR} names a user of a dealer's business" in capsys.readouterr().out
 
     assert _staff(db_session) == []
     manager = db_session.scalar(select(User).where(User.email == MANAGER_EMAIL))

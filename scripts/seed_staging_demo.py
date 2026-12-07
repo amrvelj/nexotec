@@ -267,7 +267,8 @@ def _platform_admin_data() -> UserCreate | str | None:
         return None
     try:
         return UserCreate(
-            first_name=(os.environ.get(PLATFORM_ADMIN_FIRST_NAME_VAR) or "").strip() or DEFAULT_PLATFORM_ADMIN_FIRST_NAME,
+            first_name=(os.environ.get(PLATFORM_ADMIN_FIRST_NAME_VAR) or "").strip()
+            or DEFAULT_PLATFORM_ADMIN_FIRST_NAME,
             last_name=(os.environ.get(PLATFORM_ADMIN_LAST_NAME_VAR) or "").strip() or DEFAULT_PLATFORM_ADMIN_LAST_NAME,
             email=email,
             role=UserRole.ADMIN,
