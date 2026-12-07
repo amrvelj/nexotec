@@ -1,6 +1,10 @@
 // @vitest-environment jsdom
+/// <reference types="node" />
+// Node-only reads (the grid's stylesheet as text): Vite's `?raw` hands CSS
+// to vitest as an empty module, so the file is read from disk.
 import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MantineProvider } from "@mantine/core";
@@ -31,7 +35,7 @@ vi.mock("@tanstack/react-virtual", () => ({
 
 beforeAll(() => {
   const style = document.createElement("style");
-  style.textContent = readFileSync(resolve(process.cwd(), "src/datagrid/datagrid.css"), "utf8");
+  style.textContent = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "datagrid.css"), "utf8");
   document.head.appendChild(style);
 });
 afterEach(cleanup);
