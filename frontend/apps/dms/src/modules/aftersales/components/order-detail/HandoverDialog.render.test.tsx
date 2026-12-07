@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event'
 import i18n from '../../../../i18n'
 import { renderWithProviders } from '../../../../test/renderWithProviders'
 import { ALL_ENTITLEMENTS, ALL_GATED_CAPABILITIES, installFakeBackend, status, type FakeRoute } from '../../../../test/fakeBackend'
-import type { BillingRead, ServiceOrderRead, StayRead } from '../../../../api/types'
+import type { BillingRead, ServiceOrderRead, StayPaymentRead, StayRead } from '../../../../api/types'
 import { ServiceOrderDetailPage } from '../../pages/ServiceOrderDetailPage'
 import { buildServiceOrderRowMenu } from '../serviceOrderRowMenu'
 import { HISTORY, ORDER_ID, order } from '../../test/serviceOrderFixtures'
@@ -174,11 +174,11 @@ describe('D12 «Fahrzeug übergeben» (KAN-817)', () => {
   })
 
   it('the reception tab shows the payment record and corrects an entry with a reason (KAN-1005)', async () => {
-    const first = {
-      id: 'pay-1', amount: '120.00', method: 'cash' as const, takenBy: 'user-1', takenByLabel: 'Sandra Keller',
+    const first: StayPaymentRead = {
+      id: 'pay-1', amount: '120.00', method: 'cash', takenBy: 'user-1', takenByLabel: 'Sandra Keller',
       takenAt: '2026-11-27T10:00:00Z', correctsPaymentId: null, correctionReason: null, correctedById: null,
     }
-    const departed = (payments: (typeof first)[]) =>
+    const departed = (payments: StayPaymentRead[]) =>
       ready({
         workshopStatus: 'handed_over',
         stay: {
@@ -187,8 +187,8 @@ describe('D12 «Fahrzeug übergeben» (KAN-817)', () => {
           departureMileage: 63100, paymentReceived: true, payments, paymentAmountUnknown: false,
         },
       })
-    const second = {
-      ...first, id: 'pay-2', amount: '129.25', method: 'card' as const, correctsPaymentId: 'pay-1',
+    const second: StayPaymentRead = {
+      ...first, id: 'pay-2', amount: '129.25', method: 'card', correctsPaymentId: 'pay-1',
       correctionReason: 'Falscher Betrag getippt',
     }
     const backend = install(departed([first]), [

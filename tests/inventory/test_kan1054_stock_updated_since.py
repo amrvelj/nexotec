@@ -87,7 +87,9 @@ def test_it_combines_with_a_grid_filter(client, db_session):
 def test_an_unparseable_or_offsetless_value_is_422(client, db_session):
     token, _configuration_id, _item = _stocked(client, db_session)
 
-    for value in ("yesterday", "2026-13-01T00:00:00Z", "2026-11-01T08:00:00"):
+    # Not RFC 3339: words, an impossible date, no offset, a Unix timestamp, no seconds, a date alone.
+    for value in ("yesterday", "2026-13-01T00:00:00Z", "2026-11-01T08:00:00", "1700000000", "2026-11-01T08:00Z",
+                  "2026-11-01"):
         response = _list(client, token, f"updatedSince={quote(value)}")
         assert response.status_code == 422, (value, response.text)
 

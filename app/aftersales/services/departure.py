@@ -4,7 +4,7 @@ decisions 77, 318; ruling 63; checks 38-42).
 
 | What happens | In state | Result | Refused when |
 | --- | --- | --- | --- |
-| Handover: who takes the car (the customer, the driver, or another person by name), the key, the mileage | Here | Left. Every order of the stay that is ready for billing counts as handed over. | An order of the stay is not ready for billing (decision 77, check 39). The time lies before the arrival (decision 318). With a Kreditsperre: the tick «payment received» is missing (ruling 63, check 38). |
+| Handover: who takes the car (the customer, the driver, or another person by name), the key, the mileage | Here | Left. Every order of the stay that is ready for billing counts as handed over. | An order of the stay is not ready for billing (decision 77, check 39). The time lies before the arrival (decision 318). With a Kreditsperre: the payment is not recorded — amount and method (ruling 63; since KAN-1005 ruling 210, checks 38 and 52). |
 | «Fahrzeug geht: festhalten» on a cancelled order: who took the car, and when | Here, and no live order holds the stay | Left | Another order holds the stay. The time lies before the arrival (check 41). |
 
 **Every departure passes `_gate`, and `_depart` is the one writer of a stay's end**
@@ -16,7 +16,8 @@ The departure is a fact of the stay: one step for the car, however many orders i
 (check 40). Every order of the stay gets its history row and its workshop status worked out
 again (handed over). Who took the car is never a company (criterion 3): the order's contact or
 «the driver» is refused for a business contact, and another person is named. The name is
-stored as it was shown, with the key, the mileage, the payment tick and the orders with their
+stored as it was shown, with the key, the mileage, the payment (KAN-1005: its own append-only
+entries, `service_stay_payment`) and the orders with their
 totals and terms (criterion 7). The mileage reaches `vehicle` through
 `aftersales.service_stay.departed` (section 6), which `vehicle` records as a reading with the
 source «service visit»; a lower one is kept with its flag, as at the arrival.
@@ -452,13 +453,6 @@ def _payment_record(payment: PaymentInput | PaymentCorrectionInput, taker_label:
     }
 
 
-def latest_payments(entries: list[ServiceStayPayment]) -> list[ServiceStayPayment]:
-    """The entries no later entry corrects: what counts as paid."""
-
-    corrected = {entry.corrects_payment_id for entry in entries if entry.corrects_payment_id is not None}
-    return [entry for entry in entries if entry.id not in corrected]
-
-
 def correct_payment(
     db: Session, *, tenant_id: uuid.UUID, order_id: uuid.UUID, payment_id: uuid.UUID, expected_version: int,
     actor_id: uuid.UUID, data: PaymentCorrectionInput,
@@ -523,6 +517,8 @@ def correct_payment(
         db.flush()
     except IntegrityError as exc:  # a second correction of the same entry, racing this one
         db.rollback()
+        if "uq_service_stay_payment_corrects" not in str(exc.orig):
+            raise
         raise ConflictError(
             "This entry was corrected already — correct the latest entry.",
             details={"reason": "service_stay_payment_already_corrected"},

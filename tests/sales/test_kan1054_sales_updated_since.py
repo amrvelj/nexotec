@@ -111,7 +111,9 @@ def test_it_combines_with_the_sort_and_the_cursor(client, db_session):
 
 
 @pytest.mark.parametrize("path", _LISTS)
-@pytest.mark.parametrize("value", ["yesterday", "2026-11-31T08:00:00Z", "2026-11-01T08:00:00"])
+@pytest.mark.parametrize(
+    "value", ["yesterday", "2026-11-31T08:00:00Z", "2026-11-01T08:00:00", "1700000000", "2026-11-01T08:00Z"]
+)
 def test_an_unparseable_or_offsetless_value_is_422(client, path, value):
     dealership = create_dealership(client)
     seller, _offer, _contract = _seller_with_deals(client, dealership, firstName="Ann", lastName="Roth")

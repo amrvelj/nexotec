@@ -235,9 +235,9 @@ def test_check_38_with_a_kreditsperre_the_handover_needs_payment_received(client
 
     refused = _hand_over(client, betrieb, order)
     assert refused.status_code == 409 and _reason(refused) == "service_stay_payment_not_recorded"
-    # The old tick is no payment: the amount and how it was paid are recorded, never a tick.
+    # The old tick is no payment (an unknown field is ignored): the amount and the method are recorded.
     ticked = _hand_over(client, betrieb, order, paymentReceived=True)
-    assert ticked.status_code in (409, 422)
+    assert ticked.status_code == 409 and _reason(ticked) == "service_stay_payment_not_recorded"
 
     after = _ok(_hand_over(client, betrieb, order, payment={"amount": "129.25", "method": "cash"}), 201)
     assert after["stay"]["paymentReceived"] is True
