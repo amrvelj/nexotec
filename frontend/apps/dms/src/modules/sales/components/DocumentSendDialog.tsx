@@ -22,23 +22,28 @@ export interface DocumentSendDialogProps {
  * connected is not offered at all (FR-A-52, «connected channels only»). */
 const FAILING_CONNECTION = new Set(['own_mailbox_in_error', 'business_mailbox_in_error'])
 
+// KAN-1026: whether a code has its own text is asked with `i18n.exists` —
+// a `t()` with an empty default answers the missing-key marker for a key no
+// bundle has (parseMissingKeyHandler), so it never fell back to the generic text.
+type HasText = (key: string) => boolean
+
 /** Why a channel cannot send now, in the UI language: Contacts' refusal by
  * its own reason, every other block by its code. A missing standard text is
  * no block where the author may write their own: it is said as a note. */
-function blockedMessage(t: TFunction, option: SalesSendChannelOption): string | null {
+function blockedMessage(t: TFunction, hasText: HasText, option: SalesSendChannelOption): string | null {
   if (option.blocked == null) return null
   if (option.blocked === 'message_text_missing' && option.textEditable) return null
   // WhatsApp's text is fixed: the author cannot write one, only create and approve it.
   if (option.blocked === 'message_text_missing') return t('salesDocuments.send.blocked.message_text_missing_fixed')
   if (option.blocked === 'recipient_refused') {
     const key = option.refusal ? `salesDocuments.send.refusal.${option.refusal}` : null
-    return key && t(key, { defaultValue: '' }) ? t(key) : t('salesDocuments.send.refusal.generic')
+    return key && hasText(key) ? t(key) : t('salesDocuments.send.refusal.generic')
   }
   const key = `salesDocuments.send.blocked.${option.blocked}`
-  return t(key, { defaultValue: '' }) ? t(key) : t('salesDocuments.send.blocked.generic')
+  return hasText(key) ? t(key) : t('salesDocuments.send.blocked.generic')
 }
 
-function toChannel(t: TFunction, option: SalesSendChannelOption): SendMessageChannel {
+function toChannel(t: TFunction, hasText: HasText, option: SalesSendChannelOption): SendMessageChannel {
   const delivery =
     option.delivery === 'attachment'
       ? option.senderAddress
@@ -56,7 +61,7 @@ function toChannel(t: TFunction, option: SalesSendChannelOption): SendMessageCha
     note: note || null,
     text: option.text,
     textEditable: option.textEditable,
-    blockedMessage: blockedMessage(t, option),
+    blockedMessage: blockedMessage(t, hasText, option),
   }
 }
 
@@ -66,7 +71,7 @@ function toChannel(t: TFunction, option: SalesSendChannelOption): SendMessageCha
  * the channels the Betrieb can send on are offered (FR-A-52).
  */
 export function DocumentSendDialog({ documentId, opened, onClose, onSent }: DocumentSendDialogProps) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const sendKey = useIdempotencyKey()
@@ -86,7 +91,7 @@ export function DocumentSendDialog({ documentId, opened, onClose, onSent }: Docu
   const options = optionsQuery.data
   const channels = (options?.channels ?? [])
     .filter((option) => option.ready || FAILING_CONNECTION.has(option.notReadyReason ?? ''))
-    .map((option) => toChannel(t, option))
+    .map((option) => toChannel(t, (key) => i18n.exists(key), option))
 
   const send = async (channel: string, text: string | undefined) => {
     setSending(true)
