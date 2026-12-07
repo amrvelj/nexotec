@@ -32,6 +32,7 @@ from app.platform.identity.models.user import User, UserRole, UserStatus
 from app.platform.identity.schemas.user import UserCreate
 from app.platform.identity.services import user as user_service
 from app.platform.organisation.models.dealership import (
+    PLATFORM_DEALERSHIP_ID,
     DealerGroup,
     Dealership,
     DealershipStatus,
@@ -51,6 +52,7 @@ from tests.identity_support import (
     last_mail_to,
     token_in,
 )
+from tests.platform_tenant_support import ensure_platform_tenant
 from tests.token_support import dealer_group_of
 
 PASSWORD = "staging-horse-secret-2026"
@@ -872,3 +874,130 @@ def test_the_shared_users_records_go_to_the_unassigned_queue(seed, deployed_seed
         select(AuditEvent).where(AuditEvent.entity_id == shared.id, AuditEvent.action == "ownership_transferred")
     ).all()
     assert handed and all(a.reason == "kan551_shared_demo_login_retired" for a in handed)
+
+
+# --- KAN-1056: staging's first Nexotec staff user ------------------------------------------------
+
+STAFF_EMAIL = "staff@nexotec-staging.example"
+
+
+@pytest.fixture()
+def staff_env(monkeypatch):
+    """Sets (or clears) the staff user's address for the next deployed run."""
+
+    def set_to(email: str | None) -> None:
+        if email is None:
+            monkeypatch.delenv(seed_staging_demo.PLATFORM_ADMIN_EMAIL_VAR, raising=False)
+        else:
+            monkeypatch.setenv(seed_staging_demo.PLATFORM_ADMIN_EMAIL_VAR, email)
+
+    return set_to
+
+
+def _staff(db_session) -> list[User]:
+    return list(db_session.scalars(select(User).where(User.tenant_id == PLATFORM_DEALERSHIP_ID)).all())
+
+
+def test_a_deployed_run_invites_the_staff_user_into_the_platform_tenant(
+    deployed_seed, staff_env, client, db_session, mailbox
+):
+    ensure_platform_tenant(client)
+    staff_env(STAFF_EMAIL)
+
+    deployed_seed()
+
+    staff = _staff(db_session)
+    assert [(u.email, u.status, u.access_roles, u.is_dealer_manager) for u in staff] == [
+        (STAFF_EMAIL, UserStatus.INVITED, [AccessRole.PLATFORM_ADMIN.value], False)
+    ]
+    assert (staff[0].created_by, staff[0].updated_by) == (staff[0].id, staff[0].id)
+    assert sorted(mail.to for mail in mailbox) == sorted([MANAGER_EMAIL, STAFF_EMAIL])
+    audit = db_session.scalars(
+        select(AuditEvent).where(AuditEvent.entity_id == staff[0].id, AuditEvent.action == "create")
+    ).all()
+    assert [(a.actor_id, a.reason) for a in audit] == [(None, seed_staging_demo.AUDIT_REASON)]
+    assert platform_reconciliation.run(db_session).orphans_found == 0
+
+
+def test_the_invited_staff_user_enrols_a_factor_and_can_deliver_events(deployed_seed, staff_env, client, mailbox):
+    """The point of the ticket: the staff user reaches the drain (KAN-952)."""
+
+    ensure_platform_tenant(client)
+    staff_env(STAFF_EMAIL)
+    deployed_seed()
+
+    accepted = client.post(
+        "/v1/auth/invitations/accept",
+        json={"token": token_in(last_mail_to(mailbox, STAFF_EMAIL)), "password": STRONG_PASSWORD},
+    )
+    assert accepted.status_code == 200, accepted.text
+    assert accepted.json()["session"]["mfaEnrolmentRequired"] is True
+    cookie = accepted.cookies.get("dms_session")
+    _enrol_totp(client, cookie)
+    me = client.get("/v1/auth/me", headers=cookie_headers(cookie))
+    assert me.status_code == 200, me.text
+    assert AccessRole.PLATFORM_ADMIN.value in me.json()["user"]["accessRoles"]
+    drained = client.post("/v1/platform/outbox/drain", headers=cookie_headers(cookie))
+    assert drained.status_code == 200, drained.text
+
+
+def test_a_second_deployed_run_leaves_the_staff_user_alone_and_mails_nobody(
+    deployed_seed, staff_env, client, db_session, mailbox
+):
+    ensure_platform_tenant(client)
+    staff_env(STAFF_EMAIL)
+    deployed_seed()
+    before = _all_counts(db_session)
+    staff_before = [(u.id, u.version, u.updated_at, u.invited_at) for u in _staff(db_session)]
+    db_session.rollback()
+
+    deployed_seed()
+
+    db_session.expire_all()
+    assert _all_counts(db_session) == before
+    assert [(u.id, u.version, u.updated_at, u.invited_at) for u in _staff(db_session)] == staff_before
+    assert len(mailbox) == 2
+
+
+def test_an_address_a_dealer_user_holds_is_never_turned_into_staff(
+    deployed_seed, staff_env, client, db_session, mailbox, capsys
+):
+    ensure_platform_tenant(client)
+    staff_env(MANAGER_EMAIL)
+
+    deployed_seed()
+
+    assert f"{seed_staging_demo.PLATFORM_ADMIN_EMAIL_VAR} names a user of a dealer's business" in capsys.readouterr().out
+
+    assert _staff(db_session) == []
+    manager = db_session.scalar(select(User).where(User.email == MANAGER_EMAIL))
+    assert manager.access_roles == [AccessRole.SALES.value]
+    assert [mail.to for mail in mailbox] == [MANAGER_EMAIL]
+
+
+def test_without_the_variable_or_the_platform_tenant_no_staff_user_is_invited(
+    deployed_seed, staff_env, client, db_session, mailbox
+):
+    staff_env(STAFF_EMAIL)
+    deployed_seed()  # no platform tenant yet
+    assert _staff(db_session) == []
+
+    ensure_platform_tenant(client)
+    staff_env(None)
+    deployed_seed()
+    assert _staff(db_session) == []
+    assert [mail.to for mail in mailbox] == [MANAGER_EMAIL]
+
+
+def test_an_invalid_staff_address_exits_1_and_writes_nothing(deployed_seed, staff_env, client, db_session, mailbox):
+    ensure_platform_tenant(client)
+    staff_env("not-an-address")
+    before = _all_counts(db_session)
+    db_session.rollback()
+
+    with pytest.raises(SystemExit) as exited:
+        deployed_seed()
+
+    assert exited.value.code == 1
+    assert _all_counts(db_session) == before
+    assert mailbox == []
