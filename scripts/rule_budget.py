@@ -8,7 +8,8 @@ always). Every byte of them is paid again by each reviewer pass. The budget (.cl
 of the scenarios below at most their `SCENARIO_LIMITS` in total.
 
     python3 scripts/rule_budget.py sizes             # every file's size against its limit
-    python3 scripts/rule_budget.py check             # the config lane of scripts/dev/check: exit 1 when over budget
+    python3 scripts/rule_budget.py check             # the config lane of scripts/dev/check: exit 1 when over budget,
+                                                     # a WARN line when a scenario has under 3,000 bytes left
     python3 scripts/rule_budget.py scenarios         # which rule files three typical tickets load, origin/main vs now
 
 `check` applies the plain limits, with no allowlist and no exception: a file over its limit fails,
@@ -33,6 +34,10 @@ CLAUDE_LIMIT = 16_000
 OWN_LIMITS = {".claude/rules/events.md": 4_000, ".claude/rules/tests.md": 4_000}
 # What a ticket of that shape may load in total (KAN-615, criterion 4).
 SCENARIO_LIMITS = {"full-stack sales ticket": 60_000, "one-file frontend fix": 15_000}
+# KAN-1051: the full-stack sales scenario ran out of room three times, each time found by an unrelated
+# ticket failing at the limit. Below this much headroom `check` warns (it still passes), so the session
+# that brings a scenario close splits a file then, not the next one to add a line.
+SCENARIO_WARN_HEADROOM = 3_000
 
 # Three ticket shapes (epic KAN-609): the files such a session reads. Each entry lists alternatives;
 # the first that exists at the ref counts, so a scenario survives a file moving (KAN-616's locales).
@@ -200,6 +205,14 @@ def scenario_problems(totals: dict[str, int]) -> list[str]:
             f"a file" for scenario, limit in SCENARIO_LIMITS.items() if totals.get(scenario, 0) > limit]
 
 
+def scenario_warnings(totals: dict[str, int]) -> list[str]:
+    """Scenarios within `SCENARIO_WARN_HEADROOM` of their limit but not over it (KAN-1051)."""
+    return [f"the {scenario} has {limit - totals[scenario]:,} bytes of headroom, under {SCENARIO_WARN_HEADROOM:,}: "
+            f"split out what another audience needs (.claude/README.md) or file a ticket, before the next line "
+            f"fails an unrelated branch" for scenario, limit in SCENARIO_LIMITS.items()
+            if 0 <= limit - totals.get(scenario, 0) < SCENARIO_WARN_HEADROOM]
+
+
 def print_sizes(now: dict[str, int], before: dict[str, int] | None = None) -> None:
     for path, size in now.items():
         limit = limit_for(path)
@@ -244,8 +257,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"rule budget: rule files <= {RULE_LIMIT} bytes, {CLAUDE_MD} <= {CLAUDE_LIMIT} "
               f"(base {base_ref[:10] if base_ref else 'none'}):")
         print_sizes(now, before)
-        found = (problems(now) + scenario_problems(scenario_report(work, "scenarios (working tree)"))
-                 + missing_scenario_files(work))
+        totals = scenario_report(work, "scenarios (working tree)")
+        found = problems(now) + scenario_problems(totals) + missing_scenario_files(work)
+        for line in scenario_warnings(totals):
+            print(f"WARN: {line}")
         for line in found:
             print(f"FAIL: {line}")
         return 1 if found else 0

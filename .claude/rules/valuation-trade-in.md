@@ -63,10 +63,6 @@ KAN-615. Last verified against main@ddd3bda (2026-12-07). -->
   its trade-in valuation when it names none (`contract_carry.take_buyer_as_contact`, its own commit after the
   signed row, audited); one naming a contact keeps it (KAN-929 Q1). «Kontakt zuordnen» refuses a used one, or one an
   open contract carries (`open_contract_carries_it`).
-- **Stock's `valuationRef`** (ADR-074) is set by inventory's own `sales.contract.confirmed`
-  consumer when it creates the pipeline item, read through `valuation.public` in the same
-  transaction — Sales never writes it (`inventory.public.set_valuation_ref` has no production
-  caller). The event's `tradeIn` block names the valuation by id, never its figure; Stock takes the
-  figure from the valuation (`pricingSnapshot.tradeInValue` is the deal's credit, ignored by Stock).
+- **Stock's `valuationRef`** (ADR-074): Stock's own consumer writes it, never Sales (`events-stock-sales.md`).
 - **Nightly reconciliation of trade-ins** (reports, never repairs): `valuation-trade-in-reconciliation.md`.
 - A manual figure is marked manual wherever it renders (`valuation.md`).

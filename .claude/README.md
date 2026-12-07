@@ -26,7 +26,9 @@ Budget: a rule file at most **12,000 bytes**, `CLAUDE.md` at most **16,000 bytes
 full-stack sales ticket at most **60,000 bytes** of rules in total and a one-file frontend fix
 **15,000** (KAN-615). `scripts/dev/check`'s `config` lane runs `scripts/rule_budget.py check`,
 which prints every file's size and the scenarios' totals and fails over any of these, with no
-allowlist and no exception. A file that outgrows its budget is split by sub-area, each part with
+allowlist and no exception; under **3,000 bytes** of a scenario's headroom it prints a `WARN:` line and
+still passes (KAN-1051) — split then, moving what another audience needs into a file the scenario
+does not load. A file that outgrows its budget is split by sub-area, each part with
 globs for its own files only — in the frontend, a file list until it has module folders (KAN-611).
 `scripts/rule_budget.py scenarios` shows which rule files three typical tickets load, before and
 after a change.
