@@ -244,4 +244,16 @@ describe('the supplier (KAN-963, T15)', () => {
     expect(await screen.findByText(t('parts.supplier.loadError'))).toBeTruthy()
     expect(screen.queryByText(/CHF/)).toBeNull()
   })
+
+  it('«Artikel» has the Columns panel and the server\'s search, the search in the URL', async () => {
+    const user = userEvent.setup()
+    const backend = install(supplier())
+    renderPage('/parts/suppliers/contact-9?tab=articles')
+    await screen.findByText('Bremsbeläge vorne')
+    expect(screen.getByRole('button', { name: new RegExp(i18n.t('common.columnPanel.trigger')) })).toBeTruthy()
+    await user.type(screen.getByPlaceholderText(t('parts.articles.searchPlaceholder')), 'brems')
+    await waitFor(() => expect(backend.callsTo(ARTICLES, 'GET').some((call) => call.params.get('q') === 'brems')).toBe(true))
+    expect(backend.callsTo(ARTICLES, 'GET').filter((call) => call.params.get('q') === 'brems').every((call) => call.params.get('supplierContactId') === 'contact-9')).toBe(true)
+    await waitFor(() => expect(screen.getByTestId('where').textContent).toContain('articlesQ=brems'))
+  })
 })

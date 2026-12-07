@@ -45,7 +45,10 @@ const shopAddressFits = (value: string) => {
   }
 }
 const emailFits = (value: string) => value.trim() === '' || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim())
-const daysFit = (value: string | number) => value === '' || (Number.isInteger(Number(value)) && Number(value) >= 1 && Number(value) <= 3650)
+/** The server's `PERIOD_DAYS_MAXIMUM` (`app/parts/models/supplier.py`). */
+const PERIOD_DAYS_MAXIMUM = 3650
+const daysFit = (value: string | number) =>
+  value === '' || (Number.isInteger(Number(value)) && Number(value) >= 1 && Number(value) <= PERIOD_DAYS_MAXIMUM)
 /** The API's field (camelCase or snake_case in a 422's location) → the dialog's. */
 const FIELD_OF: Record<string, keyof Form> = {
   shopUrl: 'shopUrl',
@@ -100,7 +103,7 @@ export function SupplierDialog({ opened, supplier, onClose, onSaved, onReload }:
     if (refused === key) setRefused(null)
   }
   const was = fill(supplier)
-  const days = t('parts.supplier.invalid.days')
+  const days = t('parts.supplier.invalid.days', { max: PERIOD_DAYS_MAXIMUM })
   const MESSAGE: Record<(typeof FIELD_ERRORS)[number], string> = {
     shopUrl: t('parts.supplier.invalid.shopUrl'),
     orderEmail: t('parts.supplier.invalid.orderEmail'),

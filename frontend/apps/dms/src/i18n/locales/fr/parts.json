@@ -221,12 +221,12 @@
     "columns": {
       "name": "Fournisseur"
     },
-    "noneHint": "Le rôle «Fournisseur» se donne à un contact entreprise dans les contacts."
+    "noneHint": "Le rôle «Fournisseur» se donne à un contact entreprise dans les contacts.",
+    "searchPlaceholder": "Rechercher fournisseur, numéro ou «commander jusqu'à» …"
   },
   "supplier": {
     "accountNumber": "Notre numéro client",
     "accountNumberInline": "Notre numéro client : {{number}}",
-    "orderCutoffInline": "Commander : {{cutoff}}",
     "shopUrl": "Adresse de la boutique",
     "orderEmail": "E-mail pour les commandes",
     "deliveryTimes": "Délai de livraison et tournées habituels",
@@ -256,7 +256,7 @@
     "invalid": {
       "shopUrl": "Une adresse commençant par http:// ou https://, sans espaces ni identifiants.",
       "orderEmail": "Une adresse e-mail, p. ex. commandes@fournisseur.ch.",
-      "days": "Jours entiers, de 1 à 3650."
+      "days": "Jours entiers, de 1 à {{max, number}}."
     }
   }
 }

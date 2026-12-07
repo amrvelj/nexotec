@@ -41,7 +41,7 @@ Last verified against main@ddd3bda (2026-12-07). -->
 
 Filters, saved views, URL state and the list-query layer: `ui-grid-filters.md`.
 
-- **Every grid** (UI/UX Core Principles): every column sortable server-side (the short administration lists sort in the browser: kit `sortRowsInBrowser`, sort in the URL via `useSortInUrl`; ADR-158, KAN-516); column order,
+- **Every grid** (UI/UX Core Principles): every column sortable server-side (the short administration lists, and a Betrieb's suppliers (T14, read whole), sort in the browser: kit `sortRowsInBrowser`, sort in the URL via `useSortInUrl`; ADR-158, KAN-516); column order,
   visibility, width and pinning configurable and persisted per user; a three-dots row menu on every
   row; cursor-based lazy loading; maximum density; Shift + wheel scrolls horizontally.
 - **ADR-060** — every persisted field is available as a column; a documented subset is visible by

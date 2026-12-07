@@ -121,4 +121,31 @@ describe('the suppliers (KAN-963, T14)', () => {
     expect(await screen.findByText(t('parts.suppliers.loadError'))).toBeTruthy()
     expect(screen.queryByText(/CHF/)).toBeNull()
   })
+
+  it('every field is a column the Columns panel can show; the search narrows the rows and lives in the URL', async () => {
+    const user = userEvent.setup()
+    installFakeBackend([
+      {
+        method: 'GET',
+        match: SUPPLIERS,
+        handler: () => ({
+          items: [supplier({ shopUrl: 'https://shop.teile-muster.example' }), supplier({ contactId: 'contact-8', name: 'Beispiel Autoteile AG', accountNumber: null })],
+          nextCursor: null,
+          total: 2,
+          totalIsEstimate: false,
+        }),
+      },
+    ])
+    renderList()
+    await screen.findByText('Teile Muster AG')
+    // The shop is hidden by default and can be put on screen (ADR-060).
+    expect(screen.queryByText('https://shop.teile-muster.example')).toBeNull()
+    await user.click(screen.getByRole('button', { name: new RegExp(i18n.t('common.columnPanel.trigger')) }))
+    await user.click(await screen.findByRole('checkbox', { name: t('parts.supplier.shopUrl') }))
+    expect(await screen.findByText('https://shop.teile-muster.example')).toBeTruthy()
+    await user.keyboard('{Escape}')
+    await user.type(screen.getByPlaceholderText(t('parts.suppliers.searchPlaceholder')), '1044')
+    await waitFor(() => expect(screen.queryByText('Beispiel Autoteile AG')).toBeNull())
+    expect(screen.getByText('Teile Muster AG')).toBeTruthy()
+  })
 })

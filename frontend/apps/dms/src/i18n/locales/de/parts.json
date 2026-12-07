@@ -221,12 +221,12 @@
     "columns": {
       "name": "Lieferant"
     },
-    "noneHint": "Die Rolle «Lieferant» geben Sie einem Geschäftskontakt in den Kontakten."
+    "noneHint": "Die Rolle «Lieferant» geben Sie einem Geschäftskontakt in den Kontakten.",
+    "searchPlaceholder": "Lieferant, Nummer oder «Bestellen bis» suchen …"
   },
   "supplier": {
     "accountNumber": "Unsere Kundennummer",
     "accountNumberInline": "Unsere Kundennummer: {{number}}",
-    "orderCutoffInline": "Bestellen: {{cutoff}}",
     "shopUrl": "Adresse des Shops",
     "orderEmail": "E-Mail für Bestellungen",
     "deliveryTimes": "Übliche Lieferzeit und Touren",
@@ -256,7 +256,7 @@
     "invalid": {
       "shopUrl": "Eine Adresse mit http:// oder https://, ohne Leerzeichen und ohne Anmeldedaten.",
       "orderEmail": "Eine E-Mail-Adresse, z. B. bestellung@lieferant.ch.",
-      "days": "Ganze Tage, 1 bis 3650."
+      "days": "Ganze Tage, 1 bis {{max, number}}."
     }
   }
 }

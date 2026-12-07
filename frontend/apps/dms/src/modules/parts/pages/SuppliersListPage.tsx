@@ -1,14 +1,16 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { Anchor, Stack, Text, Title } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
 import { Building2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Link, useNavigate } from 'react-router-dom'
-import { DataGrid, defaultColumnLayout, type GridColumnDef, sortRowsInBrowser, type SortSpec } from '@nexotec/ui-kit'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { ActionBar, ColumnConfigPanel, DataGrid, defaultColumnLayout, type GridColumnDef, sortRowsInBrowser, type SortSpec } from '@nexotec/ui-kit'
 import { fetchEveryPage } from '../../../api/fetchEveryPage'
 import type { PartsSupplierRead } from '../../../api/types'
 import { useAuth } from '../../../auth/AuthContext'
 import { useCanWrite } from '../../../auth/useCanWrite'
+import { useActionBarLabels } from '../../../hooks/useActionBarLabels'
+import { useColumnPanelLabels } from '../../../hooks/useColumnPanelLabels'
 import { useDataGridLabels } from '../../../hooks/useDataGridLabels'
 import { useGridPreferences } from '../../../hooks/useGridPreferences'
 import { useSortInUrl } from '../../../hooks/useSortInUrl'
@@ -37,7 +39,24 @@ export function SuppliersListPage() {
   const dealershipId = activeDealership?.id ?? ''
   const canWrite = useCanWrite('parts_articles')
   const labels = useDataGridLabels()
-  const { density } = useUiPreferencesContext()
+  const actionBarLabels = useActionBarLabels()
+  const columnPanelLabels = useColumnPanelLabels()
+  const { density, setDensity } = useUiPreferencesContext()
+  // The search lives in the URL (ADR-056); a short list is searched where it is sorted, in the browser.
+  const [searchParams, setSearchParams] = useSearchParams()
+  const [query, setQuery] = useState(() => searchParams.get('q') ?? '')
+  const search = (next: string) => {
+    setQuery(next)
+    setSearchParams(
+      (prev) => {
+        const params = new URLSearchParams(prev)
+        if (next) params.set('q', next)
+        else params.delete('q')
+        return params
+      },
+      { replace: true },
+    )
+  }
   const gridPrefs = useGridPreferences(GRID_KEY, { sort: DEFAULT_SORT })
   const [sort, setSort] = useSortInUrl(gridPrefs, 'sort')
 
@@ -115,7 +134,17 @@ export function SuppliersListPage() {
   }, [t])
   const columnRegistry = useMemo(() => columnRegistryOf(columns), [columns])
   const columnLayout = useMemo(() => gridPrefs.columnLayout ?? defaultColumnLayout(columnRegistry), [gridPrefs.columnLayout, columnRegistry])
-  const rows = useMemo(() => sortRowsInBrowser(suppliers.data?.items ?? [], sort, columns, locale), [suppliers.data, sort, columns, locale])
+  const rows = useMemo(() => {
+    const needle = query.trim().toLocaleLowerCase(locale)
+    const found = (suppliers.data?.items ?? []).filter(
+      (row) =>
+        !needle ||
+        [row.name, row.accountNumber, row.orderCutoff, row.deliveryTimes, row.orderEmail, row.shopUrl].some((value) =>
+          (value ?? '').toLocaleLowerCase(locale).includes(needle),
+        ),
+    )
+    return sortRowsInBrowser(found, sort, columns, locale)
+  }, [suppliers.data, query, sort, columns, locale])
 
   return (
     <Stack gap="md">
@@ -125,6 +154,19 @@ export function SuppliersListPage() {
           {t('parts.suppliers.subtitle')}
         </Text>
       </div>
+      <ActionBar
+        labels={actionBarLabels}
+        searchValue={query}
+        onSearchChange={search}
+        searchPlaceholder={t('parts.suppliers.searchPlaceholder')}
+        density={density}
+        onDensityChange={setDensity}
+        onRefresh={() => void suppliers.refetch()}
+        refreshing={suppliers.isRefetching}
+        columnsSlot={
+          <ColumnConfigPanel registry={columnRegistry} layout={columnLayout} onLayoutChange={gridPrefs.setColumnLayout} labels={columnPanelLabels} />
+        }
+      />
       <DataGrid<PartsSupplierRead>
         ariaLabel={t('parts.suppliers.title')}
         columns={columns}
@@ -150,7 +192,7 @@ export function SuppliersListPage() {
         onLoadMore={() => {}}
         total={rows.length}
         totalIsEstimate={false}
-        isFiltered={false}
+        isFiltered={query.trim() !== ''}
         labels={labels}
         emptyState={{ icon: <Building2 size={24} />, title: t('parts.suppliers.none'), description: t('parts.suppliers.noneHint') }}
         columnLayout={columnLayout}

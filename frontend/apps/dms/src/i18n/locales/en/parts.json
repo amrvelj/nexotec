@@ -221,12 +221,12 @@
     "columns": {
       "name": "Supplier"
     },
-    "noneHint": "The role «Supplier» is given to a business contact in Contacts."
+    "noneHint": "The role «Supplier» is given to a business contact in Contacts.",
+    "searchPlaceholder": "Search supplier, number or «order by» …"
   },
   "supplier": {
     "accountNumber": "Our customer number",
     "accountNumberInline": "Our customer number: {{number}}",
-    "orderCutoffInline": "Order by: {{cutoff}}",
     "shopUrl": "Shop address",
     "orderEmail": "E-mail for orders",
     "deliveryTimes": "Usual delivery time and rounds",
@@ -256,7 +256,7 @@
     "invalid": {
       "shopUrl": "An address starting with http:// or https://, without spaces or login.",
       "orderEmail": "An e-mail address, e.g. orders@supplier.ch.",
-      "days": "Whole days, 1 to 3650."
+      "days": "Whole days, 1 to {{max, number}}."
     }
   }
 }
