@@ -58,6 +58,9 @@ export function SalesDocumentsSection({
 
   const blockedByContract = ownerType === 'offer' && liveContractNumber != null
   const blockedByCancellation = ownerType === 'offer' && offerCancelled && !blockedByContract
+  // The offer refuses a new document — a live contract or a cancellation —
+  // and the section says which beneath the button (ADR-061).
+  const documentRefused = blockedByContract || blockedByCancellation
 
   const basePath = ownerType === 'offer' ? `/sales/offers/${ownerId}` : `/sales/contracts/${ownerId}`
 
@@ -168,7 +171,7 @@ export function SalesDocumentsSection({
             size="xs"
             leftSection={<FileText size={14} />}
             loading={generating}
-            disabled={blockedByContract || blockedByCancellation}
+            disabled={documentRefused}
             onClick={() => void generate()}
           >
             {t('salesDocuments.generate')}
