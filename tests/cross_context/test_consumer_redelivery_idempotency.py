@@ -735,28 +735,37 @@ def _delivered_published_item(db_session, monkeypatch):
     return item, adapter
 
 
+def _feed_due_changes(db) -> int:
+    """KAN-1032 (ADR-307): the feed consumers record the feed as due; the
+    window's pass sends it. Applied once, the due row counts one change."""
+
+    from app.inventory.models.marketplace_feed_due import MarketplaceFeedDue
+
+    return db.scalar(select(func.coalesce(func.sum(MarketplaceFeedDue.changes), 0)))
+
+
 def _stock_item_listing_changed(db_session, engine, monkeypatch):
-    """KAN-957: a published car's listing text changed — its feed goes out again."""
+    """KAN-957: a published car's listing text changed — its feed is due again."""
 
     from app.inventory.schemas.publishing import ListingTextUpdate
     from app.inventory.services.publishing import update_listing_text
 
-    item, adapter = _delivered_published_item(db_session, monkeypatch)
+    item, _ = _delivered_published_item(db_session, monkeypatch)
     update_listing_text(
         db_session, item=item, channel=MarketplaceChannel.AUTOSCOUT24,
         data=ListingTextUpdate(zusatztitel="Neu"), actor_id=uuid.uuid4(),
     )
     message = _message(db_session, "inventory.stock_item.listing_changed", item.id)
-    return message, lambda db: len(adapter.transmitted)
+    return message, _feed_due_changes
 
 
 def _stock_item_commercial_changed_for_feed(db_session, engine, monkeypatch):
-    """KAN-957: a published car's price changed — its feed goes out again."""
+    """KAN-957: a published car's price changed — its feed is due again."""
 
     from app.inventory.schemas.stock_item import StockItemUpdate
     from app.inventory.services.stock_item import update_stock_item
 
-    item, adapter = _delivered_published_item(db_session, monkeypatch)
+    item, _ = _delivered_published_item(db_session, monkeypatch)
     update_stock_item(
         db_session, item=item, data=StockItemUpdate(effective_price=Decimal("18500.00")), actor_id=uuid.uuid4()
     )
@@ -768,7 +777,7 @@ def _stock_item_commercial_changed_for_feed(db_session, engine, monkeypatch):
         )
         .order_by(OutboxMessage.occurred_at.desc(), OutboxMessage.id.desc())
     ).first()
-    return message, lambda db: len(adapter.transmitted)
+    return message, _feed_due_changes
 
 
 def _website_listing_changed(db_session, engine, monkeypatch):

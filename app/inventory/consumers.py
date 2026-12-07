@@ -29,12 +29,17 @@ and `consumer_name` of each:
   merged contact moves to the survivor, with its name
   (app.inventory.services.supplier_labels). KAN-464 PR-5 retired its
   pre-rename twin on `customer.merged` (ADR-210).
+- `inventory.stock_item.listing_changed` / `.commercial_changed` ->
+  `inventory.marketplace_transmission_on_listing_changed` /
+  `_on_commercial_changed` (KAN-957): record that the channel's feed is due;
+  `send_due_marketplace_feeds`, a pass of the worker's loop, sends it once the
+  edits have gone quiet (KAN-1032, ADR-307).
 """
 
 import uuid
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, sessionmaker
 
 from app.contact.public import resolve_live_contact_id
 from app.core.merge_chain import locked_end_of_chain
@@ -45,7 +50,7 @@ from app.inventory.models.stock_item_publishing import (
     StockItemPublishing,
     TransmissionStatus,
 )
-from app.inventory.services import listing_withdrawal, marketplace_transmission, vehicle_merge
+from app.inventory.services import feed_window, listing_withdrawal, marketplace_transmission, vehicle_merge
 from app.inventory.services.pipeline import handle_sales_contract_confirmed
 from app.inventory.services.reservation import record_contract_cancelled
 from app.inventory.services.sales_contract import apply_contract_message
@@ -86,19 +91,21 @@ def _resend_feed_after_change(
 ) -> None:
     """KAN-957: the car (the message's aggregate) changed on `channel` at
     `occurred_at`. AS24 takes a full delivery, so the channel's whole feed is
-    sent again — unless it need not be:
+    due again — unless it need not be:
 
     - the car is no longer published there: its unpublish has its own fact,
       whose consumer sends the feed without it;
     - a feed holding the car was delivered after the change (its row reads
       TRANSMITTED with a later `last_attempted_at`): that feed already carried
-      the change. Ten edits in a minute so lead to one delivery once the first
-      of their consumers has sent it. A failed attempt does not count, so the
-      outbox's retry of a feed the connection refused still sends it.
+      the change. A failed attempt does not count.
 
-    Edits spaced further apart than the worker's poll each lead to their own
-    delivery: nothing waits for a later edit (ADR-297). `occurred_at` and the
-    feed's stamp come from the writer's and the worker's clocks."""
+    KAN-1032 (ADR-307): the consumer does not send the feed itself; it records
+    that the feed is due (`feed_window.record_change`, in the harness's
+    transaction), and the worker's pass sends it once the edits have gone quiet
+    for 30 s, at most 5 minutes after the first — so a dealer's edits spaced
+    further apart than the worker's poll lead to one delivery, not one each.
+    `occurred_at` and the feed's stamp come from the writer's and the worker's
+    clocks."""
 
     row = db.scalar(
         select(StockItemPublishing).where(
@@ -115,9 +122,15 @@ def _resend_feed_after_change(
         and row.last_attempted_at > message.occurred_at
     ):
         return
-    # The feed is built from what is committed now, not from the row this check loaded.
-    db.expire_all()
-    marketplace_transmission.assemble_and_transmit(db, tenant_id=tenant_id, channel=channel)
+    feed_window.record_change(db, tenant_id=tenant_id, channel=channel, occurred_at=message.occurred_at)
+
+
+def send_due_marketplace_feeds(session_factory: sessionmaker[Session]) -> int:
+    """KAN-1032 (ADR-307): the worker's pass (and staging's drain) over the
+    feeds the change consumers recorded as due — each sent once its window has
+    ended (app.inventory.services.feed_window). Returns how many were tried."""
+
+    return feed_window.send_due(session_factory)
 
 
 def handle_stock_item_listing_changed_message(db: Session, message: OutboxMessage) -> None:

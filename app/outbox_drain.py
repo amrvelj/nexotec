@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.core.outbox_transport import InProcessTransport
 from app.core.outbox_worker import poll_once
 from app.integration.public import register_mail_grant_revokers
+from app.inventory.consumers import send_due_marketplace_feeds
 from app.worker import register_handlers, register_process_registries
 
 logger = logging.getLogger("app.worker")
@@ -66,11 +67,14 @@ def drain_pending_events(session_factory: sessionmaker[Session], *, max_rounds: 
         dead += result.dead
         if result.claimed == 0:
             break
+    # KAN-1032 (ADR-307): the change consumers only record a feed as due; on staging, whose
+    # facts are usually older than the window, the drain sends those that are due now.
+    feeds = send_due_marketplace_feeds(session_factory)
     drained = DrainResult(
         rounds=rounds, claimed=claimed, published=published, retried=retried, dead=dead,
         more_pending=rounds >= max_rounds and last_claimed > 0,
     )
-    logger.info("outbox drained", extra=dataclasses.asdict(drained))
+    logger.info("outbox drained", extra={**dataclasses.asdict(drained), "marketplaceFeeds": feeds})
     return drained
 
 

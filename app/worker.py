@@ -92,6 +92,7 @@ from app.inventory.consumers import (
     handle_stock_item_listing_changed_message,
     handle_stock_item_published_message,
     handle_stock_item_unpublished_message,
+    send_due_marketplace_feeds,
 )
 from app.inventory.consumers import (
     handle_vehicle_merged_message as move_stock_items_on_vehicle_merged,
@@ -733,6 +734,17 @@ def run(*, max_iterations: int | None = None) -> None:
             daily_db.close()
         if ran:
             logger.info("daily jobs ran", extra={"jobs": ran})
+
+        # KAN-1032 (ADR-307): the marketplace feeds whose edits have gone quiet. A refused
+        # delivery is retried by the pass itself; anything else it raises must not stop the loop
+        # (the row stays due, and reconciliation reports it once overdue).
+        try:
+            feeds = send_due_marketplace_feeds(SessionLocal)
+        except Exception:
+            logger.exception("marketplace feed pass failed")
+        else:
+            if feeds:
+                logger.info("marketplace feeds sent", extra={"feeds": feeds})
 
         if result.claimed:
             logger.info(
