@@ -8,7 +8,7 @@ paths:
 ---
 <!-- Maintainer note. KAN-814 part 3a; section 3.5 (table «Clock entry»), decision 81, checks 30, 31, 42 of
 «Build slice 1 - the order backbone» https://app.notion.com/p/4223e79334dd81d8b83bc1fbf4376c74; ADR-243.
-Split out of `aftersales.md` for its byte budget; the clock itself: `aftersales-planner-clock.md`. Last verified against KAN-814 part 4c on main@a516b5c (2026-11-30). -->
+Split out of `aftersales.md` for its byte budget; the clock itself: `aftersales-planner-clock.md`. Last verified against main@ddd3bda (2026-12-07). -->
 
 # Correcting a clock (KAN-814 part 3)
 
@@ -43,4 +43,5 @@ Split out of `aftersales.md` for its byte budget; the clock itself: `aftersales-
   An unchanged date and time go back as the exact instant, a changed one is read on its date in Zurich. A stopped
   clock only (the click dummy draws a running one — table 3.5 wins): on a running clock or a frozen order the desk's
   «Korrigieren» is disabled with the reason (ADR-061), hidden only from a role that may not write. This notification links to the phone's job screen `/workshop/jobs/{jobId}`.
-- Not yet: decision 81's «the choice of the time to bill opens again» (that choice comes with a later slice ticket).
+- Decision 81: a correction reopens the choice of the position's time to bill (`billing.reopen_after_correction`,
+  KAN-816; `timeToBillReopened` in the history row) — `aftersales-billing.md`.

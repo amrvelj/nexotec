@@ -38,12 +38,12 @@ paths:
 <!-- Maintainer note. Dealer Administration D-A-01, D-A-06, D-A-21, D-A-34, D-A-38; ADR-156, ADR-165,
 ADR-174, ADR-175, ADR-180. Split out of platform-admin.md (and the status page out of
 platform-notifications.md) by KAN-751, 2026-11-18, for platform's `administration` sub-package
-(ADR-163) plus onboarding and the legal documents. Last verified against main@3e7e9d0 (2026-12-01). -->
+(ADR-163) plus onboarding and the legal documents. Last verified against main@ddd3bda (2026-12-07). -->
 
 # A Betrieb's lifecycle: onboarding, activation, copy, export, offboarding, status
 
 - **Onboarding (D-A-06) — built (KAN-210):** staff enter group, legal entity (UID unique),
-  entitlements and one manager; **Nexotec sets nothing commercial** — no VAT rate, no bank details.
+  entitlements and one manager; the wizard seeds **nothing commercial** — no VAT rate, no bank details (staff may later enter UID, VAT, bank and number ranges on the Betrieb's own Verwaltung, D-A-47, D-A-52; KAN-910, not built).
   `POST /v1/platform/onboarding` (`identity/services/onboarding.py`; staff with a factor) runs the
   create services with `commit=False` in one transaction — group, `create_dealership` (seat
   location, number ranges, settings), entitlements, the first manager invited, one

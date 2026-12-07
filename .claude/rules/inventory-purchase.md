@@ -14,9 +14,12 @@ paths:
   - "frontend/apps/dms/src/modules/stock/components/stock-detail/RecordPurchaseDialog*"
   - "frontend/apps/dms/src/modules/stock/components/stock-detail/RecordCostDialog*"
   - "frontend/apps/dms/src/modules/stock/components/stock-detail/WagenbuchTab.tsx"
+  - "app/inventory/services/supplier_*.py"
+  - "tests/inventory/test_kan465_*.py"
+  - "tests/inventory/test_kan920_purchase_price_and_landed_cost.py"
 ---
 <!-- Maintainer note. PRD-Stock FR-I-05; ADR-052, ADR-103; Anto's rulings on KAN-146 and KAN-572.
-Moved out of inventory.md by KAN-615 (2026-11-13). Last verified against main@2b15507 (2026-11-30). -->
+Moved out of inventory.md by KAN-615 (2026-11-13). Last verified against main@ddd3bda (2026-12-07). -->
 
 # The purchase booking and «Einkauf stornieren»
 
@@ -31,8 +34,9 @@ Moved out of inventory.md by KAN-615 (2026-11-13). Last verified against main@2b
   `inventory.contact_merged`; both take Stock's advisory lock on the contact first, `supplier_lock.py`); a booking from before keeps its typed label, no contact. A booking against the
   contact's VAT prefill (`contact.public.supplier_contact`) audits `supplier_vat_status_overridden`.
 - **«Einkauf stornieren» reverses it** (`stock_acquisition`, If-Match, a required reason), in one
-  transaction: one negated counter-entry per automatic purchase entry not yet reversed (key
-  `storno:<its key>`; a hand-booked `einstandspreis` from before keyed `storno:<the entry's id>`),
+  transaction: one negated counter-entry per purchase entry not yet reversed — its `einstandspreis`, its
+  «Nebenkosten» `landed_cost` line (KAN-920), a hand-booked `einstandspreis` from before — each keyed
+  `storno:<the entry's id>` (a key could overflow the column),
   the purchase facts and `is_invoiceable` cleared, the car back in `pipeline` **keeping its VIN and
   `vehicle_id`** — it still blocks the VIN and is booked again without a new one (`record_purchase`
   restocks it without promoting; another VIN is 422 `purchase_vin_mismatch`) — audited with the

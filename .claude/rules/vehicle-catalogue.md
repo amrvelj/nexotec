@@ -31,10 +31,12 @@ paths:
   - "frontend/apps/dms/src/modules/vehicle/**/*atalogue*/**"
   - "frontend/apps/dms/src/i18n/locales/*/catalogueBrowse.json"
   - "frontend/apps/dms/src/modules/vehicle/components/MappingGapsQueue.tsx"
+  - "tests/vehicle/test_kan98*.py"
+  - "tests/vehicle/test_kan931_*.py"
 ---
 <!-- Maintainer note (stripped before Claude sees it). Summarises ADR-013 as amended by ADR-075,
 ADR-042, ADR-044, ADR-072, ADR-111, ADR-112, ADR-123 and the identAPI test agreement's single-lookup
-rule (KAN-485, ADR-023 as amended), cut from vehicle.md by KAN-614. Last verified against main@2b15507 (2026-11-30). -->
+rule (KAN-485, ADR-023 as amended), cut from vehicle.md by KAN-614. Last verified against main@ddd3bda (2026-12-07). -->
 
 # The catalogue: master data, browse, details, codes
 
@@ -74,7 +76,7 @@ rule (KAN-485, ADR-023 as amended), cut from vehicle.md by KAN-614. Last verifie
 ## Browse reads the stored brand tree (ADR-112 as amended, KAN-892)
 - `services/catalogue_browse.py` answers brands, model groups, a page of variants (25, ours) and
   facet values from the cache above — «Nur aktuelle Modelle» (`currentOnly`, PRD NurNeue; KAN-932) narrows
-  all three to what is still produced, on by default in `build`, off in `record` (KAN-917); a model without the provider's group key is one group per name and first
+  all three to what is still produced (no end of its own nor its generation's, KAN-989), on by default in `build`, off in `record` (KAN-917); a model without the provider's group key is one group per name and first
   year under a key of ours (`m-…`, `derived_model_group_key`; never stored on master data): zero provider requests while
   fresh, one when absent or stale (`test_catalogue_browse_asks_the_provider_at_most_once.py`).
   **The drill-down is model → generation → filters** (Anto, 2026-12-04; KAN-981): a model group is one

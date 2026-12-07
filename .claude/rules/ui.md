@@ -19,7 +19,7 @@ paths:
   - "frontend/apps/dms/src/hooks/useIdempotencyKey*"
 ---
 <!-- Maintainer note. UI/UX Specification (the one UI page), UI/UX Core Principles, ADR-076, ADR-161,
-ADR-177, KAN-35. Split by KAN-615 (2026-11-13) into this file (what binds every screen) and the ui-* files. Last verified against main@2b15507 (2026-11-30). -->
+ADR-177, KAN-35. Split by KAN-615 (2026-11-13) into this file (what binds every screen) and the ui-* files. Last verified against main@ddd3bda (2026-12-07). -->
 
 # Anything a user can see
 
@@ -75,3 +75,5 @@ which never names one of its own `pages/` and holds re-exports only (the build t
   `src/api/types.ts` derives every type from it, except the FRONTEND-ONLY `ApiErrorBody`. A shape
   the backend under-types is a commented `NARROWED` override in `types.ts`, never a hand-written
   interface. After a backend schema change: `make generate-frontend-types`, then commit the result.
+- Loaded data is fresh for 30 s (`api/queryClient.ts`); a screen following others' work live spreads `LIVE_QUERY`;
+  a read sent as POST passes `{ readOnly: true }` (ADR-295, ADR-300).
