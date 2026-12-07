@@ -48,6 +48,9 @@ FULL_PATTERNS = (
 )
 ROOT_TEST = re.compile(r"^tests/test_[^/]+\.py$")
 ALL = "*"  # a reach that stands for every context
+# A test that walks the served routes or the OpenAPI document asserts over every context.
+WALKS = frozenset({"routes", "openapi"})
+WALKERS = frozenset({"tests.route_walk", "tests.route_walk.api_routes"})
 
 
 @dataclass
@@ -143,6 +146,8 @@ def dependents(changed: set[str], rank: dict[str, int], debt: list[tuple[str, st
 class _Module:
     path: str
     contexts: set[str] = field(default_factory=set)  # app.<context> imports
+    walks: set[str] = field(default_factory=set)  # {ALL} when it walks every route or the OpenAPI document
+    roots: set[str] = field(default_factory=set)  # app.<top-level> modules it imports (composition roots)
     test_imports: set[str] = field(default_factory=set)  # tests/ modules it imports, as paths
     urls: list[tuple[list[str | None], bool]] = field(default_factory=list)  # /v1 paths (_url_segments)
     strings: set[str] = field(default_factory=set)  # every string literal, for references to files
@@ -192,11 +197,18 @@ def _scan(path: str, source: str, rank: dict[str, int], known: set[str]) -> _Mod
             text = "".join(v.value if isinstance(v, ast.Constant) and isinstance(v.value, str) else "\0"
                            for v in node.values)
             module.urls += _url_segments(text)
+        elif isinstance(node, ast.Attribute) and node.attr in WALKS:
+            module.walks.add(ALL)  # `app.routes`, `app.openapi()`: every route, whoever serves it
         for name in names:
             context = _context_of_module(name, rank)
+            parts = name.split(".")
             if context and context != "core":
                 module.contexts.add(context)
-            if name.split(".")[0] == "tests":
+            elif len(parts) > 1 and parts[0] == "app" and parts[1] not in rank:
+                module.roots.add(name)
+            if name in WALKERS:
+                module.walks.add(ALL)
+            if parts[0] == "tests":
                 target = _module_path(name, known)
                 if target and target != path:
                     module.test_imports.add(target)
@@ -239,6 +251,53 @@ def _imported_contexts(root: str, module: str, rank: dict[str, int]) -> set[str]
             continue
         found |= {c for c in (_context_of_module(n, rank) for n in names) if c and c != "core"}
     return found or {ALL}
+
+
+def _root_reach(root: str, name: str, rank: dict[str, int], cache: dict[str, set[str]]) -> set[str]:
+    """The contexts a composition root (`app.main`, `app.worker`, `app.*_registry`, `app.api...`)
+    reaches: the contexts it imports, and those of every other root it imports, transitively. A
+    name no file of the checkout holds, or a file that cannot be read, reaches every context."""
+    parts = name.split(".")
+    found_path = None
+    for end in range(len(parts), 1, -1):
+        stem = os.path.join(root, *parts[:end])
+        found_path = next((p for p in (stem + ".py", os.path.join(stem, "__init__.py")) if os.path.isfile(p)), None)
+        if found_path:
+            dotted = ".".join(parts[:end])
+            break
+    if found_path is None:
+        return {ALL}
+    if dotted in cache:
+        return cache[dotted]
+    cache[dotted] = set()  # a cycle between roots adds nothing new
+    try:
+        tree = ast.parse(_read(found_path))
+    except (OSError, SyntaxError, UnicodeDecodeError):
+        cache[dotted] = {ALL}
+        return cache[dotted]
+    package = dotted if found_path.endswith("__init__.py") else dotted.rpartition(".")[0]
+    reach: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            names = [alias.name for alias in node.names]
+        elif isinstance(node, ast.ImportFrom):
+            base = node.module or ""
+            if node.level:
+                anchor = package.split(".")
+                anchor = anchor[: len(anchor) - (node.level - 1)] if node.level > 1 else anchor
+                base = ".".join(anchor + ([base] if base else []))
+            names = [base] + [base + "." + alias.name for alias in node.names]
+        else:
+            continue
+        for imported in names:
+            context = _context_of_module(imported, rank)
+            bits = imported.split(".")
+            if context and context != "core":
+                reach.add(context)
+            elif len(bits) > 1 and bits[0] == "app" and bits[1] not in rank and bits[1] != "core":
+                reach |= _root_reach(root, imported, rank, cache)
+    cache[dotted] = reach
+    return reach
 
 
 def _url_reach(url: tuple[list[str | None], bool], index: list[tuple[list[str | None], str]]) -> set[str]:
@@ -314,7 +373,13 @@ def select(root: str, files: list[str], routes: list[tuple[str, str]] | None,
 
     affected = dependents(changed, rank, debt)
     index = _route_index(root, routes, rank)
-    own_reach = {p: m.contexts | {c for u in m.urls for c in _url_reach(u, index)} for p, m in modules.items()}
+    roots: dict[str, set[str]] = {}
+    # A conftest.py composes the app for every test below it (`app.main`, `app.model_registry`): the
+    # harness, not a reach. Its context imports still count; its root imports and walks do not.
+    own_reach = {p: m.contexts | {c for u in m.urls for c in _url_reach(u, index)}
+                 | (set() if os.path.basename(p) == "conftest.py"
+                    else m.walks | {c for r in m.roots for c in _root_reach(root, r, rank, roots)})
+                 for p, m in modules.items()}
     for path, module in modules.items():
         if referenced and (module.strings & referenced or any(r in s for s in module.strings for r in referenced)):
             own_reach[path].add("ref")

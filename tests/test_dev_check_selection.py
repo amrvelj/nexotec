@@ -68,8 +68,8 @@ _ALWAYS = {"tests/test_root.py", "tests/test_seed_script.py", "tests/architectur
            "tests/cross_context/test_flow.py"}
 
 
-def _repo(tmp_path, debt="{}"):
-    for path, text in _FILES.items():
+def _repo(tmp_path, debt="{}", extra=None):
+    for path, text in {**_FILES, **(extra or {})}.items():
         target = tmp_path / path
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(text)
@@ -110,6 +110,45 @@ def test_a_peer_is_not_selected_but_a_test_reaching_the_change_is(bs, tmp_path):
         "tests/sales/test_offers.py", "tests/reporting/test_projection.py",
         "tests/aftersales/test_orders_import_sales.py", "tests/vehicle/test_vehicle_calls_sales.py",
     }
+
+
+_ROOTS = {
+    "app/db.py": "from app.core.config import get_settings\n",
+    "app/message_type_registry.py": "from app.sales.public import register_message_types\n",
+    "app/main.py": "from app.api.v1 import router\nfrom app.message_type_registry import registry\n",
+    "app/api/v1/__init__.py": "from .contact_vehicles import a\n",
+    "tests/route_walk.py": "def api_routes(routes):\n    return routes\n",
+    "tests/conftest.py": "import app.platform.public\nfrom app.main import app\n",  # the harness: no reach
+    "tests/platform/test_uses_db.py": "from app.db import Base\n",
+    "tests/platform/test_message_types.py": "from app.message_type_registry import registry\n",
+    "tests/platform/test_through_main.py": "from app import main\n",
+    "tests/platform/test_walks_routes.py": "from tests.route_walk import api_routes\n",
+    "tests/platform/test_walks_openapi.py": "def test_x(client):\n    client.app.openapi()\n",
+    "tests/platform/test_walks_app_routes.py": "def test_x(client):\n    assert client.app.routes\n",
+}
+
+
+def test_a_test_reaching_a_context_through_a_composition_root_is_selected(bs, tmp_path):
+    """The reviewer's case (KAN-997): a test that reaches sales through `app.message_type_registry`,
+    `app.main` (and on through `app.api.v1`'s relative import), or that walks every route or the
+    OpenAPI document, runs for a sales change; one importing a root that reaches no context does not."""
+    root = _repo(tmp_path, extra=_ROOTS)
+    sales = _picked(bs, root, ["app/sales/api/offers.py"])
+    assert {"tests/platform/test_message_types.py", "tests/platform/test_through_main.py",
+            "tests/platform/test_walks_routes.py", "tests/platform/test_walks_openapi.py",
+            "tests/platform/test_walks_app_routes.py"} <= sales
+    assert "tests/platform/test_uses_db.py" not in sales
+    reporting = _picked(bs, root, ["app/reporting/projection.py"])  # main reaches no reporting code
+    assert "tests/platform/test_through_main.py" not in reporting
+    assert "tests/platform/test_message_types.py" not in reporting
+    assert {"tests/platform/test_walks_routes.py", "tests/platform/test_walks_openapi.py"} <= reporting
+    vehicle = _picked(bs, root, ["app/vehicle/services/x.py"])  # main -> api.v1 -> contact_vehicles -> vehicle
+    assert "tests/platform/test_through_main.py" in vehicle
+
+
+def test_a_root_the_checkout_does_not_hold_reaches_every_context(bs, tmp_path):
+    root = _repo(tmp_path, extra={"tests/platform/test_ghost.py": "from app.ghost_registry import x\n"})
+    assert "tests/platform/test_ghost.py" in _picked(bs, root, ["app/reporting/projection.py"])
 
 
 def test_a_debt_entry_makes_the_importing_context_a_dependent(bs, tmp_path):
@@ -209,6 +248,10 @@ def test_on_this_repository_a_sales_change_leaves_lower_contexts_out(bs, routes)
         str(p.relative_to(_REPO)) for d in ("architecture", "cross_context")
         for p in (_REPO / "tests" / d).rglob("test_*.py")}
     assert len(picked) < selection.total
+    # The reviewer's composition-root cases (KAN-997) run for a sales change.
+    assert {"tests/platform/test_kan217_message_types.py", "tests/platform/test_kan221_impersonation_exclusions.py",
+            "tests/platform/test_platform_ui_translations.py", "tests/platform/test_kan806_labour_rates_api.py",
+            "tests/aftersales/test_kan813_stay.py"} <= picked
 
 
 def test_on_this_repository_a_platform_or_core_change_runs_everything(bs, routes):
