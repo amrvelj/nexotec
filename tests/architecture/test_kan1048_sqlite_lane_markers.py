@@ -1,0 +1,72 @@
+"""KAN-1048: two tests went red on the SQLite fast lane for reasons `tests/postgres_only.py`
+already names, because they were added without the marker their siblings carry. These checks
+keep the two classes marked as they are written (KAN-651: the lane stays usable, ADR-011: it
+never counts as verification).
+
+1. A test whose cursor hook judges the rendered SQL for «FOR UPDATE» waits for a statement
+   SQLite never renders (its dialect drops the row-lock clause), so the hook never runs there.
+2. In the catalogue-details-on-open suite, a test that asserts a successful provider call
+   committed the gateway's call log inside `_load_one`'s per-detail savepoint: on the lane's
+   one shared connection that commit ends the caller's transaction and the RELEASE fails («no
+   such savepoint», KAN-90 / ADR-123).
+"""
+
+import ast
+from pathlib import Path
+
+TESTS = Path(__file__).resolve().parents[1]
+MARKERS = {"ROW_LOCKS", "POSTGRES_SQL", "NEEDS_ITS_OWN_CONNECTION", "SAVEPOINT_ROLLBACK", "TIMESTAMPTZ"}
+
+
+def _test_functions(path: Path):
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    module_marked = any(
+        isinstance(node, ast.Assign)
+        and any(isinstance(t, ast.Name) and t.id == "pytestmark" for t in node.targets)
+        and {n.id for n in ast.walk(node.value) if isinstance(n, ast.Name)} & MARKERS
+        for node in tree.body
+    )
+    for node in tree.body:
+        if isinstance(node, ast.FunctionDef) and node.name.startswith("test_"):
+            marked = module_marked or bool(
+                {n.id for d in node.decorator_list for n in ast.walk(d) if isinstance(n, ast.Name)} & MARKERS
+            )
+            yield node, marked
+
+
+def test_a_hook_waiting_for_for_update_is_marked_postgres_only():
+    unmarked = []
+    for path in sorted(TESTS.rglob("test_*.py")):
+        if path.name == Path(__file__).name:
+            continue
+        for node, marked in _test_functions(path):
+            # `"FOR UPDATE" in statement` / `not in statement`: a hook judging the rendered SQL.
+            waits = any(
+                isinstance(c, ast.Compare)
+                and isinstance(c.left, ast.Constant) and isinstance(c.left.value, str) and "FOR UPDATE" in c.left.value
+                and any(isinstance(op, ast.In | ast.NotIn) for op in c.ops)
+                for c in ast.walk(node)
+            )
+            if waits and not marked:
+                unmarked.append(f"{path.relative_to(TESTS)}::{node.name}")
+    assert unmarked == [], (
+        "SQLite never renders FOR UPDATE, so these hooks never run on the fast lane; mark them "
+        f"ROW_LOCKS (tests/postgres_only.py): {unmarked}"
+    )
+
+
+def test_a_catalogue_open_that_logs_a_successful_call_is_marked_needs_its_own_connection():
+    path = TESTS / "vehicle" / "test_catalogue_details_on_open.py"
+    unmarked = []
+    for node, marked in _test_functions(path):
+        logs_a_success = any(
+            isinstance(c, ast.Attribute) and c.attr == "SUCCESS"
+            and isinstance(c.value, ast.Name) and c.value.id == "CallStatus"
+            for c in ast.walk(node)
+        )
+        if logs_a_success and not marked:
+            unmarked.append(node.name)
+    assert unmarked == [], (
+        "the call log commits inside _load_one's savepoint, which the SQLite lane's shared "
+        f"connection cannot keep; mark these NEEDS_ITS_OWN_CONNECTION: {unmarked}"
+    )
