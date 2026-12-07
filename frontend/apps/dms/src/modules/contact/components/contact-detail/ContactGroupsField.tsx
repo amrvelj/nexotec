@@ -36,11 +36,6 @@ export function ContactGroupsPicker({
 
   return (
     <Stack gap={4}>
-      {withLabel && (
-        <Text size="sm" fw={500}>
-          {label}
-        </Text>
-      )}
       {readOnly.length > 0 && (
         <Group gap={4} title={t('contactGroups.field.readOnlyHint')}>
           {readOnly.map((code) => (
@@ -51,13 +46,22 @@ export function ContactGroupsPicker({
         </Group>
       )}
       {groups.query.data && data.length === 0 ? (
-        <Text fz="xs" c="dimmed">
-          {t('contactGroups.field.noneOffered')}
-        </Text>
+        <>
+          {withLabel && (
+            <Text size="sm" fw={500}>
+              {label}
+            </Text>
+          )}
+          <Text fz="xs" c="dimmed">
+            {t('contactGroups.field.noneOffered')}
+          </Text>
+        </>
       ) : (
         <MultiSelect
           size={withLabel ? 'sm' : 'xs'}
-          aria-label={label}
+          // KAN-1046: as a form field the label is the MultiSelect's own (tied to its input);
+          // inline on the 360 the row names it and the label is the accessible name only.
+          {...(withLabel ? { label } : { 'aria-label': label })}
           data={data}
           value={editable}
           placeholder={editable.length === 0 ? t('contactGroups.field.placeholder') : undefined}

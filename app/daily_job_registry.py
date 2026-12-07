@@ -65,6 +65,7 @@ from app.sales.public import (
     refresh_contact_labels,
     refresh_owner_labels,
 )
+from app.valuation.daily_jobs import run_daily_configuration_labels as run_daily_valuation_configuration_labels
 from app.valuation.daily_jobs import run_daily_unused_provider_quote_purge
 from app.vehicle.daily_jobs import run_daily_unattached_configuration_purge
 from app.vehicle.public import run_daily_plate_lookup_purge
@@ -212,6 +213,10 @@ def register_daily_jobs() -> None:
        renamed in Kontakte reads so in Parts within a day.
     7h. ``parts.location_labels`` — KAN-963 (ADR-267 (2)): a location row's
        copy of its location's name, through app.platform.public.
+    7i. ``valuation.configuration_labels`` — KAN-1033: a valuation's copy of
+       its configuration's label, read through app.vehicle.public in the
+       valuation's own Betrieb (ADR-029). The appraised car's own columns
+       (ADR-066) and Sales' frozen copies (ADR-041) are never touched.
     8. ``reconciliation.run_all`` — the nightly cross-context reconciliation
        (P-10, CLAUDE.md rule 10). There are no cross-context foreign keys
        anywhere in this codebase, so the database cannot detect a dangling
@@ -325,6 +330,7 @@ def register_daily_jobs() -> None:
     register_daily_job("platform.labour_rate_agreement_labels", refresh_agreement_contact_labels_daily)
     register_daily_job("parts.supplier_labels", run_daily_parts_supplier_labels)
     register_daily_job("parts.location_labels", run_daily_parts_location_labels)
+    register_daily_job("valuation.configuration_labels", run_daily_valuation_configuration_labels)
     register_daily_job("reconciliation.run_all", run_all_daily)
     register_daily_job("inventory.orphaned_reservations.release", run_daily_reservation_sweep)
     # 9b. KAN-724: a stock item a vehicle merge had to leave on the duplicate follows once nothing blocks it.
