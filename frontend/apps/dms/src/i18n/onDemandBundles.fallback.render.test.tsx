@@ -332,6 +332,41 @@ describe('a screen\'s texts load with the screen (KAN-992, ADR-293)', () => {
     expect(reported).not.toHaveBeenCalled()
   })
 
+  it('a switch that did not happen leaves nothing behind: a later screen fetches the language on screen only', async () => {
+    const { default: i18n, i18nReady, needTexts } = await pageLoad()
+    await i18nReady
+    bundles.state.unreachable.add('fr').add('en')
+    await i18n.changeLanguage('fr')
+    expect(i18n.language).toBe('de')
+    bundles.state.unreachable.clear()
+
+    expect(await needTexts(['sales'])).toBe(true)
+    expect(bundles.state.askedSales).toEqual({ de: 1, fr: 0, it: 0, en: 0 })
+  })
+
+  it('a screen that asks while a switch waits for its texts gets its part in both languages', async () => {
+    const { default: i18n, i18nReady, needTexts } = await pageLoad()
+    await i18nReady
+    const release = bundles.hold('fr')
+    const switching = i18n.changeLanguage('fr')
+    const asking = needTexts(['sales'])
+    release()
+    await Promise.all([switching, asking])
+    expect(i18n.language).toBe('fr')
+    expect(i18n.t('salesList.title')).toBe('Ventes')
+    expect(bundles.state.askedSales).toEqual({ de: 1, fr: 1, it: 0, en: 0 })
+  })
+
+  it('the published values are fetched once per language, not once per part (KAN-209)', async () => {
+    const { i18nReady, needTexts, runtimeTranslationHooks } = await pageLoad()
+    const fetchedFor = vi.fn(async () => {})
+    runtimeTranslationHooks.beforeBundleStored = fetchedFor
+    await i18nReady
+    expect(fetchedFor.mock.calls).toEqual([['de']])
+    await needTexts(['sales'])
+    expect(fetchedFor.mock.calls).toEqual([['de']])
+  })
+
   it('a part that cannot be fetched shows in English; when English\'s cannot be either, the screen is told', async () => {
     const { default: i18n, i18nReady, needTexts } = await pageLoad()
     await i18nReady

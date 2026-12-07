@@ -3,7 +3,7 @@
 import type { TextSource } from './index'
 
 /** How the texts are fetched: one file per language and part, none of them start-up code
- * (KAN-438, ADR-293), and which part holds each namespace. Imported by the entry alone (main.tsx,
+ * (KAN-438, ADR-293, ADR-305), and which part holds each namespace. Imported by the entry alone (main.tsx,
  * which hands it to `fetchTextsWith`) and by tests, never by a screen or by `i18n/index.ts`: this
  * module names the files by their hashed names, so the file that holds it is renamed with every
  * changed text. In the entry that costs nothing more (chunk-groups.test.ts holds that only the

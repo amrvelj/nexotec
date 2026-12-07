@@ -1,6 +1,6 @@
 {
   "//": [
-    "KAN-992 (ADR-293): which texts load when. 'core' is fetched before the first paint and holds every namespace",
+    "KAN-992 (ADR-305): which texts load when. 'core' is fetched before the first paint and holds every namespace",
     "the start-up code uses (chunk-groups.test.ts fails on one missing). Each part below is fetched when a screen that names it",
     "in App.tsx opens, before that screen paints; a screen that names none waits for every part. A namespace listed nowhere",
     "goes to the part 'other'. After a change: python3 scripts/split_locale_bundles.py index"

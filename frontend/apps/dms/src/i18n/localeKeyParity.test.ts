@@ -138,6 +138,22 @@ describe('the locale folders (KAN-616)', () => {
     expect(Object.keys(onDemandTexts.partOf).sort()).toEqual(Object.keys(de).sort())
   })
 
+  test('the generated parts follow textParts.json (run `split_locale_bundles.py index` after a change there)', async () => {
+    const { onDemandTexts } = await import('./bundleLoaders')
+    const config = JSON.parse(readFileSync(join(LOCALES_DIR, '..', 'textParts.json'), 'utf-8')) as {
+      core: string[]
+      parts: Record<string, string[]>
+    }
+    const expected: Record<string, string> = {}
+    for (const namespace of Object.keys(de)) expected[namespace] = 'other'
+    for (const namespace of config.core) expected[namespace] = 'core'
+    for (const [part, namespaces] of Object.entries(config.parts)) for (const namespace of namespaces) expected[namespace] = part
+    expect(onDemandTexts.partOf).toEqual(expected)
+    const used = new Set(Object.values(expected))
+    const parts = ['core', ...Object.keys(config.parts), 'other'].filter((part) => used.has(part))
+    for (const loaders of Object.values(onDemandTexts.loaders)) expect(Object.keys(loaders)).toEqual(parts)
+  })
+
   test('no bundle is left in the one-file-per-language layout', () => {
     expect(readdirSync(LOCALES_DIR).filter((name) => name.endsWith('.json'))).toEqual([])
   })

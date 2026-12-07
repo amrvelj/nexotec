@@ -20,8 +20,8 @@ function isSupported(language: string): language is SupportedLanguage {
   return (SUPPORTED_LANGUAGES as readonly string[]).includes(language)
 }
 
-// KAN-438, KAN-992 (ADR-293): no language ships with the app, and a language
-// is not one file but a few: its texts are split into parts (textParts.json).
+// KAN-438, KAN-992 (ADR-293, ADR-305): no language ships with the app, and a
+// language is not one file but a few: its texts are split into parts (textParts.json).
 // `core` holds what the start-up code uses (the shell, sign-in, shared
 // components, the refusal texts) and is the only part fetched before the first
 // paint — the user's start language's (`storedUiLanguage`, German for a new
@@ -46,7 +46,8 @@ function isSupported(language: string): language is SupportedLanguage {
 // A part that cannot be fetched (offline, a file removed by a deploy) is asked
 // for twice more (350 ms, then 700 ms); if that fails too, English's part is
 // fetched the same way and those texts show in English, as a key missing from
-// the active language always does, and the next need fetches it again. When
+// the active language always does. The next screen that names the part, or
+// the next switch, asks for it again (a screen already shown keeps English). When
 // English cannot be fetched either, a switch does not happen (the screen keeps
 // the language it has), a start shows the missing-key marker, and a screen
 // shows the reload screen (`needTexts` answers false; `lazyPage` throws).
@@ -73,9 +74,10 @@ const CORE: TextPart = 'core'
  * does; a test opts in), so a test that never asks for them sees the bundles
  * alone and reaches no network.
  *
- * - `beforeBundleStored` is awaited once a part of a language is fetched and
- *   before i18next gets it, so a switch to that language shows the published
- *   text at once, never the bundle text first. It never rejects: a runtime
+ * - `beforeBundleStored` is called once per language, when its first part is
+ *   fetched, and every part of it waits for that call before i18next gets
+ *   it, so a switch to that language shows the published text at once, never
+ *   the bundle text first. It never rejects: a runtime
  *   map that cannot be fetched leaves the bundle as it is.
  * - `publishedValues` answers the platform's published values for a language
  *   (dotted key path → text); `storeTexts` writes them over the bundle.
@@ -166,7 +168,7 @@ function partIn(language: SupportedLanguage, part: TextPart): Promise<boolean> {
     running = fetchPart(language, part)
       .then(async (texts) => {
         if (texts === null) return false
-        await runtimeTranslationHooks.beforeBundleStored?.(language)
+        await publishedValuesFetched(language)
         const parts = fetched.get(language) ?? new Map<TextPart, ResourceKey>()
         parts.set(part, texts)
         fetched.set(language, parts)
@@ -177,6 +179,22 @@ function partIn(language: SupportedLanguage, part: TextPart): Promise<boolean> {
     fetching.set(key, running)
   }
   return running
+}
+
+// KAN-209: the published values are fetched (`beforeBundleStored`) once per
+// language, when its first part arrives, and every part of that language
+// waits for that one fetch: a later part stores them as they are, so it never
+// waits for another round trip (runtimeTranslations.ts refreshes the map on a
+// switch and on its own schedule).
+const publishedFetch = new Map<SupportedLanguage, { hook: unknown; done: Promise<void> }>()
+function publishedValuesFetched(language: SupportedLanguage): Promise<void> {
+  const hook = runtimeTranslationHooks.beforeBundleStored
+  if (!hook) return Promise.resolve()
+  const known = publishedFetch.get(language)
+  if (known && known.hook === hook) return known.done
+  const done = hook(language)
+  publishedFetch.set(language, { hook, done })
+  return done
 }
 
 async function partsIn(language: SupportedLanguage, parts: Iterable<TextPart>): Promise<boolean> {
@@ -211,7 +229,9 @@ export async function needTexts(parts?: readonly TextPart[]): Promise<boolean> {
   const list = parts ?? (Object.keys(textSource().loaders[FALLBACK_LANGUAGE]) as TextPart[])
   for (const part of list) wanted.add(part)
   const current = isSupported(i18next.language) ? i18next.language : storedUiLanguage()
-  const switching = lastAsked !== undefined && isSupported(lastAsked) && lastAsked !== current ? lastAsked : undefined
+  // A switch still waiting for its texts fetched the parts wanted when it
+  // began; this one joins it, so the switch never lands without it.
+  const switching = switchingTo !== undefined && switchingTo !== current ? switchingTo : undefined
   const [shown] = await Promise.all([textsIn(current, list), ...(switching ? [textsIn(switching, list)] : [])])
   return shown
 }
@@ -281,10 +301,17 @@ const initialised = i18next.use(initReactI18next).init({
 // wins when two switches overlap.
 const switchLanguage = i18next.changeLanguage.bind(i18next)
 let lastAsked: string | undefined
+// The switch waiting for its texts right now, if one is: unlike `lastAsked`,
+// cleared when that wait ends, so a switch that did not happen leaves nothing
+// behind for `needTexts` to fetch.
+let switchingTo: SupportedLanguage | undefined
 i18next.changeLanguage = async (language, callback): Promise<TFunction> => {
   lastAsked = language
   if (language === undefined || !isSupported(language)) return switchLanguage(language, callback)
-  const somethingToShow = await textsIn(language)
+  switchingTo = language
+  const somethingToShow = await textsIn(language).finally(() => {
+    if (switchingTo === language) switchingTo = undefined
+  })
   // Overtaken by a later switch, or nothing to show in that language (neither
   // its bundle nor English's could be fetched): the screen stays as it is.
   if (lastAsked !== language || !somethingToShow) {

@@ -217,13 +217,17 @@ describe('the chunks of a production build', () => {
     }
   })
 
-  describe('the texts a screen uses are in the parts it waits for (KAN-992, ADR-293)', () => {
+  describe('the texts a screen uses are in the parts it waits for (KAN-992, ADR-305)', () => {
     // A key is found by its namespace in a string literal: `'serviceOrder.` or
     // a template that starts so. A namespace that no literal names with a dot
     // is found by its bare name (`'creditBlockDialog'`, a prefix the code adds
     // a key to). What this reads is the source of every app and UI-kit module
     // in the files that load, so a module counts as soon as it loads, rendered
-    // or not: never too few, sometimes more than the screen needs.
+    // or not. Not seen: a key built from a variable that holds a namespace
+    // written with a dot elsewhere (`ns + '.title'`), and a key the server
+    // sends (grid column labels, notification texts); keep such namespaces in
+    // a part the screen names anyway. A use this misses still shows its text:
+    // the missing key fetches its part, after a brief marker.
     const namespaces = Object.keys(onDemandTexts.partOf)
     const dotted = new RegExp(`['"\`](${namespaces.join('|')})\\.[A-Za-z0-9_$]`, 'g')
     const sourceOf = new Map<string, string>()
@@ -259,7 +263,9 @@ describe('the chunks of a production build', () => {
       const declared = [...app.matchAll(/lazyPage\(\s*\(\) => import\('([^']+)'\),\s*'(\w+)'(?:,\s*\[([^\]]*)\])?\s*,?\s*\)/g)].map(
         ([, path, name, list]) => ({ path, name, parts: list === undefined ? undefined : [...list.matchAll(/'(\w+)'/g)].map((m) => m[1]) }),
       )
-      // Not vacuous: the screens are there, and nearly all name their parts.
+      // Every lazyPage call is read (one written another way would drop out
+      // of this check unseen), and the screens are there.
+      expect(declared.length).toBe((app.match(/lazyPage\(/g) ?? []).length)
       expect(declared.length).toBeGreaterThan(60)
       const startUp = startUpChunks()
       const offenders: string[] = []

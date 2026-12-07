@@ -26,7 +26,7 @@ export class ChunkLoadError extends Error {
  * reload will not cure — it is logged with its cause. Browsers word a failed
  * fetch differently, so the message is not a reliable way to tell them apart.
  *
- * KAN-992 (ADR-293): the screen's texts are fetched beside its chunk, and the
+ * KAN-992 (ADR-305): the screen's texts are fetched beside its chunk, and the
  * screen paints once both are in, so it never shows a key or another language
  * first. `texts` names the parts of textParts.json the screen uses beyond
  * `core`; left out, the screen waits for every part, which is always right and
