@@ -778,9 +778,12 @@ def load_on_open(
     actor_id: uuid.UUID | None,
     purpose: str = "catalogue_details_on_open",
     force: bool = False,
+    only: frozenset[CatalogueDetail] | None = None,
 ) -> DetailStates:
     """Loads every detail this Betrieb has not stored — or, with `force`,
-    every detail afresh (`reload_details`) — and returns the states. Each
+    every detail afresh (`reload_details`) — and returns the states. `only`
+    narrows it to those details (KAN-927: «Energieetikette abrufen» asks the
+    energy label alone). Each
     detail is its own gateway block, savepoint and commit; a refused or
     failed one ends in its state and the loop goes on. Without a connection,
     or for a variant unknown at the provider, nothing is asked and nothing is
@@ -795,13 +798,16 @@ def load_on_open(
     fz_key = provider_key_of(db, variant=variant, provider_code=provider_code)
     if fz_key is None:
         return states
-    if not _wanted(db, connection=connection, states=states, force=force, variant=variant):
+    wanted = _wanted(db, connection=connection, states=states, force=force, variant=variant)
+    if not (wanted if only is None else [d for d in wanted if d in only]):
         return states
     rows = states.rows
     # Every detail in order, each judged again before it is asked: the colour
     # request refreshes the master data and may bring the Typenschein the tyre
     # and energy-label requests need (KAN-918).
     for detail in DETAILS:
+        if only is not None and detail not in only:
+            continue
         if detail not in _wanted(db, connection=connection, states=states, force=force, variant=variant):
             continue
         if not _lock_for_detail(db, tenant_id=tenant_id, variant_id=variant.id):
@@ -919,4 +925,37 @@ def reload_details(
     db.commit()
     return load_on_open(
         db, tenant_id=tenant_id, variant=variant, actor_id=actor_id, purpose="catalogue_details_reload", force=True
+    )
+
+
+def reload_energy_label(
+    db: Session, *, tenant_id: uuid.UUID, variant: ModelVariant, actor_id: uuid.UUID
+) -> DetailStates:
+    """KAN-927 (FR-I-18; Anto, 2026-12-07, D4 = A): «Energieetikette abrufen» —
+    the identAPI's label is the Energieetikette. One fresh `energylabel_info`
+    request for the car's Typenschein, nothing else asked; what it brings is
+    stored as every load stores it (a year not held yet is added, a held one
+    kept, ADR-042), so a new year's label arrives without touching the rest.
+    Audited before the request leaves, like «Neu laden»; without a connection
+    or a provider key nothing is asked or recorded."""
+
+    found = find_enabled_vehicle_data_connection(db, tenant_id=tenant_id)
+    if found is None or provider_key_of(db, variant=variant, provider_code=found[1]) is None:
+        return detail_states(db, tenant_id=tenant_id, model_variant_id=variant.id)
+    row = detail_states(db, tenant_id=tenant_id, model_variant_id=variant.id).state_of(CatalogueDetail.ENERGY_LABEL)
+    record_audit_event(
+        db,
+        entity_type="vehicle_variant_details",
+        entity_id=variant.id,
+        tenant_id=tenant_id,
+        action="reload_energy_label",
+        actor_id=actor_id,
+        before={CatalogueDetail.ENERGY_LABEL.value: (row.state.value, row.loaded_at.isoformat()) if row else None},
+        after=None,
+        reason="KAN-927: «Energieetikette abrufen» on the stock car's technical data",
+    )
+    db.commit()
+    return load_on_open(
+        db, tenant_id=tenant_id, variant=variant, actor_id=actor_id, purpose="catalogue_energy_label_reload",
+        force=True, only=frozenset({CatalogueDetail.ENERGY_LABEL}),
     )

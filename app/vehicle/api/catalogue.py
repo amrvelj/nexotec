@@ -466,3 +466,36 @@ def reload_variant_details(
         load_on_open=False,
     )
     return specification_read(result)
+
+
+@router.post(
+    "/catalogue/variants/{model_variant_id}/details/energy-label/reload",
+    response_model=CatalogueSpecificationRead,
+    status_code=200,
+)
+def reload_variant_energy_label(
+    model_variant_id: uuid.UUID,
+    principal: Principal = Depends(get_current_principal),
+    db: Session = Depends(get_db),
+):
+    """«Energieetikette abrufen» (KAN-927, FR-I-18; Anto, 2026-12-07, D4 = A: the identAPI's label
+    is the Energieetikette): one fresh energy-label request for the car's Typenschein, nothing else
+    asked. A year the provider sends that is not held yet is stored for every Betrieb (ADR-042); the
+    answer's `details.energyLabel` says how it ended (`present`, `notInContract`, `unavailable`, or
+    `notLoaded` with `type_approval_required` when the car has no Typenschein). The same gate as
+    «Neu laden»: the dealer manager or platform staff, audited. No `If-Match`, as there."""
+
+    if not (principal.is_dealer_manager or AccessRole.PLATFORM_ADMIN in principal.roles):
+        raise ForbiddenError("Only a dealer manager may fetch a car's Energieetikette again.")
+    variant = db.get(ModelVariant, model_variant_id)
+    if variant is None:
+        raise NotFoundError(f"Catalogue variant {model_variant_id} was not found.")
+    catalogue_details.reload_energy_label(db, tenant_id=principal.tenant_id, variant=variant, actor_id=principal.user_id)
+    result = catalogue_entitlements.get_catalogue_specification(
+        db,
+        tenant_id=principal.tenant_id,
+        model_variant_id=model_variant_id,
+        actor_id=principal.user_id,
+        load_on_open=False,
+    )
+    return specification_read(result)

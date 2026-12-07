@@ -508,6 +508,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/catalogue/variants/{model_variant_id}/details/energy-label/reload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reload Variant Energy Label
+         * @description «Energieetikette abrufen» (KAN-927, FR-I-18; Anto, 2026-12-07, D4 = A: the identAPI's label
+         *     is the Energieetikette): one fresh energy-label request for the car's Typenschein, nothing else
+         *     asked. A year the provider sends that is not held yet is stored for every Betrieb (ADR-042); the
+         *     answer's `details.energyLabel` says how it ended (`present`, `notInContract`, `unavailable`, or
+         *     `notLoaded` with `type_approval_required` when the car has no Typenschein). The same gate as
+         *     «Neu laden»: the dealer manager or platform staff, audited. No `If-Match`, as there.
+         */
+        post: operations["reload_variant_energy_label_v1_catalogue_variants__model_variant_id__details_energy_label_reload_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/catalogue/variants/{model_variant_id}/details/reload": {
         parameters: {
             query?: never;
@@ -21514,6 +21539,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CatalogueVariantRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reload_variant_energy_label_v1_catalogue_variants__model_variant_id__details_energy_label_reload_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                model_variant_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogueSpecificationRead"];
                 };
             };
             /** @description Validation Error */

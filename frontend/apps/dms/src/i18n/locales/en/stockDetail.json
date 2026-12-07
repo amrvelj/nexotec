@@ -250,7 +250,12 @@
     "reloadDetails": "Reload",
     "reloadDetailsHint": "Asks auto-i-dat again for options, colours, tyre data, images and the energy label and replaces the data stored for this business.",
     "reloadDetailsError": "The catalogue data could not be reloaded.",
-    "reloadDetailsDone": "Reloaded on {{date}}"
+    "reloadDetailsDone": "Reloaded on {{date}}",
+    "energyLabelFetch": "Fetch energy label",
+    "energyLabelFetchHint": "Asks auto-i-dat again for this car's energy label only. A new year is added; a stored one stays.",
+    "energyLabelFound": "Energy label {{year}}: class {{category}}",
+    "energyLabelNone": "auto-i-dat has no energy label for this car.",
+    "energyLabelFetchError": "The energy label could not be fetched."
   },
   "rowMenu": {
     "changeCondition": "Change condition",

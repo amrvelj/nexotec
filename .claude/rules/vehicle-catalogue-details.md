@@ -36,7 +36,9 @@ The master data, browse and codes: `vehicle-catalogue.md`.
   opens of the same car; the load holds no other connection; a shared-row unique violation is never
   a 500 (the loser re-reads the winner's row).
 - **No automatic refresh of any kind**: «Neu laden» (`POST …/details/reload`, dealer manager or
-  staff, audited) is the one refresh. The spec query neither refetches on focus nor retries.
+  staff, audited) is the one refresh of every detail; «Energieetikette abrufen» (`POST
+  …/details/energy-label/reload`, same gate, audited `reload_energy_label`; KAN-927, Anto D4 = A: the
+  identAPI's label is the Energieetikette, FR-I-18) asks the energy label alone (`load_on_open(only=…)`). The spec query neither refetches on focus nor retries.
 - The energy label is stored once for every Betrieb as that year's `ModelVariantEnergyRating`
   (`source = auto_i_dat`), filling an absence only, never over a held row (a BFE row included), and
   only when every gearbox row agrees on the class (ADR-042). A later BFE import rewrites

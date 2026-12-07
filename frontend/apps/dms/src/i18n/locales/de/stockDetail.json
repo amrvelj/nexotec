@@ -250,7 +250,12 @@
     "reloadDetails": "Neu laden",
     "reloadDetailsHint": "Fragt Optionen, Farben, Reifendaten, Bilder und Energieetikette bei auto-i-dat neu ab und ersetzt die gespeicherten Daten dieses Betriebs.",
     "reloadDetailsError": "Die Katalogdaten konnten nicht neu geladen werden.",
-    "reloadDetailsDone": "Neu geladen am {{date}}"
+    "reloadDetailsDone": "Neu geladen am {{date}}",
+    "energyLabelFetch": "Energieetikette abrufen",
+    "energyLabelFetchHint": "Fragt nur die Energieetikette dieses Fahrzeugs bei auto-i-dat neu ab. Ein neues Jahr wird übernommen, ein gespeichertes bleibt.",
+    "energyLabelFound": "Energieetikette {{year}}: Klasse {{category}}",
+    "energyLabelNone": "auto-i-dat liefert für dieses Fahrzeug keine Energieetikette.",
+    "energyLabelFetchError": "Die Energieetikette konnte nicht abgerufen werden."
   },
   "rowMenu": {
     "changeCondition": "Zustand ändern",
