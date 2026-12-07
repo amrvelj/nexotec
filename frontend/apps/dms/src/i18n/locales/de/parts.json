@@ -37,7 +37,8 @@
       "inactive": "Inaktiv"
     },
     "actions": {
-      "open": "Öffnen"
+      "open": "Öffnen",
+      "edit": "Bearbeiten"
     },
     "emptyState": {
       "title": "Noch keine Artikel",
@@ -47,7 +48,8 @@
       "title": "Kein Artikel passt",
       "description": "Kein Artikel passt zur Suche oder zu den Filtern.",
       "action": "Suche und Filter zurücksetzen"
-    }
+    },
+    "newArticle": "Neuer Artikel"
   },
   "article": {
     "kind": {
@@ -60,7 +62,8 @@
     "inHouse": "Im Haus, wird nicht bestellt",
     "merged": {
       "title": "Zusammengeführt",
-      "body": "Dieser Artikel wurde zusammengeführt mit:"
+      "body": "Dieser Artikel wurde zusammengeführt mit:",
+      "noChanges": "Ein zusammengeführter Artikel wird nicht mehr geändert; ändern Sie den Artikel, der geblieben ist."
     },
     "tabs": {
       "overview": "Übersicht",
@@ -99,7 +102,41 @@
         "net": "netto",
         "gross": "inkl. MwSt."
       },
-      "since": "seit {{date}}, {{name}}"
+      "since": "seit {{date}}, {{name}}",
+      "confirmList": "Listenpreis bestätigen",
+      "confirmError": "Der Listenpreis konnte nicht bestätigt werden."
     }
+  },
+  "dialog": {
+    "newTitle": "Neuer Artikel",
+    "editTitle": "Artikel bearbeiten",
+    "number": "Artikelnummer",
+    "name": "Bezeichnung",
+    "articleGroup": "Artikelgruppe",
+    "unit": "Einheit",
+    "kind": "Art",
+    "manufacturer": "Hersteller",
+    "manufacturerNumber": "Herstellernummer",
+    "supplier": "Lieferant",
+    "preferredSupplier": "Bevorzugter Lieferant",
+    "supplierNumber": "Artikelnr. Lieferant",
+    "severalSupplierNumbers": "Der Artikel hat Nummern mehrerer Lieferanten; sie werden hier nicht geändert.",
+    "prices": "Preise",
+    "location": "Standort",
+    "purchasePrice": "Einkaufspreis (netto)",
+    "listPrice": "Listenpreis ({{entered}})",
+    "manualPrice": "Preis von Hand ({{entered}})",
+    "basisNotSet": "Ob Artikelpreise netto oder inkl. MwSt. erfasst werden, ist noch nicht festgelegt (Verwaltung › Werkstatt › Teile).",
+    "shelf": "Lager",
+    "minimum": "Minimum",
+    "target": "Sollbestand",
+    "storagePlace": "Lagerplatz",
+    "purchaseUnitName": "Einkaufseinheit",
+    "purchaseUnitContent": "Inhalt in Lagereinheiten",
+    "inHouse": "Im Haus, wird nicht bestellt",
+    "error": "Der Artikel konnte nicht gespeichert werden.",
+    "saveAnyway": "Trotzdem speichern",
+    "choose": "Bitte wählen",
+    "required": "Bitte ausfüllen."
   }
 }

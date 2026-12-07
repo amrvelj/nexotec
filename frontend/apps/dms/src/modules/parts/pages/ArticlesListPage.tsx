@@ -2,8 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Button, Group, Stack, Text, Title } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
-import { Cog, ExternalLink } from 'lucide-react'
+import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Cog, Plus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
   ActionBar,
@@ -25,6 +25,9 @@ import {
 import { api } from '../../../api/client'
 import type { GridSchemaRead, PartsArticlePage, PartsArticleSummary } from '../../../api/types'
 import { useAuth } from '../../../auth/AuthContext'
+import { useCanWrite } from '../../../auth/useCanWrite'
+import { ArticleDialog } from '../components/ArticleDialog'
+import { buildArticleRowMenu } from '../components/articleRowMenu'
 import { useActionBarLabels } from '../../../hooks/useActionBarLabels'
 import { useColumnPanelLabels } from '../../../hooks/useColumnPanelLabels'
 import { useDataGridLabels } from '../../../hooks/useDataGridLabels'
@@ -63,6 +66,9 @@ export function ArticlesListPage() {
   const { t, i18n } = useTranslation()
   const locale = toSwissLocale(i18n.language as SupportedLanguage)
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const canWrite = useCanWrite('parts_articles')
+  const [createOpen, setCreateOpen] = useState(false)
   const { activeDealership } = useAuth()
   const dealershipId = activeDealership?.id ?? ''
   const base = `/dealerships/${dealershipId}/parts/articles`
@@ -253,9 +259,19 @@ export function ArticlesListPage() {
     if (view.snapshot.filters) setPredicates(view.snapshot.filters)
   }
 
+  // An action the role may not write is hidden (ADR-104).
+  const newArticleButton = canWrite ? (
+    <Button leftSection={<Plus size={16} />} onClick={() => setCreateOpen(true)}>
+      {t('parts.articles.newArticle')}
+    </Button>
+  ) : undefined
+
   return (
     <Stack gap="md">
-      <Title order={2}>{t('parts.articles.title')}</Title>
+      <Group justify="space-between">
+        <Title order={2}>{t('parts.articles.title')}</Title>
+        {newArticleButton}
+      </Group>
 
       <Group gap="xs" data-testid="article-chips">
         <Button variant={chip === null ? 'filled' : 'default'} size="xs" onClick={() => updateUrl({ chip: null })}>
@@ -326,9 +342,13 @@ export function ArticlesListPage() {
           rowHref={(row) => articleHref(row.id)}
           linkComponent={Link}
           // The row menu: what can be done to an article; its actions join with the dialogs.
-          rowActions={(row) => ({
-            navigate: [{ label: t('parts.articles.actions.open'), icon: <ExternalLink size={16} />, onClick: () => navigate(articleHref(row.id)) }],
-          })}
+          rowActions={(row) =>
+            buildArticleRowMenu(t, row, {
+              onOpen: () => navigate(articleHref(row.id)),
+              // T4 opens on the article's page, which holds the article it changes.
+              onEdit: canWrite ? () => navigate(`${articleHref(row.id)}?dialog=edit`) : undefined,
+            })
+          }
           // A failed schema read is said, never an endless skeleton.
           loading={!schemaFailed && (isLoading || gridSchema === undefined)}
           refetching={isRefetching && !isLoading}
@@ -347,6 +367,7 @@ export function ArticlesListPage() {
             icon: <Cog size={24} />,
             title: t('parts.articles.emptyState.title'),
             description: t('parts.articles.emptyState.description'),
+            action: newArticleButton,
           }}
           emptyFilteredState={{
             icon: <Cog size={24} />,
@@ -367,6 +388,16 @@ export function ArticlesListPage() {
           }}
         />
       </OverviewShellRegion>
+
+      <ArticleDialog
+        opened={createOpen}
+        onClose={() => setCreateOpen(false)}
+        onSaved={(article) => {
+          setCreateOpen(false)
+          void queryClient.invalidateQueries({ queryKey: ['parts-articles'] })
+          navigate(articleHref(article.id))
+        }}
+      />
     </Stack>
   )
 }

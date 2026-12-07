@@ -37,7 +37,8 @@
       "inactive": "Inactive"
     },
     "actions": {
-      "open": "Open"
+      "open": "Open",
+      "edit": "Edit"
     },
     "emptyState": {
       "title": "No articles yet",
@@ -47,7 +48,8 @@
       "title": "No article matches",
       "description": "No article matches the search or the filters.",
       "action": "Reset search and filters"
-    }
+    },
+    "newArticle": "New article"
   },
   "article": {
     "kind": {
@@ -60,7 +62,8 @@
     "inHouse": "In the house, not ordered",
     "merged": {
       "title": "Merged",
-      "body": "This article was merged into:"
+      "body": "This article was merged into:",
+      "noChanges": "A merged article is no longer changed; change the article that stayed."
     },
     "tabs": {
       "overview": "Overview",
@@ -99,7 +102,41 @@
         "net": "net",
         "gross": "incl. VAT"
       },
-      "since": "since {{date}}, {{name}}"
+      "since": "since {{date}}, {{name}}",
+      "confirmList": "Confirm list price",
+      "confirmError": "The list price could not be confirmed."
     }
+  },
+  "dialog": {
+    "newTitle": "New article",
+    "editTitle": "Edit article",
+    "number": "Article number",
+    "name": "Name",
+    "articleGroup": "Article group",
+    "unit": "Unit",
+    "kind": "Kind",
+    "manufacturer": "Manufacturer",
+    "manufacturerNumber": "Manufacturer's number",
+    "supplier": "Supplier",
+    "preferredSupplier": "Preferred supplier",
+    "supplierNumber": "Supplier's article no.",
+    "severalSupplierNumbers": "The article has numbers of several suppliers; they are not changed here.",
+    "prices": "Prices",
+    "location": "Location",
+    "purchasePrice": "Purchase price (net)",
+    "listPrice": "List price ({{entered}})",
+    "manualPrice": "Price set by hand ({{entered}})",
+    "basisNotSet": "Whether article prices are entered net or incl. VAT is not set yet (Administration › Workshop › Parts).",
+    "shelf": "Stock",
+    "minimum": "Minimum",
+    "target": "Target stock",
+    "storagePlace": "Storage place",
+    "purchaseUnitName": "Purchase unit",
+    "purchaseUnitContent": "Content in stock units",
+    "inHouse": "In the house, not ordered",
+    "error": "The article could not be saved.",
+    "saveAnyway": "Save anyway",
+    "choose": "Please choose",
+    "required": "Please fill in."
   }
 }

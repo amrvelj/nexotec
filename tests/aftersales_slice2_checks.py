@@ -221,7 +221,11 @@ PROOFS: dict[tuple[str, int], tuple[str, ...]] = {
     # KAN-963 PR 9, at the API so far: the article's read carries no price for the technician (152)
     # and no purchase price without «see purchase prices and cost» (153). The screens of «Teile»
     # add theirs with the screens PR.
-    ("KAN-963", 152): ("tests/parts/test_kan963_article_prices.py::test_the_technician_reads_no_price_at_all",),
+    ("KAN-963", 152): (
+        "tests/parts/test_kan963_article_prices.py::test_the_technician_reads_no_price_at_all",
+        # KAN-963 PR 12: the article's page (T3) shows the technician no price.
+        "frontend/apps/dms/src/modules/parts/pages/ArticleDetailPage.render.test.tsx::check 152: the technician, refused the article, sees no price",
+    ),
     # A sales price proposed from the purchase price and the markup counts as cost.
     ("KAN-963", 153): (
         "tests/parts/test_kan963_article_prices.py::test_a_reader_without_the_right_gets_no_purchase_price_and_the_rest",

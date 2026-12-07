@@ -37,7 +37,8 @@
       "inactive": "Inattivo"
     },
     "actions": {
-      "open": "Aprire"
+      "open": "Aprire",
+      "edit": "Modificare"
     },
     "emptyState": {
       "title": "Ancora nessun articolo",
@@ -47,7 +48,8 @@
       "title": "Nessun articolo corrisponde",
       "description": "Nessun articolo corrisponde alla ricerca o ai filtri.",
       "action": "Reimpostare ricerca e filtri"
-    }
+    },
+    "newArticle": "Nuovo articolo"
   },
   "article": {
     "kind": {
@@ -60,7 +62,8 @@
     "inHouse": "In casa, non si ordina",
     "merged": {
       "title": "Unito",
-      "body": "Questo articolo è stato unito a:"
+      "body": "Questo articolo è stato unito a:",
+      "noChanges": "Un articolo unito non si modifica più; modificate l'articolo che è rimasto."
     },
     "tabs": {
       "overview": "Panoramica",
@@ -99,7 +102,41 @@
         "net": "netto",
         "gross": "IVA inclusa"
       },
-      "since": "dal {{date}}, {{name}}"
+      "since": "dal {{date}}, {{name}}",
+      "confirmList": "Confermare il prezzo di listino",
+      "confirmError": "Non è stato possibile confermare il prezzo di listino."
     }
+  },
+  "dialog": {
+    "newTitle": "Nuovo articolo",
+    "editTitle": "Modificare l'articolo",
+    "number": "Numero articolo",
+    "name": "Descrizione",
+    "articleGroup": "Gruppo articoli",
+    "unit": "Unità",
+    "kind": "Tipo",
+    "manufacturer": "Produttore",
+    "manufacturerNumber": "Numero del produttore",
+    "supplier": "Fornitore",
+    "preferredSupplier": "Fornitore preferito",
+    "supplierNumber": "N. articolo del fornitore",
+    "severalSupplierNumbers": "L'articolo ha numeri di più fornitori; qui non vengono modificati.",
+    "prices": "Prezzi",
+    "location": "Sede",
+    "purchasePrice": "Prezzo d'acquisto (netto)",
+    "listPrice": "Prezzo di listino ({{entered}})",
+    "manualPrice": "Prezzo impostato a mano ({{entered}})",
+    "basisNotSet": "Non è ancora stabilito se i prezzi degli articoli si inseriscono al netto o IVA inclusa (Amministrazione › Officina › Ricambi).",
+    "shelf": "Magazzino",
+    "minimum": "Minimo",
+    "target": "Scorta obiettivo",
+    "storagePlace": "Ubicazione",
+    "purchaseUnitName": "Unità d'acquisto",
+    "purchaseUnitContent": "Contenuto in unità di magazzino",
+    "inHouse": "In casa, non si ordina",
+    "error": "Non è stato possibile salvare l'articolo.",
+    "saveAnyway": "Salvare comunque",
+    "choose": "Scegliete",
+    "required": "Compilate questo campo."
   }
 }

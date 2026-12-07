@@ -21,6 +21,9 @@ import { ALL_SPEC_FIELDS } from '../modules/vehicle/configurationOptions'
 const APP_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 
 const NOT_MONEY_LABELS = new Set([
+  "t('parts.dialog.minimum')", // a stock level in the article's unit (KAN-963)
+  "t('parts.dialog.target')", // a stock level in the article's unit (KAN-963)
+  "t('parts.dialog.purchaseUnitContent')", // a quantity in stock units (KAN-963)
   "t('offerWorkspace.lineItems.accessoryQuantity')", // a count
   "t('offerWorkspace.leasing.termMonths')", // months
   "t('offerWorkspace.leasing.kmPerYear')", // kilometres
@@ -141,6 +144,8 @@ describe('a CHF amount is never typed into a bare NumberInput (KAN-168)', () => 
         'modules/sales/pages/OfferWorkspacePage.tsx',
         // KAN-810: a position's price, net and incl. VAT (D13).
         'modules/aftersales/components/order-detail/PositionDialog.tsx',
+        // KAN-963: an article's purchase price, list price and price set by hand (T4).
+        'modules/parts/components/ArticleDialog.tsx',
         // KAN-816: the order's cost ceiling «Kostendach» (D11).
         'modules/aftersales/components/order-detail/BillingTab.tsx',
       ].sort(),

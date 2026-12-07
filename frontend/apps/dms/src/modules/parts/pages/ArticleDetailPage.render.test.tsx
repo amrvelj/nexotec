@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
+import { waitFor } from '@testing-library/react'
 import { Route, Routes, useLocation } from 'react-router-dom'
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
-import { installFakeBackend } from '../../../test/fakeBackend'
+import { ALL_ENTITLEMENTS, installFakeBackend, status } from '../../../test/fakeBackend'
 import type { PartsArticleRead } from '../../../api/types'
 import { ArticleDetailPage } from './ArticleDetailPage'
 import { article, DEALERSHIP, location } from '../test/articleFixtures'
@@ -13,9 +14,33 @@ import { article, DEALERSHIP, location } from '../test/articleFixtures'
 // KAN-963 (T3): the article's page — its data, where it is kept, its prices per location, and
 // (check 153) no purchase price for a reader without «see purchase prices and cost».
 
-function install(read: PartsArticleRead) {
+const ARTICLE = new RegExp(`^/dealerships/${DEALERSHIP}/parts/articles/article-1$`)
+
+function me(writable: string[], accessRoles = ['parts']) {
+  return {
+    method: 'GET' as const,
+    match: /\/auth\/me$/,
+    handler: () => ({
+      user: { id: 'user-1', dealershipId: DEALERSHIP, firstName: 'Pia', lastName: 'Teile', email: 'pt@example.ch', phone: null, role: 'parts',
+        accessRoles, isDealerManager: false, employmentStatus: 'active', authIdentityId: 'auth-1', status: 'active', version: 1,
+        createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z' },
+      activeDealership: { id: DEALERSHIP, legalName: 'Garage Muster AG', status: 'active' },
+      memberships: [{ id: DEALERSHIP, legalName: 'Garage Muster AG' }],
+      entitlements: ALL_ENTITLEMENTS,
+      writableCapabilities: writable,
+    }),
+  }
+}
+
+function install(read: PartsArticleRead, writable = ['parts_articles']) {
   return installFakeBackend([
-    { method: 'GET', match: new RegExp(`^/dealerships/${DEALERSHIP}/parts/articles/article-1$`), handler: () => read },
+    { method: 'GET', match: ARTICLE, handler: () => read },
+    {
+      method: 'POST',
+      match: new RegExp(`^/dealerships/${DEALERSHIP}/parts/articles/article-1/list-price-confirmation$`),
+      handler: () => article({ version: 4, locations: [location({ listPriceOld: false })] }),
+    },
+    me(writable),
   ])
 }
 
@@ -99,5 +124,42 @@ describe('the article (KAN-963, T3)', () => {
     renderPage('/parts/articles/article-1?tab=prices')
     await screen.findByText(i18n.t('parts.article.prices.sales'))
     expect(screen.queryByText(i18n.t('parts.article.prices.noSalesPrice'))).toBeNull()
+  })
+})
+
+describe('the article\'s actions (KAN-963, T3)', () => {
+  it('«Listenpreis bestätigen» records the list price again, with If-Match (ruling 220)', async () => {
+    const user = userEvent.setup()
+    const backend = install(article({ isListPriceOld: true, locations: [location({ listPriceOld: true })] }))
+    renderPage('/parts/articles/article-1?tab=prices')
+    await user.click(await screen.findByRole('button', { name: i18n.t('parts.article.prices.confirmList') }))
+    await waitFor(() => expect(backend.callsTo(/list-price-confirmation$/, 'POST')).toHaveLength(1))
+    const [call] = backend.callsTo(/list-price-confirmation$/, 'POST')
+    expect(call.headers.get('If-Match')).toBe('3')
+    expect(call.body).toEqual({ locationId: 'location-1' })
+  })
+
+  it('a reader who may not change articles gets no «Bearbeiten» and no confirmation (ADR-104)', async () => {
+    install(article(), [])
+    renderPage('/parts/articles/article-1?tab=prices')
+    await screen.findByText(i18n.t('parts.article.prices.list'))
+    expect(screen.queryByRole('button', { name: i18n.t('parts.articles.actions.edit') })).toBeNull()
+    expect(screen.queryByRole('button', { name: i18n.t('parts.article.prices.confirmList') })).toBeNull()
+  })
+
+  it('?dialog=edit opens the article dialog (T4) on the article', async () => {
+    install(article())
+    renderPage('/parts/articles/article-1?dialog=edit')
+    expect(await screen.findByText(i18n.t('parts.dialog.editTitle'))).toBeTruthy()
+  })
+
+  it('check 152: the technician, refused the article, sees no price', async () => {
+    installFakeBackend([
+      { method: 'GET', match: ARTICLE, handler: () => status(403, { error: { code: 'forbidden', message: 'no' } }) },
+      me([], ['technician']),
+    ])
+    renderPage('/parts/articles/article-1?tab=prices')
+    expect(await screen.findByText(i18n.t('parts.article.loadError'))).toBeTruthy()
+    expect(screen.queryByText(/CHF/)).toBeNull()
   })
 })

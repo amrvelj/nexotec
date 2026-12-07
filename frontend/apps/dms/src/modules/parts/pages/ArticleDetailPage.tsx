@@ -1,12 +1,17 @@
-import { Alert, Group, Loader, SimpleGrid, Stack, Text } from '@mantine/core'
-import { useQuery } from '@tanstack/react-query'
-import { Cog } from 'lucide-react'
+import { useState } from 'react'
+import { Alert, Button, Group, Loader, SimpleGrid, Stack, Text } from '@mantine/core'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { BadgeCheck, Cog, Pencil } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { Badge, DetailHeader, DetailTabs, OverviewCard, SpecGrid, useSetBreadcrumb } from '@nexotec/ui-kit'
 import { api } from '../../../api/client'
 import type { PartsArticleLocationRead, PartsArticlePriceRead, PartsArticleRead, PartsArticleRefRead } from '../../../api/types'
 import { useAuth } from '../../../auth/AuthContext'
+import { useCanWrite } from '../../../auth/useCanWrite'
+import { apiRefusalText } from '../../../utils/apiRefusal'
+import { ArticleDialog } from '../components/ArticleDialog'
+import { buildArticleRowMenu } from '../components/articleRowMenu'
 import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
 import { formatDateTime, formatNumber } from '../../../utils/format'
 import { articleHref, formatUnitPrice, PARTS_PATH, partsTabPath } from '../partsOptions'
@@ -32,6 +37,11 @@ export function ArticleDetailPage() {
   const { activeDealership } = useAuth()
   const dealershipId = activeDealership?.id ?? ''
   const [searchParams, setSearchParams] = useSearchParams()
+  const queryClient = useQueryClient()
+  const canWrite = useCanWrite('parts_articles')
+  const [confirming, setConfirming] = useState<string | null>(null)
+  const [confirmError, setConfirmError] = useState<unknown>(null)
+  const editOpen = searchParams.get('dialog') === 'edit'
   const tabParam = searchParams.get('tab')
   const tab: Tab = tabParam && (TABS as readonly string[]).includes(tabParam) ? (tabParam as Tab) : 'overview'
 
@@ -57,6 +67,39 @@ export function ArticleDetailPage() {
       },
       { replace: true },
     )
+
+  const setDialog = (open: boolean) =>
+    setSearchParams(
+      (prev) => {
+        const params = new URLSearchParams(prev)
+        if (open) params.set('dialog', 'edit')
+        else params.delete('dialog')
+        return params
+      },
+      { replace: true },
+    )
+  const setArticle = (saved: PartsArticleRead) => {
+    queryClient.setQueryData(['parts-article', dealershipId, id], saved)
+    void queryClient.invalidateQueries({ queryKey: ['parts-articles'] })
+  }
+  // Ruling 220: «Listenpreis bestätigen» — the list price in force at the location is still right.
+  const confirmListPrice = async (current: PartsArticleRead, locationId: string) => {
+    setConfirming(locationId)
+    setConfirmError(null)
+    try {
+      setArticle(
+        await api.post<PartsArticleRead>(
+          `/dealerships/${dealershipId}/parts/articles/${current.id}/list-price-confirmation`,
+          { locationId },
+          { 'If-Match': String(current.version) },
+        ),
+      )
+    } catch (err) {
+      setConfirmError(err)
+    } finally {
+      setConfirming(null)
+    }
+  }
 
   if (articleQuery.isLoading) return <Loader />
   if (articleQuery.isError || !article) {
@@ -102,6 +145,14 @@ export function ArticleDetailPage() {
             {article.inHouse && <Badge tone="slate">{t('parts.article.inHouse')}</Badge>}
           </>
         }
+        // ADR-061: no primary yet (the shelf's «Bestand korrigieren» comes with KAN-965); the alternative
+        // is T4, an action the role may not write is hidden (ADR-104); the overflow is the row menu.
+        alternativeAction={
+          canWrite && !article.mergedInto
+            ? { label: t('parts.articles.actions.edit'), icon: <Pencil size={16} />, onClick: () => setDialog(true) }
+            : undefined
+        }
+        overflowActions={buildArticleRowMenu(t, article, { onEdit: canWrite ? () => setDialog(true) : undefined })}
       />
 
       {article.mergedInto && (
@@ -207,10 +258,36 @@ export function ArticleDetailPage() {
                     },
                   ]}
                 />
+                {canWrite && location.listPrice && !article.mergedInto && (
+                  <Group mt="sm">
+                    <Button
+                      size="xs"
+                      variant={location.listPriceOld ? 'filled' : 'default'}
+                      leftSection={<BadgeCheck size={14} />}
+                      loading={confirming === location.locationId}
+                      onClick={() => void confirmListPrice(article, location.locationId)}
+                    >
+                      {t('parts.article.prices.confirmList')}
+                    </Button>
+                  </Group>
+                )}
               </OverviewCard>
             ))}
           </SimpleGrid>
         ))}
+      {confirmError !== null && (
+        <Alert color="red">{apiRefusalText(t, confirmError, 'parts.article.prices.confirmError')}</Alert>
+      )}
+
+      <ArticleDialog
+        opened={editOpen && !article.mergedInto}
+        article={article}
+        onClose={() => setDialog(false)}
+        onSaved={(saved) => {
+          setArticle(saved)
+          setDialog(false)
+        }}
+      />
     </Stack>
   )
 }

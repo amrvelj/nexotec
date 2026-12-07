@@ -37,7 +37,8 @@
       "inactive": "Inactif"
     },
     "actions": {
-      "open": "Ouvrir"
+      "open": "Ouvrir",
+      "edit": "Modifier"
     },
     "emptyState": {
       "title": "Pas encore d'articles",
@@ -47,7 +48,8 @@
       "title": "Aucun article ne correspond",
       "description": "Aucun article ne correspond à la recherche ou aux filtres.",
       "action": "Réinitialiser la recherche et les filtres"
-    }
+    },
+    "newArticle": "Nouvel article"
   },
   "article": {
     "kind": {
@@ -60,7 +62,8 @@
     "inHouse": "En interne, non commandé",
     "merged": {
       "title": "Fusionné",
-      "body": "Cet article a été fusionné avec :"
+      "body": "Cet article a été fusionné avec :",
+      "noChanges": "Un article fusionné n'est plus modifié ; modifiez l'article qui a été conservé."
     },
     "tabs": {
       "overview": "Aperçu",
@@ -99,7 +102,41 @@
         "net": "hors TVA",
         "gross": "TVA comprise"
       },
-      "since": "depuis le {{date}}, {{name}}"
+      "since": "depuis le {{date}}, {{name}}",
+      "confirmList": "Confirmer le prix catalogue",
+      "confirmError": "Le prix catalogue n'a pas pu être confirmé."
     }
+  },
+  "dialog": {
+    "newTitle": "Nouvel article",
+    "editTitle": "Modifier l'article",
+    "number": "Numéro d'article",
+    "name": "Désignation",
+    "articleGroup": "Groupe d'articles",
+    "unit": "Unité",
+    "kind": "Type",
+    "manufacturer": "Fabricant",
+    "manufacturerNumber": "Numéro du fabricant",
+    "supplier": "Fournisseur",
+    "preferredSupplier": "Fournisseur préféré",
+    "supplierNumber": "N° d'article du fournisseur",
+    "severalSupplierNumbers": "L'article a des numéros de plusieurs fournisseurs ; ils ne sont pas modifiés ici.",
+    "prices": "Prix",
+    "location": "Site",
+    "purchasePrice": "Prix d'achat (hors TVA)",
+    "listPrice": "Prix catalogue ({{entered}})",
+    "manualPrice": "Prix fixé manuellement ({{entered}})",
+    "basisNotSet": "Il n'est pas encore défini si les prix des articles sont saisis hors TVA ou TVA comprise (Administration › Atelier › Pièces).",
+    "shelf": "Stock",
+    "minimum": "Minimum",
+    "target": "Stock cible",
+    "storagePlace": "Emplacement",
+    "purchaseUnitName": "Unité d'achat",
+    "purchaseUnitContent": "Contenu en unités de stock",
+    "inHouse": "En interne, non commandé",
+    "error": "L'article n'a pas pu être enregistré.",
+    "saveAnyway": "Enregistrer quand même",
+    "choose": "Veuillez choisir",
+    "required": "Veuillez remplir."
   }
 }

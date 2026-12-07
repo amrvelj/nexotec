@@ -1,5 +1,5 @@
 import type { FilterFieldDef, FilterPredicate } from '@nexotec/ui-kit'
-import type { GridSchemaRead } from '../../api/types'
+import type { AreaSettingsRead, GridSchemaRead, PriceEntry } from '../../api/types'
 import { filterFieldsFromGridSchema, listQueryFilter } from '../../shared/gridSchema'
 import { formatCurrencyChf } from '../../utils/format'
 
@@ -50,4 +50,17 @@ export function applyArticleFilters(params: URLSearchParams, predicates: FilterP
     const filter = listQueryFilter(predicate, fields)
     if (filter !== null) params.append('filter', filter)
   }
+}
+
+/** P7 `parts.prices_entered` in force at a location (ruling 189; ruling 175: the location's own
+ * value, else the Betrieb's), as the settings store serves it; null where it is not set — the API
+ * then refuses a list price or a price by hand, and says so. A value that no longer fits its
+ * declaration reads as not set (`fitsDeclaration`). */
+export function pricesEnteredAt(area: AreaSettingsRead | undefined, locationId: string | null): PriceEntry | null {
+  const setting = area?.settings.find((item) => item.declaration.key === 'parts.prices_entered')
+  if (!setting) return null
+  const own = setting.locations.find((slot) => slot.locationId === locationId)
+  const slot = own && own.isSet && own.fitsDeclaration ? own : setting.dealership
+  const choice = slot.isSet && slot.fitsDeclaration ? slot.value?.choice : null
+  return choice === 'net' || choice === 'gross' ? choice : null
 }

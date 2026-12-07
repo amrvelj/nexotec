@@ -97,7 +97,7 @@ describe('the articles list (KAN-963, T2)', () => {
     })
   })
 
-  it('a chip from a link is sent, an unknown one is not', async () => {
+  it('a chip from a link is sent', async () => {
     const backend = install()
     renderList('/parts/articles?chip=unchecked')
     await screen.findByText('OL-5W30-LL')
