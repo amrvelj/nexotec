@@ -7,8 +7,9 @@ import { useQueryClient } from '@tanstack/react-query'
 import { api } from '../../../../api/client'
 import { useInlineEditRefusal } from '../../../../hooks/useInlineEditRefusal'
 import { isStaleVersion } from '../../../../utils/apiRefusal'
-import { formatCurrencyChf, formatDateOnly, formatKilometres } from '../../../../utils/format'
+import { formatCurrencyChf, formatDateOnly, formatKilometres, formatNumber } from '../../../../utils/format'
 import { isChassisNumber } from '../../../../utils/vin'
+import { AgeingDot } from '../AgeingDot'
 import { AttachConfigurationButton } from './AttachConfigurationButton'
 import { useAttachConfiguration } from './useAttachConfiguration'
 import { PurchaseStornoDialog } from './PurchaseStornoDialog'
@@ -211,6 +212,20 @@ export function DetailsTab({
         items={[
           { label: t('stockDetail.spec.firstRegistrationDate'), value: item.firstRegistrationDate ? formatDateOnly(item.firstRegistrationDate, locale) : '—' },
           { label: t('stockDetail.spec.odometerKm'), value: item.odometerKm != null ? formatKilometres(item.odometerKm) : '—' },
+          // KAN-1055 (PRD-Stock FR-I-14): the days on the lot, on the grid and here, with the
+          // ageing colour; «—» for a pipeline car, which has not arrived.
+          {
+            label: t('stockDetail.spec.daysInStock'),
+            value:
+              item.daysInStock != null ? (
+                <span data-testid="stock-detail-days-in-stock" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                  {item.ageingBucket && <AgeingDot bucket={item.ageingBucket} />}
+                  {formatNumber(item.daysInStock)}
+                </span>
+              ) : (
+                '—'
+              ),
+          },
           { label: t('stockDetail.spec.stockNumber'), value: item.stockNumber },
           { label: t(isChassisNumber(item.vin) ? 'stockDetail.spec.chassisNumber' : 'stockDetail.spec.vin'), value: item.vin ?? t('common.notSet') },
         ]}

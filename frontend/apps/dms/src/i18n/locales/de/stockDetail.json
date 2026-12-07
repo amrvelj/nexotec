@@ -25,7 +25,8 @@
     "odometerKm": "Kilometerstand",
     "stockNumber": "Lagernummer",
     "chassisNumber": "Chassisnummer",
-    "vin": "VIN"
+    "vin": "VIN",
+    "daysInStock": "Standtage"
   },
   "commercial": {
     "title": "Kommerziell",
