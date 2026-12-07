@@ -537,8 +537,6 @@ def correct_payment(
             "This entry was corrected already — correct the latest entry.",
             details={"reason": "service_stay_payment_already_corrected", "correctedBy": str(already)},
         )
-    # D2 = A holds for what counts as paid: the corrected amount still covers the orders that left.
-    _refuse_below_total(db, held=held, amount=data.amount)
     at = utcnow()
     taker_label = _payment_taker_label(db, tenant_id=tenant_id, user_id=actor_id)
     correction = ServiceStayPayment(

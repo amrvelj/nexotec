@@ -26,23 +26,28 @@ function outcomeOf(
   answer: EnergyLabelFetchRead,
 ): { text: string; found: boolean } {
   const detail = answer.state
-  if (answer.asked && detail.state === 'present') {
-    if (detail.note && Object.hasOwn(DETAIL_NOTE_I18N_KEY, detail.note)) {
-      return { text: t(DETAIL_NOTE_I18N_KEY[detail.note]), found: false }
+  if (!answer.asked) {
+    // Never a class when nothing was asked; the reason is the fetch's own, not a stored state's.
+    if (answer.notAskedReason === PROVIDER_CONNECTION_REQUIRED) {
+      return { text: t('configurator.details.providerConnectionRequired.title'), found: false }
     }
-    return answer.category
-      ? {
-          text: t('stockDetail.configuration.energyLabelFound', { category: answer.category.toUpperCase(), year: answer.year }),
-          found: true,
-        }
-      : { text: t('stockDetail.configuration.energyLabelNone', { year: answer.year }), found: false }
+    if (answer.notAskedReason === TYPE_APPROVAL_REQUIRED) {
+      return { text: t('configurator.details.typeApprovalRequired.title'), found: false }
+    }
+    return { text: t('stockDetail.configuration.energyLabelNotAsked'), found: false }
   }
-  if (detail.note === PROVIDER_CONNECTION_REQUIRED) {
-    return { text: t('configurator.details.providerConnectionRequired.title'), found: false }
+  if (detail.state !== 'present') return { text: t(detailStateLabelKey(detail.state)), found: false }
+  // This year's class wins over a note about another year (gearboxes disagreeing on an older year).
+  if (answer.category) {
+    return {
+      text: t('stockDetail.configuration.energyLabelFound', { category: answer.category.toUpperCase(), year: answer.year }),
+      found: true,
+    }
   }
-  if (detail.note === TYPE_APPROVAL_REQUIRED) return { text: t('configurator.details.typeApprovalRequired.title'), found: false }
-  if (!answer.asked) return { text: t('stockDetail.configuration.energyLabelNotAsked'), found: false }
-  return { text: t(detailStateLabelKey(detail.state)), found: false }
+  if (detail.note && Object.hasOwn(DETAIL_NOTE_I18N_KEY, detail.note)) {
+    return { text: t(DETAIL_NOTE_I18N_KEY[detail.note]), found: false }
+  }
+  return { text: t('stockDetail.configuration.energyLabelNone', { year: answer.year }), found: false }
 }
 
 /**

@@ -11950,8 +11950,8 @@ export interface components {
         /**
          * EnergyLabelFetchRead
          * @description KAN-927 (FR-I-18, D4 = A): what «Energieetikette abrufen» ended in — whether a request
-         *     was sent (`asked`: false without a connection, a provider key or a Typenschein; `state.note`
-         *     says which), the energy label's state after it, and the class held for the current calendar
+         *     was sent (`asked`: false without a connection, a provider key or a Typenschein;
+         *     `notAskedReason` says which), the energy label's state after it, and the class held for the current calendar
          *     year in Switzerland (`year`), from any source (ADR-042), or none: «keine Etikette verfügbar».
          */
         EnergyLabelFetchRead: {
@@ -11959,6 +11959,8 @@ export interface components {
             asked: boolean;
             /** Category */
             category?: string | null;
+            /** Notaskedreason */
+            notAskedReason?: string | null;
             state: components["schemas"]["CatalogueDetailStateRead"];
             /** Year */
             year: number;

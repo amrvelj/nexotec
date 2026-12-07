@@ -142,6 +142,8 @@ ENERGY_LABEL_AMBIGUOUS: Final = "energy_label_ambiguous"  # gearboxes disagree o
 # KAN-982: on `notLoaded` only, never stored — a tyre or energy-label detail
 # with no state row whose car has no Typenschein: nothing can be asked (ADR-251).
 TYPE_APPROVAL_REQUIRED: Final = "type_approval_required"
+# KAN-927: «Energieetikette abrufen» asked nothing because the provider knows no key for the variant.
+NO_PROVIDER_KEY: Final = "no_provider_key"
 # KAN-1013 (Anto, 2026-12-05): on `notLoaded` only, never stored — a tyre or
 # energy-label detail with no state row at a Betrieb with no enabled
 # vehicle-data connection: they come with an auto-i-dat connection, and a
@@ -930,10 +932,12 @@ def reload_details(
 
 @dataclass(frozen=True)
 class EnergyLabelFetch:
-    """What «Energieetikette abrufen» ended in: whether a request was sent, and the states."""
+    """What «Energieetikette abrufen» ended in: whether a request was sent, why not, and the states."""
 
     asked: bool
     states: DetailStates
+    # Why nothing was asked: PROVIDER_CONNECTION_REQUIRED, NO_PROVIDER_KEY or TYPE_APPROVAL_REQUIRED.
+    not_asked_reason: str | None = None
 
 
 def reload_energy_label(
@@ -952,12 +956,12 @@ def reload_energy_label(
 
     states = detail_states(db, tenant_id=tenant_id, model_variant_id=variant.id)
     found = find_enabled_vehicle_data_connection(db, tenant_id=tenant_id)
-    if (
-        found is None
-        or provider_key_of(db, variant=variant, provider_code=found[1]) is None
-        or _type_approval_number(db, variant) is None
-    ):
-        return EnergyLabelFetch(asked=False, states=states)
+    if found is None:
+        return EnergyLabelFetch(asked=False, states=states, not_asked_reason=PROVIDER_CONNECTION_REQUIRED)
+    if provider_key_of(db, variant=variant, provider_code=found[1]) is None:
+        return EnergyLabelFetch(asked=False, states=states, not_asked_reason=NO_PROVIDER_KEY)
+    if _type_approval_number(db, variant) is None:
+        return EnergyLabelFetch(asked=False, states=states, not_asked_reason=TYPE_APPROVAL_REQUIRED)
     row = states.state_of(CatalogueDetail.ENERGY_LABEL)
     record_audit_event(
         db,

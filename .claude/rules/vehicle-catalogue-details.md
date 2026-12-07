@@ -38,7 +38,7 @@ The master data, browse and codes: `vehicle-catalogue.md`.
 - **No automatic refresh of any kind**: «Neu laden» (`POST …/details/reload`, dealer manager or
   staff, audited) is the one refresh of every detail; «Energieetikette abrufen» (`POST
   …/details/energy-label/reload`, same gate, audited `reload_energy_label`; KAN-927, Anto D4 = A: the
-  identAPI's label is the Energieetikette, FR-I-18) asks the energy label alone (`load_on_open(only=…)`), never the colour request that may link a Typenschein; it answers `EnergyLabelFetchRead` (`asked`, the state, the current Swiss year and its class from any source, or none) and asks nothing, records nothing, without a connection, a provider key or a Typenschein. The spec query neither refetches on focus nor retries.
+  identAPI's label is the Energieetikette, FR-I-18) asks the energy label alone (`load_on_open(only=…)`), never the colour request that may link a Typenschein; it answers `EnergyLabelFetchRead` (`asked`, `notAskedReason`, the state, the current Swiss year and its class from any source, or none) and asks nothing, records nothing, without a connection, a provider key or a Typenschein. The spec query neither refetches on focus nor retries.
 - The energy label is stored once for every Betrieb as that year's `ModelVariantEnergyRating`
   (`source = auto_i_dat`), filling an absence only, never over a held row (a BFE row included), and
   only when every gearbox row agrees on the class (ADR-042). A later BFE import rewrites

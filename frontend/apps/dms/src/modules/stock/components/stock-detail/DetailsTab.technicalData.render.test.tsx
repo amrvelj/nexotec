@@ -352,12 +352,25 @@ describe('Stock detail — «Energieetikette abrufen» (KAN-927)', () => {
 
   it('says why nothing was asked for a car without a Typenschein', async () => {
     const user = userEvent.setup()
-    renderWith({ asked: false, state: { state: 'notLoaded', loadedAt: null, note: 'type_approval_required' }, year: 2026, category: 'b' })
+    renderWith({
+      asked: false, notAskedReason: 'type_approval_required', year: 2026, category: 'b',
+      state: { state: 'present', loadedAt: '2026-11-01T10:00:00Z' }, // a state stored earlier: the reason is the fetch's
+    })
     await screen.findByTestId('configuration-technical-data')
     await user.click(screen.getByRole('button', { name: i18n.t('stockDetail.configuration.energyLabelFetch') }))
     // Never a class when nothing was asked, even with one held.
     expect(await screen.findByTestId('energy-label-fetch-result')).toHaveTextContent(
       i18n.t('configurator.details.typeApprovalRequired.title'),
+    )
+  })
+
+  it('says this year\'s class even when an older year carries a note', async () => {
+    const user = userEvent.setup()
+    renderWith({ asked: true, state: { ...present, note: 'energy_label_ambiguous' }, year: 2026, category: 'c' })
+    await screen.findByTestId('configuration-technical-data')
+    await user.click(screen.getByRole('button', { name: i18n.t('stockDetail.configuration.energyLabelFetch') }))
+    expect(await screen.findByTestId('energy-label-fetch-result')).toHaveTextContent(
+      i18n.t('stockDetail.configuration.energyLabelFound', { category: 'C', year: 2026 }),
     )
   })
 

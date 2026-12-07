@@ -103,7 +103,7 @@ def test_without_a_connection_nothing_is_asked_or_recorded(db_session):
 
     fetch = catalogue_details.reload_energy_label(db_session, tenant_id=tenant_id, variant=variant, actor_id=uuid.uuid4())
 
-    assert not fetch.asked
+    assert not fetch.asked and fetch.not_asked_reason == catalogue_details.PROVIDER_CONNECTION_REQUIRED
     assert fetch.states.state_of(CatalogueDetail.ENERGY_LABEL) is None
     assert list_audit_events(db_session, entity_type="vehicle_variant_details", entity_id=variant.id, tenant_id=tenant_id) == []
 
@@ -153,7 +153,7 @@ def test_without_a_typenschein_nothing_is_asked_or_recorded_and_the_route_says_w
         db_session, tenant_id=s.connection.tenant_id, variant=variant, actor_id=s.user.id
     )
 
-    assert not fetch.asked
+    assert not fetch.asked and fetch.not_asked_reason == catalogue_details.TYPE_APPROVAL_REQUIRED
     assert len(s.fake.api_requests()) == seen
     assert list_audit_events(
         db_session, entity_type="vehicle_variant_details", entity_id=variant.id, tenant_id=s.connection.tenant_id
@@ -164,5 +164,5 @@ def test_without_a_typenschein_nothing_is_asked_or_recorded_and_the_route_says_w
     )
     assert response.status_code == 200, response.text
     body = response.json()
-    assert body["asked"] is False
+    assert body["asked"] is False and body["notAskedReason"] == catalogue_details.TYPE_APPROVAL_REQUIRED
     assert (body["state"]["state"], body["state"]["note"]) == ("notLoaded", catalogue_details.TYPE_APPROVAL_REQUIRED)

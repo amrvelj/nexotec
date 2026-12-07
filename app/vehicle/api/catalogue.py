@@ -510,6 +510,7 @@ def reload_variant_energy_label(
     rating = get_energy_rating_for_year(db, model_variant_id=model_variant_id, rating_year=year)
     return EnergyLabelFetchRead(
         asked=fetch.asked,
+        not_asked_reason=fetch.not_asked_reason,
         state=CatalogueDetailStateRead.model_validate(result.details.energy_label, from_attributes=True),
         year=year,
         category=rating.energy_efficiency_category if rating is not None else None,

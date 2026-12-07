@@ -168,11 +168,10 @@ def test_a_wrong_entry_is_corrected_by_a_new_entry_with_a_reason(client, db_sess
     # An entry is corrected once: the latest is corrected next.
     again = _correct(client, betrieb, corrected, first["id"])
     assert again.status_code == 409 and _reason(again) == "service_stay_payment_already_corrected"
-    # D2 = A holds for a correction too: what counts as paid still covers the orders that left.
-    below = _correct(client, betrieb, corrected, new["id"], amount="1.00", reason="Rundung")
-    assert below.status_code == 409 and _reason(below) == "service_stay_payment_below_total"
-    third = _ok(_correct(client, betrieb, corrected, new["id"], amount="200.00", reason="Rundung"), 201)
-    assert [p["amount"] for p in third["stay"]["payments"]] == ["500.00", total, "200.00"]
+    # D2 = A is the handover's rule: a correction records what was really received, also less
+    # than the total (the car has left; the record must not keep an amount never taken).
+    third = _ok(_correct(client, betrieb, corrected, new["id"], amount="1.00", reason="Kasse: nur CHF 1.00"), 201)
+    assert [p["amount"] for p in third["stay"]["payments"]] == ["500.00", total, "1.00"]
 
 
 def test_a_payment_of_another_betrieb_or_order_is_not_found(client, db_session, betrieb, tech):
