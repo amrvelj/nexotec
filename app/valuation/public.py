@@ -49,6 +49,9 @@ import uuid
 from sqlalchemy.orm import Session
 
 from app.valuation.models.valuation import ValuationSource
+from app.valuation.services.configuration_label import (
+    oldest_configuration_label_age_seconds as oldest_valuation_configuration_label_age_seconds,
+)
 from app.valuation.services.configuration_reference import referenced_configuration_ids
 from app.valuation.services.contract_carry import record_pending as _record_pending
 from app.valuation.services.contract_carry import record_released as _record_released
@@ -167,6 +170,7 @@ __all__ = [
     "list_valid_valuations_for_vehicle",
     "list_valid_valuations_for_vin",
     "list_valuations_for_car",
+    "oldest_valuation_configuration_label_age_seconds",
     "record_contract_carry_pending",
     "record_contract_carry_signed",
     "referenced_configuration_ids",

@@ -159,6 +159,7 @@ from app.setting_registry import register_settings
 from app.status_registry import register_status_providers
 from app.valuation.consumers import CONTACT_MERGED_CONSUMER as VALUATION_CONTACT_MERGED_CONSUMER
 from app.valuation.consumers import handle_contact_merged_message as move_valuations_on_contact_merged
+from app.valuation.public import oldest_valuation_configuration_label_age_seconds
 from app.vehicle.consumers import (
     handle_configuration_taken_message,
     handle_invoice_requested_message,
@@ -636,6 +637,8 @@ def _heartbeat(db, transport: InProcessTransport) -> None:
     record_label_age_seconds("aftersales.package", package_label_age)
     agreement_label_age = oldest_agreement_contact_label_age_seconds(db)
     record_label_age_seconds("platform.labour_rate_agreement", agreement_label_age)
+    valuation_configuration_label_age = oldest_valuation_configuration_label_age_seconds(db)
+    record_label_age_seconds("valuation.configuration", valuation_configuration_label_age)
 
     logger.info(
         "outbox heartbeat",
@@ -655,6 +658,7 @@ def _heartbeat(db, transport: InProcessTransport) -> None:
             "workshopOrderLabelAgeSeconds": order_label_age,
             "servicePackageLabelAgeSeconds": package_label_age,
             "labourRateAgreementLabelAgeSeconds": agreement_label_age,
+            "valuationConfigurationLabelAgeSeconds": valuation_configuration_label_age,
         },
     )
 
