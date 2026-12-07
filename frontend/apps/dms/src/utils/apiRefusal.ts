@@ -2,7 +2,7 @@ import type { TFunction } from 'i18next'
 import { ApiError } from '../api/client'
 import i18n, { toSwissLocale, type SupportedLanguage } from '../i18n'
 import { checklistItemTitle } from './checklistItem'
-import { formatDate, formatDateOnly } from './format'
+import { formatCurrencyChf, formatDate, formatDateOnly } from './format'
 
 type Details = Record<string, unknown>
 
@@ -608,6 +608,7 @@ const REASON_KEYS: Record<string, string> = {
       'service_stay_order_not_ready_for_billing',
       'service_stay_payment_already_corrected',
       'service_stay_payment_amount_invalid',
+      'service_stay_payment_below_total',
       'service_stay_payment_correction_reason_required',
       'service_stay_payment_not_asked',
       'service_stay_payment_not_recorded',
@@ -684,6 +685,12 @@ const REASON_PARAMS: Record<string, (details: Details, t: TFunction) => Record<s
   planning_note_too_long: (d) => ({ maxLength: String(d.maxLength ?? '—') }),
   // KAN-814 part 3: the order of the other clock a correction would overlap.
   service_order_clock_overlap: (d) => ({ orderNumber: String(d.orderNumber ?? '—') }),
+  // KAN-1005 D2 = A: what was paid, what the orders cost, what is missing — in CHF.
+  service_stay_payment_below_total: (d) => ({
+    amount: chfText(d.amount),
+    total: chfText(d.total),
+    missing: chfText(d.missing),
+  }),
   planning_setting_not_set: (d, t) => ({ setting: checklistItemTitle(t, String(d.setting ?? '')) }),
   setting_value_not_a_divisor: (d) => ({ divides: String(d.divides ?? '—') }),
   // KAN-808: the two settings of a multiple, by their labels.
@@ -835,6 +842,11 @@ function accessWindowText(details: Details, t: TFunction): string {
 
 /** The reasons this table translates — for its own tests. */
 export const TRANSLATED_REFUSAL_REASONS: readonly string[] = Object.keys(REASON_KEYS)
+
+/** A CHF amount the API sends as a decimal string, as the screen shows money (ADR-076). */
+function chfText(value: unknown): string {
+  return typeof value === 'string' || typeof value === 'number' ? formatCurrencyChf(value) : '—'
+}
 
 /** The key of a translated `details.reason`, or null for one the bundles do not know. */
 export function refusalReasonKey(reason: string): string | null {

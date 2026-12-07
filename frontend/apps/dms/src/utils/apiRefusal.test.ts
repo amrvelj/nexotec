@@ -41,6 +41,18 @@ describe('apiRefusalText — the API refusal in the UI language, never its Engli
     expect(text).toBe(fr.apiRefusal.reasons.vin_already_in_stock.replace('{{stockNumber}}', 'S-000042'))
   })
 
+  // KAN-1005 D2 = A: a payment below the total names what was paid, the total and what is missing, in CHF.
+  it('names the amounts of a payment below the total in CHF', async () => {
+    await i18n.changeLanguage('de')
+    const details = { reason: 'service_stay_payment_below_total', amount: '129.65', total: '129.70', missing: '0.05' }
+    expect(apiRefusalText(t, refusal(409, details), FALLBACK)).toBe(
+      de.apiRefusal.reasons.service_stay_payment_below_total
+        .replace('{{amount}}', "CHF 129.65")
+        .replace('{{total}}', "CHF 129.70")
+        .replace('{{missing}}', "CHF 0.05"),
+    )
+  })
+
   // KAN-509: one configuration, one stock car.
   it('names the stock car that already holds the configuration', async () => {
     await i18n.changeLanguage('it')

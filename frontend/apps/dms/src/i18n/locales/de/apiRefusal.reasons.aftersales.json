@@ -120,5 +120,6 @@
   "service_stay_payment_amount_invalid": "Der Betrag muss grösser als CHF 0.00 sein, in Franken und Rappen.",
   "service_stay_payment_taker_not_acting": "Sie arbeiten nicht in diesem Betrieb und können hier keine Zahlung entgegennehmen.",
   "service_stay_payment_correction_reason_required": "Geben Sie den Grund der Korrektur an.",
-  "service_stay_payment_already_corrected": "Dieser Eintrag ist schon korrigiert. Korrigieren Sie den neusten Eintrag."
+  "service_stay_payment_already_corrected": "Dieser Eintrag ist schon korrigiert. Korrigieren Sie den neusten Eintrag.",
+  "service_stay_payment_below_total": "Bezahlt sind {{amount}}, die Aufträge kosten {{total}}: Es fehlen {{missing}}. Mit Kreditsperre geht das Fahrzeug erst, wenn alles bezahlt ist."
 }

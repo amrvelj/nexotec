@@ -120,5 +120,6 @@
   "service_stay_payment_amount_invalid": "L'importo deve essere superiore a CHF 0.00, in franchi e centesimi.",
   "service_stay_payment_taker_not_acting": "Lei non lavora in questa azienda e non può incassare un pagamento qui.",
   "service_stay_payment_correction_reason_required": "Indichi il motivo della correzione.",
-  "service_stay_payment_already_corrected": "Questa voce è già corretta. Corregga la voce più recente."
+  "service_stay_payment_already_corrected": "Questa voce è già corretta. Corregga la voce più recente.",
+  "service_stay_payment_below_total": "Il pagamento è di {{amount}}, gli ordini ammontano a {{total}}: mancano {{missing}}. Con un blocco del credito il veicolo parte solo a pagamento completo."
 }
