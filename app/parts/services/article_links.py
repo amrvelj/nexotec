@@ -181,7 +181,8 @@ def audit_the_other_side(
 
 def move_alternatives(db: Session, *, from_article: Article, to_article: Article, actor_id: uuid.UUID | None) -> None:
     """A merge (ruling 205): the merged article's pairs become the survivor's — a pair with the
-    survivor itself and one the survivor has already are dropped."""
+    survivor itself and one the survivor has already are dropped. Each third article gets the
+    audit entries a save would give it: unlinked from the merged one, linked to the survivor."""
 
     moving = alternative_ids(db, from_article.id)
     standing = alternative_ids(db, to_article.id)
@@ -190,10 +191,13 @@ def move_alternatives(db: Session, *, from_article: Article, to_article: Article
             or_(ArticleAlternative.article_id == from_article.id, ArticleAlternative.other_article_id == from_article.id)
         )
     )
-    for other_id in sorted(moving - standing - {to_article.id}):
+    linked = moving - standing - {to_article.id}
+    for other_id in sorted(linked):
         low, high = _pair(to_article.id, other_id)
         db.add(ArticleAlternative(tenant_id=to_article.tenant_id, article_id=low, other_article_id=high, created_by=actor_id))
     db.flush()
+    audit_the_other_side(db, from_article, linked=set(), unlinked=moving - {to_article.id}, actor_id=actor_id)
+    audit_the_other_side(db, to_article, linked=linked, unlinked=set(), actor_id=actor_id)
 
 
 __all__ = [

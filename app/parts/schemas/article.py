@@ -16,7 +16,7 @@ from app.parts.models.article import (
     NUMBER_LENGTH,
     ArticleKind,
 )
-from app.parts.models.article_location import STORAGE_PLACE_LENGTH
+from app.parts.models.article_location import STORAGE_PLACE_LENGTH, PriceKind
 from app.parts.models.master_data import NAME_LENGTH
 from app.parts.services.article_prices import PriceSource
 
@@ -246,6 +246,21 @@ class PartsArticleUpdate(CamelModel):
     confirm_double: bool = False
     # Takes «new, not checked» away (decision 122). It is never set here.
     checked: bool = False
+
+
+class PartsArticlePriceHistoryRow(CamelModel):
+    """One price as it was entered, newest first. `amount` null: the price was taken away."""
+
+    location_id: uuid.UUID
+    location_name: str
+    kind: PriceKind
+    amount: Decimal | None
+    entered: PriceEntry | None
+    since: dt.datetime
+    by_name: str | None
+    # Ruling 205: a row of an article merged into this one names that article.
+    from_article_id: uuid.UUID | None
+    from_article_number: str | None
 
 
 class PartsArticleMerge(CamelModel):

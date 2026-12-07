@@ -93,9 +93,12 @@ def merge_articles(
     merged_id: uuid.UUID,
     merged_version: int,
     actor_id: uuid.UUID | None,
+    parts_module: bool,
 ) -> Article:
     """Merges `merged_id` into `survivor_id` (ruling 205). Both are the Betrieb's (another
-    Betrieb's is a 404), and each version is the one the user saw."""
+    Betrieb's is a 404), and each version is the one the user saw. `parts_module`: the Betrieb
+    holds the switch «Parts» — moving the other's shelf rows is shelf work it licenses (ADR-258),
+    so without it a merge that would move one is refused."""
 
     if survivor_id == merged_id:
         raise UnprocessableEntityError(
@@ -137,6 +140,11 @@ def merge_articles(
             },
         )
     other_shelf = list(db.scalars(select(ArticleLocation).where(ArticleLocation.article_id == merged.id)))
+    if other_shelf and not parts_module:
+        raise ConflictError(
+            "The other article is kept on a shelf; merging it is shelf work, which needs the module Parts.",
+            details={"reason": "parts_article_merge_needs_parts"},
+        )
     if survivor.in_house and other_shelf:
         raise UnprocessableEntityError(
             "A stock article cannot be marked «in the house, is not ordered».",
@@ -236,13 +244,32 @@ def _move_shelf(db: Session, rows: list[ArticleLocation], *, survivor: Article) 
     db.flush()
 
 
+def _closes_a_circle(db: Session, article: Article) -> bool:
+    try:
+        article_links.check_successor(db, article)
+    except UnprocessableEntityError:
+        return True
+    return False
+
+
 def _move_successors(
     db: Session, locked: dict[uuid.UUID, Article], *, merged: Article, survivor: Article, actor_id: uuid.UUID | None
 ) -> None:
-    """Articles the merged one replaced are replaced by the one that stays; articles merged into
-    it before now name the one that stays. The merged one's own successor becomes the survivor's
-    where it has none and the chain does not lead back to it."""
+    """Articles merged into the merged one before now name the one that stays. An article the
+    merged one replaced is replaced by the one that stays — unless that closes a circle of
+    successors (the one that stays is itself replaced, directly or further on, by that article):
+    then its link goes, because the one that stays keeps its own fields (ruling 205). Where the
+    one that stays has no successor, the merged one's becomes its, unless that closes a circle.
+    Every article whose link changed gets a version and an audit entry (`successor_merged`)."""
 
+    if survivor.replaced_by_article_id == merged.id:
+        survivor.replaced_by_article_id = None
+    if survivor.replaced_by_article_id is None and merged.replaced_by_article_id not in (None, survivor.id):
+        survivor.replaced_by_article_id = merged.replaced_by_article_id
+        db.flush()
+        if _closes_a_circle(db, survivor):
+            survivor.replaced_by_article_id = None
+    db.flush()
     for article in sorted(locked.values(), key=lambda row: row.id):
         if article.id in (merged.id, survivor.id):
             continue
@@ -252,6 +279,9 @@ def _move_successors(
         if article.replaced_by_article_id == merged.id:
             before = articles._audit(db, article)
             article.replaced_by_article_id = survivor.id
+            db.flush()
+            if _closes_a_circle(db, article):
+                article.replaced_by_article_id = None
             db.flush()
             article.version += 1
             article.updated_by = actor_id
@@ -265,15 +295,6 @@ def _move_successors(
                 before=before,
                 after=articles._audit(db, article),
             )
-    if survivor.replaced_by_article_id == merged.id:
-        survivor.replaced_by_article_id = None
-    if survivor.replaced_by_article_id is None and merged.replaced_by_article_id not in (None, survivor.id):
-        survivor.replaced_by_article_id = merged.replaced_by_article_id
-        db.flush()
-        try:
-            article_links.check_successor(db, survivor)
-        except UnprocessableEntityError:
-            survivor.replaced_by_article_id = None
     db.flush()
 
 

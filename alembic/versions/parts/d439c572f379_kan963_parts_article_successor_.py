@@ -53,8 +53,8 @@ def upgrade() -> None:
     op.add_column('parts_article', sa.Column('merged_into_article_id', app.core.types.GUID(), nullable=True))
     op.create_index(op.f('ix_parts_article_merged_into_article_id'), 'parts_article', ['merged_into_article_id'], unique=False)
     op.create_index(op.f('ix_parts_article_replaced_by_article_id'), 'parts_article', ['replaced_by_article_id'], unique=False)
-    op.create_foreign_key('fk_parts_article_replaced_by', 'parts_article', 'parts_article', ['replaced_by_article_id', 'tenant_id'], ['id', 'tenant_id'], ondelete='RESTRICT')
-    op.create_foreign_key('fk_parts_article_merged_into', 'parts_article', 'parts_article', ['merged_into_article_id', 'tenant_id'], ['id', 'tenant_id'], ondelete='RESTRICT')
+    op.create_foreign_key('fk_parts_article_replaced_by', 'parts_article', 'parts_article', ['replaced_by_article_id', 'tenant_id'], ['id', 'tenant_id'])
+    op.create_foreign_key('fk_parts_article_merged_into', 'parts_article', 'parts_article', ['merged_into_article_id', 'tenant_id'], ['id', 'tenant_id'])
     op.create_check_constraint('ck_parts_article_not_its_own_successor', 'parts_article', 'replaced_by_article_id <> id')
     op.create_check_constraint('ck_parts_article_not_merged_into_itself', 'parts_article', 'merged_into_article_id <> id')
     op.create_check_constraint(

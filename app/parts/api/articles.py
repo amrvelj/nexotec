@@ -20,6 +20,7 @@ cost» (`parts_purchase_prices`, section 3.19; checks 152, 153). «Listenpreis b
 import uuid
 
 from fastapi import APIRouter, Depends, Query
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.auth import Principal
@@ -28,17 +29,25 @@ from app.core.config import get_settings
 from app.core.errors import BadRequestError
 from app.core.idempotent_route import IdempotentRoute
 from app.core.list_query import GridSchemaRead, parse_list_query
-from app.core.permissions import ModuleCode, may_read, require_entitlement, require_read, require_write
+from app.core.permissions import (
+    ModuleCode,
+    holds_entitlement,
+    may_read,
+    require_entitlement,
+    require_read,
+    require_write,
+)
 from app.db import get_db
 from app.parts.api.master_data import guard
 from app.parts.models.article import Article
-from app.parts.models.article_location import PriceKind
+from app.parts.models.article_location import PartsLocation, PriceKind
 from app.parts.schemas.article import (
     PartsArticleCreate,
     PartsArticleListPriceConfirmation,
     PartsArticleLocationRead,
     PartsArticleMerge,
     PartsArticlePage,
+    PartsArticlePriceHistoryRow,
     PartsArticlePriceRead,
     PartsArticlePricesWrite,
     PartsArticlePurchaseRead,
@@ -302,6 +311,48 @@ def change_article(
     return read_article(db, article, principal)
 
 
+@router.get(
+    f"{_BASE}/{{article_id}}/price-history",
+    response_model=list[PartsArticlePriceHistoryRow],
+    description=(
+        "Every price of the article as it was entered, newest first, with the rows of every article merged into it "
+        "(ruling 205). Purchase prices only for a reader who may see purchase prices."
+    ),
+)
+def get_price_history(
+    dealership_id: uuid.UUID,
+    article_id: uuid.UUID,
+    principal: Principal = Depends(_READ),
+    db: Session = Depends(get_db),
+):
+    guard(db, dealership_id, principal)
+    article = articles.get_article_or_404(db, dealership_id=dealership_id, article_id=article_id)
+    sees_purchase = may_read(
+        "parts_purchase_prices", roles=principal.roles, is_dealer_manager=principal.is_dealer_manager
+    )
+    rows = article_prices.price_history(db, article)
+    locations = {row.id: row for row in db.scalars(select(PartsLocation).where(PartsLocation.id.in_({r.parts_location_id for r in rows})))}
+    others = {
+        row.id: row.number
+        for row in db.execute(select(Article.id, Article.number).where(Article.id.in_({r.article_id for r in rows} - {article.id})))
+    }
+    return [
+        PartsArticlePriceHistoryRow(
+            location_id=locations[row.parts_location_id].location_id,
+            location_name=locations[row.parts_location_id].location_label,
+            kind=row.kind,
+            amount=row.amount,
+            entered=row.entered,
+            since=row.created_at,
+            by_name=row.created_by_name,
+            from_article_id=row.article_id if row.article_id != article.id else None,
+            from_article_number=others.get(row.article_id),
+        )
+        for row in rows
+        if sees_purchase or row.kind is not PriceKind.PURCHASE
+    ]
+
+
 @router.post(
     f"{_BASE}/{{article_id}}/merge",
     response_model=PartsArticleRead,
@@ -327,6 +378,7 @@ def merge_articles(
         merged_id=body.article_id,
         merged_version=body.article_version,
         actor_id=principal.user_id,
+        parts_module=holds_entitlement(db, principal, ModuleCode.PARTS),
     )
     db.commit()
     db.refresh(article)

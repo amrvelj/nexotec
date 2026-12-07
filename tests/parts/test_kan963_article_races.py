@@ -564,6 +564,7 @@ def test_an_article_merge_moving_a_suppliers_number_and_his_contact_merge_wait_i
                 merged_id=ids["A-2"],
                 merged_version=1,
                 actor_id=None,
+                parts_module=True,
             )
             session.commit()
 

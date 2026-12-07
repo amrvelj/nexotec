@@ -2337,6 +2337,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/dealerships/{dealership_id}/parts/articles/{article_id}/price-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Price History
+         * @description Every price of the article as it was entered, newest first, with the rows of every article merged into it (ruling 205). Purchase prices only for a reader who may see purchase prices.
+         */
+        get: operations["get_price_history_v1_dealerships__dealership_id__parts_articles__article_id__price_history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/dealerships/{dealership_id}/parts/articles/{article_id}/stock-keeping": {
         parameters: {
             query?: never;
@@ -15748,6 +15768,34 @@ export interface components {
             /** Totalisestimate */
             totalIsEstimate: boolean;
         };
+        /**
+         * PartsArticlePriceHistoryRow
+         * @description One price as it was entered, newest first. `amount` null: the price was taken away.
+         */
+        PartsArticlePriceHistoryRow: {
+            /** Amount */
+            amount: string | null;
+            /** Byname */
+            byName: string | null;
+            entered: components["schemas"]["PriceEntry"] | null;
+            /** Fromarticleid */
+            fromArticleId: string | null;
+            /** Fromarticlenumber */
+            fromArticleNumber: string | null;
+            kind: components["schemas"]["PriceKind"];
+            /**
+             * Locationid
+             * Format: uuid
+             */
+            locationId: string;
+            /** Locationname */
+            locationName: string;
+            /**
+             * Since
+             * Format: date-time
+             */
+            since: string;
+        };
         /** PartsArticlePriceRead */
         PartsArticlePriceRead: {
             /** Amount */
@@ -16819,6 +16867,11 @@ export interface components {
          * @enum {string}
          */
         PriceEntry: "net" | "gross";
+        /**
+         * PriceKind
+         * @enum {string}
+         */
+        PriceKind: "purchase" | "list" | "manual";
         /**
          * PriceSource
          * @description Where a proposed sales price comes from (ruling 18: the line names its source).
@@ -27695,6 +27748,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PartsArticleRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_price_history_v1_dealerships__dealership_id__parts_articles__article_id__price_history_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                article_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartsArticlePriceHistoryRow"][];
                 };
             };
             /** @description Validation Error */

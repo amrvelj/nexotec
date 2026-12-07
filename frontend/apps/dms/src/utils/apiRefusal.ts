@@ -706,6 +706,7 @@ const REASON_KEYS: Record<string, string> = {
       'parts_alternative_itself',
       'parts_alternative_unknown',
       'parts_article_merge_itself',
+      'parts_article_merge_needs_parts',
       'parts_article_merge_retry',
       'parts_article_merge_units_differ',
       'parts_article_merged',

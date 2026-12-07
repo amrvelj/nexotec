@@ -6,6 +6,7 @@
   "parts_article_group_is_default": "This is the default article group a new article proposes. Make another group the default first; then it can be deleted.",
   "parts_article_group_unknown": "The business does not have this article group (any more). Choose another.",
   "parts_article_merge_itself": "An article cannot be merged with itself.",
+  "parts_article_merge_needs_parts": "The other article is kept on a shelf. Merging it is shelf work, which needs the module «Parts».",
   "parts_article_merge_retry": "The article's suppliers have changed in the meantime. Merge the articles again.",
   "parts_article_merge_units_differ": "The two articles have different units ({{unit}} and {{otherUnit}}). Change the unit of one of them first.",
   "parts_article_merged": "This article was merged into another one and can no longer be changed. Change the article that stayed.",

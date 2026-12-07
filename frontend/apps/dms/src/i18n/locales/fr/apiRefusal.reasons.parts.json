@@ -6,6 +6,7 @@
   "parts_article_group_is_default": "C'est le groupe d'articles par défaut, proposé pour chaque nouvel article. Définissez d'abord un autre groupe par défaut ; il pourra ensuite être supprimé.",
   "parts_article_group_unknown": "Ce groupe d'articles n'existe pas (ou plus) dans l'entreprise. Choisissez-en un autre.",
   "parts_article_merge_itself": "Un article ne peut pas être fusionné avec lui-même.",
+  "parts_article_merge_needs_parts": "L'autre article est géré en stock. Le fusionner est un travail de magasin, qui nécessite le module «Pièces».",
   "parts_article_merge_retry": "Les fournisseurs de l'article ont changé entre-temps. Fusionnez à nouveau les articles.",
   "parts_article_merge_units_differ": "Les deux articles ont des unités différentes ({{unit}} et {{otherUnit}}). Modifiez d'abord l'unité de l'un d'eux.",
   "parts_article_merged": "Cet article a été fusionné avec un autre et ne peut plus être modifié. Modifiez l'article qui a été conservé.",

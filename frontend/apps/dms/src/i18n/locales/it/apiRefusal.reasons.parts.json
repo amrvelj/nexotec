@@ -6,6 +6,7 @@
   "parts_article_group_is_default": "È il gruppo di articoli predefinito, proposto per ogni nuovo articolo. Impostate prima un altro gruppo come predefinito; poi lo potrete eliminare.",
   "parts_article_group_unknown": "Questo gruppo di articoli non esiste (più) nell'azienda. Sceglietene un altro.",
   "parts_article_merge_itself": "Un articolo non può essere unito a sé stesso.",
+  "parts_article_merge_needs_parts": "L'altro articolo è gestito a magazzino. Unirlo è un lavoro di magazzino, che richiede il modulo «Ricambi».",
   "parts_article_merge_retry": "Nel frattempo i fornitori dell'articolo sono cambiati. Unite di nuovo gli articoli.",
   "parts_article_merge_units_differ": "I due articoli hanno unità diverse ({{unit}} e {{otherUnit}}). Cambiate prima l'unità di uno dei due.",
   "parts_article_merged": "Questo articolo è stato unito a un altro e non si può più modificare. Modificate l'articolo che è rimasto.",

@@ -16,7 +16,7 @@ paths:
 read the section behind a line before building against it. Its thirteen tickets (section 8):
 KAN-963, 964, 1006, 965, 1007, 966, 967, 1008, 968, 969, 1005, 1009, 1010, built in the order of
 «Depends on». Settings, master data and the starting sets: `parts-admin.md`.
-Last verified 2026-12-06 against KAN-963 PR 9's branch (main@ddd3bdaf merged in). -->
+Last verified 2026-12-07 against KAN-963 PR 10's branch (main@ddd3bdaf merged in). -->
 
 # Parts (the article, the shelf, the parts store)
 
@@ -111,9 +111,10 @@ Last verified 2026-12-06 against KAN-963 PR 9's branch (main@ddd3bdaf merged in)
 - **Links and merge (ADR-267 (o)–(s); decision 121, ruling 205).** `replaced_by_article_id` (no circle)
   and `parts_article_alternative` (a pair stored once, read both ways; the save naming it owns it) —
   `article_links.py`. `article_merge.py`: the chosen article keeps its fields and prices in force; it
-  takes the other's supplier numbers, shelf rows and links; price rows never move (read through
-  `merged_into` by `price_history`); the other is inactive, unlisted, unchangeable (409
-  `parts_article_merged`), its numbers in the survivor's search; fact `parts.article.merged`.
+  takes the other's supplier numbers, shelf rows (needs the switch «Parts») and links, never closing
+  a successor circle; price rows never move (`GET …/price-history` reads them through `merged_into`);
+  the other is inactive, unlisted, unchangeable (409 `parts_article_merged`); its numbers and its
+  double name the survivor; fact `parts.article.merged`.
 - **Rights (ADR-262, ADR-267; Anto, 2026-12-04, ruling 204).** `parts_purchase_prices` («see
   purchase prices and cost»): aftersales, parts, auditor, manager. `parts_articles` («change
   articles and prices», and what Parts keeps about a supplier): read aftersales, parts, auditor,

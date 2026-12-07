@@ -330,3 +330,159 @@ def test_a_suppliers_articles_are_those_with_his_number_or_preferring_him(client
     assert a.found(client, shop, supplierContactId=str(uuid.uuid4())) == []
     assert a.found(client, shop, "a2", supplierContactId=keller) == ["A-2"]
 
+
+
+# --- the review of PR 10 ------------------------------------------------------------------------
+
+
+def test_a_merge_carries_the_others_successor_and_never_closes_a_circle(client, db_session, shop):
+    stays = a.create(client, shop, "S-1", "Bleibt")
+    goes = a.create(client, shop, "M-1", "Geht")
+    newer = a.create(client, shop, "Y-1", "Neuer")
+    goes = a.change(client, shop, goes, {"replacedByArticleId": newer["id"]})
+
+    merged = _merge(client, shop, stays, goes)
+
+    # The one that stays had no successor: the other's becomes its.
+    assert merged["replacedBy"]["number"] == "Y-1"
+
+
+def test_an_article_the_merged_one_replaced_does_not_close_a_circle_with_the_one_that_stays(client, db_session, shop):
+    """S is replaced by X, X by M; M goes into S. X would be replaced by S, and S by X: X's link
+    goes — the one that stays keeps its own (ruling 205) — with a version and an audit entry."""
+
+    stays = a.create(client, shop, "S-1", "Bleibt")
+    x = a.create(client, shop, "X-1", "Dazwischen")
+    goes = a.create(client, shop, "M-1", "Geht")
+    stays = a.change(client, shop, stays, {"replacedByArticleId": x["id"]})
+    x = a.change(client, shop, x, {"replacedByArticleId": goes["id"]})
+
+    merged = _merge(client, shop, stays, goes)
+
+    after = a.read(client, shop, x)
+    assert (merged["replacedBy"]["number"], after["replacedBy"], after["version"]) == ("X-1", None, x["version"] + 1)
+    assert _actions(db_session, x["id"])[-1] == "successor_merged"
+
+
+def test_the_others_successor_is_not_carried_when_it_leads_back(client, db_session, shop):
+    stays = a.create(client, shop, "S-1", "Bleibt")
+    goes = a.create(client, shop, "M-1", "Geht")
+    y = a.create(client, shop, "Y-1", "Weiter")
+    y = a.change(client, shop, y, {"replacedByArticleId": stays["id"]})
+    goes = a.change(client, shop, goes, {"replacedByArticleId": y["id"]})
+
+    merged = _merge(client, shop, stays, goes)
+
+    assert merged["replacedBy"] is None
+    assert a.read(client, shop, y)["replacedBy"]["number"] == "S-1"
+
+
+def test_without_the_module_parts_a_merge_that_would_move_a_shelf_is_refused(client, db_session):
+    """ADR-258: moving shelf rows is shelf work, which the switch «Parts» licenses."""
+
+    from app.parts.services import articles as service
+    from app.parts.services.article_shelf import ShelfChange
+    from tests.token_support import dealer_group_of
+
+    shop = a.make_shop(client, db_session)  # Aftersales only
+    a.setting(db_session, shop, "parts.prices_entered", "gross")
+    stays = a.create(client, shop, "S-1", "Bleibt")
+    # Kept on a shelf while the Betrieb still had the module: the row stays stored.
+    kept = service.create_article(
+        db_session,
+        dealership_id=shop.dealership_id,
+        group_id=dealer_group_of(shop.dealership_id),
+        actor_id=None,
+        values={"number": "M-1", "name": "Geht", "article_group_id": uuid.UUID(shop.group), "unit_id": uuid.UUID(shop.piece)},
+        shelf=[ShelfChange(location_id=uuid.UUID(a.seat(db_session, shop)), fields={"storage_place": "R1"})],
+    )
+    db_session.commit()
+    goes = a.read(client, shop, {"id": str(kept.id)})
+
+    refusal = _merge(client, shop, stays, goes, status=409)
+
+    assert refusal["error"]["details"] == {"reason": "parts_article_merge_needs_parts"}
+    # Without a shelf to move, the merge needs no module.
+    plain = a.create(client, shop, "M-2", "Ohne Lager")
+    assert _merge(client, shop, stays, plain)["version"] == stays["version"] + 1
+
+
+def test_after_a_merge_the_double_and_the_taken_number_name_the_one_that_stays(client, db_session, shop):
+    stays = a.create(client, shop, "S-1", "Bleibt")
+    goes = a.create(client, shop, "M-1", "Geht", manufacturer="Motul", manufacturerNumber="M-530")
+    _merge(client, shop, stays, goes)
+
+    double = a.create(client, shop, "N-1", "Neu", manufacturer="Motul", manufacturerNumber="M-530", status=409)
+    assert (double["error"]["details"]["reason"], double["error"]["details"]["articleId"]) == ("parts_article_double", stays["id"])
+    taken = a.create(client, shop, "M-1", "Neu", status=409)
+    assert (taken["error"]["details"]["reason"], taken["error"]["details"]["articleId"]) == (
+        "parts_article_number_taken",
+        stays["id"],
+    )
+
+
+def _history(client, shop, article, *, headers=None, status=200):
+    response = client.get(f"{shop.url}/{article['id']}/price-history", headers=headers or shop.boss)
+    assert response.status_code == status, response.text
+    return response.json()
+
+
+def test_the_price_history_holds_the_merged_articles_rows_and_hides_purchase_prices_without_the_right(
+    client, db_session, shop, seat, monkeypatch
+):
+    from app.core import permissions
+
+    stays = a.create(client, shop, "S-1", "Bleibt", prices=[{"locationId": seat, "entered": "gross", "listPrice": "12.00"}])
+    goes = a.create(
+        client, shop, "M-1", "Geht", prices=[{"locationId": seat, "entered": "gross", "listPrice": "9.00", "purchasePrice": "5"}]
+    )
+    _merge(client, shop, stays, goes)
+
+    rows = _history(client, shop, stays)
+    assert sorted((row["kind"], row["amount"], row["fromArticleNumber"]) for row in rows) == [
+        ("list", "12.0000", None),
+        ("list", "9.0000", "M-1"),
+        ("purchase", "5.0000", "M-1"),
+    ]
+    desk = p.headers(client, db_session, shop.dealership_id, roles=frozenset({AccessRole.AFTERSALES}))
+    row = permissions.CAPABILITY_MATRIX["parts_purchase_prices"]
+    monkeypatch.setitem(
+        permissions.CAPABILITY_MATRIX,
+        "parts_purchase_prices",
+        permissions.Capability(read_roles=row.read_roles - {AccessRole.AFTERSALES}, write_roles=row.write_roles),
+    )
+    assert {item["kind"] for item in _history(client, shop, stays, headers=desk)} == {"list"}
+    technician = p.headers(client, db_session, shop.dealership_id, roles=frozenset({AccessRole.TECHNICIAN}))
+    _history(client, shop, stays, headers=technician, status=403)
+    _history(client, shop, {"id": str(uuid.uuid4())}, status=404)
+
+
+def test_a_merge_tells_the_third_articles_whose_alternative_moved(client, db_session, shop):
+    stays = a.create(client, shop, "S-1", "Bleibt")
+    goes = a.create(client, shop, "M-1", "Geht")
+    third = a.create(client, shop, "T-1", "Dritter")
+    a.change(client, shop, goes, {"alternativeArticleIds": [third["id"]]})
+
+    _merge(client, shop, stays, a.read(client, shop, goes))
+
+    assert _actions(db_session, third["id"])[-2:] == ["alternative_unlinked", "alternative_linked"]
+    assert [item["number"] for item in a.read(client, shop, third)["alternatives"]] == ["S-1"]
+
+
+def test_a_supplier_moved_away_between_the_first_read_and_the_lock_asks_for_the_merge_again(
+    client, db_session, shop, monkeypatch
+):
+    """ADR-267 (r): the merge never takes a contact lock out of order; a contact merge that moved
+    one of the numbers in between is answered 409, and nothing is merged."""
+
+    from app.parts.services import article_merge
+
+    stays = a.create(client, shop, "S-1", "Bleibt")
+    goes = a.create(client, shop, "M-1", "Geht")
+    reads = iter([set(), {uuid.uuid4()}])
+    monkeypatch.setattr(article_merge, "_moving_contacts", lambda db, article_id: next(reads))
+
+    refusal = _merge(client, shop, stays, goes, status=409)
+
+    assert refusal["error"]["details"] == {"reason": "parts_article_merge_retry"}
+    assert a.read(client, shop, goes)["mergedInto"] is None

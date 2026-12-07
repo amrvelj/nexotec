@@ -136,14 +136,15 @@ class Article(PrimaryKeyMixin, PartsTenantMixin, VersionedMixin, TimestampMixin,
             ["replaced_by_article_id", "tenant_id"],
             ["parts_article.id", "parts_article.tenant_id"],
             name="fk_parts_article_replaced_by",
-            ondelete="RESTRICT",
         ),
         ForeignKeyConstraint(
             ["merged_into_article_id", "tenant_id"],
             ["parts_article.id", "parts_article.tenant_id"],
             name="fk_parts_article_merged_into",
-            ondelete="RESTRICT",
         ),
+        # The two self-references take the default (NO ACTION, checked at the end of the statement),
+        # not RESTRICT: an article is never deleted, and a statement removing a Betrieb's articles
+        # together (a test's teardown on SQLite) must not trip over the order of the rows.
         CheckConstraint("replaced_by_article_id <> id", name="ck_parts_article_not_its_own_successor"),
         CheckConstraint("merged_into_article_id <> id", name="ck_parts_article_not_merged_into_itself"),
         CheckConstraint(

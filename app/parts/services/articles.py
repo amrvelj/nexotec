@@ -375,14 +375,16 @@ def _check_number(db: Session, article: Article) -> None:
     if not fold_number(article.number):
         raise _refuse("parts_article_number_blank", "An article number has a letter or a digit.", field="number")
     other = db.execute(
-        select(Article.id, Article.number).where(
+        select(Article.id, Article.number, Article.merged_into_article_id).where(
             Article.tenant_id == article.tenant_id, Article.number_key == article.number_key, Article.id != article.id
         )
     ).first()
     if other is not None:
+        # A merged article's number finds the one it went into (ruling 205): that one is named.
+        holder = other.merged_into_article_id or other.id
         raise ConflictError(
             "The business already has an article with this number.",
-            details={"reason": "parts_article_number_taken", "field": "number", "articleId": str(other.id), "number": other.number},
+            details={"reason": "parts_article_number_taken", "field": "number", "articleId": str(holder), "number": other.number},
         )
 
 
@@ -418,18 +420,26 @@ def _check_purchase_unit(article: Article, unit: Unit) -> None:
 def _check_double(db: Session, article: Article, *, confirmed: bool) -> None:
     if confirmed or article.manufacturer_key is None or article.manufacturer_number_key is None:
         return
-    other = db.execute(
-        select(Article.id, Article.number, Article.name)
+    # A merged article's pair is the pair of the one it went into (ruling 205): that one is the
+    # double, and is named.
+    found = db.execute(
+        select(Article.merged_into_article_id, Article.id)
         .where(
             Article.tenant_id == article.tenant_id,
             Article.manufacturer_number_key == article.manufacturer_number_key,
             Article.manufacturer_key == article.manufacturer_key,
             Article.id != article.id,
-            # A merged article is the one it was merged into, which the search finds by it.
-            Article.merged_into_article_id.is_(None),
         )
         .order_by(Article.number_key)
-    ).first()
+    ).all()
+    holders = {merged_into or own for merged_into, own in found} - {article.id}
+    other = (
+        db.execute(
+            select(Article.id, Article.number, Article.name).where(Article.id.in_(holders)).order_by(Article.number_key)
+        ).first()
+        if holders
+        else None
+    )
     if other is not None:
         raise ConflictError(
             "An article with this manufacturer and manufacturer's number exists.",

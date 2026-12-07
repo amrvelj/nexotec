@@ -6,6 +6,7 @@
   "parts_article_group_is_default": "Das ist die Standard-Artikelgruppe, die ein neuer Artikel vorschlägt. Legen Sie zuerst eine andere Gruppe als Standard fest, dann lässt sie sich löschen.",
   "parts_article_group_unknown": "Diese Artikelgruppe gibt es im Betrieb nicht (mehr). Wählen Sie eine andere.",
   "parts_article_merge_itself": "Ein Artikel lässt sich nicht mit sich selbst zusammenführen.",
+  "parts_article_merge_needs_parts": "Der andere Artikel liegt an einem Lagerplatz. Ihn zusammenzuführen ist Lagerarbeit – dafür braucht der Betrieb das Modul «Teile».",
   "parts_article_merge_retry": "Die Lieferanten des Artikels haben sich inzwischen geändert. Führen Sie die Artikel noch einmal zusammen.",
   "parts_article_merge_units_differ": "Die beiden Artikel haben verschiedene Einheiten ({{unit}} und {{otherUnit}}). Ändern Sie zuerst die Einheit des einen.",
   "parts_article_merged": "Dieser Artikel wurde mit einem anderen zusammengeführt und lässt sich nicht mehr ändern. Ändern Sie den Artikel, der geblieben ist.",
