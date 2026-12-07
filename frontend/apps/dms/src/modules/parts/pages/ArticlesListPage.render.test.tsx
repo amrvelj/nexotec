@@ -181,4 +181,15 @@ describe('the articles list (KAN-963, T2)', () => {
     await user.click(await screen.findByRole('menuitem', { name: new RegExp(i18n.t('parts.articles.actions.successor')) }))
     expect(await screen.findByText('article page article-1?dialog=successor')).toBeTruthy()
   })
+
+  it('«Zusammenführen» in the row menu opens on the article\'s page', async () => {
+    const user = userEvent.setup()
+    install()
+    renderList()
+    await screen.findByText('OL-5W30-LL')
+    const [menuButton] = screen.getAllByRole('button', { name: i18n.t('common.rowActionsLabel') })
+    await user.click(menuButton)
+    await user.click(await screen.findByRole('menuitem', { name: new RegExp(i18n.t('parts.articles.actions.merge')) }))
+    expect(await screen.findByText('article page article-1?dialog=merge')).toBeTruthy()
+  })
 })

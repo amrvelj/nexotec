@@ -196,16 +196,17 @@
     "inHouse": "Ein Artikel «im Haus, wird nicht bestellt» wird nicht am Lager geführt.",
     "takeOffTitle": "Aus dem Lager nehmen",
     "everywhere": "An allen Standorten",
-    "takeOffText": "{{number}} · {{name}} wird an {{location}} nicht mehr am Lager geführt; der Lagerplatz {{place}}, Minimum und Sollbestand dort entfallen.",
-    "takeOffAllText": "{{number}} · {{name}} wird an keinem Standort mehr am Lager geführt; Lagerplätze, Minimum und Sollbestand entfallen.",
+    "takeOffText": "{{number}} · {{name}} wird an {{location}} nicht mehr am Lager geführt; der Lagerplatz {{place}}, Minimum, Sollbestand und bevorzugter Lieferant dort entfallen.",
+    "takeOffAllText": "{{number}} · {{name}} wird an keinem Standort mehr am Lager geführt; Lagerplätze, Minimum, Sollbestand und bevorzugte Lieferanten entfallen.",
     "withoutStockAfter": "Danach ist er ein Artikel ohne Lagerführung.",
-    "takeOffError": "Der Artikel konnte nicht aus dem Lager genommen werden."
+    "takeOffError": "Der Artikel konnte nicht aus dem Lager genommen werden.",
+    "close": "Schliessen"
   },
   "merge": {
     "chooseTitle": "Mit welchem Artikel zusammenführen?",
     "title": "Artikel zusammenführen",
     "stays": "Welcher Artikel bleibt?",
-    "explain": "Der Artikel, der bleibt, behält seine Angaben und Preise und übernimmt die Lieferantennummern, die Lagerplätze und die Verknüpfungen von {{goes}}. {{goes}} wird inaktiv und lässt sich nicht mehr ändern; seine Nummer findet den Artikel, der bleibt. Seine Preise gehen nicht über, sie bleiben als Preisverlauf erhalten.",
+    "explain": "Der Artikel, der bleibt, behält seine Angaben und Preise. Von {{goes}} übernimmt er die Lieferantennummern, die Lagerplätze, die Alternativen und, wenn er keinen hat, den Nachfolger. Wo beide eine Nummer desselben Lieferanten oder einen Lagerplatz am selben Standort haben, bleibt seine; die von {{goes}} entfällt, beim Lagerplatz samt Minimum, Sollbestand und bevorzugtem Lieferanten. Liegt {{goes}} an einem Lagerplatz, ist der Artikel, der bleibt, danach ein Lagerartikel. {{goes}} wird inaktiv und lässt sich nicht mehr ändern; seine Nummer findet den Artikel, der bleibt. Seine Preise gehen nicht über, sie bleiben als Preisverlauf erhalten.",
     "error": "Die Artikel konnten nicht zusammengeführt werden.",
     "loadError": "Der andere Artikel konnte nicht gelesen werden."
   }

@@ -36,6 +36,11 @@ export function priceToRappen(amount: string): string {
   return (Math.round(Number(amount) * 100) / 100).toFixed(2)
 }
 
+/** A decimal for the API as a string (ADR-217), never a JSON number; empty is none. */
+export function decimalOrNull(value: string | number | null | undefined): string | null {
+  return value === '' || value === null || value === undefined ? null : String(value)
+}
+
 /** A stored quantity (`Numeric(12,3)`, «60.000») as a person writes it: «60», «0.5». */
 export function plainQuantity(value: string): string {
   return value.includes('.') ? value.replace(/0+$/, '').replace(/\.$/, '') : value

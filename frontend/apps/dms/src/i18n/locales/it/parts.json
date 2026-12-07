@@ -196,16 +196,17 @@
     "inHouse": "Un articolo «in casa, non si ordina» non viene gestito a magazzino.",
     "takeOffTitle": "Togliere dal magazzino",
     "everywhere": "In tutte le sedi",
-    "takeOffText": "{{number}} · {{name}} non viene più gestito a magazzino a {{location}}; l'ubicazione {{place}}, il minimo e la scorta obiettivo vengono eliminati.",
-    "takeOffAllText": "{{number}} · {{name}} non viene più gestito a magazzino in nessuna sede; ubicazioni, minimo e scorta obiettivo vengono eliminati.",
+    "takeOffText": "{{number}} · {{name}} non viene più gestito a magazzino a {{location}}; l'ubicazione {{place}}, il minimo, la scorta obiettivo e il fornitore preferito vengono eliminati.",
+    "takeOffAllText": "{{number}} · {{name}} non viene più gestito a magazzino in nessuna sede; ubicazioni, minimo, scorta obiettivo e fornitori preferiti vengono eliminati.",
     "withoutStockAfter": "Dopo è un articolo senza gestione di magazzino.",
-    "takeOffError": "Non è stato possibile togliere l'articolo dal magazzino."
+    "takeOffError": "Non è stato possibile togliere l'articolo dal magazzino.",
+    "close": "Chiudere"
   },
   "merge": {
     "chooseTitle": "Unire con quale articolo?",
     "title": "Unire articoli",
     "stays": "Quale articolo resta?",
-    "explain": "L'articolo che resta mantiene i suoi dati e prezzi e riprende i numeri dei fornitori, le ubicazioni e i collegamenti di {{goes}}. {{goes}} diventa inattivo e non può più essere modificato; il suo numero trova l'articolo che resta. I suoi prezzi non vengono ripresi; restano nello storico dei prezzi.",
+    "explain": "L'articolo che resta mantiene i suoi dati e prezzi. Da {{goes}} riprende i numeri dei fornitori, le ubicazioni, le alternative e, se non ne ha uno, il successore. Dove entrambi hanno un numero dello stesso fornitore o un'ubicazione nella stessa sede, resta il suo e quello di {{goes}} viene eliminato, per un'ubicazione con minimo, scorta obiettivo e fornitore preferito. Se {{goes}} è a magazzino, l'articolo che resta diventa un articolo a magazzino. {{goes}} diventa inattivo e non può più essere modificato; il suo numero trova l'articolo che resta. I suoi prezzi non vengono ripresi; restano nello storico dei prezzi.",
     "error": "Non è stato possibile unire gli articoli.",
     "loadError": "Non è stato possibile leggere l'altro articolo."
   }

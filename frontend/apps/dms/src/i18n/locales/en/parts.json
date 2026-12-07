@@ -196,16 +196,17 @@
     "inHouse": "An article «in the house, not ordered» is not kept in stock.",
     "takeOffTitle": "Take out of stock",
     "everywhere": "At all locations",
-    "takeOffText": "{{number}} · {{name}} is no longer kept in stock at {{location}}; the storage place {{place}}, minimum and target there are dropped.",
-    "takeOffAllText": "{{number}} · {{name}} is no longer kept in stock at any location; storage places, minimum and target are dropped.",
+    "takeOffText": "{{number}} · {{name}} is no longer kept in stock at {{location}}; the storage place {{place}}, minimum, target and preferred supplier there are dropped.",
+    "takeOffAllText": "{{number}} · {{name}} is no longer kept in stock at any location; storage places, minimum, target and preferred suppliers are dropped.",
     "withoutStockAfter": "Afterwards it is an article without stock keeping.",
-    "takeOffError": "The article could not be taken out of stock."
+    "takeOffError": "The article could not be taken out of stock.",
+    "close": "Close"
   },
   "merge": {
     "chooseTitle": "Merge with which article?",
     "title": "Merge articles",
     "stays": "Which article stays?",
-    "explain": "The article that stays keeps its data and prices and takes over the supplier numbers, the storage places and the links of {{goes}}. {{goes}} becomes inactive and can no longer be changed; its number finds the article that stays. Its prices do not move over; they are kept as price history.",
+    "explain": "The article that stays keeps its data and prices. From {{goes}} it takes the supplier numbers, the storage places, the alternatives and, if it has none, the successor. Where both have a number of the same supplier or a storage place at the same location, its own stays and that of {{goes}} is dropped, for a storage place with its minimum, target and preferred supplier. If {{goes}} is kept on a shelf, the article that stays is a stock article afterwards. {{goes}} becomes inactive and can no longer be changed; its number finds the article that stays. Its prices do not move over; they are kept as price history.",
     "error": "The articles could not be merged.",
     "loadError": "The other article could not be read."
   }

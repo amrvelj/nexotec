@@ -140,6 +140,38 @@ describe('«Ins Lager nehmen» and «Aus dem Lager nehmen» (KAN-963, T3; module
     expect(backend.callsTo(/stock-keeping\/location-1$/, 'DELETE')[0].headers.get('If-Match')).toBe('3')
   })
 
+  it('kept at every active location: the dialog says so, and its button closes it', async () => {
+    const user = userEvent.setup()
+    const second = location({ locationId: 'location-2', locationName: 'Filiale', shelf: { ...location().shelf!, storagePlace: 'F-1' } })
+    const backend = install(article({ locations: [location(), second] }))
+    renderPage('/parts/articles/article-1?dialog=keep')
+    expect(await screen.findByText(t('parts.shelf.keptEverywhere'))).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: t('parts.shelf.close') }))
+    await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('article-1'))
+    expect(backend.callsTo(/stock-keeping$/, 'PUT')).toHaveLength(0)
+  })
+
+  it('without the module Parts «Ins Lager nehmen» does not open from the URL either', async () => {
+    install(article({ kind: 'without_stock', locations: [] }), { entitlements: ALL_ENTITLEMENTS.filter((code) => code !== 'parts') })
+    renderPage('/parts/articles/article-1?dialog=keep')
+    await screen.findByText('Motoröl 5W-30 Longlife')
+    expect(screen.queryByText(t('parts.shelf.keepTitle'))).toBeNull()
+  })
+
+  it('kept at two locations: one of them is chosen and only it is taken off', async () => {
+    const user = userEvent.setup()
+    const second = location({ locationId: 'location-2', locationName: 'Filiale', shelf: { ...location().shelf!, storagePlace: 'F-1' } })
+    const backend = install(article({ locations: [location(), second] }))
+    renderPage('/parts/articles/article-1?dialog=takeoff')
+    await user.click(await screen.findByRole('textbox', { name: (n) => n.startsWith(t('parts.dialog.location')) }))
+    await user.click(await screen.findByRole('option', { name: 'Filiale' }))
+    expect(screen.getByText(t('parts.shelf.takeOffText', { number: 'OL-5W30-LL', name: 'Motoröl 5W-30 Longlife', location: 'Filiale', place: 'F-1' }))).toBeTruthy()
+    // Still kept at the other: not «without stock keeping afterwards».
+    expect(screen.queryByText(t('parts.shelf.withoutStockAfter'))).toBeNull()
+    await user.click(screen.getByRole('button', { name: t('parts.articles.actions.takeOff') }))
+    await waitFor(() => expect(backend.callsTo(/stock-keeping\/location-2$/, 'DELETE')).toHaveLength(1))
+  })
+
   it('kept at two locations: «An allen Standorten» takes it off every shelf', async () => {
     const user = userEvent.setup()
     const second = location({ locationId: 'location-2', locationName: 'Filiale', shelf: { ...location().shelf!, storagePlace: 'F-1' } })
@@ -200,5 +232,21 @@ describe('«Zusammenführen» (KAN-963, T3; ruling 205)', () => {
     await user.click(screen.getByRole('button', { name: t('parts.articles.actions.merge') }))
     expect(await screen.findByText(t('apiRefusal.reasons.parts_article_merge_units_differ', { unit: 'l', otherUnit: 'Stk' }))).toBeTruthy()
     expect(screen.getByText(t('parts.merge.stays'))).toBeTruthy()
+  })
+
+  it('a stale version is said with «Neu laden», which reads both articles again and keeps the choice', async () => {
+    const user = userEvent.setup()
+    const backend = install(article(), { merge: () => status(409, { error: { code: 'conflict', message: 'stale', details: { currentVersion: 9 } } }) })
+    renderPage('/parts/articles/article-1?dialog=merge')
+    await choose(user)
+    await user.click(screen.getByRole('radio', { name: 'OL-5W30-NEU · Motoröl 5W-30 neu' }))
+    await user.click(screen.getByRole('button', { name: t('parts.articles.actions.merge') }))
+    const reload = await screen.findByRole('button', { name: t('parts.article.reload') })
+    const otherReads = backend.callsTo(new RegExp(`${BASE}/article-5$`), 'GET').length
+    const ownReads = backend.callsTo(ARTICLE, 'GET').length
+    await user.click(reload)
+    await waitFor(() => expect(backend.callsTo(new RegExp(`${BASE}/article-5$`), 'GET').length).toBe(otherReads + 1))
+    await waitFor(() => expect(backend.callsTo(ARTICLE, 'GET').length).toBe(ownReads + 1))
+    expect((screen.getByRole('radio', { name: 'OL-5W30-NEU · Motoröl 5W-30 neu' }) as HTMLInputElement).checked).toBe(true)
   })
 })

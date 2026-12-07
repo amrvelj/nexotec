@@ -196,16 +196,17 @@
     "inHouse": "Un article «en interne, non commandé» n'est pas tenu en stock.",
     "takeOffTitle": "Retirer du stock",
     "everywhere": "Sur tous les sites",
-    "takeOffText": "{{number}} · {{name}} n'est plus tenu en stock à {{location}} ; l'emplacement {{place}}, le minimum et le stock cible y sont supprimés.",
-    "takeOffAllText": "{{number}} · {{name}} n'est plus tenu en stock sur aucun site ; emplacements, minimum et stock cible sont supprimés.",
+    "takeOffText": "{{number}} · {{name}} n'est plus tenu en stock à {{location}} ; l'emplacement {{place}}, le minimum, le stock cible et le fournisseur préféré y sont supprimés.",
+    "takeOffAllText": "{{number}} · {{name}} n'est plus tenu en stock sur aucun site ; emplacements, minimum, stock cible et fournisseurs préférés sont supprimés.",
     "withoutStockAfter": "Ensuite, il est un article sans gestion de stock.",
-    "takeOffError": "L'article n'a pas pu être retiré du stock."
+    "takeOffError": "L'article n'a pas pu être retiré du stock.",
+    "close": "Fermer"
   },
   "merge": {
     "chooseTitle": "Fusionner avec quel article ?",
     "title": "Fusionner des articles",
     "stays": "Quel article reste ?",
-    "explain": "L'article qui reste garde ses données et ses prix et reprend les numéros des fournisseurs, les emplacements et les liens de {{goes}}. {{goes}} devient inactif et ne peut plus être modifié ; son numéro trouve l'article qui reste. Ses prix ne sont pas repris ; ils restent dans l'historique des prix.",
+    "explain": "L'article qui reste garde ses données et ses prix. De {{goes}}, il reprend les numéros des fournisseurs, les emplacements, les alternatives et, s'il n'en a pas, le successeur. Là où les deux ont un numéro du même fournisseur ou un emplacement sur le même site, le sien reste et celui de {{goes}} est supprimé, pour un emplacement avec son minimum, son stock cible et son fournisseur préféré. Si {{goes}} est en stock, l'article qui reste est ensuite un article en stock. {{goes}} devient inactif et ne peut plus être modifié ; son numéro trouve l'article qui reste. Ses prix ne sont pas repris ; ils restent dans l'historique des prix.",
     "error": "Les articles n'ont pas pu être fusionnés.",
     "loadError": "L'autre article n'a pas pu être lu."
   }

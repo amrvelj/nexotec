@@ -22,7 +22,7 @@ import { useSettingArea } from '../../../components/settings/useSettings'
 import { apiRefusalText } from '../../../utils/apiRefusal'
 import { formatDate } from '../../../utils/format'
 import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
-import { formatUnitPrice, plainQuantity, priceToRappen, pricesEnteredAt } from '../partsOptions'
+import { decimalOrNull, formatUnitPrice, plainQuantity, priceToRappen, pricesEnteredAt } from '../partsOptions'
 
 interface ArticleDialogProps {
   opened: boolean
@@ -59,8 +59,7 @@ interface Form {
 }
 
 const blank = (value: Amount) => value === '' || value === null || value === undefined
-/** A decimal for the API as a string (ADR-217), never a JSON number; empty is none. */
-const decimal = (value: Amount): string | null => (blank(value) ? null : String(value))
+const decimal = decimalOrNull
 const text = (value: string): string | null => (value.trim() === '' ? null : value.trim())
 /** The fields holding a figure: «12.50», 12.5 and «12.5» are one value there. */
 const FIGURES: ReadonlySet<string> = new Set(['purchasePrice', 'listPrice', 'manualPrice', 'minimum', 'target', 'purchaseUnitContent'])

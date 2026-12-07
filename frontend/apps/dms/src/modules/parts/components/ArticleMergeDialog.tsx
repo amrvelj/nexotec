@@ -49,6 +49,10 @@ export function ArticleMergeDialog({ opened, article, onClose, onMerged, onReloa
     queryKey: ['parts-article', dealershipId, chosen?.id ?? ''],
     queryFn: () => api.get<PartsArticleRead>(`/dealerships/${dealershipId}/parts/articles/${chosen!.id}`),
     enabled: opened && chosen !== null,
+    // Read when chosen, whatever a page of it left in the cache: its version goes with the merge
+    // (the button waits while it is read).
+    staleTime: 0,
+    refetchOnMount: 'always',
   })
 
   const submit = async () => {

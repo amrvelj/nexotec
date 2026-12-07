@@ -323,8 +323,9 @@ describe('the article\'s links and states (KAN-963, T3; decisions 121, 122)', ()
     expect(screen.queryByText(t('parts.state.check.title'))).toBeNull()
     expect(screen.queryByRole('button', { name: new RegExp(t('parts.articles.actions.removeSuccessor')) })).toBeNull()
     await openMenu(user)
-    expect(screen.queryByRole('menuitem', { name: new RegExp(t('parts.articles.actions.successor')) })).toBeNull()
-    expect(screen.queryByRole('menuitem', { name: new RegExp(t('parts.articles.actions.check')) })).toBeNull()
+    for (const key of ['successor', 'alternative', 'check', 'deactivate', 'keep', 'takeOff', 'merge']) {
+      expect(screen.queryByRole('menuitem', { name: new RegExp(t(`parts.articles.actions.${key}`)) })).toBeNull()
+    }
   })
 
   it('a merged article shows every change disabled with the reason and opens no dialog from the URL (ruling 205)', async () => {
@@ -334,7 +335,7 @@ describe('the article\'s links and states (KAN-963, T3; decisions 121, 122)', ()
     await screen.findByText(t('parts.article.merged.title'))
     expect(screen.queryByText(t('parts.choose.successorTitle'))).toBeNull()
     await openMenu(user)
-    for (const key of ['successor', 'alternative', 'check', 'activate']) {
+    for (const key of ['successor', 'alternative', 'check', 'activate', 'keep', 'merge']) {
       const item = await menuItem(`parts.articles.actions.${key}`)
       expect(item.hasAttribute('disabled') || item.getAttribute('data-disabled') === 'true').toBe(true)
     }

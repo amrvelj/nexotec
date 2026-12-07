@@ -7,6 +7,7 @@ import { api } from '../../../api/client'
 import type { LocationList, PartsArticleRead, PartsSupplierPage } from '../../../api/types'
 import { useAuth } from '../../../auth/AuthContext'
 import { useMissingFields } from '../../../shared/useMissingFields'
+import { decimalOrNull } from '../partsOptions'
 import { ArticleRefusal } from './ArticleRefusal'
 
 interface ShelfDialogProps {
@@ -17,8 +18,6 @@ interface ShelfDialogProps {
   /** Reads the article again after a stale version; the dialog stays open on what stands. */
   onReload: () => void
 }
-
-const decimal = (value: string | number): string | null => (value === '' ? null : String(value))
 
 /**
  * «Ins Lager nehmen» (KAN-963, T3; section 3.1, decision 93; module Parts, ADR-258): the article is
@@ -42,6 +41,7 @@ export function KeepOnShelfDialog({ opened, article, onClose, onSaved, onReload 
   })
   const kept = useMemo(() => new Set(article.locations.filter((item) => item.shelf).map((item) => item.locationId)), [article])
   const free = (locations.data?.items ?? []).filter((item) => !kept.has(item.id))
+  const supplierOptions = (suppliers.data?.items ?? []).filter((item) => item.isSupplier).map((item) => ({ value: item.contactId, label: item.name }))
 
   const [locationId, setLocationId] = useState<string | null>(null)
   const [storagePlace, setStoragePlace] = useState('')
@@ -71,6 +71,9 @@ export function KeepOnShelfDialog({ opened, article, onClose, onSaved, onReload 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [opened, article.id])
 
+  // A proposed supplier no longer listed (the role taken away) is neither shown nor sent.
+  const supplierValue = supplierOptions.some((item) => item.value === supplierId) ? supplierId : null
+
   const submit = async () => {
     if (!missing.guard() || chosen === null) return
     setSubmitting(true)
@@ -84,9 +87,9 @@ export function KeepOnShelfDialog({ opened, article, onClose, onSaved, onReload 
               {
                 locationId: chosen,
                 storagePlace: storagePlace.trim(),
-                minimum: decimal(minimum),
-                target: decimal(target),
-                preferredSupplierContactId: supplierId,
+                minimum: decimalOrNull(minimum),
+                target: decimalOrNull(target),
+                preferredSupplierContactId: supplierValue,
               },
             ],
           },
@@ -102,19 +105,23 @@ export function KeepOnShelfDialog({ opened, article, onClose, onSaved, onReload 
 
   const scale = article.unitTakesDecimals ? 3 : 0
   const everywhere = locations.isSuccess && free.length === 0
+  // Nothing to keep it at (every active location has it, or the locations could not be read): the dialog says why and its button closes it.
+  const nothingToDo = everywhere || locations.isError
   return (
     <FormDialog
       opened={opened}
       onClose={onClose}
       title={t('parts.shelf.keepTitle')}
-      onSubmit={submit}
-      submitLabel={t('parts.articles.actions.keep')}
+      onSubmit={nothingToDo ? onClose : submit}
+      submitLabel={t(nothingToDo ? 'parts.shelf.close' : 'parts.articles.actions.keep')}
       cancelLabel={t('common.cancel')}
       submitting={submitting}
     >
       <Stack gap="sm">
         <Text fz="sm">{t('parts.shelf.keepText', { number: article.number, name: article.name })}</Text>
-        {everywhere ? (
+        {locations.isError ? (
+          <ArticleRefusal error={locations.error} fallbackKey="parts.dialog.locationsError" onReload={() => void locations.refetch()} />
+        ) : everywhere ? (
           <Text fz="sm" c="dimmed">
             {t('parts.shelf.keptEverywhere')}
           </Text>
@@ -140,8 +147,8 @@ export function KeepOnShelfDialog({ opened, article, onClose, onSaved, onReload 
               <Select
                 label={t('parts.dialog.preferredSupplier')}
                 placeholder="–"
-                data={(suppliers.data?.items ?? []).filter((item) => item.isSupplier).map((item) => ({ value: item.contactId, label: item.name }))}
-                value={supplierId}
+                data={supplierOptions}
+                value={supplierValue}
                 onChange={setSupplierId}
                 searchable
                 clearable
