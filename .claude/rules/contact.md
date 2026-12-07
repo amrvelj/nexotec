@@ -103,7 +103,7 @@ sales files belong to other rules. Last verified against main@ddd3bda (2026-12-0
   map them to `whatsapp`.
 - **D-22** — salutation `herr` / `frau` / `firma` / `neutral`; gender is independent and **never
   inferred from the salutation**. **D-23** — `website` is not business-only.
-- **D-24** — `advisorId` defaults to the acting user on create only; nullable, clearable. **The
+- **D-24** — `advisorId` defaults to the acting user on create only; nullable, clearable. At create an omitted `advisorId` takes that default and an explicit `null` is «no advisor» — the create dialog's field is clearable (KAN-1046). **The
   advisor follows Sales' rule for a responsible seller** (Anto, KAN-410): someone who acts in the
   acting Betrieb (homed or an active member) and is active or invited
   (`platform.public.get_active_user_acting_in`), anyone else 422; a hand-over refuses a colleague

@@ -485,6 +485,7 @@ def test_kan982_a_car_with_a_typenschein_that_was_never_asked_still_reads_not_lo
         assert (detail.state, detail.note) == ("notLoaded", None)
 
 
+@NEEDS_ITS_OWN_CONNECTION  # KAN-1048: the tyre and label calls log inside _load_one's savepoint
 def test_kan918_a_typenschein_the_colour_request_brings_lets_the_same_open_ask_for_tyres_and_label(
     db_session, monkeypatch
 ):

@@ -92,6 +92,11 @@ export interface RepeatableRowGroupProps {
    * write shows `labels.genericError` — never the error's own `message`,
    * which for an API refusal is English (KAN-473). */
   describeError?: (err: unknown) => string;
+  /** KAN-1046 — judges a saved row's value edited in place, when its value
+   * cell loses focus: a returned error is shown in that row (through
+   * `describeError`), as a new row's refusal is at its «Speichern»; `null` or
+   * `undefined` clears it. The edit itself is kept either way. */
+  checkValue?: (value: string) => unknown;
   /** KAN-924 — the add row's typed-but-unsaved draft, reported on every
    * change (`null` once the add row closes, saved or cancelled). A create
    * form counts it at its own submit, so a value typed without the row's
@@ -206,6 +211,7 @@ export function RepeatableRowGroup({
   consentSourceOptions,
   defaultConsentScope = "marketing",
   describeError,
+  checkValue,
   onDraftChange,
 }: RepeatableRowGroupProps) {
   const L = labels;
@@ -244,6 +250,11 @@ export function RepeatableRowGroup({
 
   const setRowError = (id: string, message: string) => setRowErrors((prev) => ({ ...prev, [id]: message }));
   const clearRowError = (id: string) => setRowErrors((prev) => ({ ...prev, [id]: "" }));
+  const judgeValue = (row: RepeatableRowValue) => {
+    const fault = checkValue?.(row.value);
+    if (fault === null || fault === undefined) clearRowError(row.id);
+    else setRowError(row.id, errorText(fault));
+  };
 
   const current = rows.filter((r) => !isFormer(r));
   const former = rows.filter(isFormer);
@@ -407,7 +418,17 @@ export function RepeatableRowGroup({
             </select>,
           )}
 
-          {cell("value", valueLabel, renderValueEditor(row.value, (v) => void onUpdate(row.id, { value: v }), false, valueLabel))}
+          {cell(
+            "value",
+            valueLabel,
+            checkValue ? (
+              <div onBlur={() => judgeValue(row)} style={{ display: "contents" }}>
+                {renderValueEditor(row.value, (v) => void onUpdate(row.id, { value: v }), false, valueLabel)}
+              </div>
+            ) : (
+              renderValueEditor(row.value, (v) => void onUpdate(row.id, { value: v }), false, valueLabel)
+            ),
+          )}
 
           {cell(
             "label",
@@ -487,7 +508,7 @@ export function RepeatableRowGroup({
             )}
           </div>
         )}
-        {rowErrors[row.id] && <div style={{ fontSize: 11, color: semantic.destructive.text, marginLeft: stacked ? 0 : STAR_COLUMN + COLUMN_GAP }}>{rowErrors[row.id]}</div>}
+        {rowErrors[row.id] && <div role="alert" style={{ fontSize: 11, color: semantic.destructive.text, marginLeft: stacked ? 0 : STAR_COLUMN + COLUMN_GAP }}>{rowErrors[row.id]}</div>}
       </div>
     );
   };

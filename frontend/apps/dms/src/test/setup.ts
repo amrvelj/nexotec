@@ -159,12 +159,35 @@ if (typeof window !== 'undefined') {
 // this file loads, as React's Scheduler does: a test that leaves fake timers on
 // past its own `afterEach` (`vi.useFakeTimers()` fakes `setImmediate` too)
 // would otherwise hang the shared teardown.
+// KAN-1060: the reference-data batch (KAN-940, hooks/referenceValuesBatch.ts)
+// sends its request from a setTimeout(0), not an immediate, and its queue is
+// module state shared by a file's tests. Probed on ContractDetailPage's edit
+// tests: after a test's last assertion, while its page is still mounted, a
+// component starts a reference-label query (useReferenceLabelLookup →
+// loadReferenceList, queued with the test already passed and before cleanup);
+// under load that batch's timer fired only in the NEXT test, before it had
+// installed its fake backend (the «in Italian» test awaits changeLanguage('it')
+// first) — «called fetch without a fake backend», charged to the wrong test.
+// So the drain also waits real zero-delay timers (taken at load, as above), each
+// followed by immediate rounds for the request's own follow-up: a request queued
+// during a test is sent, and answered, by that test's backend (KAN-172). A timer
+// with a delay, or a chain deeper than the rounds, can still leak.
 const SCHEDULER_DRAIN_ROUNDS = 5
+const TIMER_DRAIN_ROUNDS = 2
 const realSetImmediate = globalThis.setImmediate
+const realSetTimeout = globalThis.setTimeout
 
-async function drainReactScheduler(): Promise<void> {
+async function drainImmediates(): Promise<void> {
   for (let round = 0; round < SCHEDULER_DRAIN_ROUNDS; round++) {
     await new Promise<void>((resolve) => realSetImmediate(resolve))
+  }
+}
+
+async function drainReactScheduler(): Promise<void> {
+  await drainImmediates()
+  for (let round = 0; round < TIMER_DRAIN_ROUNDS; round++) {
+    await new Promise<void>((resolve) => realSetTimeout(resolve, 0))
+    await drainImmediates()
   }
 }
 

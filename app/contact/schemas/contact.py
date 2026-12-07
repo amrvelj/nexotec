@@ -423,7 +423,8 @@ class ContactCreate(CamelModel):
     # KAN-295 — someone has checked vat_registered (its false is also the default).
     vat_status_confirmed: bool = False
     # Defaults to the acting user on create (D-24) when omitted — resolved
-    # in the service, where the acting user is known.
+    # in the service, where the acting user is known. An explicit null is «no
+    # advisor» (D-24: clearable; KAN-1046).
     advisor_id: uuid.UUID | None = None
     contact_since: dt.date | None = None
     next_follow_up: dt.date | None = None
