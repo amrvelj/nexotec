@@ -143,6 +143,7 @@
     "storedOtherBasis": "Un prezzo salvato è stato inserito {{stored}}; un prezzo inserito ora vale {{entered}}.",
     "notKeptHere": "Non a magazzino in questa sede.",
     "shelfNeedsParts": "Il magazzino si modifica con il modulo Ricambi.",
-    "shelfNotSaved": "I dati dell'articolo sono salvati, il suo magazzino in questa sede no:"
+    "shelfNotSaved": "I dati dell'articolo sono salvati, il suo magazzino in questa sede no:",
+    "salesPriceFrom": "Prezzo di vendita: {{amount}} {{entered}}, {{source}} del {{date}}."
   }
 }

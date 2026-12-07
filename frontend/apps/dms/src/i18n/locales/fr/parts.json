@@ -143,6 +143,7 @@
     "storedOtherBasis": "Un prix enregistré a été saisi {{stored}} ; un prix saisi maintenant compte {{entered}}.",
     "notKeptHere": "Pas en stock à ce site.",
     "shelfNeedsParts": "Le stock se modifie avec le module Pièces.",
-    "shelfNotSaved": "Les données de l'article sont enregistrées, son stock à ce site ne l'est pas :"
+    "shelfNotSaved": "Les données de l'article sont enregistrées, son stock à ce site ne l'est pas :",
+    "salesPriceFrom": "Prix de vente : {{amount}} {{entered}}, {{source}} du {{date}}."
   }
 }

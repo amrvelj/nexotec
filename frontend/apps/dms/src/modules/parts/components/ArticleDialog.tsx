@@ -20,6 +20,8 @@ import { useIdempotencyKey } from '../../../hooks/useIdempotencyKey'
 import { useMissingFields } from '../../../shared/useMissingFields'
 import { useSettingArea } from '../../../components/settings/useSettings'
 import { apiRefusalText } from '../../../utils/apiRefusal'
+import { formatDate } from '../../../utils/format'
+import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
 import { formatUnitPrice, plainQuantity, priceToRappen, pricesEnteredAt } from '../partsOptions'
 
 interface ArticleDialogProps {
@@ -66,6 +68,13 @@ const canon = (value: Amount | boolean | null): string => {
   const written = String(value).trim()
   return /^-?\d+(\.\d+)?$/.test(written) ? plainQuantity(written) : written
 }
+
+/** The price a sales price is proposed from, named as the T4 design names it («Listenpreis vom 08.07.2026»). */
+const SALES_SOURCE = {
+  manual: 'parts.article.prices.manual',
+  list: 'parts.article.prices.list',
+  purchase_markup: 'parts.article.prices.source.purchase_markup',
+} as const
 
 /** The article's own fields: one PATCH. */
 const OWN = ['number', 'name', 'articleGroupId', 'unitId', 'manufacturer', 'manufacturerNumber', 'inHouse', 'purchaseUnitName', 'purchaseUnitContent'] as const
@@ -125,7 +134,7 @@ class ShelfNotSaved extends Error {
  * gave. A stored price shows to the Rappen, as T3 shows it, and is not sent unless changed.
  */
 export function ArticleDialog({ opened, onClose, onSaved, article }: ArticleDialogProps) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { activeDealership, entitlements } = useAuth()
   const dealershipId = activeDealership?.id ?? ''
   const base = `/dealerships/${dealershipId}/parts`
@@ -349,8 +358,11 @@ export function ArticleDialog({ opened, onClose, onSaved, article }: ArticleDial
   const salesPriceLine = pricesTouched
     ? t('parts.dialog.salesPriceAfterSave')
     : location?.salesPrice
-      ? t('parts.dialog.salesPrice', {
-          value: `${formatUnitPrice(location.salesPrice.amount)} (${t(`parts.article.prices.source.${location.salesPrice.source}`)} · ${t(`parts.article.prices.entered.${location.salesPrice.entered}`)})`,
+      ? t('parts.dialog.salesPriceFrom', {
+          amount: formatUnitPrice(location.salesPrice.amount),
+          entered: t(`parts.article.prices.entered.${location.salesPrice.entered}`),
+          source: t(SALES_SOURCE[location.salesPrice.source]),
+          date: formatDate(location.salesPrice.since, toSwissLocale(i18n.language as SupportedLanguage)),
         })
       : seesPurchase
         ? t('parts.dialog.salesPrice', { value: t('parts.article.prices.noSalesPrice') })

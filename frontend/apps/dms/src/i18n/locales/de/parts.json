@@ -143,6 +143,7 @@
     "storedOtherBasis": "Ein gespeicherter Preis ist {{stored}} erfasst; ein neu eingegebener gilt {{entered}}.",
     "notKeptHere": "An diesem Standort nicht am Lager.",
     "shelfNeedsParts": "Das Lager ändert, wer das Modul Teile hat.",
-    "shelfNotSaved": "Die Artikeldaten sind gespeichert, das Lager an diesem Standort nicht:"
+    "shelfNotSaved": "Die Artikeldaten sind gespeichert, das Lager an diesem Standort nicht:",
+    "salesPriceFrom": "Verkaufspreis: {{amount}} {{entered}}, {{source}} vom {{date}}."
   }
 }

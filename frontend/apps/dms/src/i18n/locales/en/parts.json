@@ -143,6 +143,7 @@
     "storedOtherBasis": "A stored price was entered {{stored}}; a price entered now counts {{entered}}.",
     "notKeptHere": "Not kept in stock at this location.",
     "shelfNeedsParts": "The stock is changed with the Parts module.",
-    "shelfNotSaved": "The article's data is saved, its stock at this location is not:"
+    "shelfNotSaved": "The article's data is saved, its stock at this location is not:",
+    "salesPriceFrom": "Sales price: {{amount}} {{entered}}, {{source}} of {{date}}."
   }
 }
