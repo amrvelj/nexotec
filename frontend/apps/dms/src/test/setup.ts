@@ -219,12 +219,14 @@ afterEach(async () => {
 
 // KAN-438 — the app paints only once its start language's bundle is in
 // (main.tsx waits for `i18nReady`; German is fetched on demand like French and
-// Italian). Every test starts from that same point: German loaded, English as
-// the fallback. The app fetches English only when it is needed (KAN-992); the
+// Italian). Every test starts from that same point: German loaded, every part of it
+// (`needTexts()` with no list asks for all, so a test may render a screen
+// without its `lazyPage`), English as the fallback. The app fetches English only when it is needed (KAN-992); the
 // tests read English texts directly (`getFixedT('en')`) and expect a missing
 // key to be known as missing at once, so here it is fetched up front.
 // onDemandBundles.fallback.render.test.tsx starts i18n afresh without it.
-const { fetchTextsWith, loadFallbackTexts } = await import('../i18n')
-const { onDemandBundleLoaders } = await import('../i18n/bundleLoaders')
-await fetchTextsWith(onDemandBundleLoaders)
+const { fetchTextsWith, loadFallbackTexts, needTexts } = await import('../i18n')
+const { onDemandTexts } = await import('../i18n/bundleLoaders')
+await fetchTextsWith(onDemandTexts)
+await needTexts()
 await loadFallbackTexts()

@@ -15,7 +15,7 @@ async function startIn(language: keyof typeof TAG) {
   // loaders (main.tsx, KAN-992).
   vi.resetModules()
   const started = await import('./index')
-  const i18nReady = started.fetchTextsWith((await import('./bundleLoaders')).onDemandBundleLoaders)
+  const i18nReady = started.fetchTextsWith((await import('./bundleLoaders')).onDemandTexts)
   return { ...started, i18nReady }
 }
 
