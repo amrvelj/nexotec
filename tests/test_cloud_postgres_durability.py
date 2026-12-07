@@ -13,6 +13,8 @@ import pathlib
 import re
 import subprocess
 
+import yaml
+
 _REPO = pathlib.Path(__file__).resolve().parents[1]
 _SCRIPT = _REPO / "scripts" / "dev" / "cloud-postgres"
 
@@ -32,6 +34,11 @@ def test_the_script_still_refuses_to_run_outside_a_cloud_session():
 
 
 def test_the_development_server_keeps_its_crash_safety():
-    compose = (_REPO / "docker-compose.yml").read_text()
-    assert not re.search(r"fsync|full_page_writes|synchronous_commit|tmpfs", compose), (
+    # Only the service holding dms_platform: a second, throwaway test service may well run on tmpfs.
+    services = yaml.safe_load((_REPO / "docker-compose.yml").read_text())["services"]
+    holders = [name for name, service in services.items()
+               if (service.get("environment") or {}).get("POSTGRES_DB") == "dms_platform"]
+    assert holders == ["db"], holders
+    db = yaml.safe_dump(services["db"])
+    assert not re.search(r"fsync|full_page_writes|synchronous_commit|tmpfs", db), (
         "docker-compose.yml's db service holds dms_platform: KAN-1015 keeps its crash safety")
