@@ -424,8 +424,15 @@ class ContactCreate(CamelModel):
     vat_status_confirmed: bool = False
     # Defaults to the acting user on create (D-24) when omitted — resolved
     # in the service, where the acting user is known. An explicit null is «no
-    # advisor» (D-24: clearable; KAN-1046).
-    advisor_id: uuid.UUID | None = None
+    # advisor» (D-24: clearable; KAN-1046). KAN-1058: the description carries
+    # both readings into the OpenAPI contract, where an API client reads them.
+    advisor_id: uuid.UUID | None = Field(
+        default=None,
+        description=(
+            "Omitted: the acting user becomes the advisor (D-24; only when the contact holds the "
+            "customer role). null: the contact has no advisor."
+        ),
+    )
     contact_since: dt.date | None = None
     next_follow_up: dt.date | None = None
     tags: list[str] = Field(default_factory=list)

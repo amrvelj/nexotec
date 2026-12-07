@@ -10161,7 +10161,10 @@ export interface components {
         ContactCreate: {
             /** Addresses */
             addresses?: components["schemas"]["ContactAddressCreate"][];
-            /** Advisorid */
+            /**
+             * Advisorid
+             * @description Omitted: the acting user becomes the advisor (D-24; only when the contact holds the customer role). null: the contact has no advisor.
+             */
             advisorId?: string | null;
             /** Birthdate */
             birthDate?: string | null;
