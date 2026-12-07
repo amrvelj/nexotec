@@ -24,6 +24,18 @@ import { CHUNK_GROUPS } from './chunkGroups.ts'
 // dev server evaluate it — so a door-exported file must not depend on a
 // side-effect import (a CSS file, a registration) of its own; none does today.
 // The pattern names this app's own doors only, never a dependency's.
+//
+// The UI kit's index file (ui-kit/src/index.ts, re-exports only) is a door
+// too, and stays unmarked on purpose (KAN-994, ADR-311). Marked, it took the
+// data grid, the planner grid, the wizard and TanStack Table out of the
+// start-up files (876,674 to 717,295 bytes, minus 18 %), but every list and
+// detail screen then fetched them on its first visit, in more and smaller
+// files (contract detail: 63 files to 95). Both builds timed in Chromium:
+// on an 80 ms, 20 Mbit/s line the sign-in screen came 21 to 30 ms sooner and
+// five list and detail screens 14 to 35 ms later (the dashboard and the
+// planner about the same); on 150 ms, 5 Mbit/s with the CPU four times
+// slower, 71 to 104 ms sooner and 59 to 142 ms later.
+// One sign-in is followed by several screens, so the app got slower.
 const DOOR = /\/apps\/dms\/src\/modules\/[^/]+\/index\.ts$/
 
 export default defineConfig({
