@@ -195,7 +195,7 @@ describe('«Zusammenführen» (KAN-963, T3; ruling 205)', () => {
     const backend = install(article())
     renderPage('/parts/articles/article-1?dialog=merge')
     await choose(user)
-    expect(screen.getByText(t('parts.merge.explain', { goes: 'OL-5W30-NEU · Motoröl 5W-30 neu' }))).toBeTruthy()
+    expect(screen.getByText(t('parts.merge.explain', { goes: 'OL-5W30-NEU' }))).toBeTruthy()
     await waitFor(() => expect(backend.callsTo(new RegExp(`${BASE}/article-5$`), 'GET')).toHaveLength(1))
     await user.click(screen.getByRole('button', { name: t('parts.articles.actions.merge') }))
     await waitFor(() => expect(backend.callsTo(/merge$/, 'POST')).toHaveLength(1))

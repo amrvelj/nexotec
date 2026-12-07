@@ -108,7 +108,7 @@ export function ArticleMergeDialog({ opened, article, onClose, onMerged, onReloa
             <Radio value="other" label={label(chosen)} />
           </Stack>
         </Radio.Group>
-        <Text fz="sm">{t('parts.merge.explain', { goes: label(goes) })}</Text>
+        <Text fz="sm">{t('parts.merge.explain', { goes: goes.number })}</Text>
         {other.isLoading && <Loader size="sm" />}
         {other.isError && <ArticleRefusal error={other.error} fallbackKey="parts.merge.loadError" onReload={() => void other.refetch()} />}
         {error !== null && (
