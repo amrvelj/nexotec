@@ -206,6 +206,22 @@ def mailbox(client):
 
 
 @pytest.fixture(autouse=True)
+def _grant_revokers_restored():
+    """KAN-1056: the connected-account grant revokers live in a module-level
+    registry, and the outbox drain (KAN-952) registers the real ones. Every
+    test ends with the registry as it found it, so a test that drains cannot
+    hand a later test on the same worker a revoker that reaches the real
+    secrets backend (it made the revocation tests fail by test order)."""
+
+    from app.platform.identity.services import connected_account
+
+    saved = dict(connected_account._REVOKERS)
+    yield
+    connected_account._REVOKERS.clear()
+    connected_account._REVOKERS.update(saved)
+
+
+@pytest.fixture(autouse=True)
 def _daily_job_failure_episodes_reset():
     """KAN-303: the daily scheduler keeps each job's failure episode in
     module memory (its backoff and alarm state). Every test starts and ends
