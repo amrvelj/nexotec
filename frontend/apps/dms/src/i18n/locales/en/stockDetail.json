@@ -25,7 +25,8 @@
     "odometerKm": "Mileage",
     "stockNumber": "Stock number",
     "chassisNumber": "Chassis number",
-    "vin": "VIN"
+    "vin": "VIN",
+    "daysInStock": "Days in stock"
   },
   "commercial": {
     "title": "Commercial",
@@ -312,5 +313,13 @@
       "title": "No offers or contracts yet",
       "description": "This dealership has no offers or contracts for this vehicle yet."
     }
+  },
+  "present": {
+    "action": "Present",
+    "exit": "End presentation",
+    "condition": "Condition",
+    "colour": "Colour",
+    "priceOnRequest": "Price on request",
+    "discount": "You save {{amount}}"
   }
 }

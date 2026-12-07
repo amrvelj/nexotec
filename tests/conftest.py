@@ -149,6 +149,14 @@ def _drop_worker_database() -> None:
         admin.dispose()
 
 
+def pytest_sessionfinish(session, exitstatus) -> None:
+    """KAN-1017: the worker's scratch databases and migrated template (`tests/migration_support.py`)."""
+    # Only a process that used the helper imports it (importing alembic.command logs its plugins).
+    migration_support = sys.modules.get("tests.migration_support")
+    if _TEST_DATABASE_URL and migration_support is not None:
+        migration_support.drop_all()
+
+
 def pytest_report_header(config) -> str:
     if _TEST_DATABASE_URL:
         url = make_url(_TEST_DATABASE_URL).render_as_string(hide_password=True)
@@ -195,6 +203,22 @@ def mailbox(client):
         yield recorder.sent
     finally:
         fastapi_app.dependency_overrides.pop(get_mailer, None)
+
+
+@pytest.fixture(autouse=True)
+def _grant_revokers_restored():
+    """KAN-1056: the connected-account grant revokers live in a module-level
+    registry, and the outbox drain (KAN-952) registers the real ones. Every
+    test ends with the registry as it found it, so a test that drains cannot
+    hand a later test on the same worker a revoker that reaches the real
+    secrets backend (it made the revocation tests fail by test order)."""
+
+    from app.platform.identity.services import connected_account
+
+    saved = dict(connected_account._REVOKERS)
+    yield
+    connected_account._REVOKERS.clear()
+    connected_account._REVOKERS.update(saved)
 
 
 @pytest.fixture(autouse=True)

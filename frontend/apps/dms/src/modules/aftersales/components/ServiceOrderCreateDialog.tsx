@@ -24,7 +24,7 @@ import { useFieldHint } from '../../../hooks/useFieldHint'
 import { useIdempotencyKey } from '../../../hooks/useIdempotencyKey'
 import { contactName } from '../../../shared/displayNames'
 import { apiRefusalText } from '../../../utils/apiRefusal'
-import { ConfiguratorOverlay, HostCommitError, VehicleCreateDialog } from '../../vehicle'
+import { ConfiguratorOverlay, HostCommitError, VehicleCreateDialog, vehicleLabel } from '../../vehicle'
 import { ContactChooseDialog, type ChosenContact } from './ContactChooseDialog'
 
 interface ServiceOrderCreateDialogProps {
@@ -46,11 +46,10 @@ const SEARCH_LIMIT = '8'
 // The shortest plate the exact «car in the house» lookup is asked for.
 const MIN_PLATE = 2
 
-/** A car before its VIN as the configurator named it (brand, model, type); the plate stands beside it. */
-function configurationName(configuration: ConfigurationRead): string {
-  const name = [configuration.brandDisplayName, configuration.modelGroupName, configuration.variantName]
-    .filter(Boolean)
-    .join(' ')
+/** A car before its VIN as the configurator named it (brand, model, type), each part said once
+ * (`vehicleLabel`, KAN-1004); the plate stands beside it. */
+function configurationName(configuration: Pick<ConfigurationRead, 'brandDisplayName' | 'modelGroupName' | 'variantName' | 'catalogueVariantLabel'>): string {
+  const name = vehicleLabel([configuration.brandDisplayName, configuration.modelGroupName, configuration.variantName])
   return name || configuration.catalogueVariantLabel || ''
 }
 
@@ -366,7 +365,8 @@ export function ServiceOrderCreateDialog({ opened, onClose, onCreated }: Service
       // yet (a submit right after typing the plate): the plate as it stands now is asked first.
       const typed = found !== null ? normalisedPlate(plate) : ''
       if (found !== null && typed.length >= MIN_PLATE) {
-        const cars = await queryClient.fetchQuery(offerQuery(found.configurationId, typed))
+        // KAN-993: asked now, never answered from the cache (the app's freshness is 30 s).
+        const cars = await queryClient.fetchQuery({ ...offerQuery(found.configurationId, typed), staleTime: 0 })
         if (openOffers(cars).length > 0) {
           setMissing(true)
           return
@@ -474,7 +474,7 @@ export function ServiceOrderCreateDialog({ opened, onClose, onCreated }: Service
             {(contactVehicles.data?.items ?? [])
               .filter((row) => row.effectiveTo === null)
               .map((row) => {
-                const name = [row.vehicle.make, row.vehicle.model].filter(Boolean).join(' ')
+                const name = vehicleLabel([row.vehicle.make, row.vehicle.model])
                 const label = vehicleText([name || null, row.vehicle.vin, row.vehicle.vehicleNumber])
                 return (
                   <UnstyledButton

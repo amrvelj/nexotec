@@ -5,9 +5,9 @@ paths:
   - "app/inventory/**/invoicing_gate*.py"
   - "app/sales/consumers.py"
 ---
-<!-- Maintainer note. ADR-032, ADR-037, ADR-052, ADR-064, ADR-109, the ADR-050 addendum and the WP-9
+<!-- Maintainer note. ADR-032, ADR-272, ADR-052, ADR-064, ADR-109, the ADR-050 addendum and the WP-9
 page of the Build Sequence; D-A-17, D-A-27. KAN-615 (2026-11-13) removed restatements of sales.md.
-Last verified against main@2b15507 (2026-11-30); /drift-audit re-checks "not built". -->
+Last verified against main@ddd3bda (2026-12-07); /drift-audit re-checks "not built". -->
 
 # Finance, numbering and invoicing
 
@@ -16,7 +16,7 @@ Last verified against main@2b15507 (2026-11-30); /drift-audit re-checks "not bui
 - **ADR-032 — gapless, immutable document numbering per legal entity per document type**,
   allocated transactionally, never eventually consistent. Issued documents are never modified;
   corrections are credit notes. Closed accounting periods lock against everyone. The archive is
-  GeBüV-compliant. **ADR-037 — finance is not a ledger:** invoicing and payment matching only.
+  GeBüV-compliant. **ADR-272 (superseding ADR-037, 2026-12-05) — finance is the full ledger**: every booking generated from an Auftragsart; chart of accounts, journal, VAT return, closing (ADR-282…ADR-290, ADR-292). Not built — read ADR-272 and its follow-ups before writing any of it.
 - **Document numbers come from Platform's number ranges** (ADR-109):
   `platform.public.allocate_number(db, dealership_id=, document_type=…, location_id=)` **inside the
   transaction that writes the document** — a row lock on the Betrieb's range, never a commit — so a

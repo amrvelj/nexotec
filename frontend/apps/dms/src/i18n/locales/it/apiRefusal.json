@@ -2,5 +2,10 @@
   "staleVersion": "Questo record è stato modificato nel frattempo. Ricaricalo e riprova.",
   "forbidden": "Il tuo ruolo non consente questa azione.",
   "notFound": "Questo record non esiste più o non è disponibile per te.",
-  "invalid": "Alcuni dati non sono validi. Controllali e riprova."
+  "invalid": "Alcuni dati non sono validi. Controllali e riprova.",
+  "fields": {
+    "iban": "IBAN: inserisci un IBAN valido – codice del paese, due cifre di controllo e numero di conto, p. es. CH93 0076 2011 6238 5295 7 (un IBAN svizzero ha 21 caratteri).",
+    "emailAddress": "Indirizzo e-mail: inserisci un indirizzo completo con @ e un dominio, p. es. nome@esempio.ch.",
+    "phoneE164": "Numero di telefono: inserisci il numero completo con il prefisso, p. es. 079 123 45 67 – da 7 a 15 cifre con il prefisso del paese."
+  }
 }

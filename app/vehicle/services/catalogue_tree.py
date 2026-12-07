@@ -521,7 +521,8 @@ def model_groups(db: Session, *, snapshot_id: uuid.UUID, in_production: bool) ->
             year_from, year_to = group.year_from, group.year_to
         else:
             year_from, year_to = group.versions_from, None if group.versions_open else group.versions_to
-        if in_production and year_to is not None:
+        if in_production and (year_to is not None or group.year_to is not None):
+            # The generation's own end closes it, whatever its versions say (KAN-989).
             continue
         years = f" ({year_from}-{year_to or ''})" if year_from is not None else ""
         result.append(
@@ -560,7 +561,8 @@ class TreeQuery:
     `numeric_max` are inclusive bounds; `text` is words, each of which must
     match the model or the version name, in either (KAN-917);
     `in_production` keeps the versions without a
-    production end (`build`, PRD `NurNeue`, KAN-917); `sort` is (column,
+    production end, their generation's included (`build`, PRD `NurNeue`,
+    KAN-917, KAN-989); `sort` is (column,
     descending) before the default order (model, version, FzKey).
     `model` is a model's exact name, every generation of it (the
     drill-down's «Alle», KAN-981); `year_min` / `year_max` keep a version
@@ -606,6 +608,18 @@ def _produced_in(year_min: int | None, year_max: int | None) -> list[ColumnEleme
     return conditions
 
 
+def _still_produced() -> ColumnElement[bool]:
+    """«Neuwagen» (`in_production`): a version still produced has no end of
+    its own and its generation none either — a version with no end of its
+    own ends with its generation (Anto, 2026-12-05, KAN-989), as
+    `model_groups` drops the generation's chip and `_produced_in` reads the
+    generation's last year for the year filter."""
+
+    return and_(
+        CatalogueTreeVersion.production_to.is_(None), CatalogueTreeVersion.model_production_year_to.is_(None)
+    )
+
+
 def _scoped(db: Session, snapshot_id: uuid.UUID, query: TreeQuery) -> list[ColumnElement[bool]]:
     conditions: list[ColumnElement[bool]] = [CatalogueTreeVersion.snapshot_id == snapshot_id]
     if query.model_group_key is not None and query.model_group_key.startswith(DERIVED_KEY_PREFIX):
@@ -637,7 +651,7 @@ def _scoped(db: Session, snapshot_id: uuid.UUID, query: TreeQuery) -> list[Colum
     for column, upper in query.numeric_max.items():
         conditions.append(NUMERIC_COLUMNS[column] <= upper)
     if query.in_production:
-        conditions.append(CatalogueTreeVersion.production_to.is_(None))
+        conditions.append(_still_produced())
     for word in (query.text or "").split():
         pattern = "%" + word.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
         conditions.append(

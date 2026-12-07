@@ -66,6 +66,7 @@
     "rename": "Renommer",
     "delete": "Supprimer le groupe",
     "deleteBody": "Supprimer « {{name}} » avec toutes ses positions ?",
+    "deleteBodyKept": "Supprimer « {{name}} » avec toutes ses positions ? La réponse reste visible sous « Groupes retirés ».",
     "noPositions": "Aucune position pour l'instant.",
     "dialog": {
       "addTitle": "Ajouter un groupe",
@@ -288,7 +289,11 @@
     "stoppedNotBilled": "Arrêté, heures non facturées",
     "workWithoutAnswerTitle": "Travail sans réponse",
     "workWithoutAnswerBody": "On travaille alors que la réponse manque encore : {{jobs}}.",
-    "changeAnyway": "Modifier quand même"
+    "changeAnyway": "Modifier quand même",
+    "lines": {
+      "toggle": "Tel que répondu : {{result}}, {{when}}",
+      "changedSince": "Modifié depuis la réponse"
+    }
   },
   "workshopStatus": {
     "planned": "Planifié",
@@ -497,5 +502,9 @@
       "loading": "Chargement des autres ordres",
       "loadError": "Les autres ordres de ce véhicule n'ont pas pu être chargés."
     }
+  },
+  "removedJobs": {
+    "toggle": "Groupes retirés ({{count, number}})",
+    "removedBy": "Retiré par {{who}}, {{when}}"
   }
 }

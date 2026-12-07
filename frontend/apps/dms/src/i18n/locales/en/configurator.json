@@ -47,7 +47,7 @@
     },
     "fields": {
       "modelTypeName": "Model type",
-      "totalPs": "Total PS",
+      "totalPs": "Total hp",
       "totalKw": "Total kW",
       "systemKw": "System kW",
       "homologationClass": "Type-approval class",
@@ -292,6 +292,10 @@
     "notLoaded": {
       "title": "Not loaded yet",
       "body": "This data has not been asked from auto-i-dat for this business yet."
+    },
+    "providerConnectionRequired": {
+      "title": "No auto-i-dat access",
+      "body": "Tyres and the energy label come with an auto-i-dat connection. None is active for this business; it is set up under Integrations."
     },
     "typeApprovalRequired": {
       "title": "No Typenschein",

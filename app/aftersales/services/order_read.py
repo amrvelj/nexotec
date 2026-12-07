@@ -24,7 +24,9 @@ from app.aftersales.models.service_order import (
     JobAnswerState,
     ServiceOrder,
     ServiceOrderJob,
+    ServiceOrderJobAnswerLine,
     ServiceOrderPosition,
+    ServiceOrderQualityCheck,
     ServiceOrderState,
 )
 from app.aftersales.models.service_stay import ServiceOrderStay, ServiceStay, WorkshopStatus
@@ -34,6 +36,7 @@ from app.aftersales.schemas.service_order import (
     CancellationRead,
     HistoryEntryRead,
     HistoryRead,
+    JobAnswerLineRead,
     JobAnswerRead,
     JobPlanningRead,
     JobRead,
@@ -49,6 +52,7 @@ from app.aftersales.schemas.service_order import (
     PositionRead,
     QualityCheckRead,
     QualityCheckRefusal,
+    RemovedJobRead,
     ServiceOrderRead,
     ServiceOrderSummary,
     StayOrderRead,
@@ -83,6 +87,23 @@ def _unit_price(price: Price | None) -> UnitPriceRead | None:
         return None
     return UnitPriceRead(amount=price.amount, entered=price.entered, vat_rate=price.vat_rate, net=figures[0],
                          gross=figures[1])
+
+
+def _answer_line(line: ServiceOrderJobAnswerLine) -> JobAnswerLineRead:
+    """ADR-278 (1): a kept line, read back as it was kept — never worked out again."""
+
+    unit_price = None
+    if line.unit_price is not None and line.price_entered is not None and line.vat_rate is not None:
+        assert line.unit_price_net is not None and line.unit_price_gross is not None
+        unit_price = UnitPriceRead(
+            amount=line.unit_price, entered=line.price_entered, vat_rate=line.vat_rate,
+            net=line.unit_price_net, gross=line.unit_price_gross,
+        )
+    return JobAnswerLineRead(
+        id=line.id, position_id=line.position_id, kind=line.kind, text=line.text, quantity=line.quantity,
+        time_unit=line.time_unit, work_units_per_hour=line.work_units_per_hour, unit_price=unit_price,
+        line_net=line.line_net, line_gross=line.line_gross,
+    )
 
 
 def _position(
@@ -200,8 +221,7 @@ def summaries(db: Session, orders: list[ServiceOrder]) -> list[ServiceOrderSumma
     return [summary(order, waiting=order.id in waiting, no_show_refusal=refusals[order.id]) for order in orders]
 
 
-def _stay_read(db: Session, *, order: ServiceOrder, group_id: uuid.UUID) -> StayRead | None:
-    stays = workshop_status.stays_of(db, order.id)
+def _stay_read(db: Session, *, order: ServiceOrder, group_id: uuid.UUID, stays: list[ServiceStay]) -> StayRead | None:
     running = [stay for stay in stays if stay.departed_at is None]
     stay: ServiceStay | None = running[-1] if running else (stays[-1] if stays else None)
     if stay is None:
@@ -262,19 +282,33 @@ def _held_orders(db: Session, stay_id: uuid.UUID) -> list[ServiceOrder]:
     )
 
 
-def _check_refusal(db: Session, order: ServiceOrder) -> QualityCheckRefusal | None:
-    code = quality_checks.refusal(db, order)
+def _check_refusal(
+    db: Session,
+    order: ServiceOrder,
+    *,
+    labour: list[ServiceOrderPosition],
+    checks: list[ServiceOrderQualityCheck],
+) -> QualityCheckRefusal | None:
+    code = quality_checks.refusal(db, order, labour=labour, checks=checks)
     return QualityCheckRefusal(code) if code is not None else None
 
 
 def order_read(db: Session, *, order: ServiceOrder, group_id: uuid.UUID) -> ServiceOrderRead:
-    jobs = list(
+    # KAN-996: every table of the order is read once here and handed to the parts that need it —
+    # the stays, the quality checks, the no-show refusal, the clocked jobs — so the read's
+    # statement count stays the same however many jobs and positions the order holds.
+    now = utcnow()
+    # KAN-1005 (D1 = A): the removed jobs come with the same read, kept apart from the live ones —
+    # every part below reads the live jobs only (ADR-278 (2)).
+    every_job = list(
         db.scalars(
             select(ServiceOrderJob)
             .where(ServiceOrderJob.service_order_id == order.id)
             .order_by(ServiceOrderJob.sort_index, ServiceOrderJob.id)
         )
     )
+    jobs = [job for job in every_job if job.removed_at is None]
+    removed = sorted((job for job in every_job if job.removed_at is not None), key=lambda job: (job.removed_at, job.id))
     positions = list(
         db.scalars(
             select(ServiceOrderPosition)
@@ -298,12 +332,37 @@ def order_read(db: Session, *, order: ServiceOrder, group_id: uuid.UUID) -> Serv
             reason=order.cancel_reason or "",
         )
     answers = answer_service.answers_of(db, order_id=order.id)
+    answer_lines = answer_service.lines_of(db, order_id=order.id)
     users = _user_labels(
         db, order=order, group_id=group_id,
-        user_ids={p.priced_by for p in positions if p.priced_by} | {a.recorded_by for a in answers if a.recorded_by},
+        user_ids={p.priced_by for p in positions if p.priced_by} | {a.recorded_by for a in answers if a.recorded_by}
+        | {job.removed_by for job in removed if job.removed_by},
     )
     without_answer = answer_service.work_without_answer(db, order=order, jobs=jobs)
-    held = frozenset(p.id for p in workshop_status.fail_positions(db, order))
+    checks = quality_checks.checks_of(db, order.id)
+    held = frozenset(p.id for p in workshop_status.fail_positions(db, order, checks=checks))
+    clocked_jobs = work_guard.jobs_with_time_clocked(db, tenant_id=order.tenant_id, job_ids=[job.id for job in jobs])
+
+    def answers_read(job: ServiceOrderJob) -> list[JobAnswerRead]:
+        return [
+            JobAnswerRead(
+                id=a.id, result=a.result, channel=a.channel, note=a.note,
+                amount=_amount(a.amount_net, a.amount_gross), hours_billed=a.hours_billed,
+                recorded_at=a.recorded_at, recorded_by=a.recorded_by,
+                recorded_by_label=users.get(a.recorded_by) if a.recorded_by else None,
+                lines=[_answer_line(line) for line in answer_lines.get(a.id, [])],
+            )
+            for a in answers
+            if a.job_id == job.id
+        ]
+
+    def removed_read(job: ServiceOrderJob) -> RemovedJobRead:
+        assert job.removed_at is not None
+        return RemovedJobRead(
+            id=job.id, name=job.name, billing_category=job.billing_category, removed_at=job.removed_at,
+            removed_by=job.removed_by, removed_by_label=users.get(job.removed_by) if job.removed_by else None,
+            answers=answers_read(job),
+        )
 
     def job_read(job: ServiceOrderJob) -> JobRead:
         amount = order_money.job_amount(job, positions)
@@ -321,46 +380,45 @@ def order_read(db: Session, *, order: ServiceOrder, group_id: uuid.UUID) -> Serv
             ],
             amount=_amount(amount.net, amount.gross) if amount else None,
             accepted_before=_amount(before.amount_net, before.amount_gross) if before else None,
-            answers=[
-                JobAnswerRead(
-                    id=a.id, result=a.result, channel=a.channel, note=a.note,
-                    amount=_amount(a.amount_net, a.amount_gross), hours_billed=a.hours_billed,
-                    recorded_at=a.recorded_at, recorded_by=a.recorded_by,
-                    recorded_by_label=users.get(a.recorded_by) if a.recorded_by else None,
-                )
-                for a in answers
-                if a.job_id == job.id
-            ],
+            answers=answers_read(job),
             stopped=job.stopped_at is not None,
             hours_billed=job.hours_billed,
-            time_clocked=work_guard.time_clocked_on_job(db, tenant_id=order.tenant_id, job_id=job.id),
+            time_clocked=job.id in clocked_jobs,
             work_without_answer=job.id in without_answer,
         )
 
     db.refresh(order, ["workshop_status", "quality_check_failed"])
+    no_show_refusal = appointment.no_show_refusals(db, [order], now=now)[order.id]
+    stays = workshop_status.stays_of(db, order.id)
     base = summary(
         order,
         waiting=any(job.answer_state.value == "waiting" for job in jobs),
-        no_show_refusal=appointment.no_show_refusals(db, [order])[order.id],
+        no_show_refusal=no_show_refusal,
     )
     return ServiceOrderRead(
         **base.model_dump(),
         jobs=[job_read(job) for job in jobs],
+        removed_jobs=[removed_read(job) for job in removed],
         totals=OrderTotalsRead(
             accepted=[_payer_total(t) for t in totals.accepted], open=[_payer_total(t) for t in totals.open]
         ),
         cancellation=cancellation,
         work_without_answer=bool(without_answer),
-        stay=_stay_read(db, order=order, group_id=group_id),
+        stay=_stay_read(db, order=order, group_id=group_id, stays=stays),
         # KAN-862: without its VIN the car has no record and no mileage of its own yet.
         vehicle_mileage=current_mileage(db, order.vehicle_id) if order.vehicle_id is not None else None,
-        planning=planning_read(db, order=order, group_id=group_id, jobs=jobs, positions=positions),
+        planning=planning_read(
+            db, order=order, group_id=group_id, jobs=jobs, positions=positions,
+            stays=stays, no_show_refusal=no_show_refusal, now=now,
+        ),
         quality_checks=[
             QualityCheckRead(id=c.id, passed=c.passed, note=c.note, checked_by=c.checked_by,
                              checked_by_label=c.checked_by_label, checked_at=c.checked_at)
-            for c in quality_checks.checks_of(db, order.id)
+            for c in checks
         ],
-        quality_check_refusal=_check_refusal(db, order),
+        quality_check_refusal=_check_refusal(
+            db, order, labour=workshop_status.counted_labour_of(jobs, positions), checks=checks
+        ),
     )
 
 
@@ -426,14 +484,15 @@ def planning_read(
     group_id: uuid.UUID,
     jobs: list[ServiceOrderJob],
     positions: list[ServiceOrderPosition],
+    stays: list[ServiceStay],
+    no_show_refusal: NoShowMenuRefusal | None,
+    now: dt.datetime,
 ) -> OrderPlanningRead:
     """PL3 (criterion 1) and the marks of section 3.9 (criterion 5), from
     Aftersales' projection of the order's bookings, its times and its stay."""
 
-    now = utcnow()
     rows = order_bookings.bookings_of(db, order.id)
     by_id = {row.booking_id: row for row in rows}
-    stays = workshop_status.stays_of(db, order.id)
     car_here = any(stay.departed_at is None for stay in stays)
     car_left = bool(stays) and not car_here
     history = no_shows.history(db, order.id)
@@ -442,7 +501,6 @@ def planning_read(
     worked_out = appointment.marks(
         order=order, bookings=rows, car_here=car_here, car_left=car_left, no_show_open=open_no_show is not None, now=now
     )
-    refusal = appointment.no_show_refusals(db, [order], now=now)[order.id]
 
     def job_planning(job: ServiceOrderJob) -> JobPlanningRead:
         work = [row for row in rows if row.kind is OrderBookingKind.WORK and row.job_id == job.id]
@@ -469,8 +527,8 @@ def planning_read(
         replan_count=sum(1 for row in order_bookings.booked(rows) if row.replan_cause),
         no_show=_no_show_read(open_no_show, users) if open_no_show else None,
         no_show_history=[_no_show_read(row, users) for row in history],
-        no_show_possible=refusal is None,
-        no_show_refusal=refusal,
+        no_show_possible=no_show_refusal is None,
+        no_show_refusal=no_show_refusal,
         jobs=[job_planning(job) for job in jobs],
         detached_bookings=[
             _booking_read(row, now)

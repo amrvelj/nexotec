@@ -19,6 +19,7 @@ import { buildStockRowMenu, readStockOpenAction, type StockRowMenuItem } from '.
 import { EvaluationTab } from './EvaluationTab'
 import { PublishingTab } from './PublishingTab'
 import { WagenbuchTab } from './WagenbuchTab'
+import { StockPresentMode } from './StockPresentMode'
 import { OffersContractsTab, toContactDealRows } from '../../../contact'
 import type { LedgerCategory, LedgerEntryPage, SalesContractRead, SalesOfferRead, StockItemRead } from '../../../../api/types'
 import { useAuth } from '../../../../auth/AuthContext'
@@ -151,6 +152,9 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
   const [detailsAction, setDetailsAction] = useState<DetailsTabAction | null>(null)
   const [conditionOpen, setConditionOpen] = useState(false)
   const [vinCorrectionOpen, setVinCorrectionOpen] = useState(false)
+  // KAN-927 (FR-I-23): «Präsentieren» — the car full screen for the customer.
+  // Not persisted: every load opens the full detail.
+  const [presenting, setPresenting] = useState(false)
 
   // KAN-307 — "Offerte erstellen": a bare offer, then the same PATCH the
   // workspace's stock picker sends. A retry after a failed POST replays the
@@ -251,6 +255,7 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
       attachConfiguration: onDetails('attachConfiguration'),
       editConfiguration: onDetails('editConfiguration'),
       correctVin: () => setVinCorrectionOpen(true),
+      present: () => setPresenting(true),
     },
     {
       canCreateContract,
@@ -395,7 +400,16 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
       {/* KAN-557 — the dialog updates the stock item's cache and re-reads the
           configuration and the vehicle-mdm record the correction rewrote. */}
       <VinCorrectionDialog opened={vinCorrectionOpen} onClose={() => setVinCorrectionOpen(false)} item={item} />
-      {activeTab === 'publishing' && <PublishingTab stockItemId={item.id} locale={locale} canPublish={canPublish} />}
+      {presenting && <StockPresentMode item={item} locale={locale} onExit={() => setPresenting(false)} />}
+      {activeTab === 'publishing' && (
+        <PublishingTab
+          stockItemId={item.id}
+          locale={locale}
+          canPublish={canPublish}
+          // KAN-934: «Marke»/«Typ» missing — the row menu's own way out.
+          identityAction={rowMenu.offered.attachConfiguration ?? rowMenu.offered.editConfiguration}
+        />
+      )}
       {activeTab === 'wagenbuch' && (
         <WagenbuchTab
           entries={ledgerEntries}

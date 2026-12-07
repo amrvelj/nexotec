@@ -15,6 +15,8 @@ import { formatCurrencyChf } from '../../../../utils/format'
 import { clockDateTime } from '../../phone/workshopTime'
 import { decimal, formatLabourTime } from '../../serviceOrderOptions'
 import { ConfirmDeleteDialog, JobNameDialog } from './OrderDialogs'
+import { AnsweredLines } from './AnsweredLines'
+import { RemovedJobs } from './RemovedJobs'
 import { OrderTotalsCard } from './OrderTotalsCard'
 import { PositionDialog } from './PositionDialog'
 import { formatBillMinutes } from './billingTime'
@@ -263,6 +265,7 @@ export function PositionsTab({ order, canWrite, frozen, onOrder, onReload, onAdd
           </Table.Tbody>
         </Table>
       )}
+      <AnsweredLines job={job} locale={locale} />
     </Paper>
   )
 
@@ -286,6 +289,8 @@ export function PositionsTab({ order, canWrite, frozen, onOrder, onReload, onAdd
       )}
       {order.jobs.map(jobCard)}
       <OrderTotalsCard totals={order.totals} payerLabel={order.invoiceRecipient.label} />
+      {/* KAN-1005, D1 = A: removed jobs with what the customer answered, read-only, at the end. */}
+      <RemovedJobs jobs={order.removedJobs ?? []} locale={locale} />
 
       <JobNameDialog
         opened={pending?.kind === 'renameJob'}
@@ -302,7 +307,14 @@ export function PositionsTab({ order, canWrite, frozen, onOrder, onReload, onAdd
       <ConfirmDeleteDialog
         opened={pending?.kind === 'deleteJob'}
         title={t('serviceOrder.jobs.delete')}
-        body={pending?.kind === 'deleteJob' ? t('serviceOrder.jobs.deleteBody', { name: pending.job.name }) : ''}
+        body={
+          pending?.kind === 'deleteJob'
+            ? // KAN-1005 (ADR-278 (2)): a job with an answer is removed, kept under «Entfernte Gruppen».
+              t((pending.job.answers ?? []).length > 0 ? 'serviceOrder.jobs.deleteBodyKept' : 'serviceOrder.jobs.deleteBody', {
+                name: pending.job.name,
+              })
+            : ''
+        }
         onClose={() => setPending(null)}
         onConfirm={async () => {
           if (pending?.kind !== 'deleteJob') return

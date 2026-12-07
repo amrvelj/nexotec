@@ -23,6 +23,7 @@ from sqlalchemy.orm import Session
 
 import app.sales.services.trade_in as trade_in_module
 from app.sales.models.contract import ContractStatus, SalesContract
+from tests.race_support import hold_until_released
 from tests.sales.test_sales_contract_edit import (
     _contact_born_contract,
     _manual_car,
@@ -57,7 +58,7 @@ def test_a_trade_in_save_holds_the_contracts_row_lock_until_its_commit(client, d
         result = real_match(*args, **kwargs)
         if not in_lookup.is_set():
             in_lookup.set()
-            probed.wait(10)
+            hold_until_released(probed)
         return result
 
     outcome: dict[str, object] = {}

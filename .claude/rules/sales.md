@@ -4,10 +4,11 @@ paths:
   - "tests/sales/test_sales_*.py"
   - "tests/architecture/test_adr_047_no_shared_transaction.py"
   - "alembic/versions/sales/**"
+  - "tests/sales/test_kan9*.py"
 ---
 <!-- Maintainer note. PRD-Sales v2 (S-D10); ADR-041/046/047/049/050/051/052/057/063/065/083/086/088/098/109/135.
 KAN-615 (2026-11-13) cut it to the invariants: screens in sales-screens.md, reconciliation in
-sales-reconciliation.md. Last verified against main@2b15507 (2026-11-30). -->
+sales-reconciliation.md. Last verified against main@ddd3bda (2026-12-07). -->
 
 # Sales: offers, contracts, pricing, documents
 
@@ -49,7 +50,7 @@ sales-reconciliation.md. Last verified against main@2b15507 (2026-11-30). -->
 - **The deal row follows its deal's live entity** (`deal_projection.py`): the live contract while
   there is one, else the offer (none once deleted); a cancelled contract hands the row back to its offer, a contract
   without an offer keeps its own row. Generating a document re-projects it.
-- **A cancelled offer reopens** to `status_before_cancel` (none: draft) **or is soft-deleted**
+- **A cancelled offer reopens** (ADR-269) to `status_before_cancel` (none: draft) **or is soft-deleted**
   (`deleted_at`: every offer read, documents too, is a 404; refused once a contract exists).
 - **Row locks offer → contract → deal**, after the contact's attach lock (ADR-135,
   `contact_attach_lock.py`) that a buyer attach, an offer copy, `sales.contact_merged` and any

@@ -48,6 +48,7 @@ from app.aftersales.models.service_order import (
     ServiceOrder,
     ServiceOrderJob,
     ServiceOrderState,
+    live_job,
 )
 from app.aftersales.models.service_stay import ServiceOrderStay, ServiceStay
 from app.aftersales.services import advisor as order_advisor
@@ -110,6 +111,7 @@ def _waiting_for_answer(order_id_column: Any) -> Exists:
     return exists().where(
         ServiceOrderJob.service_order_id == order_id_column,
         ServiceOrderJob.answer_state == JobAnswerState.WAITING,
+        live_job(),
     )
 
 
@@ -121,6 +123,7 @@ def waiting_for_answer_ids(db: Session, order_ids: list[uuid.UUID]) -> set[uuid.
             select(ServiceOrderJob.service_order_id).where(
                 ServiceOrderJob.service_order_id.in_(order_ids),
                 ServiceOrderJob.answer_state == JobAnswerState.WAITING,
+                live_job(),
             )
         )
     )
@@ -234,7 +237,10 @@ def advisory_lock(db: Session, key: str) -> None:
 def lock_order_contacts(db: Session, contact_ids: Iterable[uuid.UUID | None]) -> None:
     """Serialises a write naming these contacts with `aftersales.contact_merged`
     moving them (until the transaction ends). Taken before the contact is read
-    and before the order row; in id order, so two writes never wait on each other."""
+    and before the order row; in id order, so two writes never wait on each other.
+    The consumer takes them down the merge chain instead (duplicate, then survivor;
+    ADR-296): a write naming both a merged contact and its survivor, survivor's id first,
+    can deadlock with it — Postgres aborts one side, and an aborted consumer is retried."""
 
     for contact_id in sorted({c for c in contact_ids if c is not None}):
         _advisory_lock(db, f"aftersales.order_contact:{contact_id}")
@@ -269,6 +275,18 @@ def planner_car_id(order: ServiceOrder) -> uuid.UUID:
     car_id = car.vehicle_id or car.configuration_id
     assert car_id is not None
     return car_id
+
+
+def live_planner_car_id(db: Session, order: ServiceOrder) -> uuid.UUID:
+    """`planner_car_id` for a booking written now (KAN-972): a record merged into another is
+    followed to the record the car lives on (`vehicle.public.resolve_merged_vehicle_id`). The
+    order may still name the merged record — `aftersales.vehicle_merged` and Planning's
+    `planning.bookings_on_vehicle_merged` consume the merge in no fixed order — and a booking
+    written after Planning's consumer ran would otherwise keep the merged record for good."""
+
+    if order.vehicle_id is not None:
+        return resolve_merged_vehicle_id(db, order.vehicle_id)
+    return planner_car_id(order)
 
 
 def lock_stay_car(db: Session, *, tenant_id: uuid.UUID, car: CarRef) -> None:

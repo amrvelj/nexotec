@@ -27,6 +27,7 @@ from app.vehicle.services.plate import (
     resolve_plate,
 )
 from app.vehicle.services.vehicle_mdm import create_vehicle_mdm
+from tests.race_support import LOCK_WAIT_SECONDS, hold_until_released, wait_until_a_backend_waits_on_a_lock
 
 TODAY = dt.date(2026, 8, 28)
 GROUP = uuid.uuid4()
@@ -276,14 +277,13 @@ def test_two_concurrent_recordings_of_one_plate_never_both_land(db_session, engi
     car_b = _vehicle(db_session, "WVWZZZ1JZXW000001")
     db_session.commit()
     factory = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
-    first_inside, second_started = threading.Event(), threading.Event()
+    first_inside, release_first = threading.Event(), threading.Event()
     real_audit = plate_service.record_audit_event
 
     def _pausing_audit(db, **kwargs):
         if threading.current_thread().name == "first" and not first_inside.is_set():
             first_inside.set()
-            second_started.wait(timeout=10)
-            threading.Event().wait(0.5)  # let the second reach its read
+            hold_until_released(release_first)
         return real_audit(db, **kwargs)
 
     monkeypatch.setattr(plate_service, "record_audit_event", _pausing_audit)
@@ -305,11 +305,17 @@ def test_two_concurrent_recordings_of_one_plate_never_both_land(db_session, engi
     first = threading.Thread(target=_attempt, args=(car_a.id,), name="first")
     second = threading.Thread(target=_attempt, args=(car_b.id,), name="second")
     first.start()
-    assert first_inside.wait(timeout=10)
-    second.start()
-    second_started.set()
-    first.join(timeout=20)
-    second.join(timeout=20)
+    try:
+        assert first_inside.wait(timeout=LOCK_WAIT_SECONDS), "the first recording never reached its audit write"
+        second.start()
+        # The second is held by the first one's per-plate lock — observed, not slept for (KAN-1003).
+        wait_until_a_backend_waits_on_a_lock(engine, "the second recording never waited for the plate's lock")
+    finally:
+        release_first.set()
+        first.join(timeout=LOCK_WAIT_SECONDS)
+        if second.ident is not None:
+            second.join(timeout=LOCK_WAIT_SECONDS)
+    assert not first.is_alive() and not second.is_alive()
 
     assert sorted(outcomes) == ["plate_current_on_other_vehicle", "recorded"]
     current = resolve_plate(db_session, group_id=GROUP, plate="ZH 777", canton="ZH", as_of=TODAY)

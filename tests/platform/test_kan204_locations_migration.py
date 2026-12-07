@@ -21,16 +21,13 @@ are inserted with SQL, not the models, because the models are the schema at
 import importlib.util
 import os
 import pathlib
-import subprocess
-import sys
 import uuid
 
-import psycopg
 import pytest
 from sqlalchemy import create_engine, text
 
-from scripts.check_concurrent_alembic_upgrade import UPGRADE_TIMEOUT_S, libpq_url, sqlalchemy_url_for
 from tests.dealership_support import valid_uid
+from tests.migration_support import run_alembic, scratch_database
 
 _REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 _MIGRATION = next((_REPO_ROOT / "alembic" / "versions" / "platform").glob("83d8634ff337_*.py"))
@@ -49,31 +46,14 @@ _BEFORE = _load_migration().down_revision  # the platform revision KAN-204 desce
 pytestmark = pytest.mark.skipif(not os.environ.get("DMS_TEST_DATABASE_URL"), reason="Postgres-only (ADR-011)")
 
 
-def _alembic(url: str, *args: str) -> None:
-    run = subprocess.run(
-        [sys.executable, "-m", "alembic", *args],
-        cwd=_REPO_ROOT,
-        env=dict(os.environ, DMS_DATABASE_URL=url),
-        capture_output=True,
-        text=True,
-        timeout=UPGRADE_TIMEOUT_S,
-        check=False,
-    )
-    assert run.returncode == 0, run.stderr[-3000:]
+def _alembic(url: str, verb: str, revision: str) -> None:
+    run_alembic(url, verb, revision).expect_ok()
 
 
 @pytest.fixture
 def scratch_url():
-    base = os.environ["DMS_TEST_DATABASE_URL"]
-    name = "dms_kan204_" + uuid.uuid4().hex[:12]
-    admin_url = libpq_url(base, "postgres")
-    with psycopg.connect(admin_url, autocommit=True) as admin:
-        admin.execute(f'CREATE DATABASE "{name}"')
-    try:
-        yield sqlalchemy_url_for(base, name)
-    finally:
-        with psycopg.connect(admin_url, autocommit=True) as admin:
-            admin.execute(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
+    with scratch_database() as url:  # empty (KAN-1017)
+        yield url
 
 
 _GROUP = text(

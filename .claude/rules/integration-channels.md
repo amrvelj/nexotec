@@ -37,7 +37,7 @@ paths:
 ---
 <!-- Maintainer note. ADR-187, ADR-191, ADR-195, ADR-196, ADR-197, ADR-198, ADR-199, ADR-204, ADR-205,
 ADR-209; Dealer Administration D-A-28, D-A-32, D-A-41, FR-A-35, FR-A-40–54. Written by KAN-800 (drift
-audit 2026-11-23, N2). Last verified against main@2b15507 (2026-11-30). -->
+audit 2026-11-23, N2). Last verified against main@ddd3bda (2026-12-07). -->
 
 # Integration: contact mail, messaging, Google Business Profile
 

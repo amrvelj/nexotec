@@ -15,7 +15,7 @@ right.
   (`/ticket`, `/verify`, `/spec-review`, `/architect`, `/drift-audit`). Enforcement is hooks
   that block — `.claude/README.md` explains each gate.
 - **No build status.** What is built is in the code; what is planned or open is in Notion
-  (Build Sequence, Gap Analysis, Kanban). Status tables have gone stale everywhere, Notion's
+  (Build Sequence, Gap Analysis, Kanban). Status tables go stale everywhere, Notion's
   included — check the code before relying on any "built" / "not built" claim.
 - These files are summaries and go stale: before building against a ruling they
   cite, read the ADR or PRD section behind it. There is exactly one CLAUDE.md, at the root.
@@ -40,21 +40,18 @@ same PR (the reviewer checks); otherwise file a Kanban ticket with the replaceme
   · `Authentication & Identity` https://app.notion.com/p/3e13e79334dd81e5ab31fe5d8b2ba8bd
   · `Integrations & API Credentials` https://app.notion.com/p/3b73e79334dd8122bea0daa6b2b92df8
 
-Otherwise read Notion only when these files do not cover your decision. The
+Otherwise read Notion only where these files leave a decision open. The
 Target Architecture's "Roadmap to the target" table (Stages A–F) is superseded by ADR-015.
 
 ## Commands
 
 - Once per checkout (main, worktree, every cloud session): `scripts/dev/bootstrap` — its own `.venv`,
-  `npm ci`, its own test database (a worktree also gets a dev database copied from the main one; a cloud session first
-  starts its Postgres). PATH and `pytest` already point at this checkout's `.venv` and test database. Never call another checkout's `.venv`: its editable install runs that checkout's code.
+  `npm ci`, its own test database (and a cloud session's Postgres). PATH and `pytest` already point at this checkout's `.venv` and test database. Never call another checkout's `.venv` (its editable install runs that code).
 - The check the push gate trusts: `scripts/dev/check` (lanes chosen from the diff;
   `--full` runs all; `--fast` is the SQLite lane and records nothing)
 - Tests: `pytest` — Postgres, the lane of record. One test: `pytest tests/<context>/test_x.py::test_name`
-- Migrations: `alembic upgrade heads` — plural: one chain per context (ADR-015); `head`
-  fails or silently applies one context only
-- Backend: `ruff check app tests scripts` · `python -m mypy app scripts` (as a module, not the bare
-  binary) · `lint-imports`
+- Migrations: `alembic upgrade heads` — plural: one chain per context (ADR-015); `head` applies one at most
+- Backend: `ruff check app tests scripts` · `python -m mypy app scripts` (as a module) · `lint-imports`
 - Frontend: `npm run lint --prefix frontend` · `npm run build --prefix frontend` ·
   `npx vitest run` in `frontend/apps/dms` or `frontend/packages/ui-kit`
 - API types: `make generate-frontend-types` — `schema.d.ts` is generated, never edited or read whole: `scripts/dev/api-type <Name|/v1/path>`
@@ -69,9 +66,9 @@ CI (Route B): the merge gate is the session's `scripts/dev/check`; GitHub runs `
 - **Business questions go to Anto; technical decisions are yours, as architect** (Anto, 2026-11-10; ADR-126). Business: what a dealer or user sees or can do ·
   scope and priority · price, cost, money · legal, tax, compliance, contracts (auto-i-dat's included) · retention and privacy · anything changing a ruling of his.
   Technical: structure, boundaries, patterns, migrations, tooling, refactoring with no visible change — show the plan, decide, record it as an ADR in the Target
-  Architecture when it is one, tell Anto in one plain sentence, do not wait. Mixed: decide the technical part, ask the business part. Asking: Anto present → a pop-up choice (AskUserQuestion: options, recommendation, what each costs);
-  nobody present (scheduled run, cloud session, a question already unanswered) → a callout atop the ticket (question, options, recommendation, work so far, branch), Status **Anto Review**, stop that ticket once the rest is done.
-- A ticket needs Anto at the desk, no question (a preserved or setup edit, his sign-in, password or click elsewhere, he asked to watch) → Status **Attended Session**, property Yes, a new ticket too; only Anto starts it.
+  Architecture when it is one, tell Anto in one plain sentence, do not wait. Mixed: decide the technical part, ask the business part. Asking: Anto in the conversation (his desk, a project thread) → a choice put to him there (options, recommendation, what each costs);
+  nobody reads the session (a scheduled run, an unwatched cloud session) or the question stays unanswered → a callout atop the ticket (question, options, recommendation, work so far, branch), Status **Anto Review**, stop that ticket once the work not depending on the answer is done.
+- A ticket needs Anto at the desk, no question (a preserved or setup edit, his sign-in, password or click elsewhere, he asked to watch) → Status **Attended Session**, property Yes, a new ticket too; only Anto starts it. Attended, nothing is parked: the prompt asks him.
 - Small PRs. A large change ships as a numbered sequence, each mergeable with green CI.
 - A decision taken while building is an ADR in the Target Architecture, not a PR comment. A defect or open question found while building gets its own Kanban ticket at once.
 - **Work is not done when the code merges:** the module PRD's status says what shipped and the
@@ -111,7 +108,7 @@ Lowest layer first (ADR-131, ADR-211); peers: parts and inventory, aftersales an
 | `parts` | *(stub)* part master, stock, suppliers, purchase orders |
 | `sales` | offers and contracts, pricing build-up, trade-ins, the offer workspace, documents |
 | `aftersales` | service orders, the car's stay, labour (ADR-213) |
-| `finance` | *(stub)* invoicing and payment matching — **not a ledger** (ADR-037) |
+| `finance` | *(stub)* the ledger (Auftragsarten), invoices, payments, VAT return (ADR-272) |
 | `reporting` | projections from events (public stock) |
 | `compliance` | *(stub)* audit, revDSG, retention |
 
@@ -180,7 +177,7 @@ Each line ends in the `.claude/rules/` file that holds the detail.
 - **Tenant** (ADR-014): group → dealership → location; the **dealership** is the tenant, **Betrieb** in the UI, `dealership` in table and code (D-A-10); contacts are group-scoped (`group_id`), stock and contact history dealership-owned but readable group-wide; cost, margin, commission, discount, trade-in purchase price and valuations stay private to the legal entity; all writes require switching the active dealership — `platform-users.md`.
 - **One administration surface (A-RULE-0):** every setting a dealership owns is configured in Dealer Administration; no module ships its own settings screen — `platform-admin.md`.
 - **Vehicle identity:** a licence plate is never an identifier — `vehicle-mdm.md`.
-- **VAT** (ADR-057; ADR-212 limits it to vehicle sales, only `aftersales` and `parts` show net): one price, gross CHF incl. MwSt; no net line or VAT breakdown on screen; **there is no `vatTreatment`** — no field, enum, column, badge or switch, anywhere (`test_no_vat_treatment_field.py`) — `sales-pricing.md`.
+- **VAT** (ADR-057; ADR-212/287 limit it to vehicle sales; `aftersales`/`parts`/`finance` hold net): one price, gross CHF incl. MwSt; no net line or VAT breakdown on screen; **there is no `vatTreatment`** — no field, enum, column, badge or switch, anywhere (`test_no_vat_treatment_field.py`) — `sales-pricing.md`.
 - **i18n:** DE, FR, IT, EN are all first class, reference data included; no user-visible string is hardcoded; the contact's correspondence language is not the user's UI language — `ui-i18n.md`.
 
 ## Reference material outside the repository

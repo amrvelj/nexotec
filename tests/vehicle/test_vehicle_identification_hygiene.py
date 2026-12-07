@@ -30,6 +30,7 @@ from app.vehicle.models.configuration import ConfigurationMatchMethod
 from app.vehicle.models.plate_lookup_cache import PlateLookupCacheEntry
 from app.vehicle.services import catalogue_sync, identification_registered
 from app.vehicle.services.identification_types import IdentificationOutcome, IdentifierKind, ObservedIdentity
+from tests.race_support import LOCK_WAIT_SECONDS
 
 _CONFLICT_EVENT = "vehicle.plate_lookup.conflicted"
 
@@ -175,7 +176,7 @@ def test_a_variant_another_session_is_storing_is_re_read_not_a_failure(db_sessio
     try:
         second.start()
         assert backend_known.wait(timeout=10), "the second session never started"
-        deadline = time.monotonic() + 10
+        deadline = time.monotonic() + LOCK_WAIT_SECONDS
         while not _waits_on_a_lock(outcome.get("pid")) and time.monotonic() < deadline and second.is_alive():
             time.sleep(0.05)
         assert _waits_on_a_lock(outcome.get("pid")), (

@@ -25,7 +25,8 @@
     "odometerKm": "Chilometraggio",
     "stockNumber": "Numero di magazzino",
     "chassisNumber": "Numero di telaio",
-    "vin": "VIN"
+    "vin": "VIN",
+    "daysInStock": "Giorni a magazzino"
   },
   "commercial": {
     "title": "Commerciale",
@@ -312,5 +313,13 @@
       "title": "Ancora nessuna offerta o contratto",
       "description": "Questa azienda non ha ancora offerte o contratti per questo veicolo."
     }
+  },
+  "present": {
+    "action": "Presentare",
+    "exit": "Termina presentazione",
+    "condition": "Stato",
+    "colour": "Colore",
+    "priceOnRequest": "Prezzo su richiesta",
+    "discount": "Risparmia {{amount}}"
   }
 }

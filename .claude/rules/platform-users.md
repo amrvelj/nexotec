@@ -64,7 +64,7 @@ paths:
   - "frontend/apps/dms/src/components/account/**"
 ---
 <!-- Maintainer note. ADR-014/081/094/106/113; Dealer Administration D-A-01…05, D-A-24, D-A-35, FR-A-02…17. Cut
-from platform.md by KAN-614, 2026-11-10. Last verified against main@2b15507 (2026-11-30). -->
+from platform.md by KAN-614, 2026-11-10. Last verified against main@ddd3bda (2026-12-07). -->
 
 # Users, roles and the organisation (ADR-014; Dealer Administration)
 

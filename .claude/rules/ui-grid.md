@@ -35,7 +35,7 @@ paths:
 <!-- Maintainer note. ADR-060, ADR-092; UI/UX Core Principles (grids).
 Split out of ui.md by KAN-615 (2026-11-13); filters, views and URL state split out to
 ui-grid-filters.md by KAN-743 (2026-11-17), so a plain grid (a Contact 360 tab) loads only this.
-Last verified against main@2b15507 (2026-11-30). -->
+Last verified against main@ddd3bda (2026-12-07). -->
 
 # Data grids
 
@@ -43,11 +43,7 @@ Filters, saved views, URL state and the list-query layer: `ui-grid-filters.md`.
 
 - **Every grid** (UI/UX Core Principles): every column sortable server-side (the short administration lists sort in the browser: kit `sortRowsInBrowser`, sort in the URL via `useSortInUrl`; ADR-158, KAN-516); column order,
   visibility, width and pinning configurable and persisted per user; a three-dots row menu on every
-  row; cursor-based lazy loading; maximum density; Shift + wheel scrolls horizontally. The
-  catalogue grid sorts only on the four figures it filters on (kW, displacement, doors, seats;
-  `SORT_FIELDS = NUMERIC_FIELDS`, KAN-892); `ps` and the list price show but neither filter nor
-  sort, CO₂ is not in the stored tree; a stored sort on another field is narrowed away like an
-  unoffered predicate, never sent.
+  row; cursor-based lazy loading; maximum density; Shift + wheel scrolls horizontally.
 - **ADR-060** — every persisted field is available as a column; a documented subset is visible by
   default; a stored field that cannot be put on screen is a defect. A grid with a Columns panel
   passes `gridPrefs.columnLayout ?? defaultColumnLayout(columnRegistry)` to both `DataGrid` and the

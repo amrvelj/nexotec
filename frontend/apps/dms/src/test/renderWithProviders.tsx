@@ -1,4 +1,4 @@
-import { StrictMode, type ReactElement } from 'react'
+import { StrictMode, useEffect, type ReactElement } from 'react'
 import { render, type RenderResult } from '@testing-library/react'
 import { MantineProvider } from '@mantine/core'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -8,6 +8,7 @@ import { UiPreferencesProvider } from '../hooks/UiPreferencesContext'
 import '../i18n'
 import { TranslatedOverlayProvider } from './TranslatedOverlayProvider'
 import { testTheme } from './testTheme'
+import { DEFAULT_STALE_TIME_MS, staleOnWrite } from '../api/queryClient'
 
 export interface RenderOptions {
   /** Initial entry for the MemoryRouter — this IS the "pasted URL". */
@@ -17,6 +18,13 @@ export interface RenderOptions {
    * mounting component's effects twice, as in development. A `<StrictMode>`
    * passed inside `ui` did not double-run them here. */
   strictMode?: boolean
+}
+
+/** KAN-993: the harness's client marks its cache stale on every accepted
+ * write, as the app's does; the subscription ends when the test unmounts. */
+function StaleOnWrite({ client }: { client: QueryClient }) {
+  useEffect(() => staleOnWrite(client), [client])
+  return null
 }
 
 export interface RenderWithProvidersResult extends RenderResult {
@@ -42,7 +50,10 @@ export function renderWithProviders(ui: ReactElement, options: RenderOptions = {
     options.queryClient ??
     new QueryClient({
       defaultOptions: {
-        queries: { retry: false, gcTime: 0, staleTime: 0 },
+        // KAN-993: the app's own freshness, so a render test sees what a user
+        // sees — an edit shows because its mutation invalidates, never
+        // because the harness refetches everything on every mount.
+        queries: { retry: false, gcTime: 0, staleTime: DEFAULT_STALE_TIME_MS },
         mutations: { retry: false },
       },
     })
@@ -50,6 +61,7 @@ export function renderWithProviders(ui: ReactElement, options: RenderOptions = {
   const tree = (
     <MantineProvider theme={testTheme} env="test" withCssVariables={false} withGlobalClasses={false}>
       <QueryClientProvider client={queryClient}>
+        <StaleOnWrite client={queryClient} />
         <MemoryRouter initialEntries={[options.route ?? '/']}>
           <AuthProvider>
             <UiPreferencesProvider>

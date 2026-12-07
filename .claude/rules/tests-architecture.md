@@ -5,7 +5,7 @@ paths:
 ---
 <!-- Maintainer note. Moved out of tests.md by KAN-615 (2026-11-13): the enumeration of what the
 architecture tests guard became the directory itself; kept here is only what a test's name does
-not say. Last verified against main@2b15507 (2026-11-30). -->
+not say. ADR-249. Last verified against main@ddd3bda (2026-12-07). -->
 
 # Architecture tests
 
@@ -19,7 +19,7 @@ the names do not say:
   (`platform.public.allocate_number`, ADR-109) and, in the separately scanned `scripts/`, the
   migration smoke test's two CI fixtures (ADR-140). A new one fails by name.
 - `test_own_sessions_bind_the_engine.py` (KAN-893): a session of its own opens on the Engine through
-  `app.core.own_session`, never on `db.get_bind()` (a Connection-bound caller's transaction would swallow its commit).
+  `app.core.own_session`, never on `db.get_bind()` (ADR-249; a Connection-bound caller's transaction would swallow its commit).
 - `test_every_post_accepts_idempotency_key.py`: the nine ratified exemptions are logout,
   switch-dealership and the seven unauthenticated front-door POSTs; a new one is Anto's ruling
   by name.

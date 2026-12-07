@@ -12,6 +12,9 @@ paths:
   - "frontend/apps/dms/src/modules/vehicle/components/configurator/detailState.ts"
   - "frontend/apps/dms/src/modules/vehicle/components/configurator/*Detail*"
 ---
+<!-- Maintainer note. KAN-917 (the catalogue details), KAN-977, KAN-982, KAN-1013; ADR-042, ADR-072, ADR-123,
+ADR-141, ADR-142, ADR-251. Given its note by KAN-1044 (drift audit 2026-12-07).
+Last verified against main@ddd3bda (2026-12-07). -->
 
 # Catalogue details: what a Betrieb loads when a car is opened
 
@@ -26,7 +29,9 @@ The master data, browse and codes: `vehicle-catalogue.md`.
   asked. A failure spares the car and other details. Tyres and energy label need a Typenschein
   (the colour request may link one first); else nothing is sent or stored (ADR-251), and the read
   says why: `notLoaded` with the note `type_approval_required`, derived on read, never stored —
-  «Kein Typenschein» on screen, not «Noch nicht geladen» (KAN-982).
+  «Kein Typenschein» on screen, not «Noch nicht geladen» (KAN-982). A Betrieb with no enabled
+  vehicle-data connection reads `provider_connection_required` there instead, whatever the
+  Typenschein — «Kein auto-i-dat-Zugang» (KAN-1013, Anto's ruling).
 - An advisory lock on (Betrieb, variant), per detail on the request's own connection, serialises two
   opens of the same car; the load holds no other connection; a shared-row unique violation is never
   a 500 (the loser re-reads the winner's row).

@@ -17,7 +17,7 @@ paths:
   - "frontend/apps/dms/src/pages/TranslationsPage.aiPrompts.render.test.tsx"
   - "frontend/apps/dms/src/pages/IntegrationDealerView.ai.render.test.tsx"
 ---
-<!-- Maintainer note. ADR-181; KAN-227, D-A-33, FR-A-38. Last verified against main@2b15507 (2026-11-30). -->
+<!-- Maintainer note. ADR-181; KAN-227, D-A-33, FR-A-38. Last verified against main@ddd3bda (2026-12-07). -->
 
 # The Betrieb's own AI provider (KAN-227, D-A-33)
 

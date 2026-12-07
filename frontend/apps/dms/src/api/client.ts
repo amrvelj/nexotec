@@ -57,7 +57,47 @@ function reportUnauthorized(status: number) {
   for (const listener of [...unauthorizedListeners]) listener()
 }
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+// KAN-993: "the server accepted a write". The app's QueryClient marks every
+// cached answer stale on it (api/queryClient.ts), so a list another screen
+// shows is asked again on its next mount — an edit made on a detail page is
+// never answered from a cache that predates it, whichever keys the save
+// itself invalidated.
+type WriteListener = () => void
+const writeListeners = new Set<WriteListener>()
+
+/** Subscribes to "a write (any method but GET) succeeded"; returns the unsubscribe. */
+export function onApiWrite(listener: WriteListener): () => void {
+  writeListeners.add(listener)
+  return () => {
+    writeListeners.delete(listener)
+  }
+}
+
+function reportWrite(method: string | undefined) {
+  if (!method || method.toUpperCase() === 'GET') return
+  for (const listener of [...writeListeners]) {
+    // The server has committed the write: a listener's own failure must not
+    // turn it into an error for the caller, nor keep the others from running.
+    try {
+      listener()
+    } catch (err) {
+      console.error(err)
+    }
+  }
+}
+
+// KAN-1037: a few endpoints are reads the API takes as a POST because the
+// question is a body (the standard-text preview). Such a call passes
+// `{ readOnly: true }`: it is not announced as a write, so asking it does not
+// mark the whole cache stale. Only for an endpoint whose server side writes
+// nothing at all — a POST that stores a row, a call log line or a status is
+// a write and keeps its announcement.
+type RequestOptions = { readOnly?: boolean }
+
+async function request<T>(path: string, init: RequestInit = {}, options: RequestOptions = {}): Promise<T> {
+  const announce = () => {
+    if (!options.readOnly) reportWrite(init.method)
+  }
   const response = await fetch(`${API_BASE_URL}${path}`, {
     ...init,
     credentials: 'include',
@@ -68,6 +108,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   })
 
   if (response.status === 204) {
+    announce()
     return undefined as T
   }
 
@@ -78,6 +119,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     throw toApiError(response.status, body as ApiErrorBody | null)
   }
 
+  announce()
   return body as T
 }
 
@@ -170,6 +212,7 @@ async function sendBinary<T>(
     reportUnauthorized(response.status)
     throw toApiError(response.status, json as ApiErrorBody | null)
   }
+  reportWrite(method)
   return json as T
 }
 
@@ -181,8 +224,8 @@ export const api = {
   getDocumentLinkLogo,
   putBinary,
   postBinary,
-  post: <T>(path: string, body?: unknown, extraHeaders?: HeadersInit) =>
-    request<T>(path, { method: 'POST', body: body ? JSON.stringify(body) : undefined, headers: extraHeaders }),
+  post: <T>(path: string, body?: unknown, extraHeaders?: HeadersInit, options?: RequestOptions) =>
+    request<T>(path, { method: 'POST', body: body ? JSON.stringify(body) : undefined, headers: extraHeaders }, options),
   patch: <T>(path: string, body: unknown, extraHeaders?: HeadersInit) =>
     request<T>(path, { method: 'PATCH', body: JSON.stringify(body), headers: extraHeaders }),
   put: <T>(path: string, body: unknown, extraHeaders?: HeadersInit, options?: { keepalive?: boolean }) =>

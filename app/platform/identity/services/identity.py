@@ -207,14 +207,6 @@ class LocalPasswordProvider:
 local_password_provider = LocalPasswordProvider()
 
 
-def provider_for(db: Session, dealership_id: uuid.UUID) -> IdentityProvider:
-    """FR-AU-02/03: the provider is the dealership's, never the user's. Only
-    `local` exists in v1, so the lookup is the seam, not a choice yet."""
-
-    read_auth_config(db, dealership_id)
-    return local_password_provider
-
-
 # --- dealership auth config -----------------------------------------------------------------
 
 

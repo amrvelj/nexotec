@@ -15,3 +15,5 @@ export { HostConfigurationCard } from './components/configurator/HostConfigurati
 export { CANTON_CODES, holdersOf, type PlateHolder } from './components/vehicle-detail/plateRefusal'
 // KAN-810: the workshop order's «Fahrzeug erfassen» is this create step, never a copy of it.
 export { VehicleCreateDialog } from './components/VehicleCreateDialog'
+// KAN-919/KAN-1004: a car's name, each part said once — the one composition of brand, model and variant.
+export { vehicleLabel } from './vehicleLabels'

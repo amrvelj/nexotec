@@ -113,4 +113,6 @@ def test_matches_the_shapes_it_exists_to_stop():
 
 def test_the_seed_takes_it():
     source = (_REPO_ROOT / "scripts" / "seed_staging_demo.py").read_text()
-    assert len([o for o in _offences(source) if "system_reason" in o]) == 3
+    # The Betrieb, the first manager, the local demo user and (KAN-1056) the
+    # first staff user — each a system write the seed alone makes.
+    assert len([o for o in _offences(source) if "system_reason" in o]) == 4

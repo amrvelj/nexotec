@@ -35,12 +35,18 @@ naming everyone who clocked on the order; platform tells them, with the note
 from __future__ import annotations
 
 import uuid
+from collections.abc import Sequence
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.aftersales.models.service_clock import ServiceOrderClock
-from app.aftersales.models.service_order import PositionState, ServiceOrder, ServiceOrderQualityCheck
+from app.aftersales.models.service_order import (
+    PositionState,
+    ServiceOrder,
+    ServiceOrderPosition,
+    ServiceOrderQualityCheck,
+)
 from app.aftersales.services import work_guard, workshop_status
 from app.aftersales.services.service_order import OPEN_STATES, PRODUCER, record_order_change, refuse_frozen
 from app.core.base import utcnow
@@ -123,10 +129,19 @@ NOT_NEEDED = "service_order_check_not_needed"
 PASSED_HOLDS = "service_order_check_passed_holds"
 
 
-def _work_refusal(db: Session, order: ServiceOrder) -> str | None:
-    """Section 3.6: a check is offered when a position needs it and all work is done."""
+def _work_refusal(
+    db: Session,
+    order: ServiceOrder,
+    *,
+    labour: list[ServiceOrderPosition] | None = None,
+    checks: Sequence[ServiceOrderQualityCheck] | None = None,
+) -> str | None:
+    """Section 3.6: a check is offered when a position needs it and all work is done. `labour`
+    (`workshop_status.counted_labour`) and `checks` (`checks_of`) when the caller has read them
+    already — the order's read (KAN-996)."""
 
-    labour = workshop_status.counted_labour(db, order)
+    if labour is None:
+        labour = workshop_status.counted_labour(db, order)
     if not labour or any(p.state is not PositionState.DONE for p in labour):
         return WORK_NOT_DONE
     # «All work is done» (section 3.6): not while a clock runs on the order (a job that waits
@@ -137,7 +152,7 @@ def _work_refusal(db: Session, order: ServiceOrder) -> str | None:
     # waits until work was done on it again (a position opened and done once more, a clock) or
     # the customer stopped or declined a job the check judged (`judged_job_ids`;
     # `workshop_status.current_check`).
-    current = workshop_status.current_check(db, order, labour=labour)
+    current = workshop_status.current_check(db, order, labour=labour, checks=checks)
     if current is not None and not current.passed:
         return WORK_NOT_DONE
     # A pass that still holds is not checked again (KAN-880, Anto, option B): a finding after it is
@@ -150,13 +165,19 @@ def _work_refusal(db: Session, order: ServiceOrder) -> str | None:
     return None
 
 
-def refusal(db: Session, order: ServiceOrder) -> str | None:
+def refusal(
+    db: Session,
+    order: ServiceOrder,
+    *,
+    labour: list[ServiceOrderPosition] | None = None,
+    checks: Sequence[ServiceOrderQualityCheck] | None = None,
+) -> str | None:
     """Why D10 offers no check now, or None (the order's read; the clocked checker is
-    judged by the POST, check 33)."""
+    judged by the POST, check 33). `labour` and `checks` as for `_work_refusal`."""
 
     if order.state not in OPEN_STATES:
         return "service_order_frozen"
-    return _work_refusal(db, order)
+    return _work_refusal(db, order, labour=labour, checks=checks)
 
 
 def record_check(

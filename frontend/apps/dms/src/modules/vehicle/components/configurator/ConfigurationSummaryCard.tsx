@@ -1,9 +1,10 @@
 import { Anchor, Badge, Card, Group, Stack, Text } from '@mantine/core'
 import { AlertTriangle, PencilRuler } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
 import { formatCurrencyChf, formatDateOnly, formatNumber } from '../../../../utils/format'
-import { SpecGrid, slate } from '@nexotec/ui-kit'
+import { SpecGrid, slate, usePresentMode } from '@nexotec/ui-kit'
 import type { ConfigurationRead } from '../../../../api/types'
 import {
   CODED_FIELDS,
@@ -68,6 +69,11 @@ function formatSpecValue(field: SpecFieldDef, value: unknown): string {
  */
 export function ConfigurationSummaryCard({ configuration, onOpenConfigurator, openConfiguratorLabel, technicalDataColumns }: ConfigurationSummaryCardProps) {
   const { t, i18n } = useTranslation()
+  // KAN-927 (PRD-Stock FR-I-23): under PresentMode the customer is reading —
+  // the advisor's note, the catalogue-match and mode badges and the way into
+  // the configurator are not on the screen (a presentation boundary, not a
+  // permission one).
+  const presenting = usePresentMode()
   const locale = toSwissLocale(i18n.language as SupportedLanguage)
   const labels = useReferenceLabelLookup(CODED_REF_LIST_CODES)
   const showTechnical = technicalDataColumns != null
@@ -104,8 +110,14 @@ export function ConfigurationSummaryCard({ configuration, onOpenConfigurator, op
           { label: t('catalogueBrowse.columns.ps'), value: s.ps != null ? formatNumber(s.ps) : '—' },
           { label: t('catalogueBrowse.columns.displacementCcm'), value: s.displacementCcm != null ? formatNumber(s.displacementCcm) : '—' },
         ]),
-    { label: t('configurator.summary.firstRegistration'), value: c.firstRegistrationDate ? formatDateOnly(c.firstRegistrationDate, locale) : '—' },
-    { label: t('configurator.summary.mileage'), value: c.mileageKm != null ? `${formatNumber(c.mileageKm)} km` : '—' },
+    // KAN-1042: under PresentMode the host's own hero facts already show
+    // the first registration and the mileage — once on the customer's screen.
+    ...(presenting
+      ? []
+      : [
+          { label: t('configurator.summary.firstRegistration'), value: c.firstRegistrationDate ? formatDateOnly(c.firstRegistrationDate, locale) : '—' },
+          { label: t('configurator.summary.mileage'), value: c.mileageKm != null ? `${formatNumber(c.mileageKm)} km` : '—' },
+        ]),
     ...(showTechnical ? [] : [{ label: t('configurator.summary.colour'), value: exteriorLine ?? '—' }]),
   ]
 
@@ -121,7 +133,13 @@ export function ConfigurationSummaryCard({ configuration, onOpenConfigurator, op
       .filter(Boolean)
       .join(' · '),
   )
-  const technicalGroups = showTechnical
+  // A technical row the card can leave out: `absent` marks a value that is
+  // not set. The advisor reads «Nicht gesetzt» (FR-I-07: absent values are
+  // said, never guessed); the customer, under PresentMode, reads only what is
+  // set — a row without a value is left out, and a group left empty with it
+  // (KAN-1042).
+  type TechnicalItem = { label: string; value: ReactNode; absent?: boolean }
+  const technicalGroupsAll: { title: string; items: TechnicalItem[] }[] = showTechnical
     ? [
         ...TECHNICAL_SPEC_GROUPS.map((group) => ({
           title: t(group.titleKey),
@@ -134,6 +152,7 @@ export function ConfigurationSummaryCard({ configuration, onOpenConfigurator, op
               return {
                 label: withoutUnitSuffix(t(specFieldLabelKey(f.key as string)), f.unit),
                 value: absent ? notSet : f.kind === 'ref' ? specLabels.label(f.listCode!, String(value)) : formatSpecValue(f, value),
+                absent,
               }
             }),
             // KAN-547 / KAN-479 (Anto, option A): the Energieetikette with the
@@ -149,6 +168,7 @@ export function ConfigurationSummaryCard({ configuration, onOpenConfigurator, op
                           year: c.energyRating.year,
                         })
                       : notSet,
+                    absent: !c.energyRating,
                   },
                   // KAN-597 (Anto, 2026-11-11, option A): each gearbox's label
                   // as the provider's PDF, beside the class — for the seller;
@@ -173,8 +193,8 @@ export function ConfigurationSummaryCard({ configuration, onOpenConfigurator, op
         {
           title: t('configurator.spec.groups.colours'),
           items: [
-            { label: t('configurator.colour.exterior'), value: exteriorLine ?? notSet },
-            { label: t('configurator.colour.interior'), value: interiorLine ?? notSet },
+            { label: t('configurator.colour.exterior'), value: exteriorLine ?? notSet, absent: exteriorLine == null },
+            { label: t('configurator.colour.interior'), value: interiorLine ?? notSet, absent: interiorLine == null },
             // KAN-596 (FR-C-08): the wheels the type approval allows, each
             // dimension beside its rim — what the workshop orders.
             ...(catalogueWheels.length > 0
@@ -197,6 +217,11 @@ export function ConfigurationSummaryCard({ configuration, onOpenConfigurator, op
         },
       ]
     : []
+  const technicalGroups = presenting
+    ? technicalGroupsAll
+        .map((group) => ({ ...group, items: group.items.filter((item) => !item.absent) }))
+        .filter((group) => group.items.length > 0)
+    : technicalGroupsAll
 
   return (
     <Card withBorder padding="lg" radius="md" data-testid="configuration-summary-card">
@@ -206,7 +231,8 @@ export function ConfigurationSummaryCard({ configuration, onOpenConfigurator, op
             <Text fw={700} size="lg">
               {heroParts.join(' · ') || t('configurator.summary.untitled')}
             </Text>
-            <Group gap="xs">
+            {!presenting && (
+            <Group gap="xs" data-testid="configuration-internal-badges">
               {c.catalogueMatchStatus === 'unverified' && (
                 <Badge color="yellow" variant="light" leftSection={<AlertTriangle size={12} />}>
                   {t('configurator.badges.unverified')}
@@ -224,8 +250,9 @@ export function ConfigurationSummaryCard({ configuration, onOpenConfigurator, op
               )}
               <Badge variant="light">{t(`configurator.mode.${c.mode}`)}</Badge>
             </Group>
+            )}
           </Stack>
-          {onOpenConfigurator && (
+          {onOpenConfigurator && !presenting && (
             <Text
               component="button"
               type="button"
@@ -242,7 +269,8 @@ export function ConfigurationSummaryCard({ configuration, onOpenConfigurator, op
 
         <SpecGrid items={specItems} columns={2} />
 
-        {showTechnical && (
+        {/* KAN-1042: under PresentMode a block whose every group was left out goes with them. */}
+        {showTechnical && technicalGroups.length > 0 && (
           <Stack gap="md" data-testid="configuration-technical-data">
             <Text fw={700} size="md">
               {t('configurator.summary.technicalData')}
@@ -252,7 +280,7 @@ export function ConfigurationSummaryCard({ configuration, onOpenConfigurator, op
                 <Text fw={600} size="sm" c="dimmed">
                   {group.title}
                 </Text>
-                <SpecGrid items={group.items} columns={technicalDataColumns} />
+                <SpecGrid items={group.items.map(({ label, value }) => ({ label, value }))} columns={technicalDataColumns} />
               </Stack>
             ))}
           </Stack>
@@ -276,7 +304,7 @@ export function ConfigurationSummaryCard({ configuration, onOpenConfigurator, op
           </Stack>
         )}
 
-        {c.notes && (
+        {c.notes && !presenting && (
           <Text size="sm" c="dimmed">
             {c.notes}
           </Text>

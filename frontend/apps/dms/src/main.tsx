@@ -1,7 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { MantineProvider } from '@mantine/core'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClientProvider } from '@tanstack/react-query'
 import { theme } from '@nexotec/ui-kit'
 // WP-6c: the real CSS custom properties every token in the ui-kit resolves
 // to (tokens.ts exports `var(--x)` strings, not hex literals) — must be
@@ -14,10 +14,12 @@ import { fetchTextsWith, i18nReady } from './i18n'
 import { onDemandBundleLoaders } from './i18n/bundleLoaders'
 import { startRuntimeTranslations } from './i18n/runtimeTranslations'
 import App from './App.tsx'
+import { createQueryClient } from './api/queryClient'
 
 // Server state (§ Stack Decisions: TanStack Query) — cursor pagination,
-// cache, scroll-position restore on back navigation for every list.
-const queryClient = new QueryClient()
+// cache, scroll-position restore on back navigation for every list. Its
+// freshness default is KAN-993's (api/queryClient.ts).
+const queryClient = createQueryClient()
 
 // KAN-438: the first paint waits for the start language's bundle, so a user
 // whose last language was French or Italian never sees German first. No

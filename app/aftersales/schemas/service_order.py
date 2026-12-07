@@ -236,9 +236,28 @@ class AmountRead(CamelModel):
     gross: Decimal
 
 
+class JobAnswerLineRead(CamelModel):
+    """One line of the job as the customer answered it (ADR-278 (1), check 213; KAN-1005):
+    copied when the answer was recorded, whatever the job's lines became since. `quantity`
+    is the time as typed (with `timeUnit`), 1 at a fixed price, null for a text;
+    `unitPrice` and the line's figures as they were shown then."""
+
+    id: uuid.UUID
+    position_id: uuid.UUID
+    kind: PositionKind
+    text: str
+    quantity: Decimal | None
+    time_unit: LabourTimeUnit | None
+    work_units_per_hour: Decimal | None
+    unit_price: UnitPriceRead | None
+    line_net: Decimal | None
+    line_gross: Decimal | None
+
+
 class JobAnswerRead(CamelModel):
     """One recorded answer (KAN-811): who, how and when, and the amount said yes to
-    (null when the job had no price yet, ruling 167)."""
+    (null when the job had no price yet, ruling 167). `lines`: the job's lines as they
+    stood (KAN-1005); empty for an answer recorded before they were kept."""
 
     id: uuid.UUID
     result: AnswerResult
@@ -249,6 +268,21 @@ class JobAnswerRead(CamelModel):
     recorded_at: dt.datetime
     recorded_by: uuid.UUID | None
     recorded_by_label: str | None
+    lines: list[JobAnswerLineRead] = Field(default_factory=list)
+
+
+class RemovedJobRead(CamelModel):
+    """A job that had an answer and was removed (ADR-278 (2); KAN-1005 D1 = A, Anto
+    2026-12-06): read-only, with who removed it and when, and its answers with the lines as
+    the customer answered them. Never changed again."""
+
+    id: uuid.UUID
+    name: str
+    billing_category: BillingCategory
+    removed_at: dt.datetime
+    removed_by: uuid.UUID | None
+    removed_by_label: str | None
+    answers: list[JobAnswerRead]
 
 
 class JobRead(CamelModel):
@@ -593,6 +627,8 @@ class ServiceOrderRead(ServiceOrderSummary):
     invoice_recipient: PartyRead
     driver: PartyRead | None
     jobs: list[JobRead]
+    # KAN-1005 (D1 = A): «Entfernte Gruppen», removed jobs with their answers, oldest removal first.
+    removed_jobs: list[RemovedJobRead] = Field(default_factory=list)
     totals: OrderTotalsRead
     cancellation: CancellationRead | None
     # «Arbeit ohne Antwort» on the order (section 3.9): a job of it has work without an answer.

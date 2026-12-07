@@ -30,6 +30,7 @@ vi.mock('../../vehicle', async (importOriginal) => {
         <button type="button" onClick={() => void commit(FOUND)}>commit found car</button>
         <button type="button" onClick={() => void commit({ ...FOUND, licencePlate: null })}>commit without plate</button>
         <button type="button" onClick={() => void commit({ ...FOUND, vin: 'WVWZZZ1KZAW000001' })}>commit with vin</button>
+        <button type="button" onClick={() => void commit({ ...FOUND, variantName: 'Golf GTI' })}>commit variant named after its model</button>
         {refusal && <p role="alert">{refusal}</p>}
       </div>
     )
@@ -175,6 +176,31 @@ describe('«Neuer Auftrag» (KAN-810, D2)', () => {
     expect(backend.callsTo(/^\/service-orders$/, 'POST')[0].body).toEqual({ locationId: 'loc-1', contactId: 'contact-9', vehicleId: 'vehicle-9' })
   })
 
+  it('a contact’s car whose model repeats its make names the make once (KAN-1028, KAN-919)', async () => {
+    const user = userEvent.setup()
+    install([
+      {
+        method: 'GET',
+        match: /^\/contacts\/contact-9\/vehicles$/,
+        handler: () => ({
+          items: [
+            {
+              id: 'party-9', contactId: 'contact-9', vehicleId: 'vehicle-9', role: 'keeper', effectiveFrom: '2025-01-01T00:00:00Z', effectiveTo: null,
+              vehicle: { id: 'vehicle-9', vin: 'SALGA2BE0LA000001', vehicleNumber: 'F-000009', make: 'Testmarke', model: 'Testmarke Prüfling Sport', modelYear: 2020 },
+              otherParties: [], stockItem: null, createdAt: '2025-01-01T00:00:00Z', updatedAt: '2025-01-01T00:00:00Z',
+            },
+          ],
+        }),
+      },
+    ])
+    renderDialog()
+
+    await searchAndPick(user, 'Croci', /Marta Croci/)
+    const car = await screen.findByRole('button', { name: /Prüfling Sport/ })
+    expect(car).toHaveTextContent('Testmarke Prüfling Sport · SALGA2BE0LA000001')
+    expect(car).not.toHaveTextContent('Testmarke Testmarke')
+  })
+
   it('the submit is never held back: an incomplete order says what is missing and posts nothing', async () => {
     const user = userEvent.setup()
     const backend = install([{ method: 'POST', match: /^\/service-orders$/, handler: () => order() }])
@@ -279,6 +305,18 @@ describe('«Neuer Auftrag» for a car before its VIN (KAN-862, ADR-242)', () => 
     expect(backend.callsTo(/^\/configurations\//, 'PATCH')).toHaveLength(0)
     const [post] = backend.callsTo(/^\/service-orders$/, 'POST')
     expect(post.body).toEqual({ locationId: 'loc-1', contactId: 'contact-9', vehicleConfigurationId: 'configuration-1' })
+  })
+
+  it('a variant named after its model names the model once (KAN-1004, KAN-919)', async () => {
+    const user = userEvent.setup()
+    install([options(false), inHouse([]), created])
+    renderDialog()
+
+    await searchAndPick(user, 'Croci', /Croci/)
+    await findTheCar(user, 'commit variant named after its model')
+
+    expect(await screen.findByTestId('head-vehicle')).toHaveTextContent('Volkswagen Golf GTI')
+    expect(screen.getByTestId('head-vehicle')).not.toHaveTextContent('Golf Golf')
   })
 
   it('a Betrieb without auto-i-dat may type the car (Anto, 2026-12-03)', async () => {

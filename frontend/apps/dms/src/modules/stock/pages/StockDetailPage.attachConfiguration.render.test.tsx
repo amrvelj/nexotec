@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import { installFakeBackend, status, type FakeRoute } from '../../../test/fakeBackend'
+import { LABEL_PENDING } from '../../vehicle/hooks/useReferenceLabelLookup'
 import { CODED_REFERENCE_ROUTES, configurationRead, pickCodedFields } from '../../vehicle/test/configuratorFixtures'
 import type { StockItemRead } from '../../../api/types'
 import { StockDetailPage } from './StockDetailPage'
@@ -125,6 +126,25 @@ describe('StockDetailPage — «Konfiguration zuordnen» (KAN-463)', () => {
     expect(backend.callsTo(/^\/configurations\/cfg-attached$/, 'GET').length).toBeGreaterThan(0)
   })
 
+  // KAN-940 — the stock detail labelled its lists through one request per list
+  // (eleven on staging, «…» until each landed); they now travel together.
+  it('asks for every reference list it labels in one request', async () => {
+    const backend = installFakeBackend([
+      { method: 'GET', match: new RegExp(`^/inventory/stock-items/${ID}$`), handler: () => ({ ...ITEM, configurationId: 'cfg-attached' }) },
+      { method: 'GET', match: new RegExp(`^/inventory/stock-items/${ID}/ledger-entries$`), handler: () => ({ items: [] }) },
+      ...CONFIGURATOR,
+    ])
+    render()
+
+    const card = await screen.findByTestId('configuration-summary-card')
+    await waitFor(() => expect(backend.callsTo(/\/reference-data/).length).toBeGreaterThan(0))
+    // every label has landed: no «…» left on the card
+    await waitFor(() => expect(card.textContent).not.toContain(LABEL_PENDING))
+    const reads = backend.callsTo(/\/reference-data/)
+    expect(reads.map((call) => call.pathname)).toEqual(['/reference-data'])
+    expect(reads[0].params.get('listCodes')!.split(',').length).toBeGreaterThan(1)
+  })
+
   it('keeps the configurator open with the refusal in the UI language', async () => {
     const user = userEvent.setup()
     install(() =>
@@ -142,5 +162,59 @@ describe('StockDetailPage — «Konfiguration zuordnen» (KAN-463)', () => {
 
     expect(await within(overlay).findByText(i18n.t('apiRefusal.reasons.configuration_already_linked'))).toBeInTheDocument()
     expect(within(overlay).queryByText('This stock item already has a configuration.')).not.toBeInTheDocument()
+  })
+})
+
+// KAN-934 — a car whose configuration names no make or model stops the
+// Betrieb's whole AutoScout24 feed. The Publishing tab's warning names
+// «Marke» and «Typ» and offers the way out once: the stock row menu's own
+// «Konfiguration zuordnen» (ADR-061), which opens the configurator.
+describe('StockDetailPage — «Marke fehlt» offers «Konfiguration zuordnen» (KAN-934)', () => {
+  const PUBLISHING_ROW = (channel: string) => ({
+    id: `pub-${channel}`, stockItemId: ID, channel, state: 'published', transmissionStatus: 'failed',
+    lastPublishedAt: null, lastAttemptedAt: null, lastTransmissionError: 'Marke: Keine Marke hinterlegt.', zusatztitel: null,
+    bemerkungen: null, zustandsbeschreibung: null, haendlerbemerkungen: null, youtubeUrl: null,
+    pdfDocumentRef: null, version: 1,
+    blockingConditions: [
+      { field: 'Marke', message: 'Keine Marke hinterlegt.' },
+      { field: 'Typ', message: 'Kein Modell hinterlegt.' },
+    ],
+  })
+  const PUBLISHING: FakeRoute[] = [
+    { method: 'GET', match: new RegExp(`^/inventory/stock-items/${ID}/publishing/(\\w+)$`), handler: (req) => PUBLISHING_ROW(req.pathname.split('/').at(-1) as string) },
+    { method: 'GET', match: new RegExp(`^/inventory/stock-items/${ID}/media$`), handler: () => [] },
+    { method: 'GET', match: new RegExp(`^/inventory/stock-items/${ID}/equipment$`), handler: () => ({ ausstattungCodes: [], extras: [], eigenschaften: [], providerAusstattung: {} }) },
+  ]
+
+  it.each(['de', 'fr'] as const)('the banner names the missing make and model and opens the configurator (%s)', async (language) => {
+    await i18n.loadLanguages(language)
+    await i18n.changeLanguage(language)
+    const user = userEvent.setup()
+    installFakeBackend([
+      ...PUBLISHING,
+      { method: 'GET', match: new RegExp(`^/inventory/stock-items/${ID}$`), handler: () => ITEM },
+      { method: 'GET', match: new RegExp(`^/inventory/stock-items/${ID}/ledger-entries$`), handler: () => ({ items: [] }) },
+      ...CONFIGURATOR,
+    ])
+    render()
+
+    await user.click(await screen.findByRole('tab', { name: i18n.t('stockDetail.tabs.publishing') }))
+    const items = async () => (await screen.findAllByRole('listitem')).map((li) => li.textContent ?? '')
+    await waitFor(async () =>
+      expect(await items()).toEqual(
+        expect.arrayContaining([
+          expect.stringContaining(`Marke — ${i18n.t('stockDetail.publishing.blockingCondition.Marke')}`),
+          expect.stringContaining(`Typ — ${i18n.t('stockDetail.publishing.blockingCondition.Typ')}`),
+        ]),
+      ),
+    )
+
+    const attach = await screen.findAllByRole('button', { name: i18n.t('stockDetail.configuration.attach') })
+    expect(attach, 'one way out for both fields').toHaveLength(1)
+    await user.click(attach[0])
+
+    const overlay = await screen.findByRole('dialog')
+    expect(within(overlay).getByRole('radio', { name: i18n.t('configurator.mode.record') })).toBeChecked()
+    expect(within(overlay).getByDisplayValue(VIN)).toBeInTheDocument()
   })
 })

@@ -66,6 +66,7 @@
     "rename": "Rename",
     "delete": "Delete group",
     "deleteBody": "Delete “{{name}}” with all its positions?",
+    "deleteBodyKept": "Delete “{{name}}” with all its positions? The answer stays under “Removed groups”.",
     "noPositions": "No position yet.",
     "dialog": {
       "addTitle": "Add group",
@@ -288,7 +289,11 @@
     "stoppedNotBilled": "Stopped, hours not billed",
     "workWithoutAnswerTitle": "Work without an answer",
     "workWithoutAnswerBody": "Work goes on while the answer is still missing: {{jobs}}.",
-    "changeAnyway": "Change anyway"
+    "changeAnyway": "Change anyway",
+    "lines": {
+      "toggle": "As answered: {{result}}, {{when}}",
+      "changedSince": "Changed since the answer"
+    }
   },
   "workshopStatus": {
     "planned": "Planned",
@@ -497,5 +502,9 @@
       "loading": "Loading the other orders",
       "loadError": "The other orders of this car could not be loaded."
     }
+  },
+  "removedJobs": {
+    "toggle": "Removed groups ({{count, number}})",
+    "removedBy": "Removed by {{who}}, {{when}}"
   }
 }

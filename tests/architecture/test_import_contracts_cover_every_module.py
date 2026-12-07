@@ -110,3 +110,18 @@ def test_every_other_context_is_a_source_and_nothing_is_ignored(context):
     # Rule 3: no suppression mechanism, of any kind.
     assert "ignore_imports" not in contract
     assert "unmatched_ignore_imports_alerting" not in contract
+
+
+def test_no_contract_of_any_kind_suppresses_an_import():
+    """KAN-1022 (g): CLAUDE.md rule 3 says «no suppression mechanism, in any
+    contract». The test above checks the per-context contracts only; this one
+    holds every contract in pyproject.toml to it — `app.core`'s and the layer
+    contracts included."""
+
+    offenders = {
+        name: key
+        for name, contract in _contracts().items()
+        for key in ("ignore_imports", "unmatched_ignore_imports_alerting")
+        if key in contract
+    }
+    assert offenders == {}, f"import-linter contracts carrying a suppression: {offenders}"

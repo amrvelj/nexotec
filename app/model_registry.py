@@ -17,6 +17,7 @@ from app.aftersales.models.service_order import (
     ServiceOrder,
     ServiceOrderJob,
     ServiceOrderJobAnswer,
+    ServiceOrderJobAnswerLine,
     ServiceOrderPosition,
     ServiceOrderQualityCheck,
 )
@@ -269,6 +270,7 @@ __all__ = [
     "ServiceOrderClockCorrection",
     "ServiceOrderJob",
     "ServiceOrderJobAnswer",
+    "ServiceOrderJobAnswerLine",
     "ServiceOrderNoShow",
     "ServiceOrderPosition",
     "ServiceOrderQualityCheck",

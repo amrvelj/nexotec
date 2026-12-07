@@ -5392,6 +5392,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/reference-data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Reference Values Batch
+         * @description KAN-940 — the values of several lists in one request: every value,
+         *     retired included, so a stored code still finds its label (a picker keeps
+         *     the active ones). A code no list carries is named in `unknownListCodes`
+         *     rather than failing the read, so one missing list leaves the others'
+         *     labels intact. Not paged: reference lists are curated taxonomies, and the
+         *     number of lists is capped.
+         */
+        get: operations["list_reference_values_batch_v1_reference_data_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/reference-data/{list_code}": {
         parameters: {
             query?: never;
@@ -8700,7 +8725,9 @@ export interface components {
          *     `ProviderAnswerEmptyError` (a 200 with no row, KAN-977)
          *     or `energy_label_ambiguous` — which looks like a clean empty load otherwise;
          *     on `notLoaded`, `type_approval_required` for tyres and the energy label of
-         *     a car with no Typenschein, which cannot be asked for them (KAN-982, ADR-251).
+         *     a car with no Typenschein, which cannot be asked for them (KAN-982, ADR-251),
+         *     and `provider_connection_required` for the same two details at a Betrieb with
+         *     no enabled vehicle-data connection, which they come with (KAN-1013).
          */
         CatalogueDetailStateRead: {
             /** Loadedat */
@@ -12388,9 +12415,42 @@ export interface components {
             result: components["schemas"]["AnswerResult"];
         };
         /**
+         * JobAnswerLineRead
+         * @description One line of the job as the customer answered it (ADR-278 (1), check 213; KAN-1005):
+         *     copied when the answer was recorded, whatever the job's lines became since. `quantity`
+         *     is the time as typed (with `timeUnit`), 1 at a fixed price, null for a text;
+         *     `unitPrice` and the line's figures as they were shown then.
+         */
+        JobAnswerLineRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            kind: components["schemas"]["PositionKind"];
+            /** Linegross */
+            lineGross: string | null;
+            /** Linenet */
+            lineNet: string | null;
+            /**
+             * Positionid
+             * Format: uuid
+             */
+            positionId: string;
+            /** Quantity */
+            quantity: string | null;
+            /** Text */
+            text: string;
+            timeUnit: components["schemas"]["LabourTimeUnit"] | null;
+            unitPrice: components["schemas"]["UnitPriceRead"] | null;
+            /** Workunitsperhour */
+            workUnitsPerHour: string | null;
+        };
+        /**
          * JobAnswerRead
          * @description One recorded answer (KAN-811): who, how and when, and the amount said yes to
-         *     (null when the job had no price yet, ruling 167).
+         *     (null when the job had no price yet, ruling 167). `lines`: the job's lines as they
+         *     stood (KAN-1005); empty for an answer recorded before they were kept.
          */
         JobAnswerRead: {
             amount: components["schemas"]["AmountRead"] | null;
@@ -12402,6 +12462,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Lines */
+            lines?: components["schemas"]["JobAnswerLineRead"][];
             /** Note */
             note: string | null;
             /**
@@ -16537,6 +16599,17 @@ export interface components {
             type: string;
         };
         /**
+         * ReferenceValueBatch
+         * @description KAN-940 — the batched read: each list asked that exists, in the order
+         *     asked, with every value (retired included); the codes no list carries.
+         */
+        ReferenceValueBatch: {
+            /** Lists */
+            lists: components["schemas"]["ReferenceValueList"][];
+            /** Unknownlistcodes */
+            unknownListCodes: string[];
+        };
+        /**
          * ReferenceValueCreate
          * @description list_code is not part of the body — it comes from the
          *     POST /v1/reference-data/{list_code} path, same shape as User under Dealership.
@@ -16562,6 +16635,13 @@ export interface components {
             sortOrder?: number;
             /** Valuecode */
             valueCode: string;
+        };
+        /** ReferenceValueList */
+        ReferenceValueList: {
+            /** Items */
+            items: components["schemas"]["ReferenceValueRead"][];
+            /** Listcode */
+            listCode: string;
         };
         /** ReferenceValuePage */
         ReferenceValuePage: {
@@ -16629,6 +16709,33 @@ export interface components {
             labelIt?: string | null;
             /** Sortorder */
             sortOrder?: number | null;
+        };
+        /**
+         * RemovedJobRead
+         * @description A job that had an answer and was removed (ADR-278 (2); KAN-1005 D1 = A, Anto
+         *     2026-12-06): read-only, with who removed it and when, and its answers with the lines as
+         *     the customer answered them. Never changed again.
+         */
+        RemovedJobRead: {
+            /** Answers */
+            answers: components["schemas"]["JobAnswerRead"][];
+            billingCategory: components["schemas"]["BillingCategory"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Removedat
+             * Format: date-time
+             */
+            removedAt: string;
+            /** Removedby */
+            removedBy: string | null;
+            /** Removedbylabel */
+            removedByLabel: string | null;
         };
         /** ReorderMediaRequest */
         ReorderMediaRequest: {
@@ -17016,6 +17123,8 @@ export interface components {
             qualityChecks?: components["schemas"]["QualityCheckRead"][];
             /** Readyforbillingat */
             readyForBillingAt?: string | null;
+            /** Removedjobs */
+            removedJobs?: components["schemas"]["RemovedJobRead"][];
             state: components["schemas"]["ServiceOrderState"];
             stay?: components["schemas"]["StayRead"] | null;
             totals: components["schemas"]["OrderTotalsRead"];
@@ -34001,6 +34110,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+        };
+    };
+    list_reference_values_batch_v1_reference_data_get: {
+        parameters: {
+            query: {
+                /** @description Comma-separated list codes, at most 25. */
+                listCodes: string;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReferenceValueBatch"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

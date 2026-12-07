@@ -59,11 +59,15 @@ from app.vehicle.services.host_configuration import (
     ConfigurationPriceLine,
     HostConfiguration,
 )
+from app.vehicle.services.vehicle_label import vehicle_label
 
 
 def configuration_label(config: VehicleConfiguration) -> str:
-    parts = [config.brand_display_name, config.model_group_name, config.variant_name]
-    label = " ".join(p for p in parts if p)
+    """The configuration's name as hosts store it: brand, model group and
+    variant, each part said once (KAN-1028: «Volkswagen Golf GTI», never
+    «Volkswagen Golf Golf GTI»)."""
+
+    label = vehicle_label([config.brand_display_name, config.model_group_name, config.variant_name])
     return (label or config.catalogue_variant_label or "—")[:200]
 
 

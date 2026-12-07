@@ -23,7 +23,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -31,6 +31,7 @@ from app.core.audit import record_audit_event
 from app.core.concurrency import check_version
 from app.core.errors import ConflictError, NotFoundError
 from app.core.text_collation import TextSortKey
+from app.core.text_fold import fold_name
 from app.planning.models.lists import Qualification, TechnicianType, WorkplaceType
 from app.planning.models.resource import Resource, ResourceQualification
 from app.planning.services.locks import lock_master_data
@@ -114,13 +115,17 @@ def _camel(field: str) -> str:
 def name_taken(
     db: Session, spec: ListSpec, dealership_id: uuid.UUID, name: str, *, other_than: uuid.UUID | None = None
 ) -> bool:
-    """The Betrieb's list already has an entry of this (cleaned) name, ignoring case."""
+    """The Betrieb's list already has an entry of this name, ignoring case —
+    folded by the application on both sides (`fold_name`, KAN-985), never by
+    the database's `lower()`, whose result depends on its ctype. A list is a
+    Betrieb's handful of entries; the caller holds the master-data lock."""
 
     model = spec.model
-    stmt = select(model.id).where(model.tenant_id == dealership_id, func.lower(model.name) == name.lower())
+    stmt = select(model.name).where(model.tenant_id == dealership_id)
     if other_than is not None:
         stmt = stmt.where(model.id != other_than)
-    return db.scalar(stmt.limit(1)) is not None
+    wanted = fold_name(name)
+    return any(fold_name(existing) == wanted for existing in db.scalars(stmt))
 
 
 def _refuse_taken_name(

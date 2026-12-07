@@ -2,5 +2,10 @@
   "staleVersion": "This record was changed in the meantime. Reload it and try again.",
   "forbidden": "Your role does not allow this action.",
   "notFound": "This record no longer exists or is not available to you.",
-  "invalid": "Some of the entries are not valid. Check them and try again."
+  "invalid": "Some of the entries are not valid. Check them and try again.",
+  "fields": {
+    "iban": "IBAN: enter a valid IBAN – country code, two check digits and account number, e.g. CH93 0076 2011 6238 5295 7 (a Swiss IBAN has 21 characters).",
+    "emailAddress": "Email address: enter a complete address with @ and a domain, e.g. name@example.ch.",
+    "phoneE164": "Phone number: enter the whole number with its area code, e.g. 079 123 45 67 – 7 to 15 digits with the country code."
+  }
 }

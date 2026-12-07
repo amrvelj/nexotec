@@ -148,9 +148,8 @@ describe('CatalogueBrowseGrid reference labels (KAN-239)', () => {
     expect(screen.getByText('Compacte')).toBeInTheDocument()
     expect(screen.queryByText('petrol')).not.toBeInTheDocument()
     expect(screen.queryByText(i18n.t('catalogueBrowse.labelsLoadError.title'))).not.toBeInTheDocument()
-    for (const call of backend.callsTo(/\/reference-data\//)) {
-      expect(Number(call.params.get('limit'))).toBeLessThanOrEqual(100)
-    }
+    // KAN-940: the grid's lists travel in one batched read, not one per list.
+    expect(backend.callsTo(/\/reference-data/).map((call) => call.pathname)).toEqual(['/reference-data'])
 
     // The brand drill-down lists the provider's brands for the vehicle kind.
     await user.click(screen.getByRole('textbox', { name: i18n.t('catalogueBrowse.drilldown.brand') }))
@@ -855,5 +854,26 @@ describe('CatalogueBrowseGrid drills down model → generation (KAN-981)', () =>
       expect(i18n.t('catalogueBrowse.drilldown.allGenerations')).not.toBe(i18n.t('catalogueBrowse.drilldown.allGenerations', { lng: 'de' }))
       unmount()
     }
+  })
+})
+
+// KAN-1004 (KAN-919's rule): the row's selection checkbox names the car with
+// each part once — a variant named after its model reads «Volkswagen Golf GTI»,
+// never «Volkswagen Golf Golf GTI». It is what a screen reader says.
+describe('CatalogueBrowseGrid — the row label names the model once (KAN-1004)', () => {
+  it('the selection checkbox of a variant named after its model', async () => {
+    installFakeBackend([
+      { method: 'GET', match: /\/catalogue\/brands$/, handler: () => BRANDS },
+      { method: 'GET', match: /\/catalogue\/model-groups$/, handler: () => MODEL_GROUPS },
+      { method: 'GET', match: /\/catalogue\/facets$/, handler: () => FACETS },
+      { method: 'GET', match: /\/catalogue\/variants$/, handler: () => PAGE() },
+      { method: 'GET', match: /\/reference-data\//, handler: () => ({ items: [], nextCursor: null }) },
+    ])
+
+    renderWithProviders(<CatalogueBrowseGrid mode="build" />, { route: SCOPED })
+
+    const expected = i18n.t('common.selectRowLabel', { label: 'Volkswagen Golf GTI' })
+    expect(await screen.findByRole('checkbox', { name: expected })).toBeInTheDocument()
+    expect(screen.queryByRole('checkbox', { name: /Golf Golf/ })).not.toBeInTheDocument()
   })
 })

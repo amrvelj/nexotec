@@ -21,15 +21,11 @@ so «Google Workspace (Gmail)» and «Microsoft 365 (Mail)» sat under the missi
 import json
 import os
 import pathlib
-import subprocess
-import sys
-import uuid
 
-import psycopg
 import pytest
 from sqlalchemy import create_engine, text
 
-from scripts.check_concurrent_alembic_upgrade import UPGRADE_TIMEOUT_S, libpq_url, sqlalchemy_url_for
+from tests.migration_support import migrated_copy
 
 _REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 _LOCALES = _REPO_ROOT / "frontend" / "apps" / "dms" / "src" / "i18n" / "locales"
@@ -40,27 +36,8 @@ pytestmark = pytest.mark.skipif(not os.environ.get("DMS_TEST_DATABASE_URL"), rea
 
 @pytest.fixture(scope="module")
 def migrated_url():
-    base = os.environ["DMS_TEST_DATABASE_URL"]
-    name = "dms_kan752_" + uuid.uuid4().hex[:12]
-    admin_url = libpq_url(base, "postgres")
-    with psycopg.connect(admin_url, autocommit=True) as admin:
-        admin.execute(f'CREATE DATABASE "{name}"')
-    try:
-        url = sqlalchemy_url_for(base, name)
-        upgrade = subprocess.run(
-            [sys.executable, "-m", "alembic", "upgrade", "heads"],
-            cwd=_REPO_ROOT,
-            env=dict(os.environ, DMS_DATABASE_URL=url),
-            capture_output=True,
-            text=True,
-            timeout=UPGRADE_TIMEOUT_S,
-            check=False,
-        )
-        assert upgrade.returncode == 0, upgrade.stderr[-3000:]
+    with migrated_copy() as url:  # at the heads (KAN-1017)
         yield url
-    finally:
-        with psycopg.connect(admin_url, autocommit=True) as admin:
-            admin.execute(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
 
 
 def _migrated_config_keys(url: str) -> dict[str, list[str]]:

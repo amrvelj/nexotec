@@ -6,51 +6,29 @@ departed stay a handover instead of failing on the check."""
 from __future__ import annotations
 
 import os
-import pathlib
-import subprocess
-import sys
 import uuid
 
-import psycopg
 import pytest
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session
 
-from scripts.check_concurrent_alembic_upgrade import UPGRADE_TIMEOUT_S, libpq_url, sqlalchemy_url_for
 from tests.aftersales.service_order_support import insert_order
+from tests.migration_support import migrated_copy, run_alembic
 
-_REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 _BEFORE = "126e0dd0693e"  # the aftersales head before KAN-817
 _AFTER = "5b1e9c7d2a40"
 
 pytestmark = pytest.mark.skipif(not os.environ.get("DMS_TEST_DATABASE_URL"), reason="Postgres-only (ADR-011)")
 
 
-def _alembic(url: str, *args: str) -> None:
-    run = subprocess.run(
-        [sys.executable, "-m", "alembic", *args],
-        cwd=_REPO_ROOT,
-        env=dict(os.environ, DMS_DATABASE_URL=url),
-        capture_output=True,
-        text=True,
-        timeout=UPGRADE_TIMEOUT_S,
-        check=False,
-    )
-    assert run.returncode == 0, run.stderr[-3000:]
+def _alembic(url: str, verb: str, revision: str) -> None:
+    run_alembic(url, verb, revision).expect_ok()
 
 
 @pytest.fixture
 def scratch_url():
-    base = os.environ["DMS_TEST_DATABASE_URL"]
-    name = "dms_kan817_" + uuid.uuid4().hex[:12]
-    admin_url = libpq_url(base, "postgres")
-    with psycopg.connect(admin_url, autocommit=True) as admin:
-        admin.execute(f'CREATE DATABASE "{name}"')
-    try:
-        yield sqlalchemy_url_for(base, name)
-    finally:
-        with psycopg.connect(admin_url, autocommit=True) as admin:
-            admin.execute(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
+    with migrated_copy() as url:  # at the heads (KAN-1017)
+        yield url
 
 
 def _columns(engine) -> set[str]:
@@ -80,7 +58,6 @@ def _insert_stay(engine, *, departed: bool) -> uuid.UUID:
 
 
 def test_the_departure_columns_come_and_go_and_a_round_trip_keeps_the_check(scratch_url):
-    _alembic(scratch_url, "upgrade", "heads")
     engine = create_engine(scratch_url)
     try:
         # The order through today's model, at the heads (KAN-862's later migration adds a column of the

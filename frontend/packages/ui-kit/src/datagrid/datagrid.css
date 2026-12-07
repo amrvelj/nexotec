@@ -84,3 +84,24 @@
     transform: none;
   }
 }
+
+/* KAN-924 / KAN-940 — a pinned column over scrolled content: its edge is
+   drawn, and what passes beneath it fades out beside it (a shadow in the
+   cell's own background cast over the neighbouring cell — a pseudo-element
+   would be clipped by the cell's own overflow), so a value half under the
+   row menu reads as covered rather than as a shorter value. The scroll
+   container says which sides hide columns (`data-hidden-left/-right`); the
+   cell on the inner edge of the pinned columns carries `data-pinned-edge`
+   (DataGrid.tsx, useHiddenSides.ts). */
+[data-hidden-right] [data-pinned-edge="right"] {
+  box-shadow: -1px 0 0 var(--slate-2), -18px 0 12px -6px var(--white);
+}
+[data-hidden-left] [data-pinned-edge="left"] {
+  box-shadow: 1px 0 0 var(--slate-2), 18px 0 12px -6px var(--white);
+}
+[data-hidden-right] [role="columnheader"][data-pinned-edge="right"] {
+  box-shadow: -1px 0 0 var(--slate-2), -18px 0 12px -6px var(--slate-25);
+}
+[data-hidden-left] [role="columnheader"][data-pinned-edge="left"] {
+  box-shadow: 1px 0 0 var(--slate-2), 18px 0 12px -6px var(--slate-25);
+}

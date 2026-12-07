@@ -31,10 +31,12 @@ paths:
   - "frontend/apps/dms/src/i18n/locales/*/configurator.json"
   - "frontend/apps/dms/src/modules/stock/**/*onfigurat*"
   - "frontend/apps/dms/src/modules/stock/components/AddToPipelineButton.tsx"
+  - "tests/vehicle/test_kan862_*.py"
+  - "tests/vehicle/test_kan936_*.py"
 ---
 <!-- Maintainer note (stripped before Claude sees it). Summarises PRD-Configurator v1.4 (ADR-068…ADR-072,
 the host/mode matrix), ADR-041, ADR-083, ADR-114, ADR-121. Cut from vehicle.md by KAN-614 (2026-11-10)
-to the invariants. Last verified against main@2b15507 (2026-11-30). -->
+to the invariants. Last verified against main@ddd3bda (2026-12-07). -->
 
 # The configurator (PRD-Configurator v1.4; ADR-068 … ADR-072)
 

@@ -66,6 +66,7 @@
     "rename": "Umbenennen",
     "delete": "Gruppe löschen",
     "deleteBody": "«{{name}}» mit allen Positionen löschen?",
+    "deleteBodyKept": "«{{name}}» mit allen Positionen löschen? Die Antwort bleibt unter «Entfernte Gruppen» erhalten.",
     "noPositions": "Noch keine Position.",
     "dialog": {
       "addTitle": "Gruppe hinzufügen",
@@ -288,7 +289,11 @@
     "stoppedNotBilled": "Gestoppt, Stunden nicht verrechnet",
     "workWithoutAnswerTitle": "Arbeit ohne Antwort",
     "workWithoutAnswerBody": "Es wird gearbeitet, obwohl die Antwort noch fehlt: {{jobs}}.",
-    "changeAnyway": "Trotzdem ändern"
+    "changeAnyway": "Trotzdem ändern",
+    "lines": {
+      "toggle": "Wie beantwortet: {{result}}, {{when}}",
+      "changedSince": "Seit der Antwort geändert"
+    }
   },
   "workshopStatus": {
     "planned": "Geplant",
@@ -497,5 +502,9 @@
       "loading": "Weitere Aufträge werden geladen",
       "loadError": "Die weiteren Aufträge dieses Fahrzeugs konnten nicht geladen werden."
     }
+  },
+  "removedJobs": {
+    "toggle": "Entfernte Gruppen ({{count, number}})",
+    "removedBy": "Entfernt von {{who}}, {{when}}"
   }
 }

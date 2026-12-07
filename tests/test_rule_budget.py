@@ -36,6 +36,31 @@ def test_a_scenario_over_its_limit_fails():
     assert "one-file frontend fix" in problem
 
 
+def test_a_scenario_close_to_its_limit_warns_without_failing():
+    # KAN-1051: under 3,000 bytes of headroom warns; at the limit it still passes, over it fails instead.
+    roomy = {"full-stack sales ticket": 57_000, "one-file frontend fix": 12_000}
+    assert rule_budget.scenario_warnings(roomy) == []
+    [warning] = rule_budget.scenario_warnings({"full-stack sales ticket": 57_001, "one-file frontend fix": 1})
+    assert "full-stack sales ticket" in warning and "2,999 bytes of headroom" in warning
+    [warning] = rule_budget.scenario_warnings({"full-stack sales ticket": 1, "one-file frontend fix": 15_000})
+    assert "one-file frontend fix" in warning
+    over = {"full-stack sales ticket": 60_001, "one-file frontend fix": 1}
+    assert rule_budget.scenario_warnings(over) == [] and rule_budget.scenario_problems(over)
+
+
+def test_check_prints_the_warning_and_still_passes(monkeypatch, capsys):
+    tree = rule_budget.Tree(None)
+    [(one_file, _)] = [v for k, v in rule_budget.scenario_totals(tree).items() if k == "one-file frontend fix"]
+    monkeypatch.setitem(rule_budget.SCENARIO_LIMITS, "one-file frontend fix", one_file + 100)
+    assert rule_budget.main(["check", "--base", "HEAD"]) == 0
+    out = capsys.readouterr().out
+    assert "WARN: the one-file frontend fix has" in out
+    # Only what scenario_warnings says for this tree is printed: the real tree's headroom is never asserted here,
+    # or the warning would become a lower limit for every branch.
+    totals = {name: total for name, (total, _) in rule_budget.scenario_totals(tree).items()}
+    assert out.count("WARN:") == len(rule_budget.scenario_warnings(totals))
+
+
 def test_a_scenario_file_that_no_longer_exists_fails_instead_of_counting_zero(monkeypatch):
     tree = rule_budget.Tree(None)
     assert rule_budget.missing_scenario_files(tree) == []

@@ -18,6 +18,9 @@ paths:
   - "app/vehicle/consumers.py"
   - "app/vehicle/reconciliation.py"
   - "scripts/backfill_vehicle_stock_holding.py"
+  - "app/inventory/services/valuation.py"
+  - "app/inventory/public.py"
+  - "tests/inventory/test_inventory_valuation_ref.py"
   - "tests/vehicle/test_vehicle_stock_holding.py"
   - "scripts/backfill_vehicle_changed_flags.py"
   - "scripts/backfill_inventory_sales_contract_projection.py"
@@ -28,7 +31,7 @@ paths:
   - "frontend/apps/dms/src/modules/sales/pages/SalesListPage.inventoryChanged.render.test.tsx"
 ---
 <!-- Maintainer note. ADR-115, ADR-131, ADR-145. Moved out of events.md by KAN-615 (2026-11-13).
-Last verified against main@2b15507 (2026-11-30). -->
+Last verified against main@ddd3bda (2026-12-07). -->
 
 # Stock ↔ Sales fact flows
 
@@ -41,7 +44,8 @@ Last verified against main@2b15507 (2026-11-30). -->
   bump**; a contract from a flagged offer takes the flag). Refresh re-freezes with `force=True`,
   keeping the seller's line edits; dismiss keeps the accepted prices; both need an editable deal
   and a flag. Reconciliation reports an open deal whose frozen (or accepted) price differs,
-  unflagged. A **reopened offer** missed the facts while cancelled: it reads
+  unflagged. Stock consumes it too: `inventory.marketplace_transmission_on_commercial_changed` re-sends
+  the AS24 feed of every channel the car is published on (KAN-957, ADR-297). A **reopened offer** missed the facts while cancelled: it reads
   `inventory.public.commercial_changes_since` (Stock's own facts after the freeze or «Ignorieren»)
   and is flagged with those fields, plus a price that differs without one (KAN-928).
   Those `commercial_changed` outbox rows are history: a prune must keep them (ADR-271;
@@ -64,3 +68,8 @@ Last verified against main@2b15507 (2026-11-30). -->
   facts (outbox first), on the record and every record merged into it (KAN-706). Inventory reports a stock
   item naming a merged record an hour after the merge. Reconciliation reports a differing row, a held item missing, dangling references.
 - **One envelope per aggregate** (ADR-253, KAN-926): every `inventory.stock_item.*` payload carries `stockItemId` and `stockNumber`, built only by `services/stock_item_events.py::stock_item_event` (`tests/cross_context/test_kan926_event_envelope.py` refuses another constructor); `reserved` and `released` both carry `reservationId` and `contractId`; every `sales.contract.*` payload carries `contractId` and `contractNumber`, `confirmed` and `invoice_requested` also `stockItemId` and `stockNumber`. Additive only: consumers never require the new keys (older rows lack them).
+- **Stock's `valuationRef`** (ADR-074) is set by inventory's own `sales.contract.confirmed`
+  consumer when it creates the pipeline item, read through `valuation.public` in the same
+  transaction — Sales never writes it (`inventory.public.set_valuation_ref` has no production
+  caller). The event's `tradeIn` block names the valuation by id, never its figure; Stock takes the
+  figure from the valuation (`pricingSnapshot.tradeInValue` is the deal's credit, ignored by Stock).
