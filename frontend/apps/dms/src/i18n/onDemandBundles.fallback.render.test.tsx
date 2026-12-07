@@ -11,34 +11,41 @@ import { installFakeBackend, status } from '../test/fakeBackend'
 // active language. The shared test setup fetches English up front for every
 // other test; each test here starts i18n afresh, as a page load does, with
 // the four bundles replaced by small ones that count how often they are asked
-// for and can be held back or made to fail.
+// for and can be held back or made to fail. Each language has two parts here:
+// `core` (fetched before the first paint) and `sales` (fetched when a screen
+// needs it); `asked` counts the reads of `core`, `askedSales` of `sales`.
 const bundles = vi.hoisted(() => {
   type Language = 'de' | 'fr' | 'it' | 'en'
-  const texts: Record<Language, Record<string, Record<string, string>>> = {
-    de: { common: { retry: 'Erneut versuchen' } },
-    fr: { common: { retry: 'Réessayer' } },
-    it: { common: { retry: 'Riprova' } },
-    en: { common: { retry: 'Retry', refresh: 'Refresh' } },
+  type Part = 'core' | 'sales'
+  const texts: Record<Language, Record<Part, Record<string, Record<string, string>>>> = {
+    de: { core: { common: { retry: 'Erneut versuchen' } }, sales: { salesList: { title: 'Verkauf' } } },
+    fr: { core: { common: { retry: 'Réessayer' } }, sales: { salesList: { title: 'Ventes' } } },
+    it: { core: { common: { retry: 'Riprova' } }, sales: { salesList: { title: 'Vendite' } } },
+    en: { core: { common: { retry: 'Retry', refresh: 'Refresh' } }, sales: { salesList: { title: 'Sales', subtitle: 'All deals' } } },
   }
   const state = {
     asked: { de: 0, fr: 0, it: 0, en: 0 } as Record<Language, number>,
-    unreachable: new Set<Language>(),
-    held: new Map<Language, Promise<void>>(),
+    askedSales: { de: 0, fr: 0, it: 0, en: 0 } as Record<Language, number>,
+    unreachable: new Set<string>(),
+    held: new Map<string, Promise<void>>(),
   }
   return {
     state,
-    /** What fetching a language's bundle does in this file. */
-    async read(language: Language) {
-      state.asked[language] += 1
-      await state.held.get(language)
-      if (state.unreachable.has(language)) throw new Error('chunk not reachable')
-      return { default: texts[language] }
+    /** What fetching a part of a language does in this file. `unreachable`
+     * and `held` take a language (its `core`) or `<language>.sales`. */
+    async read(language: Language, part: Part = 'core') {
+      const name = part === 'core' ? language : `${language}.${part}`
+      if (part === 'core') state.asked[language] += 1
+      else state.askedSales[language] += 1
+      await state.held.get(name)
+      if (state.unreachable.has(name)) throw new Error('chunk not reachable')
+      return { default: texts[language][part] }
     },
     /** Holds a language's bundle back until the returned function is called. */
-    hold(language: Language): () => void {
+    hold(name: string): () => void {
       let release: () => void = () => {}
       state.held.set(
-        language,
+        name,
         new Promise<void>((resolve) => {
           release = resolve
         }),
@@ -48,11 +55,14 @@ const bundles = vi.hoisted(() => {
   }
 })
 vi.mock('./bundleLoaders', () => ({
-  onDemandBundleLoaders: {
-    de: () => bundles.read('de'),
-    fr: () => bundles.read('fr'),
-    it: () => bundles.read('it'),
-    en: () => bundles.read('en'),
+  onDemandTexts: {
+    loaders: Object.fromEntries(
+      (['de', 'fr', 'it', 'en'] as const).map((language) => [
+        language,
+        { core: () => bundles.read(language), sales: () => bundles.read(language, 'sales') },
+      ]),
+    ),
+    partOf: { common: 'core', salesList: 'sales' },
   },
 }))
 
@@ -65,8 +75,8 @@ async function pageLoad(storedLanguage?: string) {
   }
   vi.resetModules()
   const i18n = await import('./index')
-  const i18nReady = i18n.fetchTextsWith((await import('./bundleLoaders')).onDemandBundleLoaders)
-  return { default: i18n.default, i18nReady, runtimeTranslationHooks: i18n.runtimeTranslationHooks }
+  const i18nReady = i18n.fetchTextsWith((await import('./bundleLoaders')).onDemandTexts)
+  return { default: i18n.default, i18nReady, runtimeTranslationHooks: i18n.runtimeTranslationHooks, needTexts: i18n.needTexts }
 }
 
 function Probe({ k }: { k: string }) {
@@ -76,6 +86,7 @@ function Probe({ k }: { k: string }) {
 
 beforeEach(() => {
   bundles.state.asked = { de: 0, fr: 0, it: 0, en: 0 }
+  bundles.state.askedSales = { de: 0, fr: 0, it: 0, en: 0 }
   bundles.state.unreachable.clear()
   bundles.state.held.clear()
 })
@@ -233,5 +244,163 @@ describe('English is fetched only when it is needed (KAN-992)', () => {
     }
     // Taken back with the rest of the published values: nothing of English is left.
     expect(i18n.hasResourceBundle('en', 'translation')).toBe(false)
+  })
+})
+
+describe('a screen\'s texts load with the screen (KAN-992, ADR-293)', () => {
+  it('the first paint needs `core` only; a screen\'s part is fetched when it asks, in the language on screen only', async () => {
+    const { default: i18n, i18nReady, needTexts } = await pageLoad()
+    await i18nReady
+    expect(bundles.state.askedSales).toEqual({ de: 0, fr: 0, it: 0, en: 0 })
+
+    const release = bundles.hold('de.sales')
+    let shown: boolean | undefined
+    const asking = needTexts(['sales']).then((answer) => {
+      shown = answer
+    })
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    // Not answered before the texts are in: lazyPage paints nothing till then.
+    expect(shown).toBeUndefined()
+    release()
+    await asking
+    expect(shown).toBe(true)
+    expect(i18n.t('salesList.title')).toBe('Verkauf')
+    expect(i18n.t('common.retry')).toBe('Erneut versuchen')
+    expect(bundles.state.askedSales).toEqual({ de: 1, fr: 0, it: 0, en: 0 })
+
+    // Asked again (another screen of the part): nothing is fetched again.
+    await needTexts(['sales'])
+    expect(bundles.state.askedSales.de).toBe(1)
+  })
+
+  it('a switch fetches every part asked for so far before it switches', async () => {
+    const { default: i18n, i18nReady, needTexts } = await pageLoad()
+    await i18nReady
+    await needTexts(['sales'])
+    const release = bundles.hold('fr.sales')
+    const switching = i18n.changeLanguage('fr')
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    // French core is in, its sales part is not: the screen stays German.
+    expect(i18n.language).toBe('de')
+    release()
+    await switching
+    expect(i18n.language).toBe('fr')
+    expect(i18n.t('salesList.title')).toBe('Ventes')
+    expect(bundles.state.askedSales).toEqual({ de: 1, fr: 1, it: 0, en: 0 })
+  })
+
+  it('a screen that names no part waits for every part', async () => {
+    const { default: i18n, i18nReady, needTexts } = await pageLoad()
+    await i18nReady
+    expect(await needTexts()).toBe(true)
+    expect(bundles.state.askedSales.de).toBe(1)
+    expect(i18n.t('salesList.title')).toBe('Verkauf')
+  })
+
+  it('a key of a part no screen asked for fetches that part, and is not reported', async () => {
+    const { default: i18n, i18nReady, runtimeTranslationHooks } = await pageLoad()
+    const reported = vi.fn()
+    runtimeTranslationHooks.onMissingKey = reported
+    await i18nReady
+
+    render(<Probe k="salesList.title" />)
+    expect(screen.getByTestId('text')).toHaveTextContent('⚠ MISSING I18N KEY: salesList.title')
+    await act(async () => {
+      await vi.waitFor(() => expect(i18n.t('salesList.title')).toBe('Verkauf'))
+    })
+    expect(screen.getByTestId('text')).toHaveTextContent('Verkauf')
+    expect(reported).not.toHaveBeenCalled()
+    // German's part, not English's.
+    expect(bundles.state.askedSales).toEqual({ de: 1, fr: 0, it: 0, en: 0 })
+  })
+
+  it('a key a part lacks fetches English\'s part of it, not English\'s other parts', async () => {
+    const { default: i18n, i18nReady, needTexts, runtimeTranslationHooks } = await pageLoad()
+    const reported = vi.fn()
+    runtimeTranslationHooks.onMissingKey = reported
+    await i18nReady
+    await needTexts(['sales'])
+
+    render(<Probe k="salesList.subtitle" />)
+    expect(screen.getByTestId('text')).toHaveTextContent('⚠ MISSING I18N KEY: salesList.subtitle')
+    await act(async () => {
+      await vi.waitFor(() => expect(i18n.t('salesList.subtitle')).toBe('All deals'))
+    })
+    expect(screen.getByTestId('text')).toHaveTextContent('All deals')
+    expect(bundles.state.askedSales.en).toBe(1)
+    expect(bundles.state.asked.en).toBe(0)
+    expect(reported).not.toHaveBeenCalled()
+  })
+
+  it('a switch that did not happen leaves nothing behind: a later screen fetches the language on screen only', async () => {
+    const { default: i18n, i18nReady, needTexts } = await pageLoad()
+    await i18nReady
+    bundles.state.unreachable.add('fr').add('en')
+    await i18n.changeLanguage('fr')
+    expect(i18n.language).toBe('de')
+    bundles.state.unreachable.clear()
+
+    expect(await needTexts(['sales'])).toBe(true)
+    expect(bundles.state.askedSales).toEqual({ de: 1, fr: 0, it: 0, en: 0 })
+  })
+
+  it('a screen that asks while a switch waits for its texts gets its part in both languages', async () => {
+    const { default: i18n, i18nReady, needTexts } = await pageLoad()
+    await i18nReady
+    const release = bundles.hold('fr')
+    const switching = i18n.changeLanguage('fr')
+    const asking = needTexts(['sales'])
+    release()
+    await Promise.all([switching, asking])
+    expect(i18n.language).toBe('fr')
+    expect(i18n.t('salesList.title')).toBe('Ventes')
+    expect(bundles.state.askedSales).toEqual({ de: 1, fr: 1, it: 0, en: 0 })
+  })
+
+  it('a screen that asks just after a switch\'s texts arrived, before it switched, gets its part in the new language', async () => {
+    // The switch's texts are in a few microtasks before i18next takes the
+    // language; a screen asking in that gap must still fetch the new
+    // language's part. Every moment of that gap is tried.
+    for (let ticks = 0; ticks <= 30; ticks += 1) {
+      bundles.state.askedSales = { de: 0, fr: 0, it: 0, en: 0 }
+      bundles.state.held.clear()
+      const { default: i18n, i18nReady, needTexts } = await pageLoad()
+      await i18nReady
+      const release = bundles.hold('fr')
+      const switching = i18n.changeLanguage('fr')
+      release()
+      for (let tick = 0; tick < ticks; tick += 1) await Promise.resolve()
+      const asking = needTexts(['sales'])
+      await Promise.all([switching, asking])
+      expect(i18n.language, `asked ${ticks} microtasks after the release`).toBe('fr')
+      expect(bundles.state.askedSales.fr, `asked ${ticks} microtasks after the release`).toBe(1)
+      expect(i18n.t('salesList.title'), `asked ${ticks} microtasks after the release`).toBe('Ventes')
+    }
+  })
+
+  it('the published values are fetched once per language, not once per part (KAN-209)', async () => {
+    const { i18nReady, needTexts, runtimeTranslationHooks } = await pageLoad()
+    const fetchedFor = vi.fn(async () => {})
+    runtimeTranslationHooks.beforeBundleStored = fetchedFor
+    await i18nReady
+    expect(fetchedFor.mock.calls).toEqual([['de']])
+    await needTexts(['sales'])
+    expect(fetchedFor.mock.calls).toEqual([['de']])
+  })
+
+  it('a part that cannot be fetched shows in English; when English\'s cannot be either, the screen is told', async () => {
+    const { default: i18n, i18nReady, needTexts } = await pageLoad()
+    await i18nReady
+    bundles.state.unreachable.add('de.sales')
+    expect(await needTexts(['sales'])).toBe(true)
+    expect(bundles.state.askedSales).toEqual({ de: 3, fr: 0, it: 0, en: 1 }) // the first read and its two retries
+    expect(i18n.t('salesList.title')).toBe('Sales')
+    expect(i18n.t('common.retry')).toBe('Erneut versuchen')
+
+    const { needTexts: afresh, i18nReady: ready } = await pageLoad()
+    await ready
+    bundles.state.unreachable.add('de.sales').add('en.sales')
+    // lazyPage then shows the reload screen (RouteSuspense.render.test.tsx).
+    expect(await afresh(['sales'])).toBe(false)
   })
 })

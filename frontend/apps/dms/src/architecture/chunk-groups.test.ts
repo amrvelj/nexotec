@@ -2,10 +2,13 @@
 // Node-only file in a browser-typed project — see no-hardcoded-colour.test.ts
 // for why this one reference is the right opt-in.
 import { beforeAll, describe, expect, it, vi } from 'vitest'
-import { dirname, join } from 'node:path'
+import { existsSync, readFileSync } from 'node:fs'
+import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { build, type Rolldown } from 'vite'
 import { CHUNK_GROUPS, DEPENDENCY, ICONS, LOCALE, REACT, VENDOR } from '../../chunkGroups'
+import { SUPPORTED_LANGUAGES } from '../i18n'
+import { onDemandTexts } from '../i18n/bundleLoaders'
 
 // KAN-991 (ADR-280): the code every visit loads is grouped by kind
 // (chunkGroups.ts). Two things go wrong silently, and the build still passes:
@@ -166,28 +169,43 @@ describe('the chunks of a production build', () => {
     expect(misplaced).toEqual([])
   })
 
-  it('no language is start-up code: each is one file of its own, fetched on demand', () => {
-    // KAN-992: English, the fallback, included. What the page loads before
-    // any code of ours runs is the entry and every file it imports, directly
-    // or through another.
+  // KAN-992: what the page loads before any code of ours runs is the entry
+  // and every file it imports, directly or through another.
+  const reachedFrom = (roots: Rolldown.OutputChunk[]) => {
     const byFileName = new Map(chunks.map((chunk) => [chunk.fileName, chunk]))
-    const startUp = new Set<Rolldown.OutputChunk>()
+    const reached = new Set<Rolldown.OutputChunk>()
     const reach = (chunk: Rolldown.OutputChunk | undefined) => {
-      if (!chunk || startUp.has(chunk)) return
-      startUp.add(chunk)
+      if (!chunk || reached.has(chunk)) return
+      reached.add(chunk)
       chunk.imports.forEach((fileName) => reach(byFileName.get(fileName)))
     }
-    chunks.filter((chunk) => chunk.isEntry).forEach(reach)
+    roots.forEach(reach)
+    return reached
+  }
+  const startUpChunks = () => reachedFrom(chunks.filter((chunk) => chunk.isEntry))
+  const texts = (chunk: Rolldown.OutputChunk) => chunk.moduleIds.filter((id) => LOCALE.test(id))
+
+  it('no language is start-up code: each part of each is one file of its own, fetched on demand', () => {
+    // English, the fallback, included (KAN-992).
+    const startUp = startUpChunks()
     expect([...startUp].map((chunk) => chunk.name).sort()).toEqual(['icons', 'index', 'react', 'rolldown-runtime', 'shared', 'vendor'])
-    const texts = (chunk: Rolldown.OutputChunk) => chunk.moduleIds.filter((id) => LOCALE.test(id))
     expect([...startUp].flatMap(texts)).toEqual([])
 
+    const parts = Object.keys(onDemandTexts.loaders.en)
     const withTexts = chunks.filter((chunk) => texts(chunk).length > 0)
-    expect(withTexts.map((chunk) => chunk.name).sort()).toEqual(['de', 'en', 'fr', 'it'])
+    expect(withTexts.map((chunk) => chunk.name).sort()).toEqual(
+      SUPPORTED_LANGUAGES.flatMap((language) => parts.map((part) => `${language}.${part}`)).sort(),
+    )
     for (const chunk of withTexts) {
-      // Its own language and nothing else, …
-      const language = new RegExp(`[\\\\/]locales[\\\\/]${chunk.name}([\\\\/]|\\.ts$)`)
-      expect(chunk.moduleIds.filter((id) => !language.test(id)), chunk.name).toEqual([])
+      // Its own language and part and nothing else: its index file and the
+      // namespace files of that part (textParts.json), …
+      const [language, part] = chunk.name.split('.')
+      const foreign = chunk.moduleIds.filter((id) => {
+        const own = new RegExp(`[\\/]locales[\\/]${language}[\\/]([^\\/.]+)[^\\/]*\\.json$`).exec(id)
+        if (own) return onDemandTexts.partOf[own[1]] !== part
+        return !new RegExp(`[\\/]locales[\\/]${language}\\.${part}\\.ts$`).test(id)
+      })
+      expect(foreign, chunk.name).toEqual([])
       // … reached by a dynamic import only: no file loads it on the way to another.
       expect(chunk.isDynamicEntry, chunk.name).toBe(true)
       expect(chunks.filter((other) => other.imports.includes(chunk.fileName)).map((other) => other.fileName), chunk.name).toEqual([])
@@ -197,6 +215,86 @@ describe('the chunks of a production build', () => {
       const namedBy = chunks.filter((other) => other.dynamicImports.includes(chunk.fileName))
       expect(namedBy.map((other) => (other.isEntry ? 'the entry' : other.fileName)), chunk.name).toEqual(['the entry'])
     }
+  })
+
+  describe('the texts a screen uses are in the parts it waits for (KAN-992, ADR-305)', () => {
+    // A key is found by its namespace in a string literal: `'serviceOrder.` or
+    // a template that starts so. A namespace that no literal names with a dot
+    // is found by its bare name (`'creditBlockDialog'`, a prefix the code adds
+    // a key to). What this reads is the source of every app and UI-kit module
+    // in the files that load, so a module counts as soon as it loads, rendered
+    // or not. Not seen: a key built from a variable that holds a namespace
+    // written with a dot elsewhere (`ns + '.title'`), and a key the server
+    // sends (grid column labels, notification texts); keep such namespaces in
+    // a part the screen names anyway. A use this misses still shows its text:
+    // the missing key fetches its part, after a brief marker.
+    const namespaces = Object.keys(onDemandTexts.partOf)
+    const dotted = new RegExp(`['"\`](${namespaces.join('|')})\\.[A-Za-z0-9_$]`, 'g')
+    const sourceOf = new Map<string, string>()
+    const source = (id: string) => {
+      const path = id.split('?')[0]
+      if (!sourceOf.has(path)) sourceOf.set(path, /\.(tsx?|jsx?)$/.test(path) && existsSync(path) ? readFileSync(path, 'utf-8') : '')
+      return sourceOf.get(path) ?? ''
+    }
+    const ownModules = (chunk: Rolldown.OutputChunk) => chunk.moduleIds.filter((id) => fromApp(id) && !LOCALE.test(id))
+    let bare: RegExp
+    const used = (chunk: Rolldown.OutputChunk) =>
+      ownModules(chunk).flatMap((id) => {
+        const code = source(id)
+        return [...code.matchAll(dotted), ...code.matchAll(bare)].map((match) => `${match[1]} (${relative(APP, id.split('?')[0])})`)
+      })
+    const partOfUse = (use: string) => onDemandTexts.partOf[use.split(' ')[0]]
+
+    beforeAll(() => {
+      const named = new Set(chunks.flatMap((chunk) => ownModules(chunk)).flatMap((id) => [...source(id).matchAll(dotted)].map((match) => match[1])))
+      const neverDotted = namespaces.filter((namespace) => !named.has(namespace))
+      bare = neverDotted.length ? new RegExp(`['"\`](${neverDotted.join('|')})['"\`]`, 'g') : /$^/g
+    })
+
+    it('the start-up code uses core texts only', () => {
+      const outside = [...startUpChunks()].flatMap(used).filter((use) => partOfUse(use) !== 'core')
+      // Each entry: namespace (module). Move the namespace to "core" in
+      // textParts.json, or the module out of the start-up code.
+      expect([...new Set(outside)].sort()).toEqual([])
+    })
+
+    it('a screen that names its parts in App.tsx uses no other', () => {
+      const app = readFileSync(join(APP, 'src', 'App.tsx'), 'utf-8')
+      const declared = [...app.matchAll(/lazyPage\(\s*\(\) => import\('([^']+)'\),\s*'(\w+)'(?:,\s*\[([^\]]*)\])?\s*,?\s*\)/g)].map(
+        ([, path, name, list]) => ({ path, name, parts: list === undefined ? undefined : [...list.matchAll(/'(\w+)'/g)].map((m) => m[1]) }),
+      )
+      // Every lazyPage call is read (one written another way would drop out
+      // of this check unseen), and the screens are there.
+      expect(declared.length).toBe((app.match(/lazyPage\(/g) ?? []).length)
+      expect(declared.length).toBeGreaterThan(60)
+      const startUp = startUpChunks()
+      const offenders: string[] = []
+      for (const { path, name, parts } of declared) {
+        if (parts === undefined) continue
+        const facade = chunks.find(
+          (chunk) => chunk.isDynamicEntry && chunk.facadeModuleId !== null && /\.[jt]sx?$/.test(chunk.facadeModuleId) && chunk.facadeModuleId.replace(/\.[jt]sx?$/, '') === join(APP, 'src', path),
+        )
+        expect(facade, `${name}: no file of its own in the build`).toBeDefined()
+        const loads = [...reachedFrom([facade!])].filter((chunk) => !startUp.has(chunk))
+        const allowed = new Set(['core', ...parts])
+        for (const use of new Set(loads.flatMap(used))) if (!allowed.has(partOfUse(use))) offenders.push(`${name}: ${use} is in '${partOfUse(use)}'`)
+      }
+      // Name the part in the screen's lazyPage(…) in App.tsx, or move the
+      // namespace to a part it names (textParts.json).
+      expect(offenders.sort()).toEqual([])
+    })
+
+    it('every screen that loads on demand is a lazyPage of App.tsx', () => {
+      // Another dynamic import would load code whose texts no declaration covers.
+      const app = readFileSync(join(APP, 'src', 'App.tsx'), 'utf-8')
+      const screens = chunks.filter((chunk) => chunk.isDynamicEntry && texts(chunk).length === 0)
+      const notInApp = screens.filter((chunk) => {
+        const id = chunk.facadeModuleId ?? ''
+        const path = './' + relative(join(APP, 'src'), id).replace(/\\/g, '/').replace(/\.[jt]sx?$/, '')
+        return !app.includes(`import('${path}')`)
+      })
+      expect(notInApp.map((chunk) => chunk.facadeModuleId)).toEqual([])
+    })
   })
 
   it('no start-up file holds a screen that loads on demand', () => {
