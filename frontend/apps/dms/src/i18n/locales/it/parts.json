@@ -1,0 +1,265 @@
+{
+  "tabs": {
+    "articles": "Articoli",
+    "suppliers": "Fornitori"
+  },
+  "articles": {
+    "title": "Articoli",
+    "allView": "Tutti gli articoli",
+    "searchPlaceholder": "Cerca …",
+    "loadError": "Non è stato possibile caricare gli articoli.",
+    "chips": {
+      "all": "Tutti",
+      "without_stock": "Senza gestione a magazzino",
+      "unchecked": "Nuovo, non verificato",
+      "list_price_old": "Prezzo di listino vecchio",
+      "inactive": "Inattivo"
+    },
+    "columns": {
+      "number": "Numero articolo",
+      "name": "Descrizione",
+      "articleGroup": "Gruppo articoli",
+      "kind": "Tipo",
+      "unit": "Unità",
+      "manufacturer": "Produttore",
+      "manufacturerNumber": "Numero del produttore",
+      "isActive": "Attivo",
+      "isUnchecked": "Nuovo, non verificato",
+      "inHouse": "In casa, non si ordina",
+      "purchaseUnitName": "Unità d'acquisto",
+      "purchaseUnitContent": "Contenuto in unità di magazzino",
+      "replacedByNumber": "Sostituito da",
+      "createdAt": "Registrato il",
+      "updatedAt": "Modificato il"
+    },
+    "marks": {
+      "listPriceOld": "Prezzo di listino vecchio",
+      "unchecked": "Nuovo, non verificato",
+      "inactive": "Inattivo"
+    },
+    "actions": {
+      "open": "Aprire",
+      "edit": "Modificare",
+      "successor": "Definire il successore",
+      "alternative": "Aggiungere un'alternativa",
+      "check": "Segnare come verificato",
+      "deactivate": "Disattivare",
+      "activate": "Attivare",
+      "removeSuccessor": "Rimuovere il successore",
+      "removeAlternative": "Rimuovere l'alternativa",
+      "keep": "Mettere a magazzino",
+      "takeOff": "Togliere dal magazzino",
+      "merge": "Unire"
+    },
+    "emptyState": {
+      "title": "Ancora nessun articolo",
+      "description": "Qui compaiono gli articoli dell'azienda non appena ne viene registrato uno."
+    },
+    "emptyFilteredState": {
+      "title": "Nessun articolo corrisponde",
+      "description": "Nessun articolo corrisponde alla ricerca o ai filtri.",
+      "action": "Reimpostare ricerca e filtri"
+    },
+    "newArticle": "Nuovo articolo"
+  },
+  "article": {
+    "kind": {
+      "stock": "Articolo a magazzino",
+      "without_stock": "Senza gestione a magazzino"
+    },
+    "loadError": "Non è stato possibile caricare l'articolo.",
+    "loadErrorHint": "Ricaricate la pagina o aprite l'articolo dall'elenco.",
+    "pack": "{{name}} da {{content}} {{unit}}",
+    "inHouse": "In casa, non si ordina",
+    "merged": {
+      "title": "Unito",
+      "body": "Questo articolo è stato unito a:",
+      "noChanges": "Un articolo unito non si modifica più; modificate l'articolo che è rimasto."
+    },
+    "tabs": {
+      "overview": "Panoramica",
+      "prices": "Prezzi"
+    },
+    "fields": {
+      "articleGroup": "Gruppo articoli",
+      "unit": "Unità",
+      "manufacturer": "Produttore",
+      "manufacturerNumber": "Numero del produttore",
+      "supplierNumbers": "Numeri dei fornitori",
+      "pack": "Confezione",
+      "replacedBy": "Sostituito da",
+      "alternatives": "Alternative",
+      "supplierNumber": "{{supplier}}: {{number}}"
+    },
+    "shelf": {
+      "title": "Magazzino",
+      "storagePlace": "Ubicazione ({{location}})",
+      "levels": "Minimo / scorta obiettivo",
+      "preferredSupplier": "Fornitore preferito"
+    },
+    "prices": {
+      "none": "Per questo articolo non è registrato alcun prezzo in nessuna sede.",
+      "purchase": "Prezzo d'acquisto",
+      "list": "Prezzo di listino",
+      "manual": "Prezzo impostato a mano",
+      "sales": "Prezzo di vendita",
+      "noSalesPrice": "Nessun prezzo: né prezzo di listino né prezzo d'acquisto con ricarico",
+      "source": {
+        "manual": "a mano",
+        "list": "prezzo di listino",
+        "purchase_markup": "prezzo d'acquisto con ricarico"
+      },
+      "entered": {
+        "net": "netto",
+        "gross": "IVA inclusa"
+      },
+      "since": "dal {{date}}, {{name}}",
+      "confirmList": "Confermare il prezzo di listino",
+      "confirmError": "Non è stato possibile confermare il prezzo di listino."
+    },
+    "reload": "Ricaricare"
+  },
+  "dialog": {
+    "newTitle": "Nuovo articolo",
+    "editTitle": "Modificare l'articolo",
+    "number": "Numero articolo",
+    "name": "Descrizione",
+    "articleGroup": "Gruppo articoli",
+    "unit": "Unità",
+    "kind": "Tipo",
+    "manufacturer": "Produttore",
+    "manufacturerNumber": "Numero del produttore",
+    "supplier": "Fornitore",
+    "preferredSupplier": "Fornitore preferito",
+    "supplierNumber": "N. articolo del fornitore",
+    "severalSupplierNumbers": "L'articolo ha numeri di più fornitori; qui non vengono modificati.",
+    "prices": "Prezzi",
+    "location": "Sede",
+    "purchasePrice": "Prezzo d'acquisto (netto)",
+    "listPrice": "Prezzo di listino ({{entered}})",
+    "manualPrice": "Prezzo impostato a mano ({{entered}})",
+    "basisNotSet": "Non è ancora stabilito se i prezzi degli articoli si inseriscono al netto o IVA inclusa (Amministrazione › Officina › Ricambi).",
+    "shelf": "Magazzino",
+    "minimum": "Minimo",
+    "target": "Scorta obiettivo",
+    "storagePlace": "Ubicazione",
+    "purchaseUnitName": "Unità d'acquisto",
+    "purchaseUnitContent": "Contenuto in unità di magazzino",
+    "inHouse": "In casa, non si ordina",
+    "error": "Non è stato possibile salvare l'articolo.",
+    "saveAnyway": "Salvare comunque",
+    "choose": "Scegliete",
+    "required": "Compilate questo campo.",
+    "salesPrice": "Prezzo di vendita: {{value}}",
+    "salesPriceAfterSave": "Prezzo di vendita: determinato al salvataggio – il prezzo manuale, altrimenti il prezzo di listino, altrimenti il prezzo d'acquisto con maggiorazione.",
+    "storedOtherBasis": "Un prezzo salvato è stato inserito {{stored}}; un prezzo inserito ora vale {{entered}}.",
+    "notKeptHere": "Non a magazzino in questa sede.",
+    "shelfNeedsParts": "Il magazzino si modifica con il modulo Ricambi.",
+    "shelfNotSaved": "I dati dell'articolo sono salvati, il suo magazzino in questa sede no:",
+    "salesPriceFrom": "Prezzo di vendita: {{amount}} {{entered}}, {{source}} del {{date}}.",
+    "salesSource": {
+      "manual": "prezzo impostato a mano",
+      "list": "prezzo di listino",
+      "purchase_markup": "prezzo d'acquisto con ricarico"
+    },
+    "noLocation": "Prezzi e magazzino valgono per sede, e l'azienda non ha alcuna sede attiva.",
+    "locationsError": "Non è stato possibile leggere le sedi; prezzi e magazzino valgono per sede.",
+    "locationsLoading": "Le sedi sono ancora in lettura."
+  },
+  "choose": {
+    "successorTitle": "Scegliere il successore",
+    "alternativeTitle": "Scegliere un'alternativa",
+    "searchLabel": "Cercare articoli",
+    "placeholder": "Numero, descrizione o ubicazione",
+    "noMatches": "Nessun articolo trovato.",
+    "searchError": "La ricerca non è riuscita."
+  },
+  "state": {
+    "check": {
+      "title": "Segnare come verificato",
+      "text": "{{number}} · {{name}} perde il contrassegno «Nuovo, non verificato»."
+    },
+    "deactivate": {
+      "title": "Disattivare l'articolo",
+      "text": "{{number}} · {{name}} diventa inattivo. Conserva tutti i suoi dati e può essere riattivato."
+    },
+    "activate": {
+      "title": "Attivare l'articolo",
+      "text": "{{number}} · {{name}} torna attivo."
+    },
+    "error": "La modifica non è stata salvata."
+  },
+  "shelf": {
+    "keepTitle": "Mettere a magazzino",
+    "keepText": "{{number}} · {{name}} viene gestito a magazzino in questa sede.",
+    "keptEverywhere": "L'articolo è a magazzino in ogni sede attiva.",
+    "keepError": "Non è stato possibile mettere l'articolo a magazzino.",
+    "inHouse": "Un articolo «in casa, non si ordina» non viene gestito a magazzino.",
+    "takeOffTitle": "Togliere dal magazzino",
+    "everywhere": "In tutte le sedi",
+    "takeOffText": "{{number}} · {{name}} non viene più gestito a magazzino a {{location}}; l'ubicazione {{place}}, il minimo, la scorta obiettivo e il fornitore preferito vengono eliminati.",
+    "takeOffAllText": "{{number}} · {{name}} non viene più gestito a magazzino in nessuna sede; ubicazioni, minimo, scorta obiettivo e fornitori preferiti vengono eliminati.",
+    "withoutStockAfter": "Dopo è un articolo senza gestione di magazzino.",
+    "takeOffError": "Non è stato possibile togliere l'articolo dal magazzino.",
+    "close": "Chiudere",
+    "proposalNotListed": "Il fornitore del numero d'articolo non è tra i fornitori e non viene proposto."
+  },
+  "merge": {
+    "chooseTitle": "Unire con quale articolo?",
+    "title": "Unire articoli",
+    "stays": "Quale articolo resta?",
+    "explain": "L'articolo che resta mantiene i suoi dati e prezzi. Da {{goes}} riprende i numeri dei fornitori, le ubicazioni, le alternative e, se non ne ha uno, il successore. Dove entrambi hanno un numero dello stesso fornitore o un'ubicazione nella stessa sede, resta il suo e quello di {{goes}} viene eliminato, per un'ubicazione con minimo, scorta obiettivo e fornitore preferito. Se {{goes}} è a magazzino, l'articolo che resta diventa un articolo a magazzino. {{goes}} diventa inattivo e non può più essere modificato; il suo numero trova l'articolo che resta. I suoi prezzi non vengono ripresi; restano nello storico dei prezzi.",
+    "error": "Non è stato possibile unire gli articoli.",
+    "loadError": "Non è stato possibile leggere l'altro articolo."
+  },
+  "suppliers": {
+    "title": "Fornitori",
+    "subtitle": "Contatti aziendali con il ruolo «Fornitore»",
+    "loadError": "Non è stato possibile caricare i fornitori.",
+    "none": "Nessun contatto aziendale ha il ruolo «Fornitore».",
+    "note": "Un fornitore è un contatto aziendale. Qui c'è solo ciò che serve al magazzino ricambi; indirizzo e persone di contatto sono nel contatto.",
+    "columns": {
+      "name": "Fornitore"
+    },
+    "noneHint": "Il ruolo «Fornitore» si assegna a un contatto aziendale nei contatti.",
+    "searchPlaceholder": "Cercare fornitore, numero o «ordinare entro» …"
+  },
+  "supplier": {
+    "accountNumber": "Il nostro numero cliente",
+    "accountNumberInline": "Il nostro numero cliente: {{number}}",
+    "shopUrl": "Indirizzo del negozio",
+    "orderEmail": "E-mail per gli ordini",
+    "deliveryTimes": "Tempi di consegna e giri abituali",
+    "orderCutoff": "Ordinare entro",
+    "returnDays": "Termine di reso (giorni)",
+    "oldPartsReturnDays": "Termine per i pezzi usati (giorni)",
+    "days_one": "{{count, number}} giorno",
+    "days_other": "{{count, number}} giorni",
+    "partsTitle": "Ricambi",
+    "edit": "Modificare",
+    "editTitle": "{{name}}: modificare i dati ricambi",
+    "openContact": "Aprire il contatto",
+    "badge": "Fornitore",
+    "notSupplierBadge": "Non più fornitore",
+    "notSupplier": "Questo contatto non ha più il ruolo «Fornitore». Ciò che il magazzino ricambi sa di lui resta leggibile e non può essere modificato.",
+    "tabs": {
+      "parts": "Ricambi",
+      "articles": "Articoli"
+    },
+    "loadError": "Non è stato possibile caricare il fornitore.",
+    "loadErrorHint": "Ricaricare la pagina o aprire il fornitore dall'elenco.",
+    "articlesError": "Non è stato possibile caricare gli articoli.",
+    "noArticles": "Nessun articolo ha un numero di questo fornitore.",
+    "saveError": "Non è stato possibile salvare i dati ricambi.",
+    "noArticlesHint": "Il numero di un fornitore si inserisce nell'articolo.",
+    "open": "Aprire",
+    "invalid": {
+      "shopUrl": "Un indirizzo che inizia con http:// o https://, senza spazi né credenziali.",
+      "orderEmail": "Un indirizzo e-mail, p. es. ordini@fornitore.ch.",
+      "days": "Giorni interi, da 1 a {{max, number}}."
+    },
+    "openInParts": "Aprire in Ricambi",
+    "sectionLoadError": "Non è stato possibile caricare i dati ricambi del fornitore.",
+    "sectionLoadErrorHint": "Riprovi oppure apra il fornitore in Ricambi › Fornitori."
+  }
+}

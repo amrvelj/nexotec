@@ -31,16 +31,47 @@
       "billing_step_minutes": {
         "label": "Passo di arrotondamento del tempo da fatturare"
       }
+    },
+    "parts": {
+      "prices_entered": {
+        "label": "Prezzi degli articoli inseriti",
+        "options": {
+          "net": "al netto",
+          "gross": "IVA inclusa"
+        }
+      },
+      "order_shelf_name": {
+        "label": "Nome dello scaffale degli ordini"
+      },
+      "not_fitted_days": {
+        "label": "Un ricambio arrivato vale come «non montato» dopo"
+      },
+      "list_price_old_months": {
+        "label": "Un prezzo di listino vale come vecchio dopo"
+      },
+      "date_ahead_days": {
+        "label": "Una data può trovarsi al massimo a"
+      },
+      "far_above_factor": {
+        "label": "Fattore dal quale una quantità viene confermata un'altra volta"
+      },
+      "cancellation_unanswered_hours": {
+        "label": "Un annullamento aperto vale come senza risposta dopo"
+      }
     }
   },
   "areas": {
     "labour_rates": "Tariffe orarie",
     "planning": "Pianificazione",
-    "aftersales": "Officina"
+    "aftersales": "Officina",
+    "parts": "Ricambi"
   },
   "units": {
     "work_units_per_hour": "UL all'ora",
-    "minutes": "minuti"
+    "minutes": "minuti",
+    "days": "giorni",
+    "months": "mesi",
+    "hours": "ore"
   },
   "title": "Impostazioni",
   "subtitle": "Le impostazioni degli ambiti che questa azienda utilizza. Ogni valore vale per l'azienda e può differire per sede.",

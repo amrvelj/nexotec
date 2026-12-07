@@ -4,6 +4,8 @@ paths:
   - "frontend/apps/dms/src/App.tsx"
   - "frontend/apps/dms/src/main.tsx"
   - "frontend/apps/dms/src/layout/**"
+  - "frontend/apps/dms/src/pages/workshop/**"
+  - "frontend/apps/dms/src/shared/useAdministeredDealership*"
   - "frontend/apps/dms/src/shared/PhoneStart*"
   - "frontend/apps/dms/src/shared/documentTitle*"
   - "frontend/apps/dms/src/config/**"
@@ -82,6 +84,19 @@ of ui.md by KAN-615 (2026-11-13). Last verified against main@ddd3bda (2026-12-07
   phone-width screen (`shared/PhoneStart.tsx`, `(max-width: 767px)`) the start page opens `/workshop` for a session
   that may write `workshop_clock` in a Betrieb with Aftersales — by capability and width, never a role table; nothing
   else redirects, and no menu entry leads there.
+- **A Verwaltung menu with several screens is one layout route with link tabs** (ADR-266; Dealer
+  Administration, revision 1.3; first built for «Werkstatt», KAN-963): `/administration/workshop`
+  (`pages/workshop/WorkshopLayout.tsx`) owns the one title, the subtitle and the breadcrumb
+  group › menu › tab; each tab is a page with its own address (`workshopTabs.ts`) shown through
+  the kit's `LinkTabs` — a `<nav>` of links, the open one `aria-current="page"`, never
+  `role="tab"` (`DetailTabs` stays the bar that switches a panel; one look, `detail/tabStyles`).
+  A tab's page carries no page title and no `useSetBreadcrumb` of its own and reads the Betrieb
+  from `shared/useAdministeredDealership`. The sidebar has one entry per menu, no sub-entries; an
+  address a screen had before redirects for good with query and anchor (`OldWorkshopAddress`);
+  `architecture/workshop-menu-routes.test.ts` reads `App.tsx` for all of it.
+- **A module area with several screens** (KAN-963, «Teile», decision 185) is a layout route too
+  (`modules/parts/pages/PartsLayout.tsx`): the tab bar first, each tab's page carrying its own title
+  (as T2 draws it), a tab appearing when its screen ships; an entity page (T3) sits outside the layout.
 - **Public legal pages** (ADR-108): `/legal/terms` and `/legal/privacy` are, with the sign-in
   screens and a contact's secure document link (`/d`, KAN-217, `platform-documents.md`), the only
   routes reachable without a session — lazy routes outside the signed-in layout, text

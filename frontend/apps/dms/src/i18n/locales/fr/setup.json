@@ -40,6 +40,10 @@
     "labour_rates": {
       "title": "Catégorie de main-d'œuvre avec un taux",
       "description": "Au moins une catégorie de main-d'œuvre active a un taux horaire sur un site actif – un taux qui commence plus tard compte aussi."
+    },
+    "parts_article_groups": {
+      "title": "Groupe d'articles",
+      "description": "Au moins un groupe d'articles est saisi – sans lui, aucun article ne peut être saisi."
     }
   },
   "blocks": {

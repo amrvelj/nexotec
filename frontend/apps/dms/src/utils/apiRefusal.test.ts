@@ -115,6 +115,39 @@ describe('apiRefusalText — the API refusal in the UI language, never its Engli
     expect(say(422, { reason: 'planning_time_off_grid' })).toBe(r.planning_time_off_grid.replace('{{minutes}}', '—'))
   })
 
+  // KAN-963 PR 13: raised through `_refuse(…)`, pinned in tests/refusal_reason_value_sites.json.
+  it('says an article named both to add and to remove as an alternative', async () => {
+    await i18n.changeLanguage('de')
+    expect(apiRefusalText(t, refusal(422, { reason: 'parts_alternative_add_and_remove', field: 'removeAlternativeIds.0' }), FALLBACK)).toBe(
+      de.apiRefusal.reasons.parts_alternative_add_and_remove,
+    )
+  })
+
+  // KAN-963: Parts' field rules — the latest day, the decimals kept, the quantity asked about.
+  it("names the latest day, the decimals and the quantity of Parts' field rules", async () => {
+    await i18n.changeLanguage('de')
+    const r = de.apiRefusal.reasons
+    const say = (status: number, details: Record<string, unknown>) => apiRefusalText(t, refusal(status, details), FALLBACK)
+    expect(say(422, { reason: 'parts_date_too_far_ahead', field: 'expectedOn', latest: '2027-01-03', daysAhead: 30 })).toBe(
+      r.parts_date_too_far_ahead.replace('{{latest}}', '03.01.2027'),
+    )
+    expect(say(422, { reason: 'parts_price_too_precise', field: 'price', decimals: 4 })).toBe(
+      r.parts_price_too_precise.replace('{{decimals}}', '4'),
+    )
+    expect(say(422, { reason: 'parts_quantity_too_precise', field: 'quantity', decimals: 3 })).toBe(
+      r.parts_quantity_too_precise.replace('{{decimals}}', '3'),
+    )
+    expect(say(409, { reason: 'parts_quantity_far_above', quantity: '40', measure: '10', factor: '3', figures: {} })).toBe(
+      r.parts_quantity_far_above.replace('{{quantity}}', '40'),
+    )
+    // A detail the API did not send reads as a dash, never as the placeholder.
+    for (const reason of ['parts_date_too_far_ahead', 'parts_price_too_precise', 'parts_quantity_too_precise', 'parts_quantity_far_above'] as const) {
+      const text = say(reason === 'parts_quantity_far_above' ? 409 : 422, { reason })
+      expect(text).not.toContain('{{')
+      expect(text).toContain('—')
+    }
+  })
+
   it('names both settings of a «multiple of» refusal by their labels (KAN-840)', async () => {
     await i18n.changeLanguage('fr')
     const r = fr.apiRefusal.reasons

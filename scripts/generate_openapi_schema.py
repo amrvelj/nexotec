@@ -11,6 +11,7 @@ from pathlib import Path
 from app.aftersales.public import service_order_grid_schema
 from app.inventory.public import stock_item_grid_schema
 from app.main import app
+from app.parts.public import article_grid_schema
 
 OUTPUT_PATH = Path(__file__).resolve().parent.parent / "frontend" / "apps" / "dms" / "openapi.json"
 # KAN-461: each list endpoint's served grid schema, as the SPA's architecture
@@ -22,6 +23,8 @@ GRID_SCHEMAS = {
     "/v1/inventory/stock-items": stock_item_grid_schema,
     # KAN-848: the workshop order list.
     "/v1/service-orders": service_order_grid_schema,
+    # KAN-963: the articles list (the path's Betrieb is the token's).
+    "/v1/dealerships/{dealership_id}/parts/articles": article_grid_schema,
 }
 
 

@@ -1,5 +1,4 @@
 {
-  "title": "Planer-Ressourcen",
   "subtitle": "Wer und was im Planer eingeplant wird: Personen und Arbeitsplätze je Standort, ihre Typen und Qualifikationen, dazu das Raster des Planers.",
   "readOnly": "Nur die Geschäftsführung ändert die Planer-Ressourcen. Sie sehen die Einträge.",
   "loadError": "Die Planer-Ressourcen konnten nicht geladen werden.",
