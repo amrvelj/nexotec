@@ -40,7 +40,7 @@ same PR (the reviewer checks); otherwise file a Kanban ticket with the replaceme
   · `Authentication & Identity` https://app.notion.com/p/3e13e79334dd81e5ab31fe5d8b2ba8bd
   · `Integrations & API Credentials` https://app.notion.com/p/3b73e79334dd8122bea0daa6b2b92df8
 
-Otherwise read Notion only when these files do not cover your decision. The
+Otherwise read Notion only where these files leave a decision open. The
 Target Architecture's "Roadmap to the target" table (Stages A–F) is superseded by ADR-015.
 
 ## Commands
@@ -108,7 +108,7 @@ Lowest layer first (ADR-131, ADR-211); peers: parts and inventory, aftersales an
 | `parts` | part master, stock, supplier data, purchase orders |
 | `sales` | offers and contracts, pricing build-up, trade-ins, the offer workspace, documents |
 | `aftersales` | service orders, the car's stay, labour (ADR-213) |
-| `finance` | *(stub)* invoicing and payment matching — **not a ledger** (ADR-037) |
+| `finance` | *(stub)* the ledger (Auftragsarten), invoices, payments, VAT return (ADR-272) |
 | `reporting` | projections from events (public stock) |
 | `compliance` | *(stub)* audit, revDSG, retention |
 
@@ -177,7 +177,7 @@ Each line ends in the `.claude/rules/` file that holds the detail.
 - **Tenant** (ADR-014): group → dealership → location; the **dealership** is the tenant, **Betrieb** in the UI, `dealership` in table and code (D-A-10); contacts are group-scoped (`group_id`), stock and contact history dealership-owned but readable group-wide; cost, margin, commission, discount, trade-in purchase price and valuations stay private to the legal entity; all writes require switching the active dealership — `platform-users.md`.
 - **One administration surface (A-RULE-0):** every setting a dealership owns is configured in Dealer Administration; no module ships its own settings screen — `platform-admin.md`.
 - **Vehicle identity:** a licence plate is never an identifier — `vehicle-mdm.md`.
-- **VAT** (ADR-057; ADR-212 limits it to vehicle sales, only `aftersales` and `parts` show net): one price, gross CHF incl. MwSt; no net line or VAT breakdown on screen; **there is no `vatTreatment`** — no field, enum, column, badge or switch, anywhere (`test_no_vat_treatment_field.py`) — `sales-pricing.md`.
+- **VAT** (ADR-057; ADR-212/287 limit it to vehicle sales; `aftersales`/`parts`/`finance` hold net): one price, gross CHF incl. MwSt; no net line or VAT breakdown on screen; **there is no `vatTreatment`** — no field, enum, column, badge or switch, anywhere (`test_no_vat_treatment_field.py`) — `sales-pricing.md`.
 - **i18n:** DE, FR, IT, EN are all first class, reference data included; no user-visible string is hardcoded; the contact's correspondence language is not the user's UI language — `ui-i18n.md`.
 
 ## Reference material outside the repository

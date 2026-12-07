@@ -14,7 +14,7 @@ paths:
   - "tests/sales/test_sales_lifecycle_reservation.py"
 ---
 <!-- Maintainer note. PRD-Stock K-12, FR-I-11; ADR-047 (Pattern B). Moved out of inventory.md by
-KAN-615 (2026-11-13). Last verified against main@2b15507 (2026-11-30). -->
+KAN-615 (2026-11-13). Last verified against main@ddd3bda (2026-12-07). -->
 
 # Reservations
 

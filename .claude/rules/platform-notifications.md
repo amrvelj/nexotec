@@ -36,7 +36,7 @@ paths:
 ---
 <!-- Maintainer note (stripped before Claude sees it). Summarises the Dealer Administration PRD's
 notifications (D-A-40, FR-AU-26) and UI translations (FR-A-30…32), ADR-047. Cut from platform.md by
-KAN-614 (2026-11-10); the status page moved to platform-administration.md (KAN-751). Last verified against main@2b15507 (2026-11-30). -->
+KAN-614 (2026-11-10); the status page moved to platform-administration.md (KAN-751). Last verified against main@ddd3bda (2026-12-07). -->
 
 # Notifications and UI translations
 

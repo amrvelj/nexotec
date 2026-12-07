@@ -39,9 +39,9 @@ paths:
   - "scripts/restate_module_entitlements.py"
   - "tests/platform/test_kan808_module_entitlement_granted.py"
 ---
-<!-- Maintainer note (stripped before Claude sees it). Summarises the Dealer Administration PRD v1.2
+<!-- Maintainer note. Summarises the Dealer Administration PRD v1.2
 (D-A-01…D-A-41, A-RULE-0…10) and ADR-100, ADR-101, ADR-165. Cut from platform.md by KAN-614
-(2026-11-10); the lifecycle moved to platform-administration.md (KAN-751). Last verified against main@2b15507 (2026-11-30). -->
+(2026-11-10); the lifecycle moved to platform-administration.md (KAN-751). Last verified against main@ddd3bda (2026-12-07). -->
 
 # Dealer Administration (PRD v1.2; rulings D-A-01…D-A-41)
 
@@ -57,8 +57,8 @@ Decided rulings live in the PRD; built only where a bullet says so — check the
   `aftersales`, `parts`, `finance`, `reporting`), written by `platform_admin` only, read by the
   manager; claims `entitlements` + `ent_v`. `require_entitlement(ModuleCode.X)`, a
   **router-level** dependency on every sales, inventory and valuation router (`aftersales`
-  on planning's, ADR-221, Aftersales' own, KAN-810; configurator either, KAN-862), runs
-  before any role check: **404 for everyone**, staff included
+  on planning's, ADR-221, Aftersales' own, KAN-810; the configurator `require_any_entitlement(SALES, AFTERSALES)`, KAN-862; another two-module gate is an ADR), runs
+  before any role check and answers **404 for everyone**, staff included
   (`test_sales_routers_carry_entitlement_gate.py`). A changed set bumps
   `dealership.entitlements_version`; a token with another `ent_v` gets 401 and signs in again.
   Each module becoming active (onboarding included) states `platform.module_entitlement.granted`
@@ -98,7 +98,7 @@ Categories, rates per location from a date, agreed rates, allocations, «which r
 
 ## Planner resources (KAN-808, S7) — built, screen too
 The planner's lists, a tab of `/administration/workshop` (owned by `planning`, configured
-here, A-RULE-0): `planning.md`.
+here, A-RULE-0): `planning-screens.md`.
 
 ## Business master data (D-A-22, D-A-25, D-A-27, FR-A-25) — built
 - `/administration/business` is the one screen for the Betrieb's own data: legal identity,
@@ -160,7 +160,7 @@ here, A-RULE-0): `planning.md`.
   check (`services/brand_colors.py`, mirrored by `components/branding/contrast.ts`) **warns, it does
   not block** — block vs. warn is open with Anto.
 - No public or signed URL: the SPA reads the file through the authenticated GET (private,
-  no-store, CSP sandbox); a signed URL comes with the S3-compatible bucket (KAN-874; KAN-402 put the store on a persistent disk, no bucket). The old `logo_url` is never
+  no-store, CSP sandbox); a signed URL comes with the S3-compatible bucket (KAN-874). The old `logo_url` is never
   printed (`scripts/migrate_logo_urls_to_branding_assets.py` moves it, dry run by default).
 
 ## Open questions — ask Anto, never decide in code

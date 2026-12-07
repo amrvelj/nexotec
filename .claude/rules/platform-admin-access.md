@@ -4,7 +4,8 @@ paths:
   - "frontend/apps/dms/src/auth/administrationAccess.ts"
 ---
 <!-- Maintainer note. D-A-45, D-A-46 (Dealer Administration PRD Revision 1.3), FR-A-59, A-RULE-7.
-Split out of platform-admin.md by KAN-910 PR-1 (2026-12-05) to keep it within its budget. -->
+Split out of platform-admin.md by KAN-910 PR-1 (2026-12-05) to keep it within its budget.
+Last verified against main@ddd3bda (2026-12-07). -->
 
 # Who sees Verwaltung
 

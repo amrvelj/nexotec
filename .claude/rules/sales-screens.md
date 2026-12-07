@@ -14,7 +14,7 @@ paths:
   - "frontend/packages/ui-kit/src/components/DocumentPreview.tsx"
 ---
 <!-- Maintainer note. PRD-Sales v2, ADR-059, ADR-061, ADR-063, ADR-083. Moved out of sales.md by
-KAN-615 (2026-11-13); screens outside src/modules/sales/ listed by file. Last verified against main@2b15507 (2026-11-30). -->
+KAN-615 (2026-11-13); screens outside src/modules/sales/ listed by file. Last verified against main@ddd3bda (2026-12-07). -->
 
 # Sales screens: the offer workspace, the contract page, the Sales list
 
@@ -39,7 +39,7 @@ KAN-615 (2026-11-13); screens outside src/modules/sales/ listed by file. Last ve
   «Dokument erzeugen» is disabled and says why.
 - **The responsible seller:** `DealOwnerSelect` on the offer workspace, the sent offer and the
   pending contract; «Übernehmen» is one action (`modules/sales/components/dealRowMenu.tsx`) in the Sales list's
-  row menu, both detail overflows and the embedded deals grid (KAN-953; ADR-061) and takes an unassigned open deal for the signed-in
+  row menu, both detail overflows and the embedded deals grid (KAN-953; ADR-061; it reads every page, `fetchEveryPage`, ADR-264) and takes an unassigned open deal for the signed-in
   user. The Sales list has the «Nicht zugewiesen» chip and the «Verantwortlich» column.
 - **The stock number is on screen** (Anto): «Lagernummer S-…» (`InventoryNumberLink`) beside the car
   in the offer workspace's and the pending contract's vehicle container and in the header of a sent

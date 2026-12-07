@@ -12,6 +12,9 @@ paths:
   - "frontend/apps/dms/src/modules/vehicle/components/configurator/detailState.ts"
   - "frontend/apps/dms/src/modules/vehicle/components/configurator/*Detail*"
 ---
+<!-- Maintainer note. KAN-917 (the catalogue details), KAN-977, KAN-982, KAN-1013; ADR-042, ADR-072, ADR-123,
+ADR-141, ADR-142, ADR-251. Given its note by KAN-1044 (drift audit 2026-12-07).
+Last verified against main@ddd3bda (2026-12-07). -->
 
 # Catalogue details: what a Betrieb loads when a car is opened
 

@@ -7,28 +7,32 @@ paths:
   - "frontend/apps/dms/src/pages/ServicePackagesPage*"
   - "frontend/apps/dms/src/components/serviceCatalogue/**"
 ---
-<!-- Maintainer note. ADR-211 to ADR-215 (KAN-804, 2026-11-24). Summarises the Aftersales PRD page
+<!-- Maintainer note. ADR-211 to ADR-215 (KAN-804, 2026-11-24), ADR-276, ADR-278, ADR-302. Summarises the Aftersales PRD page
 «Build slice 1 - the order backbone» (version 0.4, approved by Anto 2026-11-24)
 https://app.notion.com/p/4223e79334dd81d8b83bc1fbf4376c74 and «Architecture decisions of slice 1»
 https://app.notion.com/p/4223e79334dd816e941bf780af822854. The slice page is binding; read the section
 behind a line before building against it. Its tickets: KAN-804 to KAN-818.
-Last verified against main@2b15507 (2026-11-30); KAN-963 (2026-12-04) only moved Parts out to parts.md. -->
+Last verified against main@ddd3bda (2026-12-07). -->
 
 # Aftersales (workshop orders)
 
-- **`aftersales` holds the workshop order (`services/service_order.py`); Parts and slice 2:
-  `parts.md`; slice 2's checks, owners and proofs: `tests/aftersales_slice2_checks.py`.** Slice 1 is one
+- **`aftersales` holds the workshop order (`services/service_order.py`); Parts, its checks:
+  `parts.md`, `tests/aftersales_slice2_checks.py`.** Slice 1 is one
   road: an order for a customer's car, jobs and positions, the customer's yes at the desk, the work
   planned, «Fahrzeug ist da», the technician's clock, the quality check, «Rechnungsbereit», the
   handover. Parts, offers and the customer's page, findings, other payers, internal orders and
-  counter sales are later slices (section 2) — do not build them in.
+  counter sales are later slices (section 2) — do not build them in; the desk's answer and its lines are built.
+- **The answer keeps its lines** (KAN-1005; ADR-276, ADR-278, ADR-302): each answer copies the job's lines
+  (`service_order_job_answer_line`); answer and lines are refused UPDATE/DELETE by a Postgres trigger
+  (`app/core/append_only.py`). Deleting a job with an answer marks it removed (`removed_at`/`removed_by`; its
+  positions go); every read of jobs carries `live_job()`; D3 lists it under «Entfernte Gruppen» (`removedJobs`).
 - **Money (ADR-212, ADR-215).** A workshop order shows **net and gross per position and one VAT line
   per payer** (Anto's ruling 4) — ADR-057's gross-only rule is for vehicle sales. Totals come from the
   one money calculation in `app/core` (KAN-807): per payer the net sum, VAT once on the sum, rounded to
   the Rappen, then the Betrieb's cash rounding as its own line «Rundung»; VAT is never changed by the
   rounding. A typed price leads: typed net, gross follows; typed gross, net follows; the saved price is
-  the typed one, up to four decimals per unit. `aftersales` and `parts` are the only contexts that may
-  declare a net amount (`test_net_line_only_where_ruled.py`). **There is no `vatTreatment`** here either.
+  the typed one, up to four decimals per unit. Only `aftersales` and `parts` declare a net amount
+  (`test_net_line_only_where_ruled.py`; ADR-287 adds `finance`). **There is no `vatTreatment`** here either.
 - **Labour (ruling 183, section 10).** A labour amount is **hours × the hourly rate**, whatever unit
   the Betrieb shows (hours, or work units AW with its work units per hour); a rate per work unit is
   shown and never calculated with. A position keeps the unit and the AW-per-hour it was entered with.

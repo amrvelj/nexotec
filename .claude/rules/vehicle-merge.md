@@ -21,10 +21,13 @@ paths:
   - "tests/inventory/test_kan729_*.py"
   - "tests/vehicle/test_kan730_*.py"
   - "tests/vehicle/test_kan733_*.py"
+  - "app/planning_vehicle_merge.py"
+  - "tests/planning/test_kan939_*.py"
+  - "tests/aftersales/test_kan972_*.py"
 ---
 <!-- Maintainer note. FR-V-12; split out of vehicle-mdm.md by KAN-524 (rule budget). Rulings:
 KAN-524 (Anto, 2026-11-11 option A; 2026-11-13 Q1 B, Q2 A; 2026-11-14 Q3 A, Q4 A), KAN-634, KAN-644,
-KAN-672, KAN-673, KAN-680, KAN-706, KAN-724, KAN-733; ADR-131, ADR-160, ADR-182. Last verified against main@2b15507 (2026-11-30). -->
+KAN-672, KAN-673, KAN-680, KAN-706, KAN-724, KAN-733; ADR-131, ADR-160, ADR-182, ADR-298. Last verified against main@ddd3bda (2026-12-07). -->
 
 # Merging two vehicle records (FR-V-12)
 
@@ -73,7 +76,8 @@ KAN-672, KAN-673, KAN-680, KAN-706, KAN-724, KAN-733; ADR-131, ADR-160, ADR-182.
   duplicate, two running stays of one Betrieb becoming one (`aftersales.md`). Planning's
   `planning.bookings_on_vehicle_merged` (KAN-939) moves every booking of the duplicate, in every Betrieb, to
   the live record — composed in `app/planning_vehicle_merge.py` (vehicle sits above planning; ADR-232's
-  pattern); booking labels stay as booked.
+  pattern); booking labels stay as booked; a booking written later on an order still naming the duplicate takes
+  the live record (`service_order.live_planner_car_id`, KAN-972, ADR-298).
 - **A merged duplicate's VIN never links the dead record** (ADR-160 as amended, KAN-723): a
   configuration's VIN and the trade-in/valuation match follow the merge (`live_vehicle_mdm`); the
   purchase booking and «VIN korrigieren» (KAN-729) are 409 `vin_names_merged_vehicle` with the survivor's number and VIN —

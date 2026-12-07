@@ -28,7 +28,7 @@ paths:
 ---
 <!-- Maintainer note. ADR-056, ADR-058, ADR-102, ADR-179. Split out of ui-grid.md by KAN-743
 (2026-11-17): what a grid with filters, views or URL state needs; every grid's rules stay there.
-Last verified against main@2b15507 (2026-11-30). -->
+Last verified against main@ddd3bda (2026-12-07). -->
 
 # Grid filters, views and URL state
 

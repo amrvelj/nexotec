@@ -22,9 +22,12 @@ paths:
   - "tests/core/test_daily_scheduler.py"
   - "tests/core/test_worker_observability.py"
   - "tests/cross_context/test_reconciliation*.py"
+  - "app/core/merge_chain.py"
+  - "tests/cross_context/test_kan1001_merge_chain_race.py"
+  - "app/api/v1/outbox_drain.py"
 ---
 <!-- Maintainer note. Moved out of events.md by KAN-615 (2026-11-13) so the broad file stays
-small; ADR-047 addendum, ADR-081, ADR-105, ADR-107. Last verified against main@2b15507 (2026-11-30); planning's jobs added by KAN-808 PR-1b. -->
+small; ADR-047 addendum, ADR-081, ADR-105, ADR-107. Last verified against main@ddd3bda (2026-12-07); planning's jobs added by KAN-808 PR-1b. -->
 
 # The worker, daily jobs and label refreshes
 
@@ -74,8 +77,8 @@ small; ADR-047 addendum, ADR-081, ADR-105, ADR-107. Last verified against main@2
   `contact.vehicle_party_labels_on_summary_changed`): the consumer re-reads the label through
   the owner's `public`, never trusting the payload (delivery is unordered); the nightly job stays
   the backstop.
-- **Vehicle keeps a configuration a host took** from the hosts' facts (five consumers
-  `vehicle.configuration_taken_by_*`); `vehicle.configurations.purge_unattached` asks the hosts'
+- **Vehicle keeps a configuration a host took** from the hosts' facts (six consumers
+  `vehicle.configuration_taken_by_*`, the workshop order's included, KAN-862); `vehicle.configurations.purge_unattached` asks the hosts'
   read-only `referenced_configuration_ids` before deleting one never taken, 30 days after
   creation (`vehicle-configurator.md`).
 - **Staging's drain on demand** (KAN-952, ADR-263): `app/outbox_drain.py` runs the worker's consumers

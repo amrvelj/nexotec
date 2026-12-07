@@ -14,9 +14,15 @@ paths:
   - "frontend/apps/dms/src/pages/legal/**"
   - "frontend/apps/dms/src/pages/DetailBreadcrumb*"
   - "frontend/apps/dms/src/architecture/lazy-routes*"
+  - "frontend/apps/dms/src/architecture/chunk-groups*"
+  - "frontend/apps/dms/chunkGroups.ts"
+  - "frontend/apps/dms/vite.config.ts"
+  - "frontend/apps/dms/src/shared/sessionDuties*"
+  - "frontend/apps/dms/src/modules/aftersales/pages/Workshop*"
+  - "frontend/apps/dms/src/modules/aftersales/phone/**"
 ---
-<!-- Maintainer note. UI/UX Specification (Application Shell), FR-UI-07, ADR-084, ADR-108. Split out
-of ui.md by KAN-615 (2026-11-13). Last verified against main@2b15507 (2026-11-30). -->
+<!-- Maintainer note. UI/UX Specification (Application Shell), FR-UI-07, ADR-084, ADR-108, ADR-245, ADR-280, ADR-299. Split out
+of ui.md by KAN-615 (2026-11-13). Last verified against main@ddd3bda (2026-12-07). -->
 
 # The application shell
 
@@ -60,14 +66,18 @@ of ui.md by KAN-615 (2026-11-13). Last verified against main@2b15507 (2026-11-30
 - **Every screen but the sign-in loads on demand:** a new route's page goes into `App.tsx` through
   `lazyPage(() => import('./pages/X'), 'X')` — a module's page `import('./modules/<module>/pages/X')`
   (ADR-161) — never a static import. `LoginPage`, `ProtectedRoute`,
-  `RequireEntitlement`, `RequireBetriebsAdmin`, `MovedAddress` (KAN-910), `AuthProvider`, `DmsShell` and `RouteSuspense` stay eager, and
-  `src/architecture/lazy-routes.test.ts` checks that none of them, nor `App.tsx` beyond
+  `RequireEntitlement`, `RequireBetriebsAdmin`, `MovedAddress` (KAN-910), `AuthProvider`, `DmsShell`, `PhoneLayout`, `PhoneStart` and `RouteSuspense` stay eager, and
+  `src/architecture/lazy-routes.test.ts` checks that none of them but the two phone ones (not yet in its
+  `EAGER_MODULES`), nor `App.tsx` beyond
   `LoginPage`, imports a page statically. `RouteSuspense` shows the loading state on a hard load
   and a translated reload screen when a chunk cannot be fetched (a tab older than the deploy). On
   in-app navigation the previous screen stays up until the next chunk arrives — never blank, no
   loader (React Router 7's `startTransition`; no render test pins it).
+- **The production build groups the start-up code by kind** (KAN-991, ADR-280): `react`, `icons`, `vendor`,
+  `locale`, `shared` (`chunkGroups.ts`, pinned by `src/architecture/chunk-groups.test.ts`); `experimental.chunkImportMap`
+  stays off — an edited start-up file renames the files importing it (`vite.config.ts`, KAN-1020, ADR-299).
 - **The technician's phone is the one exception to the 1280 × 720 minimum** (Anto, 2026-11-30; KAN-814 part 4b):
-  `/workshop…` renders under the kit's `PhoneShell` (header with back and menu, one column ≤ 560 px, neutral —
+  `/workshop…` renders under the kit's `PhoneShell` (ADR-245; header with back and menu, one column ≤ 560 px, neutral —
   purple stays for actions; the same notice slot), signed in like every screen, without the sidebar
   (`layout/PhoneLayout.tsx`). Every shell does the session's duties of `shared/sessionDuties.tsx` (the UI language,
   push bound to the session, the notice slot: support banner and deployment notice). On a

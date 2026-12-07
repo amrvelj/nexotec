@@ -1,0 +1,34 @@
+---
+paths:
+  - "app/planning/api/**"
+  - "frontend/apps/dms/src/pages/PlannerResourcesPage*"
+  - "frontend/apps/dms/src/components/plannerResources/**"
+  - "frontend/apps/dms/src/modules/planning/**"
+  - "frontend/packages/ui-kit/src/planner/**"
+---
+<!-- Maintainer note. Split out of planning.md by KAN-1044 (drift audit 2026-12-07, the byte budget): the S7
+screen (KAN-808 PR-2) and the planner page (KAN-809; ADR-231). The context's rules stay in planning.md.
+Last verified against main@ddd3bda (2026-12-07). -->
+
+# Planning's screens: S7 resources and the planner page
+
+- **Built (KAN-808 PR-2): the S7 screen** `/administration/workshop/planner-resources` (`PlannerResourcesPage`,
+  `components/plannerResources/`; a «Werkstatt» tab since KAN-963, shown with `aftersales`, capability `planner_resources` — read-only
+  without the write). It embeds the shared `SettingRows` for O6 and O7 (the same rows as
+  `/administration/settings/planning`; their `divides`/`multipleOf` hinted and checked, `platform-settings.md`), then
+  the three lists — a name in the UI language from `nameTranslations`, else `name`; a sample badge with «Bestätigen»;
+  delete offered disabled while a resource uses the entry — and the resources per location (filter): a person added
+  from `/person-candidates` with the kit's `Picker`, a workplace by name; type, qualifications, sort order, deactivate
+  (a confirm that says its bookings are marked) and reactivate; `personActsHere: false` marked «Arbeitet nicht mehr
+  hier»; the working week a PUT with If-Match. Every versioned write sends If-Match; a refusal shows through
+  `apiRefusalText`, a stale 409 with «Neu laden». The booking UI is the planner page (below).
+- **Built (KAN-809; ADR-231): the planner page** `/planner` (`modules/planning`, sidebar «Planer» with
+  `aftersales`), PL1: one Europe/Zurich day of one location (both in the URL), a row per person and per
+  workplace in the kit's `ResourceDayGrid`, off-duty hatched, «neu einplanen» in words. API
+  `api/bookings.py`, matrix row `planner` (ruling 180: aftersales and the manager read and write):
+  `GET …/planning/day` (bookings not released holding a resource of the location, overlapping the day;
+  O6 or null), `PATCH …/bookings/{id}` (move, If-Match, `confirmedWarnings`), `POST …/bookings/{id}/release`,
+  `POST …/blocks`. PL2 changes and releases only — work and slots are booked from the order (KAN-812;
+  Anto, 2026-11-26); a warning is overruled by re-sending exactly the warnings shown, and the dialog says
+  it is recorded. PL4: people and/or workplaces, from, to, an optional note (no car, no weekly repeat).
+  Times are Zurich's whatever the browser's zone (`plannerTime.ts`).
