@@ -138,6 +138,7 @@
     "app/parts/services/article_links.py::_refuse::reason": {
       "kind": "refusal",
       "values": [
+        "parts_alternative_add_and_remove",
         "parts_alternative_itself",
         "parts_alternative_unknown",
         "parts_successor_cycle",
