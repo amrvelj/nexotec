@@ -111,6 +111,40 @@ describe("RepeatableRowGroup column template (KAN-460)", () => {
   });
 });
 
+describe("RepeatableRowGroup add row refusal (KAN-951)", () => {
+  it("says a refused add on a line of its own, across the whole row", async () => {
+    const user = userEvent.setup();
+    renderGroup({
+      rows: [],
+      valueEditorMinWidth: 264,
+      onCreate: async () => {
+        throw new Error("refused");
+      },
+      describeError: () => "Telefonnummer: Geben Sie die ganze Nummer ein.",
+    });
+    await user.click(screen.getByRole("button", { name: /Add phone/ }));
+    await user.type(screen.getByRole("textbox", { name: "Numéro" }), "12");
+    await user.click(screen.getByRole("button", { name: LABELS.save }));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Telefonnummer: Geben Sie die ganze Nummer ein.");
+    // Not in the 18px star column the next grid cell would be.
+    expect(alert.style.gridColumn).toBe("1 / -1");
+    expect(rowOf(alert).dataset.rowLayout).toBe("template");
+  });
+
+  it("says it under the stacked row too", async () => {
+    const user = userEvent.setup();
+    fakeGroupWidth(500);
+    renderGroup({ rows: [], valueEditorMinWidth: 432, onCreate: async () => Promise.reject(new Error("refused")), describeError: () => "Nein." });
+    await user.click(screen.getByRole("button", { name: /Add phone/ }));
+    await user.type(screen.getByRole("textbox", { name: "Numéro" }), "12");
+    await user.click(screen.getByRole("button", { name: LABELS.save }));
+
+    expect((await screen.findByRole("alert")).style.flexBasis).toBe("100%");
+  });
+});
+
 describe("RepeatableRowGroup in a narrow card (KAN-267, KAN-460)", () => {
   it("stacks the cells, each with its own label, and keeps the value editor at its minimum", () => {
     fakeGroupWidth(500); // narrower than the template at 432px

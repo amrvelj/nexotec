@@ -660,7 +660,17 @@ function AddRow({
           {cancelLabel}
         </button>
       </div>
-      {addError && <span style={{ fontSize: 11, color: semantic.destructive.text }}>{addError}</span>}
+      {/* KAN-951: the refusal takes a line of its own under the row — in the
+          template it landed in the 18px star column, where nobody read it. */}
+      {addError && (
+        <span
+          role="alert"
+          data-row-part="add-error"
+          style={{ fontSize: 11, color: semantic.destructive.text, ...(template ? { gridColumn: "1 / -1" } : { flexBasis: "100%" }) }}
+        >
+          {addError}
+        </span>
+      )}
     </div>
   );
 }
