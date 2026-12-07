@@ -64,24 +64,27 @@ describe('DmsShell navigation follows the module entitlements (KAN-198)', () => 
     expect(await within(nav).findByText(t('shell.nav.contacts'))).toBeInTheDocument()
     // KAN-810: the workshop orders, «Aufträge».
     expect(within(nav).getByText(t('shell.nav.orders'))).toBeInTheDocument()
+    // KAN-963 (ADR-258): «Teile» is Aftersales' area — the switch «Parts» is not needed to see it.
+    expect(within(nav).getByRole('link', { name: t('shell.nav.parts') })).toHaveAttribute('href', '/parts')
     for (const hidden of ['shell.nav.sales', 'shell.nav.inventory', 'shell.nav.valuations']) {
       expect(within(nav).queryByText(t(hidden))).not.toBeInTheDocument()
     }
-    // KAN-806, KAN-808: the Aftersales master data in administration shows with aftersales.
+    // KAN-963 (ruling 197): the Aftersales master data in administration is the one menu
+    // «Werkstatt» (labour rates, service catalogue, planner resources, Parts' settings are its
+    // tabs) and shows with aftersales.
     await userEvent.click(within(nav).getByRole('button', { name: t('shell.nav.administration') }))
-    expect(within(nav).getByText(t('shell.nav.labourRates'))).toBeInTheDocument()
-    expect(within(nav).getByText(t('shell.nav.plannerResources'))).toBeInTheDocument()
+    expect(within(nav).getByRole('link', { name: t('shell.nav.workshop') })).toHaveAttribute('href', '/administration/workshop')
     // never entitlement-hidden: master data, and administration entries without a module
     expect(within(nav).getByText(t('shell.nav.vehicles'))).toBeInTheDocument()
     expect(within(nav).getByText(t('shell.nav.locations'))).toBeInTheDocument()
   })
 
-  it('a Betrieb without aftersales sees neither labour rates nor planner resources (KAN-806, KAN-808)', async () => {
+  it('a Betrieb without aftersales sees no menu «Werkstatt» in administration (KAN-806, KAN-808, KAN-963)', async () => {
     renderShell(['sales'])
     const nav = await screen.findByRole('navigation', { name: t('shell.sidebar.mainNavigation') })
     expect(await within(nav).findByText(t('shell.nav.sales'))).toBeInTheDocument()
     await userEvent.click(within(nav).getByRole('button', { name: t('shell.nav.administration') }))
-    for (const hidden of ['shell.nav.orders', 'shell.nav.labourRates', 'shell.nav.plannerResources']) {
+    for (const hidden of ['shell.nav.orders', 'shell.nav.workshop', 'shell.nav.parts']) {
       expect(within(nav).queryByText(t(hidden))).not.toBeInTheDocument()
     }
     expect(within(nav).getByText(t('shell.nav.locations'))).toBeInTheDocument()

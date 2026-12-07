@@ -169,6 +169,19 @@ CAPABILITY_MATRIX: dict[str, Capability] = {
     "labour_rates": Capability(read_roles=frozenset({_AS, _P, _F}), write_roles=_MANAGER_ONLY),
     # KAN-808 (Anto, 2026-11-25): the planner's resources and lists (S7) — aftersales and the manager read.
     "planner_resources": Capability(read_roles=frozenset({_AS}), write_roles=_MANAGER_ONLY),
+    # KAN-963 (ADR-262): Parts' units, article groups and reasons — the desk, the parts store and the
+    # auditor read; the manager writes (Dealer Administration, page «Werkstatt»).
+    "parts_master_data": Capability(read_roles=frozenset({_AS, _P, _AU}), write_roles=_MANAGER_ONLY),
+    # KAN-963 (ADR-262, section 3.19 «change articles and prices»; ruling 198): the desk, the parts
+    # store and the auditor read articles and suppliers, the role parts and the manager change them —
+    # the supplier's parts data included (ruling 204).
+    "parts_articles": Capability(read_roles=frozenset({_AS, _P, _AU}), write_roles=frozenset({_P})),
+    # KAN-963 (ADR-262, section 3.19 «see purchase prices and cost»): a reading right only — the desk,
+    # the parts store, the auditor and the manager see an article's purchase price (and later a line's
+    # cost); the technician sees no price (checks 152, 153). Prices are written under `parts_articles`.
+    "parts_purchase_prices": Capability(
+        read_roles=frozenset({_AS, _P, _AU}), write_roles=_MANAGER_ONLY, manager_can_write=False
+    ),
     # KAN-809 (ruling 180, 24.11.2026): the planner page — whoever has the role aftersales decides
     # at the desk (changes, releases, blocks); the manager everything; the technician has his phone.
     "planner": Capability(read_roles=frozenset({_AS}), write_roles=frozenset({_AS})),
@@ -233,17 +246,29 @@ for _name, _capability in CAPABILITY_MATRIX.items():
     )
 
 
+def _reads(cap: Capability, *, roles: frozenset[AccessRole], is_dealer_manager: bool) -> bool:
+    if AccessRole.PLATFORM_ADMIN in roles:
+        return True
+    if cap.read_roles is None or roles & cap.read_roles:
+        return True
+    return cap.manager_can_read and is_dealer_manager
+
+
+def may_read(capability: str, *, roles: frozenset[AccessRole], is_dealer_manager: bool) -> bool:
+    """The matrix's read cell for these roles — the one rule `require_read` enforces, for a
+    route that shows part of a record only to who may read another row (KAN-963: an article's
+    purchase price behind `parts_purchase_prices`)."""
+
+    return _reads(CAPABILITY_MATRIX[capability], roles=roles, is_dealer_manager=is_dealer_manager)
+
+
 def require_read(capability: str):
     """Dependency factory: `Depends(require_read("contacts"))`."""
 
     cap = CAPABILITY_MATRIX[capability]
 
     def _check(principal: Principal = Depends(get_current_principal)) -> Principal:
-        if AccessRole.PLATFORM_ADMIN in principal.roles:
-            return principal
-        if cap.read_roles is None or principal.roles & cap.read_roles:
-            return principal
-        if cap.manager_can_read and principal.is_dealer_manager:
+        if _reads(cap, roles=principal.roles, is_dealer_manager=principal.is_dealer_manager):
             return principal
         raise ForbiddenError(f"Not permitted to read '{capability}'.")
 

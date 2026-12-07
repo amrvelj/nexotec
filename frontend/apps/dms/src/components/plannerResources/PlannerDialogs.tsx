@@ -45,8 +45,8 @@ export interface ListEntryBody {
 }
 
 /** Runs a save, keeping its refusal on the dialog (a stale version offers a reload). */
-function useSave() {
-  const { refusal, refuse, clear, reloadLabel } = useRefusal()
+function useSave(fallbackKey?: string) {
+  const { refusal, refuse, clear, reloadLabel } = useRefusal(fallbackKey)
   const [submitting, setSubmitting] = useState(false)
   const submit = async (call: () => Promise<void>) => {
     setSubmitting(true)
@@ -230,6 +230,7 @@ export function ConfirmDialog({
   onClose,
   onConfirm,
   onReload,
+  fallbackKey,
 }: {
   title: string
   body: string
@@ -237,9 +238,11 @@ export function ConfirmDialog({
   onClose: () => void
   onConfirm: () => Promise<void>
   onReload: () => void
+  /** The text of a refusal that names no reason, for a caller outside the planner's lists (KAN-963). */
+  fallbackKey?: string
 }) {
   const { t } = useTranslation()
-  const { refusal, reloadLabel, submitting, submit } = useSave()
+  const { refusal, reloadLabel, submitting, submit } = useSave(fallbackKey)
   return (
     <FormDialog
       opened

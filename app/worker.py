@@ -34,6 +34,7 @@ from app.aftersales.public import (
     oldest_order_label_age_seconds,
     oldest_package_label_age_seconds,
 )
+from app.checklist_registry import register_checklist_contributions
 from app.contact.consumers import (
     handle_stock_item_booking_purchased_message,
     handle_stock_item_booking_storno_message,
@@ -108,6 +109,8 @@ from app.labour_rate_agreement_merge import (
 )
 from app.message_type_registry import register_message_types
 from app.ownership_registry import register_ownership_providers
+from app.parts import consumers as parts_consumers
+from app.parts import public as parts_public
 from app.planning.consumers import ORDER_VEHICLE_IDENTIFIED_CONSUMER_NAME as PLANNING_ORDER_VEHICLE_IDENTIFIED_CONSUMER
 from app.planning.consumers import SAMPLE_NAMES_CONSUMER_NAME as PLANNING_SAMPLE_NAMES_CONSUMER
 from app.planning.consumers import SAMPLE_NAMES_EVENT_TYPE as PLANNING_SAMPLE_NAMES_EVENT
@@ -553,12 +556,30 @@ def register_handlers(transport: InProcessTransport) -> None:
         consumer_name=PLANNING_STARTING_SETS_CONSUMER,
         handler=copy_starting_sets_on_module_granted,
     )
+    # KAN-963 (rulings 196, 213, 219; ADR-258) — Aftersales, not «Parts», copies the units and groups once.
+    transport.register(
+        parts_consumers.STARTING_UNITS_EVENT_TYPE,
+        consumer_name=parts_consumers.STARTING_UNITS_CONSUMER_NAME,
+        handler=parts_consumers.handle_module_entitlement_granted_message,
+    )
     # KAN-841 — the Betrieb's correspondence language changed: its planner
     # entries that are still samples take that language's name.
     transport.register(
         PLANNING_SAMPLE_NAMES_EVENT,
         consumer_name=PLANNING_SAMPLE_NAMES_CONSUMER,
         handler=rename_planner_samples_on_dealership_updated,
+    )
+    # KAN-963 (ruling 174; KAN-841's rule) — likewise Parts' units and groups still samples.
+    transport.register(
+        parts_consumers.SAMPLE_NAMES_EVENT_TYPE,
+        consumer_name=parts_consumers.SAMPLE_NAMES_CONSUMER_NAME,
+        handler=parts_consumers.handle_dealership_updated_message,
+    )
+    # KAN-963 (ADR-267) — a contact merge moves Parts' supplier rows naming the duplicate.
+    transport.register(
+        parts_consumers.CONTACT_MERGED_EVENT_TYPE,
+        consumer_name=parts_consumers.CONTACT_MERGED_CONSUMER_NAME,
+        handler=parts_consumers.handle_contact_merged_message,
     )
     # KAN-862 (ADR-242 T3) — the workshop order's car got its VIN: its bookings move from the
     # configuration to the record (planning names no context above it; the event is handed in here).
@@ -637,6 +658,8 @@ def _heartbeat(db, transport: InProcessTransport) -> None:
     record_label_age_seconds("aftersales.package", package_label_age)
     agreement_label_age = oldest_agreement_contact_label_age_seconds(db)
     record_label_age_seconds("platform.labour_rate_agreement", agreement_label_age)
+    record_label_age_seconds("parts.supplier", parts_public.oldest_supplier_label_age_seconds(db))
+    record_label_age_seconds("parts.location", parts_public.oldest_location_label_age_seconds(db))
     valuation_configuration_label_age = oldest_valuation_configuration_label_age_seconds(db)
     record_label_age_seconds("valuation.configuration", valuation_configuration_label_age)
 
@@ -706,6 +729,8 @@ def register_process_registries() -> None:
     register_status()
     register_contact_message_types()
     register_setting_declarations()
+    # KAN-963 (ADR-266): the checklist items owned above platform, for the checklist's daily job.
+    register_checklist_contributions()
 
 
 def run(*, max_iterations: int | None = None) -> None:

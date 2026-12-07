@@ -1,0 +1,117 @@
+{
+  "readOnly": "Seule la direction modifie ces entrées ; vous pouvez les consulter.",
+  "loadError": "Les entrées n'ont pas pu être chargées.",
+  "saveError": "La modification n'a pas pu être enregistrée.",
+  "settings": {
+    "title": "Prix, délais et facteurs"
+  },
+  "articleGroups": {
+    "title": "Groupes d'articles",
+    "note": "Chaque article appartient à un groupe d'articles. Un nouvel article propose le groupe marqué « Par défaut ». Sans groupe d'articles, aucun article ne peut être saisi.",
+    "add": "Ajouter un groupe d'articles",
+    "empty": "Aucun groupe d'articles pour l'instant. Saisissez le premier pour pouvoir saisir des articles.",
+    "createTitle": "Ajouter un groupe d'articles",
+    "editTitle": "Modifier le groupe d'articles",
+    "deleteTitle": "Supprimer le groupe d'articles",
+    "noMarkup": "Pas de majoration",
+    "markupValue": "{{percent}} %",
+    "withoutAsking": "Sans demande",
+    "pairwise": "Par paire",
+    "defaultBadge": "Par défaut",
+    "makeDefault": "Définir par défaut",
+    "makeDefaultNamed": "Définir par défaut : {{name}}",
+    "makeDefaultError": "Le groupe d'articles par défaut n'a pas pu être modifié."
+  },
+  "samples": {
+    "badge": "Modèle",
+    "confirm": "Confirmer",
+    "confirmNamed": "Confirmer : {{name}}",
+    "note": "Les entrées «Modèle» proviennent du jeu de départ de Nexotec. Confirmez-les ou adaptez-les.",
+    "confirmError": "L'entrée n'a pas pu être confirmée."
+  },
+  "units": {
+    "title": "Unités",
+    "note": "Les unités dans lesquelles les articles sont tenus.",
+    "add": "Ajouter une unité",
+    "empty": "Aucune unité pour l'instant.",
+    "createTitle": "Ajouter une unité",
+    "editTitle": "Modifier l'unité",
+    "deleteTitle": "Supprimer l'unité",
+    "decimals": "Avec décimales",
+    "wholeOnly": "Nombres entiers seulement"
+  },
+  "reasons": {
+    "title": "Motifs",
+    "note": "Les motifs proposés au choix. Si une liste est vide, le motif est saisi au clavier.",
+    "return": {
+      "title": "Motifs d'un retour",
+      "add": "Ajouter un motif",
+      "empty": "Aucun motif saisi : le motif est saisi au clavier.",
+      "createTitle": "Ajouter un motif de retour",
+      "editTitle": "Modifier le motif de retour",
+      "deleteTitle": "Supprimer le motif de retour"
+    },
+    "stock_correction": {
+      "title": "Motifs d'une correction de stock",
+      "add": "Ajouter un motif",
+      "empty": "Aucun motif saisi : le motif est saisi au clavier.",
+      "createTitle": "Ajouter un motif de correction de stock",
+      "editTitle": "Modifier le motif de correction de stock",
+      "deleteTitle": "Supprimer le motif de correction de stock"
+    },
+    "close_rest": {
+      "title": "Motifs de clôture du reste d'une commande",
+      "add": "Ajouter un motif",
+      "empty": "Aucun motif saisi : le motif est saisi au clavier.",
+      "createTitle": "Ajouter un motif de clôture d'un reste",
+      "editTitle": "Modifier le motif de clôture d'un reste",
+      "deleteTitle": "Supprimer le motif de clôture d'un reste"
+    },
+    "write_off": {
+      "title": "Motifs d'une passation en perte",
+      "add": "Ajouter un motif",
+      "empty": "Aucun motif saisi : le motif est saisi au clavier.",
+      "createTitle": "Ajouter un motif de passation en perte",
+      "editTitle": "Modifier le motif de passation en perte",
+      "deleteTitle": "Supprimer le motif de passation en perte"
+    }
+  },
+  "entryDialog": {
+    "name": "Nom",
+    "nameHint": "Le nom s'applique dans chaque langue pour laquelle vous ne saisissez pas de traduction.",
+    "translation": "Nom en {{language}}",
+    "markup": "Majoration en pour cent",
+    "markupHint": "La majoration sur le prix d'achat, de 0 à 9999.99 %. Elle ne sert à proposer un prix de vente que si l'article n'a ni prix fixé à la main ni prix catalogue. Vide : aucun prix n'est proposé à partir du prix d'achat.",
+    "markupInvalid": "La majoration se situe entre 0 et 9999.99 %.",
+    "withoutAsking": "Peut être ajouté sans demande",
+    "withoutAskingHint": "Les articles en stock de ce groupe peuvent être ajoutés à un ordre accepté sans demander, tant que la limite suffit. La position est marquée «Ajouté sans demande».",
+    "pairwise": "Par paire",
+    "pairwiseHint": "Les articles de ce groupe se montent par paire. Si une seule pièce est là et que rien d'autre n'arrive, Nexotec demande : répartir, ou renvoyer ce qui est arrivé et tout commander à nouveau.",
+    "takesDecimals": "Accepte les décimales",
+    "takesDecimalsHint": "Les quantités dans cette unité peuvent avoir des décimales, par exemple 1.5 litre. Sans la coche, seules des quantités entières sont possibles."
+  },
+  "languages": {
+    "de": "allemand",
+    "fr": "français",
+    "it": "italien",
+    "en": "anglais"
+  },
+  "columns": {
+    "name": "Nom",
+    "markup": "Majoration",
+    "withoutAsking": "Sans demande",
+    "pairwise": "Par paire",
+    "takesDecimals": "Quantités",
+    "actions": "Actions"
+  },
+  "actions": {
+    "edit": "Modifier",
+    "editNamed": "Modifier : {{name}}",
+    "delete": "Supprimer",
+    "deleteNamed": "Supprimer : {{name}}",
+    "deleteBody": "«{{name}}» sera supprimé. Cette action est irréversible."
+  },
+  "missing": {
+    "name": "Saisissez un nom."
+  }
+}

@@ -12,6 +12,13 @@ individual is not VAT-registered; an unconfirmed business is unknown (None),
 so the booking user decides. The purchase dialog applies the same rule to the
 contact it shows (`supplierVatPrefill`, frontend), and the booking audits a
 departure from it.
+
+Parts reads the same contact (KAN-963; slice 2, section 3.2; ADR-267): for Parts a
+supplier is a **business** contact holding the role (Anto, 2026-12-04, ruling 199 —
+a private person who sold the garage a car holds the role for Stock's booking and
+is no parts supplier), so `SupplierContact` says whether the contact is a business,
+and `list_supplier_businesses` hands the group's business contacts that hold the
+role today, by name and in pages — what Parts' suppliers list lays its own rows beside.
 """
 
 import dataclasses
@@ -21,6 +28,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.contact.models.contact import Contact, ContactLifecycleStatus, ContactRole, ContactRoleAssignment, ContactType
+from app.contact.services import contact_common, contact_search
 from app.contact.services.contact_refs import contact_display_name, get_contact_or_404
 
 
@@ -33,6 +41,25 @@ class SupplierContact:
     # True / False read from the contact; None when nobody can tell (an
     # unconfirmed business).
     vat_registered_prefill: bool | None
+    # KAN-963: a parts supplier is a business contact (ruling 199).
+    is_business: bool = False
+
+
+@dataclasses.dataclass(frozen=True)
+class SupplierBusiness:
+    """A business contact holding the supplier role, as Parts' suppliers list reads it."""
+
+    id: uuid.UUID
+    label: str
+
+
+@dataclasses.dataclass(frozen=True)
+class SupplierBusinessPage:
+    items: list[SupplierBusiness]
+    next_cursor: str | None
+    # Exact below the count threshold, «at least» above it — as the contacts list counts.
+    total: int
+    total_is_estimate: bool
 
 
 def vat_registered_prefill(*, contact_type: ContactType, vat_registered: bool, vat_status_confirmed: bool) -> bool | None:
@@ -71,4 +98,27 @@ def supplier_contact(db: Session, *, group_id: uuid.UUID, contact_id: uuid.UUID)
             vat_registered=contact.vat_registered,
             vat_status_confirmed=contact.vat_status_confirmed,
         ),
+        is_business=contact.contact_type == ContactType.BUSINESS,
+    )
+
+
+def list_supplier_businesses(
+    db: Session, *, group_id: uuid.UUID, limit: int, cursor: str | None
+) -> SupplierBusinessPage:
+    """A page of the business contacts of `group_id` that hold the supplier role today, by
+    name; a merged contact is left out (its survivor stands for it). Paged like every list
+    (ruling 199 makes it every company the group ever bought from, a car included): `cursor`
+    is what the page before returned, never built by the caller. SELECTs only; the
+    group-scoped read itself is `contact_search.businesses_holding_role`."""
+
+    rows, next_cursor, total, total_is_estimate = contact_search.businesses_holding_role(
+        db, group_id=group_id, role=ContactRole.SUPPLIER, limit=limit, cursor=cursor
+    )
+    return SupplierBusinessPage(
+        items=[
+            SupplierBusiness(id=row.id, label=contact_common.contact_display_name(row)) for row in rows
+        ],
+        next_cursor=next_cursor,
+        total=total,
+        total_is_estimate=total_is_estimate,
     )

@@ -53,6 +53,10 @@ const ALLOWED_STRINGS: Record<string, [string, Language[]]> = {
   'serviceOrder:billingCategory.customer': ['the billing category «Kunde» of a job', ALL],
   // AutoScout24's own credential field: the dealer's customer number at AutoScout24.
   'integrationEnums:configKey.kundennummer': ["the marketplace's account number, as it names it", ALL],
+  // KAN-963 (T14, T15): the garage's own number as the supplier's customer, as the design words it; the
+  // API calls it `accountNumber` (ADR-210). The garage is the customer here, not a contact.
+  'parts:supplier.accountNumber': ["the garage's number at the supplier", ALL],
+  'parts:supplier.accountNumberInline': ["the garage's number at the supplier", ALL],
   // OAuth vocabulary («Client-ID», «client secret»), French uses the same word.
   'integrationEnums:configKey.clientId': ['OAuth client', ['fr']],
   'integrationEnums:secretSlot.client_secret': ['OAuth client', ['fr']],

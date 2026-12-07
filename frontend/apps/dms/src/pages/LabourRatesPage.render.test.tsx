@@ -161,7 +161,7 @@ describe('LabourRatesPage (KAN-806)', () => {
 
   it('shows each rate with its status; only a rate still to come can be withdrawn', async () => {
     install({ entered: 'net' })
-    renderWithProviders(<LabourRatesPage />, { route: '/administration/labour-rates' })
+    renderWithProviders(<LabourRatesPage />, { route: '/administration/workshop/labour-rates' })
     const table = await ratesTable()
     const scheduled = within(table).getByRole('row', { name: (n) => n.includes('01.12.2026') })
     const inForce = within(table).getByRole('row', { name: (n) => n.includes('25.11.2026') })
@@ -174,7 +174,7 @@ describe('LabourRatesPage (KAN-806)', () => {
 
   it('without O16 says so and offers no rate entry', async () => {
     install({ entered: null })
-    renderWithProviders(<LabourRatesPage />, { route: '/administration/labour-rates' })
+    renderWithProviders(<LabourRatesPage />, { route: '/administration/workshop/labour-rates' })
     expect(await screen.findByText(i18n.t('labourRates.settings.enteredNotSet'))).toBeInTheDocument()
     expect(screen.getByRole('button', { name: i18n.t('labourRates.rates.add') })).toBeDisabled()
   })
@@ -190,7 +190,7 @@ describe('LabourRatesPage (KAN-806)', () => {
         },
       ],
     })
-    renderWithProviders(<LabourRatesPage />, { route: '/administration/labour-rates' })
+    renderWithProviders(<LabourRatesPage />, { route: '/administration/workshop/labour-rates' })
     await ratesTable()
     await userEvent.click(screen.getByRole('button', { name: i18n.t('labourRates.rates.add') }))
     const dialog = await screen.findByRole('dialog', { name: i18n.t('labourRates.rateDialog.title', { name: 'Mechanik' }) })
@@ -209,7 +209,7 @@ describe('LabourRatesPage (KAN-806)', () => {
 
   it('lists the people of a category', async () => {
     install({ entered: 'net' })
-    renderWithProviders(<LabourRatesPage />, { route: '/administration/labour-rates' })
+    renderWithProviders(<LabourRatesPage />, { route: '/administration/workshop/labour-rates' })
     const card = await screen.findByRole('article', { name: 'Mechanik' })
     expect(within(card).getByText('Lea Meier')).toBeInTheDocument()
     expect(within(card).getByRole('button', { name: i18n.t('labourRates.members.remove', { name: 'Lea Meier' }) })).toBeInTheDocument()
@@ -227,7 +227,7 @@ describe('LabourRatesPage (KAN-806)', () => {
         },
       ],
     })
-    renderWithProviders(<LabourRatesPage />, { route: '/administration/labour-rates' })
+    renderWithProviders(<LabourRatesPage />, { route: '/administration/workshop/labour-rates' })
     await ratesTable()
     // Only a location has O16: the page says rates go at those locations only.
     expect(screen.getByText(i18n.t('labourRates.settings.enteredAtLocationsOnly'))).toBeInTheDocument()
@@ -253,7 +253,7 @@ describe('LabourRatesPage (KAN-806)', () => {
         { method: 'POST', match: new RegExp(`${BASE.source}/labour-rates/rate-2/withdraw$`), handler: () => CATEGORY },
       ],
     })
-    renderWithProviders(<LabourRatesPage />, { route: '/administration/labour-rates' })
+    renderWithProviders(<LabourRatesPage />, { route: '/administration/workshop/labour-rates' })
     const card = await screen.findByRole('article', { name: 'Mechanik' })
     await userEvent.click(within(card).getByRole('button', { name: i18n.t('labourRates.categories.edit') }))
     const edit = await screen.findByRole('dialog', { name: i18n.t('labourRates.categoryDialog.editTitle') })
@@ -290,7 +290,7 @@ describe('LabourRatesPage (KAN-806)', () => {
         },
       ],
     })
-    renderWithProviders(<LabourRatesPage />, { route: '/administration/labour-rates' })
+    renderWithProviders(<LabourRatesPage />, { route: '/administration/workshop/labour-rates' })
     const card = await screen.findByRole('article', { name: 'Mechanik' })
     await userEvent.click(
       within(card).getByRole('button', { name: i18n.t('labourRates.members.remove', { name: 'Lea Meier' }) }),
@@ -313,7 +313,7 @@ describe('LabourRatesPage (KAN-806)', () => {
         { method: 'POST', match: new RegExp(`${BASE.source}/labour-rate-agreements$`), handler: () => ({}) },
       ],
     })
-    renderWithProviders(<LabourRatesPage />, { route: '/administration/labour-rates' })
+    renderWithProviders(<LabourRatesPage />, { route: '/administration/workshop/labour-rates' })
     await ratesTable()
     await userEvent.click(screen.getByRole('button', { name: i18n.t('labourRates.agreements.add') }))
     const dialog = await screen.findByRole('dialog', { name: i18n.t('labourRates.agreementDialog.title') })
@@ -370,7 +370,7 @@ describe('LabourRatesPage (KAN-806)', () => {
         },
       ],
     })
-    renderWithProviders(<LabourRatesPage />, { route: '/administration/labour-rates' })
+    renderWithProviders(<LabourRatesPage />, { route: '/administration/workshop/labour-rates' })
     expect(await screen.findByText('Erste AG')).toBeInTheDocument()
     expect(screen.queryByText('Zweite AG')).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: i18n.t('labourRates.agreements.more') }))
@@ -423,7 +423,7 @@ describe('LabourRatesPage (KAN-806)', () => {
         },
       ],
     })
-    renderWithProviders(<LabourRatesPage />, { route: '/administration/labour-rates' })
+    renderWithProviders(<LabourRatesPage />, { route: '/administration/workshop/labour-rates' })
     const row = (await screen.findByText('Helvetia AG')).closest('tr')!
     await userEvent.click(within(row).getByRole('button', { name: i18n.t('labourRates.withdraw.action') }))
     const confirm = await screen.findByRole('dialog', { name: i18n.t('labourRates.withdraw.agreementTitle') })
@@ -495,7 +495,7 @@ describe('LabourRatesPage (KAN-806)', () => {
         },
       ],
     })
-    renderWithProviders(<LabourRatesPage />, { route: '/administration/labour-rates' })
+    renderWithProviders(<LabourRatesPage />, { route: '/administration/workshop/labour-rates' })
     const row = (await screen.findByText('Helvetia AG')).closest('tr')!
     await userEvent.click(within(row).getByRole('button', { name: i18n.t('labourRates.withdraw.action') }))
     const confirm = await screen.findByRole('dialog', { name: i18n.t('labourRates.withdraw.agreementTitle') })
@@ -557,7 +557,7 @@ describe('LabourRatesPage (KAN-806)', () => {
         },
       ],
     })
-    renderWithProviders(<LabourRatesPage />, { route: '/administration/labour-rates' })
+    renderWithProviders(<LabourRatesPage />, { route: '/administration/workshop/labour-rates' })
     const row = (await screen.findByText('Helvetia AG')).closest('tr')!
     await userEvent.click(within(row).getByRole('button', { name: i18n.t('labourRates.withdraw.action') }))
     const confirm = await screen.findByRole('dialog', { name: i18n.t('labourRates.withdraw.agreementTitle') })
@@ -604,7 +604,7 @@ describe('LabourRatesPage (KAN-806)', () => {
         },
       ],
     })
-    renderWithProviders(<LabourRatesPage />, { route: '/administration/labour-rates' })
+    renderWithProviders(<LabourRatesPage />, { route: '/administration/workshop/labour-rates' })
     await ratesTable()
     await userEvent.click(screen.getByRole('button', { name: i18n.t('labourRates.agreements.add') }))
     const dialog = await screen.findByRole('dialog', { name: i18n.t('labourRates.agreementDialog.title') })
@@ -631,7 +631,7 @@ describe('LabourRatesPage (KAN-806)', () => {
   // KAN-847 — the save is never held back: each dialog says what is missing or wrong and sends nothing.
   it('a category without a name says so on save and sends nothing', async () => {
     const backend = install({ entered: 'net' })
-    renderWithProviders(<LabourRatesPage />, { route: '/administration/labour-rates' })
+    renderWithProviders(<LabourRatesPage />, { route: '/administration/workshop/labour-rates' })
     await ratesTable()
     await userEvent.click(screen.getByRole('button', { name: i18n.t('labourRates.categories.add') }))
     const dialog = await screen.findByRole('dialog', { name: i18n.t('labourRates.categoryDialog.createTitle') })
@@ -642,7 +642,7 @@ describe('LabourRatesPage (KAN-806)', () => {
 
   it('a rate without an amount, then with CHF 0.00, says what is wrong and sends nothing', async () => {
     const backend = install({ entered: 'net' })
-    renderWithProviders(<LabourRatesPage />, { route: '/administration/labour-rates' })
+    renderWithProviders(<LabourRatesPage />, { route: '/administration/workshop/labour-rates' })
     await ratesTable()
     await userEvent.click(screen.getByRole('button', { name: i18n.t('labourRates.rates.add') }))
     const dialog = await screen.findByRole('dialog', { name: i18n.t('labourRates.rateDialog.title', { name: 'Mechanik' }) })
@@ -663,7 +663,7 @@ describe('LabourRatesPage (KAN-806)', () => {
 
   it('an agreement without a contact or an amount says so on save and sends nothing', async () => {
     const backend = install({ entered: 'net' })
-    renderWithProviders(<LabourRatesPage />, { route: '/administration/labour-rates' })
+    renderWithProviders(<LabourRatesPage />, { route: '/administration/workshop/labour-rates' })
     await ratesTable()
     await userEvent.click(screen.getByRole('button', { name: i18n.t('labourRates.agreements.add') }))
     const dialog = await screen.findByRole('dialog', { name: i18n.t('labourRates.agreementDialog.title') })
@@ -675,7 +675,7 @@ describe('LabourRatesPage (KAN-806)', () => {
 
   it('embeds the settings rows of O16, O18 and O19 (KAN-805 criterion 6)', async () => {
     install({ entered: null, perHour: null })
-    renderWithProviders(<LabourRatesPage />, { route: '/administration/labour-rates' })
+    renderWithProviders(<LabourRatesPage />, { route: '/administration/workshop/labour-rates' })
     const table = await screen.findByRole('table', { name: i18n.t('settings.tableLabel') })
     for (const key of ['rates_entered', 'time_unit', 'work_units_per_hour']) {
       expect(within(table).getByText(i18n.t(`settings.keys.labour_rates.${key}.label`))).toBeInTheDocument()

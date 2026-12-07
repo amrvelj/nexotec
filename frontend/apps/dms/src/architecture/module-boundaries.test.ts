@@ -57,6 +57,9 @@ const MODULE_WORDS: Record<string, string[]> = {
   // KAN-809: the planner page. Not «Planner» — Dealer Administration's planner
   // resources (S7, A-RULE-0) carry that word and stay where they are.
   planning: ['PlannerDay', 'Booking'],
+  // KAN-963: «Teile». Not «Parts» or «Article» alone — Verwaltung › Werkstatt's parts settings
+  // (A-RULE-0: `components/partsAdmin/`, `pages/workshop/ArticleGroupsPage.tsx`) carry them and stay.
+  parts: ['ArticlesList', 'ArticleDetail', 'PartsLayout', 'PartsIndex', 'SuppliersList', 'SupplierDetail'],
   sales: ['Offer', 'Contract', 'Sales'],
   stock: ['Stock'],
   valuation: ['Valuation'],

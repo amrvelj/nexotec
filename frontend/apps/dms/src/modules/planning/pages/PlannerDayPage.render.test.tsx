@@ -251,7 +251,7 @@ describe('PlannerDayPage (KAN-809)', () => {
 
     expect(await screen.findByText(i18n.t('planner.setup.noWorkplace'))).toBeInTheDocument()
     expect(screen.getByText(i18n.t('planner.setup.where'))).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: i18n.t('planner.setup.open') })).toHaveAttribute('href', '/administration/planner-resources')
+    expect(screen.getByRole('link', { name: i18n.t('planner.setup.open') })).toHaveAttribute('href', '/administration/workshop/planner-resources')
   })
 
   it('a deactivated resource keeps a row while it holds a booking of the day, and is not offered for a new one', async () => {

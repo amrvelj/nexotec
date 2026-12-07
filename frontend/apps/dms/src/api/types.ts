@@ -700,3 +700,29 @@ export type NoShowRead = Schemas['NoShowRead']
 
 // KAN-952 — the drain on demand's answer.
 export type OutboxDrainRead = Schemas['OutboxDrainRead']
+
+// KAN-963 — Parts' master data on Verwaltung › Werkstatt: units, article groups, reasons.
+export type PartsUnitRead = Schemas['PartsUnitRead']
+export type PartsArticleGroupRead = Schemas['PartsArticleGroupRead']
+export type PartsReasonRead = Schemas['PartsReasonRead']
+export type PartsReasonKind = Schemas['PartsReasonKind']
+
+// KAN-963 — the article (T2): the list row, the page, the kind.
+export type PartsArticleSummary = Schemas['PartsArticleSummary']
+export type PartsArticlePage = Schemas['PartsArticlePage']
+export type ArticleKind = Schemas['ArticleKind']
+// KAN-963 — the article's page (T3): its locations with shelf and prices, its links.
+export type PartsArticleRead = Schemas['PartsArticleRead']
+export type PartsArticleLocationRead = Schemas['PartsArticleLocationRead']
+export type PartsArticlePriceRead = Schemas['PartsArticlePriceRead']
+export type PartsArticleSalesPriceRead = Schemas['PartsArticleSalesPriceRead']
+export type PartsArticleRefRead = Schemas['PartsArticleRefRead']
+// KAN-963 — the article dialog (T4) and the article's actions: what it writes, the suppliers it offers.
+export type PartsArticleCreate = Schemas['PartsArticleCreate']
+export type PartsStockArticleCreate = Schemas['PartsStockArticleCreate']
+export type PartsArticleUpdate = Schemas['PartsArticleUpdate']
+export type PartsArticleStockKeeping = Schemas['PartsArticleStockKeeping']
+export type PartsArticleMerge = Schemas['PartsArticleMerge']
+export type PartsSupplierRead = Schemas['PartsSupplierRead']
+export type PartsSupplierPage = Schemas['PartsSupplierPage']
+export type PartsSupplierUpdate = Schemas['PartsSupplierUpdate']
