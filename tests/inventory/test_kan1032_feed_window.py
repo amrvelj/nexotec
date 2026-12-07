@@ -28,6 +28,7 @@ from app.inventory.services.publishing import LISTING_CHANGED_EVENT, update_list
 from app.outbox_drain import drain_pending_events
 from tests.inventory.test_inventory_marketplace_transmission import FakeMarketplaceAdapter, _register_fake
 from tests.inventory.test_kan957_feed_resent_on_listing_change import _messages, _published_and_delivered
+from tests.race_support import wait_until_a_backend_waits_on_a_lock
 
 AS24 = MarketplaceChannel.AUTOSCOUT24
 SECOND = dt.timedelta(seconds=1)
@@ -242,6 +243,60 @@ def test_staging_drain_sends_the_feeds_that_are_due(db_session, engine, monkeypa
     # feed is the pass's.
     assert len(adapter.transmitted) == 2
     assert _rows(db_session) == []
+
+
+def test_staging_drain_sends_a_feed_whose_edit_is_seconds_old(db_session, engine, monkeypatch):
+    """The drain delivers everything once and stops: it does not leave a fresh edit's feed waiting
+    for a window no worker will ever close on staging."""
+
+    item, adapter = _published_and_delivered(db_session, monkeypatch)
+    drain_pending_events(_factory(engine))  # the setup's own `published` fact
+    adapter.transmitted.clear()
+    update_listing_text(
+        db_session, item=item, channel=AS24, data=ListingTextUpdate(zusatztitel="Gerade eben"), actor_id=uuid.uuid4()
+    )
+
+    drain_pending_events(_factory(engine))
+    assert [listing.title for (listing,) in adapter.transmitted] == ["Gerade eben"]
+    assert _rows(db_session) == []
+
+
+def test_a_change_recorded_while_a_pass_deletes_the_row_inserts_it_again(db_session, engine, monkeypatch):
+    """The consumer's insert meets the row, then the pass deletes it before the consumer's lock:
+    the consumer inserts it again instead of failing (no harness retry for the feed)."""
+
+    item, _ = _published_and_delivered(db_session, monkeypatch)
+    record_change(db_session, tenant_id=item.tenant_id, channel=AS24, occurred_at=utcnow() - dt.timedelta(minutes=1))
+    db_session.commit()
+
+    holder = _factory(engine)()
+    holder.scalars(select(MarketplaceFeedDue).with_for_update()).one()  # the pass's `_finish`
+    errors: list[BaseException] = []
+
+    def consumer() -> None:
+        session = _factory(engine)()
+        try:
+            record_change(session, tenant_id=item.tenant_id, channel=AS24, occurred_at=utcnow())
+            session.commit()
+        except BaseException as exc:  # noqa: BLE001 - reported by the assertion below
+            errors.append(exc)
+        finally:
+            session.close()
+
+    thread = threading.Thread(target=consumer)
+    thread.start()
+    try:
+        wait_until_a_backend_waits_on_a_lock(engine)
+        for row in holder.scalars(select(MarketplaceFeedDue)).all():
+            holder.delete(row)
+        holder.commit()
+    finally:
+        thread.join()
+        holder.close()
+
+    assert errors == []
+    (row,) = _rows(db_session)
+    assert row.changes == 1  # a new row for the change the deleted one never held
 
 
 def test_the_worker_loop_runs_the_pass(monkeypatch):
