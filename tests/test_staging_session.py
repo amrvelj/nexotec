@@ -51,6 +51,10 @@ def test_staging_and_loopback_are_accepted(url):
         "https://dms-staging-tb9w.onrender.com/v1",
         "https://evil.example/?https://dms-staging-tb9w.onrender.com",
         "ftp://localhost",
+        "https://dms-staging-tb9w.onrender.com?x=1",
+        "https://dms-staging-tb9w.onrender.com/#top",
+        "https://someone@dms-staging-tb9w.onrender.com",
+        "http://user:pw@localhost:8000",
     ],
 )
 def test_every_other_base_url_is_refused(url):

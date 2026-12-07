@@ -47,6 +47,9 @@ def base_url_refusal(url):
     """None for staging's own origin or a loopback address; else why not."""
 
     parsed = urllib.parse.urlsplit(url)
+    if parsed.query or parsed.fragment or "@" in parsed.netloc:  # an origin is all it may name
+        return ("{} is not a bare origin: give staging's ({}) or a loopback address, with no query, "
+                "fragment or user.").format(url, STAGING_BASE_URL)
     origin = "{}://{}".format(parsed.scheme, parsed.netloc)
     if origin == STAGING_BASE_URL and parsed.path in ("", "/"):
         return None

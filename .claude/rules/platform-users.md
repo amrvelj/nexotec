@@ -147,12 +147,12 @@ Roles, capabilities, the permission matrix and what the SPA may offer: `platform
   old one expired) — a deactivated user with no credential comes back `invited`. Any other edit of a
   deactivated user is 409. `valid_from`/`valid_to` refuse a sign-in outside the window; an invitation
   can be accepted early (403 `access_window_closed` with the dates instead of a session).
-- The one exception is `scripts/seed_staging_demo.py`'s local path, which activates its demo user on
+- Two seeds activate a user on the row. One is `scripts/seed_staging_demo.py`'s local path, which activates its demo user on
   the row; its `create` audit rows are system writes (`actor_id=None` + `system_reason`, from
   `scripts/` only — `test_system_actor_only_from_scripts.py`). Any other environment but `staging`
   is refused. **Staging has no shared login** (ADR-113): the seed invites the first manager and keeps
   `mfa_enforced` on; README › Staging sign-in is the runbook.
-- The second exception (ADR-310, KAN-962): `scripts/seed_test_betrieb.py` activates the three users of
+- The other (ADR-310, KAN-962): `scripts/seed_test_betrieb.py` activates the three users of
   Claude Code's test Betrieb «Claude Testgarage AG» (its own group) on staging and locally, sets their
   passwords from `DMS_TEST_BETRIEB_*_PASSWORD` and keeps that Betrieb's `mfa_enforced` off; no one else.
 - `user_location`: primary + additional (FR-A-02); a deactivated location is refused for a new
