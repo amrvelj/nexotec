@@ -22,8 +22,8 @@ describe('the first paint waits for the start language (KAN-438)', () => {
   // `i18nReady` never resolves and the app never paints.
   it('main.tsx hands the language fetches in, before it waits', () => {
     const main = readFileSync(MAIN, 'utf8')
-    expect(main).toContain("import { onDemandBundleLoaders } from './i18n/bundleLoaders'")
-    const handedIn = main.indexOf('fetchTextsWith(onDemandBundleLoaders)')
+    expect(main).toContain("import { onDemandTexts } from './i18n/bundleLoaders'")
+    const handedIn = main.indexOf('fetchTextsWith(onDemandTexts)')
     expect(handedIn).toBeGreaterThan(-1)
     expect(main.indexOf('i18nReady.then(')).toBeGreaterThan(handedIn)
   })

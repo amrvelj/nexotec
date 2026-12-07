@@ -5,7 +5,8 @@ import { describe, expect, it, vi } from 'vitest'
 // app in French: i18next starts in the `ui` preference mirror's language, and
 // main.tsx paints only once `i18nReady` has resolved, so German never shows
 // first (src/architecture/main-waits-for-i18n.test.ts pins main.tsx). The
-// French bundle is held back here, as a slow network would.
+// French start-up texts are held back here, as a slow network would
+// (KAN-992: `core` is the one part fetched before the first paint).
 const gate = vi.hoisted(() => {
   let release: () => void = () => {}
   const arrived = new Promise<void>((resolve) => {
@@ -13,7 +14,7 @@ const gate = vi.hoisted(() => {
   })
   return { arrived, release: () => release() }
 })
-vi.mock('./locales/fr', async () => {
+vi.mock('./locales/fr.core', async () => {
   await gate.arrived
   return { default: { common: { retry: 'Réessayer' } } }
 })
@@ -23,7 +24,7 @@ window.localStorage.setItem('dms.preferences.ui', JSON.stringify({ schemaVersion
 // as a page load with this mirror would.
 vi.resetModules()
 const { default: i18n, fetchTextsWith, storedUiLanguage } = await import('./index')
-const i18nReady = fetchTextsWith((await import('./bundleLoaders')).onDemandBundleLoaders)
+const i18nReady = fetchTextsWith((await import('./bundleLoaders')).onDemandTexts)
 
 describe('the start language is the one the user last chose (KAN-438)', () => {
   it('starts in the stored language and is ready only once its bundle is in', async () => {
