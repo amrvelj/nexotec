@@ -1,16 +1,27 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest'
-import { Route, Routes, useParams } from 'react-router-dom'
+import { describe, expect, it, vi } from 'vitest'
+import { Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
-import { installFakeBackend } from '../../../test/fakeBackend'
+import { installFakeBackend, status } from '../../../test/fakeBackend'
 import { SuppliersListPage } from './SuppliersListPage'
 import { DEALERSHIP } from '../test/articleFixtures'
 
 // KAN-963 (T14): the suppliers — the group's company contacts with the role «supplier» (ruling 199),
-// our customer number there and «order by», page by page.
+// our customer number there and «order by»: the data grid, read whole and sorted in the browser.
+
+vi.mock('@tanstack/react-virtual', () => ({
+  useVirtualizer: ({ count, estimateSize }: { count: number; estimateSize: () => number }) => {
+    const size = estimateSize()
+    return {
+      getVirtualItems: () => Array.from({ length: count }, (_, index) => ({ index, key: index, start: index * size, size })),
+      getTotalSize: () => count * size,
+      measure: () => {},
+    }
+  },
+}))
 
 const t = (key: string, options?: Record<string, unknown>) => i18n.t(key, options)
 const SUPPLIERS = new RegExp(`^/dealerships/${DEALERSHIP}/parts/suppliers$`)
@@ -31,7 +42,7 @@ const supplier = (over: Record<string, unknown> = {}) => ({
 })
 
 function SupplierStandIn() {
-  return <p>supplier page {useParams().contactId}</p>
+  return <p>supplier page {useParams().contactId}{useLocation().search}</p>
 }
 
 function renderList() {
@@ -45,8 +56,7 @@ function renderList() {
 }
 
 describe('the suppliers (KAN-963, T14)', () => {
-  it('lists each supplier with our customer number and «order by», and opens him', async () => {
-    const user = userEvent.setup()
+  it('lists each supplier with our customer number and «order by», each row a link to him', async () => {
     installFakeBackend([
       {
         method: 'GET',
@@ -61,17 +71,18 @@ describe('the suppliers (KAN-963, T14)', () => {
     ])
     renderList()
     expect(await screen.findByText('Teile Muster AG')).toBeTruthy()
-    expect(screen.getByText(t('parts.supplier.accountNumberInline', { number: '104482' }))).toBeTruthy()
-    expect(screen.getByText(t('parts.supplier.orderCutoffInline', { cutoff: 'Bis 11:00 für die Tour 14:00' }))).toBeTruthy()
+    expect(screen.getByText('104482')).toBeTruthy()
+    expect(screen.getByText('Bis 11:00 für die Tour 14:00')).toBeTruthy()
     expect(screen.getByText(t('parts.suppliers.note'))).toBeTruthy()
-    // A supplier without a number or «order by» shows neither line.
-    expect(screen.getAllByText(/Unsere Kundennummer/)).toHaveLength(1)
-    await user.click(screen.getByText('Beispiel Autoteile AG'))
-    expect(await screen.findByText('supplier page contact-8')).toBeTruthy()
+    // Sorted by name: «Beispiel» before «Teile».
+    const names = screen.getAllByText(/Teile Muster AG|Beispiel Autoteile AG/).map((node) => node.textContent)
+    expect(names).toEqual(['Beispiel Autoteile AG', 'Teile Muster AG'])
+    // Each row is a link to the supplier (T15).
+    const hrefs = [...document.querySelectorAll('a.dg-row-link')].map((link) => link.getAttribute('href'))
+    expect(hrefs).toEqual(expect.arrayContaining(['/parts/suppliers/contact-8', '/parts/suppliers/contact-9']))
   })
 
-  it('reads the next page with the cursor the server gave', async () => {
-    const user = userEvent.setup()
+  it('reads every page with the cursor the server gave (a short list, sorted in the browser)', async () => {
     const backend = installFakeBackend([
       {
         method: 'GET',
@@ -83,16 +94,31 @@ describe('the suppliers (KAN-963, T14)', () => {
       },
     ])
     renderList()
-    await screen.findByText('Teile Muster AG')
-    await user.click(screen.getByRole('button', { name: t('parts.suppliers.more') }))
     expect(await screen.findByText('Zweite Teile GmbH')).toBeTruthy()
+    expect(screen.getByText('Teile Muster AG')).toBeTruthy()
     await waitFor(() => expect(backend.callsTo(SUPPLIERS, 'GET').map((call) => call.params.get('cursor'))).toEqual([null, 'c-2']))
-    expect(screen.queryByRole('button', { name: t('parts.suppliers.more') })).toBeNull()
+  })
+
+  it('the row menu opens the supplier, his edit and his contact (ADR-061)', async () => {
+    const user = userEvent.setup()
+    installFakeBackend([{ method: 'GET', match: SUPPLIERS, handler: () => ({ items: [supplier()], nextCursor: null, total: 1, totalIsEstimate: false }) }])
+    renderList()
+    await screen.findByText('Teile Muster AG')
+    await user.click(screen.getByRole('button', { name: i18n.t('common.rowActionsLabel') }))
+    await user.click(await screen.findByRole('menuitem', { name: new RegExp(t('parts.supplier.edit')) }))
+    expect(await screen.findByText('supplier page contact-9?dialog=edit')).toBeTruthy()
   })
 
   it('says when no contact holds the role', async () => {
     installFakeBackend([{ method: 'GET', match: SUPPLIERS, handler: () => ({ items: [], nextCursor: null, total: 0, totalIsEstimate: false }) }])
     renderList()
     expect(await screen.findByText(t('parts.suppliers.none'))).toBeTruthy()
+  })
+
+  it('check 152: the technician, refused the suppliers, sees no price', async () => {
+    installFakeBackend([{ method: 'GET', match: SUPPLIERS, handler: () => status(403, { error: { code: 'forbidden', message: 'no' } }) }])
+    renderList()
+    expect(await screen.findByText(t('parts.suppliers.loadError'))).toBeTruthy()
+    expect(screen.queryByText(/CHF/)).toBeNull()
   })
 })

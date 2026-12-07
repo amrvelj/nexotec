@@ -214,12 +214,14 @@
   },
   "suppliers": {
     "title": "Suppliers",
-    "subtitle": "Business contacts with the mark «Supplier»",
+    "subtitle": "Business contacts with the role «Supplier»",
     "loadError": "The suppliers could not be loaded.",
     "none": "No business contact holds the role «Supplier».",
-    "more": "Load more",
-    "shown": "{{shown}} of {{total}} shown",
-    "note": "A supplier is a business contact. Only what the parts store needs is kept here; the address and the people are with the contact."
+    "note": "A supplier is a business contact. Only what the parts store needs is kept here; the address and the people are with the contact.",
+    "columns": {
+      "name": "Supplier"
+    },
+    "noneHint": "The role «Supplier» is given to a business contact in Contacts."
   },
   "supplier": {
     "accountNumber": "Our customer number",
@@ -248,7 +250,13 @@
     "loadErrorHint": "Reload the page or open the supplier from the list.",
     "articlesError": "The articles could not be loaded.",
     "noArticles": "No article has a number of this supplier.",
-    "articlesShown": "{{shown}} of {{total}} articles shown",
-    "saveError": "The parts data could not be saved."
+    "saveError": "The parts data could not be saved.",
+    "noArticlesHint": "A supplier's number is entered on the article.",
+    "open": "Open",
+    "invalid": {
+      "shopUrl": "An address starting with http:// or https://, without spaces or login.",
+      "orderEmail": "An e-mail address, e.g. orders@supplier.ch.",
+      "days": "Whole days, 1 to 3650."
+    }
   }
 }

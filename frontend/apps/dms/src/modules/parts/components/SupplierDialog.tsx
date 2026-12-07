@@ -2,9 +2,11 @@ import { useEffect, useState } from 'react'
 import { NumberInput, SimpleGrid, Stack, Text, TextInput } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { FormDialog } from '@nexotec/ui-kit'
-import { api } from '../../../api/client'
+import { ApiError, api } from '../../../api/client'
 import type { PartsSupplierRead, PartsSupplierUpdate } from '../../../api/types'
 import { useAuth } from '../../../auth/AuthContext'
+import { useMissingFields } from '../../../shared/useMissingFields'
+import { refusedField } from '../../../utils/apiRefusal'
 import { ArticleRefusal } from './ArticleRefusal'
 
 interface SupplierDialogProps {
@@ -19,6 +21,7 @@ interface SupplierDialogProps {
 type TextKey = 'accountNumber' | 'shopUrl' | 'orderEmail' | 'deliveryTimes' | 'orderCutoff'
 type DaysKey = 'returnDays' | 'oldPartsReturnDays'
 const TEXT_KEYS: TextKey[] = ['accountNumber', 'shopUrl', 'orderEmail', 'deliveryTimes', 'orderCutoff']
+const FIELD_ERRORS = ['shopUrl', 'orderEmail', 'returnDays', 'oldPartsReturnDays'] as const
 const DAYS_KEYS: DaysKey[] = ['returnDays', 'oldPartsReturnDays']
 
 interface Form {
@@ -29,6 +32,30 @@ interface Form {
   orderCutoff: string
   returnDays: string | number
   oldPartsReturnDays: string | number
+}
+
+/** Mirrors of the server's checks (`schemas/supplier.py`), said beside the field (KAN-847). */
+const shopAddressFits = (value: string) => {
+  if (value.trim() === '') return true
+  try {
+    const url = new URL(value.trim())
+    return /^https?:$/.test(url.protocol) && url.hostname !== '' && url.username === '' && url.password === '' && !/\s/.test(value.trim())
+  } catch {
+    return false
+  }
+}
+const emailFits = (value: string) => value.trim() === '' || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim())
+const daysFit = (value: string | number) => value === '' || (Number.isInteger(Number(value)) && Number(value) >= 1 && Number(value) <= 3650)
+/** The API's field (camelCase or snake_case in a 422's location) → the dialog's. */
+const FIELD_OF: Record<string, keyof Form> = {
+  shopUrl: 'shopUrl',
+  shop_url: 'shopUrl',
+  orderEmail: 'orderEmail',
+  order_email: 'orderEmail',
+  returnDays: 'returnDays',
+  return_days: 'returnDays',
+  oldPartsReturnDays: 'oldPartsReturnDays',
+  old_parts_return_days: 'oldPartsReturnDays',
 }
 
 const fill = (supplier: PartsSupplierRead): Form => ({
@@ -55,19 +82,42 @@ export function SupplierDialog({ opened, supplier, onClose, onSaved, onReload }:
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<unknown>(null)
   const [unchanged, setUnchanged] = useState(false)
+  // A field the server refused as malformed (a schema 422): said beside it, as the mirrors are.
+  const [refused, setRefused] = useState<keyof Form | null>(null)
 
   useEffect(() => {
     if (!opened) return
     setForm(fill(supplier))
     setError(null)
     setUnchanged(false)
+    setRefused(null)
+    missing.reset()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [opened, supplier.contactId, supplier.version])
 
-  const set = <K extends keyof Form>(key: K, value: Form[K]) => setForm((prev) => ({ ...prev, [key]: value }))
+  const set = <K extends keyof Form>(key: K, value: Form[K]) => {
+    setForm((prev) => ({ ...prev, [key]: value }))
+    if (refused === key) setRefused(null)
+  }
   const was = fill(supplier)
+  const days = t('parts.supplier.invalid.days')
+  const MESSAGE: Record<(typeof FIELD_ERRORS)[number], string> = {
+    shopUrl: t('parts.supplier.invalid.shopUrl'),
+    orderEmail: t('parts.supplier.invalid.orderEmail'),
+    returnDays: days,
+    oldPartsReturnDays: days,
+  }
+  const missing = useMissingFields({
+    shopUrl: shopAddressFits(form.shopUrl) ? undefined : MESSAGE.shopUrl,
+    orderEmail: emailFits(form.orderEmail) ? undefined : MESSAGE.orderEmail,
+    returnDays: daysFit(form.returnDays) ? undefined : days,
+    oldPartsReturnDays: daysFit(form.oldPartsReturnDays) ? undefined : days,
+  })
+  // The mirror's sentence beside the field, or the same sentence for a field the server refused.
+  const errorOf = (key: (typeof FIELD_ERRORS)[number]) => (refused === key ? MESSAGE[key] : missing.error(key))
 
   const submit = async () => {
+    if (!missing.guard()) return
     const body: PartsSupplierUpdate = {}
     for (const key of TEXT_KEYS) {
       if (form[key].trim() !== was[key].trim()) body[key] = form[key].trim() === '' ? null : form[key].trim()
@@ -89,14 +139,21 @@ export function SupplierDialog({ opened, supplier, onClose, onSaved, onReload }:
         }),
       )
     } catch (err) {
-      setError(err)
+      const field = err instanceof ApiError && err.status === 422 ? FIELD_OF[refusedField(err) ?? ''] : undefined
+      if (field) {
+        setRefused(field)
+      } else {
+        setError(err)
+      }
     } finally {
       setSubmitting(false)
     }
   }
 
+  const fieldError = (key: keyof Form) =>
+    (FIELD_ERRORS as readonly string[]).includes(key) ? errorOf(key as (typeof FIELD_ERRORS)[number]) : undefined
   const text = (key: TextKey, label: string, type?: string) => (
-    <TextInput label={label} type={type} value={form[key]} onChange={(e) => set(key, e.currentTarget.value)} />
+    <TextInput label={label} type={type} error={fieldError(key)} value={form[key]} onChange={(e) => set(key, e.currentTarget.value)} />
   )
   return (
     <FormDialog
@@ -119,6 +176,7 @@ export function SupplierDialog({ opened, supplier, onClose, onSaved, onReload }:
           {/* Whole days, 1 to 3650: what the server allows; a figure outside it is refused there with its reason. */}
           <NumberInput
             label={t('parts.supplier.returnDays')}
+            error={errorOf('returnDays')}
             value={form.returnDays}
             onChange={(value) => set('returnDays', value)}
             clampBehavior="none"
@@ -126,6 +184,7 @@ export function SupplierDialog({ opened, supplier, onClose, onSaved, onReload }:
           />
           <NumberInput
             label={t('parts.supplier.oldPartsReturnDays')}
+            error={errorOf('oldPartsReturnDays')}
             value={form.oldPartsReturnDays}
             onChange={(value) => set('oldPartsReturnDays', value)}
             clampBehavior="none"

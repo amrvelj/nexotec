@@ -214,12 +214,14 @@
   },
   "suppliers": {
     "title": "Lieferanten",
-    "subtitle": "Geschäftskontakte mit der Marke «Lieferant»",
+    "subtitle": "Geschäftskontakte mit der Rolle «Lieferant»",
     "loadError": "Die Lieferanten konnten nicht geladen werden.",
     "none": "Kein Geschäftskontakt hat die Rolle «Lieferant».",
-    "more": "Weitere laden",
-    "shown": "{{shown}} von {{total}} angezeigt",
-    "note": "Ein Lieferant ist ein Geschäftskontakt. Hier steht nur, was das Teilelager braucht; Adresse und Ansprechpersonen stehen beim Kontakt."
+    "note": "Ein Lieferant ist ein Geschäftskontakt. Hier steht nur, was das Teilelager braucht; Adresse und Ansprechpersonen stehen beim Kontakt.",
+    "columns": {
+      "name": "Lieferant"
+    },
+    "noneHint": "Die Rolle «Lieferant» geben Sie einem Geschäftskontakt in den Kontakten."
   },
   "supplier": {
     "accountNumber": "Unsere Kundennummer",
@@ -248,7 +250,13 @@
     "loadErrorHint": "Laden Sie die Seite neu oder öffnen Sie den Lieferanten aus der Liste.",
     "articlesError": "Die Artikel konnten nicht geladen werden.",
     "noArticles": "Kein Artikel hat eine Nummer dieses Lieferanten.",
-    "articlesShown": "{{shown}} von {{total}} Artikeln angezeigt",
-    "saveError": "Die Teiledaten konnten nicht gespeichert werden."
+    "saveError": "Die Teiledaten konnten nicht gespeichert werden.",
+    "noArticlesHint": "Eine Nummer des Lieferanten erfassen Sie im Artikel.",
+    "open": "Öffnen",
+    "invalid": {
+      "shopUrl": "Eine Adresse mit http:// oder https://, ohne Leerzeichen und ohne Anmeldedaten.",
+      "orderEmail": "Eine E-Mail-Adresse, z. B. bestellung@lieferant.ch.",
+      "days": "Ganze Tage, 1 bis 3650."
+    }
   }
 }

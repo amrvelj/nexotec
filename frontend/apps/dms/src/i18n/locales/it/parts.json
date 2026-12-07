@@ -214,12 +214,14 @@
   },
   "suppliers": {
     "title": "Fornitori",
-    "subtitle": "Contatti aziendali con il contrassegno «Fornitore»",
+    "subtitle": "Contatti aziendali con il ruolo «Fornitore»",
     "loadError": "Non è stato possibile caricare i fornitori.",
     "none": "Nessun contatto aziendale ha il ruolo «Fornitore».",
-    "more": "Caricare altri",
-    "shown": "{{shown}} di {{total}} visualizzati",
-    "note": "Un fornitore è un contatto aziendale. Qui c'è solo ciò che serve al magazzino ricambi; indirizzo e persone di contatto sono nel contatto."
+    "note": "Un fornitore è un contatto aziendale. Qui c'è solo ciò che serve al magazzino ricambi; indirizzo e persone di contatto sono nel contatto.",
+    "columns": {
+      "name": "Fornitore"
+    },
+    "noneHint": "Il ruolo «Fornitore» si assegna a un contatto aziendale nei contatti."
   },
   "supplier": {
     "accountNumber": "Il nostro numero cliente",
@@ -248,7 +250,13 @@
     "loadErrorHint": "Ricaricare la pagina o aprire il fornitore dall'elenco.",
     "articlesError": "Non è stato possibile caricare gli articoli.",
     "noArticles": "Nessun articolo ha un numero di questo fornitore.",
-    "articlesShown": "{{shown}} di {{total}} articoli visualizzati",
-    "saveError": "Non è stato possibile salvare i dati ricambi."
+    "saveError": "Non è stato possibile salvare i dati ricambi.",
+    "noArticlesHint": "Il numero di un fornitore si inserisce nell'articolo.",
+    "open": "Aprire",
+    "invalid": {
+      "shopUrl": "Un indirizzo che inizia con http:// o https://, senza spazi né credenziali.",
+      "orderEmail": "Un indirizzo e-mail, p. es. ordini@fornitore.ch.",
+      "days": "Giorni interi, da 1 a 3650."
+    }
   }
 }

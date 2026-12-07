@@ -214,12 +214,14 @@
   },
   "suppliers": {
     "title": "Fournisseurs",
-    "subtitle": "Contacts entreprise avec la marque «Fournisseur»",
+    "subtitle": "Contacts entreprise avec le rôle «Fournisseur»",
     "loadError": "Les fournisseurs n'ont pas pu être chargés.",
     "none": "Aucun contact entreprise n'a le rôle «Fournisseur».",
-    "more": "Charger plus",
-    "shown": "{{shown}} sur {{total}} affichés",
-    "note": "Un fournisseur est un contact entreprise. Ici ne figure que ce dont le magasin de pièces a besoin ; l'adresse et les interlocuteurs sont dans le contact."
+    "note": "Un fournisseur est un contact entreprise. Ici ne figure que ce dont le magasin de pièces a besoin ; l'adresse et les interlocuteurs sont dans le contact.",
+    "columns": {
+      "name": "Fournisseur"
+    },
+    "noneHint": "Le rôle «Fournisseur» se donne à un contact entreprise dans les contacts."
   },
   "supplier": {
     "accountNumber": "Notre numéro client",
@@ -248,7 +250,13 @@
     "loadErrorHint": "Rechargez la page ou ouvrez le fournisseur depuis la liste.",
     "articlesError": "Les articles n'ont pas pu être chargés.",
     "noArticles": "Aucun article n'a un numéro de ce fournisseur.",
-    "articlesShown": "{{shown}} sur {{total}} articles affichés",
-    "saveError": "Les données pièces n'ont pas pu être enregistrées."
+    "saveError": "Les données pièces n'ont pas pu être enregistrées.",
+    "noArticlesHint": "Le numéro d'un fournisseur se saisit dans l'article.",
+    "open": "Ouvrir",
+    "invalid": {
+      "shopUrl": "Une adresse commençant par http:// ou https://, sans espaces ni identifiants.",
+      "orderEmail": "Une adresse e-mail, p. ex. commandes@fournisseur.ch.",
+      "days": "Jours entiers, de 1 à 3650."
+    }
   }
 }

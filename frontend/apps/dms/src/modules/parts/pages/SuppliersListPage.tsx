@@ -1,38 +1,121 @@
-import { Alert, Button, Group, Loader, Stack, Text, Title, UnstyledButton } from '@mantine/core'
-import { useInfiniteQuery } from '@tanstack/react-query'
+import { useMemo } from 'react'
+import { Anchor, Stack, Text, Title } from '@mantine/core'
+import { useQuery } from '@tanstack/react-query'
+import { Building2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router-dom'
-import { OverviewCard, slate } from '@nexotec/ui-kit'
-import { api } from '../../../api/client'
-import type { PartsSupplierPage } from '../../../api/types'
+import { Link, useNavigate } from 'react-router-dom'
+import { DataGrid, defaultColumnLayout, type GridColumnDef, sortRowsInBrowser, type SortSpec } from '@nexotec/ui-kit'
+import { fetchEveryPage } from '../../../api/fetchEveryPage'
+import type { PartsSupplierRead } from '../../../api/types'
 import { useAuth } from '../../../auth/AuthContext'
-import { supplierHref } from '../partsOptions'
+import { useCanWrite } from '../../../auth/useCanWrite'
+import { useDataGridLabels } from '../../../hooks/useDataGridLabels'
+import { useGridPreferences } from '../../../hooks/useGridPreferences'
+import { useSortInUrl } from '../../../hooks/useSortInUrl'
+import { useUiPreferencesContext } from '../../../hooks/UiPreferencesContext'
+import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
+import { columnRegistryOf } from '../../../utils/columnRegistry'
+import { buildSupplierRowMenu } from '../components/supplierRowMenu'
+import { contactHref, supplierHref } from '../partsOptions'
 
-const PAGE = 50
+const GRID_KEY = 'parts.suppliers'
+const DEFAULT_SORT: SortSpec[] = [{ field: 'name', direction: 'asc' }]
 
 /**
  * T14 — the suppliers (KAN-963; slice 2, section 3.2, ruling 199): the group's company contacts
- * holding the role «supplier», with our customer number there and «order by». A contact that
- * lost the role leaves the list (what Parts kept about it stays readable on T15). The open
- * purchase orders and returns the design shows come with them (KAN-966, KAN-967). The list is
- * the server's, page by page (the cursor is Contact's).
+ * holding the role «supplier» and what Parts keeps about each. A Betrieb's suppliers are a short
+ * list: read whole and sorted in the browser (ADR-158), the sort in the URL (ADR-056), every field
+ * a column (ADR-060), our customer number and «order by» shown by default, the row menu T15's
+ * (ADR-061). A contact that lost the role leaves the list (T15 still reads it). The open purchase
+ * orders and returns the design shows come with them (KAN-966, KAN-967).
  */
 export function SuppliersListPage() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const locale = toSwissLocale(i18n.language as SupportedLanguage)
+  const navigate = useNavigate()
   const { activeDealership } = useAuth()
   const dealershipId = activeDealership?.id ?? ''
-  const pages = useInfiniteQuery({
+  const canWrite = useCanWrite('parts_articles')
+  const labels = useDataGridLabels()
+  const { density } = useUiPreferencesContext()
+  const gridPrefs = useGridPreferences(GRID_KEY, { sort: DEFAULT_SORT })
+  const [sort, setSort] = useSortInUrl(gridPrefs, 'sort')
+
+  const suppliers = useQuery({
     queryKey: ['parts-suppliers', dealershipId, 'list'],
-    queryFn: ({ pageParam }) =>
-      api.get<PartsSupplierPage>(
-        `/dealerships/${dealershipId}/parts/suppliers?${new URLSearchParams({ limit: String(PAGE), ...(pageParam ? { cursor: pageParam } : {}) }).toString()}`,
-      ),
-    initialPageParam: '',
-    getNextPageParam: (last) => last.nextCursor ?? undefined,
+    queryFn: () => fetchEveryPage<PartsSupplierRead>(`/dealerships/${dealershipId}/parts/suppliers`),
     enabled: dealershipId !== '',
   })
-  const items = pages.data?.pages.flatMap((page) => page.items) ?? []
-  const total = pages.data?.pages[0]?.total ?? 0
+
+  const columns: GridColumnDef<PartsSupplierRead>[] = useMemo(() => {
+    const text = (value: string | null) => value ?? ''
+    const days = (value: number | null) => (value === null ? '' : t('parts.supplier.days', { count: value }))
+    return [
+      {
+        id: 'name',
+        header: t('parts.suppliers.columns.name'),
+        cell: ({ row }) => (
+          <Text fz="sm" fw={600} truncate>
+            {row.original.name}
+          </Text>
+        ),
+        meta: { pinned: 'left', locked: true, width: 260, sortField: 'name', sortValue: (row) => row.name },
+      },
+      {
+        id: 'accountNumber',
+        header: t('parts.supplier.accountNumber'),
+        cell: ({ row }) => text(row.original.accountNumber),
+        meta: { mono: true, sortField: 'accountNumber', sortValue: (row) => row.accountNumber ?? '' },
+      },
+      {
+        id: 'orderCutoff',
+        header: t('parts.supplier.orderCutoff'),
+        cell: ({ row }) => text(row.original.orderCutoff),
+        meta: { width: 320, sortField: 'orderCutoff', sortValue: (row) => row.orderCutoff ?? '' },
+      },
+      {
+        id: 'deliveryTimes',
+        header: t('parts.supplier.deliveryTimes'),
+        cell: ({ row }) => text(row.original.deliveryTimes),
+        meta: { defaultVisible: false, width: 260, sortField: 'deliveryTimes', sortValue: (row) => row.deliveryTimes ?? '' },
+      },
+      {
+        id: 'shopUrl',
+        header: t('parts.supplier.shopUrl'),
+        cell: ({ row }) =>
+          row.original.shopUrl ? (
+            // A link inside a cell sits above the row's own link (the kit's grid: `position: relative`).
+            <Anchor href={row.original.shopUrl} target="_blank" rel="noopener noreferrer" fz="sm" style={{ position: 'relative' }}>
+              {row.original.shopUrl}
+            </Anchor>
+          ) : (
+            ''
+          ),
+        meta: { defaultVisible: false, width: 260, sortField: 'shopUrl', sortValue: (row) => row.shopUrl ?? '' },
+      },
+      {
+        id: 'orderEmail',
+        header: t('parts.supplier.orderEmail'),
+        cell: ({ row }) => text(row.original.orderEmail),
+        meta: { defaultVisible: false, width: 240, sortField: 'orderEmail', sortValue: (row) => row.orderEmail ?? '' },
+      },
+      {
+        id: 'returnDays',
+        header: t('parts.supplier.returnDays'),
+        cell: ({ row }) => days(row.original.returnDays),
+        meta: { defaultVisible: false, align: 'right', sortField: 'returnDays', sortValue: (row) => row.returnDays ?? -1 },
+      },
+      {
+        id: 'oldPartsReturnDays',
+        header: t('parts.supplier.oldPartsReturnDays'),
+        cell: ({ row }) => days(row.original.oldPartsReturnDays),
+        meta: { defaultVisible: false, align: 'right', sortField: 'oldPartsReturnDays', sortValue: (row) => row.oldPartsReturnDays ?? -1 },
+      },
+    ]
+  }, [t])
+  const columnRegistry = useMemo(() => columnRegistryOf(columns), [columns])
+  const columnLayout = useMemo(() => gridPrefs.columnLayout ?? defaultColumnLayout(columnRegistry), [gridPrefs.columnLayout, columnRegistry])
+  const rows = useMemo(() => sortRowsInBrowser(suppliers.data?.items ?? [], sort, columns, locale), [suppliers.data, sort, columns, locale])
 
   return (
     <Stack gap="md">
@@ -42,60 +125,40 @@ export function SuppliersListPage() {
           {t('parts.suppliers.subtitle')}
         </Text>
       </div>
-      <OverviewCard title={t('parts.suppliers.title')}>
-        {pages.isLoading ? (
-          <Loader size="sm" />
-        ) : pages.isError ? (
-          <Alert color="red">{t('parts.suppliers.loadError')}</Alert>
-        ) : items.length === 0 ? (
-          <Text c="dimmed" fz="sm">
-            {t('parts.suppliers.none')}
-          </Text>
-        ) : (
-          <Stack gap={0}>
-            {items.map((supplier) => (
-              <UnstyledButton
-                key={supplier.contactId}
-                component={Link}
-                to={supplierHref(supplier.contactId)}
-                py="xs"
-                style={{ display: 'block', borderBottom: `1px solid ${slate[1]}` }}
-              >
-                <Group gap={6} wrap="nowrap">
-                  <Text fw={600} fz="sm">
-                    {supplier.name}
-                  </Text>
-                  {supplier.accountNumber && (
-                    <Text c="dimmed" fz="sm">
-                      {t('parts.supplier.accountNumberInline', { number: supplier.accountNumber })}
-                    </Text>
-                  )}
-                </Group>
-                {supplier.orderCutoff && (
-                  <Text c="dimmed" fz="sm">
-                    {t('parts.supplier.orderCutoffInline', { cutoff: supplier.orderCutoff })}
-                  </Text>
-                )}
-              </UnstyledButton>
-            ))}
-          </Stack>
-        )}
-        {pages.hasNextPage && (
-          <Group mt="sm">
-            <Button variant="default" size="xs" loading={pages.isFetchingNextPage} onClick={() => void pages.fetchNextPage()}>
-              {t('parts.suppliers.more')}
-            </Button>
-          </Group>
-        )}
-        {items.length > 0 && (
-          <Text c="dimmed" fz="xs" mt="sm">
-            {t('parts.suppliers.shown', { shown: items.length, total })}
-          </Text>
-        )}
-        <Text c="dimmed" fz="xs" mt="sm">
-          {t('parts.suppliers.note')}
-        </Text>
-      </OverviewCard>
+      <DataGrid<PartsSupplierRead>
+        ariaLabel={t('parts.suppliers.title')}
+        columns={columns}
+        rows={rows}
+        getRowId={(row) => row.contactId}
+        sort={sort}
+        onSortChange={setSort}
+        density={density}
+        rowHref={(row) => supplierHref(row.contactId)}
+        linkComponent={Link}
+        rowActions={(row) =>
+          buildSupplierRowMenu(t, row, {
+            onOpen: () => navigate(supplierHref(row.contactId)),
+            onEdit: canWrite ? () => navigate(`${supplierHref(row.contactId)}?dialog=edit`) : undefined,
+            onOpenContact: () => navigate(contactHref(row.contactId)),
+          })
+        }
+        loading={suppliers.isLoading}
+        error={suppliers.isError ? t('parts.suppliers.loadError') : null}
+        onRetry={() => void suppliers.refetch()}
+        fetchingNextPage={false}
+        hasNextPage={false}
+        onLoadMore={() => {}}
+        total={rows.length}
+        totalIsEstimate={false}
+        isFiltered={false}
+        labels={labels}
+        emptyState={{ icon: <Building2 size={24} />, title: t('parts.suppliers.none'), description: t('parts.suppliers.noneHint') }}
+        columnLayout={columnLayout}
+        onColumnLayoutChange={gridPrefs.setColumnLayout}
+      />
+      <Text c="dimmed" fz="xs">
+        {t('parts.suppliers.note')}
+      </Text>
     </Stack>
   )
 }

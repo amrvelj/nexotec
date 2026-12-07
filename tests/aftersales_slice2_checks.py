@@ -225,6 +225,9 @@ PROOFS: dict[tuple[str, int], tuple[str, ...]] = {
         "tests/parts/test_kan963_article_prices.py::test_the_technician_reads_no_price_at_all",
         # KAN-963 PR 12: the article's page (T3) shows the technician no price.
         "frontend/apps/dms/src/modules/parts/pages/ArticleDetailPage.render.test.tsx::check 152: the technician, refused the article, sees no price",
+        # KAN-963 PR 15: the suppliers (T14) and the supplier (T15) show the technician no price.
+        "frontend/apps/dms/src/modules/parts/pages/SuppliersListPage.render.test.tsx::check 152: the technician, refused the suppliers, sees no price",
+        "frontend/apps/dms/src/modules/parts/pages/SupplierDetailPage.render.test.tsx::check 152: the technician, refused the supplier, sees no price",
     ),
     # A sales price proposed from the purchase price and the markup counts as cost.
     ("KAN-963", 153): (
@@ -234,6 +237,8 @@ PROOFS: dict[tuple[str, int], tuple[str, ...]] = {
         "frontend/apps/dms/src/modules/parts/pages/ArticleDetailPage.render.test.tsx::check 153: without the right the API sends no purchase block, and the page shows no purchase price",
         # KAN-963 PR 12: the article dialog (T4) offers no purchase price to such a reader.
         "frontend/apps/dms/src/modules/parts/components/ArticleDialog.render.test.tsx::check 153: a reader without «see purchase prices» is offered no purchase price",
+        # KAN-963 PR 15: T15's articles grid shows no price to anyone.
+        "frontend/apps/dms/src/modules/parts/pages/SupplierDetailPage.render.test.tsx::«Artikel» lists his articles, each opening its page, the tab in the URL",
     ),
 }
 

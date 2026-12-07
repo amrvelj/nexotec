@@ -4,7 +4,8 @@ import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { FormDialog } from '@nexotec/ui-kit'
 import { api } from '../../../api/client'
-import type { LocationList, PartsArticleRead, PartsSupplierPage } from '../../../api/types'
+import { fetchEveryPage } from '../../../api/fetchEveryPage'
+import type { LocationList, PartsArticleRead, PartsSupplierRead } from '../../../api/types'
 import { useAuth } from '../../../auth/AuthContext'
 import { useMissingFields } from '../../../shared/useMissingFields'
 import { decimalOrNull } from '../partsOptions'
@@ -34,9 +35,10 @@ export function KeepOnShelfDialog({ opened, article, onClose, onSaved, onReload 
     queryFn: () => api.get<LocationList>(`/dealerships/${dealershipId}/locations?active=true`),
     enabled: opened && dealershipId !== '',
   })
+  // Every supplier, not the first page: a proposal is said «not among the suppliers» only when true.
   const suppliers = useQuery({
-    queryKey: ['parts-suppliers', dealershipId, 'choose'],
-    queryFn: () => api.get<PartsSupplierPage>(`/dealerships/${dealershipId}/parts/suppliers?limit=100`),
+    queryKey: ['parts-suppliers', dealershipId, 'every'],
+    queryFn: () => fetchEveryPage<PartsSupplierRead>(`/dealerships/${dealershipId}/parts/suppliers`),
     enabled: opened && dealershipId !== '',
   })
   const kept = useMemo(() => new Set(article.locations.filter((item) => item.shelf).map((item) => item.locationId)), [article])
@@ -135,47 +137,44 @@ export function KeepOnShelfDialog({ opened, article, onClose, onSaved, onReload 
       onSubmit={submit}
       submitLabel={t('parts.articles.actions.keep')}
       cancelLabel={t('common.cancel')}
-      // The suppliers are read before a save, so the proposed one is sent only as shown.
-      submitting={submitting || suppliers.isLoading}
+      submitting={submitting}
     >
       <Stack gap="sm">
         <Text fz="sm">{t('parts.shelf.keepText', { number: article.number, name: article.name })}</Text>
-        <>
-          <Select
-            label={t('parts.dialog.location')}
+        <Select
+          label={t('parts.dialog.location')}
+          required
+          error={missing.error('locationId')}
+          data={free.map((item) => ({ value: item.id, label: item.name }))}
+          value={chosen}
+          onChange={setLocationId}
+          allowDeselect={false}
+        />
+        <SimpleGrid cols={2}>
+          <TextInput
+            label={t('parts.dialog.storagePlace')}
             required
-            error={missing.error('locationId')}
-            data={free.map((item) => ({ value: item.id, label: item.name }))}
-            value={chosen}
-            onChange={setLocationId}
-            allowDeselect={false}
+            error={missing.error('storagePlace')}
+            value={storagePlace}
+            onChange={(e) => setStoragePlace(e.currentTarget.value)}
           />
-          <SimpleGrid cols={2}>
-            <TextInput
-              label={t('parts.dialog.storagePlace')}
-              required
-              error={missing.error('storagePlace')}
-              value={storagePlace}
-              onChange={(e) => setStoragePlace(e.currentTarget.value)}
-            />
-            <Select
-              label={t('parts.dialog.preferredSupplier')}
-              placeholder="–"
-              data={supplierOptions}
-              value={supplierValue}
-              onChange={setSupplierId}
-              searchable
-              clearable
-            />
-            <NumberInput label={t('parts.dialog.minimum')} value={minimum} onChange={setMinimum} min={0} decimalScale={scale} />
-            <NumberInput label={t('parts.dialog.target')} value={target} onChange={setTarget} min={0} decimalScale={scale} />
-          </SimpleGrid>
-          {proposalLost && (
-            <Text fz="xs" c="dimmed">
-              {t('parts.shelf.proposalNotListed')}
-            </Text>
-          )}
-        </>
+          <Select
+            label={t('parts.dialog.preferredSupplier')}
+            placeholder="–"
+            data={supplierOptions}
+            value={supplierValue}
+            onChange={setSupplierId}
+            searchable
+            clearable
+          />
+          <NumberInput label={t('parts.dialog.minimum')} value={minimum} onChange={setMinimum} min={0} decimalScale={scale} />
+          <NumberInput label={t('parts.dialog.target')} value={target} onChange={setTarget} min={0} decimalScale={scale} />
+        </SimpleGrid>
+        {proposalLost && (
+          <Text fz="xs" c="dimmed">
+            {t('parts.shelf.proposalNotListed')}
+          </Text>
+        )}
         {error !== null && (
           <ArticleRefusal
             error={error}

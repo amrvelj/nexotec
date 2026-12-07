@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { ChfInput, FormDialog } from '@nexotec/ui-kit'
 import { ApiError, api } from '../../../api/client'
+import { fetchEveryPage } from '../../../api/fetchEveryPage'
 import type {
   LocationList,
   PartsArticleCreate,
@@ -12,7 +13,7 @@ import type {
   PartsArticleRead,
   PartsArticleUpdate,
   PartsStockArticleCreate,
-  PartsSupplierPage,
+  PartsSupplierRead,
   PartsUnitRead,
 } from '../../../api/types'
 import { useAuth } from '../../../auth/AuthContext'
@@ -148,8 +149,8 @@ export function ArticleDialog({ opened, onClose, onSaved, article }: ArticleDial
     enabled: opened && dealershipId !== '',
   })
   const suppliers = useQuery({
-    queryKey: ['parts-suppliers', dealershipId, 'choose'],
-    queryFn: () => api.get<PartsSupplierPage>(`${base}/suppliers?limit=100`),
+    queryKey: ['parts-suppliers', dealershipId, 'every'],
+    queryFn: () => fetchEveryPage<PartsSupplierRead>(`${base}/suppliers`),
     enabled: opened && dealershipId !== '',
   })
   const locations = useQuery({

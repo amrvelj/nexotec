@@ -1,19 +1,17 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { Button, Group, Stack, Text, Title } from '@mantine/core'
+import { Button, Group, Stack, Title } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Cog, Plus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
   ActionBar,
-  Badge,
   ColumnConfigPanel,
   type ColumnRegistryEntry,
   DataGrid,
   defaultColumnLayout,
   type FilterPredicate,
-  type GridColumnDef,
   offeredPredicates,
   OverviewShellRegion,
   type SavedView,
@@ -27,6 +25,7 @@ import type { GridSchemaRead, PartsArticlePage, PartsArticleSummary } from '../.
 import { useAuth } from '../../../auth/AuthContext'
 import { useCanWrite } from '../../../auth/useCanWrite'
 import { ArticleDialog } from '../components/ArticleDialog'
+import { articleChangesOnItsPage, articleColumnRegistry, useArticleColumns } from '../components/articleColumns'
 import { buildArticleRowMenu } from '../components/articleRowMenu'
 import { useActionBarLabels } from '../../../hooks/useActionBarLabels'
 import { useColumnPanelLabels } from '../../../hooks/useColumnPanelLabels'
@@ -35,9 +34,7 @@ import { useGridPreferences } from '../../../hooks/useGridPreferences'
 import { useSavedViews } from '../../../hooks/useSavedViews'
 import { useUiPreferencesContext } from '../../../hooks/UiPreferencesContext'
 import { useViewsAndFiltersLabels } from '../../../hooks/useViewsAndFiltersLabels'
-import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
 import { sortableFieldsOf } from '../../../shared/gridSchema'
-import { formatDateTime, formatNumber } from '../../../utils/format'
 import { ARTICLE_CHIPS, type ArticleChip, applyArticleFilters, articleHref, buildArticleFilterFields } from '../partsOptions'
 
 const GRID_KEY = 'parts.articles'
@@ -63,8 +60,7 @@ function parseFiltersParam(raw: string): FilterPredicate[] {
  * (KAN-965, KAN-1007); «Neuer Artikel» with this ticket's next pull request. A row opens the article (T3).
  */
 export function ArticlesListPage() {
-  const { t, i18n } = useTranslation()
-  const locale = toSwissLocale(i18n.language as SupportedLanguage)
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const canWrite = useCanWrite('parts_articles')
@@ -126,105 +122,12 @@ export function ArticlesListPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [debouncedQuery])
 
-  const yesNo = (value: boolean) => (value ? t('common.yes') : t('common.no'))
-  const columns: GridColumnDef<PartsArticleSummary>[] = useMemo(
-    () => [
-      {
-        id: 'number',
-        header: t('parts.articles.columns.number'),
-        cell: ({ row }) => row.original.number,
-        meta: { pinned: 'left', mono: true, locked: true },
-      },
-      {
-        id: 'name',
-        header: t('parts.articles.columns.name'),
-        // The marks of T2 beside the name: «Listenpreis alt», «Neu, nicht geprüft», «Inaktiv».
-        meta: { width: 360 },
-        cell: ({ row }) => (
-          <Group gap={6} wrap="nowrap">
-            <Text fz="sm" fw={600} truncate>
-              {row.original.name}
-            </Text>
-            {row.original.isListPriceOld && <Badge tone="warning">{t('parts.articles.marks.listPriceOld')}</Badge>}
-            {row.original.isUnchecked && <Badge tone="informational">{t('parts.articles.marks.unchecked')}</Badge>}
-            {!row.original.isActive && <Badge tone="slate">{t('parts.articles.marks.inactive')}</Badge>}
-          </Group>
-        ),
-      },
-      {
-        id: 'articleGroupName',
-        header: t('parts.articles.columns.articleGroup'),
-        cell: ({ row }) => row.original.articleGroupName ?? '',
-      },
-      {
-        id: 'kind',
-        header: t('parts.articles.columns.kind'),
-        cell: ({ row }) => (
-          <Badge tone={row.original.kind === 'stock' ? 'success' : 'slate'} dot>
-            {t(`parts.article.kind.${row.original.kind}`)}
-          </Badge>
-        ),
-      },
-      { id: 'unitName', header: t('parts.articles.columns.unit'), cell: ({ row }) => row.original.unitName ?? '' },
-      { id: 'manufacturer', header: t('parts.articles.columns.manufacturer'), cell: ({ row }) => row.original.manufacturer ?? '' },
-      {
-        id: 'manufacturerNumber',
-        header: t('parts.articles.columns.manufacturerNumber'),
-        cell: ({ row }) => row.original.manufacturerNumber ?? '',
-        meta: { mono: true },
-      },
-      { id: 'isActive', header: t('parts.articles.columns.isActive'), cell: ({ row }) => yesNo(row.original.isActive) },
-      { id: 'isUnchecked', header: t('parts.articles.columns.isUnchecked'), cell: ({ row }) => yesNo(row.original.isUnchecked) },
-      { id: 'inHouse', header: t('parts.articles.columns.inHouse'), cell: ({ row }) => yesNo(row.original.inHouse) },
-      {
-        id: 'purchaseUnitName',
-        header: t('parts.articles.columns.purchaseUnitName'),
-        cell: ({ row }) => row.original.purchaseUnitName ?? '',
-      },
-      {
-        id: 'purchaseUnitContent',
-        header: t('parts.articles.columns.purchaseUnitContent'),
-        cell: ({ row }) => (row.original.purchaseUnitContent ? formatNumber(Number(row.original.purchaseUnitContent)) : ''),
-        meta: { align: 'right' },
-      },
-      {
-        // Decision 121, check 196: the old number's row names its successor.
-        id: 'replacedByNumber',
-        header: t('parts.articles.columns.replacedByNumber'),
-        cell: ({ row }) => row.original.replacedByNumber ?? '',
-        meta: { mono: true },
-      },
-      {
-        id: 'createdAt',
-        header: t('parts.articles.columns.createdAt'),
-        cell: ({ row }) => formatDateTime(row.original.createdAt, locale),
-        meta: { align: 'right' },
-      },
-      {
-        id: 'updatedAt',
-        header: t('parts.articles.columns.updatedAt'),
-        cell: ({ row }) => formatDateTime(row.original.updatedAt, locale),
-        meta: { align: 'right' },
-      },
-    ],
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [t, locale],
-  )
+  const columns = useArticleColumns()
 
   const filterFields = useMemo(() => buildArticleFilterFields(t, gridSchema), [t, gridSchema])
   const predicates = offeredPredicates(urlPredicates, filterFields)
 
-  const defaultVisible = useMemo(() => new Map((gridSchema?.fields ?? []).map((f) => [f.field, f.defaultVisible])), [gridSchema])
-  const columnRegistry: ColumnRegistryEntry[] = useMemo(
-    () =>
-      columns.map((c) => ({
-        id: String(c.id),
-        label: typeof c.header === 'string' ? c.header : String(c.id),
-        defaultVisible: defaultVisible.get(String(c.id)) ?? false,
-        locked: c.meta?.locked,
-      })),
-    [columns, defaultVisible],
-  )
+  const columnRegistry: ColumnRegistryEntry[] = useMemo(() => articleColumnRegistry(columns, gridSchema), [columns, gridSchema])
   const columnLayout = useMemo(
     () => gridPrefs.columnLayout ?? defaultColumnLayout(columnRegistry),
     [gridPrefs.columnLayout, columnRegistry],
@@ -348,23 +251,7 @@ export function ArticlesListPage() {
             buildArticleRowMenu(t, row, {
               onOpen: () => navigate(articleHref(row.id)),
               // Every change opens on the article's page, which holds the article (and its version) it changes.
-              ...(canWrite
-                ? {
-                    onEdit: () => navigate(`${articleHref(row.id)}?dialog=edit`),
-                    onSuccessor: () => navigate(`${articleHref(row.id)}?dialog=successor`),
-                    onAlternative: () => navigate(`${articleHref(row.id)}?dialog=alternative`),
-                    onCheck: () => navigate(`${articleHref(row.id)}?dialog=check`),
-                    onDeactivate: () => navigate(`${articleHref(row.id)}?dialog=deactivate`),
-                    onActivate: () => navigate(`${articleHref(row.id)}?dialog=activate`),
-                    ...(shelfModule
-                      ? {
-                          onKeepOnShelf: () => navigate(`${articleHref(row.id)}?dialog=keep`),
-                          onTakeOffShelf: () => navigate(`${articleHref(row.id)}?dialog=takeoff`),
-                        }
-                      : {}),
-                    onMerge: () => navigate(`${articleHref(row.id)}?dialog=merge`),
-                  }
-                : {}),
+              ...articleChangesOnItsPage(navigate, row.id, { canWrite, shelfModule }),
             })
           }
           // A failed schema read is said, never an endless skeleton.

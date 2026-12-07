@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -7,10 +7,22 @@ import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import { ALL_ENTITLEMENTS, installFakeBackend, status } from '../../../test/fakeBackend'
 import { SupplierDetailPage } from './SupplierDetailPage'
-import { DEALERSHIP, summary } from '../test/articleFixtures'
+import gridSchemas from '../../../api/gridSchemas.json'
+import { DEALERSHIP, GRID_SCHEMA_PATH, summary } from '../test/articleFixtures'
 
 // KAN-963 (T15): a supplier — what Parts keeps about him (ruling 204: the role parts and the manager
 // change it, the others read), his articles, and the contact a click away.
+
+vi.mock('@tanstack/react-virtual', () => ({
+  useVirtualizer: ({ count, estimateSize }: { count: number; estimateSize: () => number }) => {
+    const size = estimateSize()
+    return {
+      getVirtualItems: () => Array.from({ length: count }, (_, index) => ({ index, key: index, start: index * size, size })),
+      getTotalSize: () => count * size,
+      measure: () => {},
+    }
+  },
+}))
 
 const t = (key: string, options?: Record<string, unknown>) => i18n.t(key, options)
 const SUPPLIER = new RegExp(`^/dealerships/${DEALERSHIP}/parts/suppliers/contact-9$`)
@@ -34,6 +46,7 @@ const supplier = (over: Record<string, unknown> = {}) => ({
 function install(read: Record<string, unknown>, writable = ['parts_articles'], patch?: () => unknown) {
   return installFakeBackend([
     { method: 'GET', match: SUPPLIER, handler: () => read },
+    { method: 'GET', match: GRID_SCHEMA_PATH, handler: () => gridSchemas['/v1/dealerships/{dealership_id}/parts/articles'] },
     { method: 'PATCH', match: SUPPLIER, handler: patch ?? (() => supplier({ version: 3 })) },
     {
       method: 'GET',
@@ -104,8 +117,14 @@ describe('the supplier (KAN-963, T15)', () => {
     await user.click(await screen.findByRole('tab', { name: new RegExp(t('parts.supplier.tabs.articles')) }))
     expect(await screen.findByText('Bremsbeläge vorne')).toBeTruthy()
     expect(screen.getByTestId('where').textContent).toBe('/parts/suppliers/contact-9?tab=articles')
-    expect(backend.callsTo(ARTICLES, 'GET')[0].params.get('supplierContactId')).toBe('contact-9')
-    expect(screen.getByText('Bremsbeläge vorne').closest('a')?.getAttribute('href')).toBe('/parts/articles/article-2')
+    const reads = backend.callsTo(ARTICLES, 'GET')
+    expect(reads.every((call) => call.params.get('supplierContactId') === 'contact-9')).toBe(true)
+    // The grid sorts on the server, by number unless the user chose otherwise.
+    expect(reads.some((call) => call.params.get('sort') === 'number:asc')).toBe(true)
+    const hrefs = [...document.querySelectorAll('a.dg-row-link')].map((link) => link.getAttribute('href'))
+    expect(hrefs).toEqual(expect.arrayContaining(['/parts/articles/article-2']))
+    // Check 153 at T15: the articles' grid shows no price, to anyone.
+    expect(screen.queryByText(/CHF/)).toBeNull()
   })
 
   it('«Bearbeiten» sends only what changed, with the version shown; nothing changed says so', async () => {
@@ -172,9 +191,57 @@ describe('the supplier (KAN-963, T15)', () => {
     install(supplier({ isSupplier: false }))
     renderPage()
     expect(await screen.findByText(t('parts.supplier.notSupplierBadge'))).toBeTruthy()
-    expect(screen.queryByRole('button', { name: t('parts.supplier.edit') })).toBeNull()
+    // Its state, not the role's right: the alternative action shows, disabled (ADR-061).
+    expect((screen.getByRole('button', { name: t('parts.supplier.edit') }) as HTMLButtonElement).disabled).toBe(true)
     await user.click(screen.getByRole('button', { name: t('common.moreActions') }))
     const item = await screen.findByRole('menuitem', { name: new RegExp(t('parts.supplier.edit')) })
     expect(item.hasAttribute('disabled') || item.getAttribute('data-disabled') === 'true').toBe(true)
+  })
+
+  it('a malformed shop address is said beside the field, nothing sent', async () => {
+    const user = userEvent.setup()
+    const backend = install(supplier())
+    renderPage('/parts/suppliers/contact-9?dialog=edit')
+    const shop = await screen.findByRole('textbox', { name: t('parts.supplier.shopUrl') })
+    await user.clear(shop)
+    await user.type(shop, 'www.shop.ch')
+    await user.click(screen.getByRole('button', { name: t('common.save') }))
+    expect(screen.getByText(t('parts.supplier.invalid.shopUrl'))).toBeTruthy()
+    expect(backend.callsTo(SUPPLIER, 'PATCH')).toHaveLength(0)
+  })
+
+  it('a field the server refuses as malformed is said beside it', async () => {
+    const user = userEvent.setup()
+    install(supplier(), ['parts_articles'], () =>
+      status(422, { error: { code: 'validation_error', message: 'invalid', details: { errors: [{ loc: ['body', 'orderEmail'], msg: 'bad', type: 'value_error' }] } } }),
+    )
+    renderPage('/parts/suppliers/contact-9?dialog=edit')
+    const mail = await screen.findByRole('textbox', { name: t('parts.supplier.orderEmail') })
+    await user.clear(mail)
+    await user.type(mail, 'neu@teile-muster.example')
+    await user.click(screen.getByRole('button', { name: t('common.save') }))
+    expect(await screen.findByText(t('parts.supplier.invalid.orderEmail'))).toBeTruthy()
+  })
+
+  it('a stale version is said with «Neu laden», which reads the supplier again', async () => {
+    const user = userEvent.setup()
+    const backend = install(supplier(), ['parts_articles'], () =>
+      status(409, { error: { code: 'conflict', message: 'stale', details: { currentVersion: 5 } } }),
+    )
+    renderPage('/parts/suppliers/contact-9?dialog=edit')
+    const number = await screen.findByRole('textbox', { name: t('parts.supplier.accountNumber') })
+    await user.clear(number)
+    await user.type(number, 'K-3')
+    await user.click(screen.getByRole('button', { name: t('common.save') }))
+    const reads = backend.callsTo(SUPPLIER, 'GET').length
+    await user.click(await screen.findByRole('button', { name: t('parts.article.reload') }))
+    await waitFor(() => expect(backend.callsTo(SUPPLIER, 'GET').length).toBe(reads + 1))
+  })
+
+  it('check 152: the technician, refused the supplier, sees no price', async () => {
+    installFakeBackend([{ method: 'GET', match: SUPPLIER, handler: () => status(403, { error: { code: 'forbidden', message: 'no' } }) }])
+    renderPage()
+    expect(await screen.findByText(t('parts.supplier.loadError'))).toBeTruthy()
+    expect(screen.queryByText(/CHF/)).toBeNull()
   })
 })

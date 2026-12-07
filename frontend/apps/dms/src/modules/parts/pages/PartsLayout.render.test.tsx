@@ -25,4 +25,19 @@ describe('«Teile» (KAN-963)', () => {
     const tab = screen.getByRole('link', { name: i18n.t('parts.tabs.articles') })
     expect(tab.getAttribute('aria-current')).toBe('page')
   })
+
+  it('«Lieferanten» is the second tab, marked when a supplier\'s list is shown', async () => {
+    installFakeBackend([])
+    renderWithProviders(
+      <Routes>
+        <Route path="/parts" element={<PartsLayout />}>
+          <Route path="suppliers" element={<p>the suppliers</p>} />
+        </Route>
+      </Routes>,
+      { route: '/parts/suppliers' },
+    )
+    expect(await screen.findByText('the suppliers')).toBeTruthy()
+    expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual([i18n.t('parts.tabs.articles'), i18n.t('parts.tabs.suppliers')])
+    expect(screen.getByRole('link', { name: i18n.t('parts.tabs.suppliers') }).getAttribute('aria-current')).toBe('page')
+  })
 })

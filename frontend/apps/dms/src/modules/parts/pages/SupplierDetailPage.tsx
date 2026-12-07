@@ -1,28 +1,28 @@
-import { Alert, Group, Loader, Stack, Text, UnstyledButton } from '@mantine/core'
+import { Alert, Loader, Stack } from '@mantine/core'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Building2, Pencil } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { Badge, DetailHeader, DetailTabs, OverviewCard, slate, useSetBreadcrumb } from '@nexotec/ui-kit'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Badge, DetailHeader, DetailTabs, useSetBreadcrumb } from '@nexotec/ui-kit'
 import { api } from '../../../api/client'
 import type { PartsArticlePage, PartsSupplierRead } from '../../../api/types'
 import { useAuth } from '../../../auth/AuthContext'
 import { useCanWrite } from '../../../auth/useCanWrite'
+import { SupplierArticlesGrid } from '../components/SupplierArticlesGrid'
 import { SupplierDialog } from '../components/SupplierDialog'
 import { SupplierPartsCard } from '../components/SupplierPartsCard'
 import { buildSupplierRowMenu } from '../components/supplierRowMenu'
-import { articleHref, contactHref, PARTS_PATH, partsTabPath } from '../partsOptions'
+import { contactHref, PARTS_PATH, partsTabPath } from '../partsOptions'
 
 const TABS = ['parts', 'articles'] as const
 type Tab = (typeof TABS)[number]
-const ARTICLES_SHOWN = 100
 
 /**
  * T15 — a supplier (KAN-963; slice 2, section 3.2, rulings 199 and 204), addressed by his contact.
  * The header names him with our customer number there; «Teile» holds what Parts keeps about him and
- * «Artikel» the articles with a number of his. «Bearbeiten» is the alternative action (ADR-061), for
- * the role that changes articles (ruling 204; hidden otherwise, ADR-104); a contact that lost the
- * role is read only. His purchase orders and returns, and «Lieferung erfassen», come with them
+ * «Artikel» the articles with a number of his, in the articles' data grid. «Bearbeiten» is the
+ * alternative action (ADR-061), for the role that changes articles (ruling 204; hidden otherwise,
+ * ADR-104); a contact that lost the role is read only, the action disabled with the reason. His purchase orders and returns, and «Lieferung erfassen», come with them
  * (KAN-966, KAN-967). Tab and dialog live in the URL (ADR-056).
  */
 export function SupplierDetailPage() {
@@ -43,12 +43,11 @@ export function SupplierDetailPage() {
     queryFn: () => api.get<PartsSupplierRead>(`/dealerships/${dealershipId}/parts/suppliers/${contactId}`),
     enabled: dealershipId !== '' && contactId !== '',
   })
+  // How many articles carry a number of his: the tab's count (the grid reads its own pages).
   const articlesQuery = useQuery({
-    queryKey: ['parts-articles', dealershipId, 'supplier', contactId],
+    queryKey: ['parts-articles', dealershipId, 'supplier-count', contactId],
     queryFn: () =>
-      api.get<PartsArticlePage>(
-        `/dealerships/${dealershipId}/parts/articles?${new URLSearchParams({ supplierContactId: contactId, limit: String(ARTICLES_SHOWN) }).toString()}`,
-      ),
+      api.get<PartsArticlePage>(`/dealerships/${dealershipId}/parts/articles?${new URLSearchParams({ supplierContactId: contactId, limit: '1' }).toString()}`),
     enabled: dealershipId !== '' && contactId !== '',
   })
   const supplier = supplierQuery.data
@@ -96,7 +95,19 @@ export function SupplierDetailPage() {
             <Badge tone="warning">{t('parts.supplier.notSupplierBadge')}</Badge>
           )
         }
-        alternativeAction={changeable ? { label: t('parts.supplier.edit'), icon: <Pencil size={16} />, onClick: () => setParam('dialog', 'edit') } : undefined}
+        // ADR-061: hidden for a role that may not change it (ADR-104); a contact that lost the role is
+        // a state — the action shows disabled with the reason.
+        alternativeAction={
+          canWrite
+            ? {
+                label: t('parts.supplier.edit'),
+                icon: <Pencil size={16} />,
+                onClick: () => setParam('dialog', 'edit'),
+                disabled: !supplier.isSupplier,
+                disabledReason: supplier.isSupplier ? undefined : t('parts.supplier.notSupplier'),
+              }
+            : undefined
+        }
         overflowActions={buildSupplierRowMenu(t, supplier, {
           onEdit: canWrite ? () => setParam('dialog', 'edit') : undefined,
           onOpenContact: () => navigate(contactHref(supplier.contactId)),
@@ -116,50 +127,7 @@ export function SupplierDetailPage() {
 
       {tab === 'parts' && <SupplierPartsCard supplier={supplier} />}
 
-      {tab === 'articles' && (
-        <OverviewCard title={t('parts.supplier.tabs.articles')}>
-          {articlesQuery.isLoading ? (
-            <Loader size="sm" />
-          ) : articlesQuery.isError ? (
-            <Alert color="red">{t('parts.supplier.articlesError')}</Alert>
-          ) : !articles || articles.items.length === 0 ? (
-            <Text c="dimmed" fz="sm">
-              {t('parts.supplier.noArticles')}
-            </Text>
-          ) : (
-            <Stack gap={0}>
-              {articles.items.map((item) => (
-                <UnstyledButton
-                  key={item.id}
-                  component={Link}
-                  to={articleHref(item.id)}
-                  py="xs"
-                  style={{ display: 'block', borderBottom: `1px solid ${slate[1]}` }}
-                >
-                  <Group gap={8} wrap="nowrap">
-                    <Text ff="monospace" fz="sm">
-                      {item.number}
-                    </Text>
-                    <Text fz="sm" fw={600}>
-                      {item.name}
-                    </Text>
-                    {item.articleGroupName && (
-                      <Text c="dimmed" fz="sm">
-                        {item.articleGroupName}
-                      </Text>
-                    )}
-                  </Group>
-                </UnstyledButton>
-              ))}
-              {articles.total > articles.items.length && (
-                <Text c="dimmed" fz="xs" mt="sm">
-                  {t('parts.supplier.articlesShown', { shown: articles.items.length, total: articles.total })}
-                </Text>
-              )}
-            </Stack>
-          )}
-        </OverviewCard>
-      )}
+      {tab === 'articles' && <SupplierArticlesGrid contactId={supplier.contactId} />}
 
       <SupplierDialog
         opened={editOpen && changeable}
