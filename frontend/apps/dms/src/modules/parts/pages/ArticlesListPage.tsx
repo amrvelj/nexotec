@@ -69,7 +69,9 @@ export function ArticlesListPage() {
   const queryClient = useQueryClient()
   const canWrite = useCanWrite('parts_articles')
   const [createOpen, setCreateOpen] = useState(false)
-  const { activeDealership } = useAuth()
+  const { activeDealership, entitlements } = useAuth()
+  // Starting shelf work is the module Parts' (ADR-258).
+  const shelfModule = entitlements.includes('parts')
   const dealershipId = activeDealership?.id ?? ''
   const base = `/dealerships/${dealershipId}/parts/articles`
   const dataGridLabels = useDataGridLabels()
@@ -354,6 +356,13 @@ export function ArticlesListPage() {
                     onCheck: () => navigate(`${articleHref(row.id)}?dialog=check`),
                     onDeactivate: () => navigate(`${articleHref(row.id)}?dialog=deactivate`),
                     onActivate: () => navigate(`${articleHref(row.id)}?dialog=activate`),
+                    ...(shelfModule
+                      ? {
+                          onKeepOnShelf: () => navigate(`${articleHref(row.id)}?dialog=keep`),
+                          onTakeOffShelf: () => navigate(`${articleHref(row.id)}?dialog=takeoff`),
+                        }
+                      : {}),
+                    onMerge: () => navigate(`${articleHref(row.id)}?dialog=merge`),
                   }
                 : {}),
             })

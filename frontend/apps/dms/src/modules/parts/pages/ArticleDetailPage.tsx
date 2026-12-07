@@ -3,7 +3,7 @@ import { ActionIcon, Alert, Box, Button, Group, Loader, SimpleGrid, Stack, Text 
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { BadgeCheck, Cog, Pencil, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Badge, DetailHeader, DetailTabs, OverviewCard, SpecGrid, useSetBreadcrumb } from '@nexotec/ui-kit'
 import { api } from '../../../api/client'
 import type { PartsArticleLocationRead, PartsArticlePriceRead, PartsArticleRead, PartsArticleRefRead, PartsArticleUpdate } from '../../../api/types'
@@ -12,6 +12,8 @@ import { useCanWrite } from '../../../auth/useCanWrite'
 import { ArticleDialog } from '../components/ArticleDialog'
 import { ArticleChooseDialog, type ChosenArticle } from '../components/ArticleChooseDialog'
 import { ArticleRefusal } from '../components/ArticleRefusal'
+import { ArticleMergeDialog } from '../components/ArticleMergeDialog'
+import { KeepOnShelfDialog, TakeOffShelfDialog } from '../components/ArticleShelfDialogs'
 import { ArticleStateDialog, type ArticleStateChange } from '../components/ArticleStateDialog'
 import { buildArticleRowMenu } from '../components/articleRowMenu'
 import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
@@ -24,7 +26,7 @@ type Tab = (typeof TABS)[number]
 const DASH = '–'
 
 /** The dialogs of T3, in the URL (ADR-056): T2's row menu opens them here. */
-const DIALOGS = ['edit', 'successor', 'alternative', 'check', 'deactivate', 'activate'] as const
+const DIALOGS = ['edit', 'successor', 'alternative', 'check', 'deactivate', 'activate', 'keep', 'takeoff', 'merge'] as const
 type ArticleDialogParam = (typeof DIALOGS)[number]
 const STATE_CHANGES: readonly string[] = ['check', 'deactivate', 'activate'] satisfies ArticleStateChange[]
 
@@ -36,15 +38,19 @@ const STATE_CHANGES: readonly string[] = ['check', 'deactivate', 'activate'] sat
  * «Bestand», «Bewegungen» and «Einkäufe» come with the shelf (KAN-965) and the purchase order
  * (KAN-1006). The actions are the row menu's (ADR-061): T4, the successor and the alternatives
  * (decision 121), «Als geprüft markieren» (decision 122), deactivate and activate; besides it,
- * «Listenpreis bestätigen» on each location's price card (ruling 220). Keeping on the shelf and
- * merging come with the next pull request. The tab and the open dialog live in the URL (ADR-056).
+ * «Listenpreis bestätigen» on each location's price card (ruling 220); «Ins Lager nehmen» and «Aus
+ * dem Lager nehmen» (module Parts, ADR-258); «Zusammenführen» (ruling 205). The tab and the open
+ * dialog live in the URL (ADR-056).
  */
 export function ArticleDetailPage() {
   const { t, i18n } = useTranslation()
   const locale = toSwissLocale(i18n.language as SupportedLanguage)
   const { id = '' } = useParams()
-  const { activeDealership } = useAuth()
+  const { activeDealership, entitlements } = useAuth()
   const dealershipId = activeDealership?.id ?? ''
+  // Starting shelf work is the module Parts' (ADR-258): without it, «Ins Lager nehmen» and «Aus dem Lager nehmen» are hidden.
+  const shelfModule = entitlements.includes('parts')
+  const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const queryClient = useQueryClient()
   const canWrite = useCanWrite('parts_articles')
@@ -176,6 +182,10 @@ export function ArticleDetailPage() {
   const changeable = canWrite && !article.mergedInto
   // A dialog from the URL opens only where the menu would offer it: by right, by the merge, by state.
   const offered: Record<ArticleStateChange, boolean> = { check: article.isUnchecked, deactivate: article.isActive, activate: !article.isActive }
+  const opens = (which: ArticleDialogParam) =>
+    dialog === which &&
+    changeable &&
+    (which === 'keep' ? shelfModule && !article.inHouse : which === 'takeoff' ? shelfModule && article.kind === 'stock' : true)
   const stateChange =
     changeable && dialog !== null && STATE_CHANGES.includes(dialog) && offered[dialog as ArticleStateChange] ? (dialog as ArticleStateChange) : null
   const ref = (item: PartsArticleRefRead | null, remove?: { label: string; body: PartsArticleUpdate }) =>
@@ -209,6 +219,8 @@ export function ArticleDetailPage() {
         onCheck: () => setDialog('check'),
         onDeactivate: () => setDialog('deactivate'),
         onActivate: () => setDialog('activate'),
+        ...(shelfModule ? { onKeepOnShelf: () => setDialog('keep'), onTakeOffShelf: () => setDialog('takeoff') } : {}),
+        onMerge: () => setDialog('merge'),
       }
     : {}
   const pack =
@@ -413,6 +425,42 @@ export function ArticleDetailPage() {
         onSaved={(saved) => {
           setArticle(saved)
           setDialog(null)
+        }}
+        onReload={reload}
+      />
+      <KeepOnShelfDialog
+        opened={opens('keep')}
+        article={article}
+        onClose={() => setDialog(null)}
+        onSaved={(saved) => {
+          setArticle(saved)
+          setDialog(null)
+        }}
+        onReload={reload}
+      />
+      <TakeOffShelfDialog
+        opened={opens('takeoff')}
+        article={article}
+        onClose={() => setDialog(null)}
+        onSaved={(saved) => {
+          setArticle(saved)
+          setDialog(null)
+        }}
+        onReload={reload}
+      />
+      <ArticleMergeDialog
+        opened={opens('merge')}
+        article={article}
+        onClose={() => setDialog(null)}
+        onMerged={(survivor) => {
+          // Both articles changed: the one that stays is shown, the other reads again (it names the survivor now).
+          queryClient.setQueryData(['parts-article', dealershipId, survivor.id], survivor)
+          void queryClient.invalidateQueries({ queryKey: ['parts-articles'] })
+          void queryClient.invalidateQueries({
+            predicate: (query) => query.queryKey[0] === 'parts-article' && query.queryKey[1] === dealershipId && query.queryKey[2] !== survivor.id,
+          })
+          if (survivor.id === id) setDialog(null)
+          else navigate(articleHref(survivor.id), { replace: true })
         }}
         onReload={reload}
       />

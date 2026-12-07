@@ -1,4 +1,4 @@
-import { BadgeCheck, CircleOff, CirclePlay, ExternalLink, GitFork, Pencil, Replace } from 'lucide-react'
+import { Archive, ArchiveRestore, BadgeCheck, CircleOff, CirclePlay, ExternalLink, GitFork, Merge, Pencil, Replace } from 'lucide-react'
 import type { RowMenuAction, RowMenuGroups } from '@nexotec/ui-kit'
 
 type Translate = (key: string, options?: Record<string, unknown>) => string
@@ -8,6 +8,8 @@ export interface ArticleMenuFacts {
   readonly id: string
   readonly isActive: boolean
   readonly isUnchecked: boolean
+  readonly kind: 'stock' | 'without_stock'
+  readonly inHouse: boolean
   readonly mergedInto?: unknown
 }
 
@@ -24,6 +26,11 @@ export interface ArticleRowMenuHandlers {
   /** «Deaktivieren» or, on an inactive article, «Aktivieren». */
   onDeactivate?: () => void
   onActivate?: () => void
+  /** «Ins Lager nehmen» and «Aus dem Lager nehmen»: given only where the Betrieb holds the module Parts (ADR-258). */
+  onKeepOnShelf?: () => void
+  onTakeOffShelf?: () => void
+  /** «Zusammenführen» (ruling 205). */
+  onMerge?: () => void
 }
 
 /**
@@ -51,9 +58,18 @@ export function buildArticleRowMenu(t: Translate, article: ArticleMenuFacts, han
   if (handlers.onAlternative) edit.push(change(t('parts.articles.actions.alternative'), <GitFork size={16} />, handlers.onAlternative))
   if (handlers.onCheck && article.isUnchecked) edit.push(change(t('parts.articles.actions.check'), <BadgeCheck size={16} />, handlers.onCheck))
   if (handlers.onActivate && !article.isActive) edit.push(change(t('parts.articles.actions.activate'), <CirclePlay size={16} />, handlers.onActivate))
-  if (edit.length > 0) groups.edit = edit
-  if (handlers.onDeactivate && article.isActive) {
-    groups.destructive = [change(t('parts.articles.actions.deactivate'), <CircleOff size={16} />, handlers.onDeactivate)]
+  if (handlers.onKeepOnShelf) {
+    const keep = change(t('parts.articles.actions.keep'), <ArchiveRestore size={16} />, handlers.onKeepOnShelf)
+    // Ruling 192: an article «in the house» is not kept on a shelf — its state, said with the reason.
+    edit.push(!merged && article.inHouse ? { ...keep, disabled: true, disabledReason: t('parts.shelf.inHouse') } : keep)
   }
+  if (edit.length > 0) groups.edit = edit
+  const destructive: RowMenuAction[] = []
+  if (handlers.onTakeOffShelf && article.kind === 'stock') {
+    destructive.push(change(t('parts.articles.actions.takeOff'), <Archive size={16} />, handlers.onTakeOffShelf))
+  }
+  if (handlers.onDeactivate && article.isActive) destructive.push(change(t('parts.articles.actions.deactivate'), <CircleOff size={16} />, handlers.onDeactivate))
+  if (handlers.onMerge) destructive.push(change(t('parts.articles.actions.merge'), <Merge size={16} />, handlers.onMerge))
+  if (destructive.length > 0) groups.destructive = destructive
   return groups
 }

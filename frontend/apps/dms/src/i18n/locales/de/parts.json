@@ -45,7 +45,10 @@
       "deactivate": "Deaktivieren",
       "activate": "Aktivieren",
       "removeSuccessor": "Nachfolger entfernen",
-      "removeAlternative": "Alternative entfernen"
+      "removeAlternative": "Alternative entfernen",
+      "keep": "Ins Lager nehmen",
+      "takeOff": "Aus dem Lager nehmen",
+      "merge": "Zusammenführen"
     },
     "emptyState": {
       "title": "Noch keine Artikel",
@@ -184,5 +187,26 @@
       "text": "{{number}} · {{name}} wird wieder aktiv."
     },
     "error": "Die Änderung konnte nicht gespeichert werden."
+  },
+  "shelf": {
+    "keepTitle": "Ins Lager nehmen",
+    "keepText": "{{number}} · {{name}} wird an diesem Standort als Lagerartikel geführt.",
+    "keptEverywhere": "Der Artikel ist an jedem aktiven Standort am Lager.",
+    "keepError": "Der Artikel konnte nicht ins Lager genommen werden.",
+    "inHouse": "Ein Artikel «im Haus, wird nicht bestellt» wird nicht am Lager geführt.",
+    "takeOffTitle": "Aus dem Lager nehmen",
+    "everywhere": "An allen Standorten",
+    "takeOffText": "{{number}} · {{name}} wird an {{location}} nicht mehr am Lager geführt; der Lagerplatz {{place}}, Minimum und Sollbestand dort entfallen.",
+    "takeOffAllText": "{{number}} · {{name}} wird an keinem Standort mehr am Lager geführt; Lagerplätze, Minimum und Sollbestand entfallen.",
+    "withoutStockAfter": "Danach ist er ein Artikel ohne Lagerführung.",
+    "takeOffError": "Der Artikel konnte nicht aus dem Lager genommen werden."
+  },
+  "merge": {
+    "chooseTitle": "Mit welchem Artikel zusammenführen?",
+    "title": "Artikel zusammenführen",
+    "stays": "Welcher Artikel bleibt?",
+    "explain": "Der Artikel, der bleibt, behält seine Angaben und Preise und übernimmt die Lieferantennummern, die Lagerplätze und die Verknüpfungen von {{goes}}. {{goes}} wird inaktiv und lässt sich nicht mehr ändern; seine Nummer findet den Artikel, der bleibt. Seine Preise gehen nicht über, sie bleiben als Preisverlauf erhalten.",
+    "error": "Die Artikel konnten nicht zusammengeführt werden.",
+    "loadError": "Der andere Artikel konnte nicht gelesen werden."
   }
 }

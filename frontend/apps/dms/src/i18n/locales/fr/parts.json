@@ -45,7 +45,10 @@
       "deactivate": "Désactiver",
       "activate": "Activer",
       "removeSuccessor": "Retirer le successeur",
-      "removeAlternative": "Retirer l'alternative"
+      "removeAlternative": "Retirer l'alternative",
+      "keep": "Mettre en stock",
+      "takeOff": "Retirer du stock",
+      "merge": "Fusionner"
     },
     "emptyState": {
       "title": "Pas encore d'articles",
@@ -184,5 +187,26 @@
       "text": "{{number}} · {{name}} redevient actif."
     },
     "error": "La modification n'a pas pu être enregistrée."
+  },
+  "shelf": {
+    "keepTitle": "Mettre en stock",
+    "keepText": "{{number}} · {{name}} est tenu en stock sur ce site.",
+    "keptEverywhere": "L'article est en stock sur chaque site actif.",
+    "keepError": "L'article n'a pas pu être mis en stock.",
+    "inHouse": "Un article «en interne, non commandé» n'est pas tenu en stock.",
+    "takeOffTitle": "Retirer du stock",
+    "everywhere": "Sur tous les sites",
+    "takeOffText": "{{number}} · {{name}} n'est plus tenu en stock à {{location}} ; l'emplacement {{place}}, le minimum et le stock cible y sont supprimés.",
+    "takeOffAllText": "{{number}} · {{name}} n'est plus tenu en stock sur aucun site ; emplacements, minimum et stock cible sont supprimés.",
+    "withoutStockAfter": "Ensuite, il est un article sans gestion de stock.",
+    "takeOffError": "L'article n'a pas pu être retiré du stock."
+  },
+  "merge": {
+    "chooseTitle": "Fusionner avec quel article ?",
+    "title": "Fusionner des articles",
+    "stays": "Quel article reste ?",
+    "explain": "L'article qui reste garde ses données et ses prix et reprend les numéros des fournisseurs, les emplacements et les liens de {{goes}}. {{goes}} devient inactif et ne peut plus être modifié ; son numéro trouve l'article qui reste. Ses prix ne sont pas repris ; ils restent dans l'historique des prix.",
+    "error": "Les articles n'ont pas pu être fusionnés.",
+    "loadError": "L'autre article n'a pas pu être lu."
   }
 }

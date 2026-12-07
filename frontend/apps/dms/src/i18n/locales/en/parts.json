@@ -45,7 +45,10 @@
       "deactivate": "Deactivate",
       "activate": "Activate",
       "removeSuccessor": "Remove successor",
-      "removeAlternative": "Remove alternative"
+      "removeAlternative": "Remove alternative",
+      "keep": "Keep in stock",
+      "takeOff": "Take out of stock",
+      "merge": "Merge"
     },
     "emptyState": {
       "title": "No articles yet",
@@ -184,5 +187,26 @@
       "text": "{{number}} · {{name}} becomes active again."
     },
     "error": "The change could not be saved."
+  },
+  "shelf": {
+    "keepTitle": "Keep in stock",
+    "keepText": "{{number}} · {{name}} is kept in stock at this location.",
+    "keptEverywhere": "The article is kept in stock at every active location.",
+    "keepError": "The article could not be taken into stock.",
+    "inHouse": "An article «in the house, not ordered» is not kept in stock.",
+    "takeOffTitle": "Take out of stock",
+    "everywhere": "At all locations",
+    "takeOffText": "{{number}} · {{name}} is no longer kept in stock at {{location}}; the storage place {{place}}, minimum and target there are dropped.",
+    "takeOffAllText": "{{number}} · {{name}} is no longer kept in stock at any location; storage places, minimum and target are dropped.",
+    "withoutStockAfter": "Afterwards it is an article without stock keeping.",
+    "takeOffError": "The article could not be taken out of stock."
+  },
+  "merge": {
+    "chooseTitle": "Merge with which article?",
+    "title": "Merge articles",
+    "stays": "Which article stays?",
+    "explain": "The article that stays keeps its data and prices and takes over the supplier numbers, the storage places and the links of {{goes}}. {{goes}} becomes inactive and can no longer be changed; its number finds the article that stays. Its prices do not move over; they are kept as price history.",
+    "error": "The articles could not be merged.",
+    "loadError": "The other article could not be read."
   }
 }
