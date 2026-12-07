@@ -703,6 +703,7 @@ const REASON_KEYS: Record<string, string> = {
       'parts_storage_place_required',
       'parts_target_below_minimum',
       // KAN-963 — successor, alternatives and merging two articles (decisions 121, 178; ruling 205).
+      'parts_alternative_add_and_remove',
       'parts_alternative_itself',
       'parts_alternative_unknown',
       'parts_article_merge_itself',

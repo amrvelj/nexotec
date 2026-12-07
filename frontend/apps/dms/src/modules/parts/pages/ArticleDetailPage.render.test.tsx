@@ -340,7 +340,7 @@ describe('the article\'s links and states (KAN-963, T3; decisions 121, 122)', ()
     }
   })
 
-  it('the picker\'s create path is T4: a new article is created and chosen', async () => {
+  it('the picker\'s create path opens T4, the same dialog as «Neuer Artikel»', async () => {
     const user = userEvent.setup()
     install(article())
     renderPage('/parts/articles/article-1?dialog=successor')

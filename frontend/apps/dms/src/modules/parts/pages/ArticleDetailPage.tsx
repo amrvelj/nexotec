@@ -106,7 +106,12 @@ export function ArticleDetailPage() {
     })
     setRemoveError(null)
   }
-  const reload = () => void articleQuery.refetch()
+  // «Neu laden»: the article read again, and what was said about the older copy gone with it.
+  const reload = () => {
+    setRemoveError(null)
+    setConfirmError(null)
+    void articleQuery.refetch()
+  }
   // Ruling 220: «Listenpreis bestätigen» — the list price in force at the location is still right.
   const confirmListPrice = async (current: PartsArticleRead, locationId: string) => {
     setConfirming(locationId)

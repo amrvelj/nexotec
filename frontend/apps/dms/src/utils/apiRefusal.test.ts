@@ -115,6 +115,14 @@ describe('apiRefusalText — the API refusal in the UI language, never its Engli
     expect(say(422, { reason: 'planning_time_off_grid' })).toBe(r.planning_time_off_grid.replace('{{minutes}}', '—'))
   })
 
+  // KAN-963 PR 13: raised through `_refuse(…)`, which the backend guard does not read (ticket 42f3e79334dd8184aa9bef4aac3960b3).
+  it('says an article named both to add and to remove as an alternative', async () => {
+    await i18n.changeLanguage('de')
+    expect(apiRefusalText(t, refusal(422, { reason: 'parts_alternative_add_and_remove', field: 'removeAlternativeIds.0' }), FALLBACK)).toBe(
+      de.apiRefusal.reasons.parts_alternative_add_and_remove,
+    )
+  })
+
   // KAN-963: Parts' field rules — the latest day, the decimals kept, the quantity asked about.
   it("names the latest day, the decimals and the quantity of Parts' field rules", async () => {
     await i18n.changeLanguage('de')
