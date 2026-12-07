@@ -278,6 +278,25 @@ def test_api_types_runs_first_then_the_frontend_lane_beside_the_others(check, tm
         out.index("==== output of frontend") < out.index("frontend checked")
 
 
+def test_npm_ci_runs_once_before_the_lanes_never_beside_them(check, monkeypatch, tmp_path):
+    """KAN-999: npm ci rewrites node_modules, which a backend test walks; it runs before the lanes
+    start, once, and the frontend lane reuses its result."""
+    fe = tmp_path / "frontend"
+    (fe / "node_modules").mkdir(parents=True)
+    (fe / "package-lock.json").write_text("{}")  # newer than the missing install marker
+    ran: list[str] = []
+    monkeypatch.setattr(check, "ROOT", str(tmp_path))
+    monkeypatch.setattr(check, "_FRONTEND_INSTALLED", [])
+    monkeypatch.setattr(check, "step", lambda title, cmd, **kw: ran.append(title) or True)
+    assert check.frontend_install() and check.frontend_install()
+    assert ran == ["npm ci (package-lock.json is newer than node_modules)"]
+    assert check.lane_frontend()
+    assert ran.count("npm ci (package-lock.json is newer than node_modules)") == 1 and "dms vitest" in ran
+    source = _CHECK.read_text()
+    main = source[source.index("def main(argv)"):]
+    assert main.index("frontend_install()") < main.index("results = run_lanes(")
+
+
 def test_a_side_lane_that_fails_or_crashes_is_a_fail(check, tmp_path, capsys):
     def boom():
         raise RuntimeError("lane crashed")

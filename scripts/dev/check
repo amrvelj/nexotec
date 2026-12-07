@@ -668,14 +668,28 @@ def lane_api_types():
     return True
 
 
+_FRONTEND_INSTALLED = []  # the one result of frontend_install() for this run
+
+
+def frontend_install():
+    """`npm ci` when package-lock.json is newer than node_modules, once per run. main() calls it
+    before the lanes start (KAN-999): npm ci rewrites node_modules, which backend tests walk
+    (tests/architecture/test_no_mcp_server.py), so it never runs beside them."""
+    if not _FRONTEND_INSTALLED:
+        fe = os.path.join(ROOT, "frontend")
+        installed = os.path.join(fe, "node_modules", ".package-lock.json")
+        ok = True
+        if not os.path.exists(installed) or \
+                os.path.getmtime(installed) <= os.path.getmtime(os.path.join(fe, "package-lock.json")):
+            ok = step("npm ci (package-lock.json is newer than node_modules)",
+                      ["npm", "ci", "--no-audit", "--no-fund"], cwd=fe)
+        _FRONTEND_INSTALLED.append(ok)
+    return _FRONTEND_INSTALLED[0]
+
+
 def lane_frontend():
     fe = os.path.join(ROOT, "frontend")
-    ok = True
-    installed = os.path.join(fe, "node_modules", ".package-lock.json")
-    if not os.path.exists(installed) or \
-            os.path.getmtime(installed) <= os.path.getmtime(os.path.join(fe, "package-lock.json")):
-        ok &= step("npm ci (package-lock.json is newer than node_modules)", ["npm", "ci", "--no-audit", "--no-fund"],
-                   cwd=fe)
+    ok = frontend_install()
     kit, app = os.path.join(fe, "packages", "ui-kit"), os.path.join(fe, "apps", "dms")
     for title, cmd, cwd in (
         ("ui-kit oxlint", ["npx", "oxlint"], kit),
@@ -747,6 +761,8 @@ def main(argv):
                "cross-tree": lane_cross_tree}
     log_path = os.path.join(git("rev-parse", "--absolute-git-dir") or tempfile.gettempdir(),
                             "nexotec-check-side-lanes.log")
+    if "frontend" in lanes and len(lanes) > 1:
+        frontend_install()  # before any lane starts: never while backend tests walk frontend/ (KAN-999)
     results = run_lanes(lanes, runners, log_path)
     tree_after = hooks_cli("fingerprint")
     print("\n==== Summary")
