@@ -130,6 +130,8 @@ export function ArticleDialog({ opened, onClose, onSaved, article }: ArticleDial
   const [form, setForm] = useState<Form>(initial)
   const [error, setError] = useState<unknown>(null)
   const [askDouble, setAskDouble] = useState(false)
+  // KAN-868: a save with nothing changed says so and sends nothing.
+  const [unchanged, setUnchanged] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const set = <K extends keyof Form>(key: K, value: Form[K]) => setForm((prev) => ({ ...prev, [key]: value }))
   // Mirrors of the server's shape checks (KAN-847): said beside the field, nothing sent.
@@ -147,10 +149,29 @@ export function ArticleDialog({ opened, onClose, onSaved, article }: ArticleDial
     setForm(initial())
     setError(null)
     setAskDouble(false)
+    setUnchanged(false)
     missing.reset()
     idempotency.renew()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [opened, article?.id, article?.version])
+
+  // The prices and the shelf are the chosen location's: filled once the locations have arrived, and
+  // again when another location is chosen (the article's own fields stay as typed).
+  useEffect(() => {
+    if (!opened || !article || effectiveLocationId === null) return
+    const location = article.locations.find((item) => item.locationId === effectiveLocationId)
+    setForm((prev) => ({
+      ...prev,
+      purchasePrice: location?.purchase?.price?.amount ?? '',
+      listPrice: location?.listPrice?.amount ?? '',
+      manualPrice: location?.manualPrice?.amount ?? '',
+      minimum: location?.shelf?.minimum ?? '',
+      target: location?.shelf?.target ?? '',
+      storagePlace: location?.shelf?.storagePlace ?? '',
+      supplierContactId: location?.shelf?.preferredSupplierContactId ?? prev.supplierContactId,
+    }))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [opened, article?.id, article?.version, effectiveLocationId])
 
   // Rulings 213 and 219: a new article proposes the Betrieb's default article group.
   const defaultGroup = groups.data?.items.find((group) => group.isDefault)
@@ -209,7 +230,7 @@ export function ArticleDialog({ opened, onClose, onSaved, article }: ArticleDial
     return api.post<PartsArticleRead>(`${base}/articles`, common, idempotency.headers(common))
   }
 
-  const change = async (confirmDouble: boolean) => {
+  const change = async (confirmDouble: boolean): Promise<PartsArticleRead | null> => {
     const was = article!
     const body: PartsArticleUpdate = { confirmDouble }
     if (form.number !== was.number) body.number = form.number
@@ -229,23 +250,27 @@ export function ArticleDialog({ opened, onClose, onSaved, article }: ArticleDial
     }
     const prices = priceBlock()
     if (prices.length > 0) body.prices = prices
-    let saved = await api.patch<PartsArticleRead>(`${base}/articles/${was.id}`, body, { 'If-Match': String(was.version) })
+    // Nothing of the article's own changed (only its shelf, say): no request for it.
+    const ownChanged = Object.keys(body).some((key) => key !== 'confirmDouble')
+    let saved = ownChanged
+      ? await api.patch<PartsArticleRead>(`${base}/articles/${was.id}`, body, { 'If-Match': String(was.version) })
+      : was
     const location = was.locations.find((item) => item.locationId === effectiveLocationId)
-    if (stock && location?.shelf) {
-      const now = shelf()
-      const before = location.shelf
-      if (
-        now.storagePlace !== before.storagePlace ||
-        now.minimum !== before.minimum ||
-        now.target !== before.target ||
-        now.preferredSupplierContactId !== before.preferredSupplierContactId
-      ) {
-        saved = await api.put<PartsArticleRead>(
-          `${base}/articles/${was.id}/stock-keeping`,
-          { locations: [now] },
-          { 'If-Match': String(saved.version) },
-        )
-      }
+    const now = shelf()
+    const shelfChanged =
+      stock &&
+      location?.shelf != null &&
+      (now.storagePlace !== location.shelf.storagePlace ||
+        now.minimum !== location.shelf.minimum ||
+        now.target !== location.shelf.target ||
+        now.preferredSupplierContactId !== location.shelf.preferredSupplierContactId)
+    if (!ownChanged && !shelfChanged) return null
+    if (shelfChanged) {
+      saved = await api.put<PartsArticleRead>(
+        `${base}/articles/${was.id}/stock-keeping`,
+        { locations: [now] },
+        { 'If-Match': String(saved.version) },
+      )
     }
     return saved
   }
@@ -254,8 +279,13 @@ export function ArticleDialog({ opened, onClose, onSaved, article }: ArticleDial
     if (!missing.guard()) return
     setSubmitting(true)
     setError(null)
+    setUnchanged(false)
     try {
       const saved = editing ? await change(confirmDouble) : await create(confirmDouble)
+      if (saved === null) {
+        setUnchanged(true)
+        return
+      }
       idempotency.renew()
       onSaved(saved)
     } catch (err) {
@@ -403,6 +433,11 @@ export function ArticleDialog({ opened, onClose, onSaved, article }: ArticleDial
           <Checkbox label={t('parts.dialog.inHouse')} checked={form.inHouse} onChange={(e) => set('inHouse', e.currentTarget.checked)} />
         )}
 
+        {unchanged && (
+          <Text fz="sm" c="dimmed">
+            {t('common.noChanges')}
+          </Text>
+        )}
         {error !== null && (
           <Alert color={askDouble ? 'yellow' : 'red'}>
             <Stack gap="xs">

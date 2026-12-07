@@ -56,6 +56,7 @@ function install(over: { create?: () => unknown; entitlements?: string[] } = {})
     { method: 'POST', match: new RegExp(`${P}/articles$`), handler: over.create ?? (() => article({ kind: 'without_stock', locations: [] })) },
     { method: 'POST', match: new RegExp(`${P}/stock-articles$`), handler: () => article() },
     { method: 'PATCH', match: new RegExp(`${P}/articles/article-1$`), handler: () => article({ name: 'Neu', version: 4 }) },
+    { method: 'PUT', match: new RegExp(`${P}/articles/article-1/stock-keeping$`), handler: () => article({ version: 5 }) },
     {
       method: 'GET',
       match: /\/auth\/me$/,
@@ -188,5 +189,36 @@ describe('the article dialog (KAN-963, T4)', () => {
     const [call] = backend.callsTo(new RegExp(`${P}/articles/article-1$`), 'PATCH')
     expect(call.headers.get('If-Match')).toBe('3')
     expect(call.body).toEqual({ confirmDouble: false, name: 'Neu' })
+  })
+
+  it('an edit shows the location\'s prices and shelf, and changes only the shelf through «keep on the shelf»', async () => {
+    const user = userEvent.setup()
+    const backend = install()
+    const { onSaved } = renderDialog(article())
+    // The location's figures arrive with the locations.
+    expect(await screen.findByDisplayValue('Öllager')).toBeTruthy()
+    expect(screen.getByDisplayValue('CHF 14.90')).toBeTruthy()
+    const place = screen.getByDisplayValue('Öllager')
+    await user.clear(place)
+    await user.type(place, 'R1')
+    await user.click(screen.getByRole('button', { name: t('common.save') }))
+    await waitFor(() => expect(onSaved).toHaveBeenCalled())
+    // Nothing of the article's own changed: no PATCH, the shelf with the version shown.
+    expect(backend.callsTo(new RegExp(`${P}/articles/article-1$`), 'PATCH')).toHaveLength(0)
+    const [put] = backend.callsTo(new RegExp(`${P}/articles/article-1/stock-keeping$`), 'PUT')
+    expect(put.headers.get('If-Match')).toBe('3')
+    expect(put.body).toEqual({
+      locations: [{ locationId: 'location-1', storagePlace: 'R1', minimum: '60.000', target: '200.000', preferredSupplierContactId: 'contact-9' }],
+    })
+  })
+
+  it('a save with nothing changed says so and sends nothing', async () => {
+    const user = userEvent.setup()
+    const backend = install()
+    renderDialog(article())
+    await screen.findByDisplayValue('Öllager')
+    await user.click(screen.getByRole('button', { name: t('common.save') }))
+    expect(await screen.findByText(t('common.noChanges'))).toBeTruthy()
+    expect(backend.calls.filter((call) => call.method !== 'GET')).toHaveLength(0)
   })
 })
