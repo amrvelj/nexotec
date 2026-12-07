@@ -52,7 +52,7 @@ def base_url_refusal(url):
         return None
     if parsed.scheme in ("http", "https") and parsed.hostname in LOOPBACK_HOSTS and parsed.path in ("", "/"):
         return None
-    return ("{} is not staging ({}) or a loopback address: the test Betrieb's users exist nowhere else, "
+    return ("{} is not staging ({}) or a loopback address: the test business's users exist nowhere else, "
             "and this sign-in never goes anywhere else.").format(url, STAGING_BASE_URL)
 
 
@@ -99,12 +99,12 @@ def sign_in(base_url, email, password):
             set_cookies = response.headers.get_all("Set-Cookie") or []
     except urllib.error.HTTPError as exc:
         raise SystemExit("The sign-in was refused (HTTP {}): a wrong or rotated password, a suspended user, "
-                         "or a test Betrieb the seed has not made yet (README › Staging › The test Betrieb)."
+                         "or a test business the seed has not made yet (README › Staging sign-in)."
                          .format(exc.code))
     except urllib.error.URLError as exc:
         raise SystemExit("{} could not be reached: {}".format(base_url, exc.reason))
     if body.get("mfaRequired"):
-        raise SystemExit("Staging asks this user for a second factor: the test Betrieb's MFA enforcement is on. "
+        raise SystemExit("Staging asks this user for a second factor: the test business's MFA enforcement is on. "
                          "The next deploy switches it off again (scripts/seed_test_betrieb.py).")
     if not any(header.startswith(SESSION_COOKIE + "=") for header in set_cookies):
         raise SystemExit("The sign-in answered without a session cookie.")
@@ -126,7 +126,7 @@ def main(argv=None):
     password = os.environ.get(variable)
     if not password:
         print("{} is not set in this environment: Anto adds it as a secret of the Claude Code environment "
-              "(README › Staging › The test Betrieb).".format(variable), file=sys.stderr)
+              "(README › Staging sign-in).".format(variable), file=sys.stderr)
         return 2
     try:
         set_cookies = sign_in(args.base_url, EMAILS[args.user], password)

@@ -66,6 +66,7 @@ from app.platform.organisation.models.number_range import NumberRange
 from app.platform.organisation.schemas.dealership import DealershipAddress, DealershipCreate
 from app.platform.organisation.services import dealership as dealership_service
 from app.platform.organisation.services import entitlement as entitlement_service
+from app.platform.organisation.services.dealer_dealerships import dealer_dealerships_only
 
 LEGAL_NAME = "Claude Testgarage AG"
 # A valid Swiss UID (check digit 6) that names no real company: the register gives no UID 999.999.99x.
@@ -153,7 +154,10 @@ def _passwords() -> dict[str, str] | str:
 
 
 def _ensure_dealership(db: Session) -> tuple[Dealership, bool]:
-    dealership = db.scalar(select(Dealership).where(Dealership.legal_name == LEGAL_NAME))
+    # A dealer Betrieb only (KAN-221): the platform tenant is never this one, whatever its name.
+    dealership = db.scalar(
+        select(Dealership).where(Dealership.legal_name == LEGAL_NAME, dealer_dealerships_only())
+    )
     if dealership is not None:
         return dealership, False
     dealership = dealership_service.create_dealership(
@@ -170,7 +174,7 @@ def _ensure_dealership(db: Session) -> tuple[Dealership, bool]:
         actor_id=None,
         system_reason=AUDIT_REASON,
     )
-    print(f"Created the test Betrieb '{LEGAL_NAME}' (id={dealership.id}).")
+    print(f"Created the test business '{LEGAL_NAME}' (id={dealership.id}).")
     return dealership, True
 
 
@@ -181,7 +185,7 @@ def _keep_mfa_off(db: Session, dealership: Dealership) -> None:
     if config is None:
         db.add(DealershipAuthConfig(dealership_id=dealership.id, mfa_enforced=False))
         db.commit()
-        print("Created the test Betrieb's auth config with MFA not enforced.")
+        print("Created the test business's auth config with MFA not enforced.")
         return
     if not config.mfa_enforced:
         return
@@ -200,7 +204,7 @@ def _keep_mfa_off(db: Session, dealership: Dealership) -> None:
     config.updated_by = None
     config.version += 1
     db.commit()
-    print("Switched MFA enforcement off for the test Betrieb again (it was on).")
+    print("Switched MFA enforcement off for the test business again (it was on).")
 
 
 def _ensure_user(db: Session, dealership: Dealership, spec: TestUser) -> tuple[User, bool] | str:
@@ -281,11 +285,11 @@ def _finish(db: Session, dealership: Dealership, manager: User, new_users: list[
     this seed wrote as system writes (KAN-318, KAN-345) - also after a run that stopped halfway."""
     if not entitlement_service.list_active_modules(db, dealership.id):
         entitlement_service.set_entitlements(db, dealership=dealership, modules=set(ModuleCode), actor_id=manager.id)
-        print("Licensed the test Betrieb for every module.")
+        print("Licensed the test business for every module.")
     if dealership.status == DealershipStatus.PENDING_ONBOARDING:
         dealership.status = DealershipStatus.ACTIVE
         db.flush()
-        print("Set the test Betrieb active (trading).")
+        print("Set the test business active (trading).")
     rows: list[_ActorRow] = list(new_users)
     if _seed_created(db, dealership):
         group = db.get(DealerGroup, dealership.dealer_group_id)
@@ -306,7 +310,7 @@ def main() -> None:
     environment = _environment()
     if environment not in LOCAL_ENVIRONMENTS and environment != STAGING_ENVIRONMENT:
         print(
-            f"DMS_ENVIRONMENT={environment}: the test Betrieb exists on staging and local environments only; "
+            f"DMS_ENVIRONMENT={environment}: the test business exists on staging and local environments only; "
             "nothing written."
         )
         sys.exit(1)
@@ -333,7 +337,7 @@ def main() -> None:
                 print(f"{spec.password_var} was not applied: {refusal}")
                 sys.exit(1)
         _finish(db, dealership, users["MANAGER"], new_users)
-        print("The test Betrieb is ready: sign in with scripts/dev/staging-session.")
+        print("The test business is ready: sign in with scripts/dev/staging-session.")
     finally:
         db.close()
 

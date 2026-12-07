@@ -20,14 +20,14 @@ _SCRIPT = _REPO / "scripts" / "dev" / "cloud-postgres"
 def test_the_cloud_postgres_turns_the_three_durability_settings_off_and_reloads():
     text = _SCRIPT.read_text()
     for setting in ("fsync", "full_page_writes", "synchronous_commit"):
-        assert re.search(r"^ALTER SYSTEM SET {} = off;$".format(setting), text, re.M), setting
+        assert re.search(rf"^ALTER SYSTEM SET {setting} = off;$", text, re.MULTILINE), setting
     assert "pg_reload_conf()" in text
     # the settings come after the server is up and before the script reports it ready
     assert text.index("pg_up; then") < text.index("ALTER SYSTEM SET fsync") < text.rindex('echo "ok:')
 
 
 def test_the_script_still_refuses_to_run_outside_a_cloud_session():
-    out = subprocess.run(["bash", str(_SCRIPT)], env={"PATH": "/usr/bin:/bin"}, capture_output=True, text=True)
+    out = subprocess.run(["bash", str(_SCRIPT)], env={"PATH": "/usr/bin:/bin"}, capture_output=True, text=True, check=False)
     assert out.returncode == 2 and "for cloud sessions" in out.stdout
 
 
