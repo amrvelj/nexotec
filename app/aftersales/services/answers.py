@@ -217,19 +217,24 @@ def work_without_answer(db: Session, *, order: ServiceOrder, jobs: list[ServiceO
     return work_guard.jobs_with_clock_running(db, tenant_id=order.tenant_id, job_ids=waiting)
 
 
-def follow_amount(db: Session, *, order: ServiceOrder, job: ServiceOrderJob, actor_id: uuid.UUID) -> None:
+def follow_amount(
+    db: Session, *, order: ServiceOrder, job: ServiceOrderJob, actor_id: uuid.UUID,
+    rows: workshop_status.OrderRows | None = None, refresh: bool = True,
+) -> None:
     """Ruling 30, decision 31, check 5: after a change of the job's positions, a job that
     had a price when it was accepted and whose amount is no longer that amount waits for
     the answer again. A job accepted without a price never does (ruling 172). Call after
-    the change is flushed; does not commit."""
+    the change is flushed; does not commit. `rows`: the order's rows read after the change
+    (`workshop_status.read_rows`), so its answers and the job's positions are not asked again;
+    `refresh` as for `record_order_change` (KAN-1039)."""
 
     if job.answer_state is not JobAnswerState.ACCEPTED or job.stopped_at is not None:
         return
     db.flush()
-    last = last_acceptance(answers_of(db, order_id=order.id), job.id)
+    last = last_acceptance(rows.answers if rows is not None else answers_of(db, order_id=order.id), job.id)
     if last is None or last.amount_net is None:
         return
-    amount = order_money.job_amount(job, _job_positions(db, job))
+    amount = order_money.job_amount(job, rows.positions if rows is not None else _job_positions(db, job))
     now = (amount.net, amount.gross) if amount else (None, None)
     if now == (last.amount_net, last.amount_gross):
         return
@@ -242,6 +247,7 @@ def follow_amount(db: Session, *, order: ServiceOrder, job: ServiceOrderJob, act
         after={"jobId": str(job.id), "answerState": JobAnswerState.WAITING.value,
                "net": str(now[0]) if now[0] is not None else None,
                "gross": str(now[1]) if now[1] is not None else None},
+        refresh=refresh,
     )
 
 
@@ -299,7 +305,7 @@ def _note(value: str | None) -> str | None:
 def _answer(
     db: Session, *, order: ServiceOrder, job: ServiceOrderJob, data: JobAnswerInput, channel: AnswerChannel,
     actor_id: uuid.UUID, now: Any, positions: list[ServiceOrderPosition], time_clocked: bool,
-) -> tuple[ServiceOrderJobAnswer, list[ServiceOrderBookingRelease]]:
+) -> list[ServiceOrderBookingRelease]:
     """One job's answer. `positions`: the job's positions, read once for the whole answer;
     `time_clocked`: a clock entry exists on the job (`work_guard.jobs_with_time_clocked`, asked
     once for the order's declines). The order's change is recorded without the workshop status:
@@ -396,7 +402,7 @@ def _answer(
         reason=note,
         refresh=False,
     )
-    return answer, decided
+    return decided
 
 
 def record_answers(
@@ -408,11 +414,11 @@ def record_answers(
     declined or stopped job that has not started is released in the planner, each on a
     session of its own (KAN-812, ADR-047).
 
-    KAN-1039: the order's jobs, positions, answers, checks and stays are read once, before the
-    first answer; each job's answer is recorded (its version step and history row, as before),
-    and the workshop status is worked out once after the last, from those rows with the new
-    answers — no answer adds or deletes a job, position, check or stay. Answers what that
-    refresh read and worked out, for the order's read."""
+    KAN-1039: the order's jobs and positions are read once, before the first answer (no answer
+    adds or deletes one); each job's answer is recorded (its version step and history row, as
+    before), and the workshop status is worked out once after the last, from those rows and the
+    order's answers, checks and stays read then. Answers what that refresh read and worked out,
+    for the order's read."""
 
     refuse_frozen(order)
     if not answers:
@@ -424,24 +430,24 @@ def record_answers(
         raise UnprocessableEntityError(
             "Each job is answered once per entry.", details={"reason": "service_order_answer_job_twice"}
         )
-    rows = workshop_status.read_rows(db, order)
-    jobs = {job.id: job for job in rows.jobs}
+    every_job = workshop_status.jobs_of(db, order)
+    positions = workshop_status.positions_of(db, order)
+    jobs = {job.id: job for job in every_job if job.removed_at is None}
     declined = [a.job_id for a in answers if a.result is not AnswerResult.ACCEPTED and a.job_id in jobs]
     clocked = work_guard.jobs_with_time_clocked(db, tenant_id=order.tenant_id, job_ids=declined)
     now = utcnow()
-    added: list[ServiceOrderJobAnswer] = []
     decided: list[ServiceOrderBookingRelease] = []
     for data in answers:
         job = jobs.get(data.job_id)
         if job is None:
             raise NotFoundError(f"Job {data.job_id} was not found.")
-        answer, released = _answer(
+        decided += _answer(
             db, order=order, job=job, data=data, channel=channel, actor_id=actor_id, now=now,
-            positions=[p for p in rows.positions if p.job_id == job.id], time_clocked=job.id in clocked,
+            positions=[p for p in positions if p.job_id == job.id], time_clocked=job.id in clocked,
         )
-        added.append(answer)
-        decided += released
-    refreshed = workshop_status.refresh_with(db, order, rows=rows.with_answers(added))
+    refreshed = workshop_status.refresh_with(
+        db, order, rows=workshop_status.read_rows(db, order, every_job=every_job, positions=positions)
+    )
     db.commit()
     booking_releases.carry_out(session_factory, [row.id for row in decided])
     return refreshed

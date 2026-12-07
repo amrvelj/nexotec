@@ -1,5 +1,5 @@
 """KAN-1039: a service order's writes and its billing read share what one request has read —
-recording the desk's answers asks each table once, however many jobs and positions the order
+recording the desk's answers and adding a position ask each table once, however many jobs and positions the order
 holds, and no SELECT is sent twice in one request. Counted with a statement counter on the
 engine (Postgres lane), as KAN-996's test does for the order's read."""
 
@@ -8,6 +8,7 @@ from __future__ import annotations
 import collections
 import re
 
+import pytest
 from sqlalchemy import event
 
 from tests.aftersales.service_order_support import (
@@ -33,6 +34,13 @@ ANSWERS_SELECT_CEILING = 22
 # preserved): the order's version step, the job's state, its answer, the answer's lines and its
 # history row. One row set per job is the answer itself, not a repeated read.
 WRITES_PER_ANSWERED_JOB = 5
+# The SELECTs of `POST …/jobs/{jobId}/positions` (an accepted job that waits again) after KAN-1039:
+# the session guard (2), the order under its lock, the job, its running clocks (check 6), the last
+# sort index, the category, the time unit, the Betrieb's VAT rate, the rate (category, agreement,
+# rate), the order's rows once after the position is in (jobs, positions, answers, checks, stays),
+# the running clock and the projection row, then the order's read (as above, with the running
+# clocks of the waiting jobs).
+POSITION_SELECT_CEILING = 32
 
 
 def _order(client, db, *, jobs: int, positions: int):
@@ -99,5 +107,48 @@ def test_recording_answers_reads_each_table_once_however_many_jobs_and_positions
 
 def test_recording_answers_asks_no_select_twice(client, db_session, engine):
     statements = _record_answers(client, db_session, engine, LARGE)
+
+    assert _repeated_selects(statements) == {}
+
+
+# --- POST …/jobs/{jobId}/positions ------------------------------------------------------------------
+
+
+def _add_position(client, db, engine, size, *, accepted: bool) -> list[str]:
+    jobs, positions = size
+    betrieb, order = _order(client, db, jobs=jobs, positions=positions)
+    if accepted:
+        # The job was accepted at its price: the new position moves the amount and it waits again
+        # (check 5) — the path's longest road, two changes of the order in one write.
+        response = _answer(client, betrieb, order)
+        assert response.status_code == 201, response.text
+        order = response.json()
+    job_id = order["jobs"][-1]["id"]
+    statements, response = _counted(
+        engine,
+        lambda: add_position(client, betrieb, order, job_id, **labour_by_time(betrieb, "1", checkNeeded=True)),
+    )
+    assert response.status_code == 201, response.text
+    job = response.json()["jobs"][-1]
+    assert len(job["positions"]) == positions + 1
+    assert job["answerState"] == ("waiting" if accepted else "draft")
+    return statements
+
+
+
+@pytest.mark.parametrize("accepted", [False, True], ids=["draft_job", "accepted_job_waits_again"])
+def test_adding_a_position_reads_each_table_once_however_many_jobs_and_positions(
+    client, db_session, engine, accepted
+):
+    few = _add_position(client, db_session, engine, SMALL, accepted=accepted)
+    many = _add_position(client, db_session, engine, LARGE, accepted=accepted)
+
+    assert len(many) == len(few), "\n".join(many)
+    assert len(_selects(many)) <= POSITION_SELECT_CEILING, "\n".join(_selects(many))
+
+
+@pytest.mark.parametrize("accepted", [False, True], ids=["draft_job", "accepted_job_waits_again"])
+def test_adding_a_position_asks_no_select_twice(client, db_session, engine, accepted):
+    statements = _add_position(client, db_session, engine, LARGE, accepted=accepted)
 
     assert _repeated_selects(statements) == {}

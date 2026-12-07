@@ -603,7 +603,7 @@ def add_position(
 ):
     order = _locked(db, principal, order_id, if_match)
     job = positions.get_job_or_404(db, order=order, job_id=job_id)
-    positions.add_position(
+    _, refreshed = positions.add_position(
         db,
         order=order,
         job=job,
@@ -620,7 +620,7 @@ def add_position(
         ),
         confirmed=body.confirm_while_clocked,
     )
-    return _read(db, principal, order_id)
+    return _read_after(db, principal, order, refreshed)
 
 
 @router.post(

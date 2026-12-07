@@ -113,7 +113,8 @@ class OrderRows:
     """What one request has read of an order's own tables (KAN-1039), handed to every rule that
     needs them instead of each asking again. Current only while nothing is added to or deleted
     from these tables after the read — a change of a row read here is seen (the rows are the
-    session's own objects). Never kept beyond the request."""
+    session's own objects). Never kept beyond the request. Read by `read_rows`, as the database
+    holds them."""
 
     # Every job, removed ones included (ADR-278 (2)), by sort index.
     every_job: list[ServiceOrderJob]
@@ -132,58 +133,76 @@ class OrderRows:
 
         return [job for job in self.every_job if job.removed_at is None]
 
-    def with_answers(self, added: Iterable[ServiceOrderJobAnswer]) -> OrderRows:
-        """These rows with the answers the caller has just added."""
 
-        answers = sorted([*self.answers, *added], key=lambda a: (a.recorded_at, a.id))
-        return dataclasses.replace(self, answers=answers)
+def _as_stored(db: Session, stmt):
+    # The rows as the database holds them, also those this request made or changed (a price typed
+    # «100.00» reads «100.0000», as the order's read showed it before KAN-1039 kept the rows). The
+    # session is flushed first, so nothing pending is overwritten.
+    return list(db.scalars(stmt.execution_options(populate_existing=True)))
 
 
-def _every_job(db: Session, order: ServiceOrder) -> list[ServiceOrderJob]:
-    return list(
-        db.scalars(
-            select(ServiceOrderJob)
-            .where(ServiceOrderJob.service_order_id == order.id)
-            .order_by(ServiceOrderJob.sort_index, ServiceOrderJob.id)
-        )
+def jobs_of(db: Session, order: ServiceOrder) -> list[ServiceOrderJob]:
+    """Every job of the order, removed ones included, by sort index (`OrderRows.every_job`)."""
+
+    db.flush()
+    return _as_stored(
+        db,
+        select(ServiceOrderJob)
+        .where(ServiceOrderJob.service_order_id == order.id)
+        .order_by(ServiceOrderJob.sort_index, ServiceOrderJob.id),
     )
 
 
-def _positions(db: Session, order: ServiceOrder) -> list[ServiceOrderPosition]:
-    return list(
-        db.scalars(
-            select(ServiceOrderPosition)
-            .where(ServiceOrderPosition.service_order_id == order.id)
-            .order_by(ServiceOrderPosition.sort_index, ServiceOrderPosition.id)
-        )
+def positions_of(db: Session, order: ServiceOrder) -> list[ServiceOrderPosition]:
+    """The order's positions by sort index (`OrderRows.positions`)."""
+
+    db.flush()
+    return _as_stored(
+        db,
+        select(ServiceOrderPosition)
+        .where(ServiceOrderPosition.service_order_id == order.id)
+        .order_by(ServiceOrderPosition.sort_index, ServiceOrderPosition.id),
     )
 
 
 def _answers(db: Session, order: ServiceOrder) -> list[ServiceOrderJobAnswer]:
-    return list(
-        db.scalars(
-            select(ServiceOrderJobAnswer)
-            .where(ServiceOrderJobAnswer.service_order_id == order.id)
-            .order_by(ServiceOrderJobAnswer.recorded_at, ServiceOrderJobAnswer.id)
-        )
+    return _as_stored(
+        db,
+        select(ServiceOrderJobAnswer)
+        .where(ServiceOrderJobAnswer.service_order_id == order.id)
+        .order_by(ServiceOrderJobAnswer.recorded_at, ServiceOrderJobAnswer.id),
     )
 
 
-def read_rows(db: Session, order: ServiceOrder) -> OrderRows:
-    """The order's jobs, positions, answers, checks and stays: one read each."""
+def read_rows(
+    db: Session,
+    order: ServiceOrder,
+    *,
+    every_job: list[ServiceOrderJob] | None = None,
+    positions: list[ServiceOrderPosition] | None = None,
+) -> OrderRows:
+    """The order's jobs, positions, answers, checks and stays, one read each, after a flush and
+    as the database holds them. `every_job`, `positions`: those the caller has read already
+    (`jobs_of`, `positions_of`) and that are still current — none added or deleted since."""
 
+    db.flush()
     return OrderRows(
-        every_job=_every_job(db, order),
-        positions=_positions(db, order),
+        every_job=every_job if every_job is not None else jobs_of(db, order),
+        positions=positions if positions is not None else positions_of(db, order),
         answers=_answers(db, order),
-        checks=list(
-            db.scalars(
-                select(ServiceOrderQualityCheck)
-                .where(ServiceOrderQualityCheck.service_order_id == order.id)
-                .order_by(ServiceOrderQualityCheck.checked_at.desc(), ServiceOrderQualityCheck.id.desc())
-            )
+        checks=_as_stored(
+            db,
+            select(ServiceOrderQualityCheck)
+            .where(ServiceOrderQualityCheck.service_order_id == order.id)
+            .order_by(ServiceOrderQualityCheck.checked_at.desc(), ServiceOrderQualityCheck.id.desc()),
         ),
-        stays=stays_of(db, order.id),
+        stays=_as_stored(
+            db,
+            select(ServiceStay)
+            .join(ServiceOrderStay, ServiceOrderStay.stay_id == ServiceStay.id)
+            .where(ServiceOrderStay.service_order_id == order.id)
+            .order_by(ServiceStay.arrived_at, ServiceStay.id),
+        ),
     )
 
 
@@ -222,8 +241,8 @@ def counted_labour_of(
 def labour_to_check(db: Session, order: ServiceOrder, labour: list[ServiceOrderPosition]) -> list[ServiceOrderPosition]:
     """`labour_to_check_of` for an order whose rows the caller has not read."""
 
-    jobs = [job for job in _every_job(db, order) if job.removed_at is None]
-    return labour_to_check_of(jobs, _positions(db, order), _answers(db, order), labour)
+    jobs = [job for job in jobs_of(db, order) if job.removed_at is None]
+    return labour_to_check_of(jobs, positions_of(db, order), _answers(db, order), labour)
 
 
 def labour_to_check_of(
@@ -279,7 +298,7 @@ def fail_positions(
     latest = latest_check(db, order, checks=checks)
     if latest is None or latest.passed:
         return []
-    return fail_positions_of(_every_job(db, order), _positions(db, order), [latest])
+    return fail_positions_of(jobs_of(db, order), positions_of(db, order), [latest])
 
 
 def fail_positions_of(
