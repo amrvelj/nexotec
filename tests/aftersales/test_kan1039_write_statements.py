@@ -188,3 +188,28 @@ def test_the_billing_read_asks_no_select_twice(client, db_session, engine):
     statements = _read_billing(client, db_session, engine, LARGE)
 
     assert _repeated_selects(statements) == {}
+
+
+def test_the_history_of_an_added_position_keeps_it_as_entered(client, db_session):
+    """Sharing the order's rows must not change what the history says (KAN-1039 review): the
+    «position added» row holds the values as entered, as before KAN-1039."""
+
+    import uuid
+
+    from sqlalchemy import select
+
+    from app.core.audit_model import AuditEvent
+
+    betrieb, order = _order(client, db_session, jobs=1, positions=0)
+    response = add_position(
+        client, betrieb, order, order["jobs"][0]["id"],
+        **labour_by_time(betrieb, "1", checkNeeded=True),
+    )
+    assert response.status_code == 201, response.text
+    (event,) = db_session.scalars(
+        select(AuditEvent).where(
+            AuditEvent.entity_id == uuid.UUID(order["id"]), AuditEvent.action == "service_order_position_added"
+        )
+    ).all()
+    # As before KAN-1039 (measured on 642e45dc): the time as typed, the proposed rate as proposed.
+    assert (event.after["time"], event.after["unitPrice"]) == ("1", "150.0000")

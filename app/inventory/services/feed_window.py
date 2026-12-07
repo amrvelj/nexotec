@@ -4,7 +4,8 @@ AutoScout24 takes a full delivery, so a published car's change sends the
 channel's whole feed (KAN-957, ADR-297). The change consumers no longer send
 it themselves: `record_change` notes in `inventory_marketplace_feed_due` that
 the (Betrieb, channel) feed is due, and `send_due` — a pass of the worker's
-loop, and of staging's drain — sends each due feed once:
+loop — sends each due feed once (staging's drain, `flush=True`, sends every
+recorded feed at once, window or not):
 
 - due 30 s after the latest change (`QUIET`), never later than 5 min after
   the first change the row holds (`CAP`);

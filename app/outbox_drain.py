@@ -69,7 +69,13 @@ def drain_pending_events(session_factory: sessionmaker[Session], *, max_rounds: 
             break
     # KAN-1032 (ADR-307): the change consumers only record a feed as due; the drain delivers
     # everything once and stops, so it sends every recorded feed now, window or not.
-    feeds = send_due_marketplace_feeds(session_factory, flush=True)
+    # A failure of the pass is logged, never a failed drain: the outbox above is already drained,
+    # and a claimed row goes out again once its claim runs out (as in the worker's loop).
+    try:
+        feeds = send_due_marketplace_feeds(session_factory, flush=True)
+    except Exception:
+        logger.exception("marketplace feed pass failed")
+        feeds = 0
     drained = DrainResult(
         rounds=rounds, claimed=claimed, published=published, retried=retried, dead=dead,
         more_pending=rounds >= max_rounds and last_claimed > 0,

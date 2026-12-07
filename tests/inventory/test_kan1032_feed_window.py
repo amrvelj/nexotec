@@ -299,6 +299,18 @@ def test_a_change_recorded_while_a_pass_deletes_the_row_inserts_it_again(db_sess
     assert row.changes == 1  # a new row for the change the deleted one never held
 
 
+def test_a_drain_whose_feed_pass_fails_still_reports_the_drained_outbox(engine, monkeypatch, caplog):
+    from app import outbox_drain
+
+    def boom(factory, *, flush):
+        raise RuntimeError("database gone")
+
+    monkeypatch.setattr(outbox_drain, "send_due_marketplace_feeds", boom)
+    result = drain_pending_events(_factory(engine))
+    assert result.more_pending is False
+    assert "marketplace feed pass failed" in caplog.text
+
+
 def test_the_worker_loop_runs_the_pass(monkeypatch):
     from app import worker
 

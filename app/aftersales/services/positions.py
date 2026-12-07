@@ -474,10 +474,11 @@ def add_position(
     _apply_price(db, order, position, data, actor_id=actor_id, category_checked=kind in _LABOUR)
     db.add(position)
     db.flush()
+    # The history row keeps the position as entered (KAN-1039 review): taken before `read_rows`,
+    # which reloads the rows as stored («100.0000» for a typed «100»).
+    after = _snapshot(position)
     rows = workshop_status.read_rows(db, order)
-    record_order_change(
-        db, order, action="service_order_position_added", actor_id=actor_id, after=_snapshot(position), refresh=False
-    )
+    record_order_change(db, order, action="service_order_position_added", actor_id=actor_id, after=after, refresh=False)
     answers.follow_amount(db, order=order, job=job, actor_id=actor_id, rows=rows, refresh=False)
     refreshed = workshop_status.refresh_with(db, order, rows=rows)
     db.commit()
