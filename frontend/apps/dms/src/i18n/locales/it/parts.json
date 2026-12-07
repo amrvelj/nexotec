@@ -38,7 +38,14 @@
     },
     "actions": {
       "open": "Aprire",
-      "edit": "Modificare"
+      "edit": "Modificare",
+      "successor": "Definire il successore",
+      "alternative": "Aggiungere un'alternativa",
+      "check": "Segnare come verificato",
+      "deactivate": "Disattivare",
+      "activate": "Attivare",
+      "removeSuccessor": "Rimuovere il successore",
+      "removeAlternative": "Rimuovere l'alternativa"
     },
     "emptyState": {
       "title": "Ancora nessun articolo",
@@ -153,5 +160,28 @@
     "noLocation": "Prezzi e magazzino valgono per sede, e l'azienda non ha alcuna sede attiva.",
     "locationsError": "Non è stato possibile leggere le sedi; prezzi e magazzino valgono per sede.",
     "locationsLoading": "Le sedi sono ancora in lettura."
+  },
+  "choose": {
+    "successorTitle": "Scegliere il successore",
+    "alternativeTitle": "Scegliere un'alternativa",
+    "searchLabel": "Cercare articoli",
+    "placeholder": "Numero, descrizione o ubicazione",
+    "noMatches": "Nessun articolo trovato.",
+    "searchError": "La ricerca non è riuscita."
+  },
+  "state": {
+    "check": {
+      "title": "Segnare come verificato",
+      "text": "{{number}} · {{name}} perde il contrassegno «Nuovo, non verificato»."
+    },
+    "deactivate": {
+      "title": "Disattivare l'articolo",
+      "text": "{{number}} · {{name}} diventa inattivo. Conserva tutti i suoi dati e può essere riattivato."
+    },
+    "activate": {
+      "title": "Attivare l'articolo",
+      "text": "{{number}} · {{name}} torna attivo."
+    },
+    "error": "La modifica non è stata salvata."
   }
 }

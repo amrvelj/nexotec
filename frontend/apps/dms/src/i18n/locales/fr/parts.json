@@ -38,7 +38,14 @@
     },
     "actions": {
       "open": "Ouvrir",
-      "edit": "Modifier"
+      "edit": "Modifier",
+      "successor": "Définir le successeur",
+      "alternative": "Ajouter une alternative",
+      "check": "Marquer comme vérifié",
+      "deactivate": "Désactiver",
+      "activate": "Activer",
+      "removeSuccessor": "Retirer le successeur",
+      "removeAlternative": "Retirer l'alternative"
     },
     "emptyState": {
       "title": "Pas encore d'articles",
@@ -153,5 +160,28 @@
     "noLocation": "Les prix et le stock sont tenus par site, et l'entreprise n'a aucun site actif.",
     "locationsError": "Les sites n'ont pas pu être lus ; les prix et le stock sont tenus par site.",
     "locationsLoading": "Les sites sont encore en cours de lecture."
+  },
+  "choose": {
+    "successorTitle": "Choisir le successeur",
+    "alternativeTitle": "Choisir une alternative",
+    "searchLabel": "Rechercher des articles",
+    "placeholder": "Numéro, désignation ou emplacement",
+    "noMatches": "Aucun article trouvé.",
+    "searchError": "La recherche a échoué."
+  },
+  "state": {
+    "check": {
+      "title": "Marquer comme vérifié",
+      "text": "{{number}} · {{name}} perd la marque «Nouveau, non vérifié»."
+    },
+    "deactivate": {
+      "title": "Désactiver l'article",
+      "text": "{{number}} · {{name}} devient inactif. Il garde toutes ses données et peut être réactivé."
+    },
+    "activate": {
+      "title": "Activer l'article",
+      "text": "{{number}} · {{name}} redevient actif."
+    },
+    "error": "La modification n'a pas pu être enregistrée."
   }
 }

@@ -345,8 +345,17 @@ export function ArticlesListPage() {
           rowActions={(row) =>
             buildArticleRowMenu(t, row, {
               onOpen: () => navigate(articleHref(row.id)),
-              // T4 opens on the article's page, which holds the article it changes.
-              onEdit: canWrite ? () => navigate(`${articleHref(row.id)}?dialog=edit`) : undefined,
+              // Every change opens on the article's page, which holds the article (and its version) it changes.
+              ...(canWrite
+                ? {
+                    onEdit: () => navigate(`${articleHref(row.id)}?dialog=edit`),
+                    onSuccessor: () => navigate(`${articleHref(row.id)}?dialog=successor`),
+                    onAlternative: () => navigate(`${articleHref(row.id)}?dialog=alternative`),
+                    onCheck: () => navigate(`${articleHref(row.id)}?dialog=check`),
+                    onDeactivate: () => navigate(`${articleHref(row.id)}?dialog=deactivate`),
+                    onActivate: () => navigate(`${articleHref(row.id)}?dialog=activate`),
+                  }
+                : {}),
             })
           }
           // A failed schema read is said, never an endless skeleton.

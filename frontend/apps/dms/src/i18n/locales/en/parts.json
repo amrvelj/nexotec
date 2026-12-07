@@ -38,7 +38,14 @@
     },
     "actions": {
       "open": "Open",
-      "edit": "Edit"
+      "edit": "Edit",
+      "successor": "Set successor",
+      "alternative": "Add alternative",
+      "check": "Mark as checked",
+      "deactivate": "Deactivate",
+      "activate": "Activate",
+      "removeSuccessor": "Remove successor",
+      "removeAlternative": "Remove alternative"
     },
     "emptyState": {
       "title": "No articles yet",
@@ -153,5 +160,28 @@
     "noLocation": "Prices and stock are kept per location, and the dealership has no active location.",
     "locationsError": "The locations could not be read; prices and stock are kept per location.",
     "locationsLoading": "The locations are still being read."
+  },
+  "choose": {
+    "successorTitle": "Choose the successor",
+    "alternativeTitle": "Choose an alternative",
+    "searchLabel": "Search articles",
+    "placeholder": "Number, name or storage place",
+    "noMatches": "No article found.",
+    "searchError": "The search failed."
+  },
+  "state": {
+    "check": {
+      "title": "Mark as checked",
+      "text": "{{number}} · {{name}} loses the mark «New, not checked»."
+    },
+    "deactivate": {
+      "title": "Deactivate article",
+      "text": "{{number}} · {{name}} becomes inactive. It keeps all its data and can be activated again."
+    },
+    "activate": {
+      "title": "Activate article",
+      "text": "{{number}} · {{name}} becomes active again."
+    },
+    "error": "The change could not be saved."
   }
 }

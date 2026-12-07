@@ -9,7 +9,7 @@ import { renderWithProviders } from '../../../test/renderWithProviders'
 import { ALL_ENTITLEMENTS, installFakeBackend, status } from '../../../test/fakeBackend'
 import type { PartsArticleRead } from '../../../api/types'
 import { ArticleDetailPage } from './ArticleDetailPage'
-import { article, DEALERSHIP, location } from '../test/articleFixtures'
+import { article, DEALERSHIP, location, summary } from '../test/articleFixtures'
 
 // KAN-963 (T3): the article's page — its data, where it is kept, its prices per location, and
 // (check 153) no purchase price for a reader without «see purchase prices and cost».
@@ -32,9 +32,20 @@ function me(writable: string[], accessRoles = ['parts']) {
   }
 }
 
-function install(read: PartsArticleRead, writable = ['parts_articles']) {
+function install(read: PartsArticleRead, writable = ['parts_articles'], patch?: (body: unknown) => unknown) {
   return installFakeBackend([
     { method: 'GET', match: ARTICLE, handler: () => read },
+    { method: 'PATCH', match: ARTICLE, handler: (request: { body: unknown }) => (patch ? patch(request.body) : article({ version: 4 })) },
+    {
+      method: 'GET',
+      match: new RegExp(`^/dealerships/${DEALERSHIP}/parts/articles$`),
+      handler: () => ({
+        items: [summary({ id: 'article-1' }), summary({ id: 'article-5', number: 'OL-5W30-NEU', name: 'Motoröl 5W-30 neu' })],
+        nextCursor: null,
+        total: 2,
+        totalIsEstimate: false,
+      }),
+    },
     {
       method: 'POST',
       match: new RegExp(`^/dealerships/${DEALERSHIP}/parts/articles/article-1/list-price-confirmation$`),
@@ -194,3 +205,128 @@ describe('the article\'s actions (KAN-963, T3)', () => {
     expect(screen.queryByText(/CHF/)).toBeNull()
   })
 })
+
+describe('the article\'s links and states (KAN-963, T3; decisions 121, 122)', () => {
+  const t = (key: string, options?: Record<string, unknown>) => i18n.t(key, options)
+  const openMenu = async (user: ReturnType<typeof userEvent.setup>) =>
+    user.click(await screen.findByRole('button', { name: t('common.moreActions') }))
+  const menuItem = (key: string) => screen.findByRole('menuitem', { name: new RegExp(t(key)) })
+
+  it('«Nachfolger festlegen»: the article is found, chosen and saved with If-Match', async () => {
+    const user = userEvent.setup()
+    const backend = install(article())
+    renderPage()
+    await openMenu(user)
+    await user.click(await menuItem('parts.articles.actions.successor'))
+    expect(await screen.findByText(t('parts.choose.successorTitle'))).toBeTruthy()
+    await user.type(screen.getByRole('textbox', { name: t('parts.choose.searchLabel') }), 'neu')
+    // The article itself is not offered.
+    await user.click(await screen.findByText('Motoröl 5W-30 neu'))
+    await waitFor(() => expect(backend.callsTo(ARTICLE, 'PATCH')).toHaveLength(1))
+    const [call] = backend.callsTo(ARTICLE, 'PATCH')
+    expect(call.headers.get('If-Match')).toBe('3')
+    expect(call.body).toEqual({ replacedByArticleId: 'article-5' })
+    expect(screen.queryByText('Motoröl 5W-30 Longlife', { selector: '[role="option"] *' })).toBeNull()
+    await waitFor(() => expect(screen.queryByText(t('parts.choose.successorTitle'))).toBeNull())
+  })
+
+  it('a successor refused (a circle) is said in the dialog, which stays open', async () => {
+    const user = userEvent.setup()
+    install(article(), ['parts_articles'], () =>
+      status(422, { error: { code: 'unprocessable', message: 'cycle', details: { reason: 'parts_successor_cycle' } } }),
+    )
+    renderPage('/parts/articles/article-1?dialog=successor')
+    await user.type(await screen.findByRole('textbox', { name: t('parts.choose.searchLabel') }), 'neu')
+    await user.click(await screen.findByText('Motoröl 5W-30 neu'))
+    expect(await screen.findByText(t('apiRefusal.reasons.parts_successor_cycle'))).toBeTruthy()
+    expect(screen.getByText(t('parts.choose.successorTitle'))).toBeTruthy()
+  })
+
+  it('«Alternative hinzufügen» sends the whole list, the new one added; an alternative is taken away from the overview', async () => {
+    const user = userEvent.setup()
+    const alternative = { articleId: 'article-7', number: 'OL-ALT', name: 'Öl Alternative', isActive: true }
+    // The save answers with the article as it stands; this one keeps its alternative.
+    const backend = install(article({ alternatives: [alternative] }), ['parts_articles'], () => article({ alternatives: [alternative], version: 4 }))
+    renderPage('/parts/articles/article-1?dialog=alternative')
+    await user.type(await screen.findByRole('textbox', { name: t('parts.choose.searchLabel') }), 'neu')
+    await user.click(await screen.findByText('Motoröl 5W-30 neu'))
+    await waitFor(() => expect(backend.callsTo(ARTICLE, 'PATCH')).toHaveLength(1))
+    expect(backend.callsTo(ARTICLE, 'PATCH')[0].body).toEqual({ alternativeArticleIds: ['article-7', 'article-5'] })
+    await user.click(screen.getByRole('button', { name: `${t('parts.articles.actions.removeAlternative')}: OL-ALT` }))
+    await waitFor(() => expect(backend.callsTo(ARTICLE, 'PATCH')).toHaveLength(2))
+    expect(backend.callsTo(ARTICLE, 'PATCH')[1].body).toEqual({ alternativeArticleIds: [] })
+    // With the version the first save answered.
+    expect(backend.callsTo(ARTICLE, 'PATCH')[1].headers.get('If-Match')).toBe('4')
+  })
+
+  it('the successor is taken away from the overview with null', async () => {
+    const user = userEvent.setup()
+    const backend = install(article({ replacedBy: { articleId: 'article-5', number: 'OL-5W30-NEU', name: 'Motoröl 5W-30 neu', isActive: true } }))
+    renderPage()
+    await user.click(await screen.findByRole('button', { name: `${t('parts.articles.actions.removeSuccessor')}: OL-5W30-NEU` }))
+    await waitFor(() => expect(backend.callsTo(ARTICLE, 'PATCH')).toHaveLength(1))
+    expect(backend.callsTo(ARTICLE, 'PATCH')[0].body).toEqual({ replacedByArticleId: null })
+  })
+
+  it('«Als geprüft markieren» is offered while «new, not checked», asked once and saved', async () => {
+    const user = userEvent.setup()
+    const backend = install(article({ isUnchecked: true }))
+    renderPage()
+    await openMenu(user)
+    await user.click(await menuItem('parts.articles.actions.check'))
+    expect(await screen.findByText(t('parts.state.check.text', { number: 'OL-5W30-LL', name: 'Motoröl 5W-30 Longlife' }))).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: t('parts.articles.actions.check') }))
+    await waitFor(() => expect(backend.callsTo(ARTICLE, 'PATCH')).toHaveLength(1))
+    expect(backend.callsTo(ARTICLE, 'PATCH')[0].body).toEqual({ checked: true })
+  })
+
+  it('a checked article offers no «Als geprüft markieren»; an active one «Deaktivieren», an inactive one «Aktivieren»', async () => {
+    const user = userEvent.setup()
+    const backend = install(article({ isUnchecked: false, isActive: false }))
+    renderPage()
+    await openMenu(user)
+    await screen.findByRole('menuitem', { name: new RegExp(t('parts.articles.actions.edit')) })
+    expect(screen.queryByRole('menuitem', { name: new RegExp(t('parts.articles.actions.check')) })).toBeNull()
+    expect(screen.queryByRole('menuitem', { name: new RegExp(`^${t('parts.articles.actions.deactivate')}`) })).toBeNull()
+    await user.click(await menuItem('parts.articles.actions.activate'))
+    await user.click(await screen.findByRole('button', { name: t('parts.articles.actions.activate') }))
+    await waitFor(() => expect(backend.callsTo(ARTICLE, 'PATCH')).toHaveLength(1))
+    expect(backend.callsTo(ARTICLE, 'PATCH')[0].body).toEqual({ isActive: true })
+  })
+
+  it('«Deaktivieren» asks once and saves', async () => {
+    const user = userEvent.setup()
+    const backend = install(article())
+    renderPage('/parts/articles/article-1?dialog=deactivate')
+    expect(await screen.findByText(t('parts.state.deactivate.title'))).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: t('parts.articles.actions.deactivate') }))
+    await waitFor(() => expect(backend.callsTo(ARTICLE, 'PATCH')).toHaveLength(1))
+    expect(backend.callsTo(ARTICLE, 'PATCH')[0].body).toEqual({ isActive: false })
+  })
+
+  it('a reader who may not change articles gets none of these: no menu items, no dialog from the URL, no remove buttons (ADR-104)', async () => {
+    const user = userEvent.setup()
+    install(article({ isUnchecked: true, replacedBy: { articleId: 'article-5', number: 'OL-5W30-NEU', name: 'Motoröl 5W-30 neu', isActive: true } }), [])
+    renderPage('/parts/articles/article-1?dialog=check')
+    await screen.findByText('OL-5W30-NEU · Motoröl 5W-30 neu')
+    expect(screen.queryByText(t('parts.state.check.title'))).toBeNull()
+    expect(screen.queryByRole('button', { name: new RegExp(t('parts.articles.actions.removeSuccessor')) })).toBeNull()
+    await openMenu(user)
+    expect(screen.queryByRole('menuitem', { name: new RegExp(t('parts.articles.actions.successor')) })).toBeNull()
+    expect(screen.queryByRole('menuitem', { name: new RegExp(t('parts.articles.actions.check')) })).toBeNull()
+  })
+
+  it('a merged article shows every change disabled with the reason and opens no dialog from the URL (ruling 205)', async () => {
+    const user = userEvent.setup()
+    install(article({ isActive: false, isUnchecked: true, mergedInto: { articleId: 'article-7', number: 'OL-5W30', name: 'Motoröl 5W-30', isActive: true } }))
+    renderPage('/parts/articles/article-1?dialog=successor')
+    await screen.findByText(t('parts.article.merged.title'))
+    expect(screen.queryByText(t('parts.choose.successorTitle'))).toBeNull()
+    await openMenu(user)
+    for (const key of ['successor', 'alternative', 'check', 'activate']) {
+      const item = await menuItem(`parts.articles.actions.${key}`)
+      expect(item.hasAttribute('disabled') || item.getAttribute('data-disabled') === 'true').toBe(true)
+    }
+  })
+})
+

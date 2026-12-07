@@ -38,7 +38,14 @@
     },
     "actions": {
       "open": "Öffnen",
-      "edit": "Bearbeiten"
+      "edit": "Bearbeiten",
+      "successor": "Nachfolger festlegen",
+      "alternative": "Alternative hinzufügen",
+      "check": "Als geprüft markieren",
+      "deactivate": "Deaktivieren",
+      "activate": "Aktivieren",
+      "removeSuccessor": "Nachfolger entfernen",
+      "removeAlternative": "Alternative entfernen"
     },
     "emptyState": {
       "title": "Noch keine Artikel",
@@ -153,5 +160,28 @@
     "noLocation": "Preise und Lager gelten je Standort, und der Betrieb hat keinen aktiven Standort.",
     "locationsError": "Die Standorte konnten nicht gelesen werden; Preise und Lager gelten je Standort.",
     "locationsLoading": "Die Standorte werden noch gelesen."
+  },
+  "choose": {
+    "successorTitle": "Nachfolger wählen",
+    "alternativeTitle": "Alternative wählen",
+    "searchLabel": "Artikel suchen",
+    "placeholder": "Nummer, Bezeichnung oder Lagerplatz",
+    "noMatches": "Kein Artikel gefunden.",
+    "searchError": "Die Suche ist fehlgeschlagen."
+  },
+  "state": {
+    "check": {
+      "title": "Als geprüft markieren",
+      "text": "{{number}} · {{name}} verliert die Marke «Neu, nicht geprüft»."
+    },
+    "deactivate": {
+      "title": "Artikel deaktivieren",
+      "text": "{{number}} · {{name}} wird inaktiv. Er behält alle Angaben und lässt sich wieder aktivieren."
+    },
+    "activate": {
+      "title": "Artikel aktivieren",
+      "text": "{{number}} · {{name}} wird wieder aktiv."
+    },
+    "error": "Die Änderung konnte nicht gespeichert werden."
   }
 }

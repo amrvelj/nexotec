@@ -170,4 +170,15 @@ describe('the articles list (KAN-963, T2)', () => {
     await user.click(await screen.findByRole('menuitem', { name: new RegExp(i18n.t('parts.articles.actions.edit')) }))
     expect(await screen.findByText('article page article-1?dialog=edit')).toBeTruthy()
   })
+
+  it('the row menu carries the article\'s changes, each opening on the article\'s page (ADR-061)', async () => {
+    const user = userEvent.setup()
+    install()
+    renderList()
+    await screen.findByText('OL-5W30-LL')
+    const [menuButton] = screen.getAllByRole('button', { name: i18n.t('common.rowActionsLabel') })
+    await user.click(menuButton)
+    await user.click(await screen.findByRole('menuitem', { name: new RegExp(i18n.t('parts.articles.actions.successor')) }))
+    expect(await screen.findByText('article page article-1?dialog=successor')).toBeTruthy()
+  })
 })

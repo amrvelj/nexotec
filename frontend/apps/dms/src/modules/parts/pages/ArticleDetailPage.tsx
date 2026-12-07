@@ -1,16 +1,18 @@
 import { useState } from 'react'
-import { Alert, Button, Group, Loader, SimpleGrid, Stack, Text } from '@mantine/core'
+import { ActionIcon, Alert, Button, Group, Loader, SimpleGrid, Stack, Text } from '@mantine/core'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { BadgeCheck, Cog, Pencil } from 'lucide-react'
+import { BadgeCheck, Cog, Pencil, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { Badge, DetailHeader, DetailTabs, OverviewCard, SpecGrid, useSetBreadcrumb } from '@nexotec/ui-kit'
 import { api } from '../../../api/client'
-import type { PartsArticleLocationRead, PartsArticlePriceRead, PartsArticleRead, PartsArticleRefRead } from '../../../api/types'
+import type { PartsArticleLocationRead, PartsArticlePriceRead, PartsArticleRead, PartsArticleRefRead, PartsArticleUpdate } from '../../../api/types'
 import { useAuth } from '../../../auth/AuthContext'
 import { useCanWrite } from '../../../auth/useCanWrite'
 import { apiRefusalText } from '../../../utils/apiRefusal'
 import { ArticleDialog } from '../components/ArticleDialog'
+import { ArticleChooseDialog, type ChosenArticle } from '../components/ArticleChooseDialog'
+import { ArticleStateDialog, type ArticleStateChange } from '../components/ArticleStateDialog'
 import { buildArticleRowMenu } from '../components/articleRowMenu'
 import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
 import { formatDateTime, formatNumber } from '../../../utils/format'
@@ -21,14 +23,21 @@ type Tab = (typeof TABS)[number]
 
 const DASH = '–'
 
+/** The dialogs of T3, in the URL (ADR-056): T2's row menu opens them here. */
+const DIALOGS = ['edit', 'successor', 'alternative', 'check', 'deactivate', 'activate'] as const
+type ArticleDialogParam = (typeof DIALOGS)[number]
+const STATE_CHANGES: readonly string[] = ['check', 'deactivate', 'activate'] satisfies ArticleStateChange[]
+
 /**
  * T3 — the article (KAN-963; slice 2, section 3.1): the header with our number, the group, the unit
  * and the kind; «Übersicht» (the article's own data, where it is kept, its successor, its
  * alternatives) and «Preise» (per location, each with since and by whom; the purchase price only
  * for a reader with «see purchase prices and cost» — the API leaves it out otherwise, check 153).
  * «Bestand», «Bewegungen» and «Einkäufe» come with the shelf (KAN-965) and the purchase order
- * (KAN-1006); the actions (edit, keep on the shelf, merge, confirm the list price) with this
- * ticket's next pull request. The tab lives in the URL (ADR-056).
+ * (KAN-1006). The actions are the row menu's (ADR-061): T4, the successor and the alternatives
+ * (decision 121), «Als geprüft markieren» (decision 122), deactivate and activate; «Listenpreis
+ * bestätigen» per location (ruling 220). Keeping on the shelf and merging come with the next pull
+ * request. The tab and the open dialog live in the URL (ADR-056).
  */
 export function ArticleDetailPage() {
   const { t, i18n } = useTranslation()
@@ -42,7 +51,13 @@ export function ArticleDetailPage() {
   const [confirming, setConfirming] = useState<string | null>(null)
   // A refusal is said in the card of the location it concerns.
   const [confirmError, setConfirmError] = useState<{ locationId: string; error: unknown } | null>(null)
-  const editOpen = searchParams.get('dialog') === 'edit'
+  const dialogParam = searchParams.get('dialog')
+  const dialog = (DIALOGS as readonly string[]).includes(dialogParam ?? '') ? (dialogParam as ArticleDialogParam) : null
+  // The successor or an alternative being saved, and a refusal of it (said in the choosing dialog).
+  const [linkSaving, setLinkSaving] = useState(false)
+  const [linkError, setLinkError] = useState<unknown>(null)
+  // A link taken away on the overview, refused: said above the tabs.
+  const [removeError, setRemoveError] = useState<unknown>(null)
   const tabParam = searchParams.get('tab')
   const tab: Tab = tabParam && (TABS as readonly string[]).includes(tabParam) ? (tabParam as Tab) : 'overview'
 
@@ -69,16 +84,18 @@ export function ArticleDetailPage() {
       { replace: true },
     )
 
-  const setDialog = (open: boolean) =>
+  const setDialog = (next: ArticleDialogParam | null) => {
+    setLinkError(null)
     setSearchParams(
       (prev) => {
         const params = new URLSearchParams(prev)
-        if (open) params.set('dialog', 'edit')
+        if (next) params.set('dialog', next)
         else params.delete('dialog')
         return params
       },
       { replace: true },
     )
+  }
   const setArticle = (saved: PartsArticleRead) => {
     queryClient.setQueryData(['parts-article', dealershipId, id], saved)
     void queryClient.invalidateQueries({ queryKey: ['parts-articles'] })
@@ -102,6 +119,34 @@ export function ArticleDetailPage() {
     }
   }
 
+  const patch = (current: PartsArticleRead, body: PartsArticleUpdate) =>
+    api.patch<PartsArticleRead>(`/dealerships/${dealershipId}/parts/articles/${current.id}`, body, { 'If-Match': String(current.version) })
+  // Decision 121: the successor, or one more alternative (the list is sent whole, as read: both ways).
+  const chooseLink = async (current: PartsArticleRead, chosen: ChosenArticle) => {
+    setLinkSaving(true)
+    setLinkError(null)
+    try {
+      const body: PartsArticleUpdate =
+        dialog === 'successor'
+          ? { replacedByArticleId: chosen.id }
+          : { alternativeArticleIds: [...current.alternatives.map((item) => item.articleId), chosen.id] }
+      setArticle(await patch(current, body))
+      setDialog(null)
+    } catch (err) {
+      setLinkError(err)
+    } finally {
+      setLinkSaving(false)
+    }
+  }
+  const removeLink = async (current: PartsArticleRead, body: PartsArticleUpdate) => {
+    setRemoveError(null)
+    try {
+      setArticle(await patch(current, body))
+    } catch (err) {
+      setRemoveError(err)
+    }
+  }
+
   if (articleQuery.isLoading) return <Loader />
   if (articleQuery.isError || !article) {
     return (
@@ -111,14 +156,33 @@ export function ArticleDetailPage() {
     )
   }
 
-  const ref = (item: PartsArticleRefRead | null) =>
+  const changeable = canWrite && !article.mergedInto
+  const ref = (item: PartsArticleRefRead | null, remove?: { label: string; body: PartsArticleUpdate }) =>
     item ? (
-      <Link to={articleHref(item.articleId)}>
-        {item.number} · {item.name}
-      </Link>
+      <Group gap={4} wrap="nowrap">
+        <Link to={articleHref(item.articleId)}>
+          {item.number} · {item.name}
+        </Link>
+        {remove && changeable && (
+          <ActionIcon variant="subtle" color="gray" size="sm" aria-label={`${remove.label}: ${item.number}`} onClick={() => void removeLink(article, remove.body)}>
+            <X size={14} />
+          </ActionIcon>
+        )}
+      </Group>
     ) : (
       DASH
     )
+  // ADR-104: what the role may not write is hidden; a merged article shows it disabled with the reason.
+  const handlers = canWrite
+    ? {
+        onEdit: () => setDialog('edit'),
+        onSuccessor: () => setDialog('successor'),
+        onAlternative: () => setDialog('alternative'),
+        onCheck: () => setDialog('check'),
+        onDeactivate: () => setDialog('deactivate'),
+        onActivate: () => setDialog('activate'),
+      }
+    : {}
   const pack =
     article.purchaseUnitName && article.purchaseUnitContent
       ? t('parts.article.pack', {
@@ -149,11 +213,9 @@ export function ArticleDetailPage() {
         // ADR-061: no primary yet (the shelf's «Bestand korrigieren» comes with KAN-965); the alternative
         // is T4, an action the role may not write is hidden (ADR-104); the overflow is the row menu.
         alternativeAction={
-          canWrite && !article.mergedInto
-            ? { label: t('parts.articles.actions.edit'), icon: <Pencil size={16} />, onClick: () => setDialog(true) }
-            : undefined
+          changeable ? { label: t('parts.articles.actions.edit'), icon: <Pencil size={16} />, onClick: () => setDialog('edit') } : undefined
         }
-        overflowActions={buildArticleRowMenu(t, article, { onEdit: canWrite ? () => setDialog(true) : undefined })}
+        overflowActions={buildArticleRowMenu(t, article, handlers)}
       />
 
       {article.mergedInto && (
@@ -161,6 +223,8 @@ export function ArticleDetailPage() {
           {t('parts.article.merged.body')} {ref(article.mergedInto)}
         </Alert>
       )}
+
+      {removeError !== null && <Alert color="red">{apiRefusalText(t, removeError, 'parts.state.error')}</Alert>}
 
       <DetailTabs
         tabs={[
@@ -191,7 +255,10 @@ export function ArticleDetailPage() {
                           .join(', '),
                 },
                 { label: t('parts.article.fields.pack'), value: pack },
-                { label: t('parts.article.fields.replacedBy'), value: ref(article.replacedBy) },
+                {
+                  label: t('parts.article.fields.replacedBy'),
+                  value: ref(article.replacedBy, { label: t('parts.articles.actions.removeSuccessor'), body: { replacedByArticleId: null } }),
+                },
                 {
                   label: t('parts.article.fields.alternatives'),
                   value:
@@ -200,7 +267,16 @@ export function ArticleDetailPage() {
                     ) : (
                       <Stack gap={2}>
                         {article.alternatives.map((item) => (
-                          <span key={item.articleId}>{ref(item)}</span>
+                          <span key={item.articleId}>
+                            {ref(item, {
+                              label: t('parts.articles.actions.removeAlternative'),
+                              body: {
+                                alternativeArticleIds: article.alternatives
+                                  .filter((other) => other.articleId !== item.articleId)
+                                  .map((other) => other.articleId),
+                              },
+                            })}
+                          </span>
                         ))}
                       </Stack>
                     ),
@@ -284,12 +360,31 @@ export function ArticleDetailPage() {
 
 
       <ArticleDialog
-        opened={editOpen && !article.mergedInto}
+        opened={dialog === 'edit' && changeable}
         article={article}
-        onClose={() => setDialog(false)}
+        onClose={() => setDialog(null)}
         onSaved={(saved) => {
           setArticle(saved)
-          setDialog(false)
+          setDialog(null)
+        }}
+      />
+      <ArticleChooseDialog
+        opened={(dialog === 'successor' || dialog === 'alternative') && changeable}
+        title={t(dialog === 'successor' ? 'parts.choose.successorTitle' : 'parts.choose.alternativeTitle')}
+        onClose={() => setDialog(null)}
+        onChosen={(chosen) => void chooseLink(article, chosen)}
+        exclude={[article.id, ...(dialog === 'alternative' ? article.alternatives.map((item) => item.articleId) : [])]}
+        saving={linkSaving}
+        error={linkError}
+        errorKey="parts.state.error"
+      />
+      <ArticleStateDialog
+        change={changeable && dialog !== null && STATE_CHANGES.includes(dialog) ? (dialog as ArticleStateChange) : null}
+        article={article}
+        onClose={() => setDialog(null)}
+        onSaved={(saved) => {
+          setArticle(saved)
+          setDialog(null)
         }}
       />
     </Stack>
