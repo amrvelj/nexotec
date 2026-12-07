@@ -269,6 +269,35 @@ def test_a_password_the_policy_refuses_exits_1_before_anything_is_written(seed, 
     assert password not in out
 
 
+@pytest.mark.parametrize("error", ["BadRequestError", "UnprocessableEntityError"])
+def test_a_password_the_change_refuses_exits_1_and_keeps_what_was_written(seed, db_session, capsys, monkeypatch,
+                                                                         error):
+    """A refusal inside identity.set_password (a reused password; the Betrieb's trade name added since
+    the policy check) comes after earlier writes: the run stops, names the variable, never the
+    password, and leaves no traceback (KAN-962 review)."""
+    from app.core import errors
+
+    real = seed_test_betrieb.identity.set_password
+
+    def refuse_the_technician(db, *, user, **kwargs):
+        if user.email == SPECS["TECHNICIAN"].email:
+            raise getattr(errors, error)("This password was used before.")
+        return real(db, user=user, **kwargs)
+
+    monkeypatch.setattr(seed_test_betrieb.identity, "set_password", refuse_the_technician)
+    with pytest.raises(SystemExit) as exited:
+        seed()
+
+    assert exited.value.code == 1
+    out = capsys.readouterr().out
+    assert "DMS_TEST_BETRIEB_TECHNICIAN_PASSWORD was not applied: This password was used before." in out
+    assert PASSWORDS["TECHNICIAN"] not in out
+    # what was written before the refusal stays: the Betrieb and the manager's password
+    manager = db_session.scalar(select(User).where(User.email == SPECS["MANAGER"].email))
+    assert manager is not None
+    assert db_session.scalar(select(Credential).where(Credential.user_id == manager.id)) is not None
+
+
 @pytest.mark.parametrize("environment", ["production", "prod", ""])
 def test_every_environment_but_staging_and_the_local_ones_is_refused(seed, db_session, environment):
     before = _counts(db_session)

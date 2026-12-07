@@ -14,8 +14,10 @@ through `|| true`, and docker compose's may run it locally. What it does:
 - refuses every `DMS_ENVIRONMENT` but staging and the local ones (development, test): nothing is
   written in production, ever;
 - reads `DMS_TEST_BETRIEB_MANAGER_PASSWORD`, `…_SELLER_PASSWORD` and `…_TECHNICIAN_PASSWORD`, and
-  checks all three against the platform password policy before anything is written: a missing or
-  refused one writes nothing and exits 1;
+  checks all three against the platform password policy before anything is written: a missing one,
+  or one the policy refuses, writes nothing and exits 1. A password the change itself refuses later
+  (one reused, say) exits 1 naming its variable, and what the run wrote before it stays: the
+  Betrieb, the users, and any password already set;
 - creates the Betrieb as a system write (KAN-345) with its group, its first location and its number
   ranges (`create_dealership`), licenses every module, sets it trading, and keeps
   `dealership_auth_config.mfa_enforced` off - a deploy that finds it on switches it back, audited;
@@ -263,7 +265,7 @@ def _reconcile_password(db: Session, user: User, password: str) -> str | None:
         identity.set_password(
             db, user=user, password=password, actor_id=user.id, ip_address="", event=AuthEventKind.PASSWORD_SET
         )
-    except BadRequestError as exc:
+    except (BadRequestError, UnprocessableEntityError) as exc:  # reused; the Betrieb's name added since
         db.rollback()
         return exc.message
     db.commit()

@@ -168,8 +168,10 @@ and **no second factor** — this Betrieb only (Anto, 2026-12-03):
   Betrieb and the users once, licenses every module, keeps MFA enforcement
   off (switching it back, audited, if someone turned it on) and sets each
   password from its variable, so a rotated secret takes effect on the next
-  deploy. All three variables or none: a missing or refused one writes
-  nothing and the deploy goes on. It refuses every environment but staging
+  deploy. All three variables or none: a missing one, or one the password
+  policy refuses, writes nothing and the deploy goes on. A password the change
+  itself refuses later (one reused) stops the seed there and names its
+  variable; what it wrote before stays. It refuses every environment but staging
   and the local ones.
 - **Signing in from a session:** `scripts/dev/staging-session manager`
   (or `seller`, `technician`) writes a Playwright storage state into the git
