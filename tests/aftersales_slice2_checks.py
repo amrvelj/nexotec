@@ -232,6 +232,8 @@ PROOFS: dict[tuple[str, int], tuple[str, ...]] = {
         "tests/parts/test_kan963_article_prices.py::test_without_the_right_no_sales_price_worked_out_from_the_purchase_price",
         # KAN-963 PR 11: the article's page (T3) shows no purchase price where the API sends none.
         "frontend/apps/dms/src/modules/parts/pages/ArticleDetailPage.render.test.tsx::check 153: without the right the API sends no purchase block, and the page shows no purchase price",
+        # KAN-963 PR 12: the article dialog (T4) offers no purchase price to such a reader.
+        "frontend/apps/dms/src/modules/parts/components/ArticleDialog.render.test.tsx::check 153: a reader without «see purchase prices» is offered no purchase price",
     ),
 }
 

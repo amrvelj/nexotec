@@ -40,7 +40,8 @@ export function ArticleDetailPage() {
   const queryClient = useQueryClient()
   const canWrite = useCanWrite('parts_articles')
   const [confirming, setConfirming] = useState<string | null>(null)
-  const [confirmError, setConfirmError] = useState<unknown>(null)
+  // A refusal is said in the card of the location it concerns.
+  const [confirmError, setConfirmError] = useState<{ locationId: string; error: unknown } | null>(null)
   const editOpen = searchParams.get('dialog') === 'edit'
   const tabParam = searchParams.get('tab')
   const tab: Tab = tabParam && (TABS as readonly string[]).includes(tabParam) ? (tabParam as Tab) : 'overview'
@@ -95,7 +96,7 @@ export function ArticleDetailPage() {
         ),
       )
     } catch (err) {
-      setConfirmError(err)
+      setConfirmError({ locationId, error: err })
     } finally {
       setConfirming(null)
     }
@@ -271,13 +272,16 @@ export function ArticleDetailPage() {
                     </Button>
                   </Group>
                 )}
+                {confirmError?.locationId === location.locationId && (
+                  <Alert color="red" mt="sm">
+                    {apiRefusalText(t, confirmError.error, 'parts.article.prices.confirmError')}
+                  </Alert>
+                )}
               </OverviewCard>
             ))}
           </SimpleGrid>
         ))}
-      {confirmError !== null && (
-        <Alert color="red">{apiRefusalText(t, confirmError, 'parts.article.prices.confirmError')}</Alert>
-      )}
+
 
       <ArticleDialog
         opened={editOpen && !article.mergedInto}

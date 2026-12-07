@@ -137,6 +137,12 @@
     "error": "L'article n'a pas pu être enregistré.",
     "saveAnyway": "Enregistrer quand même",
     "choose": "Veuillez choisir",
-    "required": "Veuillez remplir."
+    "required": "Veuillez remplir.",
+    "salesPrice": "Prix de vente : {{value}}",
+    "salesPriceAfterSave": "Prix de vente : déterminé à l'enregistrement – le prix manuel, sinon le prix catalogue, sinon le prix d'achat majoré.",
+    "storedOtherBasis": "Un prix enregistré a été saisi {{stored}} ; un prix saisi maintenant compte {{entered}}.",
+    "notKeptHere": "Pas en stock à ce site.",
+    "shelfNeedsParts": "Le stock se modifie avec le module Pièces.",
+    "shelfNotSaved": "Les données de l'article sont enregistrées, son stock à ce site ne l'est pas :"
   }
 }

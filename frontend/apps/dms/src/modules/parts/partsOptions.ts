@@ -30,6 +30,17 @@ export function formatUnitPrice(amount: string): string {
   return formatCurrencyChf(Number(amount))
 }
 
+/** A stored price (four decimals, ADR-261) as an input shows it: to the Rappen, rounded as
+ * `formatUnitPrice` rounds it, so T4 starts from the figure T3 shows (open question 2). */
+export function priceToRappen(amount: string): string {
+  return (Math.round(Number(amount) * 100) / 100).toFixed(2)
+}
+
+/** A stored quantity (`Numeric(12,3)`, «60.000») as a person writes it: «60», «0.5». */
+export function plainQuantity(value: string): string {
+  return value.includes('.') ? value.replace(/0+$/, '').replace(/\.$/, '') : value
+}
+
 /** T2's chips that exist before the shelf has stock (KAN-963): «Unter Minimum» and «Bestand
  * prüfen» come with what they count (KAN-965). The server works each out. */
 export const ARTICLE_CHIPS = ['without_stock', 'unchecked', 'list_price_old', 'inactive'] as const

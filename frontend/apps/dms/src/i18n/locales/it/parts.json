@@ -137,6 +137,12 @@
     "error": "Non è stato possibile salvare l'articolo.",
     "saveAnyway": "Salvare comunque",
     "choose": "Scegliete",
-    "required": "Compilate questo campo."
+    "required": "Compilate questo campo.",
+    "salesPrice": "Prezzo di vendita: {{value}}",
+    "salesPriceAfterSave": "Prezzo di vendita: determinato al salvataggio – il prezzo manuale, altrimenti il prezzo di listino, altrimenti il prezzo d'acquisto con maggiorazione.",
+    "storedOtherBasis": "Un prezzo salvato è stato inserito {{stored}}; un prezzo inserito ora vale {{entered}}.",
+    "notKeptHere": "Non a magazzino in questa sede.",
+    "shelfNeedsParts": "Il magazzino si modifica con il modulo Ricambi.",
+    "shelfNotSaved": "I dati dell'articolo sono salvati, il suo magazzino in questa sede no:"
   }
 }

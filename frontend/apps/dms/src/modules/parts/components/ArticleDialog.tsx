@@ -8,6 +8,7 @@ import type {
   LocationList,
   PartsArticleCreate,
   PartsArticleGroupRead,
+  PartsArticleLocationRead,
   PartsArticleRead,
   PartsArticleUpdate,
   PartsStockArticleCreate,
@@ -19,7 +20,7 @@ import { useIdempotencyKey } from '../../../hooks/useIdempotencyKey'
 import { useMissingFields } from '../../../shared/useMissingFields'
 import { useSettingArea } from '../../../components/settings/useSettings'
 import { apiRefusalText } from '../../../utils/apiRefusal'
-import { pricesEnteredAt } from '../partsOptions'
+import { formatUnitPrice, plainQuantity, priceToRappen, pricesEnteredAt } from '../partsOptions'
 
 interface ArticleDialogProps {
   opened: boolean
@@ -40,6 +41,7 @@ interface Form {
   kind: Kind
   manufacturer: string
   manufacturerNumber: string
+  // The supplier whose article number this is — not the preferred supplier at a location.
   supplierContactId: string | null
   supplierNumber: string
   purchasePrice: Amount
@@ -48,6 +50,7 @@ interface Form {
   minimum: Amount
   target: Amount
   storagePlace: string
+  preferredSupplierContactId: string | null
   purchaseUnitName: string
   purchaseUnitContent: Amount
   inHouse: boolean
@@ -57,16 +60,69 @@ const blank = (value: Amount) => value === '' || value === null || value === und
 /** A decimal for the API as a string (ADR-217), never a JSON number; empty is none. */
 const decimal = (value: Amount): string | null => (blank(value) ? null : String(value))
 const text = (value: string): string | null => (value.trim() === '' ? null : value.trim())
+/** One spelling per value, so «12.50», 12.5 and «12.5» are the same and «» and null are too. */
+const canon = (value: Amount | boolean | null): string => {
+  if (value === null || value === undefined || typeof value === 'boolean') return String(value ?? '')
+  const written = String(value).trim()
+  return /^-?\d+(\.\d+)?$/.test(written) ? plainQuantity(written) : written
+}
+
+/** The article's own fields: one PATCH. */
+const OWN = ['number', 'name', 'articleGroupId', 'unitId', 'manufacturer', 'manufacturerNumber', 'inHouse', 'purchaseUnitName', 'purchaseUnitContent'] as const
+const PRICES = ['purchasePrice', 'listPrice', 'manualPrice'] as const
+/** The shelf at the chosen location: «keep on the shelf» (PUT), only the fields changed. */
+const SHELF = ['storagePlace', 'minimum', 'target', 'preferredSupplierContactId'] as const
+const SHELF_API = { storagePlace: text, minimum: decimal, target: decimal, preferredSupplierContactId: (v: string | null) => v } as const
+
+/** What the dialog shows for the chosen location of an article. */
+const locationFields = (location: PartsArticleLocationRead | undefined) => ({
+  purchasePrice: location?.purchase?.price ? priceToRappen(location.purchase.price.amount) : '',
+  listPrice: location?.listPrice ? priceToRappen(location.listPrice.amount) : '',
+  manualPrice: location?.manualPrice ? priceToRappen(location.manualPrice.amount) : '',
+  minimum: location?.shelf?.minimum != null ? plainQuantity(location.shelf.minimum) : '',
+  target: location?.shelf?.target != null ? plainQuantity(location.shelf.target) : '',
+  storagePlace: location?.shelf?.storagePlace ?? '',
+  preferredSupplierContactId: location?.shelf?.preferredSupplierContactId ?? null,
+})
+
+const fill = (article: PartsArticleRead | undefined, locationId: string | null): Form => {
+  const supplier = article?.supplierNumbers.length === 1 ? article.supplierNumbers[0] : null
+  return {
+    number: article?.number ?? '',
+    name: article?.name ?? '',
+    articleGroupId: article?.articleGroupId ?? null,
+    unitId: article?.unitId ?? null,
+    kind: article?.kind ?? 'without_stock',
+    manufacturer: article?.manufacturer ?? '',
+    manufacturerNumber: article?.manufacturerNumber ?? '',
+    supplierContactId: supplier?.supplierContactId ?? null,
+    supplierNumber: supplier?.number ?? '',
+    ...locationFields(article?.locations.find((item) => item.locationId === locationId)),
+    purchaseUnitName: article?.purchaseUnitName ?? '',
+    purchaseUnitContent: article?.purchaseUnitContent != null ? plainQuantity(article.purchaseUnitContent) : '',
+    inHouse: article?.inHouse ?? false,
+  }
+}
+
+/** The article's own fields were saved, its shelf was refused: said as such, the next save sends the shelf only. */
+class ShelfNotSaved extends Error {
+  readonly refusal: unknown
+  constructor(refusal: unknown) {
+    super('shelf not saved')
+    this.refusal = refusal
+  }
+}
 
 /**
  * T4 — the article dialog (KAN-963; slice 2, section 3.1): our number, the name, the article
  * group (a new article proposes the Betrieb's default, rulings 213 and 219), the unit, the kind,
  * manufacturer and number, a supplier with his article number, the prices at a location (net or
- * with VAT as P7 says there, ruling 189), and for a stock article its storage place, minimum and
- * target there (module Parts), the purchase unit, the tick «im Haus, wird nicht bestellt»
- * (ruling 192). A double is asked once (decision 94). Every refusal is said in its sentence.
- * Editing names only what changed; a stock article's shelf is changed through «keep on the
- * shelf» after the article's own fields, each with the version the previous answer gave.
+ * with VAT as P7 says there, ruling 189), and for a stock article its storage place, minimum,
+ * target and preferred supplier there (module Parts), the purchase unit, the tick «im Haus, wird
+ * nicht bestellt» (ruling 192). A double is asked once (decision 94). Every refusal is said in its
+ * sentence. Editing sends only what differs from what the dialog showed: the article's own fields
+ * and prices in one PATCH, then the shelf through «keep on the shelf» with the version that answer
+ * gave. A stored price shows to the Rappen, as T3 shows it, and is not sent unless changed.
  */
 export function ArticleDialog({ opened, onClose, onSaved, article }: ArticleDialogProps) {
   const { t } = useTranslation()
@@ -103,37 +159,27 @@ export function ArticleDialog({ opened, onClose, onSaved, article }: ArticleDial
   const effectiveLocationId = locationId ?? activeLocations[0]?.id ?? null
   const entered = pricesEnteredAt(partsSettings.data, effectiveLocationId)
 
-  const initial = (): Form => {
-    const location = article?.locations.find((item) => item.locationId === effectiveLocationId)
-    const supplier = article?.supplierNumbers.length === 1 ? article.supplierNumbers[0] : null
-    return {
-      number: article?.number ?? '',
-      name: article?.name ?? '',
-      articleGroupId: article?.articleGroupId ?? null,
-      unitId: article?.unitId ?? null,
-      kind: article?.kind ?? 'without_stock',
-      manufacturer: article?.manufacturer ?? '',
-      manufacturerNumber: article?.manufacturerNumber ?? '',
-      supplierContactId: supplier?.supplierContactId ?? null,
-      supplierNumber: supplier?.number ?? '',
-      purchasePrice: location?.purchase?.price?.amount ?? '',
-      listPrice: location?.listPrice?.amount ?? '',
-      manualPrice: location?.manualPrice?.amount ?? '',
-      minimum: location?.shelf?.minimum ?? '',
-      target: location?.shelf?.target ?? '',
-      storagePlace: location?.shelf?.storagePlace ?? '',
-      purchaseUnitName: article?.purchaseUnitName ?? '',
-      purchaseUnitContent: article?.purchaseUnitContent ?? '',
-      inHouse: article?.inHouse ?? false,
-    }
-  }
-  const [form, setForm] = useState<Form>(initial)
+  // `shown` is what the dialog showed (or what a save has since stored): a field is sent when it differs.
+  const [form, setForm] = useState<Form>(() => fill(article, effectiveLocationId))
+  const [shown, setShown] = useState<Form>(() => fill(article, effectiveLocationId))
+  // The article as the last answer gave it: its own fields saved while its shelf was refused.
+  const [partial, setPartial] = useState<PartsArticleRead | null>(null)
   const [error, setError] = useState<unknown>(null)
   const [askDouble, setAskDouble] = useState(false)
   // KAN-868: a save with nothing changed says so and sends nothing.
   const [unchanged, setUnchanged] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const set = <K extends keyof Form>(key: K, value: Form[K]) => setForm((prev) => ({ ...prev, [key]: value }))
+  const differs = (key: keyof Form) => canon(form[key]) !== canon(shown[key])
+
+  const current = partial ?? article
+  const location = current?.locations.find((item) => item.locationId === effectiveLocationId)
+  const stock = form.kind === 'stock'
+  // A stock article's shelf is changed here where it is kept and the module Parts is on (ADR-258);
+  // keeping it at another location is «Ins Lager nehmen», its own action.
+  const showShelf = stock && (!editing || (shelfModule && location?.shelf != null))
+  const supplierLocked = editing && article.supplierNumbers.length > 1
+
   // Mirrors of the server's shape checks (KAN-847): said beside the field, nothing sent.
   const required = t('parts.dialog.required')
   const missing = useMissingFields({
@@ -141,12 +187,17 @@ export function ArticleDialog({ opened, onClose, onSaved, article }: ArticleDial
     name: form.name.trim() === '' ? required : undefined,
     articleGroupId: form.articleGroupId === null ? required : undefined,
     unitId: form.unitId === null ? required : undefined,
-    storagePlace: form.kind === 'stock' && form.storagePlace.trim() === '' ? required : undefined,
+    storagePlace: showShelf && form.storagePlace.trim() === '' ? required : undefined,
+    // A supplier's article number is the pair: one without the other would be dropped.
+    supplierContactId: !supplierLocked && form.supplierContactId === null && form.supplierNumber.trim() !== '' ? required : undefined,
+    supplierNumber: !supplierLocked && form.supplierContactId !== null && form.supplierNumber.trim() === '' ? required : undefined,
   })
 
   useEffect(() => {
     if (!opened) return
-    setForm(initial())
+    setForm(fill(article, effectiveLocationId))
+    setShown(fill(article, effectiveLocationId))
+    setPartial(null)
     setError(null)
     setAskDouble(false)
     setUnchanged(false)
@@ -158,18 +209,10 @@ export function ArticleDialog({ opened, onClose, onSaved, article }: ArticleDial
   // The prices and the shelf are the chosen location's: filled once the locations have arrived, and
   // again when another location is chosen (the article's own fields stay as typed).
   useEffect(() => {
-    if (!opened || !article || effectiveLocationId === null) return
-    const location = article.locations.find((item) => item.locationId === effectiveLocationId)
-    setForm((prev) => ({
-      ...prev,
-      purchasePrice: location?.purchase?.price?.amount ?? '',
-      listPrice: location?.listPrice?.amount ?? '',
-      manualPrice: location?.manualPrice?.amount ?? '',
-      minimum: location?.shelf?.minimum ?? '',
-      target: location?.shelf?.target ?? '',
-      storagePlace: location?.shelf?.storagePlace ?? '',
-      supplierContactId: location?.shelf?.preferredSupplierContactId ?? prev.supplierContactId,
-    }))
+    if (!opened || !current || effectiveLocationId === null) return
+    const fields = locationFields(current.locations.find((item) => item.locationId === effectiveLocationId))
+    setForm((prev) => ({ ...prev, ...fields }))
+    setShown((prev) => ({ ...prev, ...fields }))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [opened, article?.id, article?.version, effectiveLocationId])
 
@@ -181,17 +224,16 @@ export function ArticleDialog({ opened, onClose, onSaved, article }: ArticleDial
   }, [opened, editing, defaultGroup?.id])
 
   const unit = units.data?.items.find((item) => item.id === form.unitId)
-  const stock = form.kind === 'stock'
-  // A reader without «see purchase prices» gets no purchase block: the field is not offered (check 153).
+  // Check 153: a reader without «see purchase prices» gets no purchase block, and the field is not
+  // offered. A new article has none to read: every role that writes articles holds the right (ruling 204).
   const seesPurchase = !editing || article.locations.length === 0 || article.locations.some((item) => item.purchase !== null)
 
   const priceBlock = () => {
     const prices: Record<string, string | null> = {}
-    const before = article?.locations.find((item) => item.locationId === effectiveLocationId)
-    const changed = (now: Amount, was: string | undefined | null) => decimal(now) !== (was ?? null) && !(blank(now) && !was)
-    if (seesPurchase && changed(form.purchasePrice, before?.purchase?.price?.amount)) prices.purchasePrice = decimal(form.purchasePrice)
-    if (changed(form.listPrice, before?.listPrice?.amount)) prices.listPrice = decimal(form.listPrice)
-    if (changed(form.manualPrice, before?.manualPrice?.amount)) prices.manualPrice = decimal(form.manualPrice)
+    for (const key of PRICES) {
+      if (key === 'purchasePrice' && !seesPurchase) continue
+      if (editing ? differs(key) : !blank(form[key])) prices[key] = decimal(form[key])
+    }
     if (Object.keys(prices).length === 0 || effectiveLocationId === null) return []
     const needsBasis = 'listPrice' in prices || 'manualPrice' in prices
     return [{ locationId: effectiveLocationId, ...prices, ...(needsBasis && entered ? { entered } : {}) }]
@@ -200,13 +242,6 @@ export function ArticleDialog({ opened, onClose, onSaved, article }: ArticleDial
     form.supplierContactId && form.supplierNumber.trim()
       ? [{ supplierContactId: form.supplierContactId, number: form.supplierNumber.trim() }]
       : []
-  const shelf = () => ({
-    locationId: effectiveLocationId!,
-    storagePlace: text(form.storagePlace),
-    minimum: decimal(form.minimum),
-    target: decimal(form.target),
-    preferredSupplierContactId: form.supplierContactId,
-  })
 
   const create = async (confirmDouble: boolean) => {
     const common: PartsArticleCreate = {
@@ -224,53 +259,62 @@ export function ArticleDialog({ opened, onClose, onSaved, article }: ArticleDial
       confirmDouble,
     }
     if (stock) {
-      const body: PartsStockArticleCreate = { ...common, locations: [shelf()] }
+      const shelf = {
+        locationId: effectiveLocationId!,
+        storagePlace: text(form.storagePlace),
+        minimum: decimal(form.minimum),
+        target: decimal(form.target),
+        preferredSupplierContactId: form.preferredSupplierContactId,
+      }
+      const body: PartsStockArticleCreate = { ...common, locations: [shelf] }
       return api.post<PartsArticleRead>(`${base}/stock-articles`, body, idempotency.headers(body))
     }
     return api.post<PartsArticleRead>(`${base}/articles`, common, idempotency.headers(common))
   }
 
   const change = async (confirmDouble: boolean): Promise<PartsArticleRead | null> => {
-    const was = article!
+    const was = current!
     const body: PartsArticleUpdate = { confirmDouble }
-    if (form.number !== was.number) body.number = form.number
-    if (form.name !== was.name) body.name = form.name
-    if (form.articleGroupId !== was.articleGroupId) body.articleGroupId = form.articleGroupId
-    if (form.unitId !== was.unitId) body.unitId = form.unitId
-    if (text(form.manufacturer) !== was.manufacturer) body.manufacturer = text(form.manufacturer)
-    if (text(form.manufacturerNumber) !== was.manufacturerNumber) body.manufacturerNumber = text(form.manufacturerNumber)
-    if (form.inHouse !== was.inHouse) body.inHouse = form.inHouse
-    if (text(form.purchaseUnitName) !== was.purchaseUnitName) body.purchaseUnitName = text(form.purchaseUnitName)
-    if (decimal(form.purchaseUnitContent) !== was.purchaseUnitContent) body.purchaseUnitContent = decimal(form.purchaseUnitContent)
+    if (differs('number')) body.number = form.number
+    if (differs('name')) body.name = form.name
+    if (differs('articleGroupId')) body.articleGroupId = form.articleGroupId
+    if (differs('unitId')) body.unitId = form.unitId
+    if (differs('manufacturer')) body.manufacturer = text(form.manufacturer)
+    if (differs('manufacturerNumber')) body.manufacturerNumber = text(form.manufacturerNumber)
+    if (differs('inHouse')) body.inHouse = form.inHouse
+    if (differs('purchaseUnitName')) body.purchaseUnitName = text(form.purchaseUnitName)
+    if (differs('purchaseUnitContent')) body.purchaseUnitContent = decimal(form.purchaseUnitContent)
     // More than one supplier number is shown, not edited here: the list is sent only where the dialog holds it whole.
-    if (was.supplierNumbers.length <= 1) {
-      const now = supplierNumbers()
-      const before = was.supplierNumbers.map((item) => ({ supplierContactId: item.supplierContactId, number: item.number }))
-      if (JSON.stringify(now) !== JSON.stringify(before)) body.supplierNumbers = now
-    }
+    if (!supplierLocked && (differs('supplierContactId') || differs('supplierNumber'))) body.supplierNumbers = supplierNumbers()
     const prices = priceBlock()
     if (prices.length > 0) body.prices = prices
-    // Nothing of the article's own changed (only its shelf, say): no request for it.
     const ownChanged = Object.keys(body).some((key) => key !== 'confirmDouble')
-    let saved = ownChanged
-      ? await api.patch<PartsArticleRead>(`${base}/articles/${was.id}`, body, { 'If-Match': String(was.version) })
-      : was
-    const location = was.locations.find((item) => item.locationId === effectiveLocationId)
-    const now = shelf()
-    const shelfChanged =
-      stock &&
-      location?.shelf != null &&
-      (now.storagePlace !== location.shelf.storagePlace ||
-        now.minimum !== location.shelf.minimum ||
-        now.target !== location.shelf.target ||
-        now.preferredSupplierContactId !== location.shelf.preferredSupplierContactId)
+    const shelfBody: Record<string, string | null> = {}
+    if (showShelf) {
+      for (const key of SHELF) {
+        if (differs(key)) shelfBody[key] = (SHELF_API[key] as (v: never) => string | null)(form[key] as never)
+      }
+    }
+    const shelfChanged = Object.keys(shelfBody).length > 0
     if (!ownChanged && !shelfChanged) return null
+
+    let saved = was
+    if (ownChanged) {
+      saved = await api.patch<PartsArticleRead>(`${base}/articles/${was.id}`, body, { 'If-Match': String(was.version) })
+      // What was sent is stored: a shelf refused next leaves only the shelf to send again.
+      setPartial(saved)
+      setShown((prev) => ({ ...prev, ...Object.fromEntries([...OWN, ...PRICES, 'supplierContactId', 'supplierNumber'].map((key) => [key, form[key as keyof Form]])) }))
+    }
     if (shelfChanged) {
-      saved = await api.put<PartsArticleRead>(
-        `${base}/articles/${was.id}/stock-keeping`,
-        { locations: [now] },
-        { 'If-Match': String(saved.version) },
-      )
+      try {
+        saved = await api.put<PartsArticleRead>(
+          `${base}/articles/${was.id}/stock-keeping`,
+          { locations: [{ locationId: effectiveLocationId!, ...shelfBody }] },
+          { 'If-Match': String(saved.version) },
+        )
+      } catch (err) {
+        throw ownChanged ? new ShelfNotSaved(err) : err
+      }
     }
     return saved
   }
@@ -296,13 +340,31 @@ export function ArticleDialog({ opened, onClose, onSaved, article }: ArticleDial
       setSubmitting(false)
     }
   }
+  // Closed after the article's own fields were saved: the page learns the article as stored.
+  const close = () => (partial ? onSaved(partial) : onClose())
 
+  // T4's help line: the sales price a new line proposes. Worked out by the server only (ruling 69):
+  // shown as stored while no price is changed, otherwise the rule it will follow.
+  const pricesTouched = PRICES.some((key) => (editing ? differs(key) : !blank(form[key])))
+  const salesPriceLine = pricesTouched
+    ? t('parts.dialog.salesPriceAfterSave')
+    : location?.salesPrice
+      ? t('parts.dialog.salesPrice', {
+          value: `${formatUnitPrice(location.salesPrice.amount)} (${t(`parts.article.prices.source.${location.salesPrice.source}`)} · ${t(`parts.article.prices.entered.${location.salesPrice.entered}`)})`,
+        })
+      : seesPurchase
+        ? t('parts.dialog.salesPrice', { value: t('parts.article.prices.noSalesPrice') })
+        : null
+  // A list price or price by hand stored under the other basis than P7 now says (ruling 189).
+  const storedBasis = [location?.listPrice?.entered, location?.manualPrice?.entered].find((item) => item && entered && item !== entered)
+
+  const supplierOptions = (suppliers.data?.items ?? []).filter((item) => item.isSupplier).map((item) => ({ value: item.contactId, label: item.name }))
   const options = (items: { id: string; name: string }[] | undefined) => (items ?? []).map((item) => ({ value: item.id, label: item.name }))
 
   return (
     <FormDialog
       opened={opened}
-      onClose={onClose}
+      onClose={close}
       title={t(editing ? 'parts.dialog.editTitle' : 'parts.dialog.newTitle')}
       onSubmit={() => submit(false)}
       submitLabel={t('common.save')}
@@ -352,23 +414,29 @@ export function ArticleDialog({ opened, onClose, onSaved, article }: ArticleDial
             onChange={(e) => set('manufacturerNumber', e.currentTarget.value)}
           />
           <Select
-            label={t(stock ? 'parts.dialog.preferredSupplier' : 'parts.dialog.supplier')}
+            label={t('parts.dialog.supplier')}
             placeholder="–"
-            data={(suppliers.data?.items ?? []).filter((item) => item.isSupplier).map((item) => ({ value: item.contactId, label: item.name }))}
+            error={missing.error('supplierContactId')}
+            data={supplierOptions}
             value={form.supplierContactId}
-            onChange={(value) => set('supplierContactId', value)}
+            onChange={(value) => {
+              set('supplierContactId', value)
+              // A new stock article proposes the supplier of its number as the preferred one at the location.
+              if (!editing && value && form.preferredSupplierContactId === null) set('preferredSupplierContactId', value)
+            }}
             searchable
             clearable
-            disabled={editing && article.supplierNumbers.length > 1}
+            disabled={supplierLocked}
           />
           <TextInput
             label={t('parts.dialog.supplierNumber')}
+            error={missing.error('supplierNumber')}
             value={form.supplierNumber}
             onChange={(e) => set('supplierNumber', e.currentTarget.value)}
-            disabled={editing && article.supplierNumbers.length > 1}
+            disabled={supplierLocked}
           />
         </SimpleGrid>
-        {editing && article.supplierNumbers.length > 1 && (
+        {supplierLocked && (
           <Text fz="xs" c="dimmed">
             {t('parts.dialog.severalSupplierNumbers')}
           </Text>
@@ -401,6 +469,19 @@ export function ArticleDialog({ opened, onClose, onSaved, article }: ArticleDial
             onChange={(value) => set('manualPrice', value)}
           />
         </SimpleGrid>
+        {salesPriceLine !== null && (
+          <Text fz="xs" c="dimmed">
+            {salesPriceLine}
+          </Text>
+        )}
+        {storedBasis && entered && (
+          <Text fz="xs" c="dimmed">
+            {t('parts.dialog.storedOtherBasis', {
+              stored: t(`parts.article.prices.entered.${storedBasis}`),
+              entered: t(`parts.article.prices.entered.${entered}`),
+            })}
+          </Text>
+        )}
         {!entered && (
           <Text fz="xs" c="dimmed">
             {t('parts.dialog.basisNotSet')}
@@ -408,16 +489,30 @@ export function ArticleDialog({ opened, onClose, onSaved, article }: ArticleDial
         )}
 
         {stock && (
-          <>
-            <Text fz="xs" fw={600} c="dimmed" tt="uppercase">
-              {t('parts.dialog.shelf')}
-            </Text>
-            <SimpleGrid cols={2}>
-              <NumberInput label={t('parts.dialog.minimum')} value={form.minimum} onChange={(value) => set('minimum', value)} min={0} decimalScale={unit?.takesDecimals ? 3 : 0} />
-              <NumberInput label={t('parts.dialog.target')} value={form.target} onChange={(value) => set('target', value)} min={0} decimalScale={unit?.takesDecimals ? 3 : 0} />
-              <TextInput label={t('parts.dialog.storagePlace')} required error={missing.error('storagePlace')} value={form.storagePlace} onChange={(e) => set('storagePlace', e.currentTarget.value)} />
-            </SimpleGrid>
-          </>
+          <Text fz="xs" fw={600} c="dimmed" tt="uppercase">
+            {t('parts.dialog.shelf')}
+          </Text>
+        )}
+        {showShelf && (
+          <SimpleGrid cols={2}>
+            <NumberInput label={t('parts.dialog.minimum')} value={form.minimum} onChange={(value) => set('minimum', value)} min={0} decimalScale={unit?.takesDecimals ? 3 : 0} />
+            <NumberInput label={t('parts.dialog.target')} value={form.target} onChange={(value) => set('target', value)} min={0} decimalScale={unit?.takesDecimals ? 3 : 0} />
+            <TextInput label={t('parts.dialog.storagePlace')} required error={missing.error('storagePlace')} value={form.storagePlace} onChange={(e) => set('storagePlace', e.currentTarget.value)} />
+            <Select
+              label={t('parts.dialog.preferredSupplier')}
+              placeholder="–"
+              data={supplierOptions}
+              value={form.preferredSupplierContactId}
+              onChange={(value) => set('preferredSupplierContactId', value)}
+              searchable
+              clearable
+            />
+          </SimpleGrid>
+        )}
+        {stock && !showShelf && (
+          <Text fz="xs" c="dimmed">
+            {t(shelfModule ? 'parts.dialog.notKeptHere' : 'parts.dialog.shelfNeedsParts')}
+          </Text>
         )}
         <SimpleGrid cols={2}>
           <TextInput label={t('parts.dialog.purchaseUnitName')} value={form.purchaseUnitName} onChange={(e) => set('purchaseUnitName', e.currentTarget.value)} />
@@ -441,7 +536,11 @@ export function ArticleDialog({ opened, onClose, onSaved, article }: ArticleDial
         {error !== null && (
           <Alert color={askDouble ? 'yellow' : 'red'}>
             <Stack gap="xs">
-              <span>{apiRefusalText(t, error, 'parts.dialog.error')}</span>
+              <span>
+                {error instanceof ShelfNotSaved
+                  ? `${t('parts.dialog.shelfNotSaved')} ${apiRefusalText(t, error.refusal, 'parts.dialog.error')}`
+                  : apiRefusalText(t, error, 'parts.dialog.error')}
+              </span>
               {askDouble && (
                 <Group>
                   <Button size="xs" onClick={() => submit(true)} loading={submitting}>

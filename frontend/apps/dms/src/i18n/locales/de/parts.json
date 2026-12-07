@@ -137,6 +137,12 @@
     "error": "Der Artikel konnte nicht gespeichert werden.",
     "saveAnyway": "Trotzdem speichern",
     "choose": "Bitte wählen",
-    "required": "Bitte ausfüllen."
+    "required": "Bitte ausfüllen.",
+    "salesPrice": "Verkaufspreis: {{value}}",
+    "salesPriceAfterSave": "Verkaufspreis: wird beim Speichern ermittelt – der Preis von Hand, sonst der Listenpreis, sonst der Einkaufspreis mit Zuschlag.",
+    "storedOtherBasis": "Ein gespeicherter Preis ist {{stored}} erfasst; ein neu eingegebener gilt {{entered}}.",
+    "notKeptHere": "An diesem Standort nicht am Lager.",
+    "shelfNeedsParts": "Das Lager ändert, wer das Modul Teile hat.",
+    "shelfNotSaved": "Die Artikeldaten sind gespeichert, das Lager an diesem Standort nicht:"
   }
 }

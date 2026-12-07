@@ -14,7 +14,7 @@ export interface ArticleRowMenuHandlers {
  * render from this one definition. A merged article is changed no more (ruling 205): its edit is
  * shown disabled with the reason.
  */
-export function buildArticleRowMenu(t: Translate, article: { mergedInto?: unknown | null }, handlers: ArticleRowMenuHandlers): RowMenuGroups {
+export function buildArticleRowMenu(t: Translate, article: { readonly id: string; readonly mergedInto?: unknown }, handlers: ArticleRowMenuHandlers): RowMenuGroups {
   const groups: RowMenuGroups = {}
   if (handlers.onOpen) {
     groups.navigate = [{ label: t('parts.articles.actions.open'), icon: <ExternalLink size={16} />, onClick: handlers.onOpen }]
