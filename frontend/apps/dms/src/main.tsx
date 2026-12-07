@@ -11,7 +11,7 @@ import '@nexotec/ui-kit/src/tokens.css'
 import '@mantine/core/styles.css'
 import './index.css'
 import { fetchTextsWith, i18nReady } from './i18n'
-import { onDemandBundleLoaders } from './i18n/bundleLoaders'
+import { onDemandTexts } from './i18n/bundleLoaders'
 import { startRuntimeTranslations } from './i18n/runtimeTranslations'
 import App from './App.tsx'
 import { createQueryClient } from './api/queryClient'
@@ -23,13 +23,14 @@ const queryClient = createQueryClient()
 
 // KAN-438: the first paint waits for the start language's bundle, so a user
 // whose last language was French or Italian never sees German first. No
-// language ships with the app (KAN-992): each one is fetched, English only
-// when it is needed. This file hands the four fetches in, because it alone
-// may name the language files (bundleLoaders.ts says why).
+// language ships with the app (KAN-992): each one is fetched in parts, the
+// start-up texts first and a screen's with the screen, English only when it
+// is needed. This file hands the fetches in, because it alone may name the
+// language files (bundleLoaders.ts says why).
 // KAN-209: and for the platform's published UI strings, fetched beside the
 // bundle — one request, revalidated by ETag, and never longer than the
 // loader's first-paint budget (the values land when they arrive otherwise).
-void fetchTextsWith(onDemandBundleLoaders)
+void fetchTextsWith(onDemandTexts)
 const runtimeTranslationsReady = startRuntimeTranslations()
 void i18nReady.then(() => runtimeTranslationsReady).then(() => {
   createRoot(document.getElementById('root')!).render(
