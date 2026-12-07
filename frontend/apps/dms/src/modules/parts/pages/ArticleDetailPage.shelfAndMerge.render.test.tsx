@@ -18,7 +18,7 @@ const BASE = `^/dealerships/${DEALERSHIP}/parts/articles`
 const ARTICLE = new RegExp(`${BASE}/article-1$`)
 const OTHER = summary({ id: 'article-5', number: 'OL-5W30-NEU', name: 'Motoröl 5W-30 neu' })
 
-function install(read: PartsArticleRead, over: { entitlements?: string[]; merge?: () => unknown } = {}) {
+function install(read: PartsArticleRead, over: { entitlements?: string[]; merge?: () => unknown; locations?: () => unknown } = {}) {
   return installFakeBackend([
     { method: 'GET', match: ARTICLE, handler: () => read },
     { method: 'GET', match: new RegExp(`${BASE}/article-5$`), handler: () => article({ ...OTHER, version: 7 }) },
@@ -30,7 +30,7 @@ function install(read: PartsArticleRead, over: { entitlements?: string[]; merge?
     {
       method: 'GET',
       match: new RegExp(`^/dealerships/${DEALERSHIP}/locations$`),
-      handler: () => ({ items: [{ id: 'location-1', name: 'Hauptsitz' }, { id: 'location-2', name: 'Filiale' }] }),
+      handler: over.locations ?? (() => ({ items: [{ id: 'location-1', name: 'Hauptsitz' }, { id: 'location-2', name: 'Filiale' }] })),
     },
     {
       method: 'GET',
@@ -146,9 +146,41 @@ describe('«Ins Lager nehmen» and «Aus dem Lager nehmen» (KAN-963, T3; module
     const backend = install(article({ locations: [location(), second] }))
     renderPage('/parts/articles/article-1?dialog=keep')
     expect(await screen.findByText(t('parts.shelf.keptEverywhere'))).toBeTruthy()
+    // One button: nothing to keep it at, nothing to cancel.
+    expect(screen.queryByRole('button', { name: t('common.cancel') })).toBeNull()
+    expect(screen.queryByRole('button', { name: t('parts.articles.actions.keep') })).toBeNull()
     await user.click(screen.getByRole('button', { name: t('parts.shelf.close') }))
     await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('article-1'))
     expect(backend.callsTo(/stock-keeping$/, 'PUT')).toHaveLength(0)
+  })
+
+  it('the locations could not be read: said, with «Neu laden» that reads them again, and one button', async () => {
+    const user = userEvent.setup()
+    let fail = true
+    const backend = install(article({ kind: 'without_stock', locations: [] }), {
+      locations: () => (fail ? status(500, { error: { code: 'internal', message: 'down' } }) : { items: [{ id: 'location-1', name: 'Hauptsitz' }] }),
+    })
+    renderPage('/parts/articles/article-1?dialog=keep')
+    expect(await screen.findByText(t('parts.dialog.locationsError'))).toBeTruthy()
+    expect(screen.queryByRole('button', { name: t('common.cancel') })).toBeNull()
+    fail = false
+    const reads = backend.callsTo(/\/locations$/, 'GET').length
+    await user.click(screen.getByRole('button', { name: t('parts.article.reload') }))
+    await waitFor(() => expect(backend.callsTo(/\/locations$/, 'GET').length).toBeGreaterThan(reads))
+    expect(await screen.findByRole('button', { name: t('parts.articles.actions.keep') })).toBeTruthy()
+  })
+
+  it('a proposed supplier no longer among the suppliers is said, not shown, not sent', async () => {
+    const user = userEvent.setup()
+    const backend = install(
+      article({ kind: 'without_stock', locations: [], supplierNumbers: [{ supplierContactId: 'contact-7', supplierName: 'Alt AG', number: 'A-1' }] }),
+    )
+    renderPage('/parts/articles/article-1?dialog=keep')
+    expect(await screen.findByText(t('parts.shelf.proposalNotListed'))).toBeTruthy()
+    await user.type(field(t('parts.dialog.storagePlace')), 'R-9')
+    await user.click(screen.getByRole('button', { name: t('parts.articles.actions.keep') }))
+    await waitFor(() => expect(backend.callsTo(/stock-keeping$/, 'PUT')).toHaveLength(1))
+    expect((backend.callsTo(/stock-keeping$/, 'PUT')[0].body as { locations: { preferredSupplierContactId: unknown }[] }).locations[0].preferredSupplierContactId).toBeNull()
   })
 
   it('without the module Parts «Ins Lager nehmen» does not open from the URL either', async () => {

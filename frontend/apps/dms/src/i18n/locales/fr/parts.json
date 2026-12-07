@@ -200,7 +200,8 @@
     "takeOffAllText": "{{number}} · {{name}} n'est plus tenu en stock sur aucun site ; emplacements, minimum, stock cible et fournisseurs préférés sont supprimés.",
     "withoutStockAfter": "Ensuite, il est un article sans gestion de stock.",
     "takeOffError": "L'article n'a pas pu être retiré du stock.",
-    "close": "Fermer"
+    "close": "Fermer",
+    "proposalNotListed": "Le fournisseur du numéro d'article ne figure pas parmi les fournisseurs et n'est pas proposé."
   },
   "merge": {
     "chooseTitle": "Fusionner avec quel article ?",

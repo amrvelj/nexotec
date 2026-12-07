@@ -200,7 +200,8 @@
     "takeOffAllText": "{{number}} · {{name}} is no longer kept in stock at any location; storage places, minimum, target and preferred suppliers are dropped.",
     "withoutStockAfter": "Afterwards it is an article without stock keeping.",
     "takeOffError": "The article could not be taken out of stock.",
-    "close": "Close"
+    "close": "Close",
+    "proposalNotListed": "The supplier of the article number is not among the suppliers and is not proposed."
   },
   "merge": {
     "chooseTitle": "Merge with which article?",

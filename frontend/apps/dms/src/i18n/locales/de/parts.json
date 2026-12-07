@@ -200,7 +200,8 @@
     "takeOffAllText": "{{number}} · {{name}} wird an keinem Standort mehr am Lager geführt; Lagerplätze, Minimum, Sollbestand und bevorzugte Lieferanten entfallen.",
     "withoutStockAfter": "Danach ist er ein Artikel ohne Lagerführung.",
     "takeOffError": "Der Artikel konnte nicht aus dem Lager genommen werden.",
-    "close": "Schliessen"
+    "close": "Schliessen",
+    "proposalNotListed": "Der Lieferant der Artikelnummer ist nicht unter den Lieferanten und wird nicht vorgeschlagen."
   },
   "merge": {
     "chooseTitle": "Mit welchem Artikel zusammenführen?",

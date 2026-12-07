@@ -200,7 +200,8 @@
     "takeOffAllText": "{{number}} · {{name}} non viene più gestito a magazzino in nessuna sede; ubicazioni, minimo, scorta obiettivo e fornitori preferiti vengono eliminati.",
     "withoutStockAfter": "Dopo è un articolo senza gestione di magazzino.",
     "takeOffError": "Non è stato possibile togliere l'articolo dal magazzino.",
-    "close": "Chiudere"
+    "close": "Chiudere",
+    "proposalNotListed": "Il fornitore del numero d'articolo non è tra i fornitori e non viene proposto."
   },
   "merge": {
     "chooseTitle": "Unire con quale articolo?",

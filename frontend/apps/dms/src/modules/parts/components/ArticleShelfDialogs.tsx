@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { NumberInput, Select, SimpleGrid, Stack, Text, TextInput } from '@mantine/core'
+import { Button, Group, Modal, NumberInput, Select, SimpleGrid, Stack, Text, TextInput } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { FormDialog } from '@nexotec/ui-kit'
@@ -105,59 +105,77 @@ export function KeepOnShelfDialog({ opened, article, onClose, onSaved, onReload 
 
   const scale = article.unitTakesDecimals ? 3 : 0
   const everywhere = locations.isSuccess && free.length === 0
-  // Nothing to keep it at (every active location has it, or the locations could not be read): the dialog says why and its button closes it.
-  const nothingToDo = everywhere || locations.isError
+  // Nothing to keep it at — every active location has it, or the locations could not be read: a
+  // notice saying why, with one button, not a form whose submit does nothing.
+  if (opened && (everywhere || locations.isError)) {
+    return (
+      <Modal opened onClose={onClose} title={t('parts.shelf.keepTitle')}>
+        <Stack gap="sm">
+          {locations.isError ? (
+            <ArticleRefusal error={locations.error} fallbackKey="parts.dialog.locationsError" onReload={() => void locations.refetch()} retry />
+          ) : (
+            <Text fz="sm">{t('parts.shelf.keptEverywhere')}</Text>
+          )}
+          <Group justify="flex-end">
+            <Button variant="default" onClick={onClose}>
+              {t('parts.shelf.close')}
+            </Button>
+          </Group>
+        </Stack>
+      </Modal>
+    )
+  }
+  // The proposal from the article's supplier number, once the suppliers are read: said where it cannot be made.
+  const proposalLost = proposed !== null && supplierId === proposed && suppliers.isSuccess && supplierValue === null
   return (
     <FormDialog
       opened={opened}
       onClose={onClose}
       title={t('parts.shelf.keepTitle')}
-      onSubmit={nothingToDo ? onClose : submit}
-      submitLabel={t(nothingToDo ? 'parts.shelf.close' : 'parts.articles.actions.keep')}
+      onSubmit={submit}
+      submitLabel={t('parts.articles.actions.keep')}
       cancelLabel={t('common.cancel')}
-      submitting={submitting}
+      // The suppliers are read before a save, so the proposed one is sent only as shown.
+      submitting={submitting || suppliers.isLoading}
     >
       <Stack gap="sm">
         <Text fz="sm">{t('parts.shelf.keepText', { number: article.number, name: article.name })}</Text>
-        {locations.isError ? (
-          <ArticleRefusal error={locations.error} fallbackKey="parts.dialog.locationsError" onReload={() => void locations.refetch()} />
-        ) : everywhere ? (
-          <Text fz="sm" c="dimmed">
-            {t('parts.shelf.keptEverywhere')}
-          </Text>
-        ) : (
-          <>
-            <Select
-              label={t('parts.dialog.location')}
+        <>
+          <Select
+            label={t('parts.dialog.location')}
+            required
+            error={missing.error('locationId')}
+            data={free.map((item) => ({ value: item.id, label: item.name }))}
+            value={chosen}
+            onChange={setLocationId}
+            allowDeselect={false}
+          />
+          <SimpleGrid cols={2}>
+            <TextInput
+              label={t('parts.dialog.storagePlace')}
               required
-              error={missing.error('locationId')}
-              data={free.map((item) => ({ value: item.id, label: item.name }))}
-              value={chosen}
-              onChange={setLocationId}
-              allowDeselect={false}
+              error={missing.error('storagePlace')}
+              value={storagePlace}
+              onChange={(e) => setStoragePlace(e.currentTarget.value)}
             />
-            <SimpleGrid cols={2}>
-              <TextInput
-                label={t('parts.dialog.storagePlace')}
-                required
-                error={missing.error('storagePlace')}
-                value={storagePlace}
-                onChange={(e) => setStoragePlace(e.currentTarget.value)}
-              />
-              <Select
-                label={t('parts.dialog.preferredSupplier')}
-                placeholder="–"
-                data={supplierOptions}
-                value={supplierValue}
-                onChange={setSupplierId}
-                searchable
-                clearable
-              />
-              <NumberInput label={t('parts.dialog.minimum')} value={minimum} onChange={setMinimum} min={0} decimalScale={scale} />
-              <NumberInput label={t('parts.dialog.target')} value={target} onChange={setTarget} min={0} decimalScale={scale} />
-            </SimpleGrid>
-          </>
-        )}
+            <Select
+              label={t('parts.dialog.preferredSupplier')}
+              placeholder="–"
+              data={supplierOptions}
+              value={supplierValue}
+              onChange={setSupplierId}
+              searchable
+              clearable
+            />
+            <NumberInput label={t('parts.dialog.minimum')} value={minimum} onChange={setMinimum} min={0} decimalScale={scale} />
+            <NumberInput label={t('parts.dialog.target')} value={target} onChange={setTarget} min={0} decimalScale={scale} />
+          </SimpleGrid>
+          {proposalLost && (
+            <Text fz="xs" c="dimmed">
+              {t('parts.shelf.proposalNotListed')}
+            </Text>
+          )}
+        </>
         {error !== null && (
           <ArticleRefusal
             error={error}
