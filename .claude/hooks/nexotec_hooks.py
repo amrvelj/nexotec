@@ -2668,8 +2668,6 @@ def check_status_payload(checks, tree):
     else:
         scope = "all lanes"
     description = "{} · tree {} · {}".format(scope, tree[:12], checks.get("counts") or "no test counts recorded")
-    if checks.get("selection"):  # KAN-997: the backend tests were a selection; last, so the cut takes its tail
-        description += " · " + str(checks["selection"])
     if len(description) > CHECK_STATUS_MAX:
         description = description[:CHECK_STATUS_MAX - 1] + "…"
     return {"state": "success", "context": CHECK_STATUS_CONTEXT, "description": description}
@@ -2752,8 +2750,7 @@ def ensure_check_status(root, state, pushes):
 # turns a verified one into the `nexotec/check` status (`evidence_verdict`).
 EVIDENCE_MARKER = "Nexotec-Check-Evidence:"
 EVIDENCE_VERSION = "1"
-EVIDENCE_FIELD = re.compile(r"^(Nexotec-Check-Evidence|Tree|Lanes|Not-Run|Counts|Selection|Recorded): ?(.*)$",
-                            re.MULTILINE)
+EVIDENCE_FIELD = re.compile(r"^(Nexotec-Check-Evidence|Tree|Lanes|Not-Run|Counts|Recorded): ?(.*)$", re.MULTILINE)
 
 
 def evidence_message(checks, tree):
@@ -2773,7 +2770,6 @@ def evidence_message(checks, tree):
         "Lanes: {}".format(", ".join(str(lane) for lane in checks.get("lanes") or []) or "none"),
         "Not-Run: {}".format("unknown" if not_run is None else (", ".join(str(n) for n in not_run) or "none")),
         "Counts: {}".format(checks.get("counts") or "none recorded"),
-        "Selection: {}".format(checks.get("selection") or "none"),
         "Recorded: {}".format(checks.get("at") or "unknown"),
     ]
     return "\n".join(lines) + "\n"
@@ -2835,11 +2831,9 @@ def evidence_verdict(root, commit):
         scope = lanes + " only"
     else:
         scope = "all lanes"
-    # The provenance comes first: a long count line or selection is what the 140-character cut takes.
+    # The provenance comes first: a long count line is what the 140-character cut takes.
     description = "evidence commit (status write refused) · {} · tree {} · {}".format(
         scope, tree[:12], fields.get("counts") or "no test counts recorded")
-    if fields.get("selection") and fields["selection"] != "none":  # KAN-997
-        description += " · " + fields["selection"]
     if len(description) > CHECK_STATUS_MAX:
         description = description[:CHECK_STATUS_MAX - 1] + "…"
     return {"state": "success", "context": CHECK_STATUS_CONTEXT, "description": description}
@@ -3890,8 +3884,7 @@ def cli(argv):
         return 1 if problems else 0
     if cmd == "stamp-checks":
         if len(rest) < 2 or rest[1] not in ("pass", "fail"):
-            print("usage: stamp-checks <tree> pass|fail [lanes...] [not-run=<lanes,>] [counts=<text>] "
-                  "[selection=<text>]",
+            print("usage: stamp-checks <tree> pass|fail [lanes...] [not-run=<lanes,>] [counts=<text>]",
                   file=sys.stderr)
             return 2
         # KAN-625: what the commit status says beside the lanes - the lanes left out and the test
@@ -3902,9 +3895,6 @@ def cli(argv):
             record["not_run"] = [lane for lane in extras["not-run"].split(",") if lane]
         if extras.get("counts"):
             record["counts"] = extras["counts"]
-        # KAN-997: the backend lane ran only the tests the diff can reach - which, in a few words.
-        if extras.get("selection"):
-            record["selection"] = extras["selection"]
         update_state(root, lambda st: st.__setitem__("checks", record))
         return 0
     if cmd == "review-scope":
@@ -3941,9 +3931,8 @@ def cli(argv):
         print("Mode     : {}".format("{} (session {}…, seen {})".format(
             mode_words(seen.get("mode")), (seen.get("session") or "?")[:8], seen.get("at")) if seen.get("mode") else
             "not seen yet - a hook records it at this checkout's next Bash command"))
-        print("Check    : {} for tree {} ({}){}".format(
-            checks.get("result", "never run"), (checks.get("tree") or "-")[:12], checks.get("at", "-"),
-            " - " + checks["selection"] if checks.get("selection") else ""))
+        print("Check    : {} for tree {} ({})".format(checks.get("result", "never run"),
+                                                      (checks.get("tree") or "-")[:12], checks.get("at", "-")))
         # KAN-385: what the check runs on - the pinned security libraries, and whether the install
         # marker is current (the marker only: `uv pip check` is left to scripts/dev/check).
         versions = pinned_versions(root)
@@ -4769,16 +4758,6 @@ def selftest():
         "frontend · tree aaaaaaaaaaaa · no test counts recorded"  # never "all lanes" on a record that cannot say
     assert check_status_payload(dict(passed, lanes=[]), tree_a)["description"].startswith("no lane covers")
     assert len(check_status_payload(dict(passed, counts="x" * 300), tree_a)["description"]) == CHECK_STATUS_MAX
-    # KAN-997: a backend lane that ran a selection says so, beside the lanes
-    picked = check_status_payload(dict(passed, lanes=["backend"], not_run=["frontend"], counts="pytest 812 passed",
-                                       selection="backend: sales and above, 262/636 test modules"), tree_a)
-    assert picked["description"] == ("backend only · tree aaaaaaaaaaaa · pytest 812 passed · "
-                                     "backend: sales and above, 262/636 test modules"), picked
-    # the selection comes last: its "not run" list is what the 140-character cut takes, never the counts
-    long_pick = check_status_payload(dict(passed, lanes=["backend"], not_run=["frontend"], counts="pytest 812 passed",
-                                          selection="backend: sales, 9/636 test modules; not run: tests/{"
-                                          + ",".join(["platform"] * 20) + "}"), tree_a)["description"]
-    assert len(long_pick) == CHECK_STATUS_MAX and "pytest 812 passed · backend: sales" in long_pick, long_pick
     # the status is not typed: a write naming the context is refused, a read or a search is not
     for typed in ("gh api -X POST repos/o/r/statuses/abc -f state=success -f context=nexotec/check",
                   "gh api repos/o/r/statuses/abc --method POST --field context=nexotec/check",
@@ -5122,12 +5101,6 @@ def selftest():
         assert "backend only" in ok["description"] and "evidence commit" in ok["description"], ok
         assert len(ok["description"]) <= CHECK_STATUS_MAX
         assert evidence_verdict(repo, base) is None, "a commit without the marker gets a status"
-        # KAN-997: the selection travels in the evidence commit and reaches the status; "none" adds nothing
-        assert "Selection: none" in evidence_message(checks, tree)
-        picked = git(repo, "commit-tree", tree, "-p", base, "-m", evidence_message(
-            dict(checks, selection="backend: sales and above, 262/636 test modules"), tree))[1]
-        said = evidence_verdict(repo, picked)["description"]
-        assert "backend only · tree " in said and " · backend: sales and above" in said, said
         # a hand-made empty commit naming another tree, and one with the marker that changes files
         forged = git(repo, "commit-tree", tree, "-p", made, "-m", evidence_message(dict(checks, tree="f" * 40), "f" * 40))[1]
         assert "names" in evidence_verdict(repo, forged)["description"]

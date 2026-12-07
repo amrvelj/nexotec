@@ -100,21 +100,6 @@ def test_the_backend_lane_runs_pytest_with_exactly_backend_pytest(check, monkeyp
     assert pytest_runs == [[check.PY, *check.backend_pytest()]], pytest_runs
 
 
-# KAN-997: a selection reaches pytest as its test modules; a full one runs every test.
-def test_the_backend_lane_runs_the_selected_test_modules(check, monkeypatch):
-    selection = check.selection_module()
-    ran: list[list[str]] = []
-    monkeypatch.setattr(check, "step", lambda label, cmd, **kw: ran.append(list(cmd)) or True)
-    monkeypatch.setattr(check, "ensure_postgres", lambda: True)
-    monkeypatch.setattr(check, "recreate_db", lambda name: True)
-    picked = selection.Selection(False, "", ["sales"], ["sales"], ["tests/sales/test_a.py", "tests/test_b.py"], 9)
-    assert check.lane_backend(fast=False, selection=picked)
-    assert check.lane_backend(fast=False, selection=selection.Selection(True, "--full"))
-    pytest_runs = [cmd for cmd in ran if "pytest" in cmd]
-    assert pytest_runs == [[check.PY, *check.backend_pytest(), "tests/sales/test_a.py", "tests/test_b.py"],
-                           [check.PY, *check.backend_pytest()]], pytest_runs
-
-
 # KAN-530: a frontend-only diff never ran the backend tests that read the SPA's source
 # (tests/architecture/test_no_vat_treatment_field.py among them), so a `vatTreatment` in
 # frontend/ recorded a PASS locally. The cross-tree lane runs them when the backend lane does not.

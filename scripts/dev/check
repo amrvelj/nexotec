@@ -12,10 +12,9 @@ commit being pushed, so a pass is only valid for the code it actually ran on.
 Route B (KAN-610, KAN-624): this check is the merge gate of a pull request.
 GitHub runs only pr.yml's one light job (`pr-light`: secret scan, ruff, mypy +
 render.yaml, import-linter, docker build) per PR, drafts included (KAN-653), and the full suite of
-.github/workflows/test.yml once a night on main. The lanes run that nightly
-suite - the tests a diff can reach (ADR-308); `--full` runs them all - with
-both migration jobs (the round trip with seed + downgrade, and the upgrade
-from main's heads with the seed verified). Not mirrored here:
+.github/workflows/test.yml once a night on main. The lanes mirror that nightly
+suite, including both migration jobs (the round trip with seed + downgrade, and
+the upgrade from main's heads with the seed verified). Not mirrored here:
 secret-scan and docker-build (pr-light runs them), outbox-worker-smoke-test
 (the nightly run does). A change to a workflow runs every lane.
 
@@ -439,11 +438,8 @@ def lane_config():
     # KAN-732: the tests of this script's own lane choice. They live in tests/, which only the
     # backend lane runs - and a diff touching only scripts/dev/check runs this lane alone, so
     # narrowing a lane would never meet them. No database: they read files and collect tests.
-    # KAN-997: and of its backend test selection, for the same reason.
-    ok &= step("lane choice and backend test selection (tests/test_dev_check_lanes.py, "
-               "tests/test_dev_check_selection.py; KAN-732, KAN-997)",
-               [PY, "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_dev_check_lanes.py",
-                "tests/test_dev_check_selection.py"])
+    ok &= step("lane choice (tests/test_dev_check_lanes.py, KAN-732)",
+               [PY, "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_dev_check_lanes.py"])
     print("\n--- frontmatter of rules, skills and agents")
     problems = []
     for folder, required in ((".claude/skills", ("description",)), (".claude/agents", ("name", "description"))):
@@ -494,9 +490,7 @@ def lane_deploy():
                 [PY, "scripts/check_render_yaml.py"])
 
 
-def lane_backend(fast, selection=None):
-    """`selection` (KAN-997): the backend_selection.Selection for this diff; None or a full one
-    runs every test."""
+def lane_backend(fast):
     ok = step("ruff (CI: ruff check app tests scripts)", [os.path.join(VENV_BIN, "ruff"), "check", "app", "tests", "scripts"])
     ok &= step("mypy (as a module; CI: mypy app scripts)", [PY, "-m", "mypy", "app", "scripts"])
     ok &= step("import-linter", [os.path.join(VENV_BIN, "lint-imports")])
@@ -513,65 +507,18 @@ def lane_backend(fast, selection=None):
     if not recreate_db(name):
         return False
     env["DMS_TEST_DATABASE_URL"] = pg_url(name)
-    paths = selection.tests if selection is not None and not selection.full else None
-    ok &= step("pytest - Postgres lane of record ({}, one database per worker) - {}".format(
-        name, selection.summary() if selection is not None else "all backend tests"),
-        [PY] + backend_pytest(paths=paths), env=env, count="pytest")
+    ok &= step("pytest - Postgres lane of record ({}, one database per worker)".format(name),
+               [PY] + backend_pytest(), env=env, count="pytest")
     return ok
 
 
-def backend_pytest(parallel=True, paths=None):
+def backend_pytest(parallel=True):
     """The backend lane's pytest arguments - every test under pyproject's testpaths. One list, so
     tests/test_dev_check_lanes.py collects with exactly what the lane runs (KAN-732: the SPA's
     backend-reading twin must stay in it). KAN-627: `parallel` is one worker per core, each on a
     database of its own (`<name>_gw0`, `_gw1` ...) that tests/conftest.py creates and drops; the
-    same tests as plain `pytest`. `paths` (KAN-997): the test modules the diff can reach; None
-    runs every one."""
-    return ["-m", "pytest", "-q"] + (["-n", "auto"] if parallel else []) + list(paths or [])
-
-
-# ---------------------------------------------------------------- backend test selection (KAN-997)
-
-ROUTES_SNIPPET = (
-    "from app.main import app\n"
-    "from tests.route_walk import api_routes\n"
-    "for path, route in api_routes(app.routes):\n"
-    "    print(path + '\\t' + route.endpoint.__module__)\n"
-)
-
-
-def route_table():
-    """(path template, endpoint module) of every API route the app serves, or None when the app
-    cannot be loaded - the selection then runs every test."""
-    if not os.path.exists(PY):
-        return None
-    out = subprocess.run([PY, "-c", DMS_ENV_DEFAULTS + ROUTES_SNIPPET], cwd=ROOT, env=dict(ENV, PYTHONPATH=ROOT),
-                         stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
-    routes = [tuple(line.split("\t", 1)) for line in out.stdout.splitlines() if "\t" in line]
-    if out.returncode != 0 or not routes:
-        print("Could not list the app's routes (exit {}): {}".format(out.returncode, out.stderr.strip()[-2000:]))
-        return None
-    return routes
-
-
-def selection_module():
-    """scripts/dev/backend_selection.py, loaded by path (this script is not a package)."""
-    import importlib.util
-    spec = importlib.util.spec_from_file_location(
-        "dev_backend_selection", os.path.join(ROOT, "scripts", "dev", "backend_selection.py"))
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module  # dataclasses look their module up while the class is built
-    spec.loader.exec_module(module)
-    return module
-
-
-def backend_selection(files, full):
-    """The backend tests this run takes (KAN-997, ADR-308): every one for --full, else the tests
-    `files` can reach."""
-    selection = selection_module()
-    if full:
-        return selection.Selection(True, "--full")
-    return selection.select(ROOT, files, route_table(), frontend_reading_tests())
+    same tests as plain `pytest`."""
+    return ["-m", "pytest", "-q"] + (["-n", "auto"] if parallel else [])
 
 
 def ci_downgrade_target():
@@ -795,12 +742,7 @@ def main(argv):
     if outside:
         print("No local lane covers: {} - CI's other jobs (docker build, secret scan) still run on the PR."
               .format(", ".join(outside[:12]) + (" ..." if len(outside) > 12 else "")))
-    selection = None
-    if "backend" in lanes and not fast:
-        selection = backend_selection(files, full)
-        print("Backend tests: {}{}".format(selection.summary(), " ({})".format(selection.reason)
-                                           if selection.full and selection.reason else ""))
-    runners = {"config": lane_config, "deploy": lane_deploy, "backend": lambda: lane_backend(fast, selection),
+    runners = {"config": lane_config, "deploy": lane_deploy, "backend": lambda: lane_backend(fast),
                "migrations": lane_migrations, "api-types": lane_api_types, "frontend": lane_frontend,
                "cross-tree": lane_cross_tree}
     log_path = os.path.join(git("rev-parse", "--absolute-git-dir") or tempfile.gettempdir(),
@@ -821,8 +763,7 @@ def main(argv):
     # KAN-625: beside the lanes, the lanes left out and the test counts - what the push hook
     # writes into the `nexotec/check` commit status.
     hooks_cli("stamp-checks", tree_after, "pass" if passed else "fail", *lanes,
-              "not-run=" + ",".join(l for l in FULL if l not in lanes), "counts=" + "; ".join(ordered_counts()),
-              *(["selection=" + selection.record()] if selection is not None and not selection.full else []))
+              "not-run=" + ",".join(l for l in FULL if l not in lanes), "counts=" + "; ".join(ordered_counts()))
     print("\nRecorded: {} for tree {}.".format("PASS" if passed else "FAIL", tree_after[:12]))
     if passed:
         print("The push gate will accept a commit whose tree is exactly this one (commit everything first).")
