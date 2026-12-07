@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
-import { Checkbox, Group, MultiSelect, Select, SimpleGrid, Stack, Text, TextInput, UnstyledButton } from '@mantine/core'
+import { Checkbox, Group, MultiSelect, Select, SimpleGrid, Stack, TagsInput, Text, Textarea, TextInput, UnstyledButton } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { useForm } from '@mantine/form'
 import { useTranslation } from 'react-i18next'
 import { Building2, User } from 'lucide-react'
 import {
+  ChfInput,
   RepeatableRowGroup,
   Wizard,
   purple,
@@ -16,10 +17,14 @@ import {
 import { useFieldHint } from '../../../hooks/useFieldHint'
 import { useCanWrite } from '../../../auth/useCanWrite'
 import { api } from '../../../api/client'
+import { useAuth } from '../../../auth/AuthContext'
+import { useAdvisorOptions } from '../../../hooks/useAdvisorOptions'
 import {
   LANGUAGE_OPTIONS,
   translatedEmailTypeOptions,
+  translatedGenderOptions,
   translatedLifecycleOptions,
+  translatedPaymentTermsOptions,
   translatedPhoneTypeOptions,
   translatedPreferredChannelOptions,
   translatedSalutationOptions,
@@ -30,6 +35,8 @@ import {
 import { SUPPORTED_LANGUAGES } from '../../../i18n'
 import { AddressSearchField } from '../../../components/AddressSearchField'
 import { DuplicateWarningPanel } from './DuplicateWarningPanel'
+import { ContactGroupsPicker } from './contact-detail/ContactGroupsField'
+import { ContactPointFormatError, contactPointFormatFault, type ContactPointKind } from '../contactPointFormat'
 import { contactPointRowLabels } from './contact-detail/contactPointRowLabels'
 import { COMPACT_PHONE_INPUT_MIN_WIDTH, PhoneInput } from '../../../components/PhoneInput'
 import { useCountryOptions } from '../../../hooks/useCountryOptions'
@@ -44,13 +51,15 @@ import type {
   ContactSource,
   ContactType,
   EmailType,
+  Gender,
   Language,
   LegalForm,
+  PaymentTerms,
   PhoneType,
   PreferredChannel,
   Salutation,
 } from '../../../api/types'
-import { apiRefusalText } from '../../../utils/apiRefusal'
+import { fieldFormatText, refusalText } from '../../../utils/fieldRefusal'
 
 interface FormValues {
   language: Language
@@ -75,6 +84,22 @@ interface FormValues {
   // ISO 3166-1 alpha-2, defaults to CH — validated against the `country`
   // reference list server-side (KAN-32).
   country: string
+  // KAN-951 — the record's other fields, as Contact 360 edits them (the
+  // create form is the edit form, UI/UX Specification § Shared forms).
+  title: string
+  gender: Gender
+  website: string
+  newsletter: boolean
+  paymentTerms: PaymentTerms | ''
+  creditLimit: string | number
+  iban: string
+  vatRegistered: boolean
+  vatStatusConfirmed: boolean
+  contactSince: string
+  nextFollowUp: string
+  tags: string[]
+  contactGroups: string[]
+  notes: string
 }
 
 const EMPTY_VALUES: FormValues = {
@@ -98,6 +123,20 @@ const EMPTY_VALUES: FormValues = {
   postalCode: '',
   locality: '',
   country: 'CH',
+  title: '',
+  gender: 'unspecified',
+  website: '',
+  newsletter: false,
+  paymentTerms: '',
+  creditLimit: '',
+  iban: '',
+  vatRegistered: false,
+  vatStatusConfirmed: false,
+  contactSince: '',
+  nextFollowUp: '',
+  tags: [],
+  contactGroups: [],
+  notes: '',
 }
 
 export interface ContactCreateFlowProps {
@@ -159,8 +198,12 @@ export function ContactCreateFlow({ onSuccess, onCancel, initialContactType, onO
   // screen's PATCH calls.
   const [phones, setPhones] = useState<RepeatableRowValue[]>([])
   const [emails, setEmails] = useState<RepeatableRowValue[]>([])
-  const phoneRowGroup = useMemo(() => controlledRowGroup(setPhones), [])
-  const emailRowGroup = useMemo(() => controlledRowGroup(setEmails), [])
+  const phoneRowGroup = useMemo(() => controlledRowGroup(setPhones, 'phone'), [])
+  const emailRowGroup = useMemo(() => controlledRowGroup(setEmails, 'email'), [])
+  // KAN-951: a row's own «Speichern» refuses a value without the format, in
+  // the row, in the sentence the API's refusal of that field is said in.
+  const describeRowError = (err: unknown) =>
+    err instanceof ContactPointFormatError ? fieldFormatText(t, err.field) : refusalText(t, err, 'contactDetail.errors.somethingWentWrong')
   // KAN-924: a value typed into an add row and not yet saved with that row's
   // «Speichern» still counts at «Kontakt erstellen» — it is sent with the
   // saved rows, as if the row had been saved.
@@ -191,6 +234,17 @@ export function ContactCreateFlow({ onSuccess, onCancel, initialContactType, onO
     : 'de'
   const form = useForm<FormValues>({ initialValues: { ...EMPTY_VALUES, language: initialLanguage } })
   const { options: countryOptions } = useCountryOptions()
+  // D-24: the advisor is the acting user unless the user picks another —
+  // shown so, and left out of the POST until changed (the API then sets it).
+  const currentUserId = useAuth().user?.id ?? null
+  const { options: advisorOptions } = useAdvisorOptions()
+  const [chosenAdvisor, setChosenAdvisor] = useState<string | null>(null)
+  const f = (key: string) => t(`contactDetail.overview.fields.${key}`)
+  const section = (key: string) => (
+    <Text size="sm" fw={600} mt="xs">
+      {t(`contactDetail.overview.cards.${key}`)}
+    </Text>
+  )
 
   // FR-04: "While the user types name, email or phone in the create form,
   // the system queries a duplicate-check endpoint (debounced, per
@@ -256,6 +310,15 @@ export function ContactCreateFlow({ onSuccess, onCancel, initialContactType, onO
       setError(t('contactCreate.validation.contactPointRequired'))
       return
     }
+    // KAN-951: a row's value is checked again here — a row whose value was
+    // changed after its «Speichern», or typed and never saved (KAN-924).
+    const formatFault =
+      phonesToSend.map((p) => contactPointFormatFault('phone', p.value)).find(Boolean) ??
+      emailsToSend.map((e) => contactPointFormatFault('email', e.value)).find(Boolean)
+    if (formatFault) {
+      setError(fieldFormatText(t, formatFault))
+      return
+    }
 
     setSubmitting(true)
     try {
@@ -286,17 +349,37 @@ export function ContactCreateFlow({ onSuccess, onCancel, initialContactType, onO
           : [],
         roles,
         ...(holdsCustomer ? { lifecycleStatus: values.lifecycleStatus } : {}),
+        ...(holdsCustomer && chosenAdvisor ? { advisorId: chosenAdvisor } : {}),
         source: values.source || null,
         marketingConsent: values.marketingConsent,
+        website: values.website.trim() || null,
+        newsletter: values.newsletter,
+        paymentTerms: values.paymentTerms || null,
+        creditLimit: values.creditLimit === '' ? null : String(values.creditLimit),
+        iban: values.iban.trim() || null,
+        vatRegistered: values.vatRegistered,
+        vatStatusConfirmed: values.vatStatusConfirmed,
+        contactSince: values.contactSince || null,
+        nextFollowUp: values.nextFollowUp || null,
+        tags: values.tags,
+        contactGroups: values.contactGroups,
+        notes: values.notes.trim() || null,
         ...(contactType === 'individual'
-          ? { firstName: values.firstName, lastName: values.lastName, birthDate: values.birthDate || null, nationality: values.nationality || null }
+          ? {
+              firstName: values.firstName,
+              lastName: values.lastName,
+              title: values.title.trim() || null,
+              gender: values.gender,
+              birthDate: values.birthDate || null,
+              nationality: values.nationality || null,
+            }
           : { companyName: values.companyName, legalForm: values.legalForm || null, taxId: values.taxId || null }),
       }
       const created = await api.post<ContactRead>('/contacts', payload, idempotencyKey.headers())
       idempotencyKey.renew()
       onSuccess(created)
     } catch (err) {
-      setError(apiRefusalText(t, err, 'contactCreate.errors.createFailed'))
+      setError(refusalText(t, err, 'contactCreate.errors.createFailed'))
     } finally {
       setSubmitting(false)
     }
@@ -334,7 +417,10 @@ export function ContactCreateFlow({ onSuccess, onCancel, initialContactType, onO
           />
         </SimpleGrid>
       ) : (
+        // KAN-951: the record's fields in the order of Contact 360's cards —
+        // the create form is the edit form (UI/UX Specification § Shared forms).
         <Stack gap="sm">
+          {section('identity')}
           <Select {...hint(t('contactCreate.fields.correspondenceLanguage'), t('contactCreate.descriptions.correspondenceLanguage'))}
             data={LANGUAGE_OPTIONS}
             allowDeselect={false}
@@ -348,6 +434,8 @@ export function ContactCreateFlow({ onSuccess, onCancel, initialContactType, onO
                 <TextInput label={t('contactCreate.fields.firstName')} required {...form.getInputProps('firstName')} />
                 <TextInput label={t('contactCreate.fields.lastName')} required {...form.getInputProps('lastName')} />
               </Group>
+              {/* FR-17 — free text, rendered after the salutation in the letter opening. */}
+              <TextInput label={f('title')} {...form.getInputProps('title')} />
               <Group grow>
                 <TextInput label={t('contactCreate.fields.birthDate')} type="date" {...form.getInputProps('birthDate')} />
                 {/* KAN-32 — chosen from the `country` reference list, not typed. */}
@@ -360,6 +448,8 @@ export function ContactCreateFlow({ onSuccess, onCancel, initialContactType, onO
                   {...form.getInputProps('nationality')}
                 />
               </Group>
+              {/* FR-17 — segmentation only, distinct from salutation, never inferred (D-22). */}
+              <Select label={f('gender')} data={translatedGenderOptions(t)} allowDeselect={false} {...form.getInputProps('gender')} />
             </>
           ) : (
             <>
@@ -371,6 +461,7 @@ export function ContactCreateFlow({ onSuccess, onCancel, initialContactType, onO
             </>
           )}
 
+          {section('contactPoints')}
           <ContactRowGroup
             label={t('contactDetail.contactPoints.phoneNumbers')}
             addLabel={t('contactDetail.contactPoints.addPhone')}
@@ -378,6 +469,7 @@ export function ContactCreateFlow({ onSuccess, onCancel, initialContactType, onO
             defaultType="mobile"
             rows={phones}
             handlers={phoneRowGroup}
+            describeError={describeRowError}
             onDraftChange={setPhoneDraft}
             valueLabel={t('contactDetail.contactPoints.phoneValueColumn')}
             renderValueEditor={(value, onChange) => (
@@ -394,6 +486,7 @@ export function ContactCreateFlow({ onSuccess, onCancel, initialContactType, onO
             defaultType="personal"
             rows={emails}
             handlers={emailRowGroup}
+            describeError={describeRowError}
             onDraftChange={setEmailDraft}
             valueLabel={t('contactDetail.contactPoints.emailValueColumn')}
             renderValueEditor={(value, onChange, autoFocus, name) => (
@@ -419,6 +512,8 @@ export function ContactCreateFlow({ onSuccess, onCancel, initialContactType, onO
           {onOpenExisting && <DuplicateWarningPanel candidates={duplicates} onOpenExisting={onOpenExisting} />}
 
           <Select label={t('contactCreate.fields.preferredChannel')} data={translatedPreferredChannelOptions(t)} clearable {...form.getInputProps('preferredChannel')} />
+
+          {section('status')}
           <MultiSelect
             label={t('contactCreate.fields.roles')}
             data={roleOptions}
@@ -430,6 +525,47 @@ export function ContactCreateFlow({ onSuccess, onCancel, initialContactType, onO
             <Select label={t('contactCreate.fields.lifecycleStatus')} data={translatedLifecycleOptions(t)} {...form.getInputProps('lifecycleStatus')} />
           )}
           <Select label={t('contactCreate.fields.source')} data={translatedSourceOptions(t)} clearable {...form.getInputProps('source')} />
+          <Checkbox label={t('contactCreate.fields.marketingConsent')} {...form.getInputProps('marketingConsent', { type: 'checkbox' })} />
+
+          {section('commercialStanding')}
+          <Select label={f('paymentTerms')} data={translatedPaymentTermsOptions(t)} clearable {...form.getInputProps('paymentTerms')} />
+          <Group grow>
+            {/* Advisory only — surfaced, never enforced (FR-18 region 4). */}
+            <ChfInput label={f('creditLimit')} min={0} {...form.getInputProps('creditLimit')} />
+            <TextInput label={f('iban')} placeholder="CH93 0076 2011 6238 5295 7" {...form.getInputProps('iban')} />
+          </Group>
+          <Checkbox label={f('vatRegistered')} {...form.getInputProps('vatRegistered', { type: 'checkbox' })} />
+          <Checkbox label={f('vatStatusConfirmed')} {...form.getInputProps('vatStatusConfirmed', { type: 'checkbox' })} />
+
+          {section('relationship')}
+          {/* KAN-464 (Q1): the advisor is the customer role's. */}
+          {holdsCustomer && (
+            <Select
+              label={f('advisor')}
+              data={advisorOptions}
+              value={chosenAdvisor ?? currentUserId}
+              onChange={(next) => setChosenAdvisor(next)}
+              allowDeselect={false}
+              searchable
+              comboboxProps={{ withinPortal: true }}
+            />
+          )}
+          <Group grow>
+            <TextInput label={f('contactSince')} type="date" {...form.getInputProps('contactSince')} />
+            <TextInput label={f('nextFollowUp')} type="date" {...form.getInputProps('nextFollowUp')} />
+          </Group>
+          <TextInput label={f('website')} placeholder="https://" {...form.getInputProps('website')} />
+          <Checkbox label={f('newsletter')} {...form.getInputProps('newsletter', { type: 'checkbox' })} />
+          <ContactGroupsPicker
+            label={f('contactGroups')}
+            value={form.values.contactGroups}
+            onChange={(next) => form.setFieldValue('contactGroups', next)}
+            withLabel
+          />
+          <TagsInput label={f('tags')} comboboxProps={{ withinPortal: true }} {...form.getInputProps('tags')} />
+          <Textarea label={f('notes')} autosize minRows={2} {...form.getInputProps('notes')} />
+
+          {section('address')}
           <Checkbox label={t('contactCreate.fields.hasAddress')} {...form.getInputProps('hasAddress', { type: 'checkbox' })} />
           {form.values.hasAddress && (
             <Stack gap="sm">
@@ -465,7 +601,6 @@ export function ContactCreateFlow({ onSuccess, onCancel, initialContactType, onO
               />
             </Stack>
           )}
-          <Checkbox label={t('contactCreate.fields.marketingConsent')} {...form.getInputProps('marketingConsent', { type: 'checkbox' })} />
         </Stack>
       )}
     </Wizard>
@@ -508,9 +643,12 @@ function withDraft(rows: RepeatableRowValue[], draft: ContactPointDraft | null):
   ]
 }
 
-function controlledRowGroup(setRows: Dispatch<SetStateAction<RepeatableRowValue[]>>): RowGroupHandlers {
+function controlledRowGroup(setRows: Dispatch<SetStateAction<RepeatableRowValue[]>>, kind: ContactPointKind): RowGroupHandlers {
   return {
     onCreate: async ({ type, value }) => {
+      // KAN-951: the row is refused, in the row, as the API would refuse it.
+      const fault = contactPointFormatFault(kind, value)
+      if (fault) throw new ContactPointFormatError(fault)
       setRows((prev) => [
         ...prev,
         {
@@ -550,6 +688,7 @@ function ContactRowGroup({
   renderValueEditor,
   valueEditorMinWidth,
   onDraftChange,
+  describeError,
   t,
 }: {
   label: string
@@ -562,6 +701,7 @@ function ContactRowGroup({
   renderValueEditor: (value: string, onChange: (v: string) => void, autoFocus: boolean, accessibleName: string) => ReactNode
   valueEditorMinWidth?: number
   onDraftChange: (draft: ContactPointDraft | null) => void
+  describeError: (err: unknown) => string
   t: (key: string, options?: Record<string, unknown>) => string
 }) {
   return (
@@ -585,6 +725,7 @@ function ContactRowGroup({
         onDelete={handlers.onDelete}
         labels={contactPointRowLabels(t)}
         onDraftChange={onDraftChange}
+        describeError={describeError}
       />
     </Stack>
   )
