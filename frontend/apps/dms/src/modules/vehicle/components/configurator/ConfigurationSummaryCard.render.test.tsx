@@ -8,6 +8,7 @@ import { testTheme } from '../../../../test/testTheme'
 import i18n from '../../../../i18n'
 import { CODED_FIELDS } from '../../configurationOptions'
 import { installFakeBackend, referenceDataReads, status, type FakeRoute } from '../../../../test/fakeBackend'
+import { PresentMode } from '@nexotec/ui-kit'
 import { ConfigurationSummaryCard } from './ConfigurationSummaryCard'
 import type { ConfigurationRead } from '../../../../api/types'
 
@@ -411,5 +412,81 @@ describe('ConfigurationSummaryCard — provider texts, wheels, label links', () 
     expect(link).toHaveAttribute('href', 'https://energielabel.example.test/a.pdf')
     expect(link).toHaveAttribute('target', '_blank')
     expect(within(block).getAllByRole('link')).toHaveLength(1)
+  })
+})
+
+// KAN-1042: under PresentMode the customer reads only what is set — no
+// «Nicht gesetzt» row, no group left without a value, and no first
+// registration or mileage, which the present view's hero facts already show.
+// The advisor's card is unchanged.
+describe('ConfigurationSummaryCard — present mode (KAN-1042)', () => {
+  const sparse = config({
+    ...coded,
+    firstRegistrationDate: '2021-03-15',
+    mileageKm: 42000,
+    energyRating: null,
+    spec: { ps: 245, displacementCcm: 1984, trimName: 'GTI' },
+  })
+  const groupTitle = (key: string) => i18n.t(`configurator.spec.groups.${key}`)
+
+  it('leaves out every unset technical row, every empty group, and the first registration and mileage', async () => {
+    installFakeBackend(listRoutes())
+    renderCard(
+      <PresentMode onExit={() => {}} exitLabel="Beenden">
+        <ConfigurationSummaryCard configuration={sparse} technicalDataColumns={4} />
+      </PresentMode>,
+    )
+    const card = screen.getByTestId('configuration-summary-card')
+    const block = screen.getByTestId('configuration-technical-data')
+    await waitFor(() => expect(block).toHaveTextContent(groupTitle('powertrain')))
+    expect(card).not.toHaveTextContent(i18n.t('common.notSet'))
+    // The groups with something set stay, with only their set rows.
+    expect(block).toHaveTextContent(groupTitle('identity'))
+    expect(block).toHaveTextContent('GTI')
+    expect(block).toHaveTextContent(groupTitle('colours'))
+    expect(block).toHaveTextContent('Deep Black')
+    expect(block).not.toHaveTextContent(i18n.t('configurator.colour.interior'))
+    // Groups where nothing is set are gone, heading included.
+    for (const key of ['classification', 'dimensions', 'consumption', 'codes']) {
+      expect(block).not.toHaveTextContent(groupTitle(key))
+    }
+    expect(block).not.toHaveTextContent(i18n.t('configurator.spec.fields.energyLabel'))
+    // The host's hero facts show these; the card does not repeat them.
+    expect(card).not.toHaveTextContent(i18n.t('configurator.summary.firstRegistration'))
+    expect(card).not.toHaveTextContent(i18n.t('configurator.summary.mileage'))
+    expect(card).not.toHaveTextContent('15.03.2021')
+  })
+
+  it('leaves out the technical block, heading included, when nothing in it is set', async () => {
+    installFakeBackend(listRoutes())
+    renderCard(
+      <PresentMode onExit={() => {}} exitLabel="Beenden">
+        <ConfigurationSummaryCard
+          configuration={config({ ...coded, exteriorColour: null, energyRating: null, spec: {} })}
+          technicalDataColumns={4}
+        />
+      </PresentMode>,
+    )
+    const card = screen.getByTestId('configuration-summary-card')
+    await waitFor(() => expect(card).toHaveTextContent('Volkswagen'))
+    expect(screen.queryByTestId('configuration-technical-data')).toBeNull()
+    expect(card).not.toHaveTextContent(i18n.t('configurator.summary.technicalData'))
+  })
+
+  it("keeps the advisor's card as it is: «Nicht gesetzt», every group, first registration and mileage", async () => {
+    installFakeBackend(listRoutes())
+    renderCard(<ConfigurationSummaryCard configuration={sparse} technicalDataColumns={4} />)
+    const card = screen.getByTestId('configuration-summary-card')
+    const block = screen.getByTestId('configuration-technical-data')
+    await waitFor(() => expect(block).toHaveTextContent(groupTitle('powertrain')))
+    expect(block).toHaveTextContent(i18n.t('common.notSet'))
+    for (const key of ['identity', 'powertrain', 'classification', 'dimensions', 'consumption', 'codes', 'colours']) {
+      expect(block).toHaveTextContent(groupTitle(key))
+    }
+    expect(block).toHaveTextContent(i18n.t('configurator.colour.interior'))
+    expect(block).toHaveTextContent(i18n.t('configurator.spec.fields.energyLabel'))
+    expect(card).toHaveTextContent(i18n.t('configurator.summary.firstRegistration'))
+    expect(card).toHaveTextContent(i18n.t('configurator.summary.mileage'))
+    expect(card).toHaveTextContent('15.03.2021')
   })
 })

@@ -25,7 +25,8 @@
     "odometerKm": "Chilometraggio",
     "stockNumber": "Numero di magazzino",
     "chassisNumber": "Numero di telaio",
-    "vin": "VIN"
+    "vin": "VIN",
+    "daysInStock": "Giorni a magazzino"
   },
   "commercial": {
     "title": "Commerciale",
