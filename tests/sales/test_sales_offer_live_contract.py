@@ -95,3 +95,27 @@ def test_an_offer_with_a_live_contract_generates_no_document_until_the_contract_
     assert cancelled.status_code == 200, cancelled.text
     generated = client.post(f"/v1/sales/offers/{offer['id']}/documents", headers=_as(seller))
     assert generated.status_code == 201, generated.text
+
+
+def test_a_cancelled_offer_generates_no_document(client, db_session):
+    """KAN-1034: a cancelled offer is closed (KAN-921) — it prints no new
+    document; the refusal names the reason the screen translates, and the
+    documents printed before stay listed."""
+    seller = create_user(client, create_dealership(client))
+    offer = _open_unassigned_offer(client, db_session, seller)
+    printed = client.post(f"/v1/sales/offers/{offer['id']}/documents", headers=_as(seller))
+    assert printed.status_code == 201, printed.text
+    current = client.get(f"/v1/sales/offers/{offer['id']}", headers=_as(seller)).json()
+    cancelled = client.post(
+        f"/v1/sales/offers/{offer['id']}/cancel",
+        json={"reason": "Kunde hat abgesagt."},
+        headers={**_as(seller), "If-Match": str(current["version"])},
+    )
+    assert cancelled.status_code == 200, cancelled.text
+
+    refused = client.post(f"/v1/sales/offers/{offer['id']}/documents", headers=_as(seller))
+
+    assert refused.status_code == 409, refused.text
+    assert refused.json()["error"]["details"]["reason"] == "offer_cancelled"
+    listed = client.get(f"/v1/sales/offers/{offer['id']}/documents", headers=_as(seller)).json()["items"]
+    assert [d["version"] for d in listed] == [1]

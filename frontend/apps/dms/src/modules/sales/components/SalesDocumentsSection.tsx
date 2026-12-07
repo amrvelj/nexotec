@@ -18,6 +18,9 @@ export interface SalesDocumentsSectionProps {
    * KAN-492): while it exists the offer prints no new document, so
    * «Dokument erzeugen» is disabled before the click and says why. */
   liveContractNumber?: string | null
+  /** KAN-1034 — a cancelled offer is closed (KAN-921): it prints no new
+   * document, so «Dokument erzeugen» is disabled and says why (ADR-061). */
+  offerCancelled?: boolean
 }
 
 /**
@@ -31,7 +34,12 @@ export interface SalesDocumentsSectionProps {
  * marginPanel`) — this component intentionally renders `marginPanel`-free
  * until then.
  */
-export function SalesDocumentsSection({ ownerType, ownerId, liveContractNumber = null }: SalesDocumentsSectionProps) {
+export function SalesDocumentsSection({
+  ownerType,
+  ownerId,
+  liveContractNumber = null,
+  offerCancelled = false,
+}: SalesDocumentsSectionProps) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -49,6 +57,7 @@ export function SalesDocumentsSection({ ownerType, ownerId, liveContractNumber =
   const [sendNotice, setSendNotice] = useState<{ tone: 'success' | 'failed'; text: string } | null>(null)
 
   const blockedByContract = ownerType === 'offer' && liveContractNumber != null
+  const blockedByCancellation = ownerType === 'offer' && offerCancelled && !blockedByContract
 
   const basePath = ownerType === 'offer' ? `/sales/offers/${ownerId}` : `/sales/contracts/${ownerId}`
 
@@ -104,6 +113,7 @@ export function SalesDocumentsSection({ ownerType, ownerId, liveContractNumber =
     if (reason === 'missing_vehicle') return t('salesDocuments.errors.missingVehicle')
     if (reason === 'missing_price') return t('salesDocuments.errors.missingPrice')
     if (reason === 'offer_has_contract') return t('salesDocuments.liveContract', { contractNumber: String(details?.contractNumber ?? '—') })
+    if (reason === 'offer_cancelled') return t('salesDocuments.offerCancelled')
     return t('salesDocuments.errors.generic')
   }
 
@@ -120,7 +130,9 @@ export function SalesDocumentsSection({ ownerType, ownerId, liveContractNumber =
       setGenerateError(generateRefusalMessage(err))
       // KAN-495: a contract made after this page loaded — reload the offer, so
       // the action is disabled with its reason instead of refused again.
-      if (ownerType === 'offer' && err instanceof ApiError && err.details?.reason === 'offer_has_contract') {
+      // KAN-1034: likewise an offer cancelled after this page loaded.
+      const refusedReason = err instanceof ApiError ? err.details?.reason : undefined
+      if (ownerType === 'offer' && (refusedReason === 'offer_has_contract' || refusedReason === 'offer_cancelled')) {
         void queryClient.invalidateQueries({ queryKey: ['sales-offer', ownerId] })
       }
     } finally {
@@ -156,7 +168,7 @@ export function SalesDocumentsSection({ ownerType, ownerId, liveContractNumber =
             size="xs"
             leftSection={<FileText size={14} />}
             loading={generating}
-            disabled={blockedByContract}
+            disabled={blockedByContract || blockedByCancellation}
             onClick={() => void generate()}
           >
             {t('salesDocuments.generate')}
@@ -197,6 +209,11 @@ export function SalesDocumentsSection({ ownerType, ownerId, liveContractNumber =
       {blockedByContract && (
         <Text size="sm" c="dimmed">
           {t('salesDocuments.liveContract', { contractNumber: liveContractNumber })}
+        </Text>
+      )}
+      {blockedByCancellation && (
+        <Text size="sm" c="dimmed">
+          {t('salesDocuments.offerCancelled')}
         </Text>
       )}
 
