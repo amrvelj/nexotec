@@ -219,6 +219,7 @@
       "service_order_billing_terms_set": "Tetto dei costi o condizioni di pagamento modificati",
       "service_order_ready_for_billing": "Pronto per la fatturazione",
       "service_order_handed_over": "Veicolo consegnato",
+      "service_stay_payment_corrected": "Pagamento corretto",
       "service_order_car_left": "Partenza del veicolo registrata",
       "service_order_vin_entered": "VIN inserito",
       "service_order_left_stay": "Staccato dal soggiorno"
@@ -443,14 +444,13 @@
     "noLastMileage": "Nessun chilometraggio registrato.",
     "mileageMissing": "Inserisca il chilometraggio.",
     "belowLast": "Inferiore all'ultima lettura: viene ripreso e segnalato sul veicolo.",
-    "creditBlock": "Blocco del credito: pagamento al ritiro. Il veicolo parte solo a pagamento ricevuto.",
-    "paymentReceived": "Pagamento ricevuto",
+    "creditBlock": "Blocco del credito: pagamento al ritiro. Il veicolo parte solo quando il pagamento è registrato: l'importo e il modo di pagamento.",
     "noSignature": "Nessuna firma necessaria.",
     "notReady": "Consegna solo quando ogni ordine di questo veicolo è pronto per la fatturazione.",
     "error": "Il veicolo non ha potuto essere consegnato.",
     "alreadyLeft": "Il veicolo è già partito.",
     "keyMissing": "Confermi che la chiave è stata consegnata.",
-    "paymentMissing": "Confermi che il pagamento è stato ricevuto."
+    "paymentMissing": "Inserisca l'importo pagato."
   },
   "carLeaves": {
     "bannerTitle": "Annullato: il veicolo è ancora da noi",
@@ -506,5 +506,28 @@
   "removedJobs": {
     "toggle": "Gruppi rimossi ({{count, number}})",
     "removedBy": "Rimosso da {{who}}, {{when}}"
+  },
+  "payment": {
+    "amount": "Importo pagato",
+    "method": "Modo di pagamento",
+    "methods": {
+      "cash": "Contanti",
+      "card": "Carta",
+      "twint": "TWINT",
+      "transfer": "Bonifico"
+    },
+    "takenBy": "Incassato da {{name}}, {{when}}",
+    "correctionReason": "Correzione: {{reason}}",
+    "corrected": "Corretto",
+    "amountUnknown": "Registrato con una spunta, importo non noto",
+    "correct": "Correggere il pagamento",
+    "correctTitle": "Correggere il pagamento",
+    "correctSubmit": "Registrare la correzione",
+    "was": "Registrato finora: {{amount}} · {{method}}. Questa voce resta; la correzione si aggiunge come nuova voce.",
+    "reason": "Motivo della correzione",
+    "reasonMissing": "Indichi il motivo della correzione.",
+    "amountMissing": "Inserisca l'importo corretto.",
+    "noReceipt": "Non viene stampata alcuna ricevuta; la ricevuta numerata arriverà con la contabilità.",
+    "correctError": "Non è stato possibile registrare la correzione."
   }
 }

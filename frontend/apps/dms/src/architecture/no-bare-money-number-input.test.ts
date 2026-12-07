@@ -131,6 +131,8 @@ describe('a CHF amount is never typed into a bare NumberInput (KAN-168)', () => 
       [
         // KAN-806: a labour rate and an agreed rate, per hour.
         'components/labourRates/LabourRateDialogs.tsx',
+        // KAN-1005: the amount paid at the handover, and its correction.
+        'modules/aftersales/components/order-detail/HandoverPayment.tsx',
         'components/settings/SettingCell.tsx',
         'modules/sales/components/OfferAccessoriesAndOptions.tsx',
         'modules/sales/components/PriceBuildUp.tsx',

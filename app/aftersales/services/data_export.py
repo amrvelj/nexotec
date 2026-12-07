@@ -30,6 +30,7 @@ from app.aftersales.models.service_order import (
 )
 from app.aftersales.models.service_package import ServicePackage, ServicePackagePosition
 from app.aftersales.models.service_stay import ServiceOrderStay, ServiceOrderWorkshopStatus, ServiceStay
+from app.aftersales.models.stay_payment import ServiceStayPayment
 from app.core.export import ExportedTable, ExportScope, TableExporter, table_of
 
 
@@ -59,6 +60,8 @@ class AftersalesExporter(TableExporter):
             _tenant(ServiceOrderClock),
             _tenant(ServiceOrderClockCorrection),
             _tenant(ServiceOrderQualityCheck),
+            # KAN-1005: the payment recorded at the handover.
+            _tenant(ServiceStayPayment),
             _tenant(ServiceOrderWorkFollow),
             _tenant(ServiceOrderWorkEnd),
             # KAN-816: the time to bill and the package for the customer.

@@ -227,13 +227,19 @@ def test_check_40_two_orders_on_one_car_leave_in_one_step(client, db_session, be
 
 
 def test_check_38_with_a_kreditsperre_the_handover_needs_payment_received(client, db_session, betrieb, tech):
+    """Check 38's handover part; since KAN-1005 the tick is the payment record of check 52
+    (ruling 210): `tests/aftersales/test_kan1005_handover_payment.py` covers the record itself."""
+
     order = _ready_here(client, db_session, betrieb, tech, contact=_person(db_session, betrieb, credit_block=True))
     assert order["stay"]["handoverNeedsPayment"] is True
 
     refused = _hand_over(client, betrieb, order)
-    assert refused.status_code == 409 and _reason(refused) == "service_stay_payment_not_received"
+    assert refused.status_code == 409 and _reason(refused) == "service_stay_payment_not_recorded"
+    # The old tick is no payment (an unknown field is ignored): the amount and the method are recorded.
+    ticked = _hand_over(client, betrieb, order, paymentReceived=True)
+    assert ticked.status_code == 409 and _reason(ticked) == "service_stay_payment_not_recorded"
 
-    after = _ok(_hand_over(client, betrieb, order, paymentReceived=True), 201)
+    after = _ok(_hand_over(client, betrieb, order, payment={"amount": "129.25", "method": "cash"}), 201)
     assert after["stay"]["paymentReceived"] is True
     assert _stay(db_session, after).departure_record["creditBlock"] is True
 

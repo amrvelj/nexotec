@@ -6,7 +6,7 @@ import { AlertTriangle, Ban, CalendarCheck, Car, CarFront, KeyRound, UserCheck, 
 import { useTranslation } from 'react-i18next'
 import { Badge, DetailHeader, DetailTabs, useSetBreadcrumb } from '@nexotec/ui-kit'
 import { api } from '../../../api/client'
-import type { ServiceOrderJobCreate, ServiceOrderJobRead, ServiceOrderRead } from '../../../api/types'
+import type { ServiceOrderJobCreate, ServiceOrderJobRead, ServiceOrderRead, StayPaymentRead } from '../../../api/types'
 import { useCanWrite } from '../../../auth/useCanWrite'
 import { useIdempotencyKey } from '../../../hooks/useIdempotencyKey'
 import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
@@ -19,6 +19,7 @@ import { ArrivalDialog } from '../components/order-detail/ArrivalDialog'
 import { BookWorkDialog } from '../components/order-detail/BookWorkDialog'
 import { CarLeavesDialog } from '../components/order-detail/CarLeavesDialog'
 import { HandoverDialog } from '../components/order-detail/HandoverDialog'
+import { PaymentCorrectionDialog } from '../components/order-detail/HandoverPayment'
 import { BillingTab } from '../components/order-detail/BillingTab'
 import { HistoryTab } from '../components/order-detail/HistoryTab'
 import { NoShowDialog } from '../components/order-detail/NoShowDialog'
@@ -99,6 +100,7 @@ export function ServiceOrderDetailPage() {
   const [cancelOpen, setCancelOpen] = useState(false)
   const [appointmentKind, setAppointmentKind] = useState<AppointmentKind | null>(null)
   const [bookJob, setBookJob] = useState<ServiceOrderJobRead | null>(null)
+  const [correctedPayment, setCorrectedPayment] = useState<StayPaymentRead | null>(null)
   const [checkOpen, setCheckOpen] = useState(false)
   const [releaseNotice, setReleaseNotice] = useState<{ released: number; kept: number } | null>(null)
   const dialog = searchParams.get('dialog')
@@ -322,7 +324,11 @@ export function ServiceOrderDetailPage() {
         <PlanningTab order={order} canWrite={canWrite} frozen={frozen} onAppointment={setAppointmentKind} onBook={setBookJob} />
       )}
       {tab === 'reception' && (
-        <ReceptionTab order={order} onArrive={canWrite && arrivalReason === undefined ? () => setArrivalOpen(true) : undefined} />
+        <ReceptionTab
+          order={order}
+          onArrive={canWrite && arrivalReason === undefined ? () => setArrivalOpen(true) : undefined}
+          onCorrectPayment={canWrite ? setCorrectedPayment : undefined}
+        />
       )}
       {tab === 'work' && (
         <Stack gap="lg">
@@ -435,6 +441,18 @@ export function ServiceOrderDetailPage() {
           onSaved={(updated) => {
             setOrder(updated)
             setHandoverOpen(false)
+          }}
+          onReload={reload}
+        />
+      )}
+      {canWrite && (
+        <PaymentCorrectionDialog
+          order={order}
+          payment={correctedPayment}
+          onClose={() => setCorrectedPayment(null)}
+          onSaved={(updated) => {
+            setOrder(updated)
+            setCorrectedPayment(null)
           }}
           onReload={reload}
         />

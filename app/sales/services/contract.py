@@ -5,6 +5,7 @@ here.
 """
 
 import copy
+import datetime as dt
 import logging
 import uuid
 from collections.abc import Callable
@@ -20,6 +21,7 @@ from app.core.errors import ConflictError, NotFoundError
 from app.core.outbox import OutboxEvent, publish
 from app.core.pagination import SortPageParams, count_capped, paginate_query_sorted
 from app.core.sorting import build_page_for_sort
+from app.core.updated_since import updated_since_clause
 from app.db import SessionLocal
 from app.inventory.public import release, reserve_for_contract
 from app.sales.models.contract import ContractStatus, FinancingKind, SalesContract
@@ -932,6 +934,7 @@ def list_contracts(
     tenant_id: uuid.UUID,
     contact_id: uuid.UUID | None = None,
     stock_item_id: uuid.UUID | None = None,
+    updated_since: dt.datetime | None = None,
     params: SortPageParams,
 ) -> tuple[list[SalesContract], str | None, int, bool]:
     stmt = select(SalesContract).where(SalesContract.tenant_id == tenant_id)
@@ -940,6 +943,9 @@ def list_contracts(
     # KAN-927 (FR-I-10, FR-S-14): the stock car's «Offerten & Verträge» tab.
     if stock_item_id is not None:
         stmt = stmt.where(SalesContract.stock_item_id == stock_item_id)
+    # KAN-1054 (FR-S-18): the incremental-sync filter.
+    if updated_since is not None:
+        stmt = stmt.where(updated_since_clause(SalesContract.updated_at, updated_since))
     total, total_is_estimate = count_capped(db, stmt, threshold=get_settings().count_exact_threshold)
     stmt = paginate_query_sorted(stmt, model=SalesContract, params=params)
     rows = list(db.scalars(stmt).all())

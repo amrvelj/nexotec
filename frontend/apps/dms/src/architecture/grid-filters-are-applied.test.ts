@@ -340,8 +340,13 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
   it('reads the endpoints\' declared query parameters from schema.d.ts', () => {
     // KAN-461: `filter` is the grid's one parameter; the four hand-wired
     // ones stay one release as deprecated aliases the SPA no longer sends.
+    // KAN-1054: `updatedSince` is the incremental-sync filter for API consumers, not a grid
+    // filter; the stock grid never offers or sends it.
     expect(queryParamsOf('/v1/inventory/stock-items')).toEqual(
-      new Set(['q', 'filter', 'lifecycle_status', 'condition', 'lifecycle_status_not', 'condition_not', 'sort', 'limit', 'cursor']),
+      new Set([
+        'q', 'filter', 'lifecycle_status', 'condition', 'lifecycle_status_not', 'condition_not', 'sort', 'limit', 'cursor',
+        'updatedSince',
+      ]),
     )
     // KAN-476: the exclusions «ist nicht» is sent as.
     expect(queryParamsOf('/v1/contacts')).toContain('advisorUserIdNot')

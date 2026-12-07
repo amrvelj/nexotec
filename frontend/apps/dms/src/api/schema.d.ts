@@ -6682,6 +6682,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/service-orders/{order_id}/handover-payments/{payment_id}/corrections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Correct Handover Payment
+         * @description KAN-1005 (ruling 210, check 52): a wrong payment entry of the handover is corrected by a new
+         *     entry with a reason — amount, method, who took it (the signed-in user) and when. The entry itself
+         *     is never changed (the database refuses it, ADR-276); an entry is corrected once (409
+         *     `service_stay_payment_already_corrected`: correct the latest). Takes the order's If-Match; every
+         *     order of the stay gets its history row.
+         */
+        post: operations["correct_handover_payment_v1_service_orders__order_id__handover_payments__payment_id__corrections_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/service-orders/{order_id}/history": {
         parameters: {
             query?: never;
@@ -12574,21 +12598,33 @@ export interface components {
          * HandoverCreate
          * @description D12 «Fahrzeug übergeben» (KAN-817, table 3.4): who takes the car — the order's contact, the
          *     driver, or another person by name (`takenByName`) —, that the key was handed over, the
-         *     mileage, and with a Kreditsperre the tick «payment received» (check 38).
+         *     mileage, and with a Kreditsperre the payment (KAN-1005, check 52: amount and method; it
+         *     replaces the tick «payment received», ruling 210). Without a Kreditsperre `payment` is left
+         *     out (a payment sent then is 422 `service_stay_payment_not_asked`).
          */
         HandoverCreate: {
             /** Keyhandedover */
             keyHandedOver: boolean;
             /** Mileage */
             mileage: number;
-            /**
-             * Paymentreceived
-             * @default false
-             */
-            paymentReceived?: boolean;
+            payment?: components["schemas"]["HandoverPaymentCreate"] | null;
             takenBy: components["schemas"]["TakerKind"];
             /** Takenbyname */
             takenByName?: string | null;
+        };
+        /**
+         * HandoverPaymentCreate
+         * @description KAN-1005 (ruling 210, check 52): what the customer with a Kreditsperre paid at the handover —
+         *     the amount in CHF (a decimal string, up to two decimals) and how. Who took it and when are the
+         *     signed-in user and the moment of the handover.
+         */
+        HandoverPaymentCreate: {
+            /**
+             * Amount
+             * Format: decimal
+             */
+            amount: string;
+            method: components["schemas"]["PaymentMethod"];
         };
         /**
          * HeaderLayout
@@ -16454,6 +16490,27 @@ export interface components {
          */
         PayloadKind: "success" | "error";
         /**
+         * PaymentCorrectionCreate
+         * @description KAN-1005 (ruling 210): a wrong payment entry is corrected by a new entry with a reason; the
+         *     entry itself is never changed.
+         */
+        PaymentCorrectionCreate: {
+            /**
+             * Amount
+             * Format: decimal
+             */
+            amount: string;
+            method: components["schemas"]["PaymentMethod"];
+            /** Reason */
+            reason: string;
+        };
+        /**
+         * PaymentMethod
+         * @description How the customer paid at the handover (ruling 210).
+         * @enum {string}
+         */
+        PaymentMethod: "cash" | "card" | "twint" | "transfer";
+        /**
          * PaymentTerms
          * @description FR-17 / FR-18 region 4. The contact's default terms, carried onto
          *     the invoice by Finance. A per-deal override belongs to the deal, not
@@ -19101,6 +19158,40 @@ export interface components {
             state?: components["schemas"]["ServiceOrderState"] | null;
         };
         /**
+         * StayPaymentRead
+         * @description One payment entry of the handover (KAN-1005): the amount, how it was paid, who took it and
+         *     when; a correction names the entry it corrects and why. `correctedById` names the entry that
+         *     corrects this one (none: it is the latest, what counts as paid).
+         */
+        StayPaymentRead: {
+            /** Amount */
+            amount: string;
+            /** Correctedbyid */
+            correctedById?: string | null;
+            /** Correctionreason */
+            correctionReason?: string | null;
+            /** Correctspaymentid */
+            correctsPaymentId?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            method: components["schemas"]["PaymentMethod"];
+            /**
+             * Takenat
+             * Format: date-time
+             */
+            takenAt: string;
+            /**
+             * Takenby
+             * Format: uuid
+             */
+            takenBy: string;
+            /** Takenbylabel */
+            takenByLabel: string;
+        };
+        /**
          * StayRead
          * @description The stay of the car the order belongs to (KAN-813): the reception tab's arrival —
          *     who, when, how — and what was taken in.
@@ -19164,8 +19255,15 @@ export interface components {
             orders: components["schemas"]["StayOrderRead"][];
             /** Parkingplace */
             parkingPlace: string | null;
+            /**
+             * Paymentamountunknown
+             * @default false
+             */
+            paymentAmountUnknown?: boolean;
             /** Paymentreceived */
             paymentReceived?: boolean | null;
+            /** Payments */
+            payments?: components["schemas"]["StayPaymentRead"][];
             /** Previousmileage */
             previousMileage: number | null;
             /** Remark */
@@ -33003,6 +33101,8 @@ export interface operations {
                 sort?: string | null;
                 limit?: number;
                 cursor?: string | null;
+                /** @description KAN-1054: only rows whose `updatedAt` is at or after this instant — RFC 3339 with seconds and an offset, e.g. `2026-12-07T08:00:00Z`; anything else (no offset, no seconds, a Unix timestamp) is 422. Combines with every other filter, the sort and the cursor. For incremental sync: page with `sort=updatedAt:asc`, resume from the largest `updatedAt` seen minus a few minutes (a stamp is taken before its transaction commits) and drop rows already seen by `id`. */
+                updatedSince?: string | null;
             };
             header?: {
                 authorization?: string | null;
@@ -36595,6 +36695,8 @@ export interface operations {
                 cursor?: string | null;
                 contactId?: string | null;
                 stockItemId?: string | null;
+                /** @description KAN-1054: only rows whose `updatedAt` is at or after this instant — RFC 3339 with seconds and an offset, e.g. `2026-12-07T08:00:00Z`; anything else (no offset, no seconds, a Unix timestamp) is 422. Combines with every other filter, the sort and the cursor. For incremental sync: page with `sort=updatedAt:asc`, resume from the largest `updatedAt` seen minus a few minutes (a stamp is taken before its transaction commits) and drop rows already seen by `id`. */
+                updatedSince?: string | null;
             };
             header?: {
                 authorization?: string | null;
@@ -37183,6 +37285,8 @@ export interface operations {
                 sort?: string | null;
                 limit?: number;
                 cursor?: string | null;
+                /** @description KAN-1054: only rows whose `updatedAt` is at or after this instant — RFC 3339 with seconds and an offset, e.g. `2026-12-07T08:00:00Z`; anything else (no offset, no seconds, a Unix timestamp) is 422. Combines with every other filter, the sort and the cursor. For incremental sync: page with `sort=updatedAt:asc`, resume from the largest `updatedAt` seen minus a few minutes (a stamp is taken before its transaction commits) and drop rows already seen by `id`. */
+                updatedSince?: string | null;
             };
             header?: {
                 authorization?: string | null;
@@ -37333,6 +37437,8 @@ export interface operations {
                 cursor?: string | null;
                 contactId?: string | null;
                 stockItemId?: string | null;
+                /** @description KAN-1054: only rows whose `updatedAt` is at or after this instant — RFC 3339 with seconds and an offset, e.g. `2026-12-07T08:00:00Z`; anything else (no offset, no seconds, a Unix timestamp) is 422. Combines with every other filter, the sort and the cursor. For incremental sync: page with `sort=updatedAt:asc`, resume from the largest `updatedAt` seen minus a few minutes (a stamp is taken before its transaction commits) and drop rows already seen by `id`. */
+                updatedSince?: string | null;
             };
             header?: {
                 authorization?: string | null;
@@ -38611,6 +38717,49 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["HandoverCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceOrderRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    correct_handover_payment_v1_service_orders__order_id__handover_payments__payment_id__corrections_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                order_id: string;
+                payment_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaymentCorrectionCreate"];
             };
         };
         responses: {

@@ -219,6 +219,7 @@
       "service_order_billing_terms_set": "Cost ceiling or payment terms changed",
       "service_order_ready_for_billing": "Ready for billing",
       "service_order_handed_over": "Car handed over",
+      "service_stay_payment_corrected": "Payment corrected",
       "service_order_car_left": "Car left (recorded)",
       "service_order_vin_entered": "VIN entered",
       "service_order_left_stay": "Left the stay"
@@ -443,14 +444,13 @@
     "noLastMileage": "No mileage recorded yet.",
     "mileageMissing": "Enter the mileage.",
     "belowLast": "Lower than the last reading: it is taken and flagged on the car.",
-    "creditBlock": "Credit block: payment at pick-up. The car leaves only once the payment is received.",
-    "paymentReceived": "Payment received",
+    "creditBlock": "Credit block: payment at pick-up. The car leaves only once the payment is recorded: the amount and how it was paid.",
     "noSignature": "No signature needed.",
     "notReady": "Handover only once every order of this car is ready for billing.",
     "error": "The car could not be handed over.",
     "alreadyLeft": "The car has already left.",
     "keyMissing": "Confirm that the key was handed over.",
-    "paymentMissing": "Confirm that the payment was received."
+    "paymentMissing": "Enter the amount paid."
   },
   "carLeaves": {
     "bannerTitle": "Cancelled: the car is still here",
@@ -506,5 +506,28 @@
   "removedJobs": {
     "toggle": "Removed groups ({{count, number}})",
     "removedBy": "Removed by {{who}}, {{when}}"
+  },
+  "payment": {
+    "amount": "Amount paid",
+    "method": "Payment method",
+    "methods": {
+      "cash": "Cash",
+      "card": "Card",
+      "twint": "TWINT",
+      "transfer": "Bank transfer"
+    },
+    "takenBy": "Taken by {{name}}, {{when}}",
+    "correctionReason": "Correction: {{reason}}",
+    "corrected": "Corrected",
+    "amountUnknown": "Recorded as a tick, amount not known",
+    "correct": "Correct payment",
+    "correctTitle": "Correct payment",
+    "correctSubmit": "Record correction",
+    "was": "Recorded so far: {{amount}} · {{method}}. This entry stays; the correction is added as a new entry.",
+    "reason": "Reason for the correction",
+    "reasonMissing": "Enter the reason for the correction.",
+    "amountMissing": "Enter the correct amount.",
+    "noReceipt": "No receipt is printed; the numbered receipt comes with accounting.",
+    "correctError": "The correction could not be recorded."
   }
 }
