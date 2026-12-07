@@ -262,7 +262,9 @@ def _move_successors(
     successors (the one that stays is itself replaced, directly or further on, by that article):
     then its link goes, because the one that stays keeps its own fields (ruling 205). Where the
     one that stays has no successor, the merged one's becomes its, unless that closes a circle.
-    Every article whose link changed gets a version and an audit entry (`successor_merged`)."""
+    Every article whose successor changed gets a version and an audit entry (`successor_merged`);
+    one re-pointed by `merged_into` gets the audit entry `merged_into_moved` and no version (a
+    merged article is changed no more)."""
 
     if survivor.replaced_by_article_id == merged.id:
         survivor.replaced_by_article_id = None

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest'
-import { Route, Routes, useParams } from 'react-router-dom'
+import { Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
@@ -49,10 +49,22 @@ function install() {
   ])
 }
 
+function Search() {
+  return <p data-testid="search">{useLocation().search}</p>
+}
+
 function renderList(route = '/parts/articles') {
   renderWithProviders(
     <Routes>
-      <Route path="/parts/articles" element={<ArticlesListPage />} />
+      <Route
+        path="/parts/articles"
+        element={
+          <>
+            <ArticlesListPage />
+            <Search />
+          </>
+        }
+      />
       <Route path="/parts/articles/:id" element={<ArticleStandIn />} />
     </Routes>,
     { route },
@@ -79,6 +91,10 @@ describe('the articles list (KAN-963, T2)', () => {
     await waitFor(() => expect(backend.callsTo(ARTICLES_PATH).some((call) => call.params.get('chip') === 'list_price_old')).toBe(true))
     await userEvent.type(screen.getByPlaceholderText(i18n.t('parts.articles.searchPlaceholder')), 'oel')
     await waitFor(() => expect(backend.callsTo(ARTICLES_PATH).some((call) => call.params.get('q') === 'oel')).toBe(true))
+    await waitFor(() => {
+      const search = new URLSearchParams(screen.getByTestId('search').textContent ?? '')
+      expect([search.get('chip'), search.get('q')]).toEqual(['list_price_old', 'oel'])
+    })
   })
 
   it('a chip from a link is sent, an unknown one is not', async () => {
@@ -86,6 +102,13 @@ describe('the articles list (KAN-963, T2)', () => {
     renderList('/parts/articles?chip=unchecked')
     await screen.findByText('OL-5W30-LL')
     expect(backend.callsTo(ARTICLES_PATH).at(-1)!.params.get('chip')).toBe('unchecked')
+  })
+
+  it('an unknown chip from a link is not sent', async () => {
+    const backend = install()
+    renderList('/parts/articles?chip=under_minimum')
+    await screen.findByText('OL-5W30-LL')
+    expect(backend.callsTo(ARTICLES_PATH).every((call) => !call.params.has('chip'))).toBe(true)
   })
 
   it('a row opens its article, from its row menu', async () => {

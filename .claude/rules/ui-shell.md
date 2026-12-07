@@ -94,6 +94,9 @@ of ui.md by KAN-615 (2026-11-13). Last verified against main@ddd3bda (2026-12-07
   from `shared/useAdministeredDealership`. The sidebar has one entry per menu, no sub-entries; an
   address a screen had before redirects for good with query and anchor (`OldWorkshopAddress`);
   `architecture/workshop-menu-routes.test.ts` reads `App.tsx` for all of it.
+- **A module area with several screens** (KAN-963, «Teile», decision 185) is a layout route too
+  (`modules/parts/pages/PartsLayout.tsx`): the tab bar first, each tab's page carrying its own title
+  (as T2 draws it), a tab appearing when its screen ships; an entity page (T3) sits outside the layout.
 - **Public legal pages** (ADR-108): `/legal/terms` and `/legal/privacy` are, with the sign-in
   screens and a contact's secure document link (`/d`, KAN-217, `platform-documents.md`), the only
   routes reachable without a session — lazy routes outside the signed-in layout, text

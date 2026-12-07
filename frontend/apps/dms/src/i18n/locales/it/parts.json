@@ -74,7 +74,8 @@
       "supplierNumbers": "Numeri dei fornitori",
       "pack": "Confezione",
       "replacedBy": "Sostituito da",
-      "alternatives": "Alternative"
+      "alternatives": "Alternative",
+      "supplierNumber": "{{supplier}}: {{number}}"
     },
     "shelf": {
       "title": "Magazzino",

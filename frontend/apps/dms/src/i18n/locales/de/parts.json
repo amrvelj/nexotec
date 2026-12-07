@@ -74,7 +74,8 @@
       "supplierNumbers": "Nummern der Lieferanten",
       "pack": "Gebinde",
       "replacedBy": "Ersetzt durch",
-      "alternatives": "Alternativen"
+      "alternatives": "Alternativen",
+      "supplierNumber": "{{supplier}}: {{number}}"
     },
     "shelf": {
       "title": "Lager",

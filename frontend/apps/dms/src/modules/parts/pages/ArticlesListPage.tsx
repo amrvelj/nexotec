@@ -57,7 +57,7 @@ function parseFiltersParam(raw: string): FilterPredicate[] {
  * (`…/parts/articles/grid-schema`), a column's id is its schema field. Search, chip, filter and
  * sort live in the URL (ADR-056). Without count mode and without stock: «Bestand», «Reserviert»,
  * «Frei», «Unter Minimum», «Bestand prüfen», the stock value and the lists come with the shelf
- * (KAN-965, KAN-1007); «Neuer Artikel» and the article's page with this ticket's next pull request.
+ * (KAN-965, KAN-1007); «Neuer Artikel» with this ticket's next pull request. A row opens the article (T3).
  */
 export function ArticlesListPage() {
   const { t, i18n } = useTranslation()

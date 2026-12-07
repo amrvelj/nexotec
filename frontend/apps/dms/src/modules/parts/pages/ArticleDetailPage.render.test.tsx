@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
-import { Route, Routes } from 'react-router-dom'
+import { Route, Routes, useLocation } from 'react-router-dom'
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
@@ -19,10 +19,22 @@ function install(read: PartsArticleRead) {
   ])
 }
 
+function Search() {
+  return <p data-testid="search">{useLocation().search}</p>
+}
+
 function renderPage(route = '/parts/articles/article-1') {
   renderWithProviders(
     <Routes>
-      <Route path="/parts/articles/:id" element={<ArticleDetailPage />} />
+      <Route
+        path="/parts/articles/:id"
+        element={
+          <>
+            <ArticleDetailPage />
+            <Search />
+          </>
+        }
+      />
     </Routes>,
     { route },
   )
@@ -39,12 +51,24 @@ describe('the article (KAN-963, T3)', () => {
     expect(screen.getByText('60 / 200')).toBeTruthy()
   })
 
-  it('shows each location\'s prices, a price per unit to four decimals where it has them', async () => {
-    install(article())
+  it('shows each location\'s prices as every CHF amount reads (ADR-076), to the Rappen', async () => {
+    install(
+      article({
+        locations: [
+          location({
+            purchase: { price: { amount: '8.2000', entered: null, since: '2026-12-01T08:00:00Z', byName: 'Anna Chef' } },
+            listPrice: { amount: '19.9900', entered: 'gross', since: '2026-12-01T08:00:00Z', byName: 'Anna Chef' },
+            manualPrice: { amount: '0.4250', entered: 'gross', since: '2026-12-01T08:00:00Z', byName: 'Anna Chef' },
+            salesPrice: { amount: '0.4250', source: 'manual', entered: 'gross', since: '2026-12-01T08:00:00Z' },
+          }),
+        ],
+      }),
+    )
     renderPage('/parts/articles/article-1?tab=prices')
-    expect(await screen.findByText(i18n.t('parts.article.prices.purchase'))).toBeTruthy()
-    expect(screen.getByText('CHF 8.4250')).toBeTruthy()
-    expect(screen.getAllByText(/CHF 14\.90/).length).toBeGreaterThan(0)
+    expect(await screen.findByText('CHF 8.20')).toBeTruthy()
+    expect(screen.getByText('CHF 19.99 · inkl. MwSt.')).toBeTruthy()
+    expect(screen.getByText('CHF 0.43 · inkl. MwSt.')).toBeTruthy()
+    expect(screen.queryByText(/19\.9900|8\.2000/)).toBeNull()
   })
 
   it('check 153: without the right the API sends no purchase block, and the page shows no purchase price', async () => {
@@ -52,7 +76,7 @@ describe('the article (KAN-963, T3)', () => {
     renderPage('/parts/articles/article-1?tab=prices')
     await screen.findByText(i18n.t('parts.article.prices.list'))
     expect(screen.queryByText(i18n.t('parts.article.prices.purchase'))).toBeNull()
-    expect(screen.queryByText(/8\.42/)).toBeNull()
+    expect(screen.queryByText(/8\.4/)).toBeNull()
   })
 
   it('a merged article names the one it went into', async () => {
@@ -67,5 +91,13 @@ describe('the article (KAN-963, T3)', () => {
     renderPage()
     await userEvent.click(await screen.findByRole('tab', { name: new RegExp(i18n.t('parts.article.tabs.prices')) }))
     expect(await screen.findByText(i18n.t('parts.article.prices.list'))).toBeTruthy()
+    expect(screen.getByTestId('search').textContent).toBe('?tab=prices')
+  })
+
+  it('without the right, no proposal from the purchase price is called «no price»', async () => {
+    install(article({ locations: [location({ purchase: null, listPrice: null, salesPrice: null })] }))
+    renderPage('/parts/articles/article-1?tab=prices')
+    await screen.findByText(i18n.t('parts.article.prices.sales'))
+    expect(screen.queryByText(i18n.t('parts.article.prices.noSalesPrice'))).toBeNull()
   })
 })

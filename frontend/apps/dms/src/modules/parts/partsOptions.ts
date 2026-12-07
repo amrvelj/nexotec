@@ -1,7 +1,7 @@
 import type { FilterFieldDef, FilterPredicate } from '@nexotec/ui-kit'
 import type { GridSchemaRead } from '../../api/types'
 import { filterFieldsFromGridSchema, listQueryFilter } from '../../shared/gridSchema'
-import { formatNumber } from '../../utils/format'
+import { formatCurrencyChf } from '../../utils/format'
 
 type Translate = (key: string, options?: Record<string, unknown>) => string
 
@@ -23,13 +23,11 @@ export const partsTabPath = (tab: PartsTab) => `${PARTS_PATH}/${tab}`
 /** The article's page (T3). */
 export const articleHref = (id: string) => `${PARTS_PATH}/articles/${id}`
 
-/** A price per unit as the API keeps it (`Numeric(12,4)`, ADR-261): the Rappen, or four decimals
- * where it has sub-Rappen digits (a clip at CHF 0.4250) — never rounded on screen; the Rappen
- * comes only at the edge, on a line (ADR-260 (6)). */
+/** A price per unit as every CHF amount reads (ADR-076, `ui-formats.md`): `CHF 12'500.00`, as the
+ * order's lines show theirs. The API keeps it to four decimals (`Numeric(12,4)`, ADR-261); whether
+ * an article's page should show sub-Rappen digits is open with Anto (the ticket's callout). */
 export function formatUnitPrice(amount: string): string {
-  const value = Number(amount)
-  const subRappen = Math.round(value * 100) !== value * 100
-  return `CHF ${formatNumber(value, subRappen ? 4 : 2)}`
+  return formatCurrencyChf(Number(amount))
 }
 
 /** T2's chips that exist before the shelf has stock (KAN-963): «Unter Minimum» and «Bestand

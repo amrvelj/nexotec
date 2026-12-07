@@ -74,7 +74,8 @@
       "supplierNumbers": "Suppliers' numbers",
       "pack": "Pack",
       "replacedBy": "Replaced by",
-      "alternatives": "Alternatives"
+      "alternatives": "Alternatives",
+      "supplierNumber": "{{supplier}}: {{number}}"
     },
     "shelf": {
       "title": "Stock",

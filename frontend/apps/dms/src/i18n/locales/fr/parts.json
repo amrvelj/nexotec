@@ -74,7 +74,8 @@
       "supplierNumbers": "Numéros des fournisseurs",
       "pack": "Conditionnement",
       "replacedBy": "Remplacé par",
-      "alternatives": "Alternatives"
+      "alternatives": "Alternatives",
+      "supplierNumber": "{{supplier}} : {{number}}"
     },
     "shelf": {
       "title": "Stock",

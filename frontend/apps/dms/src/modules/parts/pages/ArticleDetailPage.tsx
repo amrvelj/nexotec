@@ -134,7 +134,9 @@ export function ArticleDetailPage() {
                   value:
                     article.supplierNumbers.length === 0
                       ? DASH
-                      : article.supplierNumbers.map((item) => `${item.supplierName}: ${item.number}`).join(', '),
+                      : article.supplierNumbers
+                          .map((item) => t('parts.article.fields.supplierNumber', { supplier: item.supplierName, number: item.number }))
+                          .join(', '),
                 },
                 { label: t('parts.article.fields.pack'), value: pack },
                 { label: t('parts.article.fields.replacedBy'), value: ref(article.replacedBy) },
@@ -195,8 +197,12 @@ export function ArticleDetailPage() {
                             {t(`parts.article.prices.entered.${location.salesPrice.entered}`)}
                           </Text>
                         </Group>
-                      ) : (
+                      ) : location.purchase ? (
                         t('parts.article.prices.noSalesPrice')
+                      ) : (
+                        // A reader without «see purchase prices» gets no proposal worked out from one
+                        // (check 153): «no price» would not be true for them.
+                        DASH
                       ),
                     },
                   ]}
