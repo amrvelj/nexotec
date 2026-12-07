@@ -25,6 +25,7 @@ from app.core.errors import ConflictError
 from app.inventory.models.stock_item import ReservationState, StockItem
 from app.sales.models.contract import ContractStatus, SalesContract
 from app.sales.services.contract import confirm_contract, get_contract_or_404
+from tests.race_support import LOCK_WAIT_SECONDS
 from tests.sales.test_sales_contract_edit import (
     _contact_born_contract,
     _edit,
@@ -39,7 +40,7 @@ pytestmark = pytest.mark.skipif(
 )
 
 
-def _blocked_on_a_lock_or_done(engine, other: threading.Thread, timeout: float = 10.0) -> str:
+def _blocked_on_a_lock_or_done(engine, other: threading.Thread, timeout: float = LOCK_WAIT_SECONDS) -> str:
     """'blocked' once some backend of this database waits on a lock, 'done'
     if `other` finished first, 'timeout' otherwise."""
 

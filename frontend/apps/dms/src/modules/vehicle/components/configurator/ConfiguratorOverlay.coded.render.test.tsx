@@ -222,7 +222,9 @@ describe('ConfiguratorOverlay — coded fields on a manual configuration (KAN-96
 
   it('a list that cannot be loaded says so on its field instead of offering nothing', async () => {
     const user = userEvent.setup()
-    install([{ method: 'GET', match: /\/reference-data\/body_style$/, handler: () => ({ __status: 500, body: {} }) }])
+    // KAN-940: the lists travel in one request; a list the server does not
+    // carry fails alone (a failed request fails every list it carried).
+    install([{ method: 'GET', match: /\/reference-data\/body_style$/, handler: () => ({ __status: 404, body: {} }) }])
     renderWithProviders(<ConfiguratorOverlay allowedModes={['build']} onCommitted={vi.fn()} onClose={vi.fn()} />)
 
     await user.click(await screen.findByRole('button', { name: i18n.t('configurator.find.manual') }))

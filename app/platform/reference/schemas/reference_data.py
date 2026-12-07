@@ -61,3 +61,16 @@ class ReferenceValueRead(CamelModel):
 class ReferenceValuePage(CamelModel):
     items: list[ReferenceValueRead]
     next_cursor: str | None
+
+
+class ReferenceValueList(CamelModel):
+    list_code: str
+    items: list[ReferenceValueRead]
+
+
+class ReferenceValueBatch(CamelModel):
+    """KAN-940 — the batched read: each list asked that exists, in the order
+    asked, with every value (retired included); the codes no list carries."""
+
+    lists: list[ReferenceValueList]
+    unknown_list_codes: list[str]

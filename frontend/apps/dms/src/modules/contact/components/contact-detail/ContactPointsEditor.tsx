@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { RepeatableRowGroup } from '@nexotec/ui-kit'
 import { translatedConsentScopeOptions, translatedConsentSourceOptions } from '../../contactOptions'
 import { contactPointRowLabels } from './contactPointRowLabels'
-import { apiRefusalText } from '../../../../utils/apiRefusal'
+import { refusalText } from '../../../../utils/fieldRefusal'
 
 export interface ContactPointRow<TType extends string> {
   id: string
@@ -98,7 +98,8 @@ export function ContactPointsEditor<TType extends string>({
         onDelete={onDelete}
         consentScopeOptions={translatedConsentScopeOptions(t)}
         consentSourceOptions={translatedConsentSourceOptions(t)}
-        describeError={(err) => apiRefusalText(t, err, 'contactDetail.errors.somethingWentWrong')}
+        // KAN-951: a refused value says the field and the format it expects.
+        describeError={(err) => refusalText(t, err, 'contactDetail.errors.somethingWentWrong')}
         labels={contactPointRowLabels(t)}
       />
     </Stack>

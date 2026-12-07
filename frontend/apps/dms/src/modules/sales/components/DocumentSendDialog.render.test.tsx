@@ -160,3 +160,23 @@ describe('DocumentSendDialog — the one send dialog on an offer (KAN-217 PR-6)'
     expect(await screen.findByText(i18n.t('salesDocuments.send.failedResult'))).toBeInTheDocument()
   })
 })
+
+describe('DocumentSendDialog — a code the app has no text for (KAN-1026)', () => {
+  it('an unknown refusal says the generic sentence, never the missing-key marker', async () => {
+    installWith([EMAIL, { ...SMS, refusal: 'a_reason_from_the_future' }])
+    const { user, dialog } = await openDialog()
+    await user.click(within(dialog).getByText(i18n.t('salesDocuments.send.channel.sms')))
+
+    expect(await within(dialog).findByText(i18n.t('salesDocuments.send.refusal.generic'))).toBeInTheDocument()
+    expect(within(dialog).queryByText(/MISSING I18N KEY/)).not.toBeInTheDocument()
+  })
+
+  it('an unknown block code says the generic sentence, never the missing-key marker', async () => {
+    installWith([{ ...EMAIL, blocked: 'a_block_from_the_future' }, SMS])
+    const { user, dialog } = await openDialog()
+    await user.click(within(dialog).getByText(i18n.t('salesDocuments.send.channel.email')))
+
+    expect(await within(dialog).findByText(i18n.t('salesDocuments.send.blocked.generic'))).toBeInTheDocument()
+    expect(within(dialog).queryByText(/MISSING I18N KEY/)).not.toBeInTheDocument()
+  })
+})

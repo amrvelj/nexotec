@@ -6,6 +6,7 @@
   "download": "Télécharger",
   "version": "Version {{version}}",
   "liveContract": "Cette offre a le contrat {{contractNumber}} – les documents sont générés dans le contrat.",
+  "offerCancelled": "Cette offre est annulée – aucun nouveau document n’est généré. Les documents précédents restent listés ici.",
   "errors": {
     "missingVehicle": "Impossible de générer un document de contrat sans véhicule. Veuillez d'abord saisir un véhicule.",
     "missingPrice": "Impossible de générer un document de contrat sans prix. Veuillez d'abord compléter la composition du prix.",

@@ -33,7 +33,10 @@ export function ContactCreateDialog({ opened, onClose, onCreated, onOpenExisting
   const { t } = useTranslation()
 
   return (
-    <Modal opened={opened} onClose={onClose} title={t('contactCreate.title')} size="lg">
+    // KAN-951: «xl», so a channel row keeps its one-line column template
+    // (KAN-460, about 704 px at the compact phone editor); at «lg» (620 px)
+    // the rows stacked and «Einwilligung» and the row menu fell to a second line.
+    <Modal opened={opened} onClose={onClose} title={t('contactCreate.title')} size="xl">
       <ContactCreateFlow
         onSuccess={onCreated}
         onCancel={onClose}

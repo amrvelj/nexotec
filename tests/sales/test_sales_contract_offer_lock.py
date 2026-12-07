@@ -31,6 +31,7 @@ from app.sales.services.contact_merge import SurvivorLabel, repoint_merged_conta
 from app.sales.services.contract import create_contract
 from app.sales.services.line_items import replace_line_items
 from app.sales.services.offer import create_offer, update_offer
+from tests.race_support import LOCK_WAIT_SECONDS
 from tests.sales.test_sales_lifecycle_reservation import _dealership
 from tests.sales.test_sales_offer_refinements import _offer_with_vehicle, _stock_item
 
@@ -57,7 +58,7 @@ def _offer_for_a_contact(db_session):
     return tenant_id, contact.id, offer.id
 
 
-def _wait_for_a_blocked_lock(engine, timeout: float = 10.0) -> bool:
+def _wait_for_a_blocked_lock(engine, timeout: float = LOCK_WAIT_SECONDS) -> bool:
     """True once some backend of this database waits on a lock — the
     other thread has reached the offer this creation holds."""
 

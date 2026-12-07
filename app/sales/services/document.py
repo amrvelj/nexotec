@@ -53,6 +53,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.base import utcnow
+from app.core.errors import ConflictError
 from app.core.i18n import SwissLanguage, format_date_ch
 from app.core.money import included_vat
 from app.platform.public import (
@@ -408,6 +409,13 @@ def generate_offer_document(db: Session, *, offer: SalesOffer, actor_id: uuid.UU
     # prints no new offer document — the contract is the live record (ADR-083)
     # and a fresh offer print could differ from what the contact signs.
     require_no_live_contract(db, offer)
+    if offer.status == OfferStatus.CANCELLED:
+        # KAN-1034: a cancelled offer is closed (KAN-921) — no new print of
+        # it; the ones made before stay listed. The route holds its row lock.
+        raise ConflictError(
+            f"Offer {offer.offer_number} is cancelled; no document can be generated from it.",
+            details={"reason": "offer_cancelled", "offerNumber": offer.offer_number},
+        )
     language = _document_language(db, tenant_id=offer.tenant_id, contact_language=offer.contact_language)
     dealership = get_dealership_or_404(db, offer.tenant_id)
     intro, footer = offer_standard_texts(db, offer=offer, language=language)

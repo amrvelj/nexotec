@@ -5,21 +5,26 @@ import type { ContactUpdateInput } from '../../../../api/types'
 import { useContactGroups } from '../../../../hooks/useContactGroups'
 
 /**
- * KAN-466 — the contact's contact groups, edited inline (full replace, like
- * tags). The picker offers the groups the active Betrieb has switched on; a
- * group the contact carries that is not on here — switched off since,
- * withdrawn by Nexotec, or set by a sister Betrieb — is shown beside it,
- * read-only, and every save keeps it (the API refuses dropping it,
- * `contact_group_read_only`).
+ * KAN-466 — the contact groups picker (full replace, like tags). It offers
+ * the groups the active Betrieb has switched on; a group the contact carries
+ * that is not on here — switched off since, withdrawn by Nexotec, or set by a
+ * sister Betrieb — is shown beside it, read-only, and every change keeps it
+ * (the API refuses dropping it, `contact_group_read_only`).
+ *
+ * KAN-951: the one picker of the create dialog and of the 360 (the create
+ * form is the edit form) — `label` shows above it when `withLabel`, as a form
+ * field; inline on the 360 the row names it and the label is its accessible name.
  */
-export function ContactGroupsField({
+export function ContactGroupsPicker({
   label,
   value,
-  onSaveField,
+  onChange,
+  withLabel = false,
 }: {
   label: string
   value: string[]
-  onSaveField: (patch: Partial<ContactUpdateInput>) => Promise<unknown> | void
+  onChange: (next: string[]) => void
+  withLabel?: boolean
 }) {
   const { t } = useTranslation()
   const groups = useContactGroups()
@@ -30,33 +35,53 @@ export function ContactGroupsField({
     .map((item) => ({ value: item.valueCode, label: groups.label(item.valueCode) }))
 
   return (
+    <Stack gap={4}>
+      {withLabel && (
+        <Text size="sm" fw={500}>
+          {label}
+        </Text>
+      )}
+      {readOnly.length > 0 && (
+        <Group gap={4} title={t('contactGroups.field.readOnlyHint')}>
+          {readOnly.map((code) => (
+            <Badge key={code} tone="slate">
+              {groups.label(code)}
+            </Badge>
+          ))}
+        </Group>
+      )}
+      {groups.query.data && data.length === 0 ? (
+        <Text fz="xs" c="dimmed">
+          {t('contactGroups.field.noneOffered')}
+        </Text>
+      ) : (
+        <MultiSelect
+          size={withLabel ? 'sm' : 'xs'}
+          aria-label={label}
+          data={data}
+          value={editable}
+          placeholder={editable.length === 0 ? t('contactGroups.field.placeholder') : undefined}
+          onChange={(next) => onChange([...readOnly, ...next])}
+          comboboxProps={{ withinPortal: true }}
+        />
+      )}
+    </Stack>
+  )
+}
+
+/** The 360's inline row: every change is saved at once. */
+export function ContactGroupsField({
+  label,
+  value,
+  onSaveField,
+}: {
+  label: string
+  value: string[]
+  onSaveField: (patch: Partial<ContactUpdateInput>) => Promise<unknown> | void
+}) {
+  return (
     <KeyValueRow label={label}>
-      <Stack gap={4}>
-        {readOnly.length > 0 && (
-          <Group gap={4} title={t('contactGroups.field.readOnlyHint')}>
-            {readOnly.map((code) => (
-              <Badge key={code} tone="slate">
-                {groups.label(code)}
-              </Badge>
-            ))}
-          </Group>
-        )}
-        {groups.query.data && data.length === 0 ? (
-          <Text fz="xs" c="dimmed">
-            {t('contactGroups.field.noneOffered')}
-          </Text>
-        ) : (
-          <MultiSelect
-            size="xs"
-            aria-label={label}
-            data={data}
-            value={editable}
-            placeholder={editable.length === 0 ? t('contactGroups.field.placeholder') : undefined}
-            onChange={(next) => void onSaveField({ contactGroups: [...readOnly, ...next] })}
-            comboboxProps={{ withinPortal: true }}
-          />
-        )}
-      </Stack>
+      <ContactGroupsPicker label={label} value={value} onChange={(next) => void onSaveField({ contactGroups: next })} />
     </KeyValueRow>
   )
 }

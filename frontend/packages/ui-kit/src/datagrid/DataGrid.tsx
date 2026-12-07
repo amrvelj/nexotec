@@ -10,6 +10,7 @@ import { GridCellContext } from "./cellContainment";
 import { resizeColumn, resolveColumnLayout, type ColumnLayoutState, type ColumnRegistryEntry } from "./columnLayout";
 import { EmptyState, SkeletonRow, SKELETON_ROWS } from "./DataGridPlaceholders";
 import "./datagrid.css";
+import { useHiddenSides } from "./useHiddenSides";
 import { ROW_HEIGHT, type Density, type EmptyStateConfig, type GridColumnDef, type GridColumnMeta, type SortSpec } from "./types";
 
 type LinkLike = ComponentType<{ to: string; children?: ReactNode; style?: CSSProperties; className?: string }>;
@@ -173,6 +174,8 @@ export function DataGrid<T>({
   const L = labels;
   const Link = linkComponent;
   const scrollRef = useRef<HTMLDivElement>(null);
+  // KAN-940 — which sides hide scrolled-out columns (useHiddenSides.ts).
+  const { hiddenSides, measureHiddenSides } = useHiddenSides(scrollRef);
   const rowHeight = ROW_HEIGHT[density];
 
   // § Columns (ADR-060) — reorder/hide/resize/pin only ever applies on top
@@ -214,6 +217,14 @@ export function DataGrid<T>({
   if (rowActions) {
     allColumns = [...allColumns, { id: "__actions", header: "", cell: () => null, meta: { pinned: "right" } }];
   }
+
+  // KAN-940 — the cells on the inner edge of the pinned columns: the last
+  // left-pinned column and the first right-pinned one draw the edge while
+  // columns hide on their side (datagrid.css).
+  const leftEdgeId = allColumns.filter((c) => c.meta?.pinned === "left").at(-1)?.id;
+  const rightEdgeId = allColumns.find((c) => c.meta?.pinned === "right")?.id;
+  const pinnedEdge = (columnId: string): "left" | "right" | undefined =>
+    columnId === leftEdgeId ? "left" : columnId === rightEdgeId ? "right" : undefined;
 
   const table = useReactTable({
     data: rows,
@@ -357,7 +368,15 @@ export function DataGrid<T>({
       }}
     >
       {refetching && <div className="dg-refetch-bar" aria-hidden="true" />}
-      <div ref={scrollRef} onWheel={onWheel} onKeyDown={onGridKeyDown} style={{ overflow: "auto", maxHeight: "70vh" }}>
+      <div
+        ref={scrollRef}
+        onWheel={onWheel}
+        onKeyDown={onGridKeyDown}
+        onScroll={measureHiddenSides}
+        data-hidden-left={hiddenSides.left || undefined}
+        data-hidden-right={hiddenSides.right || undefined}
+        style={{ overflow: "auto", maxHeight: "70vh" }}
+      >
         {/* Virtualized rows are absolutely positioned, which real <table>
             elements can't host correctly (the browser's table layout
             algorithm fights it, and <div>/<a> aren't valid <tbody>
@@ -381,6 +400,7 @@ export function DataGrid<T>({
                         indeterminate={someSelected && !allSelected}
                         label={selection.selectAllLabel}
                         onChange={toggleAll}
+                        pinnedEdge={pinnedEdge(header.column.id)}
                       />
                     );
                   }
@@ -394,6 +414,7 @@ export function DataGrid<T>({
                       onSortChange={onSortChange}
                       pinned={isActions ? "right" : meta?.pinned}
                       stickyLeft={stickyLeftOffsets.get(columnId)}
+                      pinnedEdge={pinnedEdge(columnId)}
                       align={meta?.align}
                       width={isActions ? ACTION_COLUMN_WIDTH : meta?.width}
                       minWidth={unsizedMinWidth(columnId)}
@@ -456,7 +477,7 @@ export function DataGrid<T>({
                         const isSelect = cell.column.id === "__select";
                         if (isSelect && selection) {
                           return (
-                            <SelectCell key={cell.id}>
+                            <SelectCell key={cell.id} pinnedEdge={pinnedEdge(cell.column.id)}>
                               <SelectRowCheckbox
                                 checked={isSelected}
                                 label={selection.selectRowLabel(row.original)}
@@ -466,7 +487,7 @@ export function DataGrid<T>({
                           );
                         }
                         return (
-                          <Cell key={cell.id} pinned={isActions ? "right" : meta?.pinned} stickyLeft={stickyLeftOffsets.get(cell.column.id)} mono={meta?.mono} align={meta?.align} width={isActions ? ACTION_COLUMN_WIDTH : meta?.width} minWidth={unsizedMinWidth(cell.column.id)}>
+                          <Cell key={cell.id} pinned={isActions ? "right" : meta?.pinned} stickyLeft={stickyLeftOffsets.get(cell.column.id)} pinnedEdge={pinnedEdge(cell.column.id)} mono={meta?.mono} align={meta?.align} width={isActions ? ACTION_COLUMN_WIDTH : meta?.width} minWidth={unsizedMinWidth(cell.column.id)}>
                             {isActions && rowActions ? (
                               <RowMenu groups={rowActions(row.original)} ariaLabel={L.rowActionsLabel} />
                             ) : density !== "comfortable" && meta?.secondary ? (
@@ -587,6 +608,7 @@ function HeaderCell({
   onSortChange,
   pinned,
   stickyLeft,
+  pinnedEdge,
   align,
   width,
   minWidth,
@@ -602,6 +624,8 @@ function HeaderCell({
   /** A left-pinned column's sticky offset: the widths of the left-pinned
    * columns before it (KAN-582). */
   stickyLeft?: number;
+  /** The inner edge of the pinned columns (KAN-940, datagrid.css). */
+  pinnedEdge?: "left" | "right";
   align?: "left" | "right";
   width?: number;
   /** An unsized column's minimum (KAN-578): at least its heading's width. */
@@ -662,6 +686,7 @@ function HeaderCell({
       ref={cellRef}
       role="columnheader"
       aria-sort={ariaSort}
+      data-pinned-edge={pinnedEdge}
       style={{
         position: pinned ? "sticky" : "relative",
         left: pinned === "left" ? (stickyLeft ?? 0) : undefined,
@@ -821,11 +846,13 @@ function SelectHeaderCell({
   indeterminate,
   label,
   onChange,
+  pinnedEdge,
 }: {
   checked: boolean;
   indeterminate: boolean;
   label: string;
   onChange: () => void;
+  pinnedEdge?: "left" | "right";
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -834,6 +861,7 @@ function SelectHeaderCell({
   return (
     <div
       role="columnheader"
+      data-pinned-edge={pinnedEdge}
       style={{
         position: "sticky",
         left: 0,
@@ -857,10 +885,11 @@ function SelectHeaderCell({
  * `spacing.sm spacing.md` and clips with `text-overflow: ellipsis`; in the
  * 40 px column the padding plus the checkbox overflowed it, and the browser
  * drew a stray «…» beside every row's checkbox. */
-function SelectCell({ children }: { children: ReactNode }) {
+function SelectCell({ children, pinnedEdge }: { children: ReactNode; pinnedEdge?: "left" | "right" }) {
   return (
     <div
       role="cell"
+      data-pinned-edge={pinnedEdge}
       style={{
         position: "sticky",
         left: 0,
@@ -914,6 +943,7 @@ function Cell({
   children,
   pinned,
   stickyLeft,
+  pinnedEdge,
   mono,
   align,
   width,
@@ -923,6 +953,8 @@ function Cell({
   pinned?: "left" | "right";
   /** As the header's: after the left-pinned columns before it (KAN-582). */
   stickyLeft?: number;
+  /** The inner edge of the pinned columns (KAN-940, datagrid.css). */
+  pinnedEdge?: "left" | "right";
   mono?: boolean;
   align?: "left" | "right";
   width?: number;
@@ -932,6 +964,7 @@ function Cell({
   return (
     <div
       role="cell"
+      data-pinned-edge={pinnedEdge}
       style={{
         position: pinned ? "sticky" : undefined,
         left: pinned === "left" ? (stickyLeft ?? 0) : undefined,
