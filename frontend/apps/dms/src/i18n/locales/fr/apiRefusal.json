@@ -2,5 +2,10 @@
   "staleVersion": "Cet enregistrement a été modifié entre-temps. Rechargez-le et réessayez.",
   "forbidden": "Votre rôle ne permet pas cette action.",
   "notFound": "Cet enregistrement n’existe plus ou ne vous est pas accessible.",
-  "invalid": "Certaines saisies ne sont pas valides. Vérifiez-les et réessayez."
+  "invalid": "Certaines saisies ne sont pas valides. Vérifiez-les et réessayez.",
+  "fields": {
+    "iban": "IBAN : saisissez un IBAN valable – code pays, deux chiffres de contrôle et numéro de compte, p. ex. CH93 0076 2011 6238 5295 7 (un IBAN suisse compte 21 caractères).",
+    "emailAddress": "Adresse e-mail : saisissez une adresse complète avec @ et un domaine, p. ex. nom@exemple.ch.",
+    "phoneE164": "Numéro de téléphone : saisissez le numéro complet avec l'indicatif, p. ex. 079 123 45 67 – 7 à 15 chiffres avec l'indicatif du pays."
+  }
 }
