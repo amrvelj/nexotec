@@ -64,6 +64,7 @@ from app.aftersales.models.service_order import (
 )
 from app.aftersales.models.service_package import ServicePackage, ServicePackagePosition
 from app.aftersales.models.service_stay import ServiceOrderStay, ServiceStay
+from app.aftersales.models.stay_payment import ServiceStayPayment
 from app.contact.public import contact_exists, contact_in_group, contact_is_merged, contact_reference_check
 from app.core.base import utcnow
 from app.core.reconciliation import ReconciliationRun, ReferenceCheck, StateCheck, run_reconciliation
@@ -91,7 +92,7 @@ ACTOR_TABLES = (ServiceOrder, ServiceOrderJob, ServiceOrderJobAnswer, ServiceOrd
                 ServiceOrderStay, ServicePackage, ServicePackagePosition, ServiceOrderBooking, ServiceOrderNoShow,
                 ServiceOrderBookingRelease, ServiceOrderClock, ServiceOrderWorkFollow,
                 ServiceOrderWorkEnd, ServiceOrderClockCorrection, ServiceOrderQualityCheck,
-                ServiceOrderTimeToBill, ServiceOrderBillingPackage)
+                ServiceOrderTimeToBill, ServiceOrderBillingPackage, ServiceStayPayment)
 
 # A release decision still pending after this is a finding (the repair runs daily).
 _RELEASE_GRACE = dt.timedelta(days=1)
@@ -372,6 +373,13 @@ CHECKS: list[ReferenceCheck | StateCheck] = [
         source_model=ServiceOrderQualityCheck,
         source_row_id_column=ServiceOrderQualityCheck.id,
         source_fk_column=ServiceOrderQualityCheck.checked_by,
+    ),
+    # KAN-1005: who took a payment at the handover.
+    user_reference_check(
+        label="service_stay_payment.taken_by -> user.id",
+        source_model=ServiceStayPayment,
+        source_row_id_column=ServiceStayPayment.id,
+        source_fk_column=ServiceStayPayment.taken_by,
     ),
     # KAN-816: who chose a time to bill, who confirmed «Rechnungsbereit», the package's invoice recipient.
     user_reference_check(

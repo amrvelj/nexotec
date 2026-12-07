@@ -23,6 +23,7 @@ from app.aftersales.models.service_order import (
     ServiceOrderState,
 )
 from app.aftersales.models.service_stay import ArrivalChannel, DepartureKind, TakerKind, WorkshopStatus
+from app.aftersales.models.stay_payment import PaymentMethod
 from app.core.money import PriceEntry
 from app.core.schemas import CamelModel
 from app.core.validators import DecimalStr
@@ -149,16 +150,52 @@ class ArrivalCreate(CamelModel):
     shown_order_ids: list[uuid.UUID] | None = Field(default=None, max_length=200)
 
 
+class HandoverPaymentCreate(CamelModel):
+    """KAN-1005 (ruling 210, check 52): what the customer with a Kreditsperre paid at the handover —
+    the amount in CHF (a decimal string, up to two decimals) and how. Who took it and when are the
+    signed-in user and the moment of the handover."""
+
+    amount: DecimalStr
+    method: PaymentMethod
+
+
 class HandoverCreate(CamelModel):
     """D12 «Fahrzeug übergeben» (KAN-817, table 3.4): who takes the car — the order's contact, the
     driver, or another person by name (`takenByName`) —, that the key was handed over, the
-    mileage, and with a Kreditsperre the tick «payment received» (check 38)."""
+    mileage, and with a Kreditsperre the payment (KAN-1005, check 52: amount and method; it
+    replaces the tick «payment received», ruling 210). Without a Kreditsperre `payment` is left
+    out (a payment sent then is 422 `service_stay_payment_not_asked`)."""
 
     taken_by: TakerKind
     taken_by_name: str | None = Field(default=None, max_length=200)
     key_handed_over: bool
     mileage: int
-    payment_received: bool = False
+    payment: HandoverPaymentCreate | None = None
+
+
+class PaymentCorrectionCreate(CamelModel):
+    """KAN-1005 (ruling 210): a wrong payment entry is corrected by a new entry with a reason; the
+    entry itself is never changed."""
+
+    amount: DecimalStr
+    method: PaymentMethod
+    reason: str = Field(max_length=500)
+
+
+class StayPaymentRead(CamelModel):
+    """One payment entry of the handover (KAN-1005): the amount, how it was paid, who took it and
+    when; a correction names the entry it corrects and why. `correctedById` names the entry that
+    corrects this one (none: it is the latest, what counts as paid)."""
+
+    id: uuid.UUID
+    amount: Decimal
+    method: PaymentMethod
+    taken_by: uuid.UUID
+    taken_by_label: str
+    taken_at: dt.datetime
+    corrects_payment_id: uuid.UUID | None = None
+    correction_reason: str | None = None
+    corrected_by_id: uuid.UUID | None = None
 
 
 class CancelledDepartureCreate(CamelModel):
@@ -450,7 +487,11 @@ class StayRead(CamelModel):
     departure_previous_mileage: int | None = None
     departure_mileage_below_previous: bool = False
     payment_received: bool | None = None
-    # KAN-817 (ruling 63, check 38): a running stay whose handover needs the tick «payment received».
+    # KAN-1005 (ruling 210): every payment entry of the handover, oldest first, corrections included.
+    payments: list[StayPaymentRead] = Field(default_factory=list)
+    # KAN-1005: handed over before the payment was a record — «recorded as a tick, amount not known».
+    payment_amount_unknown: bool = False
+    # KAN-817 (ruling 63, check 38): a running stay whose handover needs the payment recorded (KAN-1005).
     handover_needs_payment: bool = False
     # KAN-817 (criterion 3): the order's contact or driver is a company — never offered as who takes the car.
     contact_is_business: bool = False

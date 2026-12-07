@@ -5,13 +5,14 @@ import { Wallet } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { FormDialog } from '@nexotec/ui-kit'
 import { api } from '../../../../api/client'
-import type { BillingRead, HandoverCreate, ServiceOrderRead, TakerKind } from '../../../../api/types'
+import type { BillingRead, HandoverCreate, PaymentMethod, ServiceOrderRead, TakerKind } from '../../../../api/types'
 import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
 import { useMissingFields } from '../../../../shared/useMissingFields'
 import { formatCurrencyChf, formatNumber } from '../../../../utils/format'
 import { clockDateTime } from '../../phone/workshopTime'
 import { decimal } from '../../serviceOrderOptions'
+import { PaymentFields, paymentAmount } from './HandoverPayment'
 import { RefusalAlert } from './RefusalAlert'
 
 function termsText(
@@ -28,7 +29,8 @@ function termsText(
  * terms as «Rechnungsbereit» made them, who takes the car — the order's contact («Auftraggeber»), the driver,
  * or another person by name (never a company: the server refuses it and says why) —, the key, the
  * mileage beside the car's last reading (a lower one is taken and flagged), and with a
- * Kreditsperre the tick «Zahlung erhalten» (ruling 63, check 38). The car leaves with every
+ * Kreditsperre the payment: the amount and how it was paid (KAN-1005; ruling 210, check 52 —
+ * it replaced the tick «Zahlung erhalten» of ruling 63). Who took it and when are the server's. The car leaves with every
  * order of its stay (check 40); the gate is the server's.
  */
 export function HandoverDialog({
@@ -51,7 +53,8 @@ export function HandoverDialog({
   const [otherName, setOtherName] = useState('')
   const [keyHandedOver, setKeyHandedOver] = useState(false)
   const [mileage, setMileage] = useState<number | ''>('')
-  const [paymentReceived, setPaymentReceived] = useState(false)
+  const [paymentAmountValue, setPaymentAmountValue] = useState<number | ''>('')
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cash')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<unknown>(null)
   const stay = order.stay
@@ -65,7 +68,10 @@ export function HandoverDialog({
     mileage: mileage === '' ? t('serviceOrder.handover.mileageMissing') : undefined,
     // KAN-847: a confirmation tick not set is said beside it, and nothing is sent.
     key: keyHandedOver ? undefined : t('serviceOrder.handover.keyMissing'),
-    payment: needsPayment && !paymentReceived ? t('serviceOrder.handover.paymentMissing') : undefined,
+    payment:
+      needsPayment && (paymentAmountValue === '' || paymentAmountValue <= 0)
+        ? t('serviceOrder.handover.paymentMissing')
+        : undefined,
   })
 
   const billingQuery = useQuery({
@@ -81,7 +87,8 @@ export function HandoverDialog({
       setOtherName('')
       setKeyHandedOver(false)
       setMileage('')
-      setPaymentReceived(false)
+      setPaymentAmountValue('')
+      setPaymentMethod('cash')
       setError(null)
       missing.reset()
     }
@@ -97,7 +104,10 @@ export function HandoverDialog({
     setSubmitting(true)
     setError(null)
     try {
-      const body: HandoverCreate = { takenBy, keyHandedOver, mileage, paymentReceived: needsPayment && paymentReceived }
+      const body: HandoverCreate = { takenBy, keyHandedOver, mileage }
+      if (needsPayment && paymentAmountValue !== '') {
+        body.payment = { amount: paymentAmount(paymentAmountValue), method: paymentMethod }
+      }
       if (takenBy === 'other') body.takenByName = otherName.trim()
       const path = `/service-orders/${order.id}/handover`
       const updated = await api.post<ServiceOrderRead>(path, body, {
@@ -200,12 +210,16 @@ export function HandoverDialog({
           <Alert color="orange" icon={<Wallet size={18} />} data-testid="handover-credit-block">
             <Stack gap="xs">
               <span>{t('serviceOrder.handover.creditBlock')}</span>
-              <Checkbox
-                label={t('serviceOrder.handover.paymentReceived')}
-                checked={paymentReceived}
-                onChange={(e) => setPaymentReceived(e.currentTarget.checked)}
-                error={missing.error('payment')}
+              <PaymentFields
+                amount={paymentAmountValue}
+                method={paymentMethod}
+                onAmount={setPaymentAmountValue}
+                onMethod={setPaymentMethod}
+                amountError={missing.error('payment')}
               />
+              <Text size="xs" c="dimmed">
+                {t('serviceOrder.payment.noReceipt')}
+              </Text>
             </Stack>
           </Alert>
         )}
