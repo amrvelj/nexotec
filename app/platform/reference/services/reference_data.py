@@ -80,6 +80,33 @@ def list_reference_values(
     return build_page(rows, params)
 
 
+def list_reference_values_by_list(
+    db: Session, list_codes: list[str]
+) -> tuple[list[tuple[str, list[ReferenceValue]]], list[str]]:
+    """Every value of each list in ``list_codes``, retired ones included,
+    ordered by the list's own ``sort_order`` — two queries whatever the number
+    of lists (KAN-940). Returns ``(list_code, values)`` in the order asked,
+    and the codes no list carries, also in the order asked."""
+
+    lists = {
+        ref_list.list_code: ref_list
+        for ref_list in db.scalars(select(ReferenceList).where(ReferenceList.list_code.in_(list_codes)))
+    }
+    by_list: dict[uuid.UUID, list[ReferenceValue]] = {ref_list.id: [] for ref_list in lists.values()}
+    if by_list:
+        rows = db.scalars(
+            select(ReferenceValue)
+            .options(joinedload(ReferenceValue.list))
+            .where(ReferenceValue.list_id.in_(list(by_list)))
+            .order_by(ReferenceValue.sort_order, ReferenceValue.id)
+        )
+        for value in rows:
+            by_list[value.list_id].append(value)
+    found = [(code, by_list[lists[code].id]) for code in list_codes if code in lists]
+    unknown = [code for code in list_codes if code not in lists]
+    return found, unknown
+
+
 def create_reference_value(
     db: Session, *, ref_list: ReferenceList, data: ReferenceValueCreate, actor_id: uuid.UUID
 ) -> ReferenceValue:
