@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
-import { waitFor } from '@testing-library/react'
+import { cleanup, waitFor } from '@testing-library/react'
 import { Route, Routes, useLocation } from 'react-router-dom'
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -40,9 +40,13 @@ function install(read: PartsArticleRead, writable = ['parts_articles'], patch?: 
       method: 'GET',
       match: new RegExp(`^/dealerships/${DEALERSHIP}/parts/articles$`),
       handler: () => ({
-        items: [summary({ id: 'article-1' }), summary({ id: 'article-5', number: 'OL-5W30-NEU', name: 'Motoröl 5W-30 neu' })],
+        items: [
+          summary({ id: 'article-1' }),
+          summary({ id: 'article-5', number: 'OL-5W30-NEU', name: 'Motoröl 5W-30 neu' }),
+          summary({ id: 'article-7', number: 'OL-ALT', name: 'Öl Alternative' }),
+        ],
         nextCursor: null,
-        total: 2,
+        total: 3,
         totalIsEstimate: false,
       }),
     },
@@ -219,14 +223,18 @@ describe('the article\'s links and states (KAN-963, T3; decisions 121, 122)', ()
     await openMenu(user)
     await user.click(await menuItem('parts.articles.actions.successor'))
     expect(await screen.findByText(t('parts.choose.successorTitle'))).toBeTruthy()
-    await user.type(screen.getByRole('textbox', { name: t('parts.choose.searchLabel') }), 'neu')
-    // The article itself is not offered.
-    await user.click(await screen.findByText('Motoröl 5W-30 neu'))
+    await user.type(screen.getByRole('textbox', { name: t('parts.choose.searchLabel') }), 'öl')
+    // The article itself is not offered; the others are.
+    await screen.findByText('Motoröl 5W-30 neu')
+    expect(screen.getAllByRole('option').map((row) => row.textContent)).toEqual([
+      expect.stringContaining('OL-5W30-NEU'),
+      expect.stringContaining('OL-ALT'),
+    ])
+    await user.click(screen.getByText('Motoröl 5W-30 neu'))
     await waitFor(() => expect(backend.callsTo(ARTICLE, 'PATCH')).toHaveLength(1))
     const [call] = backend.callsTo(ARTICLE, 'PATCH')
     expect(call.headers.get('If-Match')).toBe('3')
     expect(call.body).toEqual({ replacedByArticleId: 'article-5' })
-    expect(screen.queryByText('Motoröl 5W-30 Longlife', { selector: '[role="option"] *' })).toBeNull()
     await waitFor(() => expect(screen.queryByText(t('parts.choose.successorTitle'))).toBeNull())
   })
 
@@ -242,19 +250,22 @@ describe('the article\'s links and states (KAN-963, T3; decisions 121, 122)', ()
     expect(screen.getByText(t('parts.choose.successorTitle'))).toBeTruthy()
   })
 
-  it('«Alternative hinzufügen» sends the whole list, the new one added; an alternative is taken away from the overview', async () => {
+  it('«Alternative hinzufügen» sends the pair to make, an alternative is taken away from the overview by its pair (never a list)', async () => {
     const user = userEvent.setup()
     const alternative = { articleId: 'article-7', number: 'OL-ALT', name: 'Öl Alternative', isActive: true }
     // The save answers with the article as it stands; this one keeps its alternative.
     const backend = install(article({ alternatives: [alternative] }), ['parts_articles'], () => article({ alternatives: [alternative], version: 4 }))
     renderPage('/parts/articles/article-1?dialog=alternative')
-    await user.type(await screen.findByRole('textbox', { name: t('parts.choose.searchLabel') }), 'neu')
-    await user.click(await screen.findByText('Motoröl 5W-30 neu'))
+    await user.type(await screen.findByRole('textbox', { name: t('parts.choose.searchLabel') }), 'öl')
+    // Neither the article itself nor the alternative it has is offered.
+    await screen.findByText('Motoröl 5W-30 neu')
+    expect(screen.getAllByRole('option')).toHaveLength(1)
+    await user.click(screen.getByText('Motoröl 5W-30 neu'))
     await waitFor(() => expect(backend.callsTo(ARTICLE, 'PATCH')).toHaveLength(1))
-    expect(backend.callsTo(ARTICLE, 'PATCH')[0].body).toEqual({ alternativeArticleIds: ['article-7', 'article-5'] })
+    expect(backend.callsTo(ARTICLE, 'PATCH')[0].body).toEqual({ addAlternativeIds: ['article-5'] })
     await user.click(screen.getByRole('button', { name: `${t('parts.articles.actions.removeAlternative')}: OL-ALT` }))
     await waitFor(() => expect(backend.callsTo(ARTICLE, 'PATCH')).toHaveLength(2))
-    expect(backend.callsTo(ARTICLE, 'PATCH')[1].body).toEqual({ alternativeArticleIds: [] })
+    expect(backend.callsTo(ARTICLE, 'PATCH')[1].body).toEqual({ removeAlternativeIds: ['article-7'] })
     // With the version the first save answered.
     expect(backend.callsTo(ARTICLE, 'PATCH')[1].headers.get('If-Match')).toBe('4')
   })
@@ -328,5 +339,38 @@ describe('the article\'s links and states (KAN-963, T3; decisions 121, 122)', ()
       expect(item.hasAttribute('disabled') || item.getAttribute('data-disabled') === 'true').toBe(true)
     }
   })
-})
 
+  it('the picker\'s create path is T4: a new article is created and chosen', async () => {
+    const user = userEvent.setup()
+    install(article())
+    renderPage('/parts/articles/article-1?dialog=successor')
+    await user.click(await screen.findByRole('button', { name: t('parts.articles.newArticle') }))
+    expect(await screen.findByRole('dialog', { name: t('parts.dialog.newTitle') })).toBeTruthy()
+  })
+
+  it('a stale version is said with «Neu laden», which reads the article again (If-Match)', async () => {
+    const user = userEvent.setup()
+    const backend = install(article({ isUnchecked: true }), ['parts_articles'], () =>
+      status(409, { error: { code: 'conflict', message: 'stale', details: { currentVersion: 4 } } }),
+    )
+    renderPage('/parts/articles/article-1?dialog=check')
+    await user.click(await screen.findByRole('button', { name: t('parts.articles.actions.check') }))
+    const reload = await screen.findByRole('button', { name: t('parts.article.reload') })
+    const reads = backend.callsTo(ARTICLE, 'GET').length
+    await user.click(reload)
+    await waitFor(() => expect(backend.callsTo(ARTICLE, 'GET').length).toBe(reads + 1))
+    expect(screen.queryByRole('button', { name: t('parts.article.reload') })).toBeNull()
+  })
+
+  it('a dialog from the URL opens only where the menu offers it: no «check» on a checked article, no «activate» on an active one', async () => {
+    install(article({ isUnchecked: false, isActive: true }))
+    renderPage('/parts/articles/article-1?dialog=check')
+    await screen.findByText('Motoröl 5W-30 Longlife')
+    expect(screen.queryByText(t('parts.state.check.title'))).toBeNull()
+    cleanup()
+    install(article({ isActive: true }))
+    renderPage('/parts/articles/article-1?dialog=activate')
+    await screen.findByText('Motoröl 5W-30 Longlife')
+    expect(screen.queryByText(t('parts.state.activate.title'))).toBeNull()
+  })
+})

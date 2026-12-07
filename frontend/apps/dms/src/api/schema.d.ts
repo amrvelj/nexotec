@@ -16082,8 +16082,8 @@ export interface components {
          *     when named, is the article's whole list afterwards.
          */
         PartsArticleUpdate: {
-            /** Alternativearticleids */
-            alternativeArticleIds?: string[] | null;
+            /** Addalternativeids */
+            addAlternativeIds?: string[];
             /** Articlegroupid */
             articleGroupId?: string | null;
             /**
@@ -16114,6 +16114,8 @@ export interface components {
             purchaseUnitContent?: string | null;
             /** Purchaseunitname */
             purchaseUnitName?: string | null;
+            /** Removealternativeids */
+            removeAlternativeIds?: string[];
             /** Replacedbyarticleid */
             replacedByArticleId?: string | null;
             /** Suppliernumbers */

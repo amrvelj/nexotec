@@ -112,7 +112,8 @@
       "since": "depuis le {{date}}, {{name}}",
       "confirmList": "Confirmer le prix catalogue",
       "confirmError": "Le prix catalogue n'a pas pu être confirmé."
-    }
+    },
+    "reload": "Recharger"
   },
   "dialog": {
     "newTitle": "Nouvel article",

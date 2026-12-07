@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ActionIcon, Alert, Button, Group, Loader, SimpleGrid, Stack, Text } from '@mantine/core'
+import { ActionIcon, Alert, Box, Button, Group, Loader, SimpleGrid, Stack, Text } from '@mantine/core'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { BadgeCheck, Cog, Pencil, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -9,9 +9,9 @@ import { api } from '../../../api/client'
 import type { PartsArticleLocationRead, PartsArticlePriceRead, PartsArticleRead, PartsArticleRefRead, PartsArticleUpdate } from '../../../api/types'
 import { useAuth } from '../../../auth/AuthContext'
 import { useCanWrite } from '../../../auth/useCanWrite'
-import { apiRefusalText } from '../../../utils/apiRefusal'
 import { ArticleDialog } from '../components/ArticleDialog'
 import { ArticleChooseDialog, type ChosenArticle } from '../components/ArticleChooseDialog'
+import { ArticleRefusal } from '../components/ArticleRefusal'
 import { ArticleStateDialog, type ArticleStateChange } from '../components/ArticleStateDialog'
 import { buildArticleRowMenu } from '../components/articleRowMenu'
 import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
@@ -35,9 +35,9 @@ const STATE_CHANGES: readonly string[] = ['check', 'deactivate', 'activate'] sat
  * for a reader with «see purchase prices and cost» — the API leaves it out otherwise, check 153).
  * «Bestand», «Bewegungen» and «Einkäufe» come with the shelf (KAN-965) and the purchase order
  * (KAN-1006). The actions are the row menu's (ADR-061): T4, the successor and the alternatives
- * (decision 121), «Als geprüft markieren» (decision 122), deactivate and activate; «Listenpreis
- * bestätigen» per location (ruling 220). Keeping on the shelf and merging come with the next pull
- * request. The tab and the open dialog live in the URL (ADR-056).
+ * (decision 121), «Als geprüft markieren» (decision 122), deactivate and activate; besides it,
+ * «Listenpreis bestätigen» on each location's price card (ruling 220). Keeping on the shelf and
+ * merging come with the next pull request. The tab and the open dialog live in the URL (ADR-056).
  */
 export function ArticleDetailPage() {
   const { t, i18n } = useTranslation()
@@ -58,6 +58,7 @@ export function ArticleDetailPage() {
   const [linkError, setLinkError] = useState<unknown>(null)
   // A link taken away on the overview, refused: said above the tabs.
   const [removeError, setRemoveError] = useState<unknown>(null)
+  const [removing, setRemoving] = useState(false)
   const tabParam = searchParams.get('tab')
   const tab: Tab = tabParam && (TABS as readonly string[]).includes(tabParam) ? (tabParam as Tab) : 'overview'
 
@@ -99,7 +100,13 @@ export function ArticleDetailPage() {
   const setArticle = (saved: PartsArticleRead) => {
     queryClient.setQueryData(['parts-article', dealershipId, id], saved)
     void queryClient.invalidateQueries({ queryKey: ['parts-articles'] })
+    // A pair or a successor is read from the other article too: its page reads again.
+    void queryClient.invalidateQueries({
+      predicate: (query) => query.queryKey[0] === 'parts-article' && query.queryKey[1] === dealershipId && query.queryKey[2] !== id,
+    })
+    setRemoveError(null)
   }
+  const reload = () => void articleQuery.refetch()
   // Ruling 220: «Listenpreis bestätigen» — the list price in force at the location is still right.
   const confirmListPrice = async (current: PartsArticleRead, locationId: string) => {
     setConfirming(locationId)
@@ -121,7 +128,7 @@ export function ArticleDetailPage() {
 
   const patch = (current: PartsArticleRead, body: PartsArticleUpdate) =>
     api.patch<PartsArticleRead>(`/dealerships/${dealershipId}/parts/articles/${current.id}`, body, { 'If-Match': String(current.version) })
-  // Decision 121: the successor, or one more alternative (the list is sent whole, as read: both ways).
+  // Decision 121: the successor, or one more alternative.
   const chooseLink = async (current: PartsArticleRead, chosen: ChosenArticle) => {
     setLinkSaving(true)
     setLinkError(null)
@@ -129,7 +136,8 @@ export function ArticleDetailPage() {
       const body: PartsArticleUpdate =
         dialog === 'successor'
           ? { replacedByArticleId: chosen.id }
-          : { alternativeArticleIds: [...current.alternatives.map((item) => item.articleId), chosen.id] }
+          : // The pair to make, never the list as read: a pair made since from the other side stays.
+            { addAlternativeIds: [chosen.id] }
       setArticle(await patch(current, body))
       setDialog(null)
     } catch (err) {
@@ -139,11 +147,15 @@ export function ArticleDetailPage() {
     }
   }
   const removeLink = async (current: PartsArticleRead, body: PartsArticleUpdate) => {
+    if (removing) return
+    setRemoving(true)
     setRemoveError(null)
     try {
       setArticle(await patch(current, body))
     } catch (err) {
       setRemoveError(err)
+    } finally {
+      setRemoving(false)
     }
   }
 
@@ -157,6 +169,10 @@ export function ArticleDetailPage() {
   }
 
   const changeable = canWrite && !article.mergedInto
+  // A dialog from the URL opens only where the menu would offer it: by right, by the merge, by state.
+  const offered: Record<ArticleStateChange, boolean> = { check: article.isUnchecked, deactivate: article.isActive, activate: !article.isActive }
+  const stateChange =
+    changeable && dialog !== null && STATE_CHANGES.includes(dialog) && offered[dialog as ArticleStateChange] ? (dialog as ArticleStateChange) : null
   const ref = (item: PartsArticleRefRead | null, remove?: { label: string; body: PartsArticleUpdate }) =>
     item ? (
       <Group gap={4} wrap="nowrap">
@@ -164,7 +180,14 @@ export function ArticleDetailPage() {
           {item.number} · {item.name}
         </Link>
         {remove && changeable && (
-          <ActionIcon variant="subtle" color="gray" size="sm" aria-label={`${remove.label}: ${item.number}`} onClick={() => void removeLink(article, remove.body)}>
+          <ActionIcon
+            variant="subtle"
+            color="gray"
+            size="sm"
+            aria-label={`${remove.label}: ${item.number}`}
+            loading={removing}
+            onClick={() => void removeLink(article, remove.body)}
+          >
             <X size={14} />
           </ActionIcon>
         )}
@@ -224,7 +247,7 @@ export function ArticleDetailPage() {
         </Alert>
       )}
 
-      {removeError !== null && <Alert color="red">{apiRefusalText(t, removeError, 'parts.state.error')}</Alert>}
+      {removeError !== null && <ArticleRefusal error={removeError} fallbackKey="parts.state.error" onReload={reload} />}
 
       <DetailTabs
         tabs={[
@@ -270,11 +293,7 @@ export function ArticleDetailPage() {
                           <span key={item.articleId}>
                             {ref(item, {
                               label: t('parts.articles.actions.removeAlternative'),
-                              body: {
-                                alternativeArticleIds: article.alternatives
-                                  .filter((other) => other.articleId !== item.articleId)
-                                  .map((other) => other.articleId),
-                              },
+                              body: { removeAlternativeIds: [item.articleId] },
                             })}
                           </span>
                         ))}
@@ -349,9 +368,9 @@ export function ArticleDetailPage() {
                   </Group>
                 )}
                 {confirmError?.locationId === location.locationId && (
-                  <Alert color="red" mt="sm">
-                    {apiRefusalText(t, confirmError.error, 'parts.article.prices.confirmError')}
-                  </Alert>
+                  <Box mt="sm">
+                    <ArticleRefusal error={confirmError.error} fallbackKey="parts.article.prices.confirmError" onReload={reload} />
+                  </Box>
                 )}
               </OverviewCard>
             ))}
@@ -377,15 +396,20 @@ export function ArticleDetailPage() {
         saving={linkSaving}
         error={linkError}
         errorKey="parts.state.error"
+        onReload={() => {
+          setLinkError(null)
+          reload()
+        }}
       />
       <ArticleStateDialog
-        change={changeable && dialog !== null && STATE_CHANGES.includes(dialog) ? (dialog as ArticleStateChange) : null}
+        change={stateChange}
         article={article}
         onClose={() => setDialog(null)}
         onSaved={(saved) => {
           setArticle(saved)
           setDialog(null)
         }}
+        onReload={reload}
       />
     </Stack>
   )

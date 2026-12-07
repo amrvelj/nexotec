@@ -1,4 +1,5 @@
 {
+  "parts_alternative_add_and_remove": "Un articolo non può essere aggiunto e rimosso come alternativa allo stesso tempo.",
   "parts_alternative_itself": "Un articolo non è un'alternativa a sé stesso.",
   "parts_alternative_unknown": "Questa alternativa non è (più) un articolo dell'azienda. Ricaricate l'articolo e scegliete di nuovo.",
   "parts_article_double": "Esiste già un articolo di questo produttore con questo numero del produttore: {{number}} {{name}}. Confermate per salvarlo comunque.",

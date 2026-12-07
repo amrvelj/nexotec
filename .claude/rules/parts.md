@@ -109,7 +109,7 @@ Last verified 2026-12-07 against KAN-963 PR 10's branch (main@ddd3bdaf merged in
   price or «Listenpreis bestätigen» (ruling 220: the price in force entered again, same amount and
   basis, today's date and name).
 - **Links and merge (ADR-267 (o)–(s); decision 121, ruling 205).** `replaced_by_article_id` (no circle)
-  and `parts_article_alternative` (a pair stored once, read both ways; the save naming it owns it) —
+  and `parts_article_alternative` (a pair stored once, read both ways, owned by the save naming it; a save sends changes, never a list) —
   `article_links.py`. `article_merge.py`: the chosen article keeps its fields and prices in force; it
   takes the other's supplier numbers, shelf rows (needs the switch «Parts») and links, never closing
   a successor circle; price rows never move (`GET …/price-history` reads them through `merged_into`);

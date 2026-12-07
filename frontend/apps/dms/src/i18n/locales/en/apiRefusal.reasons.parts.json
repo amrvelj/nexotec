@@ -1,4 +1,5 @@
 {
+  "parts_alternative_add_and_remove": "An article cannot be added and removed as an alternative at the same time.",
   "parts_alternative_itself": "An article is no alternative to itself.",
   "parts_alternative_unknown": "This alternative is not (or no longer) an article of the business. Reload the article and choose again.",
   "parts_article_double": "An article of this manufacturer with this manufacturer's number already exists: {{number}} {{name}}. Confirm to save it all the same.",

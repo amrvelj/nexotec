@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Alert, Modal, Stack } from '@mantine/core'
+import { Modal, Stack } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -7,8 +7,8 @@ import { Picker, type PickerRow } from '@nexotec/ui-kit'
 import { api } from '../../../api/client'
 import type { PartsArticlePage, PartsArticleRead } from '../../../api/types'
 import { useAuth } from '../../../auth/AuthContext'
-import { apiRefusalText } from '../../../utils/apiRefusal'
 import { ArticleDialog } from './ArticleDialog'
+import { ArticleRefusal } from './ArticleRefusal'
 
 export interface ChosenArticle {
   id: string
@@ -30,16 +30,19 @@ interface ArticleChooseDialogProps {
   error?: unknown
   /** The fallback sentence for `error`. */
   errorKey: string
+  /** Reads the article again after a stale version (`error` a 409 naming the current one). */
+  onReload: () => void
 }
 
 /**
  * «Which article?» (KAN-963, T3): the successor or an alternative of an article (decision 121).
  * The kit's Picker over the articles list's search (decision 141: number, name, manufacturer's
  * number, a supplier's number, storage place), with T4 as its create path — the same dialog,
- * never a thinner copy. Whether the article may be chosen (a circle of successors, a merged
- * one) is the server's answer when the caller saves; this dialog decides nothing.
+ * never a thinner copy. It leaves out the articles the caller names (the article itself, the
+ * alternatives it has); whether the one chosen may be linked (a circle of successors, a merged
+ * one) is the server's answer when the caller saves.
  */
-export function ArticleChooseDialog({ opened, title, onClose, onChosen, exclude, saving, error, errorKey }: ArticleChooseDialogProps) {
+export function ArticleChooseDialog({ opened, title, onClose, onChosen, exclude, saving, error, errorKey, onReload }: ArticleChooseDialogProps) {
   const { t } = useTranslation()
   const { activeDealership } = useAuth()
   const dealershipId = activeDealership?.id ?? ''
@@ -55,13 +58,15 @@ export function ArticleChooseDialog({ opened, title, onClose, onChosen, exclude,
     queryKey: ['parts-article-choose', dealershipId, debouncedQuery],
     queryFn: () =>
       api.get<PartsArticlePage>(
-        `/dealerships/${dealershipId}/parts/articles?${new URLSearchParams({ q: debouncedQuery, limit: '10' }).toString()}`,
+        // Ten rows after the ones left out, so leaving them out does not empty the list.
+        `/dealerships/${dealershipId}/parts/articles?${new URLSearchParams({ q: debouncedQuery, limit: String(Math.min(10 + exclude.length, 60)) }).toString()}`,
       ),
     enabled: opened && dealershipId !== '' && debouncedQuery.trim().length > 0,
   })
 
   const rows: PickerRow[] = (search.data?.items ?? [])
     .filter((item) => !exclude.includes(item.id))
+    .slice(0, 10)
     .map((item) => ({ id: item.id, identifier: item.number, label: item.name, sublabel: item.articleGroupName ?? undefined }))
   const choose = (row: PickerRow) => {
     if (saving) return
@@ -72,7 +77,7 @@ export function ArticleChooseDialog({ opened, title, onClose, onChosen, exclude,
     <>
       <Modal opened={opened && !createOpen} onClose={onClose} title={title}>
         <Stack gap="sm">
-          {error != null && <Alert color="red">{apiRefusalText(t, error, errorKey)}</Alert>}
+          {error != null && <ArticleRefusal error={error} fallbackKey={errorKey} onReload={onReload} />}
           <Picker
             rows={rows}
             query={query}

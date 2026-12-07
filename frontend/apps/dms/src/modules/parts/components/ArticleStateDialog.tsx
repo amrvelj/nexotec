@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
-import { Alert, Stack, Text } from '@mantine/core'
+import { Stack, Text } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { FormDialog } from '@nexotec/ui-kit'
 import { api } from '../../../api/client'
 import type { PartsArticleRead, PartsArticleUpdate } from '../../../api/types'
 import { useAuth } from '../../../auth/AuthContext'
-import { apiRefusalText } from '../../../utils/apiRefusal'
+import { ArticleRefusal } from './ArticleRefusal'
 
 export type ArticleStateChange = 'check' | 'deactivate' | 'activate'
 
@@ -21,15 +21,17 @@ interface ArticleStateDialogProps {
   article: PartsArticleRead
   onClose: () => void
   onSaved: (article: PartsArticleRead) => void
+  /** Reads the article again after a stale version; the dialog stays open on what stands. */
+  onReload: () => void
 }
 
 /**
  * «Als geprüft markieren», «Deaktivieren» and «Aktivieren» on an article (KAN-963, T3; section
  * 3.1, decision 122): asked once, saved with the version shown. An inactive article keeps
- * everything and is active again with one click; «it asks first when the article has stock,
+ * everything and is made active again the same way; «it asks first when the article has stock,
  * holds or an open purchase» comes with those (KAN-965 on).
  */
-export function ArticleStateDialog({ change, article, onClose, onSaved }: ArticleStateDialogProps) {
+export function ArticleStateDialog({ change, article, onClose, onSaved, onReload }: ArticleStateDialogProps) {
   const { t } = useTranslation()
   const { activeDealership } = useAuth()
   const [submitting, setSubmitting] = useState(false)
@@ -69,7 +71,16 @@ export function ArticleStateDialog({ change, article, onClose, onSaved }: Articl
     >
       <Stack gap="sm">
         <Text fz="sm">{change ? t(`parts.state.${change}.text`, { number: article.number, name: article.name }) : null}</Text>
-        {error !== null && <Alert color="red">{apiRefusalText(t, error, 'parts.state.error')}</Alert>}
+        {error !== null && (
+          <ArticleRefusal
+            error={error}
+            fallbackKey="parts.state.error"
+            onReload={() => {
+              setError(null)
+              onReload()
+            }}
+          />
+        )}
       </Stack>
     </FormDialog>
   )

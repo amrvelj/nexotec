@@ -112,7 +112,8 @@
       "since": "dal {{date}}, {{name}}",
       "confirmList": "Confermare il prezzo di listino",
       "confirmError": "Non è stato possibile confermare il prezzo di listino."
-    }
+    },
+    "reload": "Ricaricare"
   },
   "dialog": {
     "newTitle": "Nuovo articolo",

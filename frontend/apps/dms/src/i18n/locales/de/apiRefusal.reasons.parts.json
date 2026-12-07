@@ -1,4 +1,5 @@
 {
+  "parts_alternative_add_and_remove": "Ein Artikel kann nicht zugleich als Alternative hinzugefügt und entfernt werden.",
   "parts_alternative_itself": "Ein Artikel ist keine Alternative zu sich selbst.",
   "parts_alternative_unknown": "Diese Alternative ist kein Artikel des Betriebs (mehr). Laden Sie den Artikel neu und wählen Sie erneut.",
   "parts_article_double": "Es gibt bereits einen Artikel dieses Herstellers mit dieser Herstellernummer: {{number}} {{name}}. Bestätigen Sie, um ihn trotzdem zu speichern.",

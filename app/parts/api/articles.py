@@ -59,7 +59,7 @@ from app.parts.schemas.article import (
     PartsArticleSupplierNumberRead,
     PartsArticleUpdate,
 )
-from app.parts.services import article_grid, article_merge, article_prices, articles
+from app.parts.services import article_grid, article_links, article_merge, article_prices, articles
 from app.parts.services.article_links import ArticleRef
 
 router = APIRouter(
@@ -304,7 +304,11 @@ def change_article(
         prices=price_changes(body.prices),
         confirm_double=body.confirm_double,
         checked=body.checked,
-        alternatives=body.alternative_article_ids,
+        alternatives=(
+            article_links.AlternativesChange(add=tuple(body.add_alternative_ids), remove=tuple(body.remove_alternative_ids))
+            if body.add_alternative_ids or body.remove_alternative_ids
+            else None
+        ),
     )
     db.commit()
     db.refresh(article)

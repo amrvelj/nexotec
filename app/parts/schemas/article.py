@@ -240,8 +240,11 @@ class PartsArticleUpdate(CamelModel):
     supplier_numbers: Annotated[list[PartsArticleSupplierNumber], Field(max_length=50)] | None = None
     # «Replaced by» (decision 121): another article of the Betrieb; null takes it away.
     replaced_by_article_id: uuid.UUID | None = None
-    # The alternatives (decision 121), when named: the article's whole list afterwards.
-    alternative_article_ids: Annotated[list[uuid.UUID], Field(max_length=50)] | None = None
+    # The alternatives (decision 121): the pairs this save makes and takes away. Never a whole
+    # list: a pair made from the other article does not move this one's version, so a list read
+    # before it would take it away unseen.
+    add_alternative_ids: list[uuid.UUID] = Field(default_factory=list, max_length=50)
+    remove_alternative_ids: list[uuid.UUID] = Field(default_factory=list, max_length=50)
     prices: list[PartsArticlePricesWrite] = Field(default_factory=list, max_length=50)
     confirm_double: bool = False
     # Takes «new, not checked» away (decision 122). It is never set here.

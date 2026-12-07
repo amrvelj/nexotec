@@ -658,11 +658,11 @@ def change_article(
     confirm_double: bool = False,
     checked: bool = False,
     refresh_prices: bool = False,
-    alternatives: list[uuid.UUID] | None = None,
+    alternatives: article_links.AlternativesChange | None = None,
 ) -> Article:
-    """Applies the fields in `changes` (the PATCH's fields set); `supplier_numbers` and
-    `alternatives`, when given, are the article's whole lists afterwards; `prices` are the prices
-    the request names.
+    """Applies the fields in `changes` (the PATCH's fields set); `supplier_numbers`, when given,
+    is the article's whole list afterwards; `alternatives` the pairs made and taken away; `prices`
+    are the prices the request names.
     `checked` takes «new, not checked» away. `refresh_prices` enters a price again though it
     stands (a part taken over from a supplier again, KAN-964)."""
 
@@ -688,7 +688,7 @@ def change_article(
         if "replaced_by_article_id" in cleaned:
             article_links.check_successor(db, article)
         if alternatives is not None:
-            linked, unlinked = article_links.set_alternatives(db, article, alternatives, actor_id=actor_id)
+            linked, unlinked = article_links.change_alternatives(db, article, alternatives, actor_id=actor_id)
             article_links.audit_the_other_side(db, article, linked=linked, unlinked=unlinked, actor_id=actor_id)
         if wanted is not None:
             _apply_supplier_numbers(db, article, wanted, group_id=group_id, actor_id=actor_id)

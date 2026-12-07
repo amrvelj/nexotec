@@ -9,10 +9,13 @@ ADR-267 (6), (o), (p)).
   `parts_successor_cycle`).
 - **Alternatives** (`parts_article_alternative`): «linked both ways and offered when the article
   is not free» — a pair is stored once (the lower id first) and read from either side; when an
-  article is «not free» needs stock (KAN-965, KAN-1007). A save names the article's whole list.
-  The pair belongs to the article whose save names it: that article's version moves and its
-  audit entry lists the pairs; the other article's own fields do not change, so its version
-  stays, and it gets an audit entry of its own (`alternative_linked` / `alternative_unlinked`).
+  article is «not free» needs stock (KAN-965, KAN-1007). A save names the pairs it makes and the
+  pairs it takes away, never a whole list: the other article's version does not move when a
+  pair is made with it, so a list read before that would take the new pair away unseen (the
+  review of KAN-963 PR 13). The pair belongs to the article whose save names it: that article's
+  version moves and its audit entry lists the pairs; the other article's own fields do not
+  change, so its version stays, and it gets an audit entry of its own (`alternative_linked` /
+  `alternative_unlinked`).
 - «Neither changes a line by itself» (decision 121): nothing here touches an order.
 
 Every caller holds the Betrieb's master-data lock (`articles._lock_for_write`): every article
@@ -124,29 +127,46 @@ def alternative_ids(db: Session, article_id: uuid.UUID) -> set[uuid.UUID]:
     return {other if one == article_id else one for one, other in rows}
 
 
-def set_alternatives(
-    db: Session, article: Article, wanted: Iterable[uuid.UUID], *, actor_id: uuid.UUID | None
-) -> tuple[set[uuid.UUID], set[uuid.UUID]]:
-    """`wanted` is the article's whole list of alternatives afterwards. Returns the articles
-    linked and unlinked. A name twice counts once; the article itself, or an article that is
-    not a live one of the Betrieb, is refused."""
+@dataclass(frozen=True)
+class AlternativesChange:
+    """The pairs a save makes (`add`) and takes away (`remove`); a name twice counts once."""
 
-    wanted_ids = list(dict.fromkeys(wanted))
-    for index, other_id in enumerate(wanted_ids):
+    add: tuple[uuid.UUID, ...] = ()
+    remove: tuple[uuid.UUID, ...] = ()
+
+
+def change_alternatives(
+    db: Session, article: Article, change: AlternativesChange, *, actor_id: uuid.UUID | None
+) -> tuple[set[uuid.UUID], set[uuid.UUID]]:
+    """Makes and takes away the pairs `change` names. Returns the articles linked and unlinked.
+    An article to add is another live article of the Betrieb (422 otherwise); one named both to
+    add and to remove is refused. A pair that stands already, or one taken away that does not
+    stand, changes nothing."""
+
+    add_ids = list(dict.fromkeys(change.add))
+    remove_ids = list(dict.fromkeys(change.remove))
+    for index, other_id in enumerate(remove_ids):
+        if other_id in add_ids:
+            raise _refuse(
+                "parts_alternative_add_and_remove",
+                "An article is named both to add and to remove as an alternative.",
+                field=f"removeAlternativeIds.{index}",
+            )
+    for index, other_id in enumerate(add_ids):
         if other_id == article.id:
             raise _refuse(
-                "parts_alternative_itself", "An article is no alternative to itself.", field=f"alternativeArticleIds.{index}"
+                "parts_alternative_itself", "An article is no alternative to itself.", field=f"addAlternativeIds.{index}"
             )
-    live = _live(db, article.tenant_id, wanted_ids)
-    for index, other_id in enumerate(wanted_ids):
+    live = _live(db, article.tenant_id, add_ids)
+    for index, other_id in enumerate(add_ids):
         if other_id not in live:
             raise _refuse(
                 "parts_alternative_unknown",
                 "The alternative is not an article of this business.",
-                field=f"alternativeArticleIds.{index}",
+                field=f"addAlternativeIds.{index}",
             )
     standing = alternative_ids(db, article.id)
-    added, removed = set(wanted_ids) - standing, standing - set(wanted_ids)
+    added, removed = set(add_ids) - standing, set(remove_ids) & standing
     for other_id in sorted(removed):
         low, high = _pair(article.id, other_id)
         db.execute(
@@ -201,11 +221,12 @@ def move_alternatives(db: Session, *, from_article: Article, to_article: Article
 
 
 __all__ = [
+    "AlternativesChange",
     "ArticleRef",
     "alternative_ids",
     "audit_the_other_side",
+    "change_alternatives",
     "check_successor",
     "move_alternatives",
     "refs",
-    "set_alternatives",
 ]

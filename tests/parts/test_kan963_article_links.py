@@ -116,7 +116,7 @@ def test_alternatives_are_read_both_ways_and_belong_to_the_save_that_names_them(
     ate = a.create(client, shop, "BB-A-1", "Bremsbeläge ATE")
     textar = a.create(client, shop, "BB-T-1", "Bremsbeläge Textar")
 
-    linked = a.change(client, shop, bosch, {"alternativeArticleIds": [ate["id"], textar["id"], ate["id"]]})
+    linked = a.change(client, shop, bosch, {"addAlternativeIds": [ate["id"], textar["id"], ate["id"]]})
 
     assert [item["number"] for item in linked["alternatives"]] == ["BB-A-1", "BB-T-1"]
     assert linked["version"] == bosch["version"] + 1
@@ -126,15 +126,34 @@ def test_alternatives_are_read_both_ways_and_belong_to_the_save_that_names_them(
     assert _actions(db_session, ate["id"]) == ["create", "alternative_linked"]
     assert len(db_session.scalars(select(ArticleAlternative)).all()) == 2
 
-    # The whole list: ATE goes, Textar stays; the same list again writes nothing.
-    fewer = a.change(client, shop, linked, {"alternativeArticleIds": [textar["id"]]})
+    # ATE taken away, Textar stays; taking it away again, or adding Textar again, writes nothing.
+    fewer = a.change(client, shop, linked, {"removeAlternativeIds": [ate["id"]]})
     assert [item["number"] for item in fewer["alternatives"]] == ["BB-T-1"]
     assert a.read(client, shop, ate)["alternatives"] == []
     assert _actions(db_session, ate["id"])[-1] == "alternative_unlinked"
-    assert a.change(client, shop, fewer, {"alternativeArticleIds": [textar["id"]]}) == fewer
+    assert a.change(client, shop, fewer, {"removeAlternativeIds": [ate["id"]], "addAlternativeIds": [textar["id"]]}) == fewer
     # Named from the other side, the pair is the same one.
-    a.change(client, shop, a.read(client, shop, textar), {"alternativeArticleIds": [bosch["id"]]})
+    a.change(client, shop, a.read(client, shop, textar), {"addAlternativeIds": [bosch["id"]]})
     assert len(db_session.scalars(select(ArticleAlternative)).all()) == 1
+
+
+def test_a_save_from_an_older_read_keeps_a_pair_made_since_from_the_other_side(client, db_session, shop):
+    """The review of KAN-963 PR 13: a pair made from the other article does not move this one's
+    version, so a save sent with a list read before it took the pair away with a 200. A save
+    names its changes now, and the pair stays."""
+
+    bosch = a.create(client, shop, "BB-B-1", "Bremsbeläge Bosch")
+    ate = a.create(client, shop, "BB-A-1", "Bremsbeläge ATE")
+    textar = a.create(client, shop, "BB-T-1", "Bremsbeläge Textar")
+    read_before = a.read(client, shop, ate)
+
+    a.change(client, shop, bosch, {"addAlternativeIds": [ate["id"]]})
+    # ATE's page, read before that, adds Textar with the version it holds — still the version in force.
+    assert a.read(client, shop, ate)["version"] == read_before["version"]
+    saved = a.change(client, shop, read_before, {"addAlternativeIds": [textar["id"]]})
+
+    assert sorted(item["number"] for item in saved["alternatives"]) == ["BB-B-1", "BB-T-1"]
+    assert [item["number"] for item in a.read(client, shop, bosch)["alternatives"]] == ["BB-A-1"]
 
 
 def test_an_alternative_is_another_live_article_of_the_betrieb(client, db_session, shop):
@@ -142,10 +161,14 @@ def test_an_alternative_is_another_live_article_of_the_betrieb(client, db_sessio
     other = a.create(client, shop, "BB-A-1", "Bremsbeläge ATE")
     foreign = a.create(client, a.make_shop(client, db_session), "F-1", "Fremd")
 
-    itself = a.change(client, shop, article, {"alternativeArticleIds": [other["id"], article["id"]]}, status=422)
-    assert itself["error"]["details"] == {"reason": "parts_alternative_itself", "field": "alternativeArticleIds.1"}
-    unknown = a.change(client, shop, article, {"alternativeArticleIds": [foreign["id"]]}, status=422)
-    assert unknown["error"]["details"] == {"reason": "parts_alternative_unknown", "field": "alternativeArticleIds.0"}
+    itself = a.change(client, shop, article, {"addAlternativeIds": [other["id"], article["id"]]}, status=422)
+    assert itself["error"]["details"] == {"reason": "parts_alternative_itself", "field": "addAlternativeIds.1"}
+    unknown = a.change(client, shop, article, {"addAlternativeIds": [foreign["id"]]}, status=422)
+    assert unknown["error"]["details"] == {"reason": "parts_alternative_unknown", "field": "addAlternativeIds.0"}
+    both = a.change(
+        client, shop, article, {"addAlternativeIds": [other["id"]], "removeAlternativeIds": [other["id"]]}, status=422
+    )
+    assert both["error"]["details"] == {"reason": "parts_alternative_add_and_remove", "field": "removeAlternativeIds.0"}
     assert db_session.scalars(select(ArticleAlternative)).all() == []
 
 
@@ -179,7 +202,7 @@ def test_a_merge_keeps_the_chosen_article_and_takes_the_others_numbers_shelf_and
         prices=[{"locationId": seat, "entered": "gross", "listPrice": "9.00"}, {"locationId": north, "entered": "gross", "listPrice": "10.00"}],
     )
     alternative = a.create(client, shop, "OL-CASTROL", "Castrol 5W-30", unitId=shop.litre)
-    goes = a.change(client, shop, goes, {"alternativeArticleIds": [alternative["id"]]})
+    goes = a.change(client, shop, goes, {"addAlternativeIds": [alternative["id"]]})
     older = a.create(client, shop, "OL-ALT", "Altes Öl", unitId=shop.litre)
     older = a.change(client, shop, older, {"replacedByArticleId": goes["id"]})
 
@@ -264,7 +287,7 @@ def test_a_merged_article_is_changed_no_more_and_merged_no_more(client, db_sessi
     # It is no successor and no alternative any more.
     assert a.reason(a.change(client, shop, third, {"replacedByArticleId": gone["id"]}, status=422)) == "parts_successor_unknown"
     assert (
-        a.reason(a.change(client, shop, third, {"alternativeArticleIds": [gone["id"]]}, status=422))
+        a.reason(a.change(client, shop, third, {"addAlternativeIds": [gone["id"]]}, status=422))
         == "parts_alternative_unknown"
     )
     # Nor a double of a new article with its manufacturer's pair.
@@ -464,7 +487,7 @@ def test_a_merge_tells_the_third_articles_whose_alternative_moved(client, db_ses
     stays = a.create(client, shop, "S-1", "Bleibt")
     goes = a.create(client, shop, "M-1", "Geht")
     third = a.create(client, shop, "T-1", "Dritter")
-    a.change(client, shop, goes, {"alternativeArticleIds": [third["id"]]})
+    a.change(client, shop, goes, {"addAlternativeIds": [third["id"]]})
 
     _merge(client, shop, stays, a.read(client, shop, goes))
 

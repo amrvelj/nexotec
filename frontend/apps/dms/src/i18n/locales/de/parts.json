@@ -112,7 +112,8 @@
       "since": "seit {{date}}, {{name}}",
       "confirmList": "Listenpreis bestätigen",
       "confirmError": "Der Listenpreis konnte nicht bestätigt werden."
-    }
+    },
+    "reload": "Neu laden"
   },
   "dialog": {
     "newTitle": "Neuer Artikel",
