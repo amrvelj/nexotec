@@ -16,7 +16,7 @@ paths:
   - "scripts/check_concurrent_alembic_upgrade.py"
 ---
 <!-- Maintainer note. ADR-015 (PR-3 chains), ADR-011, ADR-021, ADR-088, ADR-133, ADR-134, rule 2. KAN-615
-(2026-11-13) cut it to the invariants; data-migration scripts are migrations-scripts.md. Last verified against main@2b15507 (2026-11-30). -->
+(2026-11-13) cut it to the invariants; data-migration scripts are migrations-scripts.md. Last verified against main@ddd3bda (2026-12-07). -->
 
 # Schema and migrations
 

@@ -13,7 +13,7 @@ paths:
   - "frontend/apps/dms/src/components/users/**"
 ---
 <!-- Maintainer note. D-A-03; KAN-221, KAN-764. Split out of platform-permissions.md by KAN-877
-(2026-12-01): app/core/permissions.py does not need it. Last verified against main@3e7e9d0 (2026-12-01). -->
+(2026-12-01): app/core/permissions.py does not need it. Last verified against main@ddd3bda (2026-12-07). -->
 
 # The staff role (`platform_admin`)
 

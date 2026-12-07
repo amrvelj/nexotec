@@ -9,10 +9,11 @@ paths:
   - "frontend/apps/dms/src/**/*aluation*"
   - "frontend/apps/dms/src/modules/valuation/**"
   - "frontend/packages/ui-kit/src/components/Valuation*Badge.tsx"
+  - "tests/valuation/test_kan9*.py"
 ---
 <!-- Maintainer note. PRD-Vehicles (FR-V-09, FR-V-17); ADR-029, ADR-048 as amended, ADR-066, ADR-070.
 KAN-615 (2026-11-13) cut it to the invariants; what the confirmation, Sales and Stock do with a
-valuation is valuation-trade-in.md. Last verified against main@2b15507 (2026-11-30). -->
+valuation is valuation-trade-in.md. Last verified against main@ddd3bda (2026-12-07). -->
 
 # Valuations
 
@@ -29,7 +30,8 @@ valuation is valuation-trade-in.md. Last verified against main@2b15507 (2026-11-
   is set once on a valuation naming none: by «Kontakt zuordnen» while unused and no open contract carries it, or by the signing,
   which hands the contract's buyer over — KAN-928, `valuation-trade-in.md`). «Neu
   bewerten» creates a new row whose `supersedesValuationId` names the old one (no read marks the
-  old one superseded yet). A manual figure is **marked manual everywhere it renders**.
+  old one superseded yet). A manual figure is **marked manual everywhere it renders**. Stock reads a car's
+  list through `valuation.public.list_valuations_for_car`, one hop down (ADR-270).
 - **A valuation follows a contact merge** (KAN-945): `valuation.contact_merged` moves every
   valuation naming the duplicate to the end of the survivor's merge chain, with its label and
   `contact_label_refreshed_at` (audited `valuation_contact_merged`; figures, status and carry rows

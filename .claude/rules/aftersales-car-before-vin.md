@@ -9,6 +9,9 @@ paths:
   - "frontend/apps/dms/src/modules/aftersales/components/order-detail/Vin*.tsx"
   - "frontend/apps/dms/src/modules/aftersales/components/order-detail/useVinOtherOrders.ts"
 ---
+<!-- Maintainer note. KAN-862 (Anto, 2026-12-02, «record only»); ADR-242 as amended, ADR-085; ruling 185 of
+«Build slice 1 - the order backbone». Written by KAN-862, given its note by KAN-1044 (drift audit 2026-12-07).
+Last verified against main@ddd3bda (2026-12-07). -->
 
 # Aftersales: a car before its VIN (KAN-862; ADR-242, ruling 185)
 

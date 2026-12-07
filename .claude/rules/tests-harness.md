@@ -7,9 +7,11 @@ paths:
   - "tests/checkout_guard.py"
   - "tests/test_postgres_test_isolation.py"
   - "tests/test_demo_models_off_production_base.py"
+  - "tests/test_migration_*.py"
+  - "tests/**/test_migrated_*.py"
 ---
-<!-- Maintainer note. ADR-011, ADR-130 (per-worker databases). Moved out of tests.md by KAN-615
-(2026-11-13). Last verified against main@2b15507 (2026-11-30). -->
+<!-- Maintainer note. ADR-011, ADR-130 (per-worker databases), ADR-301. Moved out of tests.md by KAN-615
+(2026-11-13). Last verified against main@ddd3bda (2026-12-07). -->
 
 # The Postgres test harness
 
@@ -33,3 +35,7 @@ paths:
   checkout's `dms_test_<slug>` — only the own name, its `_gw<n>` and the suite's listed scratch suffixes pass (KAN-802,
   `_DERIVED`; a new derived name is added there), and git failing to say worktree-or-not refuses; names outside that
   scheme (CI's) are not judged.
+- **A migration test takes its database from `tests/migration_support.py`** (KAN-1017, ADR-301): `migrated_copy()`
+  is a copy of a per-worker template migrated once to `heads`, and `run_alembic` runs Alembic in-process; only a
+  test of the command line itself (two concurrent upgraders, `--sql`, the lock across an autocommit block) keeps
+  a subprocess.

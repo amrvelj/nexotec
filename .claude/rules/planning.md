@@ -7,12 +7,13 @@ paths:
   - "frontend/apps/dms/src/modules/planning/**"
   - "frontend/packages/ui-kit/src/planner/**"
   - "tests/planning/**"
+  - "app/planning_vehicle_merge.py"
 ---
 <!-- Maintainer note. ADR-211 (KAN-804, 2026-11-24), amending ADR-131. Summarises Decision A of
 «Architecture decisions of slice 1» https://app.notion.com/p/4223e79334dd816e941bf780af822854 and
 section 3.8 of «Build slice 1 - the order backbone» https://app.notion.com/p/4223e79334dd81d8b83bc1fbf4376c74
 (binding; read the section before building against a line). Built by KAN-808 (backend) and KAN-809 (page).
-Last verified against main@2b15507 (2026-11-30) -->
+Last verified against main@ddd3bda (2026-12-07). -->
 
 # Planning — the planner every context books through
 
@@ -34,7 +35,8 @@ Last verified against main@2b15507 (2026-11-30) -->
   through `platform.public` (T5). A type copied from a starting set (ADR-222, PR-1d below) is a
   sample until changed or confirmed; the database refuses a rank or factor on one. A deactivated
   location takes no planner resource (422 `planning_location_inactive`, active or not). Exporter,
-  reconciliation and chain (`9a5bf8ec0ed6`) registered.
+  reconciliation and chain (`9a5bf8ec0ed6`) registered. A list entry's or workplace's name is unique ignoring
+  case, folded by `app/core/text_fold.fold_name` (ADR-294).
 - **Built (KAN-808 PR-1b; ADR-221 (4)):** the nightly label refreshes `planning.person_labels` (a
   person's user name) and `planning.location_labels` (every resource's location name),
   `services/labels.py`, through `platform.public`, before `reconciliation.run_all`, under the shared
@@ -73,7 +75,7 @@ Last verified against main@2b15507 (2026-11-30) -->
   `planning-work-follow.md`.
 - **`planning.public`:** `book`, `move`, `release`, `block` (each commits its own transaction, ADR-047
   pattern B, and takes an idempotency key; a replay returns the booking as it now stands),
-  `bookings_of_reference` (a read), `register_settings`, the frozen records (`BookingRecord`,
+  `bookings_of_reference` (a read), `move_bookings_of_merged_vehicle`, `register_settings`, the frozen records (`BookingRecord`,
   `BookingOutcome` …) and enums. Events (`services/booking_facts.py`, one payload shape):
   `planning.booking.booked` (a block too), `.moved`, `.released`, `.marked_for_replanning`; each
   resource in the payload carries its label (KAN-812). The page's HTTP routes call the services inside
@@ -100,31 +102,14 @@ Last verified against main@2b15507 (2026-11-30) -->
   the language as it now stands (re-read through `platform.public`; the old name moves into `name_translations`; a
   name the list already uses is skipped), audit `starting_set_renamed` (no actor). The language is set on the
   Betrieb screen only (Anto, 2026-11-27, option A).
-- **Built (KAN-808 PR-2): the S7 screen** `/administration/planner-resources` (`PlannerResourcesPage`,
-  `components/plannerResources/`; Verwaltung entry shown with `aftersales`, capability `planner_resources` — read-only
-  without the write). It embeds the shared `SettingRows` for O6 and O7 (the same rows as
-  `/administration/settings/planning`; their `divides`/`multipleOf` hinted and checked, `platform-settings.md`), then
-  the three lists — a name in the UI language from `nameTranslations`, else `name`; a sample badge with «Bestätigen»;
-  delete offered disabled while a resource uses the entry — and the resources per location (filter): a person added
-  from `/person-candidates` with the kit's `Picker`, a workplace by name; type, qualifications, sort order, deactivate
-  (a confirm that says its bookings are marked) and reactivate; `personActsHere: false` marked «Arbeitet nicht mehr
-  hier»; the working week a PUT with If-Match. Every versioned write sends If-Match; a refusal shows through
-  `apiRefusalText`, a stale 409 with «Neu laden». The booking UI is the planner page (below).
-- **Built (KAN-809; ADR-231): the planner page** `/planner` (`modules/planning`, sidebar «Planer» with
-  `aftersales`), PL1: one Europe/Zurich day of one location (both in the URL), a row per person and per
-  workplace in the kit's `ResourceDayGrid`, off-duty hatched, «neu einplanen» in words. API
-  `api/bookings.py`, matrix row `planner` (ruling 180: aftersales and the manager read and write):
-  `GET …/planning/day` (bookings not released holding a resource of the location, overlapping the day;
-  O6 or null), `PATCH …/bookings/{id}` (move, If-Match, `confirmedWarnings`), `POST …/bookings/{id}/release`,
-  `POST …/blocks`. PL2 changes and releases only — work and slots are booked from the order (KAN-812;
-  Anto, 2026-11-26); a warning is overruled by re-sending exactly the warnings shown, and the dialog says
-  it is recorded. PL4: people and/or workplaces, from, to, an optional note (no car, no weekly repeat).
-  Times are Zurich's whatever the browser's zone (`plannerTime.ts`).
+- **The S7 screen and the planner page** (KAN-808 PR-2, KAN-809): `planning-screens.md`.
 - **It owns:** resources (people, workplaces, bookable cars) with their types, qualifications and
   working hours; bookings and blocks; the overlap rule; the record of an overruled warning.
 - **It owns no order, car or customer.** A caller's reference is the three-column pattern (id, label,
-  `labelRefreshedAt`), passed in by the caller — the car of a work booking too; how its labels are
-  refreshed is ADR-221 T5/T6 (not yet: planning cannot read a context above it).
+  `labelRefreshedAt`), passed in by the caller — the car of a work booking too. The car moves on facts only, as a
+  reference move (no version, fact or history): `planning.order_bookings_on_vehicle_identified` (KAN-862) and
+  `planning.bookings_on_vehicle_merged` (`move_bookings_of_merged_vehicle`, composed in `app/planning_vehicle_merge.py`,
+  KAN-939). Its labels: ADR-221 T5/T6 (not yet: planning cannot read a context above it).
 - **Section 3.8 in short:** checks 16 and 17 refuse; check 18, the slots and a block warn; a block is
   always possible. Two people on one job, two jobs on one car at one workplace, hours planned above
   hours sold: allowed. No rule lives only in the frontend.

@@ -13,11 +13,15 @@ paths:
   - "tests/reporting/test_kan225_public_stock_projection.py"
   - "tests/integration/test_integration_autoscout24_adapter.py"
   - "tests/stock_support.py"
+  - "tests/inventory/test_kan9*.py"
+  - "tests/cross_context/test_kan925_*.py"
+  - "frontend/apps/dms/src/modules/stock/pricePlausibility.ts"
+  - "frontend/apps/dms/src/modules/stock/components/stock-detail/usePriceConfirmation.tsx"
 ---
 <!-- Maintainer note. PRD-Stock; ADR-045/049/052/054/055/057/062/070/074/087/103/116/117/174/179.
 KAN-615 (2026-11-13) cut it to the invariants: purchase and storno are inventory-purchase.md,
 reservations inventory-reservation.md, VINs inventory-vin-correction.md, screens
-inventory-screens.md. Last verified against main@2b15507 (2026-11-30). -->
+inventory-screens.md. Last verified against main@ddd3bda (2026-12-07). -->
 
 # Stock and inventory
 
