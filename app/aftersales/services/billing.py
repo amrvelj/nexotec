@@ -65,8 +65,7 @@ from app.aftersales.models.service_order import (
     ServiceOrderState,
     live_job,
 )
-from app.aftersales.models.service_stay import ServiceOrderStay
-from app.aftersales.services import order_money, work_guard, workshop_status
+from app.aftersales.services import order_money, workshop_status
 from app.aftersales.services.billing_settings import billing_step_minutes
 from app.aftersales.services.clocks import counted_minutes
 from app.aftersales.services.service_order import publish_order_fact, record_order_change, refuse_frozen
@@ -226,6 +225,13 @@ def latest_failed_check_at(db: Session, order: ServiceOrder) -> dt.datetime | No
         .order_by(ServiceOrderQualityCheck.checked_at.desc(), ServiceOrderQualityCheck.id.desc())
         .limit(1)
     )
+
+
+def latest_failed_check_at_of(checks: list[ServiceOrderQualityCheck]) -> dt.datetime | None:
+    """`latest_failed_check_at` from the order's checks newest first, as the caller has read them
+    (`workshop_status.OrderRows.checks`, KAN-1039)."""
+
+    return next((check.checked_at for check in checks if not check.passed), None)
 
 
 def _billed_jobs(jobs: list[ServiceOrderJob]) -> list[ServiceOrderJob]:
@@ -452,16 +458,6 @@ def _jobs(db: Session, order: ServiceOrder) -> list[ServiceOrderJob]:
     )
 
 
-def _positions(db: Session, order: ServiceOrder) -> list[ServiceOrderPosition]:
-    return list(
-        db.scalars(
-            select(ServiceOrderPosition)
-            .where(ServiceOrderPosition.service_order_id == order.id)
-            .order_by(ServiceOrderPosition.sort_index, ServiceOrderPosition.id)
-        )
-    )
-
-
 @dataclasses.dataclass(frozen=True)
 class BilledLine:
     position: ServiceOrderPosition
@@ -561,18 +557,19 @@ def change_terms(
 # --- the review -------------------------------------------------------------------------------
 
 
-def _car_received(db: Session, order: ServiceOrder) -> bool:
-    return db.scalar(select(ServiceOrderStay.id).where(ServiceOrderStay.service_order_id == order.id).limit(1)) is not None
-
-
 def _review(
     db: Session,
     order: ServiceOrder,
-    jobs: list[ServiceOrderJob],
-    positions: list[ServiceOrderPosition],
+    rows: workshop_status.OrderRows,
     times: list[TimeFacts],
     totals: PayerTotal | None,
 ) -> Review:
+    """Every stop and warning at once (decision 72), from the order's rows as `facts_of` read them
+    and the workshop status' own inputs worked out from those rows (KAN-1039: the review asked the
+    jobs, the positions, the check and the running clock again)."""
+
+    jobs, positions = rows.jobs, rows.positions
+    inputs = workshop_status.inputs_for(db, order, rows=rows)
     stops: list[Finding] = []
     warnings: list[Finding] = []
     # KAN-862 (ADR-242 (5), ruling 185): no order is billed for a car without its VIN.
@@ -586,15 +583,15 @@ def _review(
     undecided = [job.id for job in jobs if job.stopped_at is not None and job.hours_billed is None]
     if undecided:
         stops.append(_finding(STOP_STOPPED_HOURS_OPEN, jobs=undecided))
-    if work_guard.clock_running_on_order(db, tenant_id=order.tenant_id, order_id=order.id):
+    if inputs.clock_running:
         stops.append(_finding(STOP_CLOCK_RUNS))
-    if not _car_received(db, order):
+    # The car was received: the order has a stay (running or left).
+    if not rows.stays:
         stops.append(_finding(STOP_CAR_NOT_RECEIVED))
-    labour = workshop_status.counted_labour(db, order)
+    labour = workshop_status.counted_labour_of(jobs, positions)
     open_labour = [p.id for p in labour if p.done_at is None]
     if open_labour:
         stops.append(_finding(STOP_WORK_NOT_DONE, positions=open_labour))
-    inputs = workshop_status.inputs_for(db, order)
     if inputs.check_failed or (inputs.check_needed and not inputs.check_passed):
         stops.append(_finding(STOP_CHECK_OPEN))
     unchosen = [t.position.id for t in times if t.chosen is None]
@@ -614,14 +611,15 @@ def _review(
 
 
 def facts_of(db: Session, *, order: ServiceOrder, group_id: uuid.UUID) -> BillingFacts:
-    jobs = _jobs(db, order)
-    positions = _positions(db, order)
+    # KAN-1039: the order's jobs, positions, checks and stays are read once and handed on.
+    rows = workshop_status.read_rows(db, order)
+    jobs, positions = rows.jobs, rows.positions
     step = billing_step_minutes(db, dealership_id=order.tenant_id, location_id=order.location_id)
-    failed_at = latest_failed_check_at(db, order)
+    failed_at = latest_failed_check_at_of(rows.checks)
     times = _time_facts(db, order, jobs, positions, step=step, failed_at=failed_at)
     lines = billed_lines(jobs, positions, times)
     totals = billing_totals(lines, cash_rounding=get_dealership_cash_rounding(db, order.tenant_id))
-    review = _review(db, order, jobs, positions, times, totals)
+    review = _review(db, order, rows, times, totals)
     return BillingFacts(
         order=order, jobs=jobs, positions=positions, times=times, totals=totals,
         terms=payment_terms(db, order=order, group_id=group_id), review=review,

@@ -1,5 +1,5 @@
 """KAN-1039: a service order's writes and its billing read share what one request has read —
-recording the desk's answers and adding a position ask each table once, however many jobs and positions the order
+recording the desk's answers, adding a position and reading «Verrechnung» ask each table once, however many jobs and positions the order
 holds, and no SELECT is sent twice in one request. Counted with a statement counter on the
 engine (Postgres lane), as KAN-996's test does for the order's read."""
 
@@ -41,6 +41,12 @@ WRITES_PER_ANSWERED_JOB = 5
 # the running clock and the projection row, then the order's read (as above, with the running
 # clocks of the waiting jobs).
 POSITION_SELECT_CEILING = 32
+# The statements of `GET …/billing` after KAN-1039 (all SELECTs): the session guard (2), the order,
+# its rows once (jobs, positions, answers, checks, stays), the billing step, the clocks and the
+# chosen times of its labour by time, the cash rounding, the running clock, the payment terms
+# (the invoice recipient, the Betrieb's default) and the package. A check on the order adds one
+# (a clock started after it).
+BILLING_CEILING = 16
 
 
 def _order(client, db, *, jobs: int, positions: int):
@@ -150,5 +156,35 @@ def test_adding_a_position_reads_each_table_once_however_many_jobs_and_positions
 @pytest.mark.parametrize("accepted", [False, True], ids=["draft_job", "accepted_job_waits_again"])
 def test_adding_a_position_asks_no_select_twice(client, db_session, engine, accepted):
     statements = _add_position(client, db_session, engine, LARGE, accepted=accepted)
+
+    assert _repeated_selects(statements) == {}
+
+
+# --- GET …/billing --------------------------------------------------------------------------------
+
+
+def _read_billing(client, db, engine, size) -> list[str]:
+    jobs, positions = size
+    betrieb, order = _order(client, db, jobs=jobs, positions=positions)
+    response = _answer(client, betrieb, order)
+    assert response.status_code == 201, response.text
+    statements, response = _counted(
+        engine, lambda: client.get(f"/v1/service-orders/{order['id']}/billing", headers=headers(betrieb))
+    )
+    assert response.status_code == 200, response.text
+    assert len(response.json()["times"]) == jobs * positions
+    return statements
+
+
+def test_the_billing_read_reads_each_table_once_however_many_jobs_and_positions(client, db_session, engine):
+    few = _read_billing(client, db_session, engine, SMALL)
+    many = _read_billing(client, db_session, engine, LARGE)
+
+    assert len(many) == len(few), "\n".join(many)
+    assert len(many) <= BILLING_CEILING, "\n".join(many)
+
+
+def test_the_billing_read_asks_no_select_twice(client, db_session, engine):
+    statements = _read_billing(client, db_session, engine, LARGE)
 
     assert _repeated_selects(statements) == {}
