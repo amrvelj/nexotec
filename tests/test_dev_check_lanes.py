@@ -257,15 +257,16 @@ def test_a_backend_file_the_spa_tests_read_runs_the_frontend_lane(check):
     assert "frontend" in check.lanes_for(["tests/test_frontend_knows_backend_refusals.py"])
 
 
-# KAN-999: the frontend lanes run beside the others. api-types regenerates schema.d.ts before the
-# frontend lane type-checks against it; the side lanes' output is replayed whole, after the rest.
-def test_the_side_lanes_run_beside_the_others_in_order_and_are_replayed(check, tmp_path, capsys):
+# KAN-999: api-types regenerates schema.d.ts first, alone - the frontend lane type-checks against it
+# and backend tests read it; then the frontend lane runs beside the others, its output replayed whole.
+def test_api_types_runs_first_then_the_frontend_lane_beside_the_others(check, tmp_path, capsys):
     import threading
 
     frontend_started = threading.Event()
     order: list[str] = []
 
     def backend():
+        order.append("backend")
         print("backend says hello")
         # waits for the frontend lane: one after the other, this would time out and fail
         return frontend_started.wait(timeout=20)
@@ -285,11 +286,11 @@ def test_the_side_lanes_run_beside_the_others_in_order_and_are_replayed(check, t
     log = tmp_path / "side.log"
     results = check.run_lanes(["backend", "api-types", "frontend"], runners, str(log))
     assert results == {"backend": True, "api-types": True, "frontend": True}
-    assert order == ["api-types", "frontend"]
+    assert order[0] == "api-types" and set(order[1:]) == {"backend", "frontend"}  # nothing reads it mid-write
     out = capsys.readouterr().out
     assert "backend says hello" not in log.read_text() and "frontend checked" in log.read_text()
-    assert out.index("backend says hello") < out.index("==== output of api-types, frontend") < \
-        out.index("api-types regenerated") < out.index("frontend checked")
+    assert out.index("api-types regenerated") < out.index("backend says hello") < \
+        out.index("==== output of frontend") < out.index("frontend checked")
 
 
 def test_a_side_lane_that_fails_or_crashes_is_a_fail(check, tmp_path, capsys):
