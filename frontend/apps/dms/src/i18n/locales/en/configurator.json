@@ -47,7 +47,7 @@
     },
     "fields": {
       "modelTypeName": "Model type",
-      "totalPs": "Total PS",
+      "totalPs": "Total hp",
       "totalKw": "Total kW",
       "systemKw": "System kW",
       "homologationClass": "Type-approval class",

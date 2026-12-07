@@ -42,7 +42,7 @@
     "bodyStyle": "Body",
     "drivetrain": "Drive",
     "transmission": "Transmission",
-    "ps": "PS",
+    "ps": "hp",
     "kw": "kW",
     "displacementCcm": "Displacement (cm³)",
     "cylinders": "Cylinders",

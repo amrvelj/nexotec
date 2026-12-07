@@ -158,3 +158,50 @@ describe('SalesDocumentsSection — an offer with a live contract generates no d
     expect(screen.queryByText(/edit the contract/)).not.toBeInTheDocument()
   })
 })
+
+describe('SalesDocumentsSection — a cancelled offer generates no document (KAN-1034)', () => {
+  it('disables «Dokument erzeugen» and says why, before any click', async () => {
+    const backend = installFakeBackend([
+      { method: 'GET', match: /^\/sales\/offers\/o1\/documents$/, handler: () => ({ items: [], nextCursor: null }) },
+    ])
+    renderWithProviders(<SalesDocumentsSection ownerType="offer" ownerId="o1" offerCancelled />)
+
+    expect(await screen.findByRole('button', { name: i18n.t('salesDocuments.generate') })).toBeDisabled()
+    expect(screen.getByText(i18n.t('salesDocuments.offerCancelled'))).toBeInTheDocument()
+    expect(backend.callsTo(/\/documents$/, 'POST')).toHaveLength(0)
+  })
+
+  it('a contract document is never blocked by the flag', async () => {
+    installFakeBackend([
+      { method: 'GET', match: /^\/sales\/contracts\/k1\/documents$/, handler: () => ({ items: [], nextCursor: null }) },
+    ])
+    renderWithProviders(<SalesDocumentsSection ownerType="contract" ownerId="k1" offerCancelled />)
+
+    expect(await screen.findByRole('button', { name: i18n.t('salesDocuments.generate') })).toBeEnabled()
+  })
+
+  it('a 409 offer_cancelled (cancelled after the page loaded) says the same sentence, not the API text', async () => {
+    const user = userEvent.setup()
+    installFakeBackend([
+      { method: 'GET', match: /^\/sales\/offers\/o1\/documents$/, handler: () => ({ items: [], nextCursor: null }) },
+      {
+        method: 'POST',
+        match: /^\/sales\/offers\/o1\/documents$/,
+        handler: () =>
+          status(409, {
+            error: {
+              code: 'conflict',
+              message: 'Offer O-000001 is cancelled; no document can be generated from it.',
+              details: { reason: 'offer_cancelled', offerNumber: 'O-000001' },
+            },
+          }),
+      },
+    ])
+    renderWithProviders(<SalesDocumentsSection ownerType="offer" ownerId="o1" />)
+
+    await user.click(await screen.findByRole('button', { name: i18n.t('salesDocuments.generate') }))
+
+    expect(await screen.findByText(i18n.t('salesDocuments.offerCancelled'))).toBeInTheDocument()
+    expect(screen.queryByText(/no document can be generated/)).not.toBeInTheDocument()
+  })
+})

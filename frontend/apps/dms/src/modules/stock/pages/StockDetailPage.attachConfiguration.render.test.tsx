@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import { installFakeBackend, status, type FakeRoute } from '../../../test/fakeBackend'
+import { LABEL_PENDING } from '../../vehicle/hooks/useReferenceLabelLookup'
 import { CODED_REFERENCE_ROUTES, configurationRead, pickCodedFields } from '../../vehicle/test/configuratorFixtures'
 import type { StockItemRead } from '../../../api/types'
 import { StockDetailPage } from './StockDetailPage'
@@ -123,6 +124,25 @@ describe('StockDetailPage — «Konfiguration zuordnen» (KAN-463)', () => {
     await waitFor(() => expect(screen.queryByText(i18n.t('stockDetail.configuration.missing'))).not.toBeInTheDocument())
     expect(screen.queryByRole('button', { name: i18n.t('stockDetail.configuration.attach') })).not.toBeInTheDocument()
     expect(backend.callsTo(/^\/configurations\/cfg-attached$/, 'GET').length).toBeGreaterThan(0)
+  })
+
+  // KAN-940 — the stock detail labelled its lists through one request per list
+  // (eleven on staging, «…» until each landed); they now travel together.
+  it('asks for every reference list it labels in one request', async () => {
+    const backend = installFakeBackend([
+      { method: 'GET', match: new RegExp(`^/inventory/stock-items/${ID}$`), handler: () => ({ ...ITEM, configurationId: 'cfg-attached' }) },
+      { method: 'GET', match: new RegExp(`^/inventory/stock-items/${ID}/ledger-entries$`), handler: () => ({ items: [] }) },
+      ...CONFIGURATOR,
+    ])
+    render()
+
+    const card = await screen.findByTestId('configuration-summary-card')
+    await waitFor(() => expect(backend.callsTo(/\/reference-data/).length).toBeGreaterThan(0))
+    // every label has landed: no «…» left on the card
+    await waitFor(() => expect(card.textContent).not.toContain(LABEL_PENDING))
+    const reads = backend.callsTo(/\/reference-data/)
+    expect(reads.map((call) => call.pathname)).toEqual(['/reference-data'])
+    expect(reads[0].params.get('listCodes')!.split(',').length).toBeGreaterThan(1)
   })
 
   it('keeps the configurator open with the refusal in the UI language', async () => {

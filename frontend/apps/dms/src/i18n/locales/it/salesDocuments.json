@@ -6,6 +6,7 @@
   "download": "Scarica",
   "version": "Versione {{version}}",
   "liveContract": "Questa offerta ha il contratto {{contractNumber}} – i documenti si generano nel contratto.",
+  "offerCancelled": "Questa offerta è annullata – non si generano più documenti. Quelli precedenti restano elencati qui.",
   "errors": {
     "missingVehicle": "Senza veicolo non è possibile generare un documento di contratto. Registrare prima un veicolo.",
     "missingPrice": "Senza prezzo non è possibile generare un documento di contratto. Completare prima la composizione del prezzo.",
