@@ -54,7 +54,11 @@ def test_check_prints_the_warning_and_still_passes(monkeypatch, capsys):
     monkeypatch.setitem(rule_budget.SCENARIO_LIMITS, "one-file frontend fix", one_file + 100)
     assert rule_budget.main(["check", "--base", "HEAD"]) == 0
     out = capsys.readouterr().out
-    assert "WARN: the one-file frontend fix has" in out and "WARN: the full-stack sales ticket has" not in out
+    assert "WARN: the one-file frontend fix has" in out
+    # Only what scenario_warnings says for this tree is printed: the real tree's headroom is never asserted here,
+    # or the warning would become a lower limit for every branch.
+    totals = {name: total for name, (total, _) in rule_budget.scenario_totals(tree).items()}
+    assert out.count("WARN:") == len(rule_budget.scenario_warnings(totals))
 
 
 def test_a_scenario_file_that_no_longer_exists_fails_instead_of_counting_zero(monkeypatch):

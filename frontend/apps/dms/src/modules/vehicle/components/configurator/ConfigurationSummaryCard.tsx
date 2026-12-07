@@ -269,7 +269,8 @@ export function ConfigurationSummaryCard({ configuration, onOpenConfigurator, op
 
         <SpecGrid items={specItems} columns={2} />
 
-        {showTechnical && (
+        {/* KAN-1042: under PresentMode a block whose every group was left out goes with them. */}
+        {showTechnical && technicalGroups.length > 0 && (
           <Stack gap="md" data-testid="configuration-technical-data">
             <Text fw={700} size="md">
               {t('configurator.summary.technicalData')}

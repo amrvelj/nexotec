@@ -457,6 +457,22 @@ describe('ConfigurationSummaryCard — present mode (KAN-1042)', () => {
     expect(card).not.toHaveTextContent('15.03.2021')
   })
 
+  it('leaves out the technical block, heading included, when nothing in it is set', async () => {
+    installFakeBackend(listRoutes())
+    renderCard(
+      <PresentMode onExit={() => {}} exitLabel="Beenden">
+        <ConfigurationSummaryCard
+          configuration={config({ ...coded, exteriorColour: null, energyRating: null, spec: {} })}
+          technicalDataColumns={4}
+        />
+      </PresentMode>,
+    )
+    const card = screen.getByTestId('configuration-summary-card')
+    await waitFor(() => expect(card).toHaveTextContent('Volkswagen'))
+    expect(screen.queryByTestId('configuration-technical-data')).toBeNull()
+    expect(card).not.toHaveTextContent(i18n.t('configurator.summary.technicalData'))
+  })
+
   it("keeps the advisor's card as it is: «Nicht gesetzt», every group, first registration and mileage", async () => {
     installFakeBackend(listRoutes())
     renderCard(<ConfigurationSummaryCard configuration={sparse} technicalDataColumns={4} />)
