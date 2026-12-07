@@ -19,7 +19,7 @@ const P = `^/dealerships/${DEALERSHIP}/parts`
 const field = (label: string) =>
   screen.getByRole('textbox', { name: (name) => name === label || name.startsWith(`${label} `) || name.startsWith(`${label}*`) })
 
-function install(over: { create?: () => unknown; put?: () => unknown; entitlements?: string[]; locations?: { id: string; name: string }[] } = {}) {
+function install(over: { create?: () => unknown; put?: () => unknown; entitlements?: string[]; locations?: { id: string; name: string }[] | (() => unknown) } = {}) {
   return installFakeBackend([
     {
       method: 'GET',
@@ -44,7 +44,7 @@ function install(over: { create?: () => unknown; put?: () => unknown; entitlemen
         totalIsEstimate: false,
       }),
     },
-    { method: 'GET', match: new RegExp(`^/dealerships/${DEALERSHIP}/locations$`), handler: () => ({ items: over.locations ?? [{ id: 'location-1', name: 'Hauptsitz' }] }) },
+    { method: 'GET', match: new RegExp(`^/dealerships/${DEALERSHIP}/locations$`), handler: typeof over.locations === 'function' ? over.locations : () => ({ items: (over.locations as { id: string; name: string }[] | undefined) ?? [{ id: 'location-1', name: 'Hauptsitz' }] }) },
     {
       method: 'GET',
       match: new RegExp(`^/dealerships/${DEALERSHIP}/setting-areas/parts$`),
@@ -395,5 +395,42 @@ describe('the article dialog (KAN-963, T4)', () => {
     expect(screen.queryByRole('textbox', { name: (n) => n.startsWith(t('parts.dialog.purchasePrice')) })).toBeNull()
     await user.click(field(t('parts.dialog.kind')))
     expect(screen.queryByRole('option', { name: t('parts.article.kind.stock') })).toBeNull()
+  })
+
+  it('another location chosen, «Keine Änderungen» said about the one left is gone too', async () => {
+    const user = userEvent.setup()
+    install({ locations: [{ id: 'location-1', name: 'Hauptsitz' }, { id: 'location-2', name: 'Filiale' }] })
+    renderDialog(article())
+    await screen.findByDisplayValue('Öllager')
+    await save(user)
+    expect(await screen.findByText(t('common.noChanges'))).toBeTruthy()
+    await user.click(field(t('parts.dialog.location')))
+    await user.click(await screen.findByRole('option', { name: 'Filiale' }))
+    expect(screen.queryByText(t('common.noChanges'))).toBeNull()
+  })
+
+  it('the locations could not be read: said as such, and a new stock article is refused beside «Art», nothing sent', async () => {
+    const user = userEvent.setup()
+    const backend = install({ locations: () => status(500, { error: { code: 'internal', message: 'down' } }) })
+    renderDialog()
+    expect(await screen.findByText(t('parts.dialog.locationsError'))).toBeTruthy()
+    expect(screen.queryByText(t('parts.dialog.noLocation'))).toBeNull()
+    await waitFor(() => expect((field(t('parts.dialog.articleGroup')) as HTMLInputElement).value).toBe('Ersatzteile'))
+    await user.type(field(t('parts.dialog.number')), 'OL-1')
+    await user.type(field(t('parts.dialog.name')), 'Öl')
+    await chooseUnit(user, 'Liter')
+    await user.click(field(t('parts.dialog.kind')))
+    await user.click(await screen.findByRole('option', { name: t('parts.article.kind.stock') }))
+    await save(user)
+    // In the price part and beside «Art».
+    expect(screen.getAllByText(t('parts.dialog.locationsError'))).toHaveLength(2)
+    expect(writes(backend)).toHaveLength(0)
+  })
+
+  it('a stock article in a Betrieb without a location says so once', async () => {
+    install({ locations: [] })
+    renderDialog(article())
+    await screen.findByDisplayValue('Motoröl 5W-30 Longlife')
+    expect(await screen.findAllByText(t('parts.dialog.noLocation'))).toHaveLength(1)
   })
 })

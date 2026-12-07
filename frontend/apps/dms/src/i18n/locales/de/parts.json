@@ -150,6 +150,8 @@
       "list": "Listenpreis",
       "purchase_markup": "Einkaufspreis mit Zuschlag"
     },
-    "noLocation": "Preise und Lager gelten je Standort, und der Betrieb hat keinen aktiven Standort."
+    "noLocation": "Preise und Lager gelten je Standort, und der Betrieb hat keinen aktiven Standort.",
+    "locationsError": "Die Standorte konnten nicht gelesen werden; Preise und Lager gelten je Standort.",
+    "locationsLoading": "Die Standorte werden noch gelesen."
   }
 }

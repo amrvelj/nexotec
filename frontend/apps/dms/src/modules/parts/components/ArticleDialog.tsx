@@ -196,7 +196,10 @@ export function ArticleDialog({ opened, onClose, onSaved, article }: ArticleDial
     unitId: form.unitId === null ? required : undefined,
     storagePlace: showShelf && form.storagePlace.trim() === '' ? required : undefined,
     // A new stock article is kept at a location: there must be one.
-    kind: !editing && stock && effectiveLocationId === null ? t('parts.dialog.noLocation') : undefined,
+    kind:
+      !editing && stock && effectiveLocationId === null
+        ? t(locations.isError ? 'parts.dialog.locationsError' : noLocation ? 'parts.dialog.noLocation' : 'parts.dialog.locationsLoading')
+        : undefined,
     // A supplier's article number is the pair: one without the other would be dropped.
     supplierContactId: !supplierLocked && form.supplierContactId === null && form.supplierNumber.trim() !== '' ? required : undefined,
     supplierNumber: !supplierLocked && form.supplierContactId !== null && form.supplierNumber.trim() === '' ? required : undefined,
@@ -508,6 +511,11 @@ export function ArticleDialog({ opened, onClose, onSaved, article }: ArticleDial
               </Text>
             )}
           </>
+        ) : locations.isError ? (
+          // Said as what it is: the locations could not be read, not that there are none.
+          <Text fz="xs" c="red">
+            {apiRefusalText(t, locations.error, 'parts.dialog.locationsError')}
+          </Text>
         ) : (
           noLocation && (
             <Text fz="xs" c="dimmed">
@@ -537,9 +545,10 @@ export function ArticleDialog({ opened, onClose, onSaved, article }: ArticleDial
             />
           </SimpleGrid>
         )}
-        {stock && !showShelf && (
+        {/* Without a location the price part above has said why already. */}
+        {stock && !showShelf && effectiveLocationId !== null && (
           <Text fz="xs" c="dimmed">
-            {t(effectiveLocationId === null ? 'parts.dialog.noLocation' : shelfModule ? 'parts.dialog.notKeptHere' : 'parts.dialog.shelfNeedsParts')}
+            {t(shelfModule ? 'parts.dialog.notKeptHere' : 'parts.dialog.shelfNeedsParts')}
           </Text>
         )}
         <SimpleGrid cols={2}>

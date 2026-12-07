@@ -11,8 +11,9 @@ export interface ArticleRowMenuHandlers {
 
 /**
  * What can be done to an article (ADR-061): the list's row menu and the article page's overflow
- * render from this one definition. A merged article is changed no more (ruling 205): its edit is
- * shown disabled with the reason.
+ * render from this one definition. A merged article is changed no more (ruling 205): on its page
+ * the edit is shown disabled with the reason. The list does not show merged articles, and its
+ * rows carry no `mergedInto`.
  */
 export function buildArticleRowMenu(t: Translate, article: { readonly id: string; readonly mergedInto?: unknown }, handlers: ArticleRowMenuHandlers): RowMenuGroups {
   const groups: RowMenuGroups = {}

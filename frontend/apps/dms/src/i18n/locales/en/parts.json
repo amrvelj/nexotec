@@ -150,6 +150,8 @@
       "list": "list price",
       "purchase_markup": "purchase price with markup"
     },
-    "noLocation": "Prices and stock are kept per location, and the dealership has no active location."
+    "noLocation": "Prices and stock are kept per location, and the dealership has no active location.",
+    "locationsError": "The locations could not be read; prices and stock are kept per location.",
+    "locationsLoading": "The locations are still being read."
   }
 }

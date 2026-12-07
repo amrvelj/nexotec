@@ -150,6 +150,8 @@
       "list": "prezzo di listino",
       "purchase_markup": "prezzo d'acquisto con ricarico"
     },
-    "noLocation": "Prezzi e magazzino valgono per sede, e l'azienda non ha alcuna sede attiva."
+    "noLocation": "Prezzi e magazzino valgono per sede, e l'azienda non ha alcuna sede attiva.",
+    "locationsError": "Non è stato possibile leggere le sedi; prezzi e magazzino valgono per sede.",
+    "locationsLoading": "Le sedi sono ancora in lettura."
   }
 }

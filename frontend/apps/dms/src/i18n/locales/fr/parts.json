@@ -150,6 +150,8 @@
       "list": "prix catalogue",
       "purchase_markup": "prix d'achat avec majoration"
     },
-    "noLocation": "Les prix et le stock sont tenus par site, et l'entreprise n'a aucun site actif."
+    "noLocation": "Les prix et le stock sont tenus par site, et l'entreprise n'a aucun site actif.",
+    "locationsError": "Les sites n'ont pas pu être lus ; les prix et le stock sont tenus par site.",
+    "locationsLoading": "Les sites sont encore en cours de lecture."
   }
 }
