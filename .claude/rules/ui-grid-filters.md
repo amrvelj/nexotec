@@ -65,3 +65,7 @@ Last verified against main@ddd3bda (2026-12-07). -->
 - A number filter's saved text is formatted by its `FilterFieldDef.numberFormat` (`grouped`, `chf`,
   `ungrouped` for a year), never guessed from the label; a `chf` field's value is entered through
   `ChfInput` and stored as a plain number.
+- **The catalogue grid sorts only on the four figures it filters on** (kW, displacement, doors, seats;
+  `SORT_FIELDS = NUMERIC_FIELDS`, KAN-892); `ps` and the list price show but neither filter nor
+  sort, CO₂ is not in the stored tree; a stored sort on another field is narrowed away like an
+  unoffered predicate, never sent.

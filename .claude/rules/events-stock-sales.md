@@ -18,6 +18,9 @@ paths:
   - "app/vehicle/consumers.py"
   - "app/vehicle/reconciliation.py"
   - "scripts/backfill_vehicle_stock_holding.py"
+  - "app/inventory/services/valuation.py"
+  - "app/inventory/public.py"
+  - "tests/inventory/test_inventory_valuation_ref.py"
   - "tests/vehicle/test_vehicle_stock_holding.py"
   - "scripts/backfill_vehicle_changed_flags.py"
   - "scripts/backfill_inventory_sales_contract_projection.py"
@@ -65,3 +68,8 @@ Last verified against main@ddd3bda (2026-12-07). -->
   facts (outbox first), on the record and every record merged into it (KAN-706). Inventory reports a stock
   item naming a merged record an hour after the merge. Reconciliation reports a differing row, a held item missing, dangling references.
 - **One envelope per aggregate** (ADR-253, KAN-926): every `inventory.stock_item.*` payload carries `stockItemId` and `stockNumber`, built only by `services/stock_item_events.py::stock_item_event` (`tests/cross_context/test_kan926_event_envelope.py` refuses another constructor); `reserved` and `released` both carry `reservationId` and `contractId`; every `sales.contract.*` payload carries `contractId` and `contractNumber`, `confirmed` and `invoice_requested` also `stockItemId` and `stockNumber`. Additive only: consumers never require the new keys (older rows lack them).
+- **Stock's `valuationRef`** (ADR-074) is set by inventory's own `sales.contract.confirmed`
+  consumer when it creates the pipeline item, read through `valuation.public` in the same
+  transaction — Sales never writes it (`inventory.public.set_valuation_ref` has no production
+  caller). The event's `tradeIn` block names the valuation by id, never its figure; Stock takes the
+  figure from the valuation (`pricingSnapshot.tradeInValue` is the deal's credit, ignored by Stock).
