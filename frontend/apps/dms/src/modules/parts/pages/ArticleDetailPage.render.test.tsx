@@ -147,6 +147,37 @@ describe('the article\'s actions (KAN-963, T3)', () => {
     expect(screen.queryByRole('button', { name: i18n.t('parts.article.prices.confirmList') })).toBeNull()
   })
 
+  it('«Bearbeiten» is the alternative action and opens T4, its state in the URL (ADR-061)', async () => {
+    const user = userEvent.setup()
+    install(article())
+    renderPage()
+    await user.click(await screen.findByRole('button', { name: i18n.t('parts.articles.actions.edit') }))
+    expect(await screen.findByText(i18n.t('parts.dialog.editTitle'))).toBeTruthy()
+    expect(screen.getByTestId('search').textContent).toBe('?dialog=edit')
+  })
+
+  it('the overflow is the row menu: «Bearbeiten» there opens T4 too', async () => {
+    const user = userEvent.setup()
+    install(article())
+    renderPage()
+    await user.click(await screen.findByRole('button', { name: i18n.t('common.moreActions') }))
+    await user.click(await screen.findByRole('menuitem', { name: new RegExp(i18n.t('parts.articles.actions.edit')) }))
+    expect(await screen.findByText(i18n.t('parts.dialog.editTitle'))).toBeTruthy()
+  })
+
+  it('a merged article offers no «Bearbeiten»: the row menu shows it disabled with the reason (ruling 205)', async () => {
+    const user = userEvent.setup()
+    install(article({ isActive: false, mergedInto: { articleId: 'article-7', number: 'OL-5W30', name: 'Motoröl 5W-30', isActive: true } }))
+    renderPage('/parts/articles/article-1?dialog=edit')
+    await screen.findByText(i18n.t('parts.article.merged.title'))
+    expect(screen.queryByRole('button', { name: i18n.t('parts.articles.actions.edit') })).toBeNull()
+    expect(screen.queryByText(i18n.t('parts.dialog.editTitle'))).toBeNull()
+    await user.click(screen.getByRole('button', { name: i18n.t('common.moreActions') }))
+    const item = await screen.findByRole('menuitem', { name: new RegExp(i18n.t('parts.articles.actions.edit')) })
+    expect(item.hasAttribute('disabled') || item.getAttribute('data-disabled') === 'true').toBe(true)
+    expect(item.textContent).toContain(i18n.t('parts.article.merged.noChanges'))
+  })
+
   it('?dialog=edit opens the article dialog (T4) on the article', async () => {
     install(article())
     renderPage('/parts/articles/article-1?dialog=edit')

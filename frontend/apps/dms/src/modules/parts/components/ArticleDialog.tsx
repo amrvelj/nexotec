@@ -62,19 +62,15 @@ const blank = (value: Amount) => value === '' || value === null || value === und
 /** A decimal for the API as a string (ADR-217), never a JSON number; empty is none. */
 const decimal = (value: Amount): string | null => (blank(value) ? null : String(value))
 const text = (value: string): string | null => (value.trim() === '' ? null : value.trim())
-/** One spelling per value, so «12.50», 12.5 and «12.5» are the same and «» and null are too. */
-const canon = (value: Amount | boolean | null): string => {
+/** The fields holding a figure: «12.50», 12.5 and «12.5» are one value there. */
+const FIGURES: ReadonlySet<string> = new Set(['purchasePrice', 'listPrice', 'manualPrice', 'minimum', 'target', 'purchaseUnitContent'])
+/** One spelling per value: a figure without trailing zeros; any other field as trimmed text, so a
+ * storage place «3.10» is not «3.1». «» and null are the same. */
+const canon = (key: string, value: Amount | boolean | null): string => {
   if (value === null || value === undefined || typeof value === 'boolean') return String(value ?? '')
   const written = String(value).trim()
-  return /^-?\d+(\.\d+)?$/.test(written) ? plainQuantity(written) : written
+  return FIGURES.has(key) && /^-?\d+(\.\d+)?$/.test(written) ? plainQuantity(written) : written
 }
-
-/** The price a sales price is proposed from, named as the T4 design names it («Listenpreis vom 08.07.2026»). */
-const SALES_SOURCE = {
-  manual: 'parts.article.prices.manual',
-  list: 'parts.article.prices.list',
-  purchase_markup: 'parts.article.prices.source.purchase_markup',
-} as const
 
 /** The article's own fields: one PATCH. */
 const OWN = ['number', 'name', 'articleGroupId', 'unitId', 'manufacturer', 'manufacturerNumber', 'inHouse', 'purchaseUnitName', 'purchaseUnitContent'] as const
@@ -179,14 +175,16 @@ export function ArticleDialog({ opened, onClose, onSaved, article }: ArticleDial
   const [unchanged, setUnchanged] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const set = <K extends keyof Form>(key: K, value: Form[K]) => setForm((prev) => ({ ...prev, [key]: value }))
-  const differs = (key: keyof Form) => canon(form[key]) !== canon(shown[key])
+  const differs = (key: keyof Form) => canon(key, form[key]) !== canon(key, shown[key])
 
   const current = partial ?? article
   const location = current?.locations.find((item) => item.locationId === effectiveLocationId)
   const stock = form.kind === 'stock'
   // A stock article's shelf is changed here where it is kept and the module Parts is on (ADR-258);
   // keeping it at another location is «Ins Lager nehmen», its own action.
-  const showShelf = stock && (!editing || (shelfModule && location?.shelf != null))
+  // Prices and the shelf are kept per location: none until the Betrieb's locations have arrived.
+  const noLocation = locations.isSuccess && activeLocations.length === 0
+  const showShelf = stock && effectiveLocationId !== null && (!editing || (shelfModule && location?.shelf != null))
   const supplierLocked = editing && article.supplierNumbers.length > 1
 
   // Mirrors of the server's shape checks (KAN-847): said beside the field, nothing sent.
@@ -197,6 +195,8 @@ export function ArticleDialog({ opened, onClose, onSaved, article }: ArticleDial
     articleGroupId: form.articleGroupId === null ? required : undefined,
     unitId: form.unitId === null ? required : undefined,
     storagePlace: showShelf && form.storagePlace.trim() === '' ? required : undefined,
+    // A new stock article is kept at a location: there must be one.
+    kind: !editing && stock && effectiveLocationId === null ? t('parts.dialog.noLocation') : undefined,
     // A supplier's article number is the pair: one without the other would be dropped.
     supplierContactId: !supplierLocked && form.supplierContactId === null && form.supplierNumber.trim() !== '' ? required : undefined,
     supplierNumber: !supplierLocked && form.supplierContactId !== null && form.supplierNumber.trim() === '' ? required : undefined,
@@ -361,7 +361,7 @@ export function ArticleDialog({ opened, onClose, onSaved, article }: ArticleDial
       ? t('parts.dialog.salesPriceFrom', {
           amount: formatUnitPrice(location.salesPrice.amount),
           entered: t(`parts.article.prices.entered.${location.salesPrice.entered}`),
-          source: t(SALES_SOURCE[location.salesPrice.source]),
+          source: t(`parts.dialog.salesSource.${location.salesPrice.source}`),
           date: formatDate(location.salesPrice.since, toSwissLocale(i18n.language as SupportedLanguage)),
         })
       : seesPurchase
@@ -412,9 +412,10 @@ export function ArticleDialog({ opened, onClose, onSaved, article }: ArticleDial
             data={[
               { value: 'without_stock', label: t('parts.article.kind.without_stock') },
               // A stock article is the module Parts' (ADR-258); keeping or ending it later is its own action.
-              ...(shelfModule ? [{ value: 'stock', label: t('parts.article.kind.stock') }] : []),
+              ...(shelfModule && !noLocation ? [{ value: 'stock', label: t('parts.article.kind.stock') }] : []),
             ]}
             value={form.kind}
+            error={missing.error('kind')}
             onChange={(value) => set('kind', (value as Kind) ?? 'without_stock')}
             disabled={editing}
             allowDeselect={false}
@@ -462,42 +463,57 @@ export function ArticleDialog({ opened, onClose, onSaved, article }: ArticleDial
             label={t('parts.dialog.location')}
             data={activeLocations.map((item) => ({ value: item.id, label: item.name }))}
             value={effectiveLocationId}
-            onChange={(value) => setLocationId(value)}
+            onChange={(value) => {
+              // What was said concerned the location left; its figures are dropped with it.
+              setLocationId(value)
+              setError(null)
+              setUnchanged(false)
+            }}
             allowDeselect={false}
           />
         )}
-        <SimpleGrid cols={2}>
-          {seesPurchase && (
-            <ChfInput label={t('parts.dialog.purchasePrice')} value={form.purchasePrice} onChange={(value) => set('purchasePrice', value)} />
-          )}
-          <ChfInput
-            label={t('parts.dialog.listPrice', { entered: entered ? t(`parts.article.prices.entered.${entered}`) : '…' })}
-            value={form.listPrice}
-            onChange={(value) => set('listPrice', value)}
-          />
-          <ChfInput
-            label={t('parts.dialog.manualPrice', { entered: entered ? t(`parts.article.prices.entered.${entered}`) : '…' })}
-            value={form.manualPrice}
-            onChange={(value) => set('manualPrice', value)}
-          />
-        </SimpleGrid>
-        {salesPriceLine !== null && (
-          <Text fz="xs" c="dimmed">
-            {salesPriceLine}
-          </Text>
-        )}
-        {storedBasis && entered && (
-          <Text fz="xs" c="dimmed">
-            {t('parts.dialog.storedOtherBasis', {
-              stored: t(`parts.article.prices.entered.${storedBasis}`),
-              entered: t(`parts.article.prices.entered.${entered}`),
-            })}
-          </Text>
-        )}
-        {!entered && (
-          <Text fz="xs" c="dimmed">
-            {t('parts.dialog.basisNotSet')}
-          </Text>
+        {effectiveLocationId !== null ? (
+          <>
+            <SimpleGrid cols={2}>
+              {seesPurchase && (
+                <ChfInput label={t('parts.dialog.purchasePrice')} value={form.purchasePrice} onChange={(value) => set('purchasePrice', value)} />
+              )}
+              <ChfInput
+                label={t('parts.dialog.listPrice', { entered: entered ? t(`parts.article.prices.entered.${entered}`) : '…' })}
+                value={form.listPrice}
+                onChange={(value) => set('listPrice', value)}
+              />
+              <ChfInput
+                label={t('parts.dialog.manualPrice', { entered: entered ? t(`parts.article.prices.entered.${entered}`) : '…' })}
+                value={form.manualPrice}
+                onChange={(value) => set('manualPrice', value)}
+              />
+            </SimpleGrid>
+            {salesPriceLine !== null && (
+              <Text fz="xs" c="dimmed">
+                {salesPriceLine}
+              </Text>
+            )}
+            {storedBasis && entered && (
+              <Text fz="xs" c="dimmed">
+                {t('parts.dialog.storedOtherBasis', {
+                  stored: t(`parts.article.prices.entered.${storedBasis}`),
+                  entered: t(`parts.article.prices.entered.${entered}`),
+                })}
+              </Text>
+            )}
+            {!entered && (
+              <Text fz="xs" c="dimmed">
+                {t('parts.dialog.basisNotSet')}
+              </Text>
+            )}
+          </>
+        ) : (
+          noLocation && (
+            <Text fz="xs" c="dimmed">
+              {t('parts.dialog.noLocation')}
+            </Text>
+          )
         )}
 
         {stock && (
@@ -523,7 +539,7 @@ export function ArticleDialog({ opened, onClose, onSaved, article }: ArticleDial
         )}
         {stock && !showShelf && (
           <Text fz="xs" c="dimmed">
-            {t(shelfModule ? 'parts.dialog.notKeptHere' : 'parts.dialog.shelfNeedsParts')}
+            {t(effectiveLocationId === null ? 'parts.dialog.noLocation' : shelfModule ? 'parts.dialog.notKeptHere' : 'parts.dialog.shelfNeedsParts')}
           </Text>
         )}
         <SimpleGrid cols={2}>

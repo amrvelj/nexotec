@@ -19,7 +19,7 @@ const P = `^/dealerships/${DEALERSHIP}/parts`
 const field = (label: string) =>
   screen.getByRole('textbox', { name: (name) => name === label || name.startsWith(`${label} `) || name.startsWith(`${label}*`) })
 
-function install(over: { create?: () => unknown; put?: () => unknown; entitlements?: string[] } = {}) {
+function install(over: { create?: () => unknown; put?: () => unknown; entitlements?: string[]; locations?: { id: string; name: string }[] } = {}) {
   return installFakeBackend([
     {
       method: 'GET',
@@ -44,7 +44,7 @@ function install(over: { create?: () => unknown; put?: () => unknown; entitlemen
         totalIsEstimate: false,
       }),
     },
-    { method: 'GET', match: new RegExp(`^/dealerships/${DEALERSHIP}/locations$`), handler: () => ({ items: [{ id: 'location-1', name: 'Hauptsitz' }] }) },
+    { method: 'GET', match: new RegExp(`^/dealerships/${DEALERSHIP}/locations$`), handler: () => ({ items: over.locations ?? [{ id: 'location-1', name: 'Hauptsitz' }] }) },
     {
       method: 'GET',
       match: new RegExp(`^/dealerships/${DEALERSHIP}/setting-areas/parts$`),
@@ -344,5 +344,56 @@ describe('the article dialog (KAN-963, T4)', () => {
     await save(user)
     expect(screen.getByText(t('parts.dialog.required'))).toBeTruthy()
     expect(writes(backend)).toHaveLength(0)
+  })
+
+  it('a field of text is compared as text: «3.10» to «3.1» and «12.50» to «12.5» are changes (re-review N1)', async () => {
+    const user = userEvent.setup()
+    const backend = install()
+    const { onSaved } = renderDialog(article({ number: '12.50', locations: [location({ shelf: { ...location().shelf!, storagePlace: '3.10' } })] }))
+    const place = await screen.findByDisplayValue('3.10')
+    await user.clear(place)
+    await user.type(place, '3.1')
+    const number = screen.getByDisplayValue('12.50')
+    await user.clear(number)
+    await user.type(number, '12.5')
+    await save(user)
+    await waitFor(() => expect(onSaved).toHaveBeenCalled())
+    expect(backend.callsTo(new RegExp(`${P}/articles/article-1$`), 'PATCH')[0].body).toEqual({ confirmDouble: false, number: '12.5' })
+    expect(backend.callsTo(new RegExp(`${P}/articles/article-1/stock-keeping$`), 'PUT')[0].body).toEqual({
+      locations: [{ locationId: 'location-1', storagePlace: '3.1' }],
+    })
+  })
+
+  it('another location chosen, what was said about the one left is gone (re-review N3)', async () => {
+    const user = userEvent.setup()
+    install({
+      locations: [
+        { id: 'location-1', name: 'Hauptsitz' },
+        { id: 'location-2', name: 'Filiale' },
+      ],
+      put: () => status(409, { error: { code: 'conflict', message: 'stale', details: { reason: 'version_mismatch' } } }),
+    })
+    renderDialog(article())
+    const name = await screen.findByDisplayValue('Motoröl 5W-30 Longlife')
+    await user.clear(name)
+    await user.type(name, 'Neu')
+    const place = screen.getByDisplayValue('Öllager')
+    await user.clear(place)
+    await user.type(place, 'R1')
+    await save(user)
+    await screen.findByText(new RegExp(t('parts.dialog.shelfNotSaved')))
+    await user.click(field(t('parts.dialog.location')))
+    await user.click(await screen.findByRole('option', { name: 'Filiale' }))
+    expect(screen.queryByText(new RegExp(t('parts.dialog.shelfNotSaved')))).toBeNull()
+  })
+
+  it('a Betrieb without an active location: no prices or shelf to fill, no stock article, said so (re-review N4)', async () => {
+    const user = userEvent.setup()
+    install({ locations: [] })
+    renderDialog()
+    expect(await screen.findByText(t('parts.dialog.noLocation'))).toBeTruthy()
+    expect(screen.queryByRole('textbox', { name: (n) => n.startsWith(t('parts.dialog.purchasePrice')) })).toBeNull()
+    await user.click(field(t('parts.dialog.kind')))
+    expect(screen.queryByRole('option', { name: t('parts.article.kind.stock') })).toBeNull()
   })
 })

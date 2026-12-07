@@ -144,6 +144,12 @@
     "notKeptHere": "Pas en stock à ce site.",
     "shelfNeedsParts": "Le stock se modifie avec le module Pièces.",
     "shelfNotSaved": "Les données de l'article sont enregistrées, son stock à ce site ne l'est pas :",
-    "salesPriceFrom": "Prix de vente : {{amount}} {{entered}}, {{source}} du {{date}}."
+    "salesPriceFrom": "Prix de vente : {{amount}} {{entered}}, {{source}} du {{date}}.",
+    "salesSource": {
+      "manual": "prix fixé manuellement",
+      "list": "prix catalogue",
+      "purchase_markup": "prix d'achat avec majoration"
+    },
+    "noLocation": "Les prix et le stock sont tenus par site, et l'entreprise n'a aucun site actif."
   }
 }

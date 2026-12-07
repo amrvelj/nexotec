@@ -144,6 +144,12 @@
     "notKeptHere": "Not kept in stock at this location.",
     "shelfNeedsParts": "The stock is changed with the Parts module.",
     "shelfNotSaved": "The article's data is saved, its stock at this location is not:",
-    "salesPriceFrom": "Sales price: {{amount}} {{entered}}, {{source}} of {{date}}."
+    "salesPriceFrom": "Sales price: {{amount}} {{entered}}, {{source}} of {{date}}.",
+    "salesSource": {
+      "manual": "price set by hand",
+      "list": "list price",
+      "purchase_markup": "purchase price with markup"
+    },
+    "noLocation": "Prices and stock are kept per location, and the dealership has no active location."
   }
 }

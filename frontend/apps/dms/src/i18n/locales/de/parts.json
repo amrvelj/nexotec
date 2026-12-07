@@ -144,6 +144,12 @@
     "notKeptHere": "An diesem Standort nicht am Lager.",
     "shelfNeedsParts": "Das Lager ändert, wer das Modul Teile hat.",
     "shelfNotSaved": "Die Artikeldaten sind gespeichert, das Lager an diesem Standort nicht:",
-    "salesPriceFrom": "Verkaufspreis: {{amount}} {{entered}}, {{source}} vom {{date}}."
+    "salesPriceFrom": "Verkaufspreis: {{amount}} {{entered}}, {{source}} vom {{date}}.",
+    "salesSource": {
+      "manual": "Preis von Hand",
+      "list": "Listenpreis",
+      "purchase_markup": "Einkaufspreis mit Zuschlag"
+    },
+    "noLocation": "Preise und Lager gelten je Standort, und der Betrieb hat keinen aktiven Standort."
   }
 }

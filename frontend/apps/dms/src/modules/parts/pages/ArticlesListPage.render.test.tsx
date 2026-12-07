@@ -5,10 +5,10 @@ import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
-import { installFakeBackend } from '../../../test/fakeBackend'
+import { ALL_ENTITLEMENTS, installFakeBackend } from '../../../test/fakeBackend'
 import gridSchemas from '../../../api/gridSchemas.json'
 import { ArticlesListPage } from './ArticlesListPage'
-import { ARTICLES_PATH, GRID_SCHEMA_PATH, summary } from '../test/articleFixtures'
+import { ARTICLES_PATH, DEALERSHIP, GRID_SCHEMA_PATH, summary } from '../test/articleFixtures'
 
 // KAN-963 (T2): the articles — search, chips, filters and sort sent to the server, every row
 // opening its article.
@@ -26,11 +26,12 @@ vi.mock('@tanstack/react-virtual', () => ({
 
 function ArticleStandIn() {
   const { id } = useParams<{ id: string }>()
-  return <p>article page {id}</p>
+  return <p>article page {id}{useLocation().search}</p>
 }
 
-function install() {
+function install(writable?: string[]) {
   return installFakeBackend([
+    ...(writable ? [me(writable)] : []),
     // The fake backend serves a grid schema by its literal path only: the article's carries the Betrieb.
     { method: 'GET', match: GRID_SCHEMA_PATH, handler: () => gridSchemas['/v1/dealerships/{dealership_id}/parts/articles'] },
     {
@@ -47,6 +48,22 @@ function install() {
       }),
     },
   ])
+}
+
+function me(writable: string[]) {
+  return {
+    method: 'GET' as const,
+    match: /\/auth\/me$/,
+    handler: () => ({
+      user: { id: 'user-1', dealershipId: DEALERSHIP, firstName: 'Tom', lastName: 'Technik', email: 'tt@example.ch', phone: null, role: 'aftersales',
+        accessRoles: ['aftersales'], isDealerManager: false, employmentStatus: 'active', authIdentityId: 'auth-1', status: 'active', version: 1,
+        createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z' },
+      activeDealership: { id: DEALERSHIP, legalName: 'Garage Muster AG', status: 'active' },
+      memberships: [{ id: DEALERSHIP, legalName: 'Garage Muster AG' }],
+      entitlements: ALL_ENTITLEMENTS,
+      writableCapabilities: writable,
+    }),
+  }
 }
 
 function Search() {
@@ -120,5 +137,37 @@ describe('the articles list (KAN-963, T2)', () => {
     await user.click(menuButton)
     await user.click(await screen.findByRole('menuitem', { name: new RegExp(i18n.t('parts.articles.actions.open')) }))
     expect(await screen.findByText('article page article-1')).toBeTruthy()
+  })
+
+  it('«Neuer Artikel» opens T4 for a role that writes articles', async () => {
+    const user = userEvent.setup()
+    install()
+    renderList()
+    await user.click(await screen.findByRole('button', { name: i18n.t('parts.articles.newArticle') }))
+    // The button and the dialog's title read alike: the dialog is found by its role.
+    expect(await screen.findByRole('dialog', { name: i18n.t('parts.dialog.newTitle') })).toBeTruthy()
+  })
+
+  it('a role that may not write articles gets no «Neuer Artikel» and no «Bearbeiten» in the row menu (ADR-104)', async () => {
+    const user = userEvent.setup()
+    install([])
+    renderList()
+    await screen.findByText('OL-5W30-LL')
+    expect(screen.queryByRole('button', { name: i18n.t('parts.articles.newArticle') })).toBeNull()
+    const [menuButton] = screen.getAllByRole('button', { name: i18n.t('common.rowActionsLabel') })
+    await user.click(menuButton)
+    await screen.findByRole('menuitem', { name: new RegExp(i18n.t('parts.articles.actions.open')) })
+    expect(screen.queryByRole('menuitem', { name: new RegExp(i18n.t('parts.articles.actions.edit')) })).toBeNull()
+  })
+
+  it('the row menu\'s «Bearbeiten» opens T4 on the article\'s page', async () => {
+    const user = userEvent.setup()
+    install()
+    renderList()
+    await screen.findByText('OL-5W30-LL')
+    const [menuButton] = screen.getAllByRole('button', { name: i18n.t('common.rowActionsLabel') })
+    await user.click(menuButton)
+    await user.click(await screen.findByRole('menuitem', { name: new RegExp(i18n.t('parts.articles.actions.edit')) }))
+    expect(await screen.findByText('article page article-1?dialog=edit')).toBeTruthy()
   })
 })
