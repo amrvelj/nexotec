@@ -928,21 +928,37 @@ def reload_details(
     )
 
 
+@dataclass(frozen=True)
+class EnergyLabelFetch:
+    """What «Energieetikette abrufen» ended in: whether a request was sent, and the states."""
+
+    asked: bool
+    states: DetailStates
+
+
 def reload_energy_label(
     db: Session, *, tenant_id: uuid.UUID, variant: ModelVariant, actor_id: uuid.UUID
-) -> DetailStates:
+) -> EnergyLabelFetch:
     """KAN-927 (FR-I-18; Anto, 2026-12-07, D4 = A): «Energieetikette abrufen» —
     the identAPI's label is the Energieetikette. One fresh `energylabel_info`
     request for the car's Typenschein, nothing else asked; what it brings is
     stored as every load stores it (a year not held yet is added, a held one
-    kept, ADR-042), so a new year's label arrives without touching the rest.
-    Audited before the request leaves, like «Neu laden»; without a connection
-    or a provider key nothing is asked or recorded."""
+    kept, ADR-042), so this year's label arrives without touching the rest.
+    Audited before the request leaves, like «Neu laden». Nothing is asked or
+    recorded without a connection, without a provider key or without a
+    Typenschein (the label is asked by it, ADR-251): `asked` is then false and
+    the state says why. Unlike «Neu laden» the colour request, which may link a
+    Typenschein first (KAN-918), is not sent: «Neu laden» beside it does that."""
 
+    states = detail_states(db, tenant_id=tenant_id, model_variant_id=variant.id)
     found = find_enabled_vehicle_data_connection(db, tenant_id=tenant_id)
-    if found is None or provider_key_of(db, variant=variant, provider_code=found[1]) is None:
-        return detail_states(db, tenant_id=tenant_id, model_variant_id=variant.id)
-    row = detail_states(db, tenant_id=tenant_id, model_variant_id=variant.id).state_of(CatalogueDetail.ENERGY_LABEL)
+    if (
+        found is None
+        or provider_key_of(db, variant=variant, provider_code=found[1]) is None
+        or _type_approval_number(db, variant) is None
+    ):
+        return EnergyLabelFetch(asked=False, states=states)
+    row = states.state_of(CatalogueDetail.ENERGY_LABEL)
     record_audit_event(
         db,
         entity_type="vehicle_variant_details",
@@ -955,7 +971,10 @@ def reload_energy_label(
         reason="KAN-927: «Energieetikette abrufen» on the stock car's technical data",
     )
     db.commit()
-    return load_on_open(
-        db, tenant_id=tenant_id, variant=variant, actor_id=actor_id, purpose="catalogue_energy_label_reload",
-        force=True, only=frozenset({CatalogueDetail.ENERGY_LABEL}),
+    return EnergyLabelFetch(
+        asked=True,
+        states=load_on_open(
+            db, tenant_id=tenant_id, variant=variant, actor_id=actor_id, purpose="catalogue_energy_label_reload",
+            force=True, only=frozenset({CatalogueDetail.ENERGY_LABEL}),
+        ),
     )

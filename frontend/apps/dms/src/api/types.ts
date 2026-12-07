@@ -652,6 +652,8 @@ export type HandoverCreate = Schemas['HandoverCreate']
 export type PaymentMethod = Schemas['PaymentMethod']
 export type PaymentCorrectionCreate = Schemas['PaymentCorrectionCreate']
 export type StayPaymentRead = Schemas['StayPaymentRead']
+// KAN-927 — «Energieetikette abrufen»: whether it asked, the state, this year's class
+export type EnergyLabelFetchRead = Schemas['EnergyLabelFetchRead']
 export type CancelledDepartureCreate = Schemas['CancelledDepartureCreate']
 export type TakerKind = Schemas['TakerKind']
 export type StayRead = Schemas['StayRead']

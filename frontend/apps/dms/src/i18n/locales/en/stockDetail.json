@@ -254,8 +254,9 @@
     "energyLabelFetch": "Fetch energy label",
     "energyLabelFetchHint": "Asks auto-i-dat again for this car's energy label only. A new year is added; a stored one stays.",
     "energyLabelFound": "Energy label {{year}}: class {{category}}",
-    "energyLabelNone": "auto-i-dat has no energy label for this car.",
-    "energyLabelFetchError": "The energy label could not be fetched."
+    "energyLabelNone": "No energy label available for {{year}}.",
+    "energyLabelFetchError": "The energy label could not be fetched.",
+    "energyLabelNotAsked": "Nothing asked: auto-i-dat knows no key for this car."
   },
   "rowMenu": {
     "changeCondition": "Change condition",

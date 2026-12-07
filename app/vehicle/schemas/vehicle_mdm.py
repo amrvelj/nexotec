@@ -251,6 +251,18 @@ class CatalogueDetailStateRead(CamelModel):
     note: str | None = None
 
 
+class EnergyLabelFetchRead(CamelModel):
+    """KAN-927 (FR-I-18, D4 = A): what «Energieetikette abrufen» ended in — whether a request
+    was sent (`asked`: false without a connection, a provider key or a Typenschein; `state.note`
+    says which), the energy label's state after it, and the class held for the current calendar
+    year in Switzerland (`year`), from any source (ADR-042), or none: «keine Etikette verfügbar»."""
+
+    asked: bool
+    state: CatalogueDetailStateRead
+    year: int
+    category: str | None = None
+
+
 class CatalogueDetailStatesRead(CamelModel):
     options: CatalogueDetailStateRead
     colours: CatalogueDetailStateRead

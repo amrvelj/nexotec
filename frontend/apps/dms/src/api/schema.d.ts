@@ -521,10 +521,11 @@ export interface paths {
          * Reload Variant Energy Label
          * @description «Energieetikette abrufen» (KAN-927, FR-I-18; Anto, 2026-12-07, D4 = A: the identAPI's label
          *     is the Energieetikette): one fresh energy-label request for the car's Typenschein, nothing else
-         *     asked. A year the provider sends that is not held yet is stored for every Betrieb (ADR-042); the
-         *     answer's `details.energyLabel` says how it ended (`present`, `notInContract`, `unavailable`, or
-         *     `notLoaded` with `type_approval_required` when the car has no Typenschein). The same gate as
-         *     «Neu laden»: the dealer manager or platform staff, audited. No `If-Match`, as there.
+         *     asked. A year the provider sends that is not held yet is stored for every Betrieb (ADR-042). The
+         *     answer says whether a request was sent, the label's state (with the specification read's notes:
+         *     `type_approval_required`, `provider_connection_required`), and the class held for the current
+         *     Swiss year, or none. The same gate as «Neu laden»: the dealer manager or platform staff, audited.
+         *     No `If-Match`, as there.
          */
         post: operations["reload_variant_energy_label_v1_catalogue_variants__model_variant_id__details_energy_label_reload_post"];
         delete?: never;
@@ -11947,6 +11948,22 @@ export interface components {
          */
         EmploymentStatus: "active" | "on_leave" | "terminated";
         /**
+         * EnergyLabelFetchRead
+         * @description KAN-927 (FR-I-18, D4 = A): what «Energieetikette abrufen» ended in — whether a request
+         *     was sent (`asked`: false without a connection, a provider key or a Typenschein; `state.note`
+         *     says which), the energy label's state after it, and the class held for the current calendar
+         *     year in Switzerland (`year`), from any source (ADR-042), or none: «keine Etikette verfügbar».
+         */
+        EnergyLabelFetchRead: {
+            /** Asked */
+            asked: boolean;
+            /** Category */
+            category?: string | null;
+            state: components["schemas"]["CatalogueDetailStateRead"];
+            /** Year */
+            year: number;
+        };
+        /**
          * EntitlementProbeRead
          * @description KAN-918: what the last «Test connection» probe of one licence option
          *     came to — `granted`, `declined` (the provider refused the request: «could
@@ -21575,7 +21592,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CatalogueSpecificationRead"];
+                    "application/json": components["schemas"]["EnergyLabelFetchRead"];
                 };
             };
             /** @description Validation Error */

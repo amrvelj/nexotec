@@ -305,59 +305,68 @@ describe('Stock detail — «Neu laden» of the catalogue details (KAN-211)', ()
 })
 
 // KAN-927 (FR-I-18; Anto, 2026-12-07, D4 = A): «Energieetikette abrufen» — the energy label alone,
-// asked again; the line under the button says the car's year's class, that auto-i-dat has none,
-// or why nothing could be asked.
+// asked again; the line under the button says the current year's class from the answer, that no
+// label is available for that year, or why nothing could be asked.
 describe('Stock detail — «Energieetikette abrufen» (KAN-927)', () => {
-  const answer = (energyLabel: Record<string, unknown>) => ({
-    hasCatalogueMatch: true, hasProviderConnection: true, packagesAvailable: true, imagesAvailable: true,
-    dealerCanUploadImages: false, options: [], optionRelations: [], colours: [], tyreSpecs: [], images: [],
-    details: { ...detailsPresent, energyLabel },
-  })
-
-  const renderWith = (configuration: unknown, energyLabel: Record<string, unknown>) => {
+  const renderWith = (answer: Record<string, unknown>) => {
     const backend = installFakeBackend([
       ...CODED_REFERENCE_ROUTES,
       ...SPEC_REFERENCE_ROUTES,
-      { method: 'GET', match: /^\/configurations\/cfg-1$/, handler: () => configuration },
-      { method: 'POST', match: /^\/catalogue\/variants\/v1\/details\/energy-label\/reload$/, handler: () => answer(energyLabel) },
+      { method: 'GET', match: /^\/configurations\/cfg-1$/, handler: () => CONFIGURATION },
+      { method: 'POST', match: /^\/catalogue\/variants\/v1\/details\/energy-label\/reload$/, handler: () => answer },
     ])
     renderWithProviders(
       <DetailsTab item={ITEM} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} onRecordPurchase={vi.fn()} canReloadCatalogueDetails />,
     )
     return backend
   }
+  const present = { state: 'present', loadedAt: '2026-12-07T10:00:00Z' }
 
-  it('asks the energy label alone and says the year\'s class it found', async () => {
+  it('asks the energy label alone and says the current year\'s class from the answer', async () => {
     const user = userEvent.setup()
-    const backend = renderWith(CONFIGURATION, { state: 'present', loadedAt: '2026-12-07T10:00:00Z' })
+    const backend = renderWith({ asked: true, state: present, year: 2026, category: 'c' })
     await screen.findByTestId('configuration-technical-data')
     await user.click(screen.getByRole('button', { name: i18n.t('stockDetail.configuration.energyLabelFetch') }))
 
+    // The answer's year and class — not the car's first-registration year (2021, class B on the card).
     expect(await screen.findByTestId('energy-label-fetch-result')).toHaveTextContent(
-      i18n.t('stockDetail.configuration.energyLabelFound', { category: 'B', year: 2021 }),
+      i18n.t('stockDetail.configuration.energyLabelFound', { category: 'C', year: 2026 }),
     )
     const calls = backend.callsTo(/\/details\/energy-label\/reload$/, 'POST')
     expect(calls).toHaveLength(1)
     expect(calls[0].headers.get('Idempotency-Key')).toBeTruthy()
     expect(backend.callsTo(/\/details\/reload$/, 'POST')).toHaveLength(0) // «Neu laden» is not asked
+    // The card is re-read so its Energieetikette row follows the fresh rows.
+    await waitFor(() => expect(backend.callsTo(/^\/configurations\/cfg-1$/, 'GET').length).toBeGreaterThan(1))
   })
 
-  it('says when auto-i-dat has no label for the car', async () => {
+  it('says «keine Energieetikette verfügbar» for the year when there is none', async () => {
     const user = userEvent.setup()
-    renderWith({ ...CONFIGURATION, energyRating: null }, { state: 'present', loadedAt: '2026-12-07T10:00:00Z' })
+    renderWith({ asked: true, state: present, year: 2026, category: null })
     await screen.findByTestId('configuration-technical-data')
     await user.click(screen.getByRole('button', { name: i18n.t('stockDetail.configuration.energyLabelFetch') }))
-    expect(await screen.findByTestId('energy-label-fetch-result')).toHaveTextContent(i18n.t('stockDetail.configuration.energyLabelNone'))
+    expect(await screen.findByTestId('energy-label-fetch-result')).toHaveTextContent(
+      i18n.t('stockDetail.configuration.energyLabelNone', { year: 2026 }),
+    )
   })
 
   it('says why nothing was asked for a car without a Typenschein', async () => {
     const user = userEvent.setup()
-    renderWith(CONFIGURATION, { state: 'notLoaded', loadedAt: null, note: 'type_approval_required' })
+    renderWith({ asked: false, state: { state: 'notLoaded', loadedAt: null, note: 'type_approval_required' }, year: 2026, category: 'b' })
     await screen.findByTestId('configuration-technical-data')
     await user.click(screen.getByRole('button', { name: i18n.t('stockDetail.configuration.energyLabelFetch') }))
+    // Never a class when nothing was asked, even with one held.
     expect(await screen.findByTestId('energy-label-fetch-result')).toHaveTextContent(
       i18n.t('configurator.details.typeApprovalRequired.title'),
     )
+  })
+
+  it('says «nicht verfügbar» when the provider could not be reached', async () => {
+    const user = userEvent.setup()
+    renderWith({ asked: true, state: { state: 'unavailable', loadedAt: '2026-12-07T10:00:00Z' }, year: 2026, category: null })
+    await screen.findByTestId('configuration-technical-data')
+    await user.click(screen.getByRole('button', { name: i18n.t('stockDetail.configuration.energyLabelFetch') }))
+    expect(await screen.findByTestId('energy-label-fetch-result')).toHaveTextContent(i18n.t('configurator.details.state.unavailable'))
   })
 
   it('is not offered to anyone else', async () => {

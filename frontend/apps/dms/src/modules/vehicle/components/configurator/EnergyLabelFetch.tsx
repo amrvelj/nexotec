@@ -5,44 +5,43 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Leaf } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { api } from '../../../../api/client'
-import type { CatalogueSpecificationRead, ConfigurationRead } from '../../../../api/types'
+import type { EnergyLabelFetchRead } from '../../../../api/types'
 import { apiRefusalText } from '../../../../utils/apiRefusal'
 import {
   DETAIL_NOTE_I18N_KEY,
   PROVIDER_CONNECTION_REQUIRED,
   TYPE_APPROVAL_REQUIRED,
   detailStateLabelKey,
-  type CatalogueDetailStateRead,
 } from './detailState'
 
 export interface EnergyLabelFetchProps {
   catalogueVariantId: string
-  /** The host's configuration, read again after the fetch: its `energyRating` is the car's year's class. */
+  /** The host's configuration, re-read after the fetch so the card follows the fresh rows. */
   configurationId: string
 }
 
-/** What the fetch ended in, as one line: the year's class, «none available», or why nothing was asked. */
-function outcomeKey(
+/** What the fetch ended in, as one line: this year's class, «none available», or why nothing was asked. */
+function outcomeOf(
   t: (key: string, options?: Record<string, unknown>) => string,
-  detail: CatalogueDetailStateRead,
-  configuration: ConfigurationRead | undefined,
+  answer: EnergyLabelFetchRead,
 ): { text: string; found: boolean } {
-  if (detail.state === 'present') {
+  const detail = answer.state
+  if (answer.asked && detail.state === 'present') {
     if (detail.note && Object.hasOwn(DETAIL_NOTE_I18N_KEY, detail.note)) {
       return { text: t(DETAIL_NOTE_I18N_KEY[detail.note]), found: false }
     }
-    const rating = configuration?.energyRating
-    return rating
+    return answer.category
       ? {
-          text: t('stockDetail.configuration.energyLabelFound', { category: rating.category.toUpperCase(), year: rating.year }),
+          text: t('stockDetail.configuration.energyLabelFound', { category: answer.category.toUpperCase(), year: answer.year }),
           found: true,
         }
-      : { text: t('stockDetail.configuration.energyLabelNone'), found: false }
+      : { text: t('stockDetail.configuration.energyLabelNone', { year: answer.year }), found: false }
   }
-  if (detail.note === TYPE_APPROVAL_REQUIRED) return { text: t('configurator.details.typeApprovalRequired.title'), found: false }
   if (detail.note === PROVIDER_CONNECTION_REQUIRED) {
     return { text: t('configurator.details.providerConnectionRequired.title'), found: false }
   }
+  if (detail.note === TYPE_APPROVAL_REQUIRED) return { text: t('configurator.details.typeApprovalRequired.title'), found: false }
+  if (!answer.asked) return { text: t('stockDetail.configuration.energyLabelNotAsked'), found: false }
   return { text: t(detailStateLabelKey(detail.state)), found: false }
 }
 
@@ -50,8 +49,8 @@ function outcomeKey(
  * KAN-927 (FR-I-18; Anto, 2026-12-07, D4 = A: the identAPI's label is the Energieetikette) —
  * «Energieetikette abrufen»: one fresh energy-label request at auto-i-dat for this car, nothing
  * else asked. A year the provider now sends is stored (a held year is kept, ADR-042); the line
- * under the button then says the car's year's class, that auto-i-dat has none, or why nothing
- * could be asked (no Typenschein, no connection, not in the contract). Beside «Neu laden», for
+ * under the button then says the current year's class, «keine Energieetikette verfügbar» for it,
+ * or why nothing could be asked (no Typenschein, no connection, not in the contract). Beside «Neu laden», for
  * the same people (the host's `canReloadCatalogueDetails`; the API refuses anyone else).
  */
 export function EnergyLabelFetch({ catalogueVariantId, configurationId }: EnergyLabelFetchProps) {
@@ -66,18 +65,17 @@ export function EnergyLabelFetch({ catalogueVariantId, configurationId }: Energy
     setError(null)
     setOutcome(null)
     try {
-      const spec = await api.post<CatalogueSpecificationRead>(
+      const answer = await api.post<EnergyLabelFetchRead>(
         `/catalogue/variants/${catalogueVariantId}/details/energy-label/reload`,
         undefined,
         { 'Idempotency-Key': crypto.randomUUID() },
       )
-      await queryClient.invalidateQueries({ queryKey: ['catalogue-variant-specification', catalogueVariantId] })
-      const configuration = await queryClient.fetchQuery({
-        queryKey: ['configuration', configurationId],
-        queryFn: () => api.get<ConfigurationRead>(`/configurations/${configurationId}`),
-        staleTime: 0,
-      })
-      setOutcome(outcomeKey(t, spec.details.energyLabel, configuration))
+      setOutcome(outcomeOf(t, answer))
+      // The card re-reads, so its Energieetikette row and PDF links follow the fresh rows.
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['configuration', configurationId] }),
+        queryClient.invalidateQueries({ queryKey: ['catalogue-variant-specification', catalogueVariantId] }),
+      ])
     } catch (err) {
       setError(apiRefusalText(t, err, 'stockDetail.configuration.energyLabelFetchError'))
     } finally {

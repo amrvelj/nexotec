@@ -254,8 +254,9 @@
     "energyLabelFetch": "Energieetikette abrufen",
     "energyLabelFetchHint": "Fragt nur die Energieetikette dieses Fahrzeugs bei auto-i-dat neu ab. Ein neues Jahr wird übernommen, ein gespeichertes bleibt.",
     "energyLabelFound": "Energieetikette {{year}}: Klasse {{category}}",
-    "energyLabelNone": "auto-i-dat liefert für dieses Fahrzeug keine Energieetikette.",
-    "energyLabelFetchError": "Die Energieetikette konnte nicht abgerufen werden."
+    "energyLabelNone": "Keine Energieetikette für {{year}} verfügbar.",
+    "energyLabelFetchError": "Die Energieetikette konnte nicht abgerufen werden.",
+    "energyLabelNotAsked": "Nichts abgefragt: Für dieses Fahrzeug kennt auto-i-dat keinen Schlüssel."
   },
   "rowMenu": {
     "changeCondition": "Zustand ändern",

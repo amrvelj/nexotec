@@ -254,8 +254,9 @@
     "energyLabelFetch": "Richiedere l'etichetta energia",
     "energyLabelFetchHint": "Richiede di nuovo ad auto-i-dat solo l'etichetta energia di questo veicolo. Un nuovo anno viene ripreso, uno salvato resta.",
     "energyLabelFound": "Etichetta energia {{year}}: classe {{category}}",
-    "energyLabelNone": "auto-i-dat non fornisce un'etichetta energia per questo veicolo.",
-    "energyLabelFetchError": "Non è stato possibile richiedere l'etichetta energia."
+    "energyLabelNone": "Nessuna etichetta energia disponibile per {{year}}.",
+    "energyLabelFetchError": "Non è stato possibile richiedere l'etichetta energia.",
+    "energyLabelNotAsked": "Nessuna richiesta: auto-i-dat non conosce una chiave per questo veicolo."
   },
   "rowMenu": {
     "changeCondition": "Modifica stato",
