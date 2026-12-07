@@ -2158,6 +2158,400 @@ export interface paths {
         patch: operations["update_number_range_v1_dealerships__dealership_id__number_ranges__document_type__patch"];
         trace?: never;
     };
+    "/v1/dealerships/{dealership_id}/parts/article-groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Article Groups */
+        get: operations["list_article_groups_v1_dealerships__dealership_id__parts_article_groups_get"];
+        put?: never;
+        /** Create Article Group */
+        post: operations["create_article_group_v1_dealerships__dealership_id__parts_article_groups_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dealerships/{dealership_id}/parts/article-groups/{entry_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Article Group */
+        delete: operations["delete_article_group_v1_dealerships__dealership_id__parts_article_groups__entry_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update Article Group */
+        patch: operations["update_article_group_v1_dealerships__dealership_id__parts_article_groups__entry_id__patch"];
+        trace?: never;
+    };
+    "/v1/dealerships/{dealership_id}/parts/article-groups/{entry_id}/confirmation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm Article Group
+         * @description «Bestätigen»: a group of the starting set stays as it is and is the Betrieb's own from
+         *     now on (ruling 174). Confirming a group that is no sample changes nothing.
+         */
+        post: operations["confirm_article_group_v1_dealerships__dealership_id__parts_article_groups__entry_id__confirmation_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dealerships/{dealership_id}/parts/article-groups/{entry_id}/default": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make Article Group The Default
+         * @description «Als Standard festlegen»: this group is the one a new article proposes from now on, by the
+         *     manager's choice, which the starting set never overrides (rulings 213, 219); the group that
+         *     was stops being it, at a new version. Choosing the default again changes nothing; choosing a
+         *     default that only happened (the Betrieb's first group, the copy's «Ersatzteile») marks it
+         *     chosen, at a new version.
+         */
+        post: operations["make_article_group_the_default_v1_dealerships__dealership_id__parts_article_groups__entry_id__default_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dealerships/{dealership_id}/parts/articles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Articles */
+        get: operations["list_articles_v1_dealerships__dealership_id__parts_articles_get"];
+        put?: never;
+        /** Create Article */
+        post: operations["create_article_v1_dealerships__dealership_id__parts_articles_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dealerships/{dealership_id}/parts/articles/grid-schema": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Article Grid Schema
+         * @description The articles list's column registry: every field, its type, the conditions `filter` takes on it, whether it sorts, its label key, whether the grid shows it by default and (an enum) its options.
+         */
+        get: operations["get_article_grid_schema_v1_dealerships__dealership_id__parts_articles_grid_schema_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dealerships/{dealership_id}/parts/articles/{article_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Article */
+        get: operations["get_article_v1_dealerships__dealership_id__parts_articles__article_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change Article */
+        patch: operations["change_article_v1_dealerships__dealership_id__parts_articles__article_id__patch"];
+        trace?: never;
+    };
+    "/v1/dealerships/{dealership_id}/parts/articles/{article_id}/list-price-confirmation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm List Price
+         * @description «Listenpreis bestätigen» (ruling 220): the list price in force at the location is still
+         *     right — recorded again with today's date and the user's name, so «list price old» goes. The
+         *     article gets a new version. 422 `parts_list_price_missing` where the location has none.
+         */
+        post: operations["confirm_list_price_v1_dealerships__dealership_id__parts_articles__article_id__list_price_confirmation_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dealerships/{dealership_id}/parts/articles/{article_id}/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Merge Articles
+         * @description Ruling 205: the article named in the body is merged into the one the path names, which stays (If-Match: its version; `articleVersion`: the other's). Refused while the two have different units, and — moving a shelf is shelf work — while the other is kept on a shelf and the Betrieb does not hold the module Parts (`parts_article_merge_needs_parts`).
+         */
+        post: operations["merge_articles_v1_dealerships__dealership_id__parts_articles__article_id__merge_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dealerships/{dealership_id}/parts/articles/{article_id}/price-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Price History
+         * @description Every price of the article as it was entered, newest first, with the rows of every article merged into it (ruling 205). Purchase prices only for a reader who may see purchase prices.
+         */
+        get: operations["get_price_history_v1_dealerships__dealership_id__parts_articles__article_id__price_history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dealerships/{dealership_id}/parts/articles/{article_id}/stock-keeping": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Keep On The Shelf
+         * @description «Keep on the shelf»: the article is a stock article afterwards, kept at every location named — in addition to those it is kept at already. A location named for the first time needs a storage place; a field not named is left as it is.
+         */
+        put: operations["keep_on_the_shelf_v1_dealerships__dealership_id__parts_articles__article_id__stock_keeping_put"];
+        post?: never;
+        /**
+         * Stop Stock Keeping
+         * @description The article is without stock keeping again: it is kept at no location any more.
+         */
+        delete: operations["stop_stock_keeping_v1_dealerships__dealership_id__parts_articles__article_id__stock_keeping_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dealerships/{dealership_id}/parts/articles/{article_id}/stock-keeping/{location_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Stop Stock Keeping At
+         * @description The article is no longer kept at this location. Kept at no other, it is without stock keeping again.
+         */
+        delete: operations["stop_stock_keeping_at_v1_dealerships__dealership_id__parts_articles__article_id__stock_keeping__location_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dealerships/{dealership_id}/parts/reasons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Reasons */
+        get: operations["list_reasons_v1_dealerships__dealership_id__parts_reasons_get"];
+        put?: never;
+        /** Create Reason */
+        post: operations["create_reason_v1_dealerships__dealership_id__parts_reasons_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dealerships/{dealership_id}/parts/reasons/{entry_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Reason */
+        delete: operations["delete_reason_v1_dealerships__dealership_id__parts_reasons__entry_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update Reason */
+        patch: operations["update_reason_v1_dealerships__dealership_id__parts_reasons__entry_id__patch"];
+        trace?: never;
+    };
+    "/v1/dealerships/{dealership_id}/parts/stock-articles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Stock Article
+         * @description A new article that is kept on the shelf from the start: one location at least, each with its storage place.
+         */
+        post: operations["create_stock_article_v1_dealerships__dealership_id__parts_stock_articles_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dealerships/{dealership_id}/parts/suppliers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Suppliers */
+        get: operations["list_suppliers_v1_dealerships__dealership_id__parts_suppliers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dealerships/{dealership_id}/parts/suppliers/{contact_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Supplier */
+        get: operations["get_supplier_v1_dealerships__dealership_id__parts_suppliers__contact_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Save Supplier */
+        patch: operations["save_supplier_v1_dealerships__dealership_id__parts_suppliers__contact_id__patch"];
+        trace?: never;
+    };
+    "/v1/dealerships/{dealership_id}/parts/units": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Units */
+        get: operations["list_units_v1_dealerships__dealership_id__parts_units_get"];
+        put?: never;
+        /** Create Unit */
+        post: operations["create_unit_v1_dealerships__dealership_id__parts_units_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dealerships/{dealership_id}/parts/units/{entry_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Unit
+         * @description A unit the Betrieb removed does not come back (ruling 196, check 201).
+         */
+        delete: operations["delete_unit_v1_dealerships__dealership_id__parts_units__entry_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update Unit */
+        patch: operations["update_unit_v1_dealerships__dealership_id__parts_units__entry_id__patch"];
+        trace?: never;
+    };
+    "/v1/dealerships/{dealership_id}/parts/units/{entry_id}/confirmation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm Unit
+         * @description «Bestätigen»: a unit of the starting set stays as it is and is the Betrieb's own from
+         *     now on (ruling 174). Confirming a unit that is no sample changes nothing.
+         */
+        post: operations["confirm_unit_v1_dealerships__dealership_id__parts_units__entry_id__confirmation_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/dealerships/{dealership_id}/planning/blocks": {
         parameters: {
             query?: never;
@@ -7741,6 +8135,11 @@ export interface components {
             /** Vin */
             vin?: string | null;
         };
+        /**
+         * ArticleKind
+         * @enum {string}
+         */
+        ArticleKind: "without_stock" | "stock";
         /** AttachValuationRequest */
         AttachValuationRequest: {
             /**
@@ -15255,6 +15654,742 @@ export interface components {
             /** Workunitsperhour */
             workUnitsPerHour: string | null;
         };
+        /** PartsArticleCreate */
+        PartsArticleCreate: {
+            /**
+             * Articlegroupid
+             * Format: uuid
+             */
+            articleGroupId: string;
+            /**
+             * Confirmdouble
+             * @default false
+             */
+            confirmDouble?: boolean;
+            /**
+             * Inhouse
+             * @default false
+             */
+            inHouse?: boolean;
+            /** Manufacturer */
+            manufacturer?: string | null;
+            /** Manufacturernumber */
+            manufacturerNumber?: string | null;
+            /** Name */
+            name: string;
+            /** Number */
+            number: string;
+            /** Prices */
+            prices?: components["schemas"]["PartsArticlePricesWrite"][];
+            /** Purchaseunitcontent */
+            purchaseUnitContent?: string | null;
+            /** Purchaseunitname */
+            purchaseUnitName?: string | null;
+            /** Suppliernumbers */
+            supplierNumbers?: components["schemas"]["PartsArticleSupplierNumber"][];
+            /**
+             * Unitid
+             * Format: uuid
+             */
+            unitId: string;
+        };
+        /** PartsArticleGroupCreate */
+        PartsArticleGroupCreate: {
+            /** Markuppercent */
+            markupPercent?: string | null;
+            /**
+             * Mayaddwithoutasking
+             * @default false
+             */
+            mayAddWithoutAsking?: boolean;
+            /** Name */
+            name: string;
+            /** Nametranslations */
+            nameTranslations?: {
+                [key: string]: string;
+            } | null;
+            /**
+             * Pairwise
+             * @default false
+             */
+            pairwise?: boolean;
+            /**
+             * Sortorder
+             * @default 0
+             */
+            sortOrder?: number;
+        };
+        /** PartsArticleGroupList */
+        PartsArticleGroupList: {
+            /** Items */
+            items: components["schemas"]["PartsArticleGroupRead"][];
+        };
+        /** PartsArticleGroupRead */
+        PartsArticleGroupRead: {
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Isdefault */
+            isDefault: boolean;
+            /** Issample */
+            isSample: boolean;
+            /** Markuppercent */
+            markupPercent: string | null;
+            /** Mayaddwithoutasking */
+            mayAddWithoutAsking: boolean;
+            /** Name */
+            name: string;
+            /** Nametranslations */
+            nameTranslations: {
+                [key: string]: string;
+            };
+            /** Pairwise */
+            pairwise: boolean;
+            /** Seedcode */
+            seedCode: string | null;
+            /** Sortorder */
+            sortOrder: number;
+            /** Version */
+            version: number;
+        };
+        /** PartsArticleGroupUpdate */
+        PartsArticleGroupUpdate: {
+            /** Markuppercent */
+            markupPercent?: string | null;
+            /** Mayaddwithoutasking */
+            mayAddWithoutAsking?: boolean | null;
+            /** Name */
+            name?: string | null;
+            /** Nametranslations */
+            nameTranslations?: {
+                [key: string]: string;
+            } | null;
+            /** Pairwise */
+            pairwise?: boolean | null;
+            /** Sortorder */
+            sortOrder?: number | null;
+        };
+        /**
+         * PartsArticleListPriceConfirmation
+         * @description «Listenpreis bestätigen» (ruling 220): the location whose list price is still right.
+         */
+        PartsArticleListPriceConfirmation: {
+            /**
+             * Locationid
+             * Format: uuid
+             */
+            locationId: string;
+        };
+        /** PartsArticleLocationRead */
+        PartsArticleLocationRead: {
+            listPrice: components["schemas"]["PartsArticlePriceRead"] | null;
+            /** Listpriceold */
+            listPriceOld: boolean;
+            /**
+             * Locationid
+             * Format: uuid
+             */
+            locationId: string;
+            /** Locationname */
+            locationName: string;
+            manualPrice: components["schemas"]["PartsArticlePriceRead"] | null;
+            purchase: components["schemas"]["PartsArticlePurchaseRead"] | null;
+            salesPrice: components["schemas"]["PartsArticleSalesPriceRead"] | null;
+            shelf: components["schemas"]["PartsArticleShelfRead"] | null;
+        };
+        /**
+         * PartsArticleMerge
+         * @description Ruling 205: the article merged into the one the path names (the one that stays), with the
+         *     version of it the user saw.
+         */
+        PartsArticleMerge: {
+            /**
+             * Articleid
+             * Format: uuid
+             */
+            articleId: string;
+            /** Articleversion */
+            articleVersion: number;
+        };
+        /** PartsArticlePage */
+        PartsArticlePage: {
+            /** Items */
+            items: components["schemas"]["PartsArticleSummary"][];
+            /** Nextcursor */
+            nextCursor: string | null;
+            /** Total */
+            total: number;
+            /** Totalisestimate */
+            totalIsEstimate: boolean;
+        };
+        /**
+         * PartsArticlePriceHistoryRow
+         * @description One price as it was entered, newest first. `amount` null: the price was taken away.
+         */
+        PartsArticlePriceHistoryRow: {
+            /** Amount */
+            amount: string | null;
+            /** Byname */
+            byName: string | null;
+            entered: components["schemas"]["PriceEntry"] | null;
+            /** Fromarticleid */
+            fromArticleId: string | null;
+            /** Fromarticlenumber */
+            fromArticleNumber: string | null;
+            kind: components["schemas"]["PriceKind"];
+            /**
+             * Locationid
+             * Format: uuid
+             */
+            locationId: string;
+            /** Locationname */
+            locationName: string;
+            /**
+             * Since
+             * Format: date-time
+             */
+            since: string;
+        };
+        /** PartsArticlePriceRead */
+        PartsArticlePriceRead: {
+            /** Amount */
+            amount: string;
+            /** Byname */
+            byName: string | null;
+            entered: components["schemas"]["PriceEntry"] | null;
+            /**
+             * Since
+             * Format: date-time
+             */
+            since: string;
+        };
+        /**
+         * PartsArticlePricesWrite
+         * @description The prices a request sets at one location. A price named is set — typed again as it
+         *     stands it changes nothing; null takes it away; one not named is left as it is.
+         */
+        PartsArticlePricesWrite: {
+            entered?: components["schemas"]["PriceEntry"] | null;
+            /** Listprice */
+            listPrice?: string | null;
+            /**
+             * Locationid
+             * Format: uuid
+             */
+            locationId: string;
+            /** Manualprice */
+            manualPrice?: string | null;
+            /** Purchaseprice */
+            purchasePrice?: string | null;
+        };
+        /**
+         * PartsArticlePurchaseRead
+         * @description What only «see purchase prices and cost» shows (section 3.19).
+         */
+        PartsArticlePurchaseRead: {
+            price: components["schemas"]["PartsArticlePriceRead"] | null;
+        };
+        /** PartsArticleRead */
+        PartsArticleRead: {
+            /** Alternatives */
+            alternatives: components["schemas"]["PartsArticleRefRead"][];
+            /**
+             * Articlegroupid
+             * Format: uuid
+             */
+            articleGroupId: string;
+            /** Articlegroupname */
+            articleGroupName: string | null;
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Inhouse */
+            inHouse: boolean;
+            /** Isactive */
+            isActive: boolean;
+            /** Islistpriceold */
+            isListPriceOld: boolean;
+            /** Isunchecked */
+            isUnchecked: boolean;
+            kind: components["schemas"]["ArticleKind"];
+            /** Locations */
+            locations: components["schemas"]["PartsArticleLocationRead"][];
+            /** Manufacturer */
+            manufacturer: string | null;
+            /** Manufacturernumber */
+            manufacturerNumber: string | null;
+            mergedInto: components["schemas"]["PartsArticleRefRead"] | null;
+            /** Name */
+            name: string;
+            /** Number */
+            number: string;
+            /** Purchaseunitcontent */
+            purchaseUnitContent: string | null;
+            /** Purchaseunitname */
+            purchaseUnitName: string | null;
+            replacedBy: components["schemas"]["PartsArticleRefRead"] | null;
+            /** Replacedbynumber */
+            replacedByNumber: string | null;
+            /** Suppliernumbers */
+            supplierNumbers: components["schemas"]["PartsArticleSupplierNumberRead"][];
+            /**
+             * Unitid
+             * Format: uuid
+             */
+            unitId: string;
+            /** Unitname */
+            unitName: string | null;
+            /** Unittakesdecimals */
+            unitTakesDecimals: boolean;
+            /**
+             * Updatedat
+             * Format: date-time
+             */
+            updatedAt: string;
+            /** Version */
+            version: number;
+        };
+        /**
+         * PartsArticleRefRead
+         * @description Another article an article names.
+         */
+        PartsArticleRefRead: {
+            /**
+             * Articleid
+             * Format: uuid
+             */
+            articleId: string;
+            /** Isactive */
+            isActive: boolean;
+            /** Name */
+            name: string;
+            /** Number */
+            number: string;
+        };
+        /**
+         * PartsArticleSalesPriceRead
+         * @description What a new line would propose (ruling 69): the price by hand, else the list price, else
+         *     the purchase price with the group's markup, to the Rappen.
+         */
+        PartsArticleSalesPriceRead: {
+            /** Amount */
+            amount: string;
+            entered: components["schemas"]["PriceEntry"];
+            /**
+             * Since
+             * Format: date-time
+             */
+            since: string;
+            source: components["schemas"]["PriceSource"];
+        };
+        /** PartsArticleShelfRead */
+        PartsArticleShelfRead: {
+            /** Minimum */
+            minimum: string | null;
+            /** Preferredsuppliercontactid */
+            preferredSupplierContactId: string | null;
+            /** Preferredsuppliername */
+            preferredSupplierName: string | null;
+            /** Storageplace */
+            storagePlace: string;
+            /** Target */
+            target: string | null;
+        };
+        /**
+         * PartsArticleShelfWrite
+         * @description Where a stock article is kept at one location. A location named for the first time
+         *     needs `storagePlace`; a field not named is left as it is (check 197); null clears a
+         *     minimum, a target or the preferred supplier.
+         */
+        PartsArticleShelfWrite: {
+            /**
+             * Locationid
+             * Format: uuid
+             */
+            locationId: string;
+            /** Minimum */
+            minimum?: string | null;
+            /** Preferredsuppliercontactid */
+            preferredSupplierContactId?: string | null;
+            /** Storageplace */
+            storagePlace?: string | null;
+            /** Target */
+            target?: string | null;
+        };
+        /**
+         * PartsArticleStockKeeping
+         * @description «Keep on the shelf»: the locations named are where the article is kept afterwards, in
+         *     addition to those it is kept at already.
+         */
+        PartsArticleStockKeeping: {
+            /** Locations */
+            locations?: components["schemas"]["PartsArticleShelfWrite"][];
+        };
+        /**
+         * PartsArticleSummary
+         * @description A row of the articles list: the fields of the grid schema.
+         */
+        PartsArticleSummary: {
+            /** Articlegroupname */
+            articleGroupName: string | null;
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Inhouse */
+            inHouse: boolean;
+            /** Isactive */
+            isActive: boolean;
+            /** Islistpriceold */
+            isListPriceOld: boolean;
+            /** Isunchecked */
+            isUnchecked: boolean;
+            kind: components["schemas"]["ArticleKind"];
+            /** Manufacturer */
+            manufacturer: string | null;
+            /** Manufacturernumber */
+            manufacturerNumber: string | null;
+            /** Name */
+            name: string;
+            /** Number */
+            number: string;
+            /** Purchaseunitcontent */
+            purchaseUnitContent: string | null;
+            /** Purchaseunitname */
+            purchaseUnitName: string | null;
+            /** Replacedbynumber */
+            replacedByNumber: string | null;
+            /** Unitname */
+            unitName: string | null;
+            /**
+             * Updatedat
+             * Format: date-time
+             */
+            updatedAt: string;
+        };
+        /**
+         * PartsArticleSupplierNumber
+         * @description A supplier's number for the article. The supplier is named by his contact.
+         */
+        PartsArticleSupplierNumber: {
+            /** Number */
+            number: string;
+            /**
+             * Suppliercontactid
+             * Format: uuid
+             */
+            supplierContactId: string;
+        };
+        /** PartsArticleSupplierNumberRead */
+        PartsArticleSupplierNumberRead: {
+            /** Number */
+            number: string;
+            /**
+             * Suppliercontactid
+             * Format: uuid
+             */
+            supplierContactId: string;
+            /** Suppliername */
+            supplierName: string;
+        };
+        /**
+         * PartsArticleUpdate
+         * @description The fields named are saved; null or blank clears an optional one. `supplierNumbers`,
+         *     when named, is the article's whole list afterwards.
+         */
+        PartsArticleUpdate: {
+            /** Addalternativeids */
+            addAlternativeIds?: string[];
+            /** Articlegroupid */
+            articleGroupId?: string | null;
+            /**
+             * Checked
+             * @default false
+             */
+            checked?: boolean;
+            /**
+             * Confirmdouble
+             * @default false
+             */
+            confirmDouble?: boolean;
+            /** Inhouse */
+            inHouse?: boolean | null;
+            /** Isactive */
+            isActive?: boolean | null;
+            /** Manufacturer */
+            manufacturer?: string | null;
+            /** Manufacturernumber */
+            manufacturerNumber?: string | null;
+            /** Name */
+            name?: string | null;
+            /** Number */
+            number?: string | null;
+            /** Prices */
+            prices?: components["schemas"]["PartsArticlePricesWrite"][];
+            /** Purchaseunitcontent */
+            purchaseUnitContent?: string | null;
+            /** Purchaseunitname */
+            purchaseUnitName?: string | null;
+            /** Removealternativeids */
+            removeAlternativeIds?: string[];
+            /** Replacedbyarticleid */
+            replacedByArticleId?: string | null;
+            /** Suppliernumbers */
+            supplierNumbers?: components["schemas"]["PartsArticleSupplierNumber"][] | null;
+            /** Unitid */
+            unitId?: string | null;
+        };
+        /** PartsReasonCreate */
+        PartsReasonCreate: {
+            kind: components["schemas"]["PartsReasonKind"];
+            /** Name */
+            name: string;
+            /** Nametranslations */
+            nameTranslations?: {
+                [key: string]: string;
+            } | null;
+            /**
+             * Sortorder
+             * @default 0
+             */
+            sortOrder?: number;
+        };
+        /**
+         * PartsReasonKind
+         * @description What a reason is given for (section 5).
+         * @enum {string}
+         */
+        PartsReasonKind: "return" | "stock_correction" | "close_rest" | "write_off";
+        /** PartsReasonList */
+        PartsReasonList: {
+            /** Items */
+            items: components["schemas"]["PartsReasonRead"][];
+        };
+        /** PartsReasonRead */
+        PartsReasonRead: {
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            kind: components["schemas"]["PartsReasonKind"];
+            /** Name */
+            name: string;
+            /** Nametranslations */
+            nameTranslations: {
+                [key: string]: string;
+            };
+            /** Sortorder */
+            sortOrder: number;
+            /** Version */
+            version: number;
+        };
+        /** PartsReasonUpdate */
+        PartsReasonUpdate: {
+            /** Name */
+            name?: string | null;
+            /** Nametranslations */
+            nameTranslations?: {
+                [key: string]: string;
+            } | null;
+            /** Sortorder */
+            sortOrder?: number | null;
+        };
+        /**
+         * PartsStockArticleCreate
+         * @description A new article kept on the shelf (module Parts): at one location at least, each with its
+         *     storage place.
+         */
+        PartsStockArticleCreate: {
+            /**
+             * Articlegroupid
+             * Format: uuid
+             */
+            articleGroupId: string;
+            /**
+             * Confirmdouble
+             * @default false
+             */
+            confirmDouble?: boolean;
+            /**
+             * Inhouse
+             * @default false
+             */
+            inHouse?: boolean;
+            /** Locations */
+            locations: components["schemas"]["PartsArticleShelfWrite"][];
+            /** Manufacturer */
+            manufacturer?: string | null;
+            /** Manufacturernumber */
+            manufacturerNumber?: string | null;
+            /** Name */
+            name: string;
+            /** Number */
+            number: string;
+            /** Prices */
+            prices?: components["schemas"]["PartsArticlePricesWrite"][];
+            /** Purchaseunitcontent */
+            purchaseUnitContent?: string | null;
+            /** Purchaseunitname */
+            purchaseUnitName?: string | null;
+            /** Suppliernumbers */
+            supplierNumbers?: components["schemas"]["PartsArticleSupplierNumber"][];
+            /**
+             * Unitid
+             * Format: uuid
+             */
+            unitId: string;
+        };
+        /** PartsSupplierPage */
+        PartsSupplierPage: {
+            /** Items */
+            items: components["schemas"]["PartsSupplierRead"][];
+            /** Nextcursor */
+            nextCursor: string | null;
+            /** Total */
+            total: number;
+            /** Totalisestimate */
+            totalIsEstimate: boolean;
+        };
+        /** PartsSupplierRead */
+        PartsSupplierRead: {
+            /** Accountnumber */
+            accountNumber: string | null;
+            /**
+             * Contactid
+             * Format: uuid
+             */
+            contactId: string;
+            /** Deliverytimes */
+            deliveryTimes: string | null;
+            /** Issupplier */
+            isSupplier: boolean;
+            /** Name */
+            name: string;
+            /** Oldpartsreturndays */
+            oldPartsReturnDays: number | null;
+            /** Ordercutoff */
+            orderCutoff: string | null;
+            /** Orderemail */
+            orderEmail: string | null;
+            /** Returndays */
+            returnDays: number | null;
+            /** Shopurl */
+            shopUrl: string | null;
+            /** Version */
+            version: number;
+        };
+        /**
+         * PartsSupplierUpdate
+         * @description The fields named are saved; null or blank clears one.
+         */
+        PartsSupplierUpdate: {
+            /** Accountnumber */
+            accountNumber?: string | null;
+            /** Deliverytimes */
+            deliveryTimes?: string | null;
+            /** Oldpartsreturndays */
+            oldPartsReturnDays?: number | null;
+            /** Ordercutoff */
+            orderCutoff?: string | null;
+            /** Orderemail */
+            orderEmail?: string | null;
+            /** Returndays */
+            returnDays?: number | null;
+            /** Shopurl */
+            shopUrl?: string | null;
+        };
+        /** PartsUnitCreate */
+        PartsUnitCreate: {
+            /** Name */
+            name: string;
+            /** Nametranslations */
+            nameTranslations?: {
+                [key: string]: string;
+            } | null;
+            /**
+             * Sortorder
+             * @default 0
+             */
+            sortOrder?: number;
+            /**
+             * Takesdecimals
+             * @default false
+             */
+            takesDecimals?: boolean;
+        };
+        /** PartsUnitList */
+        PartsUnitList: {
+            /** Items */
+            items: components["schemas"]["PartsUnitRead"][];
+        };
+        /** PartsUnitRead */
+        PartsUnitRead: {
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Issample */
+            isSample: boolean;
+            /** Name */
+            name: string;
+            /** Nametranslations */
+            nameTranslations: {
+                [key: string]: string;
+            };
+            /** Seedcode */
+            seedCode: string | null;
+            /** Sortorder */
+            sortOrder: number;
+            /** Takesdecimals */
+            takesDecimals: boolean;
+            /** Version */
+            version: number;
+        };
+        /** PartsUnitUpdate */
+        PartsUnitUpdate: {
+            /** Name */
+            name?: string | null;
+            /** Nametranslations */
+            nameTranslations?: {
+                [key: string]: string;
+            } | null;
+            /** Sortorder */
+            sortOrder?: number | null;
+            /** Takesdecimals */
+            takesDecimals?: boolean | null;
+        };
         /** PartyRead */
         PartyRead: {
             /**
@@ -15816,6 +16951,17 @@ export interface components {
          * @enum {string}
          */
         PriceEntry: "net" | "gross";
+        /**
+         * PriceKind
+         * @enum {string}
+         */
+        PriceKind: "purchase" | "list" | "manual";
+        /**
+         * PriceSource
+         * @description Where a proposed sales price comes from (ruling 18: the line names its source).
+         * @enum {string}
+         */
+        PriceSource: "manual" | "list" | "purchase_markup";
         /**
          * ProbeOutcome
          * @description What one licence-option probe of «Test connection» came to (KAN-918).
@@ -26228,6 +27374,1176 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NumberRangeRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_article_groups_v1_dealerships__dealership_id__parts_article_groups_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                dealership_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartsArticleGroupList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_article_group_v1_dealerships__dealership_id__parts_article_groups_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                dealership_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartsArticleGroupCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartsArticleGroupRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_article_group_v1_dealerships__dealership_id__parts_article_groups__entry_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                entry_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_article_group_v1_dealerships__dealership_id__parts_article_groups__entry_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                entry_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartsArticleGroupUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartsArticleGroupRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_article_group_v1_dealerships__dealership_id__parts_article_groups__entry_id__confirmation_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                entry_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartsArticleGroupRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    make_article_group_the_default_v1_dealerships__dealership_id__parts_article_groups__entry_id__default_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                entry_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartsArticleGroupRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_articles_v1_dealerships__dealership_id__parts_articles_get: {
+        parameters: {
+            query?: {
+                /** @description without_stock|unchecked|inactive|list_price_old */
+                chip?: string | null;
+                /** @description One predicate per parameter, `field:operator[:value]`, repeatable (ANDed). Fields, operators and enum values come from `…/parts/articles/grid-schema`; anything else is 422. */
+                filter?: string[] | null;
+                /** @description Decision 141: our number, the name, the manufacturer's number, every supplier's number and the article group. Case, spaces, dots and dashes are ignored; ü, ä and ö also match ue, ae and oe; every word must be found, in any order. */
+                q?: string | null;
+                /** @description Any grid-schema field that sorts, e.g. 'name:asc' */
+                sort?: string | null;
+                /** @description A supplier's articles (T15): those with a number of this supplier contact, or that prefer him at a location. A contact the Betrieb keeps nothing about lists nothing. */
+                supplierContactId?: string | null;
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                dealership_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartsArticlePage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_article_v1_dealerships__dealership_id__parts_articles_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                dealership_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartsArticleCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartsArticleRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_article_grid_schema_v1_dealerships__dealership_id__parts_articles_grid_schema_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                dealership_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GridSchemaRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_article_v1_dealerships__dealership_id__parts_articles__article_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                article_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartsArticleRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_article_v1_dealerships__dealership_id__parts_articles__article_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                article_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartsArticleUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartsArticleRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_list_price_v1_dealerships__dealership_id__parts_articles__article_id__list_price_confirmation_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                article_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartsArticleListPriceConfirmation"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartsArticleRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    merge_articles_v1_dealerships__dealership_id__parts_articles__article_id__merge_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                article_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartsArticleMerge"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartsArticleRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_price_history_v1_dealerships__dealership_id__parts_articles__article_id__price_history_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                article_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartsArticlePriceHistoryRow"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    keep_on_the_shelf_v1_dealerships__dealership_id__parts_articles__article_id__stock_keeping_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                article_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartsArticleStockKeeping"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartsArticleRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_stock_keeping_v1_dealerships__dealership_id__parts_articles__article_id__stock_keeping_delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                article_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartsArticleRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_stock_keeping_at_v1_dealerships__dealership_id__parts_articles__article_id__stock_keeping__location_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                article_id: string;
+                location_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartsArticleRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_reasons_v1_dealerships__dealership_id__parts_reasons_get: {
+        parameters: {
+            query?: {
+                kind?: components["schemas"]["PartsReasonKind"] | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                dealership_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartsReasonList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_reason_v1_dealerships__dealership_id__parts_reasons_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                dealership_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartsReasonCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartsReasonRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_reason_v1_dealerships__dealership_id__parts_reasons__entry_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                entry_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_reason_v1_dealerships__dealership_id__parts_reasons__entry_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                entry_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartsReasonUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartsReasonRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_stock_article_v1_dealerships__dealership_id__parts_stock_articles_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                dealership_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartsStockArticleCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartsArticleRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_suppliers_v1_dealerships__dealership_id__parts_suppliers_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                dealership_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartsSupplierPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_supplier_v1_dealerships__dealership_id__parts_suppliers__contact_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                contact_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartsSupplierRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_supplier_v1_dealerships__dealership_id__parts_suppliers__contact_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                contact_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartsSupplierUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartsSupplierRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_units_v1_dealerships__dealership_id__parts_units_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                dealership_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartsUnitList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_unit_v1_dealerships__dealership_id__parts_units_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                dealership_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartsUnitCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartsUnitRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_unit_v1_dealerships__dealership_id__parts_units__entry_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                entry_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_unit_v1_dealerships__dealership_id__parts_units__entry_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                entry_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartsUnitUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartsUnitRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_unit_v1_dealerships__dealership_id__parts_units__entry_id__confirmation_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                entry_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartsUnitRead"];
                 };
             };
             /** @description Validation Error */

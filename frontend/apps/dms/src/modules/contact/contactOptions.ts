@@ -59,6 +59,13 @@ export function holdsCustomerRole(contact: Pick<ContactRead, 'roles'>): boolean 
   return (contact.roles ?? []).includes('customer')
 }
 
+/** Whether the contact is a supplier in Parts' sense: a company holding the role «supplier»
+ * (ruling 199). A private person who sold the garage a car holds the role for Stock's purchase and
+ * is no parts supplier (KAN-963). */
+export function isSupplierBusiness(contact: Pick<ContactRead, 'roles' | 'contactType'>): boolean {
+  return contact.contactType === 'business' && (contact.roles ?? []).includes('supplier')
+}
+
 /** Whether the contact's lifecycle status means anything to show: a contact
  * without the customer role has none, unless it is do-not-contact or merged
  * (those belong to every contact). */

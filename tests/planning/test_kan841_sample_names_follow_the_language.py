@@ -134,7 +134,12 @@ def test_the_untouched_samples_take_the_new_language_the_old_name_moving_to_the_
                 lang.value: name for lang, name in entry.names.items() if lang != SwissLanguage.FR
             }
     [audit] = db_session.scalars(
-        select(AuditEvent).where(AuditEvent.tenant_id == dealership.id, AuditEvent.action == "starting_set_renamed")
+        select(AuditEvent).where(
+            AuditEvent.tenant_id == dealership.id,
+            # Planning's own row: Parts renames its unit samples on the same fact (KAN-963).
+            AuditEvent.entity_type == "planning_starting_set",
+            AuditEvent.action == "starting_set_renamed",
+        )
     ).all()
     marker = db_session.scalars(select(StartingSet).where(StartingSet.tenant_id == dealership.id)).one()
     assert audit.actor_id is None and audit.entity_id == marker.id
@@ -197,7 +202,12 @@ def test_a_name_the_list_already_uses_is_left_alone_and_named_in_the_audit(clien
     assert rows["workplace.wash_bay"].name == "Waschplatz" and rows["workplace.wash_bay"].version == 1
     assert rows["workplace.lift"].name == "Lift"
     [audit] = db_session.scalars(
-        select(AuditEvent).where(AuditEvent.tenant_id == dealership.id, AuditEvent.action == "starting_set_renamed")
+        select(AuditEvent).where(
+            AuditEvent.tenant_id == dealership.id,
+            # Planning's own row: Parts renames its unit samples on the same fact (KAN-963).
+            AuditEvent.entity_type == "planning_starting_set",
+            AuditEvent.action == "starting_set_renamed",
+        )
     ).all()
     assert audit.after["skipped"] == {"technicianTypes": [], "workplaceTypes": ["workplace.wash_bay"]}
 

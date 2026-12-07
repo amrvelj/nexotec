@@ -31,16 +31,47 @@
       "billing_step_minutes": {
         "label": "Pas d'arrondi du temps à facturer"
       }
+    },
+    "parts": {
+      "prices_entered": {
+        "label": "Prix des articles saisis",
+        "options": {
+          "net": "nets",
+          "gross": "TVA incluse"
+        }
+      },
+      "order_shelf_name": {
+        "label": "Nom de l'étagère des commandes"
+      },
+      "not_fitted_days": {
+        "label": "Une pièce arrivée compte comme «non montée» après"
+      },
+      "list_price_old_months": {
+        "label": "Un prix catalogue compte comme ancien après"
+      },
+      "date_ahead_days": {
+        "label": "Une date peut se situer au plus à"
+      },
+      "far_above_factor": {
+        "label": "Facteur à partir duquel une quantité est confirmée une nouvelle fois"
+      },
+      "cancellation_unanswered_hours": {
+        "label": "Une annulation ouverte compte comme sans réponse après"
+      }
     }
   },
   "areas": {
     "labour_rates": "Taux horaires",
     "planning": "Planning",
-    "aftersales": "Atelier"
+    "aftersales": "Atelier",
+    "parts": "Pièces"
   },
   "units": {
     "work_units_per_hour": "UT par heure",
-    "minutes": "minutes"
+    "minutes": "minutes",
+    "days": "jours",
+    "months": "mois",
+    "hours": "heures"
   },
   "title": "Réglages",
   "subtitle": "Les réglages des domaines que cette entreprise utilise. Chaque valeur vaut pour l'entreprise et peut différer selon le site.",

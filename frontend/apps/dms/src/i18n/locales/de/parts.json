@@ -1,0 +1,265 @@
+{
+  "tabs": {
+    "articles": "Artikel",
+    "suppliers": "Lieferanten"
+  },
+  "articles": {
+    "title": "Artikel",
+    "allView": "Alle Artikel",
+    "searchPlaceholder": "Suchen …",
+    "loadError": "Die Artikel konnten nicht geladen werden.",
+    "chips": {
+      "all": "Alle",
+      "without_stock": "Ohne Lagerführung",
+      "unchecked": "Neu, nicht geprüft",
+      "list_price_old": "Listenpreis alt",
+      "inactive": "Inaktiv"
+    },
+    "columns": {
+      "number": "Artikelnummer",
+      "name": "Bezeichnung",
+      "articleGroup": "Artikelgruppe",
+      "kind": "Art",
+      "unit": "Einheit",
+      "manufacturer": "Hersteller",
+      "manufacturerNumber": "Herstellernummer",
+      "isActive": "Aktiv",
+      "isUnchecked": "Neu, nicht geprüft",
+      "inHouse": "Im Haus, wird nicht bestellt",
+      "purchaseUnitName": "Einkaufseinheit",
+      "purchaseUnitContent": "Inhalt in Lagereinheiten",
+      "replacedByNumber": "Ersetzt durch",
+      "createdAt": "Erfasst am",
+      "updatedAt": "Geändert am"
+    },
+    "marks": {
+      "listPriceOld": "Listenpreis alt",
+      "unchecked": "Neu, nicht geprüft",
+      "inactive": "Inaktiv"
+    },
+    "actions": {
+      "open": "Öffnen",
+      "edit": "Bearbeiten",
+      "successor": "Nachfolger festlegen",
+      "alternative": "Alternative hinzufügen",
+      "check": "Als geprüft markieren",
+      "deactivate": "Deaktivieren",
+      "activate": "Aktivieren",
+      "removeSuccessor": "Nachfolger entfernen",
+      "removeAlternative": "Alternative entfernen",
+      "keep": "Ins Lager nehmen",
+      "takeOff": "Aus dem Lager nehmen",
+      "merge": "Zusammenführen"
+    },
+    "emptyState": {
+      "title": "Noch keine Artikel",
+      "description": "Hier stehen die Artikel des Betriebs, sobald einer erfasst ist."
+    },
+    "emptyFilteredState": {
+      "title": "Kein Artikel passt",
+      "description": "Kein Artikel passt zur Suche oder zu den Filtern.",
+      "action": "Suche und Filter zurücksetzen"
+    },
+    "newArticle": "Neuer Artikel"
+  },
+  "article": {
+    "kind": {
+      "stock": "Lagerartikel",
+      "without_stock": "Ohne Lagerführung"
+    },
+    "loadError": "Der Artikel konnte nicht geladen werden.",
+    "loadErrorHint": "Laden Sie die Seite neu oder öffnen Sie den Artikel aus der Liste.",
+    "pack": "{{name}} zu {{content}} {{unit}}",
+    "inHouse": "Im Haus, wird nicht bestellt",
+    "merged": {
+      "title": "Zusammengeführt",
+      "body": "Dieser Artikel wurde zusammengeführt mit:",
+      "noChanges": "Ein zusammengeführter Artikel wird nicht mehr geändert; ändern Sie den Artikel, der geblieben ist."
+    },
+    "tabs": {
+      "overview": "Übersicht",
+      "prices": "Preise"
+    },
+    "fields": {
+      "articleGroup": "Artikelgruppe",
+      "unit": "Einheit",
+      "manufacturer": "Hersteller",
+      "manufacturerNumber": "Herstellernummer",
+      "supplierNumbers": "Nummern der Lieferanten",
+      "pack": "Gebinde",
+      "replacedBy": "Ersetzt durch",
+      "alternatives": "Alternativen",
+      "supplierNumber": "{{supplier}}: {{number}}"
+    },
+    "shelf": {
+      "title": "Lager",
+      "storagePlace": "Lagerplatz ({{location}})",
+      "levels": "Minimum / Sollbestand",
+      "preferredSupplier": "Bevorzugter Lieferant"
+    },
+    "prices": {
+      "none": "Für diesen Artikel ist an keinem Standort ein Preis erfasst.",
+      "purchase": "Einkaufspreis",
+      "list": "Listenpreis",
+      "manual": "Preis von Hand",
+      "sales": "Verkaufspreis",
+      "noSalesPrice": "Kein Preis: weder Listenpreis noch Einkaufspreis mit Zuschlag",
+      "source": {
+        "manual": "von Hand",
+        "list": "Listenpreis",
+        "purchase_markup": "Einkaufspreis mit Zuschlag"
+      },
+      "entered": {
+        "net": "netto",
+        "gross": "inkl. MwSt."
+      },
+      "since": "seit {{date}}, {{name}}",
+      "confirmList": "Listenpreis bestätigen",
+      "confirmError": "Der Listenpreis konnte nicht bestätigt werden."
+    },
+    "reload": "Neu laden"
+  },
+  "dialog": {
+    "newTitle": "Neuer Artikel",
+    "editTitle": "Artikel bearbeiten",
+    "number": "Artikelnummer",
+    "name": "Bezeichnung",
+    "articleGroup": "Artikelgruppe",
+    "unit": "Einheit",
+    "kind": "Art",
+    "manufacturer": "Hersteller",
+    "manufacturerNumber": "Herstellernummer",
+    "supplier": "Lieferant",
+    "preferredSupplier": "Bevorzugter Lieferant",
+    "supplierNumber": "Artikelnr. Lieferant",
+    "severalSupplierNumbers": "Der Artikel hat Nummern mehrerer Lieferanten; sie werden hier nicht geändert.",
+    "prices": "Preise",
+    "location": "Standort",
+    "purchasePrice": "Einkaufspreis (netto)",
+    "listPrice": "Listenpreis ({{entered}})",
+    "manualPrice": "Preis von Hand ({{entered}})",
+    "basisNotSet": "Ob Artikelpreise netto oder inkl. MwSt. erfasst werden, ist noch nicht festgelegt (Verwaltung › Werkstatt › Teile).",
+    "shelf": "Lager",
+    "minimum": "Minimum",
+    "target": "Sollbestand",
+    "storagePlace": "Lagerplatz",
+    "purchaseUnitName": "Einkaufseinheit",
+    "purchaseUnitContent": "Inhalt in Lagereinheiten",
+    "inHouse": "Im Haus, wird nicht bestellt",
+    "error": "Der Artikel konnte nicht gespeichert werden.",
+    "saveAnyway": "Trotzdem speichern",
+    "choose": "Bitte wählen",
+    "required": "Bitte ausfüllen.",
+    "salesPrice": "Verkaufspreis: {{value}}",
+    "salesPriceAfterSave": "Verkaufspreis: wird beim Speichern ermittelt – der Preis von Hand, sonst der Listenpreis, sonst der Einkaufspreis mit Zuschlag.",
+    "storedOtherBasis": "Ein gespeicherter Preis ist {{stored}} erfasst; ein neu eingegebener gilt {{entered}}.",
+    "notKeptHere": "An diesem Standort nicht am Lager.",
+    "shelfNeedsParts": "Das Lager ändert, wer das Modul Teile hat.",
+    "shelfNotSaved": "Die Artikeldaten sind gespeichert, das Lager an diesem Standort nicht:",
+    "salesPriceFrom": "Verkaufspreis: {{amount}} {{entered}}, {{source}} vom {{date}}.",
+    "salesSource": {
+      "manual": "Preis von Hand",
+      "list": "Listenpreis",
+      "purchase_markup": "Einkaufspreis mit Zuschlag"
+    },
+    "noLocation": "Preise und Lager gelten je Standort, und der Betrieb hat keinen aktiven Standort.",
+    "locationsError": "Die Standorte konnten nicht gelesen werden; Preise und Lager gelten je Standort.",
+    "locationsLoading": "Die Standorte werden noch gelesen."
+  },
+  "choose": {
+    "successorTitle": "Nachfolger wählen",
+    "alternativeTitle": "Alternative wählen",
+    "searchLabel": "Artikel suchen",
+    "placeholder": "Nummer, Bezeichnung oder Lagerplatz",
+    "noMatches": "Kein Artikel gefunden.",
+    "searchError": "Die Suche ist fehlgeschlagen."
+  },
+  "state": {
+    "check": {
+      "title": "Als geprüft markieren",
+      "text": "{{number}} · {{name}} verliert die Marke «Neu, nicht geprüft»."
+    },
+    "deactivate": {
+      "title": "Artikel deaktivieren",
+      "text": "{{number}} · {{name}} wird inaktiv. Er behält alle Angaben und lässt sich wieder aktivieren."
+    },
+    "activate": {
+      "title": "Artikel aktivieren",
+      "text": "{{number}} · {{name}} wird wieder aktiv."
+    },
+    "error": "Die Änderung konnte nicht gespeichert werden."
+  },
+  "shelf": {
+    "keepTitle": "Ins Lager nehmen",
+    "keepText": "{{number}} · {{name}} wird an diesem Standort als Lagerartikel geführt.",
+    "keptEverywhere": "Der Artikel ist an jedem aktiven Standort am Lager.",
+    "keepError": "Der Artikel konnte nicht ins Lager genommen werden.",
+    "inHouse": "Ein Artikel «im Haus, wird nicht bestellt» wird nicht am Lager geführt.",
+    "takeOffTitle": "Aus dem Lager nehmen",
+    "everywhere": "An allen Standorten",
+    "takeOffText": "{{number}} · {{name}} wird an {{location}} nicht mehr am Lager geführt; der Lagerplatz {{place}}, Minimum, Sollbestand und bevorzugter Lieferant dort entfallen.",
+    "takeOffAllText": "{{number}} · {{name}} wird an keinem Standort mehr am Lager geführt; Lagerplätze, Minimum, Sollbestand und bevorzugte Lieferanten entfallen.",
+    "withoutStockAfter": "Danach ist er ein Artikel ohne Lagerführung.",
+    "takeOffError": "Der Artikel konnte nicht aus dem Lager genommen werden.",
+    "close": "Schliessen",
+    "proposalNotListed": "Der Lieferant der Artikelnummer ist nicht unter den Lieferanten und wird nicht vorgeschlagen."
+  },
+  "merge": {
+    "chooseTitle": "Mit welchem Artikel zusammenführen?",
+    "title": "Artikel zusammenführen",
+    "stays": "Welcher Artikel bleibt?",
+    "explain": "Der Artikel, der bleibt, behält seine Angaben und Preise. Von {{goes}} übernimmt er die Lieferantennummern, die Lagerplätze, die Alternativen und, wenn er keinen hat, den Nachfolger. Wo beide eine Nummer desselben Lieferanten oder einen Lagerplatz am selben Standort haben, bleibt seine; die von {{goes}} entfällt, beim Lagerplatz samt Minimum, Sollbestand und bevorzugtem Lieferanten. Liegt {{goes}} an einem Lagerplatz, ist der Artikel, der bleibt, danach ein Lagerartikel. {{goes}} wird inaktiv und lässt sich nicht mehr ändern; seine Nummer findet den Artikel, der bleibt. Seine Preise gehen nicht über, sie bleiben als Preisverlauf erhalten.",
+    "error": "Die Artikel konnten nicht zusammengeführt werden.",
+    "loadError": "Der andere Artikel konnte nicht gelesen werden."
+  },
+  "suppliers": {
+    "title": "Lieferanten",
+    "subtitle": "Geschäftskontakte mit der Rolle «Lieferant»",
+    "loadError": "Die Lieferanten konnten nicht geladen werden.",
+    "none": "Kein Geschäftskontakt hat die Rolle «Lieferant».",
+    "note": "Ein Lieferant ist ein Geschäftskontakt. Hier steht nur, was das Teilelager braucht; Adresse und Ansprechpersonen stehen beim Kontakt.",
+    "columns": {
+      "name": "Lieferant"
+    },
+    "noneHint": "Die Rolle «Lieferant» geben Sie einem Geschäftskontakt in den Kontakten.",
+    "searchPlaceholder": "Lieferant, Nummer oder «Bestellen bis» suchen …"
+  },
+  "supplier": {
+    "accountNumber": "Unsere Kundennummer",
+    "accountNumberInline": "Unsere Kundennummer: {{number}}",
+    "shopUrl": "Adresse des Shops",
+    "orderEmail": "E-Mail für Bestellungen",
+    "deliveryTimes": "Übliche Lieferzeit und Touren",
+    "orderCutoff": "Bestellen bis",
+    "returnDays": "Rückgabefrist (Tage)",
+    "oldPartsReturnDays": "Frist für Altteile (Tage)",
+    "days_one": "{{count, number}} Tag",
+    "days_other": "{{count, number}} Tage",
+    "partsTitle": "Teile",
+    "edit": "Bearbeiten",
+    "editTitle": "{{name}}: Teiledaten bearbeiten",
+    "openContact": "Kontakt öffnen",
+    "badge": "Lieferant",
+    "notSupplierBadge": "Kein Lieferant mehr",
+    "notSupplier": "Dieser Kontakt hat die Rolle «Lieferant» nicht mehr. Was das Teilelager über ihn weiss, bleibt lesbar und lässt sich nicht ändern.",
+    "tabs": {
+      "parts": "Teile",
+      "articles": "Artikel"
+    },
+    "loadError": "Der Lieferant konnte nicht geladen werden.",
+    "loadErrorHint": "Laden Sie die Seite neu oder öffnen Sie den Lieferanten aus der Liste.",
+    "articlesError": "Die Artikel konnten nicht geladen werden.",
+    "noArticles": "Kein Artikel hat eine Nummer dieses Lieferanten.",
+    "saveError": "Die Teiledaten konnten nicht gespeichert werden.",
+    "noArticlesHint": "Eine Nummer des Lieferanten erfassen Sie im Artikel.",
+    "open": "Öffnen",
+    "invalid": {
+      "shopUrl": "Eine Adresse mit http:// oder https://, ohne Leerzeichen und ohne Anmeldedaten.",
+      "orderEmail": "Eine E-Mail-Adresse, z. B. bestellung@lieferant.ch.",
+      "days": "Ganze Tage, 1 bis {{max, number}}."
+    },
+    "openInParts": "Im Bereich Teile öffnen",
+    "sectionLoadError": "Die Teiledaten des Lieferanten konnten nicht geladen werden.",
+    "sectionLoadErrorHint": "Versuchen Sie es erneut oder öffnen Sie den Lieferanten unter Teile › Lieferanten."
+  }
+}

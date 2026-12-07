@@ -163,7 +163,7 @@ afterEach(() => {
   cleanup()
 })
 
-const render = () => renderWithProviders(<PlannerResourcesPage />, { route: '/administration/planner-resources' })
+const render = () => renderWithProviders(<PlannerResourcesPage />, { route: '/administration/workshop/planner-resources' })
 const listTable = (list: string) => screen.findByRole('table', { name: i18n.t(`plannerResources.${list}.title`) })
 const resourcesAt = (location: string) =>
   screen.findByRole('table', { name: i18n.t('plannerResources.resources.tableLabel', { location }) })

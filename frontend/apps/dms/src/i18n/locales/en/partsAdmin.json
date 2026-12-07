@@ -1,0 +1,117 @@
+{
+  "readOnly": "Only management changes these entries; you can view them.",
+  "loadError": "The entries could not be loaded.",
+  "saveError": "The change could not be saved.",
+  "settings": {
+    "title": "Prices, periods and factors"
+  },
+  "articleGroups": {
+    "title": "Article groups",
+    "note": "Every article belongs to an article group. A new article proposes the group marked «Default». Without an article group no article can be entered.",
+    "add": "Add article group",
+    "empty": "No article groups yet. Enter the first one so that articles can be entered.",
+    "createTitle": "Add article group",
+    "editTitle": "Edit article group",
+    "deleteTitle": "Delete article group",
+    "noMarkup": "No markup",
+    "markupValue": "{{percent}} %",
+    "withoutAsking": "Without asking",
+    "pairwise": "In pairs",
+    "defaultBadge": "Default",
+    "makeDefault": "Make default",
+    "makeDefaultNamed": "Make default: {{name}}",
+    "makeDefaultError": "The default article group could not be changed."
+  },
+  "samples": {
+    "badge": "Sample",
+    "confirm": "Confirm",
+    "confirmNamed": "Confirm: {{name}}",
+    "note": "Entries marked «Sample» come from Nexotec's starting set. Confirm or adapt them.",
+    "confirmError": "The entry could not be confirmed."
+  },
+  "units": {
+    "title": "Units",
+    "note": "The units articles are kept in.",
+    "add": "Add unit",
+    "empty": "No units yet.",
+    "createTitle": "Add unit",
+    "editTitle": "Edit unit",
+    "deleteTitle": "Delete unit",
+    "decimals": "With decimals",
+    "wholeOnly": "Whole numbers only"
+  },
+  "reasons": {
+    "title": "Reasons",
+    "note": "The reasons offered for choosing. If a list is empty, the reason is typed.",
+    "return": {
+      "title": "Reasons for a return",
+      "add": "Add reason",
+      "empty": "No reasons entered: the reason is typed.",
+      "createTitle": "Add reason for a return",
+      "editTitle": "Edit reason for a return",
+      "deleteTitle": "Delete reason for a return"
+    },
+    "stock_correction": {
+      "title": "Reasons for a stock correction",
+      "add": "Add reason",
+      "empty": "No reasons entered: the reason is typed.",
+      "createTitle": "Add reason for a stock correction",
+      "editTitle": "Edit reason for a stock correction",
+      "deleteTitle": "Delete reason for a stock correction"
+    },
+    "close_rest": {
+      "title": "Reasons for closing the rest of a purchase order",
+      "add": "Add reason",
+      "empty": "No reasons entered: the reason is typed.",
+      "createTitle": "Add reason for closing a rest",
+      "editTitle": "Edit reason for closing a rest",
+      "deleteTitle": "Delete reason for closing a rest"
+    },
+    "write_off": {
+      "title": "Reasons for a write-off",
+      "add": "Add reason",
+      "empty": "No reasons entered: the reason is typed.",
+      "createTitle": "Add reason for a write-off",
+      "editTitle": "Edit reason for a write-off",
+      "deleteTitle": "Delete reason for a write-off"
+    }
+  },
+  "entryDialog": {
+    "name": "Name",
+    "nameHint": "The name applies in every language you enter no translation for.",
+    "translation": "Name in {{language}}",
+    "markup": "Markup in percent",
+    "markupHint": "The markup on the purchase price, from 0 to 9999.99 %. It proposes a sales price only when the article has neither a price set by hand nor a list price. Empty: no price is proposed from the purchase price.",
+    "markupInvalid": "The markup lies between 0 and 9999.99 %.",
+    "withoutAsking": "May be added without asking",
+    "withoutAskingHint": "Shelf articles of this group may be added to an accepted order without asking, as long as the limit allows. The line is marked «Added without asking».",
+    "pairwise": "In pairs",
+    "pairwiseHint": "Articles of this group are fitted in pairs. If only one piece is here and nothing more comes, Nexotec asks: split, or return what came and order everything again.",
+    "takesDecimals": "Takes decimals",
+    "takesDecimalsHint": "Quantities in this unit may have decimals, for example 1.5 litres. Without the tick only whole quantities are possible."
+  },
+  "languages": {
+    "de": "German",
+    "fr": "French",
+    "it": "Italian",
+    "en": "English"
+  },
+  "columns": {
+    "name": "Name",
+    "markup": "Markup",
+    "withoutAsking": "Without asking",
+    "pairwise": "In pairs",
+    "takesDecimals": "Quantities",
+    "actions": "Actions"
+  },
+  "actions": {
+    "edit": "Edit",
+    "editNamed": "Edit: {{name}}",
+    "delete": "Delete",
+    "deleteNamed": "Delete: {{name}}",
+    "deleteBody": "«{{name}}» will be deleted. This cannot be undone."
+  },
+  "missing": {
+    "name": "Enter a name."
+  }
+}

@@ -37,7 +37,8 @@ the names do not say:
 - `test_sales_routers_carry_entitlement_gate.py`: every route of a sales, inventory or valuation
   router behind the `sales` gate, the configurator's two behind «Sales or Aftersales»
   (`require_any_entitlement`, KAN-862), every planning route behind `aftersales`
-  (ADR-221), every `app.aftersales.api` route behind `aftersales` (KAN-810) — and no other route.
+  (ADR-221), every `app.aftersales.api` route behind `aftersales` (KAN-810), every `app.parts`
+  route behind `aftersales` and the switch's routers behind `parts` too (ADR-258) — and no other route.
 - `test_standard_texts_write_honours_delegations.py`: no standard-text write behind the plain
   `require_write`; the delegation-aware gate only on a route whose path carries `{category}`.
 - `test_catalogue_browse_asks_the_provider_at_most_once.py`: a fresh brand tree sends nothing, an

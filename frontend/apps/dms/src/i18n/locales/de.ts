@@ -11,6 +11,7 @@ import ns_apiRefusal__reasons__common from './de/apiRefusal.reasons.common.json'
 import ns_apiRefusal__reasons__contact from './de/apiRefusal.reasons.contact.json'
 import ns_apiRefusal__reasons__integration from './de/apiRefusal.reasons.integration.json'
 import ns_apiRefusal__reasons__inventory from './de/apiRefusal.reasons.inventory.json'
+import ns_apiRefusal__reasons__parts from './de/apiRefusal.reasons.parts.json'
 import ns_apiRefusal__reasons__planning from './de/apiRefusal.reasons.planning.json'
 import ns_apiRefusal__reasons__platform from './de/apiRefusal.reasons.platform.json'
 import ns_apiRefusal__reasons__sales from './de/apiRefusal.reasons.sales.json'
@@ -51,6 +52,8 @@ import ns_offboarding from './de/offboarding.json'
 import ns_offerDetail from './de/offerDetail.json'
 import ns_offerWorkspace from './de/offerWorkspace.json'
 import ns_onboarding from './de/onboarding.json'
+import ns_parts from './de/parts.json'
+import ns_partsAdmin from './de/partsAdmin.json'
 import ns_planner from './de/planner.json'
 import ns_plannerResources from './de/plannerResources.json'
 import ns_providerCaptions from './de/providerCaptions.json'
@@ -87,12 +90,13 @@ import ns_vehicleCreate from './de/vehicleCreate.json'
 import ns_vehicleDetail from './de/vehicleDetail.json'
 import ns_vehiclesList from './de/vehiclesList.json'
 import ns_workshop from './de/workshop.json'
+import ns_workshopAdmin from './de/workshopAdmin.json'
 
 const bundle = {
   account: ns_account,
   addressSearch: ns_addressSearch,
   aiPrompts: ns_aiPrompts,
-  apiRefusal: { ...ns_apiRefusal, accessWindow: ns_apiRefusal__accessWindow, reasons: { ...ns_apiRefusal__reasons__aftersales, ...ns_apiRefusal__reasons__common, ...ns_apiRefusal__reasons__contact, ...ns_apiRefusal__reasons__integration, ...ns_apiRefusal__reasons__inventory, ...ns_apiRefusal__reasons__planning, ...ns_apiRefusal__reasons__platform, ...ns_apiRefusal__reasons__sales, ...ns_apiRefusal__reasons__valuation, ...ns_apiRefusal__reasons__vehicle } },
+  apiRefusal: { ...ns_apiRefusal, accessWindow: ns_apiRefusal__accessWindow, reasons: { ...ns_apiRefusal__reasons__aftersales, ...ns_apiRefusal__reasons__common, ...ns_apiRefusal__reasons__contact, ...ns_apiRefusal__reasons__integration, ...ns_apiRefusal__reasons__inventory, ...ns_apiRefusal__reasons__parts, ...ns_apiRefusal__reasons__planning, ...ns_apiRefusal__reasons__platform, ...ns_apiRefusal__reasons__sales, ...ns_apiRefusal__reasons__valuation, ...ns_apiRefusal__reasons__vehicle } },
   auth: ns_auth,
   branding: ns_branding,
   brandsAdmin: ns_brandsAdmin,
@@ -128,6 +132,8 @@ const bundle = {
   offerDetail: ns_offerDetail,
   offerWorkspace: ns_offerWorkspace,
   onboarding: ns_onboarding,
+  parts: ns_parts,
+  partsAdmin: ns_partsAdmin,
   planner: ns_planner,
   plannerResources: ns_plannerResources,
   providerCaptions: ns_providerCaptions,
@@ -164,6 +170,7 @@ const bundle = {
   vehicleDetail: ns_vehicleDetail,
   vehiclesList: ns_vehiclesList,
   workshop: ns_workshop,
+  workshopAdmin: ns_workshopAdmin,
 }
 
 export default bundle

@@ -1,0 +1,117 @@
+{
+  "readOnly": "Solo la direzione modifica queste voci; potete consultarle.",
+  "loadError": "Non è stato possibile caricare le voci.",
+  "saveError": "Non è stato possibile salvare la modifica.",
+  "settings": {
+    "title": "Prezzi, termini e fattori"
+  },
+  "articleGroups": {
+    "title": "Gruppi di articoli",
+    "note": "Ogni articolo appartiene a un gruppo di articoli. Un nuovo articolo propone il gruppo contrassegnato come «Predefinito». Senza un gruppo di articoli non è possibile inserire articoli.",
+    "add": "Aggiungere un gruppo di articoli",
+    "empty": "Ancora nessun gruppo di articoli. Inserite il primo per poter inserire articoli.",
+    "createTitle": "Aggiungere un gruppo di articoli",
+    "editTitle": "Modificare il gruppo di articoli",
+    "deleteTitle": "Eliminare il gruppo di articoli",
+    "noMarkup": "Nessun ricarico",
+    "markupValue": "{{percent}} %",
+    "withoutAsking": "Senza richiesta",
+    "pairwise": "A coppie",
+    "defaultBadge": "Predefinito",
+    "makeDefault": "Impostare come predefinito",
+    "makeDefaultNamed": "Impostare come predefinito: {{name}}",
+    "makeDefaultError": "Non è stato possibile modificare il gruppo di articoli predefinito."
+  },
+  "samples": {
+    "badge": "Modello",
+    "confirm": "Confermare",
+    "confirmNamed": "Confermare: {{name}}",
+    "note": "Le voci «Modello» provengono dal set iniziale di Nexotec. Confermatele o adattatele.",
+    "confirmError": "Non è stato possibile confermare la voce."
+  },
+  "units": {
+    "title": "Unità",
+    "note": "Le unità in cui sono tenuti gli articoli.",
+    "add": "Aggiungere un'unità",
+    "empty": "Ancora nessuna unità.",
+    "createTitle": "Aggiungere un'unità",
+    "editTitle": "Modificare l'unità",
+    "deleteTitle": "Eliminare l'unità",
+    "decimals": "Con decimali",
+    "wholeOnly": "Solo numeri interi"
+  },
+  "reasons": {
+    "title": "Motivi",
+    "note": "I motivi proposti per la scelta. Se un elenco è vuoto, il motivo viene digitato.",
+    "return": {
+      "title": "Motivi di un reso",
+      "add": "Aggiungere un motivo",
+      "empty": "Nessun motivo inserito: il motivo viene digitato.",
+      "createTitle": "Aggiungere un motivo di reso",
+      "editTitle": "Modificare il motivo di reso",
+      "deleteTitle": "Eliminare il motivo di reso"
+    },
+    "stock_correction": {
+      "title": "Motivi di una correzione delle scorte",
+      "add": "Aggiungere un motivo",
+      "empty": "Nessun motivo inserito: il motivo viene digitato.",
+      "createTitle": "Aggiungere un motivo di correzione delle scorte",
+      "editTitle": "Modificare il motivo di correzione delle scorte",
+      "deleteTitle": "Eliminare il motivo di correzione delle scorte"
+    },
+    "close_rest": {
+      "title": "Motivi di chiusura del resto di un ordine d'acquisto",
+      "add": "Aggiungere un motivo",
+      "empty": "Nessun motivo inserito: il motivo viene digitato.",
+      "createTitle": "Aggiungere un motivo di chiusura di un resto",
+      "editTitle": "Modificare il motivo di chiusura di un resto",
+      "deleteTitle": "Eliminare il motivo di chiusura di un resto"
+    },
+    "write_off": {
+      "title": "Motivi di uno scarico a perdita",
+      "add": "Aggiungere un motivo",
+      "empty": "Nessun motivo inserito: il motivo viene digitato.",
+      "createTitle": "Aggiungere un motivo di scarico a perdita",
+      "editTitle": "Modificare il motivo di scarico a perdita",
+      "deleteTitle": "Eliminare il motivo di scarico a perdita"
+    }
+  },
+  "entryDialog": {
+    "name": "Nome",
+    "nameHint": "Il nome si applica in ogni lingua per cui non inserite una traduzione.",
+    "translation": "Nome in {{language}}",
+    "markup": "Ricarico in percento",
+    "markupHint": "Il ricarico sul prezzo d'acquisto, da 0 a 9999.99 %. Serve a proporre un prezzo di vendita solo se l'articolo non ha né un prezzo fissato a mano né un prezzo di listino. Vuoto: dal prezzo d'acquisto non viene proposto alcun prezzo.",
+    "markupInvalid": "Il ricarico è compreso tra 0 e 9999.99 %.",
+    "withoutAsking": "Può essere aggiunto senza richiesta",
+    "withoutAskingHint": "Gli articoli a magazzino di questo gruppo possono essere aggiunti a un ordine accettato senza chiedere, finché il limite basta. La posizione è contrassegnata «Aggiunto senza richiesta».",
+    "pairwise": "A coppie",
+    "pairwiseHint": "Gli articoli di questo gruppo si montano a coppie. Se c'è un solo pezzo e non arriva altro, Nexotec chiede: dividere, oppure rendere ciò che è arrivato e ordinare tutto di nuovo.",
+    "takesDecimals": "Accetta decimali",
+    "takesDecimalsHint": "Le quantità in questa unità possono avere decimali, per esempio 1.5 litri. Senza il segno di spunta sono possibili solo quantità intere."
+  },
+  "languages": {
+    "de": "tedesco",
+    "fr": "francese",
+    "it": "italiano",
+    "en": "inglese"
+  },
+  "columns": {
+    "name": "Nome",
+    "markup": "Ricarico",
+    "withoutAsking": "Senza richiesta",
+    "pairwise": "A coppie",
+    "takesDecimals": "Quantità",
+    "actions": "Azioni"
+  },
+  "actions": {
+    "edit": "Modificare",
+    "editNamed": "Modificare: {{name}}",
+    "delete": "Eliminare",
+    "deleteNamed": "Eliminare: {{name}}",
+    "deleteBody": "«{{name}}» sarà eliminato. L'operazione non può essere annullata."
+  },
+  "missing": {
+    "name": "Inserite un nome."
+  }
+}
