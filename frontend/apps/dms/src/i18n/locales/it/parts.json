@@ -1,6 +1,7 @@
 {
   "tabs": {
-    "articles": "Articoli"
+    "articles": "Articoli",
+    "suppliers": "Fornitori"
   },
   "articles": {
     "title": "Articoli",
@@ -210,5 +211,44 @@
     "explain": "L'articolo che resta mantiene i suoi dati e prezzi. Da {{goes}} riprende i numeri dei fornitori, le ubicazioni, le alternative e, se non ne ha uno, il successore. Dove entrambi hanno un numero dello stesso fornitore o un'ubicazione nella stessa sede, resta il suo e quello di {{goes}} viene eliminato, per un'ubicazione con minimo, scorta obiettivo e fornitore preferito. Se {{goes}} è a magazzino, l'articolo che resta diventa un articolo a magazzino. {{goes}} diventa inattivo e non può più essere modificato; il suo numero trova l'articolo che resta. I suoi prezzi non vengono ripresi; restano nello storico dei prezzi.",
     "error": "Non è stato possibile unire gli articoli.",
     "loadError": "Non è stato possibile leggere l'altro articolo."
+  },
+  "suppliers": {
+    "title": "Fornitori",
+    "subtitle": "Contatti aziendali con il contrassegno «Fornitore»",
+    "loadError": "Non è stato possibile caricare i fornitori.",
+    "none": "Nessun contatto aziendale ha il ruolo «Fornitore».",
+    "more": "Caricare altri",
+    "shown": "{{shown}} di {{total}} visualizzati",
+    "note": "Un fornitore è un contatto aziendale. Qui c'è solo ciò che serve al magazzino ricambi; indirizzo e persone di contatto sono nel contatto."
+  },
+  "supplier": {
+    "accountNumber": "Il nostro numero cliente",
+    "accountNumberInline": "Il nostro numero cliente: {{number}}",
+    "orderCutoffInline": "Ordinare: {{cutoff}}",
+    "shopUrl": "Indirizzo del negozio",
+    "orderEmail": "E-mail per gli ordini",
+    "deliveryTimes": "Tempi di consegna e giri abituali",
+    "orderCutoff": "Ordinare entro",
+    "returnDays": "Termine di reso (giorni)",
+    "oldPartsReturnDays": "Termine per i pezzi usati (giorni)",
+    "days_one": "{{count, number}} giorno",
+    "days_other": "{{count, number}} giorni",
+    "partsTitle": "Ricambi",
+    "edit": "Modificare",
+    "editTitle": "{{name}}: modificare i dati ricambi",
+    "openContact": "Aprire il contatto",
+    "badge": "Fornitore",
+    "notSupplierBadge": "Non più fornitore",
+    "notSupplier": "Questo contatto non ha più il ruolo «Fornitore». Ciò che il magazzino ricambi sa di lui resta leggibile e non può essere modificato.",
+    "tabs": {
+      "parts": "Ricambi",
+      "articles": "Articoli"
+    },
+    "loadError": "Non è stato possibile caricare il fornitore.",
+    "loadErrorHint": "Ricaricare la pagina o aprire il fornitore dall'elenco.",
+    "articlesError": "Non è stato possibile caricare gli articoli.",
+    "noArticles": "Nessun articolo ha un numero di questo fornitore.",
+    "articlesShown": "{{shown}} di {{total}} articoli visualizzati",
+    "saveError": "Non è stato possibile salvare i dati ricambi."
   }
 }

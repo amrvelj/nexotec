@@ -1,6 +1,7 @@
 {
   "tabs": {
-    "articles": "Articles"
+    "articles": "Articles",
+    "suppliers": "Fournisseurs"
   },
   "articles": {
     "title": "Articles",
@@ -210,5 +211,44 @@
     "explain": "L'article qui reste garde ses données et ses prix. De {{goes}}, il reprend les numéros des fournisseurs, les emplacements, les alternatives et, s'il n'en a pas, le successeur. Là où les deux ont un numéro du même fournisseur ou un emplacement sur le même site, le sien reste et celui de {{goes}} est supprimé, pour un emplacement avec son minimum, son stock cible et son fournisseur préféré. Si {{goes}} est en stock, l'article qui reste est ensuite un article en stock. {{goes}} devient inactif et ne peut plus être modifié ; son numéro trouve l'article qui reste. Ses prix ne sont pas repris ; ils restent dans l'historique des prix.",
     "error": "Les articles n'ont pas pu être fusionnés.",
     "loadError": "L'autre article n'a pas pu être lu."
+  },
+  "suppliers": {
+    "title": "Fournisseurs",
+    "subtitle": "Contacts entreprise avec la marque «Fournisseur»",
+    "loadError": "Les fournisseurs n'ont pas pu être chargés.",
+    "none": "Aucun contact entreprise n'a le rôle «Fournisseur».",
+    "more": "Charger plus",
+    "shown": "{{shown}} sur {{total}} affichés",
+    "note": "Un fournisseur est un contact entreprise. Ici ne figure que ce dont le magasin de pièces a besoin ; l'adresse et les interlocuteurs sont dans le contact."
+  },
+  "supplier": {
+    "accountNumber": "Notre numéro client",
+    "accountNumberInline": "Notre numéro client : {{number}}",
+    "orderCutoffInline": "Commander : {{cutoff}}",
+    "shopUrl": "Adresse de la boutique",
+    "orderEmail": "E-mail pour les commandes",
+    "deliveryTimes": "Délai de livraison et tournées habituels",
+    "orderCutoff": "Commander jusqu'à",
+    "returnDays": "Délai de retour (jours)",
+    "oldPartsReturnDays": "Délai pour les pièces usagées (jours)",
+    "days_one": "{{count, number}} jour",
+    "days_other": "{{count, number}} jours",
+    "partsTitle": "Pièces",
+    "edit": "Modifier",
+    "editTitle": "{{name}} : modifier les données pièces",
+    "openContact": "Ouvrir le contact",
+    "badge": "Fournisseur",
+    "notSupplierBadge": "Plus fournisseur",
+    "notSupplier": "Ce contact n'a plus le rôle «Fournisseur». Ce que le magasin de pièces sait de lui reste lisible et ne peut plus être modifié.",
+    "tabs": {
+      "parts": "Pièces",
+      "articles": "Articles"
+    },
+    "loadError": "Le fournisseur n'a pas pu être chargé.",
+    "loadErrorHint": "Rechargez la page ou ouvrez le fournisseur depuis la liste.",
+    "articlesError": "Les articles n'ont pas pu être chargés.",
+    "noArticles": "Aucun article n'a un numéro de ce fournisseur.",
+    "articlesShown": "{{shown}} sur {{total}} articles affichés",
+    "saveError": "Les données pièces n'ont pas pu être enregistrées."
   }
 }

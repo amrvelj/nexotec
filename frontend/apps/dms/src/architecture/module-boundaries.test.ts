@@ -59,7 +59,7 @@ const MODULE_WORDS: Record<string, string[]> = {
   planning: ['PlannerDay', 'Booking'],
   // KAN-963: «Teile». Not «Parts» or «Article» alone — Verwaltung › Werkstatt's parts settings
   // (A-RULE-0: `components/partsAdmin/`, `pages/workshop/ArticleGroupsPage.tsx`) carry them and stay.
-  parts: ['ArticlesList', 'ArticleDetail', 'PartsLayout', 'PartsIndex'],
+  parts: ['ArticlesList', 'ArticleDetail', 'PartsLayout', 'PartsIndex', 'SuppliersList', 'SupplierDetail'],
   sales: ['Offer', 'Contract', 'Sales'],
   stock: ['Stock'],
   valuation: ['Valuation'],

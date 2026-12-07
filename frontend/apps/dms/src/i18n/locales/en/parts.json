@@ -1,6 +1,7 @@
 {
   "tabs": {
-    "articles": "Articles"
+    "articles": "Articles",
+    "suppliers": "Suppliers"
   },
   "articles": {
     "title": "Articles",
@@ -210,5 +211,44 @@
     "explain": "The article that stays keeps its data and prices. From {{goes}} it takes the supplier numbers, the storage places, the alternatives and, if it has none, the successor. Where both have a number of the same supplier or a storage place at the same location, its own stays and that of {{goes}} is dropped, for a storage place with its minimum, target and preferred supplier. If {{goes}} is kept on a shelf, the article that stays is a stock article afterwards. {{goes}} becomes inactive and can no longer be changed; its number finds the article that stays. Its prices do not move over; they are kept as price history.",
     "error": "The articles could not be merged.",
     "loadError": "The other article could not be read."
+  },
+  "suppliers": {
+    "title": "Suppliers",
+    "subtitle": "Business contacts with the mark «Supplier»",
+    "loadError": "The suppliers could not be loaded.",
+    "none": "No business contact holds the role «Supplier».",
+    "more": "Load more",
+    "shown": "{{shown}} of {{total}} shown",
+    "note": "A supplier is a business contact. Only what the parts store needs is kept here; the address and the people are with the contact."
+  },
+  "supplier": {
+    "accountNumber": "Our customer number",
+    "accountNumberInline": "Our customer number: {{number}}",
+    "orderCutoffInline": "Order by: {{cutoff}}",
+    "shopUrl": "Shop address",
+    "orderEmail": "E-mail for orders",
+    "deliveryTimes": "Usual delivery time and rounds",
+    "orderCutoff": "Order by",
+    "returnDays": "Return period (days)",
+    "oldPartsReturnDays": "Period for old parts (days)",
+    "days_one": "{{count, number}} day",
+    "days_other": "{{count, number}} days",
+    "partsTitle": "Parts",
+    "edit": "Edit",
+    "editTitle": "{{name}}: edit parts data",
+    "openContact": "Open contact",
+    "badge": "Supplier",
+    "notSupplierBadge": "No longer a supplier",
+    "notSupplier": "This contact no longer holds the role «Supplier». What the parts store knows about it stays readable and cannot be changed.",
+    "tabs": {
+      "parts": "Parts",
+      "articles": "Articles"
+    },
+    "loadError": "The supplier could not be loaded.",
+    "loadErrorHint": "Reload the page or open the supplier from the list.",
+    "articlesError": "The articles could not be loaded.",
+    "noArticles": "No article has a number of this supplier.",
+    "articlesShown": "{{shown}} of {{total}} articles shown",
+    "saveError": "The parts data could not be saved."
   }
 }

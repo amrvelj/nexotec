@@ -22,6 +22,8 @@ const APP_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 
 const NOT_MONEY_LABELS = new Set([
   "t('parts.dialog.minimum')", // a stock level in the article's unit (KAN-963)
+  "t('parts.supplier.returnDays')", // a period in days (KAN-963, T15)
+  "t('parts.supplier.oldPartsReturnDays')", // a period in days (KAN-963, T15)
   "t('parts.dialog.target')", // a stock level in the article's unit (KAN-963)
   "t('parts.dialog.purchaseUnitContent')", // a quantity in stock units (KAN-963)
   "t('offerWorkspace.lineItems.accessoryQuantity')", // a count

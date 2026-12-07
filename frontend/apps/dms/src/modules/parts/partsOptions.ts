@@ -14,7 +14,10 @@ type Translate = (key: string, options?: Record<string, unknown>) => string
  */
 export const PARTS_PATH = '/parts'
 
-export const PARTS_TABS = [{ id: 'articles', labelKey: 'parts.tabs.articles' }] as const
+export const PARTS_TABS = [
+  { id: 'articles', labelKey: 'parts.tabs.articles' },
+  { id: 'suppliers', labelKey: 'parts.tabs.suppliers' },
+] as const
 
 export type PartsTab = (typeof PARTS_TABS)[number]['id']
 
@@ -22,6 +25,10 @@ export const partsTabPath = (tab: PartsTab) => `${PARTS_PATH}/${tab}`
 
 /** The article's page (T3). */
 export const articleHref = (id: string) => `${PARTS_PATH}/articles/${id}`
+/** T15, the supplier: addressed by his contact's id (Parts' own row may not exist yet). */
+export const supplierHref = (contactId: string) => `${PARTS_PATH}/suppliers/${contactId}`
+/** The contact itself, where his address and people are (T14's note). */
+export const contactHref = (contactId: string) => `/contacts/${contactId}`
 
 /** A price per unit as every CHF amount reads (ADR-076, `ui-formats.md`): `CHF 12'500.00`, as the
  * order's lines show theirs. The API keeps it to four decimals (`Numeric(12,4)`, ADR-261); whether

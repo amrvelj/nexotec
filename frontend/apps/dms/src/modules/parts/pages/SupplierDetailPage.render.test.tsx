@@ -1,0 +1,180 @@
+// @vitest-environment jsdom
+import { describe, expect, it } from 'vitest'
+import { Route, Routes, useLocation, useParams } from 'react-router-dom'
+import { screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import i18n from '../../../i18n'
+import { renderWithProviders } from '../../../test/renderWithProviders'
+import { ALL_ENTITLEMENTS, installFakeBackend, status } from '../../../test/fakeBackend'
+import { SupplierDetailPage } from './SupplierDetailPage'
+import { DEALERSHIP, summary } from '../test/articleFixtures'
+
+// KAN-963 (T15): a supplier — what Parts keeps about him (ruling 204: the role parts and the manager
+// change it, the others read), his articles, and the contact a click away.
+
+const t = (key: string, options?: Record<string, unknown>) => i18n.t(key, options)
+const SUPPLIER = new RegExp(`^/dealerships/${DEALERSHIP}/parts/suppliers/contact-9$`)
+const ARTICLES = new RegExp(`^/dealerships/${DEALERSHIP}/parts/articles$`)
+
+const supplier = (over: Record<string, unknown> = {}) => ({
+  contactId: 'contact-9',
+  name: 'Teile Muster AG',
+  isSupplier: true,
+  accountNumber: '104482',
+  shopUrl: 'https://shop.teile-muster.example',
+  orderEmail: 'bestellung@teile-muster.example',
+  deliveryTimes: 'Tour 14:00 und Tour 07:30',
+  orderCutoff: 'Bis 11:00 für die Tour 14:00',
+  returnDays: 14,
+  oldPartsReturnDays: 30,
+  version: 2,
+  ...over,
+})
+
+function install(read: Record<string, unknown>, writable = ['parts_articles'], patch?: () => unknown) {
+  return installFakeBackend([
+    { method: 'GET', match: SUPPLIER, handler: () => read },
+    { method: 'PATCH', match: SUPPLIER, handler: patch ?? (() => supplier({ version: 3 })) },
+    {
+      method: 'GET',
+      match: ARTICLES,
+      handler: () => ({ items: [summary(), summary({ id: 'article-2', number: 'BB-V-1182', name: 'Bremsbeläge vorne' })], nextCursor: null, total: 2, totalIsEstimate: false }),
+    },
+    {
+      method: 'GET',
+      match: /\/auth\/me$/,
+      handler: () => ({
+        user: { id: 'user-1', dealershipId: DEALERSHIP, firstName: 'Pia', lastName: 'Teile', email: 'pt@example.ch', phone: null, role: 'parts',
+          accessRoles: ['parts'], isDealerManager: false, employmentStatus: 'active', authIdentityId: 'auth-1', status: 'active', version: 1,
+          createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z' },
+        activeDealership: { id: DEALERSHIP, legalName: 'Garage Muster AG', status: 'active' },
+        memberships: [{ id: DEALERSHIP, legalName: 'Garage Muster AG' }],
+        entitlements: ALL_ENTITLEMENTS,
+        writableCapabilities: writable,
+      }),
+    },
+  ])
+}
+
+function Where() {
+  return <p data-testid="where">{`${useLocation().pathname}${useLocation().search}`}</p>
+}
+function ContactStandIn() {
+  return <p>contact page {useParams().id}</p>
+}
+
+function renderPage(route = '/parts/suppliers/contact-9') {
+  renderWithProviders(
+    <Routes>
+      <Route
+        path="/parts/suppliers/:contactId"
+        element={
+          <>
+            <SupplierDetailPage />
+            <Where />
+          </>
+        }
+      />
+      <Route path="/contacts/:id" element={<ContactStandIn />} />
+    </Routes>,
+    { route },
+  )
+}
+
+const field = (label: string) => screen.getByRole('textbox', { name: (name) => name === label || name.startsWith(`${label} `) })
+
+describe('the supplier (KAN-963, T15)', () => {
+  it('shows what Parts keeps about him, the shop opening in a new tab', async () => {
+    install(supplier())
+    renderPage()
+    expect(await screen.findByText('Teile Muster AG')).toBeTruthy()
+    expect(screen.getByText(t('parts.supplier.accountNumberInline', { number: '104482' }))).toBeTruthy()
+    const shop = screen.getByRole('link', { name: 'https://shop.teile-muster.example' })
+    expect(shop.getAttribute('target')).toBe('_blank')
+    expect(screen.getByRole('link', { name: 'bestellung@teile-muster.example' }).getAttribute('href')).toBe('mailto:bestellung@teile-muster.example')
+    expect(screen.getByText(t('parts.supplier.days', { count: 14 }))).toBeTruthy()
+    expect(screen.getByText(t('parts.supplier.days', { count: 30 }))).toBeTruthy()
+    expect(screen.getByText(t('parts.suppliers.note'))).toBeTruthy()
+  })
+
+  it('«Artikel» lists his articles, each opening its page, the tab in the URL', async () => {
+    const user = userEvent.setup()
+    const backend = install(supplier())
+    renderPage()
+    await user.click(await screen.findByRole('tab', { name: new RegExp(t('parts.supplier.tabs.articles')) }))
+    expect(await screen.findByText('Bremsbeläge vorne')).toBeTruthy()
+    expect(screen.getByTestId('where').textContent).toBe('/parts/suppliers/contact-9?tab=articles')
+    expect(backend.callsTo(ARTICLES, 'GET')[0].params.get('supplierContactId')).toBe('contact-9')
+    expect(screen.getByText('Bremsbeläge vorne').closest('a')?.getAttribute('href')).toBe('/parts/articles/article-2')
+  })
+
+  it('«Bearbeiten» sends only what changed, with the version shown; nothing changed says so', async () => {
+    const user = userEvent.setup()
+    const backend = install(supplier())
+    renderPage()
+    await user.click(await screen.findByRole('button', { name: t('parts.supplier.edit') }))
+    await user.click(await screen.findByRole('button', { name: t('common.save') }))
+    expect(await screen.findByText(t('common.noChanges'))).toBeTruthy()
+    expect(backend.callsTo(SUPPLIER, 'PATCH')).toHaveLength(0)
+    const cutoff = field(t('parts.supplier.orderCutoff'))
+    await user.clear(cutoff)
+    await user.type(cutoff, 'Bis 10:00')
+    const days = screen.getByRole('textbox', { name: t('parts.supplier.returnDays') })
+    await user.clear(days)
+    await user.type(days, '21')
+    await user.click(screen.getByRole('button', { name: t('common.save') }))
+    await waitFor(() => expect(backend.callsTo(SUPPLIER, 'PATCH')).toHaveLength(1))
+    const [call] = backend.callsTo(SUPPLIER, 'PATCH')
+    expect(call.headers.get('If-Match')).toBe('2')
+    expect(call.body).toEqual({ orderCutoff: 'Bis 10:00', returnDays: 21 })
+  })
+
+  it('Parts keeping nothing yet: the first save carries If-Match 0', async () => {
+    const user = userEvent.setup()
+    const empty = supplier({ accountNumber: null, shopUrl: null, orderEmail: null, deliveryTimes: null, orderCutoff: null, returnDays: null, oldPartsReturnDays: null, version: 0 })
+    const backend = install(empty)
+    renderPage('/parts/suppliers/contact-9?dialog=edit')
+    await user.type(await screen.findByRole('textbox', { name: t('parts.supplier.accountNumber') }), 'K-1')
+    await user.click(screen.getByRole('button', { name: t('common.save') }))
+    await waitFor(() => expect(backend.callsTo(SUPPLIER, 'PATCH')).toHaveLength(1))
+    expect(backend.callsTo(SUPPLIER, 'PATCH')[0].headers.get('If-Match')).toBe('0')
+    expect(backend.callsTo(SUPPLIER, 'PATCH')[0].body).toEqual({ accountNumber: 'K-1' })
+  })
+
+  it('a refusal is said in its sentence', async () => {
+    const user = userEvent.setup()
+    install(supplier(), ['parts_articles'], () =>
+      status(409, { error: { code: 'conflict', message: 'role', details: { reason: 'parts_supplier_role_required' } } }),
+    )
+    renderPage('/parts/suppliers/contact-9?dialog=edit')
+    const number = await screen.findByRole('textbox', { name: t('parts.supplier.accountNumber') })
+    await user.clear(number)
+    await user.type(number, 'K-2')
+    await user.click(screen.getByRole('button', { name: t('common.save') }))
+    expect(await screen.findByText(t('apiRefusal.reasons.parts_supplier_role_required'))).toBeTruthy()
+  })
+
+  it('a reader who may not change it gets no «Bearbeiten», nor the dialog from the URL (ADR-104)', async () => {
+    const user = userEvent.setup()
+    install(supplier(), [])
+    renderPage('/parts/suppliers/contact-9?dialog=edit')
+    await screen.findByText('Teile Muster AG')
+    expect(screen.queryByRole('button', { name: t('parts.supplier.edit') })).toBeNull()
+    expect(screen.queryByRole('button', { name: t('common.save') })).toBeNull()
+    await user.click(screen.getByRole('button', { name: t('common.moreActions') }))
+    expect(screen.queryByRole('menuitem', { name: new RegExp(t('parts.supplier.edit')) })).toBeNull()
+    await user.click(await screen.findByRole('menuitem', { name: new RegExp(t('parts.supplier.openContact')) }))
+    expect(await screen.findByText('contact page contact-9')).toBeTruthy()
+  })
+
+  it('a contact that lost the role is read only: said, and the edit disabled with the reason', async () => {
+    const user = userEvent.setup()
+    install(supplier({ isSupplier: false }))
+    renderPage()
+    expect(await screen.findByText(t('parts.supplier.notSupplierBadge'))).toBeTruthy()
+    expect(screen.queryByRole('button', { name: t('parts.supplier.edit') })).toBeNull()
+    await user.click(screen.getByRole('button', { name: t('common.moreActions') }))
+    const item = await screen.findByRole('menuitem', { name: new RegExp(t('parts.supplier.edit')) })
+    expect(item.hasAttribute('disabled') || item.getAttribute('data-disabled') === 'true').toBe(true)
+  })
+})

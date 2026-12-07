@@ -1,6 +1,7 @@
 {
   "tabs": {
-    "articles": "Artikel"
+    "articles": "Artikel",
+    "suppliers": "Lieferanten"
   },
   "articles": {
     "title": "Artikel",
@@ -210,5 +211,44 @@
     "explain": "Der Artikel, der bleibt, behält seine Angaben und Preise. Von {{goes}} übernimmt er die Lieferantennummern, die Lagerplätze, die Alternativen und, wenn er keinen hat, den Nachfolger. Wo beide eine Nummer desselben Lieferanten oder einen Lagerplatz am selben Standort haben, bleibt seine; die von {{goes}} entfällt, beim Lagerplatz samt Minimum, Sollbestand und bevorzugtem Lieferanten. Liegt {{goes}} an einem Lagerplatz, ist der Artikel, der bleibt, danach ein Lagerartikel. {{goes}} wird inaktiv und lässt sich nicht mehr ändern; seine Nummer findet den Artikel, der bleibt. Seine Preise gehen nicht über, sie bleiben als Preisverlauf erhalten.",
     "error": "Die Artikel konnten nicht zusammengeführt werden.",
     "loadError": "Der andere Artikel konnte nicht gelesen werden."
+  },
+  "suppliers": {
+    "title": "Lieferanten",
+    "subtitle": "Geschäftskontakte mit der Marke «Lieferant»",
+    "loadError": "Die Lieferanten konnten nicht geladen werden.",
+    "none": "Kein Geschäftskontakt hat die Rolle «Lieferant».",
+    "more": "Weitere laden",
+    "shown": "{{shown}} von {{total}} angezeigt",
+    "note": "Ein Lieferant ist ein Geschäftskontakt. Hier steht nur, was das Teilelager braucht; Adresse und Ansprechpersonen stehen beim Kontakt."
+  },
+  "supplier": {
+    "accountNumber": "Unsere Kundennummer",
+    "accountNumberInline": "Unsere Kundennummer: {{number}}",
+    "orderCutoffInline": "Bestellen: {{cutoff}}",
+    "shopUrl": "Adresse des Shops",
+    "orderEmail": "E-Mail für Bestellungen",
+    "deliveryTimes": "Übliche Lieferzeit und Touren",
+    "orderCutoff": "Bestellen bis",
+    "returnDays": "Rückgabefrist (Tage)",
+    "oldPartsReturnDays": "Frist für Altteile (Tage)",
+    "days_one": "{{count, number}} Tag",
+    "days_other": "{{count, number}} Tage",
+    "partsTitle": "Teile",
+    "edit": "Bearbeiten",
+    "editTitle": "{{name}}: Teiledaten bearbeiten",
+    "openContact": "Kontakt öffnen",
+    "badge": "Lieferant",
+    "notSupplierBadge": "Kein Lieferant mehr",
+    "notSupplier": "Dieser Kontakt hat die Rolle «Lieferant» nicht mehr. Was das Teilelager über ihn weiss, bleibt lesbar und lässt sich nicht ändern.",
+    "tabs": {
+      "parts": "Teile",
+      "articles": "Artikel"
+    },
+    "loadError": "Der Lieferant konnte nicht geladen werden.",
+    "loadErrorHint": "Laden Sie die Seite neu oder öffnen Sie den Lieferanten aus der Liste.",
+    "articlesError": "Die Artikel konnten nicht geladen werden.",
+    "noArticles": "Kein Artikel hat eine Nummer dieses Lieferanten.",
+    "articlesShown": "{{shown}} von {{total}} Artikeln angezeigt",
+    "saveError": "Die Teiledaten konnten nicht gespeichert werden."
   }
 }
