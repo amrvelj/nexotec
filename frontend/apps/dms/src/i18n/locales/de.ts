@@ -52,6 +52,7 @@ import ns_offboarding from './de/offboarding.json'
 import ns_offerDetail from './de/offerDetail.json'
 import ns_offerWorkspace from './de/offerWorkspace.json'
 import ns_onboarding from './de/onboarding.json'
+import ns_parts from './de/parts.json'
 import ns_partsAdmin from './de/partsAdmin.json'
 import ns_planner from './de/planner.json'
 import ns_plannerResources from './de/plannerResources.json'
@@ -131,6 +132,7 @@ const bundle = {
   offerDetail: ns_offerDetail,
   offerWorkspace: ns_offerWorkspace,
   onboarding: ns_onboarding,
+  parts: ns_parts,
   partsAdmin: ns_partsAdmin,
   planner: ns_planner,
   plannerResources: ns_plannerResources,

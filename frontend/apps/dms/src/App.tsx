@@ -89,6 +89,10 @@ const ContractDetailPage = lazyPage(() => import('./modules/sales/pages/Contract
 const ValuationsListPage = lazyPage(() => import('./modules/valuation/pages/ValuationsListPage'), 'ValuationsListPage')
 const ValuationCreatePage = lazyPage(() => import('./modules/valuation/pages/ValuationCreatePage'), 'ValuationCreatePage')
 const ValuationDetailPage = lazyPage(() => import('./modules/valuation/pages/ValuationDetailPage'), 'ValuationDetailPage')
+const PartsLayout = lazyPage(() => import('./modules/parts/pages/PartsLayout'), 'PartsLayout')
+const PartsIndexRedirect = lazyPage(() => import('./modules/parts/pages/PartsIndexRedirect'), 'PartsIndexRedirect')
+const ArticlesListPage = lazyPage(() => import('./modules/parts/pages/ArticlesListPage'), 'ArticlesListPage')
+const ArticleDetailPage = lazyPage(() => import('./modules/parts/pages/ArticleDetailPage'), 'ArticleDetailPage')
 const ServiceOrdersListPage = lazyPage(() => import('./modules/aftersales/pages/ServiceOrdersListPage'), 'ServiceOrdersListPage')
 const ServiceOrderDetailPage = lazyPage(() => import('./modules/aftersales/pages/ServiceOrderDetailPage'), 'ServiceOrderDetailPage')
 const WorkshopMyDayPage = lazyPage(() => import('./modules/aftersales/pages/WorkshopMyDayPage'), 'WorkshopMyDayPage')
@@ -252,6 +256,14 @@ export default function App() {
                 <Route path="/planner" element={<PlannerDayPage />} />
                 <Route path="/aftersales" element={<ServiceOrdersListPage />} />
                 <Route path="/aftersales/orders/:id" element={<ServiceOrderDetailPage />} />
+                {/* KAN-963: «Teile» — Aftersales' area (ADR-258; the switch «Parts» only adds shelf
+                    work): one layout with a tab per screen that has shipped (decision 185), and
+                    the article's page (T3) outside it. */}
+                <Route path="/parts" element={<PartsLayout />}>
+                  <Route index element={<PartsIndexRedirect />} />
+                  <Route path="articles" element={<ArticlesListPage />} />
+                </Route>
+                <Route path="/parts/articles/:id" element={<ArticleDetailPage />} />
               </Route>
             </Route>
             {/* KAN-814 part 4b: the technician's phone, P1 and P2 — Aftersales' (404 without it). */}

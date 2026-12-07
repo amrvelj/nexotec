@@ -1,0 +1,104 @@
+{
+  "tabs": {
+    "articles": "Articles"
+  },
+  "articles": {
+    "title": "Articles",
+    "allView": "Tous les articles",
+    "searchPlaceholder": "Rechercher …",
+    "loadError": "Les articles n'ont pas pu être chargés.",
+    "chips": {
+      "all": "Tous",
+      "without_stock": "Sans gestion de stock",
+      "unchecked": "Nouveau, non vérifié",
+      "list_price_old": "Prix catalogue ancien",
+      "inactive": "Inactif"
+    },
+    "columns": {
+      "number": "Numéro d'article",
+      "name": "Désignation",
+      "articleGroup": "Groupe d'articles",
+      "kind": "Type",
+      "unit": "Unité",
+      "manufacturer": "Fabricant",
+      "manufacturerNumber": "Numéro du fabricant",
+      "isActive": "Actif",
+      "isUnchecked": "Nouveau, non vérifié",
+      "inHouse": "En interne, non commandé",
+      "purchaseUnitName": "Unité d'achat",
+      "purchaseUnitContent": "Contenu en unités de stock",
+      "replacedByNumber": "Remplacé par",
+      "createdAt": "Saisi le",
+      "updatedAt": "Modifié le"
+    },
+    "marks": {
+      "listPriceOld": "Prix catalogue ancien",
+      "unchecked": "Nouveau, non vérifié",
+      "inactive": "Inactif"
+    },
+    "actions": {
+      "open": "Ouvrir"
+    },
+    "emptyState": {
+      "title": "Pas encore d'articles",
+      "description": "Les articles de l'entreprise s'affichent ici dès qu'un article est saisi."
+    },
+    "emptyFilteredState": {
+      "title": "Aucun article ne correspond",
+      "description": "Aucun article ne correspond à la recherche ou aux filtres.",
+      "action": "Réinitialiser la recherche et les filtres"
+    }
+  },
+  "article": {
+    "kind": {
+      "stock": "Article en stock",
+      "without_stock": "Sans gestion de stock"
+    },
+    "loadError": "L'article n'a pas pu être chargé.",
+    "loadErrorHint": "Rechargez la page ou ouvrez l'article depuis la liste.",
+    "pack": "{{name}} de {{content}} {{unit}}",
+    "inHouse": "En interne, non commandé",
+    "merged": {
+      "title": "Fusionné",
+      "body": "Cet article a été fusionné avec :"
+    },
+    "tabs": {
+      "overview": "Aperçu",
+      "prices": "Prix"
+    },
+    "fields": {
+      "articleGroup": "Groupe d'articles",
+      "unit": "Unité",
+      "manufacturer": "Fabricant",
+      "manufacturerNumber": "Numéro du fabricant",
+      "supplierNumbers": "Numéros des fournisseurs",
+      "pack": "Conditionnement",
+      "replacedBy": "Remplacé par",
+      "alternatives": "Alternatives"
+    },
+    "shelf": {
+      "title": "Stock",
+      "storagePlace": "Emplacement ({{location}})",
+      "levels": "Minimum / stock cible",
+      "preferredSupplier": "Fournisseur préféré"
+    },
+    "prices": {
+      "none": "Aucun prix n'est saisi pour cet article, sur aucun site.",
+      "purchase": "Prix d'achat",
+      "list": "Prix catalogue",
+      "manual": "Prix fixé manuellement",
+      "sales": "Prix de vente",
+      "noSalesPrice": "Pas de prix : ni prix catalogue ni prix d'achat avec majoration",
+      "source": {
+        "manual": "manuel",
+        "list": "prix catalogue",
+        "purchase_markup": "prix d'achat avec majoration"
+      },
+      "entered": {
+        "net": "hors TVA",
+        "gross": "TVA comprise"
+      },
+      "since": "depuis le {{date}}, {{name}}"
+    }
+  }
+}

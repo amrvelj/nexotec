@@ -699,3 +699,14 @@ export type PartsUnitRead = Schemas['PartsUnitRead']
 export type PartsArticleGroupRead = Schemas['PartsArticleGroupRead']
 export type PartsReasonRead = Schemas['PartsReasonRead']
 export type PartsReasonKind = Schemas['PartsReasonKind']
+
+// KAN-963 — the article (T2): the list row, the page, the kind.
+export type PartsArticleSummary = Schemas['PartsArticleSummary']
+export type PartsArticlePage = Schemas['PartsArticlePage']
+export type ArticleKind = Schemas['ArticleKind']
+// KAN-963 — the article's page (T3): its locations with shelf and prices, its links.
+export type PartsArticleRead = Schemas['PartsArticleRead']
+export type PartsArticleLocationRead = Schemas['PartsArticleLocationRead']
+export type PartsArticlePriceRead = Schemas['PartsArticlePriceRead']
+export type PartsArticleSalesPriceRead = Schemas['PartsArticleSalesPriceRead']
+export type PartsArticleRefRead = Schemas['PartsArticleRefRead']

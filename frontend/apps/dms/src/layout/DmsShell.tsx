@@ -145,7 +145,7 @@ function buildNavGroups(t: (key: string) => string, audience: NavAudience, state
         // in de.json, matching the prototype's own label exactly; EN/FR/IT
         // keep their existing strings).
         { label: t('shell.nav.inventory'), href: '/stock', icon: Warehouse, status: 'active' },
-        { label: t('shell.nav.parts'), href: '/parts', icon: Cog, status: 'soon' },
+        { label: t('shell.nav.parts'), href: '/parts', icon: Cog, status: 'active' },
         { label: t('shell.nav.finance'), href: '/finance', icon: Receipt, status: 'soon' },
         { label: t('shell.nav.reporting'), href: '/reporting', icon: ChartColumn, status: 'soon' },
         { label: t('shell.nav.compliance'), href: '/compliance', icon: ShieldCheck, status: 'soon' },

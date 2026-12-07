@@ -21,7 +21,8 @@ const NAV_MODULE_BY_HREF: Record<string, string> = {
   // the planner's resources (KAN-808) and Parts' settings are all the Aftersales module's
   // (their APIs 404 without it).
   '/administration/workshop': 'aftersales',
-  '/parts': 'parts',
+  // KAN-963 (ADR-258): «Teile» is Aftersales' area; the switch «Parts» only adds shelf work.
+  '/parts': 'aftersales',
   '/finance': 'finance',
   '/reporting': 'reporting',
 }

@@ -1,0 +1,104 @@
+{
+  "tabs": {
+    "articles": "Artikel"
+  },
+  "articles": {
+    "title": "Artikel",
+    "allView": "Alle Artikel",
+    "searchPlaceholder": "Suchen …",
+    "loadError": "Die Artikel konnten nicht geladen werden.",
+    "chips": {
+      "all": "Alle",
+      "without_stock": "Ohne Lagerführung",
+      "unchecked": "Neu, nicht geprüft",
+      "list_price_old": "Listenpreis alt",
+      "inactive": "Inaktiv"
+    },
+    "columns": {
+      "number": "Artikelnummer",
+      "name": "Bezeichnung",
+      "articleGroup": "Artikelgruppe",
+      "kind": "Art",
+      "unit": "Einheit",
+      "manufacturer": "Hersteller",
+      "manufacturerNumber": "Herstellernummer",
+      "isActive": "Aktiv",
+      "isUnchecked": "Neu, nicht geprüft",
+      "inHouse": "Im Haus, wird nicht bestellt",
+      "purchaseUnitName": "Einkaufseinheit",
+      "purchaseUnitContent": "Inhalt in Lagereinheiten",
+      "replacedByNumber": "Ersetzt durch",
+      "createdAt": "Erfasst am",
+      "updatedAt": "Geändert am"
+    },
+    "marks": {
+      "listPriceOld": "Listenpreis alt",
+      "unchecked": "Neu, nicht geprüft",
+      "inactive": "Inaktiv"
+    },
+    "actions": {
+      "open": "Öffnen"
+    },
+    "emptyState": {
+      "title": "Noch keine Artikel",
+      "description": "Hier stehen die Artikel des Betriebs, sobald einer erfasst ist."
+    },
+    "emptyFilteredState": {
+      "title": "Kein Artikel passt",
+      "description": "Kein Artikel passt zur Suche oder zu den Filtern.",
+      "action": "Suche und Filter zurücksetzen"
+    }
+  },
+  "article": {
+    "kind": {
+      "stock": "Lagerartikel",
+      "without_stock": "Ohne Lagerführung"
+    },
+    "loadError": "Der Artikel konnte nicht geladen werden.",
+    "loadErrorHint": "Laden Sie die Seite neu oder öffnen Sie den Artikel aus der Liste.",
+    "pack": "{{name}} zu {{content}} {{unit}}",
+    "inHouse": "Im Haus, wird nicht bestellt",
+    "merged": {
+      "title": "Zusammengeführt",
+      "body": "Dieser Artikel wurde zusammengeführt mit:"
+    },
+    "tabs": {
+      "overview": "Übersicht",
+      "prices": "Preise"
+    },
+    "fields": {
+      "articleGroup": "Artikelgruppe",
+      "unit": "Einheit",
+      "manufacturer": "Hersteller",
+      "manufacturerNumber": "Herstellernummer",
+      "supplierNumbers": "Nummern der Lieferanten",
+      "pack": "Gebinde",
+      "replacedBy": "Ersetzt durch",
+      "alternatives": "Alternativen"
+    },
+    "shelf": {
+      "title": "Lager",
+      "storagePlace": "Lagerplatz ({{location}})",
+      "levels": "Minimum / Sollbestand",
+      "preferredSupplier": "Bevorzugter Lieferant"
+    },
+    "prices": {
+      "none": "Für diesen Artikel ist an keinem Standort ein Preis erfasst.",
+      "purchase": "Einkaufspreis",
+      "list": "Listenpreis",
+      "manual": "Preis von Hand",
+      "sales": "Verkaufspreis",
+      "noSalesPrice": "Kein Preis: weder Listenpreis noch Einkaufspreis mit Zuschlag",
+      "source": {
+        "manual": "von Hand",
+        "list": "Listenpreis",
+        "purchase_markup": "Einkaufspreis mit Zuschlag"
+      },
+      "entered": {
+        "net": "netto",
+        "gross": "inkl. MwSt."
+      },
+      "since": "seit {{date}}, {{name}}"
+    }
+  }
+}

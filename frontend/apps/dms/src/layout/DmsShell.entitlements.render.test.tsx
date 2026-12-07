@@ -64,6 +64,8 @@ describe('DmsShell navigation follows the module entitlements (KAN-198)', () => 
     expect(await within(nav).findByText(t('shell.nav.contacts'))).toBeInTheDocument()
     // KAN-810: the workshop orders, «Aufträge».
     expect(within(nav).getByText(t('shell.nav.orders'))).toBeInTheDocument()
+    // KAN-963 (ADR-258): «Teile» is Aftersales' area — the switch «Parts» is not needed to see it.
+    expect(within(nav).getByRole('link', { name: t('shell.nav.parts') })).toHaveAttribute('href', '/parts')
     for (const hidden of ['shell.nav.sales', 'shell.nav.inventory', 'shell.nav.valuations']) {
       expect(within(nav).queryByText(t(hidden))).not.toBeInTheDocument()
     }
@@ -82,7 +84,7 @@ describe('DmsShell navigation follows the module entitlements (KAN-198)', () => 
     const nav = await screen.findByRole('navigation', { name: t('shell.sidebar.mainNavigation') })
     expect(await within(nav).findByText(t('shell.nav.sales'))).toBeInTheDocument()
     await userEvent.click(within(nav).getByRole('button', { name: t('shell.nav.administration') }))
-    for (const hidden of ['shell.nav.orders', 'shell.nav.workshop']) {
+    for (const hidden of ['shell.nav.orders', 'shell.nav.workshop', 'shell.nav.parts']) {
       expect(within(nav).queryByText(t(hidden))).not.toBeInTheDocument()
     }
     expect(within(nav).getByText(t('shell.nav.locations'))).toBeInTheDocument()

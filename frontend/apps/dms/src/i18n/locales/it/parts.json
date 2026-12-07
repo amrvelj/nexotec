@@ -1,0 +1,104 @@
+{
+  "tabs": {
+    "articles": "Articoli"
+  },
+  "articles": {
+    "title": "Articoli",
+    "allView": "Tutti gli articoli",
+    "searchPlaceholder": "Cerca …",
+    "loadError": "Non è stato possibile caricare gli articoli.",
+    "chips": {
+      "all": "Tutti",
+      "without_stock": "Senza gestione a magazzino",
+      "unchecked": "Nuovo, non verificato",
+      "list_price_old": "Prezzo di listino vecchio",
+      "inactive": "Inattivo"
+    },
+    "columns": {
+      "number": "Numero articolo",
+      "name": "Descrizione",
+      "articleGroup": "Gruppo articoli",
+      "kind": "Tipo",
+      "unit": "Unità",
+      "manufacturer": "Produttore",
+      "manufacturerNumber": "Numero del produttore",
+      "isActive": "Attivo",
+      "isUnchecked": "Nuovo, non verificato",
+      "inHouse": "In casa, non si ordina",
+      "purchaseUnitName": "Unità d'acquisto",
+      "purchaseUnitContent": "Contenuto in unità di magazzino",
+      "replacedByNumber": "Sostituito da",
+      "createdAt": "Registrato il",
+      "updatedAt": "Modificato il"
+    },
+    "marks": {
+      "listPriceOld": "Prezzo di listino vecchio",
+      "unchecked": "Nuovo, non verificato",
+      "inactive": "Inattivo"
+    },
+    "actions": {
+      "open": "Aprire"
+    },
+    "emptyState": {
+      "title": "Ancora nessun articolo",
+      "description": "Qui compaiono gli articoli dell'azienda non appena ne viene registrato uno."
+    },
+    "emptyFilteredState": {
+      "title": "Nessun articolo corrisponde",
+      "description": "Nessun articolo corrisponde alla ricerca o ai filtri.",
+      "action": "Reimpostare ricerca e filtri"
+    }
+  },
+  "article": {
+    "kind": {
+      "stock": "Articolo a magazzino",
+      "without_stock": "Senza gestione a magazzino"
+    },
+    "loadError": "Non è stato possibile caricare l'articolo.",
+    "loadErrorHint": "Ricaricate la pagina o aprite l'articolo dall'elenco.",
+    "pack": "{{name}} da {{content}} {{unit}}",
+    "inHouse": "In casa, non si ordina",
+    "merged": {
+      "title": "Unito",
+      "body": "Questo articolo è stato unito a:"
+    },
+    "tabs": {
+      "overview": "Panoramica",
+      "prices": "Prezzi"
+    },
+    "fields": {
+      "articleGroup": "Gruppo articoli",
+      "unit": "Unità",
+      "manufacturer": "Produttore",
+      "manufacturerNumber": "Numero del produttore",
+      "supplierNumbers": "Numeri dei fornitori",
+      "pack": "Confezione",
+      "replacedBy": "Sostituito da",
+      "alternatives": "Alternative"
+    },
+    "shelf": {
+      "title": "Magazzino",
+      "storagePlace": "Ubicazione ({{location}})",
+      "levels": "Minimo / scorta obiettivo",
+      "preferredSupplier": "Fornitore preferito"
+    },
+    "prices": {
+      "none": "Per questo articolo non è registrato alcun prezzo in nessuna sede.",
+      "purchase": "Prezzo d'acquisto",
+      "list": "Prezzo di listino",
+      "manual": "Prezzo impostato a mano",
+      "sales": "Prezzo di vendita",
+      "noSalesPrice": "Nessun prezzo: né prezzo di listino né prezzo d'acquisto con ricarico",
+      "source": {
+        "manual": "a mano",
+        "list": "prezzo di listino",
+        "purchase_markup": "prezzo d'acquisto con ricarico"
+      },
+      "entered": {
+        "net": "netto",
+        "gross": "IVA inclusa"
+      },
+      "since": "dal {{date}}, {{name}}"
+    }
+  }
+}

@@ -1,0 +1,104 @@
+{
+  "tabs": {
+    "articles": "Articles"
+  },
+  "articles": {
+    "title": "Articles",
+    "allView": "All articles",
+    "searchPlaceholder": "Search …",
+    "loadError": "The articles could not be loaded.",
+    "chips": {
+      "all": "All",
+      "without_stock": "Without stock keeping",
+      "unchecked": "New, not checked",
+      "list_price_old": "List price old",
+      "inactive": "Inactive"
+    },
+    "columns": {
+      "number": "Article number",
+      "name": "Name",
+      "articleGroup": "Article group",
+      "kind": "Kind",
+      "unit": "Unit",
+      "manufacturer": "Manufacturer",
+      "manufacturerNumber": "Manufacturer's number",
+      "isActive": "Active",
+      "isUnchecked": "New, not checked",
+      "inHouse": "In the house, not ordered",
+      "purchaseUnitName": "Purchase unit",
+      "purchaseUnitContent": "Content in stock units",
+      "replacedByNumber": "Replaced by",
+      "createdAt": "Created on",
+      "updatedAt": "Changed on"
+    },
+    "marks": {
+      "listPriceOld": "List price old",
+      "unchecked": "New, not checked",
+      "inactive": "Inactive"
+    },
+    "actions": {
+      "open": "Open"
+    },
+    "emptyState": {
+      "title": "No articles yet",
+      "description": "The business's articles are listed here once one is entered."
+    },
+    "emptyFilteredState": {
+      "title": "No article matches",
+      "description": "No article matches the search or the filters.",
+      "action": "Reset search and filters"
+    }
+  },
+  "article": {
+    "kind": {
+      "stock": "Stock article",
+      "without_stock": "Without stock keeping"
+    },
+    "loadError": "The article could not be loaded.",
+    "loadErrorHint": "Reload the page or open the article from the list.",
+    "pack": "{{name}} of {{content}} {{unit}}",
+    "inHouse": "In the house, not ordered",
+    "merged": {
+      "title": "Merged",
+      "body": "This article was merged into:"
+    },
+    "tabs": {
+      "overview": "Overview",
+      "prices": "Prices"
+    },
+    "fields": {
+      "articleGroup": "Article group",
+      "unit": "Unit",
+      "manufacturer": "Manufacturer",
+      "manufacturerNumber": "Manufacturer's number",
+      "supplierNumbers": "Suppliers' numbers",
+      "pack": "Pack",
+      "replacedBy": "Replaced by",
+      "alternatives": "Alternatives"
+    },
+    "shelf": {
+      "title": "Stock",
+      "storagePlace": "Storage place ({{location}})",
+      "levels": "Minimum / target stock",
+      "preferredSupplier": "Preferred supplier"
+    },
+    "prices": {
+      "none": "No price is entered for this article at any location.",
+      "purchase": "Purchase price",
+      "list": "List price",
+      "manual": "Price set by hand",
+      "sales": "Sales price",
+      "noSalesPrice": "No price: neither a list price nor a purchase price with markup",
+      "source": {
+        "manual": "by hand",
+        "list": "list price",
+        "purchase_markup": "purchase price with markup"
+      },
+      "entered": {
+        "net": "net",
+        "gross": "incl. VAT"
+      },
+      "since": "since {{date}}, {{name}}"
+    }
+  }
+}
