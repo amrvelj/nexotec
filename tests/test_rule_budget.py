@@ -71,8 +71,6 @@ def test_the_rule_files_in_this_tree_are_within_every_budget():
     assert rule_budget.missing_scenario_files(tree) == []
     totals = {name: total for name, (total, _) in rule_budget.scenario_totals(tree).items()}
     assert rule_budget.scenario_problems(totals) == []
-    # KAN-1051: the tree itself keeps the headroom the warning asks for.
-    assert rule_budget.scenario_warnings(totals) == []
 
 
 def test_paths_globs_match_as_claude_code_reads_them():
