@@ -70,7 +70,11 @@ def format_currency_chf(value: decimal.Decimal) -> str:
     layout concern for the caller (a table cell), not this formatter's.
     """
 
-    quantized = value.quantize(decimal.Decimal("0.01"))
+    # KAN-1049 (ADR-076): half-up to the Rappen (half away from zero), as
+    # ADR-215's money calculation and the UI kit's formatCurrencyChf; the
+    # context default, ROUND_HALF_EVEN, printed 0.4250 as «CHF 0.42» where the
+    # screen showed «CHF 0.43».
+    quantized = value.quantize(decimal.Decimal("0.01"), rounding=decimal.ROUND_HALF_UP)
     sign = "− " if quantized < 0 else ""  # real minus sign U+2212, not a hyphen
     whole, _, frac = str(abs(quantized)).partition(".")
     return f"{sign}CHF {format_number_ch(int(whole))}.{frac:0<2}"

@@ -21,6 +21,10 @@ paths:
   `<input type="number">`; `no-bare-money-number-input.test.ts` names every NumberInput that is
   not money. A number filter's saved text formats its value through the field's `numberFormat`
   (`ui-grid-filters.md`).
+  **A shown CHF amount is rounded half-up (away from zero) to the Rappen** (ADR-076 as amended,
+  KAN-1049): the kit's `formatCurrencyChf` from the amount's decimal digits (it takes the API's
+  decimal string as well as a number; never `value * 100` in floating point), the backend's
+  `format_currency_chf` with `ROUND_HALF_UP` — the same text on screen and on paper.
 - **A date-only value** (a backend `dt.date`: birth date, purchase date, first registration, a
   plate's validity …) names a calendar day and renders through `formatDateOnly`; `formatDate` and
   `formatDateTime` are for timestamps, rendered in the browser's zone; a screen that must show the

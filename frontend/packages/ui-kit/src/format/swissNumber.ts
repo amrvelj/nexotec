@@ -22,7 +22,7 @@
 const GROUP = "'";
 const DECIMAL = ".";
 
-function formatSwiss(value: number, options?: Intl.NumberFormatOptions): string {
+function formatSwiss(value: number | bigint, options?: Intl.NumberFormatOptions): string {
   return new Intl.NumberFormat("de-CH", options)
     .formatToParts(value)
     .map((part) => (part.type === "group" ? GROUP : part.type === "decimal" ? DECIMAL : part.value))
@@ -39,9 +39,48 @@ export function formatNumber(value: number, fractionDigits?: number): string {
   return formatSwiss(value, { minimumFractionDigits: fractionDigits, maximumFractionDigits: fractionDigits });
 }
 
-export function formatCurrencyChf(value: number): string {
-  const rounded = Math.round(value * 100) / 100;
-  const sign = rounded < 0 ? "− " : ""; // real minus sign U+2212, matching format_currency_chf
-  const formatted = formatSwiss(Math.abs(rounded), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  return `${sign}CHF ${formatted}`;
+// KAN-1049 (ADR-076): a CHF amount is shown rounded half-up to the Rappen —
+// half away from zero, as the backend's format_currency_chf (ROUND_HALF_UP)
+// and ADR-215's money calculation. The rounding works on the amount's decimal
+// digits, never on `value * 100` in binary floating point: 1.005 is stored as
+// 1.00499999999999989…, so Math.round(1.005 * 100) gave 100 and «CHF 1.00».
+// A number is read through its shortest round-trip text (String(1.005) is
+// "1.005", the decimal the API sent); a decimal string from the API is taken
+// as it is.
+const DECIMAL_TEXT = /^([+-]?)(\d*)(?:\.(\d*))?(?:e([+-]?\d+))?$/i;
+
+function roundHalfUpToRappen(value: number | string): { negative: boolean; francs: string; rappen: string } | null {
+  const text = typeof value === "number" ? String(value) : value.trim();
+  const match = DECIMAL_TEXT.exec(text);
+  if (match === null || (match[2] === "" && (match[3] ?? "") === "")) return null; // NaN, Infinity, not a number
+  const [, signText, intText, fracText = "", expText] = match;
+  // The digits without a point, and where the point stands among them.
+  const digits = `${intText}${fracText}`;
+  const point = intText.length + Number(expText ?? 0);
+  const padded = point < 0 ? `${"0".repeat(-point)}${digits}` : digits;
+  const at = Math.max(point, 0);
+  const whole = padded.slice(0, at).padEnd(at, "0");
+  const fraction = padded.slice(at);
+  let cents = BigInt(`${whole}${fraction.slice(0, 2).padEnd(2, "0")}` || "0");
+  if ((fraction[2] ?? "0") >= "5") cents += 1n; // half-up: the third decimal decides, away from zero
+  const centsText = cents.toString().padStart(3, "0");
+  return {
+    negative: signText === "-" && cents !== 0n,
+    francs: centsText.slice(0, -2),
+    rappen: centsText.slice(-2),
+  };
+}
+
+export function formatCurrencyChf(value: number | string): string {
+  const rounded = roundHalfUpToRappen(value);
+  if (rounded === null) {
+    // Not a finite decimal amount: a non-finite number shows as Intl shows it («CHF NaN»), as before
+    // KAN-1049, and a string that is no decimal («», «0x10») as NaN too — never as a real amount
+    // (the backend's Decimal refuses it), never a throw in a render.
+    const shown = typeof value === "number" ? value : Number.NaN;
+    return `CHF ${formatSwiss(shown, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  }
+  const { negative, francs, rappen } = rounded;
+  const sign = negative ? "− " : ""; // real minus sign U+2212, matching format_currency_chf
+  return `${sign}CHF ${formatSwiss(BigInt(francs))}${DECIMAL}${rappen}`;
 }

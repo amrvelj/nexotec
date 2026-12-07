@@ -238,7 +238,10 @@ export function ContactCreateFlow({ onSuccess, onCancel, initialContactType, onO
   // shown so, and left out of the POST until changed (the API then sets it).
   const currentUserId = useAuth().user?.id ?? null
   const { options: advisorOptions } = useAdvisorOptions()
-  const [chosenAdvisor, setChosenAdvisor] = useState<string | null>(null)
+  // KAN-1046 (D-24: nullable, clearable): `undefined` until the user touches
+  // the field (the acting user is shown and the POST leaves it out), `null`
+  // once cleared (the POST says «no advisor»), else the chosen user.
+  const [chosenAdvisor, setChosenAdvisor] = useState<string | null | undefined>(undefined)
   const f = (key: string) => t(`contactDetail.overview.fields.${key}`)
   const section = (key: string) => (
     <Text size="sm" fw={600} mt="xs">
@@ -349,7 +352,7 @@ export function ContactCreateFlow({ onSuccess, onCancel, initialContactType, onO
           : [],
         roles,
         ...(holdsCustomer ? { lifecycleStatus: values.lifecycleStatus } : {}),
-        ...(holdsCustomer && chosenAdvisor ? { advisorId: chosenAdvisor } : {}),
+        ...(holdsCustomer && chosenAdvisor !== undefined ? { advisorId: chosenAdvisor } : {}),
         source: values.source || null,
         marketingConsent: values.marketingConsent,
         website: values.website.trim() || null,
@@ -470,6 +473,7 @@ export function ContactCreateFlow({ onSuccess, onCancel, initialContactType, onO
             rows={phones}
             handlers={phoneRowGroup}
             describeError={describeRowError}
+            checkValue={(value) => contactPointValueFault('phone', value)}
             onDraftChange={setPhoneDraft}
             valueLabel={t('contactDetail.contactPoints.phoneValueColumn')}
             renderValueEditor={(value, onChange) => (
@@ -487,6 +491,7 @@ export function ContactCreateFlow({ onSuccess, onCancel, initialContactType, onO
             rows={emails}
             handlers={emailRowGroup}
             describeError={describeRowError}
+            checkValue={(value) => contactPointValueFault('email', value)}
             onDraftChange={setEmailDraft}
             valueLabel={t('contactDetail.contactPoints.emailValueColumn')}
             renderValueEditor={(value, onChange, autoFocus, name) => (
@@ -543,9 +548,10 @@ export function ContactCreateFlow({ onSuccess, onCancel, initialContactType, onO
             <Select
               label={f('advisor')}
               data={advisorOptions}
-              value={chosenAdvisor ?? currentUserId}
+              value={chosenAdvisor === undefined ? currentUserId : chosenAdvisor}
               onChange={(next) => setChosenAdvisor(next)}
-              allowDeselect={false}
+              clearable
+              clearButtonProps={{ 'aria-label': t('common.clear') }}
               searchable
               comboboxProps={{ withinPortal: true }}
             />
@@ -643,6 +649,13 @@ function withDraft(rows: RepeatableRowValue[], draft: ContactPointDraft | null):
   ]
 }
 
+/** KAN-1046: a saved row edited in place is judged in its row, by the rule its
+ * «Speichern» applied when it was added (KAN-951). */
+function contactPointValueFault(kind: ContactPointKind, value: string): ContactPointFormatError | null {
+  const fault = contactPointFormatFault(kind, value)
+  return fault ? new ContactPointFormatError(fault) : null
+}
+
 function controlledRowGroup(setRows: Dispatch<SetStateAction<RepeatableRowValue[]>>, kind: ContactPointKind): RowGroupHandlers {
   return {
     onCreate: async ({ type, value }) => {
@@ -689,6 +702,7 @@ function ContactRowGroup({
   valueEditorMinWidth,
   onDraftChange,
   describeError,
+  checkValue,
   t,
 }: {
   label: string
@@ -702,6 +716,7 @@ function ContactRowGroup({
   valueEditorMinWidth?: number
   onDraftChange: (draft: ContactPointDraft | null) => void
   describeError: (err: unknown) => string
+  checkValue: (value: string) => ContactPointFormatError | null
   t: (key: string, options?: Record<string, unknown>) => string
 }) {
   return (
@@ -726,6 +741,7 @@ function ContactRowGroup({
         labels={contactPointRowLabels(t)}
         onDraftChange={onDraftChange}
         describeError={describeError}
+        checkValue={checkValue}
       />
     </Stack>
   )

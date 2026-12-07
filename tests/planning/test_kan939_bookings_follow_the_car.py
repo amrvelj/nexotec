@@ -25,6 +25,7 @@ from app.vehicle.services.merge import MERGED_EVENT, merge_vehicles
 from app.vehicle.services.vehicle_mdm import create_vehicle_mdm
 from app.worker import register_handlers
 from tests.cross_context.test_consumer_redelivery_idempotency import _RecordingTransport
+from tests.postgres_only import ROW_LOCKS
 from tests.vin_support import unique_vin
 
 
@@ -138,6 +139,9 @@ def test_a_merge_delivered_after_a_later_one_lands_on_the_live_record(db_session
     assert _car_of(db_session, booking.id) == end.id
 
 
+# KAN-1048: the hook waits for a FOR UPDATE that SQLite never renders, and books from a second
+# session while the first holds the lock — neither exists on the fast lane.
+@ROW_LOCKS
 def test_a_betrieb_that_books_the_merged_record_meanwhile_is_moved_under_its_own_lock(db_session, engine, monkeypatch):
     """Review finding: the move locked the Betriebe it had found, then read every Betrieb's rows in
     one statement, so a booking another Betrieb committed just before that row read moved without

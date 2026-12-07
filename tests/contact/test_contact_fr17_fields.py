@@ -417,3 +417,25 @@ def test_derived_fields_are_not_writable_in_phase_b2():
     for name in ("purchase_count", "lifetime_revenue", "open_deals", "vehicle_count", "last_contact_at", "service_due"):
         assert name not in ContactCreate.model_fields, name
         assert name not in ContactUpdate.model_fields, name
+
+
+def test_kan1046_an_advisor_cleared_at_create_stays_cleared_and_an_omitted_one_defaults(client):
+    """D-24: the advisor is clearable — at create too. An explicit `advisorId: null` creates the
+    contact without an advisor; only an omitted one takes the acting user."""
+
+    dealer_id = _create_dealer(client)
+    acting = _create_user(client, dealer_id, firstName="Acting", lastName="User")
+    token = _token(tenant_id=uuid.UUID(dealer_id), user_id=uuid.UUID(acting["id"]))
+
+    def create(email: str, **extra):
+        body = {"firstName": "Ada", "lastName": "Byron", "language": "de",
+                "emails": [{"emailType": "personal", "emailAddress": email}], **extra}
+        response = client.post("/v1/contacts", json=body, headers=_bearer(token))
+        assert response.status_code == 201, response.text
+        return response.json()
+
+    cleared = create("ada-cleared@example.ch", advisorId=None)
+    assert (cleared["advisorId"], cleared["advisorLabel"], cleared["advisorLabelRefreshedAt"]) == (None, None, None)
+
+    defaulted = create("ada-default@example.ch")
+    assert defaulted["advisorId"] == acting["id"]
