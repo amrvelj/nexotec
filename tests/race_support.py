@@ -2,7 +2,7 @@
 
 A race test pauses one thread while it holds a lock (`reached` / `release`),
 starts a second that must wait on that lock, and proves the wait with
-`_wait_until_a_backend_waits_on_a_lock` (pg_locks) before releasing the first.
+`wait_until_a_backend_waits_on_a_lock` (pg_locks) before releasing the first.
 
 The pause used to be `release.wait(timeout=10)`: on a busy machine the main
 thread's work between `reached` and the lock-wait poll (a merge, a consumer

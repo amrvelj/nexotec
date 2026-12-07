@@ -7,6 +7,7 @@ session ever waited on a lock» — the flake in
 """
 
 import ast
+import re
 import threading
 from pathlib import Path
 
@@ -80,13 +81,14 @@ def test_no_local_lock_poll_keeps_a_shorter_bound_than_the_shared_one():
     found = []
     for name, tree in _modules():
         for node in ast.walk(tree):
-            if not isinstance(node, ast.FunctionDef) or "lock" not in node.name or "wait" not in node.name:
+            if not isinstance(node, ast.FunctionDef) or not re.search(r"(^|_)locks?($|_)", node.name):
                 continue
             args = node.args
             for default in [*args.defaults, *(d for d in args.kw_defaults if d is not None)]:
                 if (
                     isinstance(default, ast.Constant)
                     and isinstance(default.value, (int, float))
+                    and not isinstance(default.value, bool)
                     and default.value < race_support.LOCK_WAIT_SECONDS
                 ):
                     found.append(f"{name}:{node.lineno} {node.name} bounded at {default.value} s")

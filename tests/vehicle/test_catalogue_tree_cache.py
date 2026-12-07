@@ -13,9 +13,11 @@ from __future__ import annotations
 
 import datetime as dt
 import threading
+import time
 import uuid
 from dataclasses import dataclass, field
 from decimal import Decimal
+from types import SimpleNamespace
 
 import httpx
 import pytest
@@ -341,8 +343,18 @@ def test_two_opens_of_the_same_brand_at_once_send_one_request(db_session, engine
     first = threading.Thread(target=open_in, args=("first",))
     first.start()
     assert fake.entered.wait(10), "the first open reached the provider"
-    threading.Timer(0.5, fake.release.set).start()
+
+    # KAN-1003: the first is released only once the second is seen polling
+    # for its claim — observed, not a 0.5 s timer that a slow start outruns.
+    def poll_sleep(seconds: float) -> None:
+        polled.append(seconds)
+        fake.release.set()
+        time.sleep(seconds)
+
+    polled: list[float] = []
+    monkeypatch.setattr(catalogue_tree, "time", SimpleNamespace(monotonic=time.monotonic, sleep=poll_sleep))
     open_in("second")  # waits on the first one's claim, polling the row
+    assert polled, "the second open never waited on the first one's claim"
     first.join(10)
 
     assert outcomes["first"].state is CatalogueBrowseState.OK and outcomes["first"].snapshot_id is not None

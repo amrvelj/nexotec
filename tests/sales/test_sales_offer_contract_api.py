@@ -484,4 +484,3 @@ def test_a_stock_car_cannot_be_combined_with_an_offer_or_a_contact(client, db_se
     assert label_alone.status_code == 422, label_alone.text
 
     assert db_session.query(SalesContract).count() == 0
-
