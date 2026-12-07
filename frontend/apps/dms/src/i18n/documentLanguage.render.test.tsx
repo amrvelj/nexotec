@@ -11,10 +11,12 @@ const TAG = { de: 'de-CH', fr: 'fr-CH', it: 'it-CH', en: 'en-CH' } as const
 async function startIn(language: keyof typeof TAG) {
   window.localStorage.setItem('dms.preferences.ui', JSON.stringify({ schemaVersion: 1, uiLanguage: language }))
   document.documentElement.lang = 'en' // what index.html said before KAN-1027
-  // A page load with this mirror: i18n starts afresh.
+  // A page load with this mirror: i18n starts afresh, and the entry hands it the bundle
+  // loaders (main.tsx, KAN-992).
   vi.resetModules()
   const started = await import('./index')
-  return started
+  const i18nReady = started.fetchTextsWith((await import('./bundleLoaders')).onDemandBundleLoaders)
+  return { ...started, i18nReady }
 }
 
 afterEach(() => {
