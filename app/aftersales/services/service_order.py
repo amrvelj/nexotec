@@ -537,10 +537,13 @@ def record_order_change(
     before: dict | None = None,
     after: dict | None = None,
     reason: str | None = None,
+    refresh: bool = True,
 ) -> None:
     """Every change of the order, its jobs and its positions: the order's version
     moves (the order is the aggregate), the history gets its audit row, and the
-    workshop status is worked out again (KAN-813)."""
+    workshop status is worked out again (KAN-813). `refresh=False`: the caller makes
+    further changes in the same write and calls `workshop_status.refresh` once after
+    the last of them, before it commits (KAN-1039)."""
 
     order.version += 1
     order.updated_by = actor_id
@@ -556,7 +559,8 @@ def record_order_change(
         after=after,
         reason=reason,
     )
-    workshop_status.refresh(db, order)
+    if refresh:
+        workshop_status.refresh(db, order)
 
 
 def refuse_frozen(order: ServiceOrder) -> None:

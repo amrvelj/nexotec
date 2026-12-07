@@ -53,9 +53,8 @@ from app.aftersales.models.service_order import (
     ServiceOrderJobAnswer,
     ServiceOrderJobAnswerLine,
     ServiceOrderPosition,
-    live_job,
 )
-from app.aftersales.services import booking_releases, order_money, work_guard
+from app.aftersales.services import booking_releases, order_money, work_guard, workshop_status
 from app.aftersales.services.service_order import (
     PRODUCER,
     order_follows_accepted_job,
@@ -211,14 +210,11 @@ def refuse_unconfirmed_change_while_clocked(
 
 def work_without_answer(db: Session, *, order: ServiceOrder, jobs: list[ServiceOrderJob]) -> set[uuid.UUID]:
     """«Arbeit ohne Antwort» (section 3.9): a job that waits for the answer while
-    somebody is clocked on it. Worked out from the answers and the running clocks."""
+    somebody is clocked on it. Worked out from the answers and the running clocks — one
+    read for the order's waiting jobs (KAN-1039)."""
 
-    return {
-        job.id
-        for job in jobs
-        if job.answer_state is JobAnswerState.WAITING
-        and work_guard.people_clocked_on_job(db, tenant_id=order.tenant_id, job_id=job.id)
-    }
+    waiting = [job.id for job in jobs if job.answer_state is JobAnswerState.WAITING]
+    return work_guard.jobs_with_clock_running(db, tenant_id=order.tenant_id, job_ids=waiting)
 
 
 def follow_amount(db: Session, *, order: ServiceOrder, job: ServiceOrderJob, actor_id: uuid.UUID) -> None:
@@ -302,8 +298,13 @@ def _note(value: str | None) -> str | None:
 
 def _answer(
     db: Session, *, order: ServiceOrder, job: ServiceOrderJob, data: JobAnswerInput, channel: AnswerChannel,
-    actor_id: uuid.UUID, now: Any,
-) -> list[ServiceOrderBookingRelease]:
+    actor_id: uuid.UUID, now: Any, positions: list[ServiceOrderPosition], time_clocked: bool,
+) -> tuple[ServiceOrderJobAnswer, list[ServiceOrderBookingRelease]]:
+    """One job's answer. `positions`: the job's positions, read once for the whole answer;
+    `time_clocked`: a clock entry exists on the job (`work_guard.jobs_with_time_clocked`, asked
+    once for the order's declines). The order's change is recorded without the workshop status:
+    `record_answers` works it out once after the last job (KAN-1039)."""
+
     refuse_stopped(job)
     note = _note(data.note)
     before = _snapshot(job)
@@ -319,7 +320,7 @@ def _answer(
                 f"Job «{job.name}» already has the answer «{job.answer_state.value}».",
                 details={"reason": "service_order_job_already_answered", "answerState": job.answer_state.value},
             )
-        amount = order_money.job_amount(job, _job_positions(db, job))
+        amount = order_money.job_amount(job, positions)
         job.answer_state = JobAnswerState.ACCEPTED
         order_follows_accepted_job(order)
     else:
@@ -335,7 +336,7 @@ def _answer(
             )
         # Ruling 48 whatever the job's state: a job that waits again while work runs on it
         # («Arbeit ohne Antwort», check 6) has clocked time just as an accepted one does.
-        if work_guard.time_clocked_on_job(db, tenant_id=order.tenant_id, job_id=job.id):
+        if time_clocked:
             # Ruling 48: work started — the clocks stop, the people are told, and the
             # advisor says whether the hours are billed.
             if data.hours_billed is None:
@@ -376,7 +377,7 @@ def _answer(
             updated_by=actor_id,
     )
     db.add(answer)
-    _keep_lines(db, answer=answer, job=job, positions=_job_positions(db, job), actor_id=actor_id)
+    _keep_lines(db, answer=answer, job=job, positions=positions, actor_id=actor_id)
     record_order_change(
         db, order, action="service_order_job_answered", actor_id=actor_id, before=before,
         after={
@@ -393,18 +394,25 @@ def _answer(
             "bookingsKept": kept,
         },
         reason=note,
+        refresh=False,
     )
-    return decided
+    return answer, decided
 
 
 def record_answers(
     db: Session, *, order: ServiceOrder, actor_id: uuid.UUID, channel: AnswerChannel, answers: list[JobAnswerInput],
     session_factory: Callable[[], Session],
-) -> None:
+) -> workshop_status.Refreshed:
     """D8 «Antwort erfassen»: the customer's answers to one or more jobs of the order, as
     they came (desk, phone, message). Whole or not at all. Commits; then the work of a
     declined or stopped job that has not started is released in the planner, each on a
-    session of its own (KAN-812, ADR-047)."""
+    session of its own (KAN-812, ADR-047).
+
+    KAN-1039: the order's jobs, positions, answers, checks and stays are read once, before the
+    first answer; each job's answer is recorded (its version step and history row, as before),
+    and the workshop status is worked out once after the last, from those rows with the new
+    answers — no answer adds or deletes a job, position, check or stay. Answers what that
+    refresh read and worked out, for the order's read."""
 
     refuse_frozen(order)
     if not answers:
@@ -416,20 +424,24 @@ def record_answers(
         raise UnprocessableEntityError(
             "Each job is answered once per entry.", details={"reason": "service_order_answer_job_twice"}
         )
-    jobs = {
-        job.id: job
-        for job in db.scalars(
-            select(ServiceOrderJob).where(
-                ServiceOrderJob.service_order_id == order.id, ServiceOrderJob.id.in_(job_ids), live_job()
-            )
-        )
-    }
+    rows = workshop_status.read_rows(db, order)
+    jobs = {job.id: job for job in rows.jobs}
+    declined = [a.job_id for a in answers if a.result is not AnswerResult.ACCEPTED and a.job_id in jobs]
+    clocked = work_guard.jobs_with_time_clocked(db, tenant_id=order.tenant_id, job_ids=declined)
     now = utcnow()
+    added: list[ServiceOrderJobAnswer] = []
     decided: list[ServiceOrderBookingRelease] = []
     for data in answers:
         job = jobs.get(data.job_id)
         if job is None:
             raise NotFoundError(f"Job {data.job_id} was not found.")
-        decided += _answer(db, order=order, job=job, data=data, channel=channel, actor_id=actor_id, now=now)
+        answer, released = _answer(
+            db, order=order, job=job, data=data, channel=channel, actor_id=actor_id, now=now,
+            positions=[p for p in rows.positions if p.job_id == job.id], time_clocked=job.id in clocked,
+        )
+        added.append(answer)
+        decided += released
+    refreshed = workshop_status.refresh_with(db, order, rows=rows.with_answers(added))
     db.commit()
     booking_releases.carry_out(session_factory, [row.id for row in decided])
+    return refreshed

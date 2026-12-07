@@ -57,6 +57,7 @@ from app.aftersales.services import (
     stays,
     vin_arrival,
     work_ends,
+    workshop_status,
 )
 from app.aftersales.services import service_order as service
 from app.aftersales.services.car_before_vin import cars_in_house_by_plate
@@ -102,6 +103,15 @@ def _locked(db: Session, principal: Principal, order_id: uuid.UUID, if_match: in
 def _read(db: Session, principal: Principal, order_id: uuid.UUID) -> ServiceOrderRead:
     order = service.get_order_or_404(db, tenant_id=principal.tenant_id, order_id=order_id)
     return order_read.order_read(db, order=order, group_id=principal.group_id)
+
+
+def _read_after(
+    db: Session, principal: Principal, order: ServiceOrder, refreshed: workshop_status.Refreshed
+) -> ServiceOrderRead:
+    """The order a write answers (KAN-1039): the order it locked and what its last refresh read
+    and worked out — the write added or deleted none of those rows after it."""
+
+    return order_read.order_read(db, order=order, group_id=principal.group_id, refreshed=refreshed)
 
 
 @router.get(
@@ -306,7 +316,7 @@ def record_answers(
     """D8 «Antwort erfassen»: the customer's answer to one or more jobs, and how it came."""
 
     order = _locked(db, principal, order_id, if_match)
-    answers.record_answers(
+    refreshed = answers.record_answers(
         db,
         order=order,
         actor_id=principal.user_id,
@@ -317,7 +327,7 @@ def record_answers(
         ],
         session_factory=session_factory,
     )
-    return _read(db, principal, order_id)
+    return _read_after(db, principal, order, refreshed)
 
 
 # --- the stay of the car (KAN-813) ---------------------------------------------------------------
