@@ -301,24 +301,28 @@ const initialised = i18next.use(initReactI18next).init({
 // wins when two switches overlap.
 const switchLanguage = i18next.changeLanguage.bind(i18next)
 let lastAsked: string | undefined
-// The switch waiting for its texts right now, if one is: unlike `lastAsked`,
-// cleared when that wait ends, so a switch that did not happen leaves nothing
-// behind for `needTexts` to fetch.
+// The switch under way right now, if one is: unlike `lastAsked`, cleared when
+// that switch ends (done, overtaken or dropped), so a switch that did not
+// happen leaves nothing behind for `needTexts` to fetch. It stays set until
+// i18next has taken the language, so a screen that asks in between fetches the
+// new language's part, not the old one's.
 let switchingTo: SupportedLanguage | undefined
 i18next.changeLanguage = async (language, callback): Promise<TFunction> => {
   lastAsked = language
   if (language === undefined || !isSupported(language)) return switchLanguage(language, callback)
   switchingTo = language
-  const somethingToShow = await textsIn(language).finally(() => {
+  try {
+    const somethingToShow = await textsIn(language)
+    // Overtaken by a later switch, or nothing to show in that language (neither
+    // its bundle nor English's could be fetched): the screen stays as it is.
+    if (lastAsked !== language || !somethingToShow) {
+      callback?.(null, i18next.t)
+      return i18next.t
+    }
+    return await switchLanguage(language, callback)
+  } finally {
     if (switchingTo === language) switchingTo = undefined
-  })
-  // Overtaken by a later switch, or nothing to show in that language (neither
-  // its bundle nor English's could be fetched): the screen stays as it is.
-  if (lastAsked !== language || !somethingToShow) {
-    callback?.(null, i18next.t)
-    return i18next.t
   }
-  return switchLanguage(language, callback)
 }
 
 let handedIn: () => void = () => {}

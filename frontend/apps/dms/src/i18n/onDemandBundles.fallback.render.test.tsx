@@ -357,6 +357,27 @@ describe('a screen\'s texts load with the screen (KAN-992, ADR-293)', () => {
     expect(bundles.state.askedSales).toEqual({ de: 1, fr: 1, it: 0, en: 0 })
   })
 
+  it('a screen that asks just after a switch\'s texts arrived, before it switched, gets its part in the new language', async () => {
+    // The switch's texts are in a few microtasks before i18next takes the
+    // language; a screen asking in that gap must still fetch the new
+    // language's part. Every moment of that gap is tried.
+    for (let ticks = 0; ticks <= 30; ticks += 1) {
+      bundles.state.askedSales = { de: 0, fr: 0, it: 0, en: 0 }
+      bundles.state.held.clear()
+      const { default: i18n, i18nReady, needTexts } = await pageLoad()
+      await i18nReady
+      const release = bundles.hold('fr')
+      const switching = i18n.changeLanguage('fr')
+      release()
+      for (let tick = 0; tick < ticks; tick += 1) await Promise.resolve()
+      const asking = needTexts(['sales'])
+      await Promise.all([switching, asking])
+      expect(i18n.language, `asked ${ticks} microtasks after the release`).toBe('fr')
+      expect(bundles.state.askedSales.fr, `asked ${ticks} microtasks after the release`).toBe(1)
+      expect(i18n.t('salesList.title'), `asked ${ticks} microtasks after the release`).toBe('Ventes')
+    }
+  })
+
   it('the published values are fetched once per language, not once per part (KAN-209)', async () => {
     const { i18nReady, needTexts, runtimeTranslationHooks } = await pageLoad()
     const fetchedFor = vi.fn(async () => {})
