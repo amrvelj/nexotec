@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { semantic } from '@nexotec/ui-kit'
 import { renderWithProviders } from '../test/renderWithProviders'
 import i18n from '../i18n'
-import { ALL_ENTITLEMENTS, installFakeBackend, status, type FakeRoute } from '../test/fakeBackend'
+import { ALL_ENTITLEMENTS, installFakeBackend, referenceDataReads, status, type FakeRoute } from '../test/fakeBackend'
 import { ReferenceDataPage } from './ReferenceDataPage'
 
 // jsdom has no layout, so TanStack Virtual would window the grid down to zero
@@ -86,13 +86,14 @@ describe('ReferenceDataPage — the kit grid (KAN-516)', () => {
     const table = await screen.findByRole('table', { name: 'Werte der Referenzliste' })
     await within(table).findByText('petrol')
     expect(codesShown(table)).toEqual(['petrol', 'electric', 'diesel'])
-    const reads = backend.callsTo(/\/reference-data\/fuel_type$/).length
+    const reads = referenceDataReads(backend, 'fuel_type').length
+    expect(reads).toBeGreaterThan(0)
 
     const german = within(table).getByRole('columnheader', { name: 'Deutsch' })
     await user.click(german)
     expect(german).toHaveAttribute('aria-sort', 'ascending')
     expect(codesShown(table)).toEqual(['petrol', 'diesel', 'electric'])
-    expect(backend.callsTo(/\/reference-data\/fuel_type$/)).toHaveLength(reads)
+    expect(referenceDataReads(backend, 'fuel_type')).toHaveLength(reads)
   })
 
   it('tints a value missing a language as a whole row', async () => {
@@ -101,6 +102,8 @@ describe('ReferenceDataPage — the kit grid (KAN-516)', () => {
 
     const table = await screen.findByRole('table', { name: 'Werte der Referenzliste' })
     const rowOf = (code: string) => within(table).getByText(code).closest('[role="row"]') as HTMLElement
+    // The values land a task after the table (KAN-940: the batched read).
+    await within(table).findByText('petrol')
     expect(rowOf('petrol').style.backgroundColor).toBe(semantic.destructive.surface)
     expect(rowOf('diesel').style.backgroundColor).toBe('')
   })
@@ -195,7 +198,7 @@ describe('ReferenceDataPage — the kit grid (KAN-516)', () => {
 
     expect(await dialog.findByText(i18n.t('apiRefusal.staleVersion'))).toBeInTheDocument()
     expect(dialog.getByLabelText('Italiano', { exact: false })).toHaveValue('Gasolio')
-    await waitFor(() => expect(backend.callsTo(/\/reference-data\/fuel_type$/, 'GET').length).toBeGreaterThan(1))
+    await waitFor(() => expect(referenceDataReads(backend, 'fuel_type').length).toBeGreaterThan(1))
     await user.click(dialog.getByRole('button', { name: 'Speichern' }))
 
     await waitFor(() => expect(backend.callsTo(/\/reference-data\/fuel_type\/diesel$/, 'PATCH')).toHaveLength(2))

@@ -7,7 +7,7 @@ import type { ReactElement } from 'react'
 import { testTheme } from '../../../../test/testTheme'
 import i18n from '../../../../i18n'
 import { CODED_FIELDS } from '../../configurationOptions'
-import { installFakeBackend, status, type FakeRoute } from '../../../../test/fakeBackend'
+import { installFakeBackend, referenceDataReads, status, type FakeRoute } from '../../../../test/fakeBackend'
 import { ConfigurationSummaryCard } from './ConfigurationSummaryCard'
 import type { ConfigurationRead } from '../../../../api/types'
 
@@ -125,7 +125,7 @@ function renderIn(host: string, c: ConfigurationRead) {
 const coded = { vehicleKind: 'passenger_car', fuelType: 'petrol', bodyStyle: 'hatchback', drivetrain: 'fwd', transmission: 'automatic' }
 
 describe('ConfigurationSummaryCard', () => {
-  it('renders the same accessible text in every host, sharing one label request per list', async () => {
+  it('renders the same accessible text in every host, sharing one batched label request (KAN-940)', async () => {
     const backend = installFakeBackend(listRoutes())
     const c = config(coded)
     const hosts = ['offer-workspace', 'stock-item', 'valuation', 'vehicle-360']
@@ -145,9 +145,12 @@ describe('ConfigurationSummaryCard', () => {
     expect(new Set(outputs).size).toBe(1)
     expect(outputs[0]).toContain('Volkswagen · Golf · GTI')
     expect(outputs[0]).toContain('Sunroof')
-    // the lookup is shared and cached: four cards, one request per list
+    // the lookup is shared and cached, and the lists travel together
+    // (KAN-940): four cards, one request carrying every list they label
+    const reads = backend.callsTo(/\/reference-data/)
+    expect(reads.map((call) => call.pathname)).toEqual(['/reference-data'])
     for (const f of CODED_FIELDS) {
-      expect(backend.callsTo(new RegExp(`/reference-data/${f.listCode}$`))).toHaveLength(1)
+      expect(referenceDataReads(backend, f.listCode)).toHaveLength(1)
     }
   })
 
@@ -189,14 +192,38 @@ describe('ConfigurationSummaryCard', () => {
     }
   })
 
-  it('marks every code of a list that failed to load', async () => {
+  it('marks every code of a list the server does not carry, the other lists labelled', async () => {
     installFakeBackend(listRoutes([
-      { method: 'GET', match: /\/reference-data\/drivetrain$/, handler: () => status(500, {}) },
+      { method: 'GET', match: /\/reference-data\/drivetrain$/, handler: () => status(404, {}) },
     ]))
     renderIn('h', config(coded))
     const card = screen.getByTestId('configuration-summary-card')
     expect(await within(card).findByText('⚠ fwd')).toBeInTheDocument()
     expect(within(card).getByText('Benzin')).toBeInTheDocument()
+  })
+
+  // KAN-940: the lists travel in one request, so a failed request leaves
+  // every list it carried unlabelled — loudly, never as a bare code.
+  it('marks every code when the batched request failed', async () => {
+    installFakeBackend(listRoutes([{ method: 'GET', match: /^\/reference-data$/, handler: () => status(500, {}) }]))
+    renderIn('h', config(coded))
+    const card = screen.getByTestId('configuration-summary-card')
+    expect(await within(card).findByText('⚠ fwd')).toBeInTheDocument()
+    expect(within(card).getByText('⚠ petrol')).toBeInTheDocument()
+  })
+
+  // KAN-940: English names the power unit «hp», as German «PS».
+  it('reads the power in «hp» under the English UI', async () => {
+    installFakeBackend(listRoutes())
+    await i18n.changeLanguage('en')
+    try {
+      renderIn('h', config(coded))
+      const card = screen.getByTestId('configuration-summary-card')
+      expect(within(card).getByText('hp')).toBeInTheDocument()
+      expect(within(card).queryByText('PS')).not.toBeInTheDocument()
+    } finally {
+      await i18n.changeLanguage('de')
+    }
   })
 
   it('marks an unverified / manual configuration', () => {
@@ -302,7 +329,7 @@ describe('ConfigurationSummaryCard — colour type (KAN-211)', () => {
     const backend = installFakeBackend(listRoutes())
     renderIn('h', config(coded))
     await waitFor(() => expect(screen.getByTestId('configuration-summary-card')).toHaveTextContent('Deep Black'))
-    expect(backend.callsTo(/reference-data\/colour_type/).length).toBe(0)
+    expect(referenceDataReads(backend, 'colour_type')).toHaveLength(0)
   })
 
   it('follows the UI language for the type label', async () => {

@@ -1,9 +1,10 @@
 import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { api, ApiError } from '../api/client'
-import type { ReferenceValuePage, ReferenceValueRead } from '../api/types'
+import { ApiError } from '../api/client'
+import type { ReferenceValueRead } from '../api/types'
 import { SUPPORTED_LANGUAGES, type SupportedLanguage } from '../i18n'
+import { loadReferenceList } from './referenceValuesBatch'
 
 /** `{ value, label }` for a Mantine `Select`. */
 export interface ReferenceValueOption {
@@ -18,21 +19,12 @@ export const LABEL_FIELD: Record<SupportedLanguage, 'labelDe' | 'labelFr' | 'lab
   en: 'labelEn',
 }
 
-// A list page caps at 100 rows (Settings.pagination_max_limit), so walk the cursor.
+// KAN-940: every list asked for in the same task travels in one batched
+// request (`referenceValuesBatch.ts`), each still under its own query key.
+// The batch carries every value; a picker keeps the active ones.
 async function fetchReferenceValues(listCode: string, activeOnly: boolean): Promise<ReferenceValueRead[]> {
-  const rows: ReferenceValueRead[] = []
-  let cursor: string | null = null
-  do {
-    const params = new URLSearchParams({ limit: '100' })
-    if (activeOnly) params.set('active', 'true')
-    if (cursor) params.set('cursor', cursor)
-    const page = await api.get<ReferenceValuePage>(
-      `/reference-data/${encodeURIComponent(listCode)}?${params.toString()}`,
-    )
-    rows.push(...page.items)
-    cursor = page.nextCursor
-  } while (cursor)
-  return rows
+  const rows = await loadReferenceList(listCode)
+  return activeOnly ? rows.filter((row) => row.active) : rows
 }
 
 /** The values a write may pick — what a dropdown offers. */

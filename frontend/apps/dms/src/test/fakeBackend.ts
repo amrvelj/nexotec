@@ -202,6 +202,53 @@ export function status(code: number, body?: unknown) {
   return { __status: code, body }
 }
 
+// KAN-940 — the SPA reads reference lists batched (`GET /reference-data?
+// listCodes=a,b`); tests declare them per list (`/reference-data/<list>`), the
+// shape the server's per-list read has. A batch no route of its own answers is
+// answered here the way the server does: each list's per-list route asked for
+// every value (its cursor walked), a list whose route is missing or answers
+// 404 named in `unknownListCodes`, and any other failure failing the whole
+// request. Only the batched request is recorded — it is the one the browser
+// sends; `referenceDataReads` finds the ones that carried a list.
+async function answerReferenceBatch(routes: FakeRoute[], url: URL, headers: Headers): Promise<Response> {
+  const codes = [...new Set((url.searchParams.get('listCodes') ?? '').split(',').filter(Boolean))]
+  const answers = await Promise.all(
+    codes.map(async (code) => {
+      const listPath = `/reference-data/${code}`
+      const route = routes.find((r) => (r.method ?? 'GET').toUpperCase() === 'GET' && r.match.test(listPath))
+      if (!route) return { code, status: 404 }
+      const items: unknown[] = []
+      let cursor: string | null = null
+      do {
+        const listUrl = new URL(`${url.origin}/v1${listPath}`)
+        listUrl.searchParams.set('limit', '100')
+        if (cursor) listUrl.searchParams.set('cursor', cursor)
+        const response = toResponse(
+          await route.handler({ url: listUrl, pathname: listPath, method: 'GET', params: listUrl.searchParams, body: undefined, headers }),
+        )
+        if (!response.ok) return { code, status: response.status, response }
+        const page = (await response.json()) as { items: unknown[]; nextCursor: string | null }
+        items.push(...page.items)
+        cursor = page.nextCursor
+      } while (cursor)
+      return { code, status: 200, items }
+    }),
+  )
+  const failed = answers.find((a) => a.status !== 200 && a.status !== 404)
+  if (failed?.response) return failed.response
+  return toResponse({
+    lists: answers.filter((a) => a.status === 200).map((a) => ({ listCode: a.code, items: a.items })),
+    unknownListCodes: answers.filter((a) => a.status === 404).map((a) => a.code),
+  })
+}
+
+/** The batched reference-data reads (KAN-940) that carried `listCode`. */
+export function referenceDataReads(backend: FakeBackend, listCode: string): RecordedCall[] {
+  return backend
+    .callsTo(/^\/reference-data$/, 'GET')
+    .filter((call) => (call.params.get('listCodes') ?? '').split(',').includes(listCode))
+}
+
 export function installFakeBackend(routes: FakeRoute[]): FakeBackend {
   const all = [...routes, ...INFRA_ROUTES]
   const calls: RecordedCall[] = []
@@ -236,6 +283,14 @@ export function installFakeBackend(routes: FakeRoute[]): FakeBackend {
     calls.push(call)
 
     const route = all.find((r) => (r.method ?? 'GET').toUpperCase() === method && r.match.test(pathname))
+    if (!route && method === 'GET' && pathname === '/reference-data' && url.searchParams.has('listCodes')) {
+      unanswered.add(call)
+      try {
+        return await answerReferenceBatch(all, url, headers)
+      } finally {
+        unanswered.delete(call)
+      }
+    }
     if (!route) {
       return new Response(
         JSON.stringify({ error: { code: 'not_found', message: `fakeBackend: no route for ${method} ${pathname}` } }),
