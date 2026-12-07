@@ -16,4 +16,15 @@ describe('the first paint waits for the start language (KAN-438)', () => {
     expect(main.match(/createRoot\(/g)).toHaveLength(1)
     expect(main.indexOf('createRoot(')).toBeGreaterThan(ready)
   })
+
+  // KAN-992 — no language ships with the app, and `i18n/index.ts` does not know
+  // how to fetch one: main.tsx hands the four fetches in. Without that call
+  // `i18nReady` never resolves and the app never paints.
+  it('main.tsx hands the language fetches in, before it waits', () => {
+    const main = readFileSync(MAIN, 'utf8')
+    expect(main).toContain("import { onDemandBundleLoaders } from './i18n/bundleLoaders'")
+    const handedIn = main.indexOf('fetchTextsWith(onDemandBundleLoaders)')
+    expect(handedIn).toBeGreaterThan(-1)
+    expect(main.indexOf('i18nReady.then(')).toBeGreaterThan(handedIn)
+  })
 })

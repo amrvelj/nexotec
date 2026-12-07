@@ -22,7 +22,8 @@ window.localStorage.setItem('dms.preferences.ui', JSON.stringify({ schemaVersion
 // The shared setup already started i18n with nothing stored; start it afresh,
 // as a page load with this mirror would.
 vi.resetModules()
-const { default: i18n, i18nReady, storedUiLanguage } = await import('./index')
+const { default: i18n, fetchTextsWith, storedUiLanguage } = await import('./index')
+const i18nReady = fetchTextsWith((await import('./bundleLoaders')).onDemandBundleLoaders)
 
 describe('the start language is the one the user last chose (KAN-438)', () => {
   it('starts in the stored language and is ready only once its bundle is in', async () => {
