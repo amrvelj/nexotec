@@ -92,8 +92,8 @@ Last verified against main@ddd3bda (2026-12-07). -->
   tells them (ADR-172). P2 (`WorkshopJobRead.failedCheck`, KAN-888) shows the check while the fail is open (the mark;
   Anto, KAN-888 A): the note in full, who, when — through his clock and the wait for the new check. D10 (`WorkTab.tsx`) sits below «Arbeit & Zeit»'s clocks (`WorkTimeTab.tsx`).
 - **States and refusals** are the slice page's section 3 tables (order, job and answer, position,
-  stay, clock, check, «Rechnungsbereit», booking); a refusal says why in one sentence. Its 49 checks
-  (section 7) are the acceptance tests: a ticket cites its checks by number.
+  stay, clock, check, «Rechnungsbereit», booking); a refusal says why in one sentence. Its checks
+  (section 7: 1 to 49, and of 50 to 54 those built so far) are the acceptance tests; a ticket cites its checks by number.
 - **«Blocked» (check 2) is the contact's «Gesperrt»** (`ContactRef.blocked`; Anto, 2026-11-26, KAN-810
   Q1 option 1), refusing an order's contact or invoice recipient — never the credit block, which only
   makes payment «at pick-up» (3.7, check 38). Fixed-price labour is always typed (Q2, option 4).
