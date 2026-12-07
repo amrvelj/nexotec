@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest'
-import { Route, Routes, useLocation, useParams } from 'react-router-dom'
+import { Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
@@ -46,7 +46,18 @@ function SupplierStandIn() {
 }
 
 function Where() {
-  return <p data-testid="where">{`${useLocation().pathname}${useLocation().search}`}</p>
+  const navigate = useNavigate()
+  return (
+    <>
+      <p data-testid="where">{`${useLocation().pathname}${useLocation().search}`}</p>
+      <button type="button" onClick={() => navigate('/parts/suppliers?q=Beispiel')}>
+        link with a search
+      </button>
+      <button type="button" onClick={() => navigate(-1)}>
+        back
+      </button>
+    </>
+  )
 }
 
 function renderList() {
@@ -160,5 +171,31 @@ describe('the suppliers (KAN-963, T14)', () => {
     await waitFor(() => expect(screen.queryByText('Beispiel Autoteile AG')).toBeNull())
     expect(screen.getByText('Teile Muster AG')).toBeTruthy()
     expect(screen.getByTestId('where').textContent).toBe('/parts/suppliers?q=1044')
+  })
+
+  it('the search box follows a link and the way back, not only what is typed (ADR-056)', async () => {
+    const user = userEvent.setup()
+    installFakeBackend([
+      {
+        method: 'GET',
+        match: SUPPLIERS,
+        handler: () => ({
+          items: [supplier(), supplier({ contactId: 'contact-8', name: 'Beispiel Autoteile AG', accountNumber: null })],
+          nextCursor: null,
+          total: 2,
+          totalIsEstimate: false,
+        }),
+      },
+    ])
+    renderList()
+    await screen.findByText('Teile Muster AG')
+    const box = screen.getByPlaceholderText(t('parts.suppliers.searchPlaceholder')) as HTMLInputElement
+    await user.click(screen.getByRole('button', { name: 'link with a search' }))
+    await waitFor(() => expect(box.value).toBe('Beispiel'))
+    await waitFor(() => expect(screen.queryByText('Teile Muster AG')).toBeNull())
+    await user.click(screen.getByRole('button', { name: 'back' }))
+    await waitFor(() => expect(box.value).toBe(''))
+    expect(await screen.findByText('Teile Muster AG')).toBeTruthy()
+    expect(screen.getByTestId('where').textContent).toBe('/parts/suppliers')
   })
 })

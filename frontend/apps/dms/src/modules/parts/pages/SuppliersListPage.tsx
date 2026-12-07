@@ -1,9 +1,9 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Anchor, Stack, Text, Title } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
 import { Building2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router-dom'
 import { ActionBar, ColumnConfigPanel, DataGrid, defaultColumnLayout, type GridColumnDef, sortRowsInBrowser, type SortSpec } from '@nexotec/ui-kit'
 import { fetchEveryPage } from '../../../api/fetchEveryPage'
 import type { PartsSupplierRead } from '../../../api/types'
@@ -42,11 +42,20 @@ export function SuppliersListPage() {
   const actionBarLabels = useActionBarLabels()
   const columnPanelLabels = useColumnPanelLabels()
   const { density, setDensity } = useUiPreferencesContext()
-  // The search lives in the URL (ADR-056) and is read from it, so back and forward carry it; a short
-  // list is searched where it is sorted, in the browser.
+  // The search lives in the URL (ADR-056); a short list is searched where it is sorted, in the
+  // browser. The box keeps its own copy: react-router commits a navigation as a transition, and a
+  // text field fed from one loses the keys typed before it commits. Our own writes replace the entry
+  // and are not fed back; back, forward or a link (any other navigation) sets the box from the URL.
   const [searchParams, setSearchParams] = useSearchParams()
-  const query = searchParams.get('q') ?? ''
+  const urlQuery = searchParams.get('q') ?? ''
+  const [query, setQuery] = useState(urlQuery)
+  const locationKey = useLocation().key
+  const navigationType = useNavigationType()
+  useEffect(() => {
+    if (navigationType !== 'REPLACE') setQuery(urlQuery)
+  }, [locationKey, navigationType, urlQuery])
   const search = (next: string) => {
+    setQuery(next)
     setSearchParams(
       (prev) => {
         const params = new URLSearchParams(prev)
