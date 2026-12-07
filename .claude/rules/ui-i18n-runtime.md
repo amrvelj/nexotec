@@ -20,9 +20,11 @@ ui.md (KAN-615, 2026-11-13). Last verified against main@ddd3bda (2026-12-07). --
 # Loading translations at runtime
 
 - **No language ships with the app** (ADR-293), **and a language is fetched in parts** (ADR-305):
-  `i18n/textParts.json` sorts the namespaces into `core` (what the start-up code uses, plus small ones
-  shared across parts or by screens naming none; the only part before the first paint) and parts a screen fetches beside its chunk (`lazyPage(load, name, parts)`
-  → `needTexts`; none named = every part). A namespace listed nowhere is in part `other`;
+  `i18n/textParts.json` sorts the namespaces into `core` (the only part before the first paint:
+  what the start-up code uses, plus small namespaces that components of several modules use or
+  that screens declaring `[]` use) and parts a screen fetches beside its chunk
+  (`lazyPage(load, name, parts)` → `needTexts`; parts left out = every part). A namespace
+  listed nowhere is in part `other`;
   `chunk-groups.test.ts` fails on start-up code using a non-core namespace and on a screen using a
   part it does not name. Every language switched to fetches every part asked for
   so far. `locales/<language>.<part>.ts`, `textParts.ts` and `bundleLoaders.ts` are generated
