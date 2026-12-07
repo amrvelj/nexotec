@@ -4,20 +4,22 @@ import { act, render, screen } from '@testing-library/react'
 import { useTranslation } from 'react-i18next'
 
 import i18n from './index'
-import { onDemandBundleLoaders } from './bundleLoaders'
+import { onDemandTexts } from './bundleLoaders'
+import type { TextPart } from './textParts'
 
 // KAN-438 — no language ships with the app; the start language (German here:
 // nothing stored) is fetched before the first paint — the shared test setup
 // waits for it as main.tsx does, and fetches English, the fallback, with it
 // (the app only when it is needed: onDemandBundles.fallback.render.test.tsx)
-// — and French and Italian on a switch. The French
-// bundle here is held back by a gate, the way a slow network holds back its
+// — and French and Italian on a switch, every part asked for so far (the
+// setup asks for all; KAN-992). The French
+// start-up texts (`core`) here are held back by a gate, the way a slow network holds back its
 // chunk, so the test can look at the screen while the switch is pending.
 let releaseFrench: () => void = () => {}
 const frenchArrives = new Promise<void>((resolve) => {
   releaseFrench = resolve
 })
-onDemandBundleLoaders.fr = async () => {
+onDemandTexts.loaders.fr.core = async () => {
   await frenchArrives
   return { default: { common: { retry: 'Réessayer' } } }
 }
@@ -79,41 +81,46 @@ describe('locale bundles load on demand (KAN-438)', () => {
   })
 
   it('shows English when every read of a bundle fails, fetches again on the next switch, and retries a failed read', async () => {
-    const real = onDemandBundleLoaders.it
-    let calls = 0
-    onDemandBundleLoaders.it = () => {
-      calls += 1
-      return Promise.reject(new Error('chunk not reachable'))
+    const real = { ...onDemandTexts.loaders.it }
+    const parts = Object.keys(real) as TextPart[]
+    const calls = new Map<TextPart, number>()
+    // Every part fails its first `failures` reads.
+    const failing = (failures: number) => {
+      calls.clear()
+      for (const part of parts) {
+        onDemandTexts.loaders.it[part] = () => {
+          calls.set(part, (calls.get(part) ?? 0) + 1)
+          return (calls.get(part) ?? 0) <= failures ? Promise.reject(new Error('chunk not reachable')) : real[part]()
+        }
+      }
     }
+    failing(Infinity)
     try {
       await act(async () => {
         await i18n.changeLanguage('it')
       })
-      expect(calls).toBe(3) // the first read and its two retries
+      // Each part: the first read and its two retries.
+      expect(parts.map((part) => calls.get(part))).toEqual(parts.map(() => 3))
       expect(i18n.hasResourceBundle('it', 'translation')).toBe(false)
       expect(i18n.t('common.retry')).toBe(i18n.getResource('en', 'translation', 'common.retry'))
       expect(i18n.t('kan438.notInAnyBundle')).toBe('⚠ MISSING I18N KEY: kan438.notInAnyBundle')
 
       // Next switch: asked for again; this time the first read fails and the
       // retry brings it.
-      calls = 0
-      onDemandBundleLoaders.it = () => {
-        calls += 1
-        return calls < 2 ? Promise.reject(new Error('chunk not reachable')) : real()
-      }
+      failing(1)
       await act(async () => {
         await i18n.changeLanguage('de')
       })
       await act(async () => {
         await i18n.changeLanguage('it')
       })
-      expect(calls).toBe(2)
+      expect(parts.map((part) => calls.get(part))).toEqual(parts.map(() => 2))
       expect(i18n.language).toBe('it')
       expect(i18n.hasResourceBundle('it', 'translation')).toBe(true)
       expect(i18n.t('common.retry')).toBe(i18n.getResource('it', 'translation', 'common.retry'))
       expect(i18n.t('common.retry')).not.toBe('Erneut versuchen')
     } finally {
-      onDemandBundleLoaders.it = real
+      Object.assign(onDemandTexts.loaders.it, real)
       await act(async () => {
         await i18n.changeLanguage('de')
       })

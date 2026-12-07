@@ -17,9 +17,10 @@ import type { Rolldown } from 'vite'
 //           at least one lazily loaded screen uses too.
 //
 // The texts are in no group: no language is start-up code. Each of the four
-// is a file of its own that `src/i18n` fetches when it is needed (KAN-438,
-// KAN-992, ADR-293), English included, which was a fifth group here
-// (`locale`, 268 kB) while the entry imported it as the fallback language.
+// is a few files of its own (its parts, src/i18n/textParts.json) that
+// `src/i18n` fetches when they are needed (KAN-438, KAN-992, ADR-293),
+// English included, which was a fifth group here (`locale`, 268 kB) while the
+// entry imported it as the fallback language.
 //
 // What only the entry uses (the router with its route table, the shell and
 // the icons only the shell shows, the sign-in screen) stays in the entry
@@ -72,8 +73,8 @@ import type { Rolldown } from 'vite'
 //           that is new to the app renames two files on a screen and one in
 //           the shell, as before.
 //
-// A changed text renames two files: its language's and the entry, which
-// alone names the four language files (src/i18n/bundleLoaders.ts). Until
+// A changed text renames two files: its language's part and the entry, which
+// alone names the language files (src/i18n/bundleLoaders.ts). Until
 // KAN-992 it renamed 121 of 186 (1,539 kB for an English text, 1,570 kB for
 // a German one): English was a start-up file, and the other three were named
 // by `shared`.

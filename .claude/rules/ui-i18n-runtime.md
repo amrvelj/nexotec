@@ -3,6 +3,8 @@ paths:
   - "frontend/apps/dms/src/main.tsx"
   - "frontend/apps/dms/src/i18n/index.ts"
   - "frontend/apps/dms/src/i18n/bundleLoaders.ts"
+  - "frontend/apps/dms/src/i18n/textParts*"
+  - "frontend/apps/dms/src/layout/lazyPage*"
   - "frontend/apps/dms/src/i18n/runtimeTranslations*"
   - "frontend/apps/dms/src/i18n/onDemandBundles*"
   - "frontend/apps/dms/src/hooks/useUiPreferences.ts"
@@ -17,17 +19,26 @@ ui.md (KAN-615, 2026-11-13). Last verified against main@ddd3bda (2026-12-07). --
 
 # Loading translations at runtime
 
-- **No language ships with the app** (ADR-293): each of the four is one file, fetched when first
-  needed. i18next starts in the `ui` preference mirror's language (`storedUiLanguage`, else `de`)
+- **No language ships with the app** (ADR-293), **and a language is fetched in parts** (KAN-992 PR 2):
+  `i18n/textParts.json` sorts the namespaces into `core` (what the start-up code uses; the only part
+  before the first paint) and parts a screen fetches beside its chunk (`lazyPage(load, name, parts)`
+  → `needTexts`; none named = every part). A namespace listed nowhere is in part `other`;
+  `chunk-groups.test.ts` fails on start-up code using a non-core namespace and on a screen using a
+  part it does not name. Every language switched to fetches every part asked for
+  so far. `locales/<language>.<part>.ts`, `textParts.ts` and `bundleLoaders.ts` are generated
+  (`split_locale_bundles.py index`); `locales/<language>.ts` is the whole bundle for tests and
+  types, never fetched. A key of a part not yet in fetches that part (a screen that did not name
+  it), nothing reported. i18next starts in the `ui` preference mirror's language (`storedUiLanguage`, else `de`)
   and `main.tsx` paints only once `i18nReady` resolves, so nobody sees another language first
   (`architecture/main-waits-for-i18n.test.ts`); a switch waits for its bundle (`i18n/index.ts`
   fetches and stores the bundles itself and replaces `changeLanguage`; there is no i18next backend).
-  A bundle that cannot be fetched is asked for twice more, then English is fetched and the language
-  shows in English, and the next switch fetches again — no reload screen; when English cannot be
-  fetched either, a switch does not happen. No app code reads a non-active bundle.
+  A part that cannot be fetched is asked for twice more, then English's is fetched and those texts
+  show in English, and the next need fetches again; when English's cannot be fetched either, a
+  switch does not happen and a screen shows the reload screen. No app code reads a non-active bundle.
 - **English, the fallback, is fetched only when it is needed** (KAN-992): as the user's language,
-  when a bundle cannot be fetched, and when a key is missing from the active language — the marker
-  shows at once, the key is reported only once English is in and lacks it too. The four bundles hold
+  when a part cannot be fetched, and when a key is missing from the active language (then only its
+  part) — the marker shows at once (Anto accepted it, 2026-12-06), the key is reported only once
+  English's part is in and lacks it too. The four bundles hold
   the same keys (`localeKeyParity.test.ts`), so that key is one no bundle has, or a plural form the
   active language needs and lacks (fr and it have no `_many`, for exact millions: KAN-1025). A test
   reads English texts because the shared setup fetches them (`loadFallbackTexts`).
