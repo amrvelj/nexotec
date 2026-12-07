@@ -402,7 +402,12 @@ def create_contact(
     # back-office / migration actor who is not a dealership user) leaves the
     # contact unassigned rather than failing the whole create.
     # D-24 is a customer rule: a supplier-only contact gets no advisor.
-    advisor_id = data.advisor_id if data.advisor_id is not None else (actor_id if holds_customer else None)
+    # KAN-1046: the advisor is clearable (D-24) at create too — an explicit
+    # `advisorId: null` is «no advisor»; only an omitted one takes the default.
+    if "advisor_id" in data.model_fields_set:
+        advisor_id = data.advisor_id
+    else:
+        advisor_id = actor_id if holds_customer else None
     if advisor_id is not None:
         try:
             _apply_advisor(

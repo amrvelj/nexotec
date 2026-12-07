@@ -283,3 +283,18 @@ const SWISS_LOCALE: Record<SupportedLanguage, string> = {
 export function toSwissLocale(language: SupportedLanguage): string {
   return SWISS_LOCALE[language]
 }
+
+/** KAN-1027: the page names its language to browsers and screen readers —
+ * `<html lang>` is the active UI language's Swiss tag (`de-CH`, `fr-CH`,
+ * `it-CH`, `en-CH`), set before the first paint and again on every switch.
+ * index.html carries `de-CH` for the moment before this runs: German is the
+ * start language when no preference is stored (`storedUiLanguage`). */
+export function applyDocumentLanguage(language: string | undefined): void {
+  if (typeof document === 'undefined' || !language) return
+  const base = language.split('-')[0]
+  if (!(SUPPORTED_LANGUAGES as readonly string[]).includes(base)) return
+  document.documentElement.lang = toSwissLocale(base as SupportedLanguage)
+}
+
+applyDocumentLanguage(storedUiLanguage())
+i18next.on('languageChanged', applyDocumentLanguage)
