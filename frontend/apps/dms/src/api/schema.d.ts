@@ -10163,7 +10163,7 @@ export interface components {
             addresses?: components["schemas"]["ContactAddressCreate"][];
             /**
              * Advisorid
-             * @description Omitted: the acting user becomes the advisor (D-24; only when the contact holds the customer role). null: the contact has no advisor.
+             * @description Omitted: the acting user becomes the advisor (D-24) when the contact holds the customer role and that user may advise in the acting business; otherwise none. null: the contact has no advisor.
              */
             advisorId?: string | null;
             /** Birthdate */
