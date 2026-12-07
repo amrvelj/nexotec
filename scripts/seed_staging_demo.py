@@ -31,6 +31,13 @@ sign-in). The shared demo login an earlier seed created is retired by
 signed in with (or enrolled) a second factor. `DMS_SEED_DEMO_PASSWORD` is not
 read here.
 
+**Staging's first Nexotec staff user** (KAN-1056) is invited the same way,
+when `DMS_STAGING_PLATFORM_ADMIN_EMAIL` is set: homed in the platform tenant
+(KAN-221), holding `platform_admin`, MFA owed at the first sign-in (D-A-36).
+Only staff can grant that role (KAN-97), so nothing else can create the first
+one; it is what reaches «Ereignisse zustellen» (KAN-952). Unset = nothing
+happens; an address someone already holds is never touched.
+
 **A local environment (development, local, test — docker compose, the
 desktop preview, cloud sessions) keeps the password demo account**
 `demo@nexotec-staging.example`, set from `DMS_SEED_DEMO_PASSWORD` and
@@ -70,6 +77,7 @@ from app.platform.identity.services import identity, password_hashing
 from app.platform.identity.services import user as user_service
 from app.platform.identity.services.password_policy import validate_new_password
 from app.platform.organisation.models.dealership import (
+    PLATFORM_DEALERSHIP_ID,
     DealerGroup,
     Dealership,
     DealershipStatus,
@@ -98,6 +106,18 @@ FIRST_MANAGER_LAST_NAME_VAR = "DMS_STAGING_FIRST_MANAGER_LAST_NAME"
 # name in My account › Profile (KAN-201).
 DEFAULT_FIRST_MANAGER_FIRST_NAME = "Erster"
 DEFAULT_FIRST_MANAGER_LAST_NAME = "Manager"
+
+# KAN-1056: the deployed path's first Nexotec staff user (`platform_admin`),
+# homed in the platform tenant (KAN-221) — invited, optional. Staging had no
+# staff user, and nothing else can create the first one: only staff grant
+# `platform_admin` (KAN-97) and Render's free tier has no Shell. Without one,
+# nobody can deliver events on staging («Ereignisse zustellen», KAN-952).
+PLATFORM_ADMIN_EMAIL_VAR = "DMS_STAGING_PLATFORM_ADMIN_EMAIL"
+PLATFORM_ADMIN_FIRST_NAME_VAR = "DMS_STAGING_PLATFORM_ADMIN_FIRST_NAME"
+PLATFORM_ADMIN_LAST_NAME_VAR = "DMS_STAGING_PLATFORM_ADMIN_LAST_NAME"
+DEFAULT_PLATFORM_ADMIN_FIRST_NAME = "Nexotec"
+DEFAULT_PLATFORM_ADMIN_LAST_NAME = "Staff"
+_STAFF = frozenset({AccessRole.PLATFORM_ADMIN})
 
 # The environments that keep the local password account, and the one
 # deployment that gets the invitation path. Any other name is refused. The
@@ -235,6 +255,28 @@ def _first_manager_data() -> UserCreate | str:
     except ValidationError as exc:
         fields = ", ".join(sorted({str(error["loc"][0]) for error in exc.errors() if error.get("loc")}))
         return f"The first manager's variables are not valid ({fields}); nothing was written."
+
+
+def _platform_admin_data() -> UserCreate | str | None:
+    """KAN-1056: the first staff user from the environment, validated before
+    anything is written. None when the variable is unset (nothing to do); a
+    string is the refusal to print."""
+
+    email = (os.environ.get(PLATFORM_ADMIN_EMAIL_VAR) or "").strip()
+    if not email:
+        return None
+    try:
+        return UserCreate(
+            first_name=(os.environ.get(PLATFORM_ADMIN_FIRST_NAME_VAR) or "").strip() or DEFAULT_PLATFORM_ADMIN_FIRST_NAME,
+            last_name=(os.environ.get(PLATFORM_ADMIN_LAST_NAME_VAR) or "").strip() or DEFAULT_PLATFORM_ADMIN_LAST_NAME,
+            email=email,
+            role=UserRole.ADMIN,
+            access_roles=[AccessRole.PLATFORM_ADMIN],
+            is_dealer_manager=False,
+        )
+    except ValidationError as exc:
+        fields = ", ".join(sorted({str(error["loc"][0]) for error in exc.errors() if error.get("loc")}))
+        return f"The staff user's variables are not valid ({fields}); nothing was written."
 
 
 def _ensure_dealership(db: Session) -> tuple[Dealership, bool]:
@@ -395,10 +437,59 @@ def _ensure_first_manager(
     return user, True
 
 
+def _ensure_platform_admin(db: Session, mailer: PlatformMailer, *, data: UserCreate) -> None:
+    """KAN-1056: invites the first Nexotec staff user once, into the platform
+    tenant, by the first manager's rules (KAN-551): whoever already holds the
+    address is left exactly as they are — never re-invited, never reset, never
+    given a role — so a deploy can neither lock staff out nor turn a dealer's
+    user into staff. An invitation that expired or never arrived is answered
+    by «Passwort vergessen» with the same address, not by a second run."""
+
+    if db.get(Dealership, PLATFORM_DEALERSHIP_ID) is None:
+        print("The platform tenant does not exist (its migration has not run); no staff user was invited.")
+        return
+    existing = identity.find_user_by_email(db, str(data.email))
+    if existing is not None:
+        if existing.tenant_id != PLATFORM_DEALERSHIP_ID:
+            print(
+                f"{PLATFORM_ADMIN_EMAIL_VAR} names a user of a dealer's business; nothing was changed for them. "
+                "Staff sign in with a separate address (uq_user_email): set another one."
+            )
+            return
+        print(f"The staff user already exists (status {existing.status.value}); left as they are.")
+        return
+
+    # One transaction, as the first manager's: create_user flushes, the
+    # invitation adds the token, the commit is the only one. A system write
+    # (KAN-345) with platform authority (KAN-97); the staff user then takes
+    # their own row over (KAN-318), as the first manager does.
+    user = user_service.create_user(
+        db,
+        dealership_id=PLATFORM_DEALERSHIP_ID,
+        data=data,
+        actor_id=None,
+        actor_roles=_STAFF,
+        commit=False,
+        system_reason=AUDIT_REASON,
+    )
+    identity.issue_invitation(db, mailer, user=user, actor_id=None, ip_address="")
+    db.commit()
+    db.refresh(user)
+    _claim_system_created(db, actor=user, rows=(user,))
+    print(
+        f"Invited the staff user (id={user.id}) into the platform tenant; the invitation went to the address in "
+        f"{PLATFORM_ADMIN_EMAIL_VAR}. They enrol a second factor at their first sign-in (D-A-36)."
+    )
+
+
 def _main_deployed() -> None:
     data = _first_manager_data()
     if isinstance(data, str):
         print(data)
+        sys.exit(1)
+    staff = _platform_admin_data()
+    if isinstance(staff, str):
+        print(staff)
         sys.exit(1)
     if os.environ.get("DMS_SEED_DEMO_PASSWORD"):
         print("DMS_SEED_DEMO_PASSWORD is set but not read on staging (KAN-551); delete it.")
@@ -409,6 +500,8 @@ def _main_deployed() -> None:
         dealership, dealership_created = _ensure_dealership(db)
         _enforce_mfa(db, dealership=dealership)
         manager, manager_created = _ensure_first_manager(db, mailer, dealership=dealership, data=data)
+        if staff is not None:
+            _ensure_platform_admin(db, mailer, data=staff)
         if manager is None:
             print(
                 "No first manager in the demo business: entitlements wait for one, and the business's rows stay "
