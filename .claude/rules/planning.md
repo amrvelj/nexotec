@@ -75,7 +75,7 @@ Last verified against main@ddd3bda (2026-12-07). -->
   `planning-work-follow.md`.
 - **`planning.public`:** `book`, `move`, `release`, `block` (each commits its own transaction, ADR-047
   pattern B, and takes an idempotency key; a replay returns the booking as it now stands),
-  `bookings_of_reference` (a read), `move_bookings_of_merged_vehicle`, `register_settings`, the frozen records (`BookingRecord`,
+  `bookings_of_reference` and `vehicle_ids_on_bookings` (reads), `move_bookings_of_merged_vehicle`, `register_settings`, the frozen records (`BookingRecord`,
   `BookingOutcome` …) and enums. Events (`services/booking_facts.py`, one payload shape):
   `planning.booking.booked` (a block too), `.moved`, `.released`, `.marked_for_replanning`; each
   resource in the payload carries its label (KAN-812). The page's HTTP routes call the services inside
@@ -109,7 +109,8 @@ Last verified against main@ddd3bda (2026-12-07). -->
   `labelRefreshedAt`), passed in by the caller — the car of a work booking too. The car moves on facts only, as a
   reference move (no version, fact or history): `planning.order_bookings_on_vehicle_identified` (KAN-862) and
   `planning.bookings_on_vehicle_merged` (`move_bookings_of_merged_vehicle`, composed in `app/planning_vehicle_merge.py`,
-  KAN-939). Its labels: ADR-221 T5/T6 (not yet: planning cannot read a context above it).
+  KAN-939) — and, for a booking written after that fact was delivered, the nightly repair
+  `planning.merged_record_bookings.repair` in the same composition root (KAN-1036; `vehicle_ids_on_bookings` is its read). Its labels: ADR-221 T5/T6 (not yet: planning cannot read a context above it).
 - **Section 3.8 in short:** checks 16 and 17 refuse; check 18, the slots and a block warn; a block is
   always possible. Two people on one job, two jobs on one car at one workplace, hours planned above
   hours sold: allowed. No rule lives only in the frontend.

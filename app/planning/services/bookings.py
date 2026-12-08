@@ -910,6 +910,15 @@ def move_order_bookings_to_vehicle(
 _MERGE_MOVE_ROUNDS = 5
 
 
+def vehicle_ids_on_bookings(db: Session) -> set[uuid.UUID]:
+    """KAN-1036: every car id a booking carries, in every Betrieb, released bookings included (a
+    booking keeps the car it was for). A read for the nightly repair composed in
+    `app/planning_vehicle_merge.py`; planning cannot tell which of them name a merged record."""
+
+    ids = db.scalars(select(Booking.vehicle_id).where(Booking.vehicle_id.is_not(None)).distinct()).all()
+    return {vehicle_id for vehicle_id in ids if vehicle_id is not None}
+
+
 def move_bookings_of_merged_vehicle(db: Session, *, from_vehicle_id: uuid.UUID, to_vehicle_id: uuid.UUID) -> int:
     """KAN-939: a vehicle record was merged — every booking carrying the merged record, in every
     Betrieb (the record is global), now carries the record the car lives on. The caller resolves

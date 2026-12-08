@@ -6,6 +6,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { AuthProvider } from '../auth/AuthContext'
 import { UiPreferencesProvider } from '../hooks/UiPreferencesContext'
 import '../i18n'
+import { OverlayCloseLabel } from '../shared/OverlayCloseLabel'
 import { TranslatedOverlayProvider } from './TranslatedOverlayProvider'
 import { testTheme } from './testTheme'
 import { DEFAULT_STALE_TIME_MS, staleOnWrite } from '../api/queryClient'
@@ -60,6 +61,7 @@ export function renderWithProviders(ui: ReactElement, options: RenderOptions = {
 
   const tree = (
     <MantineProvider theme={testTheme} env="test" withCssVariables={false} withGlobalClasses={false}>
+      <OverlayCloseLabel>
       <QueryClientProvider client={queryClient}>
         <StaleOnWrite client={queryClient} />
         <MemoryRouter initialEntries={[options.route ?? '/']}>
@@ -70,6 +72,7 @@ export function renderWithProviders(ui: ReactElement, options: RenderOptions = {
           </AuthProvider>
         </MemoryRouter>
       </QueryClientProvider>
+      </OverlayCloseLabel>
     </MantineProvider>
   )
   const result = render(options.strictMode ? <StrictMode>{tree}</StrictMode> : tree)

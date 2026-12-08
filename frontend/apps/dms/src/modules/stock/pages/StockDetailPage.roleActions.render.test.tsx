@@ -146,7 +146,8 @@ describe('StockDetailPage — what the role may never use is hidden (KAN-430)', 
     render('publishing')
 
     expect(await screen.findByText('Anhängerkupplung')).toBeInTheDocument()
-    expect((await screen.findAllByText(i18n.t('stockDetail.publishing.neverPublished'))).length).toBe(3)
+    // One channel card: AutoScout24 is the one marketplace (KAN-949).
+    expect((await screen.findAllByText(i18n.t('stockDetail.publishing.neverPublished'))).length).toBe(1)
     expect(
       screen.queryByRole('button', { name: i18n.t('stockDetail.publishing.publishTo', { channel: 'AutoScout24' }) }),
     ).not.toBeInTheDocument()

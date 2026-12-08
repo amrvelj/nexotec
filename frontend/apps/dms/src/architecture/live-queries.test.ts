@@ -40,7 +40,7 @@ describe('query freshness (KAN-993)', () => {
     ['hooks/useNotifications.ts', /\/me\/notifications\/unread-count/, 1], // the unread count
     ['hooks/useStatusPage.ts', /\/status`/, 1], // the status page and its indicator
     ['shared/supportSession/useSupportSession.ts', /\/me\/support-session/, 1], // the support session
-    ['modules/stock/components/stock-detail/PublishingTab.tsx', /\/publishing\/(autoscout24|carmarket|autolina)`/, 3], // publishing status
+    ['modules/stock/components/stock-detail/PublishingTab.tsx', /\/publishing\/autoscout24`/, 1], // publishing status (one marketplace, KAN-949)
     ['modules/aftersales/pages/WorkshopMyDayPage.tsx', /\/technician\/today/, 1], // the technician's day
     ['modules/aftersales/pages/WorkshopJobPage.tsx', /\/technician\/jobs\/\$\{jobId\}`/, 1], // the technician's job
   ]
