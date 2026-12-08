@@ -670,6 +670,9 @@ export type PositionDoneRead = Schemas['PositionDoneRead']
 export type ClockCorrection = Schemas['ClockCorrection']
 export type CorrectedClockRead = Schemas['CorrectedClockRead']
 export type OrderClockRead = Schemas['OrderClockRead']
+// KAN-1005 (ruling 211): the desk finishes for a technician — «Erledigt für», «Zeit nachtragen»
+export type PositionDoneFor = Schemas['PositionDoneFor']
+export type ClockAdded = Schemas['ClockAdded']
 // KAN-865: why the row menu disables «Nicht erschienen» (KAN-812), an enum in the API schema
 export type NoShowMenuRefusal = Schemas['NoShowMenuRefusal']
 // KAN-815 — D10 the quality check
@@ -678,6 +681,9 @@ export type QualityCheckRead = Schemas['QualityCheckRead']
 export type QualityCheckRefusal = Schemas['QualityCheckRefusal']
 // KAN-816 — D11 «Rechnungsbereit» on the tab «Verrechnung»
 export type BillingRead = Schemas['BillingRead']
+// KAN-964 (ruling 207): the package's versions, «Rechnungsbereit» taken back
+export type BillingPackageVersionRead = Schemas['BillingPackageVersionRead']
+export type BillingTakeBack = Schemas['BillingTakeBack']
 export type BillingFindingRead = Schemas['BillingFindingRead']
 export type TimeToBillRead = Schemas['TimeToBillRead']
 export type TimeToBillChoose = Schemas['TimeToBillChoose']

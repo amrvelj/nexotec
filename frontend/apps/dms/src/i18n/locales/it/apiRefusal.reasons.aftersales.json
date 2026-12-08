@@ -121,5 +121,14 @@
   "service_stay_payment_taker_not_acting": "Lei non lavora in questa azienda e non può incassare un pagamento qui.",
   "service_stay_payment_correction_reason_required": "Indichi il motivo della correzione.",
   "service_stay_payment_already_corrected": "Questa voce è già corretta. Corregga la voce più recente.",
-  "service_stay_payment_below_total": "Il pagamento è di {{amount}}, gli ordini ammontano a {{total}}: mancano {{missing}}. Con un blocco del credito il veicolo parte solo a pagamento completo."
+  "service_stay_payment_below_total": "Il pagamento è di {{amount}}, gli ordini ammontano a {{total}}: mancano {{missing}}. Con un blocco del credito il veicolo parte solo a pagamento completo.",
+  "service_order_technician_not_acting": "Questa persona non lavora in questa azienda.",
+  "service_order_clock_added_reason_required": "Indichi perché viene aggiunto il tempo.",
+  "service_order_position_reason_required": "Indichi perché la posizione viene registrata come terminata per lui.",
+  "service_order_not_released_for_billing": "L'ordine non è pronto per la fatturazione; non c'è nulla da annullare.",
+  "service_order_billing_invoiced": "Dalla versione {{version}} del pacchetto è stata emessa una fattura; ora corregge solo una nota di credito.",
+  "service_order_billing_take_back_reason_required": "Indichi perché viene annullato «Pronto per la fatturazione».",
+  "service_order_billing_taker_not_acting": "Lei non lavora in questa azienda, quindi non può annullare «Pronto per la fatturazione» qui.",
+  "service_order_desk_user_not_acting": "Lei non lavora in questa azienda, quindi non può registrarlo qui.",
+  "service_order_clock_outside_stay": "Il veicolo non era qui per tutto quel tempo; il tempo di lavoro si colloca tra la sua accettazione e la sua consegna."
 }

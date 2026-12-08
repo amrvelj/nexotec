@@ -57,7 +57,7 @@ Last verified against main@ddd3bda (2026-12-07). -->
   `api/workshop.py` under `/technician/…`, matrix row `workshop_clock` (technician, the manager), money-free
   schemas `schemas/workshop.py` (check 25 walks them; the money rows exclude him, KAN-869).
   A job's first start that day moves the planner (2c), its last labour «done» ends its work there (2d;
-  `planning-work-follow.md`); corrections (3): `aftersales-clock-corrections.md`.
+  `planning-work-follow.md`); corrections (3): `aftersales-clock-corrections.md`. **The desk finishes for a technician** (KAN-1005, ruling 211, checks 50, 51): `POST /service-orders/{id}/positions/{pid}/done-for` (If-Match; `userId`, `reason`) is «done» with `done_by` = him and `done_recorded_by`/`_label`/`done_reason`; `POST /service-orders/{id}/clocks` adds a stopped clock `added_at_desk` with `recorded_*` (a correction's refusals, a job not accepted, and the whole span within one stay — `service_order_clock_outside_stay`, ADR-318; no planner follow; time to bill reopened); he is told (`…_position_done_for`, `…_clock_added`).
 - **The phone's reads (KAN-814 part 4a; P1, criterion 1; `services/technician_day.py`).** `GET /technician/today`:
   his running clock and his jobs of today — work bookings of today holding his planner person, read from the
   projection `service_order_booking` (never from planning), plus the jobs he clocked today and the one his clock

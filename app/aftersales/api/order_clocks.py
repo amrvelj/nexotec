@@ -14,7 +14,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from app.aftersales.models.service_clock import ServiceOrderClock
-from app.aftersales.schemas.workshop import ClockCorrection, OrderClockRead
+from app.aftersales.schemas.workshop import ClockAdded, ClockCorrection, OrderClockRead
 from app.aftersales.services import clock_corrections, workshop_read
 from app.aftersales.services.service_order import get_order_or_404
 from app.core.auth import Principal
@@ -71,3 +71,26 @@ def correct_clock_at_desk(
         started_at=body.started_at, stopped_at=body.stopped_at, reason=body.reason,
     )
     return _corrected(db, clock_id)
+
+
+@router.post("/service-orders/{order_id}/clocks", response_model=OrderClockRead, status_code=201)
+def add_clock_at_desk(
+    order_id: uuid.UUID,
+    body: ClockAdded,
+    principal: Principal = Depends(require_write(_DESK)),
+    db: Session = Depends(get_db),
+):
+    """«Zeit nachtragen» (KAN-1005; ruling 211, check 51): the desk adds worked time for a
+    technician who did not clock — a stopped clock for him on a labour position of the order,
+    always with a `reason`. The refusals of a correction hold (409 `service_order_clock_overlap`,
+    `…_before_arrival`, the order frozen; 422 `…_in_future`, `…_end_before_start`,
+    `…_reason_required`); he is told. No If-Match: like a correction, the order's version does
+    not move."""
+
+    get_order_or_404(db, tenant_id=principal.tenant_id, order_id=order_id)
+    clock = clock_corrections.add_at_desk(
+        db, tenant_id=principal.tenant_id, order_id=order_id, position_id=body.position_id,
+        technician_id=body.user_id, actor_id=principal.user_id, started_at=body.started_at,
+        stopped_at=body.stopped_at, reason=body.reason,
+    )
+    return _corrected(db, clock.id)

@@ -32,6 +32,14 @@ Betriebsvorgabe» (ruling 186).
 (never changed afterwards), freezes the order and states `aftersales.service_order.ready_for_billing`
 with the package in the same transaction (the order's one payload shape, ADR-202). Nothing
 consumes it yet; Finance will.
+
+**Versions and taking back** (KAN-964; ruling 207, ADR-278 (5)/(6), checks 53, 54): each
+«Rechnungsbereit» makes the order's next numbered package version. `take_back` returns a ready
+order to «accepted» with a reason, while no invoice exists; the version stays, marked taken back
+(`service_order_billing_withdrawal`), and the fact `…service_order.ready_for_billing_taken_back`
+names it. Finance's call down `record_invoice_issued` (`aftersales.public`) says an invoice was
+issued from a version; from then on taking back is refused and only a credit note corrects. Every
+package table refuses UPDATE and DELETE in the database (ADR-276).
 """
 
 from __future__ import annotations
@@ -49,7 +57,9 @@ from sqlalchemy.orm import Session
 
 from app.aftersales.models.service_billing import (
     PaymentTermsSource,
+    ServiceOrderBillingInvoice,
     ServiceOrderBillingPackage,
+    ServiceOrderBillingWithdrawal,
     ServiceOrderTimeToBill,
     TimeToBillChoice,
 )
@@ -73,9 +83,15 @@ from app.contact.public import contact_display_name, get_contact_or_404
 from app.core.base import utcnow
 from app.core.errors import ConflictError, NotFoundError, UnprocessableEntityError
 from app.core.money import MoneyLine, PayerTotal, PriceEntry, payer_totals, to_rappen
-from app.platform.public import get_dealership_cash_rounding, get_dealership_payment_terms_days
+from app.platform.public import (
+    get_active_user_acting_in,
+    get_dealership_cash_rounding,
+    get_dealership_payment_terms_days,
+)
 
 READY_FOR_BILLING_EVENT = "aftersales.service_order.ready_for_billing"
+# KAN-964 (ruling 207; slice 2, section 6: «release taken back» with its reason, finding T9).
+TAKEN_BACK_EVENT = "aftersales.service_order.ready_for_billing_taken_back"
 NOT_READY = "service_order_not_ready_for_billing"
 PAYER = "customer"
 _MINUTES = Decimal("0.01")
@@ -666,6 +682,10 @@ def package_payload(package: ServiceOrderBillingPackage) -> dict[str, Any]:
 
     return {
         "packageId": str(package.id),
+        # KAN-964: the version within the order (Finance's «released for billing» names it).
+        "version": package.version_number,
+        # KAN-964: set on `…ready_for_billing_taken_back` only (reason, when, who); null otherwise.
+        "takenBack": None,
         "payer": package.payer,
         "madeAt": package.made_at.isoformat(),
         "madeBy": str(package.made_by),
@@ -684,8 +704,45 @@ def package_payload(package: ServiceOrderBillingPackage) -> dict[str, Any]:
     }
 
 
+def packages_of(db: Session, order_id: uuid.UUID) -> list[ServiceOrderBillingPackage]:
+    """Every version of the order's package, oldest first (KAN-964: earlier ones stay visible)."""
+
+    return list(
+        db.scalars(
+            select(ServiceOrderBillingPackage)
+            .where(ServiceOrderBillingPackage.service_order_id == order_id)
+            .order_by(ServiceOrderBillingPackage.version_number)
+        )
+    )
+
+
 def package_of(db: Session, order_id: uuid.UUID) -> ServiceOrderBillingPackage | None:
-    return db.scalar(select(ServiceOrderBillingPackage).where(ServiceOrderBillingPackage.service_order_id == order_id))
+    """The latest version, or None before the first «Rechnungsbereit»."""
+
+    versions = packages_of(db, order_id)
+    return versions[-1] if versions else None
+
+
+def withdrawals_of(db: Session, order_id: uuid.UUID) -> dict[uuid.UUID, ServiceOrderBillingWithdrawal]:
+    """Each version taken back, by its package id (KAN-964)."""
+
+    return {
+        row.package_id: row
+        for row in db.scalars(
+            select(ServiceOrderBillingWithdrawal).where(ServiceOrderBillingWithdrawal.service_order_id == order_id)
+        )
+    }
+
+
+def invoices_of(db: Session, order_id: uuid.UUID) -> dict[uuid.UUID, ServiceOrderBillingInvoice]:
+    """Each version Finance issued an invoice from, by its package id (KAN-964, ADR-278 (6))."""
+
+    return {
+        row.package_id: row
+        for row in db.scalars(
+            select(ServiceOrderBillingInvoice).where(ServiceOrderBillingInvoice.service_order_id == order_id)
+        )
+    }
 
 
 def make_ready_for_billing(
@@ -706,9 +763,12 @@ def make_ready_for_billing(
     zero = Decimal("0.00")
     now = utcnow()
     recipient = get_contact_or_404(db, group_id, order.invoice_recipient_contact_id)
+    # KAN-964 (ADR-278 (5)): the next version; under the order's row lock (the route holds it).
+    earlier = package_of(db, order.id)
     package = ServiceOrderBillingPackage(
         tenant_id=order.tenant_id,
         service_order_id=order.id,
+        version_number=earlier.version_number + 1 if earlier is not None else 1,
         made_at=now,
         made_by=actor_id,
         payer=PAYER,
@@ -739,8 +799,128 @@ def make_ready_for_billing(
         db, order, action="service_order_ready_for_billing", actor_id=actor_id,
         before={"state": before_state},
         after={"state": order.state.value, "roundedTotal": payload["roundedTotal"],
-               "warnings": [f.code for f in facts.review.warnings]},
+               "warnings": [f.code for f in facts.review.warnings], "packageVersion": package.version_number},
     )
     publish_order_fact(db, order, READY_FOR_BILLING_EVENT, payload)
     db.commit()
     return package
+
+
+# --- taking «Rechnungsbereit» back (KAN-964; ruling 207, check 53) ------------------------------
+
+NOT_RELEASED = "service_order_not_released_for_billing"
+INVOICED = "service_order_billing_invoiced"
+TAKE_BACK_REASON_REQUIRED = "service_order_billing_take_back_reason_required"
+
+
+def take_back(
+    db: Session, *, order: ServiceOrder, actor_id: uuid.UUID, reason: str
+) -> ServiceOrderBillingWithdrawal:
+    """Ruling 207: everybody with the role aftersales takes «Rechnungsbereit» back, with a reason,
+    while no invoice exists. The order is accepted again and can be changed; the package stays as
+    its version, marked taken back; the next «Rechnungsbereit» makes the next version. Also after
+    the car left: the handover that happened stays and no second one is asked (the departure
+    gate is not touched). Refused once Finance issued an invoice from the version (ADR-278 (6)).
+    The caller holds the order's row (If-Match checked). Commits."""
+
+    cleaned = (reason or "").strip()
+    if not cleaned:
+        raise UnprocessableEntityError(
+            "Say why «Rechnungsbereit» is taken back.", details={"reason": TAKE_BACK_REASON_REQUIRED}
+        )
+    package = package_of(db, order.id)
+    if order.state is not ServiceOrderState.READY_FOR_BILLING or package is None:
+        raise ConflictError(
+            f"Service order {order.order_number} is not ready for billing, so there is nothing to take back.",
+            details={"reason": NOT_RELEASED, "state": order.state.value},
+        )
+    if package.id in invoices_of(db, order.id):
+        raise ConflictError(
+            f"An invoice was issued from version {package.version_number} of the package; "
+            "only a credit note corrects it now.",
+            details={"reason": INVOICED, "version": package.version_number},
+        )
+    person = get_active_user_acting_in(db, dealership_id=order.tenant_id, user_id=actor_id)
+    if person is None:
+        raise ConflictError(
+            "You do not work in this business, so you cannot take «Rechnungsbereit» back here.",
+            details={"reason": "service_order_billing_taker_not_acting"},
+        )
+    now = utcnow()
+    withdrawal = ServiceOrderBillingWithdrawal(
+        tenant_id=order.tenant_id,
+        package_id=package.id,
+        service_order_id=order.id,
+        reason=cleaned[:500],
+        withdrawn_at=now,
+        withdrawn_by=actor_id,
+        withdrawn_by_label=person.label[:200],
+        created_by=actor_id,
+        updated_by=actor_id,
+    )
+    db.add(withdrawal)
+    db.flush()
+    before = {
+        "state": order.state.value,
+        "readyForBillingAt": order.ready_for_billing_at.isoformat() if order.ready_for_billing_at else None,
+        "readyForBillingBy": str(order.ready_for_billing_by) if order.ready_for_billing_by else None,
+    }
+    order.state = ServiceOrderState.ACCEPTED
+    order.ready_for_billing_at = order.ready_for_billing_by = None
+    record_order_change(
+        db, order, action="service_order_billing_taken_back", actor_id=actor_id, before=before,
+        after={"state": order.state.value, "packageVersion": package.version_number, "reason": cleaned},
+        reason=cleaned,
+    )
+    publish_order_fact(
+        db, order, TAKEN_BACK_EVENT,
+        {**package_payload(package), "takenBack": {
+            "reason": cleaned, "takenBackAt": now.isoformat(), "takenBackBy": str(actor_id),
+        }},
+    )
+    db.commit()
+    return withdrawal
+
+
+def record_invoice_issued(
+    db: Session, *, tenant_id: uuid.UUID, package_id: uuid.UUID, invoice_id: uuid.UUID
+) -> None:
+    """ADR-278 (6): Finance's call down — it issued invoice `invoice_id` from this package version.
+    Idempotent for the same invoice; a second invoice for the version, a version taken back or a
+    version of another Betrieb is refused (404 for another Betrieb, rule 7).
+
+    `db` is a session of its own, opened for this call (ADR-047, rule 12; as Planning's calls
+    take one): this commits Aftersales' work on it, and rolls it back on a refusal — never
+    Finance's working session, whose work would then be committed or discarded with Aftersales'.
+    Finance compensates on its side if this refuses."""
+
+    package = db.scalar(
+        select(ServiceOrderBillingPackage)
+        .where(ServiceOrderBillingPackage.id == package_id, ServiceOrderBillingPackage.tenant_id == tenant_id)
+    )
+    if package is None:
+        raise NotFoundError(f"Billing package {package_id} was not found.")
+    db.scalar(select(ServiceOrder.id).where(ServiceOrder.id == package.service_order_id).with_for_update())
+    existing = invoices_of(db, package.service_order_id).get(package.id)
+    if existing is not None:
+        if existing.invoice_id == invoice_id:
+            db.commit()  # a retry: nothing to write, and the order's row lock is released
+            return
+        db.rollback()
+        raise ConflictError(
+            "An invoice was already issued from this version of the package.",
+            details={"reason": "service_order_billing_package_already_invoiced"},
+        )
+    if package.id in withdrawals_of(db, package.service_order_id):
+        db.rollback()
+        raise ConflictError(
+            "This version of the package was taken back; no invoice is issued from it.",
+            details={"reason": "service_order_billing_package_taken_back"},
+        )
+    db.add(
+        ServiceOrderBillingInvoice(
+            tenant_id=tenant_id, package_id=package.id, service_order_id=package.service_order_id,
+            invoice_id=invoice_id, issued_at=utcnow(),
+        )
+    )
+    db.commit()

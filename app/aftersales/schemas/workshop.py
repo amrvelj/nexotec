@@ -57,6 +57,28 @@ class ClockCorrection(CamelModel):
     reason: str | None = Field(default=None, max_length=REASON_LENGTH)
 
 
+class PositionDoneFor(CamelModel):
+    """«Erledigt für» at the desk (KAN-1005; ruling 211, check 50): the technician it is done
+    for, as if he had tapped it, and why. `confirmWhileClocked` answers the question asked when
+    somebody else is still clocked on the position (check 28)."""
+
+    user_id: uuid.UUID
+    reason: str = Field(min_length=1, max_length=REASON_LENGTH)
+    confirm_while_clocked: bool = False
+
+
+class ClockAdded(CamelModel):
+    """«Zeit nachtragen» at the desk (KAN-1005; ruling 211, check 51): worked time for a
+    technician who did not clock, on a labour position of the order — start, end (each with its
+    zone) and why."""
+
+    position_id: uuid.UUID
+    user_id: uuid.UUID
+    started_at: AwareDatetime
+    stopped_at: AwareDatetime
+    reason: str = Field(min_length=1, max_length=REASON_LENGTH)
+
+
 class ClockCorrectionRead(CamelModel):
     """One correction as it was made: the old value, the name and the time stay (check 31)."""
 
@@ -85,6 +107,11 @@ class OrderClockRead(CorrectedClockRead):
     time (check 25's walk)."""
 
     counted_time_factor: Decimal | None
+    # KAN-1005 (ruling 211, check 51): worked time the desk added for him — who recorded it (the
+    # name as it stood), when and why. Null on a clock he ran himself.
+    recorded_by_label: str | None = None
+    recorded_at: dt.datetime | None = None
+    recorded_reason: str | None = None
 
 
 class ClockedPersonRead(CamelModel):

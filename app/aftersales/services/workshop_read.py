@@ -214,6 +214,10 @@ def order_clock_reads(db: Session, clock_list: list[ServiceOrderClock]) -> list[
     """The desk's clocks: each corrected clock with the factor taken at its start."""
 
     return [
-        OrderClockRead(**read.model_dump(), counted_time_factor=clock.counted_time_factor)
+        OrderClockRead(
+            **read.model_dump(), counted_time_factor=clock.counted_time_factor,
+            recorded_by_label=clock.recorded_by_label, recorded_at=clock.recorded_at,
+            recorded_reason=clock.recorded_reason,
+        )
         for clock, read in zip(clock_list, corrected_clock_reads(db, clock_list), strict=True)
     ]

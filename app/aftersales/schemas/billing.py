@@ -100,6 +100,8 @@ class BillingPackageRead(CamelModel):
     """The package as it was made; never changed."""
 
     package_id: uuid.UUID
+    # KAN-964: its version within the order, from 1.
+    version: int
     payer: str
     made_at: dt.datetime
     made_by: uuid.UUID
@@ -115,6 +117,34 @@ class BillingPackageRead(CamelModel):
     payment_terms: OrderPaymentTerms | None
     payment_terms_days: int | None
     payment_terms_source: PaymentTermsSource
+
+
+class BillingTakenBackRead(CamelModel):
+    """A version taken back (KAN-964, ruling 207): who (the name as it stood), when and why."""
+
+    reason: str
+    taken_back_at: dt.datetime
+    taken_back_by_label: str
+
+
+class BillingPackageVersionRead(CamelModel):
+    """One version of the package as the order lists them (KAN-964, check 53): its number, when
+    and by whom it was made, its total, whether it was taken back and whether Finance issued
+    an invoice from it."""
+
+    package_id: uuid.UUID
+    version: int
+    made_at: dt.datetime
+    made_by_label: str | None
+    rounded_total: Decimal
+    taken_back: BillingTakenBackRead | None
+    invoiced: bool
+
+
+class BillingTakeBack(CamelModel):
+    """«Rechnungsbereit zurücknehmen» (KAN-964, ruling 207): why — always."""
+
+    reason: str = Field(min_length=1, max_length=500)
 
 
 class BillingRead(CamelModel):
@@ -133,3 +163,5 @@ class BillingRead(CamelModel):
     cost_ceiling: Decimal | None
     payment_terms: PaymentTermsRead
     package: BillingPackageRead | None
+    # KAN-964: every version of the package, oldest first; earlier ones stay visible.
+    package_versions: list[BillingPackageVersionRead]

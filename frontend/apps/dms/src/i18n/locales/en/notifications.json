@@ -135,6 +135,14 @@
       "title": "Your clock was corrected",
       "body": "Your clock on the position “{{positionText}}” of order {{orderNumber}} was corrected by {{correctedBy}}."
     },
+    "workshopPositionDoneFor": {
+      "title": "A position was recorded as done for you",
+      "body": "{{recordedBy}} recorded the position «{{positionText}}» of the group «{{jobName}}» on order {{orderNumber}} as done for you."
+    },
+    "workshopClockAdded": {
+      "title": "Worked time was added for you",
+      "body": "{{recordedBy}} added worked time for you on the position «{{positionText}}» of order {{orderNumber}}."
+    },
     "workshopQualityCheckFailed": {
       "title": "Quality check failed",
       "body": "The quality check of order {{orderNumber}}, which you worked on, failed ({{checkedBy}}): “{{note}}”"

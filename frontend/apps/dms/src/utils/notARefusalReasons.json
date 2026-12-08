@@ -7,6 +7,8 @@
   "no_credential": "platform/identity/services/identity.py: login_failed event",
   "not_this_tenants": "valuation/services/contract_carry.py: a log line's extra",
   "password": "platform/identity/services/identity.py: login_failed event",
+  "service_order_billing_package_already_invoiced": "aftersales/services/billing.py: record_invoice_issued, Finance's call down (KAN-964, ADR-278 (6)); no SPA request reaches it",
+  "service_order_billing_package_taken_back": "aftersales/services/billing.py: record_invoice_issued, Finance's call down (KAN-964, ADR-278 (6)); no SPA request reaches it",
   "signed": "valuation/services/contract_carry.py: a log line's extra",
   "user": "platform/identity/api/auth.py: session_revoked event"
 }

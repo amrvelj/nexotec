@@ -121,5 +121,14 @@
   "service_stay_payment_taker_not_acting": "Vous ne travaillez pas dans cette entreprise et ne pouvez pas encaisser de paiement ici.",
   "service_stay_payment_correction_reason_required": "Indiquez le motif de la correction.",
   "service_stay_payment_already_corrected": "Cette entrée est déjà corrigée. Corrigez l'entrée la plus récente.",
-  "service_stay_payment_below_total": "Le paiement est de {{amount}}, les ordres s'élèvent à {{total}} : il manque {{missing}}. Avec un blocage de crédit, le véhicule ne part qu'une fois payé en entier."
+  "service_stay_payment_below_total": "Le paiement est de {{amount}}, les ordres s'élèvent à {{total}} : il manque {{missing}}. Avec un blocage de crédit, le véhicule ne part qu'une fois payé en entier.",
+  "service_order_technician_not_acting": "Cette personne ne travaille pas dans cette entreprise.",
+  "service_order_clock_added_reason_required": "Veuillez indiquer pourquoi le temps est ajouté.",
+  "service_order_position_reason_required": "Veuillez indiquer pourquoi la position est enregistrée terminée pour lui.",
+  "service_order_not_released_for_billing": "L'ordre n'est pas prêt à facturer ; il n'y a rien à annuler.",
+  "service_order_billing_invoiced": "Une facture a été émise à partir de la version {{version}} du paquet ; seule une note de crédit peut désormais corriger.",
+  "service_order_billing_take_back_reason_required": "Veuillez indiquer pourquoi «Prêt à facturer» est annulé.",
+  "service_order_billing_taker_not_acting": "Vous ne travaillez pas dans cette entreprise ; vous ne pouvez pas annuler «Prêt à facturer» ici.",
+  "service_order_desk_user_not_acting": "Vous ne travaillez pas dans cette entreprise ; vous ne pouvez pas l'enregistrer ici.",
+  "service_order_clock_outside_stay": "Le véhicule n'était pas là pendant tout ce temps ; le temps de travail se situe entre sa réception et sa remise."
 }

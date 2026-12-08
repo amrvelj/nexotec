@@ -58,4 +58,6 @@ def test_the_migrated_catalogue_is_the_declared_one(migrated_url):
     # KAN-814 part 2a: its third, a position a colleague marked done while the person's clock ran on it.
     # KAN-814 part 3b: its fourth, the person's clock corrected by somebody else (decision 81).
     # KAN-815: its fifth, a quality check of an order the person clocked on failed (decision 58).
-    assert len(rows) == 21
+    # KAN-1005 (ruling 211): its sixth and seventh, a position the desk marked done for the person and
+    # worked time the desk added for him.
+    assert len(rows) == 23

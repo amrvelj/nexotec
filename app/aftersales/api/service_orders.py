@@ -46,9 +46,11 @@ from app.aftersales.schemas.service_order import (
     WorkBookingCreate,
 )
 from app.aftersales.schemas.service_package import JobPackageCopy
+from app.aftersales.schemas.workshop import PositionDoneFor
 from app.aftersales.services import (
     answers,
     appointment,
+    clocks,
     departure,
     order_read,
     order_work,
@@ -70,12 +72,13 @@ from app.aftersales.services.order_grid import (
 from app.core.auth import Principal
 from app.core.concurrency import check_version, require_if_match
 from app.core.config import get_settings
-from app.core.errors import BadRequestError
+from app.core.errors import BadRequestError, ConflictError, UnprocessableEntityError
 from app.core.idempotent_route import IdempotentRoute
 from app.core.list_query import GridSchemaRead, parse_list_query
 from app.core.permissions import ModuleCode, require_entitlement, require_read, require_write
 from app.db import get_db, get_session_factory
 from app.planning.public import ConfirmedWarning
+from app.platform.public import get_active_user_acting_in
 from app.vehicle.public import has_vehicle_data_connection
 
 router = APIRouter(
@@ -711,6 +714,53 @@ def change_position(
         ),
         confirmed=body.confirm_while_clocked,
     )
+    return _read(db, principal, order_id)
+
+
+@router.post("/service-orders/{order_id}/positions/{position_id}/done-for", response_model=ServiceOrderRead)
+def mark_position_done_for(
+    order_id: uuid.UUID,
+    position_id: uuid.UUID,
+    body: PositionDoneFor,
+    background: BackgroundTasks,
+    if_match: int = Depends(require_if_match),
+    principal: Principal = Depends(require_write(_READ)),
+    db: Session = Depends(get_db),
+    session_factory: Callable[[], Session] = Depends(get_session_factory),
+):
+    """«Erledigt für» (KAN-1005; ruling 211, check 50): the desk marks a labour position done for
+    a named technician, with a `reason`, as if he had tapped it — every clock on it ends (his
+    own without asking; anybody else's, 409 `service_order_position_colleague_clocked` naming
+    them until sent with `confirmWhileClocked`). The position shows his name, who recorded it,
+    when and why; he is told. Refused while the VIN is missing (ruling 185), on a frozen order
+    or a stopped job; a technician-only user is refused by the row. If-Match: the order's
+    version. The job's last open labour position done ends its work in the planner (decision
+    85) after the answer is sent."""
+
+    reason = body.reason.strip()
+    if not reason:
+        raise UnprocessableEntityError(
+            "Say why the position is marked done for him.", details={"reason": "service_order_position_reason_required"}
+        )
+    technician = get_active_user_acting_in(db, dealership_id=principal.tenant_id, user_id=body.user_id)
+    if technician is None:
+        raise UnprocessableEntityError(
+            "This person does not work in this business.",
+            details={"reason": "service_order_technician_not_acting", "field": "userId"},
+        )
+    recorder = get_active_user_acting_in(db, dealership_id=principal.tenant_id, user_id=principal.user_id)
+    if recorder is None:
+        raise ConflictError(
+            "You do not work in this business, so you cannot record this here.",
+            details={"reason": "service_order_desk_user_not_acting"},
+        )
+    order = _locked(db, principal, order_id, if_match)
+    outcome = clocks.mark_done(
+        db, order=order, position_id=position_id, actor_id=principal.user_id, confirmed=body.confirm_while_clocked,
+        done_for=clocks.DoneFor(technician_id=body.user_id, reason=reason, recorded_by_label=recorder.label),
+    )
+    if outcome.work_end_id is not None:
+        background.add_task(work_ends.carry_out, session_factory, [outcome.work_end_id])
     return _read(db, principal, order_id)
 
 

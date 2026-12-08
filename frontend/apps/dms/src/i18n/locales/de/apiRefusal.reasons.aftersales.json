@@ -121,5 +121,14 @@
   "service_stay_payment_taker_not_acting": "Sie arbeiten nicht in diesem Betrieb und können hier keine Zahlung entgegennehmen.",
   "service_stay_payment_correction_reason_required": "Geben Sie den Grund der Korrektur an.",
   "service_stay_payment_already_corrected": "Dieser Eintrag ist schon korrigiert. Korrigieren Sie den neusten Eintrag.",
-  "service_stay_payment_below_total": "Bezahlt sind {{amount}}, die Aufträge kosten {{total}}: Es fehlen {{missing}}. Mit Kreditsperre geht das Fahrzeug erst, wenn alles bezahlt ist."
+  "service_stay_payment_below_total": "Bezahlt sind {{amount}}, die Aufträge kosten {{total}}: Es fehlen {{missing}}. Mit Kreditsperre geht das Fahrzeug erst, wenn alles bezahlt ist.",
+  "service_order_technician_not_acting": "Diese Person arbeitet nicht in diesem Betrieb.",
+  "service_order_clock_added_reason_required": "Bitte geben Sie an, warum die Zeit nachgetragen wird.",
+  "service_order_position_reason_required": "Bitte geben Sie an, warum die Position für ihn als erledigt erfasst wird.",
+  "service_order_not_released_for_billing": "Der Auftrag ist nicht rechnungsbereit; es gibt nichts zurückzunehmen.",
+  "service_order_billing_invoiced": "Aus Version {{version}} des Pakets wurde eine Rechnung gestellt; jetzt korrigiert nur noch eine Gutschrift.",
+  "service_order_billing_take_back_reason_required": "Bitte geben Sie an, warum «Rechnungsbereit» zurückgenommen wird.",
+  "service_order_billing_taker_not_acting": "Sie arbeiten nicht in diesem Betrieb, darum können Sie «Rechnungsbereit» hier nicht zurücknehmen.",
+  "service_order_desk_user_not_acting": "Sie arbeiten nicht in diesem Betrieb, darum können Sie das hier nicht erfassen.",
+  "service_order_clock_outside_stay": "Das Fahrzeug war nicht während der ganzen Zeit hier; Arbeitszeit liegt zwischen Annahme und Abgabe."
 }

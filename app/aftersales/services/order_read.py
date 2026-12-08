@@ -146,6 +146,11 @@ def _position(
         priced_at=position.priced_at,
         priced_by=position.priced_by,
         priced_by_label=(users or {}).get(position.priced_by) if position.priced_by else None,
+        done_at=position.done_at,
+        done_by=position.done_by,
+        done_by_label=(users or {}).get(position.done_by) if position.done_by else None,
+        done_recorded_by_label=position.done_recorded_by_label,
+        done_reason=position.done_reason,
     )
 
 
@@ -354,7 +359,8 @@ def order_read(
     answer_lines = answer_service.lines_of(db, order_id=order.id)
     users = _user_labels(
         db, order=order, group_id=group_id,
-        user_ids={p.priced_by for p in positions if p.priced_by} | {a.recorded_by for a in answers if a.recorded_by}
+        user_ids={p.priced_by for p in positions if p.priced_by} | {p.done_by for p in positions if p.done_by}
+        | {a.recorded_by for a in answers if a.recorded_by}
         | {job.removed_by for job in removed if job.removed_by},
     )
     without_answer = answer_service.work_without_answer(db, order=order, jobs=jobs)

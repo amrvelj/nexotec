@@ -152,6 +152,43 @@ def make_clock_corrected_fact(
 
 
 
+def make_clock_added_fact(
+    db_session, dealership_id, *, person: uuid.UUID, recorded_by: uuid.UUID, position_text="Bremsbeläge vorne",
+    recorded_by_label="Sandra Empfang",
+) -> OutboxMessage:
+    """The real producer's fact (`clock_corrections._publish_added`, KAN-1005, ruling 211) for
+    worked time the desk added for `person`."""
+
+    order_id = insert_order(db_session, tenant_id=dealership_id, contact_id=uuid.uuid4(), vehicle_id=uuid.uuid4())
+    order = db_session.get(ServiceOrder, order_id)
+    now = utcnow()
+    job = ServiceOrderJob(tenant_id=dealership_id, service_order_id=order.id, sort_index=0, name="Bremsen vorne")
+    db_session.add(job)
+    db_session.flush()
+    position = ServiceOrderPosition(
+        tenant_id=dealership_id, service_order_id=order.id, job_id=job.id, sort_index=0,
+        kind=PositionKind.LABOUR_FIXED, text=position_text, state=PositionState.OPEN,
+    )
+    db_session.add(position)
+    db_session.flush()
+    start, stop = now - dt.timedelta(hours=2), now - dt.timedelta(hours=1)
+    clock = ServiceOrderClock(
+        tenant_id=dealership_id, service_order_id=order.id, job_id=job.id, position_id=position.id,
+        user_id=person, user_label="x", user_label_refreshed_at=now, started_at=start, stopped_at=stop,
+        stopped_by=recorded_by, stop_cause=ClockStopCause.ADDED_AT_DESK, recorded_by=recorded_by,
+        recorded_by_label=recorded_by_label, recorded_at=now, recorded_reason="Vergessen",
+    )
+    db_session.add(clock)
+    db_session.flush()
+    clock_corrections._publish_added(db_session, order=order, job=job, position=position, clock=clock)
+    db_session.commit()
+    return db_session.scalars(
+        select(OutboxMessage).where(
+            OutboxMessage.event_type == clock_corrections.ADDED_EVENT, OutboxMessage.aggregate_id == clock.id
+        )
+    ).one()
+
+
 def make_quality_check_failed_fact(
     db_session, dealership_id, *, people: list[uuid.UUID], checked_by: uuid.UUID,
     note="Bremsflüssigkeit nicht entlüftet", checked_by_label="Sandra Empfang",

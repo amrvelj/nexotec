@@ -46,4 +46,10 @@ Last verified against main@ddd3bda (2026-12-07). -->
   terms and their source; never changed), sets `ready_for_billing` with who and when (frozen: `refuse_frozen`,
   check 37) and states `aftersales.service_order.ready_for_billing` — the order's one payload shape (ADR-202) with
   `billingPackage`, `readyForBillingAt`, `readyForBillingBy` (null on the order's other facts). Nothing consumes it.
-  No invoice, no number, no «unfreeze» (Finance; a later slice).
+  No invoice, no number (Finance; a later slice).
+- **Versions and taking back** (KAN-964; ruling 207, ADR-278 (5)/(6), check 53): each «Rechnungsbereit» makes the
+  order's next `version_number`; `POST …/ready-for-billing/take-back` (If-Match, `reason`) returns the order to accepted,
+  the version stays with a `service_order_billing_withdrawal` row and `…service_order.ready_for_billing_taken_back` is
+  stated; also after the car left (no second handover). 409 `service_order_not_released_for_billing`,
+  `service_order_billing_invoiced` once `aftersales.public.record_invoice_issued` (Finance's call down) wrote
+  `service_order_billing_invoice`. Package, withdrawal and invoice refuse UPDATE/DELETE (ADR-276). `BillingRead.packageVersions`.

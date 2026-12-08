@@ -29,10 +29,18 @@ is the host's fact vehicle stamps the configuration taken from. KAN-862 PR-3 (th
 `configurationId`, with `vehicleLabel`) — Planning moves the order's bookings to the record — and
 `aftersales.service_stay.vehicle_identified` (the stay's shape) — Vehicle records the stay's
 mileages on the record, each with its day.
+KAN-964 (ruling 207, ADR-278 (6)): `record_invoice_issued` is Finance's call down — it issued an
+invoice from a package version (the `packageId` of the `billingPackage` the order's facts carry);
+from then on «Rechnungsbereit» cannot be taken back. Nothing calls it until Finance exists.
+`aftersales.service_order.ready_for_billing_taken_back` (`SERVICE_ORDER_READY_FOR_BILLING_TAKEN_BACK_EVENT`,
+the order's shape, `billingPackage` the version taken back with `takenBack`: reason, when, who)
+says a release was taken back; the package's `version` names its version.
 """
 
 from app.aftersales.models.service_order import ServiceOrderState
 from app.aftersales.services.billing import READY_FOR_BILLING_EVENT as SERVICE_ORDER_READY_FOR_BILLING_EVENT
+from app.aftersales.services.billing import TAKEN_BACK_EVENT as SERVICE_ORDER_READY_FOR_BILLING_TAKEN_BACK_EVENT
+from app.aftersales.services.billing import record_invoice_issued
 from app.aftersales.services.billing_settings import register_settings
 from app.aftersales.services.configuration_reference import referenced_configuration_ids
 from app.aftersales.services.data_export import AftersalesExporter
@@ -55,6 +63,7 @@ __all__ = [
     "SERVICE_ORDER_CONFIGURATION_ATTACHED_EVENT",
     "SERVICE_ORDER_CREATED_EVENT",
     "SERVICE_ORDER_READY_FOR_BILLING_EVENT",
+    "SERVICE_ORDER_READY_FOR_BILLING_TAKEN_BACK_EVENT",
     "SERVICE_ORDER_VEHICLE_IDENTIFIED_EVENT",
     "SERVICE_STAY_VEHICLE_IDENTIFIED_EVENT",
     "AftersalesExporter",
@@ -62,6 +71,7 @@ __all__ = [
     "ServiceOrderState",
     "oldest_order_label_age_seconds",
     "oldest_package_label_age_seconds",
+    "record_invoice_issued",
     "referenced_configuration_ids",
     "register_settings",
     "service_order_grid_schema",

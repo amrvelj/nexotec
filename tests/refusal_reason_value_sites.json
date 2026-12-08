@@ -422,6 +422,18 @@
       "values": [
         "colleague_cannot_act_there"
       ]
+    },
+    "app/aftersales/services/billing.py::take_back::cleaned": {
+      "kind": "notARefusal",
+      "why": "The order history's audit row `service_order_billing_taken_back` and the fact `…ready_for_billing_taken_back` keep the reason the desk typed for taking «Rechnungsbereit» back (KAN-964, ruling 207), never a refusal body."
+    },
+    "app/aftersales/services/clock_corrections.py::add_at_desk::new.reason": {
+      "kind": "notARefusal",
+      "why": "The order history's audit row `service_order_clock_added` keeps the reason the desk typed for worked time it added (KAN-1005, ruling 211), never a refusal body."
+    },
+    "app/aftersales/services/clocks.py::mark_done::done_for.reason": {
+      "kind": "notARefusal",
+      "why": "The order history's audit row `service_order_position_done` keeps the reason the desk typed for «done for» a technician (KAN-1005, ruling 211), never a refusal body."
     }
   }
 }
