@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentType, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentType, type CSSProperties, type ReactNode } from "react";
 import { flexRender, getCoreRowModel, useReactTable } from "@tanstack/react-table";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { ChevronDown, ChevronsUpDown, ChevronUp, CircleAlert } from "lucide-react";
@@ -10,8 +10,9 @@ import { GridCellContext } from "./cellContainment";
 import { resizeColumn, resolveColumnLayout, type ColumnLayoutState, type ColumnRegistryEntry } from "./columnLayout";
 import { EmptyState, SkeletonRow, SKELETON_ROWS } from "./DataGridPlaceholders";
 import "./datagrid.css";
+import { forwardRowClickToLink } from "./rowClick";
 import { useHiddenSides } from "./useHiddenSides";
-import { DG_CELL_LINK_CLASS, ROW_HEIGHT, type Density, type EmptyStateConfig, type GridColumnDef, type GridColumnMeta, type SortSpec } from "./types";
+import { ROW_HEIGHT, type Density, type EmptyStateConfig, type GridColumnDef, type GridColumnMeta, type SortSpec } from "./types";
 
 type LinkLike = ComponentType<{ to: string; children?: ReactNode; style?: CSSProperties; className?: string }>;
 
@@ -776,33 +777,6 @@ function ResizeHandle({ onResizeEnd }: { onResizeEnd: (width: number) => void })
   );
 }
 
-/** Elements a click on which is their own, never the row's (KAN-946). */
-const OWN_CLICK_TARGETS =
-  'a, button, input, select, textarea, label, summary, [role="button"], [role="checkbox"], [role="menuitem"], [role="switch"], [contenteditable="true"], [data-dg-own-click], .' +
-  DG_CELL_LINK_CLASS;
-
-/** KAN-946: a click on a row with a link that did not land on the link or on
- * a cell's own control (a pinned cell paints above the link) follows the link. */
-function forwardRowClickToLink(event: ReactMouseEvent<HTMLDivElement>) {
-  if (event.defaultPrevented || event.button !== 0) return;
-  const target = event.target as Element | null;
-  if (!target || target.closest(OWN_CLICK_TARGETS)) return;
-  if ((window.getSelection?.()?.toString() ?? "") !== "") return;
-  const link = event.currentTarget.querySelector<HTMLAnchorElement>(":scope > a.dg-row-link");
-  if (!link) return;
-  link.dispatchEvent(
-    new MouseEvent("click", {
-      bubbles: true,
-      cancelable: true,
-      button: 0,
-      ctrlKey: event.ctrlKey,
-      metaKey: event.metaKey,
-      shiftKey: event.shiftKey,
-      altKey: event.altKey,
-    }),
-  );
-}
-
 function Row({
   children,
   style,
@@ -833,14 +807,7 @@ function Row({
   // stays out of that stacking level UNLESS a specific cell explicitly
   // opts a real link/button into it with its own `position: relative` —
   // exactly the escape hatch a future "this cell IS a link" column needs.
-  //
-  // KAN-946 — a pinned cell is `position: sticky`, so it paints ABOVE the row
-  // link and a click on it (the identifier, «K-000002») never reached the
-  // link: the row opened from every cell but the one a user aims at. A click
-  // that lands on the row anywhere but the link itself or a cell's own
-  // control is handed to the row link, modifier keys included (⌘/Ctrl-click
-  // still opens a new tab), so the whole row opens the record (§ Row
-  // interaction). A drag that selected text is not a click on the row.
+  // KAN-946: a click a pinned (sticky) cell caught goes to the link (rowClick.ts).
   if (href) {
     const Component = Link ?? "a";
     return (

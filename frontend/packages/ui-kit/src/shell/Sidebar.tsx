@@ -873,7 +873,7 @@ function NavItem({
   // pointer's aid); its label is the link's accessible name.
   const name = collapsed ? item.label : undefined;
   const inner = isSoon ? (
-    <div aria-disabled="true" aria-label={name}>{content}</div>
+    <div role={name ? "link" : undefined} aria-disabled="true" aria-label={name}>{content}</div>
   ) : (
     <Link to={item.href} aria-label={name} aria-current={active ? "page" : undefined} style={{ textDecoration: "none", display: "block" }}>
       {content}

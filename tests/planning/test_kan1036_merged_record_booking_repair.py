@@ -7,6 +7,7 @@ On Postgres.
 
 import uuid
 
+from app import planning_vehicle_merge
 from app.core import daily_scheduler
 from app.daily_job_registry import register_daily_jobs
 from app.planning_vehicle_merge import (
@@ -61,3 +62,49 @@ def test_the_repair_is_a_daily_job_after_reconciliation(monkeypatch):
     register_daily_jobs()
     jobs = list(daily_scheduler._REGISTRY)
     assert jobs.index("planning.merged_record_bookings.repair") > jobs.index("reconciliation.run_all")
+
+
+def test_one_record_whose_move_fails_is_rolled_back_and_the_others_are_moved(db_session, monkeypatch):
+    survivor_a, duplicate_a = _car(db_session), _car(db_session)
+    survivor_b, duplicate_b = _car(db_session), _car(db_session)
+    _merge(db_session, duplicate_id=duplicate_a.id, survivor_id=survivor_a.id)
+    _merge(db_session, duplicate_id=duplicate_b.id, survivor_id=survivor_b.id)
+    on_a = _booking(db_session, tenant_id=uuid.uuid4(), reference_id=uuid.uuid4(), car_id=duplicate_a.id)
+    on_b = _booking(db_session, tenant_id=uuid.uuid4(), reference_id=uuid.uuid4(), car_id=duplicate_b.id)
+    real_move = planning_vehicle_merge.move_bookings_of_merged_vehicle
+
+    def failing_for_a(db, *, from_vehicle_id, to_vehicle_id):
+        if from_vehicle_id == duplicate_a.id:
+            real_move(db, from_vehicle_id=from_vehicle_id, to_vehicle_id=to_vehicle_id)  # flushed, then fails
+            raise RuntimeError("lock timeout")
+        return real_move(db, from_vehicle_id=from_vehicle_id, to_vehicle_id=to_vehicle_id)
+
+    monkeypatch.setattr(planning_vehicle_merge, "move_bookings_of_merged_vehicle", failing_for_a)
+
+    result = repair_bookings_left_on_merged_records(db_session)
+
+    assert result.failed == (duplicate_a.id,)
+    assert (result.records, result.moved) == (2, 1)
+    assert _car_of(db_session, on_a.id) == duplicate_a.id  # rolled back, tried again the next night
+    assert _car_of(db_session, on_b.id) == survivor_b.id
+
+
+def test_the_merged_records_are_asked_in_batches(db_session, monkeypatch):
+    survivor, duplicate = _car(db_session), _car(db_session)
+    _merge(db_session, duplicate_id=duplicate.id, survivor_id=survivor.id)
+    late = _booking(db_session, tenant_id=uuid.uuid4(), reference_id=uuid.uuid4(), car_id=duplicate.id)
+    for _ in range(4):
+        _booking(db_session, tenant_id=uuid.uuid4(), reference_id=uuid.uuid4(), car_id=uuid.uuid4())
+    asked: list[int] = []
+    real_find = planning_vehicle_merge.find_merged_vehicle_ids
+
+    def counting(db, ids):
+        asked.append(len(ids))
+        return real_find(db, ids)
+
+    monkeypatch.setattr(planning_vehicle_merge, "_MERGED_LOOKUP_BATCH", 2)
+    monkeypatch.setattr(planning_vehicle_merge, "find_merged_vehicle_ids", counting)
+
+    assert repair_bookings_left_on_merged_records(db_session).moved == 1
+    assert asked == [2, 2, 1]
+    assert _car_of(db_session, late.id) == survivor.id

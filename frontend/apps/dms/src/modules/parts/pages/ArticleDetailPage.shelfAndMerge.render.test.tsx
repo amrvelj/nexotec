@@ -146,10 +146,14 @@ describe('«Ins Lager nehmen» and «Aus dem Lager nehmen» (KAN-963, T3; module
     const backend = install(article({ locations: [location(), second] }))
     renderPage('/parts/articles/article-1?dialog=keep')
     expect(await screen.findByText(t('parts.shelf.keptEverywhere'))).toBeTruthy()
-    // One button: nothing to keep it at, nothing to cancel.
+    // One action button: nothing to keep it at, nothing to cancel. The dialog's own X is
+    // named «Schliessen» too since KAN-946 (every dialog names its close button).
     expect(screen.queryByRole('button', { name: t('common.cancel') })).toBeNull()
     expect(screen.queryByRole('button', { name: t('parts.articles.actions.keep') })).toBeNull()
-    await user.click(screen.getByRole('button', { name: t('parts.shelf.close') }))
+    const closeButtons = screen.getAllByRole('button', { name: t('parts.shelf.close') })
+    const actions = closeButtons.filter((button) => !button.classList.contains('mantine-Modal-close'))
+    expect(actions).toHaveLength(1)
+    await user.click(actions[0])
     await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('article-1'))
     expect(backend.callsTo(/stock-keeping$/, 'PUT')).toHaveLength(0)
   })

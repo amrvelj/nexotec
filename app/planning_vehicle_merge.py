@@ -35,6 +35,8 @@ logger = logging.getLogger(__name__)
 
 CONSUMER_NAME = "planning.bookings_on_vehicle_merged"
 
+_MERGED_LOOKUP_BATCH = 1000
+
 
 def move_planner_bookings_on_vehicle_merged(db: Session, message: OutboxMessage) -> None:
     payload = message.payload or {}
@@ -59,7 +61,13 @@ def repair_bookings_left_on_merged_records(db: Session) -> MergedRecordBookingRe
     record commits on its own, so one failing move never rolls back another; a failure is rolled
     back, logged and tried again the next night."""
 
-    merged = sorted(find_merged_vehicle_ids(db, vehicle_ids_on_bookings(db)))
+    # Asked in batches: the cars ever booked only grow, and one IN (...) has a bound-parameter limit.
+    carried = sorted(vehicle_ids_on_bookings(db))
+    merged = sorted(
+        merged_id
+        for start in range(0, len(carried), _MERGED_LOOKUP_BATCH)
+        for merged_id in find_merged_vehicle_ids(db, carried[start : start + _MERGED_LOOKUP_BATCH])
+    )
     db.rollback()  # the reads above end here; each record below is its own transaction
     moved = 0
     failed: list[uuid.UUID] = []
