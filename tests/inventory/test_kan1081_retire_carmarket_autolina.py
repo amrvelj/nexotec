@@ -146,3 +146,30 @@ def test_with_no_retired_rows_the_migration_changes_no_listing(db_session, engin
         assert conn.execute(
             sa.text("SELECT count(*) FROM audit_event WHERE action = 'channel_retired'")
         ).scalar_one() == 0
+
+
+@pytest.mark.parametrize(
+    "event_type", ["inventory.stock_item.published", "inventory.stock_item.unpublished", "inventory.stock_item.listing_changed"]
+)
+def test_a_message_written_for_a_retired_channel_is_skipped_not_a_dead_letter(db_session, event_type, caplog):
+    """An outbox message from before KAN-1081 naming Carmarket is replayed: the consumer skips it, logged."""
+
+    from app.core.base import utcnow
+    from app.core.outbox_model import OutboxMessage, OutboxStatus
+    from app.core.uuid7 import uuid7
+    from app.inventory import consumers
+
+    handler = {
+        "inventory.stock_item.published": consumers.handle_stock_item_published_message,
+        "inventory.stock_item.unpublished": consumers.handle_stock_item_unpublished_message,
+        "inventory.stock_item.listing_changed": consumers.handle_stock_item_listing_changed_message,
+    }[event_type]
+    message = OutboxMessage(
+        id=uuid7(), event_type=event_type, event_version=1, occurred_at=utcnow(), tenant_id=uuid.uuid4(),
+        producer="inventory", aggregate_type="stock_item", aggregate_id=uuid.uuid4(), correlation_id=uuid7(),
+        causation_id=None, payload={"channel": "carmarket"}, status=OutboxStatus.PENDING, attempts=0,
+        next_attempt_at=utcnow(),
+    )
+    with caplog.at_level("WARNING", logger="app.inventory.consumers"):
+        handler(db_session, message)  # raises nothing
+    assert any("retired channel" in record.getMessage() for record in caplog.records)

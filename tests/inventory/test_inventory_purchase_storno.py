@@ -574,6 +574,8 @@ def test_storno_of_a_car_published_on_a_marketplace_is_refused(client, db_sessio
     token = _token(client)
     item = _bought(client, db_session, token)
     _publication(db_session, item, MarketplaceChannel.AUTOSCOUT24, PublishingState.PUBLISHED)
+    # (Until KAN-1081 an unpublished second channel stood beside it and was left out of `channels`;
+    # that an unpublished row holds nothing is the next test's.)
     entries_before = len(_ledger(db_session, item["id"]))
 
     response = _storno(client, token, item)

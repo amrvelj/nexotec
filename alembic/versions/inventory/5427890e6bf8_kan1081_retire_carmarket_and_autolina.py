@@ -16,8 +16,14 @@ the API's channel enum. Rows of either channel could no longer be read, so:
 3. the two `channel` CHECK constraints (`ck_<table>_channel_enum`, KAN-175)
    allow `autoscout24` only.
 
-Offline (`--sql`): the audit rows need a live database (a UUIDv7 per row and
-the row's values), so the rendered SQL deletes without them and says so.
+Offline (`--sql`): the data step reads rows and needs a live database
+(`migrations.md`), so the rendered SQL carries a comment in its place; on a
+database still holding such rows the narrowed CHECK then fails loudly instead
+of deleting a listing unaudited.
+
+An outbox message written before this for either channel is skipped by the
+inventory consumers (logged), never a dead letter; staging held none
+(counted 2026-12-08).
 
 **Downgrade** restores the three-value constraints. The deleted rows stay
 deleted; their audit rows hold what they were.
@@ -79,9 +85,9 @@ def retire(conn: sa.engine.Connection) -> int:
         {"retired": list(RETIRED)},
     ).mappings().all()
     audit = sa.text(
-        "INSERT INTO audit_event (id, entity_type, entity_id, tenant_id, action, actor_id, acting_dealership_id,"
+        "INSERT INTO audit_event (id, entity_type, entity_id, tenant_id, action, actor_id,"
         " before, after, reason, created_at)"
-        " VALUES (:id, 'stock_item_publishing', :entity_id, :tenant_id, :action, NULL, NULL,"
+        " VALUES (:id, 'stock_item_publishing', :entity_id, :tenant_id, :action, NULL,"
         " CAST(:before AS JSON), NULL, :reason, now())"
     )
     for row in rows:
@@ -109,9 +115,10 @@ def retire(conn: sa.engine.Connection) -> int:
 def upgrade() -> None:
     # `as_sql` is offline mode (`--sql`), read from the migration context so a test can run this too.
     if op.get_context().as_sql:
-        op.execute("-- KAN-1081: the retired listings' audit rows need a live database; deleted here without them.")
-        for table in _TABLES:
-            op.execute(f"DELETE FROM {table} WHERE channel IN ('carmarket', 'autolina')")
+        op.execute(
+            "-- KAN-1081 data step skipped: it reads rows and needs a live database "
+            "(Carmarket and Autolina listings are audited, then deleted)"
+        )
     else:
         retired = retire(op.get_bind())
         print(f"KAN-1081: {retired} Carmarket or Autolina listing(s) audited and deleted")
