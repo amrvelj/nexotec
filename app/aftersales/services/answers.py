@@ -35,7 +35,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal
 from typing import Any
 
@@ -305,11 +305,14 @@ def _note(value: str | None) -> str | None:
 def _answer(
     db: Session, *, order: ServiceOrder, job: ServiceOrderJob, data: JobAnswerInput, channel: AnswerChannel,
     actor_id: uuid.UUID, now: Any, positions: list[ServiceOrderPosition], time_clocked: bool,
+    bookings: Callable[[], booking_releases.OrderBookings],
 ) -> list[ServiceOrderBookingRelease]:
     """One job's answer. `positions`: the job's positions, read once for the whole answer;
     `time_clocked`: a clock entry exists on the job (`work_guard.jobs_with_time_clocked`, asked
-    once for the order's declines). The order's change is recorded without the workshop status:
-    `record_answers` works it out once after the last job (KAN-1039)."""
+    once for the order's jobs); `bookings`: the order's bookings in the planner, read on the
+    first decline and shared by every later one (KAN-1072). The order's change is recorded
+    without the workshop status: `record_answers` works it out once after the last job
+    (KAN-1039)."""
 
     refuse_stopped(job)
     note = _note(data.note)
@@ -359,12 +362,17 @@ def _answer(
             job.answer_state = JobAnswerState.DECLINED
         # KAN-812 (decision 18, check 20): its work that has not started is released, what
         # has started is kept; carried out after the commit (`booking_releases`).
+        order_bookings = bookings()
         decided = booking_releases.decide(
             db, order=order, actor_id=actor_id, job_id=job.id, not_started_only=True,
             cause=ReleaseCause.JOB_STOPPED if job.stopped_at is not None else ReleaseCause.JOB_DECLINED,
+            bookings=order_bookings,
         )
         released = [str(row.booking_id) for row in decided]
-        kept = [str(record.id) for record in booking_releases.kept_started(db, order=order, job_id=job.id)]
+        kept = [
+            str(record.id)
+            for record in booking_releases.kept_started(db, order=order, job_id=job.id, bookings=order_bookings)
+        ]
     job.answered_at, job.answered_by, job.updated_by = now, actor_id, actor_id
     answer = ServiceOrderJobAnswer(
             id=uuid7(),
@@ -433,8 +441,17 @@ def record_answers(
     every_job = workshop_status.jobs_of(db, order)
     positions = workshop_status.positions_of(db, order)
     jobs = {job.id: job for job in every_job if job.removed_at is None}
-    declined = [a.job_id for a in answers if a.result is not AnswerResult.ACCEPTED and a.job_id in jobs]
-    clocked = work_guard.jobs_with_time_clocked(db, tenant_id=order.tenant_id, job_ids=declined)
+    # KAN-1072: asked once for every live job, not only the declined — the order's read at the
+    # end of this write needs the same set, and no answer adds or removes a clock entry (a stop
+    # ends a running clock; the entry stays).
+    clocked = frozenset(work_guard.jobs_with_time_clocked(db, tenant_id=order.tenant_id, job_ids=list(jobs)))
+    read: list[booking_releases.OrderBookings] = []
+
+    def bookings() -> booking_releases.OrderBookings:
+        if not read:
+            read.append(booking_releases.read_bookings(db, order=order))
+        return read[0]
+
     now = utcnow()
     decided: list[ServiceOrderBookingRelease] = []
     for data in answers:
@@ -444,9 +461,13 @@ def record_answers(
         decided += _answer(
             db, order=order, job=job, data=data, channel=channel, actor_id=actor_id, now=now,
             positions=[p for p in positions if p.job_id == job.id], time_clocked=job.id in clocked,
+            bookings=bookings,
         )
-    refreshed = workshop_status.refresh_with(
-        db, order, rows=workshop_status.read_rows(db, order, every_job=every_job, positions=positions)
+    refreshed = replace(
+        workshop_status.refresh_with(
+            db, order, rows=workshop_status.read_rows(db, order, every_job=every_job, positions=positions)
+        ),
+        clocked_jobs=clocked,
     )
     db.commit()
     booking_releases.carry_out(session_factory, [row.id for row in decided])

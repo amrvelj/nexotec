@@ -42,6 +42,8 @@ from app.parts.api.master_data import guard
 from app.parts.models.article import Article
 from app.parts.models.article_location import PartsLocation, PriceKind
 from app.parts.schemas.article import (
+    PartsArticleChipCount,
+    PartsArticleChipCounts,
     PartsArticleCreate,
     PartsArticleListPriceConfirmation,
     PartsArticleLocationRead,
@@ -190,6 +192,34 @@ def get_article_grid_schema(
 ):
     guard(db, dealership_id, principal)
     return article_grid.article_grid_schema()
+
+
+@router.get(
+    f"{_BASE}/chip-counts",
+    response_model=PartsArticleChipCounts,
+    description=(
+        "KAN-1076: how many of the Betrieb's articles each chip of T2 holds («Alle» and the four marks), whatever "
+        "the search and filters. Each count is exact below the count threshold and «at least» above it, as the "
+        "list's `total`."
+    ),
+)
+def get_article_chip_counts(
+    dealership_id: uuid.UUID, principal: Principal = Depends(_READ), db: Session = Depends(get_db)
+):
+    guard(db, dealership_id, principal)
+    counts = article_grid.chip_counts(db, dealership_id=dealership_id)
+
+    def _count(chip: str | None) -> PartsArticleChipCount:
+        count, is_estimate = counts[chip]
+        return PartsArticleChipCount(count=count, is_estimate=is_estimate)
+
+    return PartsArticleChipCounts(
+        all=_count(None),
+        without_stock=_count("without_stock"),
+        unchecked=_count("unchecked"),
+        inactive=_count("inactive"),
+        list_price_old=_count("list_price_old"),
+    )
 
 
 @router.get(_BASE, response_model=PartsArticlePage)

@@ -32,9 +32,10 @@ unordered; the set is copied once whatever arrives later).
 
 import uuid
 
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, SessionTransaction
 
 from app.contact.public import resolve_live_contact_id
+from app.core.merge_chain import locked_end_of_chain
 from app.core.outbox_model import OutboxMessage
 from app.core.permissions import ModuleCode
 from app.parts.services import starting_article_groups, starting_units
@@ -99,22 +100,31 @@ def _lock_duplicate_and_end_of_the_chain(
     article save naming both contacts takes them in that order too, so the two cannot wait on
     each other (`test_kan963_article_races.py`).
 
-    The end is read **again once the locks are held**: the survivor may itself have been merged
-    since, and the consumer of that later merge may already have run and found nothing to move.
-    Whoever holds the lock of a contact that still reads live knows no later consumer has
-    passed it — that one waits here. Where the end has moved, both locks are **given back**
-    (they were taken under a savepoint, and rolling it back releases them) and the pair is
-    taken afresh, sorted again: the consumer never asks for a lock while it holds one that
-    sorts after it. Merges never form a circle, so the loop ends."""
+    The walk is the shared one, `app/core/merge_chain.py::locked_end_of_chain` (ADR-296;
+    KAN-1035): the end is read **again once the locks are held**, because the survivor may
+    itself have been merged since and the consumer of that later merge may already have run and
+    found nothing to move. Whoever holds the lock of a contact that still reads live knows no
+    later consumer has passed it — that one waits here. Parts' own part is the lock: the pair
+    {duplicate, end} sorted, under a savepoint; where the end has moved, `release` rolls the
+    savepoint back, which gives both locks back, and the next pair is taken afresh, sorted
+    again — the consumer never asks for a lock while it holds one that sorts after it. Merges
+    never form a circle, so the walk ends."""
 
-    target_id = resolve_live_contact_id(db, group_id=group_id, contact_id=survivor_id) or survivor_id
-    while True:
-        attempt = db.begin_nested()
-        lock_supplier_contacts(db, {duplicate_id, target_id})
-        now = resolve_live_contact_id(db, group_id=group_id, contact_id=survivor_id) or survivor_id
-        if now == target_id:
-            # Releasing the savepoint keeps its locks with the transaction.
-            attempt.commit()
-            return target_id
-        attempt.rollback()
-        target_id = now
+    attempts: list[SessionTransaction] = []
+
+    def _lock_the_pair(end_id: uuid.UUID) -> None:
+        attempts.append(db.begin_nested())
+        lock_supplier_contacts(db, {duplicate_id, end_id})
+
+    def _give_the_pair_back(_end_id: uuid.UUID) -> None:
+        attempts.pop().rollback()
+
+    target_id = locked_end_of_chain(
+        survivor_id,
+        resolve_end=lambda start: resolve_live_contact_id(db, group_id=group_id, contact_id=start) or start,
+        lock=_lock_the_pair,
+        release=_give_the_pair_back,
+    )
+    # Releasing the savepoint keeps its locks with the transaction.
+    attempts.pop().commit()
+    return target_id

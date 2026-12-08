@@ -19,8 +19,9 @@ from app.core.audit_model import AuditEvent
 from app.core.i18n import SwissLanguage
 from app.core.permissions import ModuleCode
 from app.core.processed_event_model import ProcessedEvent
+from app.core.text_fold import fold_name
 from app.parts.consumers import SAMPLE_NAMES_CONSUMER_NAME
-from app.parts.models.master_data import Unit, fold_name
+from app.parts.models.master_data import Unit
 from app.parts.models.starting_set import StartingSet
 from app.parts.services import master_data as lists
 from app.parts.services import starting_units as units

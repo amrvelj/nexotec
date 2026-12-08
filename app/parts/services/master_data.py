@@ -44,8 +44,9 @@ from app.core.audit import record_audit_event
 from app.core.concurrency import check_version
 from app.core.errors import ConflictError, NotFoundError
 from app.core.text_collation import TextSortKey
+from app.core.text_fold import fold_name
 from app.parts.models.article import Article
-from app.parts.models.master_data import ArticleGroup, PartsReasonKind, Reason, Unit, fold_name
+from app.parts.models.master_data import ArticleGroup, PartsReasonKind, Reason, Unit
 from app.parts.services.locks import lock_master_data
 
 

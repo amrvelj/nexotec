@@ -15,6 +15,12 @@
       "list_price_old": "List price old",
       "inactive": "Inactive"
     },
+    "selection": {
+      "count": "{{count, number}} selected",
+      "clear": "Clear selection",
+      "export": "Export",
+      "print": "Print"
+    },
     "columns": {
       "number": "Article number",
       "name": "Name",
