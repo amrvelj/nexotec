@@ -201,6 +201,9 @@ export function IdentificationPanel({
           }}
           w={420}
           maxLength={64}
+          // KAN-946: «Fahrzeug finden» opens here, not on the mode switch above
+          // or the catalogue's search below (the kit's overlay honours it).
+          data-autofocus
         />
         <Button
           variant="default"

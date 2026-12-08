@@ -1,0 +1,21 @@
+/* ==========================================================================
+   focus.ring on every focusable element (KAN-946)
+
+   tokens.css defines the ring («every focusable element. Never removed.»)
+   and stays a verbatim copy of the prototype's tokens; this file applies it.
+   Mantine draws its own focus on its components (its static `mantine-*`
+   classes), so this rule covers what it does not: the kit's and the app's
+   plain elements — the grid's row menu «⋯», the Action Bar's and the
+   Picker's search inputs, links. Without it they showed the browser's own
+   outline, or none at all where an inline `outline: none` removed it.
+
+   `:where()` keeps the specificity at zero, so any component's own focus
+   style still wins; only the browser's default loses. Imported once, with
+   the kit's Mantine theme (theme.ts), so every app that renders with it
+   gets the rule.
+   ========================================================================== */
+
+:where(:not([class*="mantine-"]):focus-visible) {
+  outline: none;
+  box-shadow: 0 0 0 1px var(--focus-bd), var(--focus-ring);
+}

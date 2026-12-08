@@ -107,6 +107,10 @@ export function Picker({
         />
         <input
           ref={inputRef}
+          // KAN-946: a Modal's focus trap runs after this component's own
+          // focus and honours only the marker — without it the trap moved the
+          // focus to the dialog's close button.
+          data-autofocus={autoFocus || undefined}
           type="text"
           value={query}
           placeholder={placeholder}
