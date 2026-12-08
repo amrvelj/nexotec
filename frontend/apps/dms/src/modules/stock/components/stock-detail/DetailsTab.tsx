@@ -3,7 +3,7 @@ import { Anchor, Button, Group, Text } from '@mantine/core'
 import { FieldLabel, InlineEditField, KeyValueRow, OverviewCard, ProgressiveDisclosure, SpecGrid, chfInlineEditor, slate } from '@nexotec/ui-kit'
 import { HostConfigurationCard } from '../../../vehicle'
 import { useTranslation } from 'react-i18next'
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../../../../api/client'
 import { useInlineEditRefusal } from '../../../../hooks/useInlineEditRefusal'
 import { isStaleVersion } from '../../../../utils/apiRefusal'
@@ -187,31 +187,61 @@ export function DetailsTab({
     editConfiguration(configuration, () => setPurchaseDialogOpen(true))
   }
 
+  // KAN-1065 — a pipeline item has no first registration, km or VIN of its
+  // own before its purchase (ADR-045): its configuration is the car's
+  // technical record, and a trade-in's VIN is the one its contract holds.
+  // The item's own values win once set. The query shares the card's cache.
+  const configurationQuery = useQuery({
+    queryKey: ['configuration', item.configurationId],
+    queryFn: () => api.get<ConfigurationRead>(`/configurations/${item.configurationId}`),
+    enabled: item.configurationId != null && (item.firstRegistrationDate == null || item.odometerKm == null),
+  })
+  const firstRegistrationDate = item.firstRegistrationDate ?? configurationQuery.data?.firstRegistrationDate ?? null
+  const odometerKm = item.odometerKm ?? configurationQuery.data?.mileageKm ?? null
+  const shownVin = item.vin ?? item.tradeInVin ?? null
+  const isTradeIn = item.pipelineRef?.endsWith(':trade_in') === true || item.tradeInVin != null
+  const headline: { kind: 'effective' | 'list' | 'tradeInValue'; amount: string } | null =
+    item.effectivePrice != null
+      ? { kind: 'effective', amount: item.effectivePrice }
+      : item.listPrice != null
+        ? { kind: 'list', amount: item.listPrice }
+        : isTradeIn && item.valuationRefAmount != null
+          ? { kind: 'tradeInValue', amount: item.valuationRefAmount }
+          : null
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <div style={{ fontSize: 28, fontWeight: 700 }}>
-        {/* KAN-359 (Anto, option A): until a selling price is built, the
-            headline is the list price, captioned as such, never "not set". */}
-        {item.effectivePrice != null
-          ? formatCurrencyChf(Number(item.effectivePrice))
-          : item.listPrice != null
-            ? formatCurrencyChf(Number(item.listPrice))
-            : t('common.notSet')}
-        {item.listPrice != null && item.effectivePrice != null && item.listPrice !== item.effectivePrice && (
-          <span style={{ marginLeft: 10, fontSize: 16, color: slate[4], textDecoration: 'line-through' }}>
-            {formatCurrencyChf(Number(item.listPrice))}
-          </span>
-        )}
-        {item.effectivePrice == null && item.listPrice != null && (
-          <div style={{ fontSize: 13, fontWeight: 400, color: slate[5] }}>{t('stockDetail.headline.listPriceCaption')}</div>
-        )}
-      </div>
+      {headline && (
+        <div style={{ fontSize: 28, fontWeight: 700 }} data-testid="stock-detail-headline">
+          {/* KAN-359 (Anto, option A): until a selling price is built, the
+              headline is the list price, captioned as such, never "not set".
+              KAN-1065 (Anto, 2026-12-08, option A): a trade-in with no price
+              shows its trade-in value, captioned «Eintauschwert»; one with no
+              valuation shows no headline. */}
+          {formatCurrencyChf(Number(headline.amount))}
+          {headline.kind === 'effective' && item.listPrice != null && item.listPrice !== item.effectivePrice && (
+            <span style={{ marginLeft: 10, fontSize: 16, color: slate[4], textDecoration: 'line-through' }}>
+              {formatCurrencyChf(Number(item.listPrice))}
+            </span>
+          )}
+          {headline.kind !== 'effective' && (
+            <div style={{ fontSize: 13, fontWeight: 400, color: slate[5] }}>
+              {t(headline.kind === 'list' ? 'stockDetail.headline.listPriceCaption' : 'stockDetail.headline.tradeInValueCaption')}
+            </div>
+          )}
+        </div>
+      )}
+      {!headline && !isTradeIn && (
+        <div style={{ fontSize: 28, fontWeight: 700 }} data-testid="stock-detail-headline">
+          {t('common.notSet')}
+        </div>
+      )}
 
       <SpecGrid
         columns={4}
         items={[
-          { label: t('stockDetail.spec.firstRegistrationDate'), value: item.firstRegistrationDate ? formatDateOnly(item.firstRegistrationDate, locale) : '—' },
-          { label: t('stockDetail.spec.odometerKm'), value: item.odometerKm != null ? formatKilometres(item.odometerKm) : '—' },
+          { label: t('stockDetail.spec.firstRegistrationDate'), value: firstRegistrationDate ? formatDateOnly(firstRegistrationDate, locale) : '—' },
+          { label: t('stockDetail.spec.odometerKm'), value: odometerKm != null ? formatKilometres(odometerKm) : '—' },
           // KAN-1055 (PRD-Stock FR-I-14): the days on the lot, on the grid and here, with the
           // ageing colour; «—» for a pipeline car, which has not arrived.
           {
@@ -227,7 +257,20 @@ export function DetailsTab({
               ),
           },
           { label: t('stockDetail.spec.stockNumber'), value: item.stockNumber },
-          { label: t(isChassisNumber(item.vin) ? 'stockDetail.spec.chassisNumber' : 'stockDetail.spec.vin'), value: item.vin ?? t('common.notSet') },
+          {
+            label: t(isChassisNumber(shownVin) ? 'stockDetail.spec.chassisNumber' : 'stockDetail.spec.vin'),
+            value:
+              item.vin == null && item.tradeInVin ? (
+                // KAN-1065: before the purchase the item has no VIN of its own
+                // (ADR-045); the contract's trade-in VIN is shown, marked.
+                <span data-testid="stock-detail-trade-in-vin">
+                  {item.tradeInVin}
+                  <span style={{ display: 'block', fontSize: 12, color: slate[5] }}>{t('stockDetail.spec.fromTradeIn')}</span>
+                </span>
+              ) : (
+                item.vin ?? t('common.notSet')
+              ),
+          },
         ]}
       />
 

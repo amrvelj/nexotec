@@ -18,7 +18,8 @@
     "leftStock": "Ce véhicule a quitté le stock le {{date}} (vendu)."
   },
   "headline": {
-    "listPriceCaption": "Prix catalogue – prix de vente pas encore établi"
+    "listPriceCaption": "Prix catalogue – prix de vente pas encore établi",
+    "tradeInValueCaption": "Valeur de reprise"
   },
   "spec": {
     "firstRegistrationDate": "1re mise en circulation",
@@ -26,7 +27,8 @@
     "stockNumber": "Numéro de stock",
     "chassisNumber": "Numéro de châssis",
     "vin": "VIN",
-    "daysInStock": "Jours en stock"
+    "daysInStock": "Jours en stock",
+    "fromTradeIn": "de la reprise"
   },
   "commercial": {
     "title": "Commercial",
