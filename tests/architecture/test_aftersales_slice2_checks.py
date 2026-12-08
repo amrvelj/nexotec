@@ -7,6 +7,9 @@ built, the tests that prove it. This test fails on:
   that is no ticket of the slice;
 - a proof for a check its ticket does not own, a proof that names no test (a file that is not
   there, a function the file does not define), a proof named twice;
+- a backend proof whose test pytest would not collect (KAN-1057): the named modules are
+  collected by pytest itself (`--collect-only`, in a subprocess), so a module that no longer
+  imports — its tests never run — fails the index, not only the full Postgres run;
 - a ticket marked built that leaves a check it owns without a proof — unless the check is one
   of «every ticket with a screen or a quantity field» and the index says in a sentence why the
   ticket has none.
@@ -19,6 +22,8 @@ from __future__ import annotations
 
 import ast
 import re
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -203,7 +208,75 @@ def _tests_of_the_repository(
     return found
 
 
+# One line of `pytest --collect-only -q`: a node id, `path::[Class::]function[params]`.
+_NODE_ID = re.compile(r"^(?P<path>[^\s:]+\.py)::(?:[^\s:]+::)*(?P<function>[^\s:\[]+)(?:\[.*\])?$")
+# A module pytest could not collect: `ERROR path` (or `ERROR path - reason`) in the summary.
+_COLLECTION_ERROR = re.compile(r"^ERROR (?P<path>[^\s:]+\.py)\b")
+
+
+def collected_python_tests(paths: list[str], *, root: Path = _REPO_ROOT) -> tuple[dict[str, frozenset[str]], list[str]]:
+    """The test functions pytest itself collects from each of `paths` (KAN-1057), and the
+    paths it could not collect. Run in a subprocess with `--collect-only`, so a module whose
+    import fails, a parametrize that cannot be built or anything else that stops collection is
+    seen as pytest sees it; nothing is run and no fixture is set up. A parametrized test counts
+    once, by its function's name; a test in a class by its function's name too."""
+
+    if not paths:
+        return {}, []
+    result = subprocess.run(
+        [
+            sys.executable, "-m", "pytest", "--collect-only", "-q", "--continue-on-collection-errors",
+            "-p", "no:cacheprovider", "-o", "addopts=", "-rE", *paths,
+        ],
+        cwd=root, capture_output=True, text=True, check=False, timeout=300,
+    )
+    collected: dict[str, set[str]] = {path: set() for path in paths}
+    broken: list[str] = []
+    for line in result.stdout.splitlines():
+        node = _NODE_ID.match(line.strip())
+        if node and node["path"] in collected:
+            collected[node["path"]].add(node["function"])
+            continue
+        error = _COLLECTION_ERROR.match(line.strip())
+        if error and error["path"] in collected and error["path"] not in broken:
+            broken.append(error["path"])
+    if result.returncode not in (0, 1, 5) and not broken:
+        # 2 to 4: pytest stopped before it could say what it collected (a usage error, an
+        # internal error): no module may count as collected, and the output says why.
+        raise AssertionError(f"pytest --collect-only exited {result.returncode}:\n{result.stdout}\n{result.stderr}")
+    return {path: frozenset(found) for path, found in collected.items()}, broken
+
+
+def uncollected(
+    proofs: dict[tuple[str, int], tuple[str, ...]],
+    *,
+    tests_of: dict[str, frozenset[str]],
+    collected: dict[str, frozenset[str]],
+    broken: list[str],
+) -> list[str]:
+    """Every backend proof whose test pytest would not collect, though its source defines it
+    (a file that is not there or a function it does not define is `problems`' to name)."""
+
+    found: list[str] = []
+    for path in sorted(broken):
+        found.append(f"{path} cannot be collected by pytest: its proofs never run")
+    for (ticket, check), tests in sorted(proofs.items()):
+        for test in tests:
+            path, _, function = test.partition("::")
+            if path not in collected or path in broken or function not in tests_of.get(path, frozenset()):
+                continue
+            if function not in collected[path]:
+                found.append(f"check {check} ({ticket}): pytest does not collect {test}")
+    return found
+
+
+def _backend_proof_files(proofs: dict[tuple[str, int], tuple[str, ...]], *, root: Path = _REPO_ROOT) -> list[str]:
+    paths = {test.partition("::")[0] for tests in proofs.values() for test in tests}
+    return sorted(path for path in paths if path.startswith("tests/") and path.endswith(".py") and (root / path).is_file())
+
+
 def test_the_index_of_slice_2_holds():
+    tests_of = _tests_of_the_repository(index.PROOFS)
     found = problems(
         owners=index.OWNERS,
         proofs=index.PROOFS,
@@ -211,8 +284,10 @@ def test_the_index_of_slice_2_holds():
         built=index.BUILT,
         tickets=index.TICKETS,
         shared=index.EVERY_SCREEN,
-        tests_of=_tests_of_the_repository(index.PROOFS),
+        tests_of=tests_of,
     )
+    collected, broken = collected_python_tests(_backend_proof_files(index.PROOFS))
+    found += uncollected(index.PROOFS, tests_of=tests_of, collected=collected, broken=broken)
 
     assert not found, "The index of checks of slice 2 (tests/aftersales_slice2_checks.py):\n" + "\n".join(found)
 
@@ -378,3 +453,42 @@ def test_a_test_that_never_runs_is_no_proof(tmp_path):
         "tests/test_marks.py": frozenset({"test_d", "test_e"}),
         "tests/test_annotated.py": frozenset(),
     }
+
+
+def test_a_proof_in_a_module_that_cannot_be_imported_fails_the_index(tmp_path):
+    """KAN-1057: the source still defines the test, so reading it is not enough; pytest cannot
+    collect the module, and the index says so."""
+
+    (tmp_path / "tests").mkdir()
+    (tmp_path / "tests" / "test_broken.py").write_text(
+        "from tests.gone_support import wait_until_a_backend_waits_on_a_lock\n\n\ndef test_one():\n    pass\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "tests" / "test_fine.py").write_text(
+        "import pytest\n\n\n@pytest.mark.parametrize('n', [1, 2])\ndef test_two(n):\n    pass\n\n\n"
+        "class TestThree:\n    def test_three(self):\n        pass\n",
+        encoding="utf-8",
+    )
+    proofs = {
+        ("KAN-1", 1): ("tests/test_broken.py::test_one",),
+        ("KAN-1", 2): ("tests/test_fine.py::test_two", "tests/test_fine.py::test_three"),
+    }
+    tests_of = _tests_of_the_repository(proofs, root=tmp_path)
+    assert tests_of["tests/test_broken.py"] == frozenset({"test_one"}), "the source alone says the proof is there"
+
+    collected, broken = collected_python_tests(_backend_proof_files(proofs, root=tmp_path), root=tmp_path)
+
+    assert broken == ["tests/test_broken.py"]
+    assert collected["tests/test_fine.py"] == frozenset({"test_two", "test_three"})
+    assert uncollected(proofs, tests_of=tests_of, collected=collected, broken=broken) == [
+        "tests/test_broken.py cannot be collected by pytest: its proofs never run"
+    ]
+
+
+def test_a_test_the_source_defines_but_pytest_does_not_collect_fails_the_index():
+    tests_of = {"tests/parts/test_a.py": frozenset({"test_one", "test_two"})}
+    proofs = {("KAN-1", 1): ("tests/parts/test_a.py::test_one", "tests/parts/test_a.py::test_two")}
+
+    found = uncollected(proofs, tests_of=tests_of, collected={"tests/parts/test_a.py": frozenset({"test_one"})}, broken=[])
+
+    assert found == ["check 1 (KAN-1): pytest does not collect tests/parts/test_a.py::test_two"]
