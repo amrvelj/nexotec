@@ -191,7 +191,7 @@ def stop_running(
         _stop(clock, at=at, by=by, cause=cause)
 
 
-def _refuse_not_labour(position: ServiceOrderPosition) -> None:
+def refuse_not_labour(position: ServiceOrderPosition) -> None:
     if position.kind not in LABOUR:
         raise UnprocessableEntityError(
             "Only labour is clocked and done — this position is a text.",
@@ -226,7 +226,7 @@ def _refuse_start(db: Session, *, order: ServiceOrder, job: ServiceOrderJob, pos
             f"Job «{job.name}» has not been accepted, so no work starts on it.",
             details={"reason": "service_order_clock_job_not_accepted", "answerState": job.answer_state.value},
         )
-    _refuse_not_labour(position)
+    refuse_not_labour(position)
     if position.state is PositionState.DONE:
         raise ConflictError(
             "This position is done — open it again before working on it.",
@@ -404,26 +404,42 @@ def job_of_position(db: Session, *, position_id: uuid.UUID) -> uuid.UUID:
     return job_id
 
 
+@dataclass(frozen=True)
+class DoneFor:
+    """«Done for» a technician at the desk (KAN-1005; ruling 211, check 50): the position is
+    done as if he had tapped it, and says who recorded it (the name as it stood) and why."""
+
+    technician_id: uuid.UUID
+    reason: str
+    recorded_by_label: str
+
+
 def mark_done(
-    db: Session, *, order: ServiceOrder, position_id: uuid.UUID, actor_id: uuid.UUID, confirmed: bool
+    db: Session, *, order: ServiceOrder, position_id: uuid.UUID, actor_id: uuid.UUID, confirmed: bool,
+    done_for: DoneFor | None = None,
 ) -> DoneOutcome:
     """«Done» on a labour position (table 3.3, decision 56, check 28): every clock on it ends;
     a colleague's running clock is named and asked about first. The caller holds the order's
     row (If-Match checked). When it was the job's last open labour position, the planner's end
     of the job's work is decided (decision 85; carried out after the commit, `work_ends`).
-    Answers the colleagues' clocks it ended and that decision. Commits."""
+    Answers the colleagues' clocks it ended and that decision. Commits.
+
+    `done_for` (KAN-1005, ruling 211): the desk marks it done for a technician. He is the one
+    who did it — his own running clock ends without asking, anybody else's is asked about —
+    and the position keeps who recorded it and why; he is told (`_publish_done`)."""
 
     refuse_frozen(order)
     position, job = _position_with_job(db, tenant_id=order.tenant_id, position_id=position_id)
     if position.service_order_id != order.id:
         raise NotFoundError(f"Position {position_id} was not found.")
     refuse_stopped(job)
-    _refuse_not_labour(position)
+    refuse_not_labour(position)
     if position.state is PositionState.DONE:
         raise ConflictError("This position is already done.", details={"reason": "service_order_position_already_done"})
     refuse_vin_missing(order)
+    done_by = done_for.technician_id if done_for is not None else actor_id
     running = running_clocks(db, tenant_id=order.tenant_id, position_id=position.id, lock=True)
-    colleagues = [clock for clock in running if clock.user_id != actor_id]
+    colleagues = [clock for clock in running if clock.user_id != done_by]
     if colleagues and not confirmed:
         names = ", ".join(clock.user_label for clock in colleagues)
         raise ConflictError(
@@ -435,18 +451,25 @@ def mark_done(
         )
     now = utcnow()
     stop_running(running, at=now, by=actor_id, cause=ClockStopCause.POSITION_DONE)
-    position.state, position.done_at, position.done_by = PositionState.DONE, now, actor_id
+    position.state, position.done_at, position.done_by = PositionState.DONE, now, done_by
+    if done_for is not None:
+        position.done_recorded_by = actor_id
+        position.done_recorded_by_label = done_for.recorded_by_label[:200]
+        position.done_reason = done_for.reason
     position.updated_by = actor_id
+    after: dict[str, object] = {
+        "positionId": str(position.id),
+        "jobId": str(job.id),
+        "text": position.text,
+        "state": PositionState.DONE.value,
+        "clocksEnded": [clock.user_label for clock in running],
+    }
+    if done_for is not None:
+        after |= {"doneFor": str(done_by), "reason": done_for.reason}
     record_order_change(
         db, order, action="service_order_position_done", actor_id=actor_id,
         before={"positionId": str(position.id), "state": PositionState.OPEN.value},
-        after={
-            "positionId": str(position.id),
-            "jobId": str(job.id),
-            "text": position.text,
-            "state": PositionState.DONE.value,
-            "clocksEnded": [clock.user_label for clock in running],
-        },
+        after=after, reason=done_for.reason if done_for is not None else None,
     )
     _publish_done(db, order=order, job=job, position=position, ended=running)
     work_end = work_ends.decide(db, order=order, job=job, position=position, done_at=now, actor_id=actor_id)
@@ -484,6 +507,10 @@ def _publish_done(
                 "doneAt": position.done_at.isoformat() if position.done_at else None,
                 "doneBy": str(position.done_by) if position.done_by else None,
                 "people": list(dict.fromkeys(str(clock.user_id) for clock in ended)),
+                # KAN-1005 (ruling 211): «done for» him at the desk — who recorded it; he is told.
+                # Null when he tapped it himself.
+                "recordedBy": str(position.done_recorded_by) if position.done_recorded_by else None,
+                "recordedByLabel": position.done_recorded_by_label,
             },
         ),
     )
@@ -505,7 +532,10 @@ def reopen(db: Session, *, order: ServiceOrder, position_id: uuid.UUID, actor_id
         "doneAt": position.done_at.isoformat() if position.done_at else None,
         "doneBy": str(position.done_by) if position.done_by else None,
     }
+    if position.done_recorded_by is not None:
+        before |= {"doneRecordedBy": str(position.done_recorded_by), "doneReason": position.done_reason}
     position.state, position.done_at, position.done_by = PositionState.OPEN, None, None
+    position.done_recorded_by = position.done_recorded_by_label = position.done_reason = None
     position.updated_by = actor_id
     record_order_change(
         db, order, action="service_order_position_reopened", actor_id=actor_id, before=before,

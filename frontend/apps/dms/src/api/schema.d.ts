@@ -6659,7 +6659,16 @@ export interface paths {
          */
         get: operations["list_order_clocks_v1_service_orders__order_id__clocks_get"];
         put?: never;
-        post?: never;
+        /**
+         * Add Clock At Desk
+         * @description «Zeit nachtragen» (KAN-1005; ruling 211, check 51): the desk adds worked time for a
+         *     technician who did not clock — a stopped clock for him on a labour position of the order,
+         *     always with a `reason`. The refusals of a correction hold (409 `service_order_clock_overlap`,
+         *     `…_before_arrival`, the order frozen; 422 `…_in_future`, `…_end_before_start`,
+         *     `…_reason_required`); he is told. No If-Match: like a correction, the order's version does
+         *     not move.
+         */
+        post: operations["add_clock_at_desk_v1_service_orders__order_id__clocks_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6904,6 +6913,33 @@ export interface paths {
         head?: never;
         /** Change Position */
         patch: operations["change_position_v1_service_orders__order_id__positions__position_id__patch"];
+        trace?: never;
+    };
+    "/v1/service-orders/{order_id}/positions/{position_id}/done-for": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark Position Done For
+         * @description «Erledigt für» (KAN-1005; ruling 211, check 50): the desk marks a labour position done for
+         *     a named technician, with a `reason`, as if he had tapped it — every clock on it ends (his
+         *     own without asking; anybody else's, 409 `service_order_position_colleague_clocked` naming
+         *     them until sent with `confirmWhileClocked`). The position shows his name, who recorded it,
+         *     when and why; he is told. Refused while the VIN is missing (ruling 185), on a frozen order
+         *     or a stopped job; a technician-only user is refused by the row. If-Match: the order's
+         *     version. The job's last open labour position done ends its work in the planner (decision
+         *     85) after the answer is sent.
+         */
+        post: operations["mark_position_done_for_v1_service_orders__order_id__positions__position_id__done_for_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/service-orders/{order_id}/positions/{position_id}/time-to-bill": {
@@ -9509,6 +9545,36 @@ export interface components {
             key: string;
         };
         /**
+         * ClockAdded
+         * @description «Zeit nachtragen» at the desk (KAN-1005; ruling 211, check 51): worked time for a
+         *     technician who did not clock, on a labour position of the order — start, end (each with its
+         *     zone) and why.
+         */
+        ClockAdded: {
+            /**
+             * Positionid
+             * Format: uuid
+             */
+            positionId: string;
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Startedat
+             * Format: date-time
+             */
+            startedAt: string;
+            /**
+             * Stoppedat
+             * Format: date-time
+             */
+            stoppedAt: string;
+            /**
+             * Userid
+             * Format: uuid
+             */
+            userId: string;
+        };
+        /**
          * ClockCorrection
          * @description A correction of a stopped clock (decision 81, checks 30 and 31): the times the screen
          *     showed (a clock corrected meanwhile is refused, 409 `service_order_clock_changed`), the new
@@ -9644,7 +9710,7 @@ export interface components {
          * @description How a clock stopped (section 3.5).
          * @enum {string}
          */
-        ClockStopCause: "by_person" | "next_start" | "position_done" | "job_stopped";
+        ClockStopCause: "by_person" | "next_start" | "position_done" | "job_stopped" | "added_at_desk";
         /** ClockStopped */
         ClockStopped: {
             clock: components["schemas"]["ClockRead"];
@@ -15403,6 +15469,12 @@ export interface components {
             positionId: string;
             /** Positiontext */
             positionText: string;
+            /** Recordedat */
+            recordedAt?: string | null;
+            /** Recordedbylabel */
+            recordedByLabel?: string | null;
+            /** Recordedreason */
+            recordedReason?: string | null;
             /**
              * Serviceorderid
              * Format: uuid
@@ -16878,6 +16950,26 @@ export interface components {
              */
             confirmWhileClocked?: boolean;
         };
+        /**
+         * PositionDoneFor
+         * @description «Erledigt für» at the desk (KAN-1005; ruling 211, check 50): the technician it is done
+         *     for, as if he had tapped it, and why. `confirmWhileClocked` answers the question asked when
+         *     somebody else is still clocked on the position (check 28).
+         */
+        PositionDoneFor: {
+            /**
+             * Confirmwhileclocked
+             * @default false
+             */
+            confirmWhileClocked?: boolean;
+            /** Reason */
+            reason: string;
+            /**
+             * Userid
+             * Format: uuid
+             */
+            userId: string;
+        };
         /** PositionDoneRead */
         PositionDoneRead: {
             /** Colleaguesended */
@@ -16893,6 +16985,16 @@ export interface components {
         PositionRead: {
             /** Checkneeded */
             checkNeeded: boolean;
+            /** Doneat */
+            doneAt?: string | null;
+            /** Doneby */
+            doneBy?: string | null;
+            /** Donebylabel */
+            doneByLabel?: string | null;
+            /** Donereason */
+            doneReason?: string | null;
+            /** Donerecordedbylabel */
+            doneRecordedByLabel?: string | null;
             /**
              * Holdsfailedcheck
              * @default false
@@ -38740,6 +38842,47 @@ export interface operations {
             };
         };
     };
+    add_clock_at_desk_v1_service_orders__order_id__clocks_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                order_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClockAdded"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderClockRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     correct_clock_at_desk_v1_service_orders__order_id__clocks__clock_id__corrections_post: {
         parameters: {
             query?: never;
@@ -39283,6 +39426,49 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["PositionUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceOrderRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mark_position_done_for_v1_service_orders__order_id__positions__position_id__done_for_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                order_id: string;
+                position_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PositionDoneFor"];
             };
         };
         responses: {

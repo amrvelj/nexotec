@@ -332,7 +332,7 @@ export function ServiceOrderDetailPage() {
       )}
       {tab === 'work' && (
         <Stack gap="lg">
-          <WorkTimeTab order={order} canWrite={canWrite} frozen={frozen} />
+          <WorkTimeTab order={order} canWrite={canWrite} frozen={frozen} onOrder={setOrder} onReload={reload} />
           <WorkTab order={order} onCheck={canWrite ? () => setCheckOpen(true) : undefined} />
         </Stack>
       )}

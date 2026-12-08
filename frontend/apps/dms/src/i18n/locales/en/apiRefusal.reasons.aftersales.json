@@ -121,5 +121,8 @@
   "service_stay_payment_taker_not_acting": "You do not work in this business, so you cannot take a payment here.",
   "service_stay_payment_correction_reason_required": "Enter the reason for the correction.",
   "service_stay_payment_already_corrected": "This entry was corrected already. Correct the latest entry.",
-  "service_stay_payment_below_total": "The payment is {{amount}}, the orders come to {{total}}: {{missing}} is missing. With a credit block the car leaves only once paid in full."
+  "service_stay_payment_below_total": "The payment is {{amount}}, the orders come to {{total}}: {{missing}} is missing. With a credit block the car leaves only once paid in full.",
+  "service_order_technician_not_acting": "This person does not work in this business.",
+  "service_order_clock_added_reason_required": "Please say why the time is added.",
+  "service_order_position_reason_required": "Please say why the position is recorded as done for him."
 }

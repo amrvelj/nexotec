@@ -264,6 +264,13 @@ class PositionRead(CamelModel):
     priced_by: uuid.UUID | None
     # Who entered the price (section 3.2, check 3): the user's name, or null when unknown.
     priced_by_label: str | None = None
+    # «Done» (table 3.3): when and by whom (the technician's name). KAN-1005 (ruling 211, check 50):
+    # «done for» him at the desk also says who recorded it (the name as it stood) and why.
+    done_at: dt.datetime | None = None
+    done_by: uuid.UUID | None = None
+    done_by_label: str | None = None
+    done_recorded_by_label: str | None = None
+    done_reason: str | None = None
 
 
 class AmountRead(CamelModel):

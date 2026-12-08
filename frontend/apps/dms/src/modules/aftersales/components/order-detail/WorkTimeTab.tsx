@@ -5,11 +5,12 @@ import { Clock } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { slate } from '@nexotec/ui-kit'
 import { api } from '../../../../api/client'
-import type { OrderClockRead, ServiceOrderRead } from '../../../../api/types'
+import type { OrderClockRead, ServiceOrderPositionRead, ServiceOrderRead } from '../../../../api/types'
 import { formatNumber } from '../../../../utils/format'
 import { formatLabourTime } from '../../serviceOrderOptions'
 import { zurichDateTime } from '../../../planning'
 import { CorrectClockDialog } from '../CorrectClockDialog'
+import { AddTimeDialog, DoneForDialog } from './DeskFinishDialogs'
 import { clockDuration, clockTime } from '../../phone/workshopTime'
 import { wallClock } from '../../../planning'
 
@@ -35,10 +36,25 @@ export const orderClocksKey = (orderId: string) => ['service-order', orderId, 'c
  * the slice page's table 3.5 says «Stopped» (the click dummy draws it running; the page wins). No
  * price (decision 7).
  */
-export function WorkTimeTab({ order, canWrite, frozen }: { order: ServiceOrderRead; canWrite: boolean; frozen: boolean }) {
+export function WorkTimeTab({
+  order,
+  canWrite,
+  frozen,
+  onOrder,
+  onReload,
+}: {
+  order: ServiceOrderRead
+  canWrite: boolean
+  frozen: boolean
+  /** KAN-1005: «Erledigt für» answers the whole order (it moves its version). */
+  onOrder?: (order: ServiceOrderRead) => void
+  onReload?: () => void
+}) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const [correcting, setCorrecting] = useState<OrderClockRead | null>(null)
+  const [doneFor, setDoneFor] = useState<ServiceOrderPositionRead | null>(null)
+  const [adding, setAdding] = useState<ServiceOrderPositionRead | null>(null)
   const clocks = useQuery({
     queryKey: orderClocksKey(order.id),
     queryFn: () => api.get<OrderClockRead[]>(`/service-orders/${order.id}/clocks`),
@@ -48,6 +64,20 @@ export function WorkTimeTab({ order, canWrite, frozen }: { order: ServiceOrderRe
   // may not write does not see it (ADR-104). The server says the same (frozen, `…_clock_running`).
   const blockedReason = (clock: OrderClockRead): string | null =>
     frozen ? t('serviceOrder.actions.frozen') : clock.stoppedAt ? null : t('apiRefusal.reasons.service_order_clock_running')
+
+  // KAN-1005 (ruling 211): «Erledigt für» on an open labour position, «Zeit nachtragen» on any; a
+  // frozen order shows both disabled with the reason (ADR-061), a stopped job refuses on the server.
+  const frozenReason = frozen ? t('serviceOrder.actions.frozen') : null
+  const doneLine = (position: ServiceOrderPositionRead): string =>
+    position.state !== 'done' || !position.doneAt
+      ? t('serviceOrder.workTime.open')
+      : position.doneRecordedByLabel
+        ? `${t('serviceOrder.workTime.doneFor', {
+            by: position.doneByLabel ?? '—',
+            recordedBy: position.doneRecordedByLabel,
+            at: zurichDateTime(position.doneAt),
+          })}${position.doneReason ? ` · ${t('serviceOrder.history.reason', { reason: position.doneReason })}` : ''}`
+        : t('serviceOrder.workTime.done', { by: position.doneByLabel ?? '—', at: zurichDateTime(position.doneAt) })
 
   const positions = order.jobs.flatMap((job) =>
     job.positions.filter((position) => LABOUR.has(position.kind)).map((position) => ({ job, position })),
@@ -89,6 +119,33 @@ export function WorkTimeTab({ order, canWrite, frozen }: { order: ServiceOrderRe
                 <Text size="xs" c="dimmed">
                   {summary.join(' · ')}
                 </Text>
+                <Group gap="xs" wrap="nowrap" justify="space-between">
+                  <Text size="xs" data-testid="work-time-done">
+                    {doneLine(position)}
+                  </Text>
+                  {canWrite && (
+                    <Group gap="xs" wrap="nowrap">
+                      {position.state !== 'done' && (
+                        <Tooltip label={frozenReason} disabled={frozenReason === null}>
+                          <span>
+                            <Button size="compact-xs" variant="default" disabled={frozenReason !== null}
+                              onClick={() => setDoneFor(position)}>
+                              {t('serviceOrder.workTime.doneForAction')}
+                            </Button>
+                          </span>
+                        </Tooltip>
+                      )}
+                      <Tooltip label={frozenReason} disabled={frozenReason === null}>
+                        <span>
+                          <Button size="compact-xs" variant="default" disabled={frozenReason !== null}
+                            onClick={() => setAdding(position)}>
+                            {t('serviceOrder.workTime.addTime')}
+                          </Button>
+                        </span>
+                      </Tooltip>
+                    </Group>
+                  )}
+                </Group>
                 {own.map((clock) => (
                   <Stack key={clock.id} gap={2} data-testid="work-time-clock">
                     <Group gap="xs" wrap="nowrap">
@@ -115,6 +172,12 @@ export function WorkTimeTab({ order, canWrite, frozen }: { order: ServiceOrderRe
                         </Tooltip>
                       )}
                     </Group>
+                    {clock.recordedByLabel && clock.recordedAt && (
+                      <Text size="xs" c="dimmed" data-testid="work-time-added">
+                        {t('serviceOrder.workTime.added', { by: clock.recordedByLabel, at: zurichDateTime(clock.recordedAt) })}
+                        {clock.recordedReason ? ` · ${t('serviceOrder.history.reason', { reason: clock.recordedReason })}` : ''}
+                      </Text>
+                    )}
                     {clock.corrections.map((correction) => (
                       <Text key={correction.id} size="xs" c="dimmed" data-testid="work-time-correction">
                         {t('serviceOrder.workTime.corrected', {
@@ -143,6 +206,29 @@ export function WorkTimeTab({ order, canWrite, frozen }: { order: ServiceOrderRe
         onSaved={() => {
           setCorrecting(null)
           reload()
+        }}
+        onReload={reload}
+      />
+      <DoneForDialog
+        order={order}
+        position={doneFor}
+        onClose={() => setDoneFor(null)}
+        onOrder={(updated) => {
+          setDoneFor(null)
+          onOrder?.(updated)
+          reload()
+        }}
+        onReload={() => onReload?.()}
+      />
+      <AddTimeDialog
+        order={order}
+        position={adding}
+        onClose={() => setAdding(null)}
+        onSaved={() => {
+          setAdding(null)
+          reload()
+          // The order's time to bill opens again and its workshop status follows (decision 81).
+          onReload?.()
         }}
         onReload={reload}
       />

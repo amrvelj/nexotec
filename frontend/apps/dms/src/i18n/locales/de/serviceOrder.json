@@ -407,7 +407,40 @@
     "loadError": "Die Zeiten konnten nicht geladen werden.",
     "noLabour": "Auf diesem Auftrag gibt es noch keine Arbeitsposition.",
     "factor": "zählt {{percent}} %",
-    "corrected": "korrigiert von {{by}} am {{at}}: {{from}} → {{to}}"
+    "corrected": "korrigiert von {{by}} am {{at}}: {{from}} → {{to}}",
+    "done": "Erledigt: {{by}}, {{at}}",
+    "doneFor": "Erledigt für {{by}}, erfasst von {{recordedBy}} am {{at}}",
+    "open": "Offen",
+    "doneForAction": "Erledigt für …",
+    "addTime": "Zeit nachtragen",
+    "added": "nachgetragen von {{by}} am {{at}}",
+    "doneForDialog": {
+      "title": "Erledigt für einen Techniker",
+      "context": "Position «{{position}}»",
+      "technician": "Techniker",
+      "technicianMissing": "Für wen ist die Position erledigt?",
+      "reason": "Grund",
+      "reasonMissing": "Warum wird die Position für ihn als erledigt erfasst?",
+      "submit": "Als erledigt erfassen",
+      "failed": "Die Position konnte nicht als erledigt erfasst werden.",
+      "clockedNote": "Wer noch auf dieser Position stempelt, wird ausgestempelt; der Techniker wird benachrichtigt.",
+      "confirmColleagues": "{{names}} stempelt noch auf dieser Position. Trotzdem als erledigt erfassen?"
+    },
+    "addTimeDialog": {
+      "title": "Zeit nachtragen",
+      "context": "Position «{{position}}»",
+      "technician": "Techniker",
+      "technicianMissing": "Für wen wird die Zeit nachgetragen?",
+      "date": "Datum",
+      "start": "Von",
+      "end": "Bis",
+      "timeMissing": "Datum, Beginn und Ende angeben.",
+      "reason": "Grund",
+      "reasonMissing": "Warum wird die Zeit nachgetragen?",
+      "submit": "Zeit nachtragen",
+      "failed": "Die Zeit konnte nicht nachgetragen werden.",
+      "note": "Der Techniker wird benachrichtigt."
+    }
   },
   "qualityCheck": {
     "title": "Qualitätskontrolle",

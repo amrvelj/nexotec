@@ -670,6 +670,9 @@ export type PositionDoneRead = Schemas['PositionDoneRead']
 export type ClockCorrection = Schemas['ClockCorrection']
 export type CorrectedClockRead = Schemas['CorrectedClockRead']
 export type OrderClockRead = Schemas['OrderClockRead']
+// KAN-1005 (ruling 211): the desk finishes for a technician — «Erledigt für», «Zeit nachtragen»
+export type PositionDoneFor = Schemas['PositionDoneFor']
+export type ClockAdded = Schemas['ClockAdded']
 // KAN-865: why the row menu disables «Nicht erschienen» (KAN-812), an enum in the API schema
 export type NoShowMenuRefusal = Schemas['NoShowMenuRefusal']
 // KAN-815 — D10 the quality check

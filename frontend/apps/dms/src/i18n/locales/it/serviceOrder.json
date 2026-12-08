@@ -411,7 +411,40 @@
     "loadError": "Non è stato possibile caricare i tempi.",
     "noLabour": "Questo ordine non ha ancora nessuna posizione di lavoro.",
     "factor": "conta {{percent}} %",
-    "corrected": "corretto da {{by}} il {{at}}: {{from}} → {{to}}"
+    "corrected": "corretto da {{by}} il {{at}}: {{from}} → {{to}}",
+    "done": "Terminata: {{by}}, {{at}}",
+    "doneFor": "Terminata per {{by}}, registrata da {{recordedBy}} il {{at}}",
+    "open": "Aperta",
+    "doneForAction": "Terminata per …",
+    "addTime": "Aggiungere tempo",
+    "added": "aggiunto da {{by}} il {{at}}",
+    "doneForDialog": {
+      "title": "Terminata per un tecnico",
+      "context": "Posizione «{{position}}»",
+      "technician": "Tecnico",
+      "technicianMissing": "Per chi è terminata la posizione?",
+      "reason": "Motivo",
+      "reasonMissing": "Perché la posizione viene registrata come terminata per lui?",
+      "submit": "Registrare come terminata",
+      "failed": "Non è stato possibile registrare la posizione come terminata.",
+      "clockedNote": "Chi timbra ancora su questa posizione viene fermato; il tecnico viene avvisato.",
+      "confirmColleagues": "{{names}} timbra ancora su questa posizione. Registrarla comunque come terminata?"
+    },
+    "addTimeDialog": {
+      "title": "Aggiungere tempo",
+      "context": "Posizione «{{position}}»",
+      "technician": "Tecnico",
+      "technicianMissing": "Per chi viene aggiunto il tempo?",
+      "date": "Data",
+      "start": "Da",
+      "end": "A",
+      "timeMissing": "Indicare data, inizio e fine.",
+      "reason": "Motivo",
+      "reasonMissing": "Perché viene aggiunto il tempo?",
+      "submit": "Aggiungere tempo",
+      "failed": "Non è stato possibile aggiungere il tempo.",
+      "note": "Il tecnico viene avvisato."
+    }
   },
   "qualityCheck": {
     "title": "Controllo qualità",

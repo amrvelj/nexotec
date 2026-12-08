@@ -135,6 +135,14 @@
       "title": "Votre pointage a été corrigé",
       "body": "Votre pointage sur la position « {{positionText}} » de l'ordre {{orderNumber}} a été corrigé par {{correctedBy}}."
     },
+    "workshopPositionDoneFor": {
+      "title": "Une position a été enregistrée terminée pour vous",
+      "body": "{{recordedBy}} a enregistré la position « {{positionText}} » du groupe « {{jobName}} » de l'ordre {{orderNumber}} comme terminée pour vous."
+    },
+    "workshopClockAdded": {
+      "title": "Du temps de travail a été ajouté pour vous",
+      "body": "{{recordedBy}} a ajouté pour vous du temps de travail sur la position « {{positionText}} » de l'ordre {{orderNumber}}."
+    },
     "workshopQualityCheckFailed": {
       "title": "Contrôle non réussi",
       "body": "Le contrôle qualité de l'ordre {{orderNumber}}, sur lequel vous avez travaillé, n'est pas réussi ({{checkedBy}}) : « {{note}} »"

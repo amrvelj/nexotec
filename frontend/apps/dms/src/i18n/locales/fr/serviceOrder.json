@@ -411,7 +411,40 @@
     "loadError": "Les temps n'ont pas pu être chargés.",
     "noLabour": "Cet ordre n'a encore aucune position de travail.",
     "factor": "compte {{percent}} %",
-    "corrected": "corrigé par {{by}} le {{at}} : {{from}} → {{to}}"
+    "corrected": "corrigé par {{by}} le {{at}} : {{from}} → {{to}}",
+    "done": "Terminée : {{by}}, {{at}}",
+    "doneFor": "Terminée pour {{by}}, enregistrée par {{recordedBy}} le {{at}}",
+    "open": "Ouverte",
+    "doneForAction": "Terminée pour …",
+    "addTime": "Ajouter du temps",
+    "added": "ajouté par {{by}} le {{at}}",
+    "doneForDialog": {
+      "title": "Terminée pour un technicien",
+      "context": "Position « {{position}} »",
+      "technician": "Technicien",
+      "technicianMissing": "Pour qui la position est-elle terminée ?",
+      "reason": "Motif",
+      "reasonMissing": "Pourquoi la position est-elle enregistrée terminée pour lui ?",
+      "submit": "Enregistrer comme terminée",
+      "failed": "La position n'a pas pu être enregistrée comme terminée.",
+      "clockedNote": "Quiconque pointe encore sur cette position est dépointé ; le technicien est averti.",
+      "confirmColleagues": "{{names}} pointe encore sur cette position. L'enregistrer quand même comme terminée ?"
+    },
+    "addTimeDialog": {
+      "title": "Ajouter du temps",
+      "context": "Position « {{position}} »",
+      "technician": "Technicien",
+      "technicianMissing": "Pour qui le temps est-il ajouté ?",
+      "date": "Date",
+      "start": "De",
+      "end": "À",
+      "timeMissing": "Indiquez la date, le début et la fin.",
+      "reason": "Motif",
+      "reasonMissing": "Pourquoi le temps est-il ajouté ?",
+      "submit": "Ajouter du temps",
+      "failed": "Le temps n'a pas pu être ajouté.",
+      "note": "Le technicien est averti."
+    }
   },
   "qualityCheck": {
     "title": "Contrôle qualité",

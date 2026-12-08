@@ -121,5 +121,8 @@
   "service_stay_payment_taker_not_acting": "Vous ne travaillez pas dans cette entreprise et ne pouvez pas encaisser de paiement ici.",
   "service_stay_payment_correction_reason_required": "Indiquez le motif de la correction.",
   "service_stay_payment_already_corrected": "Cette entrée est déjà corrigée. Corrigez l'entrée la plus récente.",
-  "service_stay_payment_below_total": "Le paiement est de {{amount}}, les ordres s'élèvent à {{total}} : il manque {{missing}}. Avec un blocage de crédit, le véhicule ne part qu'une fois payé en entier."
+  "service_stay_payment_below_total": "Le paiement est de {{amount}}, les ordres s'élèvent à {{total}} : il manque {{missing}}. Avec un blocage de crédit, le véhicule ne part qu'une fois payé en entier.",
+  "service_order_technician_not_acting": "Cette personne ne travaille pas dans cette entreprise.",
+  "service_order_clock_added_reason_required": "Veuillez indiquer pourquoi le temps est ajouté.",
+  "service_order_position_reason_required": "Veuillez indiquer pourquoi la position est enregistrée terminée pour lui."
 }

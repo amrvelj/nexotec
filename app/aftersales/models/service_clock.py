@@ -42,6 +42,7 @@ from app.core.types import GUID, UTCDateTime
 from app.db import Base
 
 LABEL_LENGTH = 200
+REASON_LENGTH = 500
 
 
 class ClockStopCause(str, enum.Enum):
@@ -55,6 +56,9 @@ class ClockStopCause(str, enum.Enum):
     POSITION_DONE = "position_done"
     # The customer stopped the job (ruling 48, check 8).
     JOB_STOPPED = "job_stopped"
+    # The desk added worked time for a technician who did not clock (ruling 211, check 51):
+    # the clock was never running — it is written stopped, with who recorded it and why.
+    ADDED_AT_DESK = "added_at_desk"
 
 
 class ServiceOrderClock(PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, Base):
@@ -79,6 +83,15 @@ class ServiceOrderClock(PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, Base
         CheckConstraint(
             "counted_time_factor IS NULL OR (counted_time_factor > 0 AND counted_time_factor <= 9.99)",
             name="ck_service_order_clock_counted_time_factor",
+        ),
+        # KAN-1005 (ruling 211, check 51): a clock the desk added carries who recorded it, when and
+        # why — exactly the clocks stopped as `added_at_desk`.
+        CheckConstraint(
+            "(stop_cause = 'added_at_desk' AND recorded_by IS NOT NULL AND recorded_by_label IS NOT NULL "
+            "AND recorded_at IS NOT NULL AND recorded_reason IS NOT NULL AND length(trim(recorded_reason)) > 0) "
+            "OR ((stop_cause IS NULL OR stop_cause <> 'added_at_desk') AND recorded_by IS NULL "
+            "AND recorded_by_label IS NULL AND recorded_at IS NULL AND recorded_reason IS NULL)",
+            name="ck_service_order_clock_recorded",
         ),
     )
 
@@ -108,8 +121,16 @@ class ServiceOrderClock(PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, Base
     # `planning_technician_type.counted_time_factor`; none: counted time is clocked time.
     counted_time_factor: Mapped[Decimal | None] = mapped_column(Numeric(4, 2), nullable=True)
 
+    # Worked time the desk added for him (KAN-1005; ruling 211, check 51): who recorded it (the
+    # name as it stood), when and why. Null on a clock he ran himself.
+    recorded_by: Mapped[uuid.UUID | None] = mapped_column(
+        GUID(), nullable=True, comment="Owned by the platform context (User.id). No DB-level FK."
+    )
+    recorded_by_label: Mapped[str | None] = mapped_column(String(LABEL_LENGTH), nullable=True)
+    recorded_at: Mapped[dt.datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    recorded_reason: Mapped[str | None] = mapped_column(String(REASON_LENGTH), nullable=True)
 
-REASON_LENGTH = 500
+
 
 
 class ServiceOrderClockCorrection(PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, Base):

@@ -44,19 +44,23 @@ from dataclasses import dataclass
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from app.aftersales.models.service_clock import ServiceOrderClock, ServiceOrderClockCorrection
+from app.aftersales.models.service_clock import ClockStopCause, ServiceOrderClock, ServiceOrderClockCorrection
 from app.aftersales.models.service_order import ServiceOrder, ServiceOrderJob, ServiceOrderPosition
 from app.aftersales.services import billing, clocks, workshop_status
+from app.aftersales.services.answers import refuse_stopped
 from app.aftersales.services.service_order import ENTITY_TYPE, PRODUCER, refuse_frozen
 from app.core.audit import record_audit_event
 from app.core.base import utcnow
 from app.core.errors import ConflictError, NotFoundError, UnprocessableEntityError
 from app.core.outbox import OutboxEvent, publish
 from app.core.relative_dates import session_zone
+from app.planning.public import person_of_user
 from app.platform.public import get_active_user_acting_in
 
 # KAN-814 part 3b (decision 81): a clock was corrected — the person is told when somebody else did it.
 CORRECTED_EVENT = "aftersales.service_order_clock.corrected"
+# KAN-1005 (ruling 211, check 51): the desk added worked time for a person — he is told.
+ADDED_EVENT = "aftersales.service_order_clock.added"
 CLOCK_ENTITY_TYPE = "service_order_clock"
 
 
@@ -131,23 +135,30 @@ def _refuse_before_arrival(db: Session, order: ServiceOrder, started_at: dt.date
 def _refuse_overlap(db: Session, clock: ServiceOrderClock, new: NewTimes) -> None:
     """Check 31: two clocks of one person never overlap — a running one has no end yet."""
 
-    other = db.scalar(
-        select(ServiceOrderClock)
-        .where(
-            ServiceOrderClock.tenant_id == clock.tenant_id,
-            ServiceOrderClock.user_id == clock.user_id,
-            ServiceOrderClock.id != clock.id,
-            ServiceOrderClock.started_at < new.stopped_at,
-            or_(ServiceOrderClock.stopped_at.is_(None), ServiceOrderClock.stopped_at > new.started_at),
-        )
-        .order_by(ServiceOrderClock.started_at)
-        .limit(1)
+    _refuse_overlap_of(
+        db, tenant_id=clock.tenant_id, user_id=clock.user_id, user_label=clock.user_label, new=new,
+        except_clock_id=clock.id,
     )
+
+
+def _refuse_overlap_of(
+    db: Session, *, tenant_id: uuid.UUID, user_id: uuid.UUID, user_label: str, new: NewTimes,
+    except_clock_id: uuid.UUID | None,
+) -> None:
+    query = select(ServiceOrderClock).where(
+        ServiceOrderClock.tenant_id == tenant_id,
+        ServiceOrderClock.user_id == user_id,
+        ServiceOrderClock.started_at < new.stopped_at,
+        or_(ServiceOrderClock.stopped_at.is_(None), ServiceOrderClock.stopped_at > new.started_at),
+    )
+    if except_clock_id is not None:
+        query = query.where(ServiceOrderClock.id != except_clock_id)
+    other = db.scalar(query.order_by(ServiceOrderClock.started_at).limit(1))
     if other is None:
         return
     number = db.scalar(select(ServiceOrder.order_number).where(ServiceOrder.id == other.service_order_id))
     raise ConflictError(
-        f"These times overlap another clock of {clock.user_label} on order {number}.",
+        f"These times overlap another clock of {user_label} on order {number}.",
         details={
             "reason": "service_order_clock_overlap",
             "clockId": str(other.id),
@@ -377,3 +388,133 @@ def corrections_of(db: Session, clock_ids: Sequence[uuid.UUID]) -> dict[uuid.UUI
     ):
         out[row.clock_id].append(row)
     return out
+
+
+def add_at_desk(
+    db: Session,
+    *,
+    tenant_id: uuid.UUID,
+    order_id: uuid.UUID,
+    position_id: uuid.UUID,
+    technician_id: uuid.UUID,
+    actor_id: uuid.UUID,
+    started_at: dt.datetime,
+    stopped_at: dt.datetime,
+    reason: str | None,
+) -> ServiceOrderClock:
+    """Check 51 (ruling 211; slice 1, table 3.5): the desk adds worked time for a technician who
+    did not clock — a stopped clock for him on a labour position of the order, with its start and
+    end, who recorded it (the name as it stood), when and why. The refusals of a correction hold:
+    an end before the start, a time in the future, a start before the car was received, an
+    overlap with another clock of his, the order frozen; and, as for every clock, a text
+    position or a stopped job (decision 54). The choice of the time to bill opens again
+    (decision 81); he is told (`aftersales.service_order_clock.added`, ADR-172). Like a
+    correction it does not move the order's version; the history names it. No planner follow:
+    the work is past (decision 43 follows a live start). Commits."""
+
+    recorder = _acting_label(db, tenant_id=tenant_id, user_id=actor_id)
+    person = get_active_user_acting_in(db, dealership_id=tenant_id, user_id=technician_id)
+    if person is None:
+        raise UnprocessableEntityError(
+            "This person does not work in this business; no time can be added for him.",
+            details={"reason": "service_order_technician_not_acting", "field": "userId"},
+        )
+    new = NewTimes.of(
+        expected_started_at=started_at, expected_stopped_at=stopped_at,
+        started_at=started_at, stopped_at=stopped_at, reason=reason,
+    )
+    if new.reason is None:
+        raise UnprocessableEntityError(
+            "Say why the time is added.", details={"reason": "service_order_clock_added_reason_required"}
+        )
+    clocks.lock_person(db, tenant_id=tenant_id, user_id=technician_id)
+    order = clocks.lock_order(db, tenant_id=tenant_id, order_id=order_id)
+    position = db.get(ServiceOrderPosition, position_id)
+    if position is None or position.service_order_id != order.id or position.tenant_id != tenant_id:
+        raise NotFoundError(f"Position {position_id} was not found.")
+    job = db.get(ServiceOrderJob, position.job_id)
+    assert job is not None  # a foreign key
+    refuse_frozen(order)
+    refuse_stopped(job)
+    clocks.refuse_not_labour(position)
+    now = utcnow()
+    _refuse_times(new, now=now)
+    _refuse_before_arrival(db, order, new.started_at)
+    _refuse_overlap_of(
+        db, tenant_id=tenant_id, user_id=technician_id, user_label=person.label, new=new, except_clock_id=None
+    )
+    planner_person = person_of_user(db, dealership_id=tenant_id, user_id=technician_id)
+    clock = ServiceOrderClock(
+        tenant_id=tenant_id,
+        service_order_id=order.id,
+        job_id=job.id,
+        position_id=position.id,
+        user_id=technician_id,
+        user_label=person.label[:200],
+        user_label_refreshed_at=now,
+        started_at=new.started_at,
+        stopped_at=new.stopped_at,
+        stopped_by=actor_id,
+        stop_cause=ClockStopCause.ADDED_AT_DESK,
+        counted_time_factor=planner_person.counted_time_factor if planner_person is not None else None,
+        recorded_by=actor_id,
+        recorded_by_label=recorder[:200],
+        recorded_at=now,
+        recorded_reason=new.reason,
+        created_by=actor_id,
+        updated_by=actor_id,
+    )
+    db.add(clock)
+    db.flush()
+    reopened = billing.reopen_after_correction(db, position_id=position.id)
+    record_audit_event(
+        db,
+        entity_type=ENTITY_TYPE,
+        entity_id=order.id,
+        tenant_id=order.tenant_id,
+        action="service_order_clock_added",
+        actor_id=actor_id,
+        after={"clockId": str(clock.id), "person": clock.user_label, "positionId": str(position.id),
+               "startedAt": new.started_at.isoformat(), "stoppedAt": new.stopped_at.isoformat(),
+               "reason": new.reason, "timeToBillReopened": reopened},
+    )
+    _publish_added(db, order=order, job=job, position=position, clock=clock)
+    workshop_status.refresh(db, order)
+    db.commit()
+    return clock
+
+
+def _publish_added(
+    db: Session, *, order: ServiceOrder, job: ServiceOrderJob, position: ServiceOrderPosition,
+    clock: ServiceOrderClock,
+) -> None:
+    """Ruling 211: «he is told» of worked time the desk added for him — a fact in the entry's own
+    transaction; platform's consumer raises `assignment.workshop_clock_added` (ADR-172). The keys
+    it shares with `corrected` mean the same (ADR-202)."""
+
+    assert clock.stopped_at is not None and clock.recorded_by is not None
+    publish(
+        db,
+        OutboxEvent(
+            event_type=ADDED_EVENT,
+            tenant_id=order.tenant_id,
+            producer=PRODUCER,
+            aggregate_type=CLOCK_ENTITY_TYPE,
+            aggregate_id=clock.id,
+            payload={
+                "clockId": str(clock.id),
+                "serviceOrderId": str(order.id),
+                "orderNumber": order.order_number,
+                "jobId": str(job.id),
+                "jobName": job.name,
+                "positionId": str(position.id),
+                "positionText": position.text,
+                "person": str(clock.user_id),
+                "byDesk": True,
+                "recordedBy": str(clock.recorded_by),
+                "recordedByLabel": clock.recorded_by_label,
+                "startedAt": clock.started_at.isoformat(),
+                "stoppedAt": clock.stopped_at.isoformat(),
+            },
+        ),
+    )
