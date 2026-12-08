@@ -3,6 +3,7 @@ import { X } from "lucide-react";
 import { radius, shadow, slate, white, zIndex } from "../tokens";
 import { closeAllEntries, popEntry, pushEntry } from "./overlayStack";
 import { escapeBelongsToAPopupInside } from "./escapeOwnership";
+import { initialFocusTarget } from "./initialFocus";
 
 export interface OverlayEntry {
   /** Unique per push — used as the React key and as the target of a
@@ -88,6 +89,28 @@ export function OverlayProvider({
   // dropdown, menu or modal, clears a search or cancels an inline edit
   // belongs to that, not to the overlay.
   const topLayerRef = useRef<HTMLDivElement | null>(null);
+  const topCloseRef = useRef<HTMLButtonElement | null>(null);
+
+  // KAN-946: a layer that opens takes the focus — its content's
+  // `data-autofocus` field, else, while the focus is still outside the layer
+  // (on the button that opened it, now covered), its first field. This runs
+  // after the content's own mount effects, so a grid's Action Bar focusing
+  // its search on mount never wins over the field the screen is about.
+  // A layer uncovered again by a `pop()` keeps whatever it had.
+  const focusedLayers = useRef(new Set<string>());
+  const topKey = stack.length > 0 ? stack[stack.length - 1].key : null;
+  useEffect(() => {
+    const open = new Set(stack.map((entry) => entry.key));
+    focusedLayers.current.forEach((key) => {
+      if (!open.has(key)) focusedLayers.current.delete(key);
+    });
+    const layer = topLayerRef.current;
+    if (topKey === null || !layer || focusedLayers.current.has(topKey)) return;
+    focusedLayers.current.add(topKey);
+    const marked = layer.querySelector<HTMLElement>("[data-autofocus]");
+    if (!marked && layer.contains(document.activeElement)) return;
+    initialFocusTarget(layer, topCloseRef.current)?.focus({ preventScroll: true });
+  }, [stack, topKey]);
   useEffect(() => {
     if (stack.length === 0) return;
     // Two phases. The capture listener reads whether a popup inside the
@@ -144,6 +167,7 @@ export function OverlayProvider({
               button — content never has to build its own close affordance
               to be usable inside this. */}
           <button
+            ref={index === stack.length - 1 ? topCloseRef : undefined}
             type="button"
             onClick={pop}
             aria-label={closeLabel}

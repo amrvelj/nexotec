@@ -129,5 +129,12 @@
   "notYetANumber": "Not a valid number yet",
   "notNegative": "Must not be negative",
   "noMatches": "No matches",
-  "typeToSearch": "Enter a search term"
+  "typeToSearch": "Enter a search term",
+  "mileage": {
+    "invalid": "Whole kilometres from 0 only",
+    "tooHigh": "At most {{limit}}",
+    "belowLast": "Lower than the last known reading of {{last}}.",
+    "confirmLower": "Yes, take {{km}}",
+    "confirmMissing": "Confirm the lower reading or correct it."
+  }
 }

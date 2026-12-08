@@ -65,3 +65,8 @@ of ui.md by KAN-615 (2026-11-13); forms are listed by file pattern, inside the m
   `emptyDisplay` instead (ADR-220: the settings screen's «not set» badge and inherited value).
 - A CHF input is the kit's `ChfInput` (or `chfInlineEditor()` inside an `InlineEditField`), never a
   bare `NumberInput` (`ui-formats.md`).
+- **A dialog opens on its first field** (KAN-946): `[data-autofocus]`, else the first field, else the
+  first tabbable — never the header's close button (`ui-kit/src/shell/initialFocus.ts`, mounted once
+  through `DialogInitialFocus` in `shared/OverlayCloseLabel.tsx`; the kit `Overlay` layer and `Picker`
+  follow the same rule). Every plain focusable element without Mantine's own focus style shows the
+  `focus.ring` token (`ui-kit/src/focusRing.css`, a zero-specificity `:where(...)` rule).

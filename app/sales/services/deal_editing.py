@@ -11,11 +11,13 @@ differently.
 import uuid
 from typing import Any
 
+from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
 from app.core.base import utcnow
+from app.sales.models.line_item import LineItemKind, SalesLineItem
 from app.sales.services.configuration_reference import SLOT_VEHICLE, publish_configuration_attached
-from app.sales.services.priced_deal import PricedDeal
+from app.sales.services.priced_deal import PricedDeal, line_item_owner_clause
 from app.sales.services.pricing import apply_build_up
 from app.sales.services.snapshot import freeze_vehicle_snapshot
 from app.vehicle.public import CONFIGURATION_MODE_BUILD, get_configuration_for_host
@@ -32,7 +34,15 @@ def apply_vehicle_and_pricing_changes(
     """
 
     stock_item_before = deal.stock_item_id
-    if "configuration_id" in changes:
+    if "vehicle_source" in changes and changes["vehicle_source"] is None:
+        # KAN-948: `vehicleSource: null` takes the car off the deal — the
+        # vehicle fields, the configuration, the price the car brought and
+        # everything frozen from it. The seller's own inputs that belong to
+        # the deal (discount, accessories) stay.
+        for field in (*_VEHICLE_FIELDS, "configuration_id", "manual_base_price"):
+            changes.pop(field, None)
+        _remove_vehicle(db, deal=deal)
+    elif "configuration_id" in changes:
         _attach_configuration(
             db, deal=deal, configuration_id=changes.pop("configuration_id"), changes=changes, host=host
         )
@@ -61,6 +71,46 @@ def apply_vehicle_and_pricing_changes(
     if deal.vehicle_snapshot is not None:
         apply_build_up(db, deal=deal)
         db.flush()
+
+
+_VEHICLE_FIELDS = ("vehicle_source", "stock_item_id", "vehicle_label", "manual_vehicle_condition")
+
+# What build_up() materialises: a deal without a car has no price yet.
+_BUILD_UP_FIELDS = (
+    "base_price",
+    "options_total",
+    "list_price",
+    "accessories_total",
+    "total_before_discount",
+    "discount_amount",
+    "gross_price",
+    "cost_basis",
+    "margin",
+    "payable",
+)
+
+
+def _remove_vehicle(db: Session, *, deal: PricedDeal) -> None:
+    """KAN-948 — the deal back to "no car": the snapshot frozen for the old
+    car and its factory-option lines go with it (ADR-041 freezes per car;
+    the next car freezes its own), so no figure of the removed car survives
+    on the deal. Stock's change flag concerned that car too."""
+
+    for field in _VEHICLE_FIELDS:
+        setattr(deal, field, None)
+    deal.manual_base_price = None
+    _clear_configuration(deal)
+    db.execute(
+        delete(SalesLineItem).where(line_item_owner_clause(deal), SalesLineItem.kind == LineItemKind.FACTORY_OPTION)
+    )
+    deal.vehicle_snapshot = None
+    deal.vehicle_snapshot_frozen_at = None
+    for field in _BUILD_UP_FIELDS:
+        setattr(deal, field, None)
+    deal.vehicle_changed_at = None
+    deal.vehicle_changed_fields = None
+    deal.vehicle_change_dismissed_at = None
+    deal.vehicle_change_dismissed_prices = None
 
 
 def _clear_configuration(deal: PricedDeal) -> None:

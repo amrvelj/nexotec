@@ -17,7 +17,9 @@
     "mergedTitle": "Contact merged",
     "mergedInto": "The chosen contact has been merged into {{name}} ({{contactNumber}}).",
     "mergedIntoUnknown": "The chosen contact has been merged into another. Search for the contact it was merged into.",
-    "useSurvivor": "Choose {{name}}"
+    "useSurvivor": "Choose {{name}}",
+    "change": "Change contact",
+    "remove": "Remove contact"
   },
   "vehicle": {
     "emptyHint": "From your own stock — stock number, VIN or plate.",
@@ -26,14 +28,15 @@
     "searchPlaceholder": "Stock number, VIN, plate …",
     "configured": "Configured",
     "attachError": "The configuration could not be attached.",
-    "stockNumber": "Stock number {{stockNumber}}"
+    "stockNumber": "Stock number {{stockNumber}}",
+    "change": "Change vehicle",
+    "remove": "Remove vehicle"
   },
   "pricing": {
     "emptyHint": "Pricing starts with the vehicle — choose one first.",
     "noPriceTitle": "No price set",
     "noPriceBody": "This vehicle has no price set yet — add one on the stock record first.",
     "noPriceLink": "Open the stock record",
-    "readyHint": "Pricing follows (next step).",
     "manualBasePrice": "Base price",
     "basePrice": "Base price",
     "optionsTotal": "Options total",
@@ -50,8 +53,6 @@
     "margin": "Margin"
   },
   "tradeIn": {
-    "emptyHint": "Choose the contact first — their vehicles will be suggested here.",
-    "readyHint": "Trade-in follows (next step).",
     "value": "Trade-in offer",
     "fromExistingValuation": "Taken from an existing valuation",
     "vinLabel": "VIN",
@@ -70,7 +71,6 @@
     }
   },
   "leasing": {
-    "hint": "No leasing calculator in v1 (S-D03). Free-text inputs, so a later calculator can be dropped in without a schema change.",
     "downPayment": "Down payment",
     "termMonths": "Term (months)",
     "kmPerYear": "Kilometres per year"

@@ -101,7 +101,8 @@
       "sale": "Verkauf",
       "valuation": "Bewertung",
       "manual": "Manuell",
-      "import": "Import"
+      "import": "Import",
+      "stock_purchase": "Lagerankauf"
     },
     "saveError": "Der Kilometerstand konnte nicht gespeichert werden."
   },

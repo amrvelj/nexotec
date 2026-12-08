@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MantineProvider } from '@mantine/core'
 import { testTheme } from '../../../../test/testTheme'
 import i18n from '../../../../i18n'
@@ -70,5 +70,43 @@ describe('OdometerTab', () => {
     expect(screen.getByText(i18n.t('vehicleDetail.odometer.missing.value'))).toBeInTheDocument()
     expect(screen.getByText(i18n.t('vehicleDetail.odometer.missing.date'))).toBeInTheDocument()
     expect(onAdd).not.toHaveBeenCalled()
+  })
+
+  // KAN-950 (Anto, 2026-12-03): the shared mileage field — a «-» refused in place, a reading below
+  // the car's current one sent only once confirmed.
+  it('refuses a minus sign at the field and sends nothing', () => {
+    const onAdd = vi.fn(async () => {})
+    render(
+      <MantineProvider theme={testTheme} env="test">
+        <OdometerTab readings={[READING]} loading={false} onAdd={onAdd} />
+      </MantineProvider>,
+    )
+    const field = screen.getByRole('textbox', { name: i18n.t('vehicleDetail.odometer.value') })
+    fireEvent.change(field, { target: { value: '-5' } })
+    fireEvent.change(screen.getByLabelText(i18n.t('vehicleDetail.odometer.date')), { target: { value: '2026-10-26' } })
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('vehicleDetail.odometer.record') }))
+    expect(field).toHaveValue('-5')
+    expect(screen.getByText(i18n.t('common.mileage.invalid'))).toBeInTheDocument()
+    expect(onAdd).not.toHaveBeenCalled()
+  })
+
+  it('a reading below the current one names it and is recorded once confirmed', async () => {
+    const onAdd = vi.fn(async () => {})
+    const older = { ...READING, id: 'r0', value: 30000, readingDate: '2025-01-01' } as VehicleOdometerReadingRead
+    render(
+      <MantineProvider theme={testTheme} env="test">
+        <OdometerTab readings={[older, READING]} loading={false} onAdd={onAdd} />
+      </MantineProvider>,
+    )
+    // The current reading is the latest by date (12'500 of 2026-03-05), not the highest.
+    fireEvent.change(screen.getByRole('textbox', { name: i18n.t('vehicleDetail.odometer.value') }), { target: { value: '12000' } })
+    fireEvent.change(screen.getByLabelText(i18n.t('vehicleDetail.odometer.date')), { target: { value: '2026-10-26' } })
+    expect(screen.getByTestId('mileage-below-last')).toHaveTextContent(i18n.t('common.mileage.belowLast', { last: "12'500 km" }))
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('vehicleDetail.odometer.record') }))
+    expect(screen.getByText(i18n.t('common.mileage.confirmMissing'))).toBeInTheDocument()
+    expect(onAdd).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('checkbox', { name: i18n.t('common.mileage.confirmLower', { km: "12'000 km" }) }))
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('vehicleDetail.odometer.record') }))
+    await waitFor(() => expect(onAdd).toHaveBeenCalledWith(12000, '2026-10-26', 'manual'))
   })
 })

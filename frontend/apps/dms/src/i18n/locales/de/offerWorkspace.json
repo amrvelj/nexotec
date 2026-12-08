@@ -17,7 +17,9 @@
     "mergedTitle": "Kontakt zusammengeführt",
     "mergedInto": "Der gewählte Kontakt wurde mit {{name}} ({{contactNumber}}) zusammengeführt.",
     "mergedIntoUnknown": "Der gewählte Kontakt wurde mit einem anderen zusammengeführt. Suchen Sie den Kontakt, in den er zusammengeführt wurde.",
-    "useSurvivor": "{{name}} wählen"
+    "useSurvivor": "{{name}} wählen",
+    "change": "Kontakt ändern",
+    "remove": "Kontakt entfernen"
   },
   "vehicle": {
     "emptyHint": "Aus dem eigenen Lagerbestand — Lagernummer, VIN oder Kontrollschild.",
@@ -26,14 +28,15 @@
     "searchPlaceholder": "Lagernummer, VIN, Kontrollschild …",
     "configured": "Konfiguriert",
     "attachError": "Die Konfiguration konnte nicht übernommen werden.",
-    "stockNumber": "Lagernummer {{stockNumber}}"
+    "stockNumber": "Lagernummer {{stockNumber}}",
+    "change": "Fahrzeug ändern",
+    "remove": "Fahrzeug entfernen"
   },
   "pricing": {
     "emptyHint": "Der Preisaufbau beginnt beim Fahrzeug — wählen Sie zuerst eines aus.",
     "noPriceTitle": "Kein Preis hinterlegt",
     "noPriceBody": "Für dieses Fahrzeug ist noch kein Preis hinterlegt — legen Sie zuerst einen Preis im Lagerbestand fest.",
     "noPriceLink": "Lagerbestand öffnen",
-    "readyHint": "Der Preisaufbau folgt (nächster Schritt).",
     "manualBasePrice": "Basispreis",
     "basePrice": "Grundpreis",
     "optionsTotal": "Optionen total",
@@ -50,8 +53,6 @@
     "margin": "Marge"
   },
   "tradeIn": {
-    "emptyHint": "Wählen Sie zuerst den Kontakt — dann werden dessen Fahrzeuge hier vorgeschlagen.",
-    "readyHint": "Eintauschfahrzeug folgt (nächster Schritt).",
     "value": "Eintauschangebot",
     "fromExistingValuation": "Aus bestehender Bewertung übernommen",
     "vinLabel": "VIN",
@@ -70,7 +71,6 @@
     }
   },
   "leasing": {
-    "hint": "Kein Leasingrechner in v1 (S-D03). Freie Eingaben, damit ein späterer Rechner ohne Umbau eingesetzt werden kann.",
     "downPayment": "Anzahlung",
     "termMonths": "Laufzeit (Monate)",
     "kmPerYear": "Kilometer pro Jahr"

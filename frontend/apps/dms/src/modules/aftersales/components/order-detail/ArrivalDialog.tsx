@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
-import { NumberInput, SimpleGrid, Stack, Text, TextInput } from '@mantine/core'
+import { SimpleGrid, Stack, Text, TextInput } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { FormDialog } from '@nexotec/ui-kit'
 import { ApiError, api } from '../../../../api/client'
 import type { ArrivalCreate, ServiceOrderRead } from '../../../../api/types'
 import { useFieldHint } from '../../../../hooks/useFieldHint'
 import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
+import { MileageField } from '../../../../shared/MileageField'
+import { useMileageCheck } from '../../../../shared/useMileageCheck'
 import { formatNumber } from '../../../../utils/format'
 import { normalisedVinOrChassisNumber } from '../../../../utils/vin'
 import { RefusalAlert } from './RefusalAlert'
@@ -16,7 +18,8 @@ import { useVinOtherOrders } from './useVinOtherOrders'
  * D14 «Fahrzeug ist da» (KAN-813; the slice page, table 3.4): the mileage
  * (required, a whole number from 0), the key tag, the parking place and a
  * remark, with the car's last reading beside it. A lower mileage than the
- * last is taken — Vehicles flags it (check 22). For a car before its VIN
+ * last is taken once confirmed — Vehicles flags it (check 22); a «-» or a
+ * decimal is refused at the field (KAN-950, Anto 2026-12-03: `MileageField`). For a car before its VIN
  * (KAN-862, criterion 3) the VIN that came with the car may be typed too: it
  * is entered first, with the car's other orders the desk leaves ticked
  * (`alsoOrderIds`, with the list shown as `shownOrderIds`, ADR-242 T22), and
@@ -39,7 +42,7 @@ export function ArrivalDialog({
   const { t } = useTranslation()
   const hint = useFieldHint()
   const idempotency = useIdempotencyKey()
-  const [mileage, setMileage] = useState<number | ''>('')
+  const [mileage, setMileage] = useState('')
   const [vin, setVin] = useState('')
   const [vinError, setVinError] = useState<string | null>(null)
   const [keyTag, setKeyTag] = useState('')
@@ -50,6 +53,12 @@ export function ArrivalDialog({
   const [error, setError] = useState<unknown>(null)
   const asksVin = order.vinMissing === true
   const others = useVinOtherOrders(order, opened && asksVin)
+  const last = order.vehicleMileage ?? null
+  const mileageCheck = useMileageCheck(mileage, (text) => {
+    setMileage(text)
+    setMissing(false)
+  }, last)
+  const resetMileageCheck = mileageCheck.reset
 
   useEffect(() => {
     if (opened) {
@@ -61,18 +70,19 @@ export function ArrivalDialog({
       setRemark('')
       setMissing(false)
       setError(null)
+      resetMileageCheck()
     }
-  }, [opened])
-
-  const last = order.vehicleMileage ?? null
-  const below = typeof mileage === 'number' && last !== null && mileage < last
+  }, [opened, resetMileageCheck])
 
   const submit = async () => {
     // A mirror of the server's «a mileage is required»: said at the field, never a held-back button.
-    if (mileage === '') {
+    if (mileageCheck.empty) {
       setMissing(true)
       return
     }
+    // KAN-950: a refused text or a lower value not confirmed is said at the field; nothing is sent.
+    const km = mileageCheck.km
+    if (!mileageCheck.guard() || km === null) return
     let value: string | null = null
     if (asksVin && vin.trim() !== '') {
       value = normalisedVinOrChassisNumber(vin)
@@ -85,7 +95,7 @@ export function ArrivalDialog({
     setSubmitting(true)
     setError(null)
     try {
-      const body: ArrivalCreate = { mileage }
+      const body: ArrivalCreate = { mileage: km }
       if (keyTag.trim()) body.keyTag = keyTag.trim()
       if (parkingPlace.trim()) body.parkingPlace = parkingPlace.trim()
       if (remark.trim()) body.remark = remark.trim()
@@ -124,20 +134,9 @@ export function ArrivalDialog({
       size="lg"
     >
       <SimpleGrid cols={{ base: 1, sm: 2 }}>
-        <NumberInput
+        <MileageField
           label={t('serviceOrder.arrival.mileage')}
-          value={mileage}
-          onChange={(value) => {
-            setMileage(typeof value === 'number' ? value : value === '' ? '' : Number(value))
-            setMissing(false)
-          }}
-          min={0}
-          max={9_999_999}
-          clampBehavior="strict"
-          allowNegative={false}
-          allowDecimal={false}
-          thousandSeparator="'"
-          suffix=" km"
+          {...mileageCheck.field}
           required
           data-autofocus
           error={missing ? t('serviceOrder.arrival.mileageMissing') : undefined}
@@ -192,11 +191,6 @@ export function ArrivalDialog({
       <Text size="sm" c="dimmed" mt="sm" data-testid="arrival-last-mileage">
         {last === null ? t('serviceOrder.arrival.noLastMileage') : t('serviceOrder.arrival.lastMileage', { km: formatNumber(last) })}
       </Text>
-      {below && (
-        <Text size="sm" c="orange" data-testid="arrival-below-last">
-          {t('serviceOrder.arrival.belowLast')}
-        </Text>
-      )}
       {error !== null && (
         <RefusalAlert
           error={error}

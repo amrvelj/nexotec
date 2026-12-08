@@ -9,7 +9,7 @@ import uuid
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import Field, model_validator
+from pydantic import Field, field_validator, model_validator
 
 from app.core.schemas import CamelModel
 from app.core.validators import Vin
@@ -192,6 +192,15 @@ class VehicleOdometerReadingCreate(CamelModel):
     value: int = Field(ge=0)
     reading_date: dt.date
     source: OdometerSource
+
+    @field_validator("source")
+    @classmethod
+    def _not_a_system_source(cls, value: OdometerSource) -> OdometerSource:
+        # KAN-949: `stock_purchase` is written only by Vehicle's consumer of
+        # Stock's purchase fact; a hand-entered reading never claims it.
+        if value is OdometerSource.STOCK_PURCHASE:
+            raise ValueError("stock_purchase is recorded by the stock purchase, never entered by hand")
+        return value
 
 
 class VehicleAccessoryRead(CamelModel):

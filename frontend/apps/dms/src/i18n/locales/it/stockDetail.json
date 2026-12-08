@@ -18,7 +18,8 @@
     "leftStock": "Questo veicolo è uscito dallo stock il {{date}} (venduto)."
   },
   "headline": {
-    "listPriceCaption": "Prezzo di listino – prezzo di vendita non ancora definito"
+    "listPriceCaption": "Prezzo di listino – prezzo di vendita non ancora definito",
+    "tradeInValueCaption": "Valore di permuta"
   },
   "spec": {
     "firstRegistrationDate": "Prima immatricolazione",
@@ -26,7 +27,8 @@
     "stockNumber": "Numero di magazzino",
     "chassisNumber": "Numero di telaio",
     "vin": "VIN",
-    "daysInStock": "Giorni a magazzino"
+    "daysInStock": "Giorni a magazzino",
+    "fromTradeIn": "dalla permuta"
   },
   "commercial": {
     "title": "Commerciale",

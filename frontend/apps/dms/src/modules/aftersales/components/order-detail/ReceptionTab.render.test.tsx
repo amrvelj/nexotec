@@ -89,8 +89,14 @@ describe('D14 and the reception tab (KAN-813)', () => {
     expect(backend.calls.some((c) => c.method === 'POST')).toBe(false)
 
     await user.type(within(dialog).getByRole('textbox', { name: (n) => n.startsWith(t('serviceOrder.arrival.mileage')) }), '160000')
-    expect(within(dialog).getByTestId('arrival-below-last')).toHaveTextContent(t('serviceOrder.arrival.belowLast'))
     await user.type(within(dialog).getByRole('textbox', { name: t('serviceOrder.arrival.keyTag') }), 'K-17')
+    // KAN-950 (Anto, 2026-12-03): a lower mileage warns, naming the last known reading, and is
+    // sent only once confirmed — no reason asked.
+    expect(within(dialog).getByTestId('mileage-below-last')).toHaveTextContent(t('common.mileage.belowLast', { last: "166'402 km" }))
+    await user.click(within(dialog).getByRole('button', { name: t('serviceOrder.arrival.submit') }))
+    expect(await within(dialog).findByText(t('common.mileage.confirmMissing'))).toBeInTheDocument()
+    expect(backend.calls.some((c) => c.method === 'POST')).toBe(false)
+    await user.click(within(dialog).getByRole('checkbox', { name: t('common.mileage.confirmLower', { km: "160'000 km" }) }))
     await user.click(within(dialog).getByRole('button', { name: t('serviceOrder.arrival.submit') }))
 
     await waitFor(() => expect(backend.calls.some((c) => c.method === 'POST')).toBe(true))
@@ -99,6 +105,35 @@ describe('D14 and the reception tab (KAN-813)', () => {
     expect(call.headers.get('If-Match')).toBe('3')
     // The answer is the order as it is now: the car is here, so «Fahrzeug ist da» is disabled.
     await waitFor(() => expect(screen.getByRole('button', { name: t('serviceOrder.arrival.title') })).toBeDisabled())
+  })
+
+  it('a minus sign is refused at the field, never stripped, and nothing is sent (KAN-950)', async () => {
+    const backend = install(order(), [{ method: 'POST', match: /\/arrival$/, handler: () => order({ stay: STAY, workshopStatus: 'car_here' }) }])
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(await screen.findByRole('button', { name: t('serviceOrder.arrival.title') }))
+    const dialog = await screen.findByRole('dialog')
+    const field = within(dialog).getByRole('textbox', { name: (n) => n.startsWith(t('serviceOrder.arrival.mileage')) })
+    await user.type(field, '-5')
+    // The text stays as typed and the field says why.
+    expect(field).toHaveValue('-5')
+    expect(within(dialog).getByText(t('common.mileage.invalid'))).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: t('serviceOrder.arrival.submit') }))
+    expect(field).toHaveValue('-5')
+    expect(within(dialog).getByText(t('common.mileage.invalid'))).toBeInTheDocument()
+    expect(backend.calls.some((c) => c.method === 'POST')).toBe(false)
+
+    // A decimal too; a whole number above the last reading is sent as typed.
+    await user.clear(field)
+    await user.type(field, '170000.5')
+    expect(within(dialog).getByText(t('common.mileage.invalid'))).toBeInTheDocument()
+    await user.clear(field)
+    await user.type(field, "170'000")
+    expect(within(dialog).queryByText(t('common.mileage.invalid'))).toBeNull()
+    expect(within(dialog).queryByTestId('mileage-below-last')).toBeNull()
+    await user.click(within(dialog).getByRole('button', { name: t('serviceOrder.arrival.submit') }))
+    await waitFor(() => expect(backend.calls.some((c) => c.method === 'POST')).toBe(true))
+    expect(backend.calls.find((c) => c.method === 'POST')!.body).toEqual({ mileage: 170000 })
   })
 
   it('a car that is here is not received again: the action is disabled with its reason', async () => {
@@ -119,7 +154,7 @@ describe('D14 and the reception tab (KAN-813)', () => {
     renderPage()
     await user.click(await screen.findByRole('button', { name: t('serviceOrder.arrival.title') }))
     const dialog = await screen.findByRole('dialog')
-    await user.type(within(dialog).getByRole('textbox', { name: (n) => n.startsWith(t('serviceOrder.arrival.mileage')) }), '1')
+    await user.type(within(dialog).getByRole('textbox', { name: (n) => n.startsWith(t('serviceOrder.arrival.mileage')) }), '170000')
     await user.click(within(dialog).getByRole('button', { name: t('serviceOrder.arrival.submit') }))
     expect(await within(dialog).findByText(t('apiRefusal.reasons.service_stay_car_already_here'))).toBeInTheDocument()
   })

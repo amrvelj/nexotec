@@ -424,6 +424,7 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
           stockItemId={item.id}
           locale={locale}
           vin={item.vin}
+          vehicleId={item.vehicleId}
           firstRegistrationDate={item.firstRegistrationDate}
         />
       )}

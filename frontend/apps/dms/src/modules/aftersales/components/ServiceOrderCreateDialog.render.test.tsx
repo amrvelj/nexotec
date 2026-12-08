@@ -25,14 +25,17 @@ vi.mock('../../vehicle', async (importOriginal) => {
     const [refusal, setRefusal] = useState<string | null>(null)
     const commit = (configuration: ConfigurationRead) =>
       Promise.resolve(props.onCommitted(configuration)).catch((err: Error) => setRefusal(err.message))
+    // KAN-946: a region, as the real overlay content is — the kit overlay now puts the focus in
+    // its layer, where an in-place `role="dialog"` would read as a nested popup owning the
+    // Escape (`escapeOwnership.ts`).
     return (
-      <div role="dialog" aria-label="configurator">
+      <section aria-label="configurator">
         <button type="button" onClick={() => void commit(FOUND)}>commit found car</button>
         <button type="button" onClick={() => void commit({ ...FOUND, licencePlate: null })}>commit without plate</button>
         <button type="button" onClick={() => void commit({ ...FOUND, vin: 'WVWZZZ1KZAW000001' })}>commit with vin</button>
         <button type="button" onClick={() => void commit({ ...FOUND, variantName: 'Golf GTI' })}>commit variant named after its model</button>
         {refusal && <p role="alert">{refusal}</p>}
-      </div>
+      </section>
     )
   }
   return { ...actual, ConfiguratorOverlay: StandInOverlay }
@@ -367,7 +370,7 @@ describe('«Neuer Auftrag» for a car before its VIN (KAN-862, ADR-242)', () => 
     await findTheCar(user, 'commit with vin')
 
     expect(await screen.findByRole('alert')).toHaveTextContent(i18n.t('serviceOrders.create.beforeVin.hasVin'))
-    expect(screen.getByRole('dialog', { name: 'configurator' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'configurator' })).toBeInTheDocument()
   })
 
   it('Escape closes the configurator and gives the dialog back', async () => {
@@ -376,10 +379,10 @@ describe('«Neuer Auftrag» for a car before its VIN (KAN-862, ADR-242)', () => 
     renderDialog()
 
     await user.click(await screen.findByRole('button', { name: i18n.t('serviceOrders.create.withoutVin') }))
-    await screen.findByRole('dialog', { name: 'configurator' })
+    await screen.findByRole('region', { name: 'configurator' })
     await user.keyboard('{Escape}')
 
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'configurator' })).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'configurator' })).not.toBeInTheDocument())
     expect(await screen.findByRole('textbox', { name: i18n.t('serviceOrders.create.searchLabel') })).toBeInTheDocument()
   })
 

@@ -10,6 +10,7 @@ import type {
   VehicleSpecBlockRead,
 } from '../../../../api/types'
 import type { IdentifiedStart } from './IdentificationPanel'
+import { mileageKm } from '../../../../shared/mileage'
 
 export type CodedValues = Record<CodedFieldKey, string | null>
 
@@ -285,7 +286,7 @@ export function previewRead(draft: Draft, mode: ConfiguratorMode, spec: Catalogu
     typeApprovalNumber: draft.typeApprovalNumber || null,
     firstRegistrationDate: draft.firstRegistrationDate || null,
     licencePlate: draft.licencePlate || null,
-    mileageKm: draft.mileageKm ? Number(draft.mileageKm) : null,
+    mileageKm: mileageKm(draft.mileageKm),
     brandDisplayName: draft.brandDisplayName,
     modelGroupName: draft.modelGroupName,
     variantName: draft.variantName,

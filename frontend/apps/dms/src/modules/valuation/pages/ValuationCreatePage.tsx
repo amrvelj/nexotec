@@ -56,6 +56,7 @@ export function ValuationCreatePage() {
   })
   const vehicle = vehicleQuery.data
     ? {
+        vehicleId: vehicleQuery.data.id,
         vin: vehicleQuery.data.vin,
         firstRegistrationDate: vehicleQuery.data.firstRegistrationDate,
         make: variantQuery.data?.brandDisplayName ?? null,
@@ -85,6 +86,7 @@ export function ValuationCreatePage() {
         <ConfiguratorOverlay
           allowedModes={['record']}
           initialVin={vehicle?.vin}
+          knownVehicleId={vehicleId}
           onCommitted={(captured) => {
             setConfiguration(captured)
             setStep('form')

@@ -1,6 +1,7 @@
 import { useMemo, type ReactNode } from 'react'
 import { Drawer, MantineThemeProvider, Modal, type MantineThemeOverride } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
+import { DialogInitialFocus } from '@nexotec/ui-kit'
 
 /**
  * KAN-946 — Mantine draws a dialog's close button as an icon with no name, so
@@ -11,6 +12,9 @@ import { useTranslation } from 'react-i18next'
  * ships no string, so the app adds this layer over the kit's theme
  * (`main.tsx`, and `test/renderWithProviders.tsx` as the app mounts it); it
  * follows a change of language.
+ *
+ * KAN-946 (2) — and every dialog and drawer opens on its first field, never
+ * on that close button: the kit's `DialogInitialFocus`, mounted here once.
  */
 export function OverlayCloseLabel({ children }: { children: ReactNode }) {
   const { t } = useTranslation()
@@ -24,5 +28,10 @@ export function OverlayCloseLabel({ children }: { children: ReactNode }) {
     }),
     [close],
   )
-  return <MantineThemeProvider theme={overrides}>{children}</MantineThemeProvider>
+  return (
+    <MantineThemeProvider theme={overrides}>
+      <DialogInitialFocus />
+      {children}
+    </MantineThemeProvider>
+  )
 }

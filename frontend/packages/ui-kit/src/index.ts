@@ -37,6 +37,8 @@ export * from "./shell/GlobalSearch";
 export * from "./shell/OverviewShellRegion";
 export * from "./shell/overlayStack";
 export * from "./shell/Overlay";
+export * from "./shell/initialFocus";
+export * from "./shell/DialogInitialFocus";
 export * from "./shell/AppShell";
 export * from "./shell/EnvironmentNotice";
 export * from "./shell/PhoneShell";

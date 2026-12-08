@@ -53,3 +53,8 @@ KAN-615 (2026-11-13); screens outside src/modules/sales/ listed by file. Last ve
 - **«Rechnung anfordern»** is the contract page's primary action on a confirmed contract
   (`RequestInvoiceDialog`: the plate and canton, or «ohne Kontrollschild»; a plate current on
   another car asks before it moves). Once requested it stays visible but disabled, naming the day.
+- **A draft's car and buyer change and come off** (KAN-948): the vehicle and contact cards carry
+  «ändern» and «entfernen» while the deal is editable (`LockedWhile`); `contactId: null` clears the
+  buyer, `vehicleSource: null` on the offer or contract PATCH takes the car off with its snapshot,
+  factory-option lines and price build-up (`deal_editing._remove_vehicle`; discount and accessories
+  stay). Internal cost and margin sit behind `ProgressiveDisclosure`, closed on every load.

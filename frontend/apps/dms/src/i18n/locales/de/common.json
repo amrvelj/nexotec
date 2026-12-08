@@ -129,5 +129,12 @@
   "notYetANumber": "Noch keine gültige Zahl",
   "notNegative": "Darf nicht negativ sein",
   "noMatches": "Keine Treffer",
-  "typeToSearch": "Suchbegriff eingeben"
+  "typeToSearch": "Suchbegriff eingeben",
+  "mileage": {
+    "invalid": "Nur ganze Kilometer ab 0",
+    "tooHigh": "Höchstens {{limit}}",
+    "belowLast": "Tiefer als der letzte bekannte Stand von {{last}}.",
+    "confirmLower": "Ja, {{km}} übernehmen",
+    "confirmMissing": "Bestätigen Sie den tieferen Stand oder korrigieren Sie ihn."
+  }
 }

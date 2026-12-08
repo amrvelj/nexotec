@@ -41,6 +41,8 @@ export function useAttachConfiguration(item: StockItemRead): () => void {
           allowedModes={['build', 'record']}
           initialMode="record"
           initialVin={item.vin ?? ''}
+          // KAN-950: the car's record readings are the mileage's last known value.
+          knownVehicleId={item.vehicleId}
           onCommitted={attach}
           onClose={() => overlay.pop()}
         />

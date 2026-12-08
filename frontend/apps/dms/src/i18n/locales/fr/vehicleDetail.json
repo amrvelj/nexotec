@@ -101,7 +101,8 @@
       "sale": "Vente",
       "valuation": "Évaluation",
       "manual": "Manuel",
-      "import": "Importation"
+      "import": "Importation",
+      "stock_purchase": "Achat en stock"
     },
     "saveError": "Le relevé n'a pas pu être enregistré."
   },

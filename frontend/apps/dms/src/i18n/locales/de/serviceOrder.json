@@ -317,7 +317,6 @@
     "remark": "Rundgang folgt am Handy oder entfällt: Bemerkung",
     "lastMileage": "Letzter Stand: {{km}} km",
     "noLastMileage": "Noch kein Kilometerstand erfasst.",
-    "belowLast": "Tiefer als der letzte Stand: wird übernommen und beim Fahrzeug markiert.",
     "alreadyHere": "Das Fahrzeug ist schon da."
   },
   "reception": {
@@ -479,7 +478,6 @@
     "lastMileage": "Letzter Stand: {{km}} km",
     "noLastMileage": "Noch kein Kilometerstand erfasst.",
     "mileageMissing": "Geben Sie den Kilometerstand ein.",
-    "belowLast": "Tiefer als der letzte Stand: wird übernommen und beim Fahrzeug markiert.",
     "creditBlock": "Kreditsperre: Zahlung bei Abholung. Das Fahrzeug geht erst, wenn die Zahlung erfasst ist: Betrag und Zahlungsart.",
     "noSignature": "Keine Unterschrift nötig.",
     "notReady": "Übergabe erst, wenn jeder Auftrag dieses Fahrzeugs rechnungsbereit ist.",

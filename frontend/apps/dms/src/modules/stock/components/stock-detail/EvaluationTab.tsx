@@ -16,6 +16,8 @@ interface EvaluationTabProps {
   /** What Stock knows of the car, to prefill «Neue Bewertung» when the car
    * has no valuation yet (with one, the new valuation supersedes it). */
   vin?: string | null
+  /** KAN-950: the car's vehicle record — its readings check the valuation's mileage. */
+  vehicleId?: string | null
   firstRegistrationDate?: string | null
 }
 
@@ -38,7 +40,7 @@ function signedPercent(percent: number): string {
  * write (ADR-104). An older valuation is read-only: it opens in the
  * valuation module.
  */
-export function EvaluationTab({ stockItemId, locale, vin, firstRegistrationDate }: EvaluationTabProps) {
+export function EvaluationTab({ stockItemId, locale, vin, vehicleId, firstRegistrationDate }: EvaluationTabProps) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const canWriteValuations = useCanWrite('valuations')
@@ -102,7 +104,7 @@ export function EvaluationTab({ stockItemId, locale, vin, firstRegistrationDate 
           supersedes={current ? (supersedesQuery.data ?? null) : null}
           vehicle={
             !current && vin
-              ? { vin, firstRegistrationDate: firstRegistrationDate ?? null, make: null, model: null, trim: null }
+              ? { vehicleId, vin, firstRegistrationDate: firstRegistrationDate ?? null, make: null, model: null, trim: null }
               : null
           }
         />

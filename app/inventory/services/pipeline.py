@@ -452,7 +452,16 @@ def promote_and_flush(
             # projection of the records a Betrieb holds in stock links the
             # Vehicle 360 to this car by; a consumer that ignores unknown keys
             # is unaffected.
-            payload={"vin": vin, "vehicleId": str(vehicle.id), "stockNumber": item.stock_number},
+            # KAN-949 (additive): the item's configuration and mileage, which
+            # Vehicle's record learns from this fact (the car's make, model,
+            # first registration, configuration link and reading).
+            payload={
+                "vin": vin,
+                "vehicleId": str(vehicle.id),
+                "stockNumber": item.stock_number,
+                "configurationId": str(item.configuration_id) if item.configuration_id else None,
+                "odometerKm": item.odometer_km,
+            },
         ),
     )
     # WP-7 PR-5 (ADR-052) — an item whose purchase was booked before its VIN

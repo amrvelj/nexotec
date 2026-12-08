@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { Group, NumberInput, Select, Stack, Text } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
-import { ChfInput } from '@nexotec/ui-kit'
+import { ChfInput, ProgressiveDisclosure } from '@nexotec/ui-kit'
 import { asFigure, numberFieldError, useDebouncedNumberField } from '../../../hooks/useDebouncedNumberField'
 import { formatCurrencyChf } from '../../../utils/format'
 import type { SalesPricedDealRead } from '../../../api/types'
@@ -42,7 +42,7 @@ function row(label: string, value: string, opts?: { bold?: boolean; negative?: b
  * WP-8 PR-3 — base -> options -> list -> accessories -> total -> discount
  * -> price (FR-S's own level order), confirmed live against the reference
  * prototype's own Preisaufbau tab. The "NUR INTERN — NICHT AUF DEM
- * DOKUMENT" block (margin/cost) is visually separated and rendered only
+ * DOKUMENT" block (margin/cost) is a closed disclosure and rendered only
  * because this whole page is a seller-facing screen — the contact
  * document (PR-7) is built from a completely separate ContentDefinition
  * that never includes these fields at all (see
@@ -169,14 +169,16 @@ export function PriceBuildUp({ deal, onDiscountChange, onManualBasePriceChange, 
 
       {row(t('offerWorkspace.pricing.grossPrice'), deal.grossPrice != null ? formatCurrencyChf(Number(deal.grossPrice)) : '—', { bold: true })}
 
+      {/* KAN-948 (UI/UX Specification § Progressive disclosure): cost and
+          margin sit behind the kit's disclosure, closed on every load — a
+          deliberate look, never open by default. Its toggle only shows, so
+          the host keeps it live on a read-only deal (outside any disabled
+          fieldset). */}
       {deal.margin != null && (
-        <Stack gap={2} mt="xs" p="xs" style={{ border: '1px dashed var(--mantine-color-red-4)', borderRadius: 6 }}>
-          <Text size="xs" fw={700} c="red">
-            {t('offerWorkspace.pricing.internalOnly')}
-          </Text>
+        <ProgressiveDisclosure label={t('offerWorkspace.pricing.internalOnly')}>
           {row(t('offerWorkspace.pricing.costBasis'), deal.costBasis != null ? formatCurrencyChf(Number(deal.costBasis)) : '—')}
           {row(t('offerWorkspace.pricing.margin'), formatCurrencyChf(Number(deal.margin)), { bold: true })}
-        </Stack>
+        </ProgressiveDisclosure>
       )}
     </Stack>
   )

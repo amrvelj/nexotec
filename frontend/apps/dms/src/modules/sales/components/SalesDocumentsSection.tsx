@@ -167,8 +167,11 @@ export function SalesDocumentsSection({
               {t('salesDocuments.send.action')}
             </Button>
           )}
+          {/* KAN-948 (ADR-061): the screen's one primary is the header's; a
+              section's own action is never a second filled button. */}
           <Button
             size="xs"
+            variant="default"
             leftSection={<FileText size={14} />}
             loading={generating}
             disabled={documentRefused}
