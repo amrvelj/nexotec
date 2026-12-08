@@ -427,6 +427,9 @@ class Refreshed:
     status: WorkshopStatus
     inputs: StatusInputs
     rows: OrderRows
+    # The live jobs with a clock entry, when the write asked it for all of them and added or
+    # removed no clock entry after (KAN-1072: `record_answers`); else the read asks it.
+    clocked_jobs: frozenset[uuid.UUID] | None = None
 
 
 def refresh(db: Session, order: ServiceOrder, *, rows: OrderRows | None = None) -> WorkshopStatus:
