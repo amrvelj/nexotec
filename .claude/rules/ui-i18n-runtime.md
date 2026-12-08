@@ -41,8 +41,8 @@ ui.md (KAN-615, 2026-11-13). Last verified against main@ddd3bda (2026-12-07). --
   when a part cannot be fetched, and when a key is missing from the active language (then only its
   part) — the marker shows at once (Anto accepted it, 2026-12-06), the key is reported only once
   English's part is in and lacks it too. The four bundles hold
-  the same keys (`localeKeyParity.test.ts`), so that key is one no bundle has, or a plural form the
-  active language needs and lacks (fr and it have no `_many`, for exact millions: KAN-1025). A test
+  the same keys, each plural key with exactly the forms its language's `Intl.PluralRules` use — fr and
+  it `_many` too, for exact millions (`localeKeyParity.test.ts`, KAN-1025) — so that key is one no bundle has. A test
   reads English texts because the shared setup fetches them (`loadFallbackTexts`).
 - **Only the entry names the language files**: `i18n/bundleLoaders.ts` is imported by `main.tsx`
   alone, which hands it to `fetchTextsWith`. A file that names them is renamed with every changed

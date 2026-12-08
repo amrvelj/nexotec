@@ -101,6 +101,7 @@
     "cancel": "Annulla",
     "failed": "Non è stato possibile salvare il blocco.",
     "marked_one": "Una prenotazione è ora segnata «da ripianificare».",
-    "marked_other": "{{count, number}} prenotazioni sono ora segnate «da ripianificare»."
+    "marked_other": "{{count, number}} prenotazioni sono ora segnate «da ripianificare».",
+    "marked_many": "{{count, number}} prenotazioni sono ora segnate «da ripianificare»."
   }
 }

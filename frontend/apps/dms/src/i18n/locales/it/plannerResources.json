@@ -76,6 +76,7 @@
   },
   "usedBy_one": "{{count, number}} risorsa",
   "usedBy_other": "{{count, number}} risorse",
+  "usedBy_many": "{{count, number}} risorse",
   "actions": {
     "edit": "Modificare",
     "editNamed": "Modificare: {{name}}",
@@ -133,6 +134,7 @@
     "openNamed": "Orari di lavoro: {{name}}",
     "days_one": "{{count, number}} giorno lavorativo",
     "days_other": "{{count, number}} giorni lavorativi",
+    "days_many": "{{count, number}} giorni lavorativi",
     "notEntered": "Non inseriti",
     "none": "Per questa persona non sono inseriti orari di lavoro.",
     "startsAt": "Inizio",

@@ -63,6 +63,7 @@
     "addFilter": "Nuovo filtro…",
     "matchCount_one": "{{count, number}} risultato",
     "matchCount_other": "{{count, number}} risultati",
+    "matchCount_many": "{{count, number}} risultati",
     "editFilter": "Modifica filtro",
     "deleteFilter": "Elimina filtro",
     "conditions": {
@@ -102,8 +103,10 @@
       "thisYear": "{{field}}: quest'anno",
       "inTheLastDays_one": "{{field}}: nell'ultimo giorno",
       "inTheLastDays_other": "{{field}}: negli ultimi {{days, number}} giorni",
+      "inTheLastDays_many": "{{field}}: negli ultimi {{days, number}} giorni",
       "moreThanDaysAgo_one": "{{field}}: più di un giorno fa",
       "moreThanDaysAgo_other": "{{field}}: più di {{days, number}} giorni fa",
+      "moreThanDaysAgo_many": "{{field}}: più di {{days, number}} giorni fa",
       "between": "{{field}}: tra {{value}}",
       "on": "{{field}}: il {{value}}",
       "before": "{{field}}: prima del {{value}}",
