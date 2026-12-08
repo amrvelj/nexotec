@@ -219,8 +219,7 @@ def test_a_motorcycle_is_blocked_on_autoscout24_only_and_refused_in_the_feed(db_
     )
 
     assert "VehicleType" in {c.field for c in marketplace_blocking_conditions(db_session, moto, _AS24)}
-    for channel in (MarketplaceChannel.CARMARKET, MarketplaceChannel.AUTOLINA):
-        assert "VehicleType" not in {c.field for c in marketplace_blocking_conditions(db_session, moto, channel)}
+    # (KAN-1081: the two other channels this was once compared with are retired.)
     with pytest.raises(ConflictError) as exc:
         publish(db_session, item=moto, channel=_AS24, actor_id=uuid.uuid4())
     assert [c["field"] for c in exc.value.details["blockingConditions"]] == ["VehicleType"]
@@ -236,7 +235,7 @@ def test_a_motorcycle_is_blocked_on_autoscout24_only_and_refused_in_the_feed(db_
     assert refused.last_transmission_error.startswith("VehicleType:")
 
 
-def test_the_publishing_read_names_each_channels_own_conditions(client, db_session):
+def test_the_publishing_read_names_the_channels_own_conditions(client, db_session):
     from app.core.auth import AccessRole, create_access_token
 
     tenant_id = uuid.uuid4()
@@ -258,7 +257,6 @@ def test_the_publishing_read_names_each_channels_own_conditions(client, db_sessi
         return [c["field"] for c in response.json()["blockingConditions"]]
 
     assert fields("autoscout24") == ["VehicleType"]
-    assert fields("carmarket") == []
 
 
 def _match(db, item, variant_id: uuid.UUID) -> None:

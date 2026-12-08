@@ -524,17 +524,11 @@ describe('PublishingTab — listing text keeps a local draft (KAN-425)', () => {
       { match: /^\/inventory\/stock-items\/st-1\/media$/, handler: () => [] },
       { method: 'GET', match: /^\/inventory\/stock-items\/st-1\/publishing\/autoscout24$/, handler: () => current },
       {
-        method: 'GET',
-        match: /^\/inventory\/stock-items\/st-1\/publishing\/carmarket$/,
-        handler: () => ({ ...row(1), id: 'pub-2', channel: 'carmarket' }),
-      },
-      {
         method: 'PATCH',
-        match: /^\/inventory\/stock-items\/st-1\/publishing\/(autoscout24|carmarket)$/,
+        match: /^\/inventory\/stock-items\/st-1\/publishing\/autoscout24$/,
         handler: async (req) => {
           // A slow server: every keystroke lands before the first save returns.
           await new Promise((resolve) => setTimeout(resolve, 50))
-          if (req.pathname.endsWith('carmarket')) return { ...row(2), id: 'pub-2', channel: 'carmarket', ...(req.body as object) }
           current = { ...current, ...(req.body as object), version: current.version + 1 }
           return current
         },

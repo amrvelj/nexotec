@@ -132,8 +132,8 @@ describe('«Einkauf stornieren» (KAN-146)', () => {
           status(409, {
             error: {
               code: 'conflict',
-              message: 'Stock item ST-1001 is published on autoscout24, carmarket — unpublish it first.',
-              details: { reason: 'purchase_storno_published', channels: ['autoscout24', 'carmarket'], stockItemId: 's1' },
+              message: 'Stock item ST-1001 is published on autoscout24 — unpublish it first.',
+              details: { reason: 'purchase_storno_published', channels: ['autoscout24'], stockItemId: 's1' },
             },
           }),
       },
@@ -150,7 +150,7 @@ describe('«Einkauf stornieren» (KAN-146)', () => {
 
     const alert = await screen.findByRole('alert')
     expect(alert.textContent).toBe(
-      i18n.t('apiRefusal.reasons.purchase_storno_published', { channels: 'AutoScout24, Carmarket' }),
+      i18n.t('apiRefusal.reasons.purchase_storno_published', { channels: 'AutoScout24' }),
     )
     expect(screen.queryByText(/unpublish it first/)).not.toBeInTheDocument()
   })

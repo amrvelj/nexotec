@@ -202,11 +202,7 @@ def assemble_and_transmit(db: Session, *, tenant_id: uuid.UUID, channel: Marketp
     connection = get_enabled_connection(db, tenant_id=tenant_id, provider_code=channel.value)
     if connection is None:
         # Genuinely no connection to try — true for a dealer who hasn't
-        # connected this channel yet, and (since no IntegrationProvider
-        # row is ever seeded for carmarket/autolina — see
-        # autoscout24.py's own docstring) permanently true for those two
-        # channels until their own specifications are obtained. A
-        # zero-row `rows` (nothing currently published) is a legitimate
+        # connected this channel yet. A zero-row `rows` (nothing currently published) is a legitimate
         # no-op here, not an error — there is nothing to mark.
         _mark([*rows, *withdrawn], status=TransmissionStatus.FAILED,
               error=f"No {channel.value} connection configured for this dealership.", now=now)

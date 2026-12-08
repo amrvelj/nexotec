@@ -862,7 +862,7 @@ const REASON_PARAMS: Record<string, (details: Details, t: TFunction) => Record<s
 }
 
 // Marketplace names are brands, the same in every language.
-const MARKETPLACE_LABEL: Record<string, string> = { autoscout24: 'AutoScout24', carmarket: 'Carmarket', autolina: 'Autolina' }
+const MARKETPLACE_LABEL: Record<string, string> = { autoscout24: 'AutoScout24' }
 
 const placeholderTokens = (value: unknown): string =>
   Array.isArray(value) && value.length > 0
@@ -872,8 +872,6 @@ const placeholderTokens = (value: unknown): string =>
 // Brand names, the same in every language (ChannelPublishCard's own list).
 const MARKETPLACE_NAMES: Record<string, string> = {
   autoscout24: 'AutoScout24',
-  carmarket: 'Carmarket',
-  autolina: 'Autolina',
 }
 
 const listed = (value: unknown, label: (item: string) => string = (item) => item): string =>
