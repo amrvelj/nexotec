@@ -34,6 +34,7 @@ when the host row has none) in the host's Betrieb (`tenant_id`):
 
 import datetime as dt
 import uuid
+from collections.abc import Callable
 
 from sqlalchemy.orm import Session
 
@@ -191,3 +192,18 @@ def handle_stay_vehicle_identified_message(db: Session, message: OutboxMessage) 
             recording_tenant_id=message.tenant_id,
             commit=False,
         )
+
+
+def stock_fact_consumers() -> list[tuple[str, str, Callable[[Session, OutboxMessage], None]]]:
+    """(event type, consumer name, handler) of every Vehicle consumer of Stock's
+    facts about the records a Betrieb holds — the worker registers exactly these:
+    the stock-holding projection (KAN-667) and, on `vin_assigned`, the bought car's
+    record learning the car (KAN-949)."""
+
+    from app.vehicle.services.stock_holding import CONSUMERS as stock_holding_consumers
+    from app.vehicle.services.stock_purchase_record import CONSUMER_NAME, EVENT_TYPE
+
+    return [
+        *((event, name, handle_stock_holding_message) for event, name in stock_holding_consumers.items()),
+        (EVENT_TYPE, CONSUMER_NAME, handle_stock_purchase_message),
+    ]
