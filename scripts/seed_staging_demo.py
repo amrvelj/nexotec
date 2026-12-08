@@ -493,11 +493,11 @@ def _main_deployed() -> None:
     # step only. The first manager and the Betrieb's MFA enforcement still run
     # — a typo must not leave MFA switched off — and the run exits 1 at the end,
     # so the deploy log still names a variable to fix.
-    staff = _platform_admin_data()
-    staff_refusal = staff if isinstance(staff, str) else None
+    staff_data = _platform_admin_data()
+    staff_refusal = staff_data if isinstance(staff_data, str) else None
+    staff = None if isinstance(staff_data, str) else staff_data
     if staff_refusal is not None:
         print(staff_refusal)
-        staff = None
     if os.environ.get("DMS_SEED_DEMO_PASSWORD"):
         print("DMS_SEED_DEMO_PASSWORD is set but not read on staging (KAN-551); delete it.")
     mailer = get_mailer()
