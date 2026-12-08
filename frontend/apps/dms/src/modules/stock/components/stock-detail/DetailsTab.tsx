@@ -10,7 +10,7 @@ import { isStaleVersion } from '../../../../utils/apiRefusal'
 import { formatCurrencyChf, formatDateOnly, formatKilometres, formatNumber } from '../../../../utils/format'
 import { isChassisNumber } from '../../../../utils/vin'
 import { MileageInlineEditor } from '../../../../shared/MileageField'
-import { useVehicleLastKnownMileage } from '../../../../shared/useVehicleLastKnownMileage'
+import { useLastKnownMileage } from '../../../../shared/useLastKnownMileage'
 import { MileageRefused, parseMileage } from '../../../../shared/mileage'
 import { AgeingDot } from '../AgeingDot'
 import { AttachConfigurationButton } from './AttachConfigurationButton'
@@ -205,7 +205,7 @@ export function DetailsTab({
     enabled: item.configurationId != null && (item.firstRegistrationDate == null || item.odometerKm == null),
   })
   // KAN-950: a bought car's record holds its readings; the stock odometer is checked against them too.
-  const lastKnownMileage = useVehicleLastKnownMileage(item.vehicleId, item.odometerKm)
+  const lastKnownMileage = useLastKnownMileage(item.vehicleId, item.odometerKm)
   // A trade-in confirmed without a configuration brings its car in its valuation (the item's
   // `valuationRef`, ADR-074): that is where its first registration and km stand. A refused read
   // (no valuation access) leaves «—».

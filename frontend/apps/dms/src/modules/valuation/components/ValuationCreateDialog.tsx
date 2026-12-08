@@ -27,7 +27,7 @@ import { useFieldHint } from '../../../hooks/useFieldHint'
 import { apiRefusalText } from '../../../utils/apiRefusal'
 import { MileageField } from '../../../shared/MileageField'
 import { useMileageCheck } from '../../../shared/useMileageCheck'
-import { useVehicleLastKnownMileage } from '../../../shared/useVehicleLastKnownMileage'
+import { useLastKnownMileage } from '../../../shared/useLastKnownMileage'
 import { useMissingFields } from '../../../shared/useMissingFields'
 
 export interface ValuationCreateDialogProps {
@@ -125,7 +125,7 @@ export function ValuationCreateDialog({
   const [mileageText, setMileageText] = useState(String(c?.mileageKm ?? supersedes?.mileage ?? ''))
   // KAN-950: the car's record readings when it has one (the prefill's, the configuration's or the
   // replaced valuation's record), and the replaced valuation's mileage — the higher of them.
-  const lastKnownMileage = useVehicleLastKnownMileage(
+  const lastKnownMileage = useLastKnownMileage(
     vehicle?.vehicleId ?? c?.vehicleId ?? supersedes?.vehicleId ?? null,
     supersedes?.mileage ?? null,
   )

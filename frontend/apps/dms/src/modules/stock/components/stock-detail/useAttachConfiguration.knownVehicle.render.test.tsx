@@ -9,7 +9,7 @@ import { useAttachConfiguration } from './useAttachConfiguration'
 
 // KAN-950 (re-review finding): «Konfiguration zuordnen» on a car that already has its
 // vehicle record hands that record to the configurator, so the mileage typed there is
-// checked against the car's readings (`knownVehicleId`, `useVehicleLastKnownMileage`).
+// checked against the car's readings (`knownVehicleId`, `useLastKnownMileage`).
 
 const seen: Array<string | null | undefined> = []
 vi.mock('../../../vehicle', async (importOriginal) => {

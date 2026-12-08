@@ -11,7 +11,7 @@ import { lastKnownReading } from './mileage'
  * either asks for confirmation. Shares the Vehicle 360's cache key; a refused or failed read
  * leaves only `own` (the field never blocks on it).
  */
-export function useVehicleLastKnownMileage(vehicleId: string | null | undefined, own: number | null | undefined): number | null {
+export function useLastKnownMileage(vehicleId: string | null | undefined, own: number | null | undefined): number | null {
   const readings = useQuery({
     queryKey: ['vehicle-mdm', vehicleId, 'odometer-readings'],
     queryFn: () => api.get<VehicleOdometerReadingRead[]>(`/vehicle-mdm/${vehicleId}/odometer-readings`),
