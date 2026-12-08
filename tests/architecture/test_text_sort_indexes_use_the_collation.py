@@ -25,8 +25,9 @@ from app.core.text_collation import TextSortKey, is_identifier_text, is_plain_te
 # with why that is acceptable. A new one fails until someone decides.
 _CONTACT_GRID_REASON = (
     "KAN-461 PR-2 (ADR-067): {what}, worked out from `{table}` and never stored on the contact; it sorts as a word "
-    "under the collation, as its source column would. One group's contacts are sorted; at 50'000 a sort here "
-    "measured over the 250 ms budget — KAN-1086 decides the read model that indexes it"
+    "under the collation, as its source column would. One group's contacts are sorted; no index serves it. At 50'000 "
+    "contacts the worked-out columns hold 59 of the 60 cases over the 250 ms p95 budget (up to 1.7 s) — KAN-1086 "
+    "decides the read model that indexes them"
 )
 _DERIVED_WORD_SORTS: dict[tuple[str, str], str] = {
     ("app.parts.services.article_grid.ARTICLE_COLUMNS", "article_group_name"): (
@@ -91,8 +92,8 @@ _DERIVED_WORD_SORTS: dict[tuple[str, str], str] = {
     ),
     ("app.contact.services.contact_grid.CONTACT_COLUMNS", "grid_name_sort"): (
         "KAN-461 PR-2: «Name» — the company, else last name then first name — an expression over the contact's own "
-        "columns, the order the list had when it sorted by `lastName`. One group's contacts are sorted; measured "
-        "over the 250 ms budget at 50'000, KAN-1086 decides the read model"
+        "columns, the order the list had when it sorted by `lastName`. One group's contacts are sorted; within the "
+        "250 ms p95 budget at 50'000 contacts. An expression index could serve it if a larger group needs one"
     ),
 }
 
