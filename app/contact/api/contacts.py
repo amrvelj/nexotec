@@ -57,6 +57,7 @@ from app.contact.services import addresses as addresses_service
 from app.contact.services import contact as contact_service
 from app.contact.services import contact_channels as contact_channels_service
 from app.contact.services import contact_common as contact_common_service
+from app.contact.services import contact_grid
 from app.contact.services import contact_merge as contact_merge_service
 from app.contact.services import contact_search as contact_search_service
 from app.contact.services import external_ids as external_ids_service
@@ -65,7 +66,6 @@ from app.contact.services import projections as projections_service
 from app.contact.services import roles as roles_service
 from app.contact.services import vehicle_party as vehicle_party_service
 from app.contact.services import vehicle_party_reads as vehicle_party_reads_service
-from app.contact.services.contact_grid import CONTACT_COLUMNS, DEFAULT_CONTACT_SORT, contact_grid_schema
 from app.core.audit_schemas import AuditEventRead
 from app.core.auth import Principal, get_current_principal, require_access_role
 from app.core.concurrency import check_version, require_if_match
@@ -178,7 +178,7 @@ def list_contact_advisor_options(
     ),
 )
 def get_contact_grid_schema(principal: Principal = Depends(get_current_principal)):
-    return contact_grid_schema()
+    return contact_grid.contact_grid_schema()
 
 
 @router.get("/contacts/{contact_id}", response_model=ContactRead)
@@ -379,7 +379,7 @@ def list_contacts(
     db: Session = Depends(get_db),
 ):
     query = parse_list_query(
-        CONTACT_COLUMNS, filters=filter, sort=sort, default_sort=DEFAULT_CONTACT_SORT, limit=limit, cursor=cursor
+        contact_grid.CONTACT_COLUMNS, filters=filter, sort=sort, default_sort=contact_grid.DEFAULT_CONTACT_SORT, limit=limit, cursor=cursor
     )
     rows, next_cursor, total, total_is_estimate = contact_search_service.list_contacts(
         db,
