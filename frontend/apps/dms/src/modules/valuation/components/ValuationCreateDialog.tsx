@@ -123,8 +123,12 @@ export function ValuationCreateDialog({
   // KAN-950 (Anto, 2026-12-03): typed into the shared mileage field — a «-» or a decimal refused
   // there; below the valued car's last valuation («Neu bewerten») sent only once confirmed.
   const [mileageText, setMileageText] = useState(String(c?.mileageKm ?? supersedes?.mileage ?? ''))
-  // KAN-950: the car's record readings when it has one, else the replaced valuation's mileage.
-  const lastKnownMileage = useVehicleLastKnownMileage(vehicle?.vehicleId ?? c?.vehicleId ?? null, supersedes?.mileage ?? null)
+  // KAN-950: the car's record readings when it has one (the prefill's, the configuration's or the
+  // replaced valuation's record), and the replaced valuation's mileage — the higher of them.
+  const lastKnownMileage = useVehicleLastKnownMileage(
+    vehicle?.vehicleId ?? c?.vehicleId ?? supersedes?.vehicleId ?? null,
+    supersedes?.mileage ?? null,
+  )
   const mileageCheck = useMileageCheck(mileageText, setMileageText, lastKnownMileage)
   const mileage = mileageCheck.km
   // KAN-353: a car first registered before 1981 may carry a chassis number in

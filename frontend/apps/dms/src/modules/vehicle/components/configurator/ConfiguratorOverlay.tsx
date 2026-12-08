@@ -100,6 +100,7 @@ export function ConfiguratorOverlay({
   initialMode,
   existing = null,
   initialVin = '',
+  knownVehicleId = null,
   onCommitted,
   hostOwnsVin,
   onClose,
@@ -125,7 +126,7 @@ export function ConfiguratorOverlay({
   const [savedMileage, setSavedMileage] = useState<number | null>(existing?.mileageKm ?? null)
   const setMileageText = useCallback((text: string) => setDraft((prev) => (prev ? { ...prev, mileageKm: text } : prev)), [])
   // A configuration linked to a vehicle record checks against the car's readings too.
-  const lastKnownMileage = useVehicleLastKnownMileage(existing?.vehicleId, savedMileage)
+  const lastKnownMileage = useVehicleLastKnownMileage(existing?.vehicleId ?? knownVehicleId, savedMileage)
   const mileageCheck = useMileageCheck(draft?.mileageKm ?? '', setMileageText, lastKnownMileage)
   // KAN-557: the VIN field's own refusal when the host owns the VIN.
   const [vinError, setVinError] = useState<string | null>(null)

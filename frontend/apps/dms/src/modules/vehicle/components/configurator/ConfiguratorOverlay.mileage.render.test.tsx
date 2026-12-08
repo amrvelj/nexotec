@@ -58,11 +58,12 @@ function install() {
   return { saved: () => saved }
 }
 
-function renderOverlay(onCommitted = vi.fn(), linked = false) {
+function renderOverlay(onCommitted = vi.fn(), linked = false, knownVehicleId: string | null = null) {
   renderWithProviders(
     <ConfiguratorOverlay
       allowedModes={['record']}
       existing={configurationRead({ mode: 'record', mileageKm: 30000, ...(linked ? { vehicleId: 'veh-1', vehicleLabel: 'F-000001' } : {}) })}
+      knownVehicleId={knownVehicleId}
       onCommitted={onCommitted}
       onClose={vi.fn()}
     />,
@@ -115,5 +116,17 @@ describe('ConfiguratorOverlay — the record mode mileage is the shared mileage 
     await user.click(screen.getByRole('button', { name: t('configurator.save') }))
     expect(await screen.findByText(t('common.mileage.confirmMissing'))).toBeInTheDocument()
     expect(ctx.saved()).toHaveLength(0)
+  })
+
+  it('opened by a host that knows the car (a valuation from the Vehicle 360), its record readings count before any link (re-review finding)', async () => {
+    const user = userEvent.setup()
+    install()
+    renderOverlay(vi.fn(), false, 'veh-1')
+    const field = await screen.findByRole('textbox', { name: t('configurator.summary.mileage') })
+    await user.clear(field)
+    await user.type(field, '35000')
+    await waitFor(() =>
+      expect(screen.getByTestId('mileage-below-last')).toHaveTextContent(t('common.mileage.belowLast', { last: "41'000 km" })),
+    )
   })
 })

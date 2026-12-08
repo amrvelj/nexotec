@@ -42,6 +42,10 @@ export interface ConfiguratorOverlayProps {
    * from the vehicle) prefills phase 1's identification input with its VIN,
    * so nobody types it twice. */
   initialVin?: string
+  /** KAN-950: the vehicle record the host already knows the car by (a valuation requested
+   * from the Vehicle 360) — its readings are the mileage's last known value before the
+   * configuration is linked to it. */
+  knownVehicleId?: string | null
   /** Called with the saved configuration when the advisor commits. May be
    * async; a rejected `HostCommitError` is shown in the overlay. */
   onCommitted: (configuration: ConfigurationRead) => void | Promise<void>

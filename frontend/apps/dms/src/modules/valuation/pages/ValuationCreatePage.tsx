@@ -86,6 +86,7 @@ export function ValuationCreatePage() {
         <ConfiguratorOverlay
           allowedModes={['record']}
           initialVin={vehicle?.vin}
+          knownVehicleId={vehicleId}
           onCommitted={(captured) => {
             setConfiguration(captured)
             setStep('form')

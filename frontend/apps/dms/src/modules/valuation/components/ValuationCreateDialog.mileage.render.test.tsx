@@ -104,4 +104,23 @@ describe('ValuationCreateDialog — the shared mileage field (KAN-950)', () => {
     await user.click(within(dialog).getByRole('button', { name: t('valuationCreate.submit') }))
     expect(backend.callsTo(/^\/valuations$/, 'POST')).toHaveLength(0)
   })
+
+  it("«Neu bewerten» checks against the car's record readings, not only the replaced valuation (re-review finding)", async () => {
+    const user = userEvent.setup()
+    const backend = install()
+    renderWithProviders(
+      <ValuationCreateDialog
+        opened
+        onClose={() => {}}
+        onCreated={() => {}}
+        supersedes={{ ...SUPERSEDED, mileage: 50000, vehicleId: 'veh-1' } as ValuationRead}
+      />,
+    )
+    const dialog = await screen.findByRole('dialog')
+    await waitFor(() => expect(backend.callsTo(/odometer-readings$/, 'GET')).toHaveLength(1))
+    const field = within(dialog).getByRole('textbox', { name: t('valuationCreate.mileage') })
+    await user.clear(field)
+    await user.type(field, '60000') // above the replaced valuation's 50'000, below the car's 64'000
+    expect(within(dialog).getByTestId('mileage-below-last')).toHaveTextContent(t('common.mileage.belowLast', { last: "64'000 km" }))
+  })
 })
