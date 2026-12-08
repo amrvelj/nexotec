@@ -49,6 +49,14 @@ register_handlers` lists them:
   whose clock it was, when somebody else corrected it (the desk), linking to
   the job on the phone — not for his own correction, not when he no longer works in the
   Betrieb. Aftersales states the fact in the correction's own transaction.
+- KAN-1005 (ruling 211): the same consumer tells the technician a position was marked done
+  for him at the desk (`recordedBy` set and not him): `assignment.workshop_position_done_for`.
+- `aftersales.service_order_clock.added` ->
+  `platform.assignment_notification_on_workshop_clock_added`
+  (`handle_service_order_clock_added_message`, KAN-1005, ruling 211): one
+  `assignment.workshop_clock_added` notification to the person the desk added worked time
+  for, linking to the job on the phone — not when he recorded it himself, not when he no
+  longer works in the Betrieb.
 - `aftersales.service_order_quality_check.failed` ->
   `platform.assignment_notification_on_quality_check_failed`
   (`handle_quality_check_failed_message`, KAN-815, decision 58): one
@@ -209,12 +217,16 @@ def handle_service_order_position_done_message(db: Session, message: OutboxMessa
     if dealership_id is None:
         raise ValueError(f"{message.event_type} message {message.id} names no business.")
     done_by = message.payload.get("doneBy")
+    recorded_by = message.payload.get("recordedBy")
+    # KAN-1005 (ruling 211): «done for» him at the desk — the technician is told, unless he
+    # recorded it himself.
+    done_for = done_by is not None and recorded_by is not None and recorded_by != done_by
     people = [
         person
         for person in dict.fromkeys(uuid.UUID(value) for value in message.payload.get("people") or [])
         if done_by is None or person != uuid.UUID(done_by)
     ]
-    if not people:
+    if not people and not done_for:
         return
     acting = {user.id for user in user_reads.list_active_users_acting_in(db, dealership_id=dealership_id)}
     order_id = uuid.UUID(message.payload["serviceOrderId"])
@@ -225,6 +237,17 @@ def handle_service_order_position_done_message(db: Session, message: OutboxMessa
         "jobName": str(message.payload["jobName"])[:64],
         "positionText": str(message.payload["positionText"])[:64],
     }
+    if done_for and uuid.UUID(done_by) in acting:
+        notifications.notify(
+            db,
+            NotificationEventCode.WORKSHOP_POSITION_DONE_FOR,
+            user_id=uuid.UUID(done_by),
+            subject=notifications.NotificationSubject(
+                type="service_order", id=order_id, link=_workshop_job_link(message.payload)
+            ),
+            dealership_id=dealership_id,
+            params={**params, "recordedBy": str(message.payload.get("recordedByLabel") or "")[:64]},
+        )
     for user_id in people:
         if user_id not in acting:
             continue
@@ -271,6 +294,38 @@ def handle_service_order_clock_corrected_message(db: Session, message: OutboxMes
             # title only, never these texts).
             "positionText": str(payload["positionText"])[:64],
             "correctedBy": str(payload["correctedByLabel"])[:64],
+        },
+    )
+
+
+def handle_service_order_clock_added_message(db: Session, message: OutboxMessage) -> None:
+    """KAN-1005 (ruling 211: «he is told»): Aftersales' fact that the desk added worked time for
+    a person who did not clock becomes an `assignment` notification to him, linking to the job
+    on the phone — not when he recorded it himself, not when he no longer works in the Betrieb.
+    The payload is trusted for ids, the order number, the position's text and the recorder's
+    name only."""
+
+    dealership_id = message.tenant_id
+    if dealership_id is None:
+        raise ValueError(f"{message.event_type} message {message.id} names no business.")
+    payload = message.payload
+    person = uuid.UUID(payload["person"])
+    if uuid.UUID(payload["recordedBy"]) == person:
+        return
+    if user_reads.get_active_user_acting_in(db, dealership_id=dealership_id, user_id=person) is None:
+        return
+    notifications.notify(
+        db,
+        NotificationEventCode.WORKSHOP_CLOCK_ADDED,
+        user_id=person,
+        subject=notifications.NotificationSubject(
+            type="service_order", id=uuid.UUID(payload["serviceOrderId"]), link=_workshop_job_link(payload)
+        ),
+        dealership_id=dealership_id,
+        params={
+            "orderNumber": str(payload["orderNumber"])[:64],
+            "positionText": str(payload["positionText"])[:64],
+            "recordedBy": str(payload["recordedByLabel"])[:64],
         },
     )
 

@@ -58,6 +58,7 @@ function billing(overrides: Partial<BillingRead> = {}): BillingRead {
     costCeiling: null,
     paymentTerms: { code: null, days: 30, source: 'dealership_default', locked: false, contactCode: null, orderCode: null },
     package: null,
+    packageVersions: [],
     ...overrides,
   }
 }
@@ -156,7 +157,7 @@ describe('D11 «Rechnungsbereit» (KAN-816)', () => {
       version: 9,
       readyForBilling: true,
       package: {
-        packageId: 'pkg-1', payer: 'customer', madeAt: '2026-12-01T10:00:00Z', madeBy: 'user-1',
+        packageId: 'pkg-1', version: 1, payer: 'customer', madeAt: '2026-12-01T10:00:00Z', madeBy: 'user-1',
         invoiceRecipientContactId: 'contact-1', invoiceRecipientLabel: 'Muster AG',
         lines: [{ positionId: 'pos-1', kind: 'labour_time', text: 'Bremsen', minutes: '45.00', net: '112.50' }],
         vatLines: [{ rate: '8.10', net: '112.50', vat: '9.11' }], net: '112.50', vat: '9.11', total: '121.61',
@@ -183,6 +184,74 @@ describe('D11 «Rechnungsbereit» (KAN-816)', () => {
     expect(screen.getByTestId('billing-total')).toHaveTextContent('121.60')
     expect(screen.getByTestId('billing-terms')).toHaveTextContent(t('serviceOrderBilling.terms.codes.on_delivery'))
     expect(screen.queryByTestId('billing-confirm')).not.toBeInTheDocument()
+  })
+
+  // KAN-964 (ruling 207, check 53): «Rechnungsbereit zurücknehmen» and the package's versions.
+  const PACKAGE = {
+    packageId: 'pkg-2', version: 2, payer: 'customer', madeAt: '2026-12-02T10:00:00Z', madeBy: 'user-1',
+    invoiceRecipientContactId: 'contact-1', invoiceRecipientLabel: 'Muster AG',
+    lines: [{ positionId: 'pos-1', kind: 'labour_time', text: 'Bremsen', minutes: '45.00', net: '112.50' }],
+    vatLines: [{ rate: '8.10', net: '112.50', vat: '9.11' }], net: '112.50', vat: '9.11', total: '121.61',
+    rounding: '-0.01', roundedTotal: '121.60', paymentTerms: null, paymentTermsDays: 30,
+    paymentTermsSource: 'dealership_default' as const,
+  }
+  const VERSIONS = [
+    { packageId: 'pkg-1', version: 1, madeAt: '2026-12-01T10:00:00Z', madeByLabel: 'Sandra Keller', roundedTotal: '98.30',
+      invoiced: false, takenBack: { reason: 'Wischerblätter dazu', takenBackAt: '2026-12-01T15:00:00Z', takenBackByLabel: 'Sandra Keller' } },
+    { packageId: 'pkg-2', version: 2, madeAt: '2026-12-02T10:00:00Z', madeByLabel: 'Sandra Keller', roundedTotal: '121.60',
+      invoiced: false, takenBack: null },
+  ]
+
+  it('KAN-964: lists every version, the one taken back with who, when and why', async () => {
+    renderTab(billing({ version: 9, readyForBilling: true, package: PACKAGE, packageVersions: VERSIONS }))
+
+    const versions = await screen.findAllByTestId('billing-version')
+    expect(versions).toHaveLength(2)
+    expect(versions[0]).toHaveTextContent(t('serviceOrderBilling.versions.version', { version: 1 }))
+    expect(versions[0]).toHaveTextContent(t('serviceOrderBilling.versions.takenBackBadge'))
+    expect(within(versions[0]).getByTestId('billing-version-taken-back')).toHaveTextContent('Wischerblätter dazu')
+    expect(within(versions[0]).getByTestId('billing-version-taken-back')).toHaveTextContent('01.12.2026, 16:00')
+    expect(versions[1]).not.toHaveTextContent(t('serviceOrderBilling.versions.takenBackBadge'))
+    expect(screen.getByTestId('billing-ready')).toHaveTextContent(t('serviceOrderBilling.versions.current', { version: 2 }))
+  })
+
+  it('KAN-964: «Rechnungsbereit zurücknehmen» asks for the reason beside its field, then sends it under If-Match', async () => {
+    const backend = renderTab(
+      billing({ version: 9, readyForBilling: true, package: PACKAGE, packageVersions: VERSIONS.slice(1) }),
+      [{ method: 'POST', match: /\/ready-for-billing\/take-back$/, handler: () => billing({ version: 10, packageVersions: VERSIONS.slice(1) }) }],
+    )
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByTestId('billing-take-back'))
+    const dialog = await screen.findByRole('dialog', { name: t('serviceOrderBilling.takeBack.title') })
+    await user.click(within(dialog).getByRole('button', { name: t('serviceOrderBilling.takeBack.submit') }))
+    expect(await within(dialog).findByText(t('serviceOrderBilling.takeBack.reasonMissing'))).toBeInTheDocument()
+    expect(backend.callsTo(/\/take-back$/, 'POST')).toHaveLength(0)
+
+    await user.type(within(dialog).getByRole('textbox', { name: (n) => n.startsWith(t('serviceOrderBilling.takeBack.reason')) }), 'Falscher Ansatz')
+    await user.click(within(dialog).getByRole('button', { name: t('serviceOrderBilling.takeBack.submit') }))
+
+    await waitFor(() => expect(backend.callsTo(/\/take-back$/, 'POST')).toHaveLength(1))
+    const [call] = backend.callsTo(/\/take-back$/, 'POST')
+    expect(call.body).toEqual({ reason: 'Falscher Ansatz' })
+    expect(call.headers.get('If-Match')).toBe('9')
+    expect(await screen.findByTestId('billing-confirm')).toBeInTheDocument() // open again: «Rechnungsbereit» is offered
+  })
+
+  it('KAN-964: a refusal once Finance invoiced the version names the credit note', async () => {
+    renderTab(
+      billing({ version: 9, readyForBilling: true, package: PACKAGE, packageVersions: VERSIONS.slice(1) }),
+      [{
+        method: 'POST', match: /\/ready-for-billing\/take-back$/,
+        handler: () => status(409, { error: { code: 'conflict', message: 'x', details: { reason: 'service_order_billing_invoiced', version: 2 } } }),
+      }],
+    )
+    const user = userEvent.setup()
+    await user.click(await screen.findByTestId('billing-take-back'))
+    const dialog = await screen.findByRole('dialog', { name: t('serviceOrderBilling.takeBack.title') })
+    await user.type(within(dialog).getByRole('textbox', { name: (n) => n.startsWith(t('serviceOrderBilling.takeBack.reason')) }), 'Zu spät')
+    await user.click(within(dialog).getByRole('button', { name: t('serviceOrderBilling.takeBack.submit') }))
+    expect(await within(dialog).findByText(t('apiRefusal.reasons.service_order_billing_invoiced', { version: '2' }))).toBeInTheDocument()
   })
 
   it('shows the terms locked under a credit block', async () => {

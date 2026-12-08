@@ -102,5 +102,23 @@
   },
   "position": {
     "toBill": "Zu verrechnen: {{time}}"
+  },
+  "takeBack": {
+    "button": "Rechnungsbereit zurücknehmen",
+    "title": "Rechnungsbereit zurücknehmen",
+    "body": "Der Auftrag wird wieder angenommen und kann geändert werden. Version {{version}} des Pakets bleibt erhalten und wird als zurückgenommen markiert; das nächste «Rechnungsbereit» macht die nächste Version. Eine erfolgte Übergabe bleibt bestehen.",
+    "reason": "Grund",
+    "reasonMissing": "Warum wird «Rechnungsbereit» zurückgenommen?",
+    "submit": "Zurücknehmen",
+    "failed": "«Rechnungsbereit» konnte nicht zurückgenommen werden."
+  },
+  "versions": {
+    "title": "Versionen des Pakets",
+    "current": "Version {{version}}.",
+    "version": "Version {{version}}",
+    "made": "{{when}}, {{by}}, {{total}}",
+    "takenBackBadge": "Zurückgenommen",
+    "invoiced": "Rechnung gestellt",
+    "takenBack": "Zurückgenommen von {{by}} am {{when}}: {{reason}}"
   }
 }

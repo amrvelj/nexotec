@@ -135,6 +135,14 @@
       "title": "Ihre Stempelung wurde korrigiert",
       "body": "Ihre Stempelung auf der Position «{{positionText}}» des Auftrags {{orderNumber}} wurde von {{correctedBy}} korrigiert."
     },
+    "workshopPositionDoneFor": {
+      "title": "Eine Position wurde für Sie als erledigt erfasst",
+      "body": "{{recordedBy}} hat die Position «{{positionText}}» der Gruppe «{{jobName}}» auf dem Auftrag {{orderNumber}} für Sie als erledigt erfasst."
+    },
+    "workshopClockAdded": {
+      "title": "Für Sie wurde Arbeitszeit nachgetragen",
+      "body": "{{recordedBy}} hat für Sie Arbeitszeit auf der Position «{{positionText}}» des Auftrags {{orderNumber}} nachgetragen."
+    },
     "workshopQualityCheckFailed": {
       "title": "Kontrolle nicht bestanden",
       "body": "Die Qualitätskontrolle des Auftrags {{orderNumber}}, an dem Sie gearbeitet haben, ist nicht bestanden ({{checkedBy}}): «{{note}}»"

@@ -123,6 +123,22 @@ CHECKS: dict[int, list[str]] = {
          F + "pages/WorkshopPhone.render.test.tsx::heads with the plate and the job, shows the times per position",
          F + "components/order-detail/WorkTimeTab.render.test.tsx::shows each labour position with its offered time in AW"],
     # Version 0.9 (5.12.2026) added checks 50 to 54, each built by its ticket of slice 2; listed as they land.
+    50: [A + "test_kan1005_desk_finishes_for_a_technician.py::test_check_50_the_desk_marks_a_position_done_for_him_and_the_position_says_who_when_why",
+         A + "test_kan1005_desk_finishes_for_a_technician.py::test_check_50_he_is_told_and_nobody_else_is",
+         A + "test_kan1005_desk_finishes_for_a_technician.py::test_check_50_refused_while_the_vin_is_missing",
+         A + "test_kan1005_desk_finishes_for_a_technician.py::test_check_50_a_technician_cannot_do_it_and_a_frozen_order_refuses",
+         F + "components/order-detail/DeskFinishDialogs.render.test.tsx::check 50: a position done for him shows his name"],
+    51: [A + "test_kan1005_desk_finishes_for_a_technician.py::test_check_51_the_desk_adds_worked_time_for_him_and_it_shows_who_recorded_it",
+         A + "test_kan1005_desk_finishes_for_a_technician.py::test_check_51_he_is_told",
+         A + "test_kan1005_desk_finishes_for_a_technician.py::test_check_51_it_never_overlaps_another_clock_of_his",
+         A + "test_kan1005_desk_finishes_for_a_technician.py::test_check_51_the_choice_of_the_time_to_bill_opens_again",
+         F + "components/order-detail/DeskFinishDialogs.render.test.tsx::check 51: an added clock shows who added it"],
+    53: [A + "test_kan964_take_back.py::test_check_53_taken_back_the_order_is_accepted_again_and_version_1_stays_marked",
+         A + "test_kan964_take_back.py::test_check_53_the_next_rechnungsbereit_makes_version_2_and_both_stay_visible",
+         A + "test_kan964_take_back.py::test_check_53_always_with_a_reason_and_only_from_ready_for_billing",
+         A + "test_kan964_take_back.py::test_check_53_a_technician_cannot_take_it_back",
+         A + "test_kan964_take_back.py::test_check_53_once_finance_invoiced_the_version_it_is_refused_naming_the_credit_note",
+         F + "components/order-detail/BillingTab.render.test.tsx::KAN-964: «Rechnungsbereit zurücknehmen» asks for the reason"],
     52: [A + "test_kan1005_handover_payment.py::test_check_52_the_handover_records_amount_method_who_and_when",
          A + "test_kan1005_handover_payment.py::test_a_wrong_entry_is_corrected_by_a_new_entry_with_a_reason",
          A + "test_kan1005_handover_payment.py::test_the_database_refuses_a_change_of_a_payment",
@@ -143,9 +159,10 @@ def _tests_in(path: str) -> frozenset[str]:
 
 
 def test_every_check_of_section_7_has_its_tests():
-    # Checks 1 to 49 all have tests; of version 0.9's checks 50 to 54, those built so far (KAN-1005: 52).
+    # Checks 1 to 49 all have tests; of version 0.9's checks 50 to 54, those built so far (KAN-1005: 50, 51, 52;
+    # KAN-964: 53). Check 54 waits for KAN-964's complete package (criterion 7).
     assert set(range(1, 50)) <= set(CHECKS) <= set(range(1, 55))
-    assert {52} <= set(CHECKS)
+    assert {50, 51, 52, 53} <= set(CHECKS)
     assert all(CHECKS[n] for n in CHECKS)
 
 

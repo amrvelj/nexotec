@@ -6,10 +6,17 @@
   when. While it exists the position's quantity to bill is locked; reopening the
   choice deletes it (the history keeps it), and a clock corrected on the position
   reopens it in the correction's own transaction (decision 81).
-- `service_order_billing_package`: the package for the customer, made once when
+- `service_order_billing_package`: the package for the customer, made when
   «Rechnungsbereit» is confirmed — the positions, net, VAT, «Rundung», the
   total, the payment terms. A stored record of what was said: it never changes
-  when a rate, a setting or a text changes later.
+  when a rate, a setting or a text changes later. KAN-964 (ADR-278 (5), ruling 207):
+  numbered versions per order; taking «Rechnungsbereit» back keeps the version and the
+  next «Rechnungsbereit» makes the next one. The database refuses UPDATE and DELETE
+  (ADR-276).
+- `service_order_billing_withdrawal` (KAN-964, ruling 207): a version taken back — who
+  (the name as it stood), when and why. One per version; append-only.
+- `service_order_billing_invoice` (KAN-964, ADR-278 (6)): Finance's word that it issued an
+  invoice from a version — after it, taking back is refused. Append-only.
 """
 
 from __future__ import annotations
@@ -20,10 +27,11 @@ import uuid
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import JSON, CheckConstraint, ForeignKey, Integer, Numeric, String
+from sqlalchemy import JSON, CheckConstraint, ForeignKey, Index, Integer, Numeric, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.aftersales.models.service_order import LABEL_LENGTH, OrderPaymentTerms
+from app.core.append_only import refuse_changes_on
 from app.core.base import PrimaryKeyMixin, TenantScopedMixin, TimestampMixin
 from app.core.enum_type import StoredEnum
 from app.core.types import GUID, UTCDateTime
@@ -76,13 +84,14 @@ class ServiceOrderTimeToBill(PrimaryKeyMixin, TenantScopedMixin, TimestampMixin,
 
 
 class ServiceOrderBillingPackage(PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, Base):
-    """One package per order, for the customer (the one payer of this slice). Never changed."""
+    """One package per «Rechnungsbereit», for the customer (the one payer of this slice): version
+    1, 2, … of the order (KAN-964, ADR-278 (5)). Never changed, also not in the database."""
 
     __tablename__ = "service_order_billing_package"
 
-    service_order_id: Mapped[uuid.UUID] = mapped_column(
-        GUID(), ForeignKey("service_order.id"), nullable=False, unique=True
-    )
+    service_order_id: Mapped[uuid.UUID] = mapped_column(GUID(), ForeignKey("service_order.id"), nullable=False)
+    # KAN-964: the version's number within the order, from 1; a package made before it is 1.
+    version_number: Mapped[int] = mapped_column(Integer, nullable=False)
     made_at: Mapped[dt.datetime] = mapped_column(UTCDateTime(), nullable=False)
     made_by: Mapped[uuid.UUID] = mapped_column(
         GUID(), nullable=False, comment="Owned by the platform context (User.id). No DB-level FK."
@@ -114,4 +123,56 @@ class ServiceOrderBillingPackage(PrimaryKeyMixin, TenantScopedMixin, TimestampMi
             "(payment_terms IS NOT NULL) <> (payment_terms_days IS NOT NULL)",
             name="ck_service_order_billing_package_terms",
         ),
+        UniqueConstraint("service_order_id", "version_number", name="uq_service_order_billing_package_version"),
+        CheckConstraint("version_number >= 1", name="ck_service_order_billing_package_version_number"),
     )
+
+
+BILLING_REASON_LENGTH = 500
+
+
+class ServiceOrderBillingWithdrawal(PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, Base):
+    """«Rechnungsbereit» taken back (KAN-964; ruling 207, check 53): the version it took back,
+    who (the name as it stood), when and why. The version stays; the next «Rechnungsbereit»
+    makes the next one. Append-only (ADR-276)."""
+
+    __tablename__ = "service_order_billing_withdrawal"
+    __table_args__ = (
+        CheckConstraint("length(trim(reason)) > 0", name="ck_service_order_billing_withdrawal_reason"),
+        Index("ix_service_order_billing_withdrawal_order", "service_order_id"),
+    )
+
+    package_id: Mapped[uuid.UUID] = mapped_column(
+        GUID(), ForeignKey("service_order_billing_package.id"), nullable=False, unique=True
+    )
+    service_order_id: Mapped[uuid.UUID] = mapped_column(GUID(), ForeignKey("service_order.id"), nullable=False)
+    reason: Mapped[str] = mapped_column(String(BILLING_REASON_LENGTH), nullable=False)
+    withdrawn_at: Mapped[dt.datetime] = mapped_column(UTCDateTime(), nullable=False)
+    withdrawn_by: Mapped[uuid.UUID] = mapped_column(
+        GUID(), nullable=False, comment="Owned by the platform context (User.id). No DB-level FK."
+    )
+    withdrawn_by_label: Mapped[str] = mapped_column(String(LABEL_LENGTH), nullable=False)
+
+
+class ServiceOrderBillingInvoice(PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, Base):
+    """Finance issued an invoice from this package version (KAN-964, ADR-278 (6)): Finance lies
+    above Aftersales and says so by a call down (`aftersales.public.record_invoice_issued`).
+    From then on the order cannot be taken back; only a credit note corrects it. Until Finance
+    exists nothing writes it. Append-only (ADR-276)."""
+
+    __tablename__ = "service_order_billing_invoice"
+    __table_args__ = (Index("ix_service_order_billing_invoice_order", "service_order_id"),)
+
+    package_id: Mapped[uuid.UUID] = mapped_column(
+        GUID(), ForeignKey("service_order_billing_package.id"), nullable=False, unique=True
+    )
+    service_order_id: Mapped[uuid.UUID] = mapped_column(GUID(), ForeignKey("service_order.id"), nullable=False)
+    invoice_id: Mapped[uuid.UUID] = mapped_column(
+        GUID(), nullable=False, comment="Owned by the finance context (the invoice). No DB-level FK."
+    )
+    issued_at: Mapped[dt.datetime] = mapped_column(UTCDateTime(), nullable=False)
+
+
+refuse_changes_on(ServiceOrderBillingPackage.__table__)  # type: ignore[arg-type]
+refuse_changes_on(ServiceOrderBillingWithdrawal.__table__)  # type: ignore[arg-type]
+refuse_changes_on(ServiceOrderBillingInvoice.__table__)  # type: ignore[arg-type]

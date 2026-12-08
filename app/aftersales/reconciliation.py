@@ -51,7 +51,12 @@ from app.aftersales.models.order_planning import (
     ServiceOrderWorkEnd,
     ServiceOrderWorkFollow,
 )
-from app.aftersales.models.service_billing import ServiceOrderBillingPackage, ServiceOrderTimeToBill
+from app.aftersales.models.service_billing import (
+    ServiceOrderBillingInvoice,
+    ServiceOrderBillingPackage,
+    ServiceOrderBillingWithdrawal,
+    ServiceOrderTimeToBill,
+)
 from app.aftersales.models.service_clock import ServiceOrderClock, ServiceOrderClockCorrection
 from app.aftersales.models.service_order import (
     ServiceOrder,
@@ -92,7 +97,8 @@ ACTOR_TABLES = (ServiceOrder, ServiceOrderJob, ServiceOrderJobAnswer, ServiceOrd
                 ServiceOrderStay, ServicePackage, ServicePackagePosition, ServiceOrderBooking, ServiceOrderNoShow,
                 ServiceOrderBookingRelease, ServiceOrderClock, ServiceOrderWorkFollow,
                 ServiceOrderWorkEnd, ServiceOrderClockCorrection, ServiceOrderQualityCheck,
-                ServiceOrderTimeToBill, ServiceOrderBillingPackage, ServiceStayPayment)
+                ServiceOrderTimeToBill, ServiceOrderBillingPackage, ServiceStayPayment,
+                ServiceOrderBillingWithdrawal, ServiceOrderBillingInvoice)
 
 # A release decision still pending after this is a finding (the repair runs daily).
 _RELEASE_GRACE = dt.timedelta(days=1)
@@ -406,6 +412,13 @@ CHECKS: list[ReferenceCheck | StateCheck] = [
         source_model=ServiceOrderBillingPackage,
         source_row_id_column=ServiceOrderBillingPackage.id,
         source_fk_column=ServiceOrderBillingPackage.invoice_recipient_contact_id,
+    ),
+    # KAN-964: who took «Rechnungsbereit» back.
+    user_reference_check(
+        label="service_order_billing_withdrawal.withdrawn_by -> user.id",
+        source_model=ServiceOrderBillingWithdrawal,
+        source_row_id_column=ServiceOrderBillingWithdrawal.id,
+        source_fk_column=ServiceOrderBillingWithdrawal.withdrawn_by,
     ),
     # KAN-814 part 2d: the planner's end of a job's work.
     user_reference_check(

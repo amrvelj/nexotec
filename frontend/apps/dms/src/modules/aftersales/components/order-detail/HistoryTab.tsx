@@ -49,6 +49,8 @@ const KNOWN_ACTIONS = new Set([
   'service_order_position_done',
   'service_order_position_reopened',
   'service_order_clock_corrected',
+  // KAN-1005 (clock_corrections.py): worked time the desk added for a technician (ruling 211).
+  'service_order_clock_added',
   // KAN-815 (quality_checks.py): a quality check, passed or not.
   'service_order_quality_checked',
   // KAN-816 (billing.py): the time to bill chosen and reopened, the cost ceiling and terms, «Rechnungsbereit».
@@ -56,6 +58,8 @@ const KNOWN_ACTIONS = new Set([
   'service_order_bill_time_reopened',
   'service_order_billing_terms_set',
   'service_order_ready_for_billing',
+  // KAN-964 (billing.py): «Rechnungsbereit» taken back (ruling 207).
+  'service_order_billing_taken_back',
   // KAN-817 (departure.py): the car left — handed over, or «Fahrzeug geht: festhalten» on a cancelled order.
   'service_order_handed_over',
   'service_stay_payment_corrected',

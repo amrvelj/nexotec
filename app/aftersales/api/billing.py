@@ -13,10 +13,14 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from app.aftersales.models.service_billing import TimeToBillChoice
+from app.aftersales.models.service_order import ServiceOrderState
 from app.aftersales.schemas.billing import (
     BillingFindingRead,
     BillingPackageRead,
+    BillingPackageVersionRead,
     BillingRead,
+    BillingTakeBack,
+    BillingTakenBackRead,
     BillingTermsUpdate,
     BillingTotalsRead,
     BillingVatLineRead,
@@ -32,6 +36,7 @@ from app.core.concurrency import check_version, require_if_match
 from app.core.idempotent_route import IdempotentRoute
 from app.core.permissions import ModuleCode, require_entitlement, require_read, require_write
 from app.db import get_db
+from app.platform.public import get_group_display_labels
 
 router = APIRouter(
     tags=["aftersales"],
@@ -49,13 +54,20 @@ def _finding(f: billing.Finding) -> BillingFindingRead:
 def _read(db: Session, principal: Principal, order_id: uuid.UUID) -> BillingRead:
     order = get_order_or_404(db, tenant_id=principal.tenant_id, order_id=order_id)
     facts = billing.facts_of(db, order=order, group_id=principal.group_id)
-    package = billing.package_of(db, order.id)
+    versions = billing.packages_of(db, order.id)
+    withdrawals = billing.withdrawals_of(db, order.id) if versions else {}
+    invoices = billing.invoices_of(db, order.id) if versions else {}
+    # KAN-964: the package shown is the one in force — the latest, while the order is ready for
+    # billing; a version taken back is listed among `packageVersions` only.
+    ready = order.state is ServiceOrderState.READY_FOR_BILLING
+    package = versions[-1] if ready and versions else None
+    made_by = _labels(db, principal, order, {v.made_by for v in versions})
     totals = facts.totals
     terms = facts.terms
     return BillingRead(
         order_id=order.id,
         version=order.version,
-        ready_for_billing=package is not None,
+        ready_for_billing=ready,
         stops=[_finding(f) for f in facts.review.stops],
         warnings=[_finding(f) for f in facts.review.warnings],
         times=[
@@ -97,7 +109,27 @@ def _read(db: Session, principal: Principal, order_id: uuid.UUID) -> BillingRead
             contact_code=terms.contact_code, order_code=terms.order_code,
         ),
         package=None if package is None else BillingPackageRead.model_validate(billing.package_payload(package)),
+        package_versions=[
+            BillingPackageVersionRead(
+                package_id=v.id, version=v.version_number, made_at=v.made_at, made_by_label=made_by.get(v.made_by),
+                rounded_total=v.rounded_total, invoiced=v.id in invoices,
+                taken_back=None if v.id not in withdrawals else BillingTakenBackRead(
+                    reason=withdrawals[v.id].reason, taken_back_at=withdrawals[v.id].withdrawn_at,
+                    taken_back_by_label=withdrawals[v.id].withdrawn_by_label,
+                ),
+            )
+            for v in versions
+        ],
     )
+
+
+def _labels(db: Session, principal: Principal, order, user_ids: set[uuid.UUID]) -> dict:
+    if not user_ids:
+        return {}
+    _, users = get_group_display_labels(
+        db, group_id=principal.group_id, dealership_id=order.tenant_id, dealership_ids=set(), user_ids=user_ids
+    )
+    return users
 
 
 def _locked(db: Session, principal: Principal, order_id: uuid.UUID, if_match: int):
@@ -189,4 +221,25 @@ def make_ready_for_billing(
 
     order = _locked(db, principal, order_id, if_match)
     billing.make_ready_for_billing(db, order=order, group_id=principal.group_id, actor_id=principal.user_id)
+    return _read(db, principal, order_id)
+
+
+@router.post("/service-orders/{order_id}/ready-for-billing/take-back", response_model=BillingRead)
+def take_back_ready_for_billing(
+    order_id: uuid.UUID,
+    body: BillingTakeBack,
+    if_match: int = Depends(require_if_match),
+    principal: Principal = Depends(require_write(_DESK)),
+    db: Session = Depends(get_db),
+):
+    """«Rechnungsbereit zurücknehmen» (KAN-964; ruling 207, check 53): the order is accepted again
+    and can be changed; the package stays as its version, marked taken back; the next
+    «Rechnungsbereit» makes the next version. Always with a `reason`. 409
+    `service_order_not_released_for_billing` when the order is not ready for billing,
+    `service_order_billing_invoiced` once Finance issued an invoice from the version (only a credit
+    note corrects then). Also after the car left: the handover stays. A technician has no row
+    (403). If-Match: the order's version."""
+
+    order = _locked(db, principal, order_id, if_match)
+    billing.take_back(db, order=order, actor_id=principal.user_id, reason=body.reason)
     return _read(db, principal, order_id)

@@ -1031,6 +1031,22 @@ def _workshop_position_done(db_session, engine, monkeypatch):
     return message, told
 
 
+def _workshop_clock_added(db_session, engine, monkeypatch):
+    """KAN-1005 (ruling 211) — Aftersales' clock-added fact, the desk having added worked time
+    for Lea: platform tells Lea once."""
+
+    from app.platform.identity.models.notification import Notification
+    from tests.workshop_job_stopped_support import make_clock_added_fact, technician
+
+    dealership = _dealership(db_session)
+    lea = technician(db_session, dealership.id, name="Lea")
+    message = make_clock_added_fact(db_session, dealership.id, person=lea.id, recorded_by=uuid.uuid4())
+
+    def told(db: Session) -> int:
+        return db.scalar(select(func.count()).select_from(Notification).where(Notification.user_id == lea.id))
+
+    return message, told
+
 def _workshop_clock_corrected(db_session, engine, monkeypatch):
     """KAN-814 part 3b — Aftersales' clock-corrected fact from the real producer, the desk
     having corrected Lea's clock: platform tells Lea once."""
@@ -1764,6 +1780,7 @@ _FIXTURES: dict[str, Fixture] = {
     "platform.assignment_notification_on_workshop_job_stopped": _workshop_job_stopped,
     "platform.assignment_notification_on_workshop_position_done": _workshop_position_done,
     "platform.assignment_notification_on_workshop_clock_corrected": _workshop_clock_corrected,
+    "platform.assignment_notification_on_workshop_clock_added": _workshop_clock_added,
     "platform.assignment_notification_on_quality_check_failed": _workshop_quality_check_failed,
     "platform.assignment_notification_on_bookings_released": _bookings_released,
     "inventory.listings_withdrawn_on_offboarded": _listings_withdrawn_on_offboarded,

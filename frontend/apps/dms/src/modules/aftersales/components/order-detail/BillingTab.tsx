@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Alert, Button, Group, List, NumberInput, Paper, Select, SimpleGrid, Stack, Table, Text } from '@mantine/core'
-import { CircleAlert, OctagonX, ReceiptText } from 'lucide-react'
+import { Alert, Button, Group, List, NumberInput, Paper, Select, SimpleGrid, Stack, Table, Text, Textarea } from '@mantine/core'
+import { CircleAlert, OctagonX, ReceiptText, Undo2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Badge, ChfInput, FormDialog, slate, typography } from '@nexotec/ui-kit'
 import { api } from '../../../../api/client'
 import type {
   BillingFindingRead,
+  BillingPackageVersionRead,
   BillingRead,
+  BillingTakeBack,
   BillingTermsUpdate,
   OrderPaymentTerms,
   ServiceOrderRead,
@@ -15,6 +17,7 @@ import type {
   TimeToBillRead,
 } from '../../../../api/types'
 import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
+import { useMissingFields } from '../../../../shared/useMissingFields'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
 import { formatCurrencyChf } from '../../../../utils/format'
 import { clockDateTime } from '../../phone/workshopTime'
@@ -186,6 +189,51 @@ function TimeRow({
  * keeps, check 14), the cost ceiling «Kostendach» and the payment terms. «Rechnungsbereit»
  * asks once, naming the warnings; afterwards the package is shown as it was made.
  */
+/**
+ * KAN-964 (ruling 207, check 53): every version of the package, oldest first — when and by whom it
+ * was made, its total, and, for a version taken back, who took it back, when and why; a version
+ * Finance invoiced says so. Earlier versions stay visible (ADR-278 (5)).
+ */
+function PackageVersions({ versions, locale }: { versions: BillingPackageVersionRead[]; locale: string }) {
+  const { t } = useTranslation()
+  return (
+    <Paper withBorder radius="md" p="lg" data-testid="billing-versions">
+      <Text fw={600} mb="xs">
+        {t('serviceOrderBilling.versions.title')}
+      </Text>
+      <Stack gap={6}>
+        {versions.map((version) => (
+          <Stack key={version.packageId} gap={0} data-testid="billing-version">
+            <Group gap="xs">
+              <Text size="sm" fw={600}>
+                {t('serviceOrderBilling.versions.version', { version: version.version })}
+              </Text>
+              <Text size="sm">
+                {t('serviceOrderBilling.versions.made', {
+                  when: clockDateTime(version.madeAt, locale),
+                  by: version.madeByLabel ?? '—',
+                  total: formatCurrencyChf(decimal(version.roundedTotal)),
+                })}
+              </Text>
+              {version.takenBack && <Badge tone="slate">{t('serviceOrderBilling.versions.takenBackBadge')}</Badge>}
+              {version.invoiced && <Badge tone="success">{t('serviceOrderBilling.versions.invoiced')}</Badge>}
+            </Group>
+            {version.takenBack && (
+              <Text size="xs" c="dimmed" data-testid="billing-version-taken-back">
+                {t('serviceOrderBilling.versions.takenBack', {
+                  by: version.takenBack.takenBackByLabel,
+                  when: clockDateTime(version.takenBack.takenBackAt, locale),
+                  reason: version.takenBack.reason,
+                })}
+              </Text>
+            )}
+          </Stack>
+        ))}
+      </Stack>
+    </Paper>
+  )
+}
+
 export function BillingTab({
   order,
   canWrite,
@@ -205,6 +253,12 @@ export function BillingTab({
   const [error, setError] = useState<unknown>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [confirmOpen, setConfirmOpen] = useState(false)
+  // KAN-964 (ruling 207): «Rechnungsbereit zurücknehmen», always with a reason.
+  const [takeBackOpen, setTakeBackOpen] = useState(false)
+  const [takeBackReason, setTakeBackReason] = useState('')
+  const takeBackMissing = useMissingFields({
+    reason: takeBackReason.trim() ? undefined : t('serviceOrderBilling.takeBack.reasonMissing'),
+  })
   const [ceiling, setCeiling] = useState<number | ''>('')
   const [terms, setTerms] = useState<string>('')
 
@@ -274,12 +328,39 @@ export function BillingTab({
     setConfirmOpen(false)
   }
 
+  const takeBack = async () => {
+    if (!takeBackMissing.guard()) return
+    const path = `/service-orders/${order.id}/ready-for-billing/take-back`
+    const body: BillingTakeBack = { reason: takeBackReason.trim() }
+    const done = await write('takeBack', (version) =>
+      api.post<BillingRead>(path, body, { 'If-Match': String(version), ...idempotency.headers([path, body, version]) }),
+    )
+    if (done) {
+      idempotency.renew()
+      setTakeBackOpen(false)
+      setTakeBackReason('')
+    }
+  }
+
   const pkg = billing.package
   return (
     <Stack gap="md" data-testid="billing-tab">
       {pkg ? (
         <Alert color="green" icon={<ReceiptText size={18} />} title={t('serviceOrderBilling.ready.title')} data-testid="billing-ready">
-          {t('serviceOrderBilling.ready.body', { when: clockDateTime(pkg.madeAt, locale) })}
+          <Group justify="space-between" wrap="nowrap" align="flex-start">
+            <Text size="sm">
+              {t('serviceOrderBilling.ready.body', { when: clockDateTime(pkg.madeAt, locale) })}{' '}
+              {t('serviceOrderBilling.versions.current', { version: pkg.version })}
+            </Text>
+            {canWrite && (
+              <Button size="xs" variant="default" leftSection={<Undo2 size={14} />} onClick={() => {
+                takeBackMissing.reset()
+                setTakeBackOpen(true)
+              }} data-testid="billing-take-back">
+                {t('serviceOrderBilling.takeBack.button')}
+              </Button>
+            )}
+          </Group>
         </Alert>
       ) : (
         <>
@@ -287,7 +368,7 @@ export function BillingTab({
           <Findings kind="warnings" findings={billing.warnings} />
         </>
       )}
-      {error !== null && (
+      {error !== null && !takeBackOpen && (
         <RefusalAlert error={error} fallbackKey="serviceOrder.saveError" onReload={() => { onReload(); void load() }} onDismiss={() => setError(null)} />
       )}
 
@@ -449,6 +530,35 @@ export function BillingTab({
           </Button>
         </Group>
       )}
+
+      {billing.packageVersions.length > 0 && <PackageVersions versions={billing.packageVersions} locale={locale} />}
+
+      <FormDialog
+        opened={takeBackOpen}
+        onClose={() => setTakeBackOpen(false)}
+        title={t('serviceOrderBilling.takeBack.title')}
+        onSubmit={() => void takeBack()}
+        submitLabel={t('serviceOrderBilling.takeBack.submit')}
+        cancelLabel={t('common.cancel')}
+        submitting={busy === 'takeBack'}
+      >
+        <Stack gap="sm" data-testid="billing-take-back-dialog">
+          <Text size="sm">{t('serviceOrderBilling.takeBack.body', { version: pkg?.version ?? 1 })}</Text>
+          <Textarea
+            label={t('serviceOrderBilling.takeBack.reason')}
+            required
+            error={takeBackMissing.error('reason')}
+            value={takeBackReason}
+            maxLength={500}
+            autosize
+            minRows={2}
+            onChange={(e) => setTakeBackReason(e.currentTarget.value)}
+          />
+          {error !== null && takeBackOpen && (
+            <RefusalAlert error={error} fallbackKey="serviceOrderBilling.takeBack.failed" onReload={() => { onReload(); void load() }} />
+          )}
+        </Stack>
+      </FormDialog>
 
       <FormDialog
         opened={confirmOpen}

@@ -83,6 +83,8 @@ TIME_TYPE = Numeric(9, 2)
 WORK_UNITS_PER_HOUR_TYPE = Numeric(7, 2)
 
 LABEL_LENGTH = 200
+# KAN-1005 (ruling 211): the reason of a «done for» at the desk.
+DONE_REASON_LENGTH = 500
 
 
 class ServiceOrderState(str, enum.Enum):
@@ -428,6 +430,14 @@ class ServiceOrderPosition(PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, B
             "AND kind IN ('labour_fixed', 'labour_time'))",
             name="ck_service_order_position_done",
         ),
+        # KAN-1005 (ruling 211, check 50): «done for» a technician carries who recorded it, the
+        # name as it stood, and why — all three or none, and only on a done position.
+        CheckConstraint(
+            "(done_recorded_by IS NULL AND done_recorded_by_label IS NULL AND done_reason IS NULL) "
+            "OR (state = 'done' AND done_recorded_by IS NOT NULL AND done_recorded_by_label IS NOT NULL "
+            "AND done_reason IS NOT NULL AND length(trim(done_reason)) > 0)",
+            name="ck_service_order_position_done_for",
+        ),
     )
 
     service_order_id: Mapped[uuid.UUID] = mapped_column(
@@ -476,6 +486,14 @@ class ServiceOrderPosition(PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, B
     done_by: Mapped[uuid.UUID | None] = mapped_column(
         GUID(), nullable=True, comment="Owned by the platform context (User.id). No DB-level FK."
     )
+    # «Done for» a technician at the desk (KAN-1005; ruling 211, check 50): `done_by` is the
+    # technician, as if he had tapped it; these say who recorded it (the name as it stood) and
+    # why. Null when he tapped it himself. «Open again» clears them; the history keeps them.
+    done_recorded_by: Mapped[uuid.UUID | None] = mapped_column(
+        GUID(), nullable=True, comment="Owned by the platform context (User.id). No DB-level FK."
+    )
+    done_recorded_by_label: Mapped[str | None] = mapped_column(String(LABEL_LENGTH), nullable=True)
+    done_reason: Mapped[str | None] = mapped_column(String(DONE_REASON_LENGTH), nullable=True)
 
     # «Prüfung nötig» on a labour position (section 3.6): copied from a service-catalogue
     # package (KAN-818, check 44); the quality check that reads it is KAN-815.

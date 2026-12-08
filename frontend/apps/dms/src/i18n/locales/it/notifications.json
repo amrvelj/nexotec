@@ -135,6 +135,14 @@
       "title": "La Sua timbratura è stata corretta",
       "body": "La Sua timbratura sulla posizione «{{positionText}}» dell'ordine {{orderNumber}} è stata corretta da {{correctedBy}}."
     },
+    "workshopPositionDoneFor": {
+      "title": "Una posizione è stata registrata come terminata per Lei",
+      "body": "{{recordedBy}} ha registrato per Lei come terminata la posizione «{{positionText}}» del gruppo «{{jobName}}» dell'ordine {{orderNumber}}."
+    },
+    "workshopClockAdded": {
+      "title": "È stato aggiunto tempo di lavoro per Lei",
+      "body": "{{recordedBy}} ha aggiunto per Lei tempo di lavoro sulla posizione «{{positionText}}» dell'ordine {{orderNumber}}."
+    },
     "workshopQualityCheckFailed": {
       "title": "Controllo non superato",
       "body": "Il controllo qualità dell'ordine {{orderNumber}}, su cui ha lavorato, non è superato ({{checkedBy}}): «{{note}}»"

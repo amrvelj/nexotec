@@ -102,5 +102,23 @@
   },
   "position": {
     "toBill": "To bill: {{time}}"
+  },
+  "takeBack": {
+    "button": "Take «Ready for billing» back",
+    "title": "Take «Ready for billing» back",
+    "body": "The order is accepted again and can be changed. Version {{version}} of the package stays and is marked as taken back; the next «Ready for billing» makes the next version. A handover that happened stays.",
+    "reason": "Reason",
+    "reasonMissing": "Why is «Ready for billing» taken back?",
+    "submit": "Take back",
+    "failed": "«Ready for billing» could not be taken back."
+  },
+  "versions": {
+    "title": "Versions of the package",
+    "current": "Version {{version}}.",
+    "version": "Version {{version}}",
+    "made": "{{when}}, {{by}}, {{total}}",
+    "takenBackBadge": "Taken back",
+    "invoiced": "Invoiced",
+    "takenBack": "Taken back by {{by}} on {{when}}: {{reason}}"
   }
 }

@@ -139,6 +139,7 @@ from app.platform.consumers import (
     handle_notification_delivered_message,
     handle_quality_check_failed_message,
     handle_service_order_booking_release_decided_message,
+    handle_service_order_clock_added_message,
     handle_service_order_clock_corrected_message,
     handle_service_order_job_stopped_message,
     handle_service_order_position_done_message,
@@ -481,12 +482,12 @@ def register_handlers(transport: InProcessTransport) -> None:
         consumer_name="platform.assignment_notification_on_workshop_position_done",
         handler=handle_service_order_position_done_message,
     )
-    # KAN-814 part 3b (decision 81, ADR-172): a clock somebody else corrected tells its person.
-    transport.register(
-        "aftersales.service_order_clock.corrected",
-        consumer_name="platform.assignment_notification_on_workshop_clock_corrected",
-        handler=handle_service_order_clock_corrected_message,
-    )
+    # KAN-814 part 3b, KAN-1005 (decision 81, ruling 211; ADR-172): a clock somebody else corrected, or the desk
+    # added, tells its person.
+    for fact, handler in (("corrected", handle_service_order_clock_corrected_message),
+                          ("added", handle_service_order_clock_added_message)):
+        transport.register(f"aftersales.service_order_clock.{fact}", handler=handler,
+                           consumer_name=f"platform.assignment_notification_on_workshop_clock_{fact}")
     # KAN-815 (decision 58, ADR-172): a failed quality check tells the people who clocked on the order.
     transport.register(
         "aftersales.service_order_quality_check.failed",
