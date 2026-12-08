@@ -22,11 +22,11 @@ from types import SimpleNamespace
 from sqlalchemy import select, update
 
 from app.aftersales.models.service_billing import PaymentTermsSource, ServiceOrderBillingPackage
-from app.aftersales.models.service_order import ServiceOrder, ServiceOrderPosition
+from app.aftersales.models.service_order import JobAnswerState, ServiceOrder, ServiceOrderPosition
 from app.aftersales.models.service_stay import ServiceOrderStay, ServiceStay
 from app.aftersales.public import SERVICE_ORDER_READY_FOR_BILLING_EVENT
 from app.aftersales.services import billing as billing_service
-from app.aftersales.services.billing import mileage_of, work_date_of
+from app.aftersales.services.billing_package import mileage_of, work_date_of
 from app.aftersales.services.workshop_status import read_rows
 from app.contact.models.contact import AddressType, Contact, ContactAddress
 from app.core.outbox_model import OutboxMessage
@@ -234,7 +234,8 @@ def test_d1_the_latest_done_or_clock_end_else_the_rechnungsbereit_day(client, db
     def date() -> dt.date:
         db_session.expire_all()
         rows = read_rows(db_session, row)
-        return work_date_of(db_session, order=row, jobs=[j for j in rows.every_job if j.removed_at is None],
+        return work_date_of(db_session, order=row,
+                            billed_job_ids={j.id for j in rows.every_job if j.answer_state is JobAnswerState.ACCEPTED},
                             positions=rows.positions, now=now)
 
     db_session.execute(update(ServiceOrderPosition).where(ServiceOrderPosition.id == uuid.UUID(position))
@@ -249,7 +250,7 @@ def test_d1_the_latest_done_or_clock_end_else_the_rechnungsbereit_day(client, db
     # With no billed work done or clocked (here: no job billed), the release day.
     db_session.expire_all()
     rows = read_rows(db_session, row)
-    assert work_date_of(db_session, order=row, jobs=[], positions=rows.positions, now=now) == dt.date(2026, 12, 9)
+    assert work_date_of(db_session, order=row, billed_job_ids=set(), positions=rows.positions, now=now) == dt.date(2026, 12, 9)
 
 
 def test_a_version_made_before_reads_its_contents_as_not_recorded(client, db_session, betrieb, tech):  # noqa: F811

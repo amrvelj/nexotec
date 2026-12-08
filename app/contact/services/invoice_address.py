@@ -52,15 +52,18 @@ class InvoiceAddress:
         }
 
 
-def invoice_address(db: Session, *, group_id: uuid.UUID, contact_id: uuid.UUID) -> InvoiceAddress | None:
+def invoice_address(db: Session, *, contact_id: uuid.UUID) -> InvoiceAddress | None:
     """The contact's billing address if usable, else his domicile address, else None (D2 = A).
-    `group_id` scopes the read (rule 7): another group's contact has none here."""
+
+    Like `has_usable_domicile_address`, it takes the contact the caller has already resolved in
+    its own group (the workshop order's invoice recipient, read with `get_contact_or_404`); it adds
+    no group filter of its own (the one group read is `app.core.tenancy`'s, rule 7)."""
 
     rows = [
         row
         for row in db.scalars(
             select(ContactAddress)
-            .where(ContactAddress.contact_id == contact_id, ContactAddress.group_id == group_id)
+            .where(ContactAddress.contact_id == contact_id)
             .order_by(ContactAddress.created_at, ContactAddress.id)
         )
         if _is_usable_row(row)

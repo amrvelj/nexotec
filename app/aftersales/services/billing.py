@@ -60,9 +60,8 @@ import uuid
 from decimal import Decimal
 from fractions import Fraction
 from typing import Any
-from zoneinfo import ZoneInfo
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.aftersales.models.service_billing import (
@@ -76,7 +75,6 @@ from app.aftersales.models.service_billing import (
 from app.aftersales.models.service_clock import ServiceOrderClock
 from app.aftersales.models.service_order import (
     JobAnswerState,
-    LabourTimeUnit,
     OrderPaymentTerms,
     PositionKind,
     ServiceOrder,
@@ -86,8 +84,8 @@ from app.aftersales.models.service_order import (
     ServiceOrderState,
     live_job,
 )
-from app.aftersales.models.service_stay import ServiceStay
 from app.aftersales.services import order_money, workshop_status
+from app.aftersales.services.billing_package import billed_quantity, mileage_of, work_date_of
 from app.aftersales.services.billing_settings import billing_step_minutes
 from app.aftersales.services.clocks import counted_minutes
 from app.aftersales.services.service_order import publish_order_fact, record_order_change, refuse_frozen
@@ -658,7 +656,7 @@ def facts_of(db: Session, *, order: ServiceOrder, group_id: uuid.UUID) -> Billin
     times = _time_facts(db, order, jobs, positions, step=step, failed_at=failed_at)
     lines = billed_lines(jobs, positions, times)
     totals = billing_totals(lines, cash_rounding=get_dealership_cash_rounding(db, order.tenant_id))
-    address = invoice_address(db, group_id=group_id, contact_id=order.invoice_recipient_contact_id)
+    address = invoice_address(db, contact_id=order.invoice_recipient_contact_id)
     review = _review(db, order, rows, times, totals, address)
     return BillingFacts(
         order=order, jobs=jobs, positions=positions, times=times, totals=totals,
@@ -683,7 +681,7 @@ def _package_lines(lines: list[BilledLine]) -> list[dict[str, Any]]:
     for billed in lines:
         position, line = billed.position, billed.line
         price = order_money.position_price(position)
-        quantity, unit = _billed_quantity(billed)
+        quantity, unit = billed_quantity(billed.position, billed.minutes)
         out.append(
             {
                 "positionId": str(position.id),
@@ -708,63 +706,6 @@ def _package_lines(lines: list[BilledLine]) -> list[dict[str, Any]]:
             }
         )
     return out
-
-
-_QUANTITY = Decimal("0.0001")
-
-
-def _billed_quantity(billed: BilledLine) -> tuple[Decimal | None, str | None]:
-    """The line's quantity as billed and its unit: a position by time in the unit it was entered
-    in (hours, or work units at its AW per hour), from the billed minutes; a fixed price is one
-    piece; a text has none."""
-
-    position = billed.position
-    if position.kind is PositionKind.LABOUR_FIXED:
-        return Decimal(1), "piece"
-    if position.kind is not PositionKind.LABOUR_TIME or billed.minutes is None or position.time_unit is None:
-        return None, None
-    hours = Fraction(billed.minutes) / 60
-    if position.time_unit is LabourTimeUnit.WORK_UNITS and position.work_units_per_hour is not None:
-        hours *= Fraction(position.work_units_per_hour)
-    return (Decimal(hours.numerator) / Decimal(hours.denominator)).quantize(_QUANTITY), position.time_unit.value
-
-
-_ZURICH = ZoneInfo("Europe/Zurich")
-
-
-def work_date_of(db: Session, *, order: ServiceOrder, jobs: list[ServiceOrderJob],
-                 positions: list[ServiceOrderPosition], now: dt.datetime) -> dt.date:
-    """D1 = A (Anto, 2026-12-08): «the date of the work» is the day the work was finished — the
-    latest «done» or clock end of the billed work, else the «Rechnungsbereit» day; the
-    Europe/Zurich calendar day."""
-
-    billed = {job.id for job in _billed_jobs(jobs)}
-    ends = [p.done_at for p in positions if p.job_id in billed and p.done_at is not None]
-    if billed:
-        clock_end = db.scalar(
-            select(func.max(ServiceOrderClock.stopped_at)).where(
-                ServiceOrderClock.service_order_id == order.id, ServiceOrderClock.job_id.in_(billed)
-            )
-        )
-        if clock_end is not None:
-            ends.append(clock_end)
-    finished = max(_aware(e) for e in ends) if ends else _aware(now)
-    return finished.astimezone(_ZURICH).date()
-
-
-def _aware(moment: dt.datetime) -> dt.datetime:
-    return moment if moment.tzinfo is not None else moment.replace(tzinfo=dt.UTC)
-
-
-def mileage_of(stays: list[ServiceStay]) -> int | None:
-    """Check 54, «the car with its mileage as it was at that moment»: the order's latest reading at
-    «Rechnungsbereit» — its latest stay's departure reading when the car has left, else that
-    stay's arrival reading. `stays`: the order's stays, latest arrival last."""
-
-    if not stays:
-        return None
-    latest = stays[-1]
-    return latest.departure_mileage if latest.departure_mileage is not None else latest.arrival_mileage
 
 
 def package_payload(package: ServiceOrderBillingPackage) -> dict[str, Any]:
@@ -894,7 +835,8 @@ def make_ready_for_billing(
         payment_terms_days=facts.terms.days,
         payment_terms_source=facts.terms.source,
         contents_recorded=True,
-        work_date=work_date_of(db, order=order, jobs=facts.jobs, positions=facts.positions, now=now),
+        work_date=work_date_of(db, order=order, billed_job_ids={j.id for j in _billed_jobs(facts.jobs)},
+                               positions=facts.positions, now=now),
         invoice_recipient_address_kind=facts.address.kind if facts.address else "none",
         invoice_recipient_address=facts.address.as_dict() if facts.address else None,
         vehicle_id=vehicle_id,
