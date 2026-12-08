@@ -48,7 +48,7 @@ small; ADR-047 addendum, ADR-081, ADR-105, ADR-107. Last verified against main@d
   list's search into its own URL); `tests/core/test_kan829_no_query_in_logs_or_traces.py` starts the server as
   production does.
 - **Repairs today** (each the owner's daily job with its own record): Stock's orphan-reservation
-  sweep `inventory.orphaned_reservations.release` (`inventory.md`); Stock's `inventory.merged_record_items.repair` (KAN-724: re-runs the merge consumer's move for an item left on a merged record, once nothing blocks it); `platform.user_expiry`'s
+  sweep `inventory.orphaned_reservations.release` (`inventory.md`); Stock's `inventory.merged_record_items.repair` (KAN-724: re-runs the merge consumer's move for an item left on a merged record, once nothing blocks it); Planning's `planning.merged_record_bookings.repair` (KAN-1036: moves a booking still naming a merged record, written after the merge consumer ran, onto the live record; composed in `app/planning_vehicle_merge.py`); `platform.user_expiry`'s
   retry of a hand-over a module refused (30 days; the Sales and Contacts StateChecks name the
   record meanwhile); `platform.connected_account.repair`, ending at the provider a revoked grant
   still holding a reference (the platform StateCheck names it first); `aftersales.booking_releases`

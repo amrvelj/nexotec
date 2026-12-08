@@ -28,7 +28,7 @@ booking with the one rule service (ADR-221 (1), (2)):
 
 Every change raises an outbox event: `planning.booking.booked`, `.moved`,
 `.released`, `.marked_for_replanning`, one payload shape
-(`services/booking_facts.py`). `bookings_of_reference` is a read.
+(`services/booking_facts.py`). `bookings_of_reference` and `vehicle_ids_on_bookings` (KAN-1036) are reads.
 `register_settings` declares O6 and O7 with platform's settings store; the
 composition root `app/setting_registry.py` calls it.
 
@@ -285,6 +285,13 @@ def move_bookings_of_merged_vehicle(db: Session, *, from_vehicle_id: uuid.UUID, 
     return _bookings.move_bookings_of_merged_vehicle(db, from_vehicle_id=from_vehicle_id, to_vehicle_id=to_vehicle_id)
 
 
+def vehicle_ids_on_bookings(db: Session) -> set[uuid.UUID]:
+    """KAN-1036: every car id a booking carries, in every Betrieb. A read for the nightly repair
+    of bookings left on a merged vehicle record (`app/planning_vehicle_merge.py`)."""
+
+    return _bookings.vehicle_ids_on_bookings(db)
+
+
 def register_settings() -> None:
     """Declares O6 `planning.grid_minutes` and O7 `planning.slot_minutes`."""
 
@@ -333,4 +340,5 @@ __all__ = [
     "refresh_person_labels",
     "register_settings",
     "release",
+    "vehicle_ids_on_bookings",
 ]

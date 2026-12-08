@@ -14,7 +14,9 @@
    wrapper around them (see DataGrid.tsx's Row component for why). It is
    `position: absolute` so it paints above ordinary (static) cell content;
    a pinned cell or an element carrying `.dg-cell-link` is ALSO positioned
-   and renders after this in the DOM, so it wins instead. */
+   and renders after this in the DOM, so it wins instead. A click on a pinned
+   cell outside its own controls is handed back to this link by the row
+   (KAN-946, DataGrid.tsx `forwardRowClickToLink`). */
 .dg-row-link {
   position: absolute;
   inset: 0;

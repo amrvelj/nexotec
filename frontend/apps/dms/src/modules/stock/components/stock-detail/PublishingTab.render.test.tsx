@@ -720,60 +720,10 @@ describe('PublishingTab — listing text keeps a local draft (KAN-425)', () => {
     expect(await screen.findByText(i18n.t('stockDetail.publishing.listingTextLoadError'))).toBeInTheDocument()
     expect(screen.queryByLabelText(label('zusatztitel'))).not.toBeInTheDocument()
   })
-
-  it("a refused save on one channel keeps the draft being typed on another", async () => {
-    const user = userEvent.setup()
-    const backend = installFakeBackend([
-      { match: /^\/inventory\/stock-items\/st-1\/equipment$/, handler: () => EQUIPMENT },
-      { match: /^\/inventory\/stock-items\/st-1\/media$/, handler: () => [] },
-      { method: 'GET', match: /^\/inventory\/stock-items\/st-1\/publishing\/autoscout24$/, handler: () => row(1) },
-      {
-        method: 'GET',
-        match: /^\/inventory\/stock-items\/st-1\/publishing\/carmarket$/,
-        handler: () => ({ ...row(1), id: 'pub-2', channel: 'carmarket' }),
-      },
-      {
-        method: 'PATCH',
-        match: /^\/inventory\/stock-items\/st-1\/publishing\/autoscout24$/,
-        handler: async () => {
-          await new Promise((resolve) => setTimeout(resolve, 100))
-          return status(409, { error: { code: 'conflict', message: 'stale', details: null } })
-        },
-      },
-      {
-        method: 'PATCH',
-        match: /^\/inventory\/stock-items\/st-1\/publishing\/carmarket$/,
-        handler: (req) => ({ ...row(2), id: 'pub-2', channel: 'carmarket', ...(req.body as object) }),
-      },
-    ])
-    renderWithProviders(<PublishingTab stockItemId="st-1" locale="de-CH" />)
-    await user.type(await screen.findByLabelText(label('zusatztitel')), 'X')
-    await user.click(screen.getByRole('radio', { name: 'Carmarket' }))
-    const carmarketTitle = await screen.findByLabelText(label('zusatztitel'))
-    await waitFor(() => expect(backend.callsTo(/\/publishing\/carmarket$/, 'GET').length).toBeGreaterThan(0))
-    await user.type(carmarketTitle, 'Neu')
-
-    expect(await screen.findByRole('alert')).toHaveTextContent(i18n.t('stockDetail.publishing.listingTextConflict'))
-    expect(screen.getByLabelText(label('zusatztitel'))).toHaveValue('Neu')
-    await user.tab()
-    await waitFor(() => expect(backend.callsTo(/\/publishing\/carmarket$/, 'PATCH')).toHaveLength(1))
-    expect(backend.callsTo(/\/publishing\/carmarket$/, 'PATCH')[0].body).toEqual({ zusatztitel: 'Neu' })
-  })
-
-  it('a draft still waiting when the channel changes is saved to the channel it was typed for', async () => {
-    const user = userEvent.setup()
-    const backend = backendFor(row(3))
-    renderWithProviders(<PublishingTab stockItemId="st-1" locale="de-CH" />)
-    const field = await screen.findByLabelText(label('zusatztitel'))
-    await waitFor(() => expect(backend.callsTo(/\/publishing\/autoscout24$/, 'GET').length).toBeGreaterThan(0))
-
-    await user.type(field, 'Cabrio')
-    await user.click(screen.getByRole('radio', { name: 'Carmarket' }))
-
-    await waitFor(() => expect(backend.callsTo(/\/publishing\/autoscout24$/, 'PATCH')).toHaveLength(1))
-    expect(backend.callsTo(/\/publishing\/autoscout24$/, 'PATCH')[0].body).toEqual({ zusatztitel: 'Cabrio' })
-    expect(backend.callsTo(/\/publishing\/carmarket$/, 'PATCH')).toHaveLength(0)
-  })
+  // KAN-949: the two tests that switched to Carmarket here («a refused save on one channel
+  // keeps the draft being typed on another», «a draft still waiting when the channel changes is
+  // saved to the channel it was typed for») went with the channel selector: AutoScout24 is the
+  // one marketplace, so the tab has no second channel to switch to.
 })
 
 // KAN-430 hid the writes from a role that may not publish; KAN-511 pins it
@@ -984,17 +934,38 @@ describe('PublishingTab — each channel is blocked by its own conditions (KAN-9
         match: /^\/inventory\/stock-items\/st-1\/publishing\/autoscout24$/,
         handler: () => row('autoscout24', [{ field: 'VehicleType', message: 'Dieser Marktplatz nimmt diese Fahrzeugart nicht an.' }]),
       },
-      { method: 'GET', match: /^\/inventory\/stock-items\/st-1\/publishing\/carmarket$/, handler: () => row('carmarket', []) },
-      { method: 'GET', match: /^\/inventory\/stock-items\/st-1\/publishing\/autolina$/, handler: () => row('autolina', []) },
     ])
     renderWithProviders(<PublishingTab stockItemId="st-1" locale="de-CH" />)
 
     const publishTo = (channel: string) =>
       screen.findByRole('button', { name: i18n.t('stockDetail.publishing.publishTo', { channel }) })
     await waitFor(async () => expect(await publishTo('AutoScout24')).toBeDisabled())
-    await waitFor(async () => expect(await publishTo('Carmarket')).toBeEnabled())
-    expect(await publishTo('Autolina')).toBeEnabled()
     expect(await screen.findByText(i18n.t('stockDetail.publishing.blockingCondition.VehicleType'), { exact: false })).toBeTruthy()
     expect(i18n.t('stockDetail.publishing.blockingCondition.VehicleType')).toMatch(/MotoScout24/)
+  })
+})
+
+describe('PublishingTab — AutoScout24 is the one marketplace (KAN-949)', () => {
+  it('shows no Carmarket or Autolina card, no channel selector, and asks the API for no other channel', async () => {
+    const row = {
+      id: 'pub-1', stockItemId: 'st-1', channel: 'autoscout24', state: 'not_published', transmissionStatus: 'not_sent',
+      lastPublishedAt: null, lastAttemptedAt: null, lastTransmissionError: null, zusatztitel: null,
+      bemerkungen: null, zustandsbeschreibung: null, haendlerbemerkungen: null, youtubeUrl: null,
+      pdfDocumentRef: null, version: 1, blockingConditions: [],
+    }
+    const backend = installFakeBackend([
+      { match: /^\/inventory\/stock-items\/st-1\/equipment$/, handler: () => EQUIPMENT },
+      { match: /^\/inventory\/stock-items\/st-1\/media$/, handler: () => [] },
+      { method: 'GET', match: /^\/inventory\/stock-items\/st-1\/publishing\/autoscout24$/, handler: () => row },
+    ])
+    renderWithProviders(<PublishingTab stockItemId="st-1" locale="de-CH" />)
+
+    expect(
+      await screen.findByRole('button', { name: i18n.t('stockDetail.publishing.publishTo', { channel: 'AutoScout24' }) }),
+    ).toBeInTheDocument()
+    expect(await screen.findByLabelText(i18n.t('stockDetail.publishing.fields.zusatztitel'))).toBeInTheDocument()
+    expect(screen.queryByText(/Carmarket|Autolina/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument()
+    expect(backend.callsTo(/\/publishing\/(carmarket|autolina)$/)).toHaveLength(0)
   })
 })

@@ -10,6 +10,7 @@ import { GridCellContext } from "./cellContainment";
 import { resizeColumn, resolveColumnLayout, type ColumnLayoutState, type ColumnRegistryEntry } from "./columnLayout";
 import { EmptyState, SkeletonRow, SKELETON_ROWS } from "./DataGridPlaceholders";
 import "./datagrid.css";
+import { forwardRowClickToLink } from "./rowClick";
 import { useHiddenSides } from "./useHiddenSides";
 import { ROW_HEIGHT, type Density, type EmptyStateConfig, type GridColumnDef, type GridColumnMeta, type SortSpec } from "./types";
 
@@ -487,7 +488,7 @@ export function DataGrid<T>({
                           );
                         }
                         return (
-                          <Cell key={cell.id} pinned={isActions ? "right" : meta?.pinned} stickyLeft={stickyLeftOffsets.get(cell.column.id)} pinnedEdge={pinnedEdge(cell.column.id)} mono={meta?.mono} align={meta?.align} width={isActions ? ACTION_COLUMN_WIDTH : meta?.width} minWidth={unsizedMinWidth(cell.column.id)}>
+                          <Cell key={cell.id} ownClick={isActions} pinned={isActions ? "right" : meta?.pinned} stickyLeft={stickyLeftOffsets.get(cell.column.id)} pinnedEdge={pinnedEdge(cell.column.id)} mono={meta?.mono} align={meta?.align} width={isActions ? ACTION_COLUMN_WIDTH : meta?.width} minWidth={unsizedMinWidth(cell.column.id)}>
                             {isActions && rowActions ? (
                               <RowMenu groups={rowActions(row.original)} ariaLabel={L.rowActionsLabel} />
                             ) : density !== "comfortable" && meta?.secondary ? (
@@ -806,10 +807,11 @@ function Row({
   // stays out of that stacking level UNLESS a specific cell explicitly
   // opts a real link/button into it with its own `position: relative` —
   // exactly the escape hatch a future "this cell IS a link" column needs.
+  // KAN-946: a click a pinned (sticky) cell caught goes to the link (rowClick.ts).
   if (href) {
     const Component = Link ?? "a";
     return (
-      <div role="row" style={rowStyle} className="dg-row">
+      <div role="row" style={rowStyle} className="dg-row" onClick={forwardRowClickToLink}>
         <Component to={href} href={href} tabIndex={-1} aria-hidden="true" className="dg-row-link" />
         {children}
       </div>
@@ -890,6 +892,7 @@ function SelectCell({ children, pinnedEdge }: { children: ReactNode; pinnedEdge?
     <div
       role="cell"
       data-pinned-edge={pinnedEdge}
+      data-dg-own-click=""
       style={{
         position: "sticky",
         left: 0,
@@ -944,11 +947,14 @@ function Cell({
   pinned,
   stickyLeft,
   pinnedEdge,
+  ownClick,
   mono,
   align,
   width,
   minWidth,
 }: {
+  /** The row menu's cell: a click on it is never the row's (KAN-946). */
+  ownClick?: boolean;
   children: ReactNode;
   pinned?: "left" | "right";
   /** As the header's: after the left-pinned columns before it (KAN-582). */
@@ -965,6 +971,7 @@ function Cell({
     <div
       role="cell"
       data-pinned-edge={pinnedEdge}
+      data-dg-own-click={ownClick ? "" : undefined}
       style={{
         position: pinned ? "sticky" : undefined,
         left: pinned === "left" ? (stickyLeft ?? 0) : undefined,

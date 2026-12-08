@@ -113,12 +113,12 @@ inventory-screens.md. Last verified against main@ddd3bda (2026-12-07). -->
   before the contract). Statuses come from Stock's contract projection — a contract with a fact not
   yet applied keeps its car (`events-stock-sales.md`). One commit per orphan; a failed release logs
   ERROR and is retried the next night.
-- **Marketplaces are three** (ADR-062): AutoScout24 (AS24i v34.0, which drives the canonical field
-  mapping), Carmarket, Autolina. **Full delivery:** an object no longer transmitted is **deleted**
+- **AutoScout24 is the one marketplace** (KAN-72 struck Carmarket and Autolina; ADR-062 named three): AS24i
+  v34.0 drives the field mapping; the Publikation tab offers it alone (KAN-949), the API enum keeps the two
+  names until their retirement. **Full delivery:** an object no longer transmitted is **deleted**
   there with its statistics and URL, so unpublishing is a confirmed destructive action.
   `at_marketplace` is what the last delivered feed holds; `transmission_status` only the last
-  attempt — judge «still live there» by the former (ADR-062 as amended, `test_kan718_*`). Only
-  AutoScout24 transmits; Carmarket and Autolina have no provider specification (KAN-72).
+  attempt — judge «still live there» by the former (ADR-062 as amended, `test_kan718_*`).
   **The dealer's unpublish is refused while the channel has no enabled connection** and the marketplace
   holds the listing (409 `marketplace_connection_disabled`, KAN-735); offboarding's withdrawal is not.
   **A published car's edit re-sends the feed** (KAN-957): a listing-text PATCH on a published channel and
