@@ -160,15 +160,15 @@ export function MergeContactModal({ opened, onClose, contact, phones, emails, on
     if (err.status === 409 && details.currentVersion != null) return t('contactDetail.mergeRefused.staleVersion')
     switch (details.reason) {
       case 'merge_into_self':
-        return t('contactDetail.mergeRefused.intoSelf')
+        return t('apiRefusal.reasons.merge_into_self')
       case 'merge_target_merged':
-        return t('contactDetail.mergeRefused.targetMerged')
+        return t('apiRefusal.reasons.merge_target_merged')
       case 'contact_already_merged':
-        return t('contactDetail.mergeRefused.alreadyMerged')
+        return t('apiRefusal.reasons.contact_already_merged')
       case 'merge_conflict_on_survivor':
-        return t('contactDetail.mergeRefused.survivorConflict')
+        return t('apiRefusal.reasons.merge_conflict_on_survivor')
       case 'merge_vehicle_party_busy':
-        return t('contactDetail.mergeRefused.vehiclePartyBusy')
+        return t('apiRefusal.reasons.merge_vehicle_party_busy')
       case 'customer_role_not_permitted':
         return t('contactDetail.mergeRefused.customerRoleNotPermitted')
       default:

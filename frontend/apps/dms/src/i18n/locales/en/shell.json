@@ -52,8 +52,7 @@
       "action": "Deliver events",
       "result": "Delivered: {{published}} · to retry: {{retried}} · set aside: {{dead}}",
       "resultMore": "Delivered: {{published}} · to retry: {{retried}} · set aside: {{dead}} — more are due, deliver again.",
-      "failed": "The events could not be delivered.",
-      "notInProduction": "In production the worker delivers the events itself."
+      "failed": "The events could not be delivered."
     }
   },
   "sidebar": {

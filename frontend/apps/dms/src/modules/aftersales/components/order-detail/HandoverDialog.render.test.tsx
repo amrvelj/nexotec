@@ -173,6 +173,33 @@ describe('D12 «Fahrzeug übergeben» (KAN-817)', () => {
     })
   })
 
+  it('with a Kreditsperre and two orders leaving, D12 shows the total over both and names them (KAN-1073)', async () => {
+    install(ready({ stay: { ...STAY, handoverNeedsPayment: true, handoverTotal: '1012.70' } }))
+    renderPage('?dialog=handover')
+    const dialog = await screen.findByRole('dialog')
+    const all = await within(dialog).findByTestId('handover-total-all-orders')
+    expect(all).toHaveTextContent(t('serviceOrder.handover.totalAllOrders', { orders: 'WA-2026-0407, WA-2026-0408' }))
+    expect(all).toHaveTextContent("CHF 1'012.70")
+    // The opened order's own package stays as it was.
+    expect(within(dialog).getByTestId('handover-package')).toHaveTextContent('CHF 553.35')
+  })
+
+  it('without a Kreditsperre, or with one order alone, no total over all orders is shown (KAN-1073)', async () => {
+    install(ready({ stay: { ...STAY, handoverNeedsPayment: false, handoverTotal: null } }))
+    renderPage('?dialog=handover')
+    const dialog = await screen.findByRole('dialog')
+    await within(dialog).findByTestId('handover-package')
+    expect(within(dialog).queryByTestId('handover-total-all-orders')).toBeNull()
+  })
+
+  it('a Kreditsperre with the opened order alone shows its own total only (KAN-1073)', async () => {
+    install(ready({ stay: { ...STAY, handoverNeedsPayment: true, handoverTotal: '553.35', orders: [STAY.orders[0]] } }))
+    renderPage('?dialog=handover')
+    const dialog = await screen.findByRole('dialog')
+    await within(dialog).findByTestId('handover-package')
+    expect(within(dialog).queryByTestId('handover-total-all-orders')).toBeNull()
+  })
+
   it('the reception tab shows the payment record and corrects an entry with a reason (KAN-1005)', async () => {
     const first: StayPaymentRead = {
       id: 'pay-1', amount: '120.00', method: 'cash', takenBy: 'user-1', takenByLabel: 'Sandra Keller',

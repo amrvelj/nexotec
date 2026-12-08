@@ -50,6 +50,7 @@ import ns_mappingGaps from './it/mappingGaps.json'
 import ns_notifications from './it/notifications.json'
 import ns_numberRanges from './it/numberRanges.json'
 import ns_offboarding from './it/offboarding.json'
+import ns_offerContainers from './it/offerContainers.json'
 import ns_offerDetail from './it/offerDetail.json'
 import ns_offerWorkspace from './it/offerWorkspace.json'
 import ns_onboarding from './it/onboarding.json'
@@ -130,6 +131,7 @@ const bundle = {
   notifications: ns_notifications,
   numberRanges: ns_numberRanges,
   offboarding: ns_offboarding,
+  offerContainers: ns_offerContainers,
   offerDetail: ns_offerDetail,
   offerWorkspace: ns_offerWorkspace,
   onboarding: ns_onboarding,

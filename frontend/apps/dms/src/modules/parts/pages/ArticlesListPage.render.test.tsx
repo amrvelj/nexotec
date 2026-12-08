@@ -5,7 +5,7 @@ import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
-import { ALL_ENTITLEMENTS, installFakeBackend } from '../../../test/fakeBackend'
+import { ALL_ENTITLEMENTS, installFakeBackend, status } from '../../../test/fakeBackend'
 import gridSchemas from '../../../api/gridSchemas.json'
 import { ArticlesListPage } from './ArticlesListPage'
 import { ARTICLES_PATH, DEALERSHIP, GRID_SCHEMA_PATH, summary } from '../test/articleFixtures'
@@ -89,6 +89,29 @@ function renderList(route = '/parts/articles') {
 }
 
 describe('the articles list (KAN-963, T2)', () => {
+  // KAN-1078: a technician (no article read) is refused; the list says so as the app's refusal,
+  // not as a failed load, and offers no retry that would be refused again.
+  it('a refused read shows the app\'s refusal, not «could not be loaded», and no retry (KAN-1078)', async () => {
+    installFakeBackend([
+      { method: 'GET', match: GRID_SCHEMA_PATH, handler: () => gridSchemas['/v1/dealerships/{dealership_id}/parts/articles'] },
+      { method: 'GET', match: ARTICLES_PATH, handler: () => status(403, { error: { code: 'forbidden', message: 'no' } }) },
+    ])
+    renderList()
+    expect(await screen.findByText(i18n.t('apiRefusal.forbidden'))).toBeTruthy()
+    expect(screen.queryByText(i18n.t('parts.articles.loadError'))).toBeNull()
+    expect(screen.queryByRole('button', { name: i18n.t('common.retry') })).toBeNull()
+  })
+
+  it('a failed read (not a refusal) still says the articles could not be loaded, with a retry (KAN-1078)', async () => {
+    installFakeBackend([
+      { method: 'GET', match: GRID_SCHEMA_PATH, handler: () => gridSchemas['/v1/dealerships/{dealership_id}/parts/articles'] },
+      { method: 'GET', match: ARTICLES_PATH, handler: () => status(500, { error: { code: 'internal_error', message: 'boom' } }) },
+    ])
+    renderList()
+    expect(await screen.findByText(i18n.t('parts.articles.loadError'))).toBeTruthy()
+    expect(screen.getByRole('button', { name: i18n.t('common.retry') })).toBeTruthy()
+  })
+
   it('lists the articles with their kind, their marks and the successor of an old one', async () => {
     install()
     renderList()

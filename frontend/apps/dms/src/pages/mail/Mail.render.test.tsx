@@ -140,7 +140,7 @@ describe('My account › Mein Postfach (KAN-215)', () => {
       },
     ])
     renderWithProviders(<AccountMailboxPage />, { route: '/account/mailbox' })
-    expect(await screen.findByText(i18n.t('mail.refusals.no_mailbox_connected'))).toBeInTheDocument()
+    expect(await screen.findByText(i18n.t('apiRefusal.reasons.no_mailbox_connected'))).toBeInTheDocument()
     expect(screen.getByRole('link', { name: i18n.t('mail.links.businessScreen') })).toHaveAttribute('href', '/administration/mail')
     // KAN-868: a provider Nexotec has not set up is offered; the click says so and sends nothing.
     const user = userEvent.setup()
@@ -164,8 +164,8 @@ describe('My account › Mein Postfach (KAN-215)', () => {
       },
     ])
     renderWithProviders(<AccountMailboxPage />, { route: '/account/mailbox' })
-    expect(await screen.findByText(i18n.t('mail.refusals.own_mailbox_in_error'))).toBeInTheDocument()
-    expect(screen.queryByText(i18n.t('mail.refusals.no_mailbox_connected'))).not.toBeInTheDocument()
+    expect(await screen.findByText(i18n.t('apiRefusal.reasons.own_mailbox_in_error'))).toBeInTheDocument()
+    expect(screen.queryByText(i18n.t('apiRefusal.reasons.no_mailbox_connected'))).not.toBeInTheDocument()
     expect(screen.getByText(i18n.t('mail.status.error'))).toBeInTheDocument()
   })
 
@@ -239,7 +239,7 @@ describe('The provider callback (KAN-215)', () => {
       },
     ])
     renderWithProviders(routes, { route: '/mail-link/callback?state=abc&code=xyz' })
-    expect(await screen.findByText(i18n.t('mail.refusals.not_an_administrator'))).toBeInTheDocument()
+    expect(await screen.findByText(i18n.t('apiRefusal.reasons.not_an_administrator'))).toBeInTheDocument()
     expect(screen.getByRole('link', { name: i18n.t('mail.links.ownScreen') })).toHaveAttribute('href', '/account/mailbox')
   })
 })

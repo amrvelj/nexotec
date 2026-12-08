@@ -524,17 +524,11 @@ describe('PublishingTab — listing text keeps a local draft (KAN-425)', () => {
       { match: /^\/inventory\/stock-items\/st-1\/media$/, handler: () => [] },
       { method: 'GET', match: /^\/inventory\/stock-items\/st-1\/publishing\/autoscout24$/, handler: () => current },
       {
-        method: 'GET',
-        match: /^\/inventory\/stock-items\/st-1\/publishing\/carmarket$/,
-        handler: () => ({ ...row(1), id: 'pub-2', channel: 'carmarket' }),
-      },
-      {
         method: 'PATCH',
-        match: /^\/inventory\/stock-items\/st-1\/publishing\/(autoscout24|carmarket)$/,
+        match: /^\/inventory\/stock-items\/st-1\/publishing\/autoscout24$/,
         handler: async (req) => {
           // A slow server: every keystroke lands before the first save returns.
           await new Promise((resolve) => setTimeout(resolve, 50))
-          if (req.pathname.endsWith('carmarket')) return { ...row(2), id: 'pub-2', channel: 'carmarket', ...(req.body as object) }
           current = { ...current, ...(req.body as object), version: current.version + 1 }
           return current
         },
@@ -912,7 +906,7 @@ describe('PublishingTab — «Text vorschlagen» (KAN-227)', () => {
     await user.click(await screen.findByRole('button', { name: t('open') }))
     await user.click(await screen.findByRole('button', { name: t('generate') }))
 
-    expect(await screen.findByText(i18n.t('aiPrompts.refusals.ai_not_connected'))).toBeInTheDocument()
+    expect(await screen.findByText(i18n.t('apiRefusal.reasons.ai_not_connected'))).toBeInTheDocument()
     expect(screen.getByRole('link', { name: t('connect') })).toHaveAttribute('href', '/administration/integrations')
     expect(backend.callsTo(/\/publishing\/autoscout24$/, 'PATCH')).toHaveLength(0)
   })

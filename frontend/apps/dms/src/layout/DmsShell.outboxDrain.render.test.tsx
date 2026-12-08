@@ -81,7 +81,7 @@ describe('DmsShell — drain on demand (KAN-952)', () => {
 
     await userEvent.setup().click(await screen.findByRole('button', { name: i18n.t('shell.environmentNotice.drain.action') }))
 
-    expect(await screen.findByText(i18n.t('shell.environmentNotice.drain.notInProduction'))).toBeInTheDocument()
+    expect(await screen.findByText(i18n.t('apiRefusal.reasons.outbox_drain_not_in_production'))).toBeInTheDocument()
   })
 
   it('a dealer user sees the notice without the action', async () => {

@@ -115,7 +115,7 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
     // KAN-408: a contract was made from this offer, which is read-only now —
     // the contract is the record to edit.
     if (err instanceof ApiError && err.status === 409 && err.details?.reason === 'offer_has_contract') {
-      return t('offerWorkspace.errors.saveRefused.offerHasContract', { contractNumber: err.details.contractNumber })
+      return t('apiRefusal.reasons.offer_has_contract', { contractNumber: err.details.contractNumber })
     }
     // KAN-656: the buyer chosen was merged into another; the contact
     // container offers the survivor.
@@ -190,7 +190,7 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
   // in the words a refused save uses, with the way to the contract.
   const liveContractText =
     offer.liveContractNumber != null
-      ? t('offerWorkspace.errors.saveRefused.offerHasContract', { contractNumber: offer.liveContractNumber })
+      ? t('apiRefusal.reasons.offer_has_contract', { contractNumber: offer.liveContractNumber })
       : null
   const readOnly = liveContractText != null
   const containerProps = {
@@ -308,7 +308,7 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
             <DealTradeInContainer {...containerProps} />
 
             {/* Leasing — S-D03: a refused calculator, free-text only */}
-            <OverviewCard title={t('offerWorkspace.containers.leasing')} badge={<RequirementBadge requirement="optional" />}>
+            <OverviewCard title={t('offerContainers.leasing')} badge={<RequirementBadge requirement="optional" />}>
               <Stack gap="xs">
                 <Text size="sm" c="dimmed">{t('offerWorkspace.leasing.hint')}</Text>
                 <Group grow>
@@ -350,7 +350,7 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
         primaryDisabledReason={continueDisabledReason}
         missingLabel={
           missing.length > 0
-            ? `${t('offerWorkspace.missing')}: ${missing.map((m) => t(`offerWorkspace.containers.${m.id === 'trade_in' ? 'tradeIn' : m.id}`)).join(', ')}`
+            ? `${t('offerWorkspace.missing')}: ${missing.map((m) => t(`offerContainers.${m.id === 'trade_in' ? 'tradeIn' : m.id}`)).join(', ')}`
             : null
         }
         primaryAction={

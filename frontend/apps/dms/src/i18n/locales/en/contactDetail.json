@@ -278,9 +278,6 @@
     }
   },
   "linkVehicleRefused": {
-    "contactMerged": "This contact has been merged into another. Link the vehicle to the contact it was merged into.",
-    "roleAlreadyHeld": "This contact already holds this role on this vehicle from this date.",
-    "futureHolder": "{{contact}} is already recorded as {{role}} of this vehicle from {{date}} — use «End entry» on that entry first.",
     "notFound": "The vehicle or the contact no longer exists. Reload the page and search again."
   },
   "merge": {
@@ -306,11 +303,6 @@
     }
   },
   "mergeRefused": {
-    "intoSelf": "A contact cannot be merged into itself.",
-    "targetMerged": "The chosen survivor has itself been merged. Choose the contact it was merged into.",
-    "alreadyMerged": "This contact has already been merged.",
-    "survivorConflict": "The merge conflicts with a record on the survivor. Reload both contacts and try again.",
-    "vehiclePartyBusy": "A vehicle of this contact is being changed right now. Send the merge again.",
     "staleVersion": "This contact was changed in the meantime. Reload the page and try again.",
     "customerRoleNotPermitted": "A contact with the customer role is merged by sales or aftersales. Your role merges only contacts without that role."
   }

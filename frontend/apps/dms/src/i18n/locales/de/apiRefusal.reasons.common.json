@@ -17,5 +17,18 @@
   "operator_not_allowed": "Diese Bedingung gilt für dieses Feld nicht.",
   "invalid_filter_value": "Der Filterwert ist ungültig.",
   "sort_malformed": "Diese Sortierung ist ungültig.",
-  "field_not_sortable": "Nach diesem Feld kann nicht sortiert werden."
+  "field_not_sortable": "Nach diesem Feld kann nicht sortiert werden.",
+  "ai_not_connected": "Für diesen Betrieb ist kein KI-Anbieter verbunden.",
+  "contact_merged": "Dieser Kontakt wurde mit einem anderen zusammengeführt. Verknüpfen Sie das Fahrzeug mit dem Kontakt, in den er zusammengeführt wurde.",
+  "credit_block": "Dieser Kontakt ist kreditgesperrt ({{reason}}). Eine Offerte ist weiterhin möglich; der Vertrag erfordert die Kontofreigabe durch die Buchhaltung.",
+  "dealership_offboarded": "Dieser Betrieb ist beendet. Eine Kopie seines Archivs erstellt der Nexotec-Support.",
+  "do_not_contact": "Dieser Kontakt ist als «nicht kontaktieren» markiert. Der Vertrag kann nicht bestätigt werden.",
+  "export_failed": "Dieser Export ist fehlgeschlagen – fordern Sie einen neuen an.",
+  "export_requested": "Der Export wird noch erstellt.",
+  "messaging_not_connected": "Für diesen Kanal ist kein Anbieter verbunden. Verbinden Sie ihn unter Administration › Integrationen.",
+  "missing_contact": "Der Vertrag hat noch keinen Kontakt. Wählen Sie zuerst den Käufer.",
+  "no_mailbox_connected": "Es ist kein Postfach verbunden. Verbinden Sie Ihr eigenes unter «Mein Postfach», oder ein Manager verbindet das Postfach des Betriebs.",
+  "outbox_drain_not_in_production": "In der Produktion stellt der Worker die Ereignisse selbst zu.",
+  "own_mailbox_in_error": "Ihr eigenes Postfach kann im Moment nicht senden. Verbinden Sie es unter «Mein Postfach» neu.",
+  "setup_checklist_item_missing": "Ein Punkt der Einrichtung fehlt: «{{item}}». Erledigen Sie ihn in der Verwaltung › Einrichtung."
 }

@@ -91,7 +91,7 @@ function renderWorkspace() {
 // OverviewCard: outer card > [title row > [label, badge], children] — two
 // hops from the title text reach the card that holds the trade-in value.
 const tradeInCard = async () =>
-  (await screen.findByText(i18n.t('offerWorkspace.containers.tradeIn'))).parentElement!.parentElement!
+  (await screen.findByText(i18n.t('offerContainers.tradeIn'))).parentElement!.parentElement!
 
 describe('OfferWorkspace — the trade-in value carries its source (KAN-101)', () => {
   it('marks a manual valuation as manual next to the trade-in value', async () => {

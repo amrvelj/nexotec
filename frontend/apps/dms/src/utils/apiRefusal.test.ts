@@ -12,6 +12,7 @@ import fr from '../i18n/locales/fr'
 import it_ from '../i18n/locales/it'
 import { ApiError } from '../api/client'
 import { apiRefusalText, isStaleVersion, refusalReasonKey, TRANSLATED_REFUSAL_REASONS } from './apiRefusal'
+import textParts from '../i18n/textParts.json'
 import notARefusalReasons from './notARefusalReasons.json'
 
 // KAN-437 — the one helper every converted screen says an API refusal with.
@@ -32,7 +33,7 @@ describe('apiRefusalText — the API refusal in the UI language, never its Engli
     await i18n.changeLanguage('fr')
     expect(apiRefusalText(t, refusal(409, { reason: 'no_signed_contract' }), FALLBACK)).toBe(fr.apiRefusal.reasons.no_signed_contract)
     await i18n.changeLanguage('it')
-    expect(apiRefusalText(t, refusal(400, { reason: 'last_manager' }, 'bad_request'), FALLBACK)).toBe(it_.usersAdmin.errors.lastManager)
+    expect(apiRefusalText(t, refusal(400, { reason: 'last_manager' }, 'bad_request'), FALLBACK)).toBe(it_.apiRefusal.reasons.last_manager)
   })
 
   it('names the value a reason carries', async () => {
@@ -64,7 +65,7 @@ describe('apiRefusalText — the API refusal in the UI language, never its Engli
   it('names the containers an offer still misses, by their names in the UI language', async () => {
     await i18n.changeLanguage('it')
     const text = apiRefusalText(t, refusal(409, { reason: 'missing_containers', missingContainers: ['contact', 'trade_in'] }), FALLBACK)
-    expect(text).toBe(it_.apiRefusal.reasons.missing_containers.replace('{{containers}}', `${it_.offerWorkspace.containers.contact}, ${it_.offerWorkspace.containers.tradeIn}`))
+    expect(text).toBe(it_.apiRefusal.reasons.missing_containers.replace('{{containers}}', `${it_.offerContainers.contact}, ${it_.offerContainers.tradeIn}`))
   })
 
   it('names the do-not-contact contact, the mapping in place, the image limit and the missing settings', async () => {
@@ -249,6 +250,17 @@ describe('the reason table', () => {
       }
     }
     expect(missing).toEqual([])
+  })
+
+  // KAN-1068: this table is start-up code, so every text it names is fetched before the first paint.
+  // A key in a screen's namespace would pull that whole namespace into `core` (ADR-305); a reason's
+  // text lives in apiRefusal's own shards (ADR-203) or another namespace already in core.
+  it('names only keys of namespaces in core (KAN-1068)', () => {
+    const core = new Set<string>(textParts.core)
+    const outside = TRANSLATED_REFUSAL_REASONS.map((reason) => `${reason} → ${refusalReasonKey(reason)}`).filter(
+      (entry) => !core.has(entry.split(' → ')[1].split('.')[0]),
+    )
+    expect(outside).toEqual([])
   })
 
   it('knows no reason by inheritance (toString, constructor)', () => {

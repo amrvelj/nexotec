@@ -308,15 +308,17 @@ def test_publish_twice_under_one_key_publishes_once(client, db_session):
     assert body["state"] == "published"
 
 
-def test_publish_with_a_reused_key_on_another_channel_is_a_409(client, db_session):
-    """Publish has no body: what makes it another request is its target."""
+def test_publish_with_a_reused_key_on_another_target_is_a_409(client, db_session):
+    """Publish has no body: what makes it another request is its target. (Another channel was the
+    other target until KAN-1081 retired the two besides AutoScout24; another stock item is one now.)"""
 
     token = _token()
     item = _publishable_item(client, db_session, token)
+    other = _publishable_item(client, db_session, token)
     key, _ = _twice(client, f"/v1/inventory/stock-items/{item['id']}/publishing/autoscout24/publish", token, None)
 
     response = client.post(
-        f"/v1/inventory/stock-items/{item['id']}/publishing/carmarket/publish", headers=_headers(token, key)
+        f"/v1/inventory/stock-items/{other['id']}/publishing/autoscout24/publish", headers=_headers(token, key)
     )
 
     _assert_key_conflict(response, key)

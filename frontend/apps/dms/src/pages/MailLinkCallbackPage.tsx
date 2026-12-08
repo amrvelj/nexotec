@@ -32,7 +32,7 @@ export function MailLinkCallbackPage() {
     const body = callbackBody(location.search)
     if (!body) {
       setPhase('failed')
-      setError(t('mail.refusals.link_expired'))
+      setError(t('apiRefusal.reasons.link_expired'))
       return
     }
     api

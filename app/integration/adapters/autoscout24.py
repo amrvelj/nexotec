@@ -1,11 +1,9 @@
 """AutoScout24Adapter (KAN-27, WP-7, ADR-062; KAN-925) — the AS24i
-interface, version 34.0, the only one of the three marketplace channels
-with a specification on file (Anto's Drive). The repository is public: the
-specification is never quoted here — only its field names, codes and
-section numbers, and (KAN-925 PR-2, Anto) its Anhang 5.2 code table. Carmarket and Autolina have no specification: no
-`IntegrationProvider` row is seeded for them, so
-`services.connections.get_enabled_connection` never resolves one and the
-transmission service's own "no connection configured" path says so.
+interface, version 34.0, the one marketplace channel (KAN-72 struck
+Carmarket and Autolina, KAN-1081 retired them), its specification on file
+(Anto's Drive). The repository is public: the specification is never quoted
+here — only its field names, codes and section numbers, and (KAN-925 PR-2,
+Anto) its Anhang 5.2 code table.
 
 **The transport is FTP** (§4.4): one text file, delivered whole, replaces
 everything the account lists. **Full delivery** (§4.2): an object missing

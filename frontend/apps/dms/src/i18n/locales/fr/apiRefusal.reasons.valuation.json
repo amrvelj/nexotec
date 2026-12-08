@@ -12,5 +12,6 @@
   "provider_quote_inputs_missing": "L’évaluation auto-i-dat requiert la première mise en circulation et le kilométrage.",
   "valuation_has_contact": "Cette évaluation nomme déjà un contact ; un autre ne peut pas lui être associé.",
   "valuation_used": "Cette évaluation est utilisée par un contrat signé ; son contact vient de ce contrat.",
-  "open_contract_carries_it": "Un contrat ouvert porte cette évaluation comme reprise ; son contact viendra de ce contrat à la signature."
+  "open_contract_carries_it": "Un contrat ouvert porte cette évaluation comme reprise ; son contact viendra de ce contrat à la signature.",
+  "vin_differs_from_configuration": "Le VIN diffère de celui de la configuration. Une évaluation issue d'une configuration reprend son VIN."
 }

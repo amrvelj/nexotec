@@ -185,7 +185,7 @@ describe('Vehicle 360 › Plates — record and end a Kontrollschild (KAN-467)',
 
     const alert = await within(dialog).findByRole('alert')
     expect(alert).toHaveTextContent(i18n.t('apiRefusal.reasons.plate_current_on_other_vehicle'))
-    expect(alert).toHaveTextContent(i18n.t('vehicleDetail.plates.limitReached'))
+    expect(alert).toHaveTextContent(i18n.t('apiRefusal.reasons.plate_read_limit_reached'))
     expect(within(dialog).queryByRole('button', { name: i18n.t('vehicleDetail.plates.moveConfirm') })).not.toBeInTheDocument()
   })
 

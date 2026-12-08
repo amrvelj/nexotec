@@ -71,7 +71,6 @@
     "invitationFailed": "L'invito a {{email}} non ha potuto essere recapitato. Il responsabile è creato; inviate di nuovo l'invito dal ripristino dell'account."
   },
   "errors": {
-    "generic": "Non è stato possibile integrare l'azienda.",
-    "uidAlreadyOnboarded": "Un'azienda con questo IDI è già integrata."
+    "generic": "Non è stato possibile integrare l'azienda."
   }
 }

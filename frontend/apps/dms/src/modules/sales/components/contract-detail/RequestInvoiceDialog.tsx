@@ -94,7 +94,7 @@ export function RequestInvoiceDialog({
         setError(apiRefusalText(t, err, 'contractDetail.requestInvoice.error'))
       } else if (err instanceof ApiError && err.details?.holdersWithheld === true) {
         // Past the plate-read limit the refusal names no car (ADR-085).
-        setError(`${apiRefusalText(t, err, 'contractDetail.requestInvoice.error')} ${t('vehicleDetail.plates.limitReached')}`)
+        setError(`${apiRefusalText(t, err, 'contractDetail.requestInvoice.error')} ${t('apiRefusal.reasons.plate_read_limit_reached')}`)
       } else if (err instanceof ApiError && err.details?.reason === 'plate_move_before_start') {
         // The plate's validity is the contract's delivery date, which this
         // dialog does not offer to change — say what the user can do here.

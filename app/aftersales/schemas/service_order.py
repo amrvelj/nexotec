@@ -500,6 +500,10 @@ class StayRead(CamelModel):
     payment_amount_unknown: bool = False
     # KAN-817 (ruling 63, check 38): a running stay whose handover needs the payment recorded (KAN-1005).
     handover_needs_payment: bool = False
+    # KAN-1073 (follow-up of KAN-1005 D2 = A): with `handoverNeedsPayment`, the total the payment
+    # must cover: every live order that leaves with the car, counted as the handover's refusal
+    # counts it (`departure.leaving_total`). Null otherwise.
+    handover_total: Decimal | None = None
     # KAN-817 (criterion 3): the order's contact or driver is a company — never offered as who takes the car.
     contact_is_business: bool = False
     driver_is_business: bool = False

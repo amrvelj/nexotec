@@ -470,6 +470,7 @@
     "total": "Total TVA incl.",
     "paymentTerms": "Condition de paiement",
     "alsoLeaving": "Partent aussi avec le véhicule : {{orders}}",
+    "totalAllOrders": "À payer pour tous les ordres ({{orders}}) :",
     "takenBy": "Récupéré par",
     "contact": "{{name}} · donneur d'ordre",
     "driver": "{{name}} · conducteur",

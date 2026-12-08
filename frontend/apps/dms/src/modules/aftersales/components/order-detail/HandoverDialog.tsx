@@ -31,7 +31,8 @@ function termsText(
  * mileage beside the car's last reading (a lower one is taken and flagged), and with a
  * Kreditsperre the payment: the amount and how it was paid (KAN-1005; ruling 210, check 52 —
  * it replaced the tick «Zahlung erhalten» of ruling 63). Who took it and when are the server's. The car leaves with every
- * order of its stay (check 40); the gate is the server's.
+ * order of its stay (check 40); the gate is the server's. With a Kreditsperre and more than one order
+ * leaving, the total to pay over all of them and which orders it covers (KAN-1073).
  */
 export function HandoverDialog({
   opened,
@@ -145,6 +146,14 @@ export function HandoverDialog({
             {t('serviceOrder.handover.total')} <b>{formatCurrencyChf(decimal(pkg.roundedTotal))}</b>
             {' · '}
             {t('serviceOrder.handover.paymentTerms')} <b>{termsText(t, pkg.paymentTerms, pkg.paymentTermsDays)}</b>
+          </Text>
+        )}
+        {/* KAN-1073: with a Kreditsperre the payment covers every order that leaves (KAN-1005
+            D2 = A); the server counts the total, the same sum its refusal names. */}
+        {needsPayment && stay.handoverTotal != null && others.length > 0 && (
+          <Text size="sm" data-testid="handover-total-all-orders">
+            {t('serviceOrder.handover.totalAllOrders', { orders: stay.orders.filter((held) => held.state !== 'cancelled').map((held) => held.orderNumber).join(', ') })}{' '}
+            <b>{formatCurrencyChf(decimal(stay.handoverTotal))}</b>
           </Text>
         )}
         {others.length > 0 && (

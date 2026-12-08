@@ -204,7 +204,7 @@ describe('ValuationDetailPage — «Offerte aus dieser Bewertung erstellen» (KA
 
     const alert = await screen.findByRole('alert')
     expect(alert.textContent).toContain('O-000017')
-    expect(alert.textContent).toContain(i18n.t('offerWorkspace.errors.saveRefused.offerHasContract', { contractNumber: 'C-000003' }))
+    expect(alert.textContent).toContain(i18n.t('apiRefusal.reasons.offer_has_contract', { contractNumber: 'C-000003' }))
     expect(alert.textContent).not.toContain('MISSING')
     expect(screen.getByRole('button', { name: i18n.t('valuationDetail.errors.openCreatedOffer') })).toBeTruthy()
 

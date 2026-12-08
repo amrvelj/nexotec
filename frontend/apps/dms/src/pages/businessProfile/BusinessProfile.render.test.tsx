@@ -221,7 +221,7 @@ describe('Google’s callback (KAN-226 PR-4)', () => {
     ])
     renderWithProviders(page, { route: '/business-profile-link/callback?state=abcdefghijklmnop&error=access_denied' })
 
-    expect(await screen.findByText(i18n.t('businessProfile.refusals.business_profile_consent_incomplete'))).toBeInTheDocument()
+    expect(await screen.findByText(i18n.t('apiRefusal.reasons.business_profile_consent_incomplete'))).toBeInTheDocument()
     expect(screen.getByRole('link', { name: i18n.t('businessProfile.card.callback.back') })).toBeInTheDocument()
   })
 

@@ -358,7 +358,7 @@ describe("ValuationCreateDialog — the VIN of a configuration's valuation (KAN-
       )
       await submit(user, '18000')
 
-      expect(await screen.findByText(i18n.t('valuationCreate.vinDiffersFromConfiguration'))).toBeInTheDocument()
+      expect(await screen.findByText(i18n.t('apiRefusal.reasons.vin_differs_from_configuration'))).toBeInTheDocument()
       expect(screen.queryByText("The VIN differs from the configuration's.")).toBeNull()
     } finally {
       await i18n.changeLanguage('de')

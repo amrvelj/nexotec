@@ -51,13 +51,5 @@
     "missing": {
       "check": "Please confirm that you understand this is final."
     }
-  },
-  "refusals": {
-    "dealership_not_offboarded": "An archive export is for an offboarded business only; an active business exports its own data.",
-    "already_offboarded": "This business is offboarded already.",
-    "export_not_acknowledged": "The management has not confirmed an export yet.",
-    "export_out_of_date": "Data changed after the confirmed export – the management exports and confirms again.",
-    "offboarding_confirmation_required": "Confirm that offboarding is final.",
-    "user_last_manager_of_sister": "A user of this business is the last manager of another business. Give that business another manager first."
   }
 }

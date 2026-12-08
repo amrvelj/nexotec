@@ -4,13 +4,6 @@
     "required": "Obbligatorio",
     "optional": "Facoltativo"
   },
-  "containers": {
-    "contact": "Contatto",
-    "vehicle": "Veicolo",
-    "pricing": "Struttura prezzo",
-    "tradeIn": "Veicolo permuta",
-    "leasing": "Leasing"
-  },
   "contact": {
     "emptyHint": "Nessun contatto preselezionato — un'offerta porta il nome che verrà firmato.",
     "emptyHintContract": "Ancora nessun acquirente — un contratto si conferma solo con il contatto che lo firma.",
@@ -118,7 +111,6 @@
   },
   "errors": {
     "saveRefused": {
-      "offerHasContract": "Questa offerta ha il contratto {{contractNumber}} – apportare le modifiche nel contratto.",
       "staleVersion": "L'offerta è stata modificata nel frattempo. È stata caricata la versione attuale – ripetere la modifica.",
       "generic": "Non è stato possibile salvare la modifica.",
       "dismiss": "Chiudi messaggio"

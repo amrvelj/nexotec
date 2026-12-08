@@ -4,14 +4,18 @@
 // The texts of the part `sales` (KAN-992, src/i18n/textParts.json), fetched as one file.
 import ns_brandsAdmin from './de/brandsAdmin.json'
 import ns_catalogueBrowse from './de/catalogueBrowse.json'
+import ns_configurator from './de/configurator.json'
 import ns_contactBlockDialog from './de/contactBlockDialog.json'
 import ns_contactCreate from './de/contactCreate.json'
+import ns_contactDetail from './de/contactDetail.json'
 import ns_contactRowMenu from './de/contactRowMenu.json'
 import ns_contactsList from './de/contactsList.json'
+import ns_contractDetail from './de/contractDetail.json'
 import ns_creditBlockDialog from './de/creditBlockDialog.json'
 import ns_dealOwner from './de/dealOwner.json'
 import ns_mappingGaps from './de/mappingGaps.json'
 import ns_offerDetail from './de/offerDetail.json'
+import ns_offerWorkspace from './de/offerWorkspace.json'
 import ns_providerCaptions from './de/providerCaptions.json'
 import ns_salesDocuments from './de/salesDocuments.json'
 import ns_salesList from './de/salesList.json'
@@ -19,6 +23,7 @@ import ns_stockDetail from './de/stockDetail.json'
 import ns_stockEnums from './de/stockEnums.json'
 import ns_stockList from './de/stockList.json'
 import ns_translations from './de/translations.json'
+import ns_valuationCreate from './de/valuationCreate.json'
 import ns_valuationDetail from './de/valuationDetail.json'
 import ns_valuationQuote from './de/valuationQuote.json'
 import ns_valuationsList from './de/valuationsList.json'
@@ -26,14 +31,18 @@ import ns_valuationsList from './de/valuationsList.json'
 const bundle = {
   brandsAdmin: ns_brandsAdmin,
   catalogueBrowse: ns_catalogueBrowse,
+  configurator: ns_configurator,
   contactBlockDialog: ns_contactBlockDialog,
   contactCreate: ns_contactCreate,
+  contactDetail: ns_contactDetail,
   contactRowMenu: ns_contactRowMenu,
   contactsList: ns_contactsList,
+  contractDetail: ns_contractDetail,
   creditBlockDialog: ns_creditBlockDialog,
   dealOwner: ns_dealOwner,
   mappingGaps: ns_mappingGaps,
   offerDetail: ns_offerDetail,
+  offerWorkspace: ns_offerWorkspace,
   providerCaptions: ns_providerCaptions,
   salesDocuments: ns_salesDocuments,
   salesList: ns_salesList,
@@ -41,6 +50,7 @@ const bundle = {
   stockEnums: ns_stockEnums,
   stockList: ns_stockList,
   translations: ns_translations,
+  valuationCreate: ns_valuationCreate,
   valuationDetail: ns_valuationDetail,
   valuationQuote: ns_valuationQuote,
   valuationsList: ns_valuationsList,

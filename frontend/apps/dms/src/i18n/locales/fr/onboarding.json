@@ -71,7 +71,6 @@
     "invitationFailed": "L'invitation à {{email}} n'a pas pu être distribuée. Le responsable est créé ; renvoyez l'invitation depuis la récupération de compte."
   },
   "errors": {
-    "generic": "L'entreprise n'a pas pu être intégrée.",
-    "uidAlreadyOnboarded": "Une entreprise avec cet IDE est déjà intégrée."
+    "generic": "L'entreprise n'a pas pu être intégrée."
   }
 }

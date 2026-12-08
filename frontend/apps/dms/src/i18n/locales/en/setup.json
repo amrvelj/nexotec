@@ -132,20 +132,6 @@
       }
     }
   },
-  "refusals": {
-    "dealership_not_pending": "This business is already active.",
-    "legal_acceptance_missing": "Accept the current Terms of Service and Data Processing Agreement first.",
-    "legal_document_empty": "A legal document needs a title and a text.",
-    "legal_document_not_current": "Only the current version of a document can be accepted. Reload the page.",
-    "legal_document_version_exists": "This version already exists in this language.",
-    "legal_document_version_invalid": "A version is one to three dotted numbers, e.g. 1.0.",
-    "legal_document_version_not_newer": "A new version must be later than the newest published one.",
-    "legal_documents_not_final": "Activation waits for the final versions of the legal documents (version 1.0).",
-    "legal_documents_unavailable": "The legal documents are not published yet.",
-    "manager_only": "A manager of this business does this.",
-    "setup_checklist_incomplete": "The checklist is not complete yet.",
-    "setup_checklist_item_missing": "A setup item is missing: “{{item}}”. Complete it under Administration › Setup."
-  },
   "settingItem": {
     "description": "The setting has a value for the business. A location's value does not replace it."
   }

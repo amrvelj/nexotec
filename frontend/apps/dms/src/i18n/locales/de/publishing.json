@@ -114,15 +114,5 @@
     "carsOnWebsite_one": "{{count, number}} Fahrzeug ist auf der Website.",
     "carsOnWebsite_other": "{{count, number}} Fahrzeuge sind auf der Website.",
     "defaultNote": "Welche Angaben die Website verlangt, ist eine Vorgabe von Nexotec, die noch bestätigt wird."
-  },
-  "refusals": {
-    "agb_not_a_pdf": "Die AGB müssen eine PDF-Datei sein.",
-    "agb_too_large": "Die PDF-Datei ist zu gross – höchstens 10 MB.",
-    "image_not_an_image": "Das Foto muss eine JPEG- oder PNG-Datei sein.",
-    "image_too_large": "Das Foto ist zu gross – höchstens 10 MB.",
-    "image_too_small": "Das Foto ist zu klein – mindestens 800 px an der langen Seite.",
-    "image_unreadable": "Die Bilddatei ist beschädigt.",
-    "lead_email_manager_only": "Die E-Mail für Anfragen ändert nur die Geschäftsführung.",
-    "lead_recipient_not_a_user": "Der Empfänger muss ein aktiver Benutzer Ihres Betriebs sein."
   }
 }

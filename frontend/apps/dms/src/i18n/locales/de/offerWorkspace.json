@@ -4,13 +4,6 @@
     "required": "Erforderlich",
     "optional": "Optional"
   },
-  "containers": {
-    "contact": "Kontakt",
-    "vehicle": "Fahrzeug",
-    "pricing": "Preisaufbau",
-    "tradeIn": "Eintauschfahrzeug",
-    "leasing": "Leasing"
-  },
   "contact": {
     "emptyHint": "Kein Kontakt ist vorausgewählt — eine Offerte trägt den Namen, der unterschrieben wird.",
     "emptyHintContract": "Noch kein Käufer — ein Vertrag wird erst mit dem Kontakt bestätigt, der unterschreibt.",
@@ -118,7 +111,6 @@
   },
   "errors": {
     "saveRefused": {
-      "offerHasContract": "Zu dieser Offerte gibt es den Vertrag {{contractNumber}} – Änderungen bitte im Vertrag vornehmen.",
       "staleVersion": "Die Offerte wurde inzwischen geändert. Die aktuelle Fassung ist geladen – bitte die Änderung erneut vornehmen.",
       "generic": "Die Änderung konnte nicht gespeichert werden.",
       "dismiss": "Meldung schliessen"

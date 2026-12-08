@@ -18,17 +18,17 @@ export const PERIOD_LOCK_POLICIES: PeriodLockPolicy[] = ['month_end_close', 'qua
 export const CASH_ROUNDINGS = ['0.01', '0.05', '0.10', '1.00'] as const
 
 const REASON_KEYS: Record<string, string> = {
-  confirmation_required: 'business.errors.confirmationRequired',
-  unknown_reference_code: 'business.errors.unknownReferenceCode',
-  qr_reference_needs_qr_iban: 'business.errors.qrReferenceNeedsQrIban',
-  qr_iban_needs_qr_reference: 'business.errors.qrIbanNeedsQrReference',
-  creditor_prefix_needs_scor: 'business.errors.creditorPrefixNeedsScor',
-  default_conflict: 'business.errors.defaultConflict',
+  confirmation_required: 'apiRefusal.reasons.confirmation_required',
+  unknown_reference_code: 'apiRefusal.reasons.unknown_reference_code',
+  qr_reference_needs_qr_iban: 'apiRefusal.reasons.qr_reference_needs_qr_iban',
+  qr_iban_needs_qr_reference: 'apiRefusal.reasons.qr_iban_needs_qr_reference',
+  creditor_prefix_needs_scor: 'apiRefusal.reasons.creditor_prefix_needs_scor',
+  default_conflict: 'apiRefusal.reasons.default_conflict',
   // KAN-844 — the VAT rate the dealership PATCH refuses (app/core/money.py's range, ADR-215).
-  vat_rate_out_of_range: 'business.errors.vatRateOutOfRange',
+  vat_rate_out_of_range: 'apiRefusal.reasons.vat_rate_out_of_range',
   // KAN-229: the session policy outside the ruled bounds.
-  session_idle_minutes_out_of_bounds: 'business.security.errors.idleOutOfBounds',
-  session_absolute_hours_out_of_bounds: 'business.security.errors.absoluteOutOfBounds',
+  session_idle_minutes_out_of_bounds: 'apiRefusal.reasons.session_idle_minutes_out_of_bounds',
+  session_absolute_hours_out_of_bounds: 'apiRefusal.reasons.session_absolute_hours_out_of_bounds',
 }
 
 // The label key of each field the API may refuse at the schema level, so a

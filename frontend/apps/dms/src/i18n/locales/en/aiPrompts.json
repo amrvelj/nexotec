@@ -35,18 +35,5 @@
   "actions": {
     "save": "Save",
     "backToDefault": "Back to the default"
-  },
-  "refusals": {
-    "ai_not_connected": "No AI provider is connected for this business.",
-    "ai_provider_not_configured": "The AI provider connection is incomplete: check the model and the API key.",
-    "ai_provider_unavailable": "The AI provider delivered no suggestion. Please try again later.",
-    "ai_prompt_missing": "No prompt is installed for this purpose.",
-    "ai_prompt_code_unknown": "This prompt does not exist.",
-    "ai_prompt_empty": "Instructions and request cannot be empty.",
-    "ai_prompt_exists": "Your business has already adapted this prompt in this language.",
-    "ai_prompt_placeholder_invalid": "The prompt uses placeholders that are not allowed here.",
-    "ai_prompt_placeholder_unresolved": "A placeholder in the prompt cannot be filled.",
-    "ai_prompt_seed_language_missing": "This prompt does not exist in this language.",
-    "ai_prompt_seed_not_shipped": "Nexotec ships no wording to restore for this prompt."
   }
 }

@@ -7,7 +7,6 @@
   "vehicleSection": "Veicolo",
   "vin": "VIN",
   "vinFromConfigurationHint": "Il VIN proviene dalla configurazione e non può essere modificato qui.",
-  "vinDiffersFromConfiguration": "Il VIN differisce da quello della configurazione. Una valutazione creata da una configurazione ne riprende il VIN.",
   "firstRegistration": "Prima immatricolazione",
   "mileage": "Chilometraggio",
   "make": "Marca",

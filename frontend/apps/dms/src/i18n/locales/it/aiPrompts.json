@@ -35,18 +35,5 @@
   "actions": {
     "save": "Salva",
     "backToDefault": "Ripristina il predefinito"
-  },
-  "refusals": {
-    "ai_not_connected": "Per questa azienda non è collegato alcun fornitore IA.",
-    "ai_provider_not_configured": "La connessione al fornitore IA è incompleta: verificate modello e chiave API.",
-    "ai_provider_unavailable": "Il fornitore IA non ha fornito alcuna proposta. Riprovate più tardi.",
-    "ai_prompt_missing": "Per questo scopo non è installato alcun prompt.",
-    "ai_prompt_code_unknown": "Questo prompt non esiste.",
-    "ai_prompt_empty": "Istruzioni e richiesta non possono essere vuote.",
-    "ai_prompt_exists": "La vostra azienda ha già adattato questo prompt in questa lingua.",
-    "ai_prompt_placeholder_invalid": "Il prompt usa segnaposto non consentiti qui.",
-    "ai_prompt_placeholder_unresolved": "Un segnaposto del prompt non può essere compilato.",
-    "ai_prompt_seed_language_missing": "Questo prompt non esiste in questa lingua.",
-    "ai_prompt_seed_not_shipped": "Nexotec non fornisce alcun testo da ripristinare per questo prompt."
   }
 }

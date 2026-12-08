@@ -8,13 +8,6 @@
     "conflict": "The data was changed elsewhere in the meantime. Reload the page and enter your change again.",
     "invalid": "Please check your entries.",
     "uidTaken": "This UID already belongs to another business.",
-    "confirmationRequired": "A change of the legal name, UID or VAT needs your confirmation.",
-    "vatRateOutOfRange": "The VAT rate is from 0 to below 100 % with at most two decimals, e.g. 8.10.",
-    "unknownReferenceCode": "This value is not in the list.",
-    "qrReferenceNeedsQrIban": "The QR reference needs a QR-IBAN. Enter the QR-IBAN or choose another reference type.",
-    "qrIbanNeedsQrReference": "A QR-IBAN is only used with the QR reference. Remove the QR-IBAN or choose the QR reference.",
-    "creditorPrefixNeedsScor": "A reference prefix applies to the structured creditor reference (SCOR) only.",
-    "defaultConflict": "Another account became the invoice account in the meantime. Reload the page and try again.",
     "invalidField": "Please check the field \"{{field}}\".",
     "bankingManagerOnly": "Only a manager of this business changes the bank accounts."
   },
@@ -178,11 +171,7 @@
     "absolutePlaceholder": "Until midnight (Nexotec)",
     "minutes": "minutes",
     "hours": "hours",
-    "appliesFromNextSignIn": "The rules apply to every sign-in from now on; sessions already running keep their limits until the next sign-in or the next switch of business.",
-    "errors": {
-      "idleOutOfBounds": "Sign-out after inactivity must be between 15 and 120 minutes.",
-      "absoluteOutOfBounds": "The longest session must be between 1 and 12 hours."
-    }
+    "appliesFromNextSignIn": "The rules apply to every sign-in from now on; sessions already running keep their limits until the next sign-in or the next switch of business."
   },
   "copyConfiguration": {
     "title": "Copy configuration from …",
@@ -252,13 +241,6 @@
       "time_unit_differs": "This package's times are entered in another unit than this business uses.",
       "package_inactive_here": "A package of this name exists here and is inactive; it stays as it is."
     }
-  },
-  "statusRefusals": {
-    "status_required": "A business's status cannot be empty.",
-    "status_not_patchable": "A business's status is not changed here: activation and offboarding are procedures of their own.",
-    "use_activation_procedure": "A business becomes active through its activation, not through this change.",
-    "use_offboarding_procedure": "A business is offboarded through «Offboard a business», not through this change.",
-    "status_transition_not_allowed": "This status change is not possible here."
   },
   "correspondence": {
     "title": "Correspondence",

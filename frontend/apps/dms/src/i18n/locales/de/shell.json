@@ -52,8 +52,7 @@
       "action": "Ereignisse zustellen",
       "result": "Zugestellt: {{published}} · erneut versuchen: {{retried}} · abgelegt: {{dead}}",
       "resultMore": "Zugestellt: {{published}} · erneut versuchen: {{retried}} · abgelegt: {{dead}} — weitere stehen an, nochmals zustellen.",
-      "failed": "Die Ereignisse konnten nicht zugestellt werden.",
-      "notInProduction": "In der Produktion stellt der Worker die Ereignisse selbst zu."
+      "failed": "Die Ereignisse konnten nicht zugestellt werden."
     }
   },
   "sidebar": {

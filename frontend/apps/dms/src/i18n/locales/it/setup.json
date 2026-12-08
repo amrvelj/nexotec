@@ -132,20 +132,6 @@
       }
     }
   },
-  "refusals": {
-    "dealership_not_pending": "Questa azienda è già attiva.",
-    "legal_acceptance_missing": "Accetti prima la versione attuale delle condizioni d'uso e del contratto di trattamento dei dati.",
-    "legal_document_empty": "Un testo legale ha bisogno di un titolo e di un testo.",
-    "legal_document_not_current": "Si può accettare solo la versione attuale di un documento. Ricarichi la pagina.",
-    "legal_document_version_exists": "Questa versione esiste già in questa lingua.",
-    "legal_document_version_invalid": "Una versione è composta da uno a tre numeri separati da un punto, p. es. 1.0.",
-    "legal_document_version_not_newer": "Una nuova versione deve essere superiore alla più recente pubblicata.",
-    "legal_documents_not_final": "L'attivazione attende le versioni definitive dei testi legali (versione 1.0).",
-    "legal_documents_unavailable": "I testi legali non sono ancora pubblicati.",
-    "manager_only": "Lo fa un gerente di questa azienda.",
-    "setup_checklist_incomplete": "La lista di controllo non è ancora completa.",
-    "setup_checklist_item_missing": "Manca un punto della configurazione: «{{item}}». Lo completi in Amministrazione › Configurazione."
-  },
   "settingItem": {
     "description": "L'impostazione ha un valore per l'azienda. Il valore di una sede non lo sostituisce."
   }

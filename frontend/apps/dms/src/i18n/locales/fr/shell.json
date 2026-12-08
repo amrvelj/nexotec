@@ -52,8 +52,7 @@
       "action": "Distribuer les événements",
       "result": "Distribués : {{published}} · à réessayer : {{retried}} · écartés : {{dead}}",
       "resultMore": "Distribués : {{published}} · à réessayer : {{retried}} · écartés : {{dead}} — d'autres attendent, distribuer encore.",
-      "failed": "Les événements n'ont pas pu être distribués.",
-      "notInProduction": "En production, le worker distribue lui-même les événements."
+      "failed": "Les événements n'ont pas pu être distribués."
     }
   },
   "sidebar": {

@@ -208,10 +208,6 @@
     "intro": "What this person still looks after is handed to a colleague or to the module's queue — also after a deactivation in which a module could not complete the hand-over.",
     "confirm": "Hand over"
   },
-  "errors": {
-    "lastManager": "A business always needs at least one active manager — the last one can be neither deactivated nor demoted.",
-    "lastManagerElsewhere": "This person is the last active manager of another business they are a member of — they can be suspended or deactivated once that business has another manager."
-  },
   "failureReason": {
     "module_failed": "the module could not complete the hand-over; details are in the log",
     "colleague_cannot_act_there": "the colleague does not work in every business involved"

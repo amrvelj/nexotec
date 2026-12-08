@@ -4,13 +4,6 @@
     "required": "Required",
     "optional": "Optional"
   },
-  "containers": {
-    "contact": "Contact",
-    "vehicle": "Vehicle",
-    "pricing": "Pricing",
-    "tradeIn": "Trade-in vehicle",
-    "leasing": "Leasing"
-  },
   "contact": {
     "emptyHint": "No contact preselected — an offer carries the name that gets signed.",
     "emptyHintContract": "No buyer yet — a contract is confirmed only with the contact who signs it.",
@@ -118,7 +111,6 @@
   },
   "errors": {
     "saveRefused": {
-      "offerHasContract": "This offer has contract {{contractNumber}} – please make changes in the contract.",
       "staleVersion": "The offer was changed in the meantime. The current version is loaded – please make your change again.",
       "generic": "The change could not be saved.",
       "dismiss": "Dismiss message"

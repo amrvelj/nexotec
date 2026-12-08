@@ -86,6 +86,11 @@ def test_one_migration_per_context_chain():
 _RETIRED_MEMBERS: dict[tuple[str, str, str], dict[tuple[str, str], str]] = {
     # KAN-550 (Anto, D2): the SOAP account's AES response key.
     ("integration", "integration_secret_ref", "slot"): {("AES_KEY", "aes_key"): "db5f1414cbce"},
+    # KAN-1081 (KAN-72): Carmarket and Autolina, struck marketplaces.
+    ("inventory", "stock_item_publishing", "channel"): {
+        ("CARMARKET", "carmarket"): "5427890e6bf8",
+        ("AUTOLINA", "autolina"): "5427890e6bf8",
+    },
 }
 
 
