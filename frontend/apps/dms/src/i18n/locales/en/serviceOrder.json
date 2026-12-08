@@ -431,6 +431,7 @@
     "total": "Total incl. VAT",
     "paymentTerms": "Payment terms",
     "alsoLeaving": "Leaving with the car as well: {{orders}}",
+    "totalAllOrders": "To pay for all orders ({{orders}}):",
     "takenBy": "Collected by",
     "contact": "{{name}} · ordering party",
     "driver": "{{name}} · driver",

@@ -238,6 +238,9 @@ def _stay_read(db: Session, *, order: ServiceOrder, group_id: uuid.UUID, stays: 
         .order_by(ServiceOrder.order_number)
     ).all()
     # KAN-1005: a payment is recorded only at a handover, so a running stay has none (no read).
+    # KAN-1073: with a Kreditsperre, what the payment must cover — every live order that leaves.
+    held_orders = _held_orders(db, stay.id) if stay.departed_at is None else []
+    needs_payment = stay.departed_at is None and departure.credit_blocked(db, group_id=group_id, held=held_orders)
     payments = _payments(db, stay.id) if stay.departed_at is not None else []
     return StayRead(
         id=stay.id,
@@ -269,8 +272,8 @@ def _stay_read(db: Session, *, order: ServiceOrder, group_id: uuid.UUID, stays: 
         payment_received=stay.payment_received,
         payments=payments,
         payment_amount_unknown=bool(stay.payment_received) and not payments,
-        handover_needs_payment=stay.departed_at is None
-        and departure.credit_blocked(db, group_id=group_id, held=_held_orders(db, stay.id)),
+        handover_needs_payment=needs_payment,
+        handover_total=departure.leaving_total(db, held_orders) if needs_payment else None,
         contact_is_business=businesses[0],
         driver_is_business=businesses[1],
     )

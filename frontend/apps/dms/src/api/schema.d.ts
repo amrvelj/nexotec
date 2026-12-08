@@ -19331,6 +19331,8 @@ export interface components {
              * @default false
              */
             handoverNeedsPayment?: boolean;
+            /** Handovertotal */
+            handoverTotal?: string | null;
             /**
              * Id
              * Format: uuid

@@ -431,6 +431,7 @@
     "total": "Total inkl. MWST",
     "paymentTerms": "Zahlungskondition",
     "alsoLeaving": "Mit dem Fahrzeug gehen auch: {{orders}}",
+    "totalAllOrders": "Zu bezahlen für alle Aufträge ({{orders}}):",
     "takenBy": "Abgeholt von",
     "contact": "{{name}} · Auftraggeber",
     "driver": "{{name}} · Fahrer",
