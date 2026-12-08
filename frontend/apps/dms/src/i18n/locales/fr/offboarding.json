@@ -51,13 +51,5 @@
     "missing": {
       "check": "Veuillez confirmer que vous avez compris que c'est définitif."
     }
-  },
-  "refusals": {
-    "dealership_not_offboarded": "Un export de l'archive n'est possible que pour une entreprise clôturée ; une entreprise active exporte elle-même.",
-    "already_offboarded": "Cette entreprise est déjà clôturée.",
-    "export_not_acknowledged": "La direction n'a encore confirmé aucun export.",
-    "export_out_of_date": "Des données ont été modifiées depuis l'export confirmé – la direction exporte et confirme à nouveau.",
-    "offboarding_confirmation_required": "Confirmez que la clôture est définitive.",
-    "user_last_manager_of_sister": "Un utilisateur de cette entreprise est le dernier gérant d'une autre entreprise. Donnez d'abord une autre direction à celle-ci."
   }
 }

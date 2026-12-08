@@ -17,5 +17,12 @@
   "customer_role_credit_blocked": "Die Rolle Kunde kann nicht entfernt werden, solange eine Kreditsperre besteht. Heben Sie die Sperre zuerst auf.",
   "customer_role_blocked": "Die Rolle Kunde kann nicht entfernt werden, solange der Kontakt gesperrt ist. Heben Sie die Sperre zuerst auf.",
   "contact_block_reason_required": "Für eine Sperre ist ein Grund erforderlich.",
-  "contact_role_exists": "Eine Rolle dieser Änderung hat der Kontakt bereits – er wurde in der Zwischenzeit geändert. Laden Sie ihn neu und versuchen Sie es erneut."
+  "contact_role_exists": "Eine Rolle dieser Änderung hat der Kontakt bereits – er wurde in der Zwischenzeit geändert. Laden Sie ihn neu und versuchen Sie es erneut.",
+  "contact_already_merged": "Dieser Kontakt wurde bereits zusammengeführt.",
+  "merge_conflict_on_survivor": "Die Zusammenführung kollidiert mit einem Datensatz beim verbleibenden Kontakt. Laden Sie beide Kontakte neu und versuchen Sie es erneut.",
+  "merge_into_self": "Ein Kontakt kann nicht mit sich selbst zusammengeführt werden.",
+  "merge_target_merged": "Der gewählte Kontakt wurde selbst bereits zusammengeführt. Wählen Sie den Kontakt, in den er zusammengeführt wurde.",
+  "merge_vehicle_party_busy": "Ein Fahrzeug dieses Kontakts wird gerade geändert. Senden Sie die Zusammenführung erneut.",
+  "vehicle_party_exists": "Dieser Kontakt hat diese Rolle für dieses Fahrzeug ab diesem Datum bereits.",
+  "vehicle_party_future_holder": "Für dieses Fahrzeug ist ab {{date}} bereits {{contact}} als {{role}} erfasst — zuerst diesen Eintrag mit «Eintrag beenden» beenden."
 }

@@ -135,7 +135,7 @@ function BusinessMailboxCard({
             </KeyValueRow>
             {mailbox.errorCode && (
               <Text size="sm" c="red">
-                {t('mail.refusals.business_mailbox_in_error')}
+                {t('apiRefusal.reasons.business_mailbox_in_error')}
               </Text>
             )}
             {canWrite &&

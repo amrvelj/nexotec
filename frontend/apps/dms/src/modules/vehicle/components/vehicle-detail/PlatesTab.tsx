@@ -27,7 +27,7 @@ export function PlatesTab({ plates, loading, limitReached = false, onRecord, onE
   const { t, i18n } = useTranslation()
   const locale = toSwissLocale(i18n.language as SupportedLanguage)
   if (loading) return <Loader size="sm" />
-  if (limitReached) return <Alert color="yellow">{t('vehicleDetail.plates.limitReached')}</Alert>
+  if (limitReached) return <Alert color="yellow">{t('apiRefusal.reasons.plate_read_limit_reached')}</Alert>
   const today = todayLocalIsoDate()
 
   return (

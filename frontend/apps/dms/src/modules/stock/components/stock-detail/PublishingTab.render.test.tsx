@@ -912,7 +912,7 @@ describe('PublishingTab — «Text vorschlagen» (KAN-227)', () => {
     await user.click(await screen.findByRole('button', { name: t('open') }))
     await user.click(await screen.findByRole('button', { name: t('generate') }))
 
-    expect(await screen.findByText(i18n.t('aiPrompts.refusals.ai_not_connected'))).toBeInTheDocument()
+    expect(await screen.findByText(i18n.t('apiRefusal.reasons.ai_not_connected'))).toBeInTheDocument()
     expect(screen.getByRole('link', { name: t('connect') })).toHaveAttribute('href', '/administration/integrations')
     expect(backend.callsTo(/\/publishing\/autoscout24$/, 'PATCH')).toHaveLength(0)
   })

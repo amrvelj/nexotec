@@ -53,15 +53,5 @@
   "empty": {
     "title": "Noch kein Export",
     "description": "Ein angeforderter Export erscheint hier."
-  },
-  "refusals": {
-    "dealership_offboarded": "Dieser Betrieb ist beendet. Eine Kopie seines Archivs erstellt der Nexotec-Support.",
-    "export_requested": "Der Export wird noch erstellt.",
-    "export_failed": "Dieser Export ist fehlgeschlagen – fordern Sie einen neuen an.",
-    "export_expired": "Der Download dieses Exports ist abgelaufen und die Datei gelöscht. Fordern Sie einen neuen Export an.",
-    "export_file_missing": "Die Datei dieses Exports ist nicht mehr vorhanden. Fordern Sie einen neuen Export an.",
-    "export_not_own": "Bestätigt wird nur der eigene Export des Betriebs.",
-    "export_already_acknowledged": "Der Erhalt dieses Exports ist bereits bestätigt.",
-    "staff_use_archive_export": "Der Export des Betriebs gehört seiner Geschäftsführung. Nexotec erstellt einen Archivexport unter Plattform › Betrieb beenden."
   }
 }

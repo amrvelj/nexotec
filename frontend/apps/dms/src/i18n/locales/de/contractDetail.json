@@ -5,21 +5,14 @@
     "somethingWentWrong": "Etwas ist schiefgelaufen.",
     "confirmRefused": {
       "title": "Vertrag nicht bestätigt",
-      "missingAddress": "Für diesen Kontakt ist keine Adresse hinterlegt. Erfassen Sie eine aktuelle Wohnadresse im Kontaktdatensatz, bevor der Vertrag bestätigt werden kann.",
-      "missingContact": "Der Vertrag hat noch keinen Kontakt. Wählen Sie zuerst den Käufer.",
       "missingVehicle": "Dieser Vertrag hat noch kein Fahrzeug. Fügen Sie ein Fahrzeug hinzu, bevor der Vertrag bestätigt werden kann.",
       "missingPrice": "Für diesen Vertrag ist noch kein Preis hinterlegt. Erfassen Sie einen Preis, bevor der Vertrag bestätigt werden kann.",
-      "creditBlock": "Dieser Kontakt ist kreditgesperrt ({{reason}}). Eine Offerte ist weiterhin möglich; der Vertrag erfordert die Kontofreigabe durch die Buchhaltung.",
-      "doNotContact": "Dieser Kontakt ist als «nicht kontaktieren» markiert. Der Vertrag kann nicht bestätigt werden.",
       "staleVersion": "Dieser Vertrag hat sich seit dem Laden der Seite geändert. Er wurde neu geladen — bitte prüfen und erneut versuchen.",
-      "badStatus": "Dieser Vertrag kann aus seinem aktuellen Status nicht mehr bestätigt werden.",
       "generic": "Der Vertrag konnte nicht bestätigt werden.",
-      "tradeInValuationExpired": "Die Eintauschbewertung dieses Vertrags ist abgelaufen, daher kann der Vertrag nicht bestätigt werden. Stornieren Sie ihn und erstellen Sie einen neuen Vertrag aus einer Offerte mit einer aktuellen Bewertung.",
       "vehicleLeftStock": "Dieses Fahrzeug hat den Bestand bereits verlassen (verkauft). Es kann nicht erneut reserviert werden — der Vertrag kann nicht bestätigt werden."
     },
     "editRefused": {
       "staleVersion": "Der Vertrag wurde inzwischen geändert. Die aktuelle Fassung ist geladen – bitte die Änderung erneut vornehmen.",
-      "notPending": "Der Vertrag ist nicht mehr offen und kann nicht mehr geändert werden.",
       "generic": "Die Änderung konnte nicht gespeichert werden."
     },
     "cancelRefused": {
@@ -71,7 +64,6 @@
   "edit": {
     "title": "Vertrag vervollständigen",
     "hint": "Solange der Vertrag nicht bestätigt ist, lassen sich Kontakt, Fahrzeug, Preisaufbau und Eintauschfahrzeug hier ergänzen oder anpassen. Mit der Bestätigung wird er eingefroren.",
-    "pricedWithoutInputs": "Dieser Vertrag wurde bepreist, bevor Verträge ihre Preisgrundlagen speicherten. Er kann so bestätigt oder storniert, aber nicht mehr angepasst werden.",
     "pricedWithoutInputsNoBuyer": "Dieser Vertrag wurde bepreist, bevor Verträge ihre Preisgrundlagen speicherten. Sein Preis kann nicht mehr angepasst werden. Wählen Sie unten den Käufer, dann kann er so bestätigt werden – oder stornieren Sie ihn."
   }
 }

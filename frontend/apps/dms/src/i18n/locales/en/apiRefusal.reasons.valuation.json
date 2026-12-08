@@ -12,5 +12,6 @@
   "provider_quote_inputs_missing": "The auto-i-dat valuation needs the first registration and the mileage.",
   "valuation_has_contact": "This valuation already names a contact; another cannot be assigned to it.",
   "valuation_used": "This valuation is used by a signed contract; its contact comes from that contract.",
-  "open_contract_carries_it": "An open contract carries this valuation as its trade-in; its contact comes from that contract when it is signed."
+  "open_contract_carries_it": "An open contract carries this valuation as its trade-in; its contact comes from that contract when it is signed.",
+  "vin_differs_from_configuration": "The VIN differs from the configuration's. A valuation built from a configuration takes its VIN."
 }

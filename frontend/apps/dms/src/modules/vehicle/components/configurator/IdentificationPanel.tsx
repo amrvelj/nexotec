@@ -426,7 +426,7 @@ function BestMatch({ typeApprovalNumber, firstRegistrationDate, onConfirm }: Bes
       setProposal(await api.get<BestMatchProposalRead>(`/vehicle-identification/best-match?${params}`))
     } catch {
       setProposal(null)
-      setError(t('configurator.bestMatch.error'))
+      setError(t('apiRefusal.reasons.no_best_match'))
     } finally {
       setLoading(false)
     }

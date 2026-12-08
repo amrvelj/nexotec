@@ -55,7 +55,7 @@ describe('ContractDetailPage — a buyer without an address cannot be confirmed,
       const confirmButton = () => screen.getByRole('button', { name: i18n.t('contractDetail.actions.confirm') })
       await waitFor(() => expect(confirmButton()).toBeDisabled())
       await user.hover(confirmButton().parentElement as HTMLElement)
-      expect(await screen.findByText(i18n.t('contractDetail.errors.confirmRefused.missingAddress'))).toBeInTheDocument()
+      expect(await screen.findByText(i18n.t('apiRefusal.reasons.missing_address'))).toBeInTheDocument()
       expect(backend.callsTo(/^\/sales\/contracts\/k1\/confirm$/, 'POST')).toHaveLength(0)
     })
   }

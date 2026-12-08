@@ -16,5 +16,11 @@
   "whatsapp_text_fixed": "Su WhatsApp il modello approvato viene inviato così com'è; il suo testo non può essere modificato qui.",
   "message_text_missing": "Non c'è alcun testo da inviare su questo canale. Ne scriva uno o crei un testo standard.",
   "offer_has_contract_record": "Da questa offerta è stato creato il contratto {{contractNumber}} – resta conservata con esso e non può essere eliminata.",
-  "offer_not_cancelled": "Questa offerta non è annullata – solo un'offerta annullata può essere riaperta o eliminata."
+  "offer_not_cancelled": "Questa offerta non è annullata – solo un'offerta annullata può essere riaperta o eliminata.",
+  "bad_status": "Questo contratto non può più essere confermato dal suo stato attuale.",
+  "contract_not_pending": "Il contratto non è più aperto e non può più essere modificato.",
+  "contract_priced_without_inputs": "Questo contratto è stato prezzato prima che i contratti conservassero le basi di prezzo. Può essere confermato o annullato così com'è, ma non più modificato.",
+  "missing_address": "Per questo contatto non è registrato alcun indirizzo. Aggiungi un indirizzo di domicilio attuale alla scheda contatto prima di poter confermare il contratto.",
+  "offer_has_contract": "Questa offerta ha il contratto {{contractNumber}} – apportare le modifiche nel contratto.",
+  "trade_in_valuation_expired": "La valutazione della permuta di questo contratto è scaduta, quindi il contratto non può essere confermato. Annullalo e crea un nuovo contratto da un'offerta con una valutazione aggiornata."
 }

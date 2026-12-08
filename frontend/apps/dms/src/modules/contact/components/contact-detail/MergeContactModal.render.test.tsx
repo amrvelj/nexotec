@@ -329,14 +329,14 @@ describe('MergeContactModal — a refused merge is translated (KAN-366)', () => 
       httpStatus: 409,
       message: 'A vehicle of this contact is being changed right now; send the merge again.',
       details: { reason: 'merge_vehicle_party_busy', vehicleId: 'v-1', role: 'owner' },
-      key: 'contactDetail.mergeRefused.vehiclePartyBusy',
+      key: 'apiRefusal.reasons.merge_vehicle_party_busy',
     },
     {
       name: 'merge_target_merged',
       httpStatus: 409,
       message: 'Cannot merge into a contact that has itself been merged.',
       details: { reason: 'merge_target_merged', duplicateOfContactId: 'surv-1' },
-      key: 'contactDetail.mergeRefused.targetMerged',
+      key: 'apiRefusal.reasons.merge_target_merged',
     },
     {
       name: 'a stale If-Match version',

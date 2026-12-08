@@ -166,7 +166,7 @@ export function DealContactContainer<D extends SalesPricedDealRead>({
   )
 
   return (
-    <OverviewCard title={t('offerWorkspace.containers.contact')} badge={<RequirementBadge requirement={requirementOf(deal, 'contact', 'required')} />}>
+    <OverviewCard title={t('offerContainers.contact')} badge={<RequirementBadge requirement={requirementOf(deal, 'contact', 'required')} />}>
       {deal.contactId ? (
         <Stack gap={4}>
           <UnstyledButton onClick={onOpenContact}>
@@ -289,7 +289,7 @@ export function DealVehicleContainer<D extends SalesPricedDealRead>({
 
   return (
     <OverviewCard
-      title={t('offerWorkspace.containers.vehicle')}
+      title={t('offerContainers.vehicle')}
       badge={<RequirementBadge requirement={requirementOf(deal, 'vehicle', 'required')} />}
     >
       {deal.configurationId ? (
@@ -361,7 +361,7 @@ export function DealPricingContainer<D extends SalesPricedDealRead>({
   const pricingStatus = (deal.containers ?? []).find((c) => c.id === 'pricing')?.status
   return (
     <OverviewCard
-      title={t('offerWorkspace.containers.pricing')}
+      title={t('offerContainers.pricing')}
       badge={<RequirementBadge requirement={requirementOf(deal, 'pricing', 'required')} />}
     >
       {pricingStatus === 'in_progress' && (
@@ -521,7 +521,7 @@ export function DealTradeInContainer<D extends SalesPricedDealRead>({
   }
 
   return (
-    <OverviewCard title={t('offerWorkspace.containers.tradeIn')} badge={<RequirementBadge requirement="optional" />}>
+    <OverviewCard title={t('offerContainers.tradeIn')} badge={<RequirementBadge requirement="optional" />}>
       {deal.tradeInVehicleId || deal.tradeInConfigurationId || deal.tradeInVin ? (
         <Stack gap={4}>
           <Text fw={600}>{deal.tradeInLabel}</Text>

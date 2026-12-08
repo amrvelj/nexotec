@@ -16,5 +16,11 @@
   "whatsapp_text_fixed": "Auf WhatsApp wird die freigegebene Vorlage unverändert gesendet; ihr Text kann hier nicht geändert werden.",
   "message_text_missing": "Für diesen Kanal gibt es keinen Text zum Senden. Schreiben Sie einen Text oder legen Sie einen Standardtext an.",
   "offer_has_contract_record": "Aus dieser Offerte wurde Vertrag {{contractNumber}} erstellt – sie bleibt mit ihm erhalten und kann nicht gelöscht werden.",
-  "offer_not_cancelled": "Diese Offerte ist nicht storniert – nur eine stornierte Offerte kann wieder geöffnet oder gelöscht werden."
+  "offer_not_cancelled": "Diese Offerte ist nicht storniert – nur eine stornierte Offerte kann wieder geöffnet oder gelöscht werden.",
+  "bad_status": "Dieser Vertrag kann aus seinem aktuellen Status nicht mehr bestätigt werden.",
+  "contract_not_pending": "Der Vertrag ist nicht mehr offen und kann nicht mehr geändert werden.",
+  "contract_priced_without_inputs": "Dieser Vertrag wurde bepreist, bevor Verträge ihre Preisgrundlagen speicherten. Er kann so bestätigt oder storniert, aber nicht mehr angepasst werden.",
+  "missing_address": "Für diesen Kontakt ist keine Adresse hinterlegt. Erfassen Sie eine aktuelle Wohnadresse im Kontaktdatensatz, bevor der Vertrag bestätigt werden kann.",
+  "offer_has_contract": "Zu dieser Offerte gibt es den Vertrag {{contractNumber}} – Änderungen bitte im Vertrag vornehmen.",
+  "trade_in_valuation_expired": "Die Eintauschbewertung dieses Vertrags ist abgelaufen, daher kann der Vertrag nicht bestätigt werden. Stornieren Sie ihn und erstellen Sie einen neuen Vertrag aus einer Offerte mit einer aktuellen Bewertung."
 }

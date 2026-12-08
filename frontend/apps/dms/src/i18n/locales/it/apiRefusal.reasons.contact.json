@@ -17,5 +17,12 @@
   "customer_role_credit_blocked": "Il ruolo cliente non può essere tolto finché vige un blocco del credito. Togliete prima il blocco.",
   "customer_role_blocked": "Il ruolo cliente non può essere tolto finché il contatto è bloccato. Togliete prima il blocco.",
   "contact_block_reason_required": "È richiesto un motivo per bloccare un contatto.",
-  "contact_role_exists": "Il contatto ha già un ruolo di questa modifica: è stato modificato nel frattempo. Ricaricalo e riprova."
+  "contact_role_exists": "Il contatto ha già un ruolo di questa modifica: è stato modificato nel frattempo. Ricaricalo e riprova.",
+  "contact_already_merged": "Questo contatto è già stato unito.",
+  "merge_conflict_on_survivor": "L'unione è in conflitto con un record del contatto che resta. Ricarica entrambi i contatti e riprova.",
+  "merge_into_self": "Un contatto non può essere unito a sé stesso.",
+  "merge_target_merged": "Il contatto scelto è già stato unito a un altro. Scegli il contatto in cui è stato unito.",
+  "merge_vehicle_party_busy": "Un veicolo di questo contatto è in fase di modifica. Invia di nuovo l'unione.",
+  "vehicle_party_exists": "Questo contatto ha già questo ruolo su questo veicolo a partire da questa data.",
+  "vehicle_party_future_holder": "{{contact}} è già registrato come {{role}} di questo veicolo dal {{date}} — usare prima «Termina voce» su questa voce."
 }

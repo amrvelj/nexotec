@@ -115,15 +115,5 @@
     "carsOnWebsite_other": "{{count, number}} veicoli sono sul sito.",
     "carsOnWebsite_many": "{{count, number}} veicoli sono sul sito.",
     "defaultNote": "I dati richiesti dal sito sono un'impostazione di Nexotec ancora da confermare."
-  },
-  "refusals": {
-    "agb_not_a_pdf": "Le CG devono essere un file PDF.",
-    "agb_too_large": "Il PDF è troppo grande — al massimo 10 MB.",
-    "image_not_an_image": "La foto deve essere un file JPEG o PNG.",
-    "image_too_large": "La foto è troppo grande — al massimo 10 MB.",
-    "image_too_small": "La foto è troppo piccola — almeno 800 px sul lato lungo.",
-    "image_unreadable": "Il file immagine è danneggiato.",
-    "lead_email_manager_only": "Solo la direzione può modificare l'e-mail per le richieste.",
-    "lead_recipient_not_a_user": "Il destinatario deve essere un utente attivo della vostra azienda."
   }
 }

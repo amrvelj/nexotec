@@ -66,24 +66,6 @@
     "connected": "La boîte est connectée."
   },
   "refusals": {
-    "mail_provider_not_configured": "Nexotec n'a pas encore configuré ce fournisseur.",
-    "mailbox_already_connected": "Une boîte est déjà connectée. Déconnectez-la d'abord.",
-    "link_expired": "Cette connexion a expiré ou a déjà été utilisée. Veuillez recommencer.",
-    "provider_declined": "La connexion chez le fournisseur a été interrompue ou refusée.",
-    "consent_incomplete": "Le fournisseur n'a pas accordé l'autorisation d'envoyer. Veuillez accepter toutes les autorisations lors de la connexion.",
-    "tenant_bound_elsewhere": "L'organisation de cette boîte est déjà connectée à une entreprise d'un autre groupe.",
-    "consent_not_granted": "L'administrateur n'a pas donné son consentement.",
-    "provider_unavailable": "Le fournisseur n'est pas joignable pour le moment. Veuillez réessayer dans un instant.",
-    "no_mailbox_connected": "Aucune boîte n'est connectée. Connectez la vôtre sous « Ma boîte », ou un manager connecte la boîte de l'entreprise.",
-    "own_mailbox_in_error": "Votre propre boîte ne peut pas envoyer pour le moment. Reconnectez-la sous « Ma boîte ».",
-    "business_mailbox_in_error": "La boîte de l'entreprise ne peut pas envoyer pour le moment. Un manager la reconnecte.",
-    "no_recipient": "L'e-mail n'a aucun destinataire.",
-    "already_disconnected": "Cette boîte est déjà déconnectée.",
-    "mail_provider_platform_only": "Ce fournisseur est configuré par Nexotec. Connectez votre boîte sous Administration › E-mails aux contacts.",
-    "id_token_invalid": "La connexion chez le fournisseur n'a pas pu être confirmée. Veuillez recommencer.",
-    "not_a_business_account": "Veuillez vous connecter avec le compte de votre entreprise, pas avec un compte privé.",
-    "not_an_administrator": "Seul un administrateur de votre organisation peut connecter la boîte de l'entreprise.",
-    "mailbox_not_in_tenant": "Cette boîte n'appartient pas à l'organisation avec laquelle vous vous êtes connecté.",
-    "delegation_not_granted": "La délégation au niveau du domaine pour Nexotec n'est pas encore configurée dans la console d'administration Google."
+    "provider_unavailable": "Le fournisseur n'est pas joignable pour le moment. Veuillez réessayer dans un instant."
   }
 }

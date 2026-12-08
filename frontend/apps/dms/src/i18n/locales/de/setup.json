@@ -132,20 +132,6 @@
       }
     }
   },
-  "refusals": {
-    "dealership_not_pending": "Dieser Betrieb ist bereits aktiv.",
-    "legal_acceptance_missing": "Akzeptieren Sie zuerst die aktuelle Fassung der Nutzungsbedingungen und des Auftragsverarbeitungsvertrags.",
-    "legal_document_empty": "Ein Rechtstext braucht einen Titel und einen Text.",
-    "legal_document_not_current": "Nur die aktuelle Fassung eines Dokuments kann akzeptiert werden. Laden Sie die Seite neu.",
-    "legal_document_version_exists": "Diese Version gibt es in dieser Sprache bereits.",
-    "legal_document_version_invalid": "Eine Version besteht aus ein bis drei Zahlen mit Punkt, z. B. 1.0.",
-    "legal_document_version_not_newer": "Eine neue Fassung muss eine höhere Version haben als die neueste veröffentlichte.",
-    "legal_documents_not_final": "Die Aktivierung wartet auf die endgültigen Fassungen der Rechtstexte (Version 1.0).",
-    "legal_documents_unavailable": "Die Rechtstexte sind noch nicht veröffentlicht.",
-    "manager_only": "Das erledigt ein Geschäftsführer dieses Betriebs.",
-    "setup_checklist_incomplete": "Die Checkliste ist noch nicht vollständig.",
-    "setup_checklist_item_missing": "Ein Punkt der Einrichtung fehlt: «{{item}}». Erledigen Sie ihn in der Verwaltung › Einrichtung."
-  },
   "settingItem": {
     "description": "Die Einstellung hat einen Wert für den Betrieb. Ein Wert eines Standorts ersetzt ihn nicht."
   }

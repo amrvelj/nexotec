@@ -249,7 +249,6 @@
     },
     "modelDescription": "Designazione del modello (facoltativo)",
     "ask": "Cercare la corrispondenza",
-    "error": "Nessuna corrispondenza per questa approvazione del tipo e questo prezzo a nuovo.",
     "proposal": "Proposta: {{label}}",
     "matchCode": {
       "1": "Corrispondenza univoca",

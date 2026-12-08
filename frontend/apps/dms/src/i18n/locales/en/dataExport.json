@@ -53,15 +53,5 @@
   "empty": {
     "title": "No export yet",
     "description": "A requested export appears here."
-  },
-  "refusals": {
-    "dealership_offboarded": "This business is offboarded. A copy of its archive is produced by Nexotec support.",
-    "export_requested": "The export is still being produced.",
-    "export_failed": "This export failed – request a new one.",
-    "export_expired": "This export's download has expired and its file was deleted. Request a new export.",
-    "export_file_missing": "This export's file is no longer there. Request a new export.",
-    "export_not_own": "Only the business's own export is acknowledged.",
-    "export_already_acknowledged": "This export's receipt is confirmed already.",
-    "staff_use_archive_export": "The business's export is its management's. Nexotec produces an archive export under Platform › Offboard a business."
   }
 }

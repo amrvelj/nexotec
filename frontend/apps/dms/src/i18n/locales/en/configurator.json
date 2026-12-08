@@ -249,7 +249,6 @@
     },
     "modelDescription": "Model description (optional)",
     "ask": "Find best match",
-    "error": "No match was found for this Typenschein and new price.",
     "proposal": "Proposed: {{label}}",
     "matchCode": {
       "1": "Unique match",

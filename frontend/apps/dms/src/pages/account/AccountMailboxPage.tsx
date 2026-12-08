@@ -149,7 +149,7 @@ export function AccountMailboxPage() {
           ) : (
             <Alert color="yellow" variant="light" role="status">
               <Stack gap={4}>
-                <Text size="sm">{t(`mail.refusals.${senderRefusal ?? 'no_mailbox_connected'}`)}</Text>
+                <Text size="sm">{t(`apiRefusal.reasons.${senderRefusal ?? 'no_mailbox_connected'}`)}</Text>
                 <Group gap="md">
                   <Anchor component={Link} to="/account/mailbox" fz="sm">
                     {t('mail.links.ownScreen')}

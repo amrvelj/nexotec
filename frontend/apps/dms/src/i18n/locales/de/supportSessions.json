@@ -105,11 +105,6 @@
       }
     },
     "sessionsOf": "Support-Sitzungen von {{name}}",
-    "showAll": "Alle anzeigen",
-    "refusals": {
-      "platform_admin_self_revoke": "Den eigenen Plattformzugang kann niemand selbst entziehen.",
-      "last_platform_admin": "Nexotec stünde sonst ohne aktive Person mit Plattformzugang da.",
-      "staff_role_is_the_only_role": "Plattformzugang ist die einzige Rolle dieses Kontos. Über das Konto entscheidet der Betrieb in seiner Benutzerverwaltung."
-    }
+    "showAll": "Alle anzeigen"
   }
 }

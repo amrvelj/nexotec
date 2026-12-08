@@ -140,7 +140,7 @@ describe('SetupChecklistPage (KAN-214)', () => {
     const dialog = await screen.findByRole('dialog', { name: i18n.t('setup.activate.title') })
     for (const box of await within(dialog).findAllByRole('checkbox')) await user.click(box)
     await user.click(within(dialog).getByRole('button', { name: i18n.t('setup.activate.submit') }))
-    expect(await within(dialog).findByText(i18n.t('setup.refusals.setup_checklist_incomplete'))).toBeInTheDocument()
+    expect(await within(dialog).findByText(i18n.t('apiRefusal.reasons.setup_checklist_incomplete'))).toBeInTheDocument()
   })
 
   it('production waits for the final texts: activation is not offered on a draft', async () => {

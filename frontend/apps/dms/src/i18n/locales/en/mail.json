@@ -66,24 +66,6 @@
     "connected": "The mailbox is connected."
   },
   "refusals": {
-    "mail_provider_not_configured": "Nexotec has not set up this provider yet.",
-    "mailbox_already_connected": "A mailbox is already connected. Disconnect it first.",
-    "link_expired": "This sign-in has expired or was already used. Please start again.",
-    "provider_declined": "The sign-in at the provider was cancelled or refused.",
-    "consent_incomplete": "The provider did not grant the permission to send. Please accept all permissions when you sign in.",
-    "tenant_bound_elsewhere": "This mailbox's organisation is already connected to a business of another group.",
-    "consent_not_granted": "The administrator did not grant the consent.",
-    "provider_unavailable": "The provider cannot be reached right now. Please try again in a moment.",
-    "no_mailbox_connected": "No mailbox is connected. Connect your own under «My mailbox», or a manager connects the business mailbox.",
-    "own_mailbox_in_error": "Your own mailbox cannot send right now. Reconnect it under «My mailbox».",
-    "business_mailbox_in_error": "The business mailbox cannot send right now. A manager reconnects it.",
-    "no_recipient": "The mail has no recipient.",
-    "already_disconnected": "This mailbox is already disconnected.",
-    "mail_provider_platform_only": "Nexotec sets up this provider. Connect your mailbox under Administration › Mail to contacts.",
-    "id_token_invalid": "The sign-in at the provider could not be confirmed. Please start again.",
-    "not_a_business_account": "Please sign in with your company's account, not a private one.",
-    "not_an_administrator": "Only an administrator of your organisation can connect the business mailbox.",
-    "mailbox_not_in_tenant": "This mailbox does not belong to the organisation you signed in with.",
-    "delegation_not_granted": "The domain-wide delegation for Nexotec is not set up in the Google Admin console yet."
+    "provider_unavailable": "The provider cannot be reached right now. Please try again in a moment."
   }
 }

@@ -8,13 +8,6 @@
     "conflict": "Les données ont été modifiées ailleurs entre-temps. Rechargez la page et saisissez à nouveau votre modification.",
     "invalid": "Veuillez vérifier vos saisies.",
     "uidTaken": "Cet IDE appartient déjà à une autre entreprise.",
-    "confirmationRequired": "Une modification de la raison sociale, de l'IDE ou de la TVA requiert votre confirmation.",
-    "vatRateOutOfRange": "Le taux de TVA est compris entre 0 et moins de 100 % et a au plus deux décimales, p. ex. 8.10.",
-    "unknownReferenceCode": "Cette valeur ne figure pas dans la liste.",
-    "qrReferenceNeedsQrIban": "La référence QR requiert un QR-IBAN. Saisissez le QR-IBAN ou choisissez un autre type de référence.",
-    "qrIbanNeedsQrReference": "Un QR-IBAN ne s'utilise qu'avec la référence QR. Retirez le QR-IBAN ou choisissez la référence QR.",
-    "creditorPrefixNeedsScor": "Un préfixe de référence ne s'applique qu'à la référence créancier structurée (SCOR).",
-    "defaultConflict": "Un autre compte est devenu le compte de facturation entre-temps. Rechargez la page et réessayez.",
     "invalidField": "Veuillez vérifier le champ « {{field}} ».",
     "bankingManagerOnly": "Seul un manager de cette entreprise modifie les relations bancaires."
   },
@@ -178,11 +171,7 @@
     "absolutePlaceholder": "Jusqu'à minuit (Nexotec)",
     "minutes": "minutes",
     "hours": "heures",
-    "appliesFromNextSignIn": "Les règles s'appliquent à chaque connexion à partir de maintenant ; les sessions en cours gardent leurs limites jusqu'à la prochaine connexion ou au prochain changement d'entreprise.",
-    "errors": {
-      "idleOutOfBounds": "La déconnexion après inactivité doit être comprise entre 15 et 120 minutes.",
-      "absoluteOutOfBounds": "La durée maximale de session doit être comprise entre 1 et 12 heures."
-    }
+    "appliesFromNextSignIn": "Les règles s'appliquent à chaque connexion à partir de maintenant ; les sessions en cours gardent leurs limites jusqu'à la prochaine connexion ou au prochain changement d'entreprise."
   },
   "copyConfiguration": {
     "title": "Reprendre la configuration de …",
@@ -253,13 +242,6 @@
       "time_unit_differs": "Les temps de ce forfait sont saisis dans une autre unité que celle de cette entreprise.",
       "package_inactive_here": "Un forfait de ce nom existe ici et est inactif ; il reste tel quel."
     }
-  },
-  "statusRefusals": {
-    "status_required": "Le statut d'une entreprise ne peut pas être vide.",
-    "status_not_patchable": "Le statut d'une entreprise n'est pas modifié ici : l'activation et la clôture sont des procédures à part.",
-    "use_activation_procedure": "Une entreprise est activée par la procédure d'activation, pas par cette modification.",
-    "use_offboarding_procedure": "Une entreprise est clôturée par « Clôturer l'entreprise », pas par cette modification.",
-    "status_transition_not_allowed": "Ce changement de statut n'est pas possible ici."
   },
   "correspondence": {
     "title": "Correspondance",

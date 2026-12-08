@@ -249,7 +249,6 @@
     },
     "modelDescription": "Désignation du modèle (facultatif)",
     "ask": "Chercher la correspondance",
-    "error": "Aucune correspondance pour cette réception par type et ce prix neuf.",
     "proposal": "Proposition : {{label}}",
     "matchCode": {
       "1": "Correspondance univoque",

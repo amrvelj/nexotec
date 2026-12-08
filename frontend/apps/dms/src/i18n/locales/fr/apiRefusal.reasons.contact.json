@@ -17,5 +17,12 @@
   "customer_role_credit_blocked": "Le rôle client ne peut pas être retiré tant qu’un blocage de crédit est en place. Levez d’abord le blocage.",
   "customer_role_blocked": "Le rôle client ne peut pas être retiré tant que le contact est bloqué. Levez d’abord le blocage.",
   "contact_block_reason_required": "Un motif est requis pour bloquer un contact.",
-  "contact_role_exists": "Le contact a déjà un rôle de cette modification — il a été modifié entre-temps. Rechargez-le et réessayez."
+  "contact_role_exists": "Le contact a déjà un rôle de cette modification — il a été modifié entre-temps. Rechargez-le et réessayez.",
+  "contact_already_merged": "Ce contact a déjà été fusionné.",
+  "merge_conflict_on_survivor": "La fusion entre en conflit avec un enregistrement du contact conservé. Rechargez les deux contacts et réessayez.",
+  "merge_into_self": "Un contact ne peut pas être fusionné avec lui-même.",
+  "merge_target_merged": "Le contact choisi a lui-même déjà été fusionné. Choisissez le contact dans lequel il a été fusionné.",
+  "merge_vehicle_party_busy": "Un véhicule de ce contact est en cours de modification. Relancez la fusion.",
+  "vehicle_party_exists": "Ce contact a déjà ce rôle sur ce véhicule à partir de cette date.",
+  "vehicle_party_future_holder": "{{contact}} est déjà enregistré comme {{role}} de ce véhicule à partir du {{date}} — utilisez d’abord «Terminer l’entrée» sur cette entrée."
 }
