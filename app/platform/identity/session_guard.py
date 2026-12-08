@@ -2,8 +2,10 @@
 checks every request carrying one of our tokens against its `session` row
 before the route runs. A token without `sid` (a test token, bootstrap) is
 left to the route; a token whose row is revoked, idle beyond its timeout or
-past its absolute end is 401 — the cookie is cleared by the client on 401
-(KAN-237), so the user lands on the login screen. Activity extends the idle
+past its absolute end is 401 — the SPA drops its user on any 401 (KAN-237)
+and routes to the login screen. The HttpOnly cookie itself stays in the jar
+until a sign-in replaces it or logout clears it, so the front door (see
+`is_front_door`, KAN-1064) never judges it. Activity extends the idle
 end (`auth_sessions.touch`); a background request (`X-DMS-Background`, the
 bell's poll — KAN-216) is checked but is not activity. A malformed or expired token is not judged
 here: the route's own `get_current_principal` answers it, so an
@@ -89,6 +91,36 @@ def is_background_request(request: Request) -> bool:
     return request.headers.get(BACKGROUND_REQUEST_HEADER, "").strip().lower() in {"1", "true", "poll"}
 
 
+# KAN-1064: the front door — the routes a person uses to get a session, not
+# to use one — and everything outside the API (the SPA's own files, JWKS,
+# health). They never act on the session cookie, so neither guard judges it
+# there: a cookie whose session has ended (revoked, idle, past its end, or of
+# an offboarded Betrieb) would otherwise lock that browser out of signing in
+# again — the login answered «your session has ended», which the login screen
+# can only show as «wrong e-mail or password», and `GET /login` rendered the
+# raw JSON error. The sign-in replaces the cookie; logout clears it.
+_FRONT_DOOR_PATHS = frozenset(
+    {
+        "/v1/auth/login",
+        "/v1/auth/mfa/verify",
+        "/v1/auth/mfa/passkey/options",
+        "/v1/auth/mfa/passkey/verify",
+        "/v1/auth/password-reset/request",
+        "/v1/auth/password-reset/confirm",
+        "/v1/auth/invitations/accept",
+        # Signing out of a session that has already ended is the one thing a
+        # dead session may still do; the route clears the cookie either way.
+        "/v1/auth/logout",
+    }
+)
+
+
+def is_front_door(path: str) -> bool:
+    """A path where neither guard judges the session cookie (KAN-1064)."""
+
+    return not path.startswith("/v1/") or path.rstrip("/") in _FRONT_DOOR_PATHS
+
+
 def _token_from(request: Request) -> str | None:
     authorization = request.headers.get("authorization", "")
     if authorization.lower().startswith("bearer "):
@@ -97,12 +129,10 @@ def _token_from(request: Request) -> str | None:
 
 
 def enforce_live_session(request: Request, db: Session = Depends(get_db)) -> None:
+    if is_front_door(request.url.path):
+        return
     token = _token_from(request)
     if not token:
-        return
-    if request.url.path.endswith("/auth/logout"):
-        # Signing out of a session that has already ended is the one thing a
-        # dead session may still do; the route clears the cookie either way.
         return
     try:
         claims = decode_token_claims(token)
@@ -243,9 +273,8 @@ def enforce_open_dealership(request: Request, db: Session = Depends(get_db)) -> 
     every other token too. A malformed token is left to the route; a token
     naming no Betrieb is not this gate's. Signing out stays possible."""
 
-    path = request.url.path
-    if not path.startswith("/v1/") or path.endswith("/auth/logout"):
-        return
+    if is_front_door(request.url.path):
+        return  # KAN-1064: an archived Betrieb's cookie never blocks a sign-in
     token = _token_from(request)
     if not token:
         return
