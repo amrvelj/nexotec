@@ -132,5 +132,12 @@
   "notYetANumber": "Pas encore un nombre valide",
   "notNegative": "Ne peut pas être négatif",
   "noMatches": "Aucun résultat",
-  "typeToSearch": "Saisissez un terme de recherche"
+  "typeToSearch": "Saisissez un terme de recherche",
+  "mileage": {
+    "invalid": "Uniquement des kilomètres entiers à partir de 0",
+    "tooHigh": "Au maximum {{limit}}",
+    "belowLast": "Inférieur au dernier relevé connu de {{last}}.",
+    "confirmLower": "Oui, reprendre {{km}}",
+    "confirmMissing": "Confirmez le relevé inférieur ou corrigez-le."
+  }
 }

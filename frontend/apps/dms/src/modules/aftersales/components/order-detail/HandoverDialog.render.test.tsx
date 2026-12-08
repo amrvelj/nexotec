@@ -130,7 +130,13 @@ describe('D12 «Fahrzeug übergeben» (KAN-817)', () => {
     await user.type(within(dialog).getByRole('textbox', { name: (n) => n.startsWith(t('serviceOrder.handover.otherName')) }), 'Lisa Fahrer')
     await user.click(within(dialog).getByRole('checkbox', { name: t('serviceOrder.handover.keyWithTag', { tag: 'Schlüssel 03' }) }))
     await user.type(within(dialog).getByRole('textbox', { name: (n) => n.startsWith(t('serviceOrder.handover.mileage')) }), '63100')
-    expect(within(dialog).getByTestId('handover-below-last')).toHaveTextContent(t('serviceOrder.handover.belowLast'))
+    // KAN-950 (Anto, 2026-12-03): a lower mileage warns, naming the last known reading, and is
+    // sent only once confirmed — no reason asked.
+    expect(within(dialog).getByTestId('mileage-below-last')).toHaveTextContent(t('common.mileage.belowLast', { last: "63'160 km" }))
+    await user.click(within(dialog).getByRole('button', { name: t('serviceOrder.handover.submit') }))
+    expect(await within(dialog).findByText(t('common.mileage.confirmMissing'))).toBeInTheDocument()
+    expect(backend.callsTo(/\/handover$/, 'POST')).toHaveLength(0)
+    await user.click(within(dialog).getByRole('checkbox', { name: t('common.mileage.confirmLower', { km: "63'100 km" }) }))
     await user.click(within(dialog).getByRole('button', { name: t('serviceOrder.handover.submit') }))
 
     await waitFor(() => expect(backend.callsTo(/\/handover$/, 'POST')).toHaveLength(1))
@@ -138,6 +144,28 @@ describe('D12 «Fahrzeug übergeben» (KAN-817)', () => {
     expect(call.body).toEqual({ takenBy: 'other', takenByName: 'Lisa Fahrer', keyHandedOver: true, mileage: 63100 })
     expect(call.headers.get('If-Match')).toBe('3')
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it('a minus sign is refused at the field, never stripped, and nothing is sent (KAN-950)', async () => {
+    const backend = install(ready(), [{ method: 'POST', match: /\/handover$/, handler: () => ready() }])
+    const user = userEvent.setup()
+    renderPage('?dialog=handover')
+    const dialog = await screen.findByRole('dialog')
+    await user.click(within(dialog).getByRole('checkbox', { name: t('serviceOrder.handover.keyWithTag', { tag: 'Schlüssel 03' }) }))
+    const field = within(dialog).getByRole('textbox', { name: (n) => n.startsWith(t('serviceOrder.handover.mileage')) })
+    await user.type(field, '-5')
+    expect(field).toHaveValue('-5')
+    expect(within(dialog).getByText(t('common.mileage.invalid'))).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: t('serviceOrder.handover.submit') }))
+    expect(field).toHaveValue('-5')
+    expect(backend.callsTo(/\/handover$/, 'POST')).toHaveLength(0)
+
+    await user.clear(field)
+    await user.type(field, '63200')
+    expect(within(dialog).queryByTestId('mileage-below-last')).toBeNull()
+    await user.click(within(dialog).getByRole('button', { name: t('serviceOrder.handover.submit') }))
+    await waitFor(() => expect(backend.callsTo(/\/handover$/, 'POST')).toHaveLength(1))
+    expect(backend.callsTo(/\/handover$/, 'POST')[0].body).toMatchObject({ mileage: 63200 })
   })
 
   it('an unticked key or payment is said beside its tick, and nothing is sent (KAN-847)', async () => {

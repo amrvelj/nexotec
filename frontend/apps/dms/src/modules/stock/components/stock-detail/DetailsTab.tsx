@@ -9,6 +9,8 @@ import { useInlineEditRefusal } from '../../../../hooks/useInlineEditRefusal'
 import { isStaleVersion } from '../../../../utils/apiRefusal'
 import { formatCurrencyChf, formatDateOnly, formatKilometres, formatNumber } from '../../../../utils/format'
 import { isChassisNumber } from '../../../../utils/vin'
+import { MileageInlineEditor } from '../../../../shared/MileageField'
+import { MileageRefused, parseMileage } from '../../../../shared/mileage'
 import { AgeingDot } from '../AgeingDot'
 import { AttachConfigurationButton } from './AttachConfigurationButton'
 import { useAttachConfiguration } from './useAttachConfiguration'
@@ -320,8 +322,17 @@ export function DetailsTab({
               editValue={item.odometerKm != null ? String(item.odometerKm) : ''}
               isEmpty={item.odometerKm == null}
               emptyLabel={t('common.notSet')}
-              onSave={(v) => onSaveField({ odometerKm: v ? Number(v) : null })}
-              describeError={describeError}
+              // KAN-950 (Anto, 2026-12-03): the shared mileage field — a «-» or a decimal refused in
+              // place, below the item's current reading saved only once confirmed; empty clears it.
+              renderEditor={(editor) => (
+                <MileageInlineEditor {...editor} lastKnown={item.odometerKm} ariaLabel={t('stockDetail.commercial.odometerKm')} />
+              )}
+              onSave={(v) => {
+                const parsed = parseMileage(v)
+                if (parsed.kind === 'invalid' || parsed.kind === 'tooHigh') return Promise.reject(new MileageRefused())
+                return onSaveField({ odometerKm: parsed.kind === 'km' ? parsed.km : null })
+              }}
+              describeError={(err) => (err instanceof MileageRefused ? t('common.mileage.invalid') : describeError(err))}
               isConflict={isStaleVersion}
               onReload={onReload}
               reloadLabel={reloadLabel}

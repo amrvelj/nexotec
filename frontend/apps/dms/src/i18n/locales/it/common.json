@@ -132,5 +132,12 @@
   "notYetANumber": "Non è ancora un numero valido",
   "notNegative": "Non può essere negativo",
   "noMatches": "Nessun risultato",
-  "typeToSearch": "Inserite un termine di ricerca"
+  "typeToSearch": "Inserite un termine di ricerca",
+  "mileage": {
+    "invalid": "Solo chilometri interi a partire da 0",
+    "tooHigh": "Al massimo {{limit}}",
+    "belowLast": "Inferiore all'ultima lettura nota di {{last}}.",
+    "confirmLower": "Sì, riprendere {{km}}",
+    "confirmMissing": "Confermi la lettura inferiore o la corregga."
+  }
 }

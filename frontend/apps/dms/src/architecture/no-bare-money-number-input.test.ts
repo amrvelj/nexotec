@@ -29,13 +29,8 @@ const NOT_MONEY_LABELS = new Set([
   "t('offerWorkspace.lineItems.accessoryQuantity')", // a count
   "t('offerWorkspace.leasing.termMonths')", // months
   "t('offerWorkspace.leasing.kmPerYear')", // kilometres
-  "t('valuationCreate.mileage')", // kilometres
   "t('serviceCatalogue.dialog.time')", // a labour time in hours or work units (KAN-818)
   "t('valuationCreate.validForDays')", // days
-  "t('configurator.summary.mileage')", // kilometres
-  "t('vehicleDetail.odometer.value')", // kilometres
-  "t('serviceOrder.arrival.mileage')", // kilometres, «Fahrzeug ist da» (KAN-813)
-  "t('serviceOrder.handover.mileage')", // kilometres, «Fahrzeug übergeben» (KAN-817)
   "t('serviceOrderBilling.time.typedLabel')", // minutes to bill, D11 (KAN-816)
   "t('business.fiscal.paymentTerms')", // days (KAN-203)
   "t('business.fiscal.vatRate')", // a percentage (KAN-203)
