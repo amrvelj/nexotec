@@ -83,4 +83,5 @@ small; ADR-047 addendum, ADR-081, ADR-105, ADR-107. Last verified against main@d
   creation (`vehicle-configurator.md`).
 - **Staging's drain on demand** (KAN-952, ADR-263): `app/outbox_drain.py` runs the worker's consumers
   over what is due, once — `python -m app.worker --drain` or a platform admin's
-  `POST /v1/platform/outbox/drain` (the «no worker» notice's button; 403 in production). No daily job.
+  `POST /v1/platform/outbox/drain` (the «no worker» notice's button; 403 in production). No daily job; then
+  every marketplace feed recorded as due is sent, window or not (KAN-1032, `feed_window.send_due(flush=True)`).

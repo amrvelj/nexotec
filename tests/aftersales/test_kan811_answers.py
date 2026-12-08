@@ -370,6 +370,9 @@ def test_check_6_changing_an_accepted_job_while_a_clock_runs_asks_first_and_name
     order, job_id = _accepted(client, db_session, betrieb)
     person = work_guard.ClockedPerson(user_id=uuid.uuid4(), label="Marco Mechaniker")
     monkeypatch.setattr(work_guard, "people_clocked_on_job", lambda db, *, tenant_id, job_id: [person])
+    # «Arbeit ohne Antwort» asks for the order's waiting jobs at once (KAN-1039): the same fact,
+    # somebody clocked on every job.
+    monkeypatch.setattr(work_guard, "jobs_with_clock_running", lambda db, *, tenant_id, job_ids: set(job_ids))
     position_id = _job(order, job_id)["positions"][0]["id"]
     url = f"/v1/service-orders/{order['id']}/positions/{position_id}"
 

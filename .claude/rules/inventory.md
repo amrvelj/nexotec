@@ -123,7 +123,10 @@ inventory-screens.md. Last verified against main@ddd3bda (2026-12-07). -->
   holds the listing (409 `marketplace_connection_disabled`, KAN-735); offboarding's withdrawal is not.
   **A published car's edit re-sends the feed** (KAN-957): a listing-text PATCH on a published channel and
   each photo write state `inventory.stock_item.listing_changed` `{channel}` (per published channel); the
-  price's `commercial_changed` is consumed too. The consumer skips a fact a later TRANSMITTED feed already held.
+  price's `commercial_changed` is consumed too. The consumer skips a fact a later TRANSMITTED feed already held,
+  else records the feed as due (`inventory_marketplace_feed_due`, KAN-1032, ADR-307): the worker's pass
+  `feed_window.send_due` sends it 30 s after the latest change, at most 5 min after the first;
+  a refused delivery backs off (30 s doubling to 1 h); reconciliation reports a row unsent 15 min after its window.
 - **What a listing names about the car** (KAN-925, `services/listing_identity.py`): make, model and
   `ModellBez` from the configuration (brand, model group, variant), else the vehicle record (make,
   model, trim) — all from one source, **never a split `vehicle_label`**; the kind is the
