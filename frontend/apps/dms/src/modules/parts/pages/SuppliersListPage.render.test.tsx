@@ -141,8 +141,18 @@ describe('the suppliers (KAN-963, T14)', () => {
   it('check 152: the technician, refused the suppliers, sees no price', async () => {
     installFakeBackend([{ method: 'GET', match: SUPPLIERS, handler: () => status(403, { error: { code: 'forbidden', message: 'no' } }) }])
     renderList()
-    expect(await screen.findByText(t('parts.suppliers.loadError'))).toBeTruthy()
+    // KAN-1078: the refusal is said as the app's refusal, not as a failed load, with no retry.
+    expect(await screen.findByText(t('apiRefusal.forbidden'))).toBeTruthy()
+    expect(screen.queryByText(t('parts.suppliers.loadError'))).toBeNull()
+    expect(screen.queryByRole('button', { name: t('common.retry') })).toBeNull()
     expect(screen.queryByText(/CHF/)).toBeNull()
+  })
+
+  it('a failed read (not a refusal) still says the list could not be loaded and offers a retry (KAN-1078)', async () => {
+    installFakeBackend([{ method: 'GET', match: SUPPLIERS, handler: () => status(500, { error: { code: 'internal_error', message: 'boom' } }) }])
+    renderList()
+    expect(await screen.findByText(t('parts.suppliers.loadError'))).toBeTruthy()
+    expect(screen.getByRole('button', { name: t('common.retry') })).toBeTruthy()
   })
 
   it('every field is a column the Columns panel can show; the search narrows the rows and lives in the URL', async () => {

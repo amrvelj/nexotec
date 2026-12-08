@@ -16,9 +16,10 @@ import { useGridPreferences } from '../../../hooks/useGridPreferences'
 import { useSortInUrl } from '../../../hooks/useSortInUrl'
 import { useUiPreferencesContext } from '../../../hooks/UiPreferencesContext'
 import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
+import { apiRefusalText } from '../../../utils/apiRefusal'
 import { columnRegistryOf } from '../../../utils/columnRegistry'
 import { buildSupplierRowMenu } from '../components/supplierRowMenu'
-import { contactHref, supplierHref } from '../partsOptions'
+import { contactHref, isRefused, supplierHref } from '../partsOptions'
 
 const GRID_KEY = 'parts.suppliers'
 const DEFAULT_SORT: SortSpec[] = [{ field: 'name', direction: 'asc' }]
@@ -194,8 +195,10 @@ export function SuppliersListPage() {
           })
         }
         loading={suppliers.isLoading}
-        error={suppliers.isError ? t('parts.suppliers.loadError') : null}
-        onRetry={() => void suppliers.refetch()}
+        // A refusal (403) is said as the app's refusal, not as a failure, and offers no retry
+        // that would be refused again (KAN-1078).
+        error={suppliers.isError ? apiRefusalText(t, suppliers.error, 'parts.suppliers.loadError') : null}
+        onRetry={isRefused(suppliers.error) ? undefined : () => void suppliers.refetch()}
         fetchingNextPage={false}
         hasNextPage={false}
         onLoadMore={() => {}}
