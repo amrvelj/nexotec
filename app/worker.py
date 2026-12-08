@@ -752,24 +752,11 @@ def run(*, max_iterations: int | None = None) -> None:
         finally:
             db.close()
 
-        daily_db = SessionLocal()
-        try:
+        with SessionLocal() as daily_db:
             ran = run_due_daily_jobs(daily_db)
-        finally:
-            daily_db.close()
         if ran:
             logger.info("daily jobs ran", extra={"jobs": ran})
-
-        # KAN-1032 (ADR-307): the marketplace feeds whose edits have gone quiet. A refused
-        # delivery is retried by the pass itself; anything else it raises must not stop the loop
-        # (the row stays due, and reconciliation reports it once overdue).
-        try:
-            feeds = send_due_marketplace_feeds(SessionLocal)
-        except Exception:
-            logger.exception("marketplace feed pass failed")
-        else:
-            if feeds:
-                logger.info("marketplace feeds sent", extra={"feeds": feeds})
+        send_due_marketplace_feeds(SessionLocal)  # KAN-1032 (ADR-307): feeds whose edits went quiet
 
         if result.claimed:
             logger.info(

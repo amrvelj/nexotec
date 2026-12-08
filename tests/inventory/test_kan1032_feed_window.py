@@ -300,12 +300,12 @@ def test_a_change_recorded_while_a_pass_deletes_the_row_inserts_it_again(db_sess
 
 
 def test_a_drain_whose_feed_pass_fails_still_reports_the_drained_outbox(engine, monkeypatch, caplog):
-    from app import outbox_drain
+    from app.inventory.services import feed_window
 
-    def boom(factory, *, flush):
+    def boom(factory, *, now=None, flush=False):
         raise RuntimeError("database gone")
 
-    monkeypatch.setattr(outbox_drain, "send_due_marketplace_feeds", boom)
+    monkeypatch.setattr(feed_window, "send_due", boom)
     result = drain_pending_events(_factory(engine))
     assert result.more_pending is False
     assert "marketplace feed pass failed" in caplog.text
@@ -329,11 +329,12 @@ def test_the_worker_loop_runs_the_pass(monkeypatch):
 
 def test_the_worker_loop_survives_a_pass_that_raises(monkeypatch, caplog):
     from app import worker
+    from app.inventory.services import feed_window
 
-    def boom(factory):
+    def boom(factory, *, now=None, flush=False):
         raise RuntimeError("database gone")
 
-    monkeypatch.setattr(worker, "send_due_marketplace_feeds", boom)
+    monkeypatch.setattr(feed_window, "send_due", boom)
     monkeypatch.setattr(worker, "poll_once", lambda db, transport: _NoClaims())
     monkeypatch.setattr(worker, "run_due_daily_jobs", lambda db: [])
     monkeypatch.setattr(worker, "_heartbeat", lambda db, transport: None)

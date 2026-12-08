@@ -36,6 +36,7 @@ and `consumer_name` of each:
   edits have gone quiet (KAN-1032, ADR-307).
 """
 
+import logging
 import uuid
 
 from sqlalchemy import select
@@ -56,6 +57,8 @@ from app.inventory.services.reservation import record_contract_cancelled
 from app.inventory.services.sales_contract import apply_contract_message
 from app.inventory.services.supplier_labels import repoint_merged_supplier
 from app.inventory.services.supplier_lock import lock_supplier_contact
+
+logger = logging.getLogger(__name__)
 
 
 def handle_sales_contract_confirmed_message(db: Session, message: OutboxMessage) -> None:
@@ -129,9 +132,19 @@ def send_due_marketplace_feeds(session_factory: sessionmaker[Session], *, flush:
     """KAN-1032 (ADR-307): the worker's pass over the feeds the change consumers
     recorded as due — each sent once its window has ended
     (app.inventory.services.feed_window); `flush` (staging's drain) sends every
-    one now. Returns how many were tried."""
+    one now. Returns how many were tried. Anything the pass raises beyond a
+    refused delivery (which it retries itself) is logged and never stops the
+    worker's loop or fails the drain: the row stays, and reconciliation reports
+    it once overdue."""
 
-    return feed_window.send_due(session_factory, flush=flush)
+    try:
+        feeds = feed_window.send_due(session_factory, flush=flush)
+    except Exception:
+        logger.exception("marketplace feed pass failed")
+        return 0
+    if feeds:
+        logger.info("marketplace feeds sent", extra={"feeds": feeds})
+    return feeds
 
 
 def handle_stock_item_listing_changed_message(db: Session, message: OutboxMessage) -> None:
