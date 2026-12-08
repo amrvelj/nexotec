@@ -19,6 +19,7 @@
   "editedOnly": "Solo modificati",
   "count_one": "{{count, number}} chiave",
   "count_other": "{{count, number}} chiavi",
+  "count_many": "{{count, number}} chiavi",
   "countEstimate": "Più di {{count, number}} chiavi",
   "columns": {
     "key": "Chiave",
@@ -84,6 +85,7 @@
     },
     "count_one": "{{count, number}} modello",
     "count_other": "{{count, number}} modelli",
+    "count_many": "{{count, number}} modelli",
     "columns": {
       "code": "Codice",
       "target": "Utilizzo",

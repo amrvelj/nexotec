@@ -101,6 +101,7 @@
     "cancel": "Annuler",
     "failed": "Le blocage n’a pas pu être enregistré.",
     "marked_one": "Une réservation est maintenant marquée « à replanifier ».",
-    "marked_other": "{{count, number}} réservations sont maintenant marquées « à replanifier »."
+    "marked_other": "{{count, number}} réservations sont maintenant marquées « à replanifier ».",
+    "marked_many": "{{count, number}} réservations sont maintenant marquées « à replanifier »."
   }
 }
