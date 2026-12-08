@@ -30,6 +30,7 @@ from app.integration.public import start_business_profile_photo_runner, stop_bus
 from app.message_type_registry import register_message_types
 from app.ownership_registry import register_ownership_providers
 from app.platform.administration.services import data_export_runner
+from app.platform.identity.services.password_hashing import start_verify_timing
 from app.platform.identity.session_guard import enforce_live_session, enforce_open_dealership
 from app.platform.reference.services.mailer import get_mailer
 from app.setting_registry import register_settings
@@ -69,6 +70,9 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     # KAN-784 (ADR-209): the Business Profile photos are uploaded here too,
     # for the same reason — the worker cannot read the disk.
     start_business_profile_photo_runner(SessionLocal)
+    # KAN-384: what one login's argon2id verify costs on the instance a deploy
+    # lands on, logged once per start (a daemon thread: the start never waits).
+    start_verify_timing()
     try:
         yield
     finally:

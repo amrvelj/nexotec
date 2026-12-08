@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Alert, Button, Group, Stack, Title } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
-import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Download, ExternalLink, Printer, Users } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -13,7 +13,6 @@ import {
   ContactTypeBadge,
   DataGrid,
   defaultColumnLayout,
-  deriveFilterFields,
   type FilterPredicate,
   type GridColumnDef,
   LanguageBadge,
@@ -46,19 +45,15 @@ import { ContactBlockDialog, type ContactBlockKind } from '../components/contact
 import { ContactCreateDialog } from '../components/ContactCreateDialog'
 import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
 import { languageEndonym } from '../../../i18n/languageEndonyms'
-import { CANTON_OPTIONS } from '../../../shared/cantons'
+import { sortableFieldsOf } from '../../../shared/gridSchema'
 import {
-  UNASSIGNED_ADVISOR,
   applyContactFilters,
+  buildContactFilterFields,
   translatedContactTypeLabel,
-  translatedContactTypeOptions,
   translatedGenderLabel,
-  LANGUAGE_OPTIONS,
   translatedLifecycleLabel,
   showsLifecycleStatus,
   translatedRoleLabel,
-  translatedRoleOptions,
-  translatedLifecycleOptions,
   translatedPaymentTermsLabel,
   translatedPreferredChannelLabel,
   translatedSalutationLabel,
@@ -68,7 +63,7 @@ import {
 import { formatCurrencyChf, formatDate, formatDateOnly, todayLocalIsoDate } from '../../../utils/format'
 import { contactName } from '../../../shared/displayNames'
 import { exportRowsToCsv, printRows, type ExportColumn } from '../../../utils/gridExport'
-import type { ContactPage, ContactRead, SalesContractRead, SalesOfferRead } from '../../../api/types'
+import type { ContactPage, ContactRead, GridSchemaRead, SalesContractRead, SalesOfferRead } from '../../../api/types'
 import { useActionBarLabels } from '../../../hooks/useActionBarLabels'
 import { apiRefusalText } from '../../../utils/apiRefusal'
 import { useDataGridLabels } from '../../../hooks/useDataGridLabels'
@@ -116,6 +111,13 @@ export function ContactsListPage() {
   const { options: countryOptions } = useCountryOptions()
   const { options: advisorOptions } = useAdvisorOptions()
   const contactGroups = useContactGroups()
+  // KAN-461 PR-2: the grid's served column registry (`GET /contacts/grid-schema`).
+  const { data: gridSchema, isError: schemaFailed, refetch: refetchSchema } = useQuery({
+    queryKey: ['grid-schema', 'contacts'],
+    queryFn: () => api.get<GridSchemaRead>('/contacts/grid-schema'),
+    staleTime: Infinity,
+  })
+  const sortableFields = useMemo(() => sortableFieldsOf(gridSchema), [gridSchema])
   const contactGroupOptions = useMemo(
     () => contactGroups.items.map((item) => ({ value: item.valueCode, label: contactGroups.label(item.valueCode) })),
     [contactGroups],
@@ -196,7 +198,7 @@ export function ContactsListPage() {
       id,
       header,
       cell: ({ row }) => pick(row.original) || '—',
-      meta: { defaultVisible: false, mono: opts.mono, exportValue: (row) => pick(row) ?? '' },
+      meta: { mono: opts.mono, exportValue: (row) => pick(row) ?? '' },
     })
 
     const date = (
@@ -214,7 +216,6 @@ export function ContactsListPage() {
         return value ? format(value, locale) : '—'
       },
       meta: {
-        defaultVisible: false,
         align: 'right',
         exportValue: (row) => {
           const value = pick(row)
@@ -229,7 +230,6 @@ export function ContactsListPage() {
         header: t('contactsList.columns.contactNumber'),
         cell: ({ row }) => row.original.contactNumber,
         meta: {
-          sortField: 'contactNumber',
           pinned: 'left',
           mono: true,
           locked: true,
@@ -246,7 +246,6 @@ export function ContactsListPage() {
         // is the other composite cell; both use `meta.secondary`, the one
         // mechanism DataGrid already implements.
         meta: {
-          sortField: 'lastName',
           locked: true,
           secondary: (row) => row.address?.addressLocality ?? null,
           exportValue: (row) => contactName(row),
@@ -259,7 +258,6 @@ export function ContactsListPage() {
           <ContactTypeBadge type={row.original.contactType} label={translatedContactTypeLabel(t, row.original.contactType)} />
         ),
         meta: {
-          filter: { type: 'select', param: 'contactType', options: translatedContactTypeOptions(t), conditions: ['is', 'isNot'] },
           exportValue: (row) => translatedContactTypeLabel(t, row.contactType),
         },
       },
@@ -288,7 +286,6 @@ export function ContactsListPage() {
         header: t('contactsList.columns.language'),
         cell: ({ row }) => <LanguageBadge language={row.original.language} />,
         meta: {
-          filter: { type: 'select', param: 'language', options: LANGUAGE_OPTIONS, conditions: ['is', 'isNot'] },
           exportValue: (row) => languageEndonym(row.language),
         },
       },
@@ -304,7 +301,6 @@ export function ContactsListPage() {
             '—'
           ),
         meta: {
-          filter: { type: 'select', param: 'lifecycle_status', options: translatedLifecycleOptions(t), conditions: ['is', 'isNot'] },
           exportValue: (row) => (showsLifecycleStatus(row) ? translatedLifecycleLabel(t, row.lifecycleStatus) : ''),
         },
       },
@@ -318,8 +314,6 @@ export function ContactsListPage() {
           return roles.length > 0 ? roles.map((role) => translatedRoleLabel(t, role)).join(', ') : '—'
         },
         meta: {
-          defaultVisible: false,
-          filter: { type: 'select', param: 'role', options: translatedRoleOptions(t), conditions: ['is', 'isNot'] },
           exportValue: (row) => (row.roles ?? []).map((role) => translatedRoleLabel(t, role)).join(', '),
         },
       },
@@ -340,13 +334,6 @@ export function ContactsListPage() {
         header: t('contactsList.columns.advisor'),
         cell: ({ row }) => row.original.advisorLabel ?? '—',
         meta: {
-          // KAN-200: one advisor, or the unassigned queue (FR-A-37).
-          filter: {
-            type: 'select',
-            param: 'advisorUserId',
-            options: [{ value: UNASSIGNED_ADVISOR, label: t('contactsList.advisorFilter.unassigned') }, ...advisorOptions],
-            conditions: ['is', 'isNot'],
-          },
           exportValue: (row) => row.advisorLabel ?? '',
         },
       },
@@ -362,10 +349,6 @@ export function ContactsListPage() {
           return codes.length > 0 ? codes.map(contactGroups.label).join(', ') : '—'
         },
         meta: {
-          // Available, hidden by default: the default cells are the UI spec's
-          // ratified set (ADR-060); the user adds it from the Columns panel.
-          defaultVisible: false,
-          filter: { type: 'select', param: 'contactGroup', options: contactGroupOptions, conditions: ['is', 'isNot'] },
           exportValue: (row) => (row.contactGroups ?? []).map(contactGroups.label).join(', '),
         },
       },
@@ -412,8 +395,6 @@ export function ContactsListPage() {
         header: t('contactsList.columns.canton'),
         cell: ({ row }) => row.original.address?.addressCanton ?? '—',
         meta: {
-          defaultVisible: false,
-          filter: { type: 'select', param: 'canton', options: CANTON_OPTIONS, conditions: ['is', 'isNot'] },
           exportValue: (row) => row.address?.addressCanton ?? '',
         },
       },
@@ -430,7 +411,6 @@ export function ContactsListPage() {
         header: t('contactsList.columns.marketingConsent'),
         cell: ({ row }) => (row.original.marketingConsent ? '✓' : '—'),
         meta: {
-          defaultVisible: false,
           align: 'right',
           exportValue: (row) => (row.marketingConsent ? t('common.yes') : t('common.no')),
         },
@@ -440,7 +420,6 @@ export function ContactsListPage() {
         header: t('contactsList.columns.newsletter'),
         cell: ({ row }) => (row.original.newsletter ? '✓' : '—'),
         meta: {
-          defaultVisible: false,
           align: 'right',
           exportValue: (row) => (row.newsletter ? t('common.yes') : t('common.no')),
         },
@@ -455,7 +434,7 @@ export function ContactsListPage() {
         header: t('contactsList.columns.creditLimit'),
         cell: ({ row }) => (row.original.creditLimit != null ? formatCurrencyChf(Number(row.original.creditLimit)) : '—'),
         // The export keeps the raw decimal, like every other export value.
-        meta: { defaultVisible: false, align: 'right', exportValue: (row) => row.creditLimit ?? '' },
+        meta: { align: 'right', exportValue: (row) => row.creditLimit ?? '' },
       },
       text('iban', t('contactsList.columns.iban'), (row) => row.iban, { mono: true }),
       {
@@ -463,7 +442,6 @@ export function ContactsListPage() {
         header: t('contactsList.columns.vatRegistered'),
         cell: ({ row }) => (row.original.vatRegistered ? '✓' : '—'),
         meta: {
-          defaultVisible: false,
           align: 'right',
           exportValue: (row) => (row.vatRegistered ? t('common.yes') : t('common.no')),
         },
@@ -473,7 +451,6 @@ export function ContactsListPage() {
         header: t('contactsList.columns.vatStatusConfirmed'),
         cell: ({ row }) => (row.original.vatStatusConfirmed ? '✓' : '—'),
         meta: {
-          defaultVisible: false,
           align: 'right',
           exportValue: (row) => (row.vatStatusConfirmed ? t('common.yes') : t('common.no')),
         },
@@ -495,7 +472,6 @@ export function ContactsListPage() {
             '—'
           ),
         meta: {
-          defaultVisible: false,
           exportValue: (row) => (row.creditBlock ? (row.creditBlockReason ?? t('common.yes')) : ''),
         },
       },
@@ -514,7 +490,6 @@ export function ContactsListPage() {
             '—'
           ),
         meta: {
-          defaultVisible: false,
           exportValue: (row) => (row.blocked ? (row.blockedReason ?? t('common.yes')) : ''),
         },
       },
@@ -530,37 +505,36 @@ export function ContactsListPage() {
         // Out of the default-visible set per the FR-17 §B amendment, but
         // still an available column and still the grid's default sort.
         meta: {
-          defaultVisible: false,
-          sortField: 'updatedAt',
           align: 'right',
-          filter: {
-            type: 'date',
-            param: 'updated_since',
-            conditions: ['today', 'thisWeek', 'thisMonth', 'thisYear', 'inTheLastDays', 'moreThanDaysAgo'],
-          },
           exportValue: (row) => formatDate(row.updatedAt, locale),
         },
       },
-      text('duplicateOfContactId', t('contactsList.columns.duplicateOf'), (row) => row.duplicateOfContactId, { mono: true }),
     ]
-  }, [t, locale, countryLabel, advisorOptions, contactGroups, contactGroupOptions])
+  }, [t, locale, countryLabel, contactGroups])
 
+  // KAN-461 PR-2 (ADR-179): which columns show by default, sort and filter
+  // is the endpoint's served registry — no hand list here.
+  const defaultVisible = useMemo(
+    () => new Map((gridSchema?.fields ?? []).map((f) => [f.field, f.defaultVisible])),
+    [gridSchema]
+  )
   const columnRegistry: ColumnRegistryEntry[] = useMemo(
     () =>
       columns.map((c) => ({
         id: String(c.id),
         label: typeof c.header === 'string' ? c.header : String(c.id),
-        defaultVisible: c.meta?.defaultVisible ?? true,
+        defaultVisible: defaultVisible.get(String(c.id)) ?? false,
         locked: c.meta?.locked,
       })),
-    [columns]
+    [columns, defaultVisible]
   )
 
-  // § ADR-058 — the filter field list IS the column registry: every column
-  // that declares `meta.filter` is a filter field, in registry order.
-  // Adding a filterable column is one edit (the column def), never a
-  // second edit to a parallel list.
-  const filterFields = useMemo(() => deriveFilterFields(columns), [columns])
+  // § ADR-058 — the filter fields are the served schema's (KAN-461 PR-2),
+  // the advisor and contact groups their own selects.
+  const filterFields = useMemo(
+    () => buildContactFilterFields(t, gridSchema, advisorOptions, contactGroupOptions),
+    [t, gridSchema, advisorOptions, contactGroupOptions]
+  )
   // KAN-458: a predicate from the URL or a saved view that this grid does
   // not offer is neither sent nor shown as an active filter.
   const predicates = offeredPredicates(urlPredicates, filterFields)
@@ -594,6 +568,9 @@ export function ContactsListPage() {
       },
       initialPageParam: null as string | null,
       getNextPageParam: (lastPage) => lastPage.nextCursor,
+      // Filters are read through the schema: wait for it, so a link's
+      // predicate is sent, not dropped while the schema loads.
+      enabled: gridSchema !== undefined,
     })
 
   const rows = useMemo(() => data?.pages.flatMap((page) => page.items) ?? [], [data])
@@ -797,16 +774,17 @@ export function ContactsListPage() {
           getRowId={(row) => row.id}
           sort={sort}
           onSortChange={setSort}
+          sortableFields={sortableFields}
           density={density}
           rowHref={(row) => `/contacts/${row.id}`}
           linkComponent={Link}
-          loading={isLoading}
+          loading={!schemaFailed && (isLoading || gridSchema === undefined)}
           refetching={isRefetching && !isLoading}
           fetchingNextPage={isFetchingNextPage}
           hasNextPage={Boolean(hasNextPage)}
           onLoadMore={() => fetchNextPage()}
-          error={isError ? t('contactsList.loadError') : null}
-          onRetry={() => refetch()}
+          error={isError || schemaFailed ? t('contactsList.loadError') : null}
+          onRetry={() => (schemaFailed ? void refetchSchema() : void refetch())}
           total={total}
           totalIsEstimate={totalIsEstimate}
           isFiltered={isFiltered}

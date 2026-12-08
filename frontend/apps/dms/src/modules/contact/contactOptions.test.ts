@@ -1,81 +1,86 @@
 import { describe, expect, it } from 'vitest'
-import type { FilterFieldDef, FilterPredicate } from '@nexotec/ui-kit'
-import { applyContactFilters, UNASSIGNED_ADVISOR } from './contactOptions'
+import type { FilterPredicate } from '@nexotec/ui-kit'
+import gridSchemas from '../../api/gridSchemas.json'
+import type { GridSchemaRead } from '../../api/types'
+import { applyContactFilters, buildContactFilterFields, UNASSIGNED_ADVISOR } from './contactOptions'
 
-const FIELDS: FilterFieldDef[] = [
-  {
-    id: 'updatedAt',
-    label: 'Changed',
-    type: 'date',
-    param: 'updated_since',
-    conditions: ['today', 'thisWeek', 'thisMonth', 'thisYear', 'inTheLastDays', 'moreThanDaysAgo'],
-  },
-  { id: 'advisor', label: 'Advisor', type: 'select', param: 'advisorUserId', conditions: ['is', 'isNot'] },
-  { id: 'language', label: 'Language', type: 'select', param: 'language', conditions: ['is', 'isNot'] },
-  { id: 'contactType', label: 'Type', type: 'select', param: 'contactType', conditions: ['is', 'isNot'] },
-]
-function paramsFor(predicates: FilterPredicate[]): Record<string, string> {
+// KAN-461 PR-2: the Contacts grid's filter fields come from the served schema.
+const SCHEMA = gridSchemas['/v1/contacts'] as GridSchemaRead
+const t = (key: string) => key
+const FIELDS = buildContactFilterFields(t, SCHEMA, [{ value: 'user-7', label: 'Zora' }], [{ value: 'privat', label: 'Privat' }])
+
+function paramsFor(predicates: FilterPredicate[]): [string, string][] {
   const params = new URLSearchParams()
   applyContactFilters(params, predicates, FIELDS)
-  return Object.fromEntries(params)
+  return [...params.entries()]
 }
 
-describe('applyContactFilters (KAN-458)', () => {
-  it('«more than N days ago» is the day count, for the server to resolve', () => {
-    expect(paramsFor([{ id: 'a', fieldId: 'updatedAt', type: 'date', condition: 'moreThanDaysAgo', days: 90 }])).toEqual({
-      updated_more_than_days_ago: '90',
-    })
+describe('buildContactFilterFields (KAN-461 PR-2)', () => {
+  it('offers every schema field that takes a condition, the advisor and contact groups as their own selects', () => {
+    const ids = FIELDS.map((f) => f.id)
+    const served = SCHEMA.fields.filter((f) => f.operators.length > 0).map((f) => f.field)
+    expect(ids.filter((id) => id !== 'advisor' && id !== 'contactGroups')).toEqual(served)
+    expect(FIELDS.find((f) => f.id === 'advisor')?.options?.[0]?.value).toBe(UNASSIGNED_ADVISOR)
+    expect(FIELDS.find((f) => f.id === 'contactGroups')?.options).toEqual([{ value: 'privat', label: 'Privat' }])
   })
 
-  // KAN-474 — every relative condition is sent as a condition (+ N), never a
-  // date the browser resolved: `updated_since=2026-10-28` was bound as UTC
-  // midnight, one to two hours after the Zurich midnight the server uses.
-  it.each([
-    ['today', 'day'],
-    ['thisWeek', 'week'],
-    ['thisMonth', 'month'],
-    ['thisYear', 'year'],
-  ] as const)('«%s» is the period, for the server to resolve', (condition, period) => {
-    expect(paramsFor([{ id: 'a', fieldId: 'updatedAt', type: 'date', condition }])).toEqual({ updated_since_start_of: period })
-  })
-
-  it('«in the last N days» is the day count, never a browser-resolved date', () => {
-    expect(paramsFor([{ id: 'a', fieldId: 'updatedAt', type: 'date', condition: 'inTheLastDays', days: 30 }])).toEqual({
-      updated_in_last_days: '30',
-    })
-  })
-
-  it('no relative condition sends updated_since, the incremental-sync bound', () => {
-    for (const condition of ['today', 'thisWeek', 'thisMonth', 'thisYear', 'inTheLastDays', 'moreThanDaysAgo'] as const) {
-      expect(paramsFor([{ id: 'a', fieldId: 'updatedAt', type: 'date', condition, days: 7 }])).not.toHaveProperty('updated_since')
-    }
-  })
-
-  it('the unassigned advisor queue is the API\'s own flag', () => {
-    expect(paramsFor([{ id: 'a', fieldId: 'advisor', type: 'select', condition: 'is', value: UNASSIGNED_ADVISOR }])).toEqual({
-      unassigned: 'true',
-    })
+  it('offers nothing before the schema has arrived', () => {
+    expect(buildContactFilterFields(t, undefined, [], [])).toEqual([])
   })
 })
 
-describe('applyContactFilters — «ist nicht» (KAN-476)', () => {
-  it('sends each select field\'s exclusion under the endpoint\'s own name', () => {
-    expect(paramsFor([{ id: 'a', fieldId: 'language', type: 'select', condition: 'isNot', value: 'de' }])).toEqual({ language_not: 'de' })
-    expect(paramsFor([{ id: 'a', fieldId: 'advisor', type: 'select', condition: 'isNot', value: 'user-7' }])).toEqual({
-      advisorUserIdNot: 'user-7',
-    })
-    // KAN-464 PR-3: renamed with the register, camelCase on both sides (`contactType`, `contactTypeNot`).
-    expect(paramsFor([{ id: 'a', fieldId: 'contactType', type: 'select', condition: 'is', value: 'business' }])).toEqual({
-      contactType: 'business',
-    })
-    expect(paramsFor([{ id: 'a', fieldId: 'contactType', type: 'select', condition: 'isNot', value: 'business' }])).toEqual({
-      contactTypeNot: 'business',
-    })
+describe('applyContactFilters (KAN-458, KAN-461 PR-2)', () => {
+  // KAN-474 — every relative condition is sent as a condition (+ N), never a
+  // date the browser resolved; the server resolves it in Europe/Zurich.
+  it.each(['today', 'thisWeek', 'thisMonth', 'thisYear'] as const)('«%s» is the condition, for the server to resolve', (condition) => {
+    expect(paramsFor([{ id: 'a', fieldId: 'updatedAt', type: 'date', condition }])).toEqual([['filter', `updatedAt:${condition}`]])
   })
 
-  it('«ist nicht Nicht zugewiesen» asks for the contacts that have an advisor', () => {
-    expect(paramsFor([{ id: 'a', fieldId: 'advisor', type: 'select', condition: 'isNot', value: UNASSIGNED_ADVISOR }])).toEqual({
-      assigned: 'true',
-    })
+  it('«in the last N days» and «more than N days ago» are the day count', () => {
+    expect(paramsFor([{ id: 'a', fieldId: 'updatedAt', type: 'date', condition: 'inTheLastDays', days: 30 }])).toEqual([
+      ['filter', 'updatedAt:inTheLastDays:30'],
+    ])
+    expect(paramsFor([{ id: 'a', fieldId: 'updatedAt', type: 'date', condition: 'moreThanDaysAgo', days: 90 }])).toEqual([
+      ['filter', 'updatedAt:moreThanDaysAgo:90'],
+    ])
+  })
+
+  it('a select field is a filter predicate, «ist nicht» its exclusion (KAN-476)', () => {
+    expect(paramsFor([{ id: 'a', fieldId: 'language', type: 'select', condition: 'isNot', value: 'de' }])).toEqual([
+      ['filter', 'language:isNot:de'],
+    ])
+    expect(paramsFor([{ id: 'a', fieldId: 'roles', type: 'select', condition: 'is', value: 'supplier' }])).toEqual([
+      ['filter', 'roles:is:supplier'],
+    ])
+  })
+
+  it('predicates on several fields are sent together', () => {
+    expect(
+      paramsFor([
+        { id: 'a', fieldId: 'tags', type: 'text', condition: 'contains', value: 'VIP' },
+        { id: 'b', fieldId: 'creditLimit', type: 'number', condition: 'atLeast', value: 5000 },
+      ]),
+    ).toEqual([
+      ['filter', 'tags:contains:VIP'],
+      ['filter', 'creditLimit:atLeast:5000.00'],
+    ])
+  })
+
+  it('the advisor: one person, the unassigned queue and their exclusions (KAN-200, KAN-476)', () => {
+    expect(paramsFor([{ id: 'a', fieldId: 'advisor', type: 'select', condition: 'is', value: 'user-7' }])).toEqual([['advisorUserId', 'user-7']])
+    expect(paramsFor([{ id: 'a', fieldId: 'advisor', type: 'select', condition: 'isNot', value: 'user-7' }])).toEqual([
+      ['advisorUserIdNot', 'user-7'],
+    ])
+    expect(paramsFor([{ id: 'a', fieldId: 'advisor', type: 'select', condition: 'is', value: UNASSIGNED_ADVISOR }])).toEqual([['unassigned', 'true']])
+    expect(paramsFor([{ id: 'a', fieldId: 'advisor', type: 'select', condition: 'isNot', value: UNASSIGNED_ADVISOR }])).toEqual([
+      ['assigned', 'true'],
+    ])
+  })
+
+  it('the contact groups through their own parameters (KAN-466)', () => {
+    expect(paramsFor([{ id: 'a', fieldId: 'contactGroups', type: 'select', condition: 'is', value: 'privat' }])).toEqual([['contactGroup', 'privat']])
+    expect(paramsFor([{ id: 'a', fieldId: 'contactGroups', type: 'select', condition: 'isNot', value: 'privat' }])).toEqual([
+      ['contactGroupNot', 'privat'],
+    ])
   })
 })

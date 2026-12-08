@@ -123,8 +123,8 @@ describe('the row menu offers a credit block only to the customer role (KAN-464)
 })
 
 describe('the list sends the role filter (KAN-464)', () => {
-  it('«ist» and «ist nicht» become role and roleNot', () => {
-    const fields = [{ id: 'roles', label: 'Rollen', type: 'select' as const, param: 'role', options: [] }]
+  it('«ist» and «ist nicht» are the roles field\'s predicates (KAN-461 PR-2)', () => {
+    const fields = [{ id: 'roles', label: 'Rollen', type: 'select' as const, options: [], conditions: ['is' as const, 'isNot' as const] }]
     const params = new URLSearchParams()
     applyContactFilters(
       params,
@@ -134,8 +134,7 @@ describe('the list sends the role filter (KAN-464)', () => {
       ],
       fields,
     )
-    expect(params.get('role')).toBe('supplier')
-    expect(params.get('roleNot')).toBe('customer')
+    expect(params.getAll('filter')).toEqual(['roles:is:supplier', 'roles:isNot:customer'])
   })
 })
 

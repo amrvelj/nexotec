@@ -79,6 +79,10 @@ _reconciliation_age_gauge = _alarm_meter.create_gauge(
     description="Time since the last completed nightly cross-context reconciliation run.",
     unit="s",
 )
+_encryption_drift_gauge = _alarm_meter.create_gauge(
+    "dms.encryption.drift_count",
+    description="Sampled encrypted values that do not decrypt, or whose search key does not match (KAN-828).",
+)
 _label_age_gauge = _alarm_meter.create_gauge(
     "dms.label.age_seconds",
     description="Age of the stalest denormalised cross-context label (CLAUDE.md rule 2), per label.",
@@ -107,6 +111,14 @@ def record_reconciliation_age_seconds(seconds: float | None) -> None:
 
     if seconds is not None:
         _reconciliation_age_gauge.set(seconds)
+
+
+def record_encryption_drift_count(count: int | None) -> None:
+    """KAN-828 PR-1 (rule 10): the findings of the latest encryption drift
+    runs (`app.core.encrypted_drift`). None (never run) leaves it unset."""
+
+    if count is not None:
+        _encryption_drift_gauge.set(count)
 
 
 def record_label_age_seconds(label: str, seconds: float | None) -> None:

@@ -16,8 +16,9 @@ import uuid
 import pytest
 from sqlalchemy import select, text
 
-from app.contact.api.contacts import CONTACT_SORT_FIELDS
 from app.contact.models.contact import Contact
+from app.contact.services.contact_grid import CONTACT_COLUMNS
+from app.core.list_query import parse_list_query
 from app.core.pagination import SortPageParams, paginate_query_sorted
 from app.core.sorting import decode_cursor_for_sort, parse_sort
 from app.sales.api.deals import DEAL_SORT_FIELDS
@@ -56,7 +57,10 @@ def _assert_served(plan: str, index: str) -> None:
 def test_the_contact_list_reads_its_name_indexes_in_order(db_session, sort, index):
     group_id = uuid.uuid4()
     base = select(Contact).where(Contact.group_id == group_id)
-    stmt, _ = _statement(base, Contact, sort, CONTACT_SORT_FIELDS)
+    # KAN-461 PR-2: the list sorts through its list-query registry.
+    query = parse_list_query(CONTACT_COLUMNS, filters=None, sort=sort, default_sort=(), limit=25, cursor=None)
+    params = SortPageParams(limit=25, cursor=None, sort_fields=query.sort_fields)
+    stmt = paginate_query_sorted(base, model=Contact, params=params)
     _assert_served(_plan(db_session, stmt), index)
 
 

@@ -493,7 +493,8 @@ def test_discovery_finds_every_list_the_hand_list_named():
     allow_lists, registries = _discover_sort_allow_lists()
     found = {name.rsplit(".", 1)[1] for name in [*allow_lists, *registries]}
     assert {
-        "CONTACT_SORT_FIELDS",
+        # KAN-461 PR-2 moved the Contacts list onto the list-query layer.
+        "CONTACT_COLUMNS",
         "CONNECTION_SORT_FIELDS",
         "GROUP_STOCK_SORT_FIELDS",
         "USER_SORT_FIELDS",

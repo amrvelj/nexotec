@@ -55,6 +55,15 @@ _JOBS = [
     parts_reconciliation,
 ]
 
+# KAN-828 PR-1: each owning context's drift check of its encrypted columns
+# (`app.core.encrypted_drift`), run after the reference checks; a finding
+# alarms with them.
+_ENCRYPTION_DRIFT_JOBS = [
+    platform_reconciliation.run_encryption_drift,
+    contact_reconciliation.run_encryption_drift,
+    integration_reconciliation.run_encryption_drift,
+]
+
 
 class MultiContextReconciliationAlarm(Exception):
     """Raised by run_all() when one or more contexts' jobs found orphans.
@@ -82,6 +91,12 @@ def run_all(db: Session) -> list[ReconciliationRun]:
     for job in _JOBS:
         try:
             runs.append(job.run(db))
+        except ReconciliationAlarm as exc:
+            runs.append(exc.run)
+            alarms.append(exc)
+    for drift_job in _ENCRYPTION_DRIFT_JOBS:
+        try:
+            runs.append(drift_job(db))
         except ReconciliationAlarm as exc:
             runs.append(exc.run)
             alarms.append(exc)

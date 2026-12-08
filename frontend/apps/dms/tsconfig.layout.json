@@ -1,0 +1,21 @@
+{
+  // KAN-986: the layout lane (playwright.layout.config.ts, e2e-layout/) is type-checked by
+  // `tsc -b` like the app. DOM: its assertions run inside the page (`page.evaluate`).
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.layout.tsbuildinfo",
+    "target": "es2023",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["node"],
+    "skipLibCheck": true,
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "verbatimModuleSyntax": true,
+    "moduleDetection": "force",
+    "noEmit": true,
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true
+  },
+  "include": ["playwright.layout.config.ts", "e2e-layout"]
+}

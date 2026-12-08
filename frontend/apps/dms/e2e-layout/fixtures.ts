@@ -1,0 +1,52 @@
+import type { Page } from '@playwright/test'
+
+// KAN-986: the API as a staff session sees it, answered in the page — the
+// layout lane needs the shell, not the data. A staff user (`platform_admin`)
+// sees both collapsible groups, «Verwaltung» and «Nexotec» (KAN-910).
+const DEALERSHIP = { id: 'dealership-1', legalName: 'Garage Muster AG', status: 'active' }
+
+const STAFF_USER = {
+  id: 'user-1',
+  dealershipId: DEALERSHIP.id,
+  firstName: 'Nora',
+  lastName: 'Staff',
+  email: 'staff@example.ch',
+  phone: null,
+  role: 'platform_admin',
+  accessRoles: ['platform_admin'],
+  isDealerManager: false,
+  employmentStatus: 'active',
+  authIdentityId: 'auth-1',
+  status: 'active',
+  version: 1,
+  createdAt: '2026-01-01T00:00:00Z',
+  updatedAt: '2026-01-01T00:00:00Z',
+}
+
+function answer(method: string, path: string): unknown {
+  if (method !== 'GET') return { ok: true }
+  if (path === '/auth/me') {
+    return {
+      user: STAFF_USER,
+      activeDealership: DEALERSHIP,
+      memberships: [DEALERSHIP],
+      entitlements: ['sales', 'aftersales', 'parts', 'finance', 'reporting'],
+      writableCapabilities: [],
+      isActiveDealershipManager: false,
+    }
+  }
+  if (path.startsWith('/me/preferences/')) return { payload: {} }
+  if (path === '/me/notifications/unread-count') return { count: 0 }
+  if (path === '/me/support-session') return { session: null }
+  // Every list the screen behind the sidebar reads: empty.
+  return { items: [], nextCursor: null, total: 0, totalIsEstimate: false }
+}
+
+/** Answers every `/v1/*` request of the page from the fixtures above. */
+export async function serveStaffSession(page: Page): Promise<void> {
+  await page.route('**/v1/**', async (route) => {
+    const request = route.request()
+    const path = new URL(request.url()).pathname.replace(/^\/v1/, '')
+    await route.fulfill({ json: answer(request.method(), path) })
+  })
+}

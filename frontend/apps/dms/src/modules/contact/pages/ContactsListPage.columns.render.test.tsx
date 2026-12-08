@@ -250,25 +250,26 @@ describe('ContactsListPage — filters track the column registry (ADR-058)', () 
     await user.click(screen.getByRole('button', { name: i18n.t('contactsList.allContactsView') }))
     await user.click(await screen.findByRole('button', { name: i18n.t('common.filterBuilder.addFilter') }))
 
-    const combos = screen.getAllByRole('combobox')
-    const fieldSelect = combos[0]
-    const conditionSelect = combos[1]
+    const fieldSelect = screen.getAllByRole('combobox')[0]
 
-    // Default field is a select field -> "is" and, since KAN-476, "is not".
-    // The option names are translated keys (KAN-415), not the condition values.
-    expect(within(conditionSelect).getAllByRole('option').map((o) => o.textContent)).toEqual([
+    // A select field -> "is" and, since KAN-476, "is not" (the schema's `in`
+    // is not offered: the builder's select holds one value). The option names
+    // are translated keys (KAN-415), not the condition values.
+    await user.selectOptions(fieldSelect, columnHeader('language'))
+    expect(within(screen.getAllByRole('combobox')[1]).getAllByRole('option').map((o) => o.textContent)).toEqual([
       i18n.t('common.filterBuilder.conditions.is'),
       i18n.t('common.filterBuilder.conditions.isNot'),
     ])
 
-    // Switch to the date field -> every relative condition, "more than N
-    // days ago" included: the server resolves it (KAN-458).
+    // The date field -> every relative condition, "more than N days ago"
+    // included: the server resolves it (KAN-458); and, since KAN-461 PR-2,
+    // a day: on, before, after.
     await user.selectOptions(fieldSelect, columnHeader('changed'))
     const dateConditions = within(screen.getAllByRole('combobox')[1])
       .getAllByRole('option')
       .map((o) => o.textContent ?? '')
     expect(dateConditions).toEqual(
-      ['today', 'thisWeek', 'thisMonth', 'thisYear', 'inTheLastDays', 'moreThanDaysAgo'].map((c) =>
+      ['today', 'thisWeek', 'thisMonth', 'thisYear', 'inTheLastDays', 'moreThanDaysAgo', 'on', 'before', 'after'].map((c) =>
         i18n.t(`common.filterBuilder.conditions.${c}`)
       )
     )
@@ -286,7 +287,7 @@ describe('ContactsListPage — every filter it shows is sent (KAN-458)', () => {
 
     await waitFor(() => expect(backend.callsTo(/^\/contacts$/, 'GET').length).toBeGreaterThan(0))
     const call = backend.callsTo(/^\/contacts$/, 'GET').at(-1)!
-    expect(call.params.get('updated_more_than_days_ago')).toBe('90')
+    expect(call.params.getAll('filter')).toEqual(['updatedAt:moreThanDaysAgo:90'])
     expect(call.params.get('updated_since')).toBeNull()
   })
 
@@ -298,7 +299,7 @@ describe('ContactsListPage — every filter it shows is sent (KAN-458)', () => {
 
     await waitFor(() => expect(backend.callsTo(/^\/contacts$/, 'GET').length).toBeGreaterThan(0))
     const sent = backend.callsTo(/^\/contacts$/, 'GET').at(-1)!.params
-    expect(sent.get('language_not')).toBe('de')
+    expect(sent.getAll('filter')).toEqual(['language:isNot:de'])
     expect(sent.get('language')).toBeNull()
     expect(screen.getByRole('button', { name: i18n.t('contactsList.allContactsView') }).textContent).toMatch(/1/)
   })

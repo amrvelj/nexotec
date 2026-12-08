@@ -33,8 +33,8 @@ Last verified against main@ddd3bda (2026-12-07). -->
 # Grid filters, views and URL state
 
 - **List-query layer** (ADR-179, `app/core/list_query.py`): one column registry per entity; `sort` and
-  `filter=field:op[:value]` over it, 422 outside, served at `…/grid-schema` and generated into `src/api/gridSchemas.json` (`make generate-frontend-types`). A grid on it (Stock; more in
-  KAN-461 PR-2…4) takes filter fields, `sortableFields` and default visibility from the schema — never a hand list or `meta.sortField`. The workshop
+  `filter=field:op[:value]` over it, 422 outside, served at `…/grid-schema` and generated into `src/api/gridSchemas.json` (`make generate-frontend-types`). A grid on it (Stock; Contacts since
+  KAN-461 PR-2, ADR-321, its worked-out columns deferred `grid_*` expressions on `Contact`; more in PR-3…4) takes filter fields, `sortableFields` and default visibility from the schema — never a hand list or `meta.sortField`. The workshop
   order list (KAN-848, KAN-858, `aftersales/services/order_grid.py`) does the same: filters from the schema, sent
   with `listQueryFilter`; its registry ∪ `SERVICE_ORDER_EXCLUDED_COLUMNS` is held to the model, as Stock's.
 - **Text order** (ADR-190; Anto, 2026-11-18): every `SortField` over a word column sorts under the ICU collation

@@ -23,6 +23,12 @@ from app.core.text_collation import TextSortKey, is_identifier_text, is_plain_te
 # mapped on the model (`column_property`), read where the word lives. It has no index of its own
 # to build under the collation — the sort runs over the Betrieb's rows — so each is named here
 # with why that is acceptable. A new one fails until someone decides.
+_CONTACT_GRID_REASON = (
+    "KAN-461 PR-2 (ADR-067): {what}, worked out from `{table}` and never stored on the contact; it sorts as a word "
+    "under the collation, as its source column would. One group's contacts are sorted; no index serves it. At 50'000 "
+    "contacts the worked-out columns hold 59 of the 60 cases over the 250 ms p95 budget (up to 1.7 s) — KAN-1086 "
+    "decides the read model that indexes them"
+)
 _DERIVED_WORD_SORTS: dict[tuple[str, str], str] = {
     ("app.parts.services.article_grid.ARTICLE_COLUMNS", "article_group_name"): (
         "KAN-963: the article group's name, read from `parts_article_group` — never copied onto the article; "
@@ -35,6 +41,59 @@ _DERIVED_WORD_SORTS: dict[tuple[str, str], str] = {
         "KAN-963 (decision 121): the successor's number, read from the successor's own row — never copied onto "
         "the old article; one Betrieb's articles are sorted. A read-only expression carries no `IDENTIFIER_TEXT`, "
         "so it sorts as a word, where the article's own number keeps byte order"
+    ),
+    ("app.contact.services.contact_grid.CONTACT_COLUMNS", "grid_phone_mobile"): _CONTACT_GRID_REASON.format(
+        what="the usable mobile number (the flagged primary, else the oldest)", table="contact_phone"
+    ),
+    ("app.contact.services.contact_grid.CONTACT_COLUMNS", "grid_phone_landline"): _CONTACT_GRID_REASON.format(
+        what="the usable landline number", table="contact_phone"
+    ),
+    ("app.contact.services.contact_grid.CONTACT_COLUMNS", "grid_phone_work"): _CONTACT_GRID_REASON.format(
+        what="the usable work number", table="contact_phone"
+    ),
+    ("app.contact.services.contact_grid.CONTACT_COLUMNS", "grid_email"): _CONTACT_GRID_REASON.format(
+        what="the personal e-mail address, else the work one", table="contact_email"
+    ),
+    ("app.contact.services.contact_grid.CONTACT_COLUMNS", "grid_email_secondary"): _CONTACT_GRID_REASON.format(
+        what="the work e-mail address beside a personal one", table="contact_email"
+    ),
+    ("app.contact.services.contact_grid.CONTACT_COLUMNS", "grid_address_street"): _CONTACT_GRID_REASON.format(
+        what="the domicile address's street", table="contact_address"
+    ),
+    ("app.contact.services.contact_grid.CONTACT_COLUMNS", "grid_address_house_number"): _CONTACT_GRID_REASON.format(
+        what="the domicile address's house number", table="contact_address"
+    ),
+    ("app.contact.services.contact_grid.CONTACT_COLUMNS", "grid_address_line2"): _CONTACT_GRID_REASON.format(
+        what="the domicile address's second line", table="contact_address"
+    ),
+    ("app.contact.services.contact_grid.CONTACT_COLUMNS", "grid_address_postal_code"): _CONTACT_GRID_REASON.format(
+        what="the domicile address's postal code", table="contact_address"
+    ),
+    ("app.contact.services.contact_grid.CONTACT_COLUMNS", "grid_address_locality"): _CONTACT_GRID_REASON.format(
+        what="the domicile address's locality", table="contact_address"
+    ),
+    ("app.contact.services.contact_grid.CONTACT_COLUMNS", "grid_address_canton"): _CONTACT_GRID_REASON.format(
+        what="the domicile address's canton", table="contact_address"
+    ),
+    ("app.contact.services.contact_grid.CONTACT_COLUMNS", "grid_address_country"): _CONTACT_GRID_REASON.format(
+        what="the domicile address's country", table="contact_address"
+    ),
+    ("app.contact.services.contact_grid.CONTACT_COLUMNS", "grid_reach"): _CONTACT_GRID_REASON.format(
+        what="«Kontakt»: the mobile number, else the e-mail address", table="contact_phone` / `contact_email"
+    ),
+    ("app.contact.services.contact_grid.CONTACT_COLUMNS", "grid_tags_sort"): _CONTACT_GRID_REASON.format(
+        what="the first tag in collation order", table="contact_tag"
+    ),
+    ("app.contact.services.contact_grid.CONTACT_COLUMNS", "grid_roles_sort"): _CONTACT_GRID_REASON.format(
+        what="the first open role's code", table="contact_role"
+    ),
+    ("app.contact.services.contact_grid.CONTACT_COLUMNS", "grid_contact_groups_sort"): _CONTACT_GRID_REASON.format(
+        what="the first contact-group code", table="contact_group_assignment"
+    ),
+    ("app.contact.services.contact_grid.CONTACT_COLUMNS", "grid_name_sort"): (
+        "KAN-461 PR-2: «Name» — the company, else last name then first name — an expression over the contact's own "
+        "columns, the order the list had when it sorted by `lastName`. One group's contacts are sorted; within the "
+        "250 ms p95 budget at 50'000 contacts. An expression index could serve it if a larger group needs one"
     ),
 }
 

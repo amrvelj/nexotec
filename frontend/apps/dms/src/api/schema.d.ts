@@ -744,6 +744,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/contacts/grid-schema": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Contact Grid Schema
+         * @description KAN-461: the Contacts grid's column registry — every field, its type, the conditions `filter` takes on it, whether it sorts, its label key, whether the grid shows it by default and (an enum) its options. `advisor` and `contactGroups` take no `filter` condition: they filter through `advisorUserId`, `advisorUserIdNot`, `unassigned`, `assigned`, `contactGroup` and `contactGroupNot`.
+         */
+        get: operations["get_contact_grid_schema_v1_contacts_grid_schema_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/contacts/{contact_id}": {
         parameters: {
             query?: never;
@@ -23327,6 +23347,8 @@ export interface operations {
         parameters: {
             query?: {
                 q?: string | null;
+                /** @description KAN-461: one predicate per parameter, `field:operator[:value]`, repeatable (ANDed with each other and with the parameters below). Fields, operators and enum values come from `GET /v1/contacts/grid-schema`; anything else is 422 (`details.reason`: unknown_field, operator_not_allowed, filter_malformed, invalid_filter_value). `in` and `between` take comma-separated values; dates are YYYY-MM-DD, money CHF with up to two decimals, day counts 0–36500; relative dates resolve in Europe/Zurich. */
+                filter?: string[] | null;
                 lifecycle_status?: components["schemas"]["ContactLifecycleStatus"] | null;
                 contactType?: components["schemas"]["ContactType"] | null;
                 language?: components["schemas"]["Language"] | null;
@@ -23362,7 +23384,7 @@ export interface operations {
                 role?: components["schemas"]["ContactRole"] | null;
                 /** @description KAN-464: contacts not holding this role today. */
                 roleNot?: components["schemas"]["ContactRole"] | null;
-                /** @description e.g. 'lastName:asc,updatedAt:desc' */
+                /** @description Any grid-schema field, e.g. 'lastName:asc,updatedAt:desc' */
                 sort?: string | null;
                 limit?: number;
                 cursor?: string | null;
@@ -23491,6 +23513,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ContactDuplicateCandidateList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_contact_grid_schema_v1_contacts_grid_schema_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GridSchemaRead"];
                 };
             };
             /** @description Validation Error */
