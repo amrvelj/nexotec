@@ -22,6 +22,7 @@ from app.contact.public import contact_exists, contact_in_group, contact_is_merg
 from app.core.auth import AccessRole
 from app.core.base import utcnow
 from app.core.config import get_settings
+from app.core.encrypted_drift import EncryptedColumn, run_encryption_drift_check
 from app.core.reconciliation import ReconciliationRun, ReferenceCheck, StateCheck, run_reconciliation
 from app.platform.administration.models.export_job import ExportJob, ExportJobStatus
 from app.platform.administration.models.status_page import PlatformStatusIncident
@@ -34,6 +35,8 @@ from app.platform.identity.models.connected_account import ConnectedAccountStatu
 from app.platform.identity.models.credential import Credential
 from app.platform.identity.models.dealership_auth_config import DealershipAuthConfig
 from app.platform.identity.models.dealership_membership import DealershipMembership
+from app.platform.identity.models.mfa import MfaTotp
+from app.platform.identity.models.notification import PushSubscription
 from app.platform.identity.models.standard_text_delegation import StandardTextDelegation
 from app.platform.identity.models.support_session import SupportSession
 from app.platform.identity.models.user import User
@@ -411,3 +414,17 @@ CHECKS: list[ReferenceCheck | StateCheck] = [
 
 def run(db: Session) -> ReconciliationRun:
     return run_reconciliation(db, context=CONTEXT, checks=CHECKS)
+
+
+# KAN-828 PR-1: platform's encrypted columns — a user's TOTP seed (ADR-099)
+# and a browser's Web Push keys (KAN-216) — a value that no longer decrypts is
+# a finding (`app.core.encrypted_drift`).
+ENCRYPTED_COLUMNS = (
+    EncryptedColumn("mfa_totp", MfaTotp.id, MfaTotp.secret),
+    EncryptedColumn("push_subscription", PushSubscription.id, PushSubscription.p256dh),
+    EncryptedColumn("push_subscription", PushSubscription.id, PushSubscription.auth),
+)
+
+
+def run_encryption_drift(db: Session) -> ReconciliationRun:
+    return run_encryption_drift_check(db, context=CONTEXT, columns=ENCRYPTED_COLUMNS)

@@ -11,6 +11,7 @@ from sqlalchemy import ColumnElement, select
 from sqlalchemy.orm import Session
 
 from app.core.audit_model import AuditEvent
+from app.core.encrypted_drift import EncryptedColumn, run_encryption_drift_check
 from app.core.reconciliation import ReconciliationRun, ReferenceCheck, run_reconciliation
 from app.integration.models.ai_prompt import IntegrationAiPrompt
 from app.integration.models.call_log import IntegrationCallLog
@@ -232,3 +233,12 @@ CHECKS = [
 
 def run(db: Session) -> ReconciliationRun:
     return run_reconciliation(db, context=CONTEXT, checks=CHECKS)
+
+
+# KAN-828 PR-1: a provider call's stored payload (the call log) — a value that
+# no longer decrypts is a finding (`app.core.encrypted_drift`).
+ENCRYPTED_COLUMNS = (EncryptedColumn("integration_call_payload", IntegrationCallPayload.id, IntegrationCallPayload.payload),)
+
+
+def run_encryption_drift(db: Session) -> ReconciliationRun:
+    return run_encryption_drift_check(db, context=CONTEXT, columns=ENCRYPTED_COLUMNS)

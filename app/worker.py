@@ -49,12 +49,14 @@ from app.contact.public import (
 from app.contact.services.vehicle_merge import handle_vehicle_merged_message
 from app.core.daily_scheduler import run_due_daily_jobs
 from app.core.deployment_environment import require_valid_deployment_environment
+from app.core.encrypted_drift import latest_encryption_drift_count
 from app.core.observability import (
     configure_logging,
     configure_sentry,
     configure_tracing,
     record_consumer_lag_seconds,
     record_dead_letter_count,
+    record_encryption_drift_count,
     record_label_age_seconds,
     record_outbox_lag_seconds,
     record_reconciliation_age_seconds,
@@ -633,6 +635,8 @@ def _heartbeat(db, transport: InProcessTransport) -> None:
 
     reconciliation_age = seconds_since_last_reconciliation(db)
     record_reconciliation_age_seconds(reconciliation_age)
+    # KAN-828 PR-1: the encrypted values the nightly drift check found unreadable.
+    record_encryption_drift_count(latest_encryption_drift_count(db))
 
     vehicle_party_label_age = oldest_vehicle_party_label_age_seconds(db)
     record_label_age_seconds("vehicle_party.vehicle", vehicle_party_label_age)

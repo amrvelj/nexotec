@@ -32,6 +32,8 @@ from app.contact.models.vehicle_party import VehicleParty
 from app.contact.services.contact_common import CONTACT_AUDIT_ENTITY_TYPES
 from app.core.audit_model import AuditEvent
 from app.core.base import utcnow
+from app.core.blind_index import uid_search_key
+from app.core.encrypted_drift import EncryptedColumn, run_encryption_drift_check
 from app.core.outbox_model import OutboxMessage, OutboxStatus
 from app.core.reconciliation import ReconciliationRun, ReferenceCheck, StateCheck, run_reconciliation
 from app.integration.public import message_delivery_recipient_reference_check
@@ -278,6 +280,18 @@ CHECKS: list[ReferenceCheck | StateCheck] = [
 
 def run(db: Session) -> ReconciliationRun:
     return run_reconciliation(db, context=CONTEXT, checks=CHECKS)
+
+
+# KAN-828 PR-1: the contact's encrypted column and the UID's blind index kept
+# beside it (KAN-819, ADR-218) — a UID that no longer decrypts, or whose search
+# key is not the one its value gives, is a finding (`app.core.encrypted_drift`).
+ENCRYPTED_COLUMNS = (
+    EncryptedColumn("contact", Contact.id, Contact.tax_id, Contact.tax_id_search_key, uid_search_key),
+)
+
+
+def run_encryption_drift(db: Session) -> ReconciliationRun:
+    return run_encryption_drift_check(db, context=CONTEXT, columns=ENCRYPTED_COLUMNS)
 
 
 class StampCategory(str, enum.Enum):
