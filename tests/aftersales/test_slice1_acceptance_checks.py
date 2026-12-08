@@ -24,7 +24,11 @@ F = "frontend/apps/dms/src/modules/aftersales/"
 
 # Checks the slice cannot yet prove in full, with the ticket that closes them. Check 35's eighth
 # reason, «VIN fehlt» (ruling 185), is built by KAN-862; its seven other reasons are tested.
-OPEN: dict[int, str] = {35: "KAN-862 (the eighth reason, «VIN fehlt», ruling 185)"}
+OPEN: dict[int, str] = {
+    35: "KAN-862 (the eighth reason, «VIN fehlt», ruling 185)",
+    # The package keeps date, recipient and address, payer, VIN and mileage; the plate waits for Anto (ADR-085).
+    54: "KAN-964 D4 (the plate in the package)",
+}
 
 CHECKS: dict[int, list[str]] = {
     # Order and answer
@@ -173,7 +177,10 @@ def test_every_check_of_section_7_has_its_tests():
 def test_the_checks_still_open_are_named_with_their_ticket():
     """Never rounded up: a check the slice cannot prove in full yet is listed with what closes it."""
 
-    assert OPEN == {35: "KAN-862 (the eighth reason, «VIN fehlt», ruling 185)"}
+    assert OPEN == {
+        35: "KAN-862 (the eighth reason, «VIN fehlt», ruling 185)",
+        54: "KAN-964 D4 (the plate in the package)",
+    }
 
 
 def test_every_named_test_exists():

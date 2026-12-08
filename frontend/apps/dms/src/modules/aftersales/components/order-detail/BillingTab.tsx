@@ -20,7 +20,7 @@ import type {
 import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
 import { useMissingFields } from '../../../../shared/useMissingFields'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
-import { formatCurrencyChf, formatDateOnly } from '../../../../utils/format'
+import { formatCurrencyChf, formatDateOnly, formatKilometres } from '../../../../utils/format'
 import { clockDateTime } from '../../phone/workshopTime'
 import { decimal, formatVatRate } from '../../serviceOrderOptions'
 import { RefusalAlert } from './RefusalAlert'
@@ -226,7 +226,7 @@ function PackageContents({ version, locale }: { version: BillingPackageVersionRe
       <Text size="xs">
         {t('serviceOrderBilling.versions.car', {
           vin: version.vehicleVin ?? '—',
-          mileage: version.vehicleMileage != null ? version.vehicleMileage.toLocaleString(locale) : '—',
+          mileage: version.vehicleMileage != null ? formatKilometres(version.vehicleMileage) : '—',
         })}
       </Text>
     </Stack>

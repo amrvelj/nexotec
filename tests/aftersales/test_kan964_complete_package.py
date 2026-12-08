@@ -28,8 +28,9 @@ from app.aftersales.public import SERVICE_ORDER_READY_FOR_BILLING_EVENT
 from app.aftersales.services import billing as billing_service
 from app.aftersales.services.billing import mileage_of, work_date_of
 from app.aftersales.services.workshop_status import read_rows
-from app.contact.models.contact import AddressType, ContactAddress
+from app.contact.models.contact import AddressType, Contact, ContactAddress
 from app.core.outbox_model import OutboxMessage
+from app.vehicle.models.vehicle_mdm import VehicleMdm
 from app.vehicle.public import get_vehicle_summaries
 from tests.aftersales.test_kan816_ready_for_billing import (  # noqa: F401 — the fixtures, by name
     T0,
@@ -44,6 +45,7 @@ from tests.aftersales.test_kan816_ready_for_billing import (  # noqa: F401 — t
     betrieb,
     tech,
 )
+from tests.vin_support import unique_vin
 
 WARN_NO_ADDRESS = "service_order_billing_recipient_without_address"
 
@@ -142,7 +144,11 @@ def test_check_54_changing_the_contact_or_the_car_afterwards_changes_no_version(
     _, billing = _release(client, db_session, betrieb, tech, before=before)
     kept = billing["package"]
     row = seen["row"]
-    # The contact moves; the stay's reading is corrected to another figure.
+    # The contact is renamed and moves; the car's record gets another VIN; the stay's reading is
+    # corrected to another figure.
+    db_session.execute(update(Contact).where(Contact.id == row.invoice_recipient_contact_id)
+                       .values(company_name="Muster Holding AG"))
+    db_session.execute(update(VehicleMdm).where(VehicleMdm.id == row.vehicle_id).values(vin=unique_vin()))
     db_session.execute(update(ContactAddress).where(ContactAddress.contact_id == row.invoice_recipient_contact_id)
                        .values(valid_to=dt.datetime(2026, 12, 1, tzinfo=dt.UTC)))
     db_session.execute(update(ServiceStay).where(ServiceStay.id.in_(
@@ -154,6 +160,7 @@ def test_check_54_changing_the_contact_or_the_car_afterwards_changes_no_version(
     assert again == kept
     assert again["invoiceRecipientAddress"]["street"] == "Industriestrasse"
     assert again["vehicleMileage"] == 42_000
+    assert again["invoiceRecipientLabel"] == "Muster AG" and again["vehicleVin"] == kept["vehicleVin"]
 
 
 def test_check_54_the_mileage_is_the_orders_latest_reading_at_that_moment():

@@ -128,7 +128,7 @@
       "domicile": "adresse de domicile"
     },
     "noAddress": "aucune adresse",
-    "car": "Véhicule : NIV {{vin}}, kilométrage {{mileage}} km",
+    "car": "Véhicule : NIV {{vin}}, kilométrage {{mileage}}",
     "notRecorded": "La date, l'adresse et le véhicule n'étaient pas encore enregistrés dans cette version."
   }
 }
