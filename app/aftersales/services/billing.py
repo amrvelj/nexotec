@@ -887,8 +887,12 @@ def record_invoice_issued(
 ) -> None:
     """ADR-278 (6): Finance's call down — it issued invoice `invoice_id` from this package version.
     Idempotent for the same invoice; a second invoice for the version, a version taken back or a
-    version of another Betrieb is refused (404 for another Betrieb, rule 7). Commits its own work
-    (ADR-047): Finance compensates on its side if this refuses."""
+    version of another Betrieb is refused (404 for another Betrieb, rule 7).
+
+    `db` is a session of its own, opened for this call (ADR-047, rule 12; as Planning's calls
+    take one): this commits Aftersales' work on it, and rolls it back on a refusal — never
+    Finance's working session, whose work would then be committed or discarded with Aftersales'.
+    Finance compensates on its side if this refuses."""
 
     package = db.scalar(
         select(ServiceOrderBillingPackage)
