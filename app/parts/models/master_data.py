@@ -21,9 +21,11 @@ Betrieb's own.
   rest of a purchase, a write-off. An empty list means the reason is typed.
 
 **A name stands once in its list, whatever its letter case** (for reasons: per kind). The
-rule is kept on `name_key`, the name folded in Python (`fold_name`) and stored beside it, so it
-is the same on every database — a database's own `lower()` folds «Ü» or not depending on the
-ctype the instance was created with (`app/core/text_collation.py`). The model writes the key
+rule is kept on `name_key`, the name folded in Python and stored beside it, so it is the same
+on every database — a database's own `lower()` folds «Ü» or not depending on the ctype the
+instance was created with (`app/core/text_collation.py`). The fold is
+`app/core/text_fold.py::fold_name`, the one every list compares names on (KAN-985); Parts keeps
+no copy of it (KAN-1029). The model writes the key
 whenever the name is set; the unique indexes stand on it.
 
 The `(id, tenant_id)` unique constraints are the targets of the article's composite foreign
@@ -31,7 +33,6 @@ keys: an article can only name a unit and a group of its own Betrieb.
 """
 
 import enum
-import unicodedata
 from decimal import Decimal
 from typing import Any
 
@@ -51,6 +52,7 @@ from sqlalchemy.orm import Mapped, mapped_column, validates
 from app.core.base import PrimaryKeyMixin, TimestampMixin, VersionedMixin
 from app.core.enum_type import StoredEnum
 from app.core.text_collation import IDENTIFIER_TEXT
+from app.core.text_fold import fold_name
 from app.db import Base
 from app.parts.models.tenancy import PartsTenantMixin
 
@@ -60,14 +62,6 @@ NAME_KEY_LENGTH = 3 * NAME_LENGTH
 SEED_CODE_LENGTH = 64
 # A markup in percent: 0 to 9999.99, two decimals.
 MARKUP_MAXIMUM = Decimal("9999.99")
-
-
-def fold_name(name: str) -> str:
-    """A name as its list compares it: whitespace collapsed, composed, case folded. An accent
-    still tells two names apart («Öl» is not «Ol»)."""
-
-    composed = unicodedata.normalize("NFC", " ".join(name.split()))
-    return unicodedata.normalize("NFC", composed.casefold())
 
 
 class NamedEntryMixin:

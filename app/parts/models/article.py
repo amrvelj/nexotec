@@ -60,10 +60,11 @@ from sqlalchemy.orm import Mapped, aliased, column_property, mapped_column, vali
 from app.core.base import PrimaryKeyMixin, TimestampMixin, VersionedMixin, utcnow
 from app.core.enum_type import StoredEnum
 from app.core.text_collation import IDENTIFIER_TEXT
+from app.core.text_fold import fold_name
 from app.core.types import GUID, UTCDateTime
 from app.db import Base
 from app.parts.models.master_data import NAME_LENGTH as UNIT_NAME_LENGTH
-from app.parts.models.master_data import ArticleGroup, Unit, fold_name
+from app.parts.models.master_data import ArticleGroup, Unit
 from app.parts.models.tenancy import PartsTenantMixin
 
 NUMBER_LENGTH = 60

@@ -22,7 +22,8 @@ from app.core.errors import ConflictError
 from app.core.i18n import SwissLanguage
 from app.core.outbox_model import OutboxMessage
 from app.core.permissions import ModuleCode
-from app.parts.models.master_data import NAME_LENGTH, ArticleGroup, fold_name
+from app.core.text_fold import fold_name
+from app.parts.models.master_data import NAME_LENGTH, ArticleGroup
 from app.parts.models.starting_set import StartingSet
 from app.parts.services import master_data as lists
 from app.parts.services import starting_article_groups as groups
