@@ -2283,6 +2283,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/dealerships/{dealership_id}/parts/articles/chip-counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Article Chip Counts
+         * @description KAN-1076: how many of the Betrieb's articles each chip of T2 holds («Alle» and the four marks), whatever the search and filters. Each count is exact below the count threshold and «at least» above it, as the list's `total`.
+         */
+        get: operations["get_article_chip_counts_v1_dealerships__dealership_id__parts_articles_chip_counts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/dealerships/{dealership_id}/parts/articles/grid-schema": {
         parameters: {
             query?: never;
@@ -15853,6 +15873,30 @@ export interface components {
             /** Workunitsperhour */
             workUnitsPerHour: string | null;
         };
+        /**
+         * PartsArticleChipCount
+         * @description How many articles a chip of T2 holds — exact below the count threshold, «at least count»
+         *     above it (U-07), as the list's own total.
+         */
+        PartsArticleChipCount: {
+            /** Count */
+            count: number;
+            /** Isestimate */
+            isEstimate: boolean;
+        };
+        /**
+         * PartsArticleChipCounts
+         * @description KAN-1076: what each chip of T2 holds in the Betrieb («Alle» and the four marks), whatever
+         *     the search and the filters — the counts say what waits under each chip, as the Sales list's
+         *     «Alle» does. A merged article is in none.
+         */
+        PartsArticleChipCounts: {
+            all: components["schemas"]["PartsArticleChipCount"];
+            inactive: components["schemas"]["PartsArticleChipCount"];
+            listPriceOld: components["schemas"]["PartsArticleChipCount"];
+            unchecked: components["schemas"]["PartsArticleChipCount"];
+            withoutStock: components["schemas"]["PartsArticleChipCount"];
+        };
         /** PartsArticleCreate */
         PartsArticleCreate: {
             /**
@@ -27959,6 +28003,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PartsArticleRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_article_chip_counts_v1_dealerships__dealership_id__parts_articles_chip_counts_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                dealership_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartsArticleChipCounts"];
                 };
             };
             /** @description Validation Error */

@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Button, Group, Stack, Title } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Cog, Plus } from 'lucide-react'
+import { Cog, Download, Plus, Printer } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
   ActionBar,
@@ -12,16 +12,25 @@ import {
   DataGrid,
   defaultColumnLayout,
   type FilterPredicate,
+  type GridColumnDef,
   offeredPredicates,
   OverviewShellRegion,
+  resolveColumnLayout,
   type SavedView,
+  SelectionBar,
   type SortSpec,
   sortSpecFromQueryParam,
   sortSpecToQueryParam,
   ViewsAndFilters,
 } from '@nexotec/ui-kit'
 import { api } from '../../../api/client'
-import type { GridSchemaRead, PartsArticlePage, PartsArticleSummary } from '../../../api/types'
+import type {
+  GridSchemaRead,
+  PartsArticleChipCount,
+  PartsArticleChipCounts,
+  PartsArticlePage,
+  PartsArticleSummary,
+} from '../../../api/types'
 import { useAuth } from '../../../auth/AuthContext'
 import { useCanWrite } from '../../../auth/useCanWrite'
 import { ArticleDialog } from '../components/ArticleDialog'
@@ -35,9 +44,25 @@ import { useSavedViews } from '../../../hooks/useSavedViews'
 import { useUiPreferencesContext } from '../../../hooks/UiPreferencesContext'
 import { useViewsAndFiltersLabels } from '../../../hooks/useViewsAndFiltersLabels'
 import { sortableFieldsOf } from '../../../shared/gridSchema'
+import { formatNumber, todayLocalIsoDate } from '../../../utils/format'
+import { exportRowsToCsv, printRows, type ExportColumn } from '../../../utils/gridExport'
 import { ARTICLE_CHIPS, type ArticleChip, applyArticleFilters, articleHref, buildArticleFilterFields } from '../partsOptions'
 
 const GRID_KEY = 'parts.articles'
+
+// KAN-1076 — the chip's name in the API's counts.
+const CHIP_COUNT_KEY: Record<ArticleChip, keyof Omit<PartsArticleChipCounts, 'all'>> = {
+  without_stock: 'withoutStock',
+  unchecked: 'unchecked',
+  list_price_old: 'listPriceOld',
+  inactive: 'inactive',
+}
+
+/** A chip's count as the grid's total says it: «N+» above the count threshold (U-07). */
+function chipCountText(count: PartsArticleChipCount | undefined): string {
+  if (!count) return ''
+  return `${formatNumber(count.count)}${count.isEstimate ? '+' : ''}`
+}
 const DEFAULT_SORT: SortSpec[] = [{ field: 'number', direction: 'asc' }]
 
 function parseFiltersParam(raw: string): FilterPredicate[] {
@@ -58,6 +83,11 @@ function parseFiltersParam(raw: string): FilterPredicate[] {
  * sort live in the URL (ADR-056). Without count mode and without stock: «Bestand», «Reserviert»,
  * «Frei», «Unter Minimum», «Bestand prüfen», the stock value and the lists come with the shelf
  * (KAN-965, KAN-1007); «Neuer Artikel» with this ticket's next pull request. A row opens the article (T3).
+ *
+ * KAN-1076: each chip says how many articles it holds (`…/parts/articles/chip-counts`, the
+ * Betrieb's whole list whatever the search, as the Sales list's «Alle»), and the selected rows
+ * export and print in the columns shown, in their order (D-25, as the contacts list). No column
+ * carries a price, so no export does (check 152).
  */
 export function ArticlesListPage() {
   const { t } = useTranslation()
@@ -151,7 +181,32 @@ export function ArticlesListPage() {
     enabled: gridSchema !== undefined,
   })
 
+  const { data: chipCounts, refetch: refetchChipCounts } = useQuery({
+    queryKey: ['parts-articles', dealershipId, 'chip-counts'],
+    queryFn: () => api.get<PartsArticleChipCounts>(`${base}/chip-counts`),
+    enabled: dealershipId !== '',
+  })
+
   const rows = useMemo(() => data?.pages.flatMap((page) => page.items) ?? [], [data])
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
+  // The export and print: the SELECTED rows in the columns shown, in their order (D-25).
+  const visibleColumnIds = useMemo(() => resolveColumnLayout(columnRegistry, columnLayout).visibleOrder, [columnRegistry, columnLayout])
+  const exportColumns: ExportColumn<PartsArticleSummary>[] = useMemo(() => {
+    const byId = new Map(columns.map((c) => [String(c.id), c]))
+    return visibleColumnIds
+      .map((id) => byId.get(id))
+      .filter((c): c is GridColumnDef<PartsArticleSummary> => Boolean(c))
+      .map((c) => ({
+        header: typeof c.header === 'string' ? c.header : String(c.id),
+        value: (row: PartsArticleSummary) => {
+          const raw = c.meta?.exportValue?.(row)
+          return raw == null ? '' : String(raw)
+        },
+      }))
+  }, [columns, visibleColumnIds])
+  const selectedRows = useMemo(() => rows.filter((row) => selectedIds.has(row.id)), [rows, selectedIds])
+  const exportSelection = () => exportRowsToCsv(`articles_${todayLocalIsoDate()}.csv`, exportColumns, selectedRows)
+  const printSelection = () => printRows(t('parts.articles.title'), exportColumns, selectedRows)
   const total = data?.pages[0]?.total ?? null
   const totalIsEstimate = data?.pages[0]?.totalIsEstimate ?? false
   const isFiltered = debouncedQuery.length > 0 || predicates.length > 0 || chip !== null
@@ -180,7 +235,7 @@ export function ArticlesListPage() {
 
       <Group gap="xs" data-testid="article-chips">
         <Button variant={chip === null ? 'filled' : 'default'} size="xs" onClick={() => updateUrl({ chip: null })}>
-          {t('parts.articles.chips.all')}
+          {t('parts.articles.chips.all')} {chipCountText(chipCounts?.all)}
         </Button>
         {ARTICLE_CHIPS.map((name) => (
           <Button
@@ -189,7 +244,7 @@ export function ArticlesListPage() {
             size="xs"
             onClick={() => updateUrl({ chip: chip === name ? null : name })}
           >
-            {t(`parts.articles.chips.${name}`)}
+            {t(`parts.articles.chips.${name}`)} {chipCountText(chipCounts?.[CHIP_COUNT_KEY[name]])}
           </Button>
         ))}
       </Group>
@@ -197,43 +252,61 @@ export function ArticlesListPage() {
       <OverviewShellRegion
         header={<div />}
         actionBar={
-          <ActionBar
-            labels={actionBarLabels}
-            searchValue={query}
-            onSearchChange={setQuery}
-            searchPlaceholder={t('parts.articles.searchPlaceholder')}
-            density={density}
-            onDensityChange={setDensity}
-            onRefresh={() => refetch()}
-            refreshing={isRefetching}
-            filterSlot={
-              <ViewsAndFilters
-                labels={viewsAndFiltersLabels}
-                currentViewName={currentViewName}
-                views={savedViews.views}
-                onApplyView={applyView}
-                onSaveCurrentAsView={(name) =>
-                  savedViews.saveView(name, { sort, columnLayout: gridPrefs.columnLayout ?? undefined, filters: predicates })
-                }
-                onDeleteView={savedViews.deleteView}
-                onSetDefaultView={savedViews.setDefaultView}
-                fields={filterFields}
-                narrowPredicates={(stored) => offeredPredicates(stored, filterFields)}
-                predicates={predicates}
-                onPredicatesChange={(next) => {
-                  setPredicates(next)
-                  setAppliedViewId(null)
-                }}
-                onResetFilters={() => {
-                  setPredicates([])
-                  setAppliedViewId(null)
-                }}
+          <>
+            <ActionBar
+              labels={actionBarLabels}
+              searchValue={query}
+              onSearchChange={setQuery}
+              searchPlaceholder={t('parts.articles.searchPlaceholder')}
+              density={density}
+              onDensityChange={setDensity}
+              // A refresh reads the chips' counts again with the list (KAN-1076).
+              onRefresh={() => {
+                void refetch()
+                void refetchChipCounts()
+              }}
+              refreshing={isRefetching}
+              filterSlot={
+                <ViewsAndFilters
+                  labels={viewsAndFiltersLabels}
+                  currentViewName={currentViewName}
+                  views={savedViews.views}
+                  onApplyView={applyView}
+                  onSaveCurrentAsView={(name) =>
+                    savedViews.saveView(name, { sort, columnLayout: gridPrefs.columnLayout ?? undefined, filters: predicates })
+                  }
+                  onDeleteView={savedViews.deleteView}
+                  onSetDefaultView={savedViews.setDefaultView}
+                  fields={filterFields}
+                  narrowPredicates={(stored) => offeredPredicates(stored, filterFields)}
+                  predicates={predicates}
+                  onPredicatesChange={(next) => {
+                    setPredicates(next)
+                    setAppliedViewId(null)
+                  }}
+                  onResetFilters={() => {
+                    setPredicates([])
+                    setAppliedViewId(null)
+                  }}
+                />
+              }
+              columnsSlot={
+                <ColumnConfigPanel registry={columnRegistry} layout={columnLayout} onLayoutChange={gridPrefs.setColumnLayout} labels={columnPanelLabels} />
+              }
+            />
+            {selectedIds.size > 0 ? (
+              <SelectionBar
+                count={selectedIds.size}
+                onClear={() => setSelectedIds(new Set())}
+                countLabel={(n) => t('parts.articles.selection.count', { count: n })}
+                clearLabel={t('parts.articles.selection.clear')}
+                actions={[
+                  { label: t('parts.articles.selection.export'), icon: <Download size={14} />, onClick: exportSelection },
+                  { label: t('parts.articles.selection.print'), icon: <Printer size={14} />, onClick: printSelection },
+                ]}
               />
-            }
-            columnsSlot={
-              <ColumnConfigPanel registry={columnRegistry} layout={columnLayout} onLayoutChange={gridPrefs.setColumnLayout} labels={columnPanelLabels} />
-            }
-          />
+            ) : null}
+          </>
         }
       >
         <DataGrid<PartsArticleSummary>
@@ -265,6 +338,12 @@ export function ArticlesListPage() {
           total={total}
           totalIsEstimate={totalIsEstimate}
           isFiltered={isFiltered}
+          selection={{
+            selectedIds,
+            onSelectionChange: setSelectedIds,
+            selectAllLabel: t('common.selectAllLabel'),
+            selectRowLabel: (row) => t('common.selectRowLabel', { label: `${row.number} ${row.name}` }),
+          }}
           columnLayout={columnLayout}
           onColumnLayoutChange={gridPrefs.setColumnLayout}
           labels={dataGridLabels}

@@ -366,7 +366,11 @@ def order_read(
     without_answer = answer_service.work_without_answer(db, order=order, jobs=jobs)
     checks = rows.checks
     held = frozenset(p.id for p in workshop_status.fail_positions_of(every_job, positions, checks))
-    clocked_jobs = work_guard.jobs_with_time_clocked(db, tenant_id=order.tenant_id, job_ids=[job.id for job in jobs])
+    clocked_jobs = (
+        refreshed.clocked_jobs
+        if refreshed is not None and refreshed.clocked_jobs is not None
+        else work_guard.jobs_with_time_clocked(db, tenant_id=order.tenant_id, job_ids=[job.id for job in jobs])
+    )
 
     def answers_read(job: ServiceOrderJob) -> list[JobAnswerRead]:
         return [

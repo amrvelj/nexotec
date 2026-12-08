@@ -19,11 +19,12 @@ from __future__ import annotations
 
 import uuid
 
-from sqlalchemy import Select, select
+from sqlalchemy import ColumnElement, Select, select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.list_query import ColumnSpec, GridSchemaRead, ListQuery, Registry, grid_schema, run_list_query
+from app.core.pagination import count_capped
 from app.parts.models.article import Article, ArticleKind, ArticleSupplierNumber
 from app.parts.models.article_location import ArticleLocation
 from app.parts.models.supplier import Supplier
@@ -90,6 +91,40 @@ def article_grid_schema() -> GridSchemaRead:
     return grid_schema(ARTICLE_COLUMNS)
 
 
+def _chip_clause(db: Session, *, dealership_id: uuid.UUID, chip: str | None) -> list[ColumnElement[bool]]:
+    """What a chip narrows the Betrieb's listed articles to; «Alle» (`None`) narrows nothing."""
+
+    if chip == "without_stock":
+        return [Article.kind == ArticleKind.WITHOUT_STOCK]
+    if chip == "unchecked":
+        return [Article.is_unchecked.is_(True)]
+    if chip == "inactive":
+        return [Article.is_active.is_(False)]
+    if chip == "list_price_old":
+        return [list_price_old_clause(db, dealership_id=dealership_id)]
+    return []
+
+
+def _listed(dealership_id: uuid.UUID) -> Select:
+    # A merged article is no longer listed: its number finds the one it was merged into.
+    return select(Article).where(Article.tenant_id == dealership_id, Article.merged_into_article_id.is_(None))
+
+
+def chip_counts(db: Session, *, dealership_id: uuid.UUID) -> dict[str | None, tuple[int, bool]]:
+    """KAN-1076: per chip of T2 («Alle» is `None`), how many of the Betrieb's listed articles it
+    holds and whether that is an estimate — each counted as the list counts its total
+    (`count_capped`: exact below the threshold, the threshold and «estimate» above it), so the
+    work is bounded however large the Betrieb's article list."""
+
+    threshold = get_settings().count_exact_threshold
+    return {
+        chip: count_capped(
+            db, _listed(dealership_id).where(*_chip_clause(db, dealership_id=dealership_id, chip=chip)), threshold=threshold
+        )
+        for chip in (None, *CHIPS)
+    }
+
+
 def list_articles(
     db: Session,
     *,
@@ -105,14 +140,7 @@ def list_articles(
 
     # A merged article is no longer listed: its number finds the one it was merged into.
     stmt: Select = select(Article).where(Article.merged_into_article_id.is_(None))
-    if chip == "without_stock":
-        stmt = stmt.where(Article.kind == ArticleKind.WITHOUT_STOCK)
-    elif chip == "unchecked":
-        stmt = stmt.where(Article.is_unchecked.is_(True))
-    elif chip == "inactive":
-        stmt = stmt.where(Article.is_active.is_(False))
-    elif chip == "list_price_old":
-        stmt = stmt.where(list_price_old_clause(db, dealership_id=dealership_id))
+    stmt = stmt.where(*_chip_clause(db, dealership_id=dealership_id, chip=chip))
     stmt = stmt.where(*search_clauses(db, dealership_id=dealership_id, q=q))
     if supplier_contact_id is not None:
         his = select(Supplier.id).where(Supplier.tenant_id == dealership_id, Supplier.contact_id == supplier_contact_id)
@@ -137,5 +165,6 @@ __all__ = [
     "DEFAULT_ARTICLE_SORT",
     "ROW_MARKS",
     "article_grid_schema",
+    "chip_counts",
     "list_articles",
 ]

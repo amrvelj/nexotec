@@ -15,6 +15,12 @@
       "list_price_old": "Listenpreis alt",
       "inactive": "Inaktiv"
     },
+    "selection": {
+      "count": "{{count, number}} ausgewählt",
+      "clear": "Auswahl aufheben",
+      "export": "Exportieren",
+      "print": "Drucken"
+    },
     "columns": {
       "number": "Artikelnummer",
       "name": "Bezeichnung",

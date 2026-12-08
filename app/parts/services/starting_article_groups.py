@@ -30,7 +30,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.i18n import SwissLanguage
-from app.parts.models.master_data import ArticleGroup, fold_name
+from app.core.text_fold import fold_name
+from app.parts.models.master_data import ArticleGroup
 from app.parts.services import starting_sets
 from app.parts.services.master_data import ARTICLE_GROUPS, default_article_group, move_default
 from app.parts.services.starting_sets import SeedEntry, SeedSet

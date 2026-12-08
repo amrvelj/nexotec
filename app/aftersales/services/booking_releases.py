@@ -39,6 +39,7 @@ row is released whatever the clock says since.
 
 from __future__ import annotations
 
+import dataclasses
 import datetime as dt
 import logging
 import uuid
@@ -69,6 +70,44 @@ REPAIR_AFTER = dt.timedelta(minutes=5)
 _ERROR_LENGTH = 200
 
 
+@dataclasses.dataclass
+class OrderBookings:
+    """The order's bookings, read once for a request that decides for several jobs (KAN-1072:
+    the desk declines several at once). The records come from `planning.public`; which of them
+    already carry a pending release is read on the first decision that needs it, for all of
+    them at once. Current for the request: nothing is released in the planner before its
+    commit (`carry_out`), and a job's work bookings are its own, so one job's decisions never
+    touch another's."""
+
+    records: list[BookingRecord]
+    _pending: set[uuid.UUID] | None = None
+
+    def pending(self, db: Session) -> set[uuid.UUID]:
+        if self._pending is None:
+            booked = [record.id for record in self.records if record.status is BookingStatus.BOOKED]
+            self._pending = _pending_among(db, booked)
+        return self._pending
+
+
+def read_bookings(db: Session, *, order: ServiceOrder) -> OrderBookings:
+    """The order's bookings for `decide` and `kept_started`, read once (KAN-1072)."""
+
+    return OrderBookings(records=bookings_of_reference(db, dealership_id=order.tenant_id, reference_id=order.id))
+
+
+def _pending_among(db: Session, booking_ids: Sequence[uuid.UUID]) -> set[uuid.UUID]:
+    if not booking_ids:
+        return set()
+    return set(
+        db.scalars(
+            select(ServiceOrderBookingRelease.booking_id).where(
+                ServiceOrderBookingRelease.booking_id.in_(list(booking_ids)),
+                ServiceOrderBookingRelease.released_at.is_(None),
+            )
+        )
+    )
+
+
 def decide(
     db: Session,
     *,
@@ -77,13 +116,18 @@ def decide(
     actor_id: uuid.UUID | None,
     job_id: uuid.UUID | None = None,
     not_started_only: bool,
+    bookings: OrderBookings | None = None,
 ) -> list[ServiceOrderBookingRelease]:
     """Writes the release decisions of one change of the order, in its
     transaction (the caller commits). With `job_id`, the job's work only; with
-    `not_started_only`, a booking that has begun is kept. Returns the rows."""
+    `not_started_only`, a booking that has begun is kept. `bookings`: the order's
+    bookings when the caller read them for the whole request (`read_bookings`);
+    else read here. Returns the rows."""
 
     now = utcnow()
-    records = bookings_of_reference(db, dealership_id=order.tenant_id, reference_id=order.id)
+    records = bookings.records if bookings is not None else bookings_of_reference(
+        db, dealership_id=order.tenant_id, reference_id=order.id
+    )
     targets = [
         record
         for record in records
@@ -93,14 +137,7 @@ def decide(
     ]
     if not targets:
         return []
-    pending = set(
-        db.scalars(
-            select(ServiceOrderBookingRelease.booking_id).where(
-                ServiceOrderBookingRelease.booking_id.in_([record.id for record in targets]),
-                ServiceOrderBookingRelease.released_at.is_(None),
-            )
-        )
-    )
+    pending = bookings.pending(db) if bookings is not None else _pending_among(db, [record.id for record in targets])
     rows = []
     for record in targets:
         if record.id in pending:
@@ -164,14 +201,19 @@ def _publish_decided(
     )
 
 
-def kept_started(db: Session, *, order: ServiceOrder, job_id: uuid.UUID) -> list[BookingRecord]:
+def kept_started(
+    db: Session, *, order: ServiceOrder, job_id: uuid.UUID, bookings: OrderBookings | None = None
+) -> list[BookingRecord]:
     """The job's work that has begun and stays booked (check 20) — what the
-    history names as kept."""
+    history names as kept. `bookings`: as for `decide`."""
 
     now = utcnow()
+    records = bookings.records if bookings is not None else bookings_of_reference(
+        db, dealership_id=order.tenant_id, reference_id=order.id
+    )
     return [
         record
-        for record in bookings_of_reference(db, dealership_id=order.tenant_id, reference_id=order.id)
+        for record in records
         if record.kind is BookingKind.WORK and record.job is not None and record.job.id == job_id
         and record.starts_at <= now
     ]

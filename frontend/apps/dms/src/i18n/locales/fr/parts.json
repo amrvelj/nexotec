@@ -15,6 +15,12 @@
       "list_price_old": "Prix catalogue ancien",
       "inactive": "Inactif"
     },
+    "selection": {
+      "count": "{{count, number}} sélectionné(s)",
+      "clear": "Effacer la sélection",
+      "export": "Exporter",
+      "print": "Imprimer"
+    },
     "columns": {
       "number": "Numéro d'article",
       "name": "Désignation",

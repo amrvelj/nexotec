@@ -22,7 +22,8 @@ from app.core.outbox_model import OutboxMessage
 from app.core.outbox_transport import InProcessTransport
 from app.core.permissions import ModuleCode
 from app.core.processed_event_model import ProcessedEvent
-from app.parts.models.master_data import NAME_LENGTH, Unit, fold_name
+from app.core.text_fold import fold_name
+from app.parts.models.master_data import NAME_LENGTH, Unit
 from app.parts.models.starting_set import StartingSet
 from app.parts.services import master_data as lists
 from app.parts.services import starting_units as units

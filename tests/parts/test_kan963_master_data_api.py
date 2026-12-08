@@ -10,8 +10,9 @@ from sqlalchemy import select
 from app.core.audit_model import AuditEvent
 from app.core.auth import AccessRole
 from app.core.permissions import ModuleCode
+from app.core.text_fold import fold_name
 from app.parts.api import master_data as master_data_api
-from app.parts.models.master_data import ArticleGroup, Unit, fold_name
+from app.parts.models.master_data import ArticleGroup, Unit
 from app.parts.services import master_data as lists
 from app.parts.services import starting_article_groups as groups_set
 from app.parts.services import starting_units as units

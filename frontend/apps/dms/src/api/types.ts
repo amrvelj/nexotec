@@ -716,6 +716,9 @@ export type PartsReasonKind = Schemas['PartsReasonKind']
 // KAN-963 — the article (T2): the list row, the page, the kind.
 export type PartsArticleSummary = Schemas['PartsArticleSummary']
 export type PartsArticlePage = Schemas['PartsArticlePage']
+// KAN-1076 — what each chip of T2 holds.
+export type PartsArticleChipCounts = Schemas['PartsArticleChipCounts']
+export type PartsArticleChipCount = Schemas['PartsArticleChipCount']
 export type ArticleKind = Schemas['ArticleKind']
 // KAN-963 — the article's page (T3): its locations with shelf and prices, its links.
 export type PartsArticleRead = Schemas['PartsArticleRead']

@@ -30,6 +30,10 @@ LARGE = (3, 3)
 # group's user labels (2), the clocked jobs, the no-show refusal (2), the mileage, the bookings,
 # the no-show history. A new read on the path raises this deliberately, never per job or position.
 ANSWERS_SELECT_CEILING = 22
+# KAN-1072: the same write when the answers decline — the above and the order's bookings in the
+# planner (`planning.public.bookings_of_reference`), read once for every declined job. Before, each
+# declined job read them twice, and the clocked jobs were asked twice: 25 SELECTs at one job, 29 at three.
+DECLINES_SELECT_CEILING = ANSWERS_SELECT_CEILING + 1
 # What each answered job writes, on its own because the history row flushes (`app/core/audit.py`,
 # preserved): the order's version step, the job's state, its answer, the answer's lines and its
 # history row. One row set per job is the answer itself, not a repeated read.
@@ -113,6 +117,49 @@ def test_recording_answers_reads_each_table_once_however_many_jobs_and_positions
 
 def test_recording_answers_asks_no_select_twice(client, db_session, engine):
     statements = _record_answers(client, db_session, engine, LARGE)
+
+    assert _repeated_selects(statements) == {}
+
+
+# --- KAN-1072: the same write when the answers decline -----------------------------------------------
+
+
+def _decline(client, betrieb, order):
+    return client.post(
+        f"/v1/service-orders/{order['id']}/answers",
+        json={
+            "channel": "phone",
+            "jobs": [{"jobId": job["id"], "result": "declined", "note": "Macht es selbst"} for job in order["jobs"]],
+        },
+        headers=headers(betrieb, if_match=order["version"]),
+    )
+
+
+def _record_declines(client, db, engine, size) -> list[str]:
+    jobs, positions = size
+    betrieb, order = _order(client, db, jobs=jobs, positions=positions)
+    statements, response = _counted(engine, lambda: _decline(client, betrieb, order))
+    assert response.status_code == 201, response.text
+    assert [job["answerState"] for job in response.json()["jobs"]] == ["declined"] * jobs
+    return statements
+
+
+def test_recording_answers_that_decline_reads_each_table_once_however_many_jobs(client, db_session, engine):
+    """KAN-1072: the planner's bookings are read once for every declined job (`booking_releases.
+    OrderBookings`), and the clocked jobs once for the write and its read. Before, each declined
+    job read `planning_booking` twice (`decide`, `kept_started`) and the clocked jobs were asked
+    again by the read: 25 SELECTs at one job, 29 at three; now 23 at both. Counted without bookings: a decided release is carried out after the commit, each on
+    a session of its own (KAN-812), which this request does not count against."""
+
+    few = _record_declines(client, db_session, engine, SMALL)
+    many = _record_declines(client, db_session, engine, LARGE)
+
+    assert len(_selects(many)) == len(_selects(few)), "\n".join(_selects(many))
+    assert len(_selects(many)) <= DECLINES_SELECT_CEILING, "\n".join(_selects(many))
+
+
+def test_recording_answers_that_decline_asks_no_select_twice(client, db_session, engine):
+    statements = _record_declines(client, db_session, engine, LARGE)
 
     assert _repeated_selects(statements) == {}
 

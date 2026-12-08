@@ -157,6 +157,26 @@ class PartsArticlePage(CamelModel):
     total_is_estimate: bool
 
 
+class PartsArticleChipCount(CamelModel):
+    """How many articles a chip of T2 holds — exact below the count threshold, «at least count»
+    above it (U-07), as the list's own total."""
+
+    count: int
+    is_estimate: bool
+
+
+class PartsArticleChipCounts(CamelModel):
+    """KAN-1076: what each chip of T2 holds in the Betrieb («Alle» and the four marks), whatever
+    the search and the filters — the counts say what waits under each chip, as the Sales list's
+    «Alle» does. A merged article is in none."""
+
+    all: PartsArticleChipCount
+    without_stock: PartsArticleChipCount
+    unchecked: PartsArticleChipCount
+    inactive: PartsArticleChipCount
+    list_price_old: PartsArticleChipCount
+
+
 class PartsArticleRefRead(CamelModel):
     """Another article an article names."""
 

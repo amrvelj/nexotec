@@ -27,8 +27,8 @@ Last verified 2026-12-07 against KAN-963 PR 10's branch (main@ddd3bdaf merged in
 - **Its checks are 101 to 223 (section 7), each with an owner in the index**
   `tests/aftersales_slice2_checks.py` (ruling 214): the tickets that own a check and, once built,
   the tests that prove each ticket's share. `test_aftersales_slice2_checks.py` fails on a check
-  without an owner, a proof that names no test, and a ticket marked built that leaves a check it
-  owns unproven. **A pull request that builds a rule adds its proof there**; checks 152, 153 and
+  without an owner, an uncollected proof (KAN-1057), and a ticket marked built that leaves a check
+  it owns unproven. **A pull request that builds a rule adds its proof there**; checks 152, 153 and
   198 belong to every ticket with a screen or a quantity field.
 - **Who owns what (ADR-257).** Article, article group, unit, reasons, the supplier's parts data,
   stock, movement, hold, purchase order, delivery, return and the count are `parts`' — tables

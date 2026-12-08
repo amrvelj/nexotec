@@ -15,6 +15,12 @@
       "list_price_old": "Prezzo di listino vecchio",
       "inactive": "Inattivo"
     },
+    "selection": {
+      "count": "{{count, number}} selezionati",
+      "clear": "Deseleziona",
+      "export": "Esporta",
+      "print": "Stampa"
+    },
     "columns": {
       "number": "Numero articolo",
       "name": "Descrizione",
