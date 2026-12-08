@@ -35,6 +35,11 @@ export const contactHref = (contactId: string) => `/contacts/${contactId}`
  * and with no retry that would be refused again (KAN-1078). */
 export const isRefused = (error: unknown): boolean => error instanceof ApiError && error.status === 403
 
+/** A query's `retry`: a refusal is final, so it is said at once instead of after three tries with
+ * back-off (about seven seconds of loading rows for a technician on «Teile»); anything else is
+ * tried three times, as TanStack Query's default does (KAN-1078). */
+export const retryUnlessRefused = (failureCount: number, error: unknown): boolean => !isRefused(error) && failureCount < 3
+
 /** A price per unit as every CHF amount reads (ADR-076, `ui-formats.md`): `CHF 12'500.00`, as the
  * order's lines show theirs. The API keeps it to four decimals (`Numeric(12,4)`, ADR-261); whether
  * an article's page should show sub-Rappen digits is open with Anto (the ticket's callout). */

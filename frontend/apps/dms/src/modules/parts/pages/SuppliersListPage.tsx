@@ -19,7 +19,7 @@ import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
 import { apiRefusalText } from '../../../utils/apiRefusal'
 import { columnRegistryOf } from '../../../utils/columnRegistry'
 import { buildSupplierRowMenu } from '../components/supplierRowMenu'
-import { contactHref, isRefused, supplierHref } from '../partsOptions'
+import { contactHref, isRefused, retryUnlessRefused, supplierHref } from '../partsOptions'
 
 const GRID_KEY = 'parts.suppliers'
 const DEFAULT_SORT: SortSpec[] = [{ field: 'name', direction: 'asc' }]
@@ -74,6 +74,7 @@ export function SuppliersListPage() {
     queryKey: ['parts-suppliers', dealershipId, 'list'],
     queryFn: () => fetchEveryPage<PartsSupplierRead>(`/dealerships/${dealershipId}/parts/suppliers`),
     enabled: dealershipId !== '',
+    retry: retryUnlessRefused,
   })
 
   const columns: GridColumnDef<PartsSupplierRead>[] = useMemo(() => {
