@@ -247,6 +247,20 @@ describe("Sidebar — opening a group scrolls its entries into view (KAN-910 cri
   });
 });
 
+describe("Sidebar — collapsed, every icon link carries its name (KAN-946)", () => {
+  it("names each entry's link by its label, which wide the visible text already does", () => {
+    renderSidebar({ collapsed: true, groups: groups({ admin: false, staff: false }), activeHref: "/contacts" });
+    const link = screen.getByRole("link", { name: "item-contacts" });
+    expect(link).toHaveAttribute("href", "/contacts");
+    expect(link).toHaveAttribute("aria-current", "page");
+  });
+
+  it("wide, the link adds no label of its own beside its text", () => {
+    renderSidebar({ collapsed: false, groups: groups({ admin: false, staff: false }), activeHref: "/contacts" });
+    expect(screen.getByRole("link", { name: "item-contacts" })).not.toHaveAttribute("aria-label");
+  });
+});
+
 describe("Sidebar — a collapsible group, narrow (KAN-910)", () => {
   it("is exactly one icon, active while the current page lies inside", () => {
     renderSidebar({ collapsed: true, groups: groups({ admin: true, staff: false }), activeHref: "/administration/users" });

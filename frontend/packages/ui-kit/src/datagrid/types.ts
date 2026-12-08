@@ -83,8 +83,9 @@ export interface GridColumnMeta<T> {
  * A row's own link (`rowHref`) is a `position: absolute` sibling BEHIND
  * cell content (`.dg-row-link` in datagrid.css) — never a wrapping `<a>`,
  * which would make a real link rendered inside a cell invalid nested HTML.
- * A pinned cell already wins over it (pinned cells are `position: sticky`,
- * so they paint above the row link regardless). An UNPINNED cell's own
+ * A pinned cell paints above it (`position: sticky`); a click there that is
+ * not on one of the cell's own controls is handed to the row link by the
+ * row (KAN-946), so the identifier cell opens the record too. An UNPINNED cell's own
  * `cell` renderer that needs a real link/button to win over the row click
  * (§ The Data Grid: "a link inside a cell wins over the row click") must
  * add this class to that element — it opts the element into the same

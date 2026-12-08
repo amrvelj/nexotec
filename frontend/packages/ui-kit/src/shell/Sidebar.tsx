@@ -869,10 +869,13 @@ function NavItem({
     </div>
   );
 
+  // KAN-946: collapsed, the entry shows its icon only (the tooltip is a
+  // pointer's aid); its label is the link's accessible name.
+  const name = collapsed ? item.label : undefined;
   const inner = isSoon ? (
-    <div aria-disabled="true">{content}</div>
+    <div aria-disabled="true" aria-label={name}>{content}</div>
   ) : (
-    <Link to={item.href} aria-current={active ? "page" : undefined} style={{ textDecoration: "none", display: "block" }}>
+    <Link to={item.href} aria-label={name} aria-current={active ? "page" : undefined} style={{ textDecoration: "none", display: "block" }}>
       {content}
     </Link>
   );
