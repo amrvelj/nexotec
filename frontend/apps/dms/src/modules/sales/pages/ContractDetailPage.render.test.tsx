@@ -69,7 +69,7 @@ describe('ContractDetailPage — the confirm refusal is surfaced and localised (
 
     await user.click(await screen.findByRole('button', { name: i18n.t('contractDetail.actions.confirm') }))
 
-    expect(await screen.findByText(i18n.t('contractDetail.errors.confirmRefused.missingAddress'))).toBeInTheDocument()
+    expect(await screen.findByText(i18n.t('apiRefusal.reasons.missing_address'))).toBeInTheDocument()
   })
 
   it('the same alert path carries the credit-block reason (one mechanism, two reasons)', async () => {
@@ -80,7 +80,7 @@ describe('ContractDetailPage — the confirm refusal is surfaced and localised (
     await user.click(await screen.findByRole('button', { name: i18n.t('contractDetail.actions.confirm') }))
 
     expect(
-      await screen.findByText(i18n.t('contractDetail.errors.confirmRefused.creditBlock', { reason: 'Zahlungsverzug' })),
+      await screen.findByText(i18n.t('apiRefusal.reasons.credit_block', { reason: 'Zahlungsverzug' })),
     ).toBeInTheDocument()
   })
 
@@ -95,7 +95,7 @@ describe('ContractDetailPage — the confirm refusal is surfaced and localised (
     expect(screen.getAllByText('Contrat').length).toBeGreaterThan(0)
     expect(screen.queryByText('Vertrag')).not.toBeInTheDocument()
 
-    const fr = i18n.t('contractDetail.errors.confirmRefused.missingAddress')
+    const fr = i18n.t('apiRefusal.reasons.missing_address')
     expect(fr).not.toBe('No address on file — needed before a contract can be confirmed.')
     expect(await screen.findByText(fr)).toBeInTheDocument()
     await waitFor(() => expect(screen.getByText(fr).textContent).not.toMatch(/⚠ MISSING I18N KEY/))
@@ -129,7 +129,7 @@ describe('ContractDetailPage — the confirm refusal is surfaced and localised (
     await user.click(await screen.findByRole('button', { name: i18n.t('contractDetail.actions.confirm') }))
 
     expect(
-      await screen.findByText(i18n.t('contractDetail.errors.confirmRefused.tradeInValuationExpired')),
+      await screen.findByText(i18n.t('apiRefusal.reasons.trade_in_valuation_expired')),
     ).toBeInTheDocument()
   })
 
@@ -316,6 +316,6 @@ describe('ContractDetailPage — the buyer is picked in the contract (KAN-307)',
 
     await user.click(await screen.findByRole('button', { name: i18n.t('contractDetail.actions.confirm') }))
 
-    expect(await screen.findByText(i18n.t('contractDetail.errors.confirmRefused.missingContact'))).toBeInTheDocument()
+    expect(await screen.findByText(i18n.t('apiRefusal.reasons.missing_contact'))).toBeInTheDocument()
   })
 })

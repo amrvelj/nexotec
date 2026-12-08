@@ -16,61 +16,61 @@ type Details = Record<string, unknown>
  * know. The twin reads this table's source: keep one entry per line.
  */
 const REASON_KEYS: Record<string, string> = {
-  outbox_drain_not_in_production: 'shell.environmentNotice.drain.notInProduction',
-  bad_status: 'contractDetail.errors.confirmRefused.badStatus',
+  outbox_drain_not_in_production: 'apiRefusal.reasons.outbox_drain_not_in_production',
+  bad_status: 'apiRefusal.reasons.bad_status',
   chassis_number_requires_pre_1981_registration: 'common.chassisNumberNeedsPre1981',
-  confirmation_required: 'business.errors.confirmationRequired',
-  contract_not_pending: 'contractDetail.errors.editRefused.notPending',
-  contract_priced_without_inputs: 'contractDetail.edit.pricedWithoutInputs',
-  creditor_prefix_needs_scor: 'business.errors.creditorPrefixNeedsScor',
-  credit_block: 'contractDetail.errors.confirmRefused.creditBlock',
+  confirmation_required: 'apiRefusal.reasons.confirmation_required',
+  contract_not_pending: 'apiRefusal.reasons.contract_not_pending',
+  contract_priced_without_inputs: 'apiRefusal.reasons.contract_priced_without_inputs',
+  creditor_prefix_needs_scor: 'apiRefusal.reasons.creditor_prefix_needs_scor',
+  credit_block: 'apiRefusal.reasons.credit_block',
   // KAN-779 — the same sentence as a location's refusal, in every language. It was
   // shared while the reasons bundle sat at its 25 KB cap; since KAN-786 split it
   // into shards an own sentence fits — whether to give it one is a wording call.
   contact_address_postal_code_invalid: 'apiRefusal.reasons.location_postal_code_invalid',
-  contact_already_merged: 'contactDetail.mergeRefused.alreadyMerged',
-  contact_merged: 'contactDetail.linkVehicleRefused.contactMerged',
-  default_conflict: 'business.errors.defaultConflict',
-  do_not_contact: 'contractDetail.errors.confirmRefused.doNotContact',
+  contact_already_merged: 'apiRefusal.reasons.contact_already_merged',
+  contact_merged: 'apiRefusal.reasons.contact_merged',
+  default_conflict: 'apiRefusal.reasons.default_conflict',
+  do_not_contact: 'apiRefusal.reasons.do_not_contact',
   invalid_vin: 'common.invalidVin',
-  last_manager: 'usersAdmin.errors.lastManager',
-  last_manager_elsewhere: 'usersAdmin.errors.lastManagerElsewhere',
-  merge_conflict_on_survivor: 'contactDetail.mergeRefused.survivorConflict',
-  merge_into_self: 'contactDetail.mergeRefused.intoSelf',
-  merge_target_merged: 'contactDetail.mergeRefused.targetMerged',
-  merge_vehicle_party_busy: 'contactDetail.mergeRefused.vehiclePartyBusy',
-  missing_address: 'contractDetail.errors.confirmRefused.missingAddress',
-  missing_contact: 'contractDetail.errors.confirmRefused.missingContact',
-  no_best_match: 'configurator.bestMatch.error',
-  offer_has_contract: 'offerWorkspace.errors.saveRefused.offerHasContract',
-  plate_read_limit_reached: 'vehicleDetail.plates.limitReached',
-  qr_iban_needs_qr_reference: 'business.errors.qrIbanNeedsQrReference',
-  qr_reference_needs_qr_iban: 'business.errors.qrReferenceNeedsQrIban',
-  session_absolute_hours_out_of_bounds: 'business.security.errors.absoluteOutOfBounds',
-  session_idle_minutes_out_of_bounds: 'business.security.errors.idleOutOfBounds',
-  trade_in_valuation_expired: 'contractDetail.errors.confirmRefused.tradeInValuationExpired',
-  uid_already_onboarded: 'onboarding.errors.uidAlreadyOnboarded',
-  unknown_reference_code: 'business.errors.unknownReferenceCode',
+  last_manager: 'apiRefusal.reasons.last_manager',
+  last_manager_elsewhere: 'apiRefusal.reasons.last_manager_elsewhere',
+  merge_conflict_on_survivor: 'apiRefusal.reasons.merge_conflict_on_survivor',
+  merge_into_self: 'apiRefusal.reasons.merge_into_self',
+  merge_target_merged: 'apiRefusal.reasons.merge_target_merged',
+  merge_vehicle_party_busy: 'apiRefusal.reasons.merge_vehicle_party_busy',
+  missing_address: 'apiRefusal.reasons.missing_address',
+  missing_contact: 'apiRefusal.reasons.missing_contact',
+  no_best_match: 'apiRefusal.reasons.no_best_match',
+  offer_has_contract: 'apiRefusal.reasons.offer_has_contract',
+  plate_read_limit_reached: 'apiRefusal.reasons.plate_read_limit_reached',
+  qr_iban_needs_qr_reference: 'apiRefusal.reasons.qr_iban_needs_qr_reference',
+  qr_reference_needs_qr_iban: 'apiRefusal.reasons.qr_reference_needs_qr_iban',
+  session_absolute_hours_out_of_bounds: 'apiRefusal.reasons.session_absolute_hours_out_of_bounds',
+  session_idle_minutes_out_of_bounds: 'apiRefusal.reasons.session_idle_minutes_out_of_bounds',
+  trade_in_valuation_expired: 'apiRefusal.reasons.trade_in_valuation_expired',
+  uid_already_onboarded: 'apiRefusal.reasons.uid_already_onboarded',
+  unknown_reference_code: 'apiRefusal.reasons.unknown_reference_code',
   vehicle_not_changed: 'apiRefusal.reasons.vehicle_not_changed',
-  vehicle_party_exists: 'contactDetail.linkVehicleRefused.roleAlreadyHeld',
-  vehicle_party_future_holder: 'contactDetail.linkVehicleRefused.futureHolder',
-  vin_differs_from_configuration: 'valuationCreate.vinDiffersFromConfiguration',
+  vehicle_party_exists: 'apiRefusal.reasons.vehicle_party_exists',
+  vehicle_party_future_holder: 'apiRefusal.reasons.vehicle_party_future_holder',
+  vin_differs_from_configuration: 'apiRefusal.reasons.vin_differs_from_configuration',
   // KAN-217 PR-3 — SMS and WhatsApp are the Betrieb's own accounts, and a send
   // needs one connected for its channel (in their screen's bundle: the reasons file is at its size limit).
-  messaging_not_connected: 'integrationsList.refusals.messaging_not_connected',
-  messaging_provider_tenant_only: 'integrationsList.refusals.messaging_provider_tenant_only',
+  messaging_not_connected: 'apiRefusal.reasons.messaging_not_connected',
+  messaging_provider_tenant_only: 'apiRefusal.reasons.messaging_provider_tenant_only',
   // KAN-221 PR-6 — the Platform users panel's revoke.
-  last_platform_admin: 'supportSessions.staff.refusals.last_platform_admin',
-  platform_admin_self_revoke: 'supportSessions.staff.refusals.platform_admin_self_revoke',
-  staff_role_is_the_only_role: 'supportSessions.staff.refusals.staff_role_is_the_only_role',
+  last_platform_admin: 'apiRefusal.reasons.last_platform_admin',
+  platform_admin_self_revoke: 'apiRefusal.reasons.platform_admin_self_revoke',
+  staff_role_is_the_only_role: 'apiRefusal.reasons.staff_role_is_the_only_role',
   // KAN-712 — the dealership PATCH's status rule (the Business screen sends no status).
-  status_not_patchable: 'business.statusRefusals.status_not_patchable',
-  status_required: 'business.statusRefusals.status_required',
-  status_transition_not_allowed: 'business.statusRefusals.status_transition_not_allowed',
-  use_activation_procedure: 'business.statusRefusals.use_activation_procedure',
-  use_offboarding_procedure: 'business.statusRefusals.use_offboarding_procedure',
+  status_not_patchable: 'apiRefusal.reasons.status_not_patchable',
+  status_required: 'apiRefusal.reasons.status_required',
+  status_transition_not_allowed: 'apiRefusal.reasons.status_transition_not_allowed',
+  use_activation_procedure: 'apiRefusal.reasons.use_activation_procedure',
+  use_offboarding_procedure: 'apiRefusal.reasons.use_offboarding_procedure',
   // KAN-844 — the dealership PATCH's VAT rate range (app/core/money.py's, ADR-215).
-  vat_rate_out_of_range: 'business.errors.vatRateOutOfRange',
+  vat_rate_out_of_range: 'apiRefusal.reasons.vat_rate_out_of_range',
   // KAN-225 — the publishing profile's files and lead routing.
   ...Object.fromEntries(
     [
@@ -83,7 +83,7 @@ const REASON_KEYS: Record<string, string> = {
       'lead_recipient_not_a_user',
       // KAN-734 — the lead e-mail is the manager's, on both screens.
       'lead_email_manager_only',
-    ].map((reason) => [reason, `publishing.refusals.${reason}`]),
+    ].map((reason) => [reason, `apiRefusal.reasons.${reason}`]),
   ),
   // KAN-227 — the AI prompts and «Text vorschlagen».
   ...Object.fromEntries(
@@ -99,7 +99,7 @@ const REASON_KEYS: Record<string, string> = {
       'ai_prompt_seed_not_shipped',
       'ai_provider_not_configured',
       'ai_provider_unavailable',
-    ].map((reason) => [reason, `aiPrompts.refusals.${reason}`]),
+    ].map((reason) => [reason, `apiRefusal.reasons.${reason}`]),
   ),
   // KAN-215 — contact mail through the dealer's own mailbox (`provider_unavailable`
   // is said by KAN-552's entry below).
@@ -123,7 +123,7 @@ const REASON_KEYS: Record<string, string> = {
       'own_mailbox_in_error',
       'provider_declined',
       'tenant_bound_elsewhere',
-    ].map((reason) => [reason, `mail.refusals.${reason}`]),
+    ].map((reason) => [reason, `apiRefusal.reasons.${reason}`]),
   ),
   // KAN-226 — binding a location to Google Business Profile (`link_expired`,
   // `provider_declined` and `provider_unavailable` are said by the entries
@@ -141,7 +141,7 @@ const REASON_KEYS: Record<string, string> = {
       'google_location_already_bound',
       'google_location_not_accessible',
       'location_already_bound',
-    ].map((reason) => [reason, `businessProfile.refusals.${reason}`]),
+    ].map((reason) => [reason, `apiRefusal.reasons.${reason}`]),
   ),
   // KAN-218 — the data export and offboarding.
   ...Object.fromEntries(
@@ -154,7 +154,7 @@ const REASON_KEYS: Record<string, string> = {
       'export_not_own',
       'export_requested',
       'staff_use_archive_export',
-    ].map((reason) => [reason, `dataExport.refusals.${reason}`]),
+    ].map((reason) => [reason, `apiRefusal.reasons.${reason}`]),
   ),
   ...Object.fromEntries(
     [
@@ -164,7 +164,7 @@ const REASON_KEYS: Record<string, string> = {
       'export_out_of_date',
       'offboarding_confirmation_required',
       'user_last_manager_of_sister',
-    ].map((reason) => [reason, `offboarding.refusals.${reason}`]),
+    ].map((reason) => [reason, `apiRefusal.reasons.${reason}`]),
   ),
   // KAN-223 — Nexotec's status incidents (Platform Administration › Nexotec status).
   ...Object.fromEntries(
@@ -172,7 +172,7 @@ const REASON_KEYS: Record<string, string> = {
       'status_incident_ends_before_start',
       'status_incident_language_missing',
       'status_incident_text_too_long',
-    ].map((reason) => [reason, `statusPage.refusals.${reason}`]),
+    ].map((reason) => [reason, `apiRefusal.reasons.${reason}`]),
   ),
   // KAN-214 — the setup checklist, «Betrieb aktivieren» and the legal documents.
   ...Object.fromEntries(
@@ -189,7 +189,7 @@ const REASON_KEYS: Record<string, string> = {
       'manager_only',
       'setup_checklist_incomplete',
       'setup_checklist_item_missing',
-    ].map((reason) => [reason, `setup.refusals.${reason}`]),
+    ].map((reason) => [reason, `apiRefusal.reasons.${reason}`]),
   ),
   ...Object.fromEntries(
     [
@@ -834,7 +834,7 @@ const REASON_PARAMS: Record<string, (details: Details, t: TFunction) => Record<s
   }),
   missing_containers: (d, t) => ({
     containers: Array.isArray(d.missingContainers)
-      ? d.missingContainers.map((id) => t(`offerWorkspace.containers.${id === 'trade_in' ? 'tradeIn' : String(id)}`)).join(', ')
+      ? d.missingContainers.map((id) => t(`offerContainers.${id === 'trade_in' ? 'tradeIn' : String(id)}`)).join(', ')
       : '—',
   }),
   offer_has_contract: (d) => ({ contractNumber: String(d.contractNumber ?? '—') }),
@@ -874,7 +874,7 @@ const REASON_PARAMS: Record<string, (details: Details, t: TFunction) => Record<s
 }
 
 // Marketplace names are brands, the same in every language.
-const MARKETPLACE_LABEL: Record<string, string> = { autoscout24: 'AutoScout24', carmarket: 'Carmarket', autolina: 'Autolina' }
+const MARKETPLACE_LABEL: Record<string, string> = { autoscout24: 'AutoScout24' }
 
 const placeholderTokens = (value: unknown): string =>
   Array.isArray(value) && value.length > 0
@@ -884,8 +884,6 @@ const placeholderTokens = (value: unknown): string =>
 // Brand names, the same in every language (ChannelPublishCard's own list).
 const MARKETPLACE_NAMES: Record<string, string> = {
   autoscout24: 'AutoScout24',
-  carmarket: 'Carmarket',
-  autolina: 'Autolina',
 }
 
 const listed = (value: unknown, label: (item: string) => string = (item) => item): string =>

@@ -67,6 +67,22 @@ def handle_sales_contract_confirmed_message(db: Session, message: OutboxMessage)
     handle_sales_contract_confirmed(db, tenant_id=message.tenant_id, payload=message.payload)
 
 
+def _channel_of(message: OutboxMessage) -> MarketplaceChannel | None:
+    """The message's channel, or None for one KAN-1081 retired (Carmarket, Autolina): a message
+    written before the retirement is skipped, logged, never a dead letter — the channel's rows
+    are gone and no feed ever left for it. Staging held no such message (counted 2026-12-08)."""
+
+    value = message.payload["channel"]
+    try:
+        return MarketplaceChannel(value)
+    except ValueError:
+        logger.warning(
+            "marketplace message for a retired channel skipped",
+            extra={"messageId": str(message.id), "eventType": message.event_type, "channel": str(value)},
+        )
+        return None
+
+
 def _handle_marketplace_transmission_message(db: Session, message: OutboxMessage) -> None:
     """Shared by both `inventory.stock_item.published` and
     `inventory.stock_item.unpublished` (KAN-27) — both re-trigger the
@@ -77,7 +93,9 @@ def _handle_marketplace_transmission_message(db: Session, message: OutboxMessage
 
     if message.tenant_id is None:
         raise ValueError(f"{message.event_type} message {message.id} has no tenant_id.")
-    channel = MarketplaceChannel(message.payload["channel"])
+    channel = _channel_of(message)
+    if channel is None:
+        return
     marketplace_transmission.assemble_and_transmit(db, tenant_id=message.tenant_id, channel=channel)
 
 
@@ -152,7 +170,9 @@ def handle_stock_item_listing_changed_message(db: Session, message: OutboxMessag
 
     if message.tenant_id is None:
         raise ValueError(f"{message.event_type} message {message.id} has no tenant_id.")
-    channel = MarketplaceChannel(message.payload["channel"])
+    channel = _channel_of(message)
+    if channel is None:
+        return
     _resend_feed_after_change(db, message, tenant_id=message.tenant_id, channel=channel)
 
 

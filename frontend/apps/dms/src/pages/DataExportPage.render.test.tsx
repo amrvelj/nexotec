@@ -118,7 +118,7 @@ describe('DataExportPage (KAN-218)', () => {
     ])
     renderWithProviders(<DataExportPage />, { route: '/administration/export' })
     await user.click(await screen.findByRole('button', { name: i18n.t('dataExport.request') }))
-    expect(await screen.findByText(i18n.t('dataExport.refusals.dealership_offboarded'))).toBeInTheDocument()
+    expect(await screen.findByText(i18n.t('apiRefusal.reasons.dealership_offboarded'))).toBeInTheDocument()
   })
 
   it('a role without the row reads that the management exports', async () => {

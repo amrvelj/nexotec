@@ -171,7 +171,7 @@ describe('IdentityTab — a refused allocation is translated (KAN-389)', () => {
         reason: 'contact_merged',
         mergedIntoContactId: 'cust-2',
       }),
-      key: 'contactDetail.linkVehicleRefused.contactMerged',
+      key: 'apiRefusal.reasons.contact_merged',
     },
     {
       name: 'vehicle_party_exists',
@@ -179,7 +179,7 @@ describe('IdentityTab — a refused allocation is translated (KAN-389)', () => {
         reason: 'vehicle_party_exists',
         role: 'owner',
       }),
-      key: 'contactDetail.linkVehicleRefused.roleAlreadyHeld',
+      key: 'apiRefusal.reasons.vehicle_party_exists',
     },
     {
       name: 'a contact that no longer exists',

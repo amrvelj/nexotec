@@ -4,13 +4,6 @@
     "required": "Obligatoire",
     "optional": "Facultatif"
   },
-  "containers": {
-    "contact": "Contact",
-    "vehicle": "Véhicule",
-    "pricing": "Structure de prix",
-    "tradeIn": "Véhicule de reprise",
-    "leasing": "Leasing"
-  },
   "contact": {
     "emptyHint": "Aucun contact présélectionné — une offre porte le nom qui sera signé.",
     "emptyHintContract": "Pas encore d’acheteur — un contrat n’est confirmé qu’avec le contact qui le signe.",
@@ -24,7 +17,9 @@
     "mergedTitle": "Contact fusionné",
     "mergedInto": "Le contact choisi a été fusionné avec {{name}} ({{contactNumber}}).",
     "mergedIntoUnknown": "Le contact choisi a été fusionné avec un autre. Recherchez le contact dans lequel il a été fusionné.",
-    "useSurvivor": "Choisir {{name}}"
+    "useSurvivor": "Choisir {{name}}",
+    "change": "Changer de contact",
+    "remove": "Retirer le contact"
   },
   "vehicle": {
     "emptyHint": "Depuis votre propre stock — numéro de stock, VIN ou plaque.",
@@ -33,14 +28,15 @@
     "searchPlaceholder": "Numéro de stock, VIN, plaque …",
     "configured": "Configuré",
     "attachError": "La configuration n'a pas pu être reprise.",
-    "stockNumber": "N° de stock {{stockNumber}}"
+    "stockNumber": "N° de stock {{stockNumber}}",
+    "change": "Changer de véhicule",
+    "remove": "Retirer le véhicule"
   },
   "pricing": {
     "emptyHint": "La structure de prix commence par le véhicule — choisissez-en un d'abord.",
     "noPriceTitle": "Aucun prix défini",
     "noPriceBody": "Aucun prix n'est encore défini pour ce véhicule — définissez-en un d'abord sur la fiche de stock.",
     "noPriceLink": "Ouvrir la fiche de stock",
-    "readyHint": "La structure de prix suit (prochaine étape).",
     "manualBasePrice": "Prix de base",
     "basePrice": "Prix de base",
     "optionsTotal": "Total options",
@@ -57,8 +53,6 @@
     "margin": "Marge"
   },
   "tradeIn": {
-    "emptyHint": "Choisissez d'abord le contact — ses véhicules seront suggérés ici.",
-    "readyHint": "La reprise suit (prochaine étape).",
     "value": "Offre de reprise",
     "fromExistingValuation": "Reprise d'une évaluation existante",
     "vinLabel": "VIN",
@@ -77,7 +71,6 @@
     }
   },
   "leasing": {
-    "hint": "Pas de calculateur de leasing en v1 (S-D03). Saisies libres, pour qu'un futur calculateur puisse être intégré sans changement de schéma.",
     "downPayment": "Acompte",
     "termMonths": "Durée (mois)",
     "kmPerYear": "Kilomètres par an"
@@ -118,7 +111,6 @@
   },
   "errors": {
     "saveRefused": {
-      "offerHasContract": "Cette offre a le contrat {{contractNumber}} – veuillez faire les modifications dans le contrat.",
       "staleVersion": "L'offre a été modifiée entre-temps. La version actuelle est chargée – veuillez refaire votre modification.",
       "generic": "La modification n'a pas pu être enregistrée.",
       "dismiss": "Fermer le message"

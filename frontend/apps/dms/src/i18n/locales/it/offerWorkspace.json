@@ -4,13 +4,6 @@
     "required": "Obbligatorio",
     "optional": "Facoltativo"
   },
-  "containers": {
-    "contact": "Contatto",
-    "vehicle": "Veicolo",
-    "pricing": "Struttura prezzo",
-    "tradeIn": "Veicolo permuta",
-    "leasing": "Leasing"
-  },
   "contact": {
     "emptyHint": "Nessun contatto preselezionato — un'offerta porta il nome che verrà firmato.",
     "emptyHintContract": "Ancora nessun acquirente — un contratto si conferma solo con il contatto che lo firma.",
@@ -24,7 +17,9 @@
     "mergedTitle": "Contatto unito",
     "mergedInto": "Il contatto scelto è stato unito a {{name}} ({{contactNumber}}).",
     "mergedIntoUnknown": "Il contatto scelto è stato unito a un altro. Cerchi il contatto in cui è stato unito.",
-    "useSurvivor": "Scegliere {{name}}"
+    "useSurvivor": "Scegliere {{name}}",
+    "change": "Cambia contatto",
+    "remove": "Rimuovi contatto"
   },
   "vehicle": {
     "emptyHint": "Dal proprio magazzino — numero di magazzino, VIN o targa.",
@@ -33,14 +28,15 @@
     "searchPlaceholder": "Numero di magazzino, VIN, targa …",
     "configured": "Configurato",
     "attachError": "Non è stato possibile riprendere la configurazione.",
-    "stockNumber": "N. di magazzino {{stockNumber}}"
+    "stockNumber": "N. di magazzino {{stockNumber}}",
+    "change": "Cambia veicolo",
+    "remove": "Rimuovi veicolo"
   },
   "pricing": {
     "emptyHint": "La struttura prezzo inizia dal veicolo — sceglietene prima uno.",
     "noPriceTitle": "Nessun prezzo impostato",
     "noPriceBody": "Per questo veicolo non è ancora stato impostato alcun prezzo — impostatene uno prima nella scheda di magazzino.",
     "noPriceLink": "Apri la scheda di magazzino",
-    "readyHint": "La struttura prezzo segue (prossimo passo).",
     "manualBasePrice": "Prezzo base",
     "basePrice": "Prezzo base",
     "optionsTotal": "Totale opzioni",
@@ -57,8 +53,6 @@
     "margin": "Margine"
   },
   "tradeIn": {
-    "emptyHint": "Scegliete prima il contatto — i suoi veicoli verranno suggeriti qui.",
-    "readyHint": "La permuta segue (prossimo passo).",
     "value": "Offerta di permuta",
     "fromExistingValuation": "Ripreso da una valutazione esistente",
     "vinLabel": "VIN",
@@ -77,7 +71,6 @@
     }
   },
   "leasing": {
-    "hint": "Nessun calcolatore di leasing nella v1 (S-D03). Campi liberi, così un futuro calcolatore potrà essere inserito senza modifiche allo schema.",
     "downPayment": "Acconto",
     "termMonths": "Durata (mesi)",
     "kmPerYear": "Chilometri all'anno"
@@ -118,7 +111,6 @@
   },
   "errors": {
     "saveRefused": {
-      "offerHasContract": "Questa offerta ha il contratto {{contractNumber}} – apportare le modifiche nel contratto.",
       "staleVersion": "L'offerta è stata modificata nel frattempo. È stata caricata la versione attuale – ripetere la modifica.",
       "generic": "Non è stato possibile salvare la modifica.",
       "dismiss": "Chiudi messaggio"

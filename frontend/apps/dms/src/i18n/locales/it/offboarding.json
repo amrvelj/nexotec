@@ -51,13 +51,5 @@
     "missing": {
       "check": "Confermate di aver capito che è definitivo."
     }
-  },
-  "refusals": {
-    "dealership_not_offboarded": "Un'esportazione dall'archivio è possibile solo per un'azienda chiusa; un'azienda attiva esporta da sé.",
-    "already_offboarded": "Questa azienda è già chiusa.",
-    "export_not_acknowledged": "La direzione non ha ancora confermato alcuna esportazione.",
-    "export_out_of_date": "Dei dati sono stati modificati dopo l'esportazione confermata – la direzione esporta e conferma di nuovo.",
-    "offboarding_confirmation_required": "Confermate che la chiusura è definitiva.",
-    "user_last_manager_of_sister": "Un utente di questa azienda è l'ultimo gerente di un'altra azienda. Date prima a quell'azienda un'altra direzione."
   }
 }

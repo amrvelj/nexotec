@@ -317,7 +317,6 @@
     "remark": "Tour du véhicule sur le mobile ou supprimé : remarque",
     "lastMileage": "Dernier relevé : {{km}} km",
     "noLastMileage": "Aucun kilométrage enregistré.",
-    "belowLast": "Inférieur au dernier relevé : repris et signalé sur le véhicule.",
     "alreadyHere": "Le véhicule est déjà là."
   },
   "reception": {
@@ -470,6 +469,7 @@
     "total": "Total TVA incl.",
     "paymentTerms": "Condition de paiement",
     "alsoLeaving": "Partent aussi avec le véhicule : {{orders}}",
+    "totalAllOrders": "À payer pour tous les ordres ({{orders}}) :",
     "takenBy": "Récupéré par",
     "contact": "{{name}} · donneur d'ordre",
     "driver": "{{name}} · conducteur",
@@ -482,7 +482,6 @@
     "lastMileage": "Dernier relevé : {{km}} km",
     "noLastMileage": "Aucun kilométrage enregistré.",
     "mileageMissing": "Saisissez le kilométrage.",
-    "belowLast": "Inférieur au dernier relevé : il est repris et signalé sur le véhicule.",
     "creditBlock": "Blocage de crédit : paiement au retrait. Le véhicule ne part qu'une fois le paiement enregistré : le montant et le mode de paiement.",
     "noSignature": "Aucune signature nécessaire.",
     "notReady": "Remise seulement quand chaque ordre de ce véhicule est prêt à facturer.",

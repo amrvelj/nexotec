@@ -8,13 +8,6 @@
     "conflict": "I dati sono stati modificati altrove nel frattempo. Ricaricate la pagina e inserite di nuovo la modifica.",
     "invalid": "Verificate i dati inseriti.",
     "uidTaken": "Questo IDI appartiene già a un'altra azienda.",
-    "confirmationRequired": "La modifica di ragione sociale, IDI o IVA richiede la vostra conferma.",
-    "vatRateOutOfRange": "L'aliquota IVA è compresa tra 0 e meno del 100 % e ha al massimo due decimali, p. es. 8.10.",
-    "unknownReferenceCode": "Questo valore non è nell'elenco.",
-    "qrReferenceNeedsQrIban": "Il riferimento QR richiede un QR-IBAN. Inserite il QR-IBAN o scegliete un altro tipo di riferimento.",
-    "qrIbanNeedsQrReference": "Un QR-IBAN si usa solo con il riferimento QR. Rimuovete il QR-IBAN o scegliete il riferimento QR.",
-    "creditorPrefixNeedsScor": "Un prefisso di riferimento vale solo per il riferimento creditore strutturato (SCOR).",
-    "defaultConflict": "Nel frattempo un altro conto è diventato il conto di fatturazione. Ricaricate la pagina e riprovate.",
     "invalidField": "Verificate il campo «{{field}}».",
     "bankingManagerOnly": "Solo un manager di questa azienda modifica le coordinate bancarie."
   },
@@ -178,11 +171,7 @@
     "absolutePlaceholder": "Fino a mezzanotte (Nexotec)",
     "minutes": "minuti",
     "hours": "ore",
-    "appliesFromNextSignIn": "Le regole valgono per ogni accesso da ora in poi; le sessioni in corso mantengono i loro limiti fino al prossimo accesso o al prossimo cambio di azienda.",
-    "errors": {
-      "idleOutOfBounds": "La disconnessione per inattività deve essere tra 15 e 120 minuti.",
-      "absoluteOutOfBounds": "La durata massima della sessione deve essere tra 1 e 12 ore."
-    }
+    "appliesFromNextSignIn": "Le regole valgono per ogni accesso da ora in poi; le sessioni in corso mantengono i loro limiti fino al prossimo accesso o al prossimo cambio di azienda."
   },
   "copyConfiguration": {
     "title": "Riprendi la configurazione da …",
@@ -253,13 +242,6 @@
       "time_unit_differs": "I tempi di questo pacchetto sono inseriti in un'altra unità rispetto a quella di questa azienda.",
       "package_inactive_here": "Qui esiste un pacchetto con questo nome ed è inattivo; resta com'è."
     }
-  },
-  "statusRefusals": {
-    "status_required": "Lo stato di un'azienda non può essere vuoto.",
-    "status_not_patchable": "Lo stato di un'azienda non si modifica qui: attivazione e chiusura sono procedure a sé.",
-    "use_activation_procedure": "Un'azienda viene attivata con la procedura di attivazione, non con questa modifica.",
-    "use_offboarding_procedure": "Un'azienda viene chiusa con «Chiudere l'azienda», non con questa modifica.",
-    "status_transition_not_allowed": "Questo cambio di stato non è possibile qui."
   },
   "correspondence": {
     "title": "Corrispondenza",

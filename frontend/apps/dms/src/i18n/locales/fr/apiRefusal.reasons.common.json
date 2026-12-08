@@ -17,5 +17,18 @@
   "operator_not_allowed": "Cette condition ne s'applique pas à ce champ.",
   "invalid_filter_value": "La valeur du filtre n'est pas valable.",
   "sort_malformed": "Ce tri n'est pas valable.",
-  "field_not_sortable": "Ce champ ne peut pas être trié."
+  "field_not_sortable": "Ce champ ne peut pas être trié.",
+  "ai_not_connected": "Aucun fournisseur d'IA n'est connecté pour cette entreprise.",
+  "contact_merged": "Ce contact a été fusionné avec un autre. Liez le véhicule au contact dans lequel il a été fusionné.",
+  "credit_block": "Ce contact fait l'objet d'un blocage de crédit ({{reason}}). Une offre reste possible ; le contrat requiert la libération du compte par la comptabilité.",
+  "dealership_offboarded": "Cette entreprise est clôturée. Une copie de son archive est établie par le support Nexotec.",
+  "do_not_contact": "Ce contact est marqué « ne pas contacter ». Le contrat ne peut pas être confirmé.",
+  "export_failed": "Cet export a échoué – demandez-en un nouveau.",
+  "export_requested": "L'export est encore en cours de création.",
+  "messaging_not_connected": "Aucun fournisseur n'est connecté pour ce canal. Connectez-en un sous Administration › Intégrations.",
+  "missing_contact": "Le contrat n’a pas encore de contact. Choisissez d’abord l’acheteur.",
+  "no_mailbox_connected": "Aucune boîte n'est connectée. Connectez la vôtre sous « Ma boîte », ou un manager connecte la boîte de l'entreprise.",
+  "outbox_drain_not_in_production": "En production, le worker distribue lui-même les événements.",
+  "own_mailbox_in_error": "Votre propre boîte ne peut pas envoyer pour le moment. Reconnectez-la sous « Ma boîte ».",
+  "setup_checklist_item_missing": "Un point de la mise en service manque : « {{item}} ». Réglez-le dans Administration › Mise en service."
 }

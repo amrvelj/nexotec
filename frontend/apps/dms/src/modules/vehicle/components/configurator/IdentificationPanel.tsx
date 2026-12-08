@@ -201,6 +201,9 @@ export function IdentificationPanel({
           }}
           w={420}
           maxLength={64}
+          // KAN-946: «Fahrzeug finden» opens here, not on the mode switch above
+          // or the catalogue's search below (the kit's overlay honours it).
+          data-autofocus
         />
         <Button
           variant="default"
@@ -426,7 +429,7 @@ function BestMatch({ typeApprovalNumber, firstRegistrationDate, onConfirm }: Bes
       setProposal(await api.get<BestMatchProposalRead>(`/vehicle-identification/best-match?${params}`))
     } catch {
       setProposal(null)
-      setError(t('configurator.bestMatch.error'))
+      setError(t('apiRefusal.reasons.no_best_match'))
     } finally {
       setLoading(false)
     }

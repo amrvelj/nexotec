@@ -54,7 +54,7 @@ function renderWorkspace() {
   )
 }
 
-const refusalText = (contractNumber: string) => i18n.t('offerWorkspace.errors.saveRefused.offerHasContract', { contractNumber })
+const refusalText = (contractNumber: string) => i18n.t('apiRefusal.reasons.offer_has_contract', { contractNumber })
 
 beforeEach(async () => {
   await i18n.changeLanguage('fr')

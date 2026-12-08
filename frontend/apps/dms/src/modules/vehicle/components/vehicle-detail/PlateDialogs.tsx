@@ -90,7 +90,7 @@ export function RecordPlateDialog({
       }
       else if (err instanceof ApiError && err.details?.holdersWithheld === true) {
         // Past the plate-read limit the refusal names no car (ADR-085).
-        setError(`${apiRefusalText(t, err, 'vehicleDetail.plates.saveError')} ${t('vehicleDetail.plates.limitReached')}`)
+        setError(`${apiRefusalText(t, err, 'vehicleDetail.plates.saveError')} ${t('apiRefusal.reasons.plate_read_limit_reached')}`)
       } else setError(apiRefusalText(t, err, 'vehicleDetail.plates.saveError'))
     } finally {
       setSubmitting(false)

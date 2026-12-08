@@ -53,15 +53,5 @@
   "empty": {
     "title": "Aucun export pour l'instant",
     "description": "Un export demandé apparaît ici."
-  },
-  "refusals": {
-    "dealership_offboarded": "Cette entreprise est clôturée. Une copie de son archive est établie par le support Nexotec.",
-    "export_requested": "L'export est encore en cours de création.",
-    "export_failed": "Cet export a échoué – demandez-en un nouveau.",
-    "export_expired": "Le téléchargement de cet export a expiré et le fichier a été supprimé. Demandez un nouvel export.",
-    "export_file_missing": "Le fichier de cet export n'existe plus. Demandez un nouvel export.",
-    "export_not_own": "Seul l'export propre de l'entreprise est confirmé.",
-    "export_already_acknowledged": "La réception de cet export est déjà confirmée.",
-    "staff_use_archive_export": "L'export de l'entreprise appartient à sa direction. Nexotec établit un export de l'archive sous Plateforme › Clôturer l'entreprise."
   }
 }

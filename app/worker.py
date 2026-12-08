@@ -170,9 +170,8 @@ from app.vehicle.consumers import (
     handle_stay_arrived_message,
     handle_stay_departed_message,
     handle_stay_vehicle_identified_message,
-    handle_stock_holding_message,
+    stock_fact_consumers,
 )
-from app.vehicle.public import STOCK_HOLDING_CONSUMERS
 
 logger = logging.getLogger("app.worker")
 
@@ -431,8 +430,9 @@ def register_handlers(transport: InProcessTransport) -> None:
     # in stock, fed by Stock's own facts (the item got its record; the item
     # left stock): the identity PATCH refuses a VIN change on such a car
     # without asking Stock, and the Vehicle 360 links to «VIN korrigieren».
-    for event_type, consumer_name in STOCK_HOLDING_CONSUMERS.items():
-        transport.register(event_type, consumer_name=consumer_name, handler=handle_stock_holding_message)
+    # KAN-949: `vin_assigned` also lets the bought car's record learn the car.
+    for event_type, consumer_name, handler in stock_fact_consumers():
+        transport.register(event_type, consumer_name=consumer_name, handler=handler)
     # KAN-216 (D-A-40, FR-A-49/50) — Web Push is a pointer to the inbox: the
     # title and link of a delivered notification, and one pointer per digest.
     transport.register(

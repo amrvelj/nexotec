@@ -192,14 +192,14 @@ describe('LinkVehicleModal — a refused link is translated (KAN-369)', () => {
       httpStatus: 409,
       message: 'This contact has been merged into another; give the vehicle role to the contact it was merged into.',
       details: { reason: 'contact_merged', mergedIntoContactId: 'cust-2' },
-      key: 'contactDetail.linkVehicleRefused.contactMerged',
+      key: 'apiRefusal.reasons.contact_merged',
     },
     {
       name: 'vehicle_party_exists',
       httpStatus: 409,
       message: 'This contact already has this role on this vehicle as of this date.',
       details: { reason: 'vehicle_party_exists', vehicleId: TARGET.id, role: 'owner' },
-      key: 'contactDetail.linkVehicleRefused.roleAlreadyHeld',
+      key: 'apiRefusal.reasons.vehicle_party_exists',
     },
     {
       // KAN-673: a merge of this car is being settled; the user is told to try again.
@@ -257,7 +257,7 @@ describe('LinkVehicleModal — a refused link is translated (KAN-369)', () => {
     await userEvent.click(await screen.findByRole('button', { name: /F-000001 — ZAR94000007123456 — ZH 12345/ }))
     await userEvent.click(screen.getByRole('button', { name: i18n.t('contactDetail.linkVehicle.confirm') }))
 
-    const sentence = i18n.t('contactDetail.linkVehicleRefused.futureHolder', {
+    const sentence = i18n.t('apiRefusal.reasons.vehicle_party_future_holder', {
       contact: 'Anna Meier',
       role: i18n.t('contactEnums.vehiclePartyRole.owner'),
       date: formatDate('2026-12-01T10:00:00+00:00', toSwissLocale('fr')),

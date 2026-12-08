@@ -57,6 +57,10 @@ import { LABEL_FIELD, resolveLanguage } from '../../../../hooks/useReferenceValu
 import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
 import { isChassisNumber, normalisedVin, normalisedVinOrChassisNumber, vinRefusalKey } from '../../../../utils/vin'
 import { useFieldHint } from '../../../../hooks/useFieldHint'
+import { MileageField } from '../../../../shared/MileageField'
+import { useMileageCheck } from '../../../../shared/useMileageCheck'
+import { useLastKnownMileage } from '../../../../shared/useLastKnownMileage'
+import { mileageKm } from '../../../../shared/mileage'
 import {
   CODED_FIELDS,
   SPEC_FIELD_GROUPS,
@@ -96,6 +100,7 @@ export function ConfiguratorOverlay({
   initialMode,
   existing = null,
   initialVin = '',
+  knownVehicleId = null,
   onCommitted,
   hostOwnsVin,
   onClose,
@@ -115,6 +120,14 @@ export function ConfiguratorOverlay({
   const [resyncOpen, setResyncOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // KAN-950 (Anto, 2026-12-03): a `record` configuration's mileage is typed into the shared
+  // mileage field — a «-» or a decimal refused there, and below the mileage this configuration
+  // was last saved with sent only once confirmed.
+  const [savedMileage, setSavedMileage] = useState<number | null>(existing?.mileageKm ?? null)
+  const setMileageText = useCallback((text: string) => setDraft((prev) => (prev ? { ...prev, mileageKm: text } : prev)), [])
+  // A configuration linked to a vehicle record checks against the car's readings too.
+  const lastKnownMileage = useLastKnownMileage(existing?.vehicleId ?? knownVehicleId, savedMileage)
+  const mileageCheck = useMileageCheck(draft?.mileageKm ?? '', setMileageText, lastKnownMileage)
   // KAN-557: the VIN field's own refusal when the host owns the VIN.
   const [vinError, setVinError] = useState<string | null>(null)
   // KAN-266: the first save's POST carries one key per submission, so a
@@ -278,6 +291,10 @@ export function ConfiguratorOverlay({
 
   const save = async () => {
     if (!draft) return
+    if (mode === 'record' && !mileageCheck.guard()) {
+      setSection('specification') // where the field says why
+      return
+    }
     if (draft.source === 'manual') {
       // Anto, 2026-10-12 — a manual configuration needs all five coded
       // fields; the API refuses a create without them (422
@@ -353,7 +370,7 @@ export function ConfiguratorOverlay({
         mode,
         ...(keepStoredVin || vinOwner ? {} : { vin: draft.vin || null }),
         firstRegistrationDate: draft.firstRegistrationDate || null,
-        mileageKm: draft.mileageKm ? Number(draft.mileageKm) : null,
+        mileageKm: mileageKm(draft.mileageKm),
         exteriorColour: draft.exteriorColour || null,
         interiorColour: draft.interiorColour || null,
         exteriorColourType: draft.exteriorColourType || null,
@@ -420,6 +437,8 @@ export function ConfiguratorOverlay({
       // a stale If-Match and 409 forever.
       setCurrentVersion(config.version)
       setSavedVin(config.vin)
+      setSavedMileage(config.mileageKm ?? null)
+      mileageCheck.reset()
       setLinkedVehicle(config.vehicleId ? { id: config.vehicleId, label: config.vehicleLabel } : null)
 
       // Options ride a separate PATCH (C-C's own endpoint, unchanged by
@@ -632,19 +651,14 @@ export function ConfiguratorOverlay({
             )}
           </Group>
           {mode === 'record' && (
-            <Group grow>
+            <Group grow align="flex-start">
               <TextInput
                 type="date"
                 label={t('configurator.summary.firstRegistration')}
                 value={draft.firstRegistrationDate}
                 onChange={(e) => setDraft({ ...draft, firstRegistrationDate: e.currentTarget.value })}
               />
-              <NumberInput
-                label={t('configurator.summary.mileage')}
-                value={draft.mileageKm === '' ? '' : Number(draft.mileageKm)}
-                onChange={(v) => setDraft({ ...draft, mileageKm: v === '' ? '' : String(v) })}
-                min={0}
-              />
+              <MileageField label={t('configurator.summary.mileage')} {...mileageCheck.field} />
             </Group>
           )}
           {draft.source === 'manual' && (

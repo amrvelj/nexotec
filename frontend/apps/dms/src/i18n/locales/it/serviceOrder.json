@@ -317,7 +317,6 @@
     "remark": "Giro del veicolo sul cellulare o tralasciato: osservazione",
     "lastMileage": "Ultima lettura: {{km}} km",
     "noLastMileage": "Nessun chilometraggio registrato.",
-    "belowLast": "Inferiore all'ultima lettura: viene ripreso e segnalato sul veicolo.",
     "alreadyHere": "Il veicolo è già qui."
   },
   "reception": {
@@ -470,6 +469,7 @@
     "total": "Totale IVA incl.",
     "paymentTerms": "Condizione di pagamento",
     "alsoLeaving": "Con il veicolo partono anche: {{orders}}",
+    "totalAllOrders": "Da pagare per tutti gli ordini ({{orders}}):",
     "takenBy": "Ritirato da",
     "contact": "{{name}} · committente",
     "driver": "{{name}} · conducente",
@@ -482,7 +482,6 @@
     "lastMileage": "Ultima lettura: {{km}} km",
     "noLastMileage": "Nessun chilometraggio registrato.",
     "mileageMissing": "Inserisca il chilometraggio.",
-    "belowLast": "Inferiore all'ultima lettura: viene ripreso e segnalato sul veicolo.",
     "creditBlock": "Blocco del credito: pagamento al ritiro. Il veicolo parte solo quando il pagamento è registrato: l'importo e il modo di pagamento.",
     "noSignature": "Nessuna firma necessaria.",
     "notReady": "Consegna solo quando ogni ordine di questo veicolo è pronto per la fatturazione.",

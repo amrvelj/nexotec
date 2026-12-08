@@ -208,7 +208,7 @@ def test_a_listing_published_before_the_rule_with_no_make_refuses_the_feed_namin
     assert refused.last_transmission_error.startswith("Marke:")
 
 
-def test_a_motorcycle_is_blocked_on_autoscout24_only_and_refused_in_the_feed(db_session, ftp):
+def test_a_motorcycle_is_blocked_on_autoscout24_and_refused_in_the_feed(db_session, ftp):
     tenant_id = uuid.uuid4()
     _make_connection(db_session, _make_provider(db_session), tenant_id=tenant_id)
     moto = _item(
@@ -219,8 +219,6 @@ def test_a_motorcycle_is_blocked_on_autoscout24_only_and_refused_in_the_feed(db_
     )
 
     assert "VehicleType" in {c.field for c in marketplace_blocking_conditions(db_session, moto, _AS24)}
-    for channel in (MarketplaceChannel.CARMARKET, MarketplaceChannel.AUTOLINA):
-        assert "VehicleType" not in {c.field for c in marketplace_blocking_conditions(db_session, moto, channel)}
     with pytest.raises(ConflictError) as exc:
         publish(db_session, item=moto, channel=_AS24, actor_id=uuid.uuid4())
     assert [c["field"] for c in exc.value.details["blockingConditions"]] == ["VehicleType"]
@@ -236,7 +234,7 @@ def test_a_motorcycle_is_blocked_on_autoscout24_only_and_refused_in_the_feed(db_
     assert refused.last_transmission_error.startswith("VehicleType:")
 
 
-def test_the_publishing_read_names_each_channels_own_conditions(client, db_session):
+def test_the_publishing_read_names_the_channels_own_conditions(client, db_session):
     from app.core.auth import AccessRole, create_access_token
 
     tenant_id = uuid.uuid4()
@@ -258,7 +256,6 @@ def test_the_publishing_read_names_each_channels_own_conditions(client, db_sessi
         return [c["field"] for c in response.json()["blockingConditions"]]
 
     assert fields("autoscout24") == ["VehicleType"]
-    assert fields("carmarket") == []
 
 
 def _match(db, item, variant_id: uuid.UUID) -> None:

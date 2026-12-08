@@ -193,22 +193,6 @@ def test_no_connection_configured_marks_every_published_item_failed(db_session, 
         assert "connection" in row.last_transmission_error.lower()
 
 
-def test_carmarket_has_no_seeded_provider_and_fails_the_same_honest_way(db_session):
-    # No IntegrationProvider row is ever seeded for carmarket (no
-    # specification exists) — this must degrade exactly like "dealer
-    # hasn't connected yet," never crash the consumer, and with the SAME
-    # message shape, not an opaque or channel-specific-looking error.
-    tenant_id = uuid.uuid4()
-    item = _make_ready_item(db_session, tenant_id, vin="1HGCM82633A004357")
-    publish(db_session, item=item, channel=MarketplaceChannel.CARMARKET, actor_id=uuid.uuid4())
-
-    marketplace_transmission.assemble_and_transmit(db_session, tenant_id=tenant_id, channel=MarketplaceChannel.CARMARKET)
-
-    row = get_or_create_publishing(db_session, item, MarketplaceChannel.CARMARKET)
-    assert row.transmission_status == TransmissionStatus.FAILED
-    assert row.last_transmission_error == "No carmarket connection configured for this dealership."
-
-
 def test_a_transmission_failure_marks_every_published_item_failed_not_just_one(db_session, monkeypatch):
     tenant_id = uuid.uuid4()
     provider = _make_provider(db_session)

@@ -278,9 +278,6 @@
     }
   },
   "linkVehicleRefused": {
-    "contactMerged": "Dieser Kontakt wurde mit einem anderen zusammengeführt. Verknüpfen Sie das Fahrzeug mit dem Kontakt, in den er zusammengeführt wurde.",
-    "roleAlreadyHeld": "Dieser Kontakt hat diese Rolle für dieses Fahrzeug ab diesem Datum bereits.",
-    "futureHolder": "Für dieses Fahrzeug ist ab {{date}} bereits {{contact}} als {{role}} erfasst — zuerst diesen Eintrag mit «Eintrag beenden» beenden.",
     "notFound": "Das Fahrzeug oder der Kontakt existiert nicht mehr. Laden Sie die Seite neu und suchen Sie erneut."
   },
   "merge": {
@@ -306,11 +303,6 @@
     }
   },
   "mergeRefused": {
-    "intoSelf": "Ein Kontakt kann nicht mit sich selbst zusammengeführt werden.",
-    "targetMerged": "Der gewählte Kontakt wurde selbst bereits zusammengeführt. Wählen Sie den Kontakt, in den er zusammengeführt wurde.",
-    "alreadyMerged": "Dieser Kontakt wurde bereits zusammengeführt.",
-    "survivorConflict": "Die Zusammenführung kollidiert mit einem Datensatz beim verbleibenden Kontakt. Laden Sie beide Kontakte neu und versuchen Sie es erneut.",
-    "vehiclePartyBusy": "Ein Fahrzeug dieses Kontakts wird gerade geändert. Senden Sie die Zusammenführung erneut.",
     "staleVersion": "Dieser Kontakt wurde inzwischen geändert. Laden Sie die Seite neu und versuchen Sie es erneut.",
     "customerRoleNotPermitted": "Einen Kontakt mit der Rolle Kunde führen Verkauf und Kundendienst zusammen. Ihre Rolle führt nur Kontakte ohne diese Rolle zusammen."
   }

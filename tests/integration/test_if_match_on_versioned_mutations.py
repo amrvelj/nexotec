@@ -97,30 +97,26 @@ def test_listing_text_patch_from_a_stale_read_is_a_409_not_a_lost_update(client,
 def test_listing_text_patch_without_if_match_is_refused(client, db_session):
     headers = _token(AccessRole.INVENTORY)
     item = _stock_item(client, db_session, headers)
-    path = f"/v1/inventory/stock-items/{item['id']}/publishing/carmarket"
+    path = f"/v1/inventory/stock-items/{item['id']}/publishing/autoscout24"
     response = client.patch(path, json={"zusatztitel": "x"}, headers=headers)
     assert response.status_code == 400, response.text
     assert client.get(path, headers=headers).json()["zusatztitel"] is None
 
 
-def test_listing_text_versions_are_per_channel(client, db_session):
-    """If-Match names the channel's own row: a save on one channel never
-    stales another's."""
+def test_listing_text_versions_are_per_listing(client, db_session):
+    """If-Match names the listing's own row: a save on one car's listing never
+    stales another's. (Until KAN-1081 this compared two channels of one car;
+    AutoScout24 is the one channel now.)"""
 
     headers = _token(AccessRole.INVENTORY)
-    item = _stock_item(client, db_session, headers)
-    base = f"/v1/inventory/stock-items/{item['id']}/publishing"
-    as24 = client.get(f"{base}/autoscout24", headers=headers).json()
-    autolina = client.get(f"{base}/autolina", headers=headers).json()
-    assert (
-        client.patch(
-            f"{base}/autoscout24", json={"bemerkungen": "a"}, headers={**headers, "If-Match": str(as24["version"])}
-        ).status_code
-        == 200
-    )
-    response = client.patch(
-        f"{base}/autolina", json={"bemerkungen": "b"}, headers={**headers, "If-Match": str(autolina["version"])}
-    )
+    first = _stock_item(client, db_session, headers)
+    second = _stock_item(client, db_session, headers)
+    one = f"/v1/inventory/stock-items/{first['id']}/publishing/autoscout24"
+    two = f"/v1/inventory/stock-items/{second['id']}/publishing/autoscout24"
+    first_version = client.get(one, headers=headers).json()["version"]
+    second_version = client.get(two, headers=headers).json()["version"]
+    assert client.patch(one, json={"bemerkungen": "a"}, headers={**headers, "If-Match": str(first_version)}).status_code == 200
+    response = client.patch(two, json={"bemerkungen": "b"}, headers={**headers, "If-Match": str(second_version)})
     assert response.status_code == 200, response.text
 
 

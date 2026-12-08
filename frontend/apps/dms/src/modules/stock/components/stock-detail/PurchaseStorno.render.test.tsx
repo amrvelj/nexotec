@@ -132,8 +132,8 @@ describe('«Einkauf stornieren» (KAN-146)', () => {
           status(409, {
             error: {
               code: 'conflict',
-              message: 'Stock item ST-1001 is published on autoscout24, carmarket — unpublish it first.',
-              details: { reason: 'purchase_storno_published', channels: ['autoscout24', 'carmarket'], stockItemId: 's1' },
+              message: 'Stock item ST-1001 is published on autoscout24 — unpublish it first.',
+              details: { reason: 'purchase_storno_published', channels: ['autoscout24'], stockItemId: 's1' },
             },
           }),
       },
@@ -150,13 +150,14 @@ describe('«Einkauf stornieren» (KAN-146)', () => {
 
     const alert = await screen.findByRole('alert')
     expect(alert.textContent).toBe(
-      i18n.t('apiRefusal.reasons.purchase_storno_published', { channels: 'AutoScout24, Carmarket' }),
+      i18n.t('apiRefusal.reasons.purchase_storno_published', { channels: 'AutoScout24' }),
     )
     expect(screen.queryByText(/unpublish it first/)).not.toBeInTheDocument()
   })
 
   it('stays visible but disabled, with the reason, on a car that has left stock', async () => {
     const user = userEvent.setup()
+    installFakeBackend([]) // KAN-950: the car's record readings (none here)
     renderTab({ ...BOUGHT, leftStockAt: NOW }, { onPurchaseStornoed: vi.fn() })
     await openPurchaseBlock(user)
 
@@ -167,6 +168,7 @@ describe('«Einkauf stornieren» (KAN-146)', () => {
 
   it('is not offered without a booked purchase, nor to a role that may not book one', async () => {
     const user = userEvent.setup()
+    installFakeBackend([]) // KAN-950: the car's record readings (none here)
     const { unmount } = renderTab(STORNOED, { onPurchaseStornoed: vi.fn() })
     await openPurchaseBlock(user)
     expect(screen.queryByRole('button', { name: i18n.t('stockDetail.purchase.storno.button') })).not.toBeInTheDocument()

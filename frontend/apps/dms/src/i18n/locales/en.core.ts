@@ -3,7 +3,6 @@
 // `python3 scripts/split_locale_bundles.py index`.
 // The texts of the part `core` (KAN-992, src/i18n/textParts.json), fetched as one file.
 import ns_addressSearch from './en/addressSearch.json'
-import ns_aiPrompts from './en/aiPrompts.json'
 import ns_apiRefusal__accessWindow from './en/apiRefusal.accessWindow.json'
 import ns_apiRefusal from './en/apiRefusal.json'
 import ns_apiRefusal__reasons__aftersales from './en/apiRefusal.reasons.aftersales.json'
@@ -18,26 +17,15 @@ import ns_apiRefusal__reasons__sales from './en/apiRefusal.reasons.sales.json'
 import ns_apiRefusal__reasons__valuation from './en/apiRefusal.reasons.valuation.json'
 import ns_apiRefusal__reasons__vehicle from './en/apiRefusal.reasons.vehicle.json'
 import ns_auth from './en/auth.json'
-import ns_business from './en/business.json'
-import ns_businessProfile from './en/businessProfile.json'
 import ns_common from './en/common.json'
-import ns_configurator from './en/configurator.json'
-import ns_contactDetail from './en/contactDetail.json'
 import ns_contactEnums from './en/contactEnums.json'
 import ns_contactGroups from './en/contactGroups.json'
-import ns_contractDetail from './en/contractDetail.json'
 import ns_dashboard from './en/dashboard.json'
-import ns_dataExport from './en/dataExport.json'
 import ns_documentLink from './en/documentLink.json'
 import ns_integrationEnums from './en/integrationEnums.json'
-import ns_integrationsList from './en/integrationsList.json'
 import ns_legal from './en/legal.json'
-import ns_mail from './en/mail.json'
 import ns_notifications from './en/notifications.json'
-import ns_offboarding from './en/offboarding.json'
-import ns_offerWorkspace from './en/offerWorkspace.json'
-import ns_onboarding from './en/onboarding.json'
-import ns_publishing from './en/publishing.json'
+import ns_offerContainers from './en/offerContainers.json'
 import ns_publishingValidation from './en/publishingValidation.json'
 import ns_salesEnums from './en/salesEnums.json'
 import ns_settings from './en/settings.json'
@@ -46,8 +34,6 @@ import ns_shell from './en/shell.json'
 import ns_statusPage from './en/statusPage.json'
 import ns_supportSessions from './en/supportSessions.json'
 import ns_userRole from './en/userRole.json'
-import ns_usersAdmin from './en/usersAdmin.json'
-import ns_valuationCreate from './en/valuationCreate.json'
 import ns_valuationEnums from './en/valuationEnums.json'
 import ns_valuationSource from './en/valuationSource.json'
 import ns_vehicleCreate from './en/vehicleCreate.json'
@@ -56,29 +42,17 @@ import ns_vehiclesList from './en/vehiclesList.json'
 
 const bundle = {
   addressSearch: ns_addressSearch,
-  aiPrompts: ns_aiPrompts,
   apiRefusal: { ...ns_apiRefusal, accessWindow: ns_apiRefusal__accessWindow, reasons: { ...ns_apiRefusal__reasons__aftersales, ...ns_apiRefusal__reasons__common, ...ns_apiRefusal__reasons__contact, ...ns_apiRefusal__reasons__integration, ...ns_apiRefusal__reasons__inventory, ...ns_apiRefusal__reasons__parts, ...ns_apiRefusal__reasons__planning, ...ns_apiRefusal__reasons__platform, ...ns_apiRefusal__reasons__sales, ...ns_apiRefusal__reasons__valuation, ...ns_apiRefusal__reasons__vehicle } },
   auth: ns_auth,
-  business: ns_business,
-  businessProfile: ns_businessProfile,
   common: ns_common,
-  configurator: ns_configurator,
-  contactDetail: ns_contactDetail,
   contactEnums: ns_contactEnums,
   contactGroups: ns_contactGroups,
-  contractDetail: ns_contractDetail,
   dashboard: ns_dashboard,
-  dataExport: ns_dataExport,
   documentLink: ns_documentLink,
   integrationEnums: ns_integrationEnums,
-  integrationsList: ns_integrationsList,
   legal: ns_legal,
-  mail: ns_mail,
   notifications: ns_notifications,
-  offboarding: ns_offboarding,
-  offerWorkspace: ns_offerWorkspace,
-  onboarding: ns_onboarding,
-  publishing: ns_publishing,
+  offerContainers: ns_offerContainers,
   publishingValidation: ns_publishingValidation,
   salesEnums: ns_salesEnums,
   settings: ns_settings,
@@ -87,8 +61,6 @@ const bundle = {
   statusPage: ns_statusPage,
   supportSessions: ns_supportSessions,
   userRole: ns_userRole,
-  usersAdmin: ns_usersAdmin,
-  valuationCreate: ns_valuationCreate,
   valuationEnums: ns_valuationEnums,
   valuationSource: ns_valuationSource,
   vehicleCreate: ns_vehicleCreate,

@@ -317,7 +317,6 @@
     "remark": "Walk-round follows on the phone or is skipped: remark",
     "lastMileage": "Last reading: {{km}} km",
     "noLastMileage": "No mileage recorded yet.",
-    "belowLast": "Lower than the last reading: taken and flagged on the car.",
     "alreadyHere": "The car is here already."
   },
   "reception": {
@@ -466,6 +465,7 @@
     "total": "Total incl. VAT",
     "paymentTerms": "Payment terms",
     "alsoLeaving": "Leaving with the car as well: {{orders}}",
+    "totalAllOrders": "To pay for all orders ({{orders}}):",
     "takenBy": "Collected by",
     "contact": "{{name}} · ordering party",
     "driver": "{{name}} · driver",
@@ -478,7 +478,6 @@
     "lastMileage": "Last reading: {{km}} km",
     "noLastMileage": "No mileage recorded yet.",
     "mileageMissing": "Enter the mileage.",
-    "belowLast": "Lower than the last reading: it is taken and flagged on the car.",
     "creditBlock": "Credit block: payment at pick-up. The car leaves only once the payment is recorded: the amount and how it was paid.",
     "noSignature": "No signature needed.",
     "notReady": "Handover only once every order of this car is ready for billing.",

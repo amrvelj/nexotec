@@ -64,7 +64,6 @@
     "current": "attuale",
     "none": "Nessuna targa registrata",
     "wechselschild": "Targa interscambiabile",
-    "limitReached": "Ha consultato le targhe di molti veicoli in poco tempo. Riprovi più tardi.",
     "withheld": "Targa nascosta – limite raggiunto",
     "number": "Numero",
     "recordTitle": "Registrare una targa",
@@ -102,7 +101,8 @@
       "sale": "Vendita",
       "valuation": "Valutazione",
       "manual": "Manuale",
-      "import": "Importazione"
+      "import": "Importazione",
+      "stock_purchase": "Acquisto a magazzino"
     },
     "saveError": "Impossibile salvare la lettura."
   },

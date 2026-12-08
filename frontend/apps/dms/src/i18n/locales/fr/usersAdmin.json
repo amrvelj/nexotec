@@ -208,10 +208,6 @@
     "intro": "Ce que cette personne suit encore est transmis à un collègue ou dans la file d'attente du module — aussi après une désactivation lors de laquelle un module n'a pas pu terminer la transmission.",
     "confirm": "Transmettre"
   },
-  "errors": {
-    "lastManager": "Une entreprise a toujours besoin d'au moins un manager actif — le dernier ne peut être ni désactivé ni rétrogradé.",
-    "lastManagerElsewhere": "Cette personne est le dernier manager actif d'une autre entreprise dont elle est membre — elle pourra être suspendue ou désactivée dès que cette entreprise aura un autre manager."
-  },
   "failureReason": {
     "module_failed": "le module n'a pas pu terminer la transmission ; détails dans le journal",
     "colleague_cannot_act_there": "le collègue ne travaille pas dans chaque entreprise concernée"

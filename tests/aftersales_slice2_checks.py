@@ -155,7 +155,7 @@ OWNERS: dict[int, tuple[str, ...]] = {
     206: ('KAN-965', 'KAN-1007', 'KAN-966',),
     207: ('KAN-1007',),
     208: ('KAN-1007',),
-    209: ('KAN-963',),
+    209: ('KAN-963', 'KAN-1006', 'KAN-1007',),  # KAN-1041: the on-demand and the counted article
     210: ('KAN-968',),
     211: ('KAN-968',),
     212: ('KAN-968',),
@@ -187,17 +187,20 @@ PROOFS: dict[tuple[str, int], tuple[str, ...]] = {
         "tests/parts/test_field_rules.py::test_check_107_a_quantity_is_a_number_above_zero",
         "tests/parts/test_kan963_articles.py::test_a_unit_without_decimals_refuses_a_pack_of_a_fraction_also_when_only_the_unit_changes",
     ),
-    # KAN-963 PR 2: «far above» at the rule only; KAN-963's quantity fields ask it with the screens.
+    # KAN-963 PR 2: «far above» at the rule. KAN-963's own quantity fields (an article's pack, a
+    # stock article's minimum and target) have no figure to be «far above» of before stock
+    # (KAN-965) and purchasing (KAN-966) record one, so no KAN-963 screen asks it; the screens
+    # whose quantities have such a figure prove it with their tickets (KAN-1078).
     ("KAN-963", 198): ("tests/parts/test_field_rules.py::test_check_198_a_quantity_far_above_is_asked_once_with_the_figures",),
     # KAN-963 PR 8: the seven article groups, once ever, «Ersatzteile» the default; it moves, and
-    # the default goes only after another group is the default. «A new article proposes the
-    # default» is still owed: the article dialog is KAN-963's screens PR; an article created on
-    # demand (KAN-1006) and in the count (KAN-1007) propose it too, but section 7 names only
-    # AS2-01 for check 209 — KAN-1041 adds the two owners.
+    # the default goes only after another group is the default. KAN-963 PR 12: the article dialog
+    # proposes the default (KAN-1078). An article created on demand (KAN-1006) and one created in
+    # the count (KAN-1007) propose it too: their shares of check 209 (KAN-1041).
     ("KAN-963", 209): (
         "tests/parts/test_kan963_starting_article_groups.py::test_check_209_the_copy_brings_seven_groups_and_ersatzteile_is_the_default",
         "tests/parts/test_kan963_starting_article_groups.py::test_check_209_a_group_renamed_or_deleted_does_not_come_back",
         "tests/parts/test_kan963_starting_article_groups.py::test_the_default_is_deleted_only_after_another_group_was_made_the_default",
+        "frontend/apps/dms/src/modules/parts/components/ArticleDialog.render.test.tsx::proposes the default group, says what is missing beside the field and sends nothing",
     ),
     # KAN-963 PR 3: the starting set of units, once ever.
     ("KAN-963", 201): ("tests/parts/test_kan963_starting_units.py::test_check_201_a_unit_removed_or_renamed_does_not_come_back",),
@@ -250,4 +253,4 @@ PROOFS: dict[tuple[str, int], tuple[str, ...]] = {
 NOT_THIS_TICKET: dict[tuple[str, int], str] = {}
 
 # Tickets whose work is merged: every check they own is proven (or excused above).
-BUILT: frozenset[str] = frozenset()
+BUILT: frozenset[str] = frozenset({"KAN-963"})  # merged 2026-12-07 (KAN-1078)

@@ -64,7 +64,6 @@
     "current": "aktuell",
     "none": "Keine Kennzeichen erfasst",
     "wechselschild": "Wechselschild",
-    "limitReached": "Sie haben in kurzer Zeit die Kennzeichen vieler Fahrzeuge angesehen. Bitte versuchen Sie es später erneut.",
     "withheld": "Kennzeichen ausgeblendet – Limite erreicht",
     "number": "Nummer",
     "recordTitle": "Kontrollschild erfassen",
@@ -102,7 +101,8 @@
       "sale": "Verkauf",
       "valuation": "Bewertung",
       "manual": "Manuell",
-      "import": "Import"
+      "import": "Import",
+      "stock_purchase": "Lagerankauf"
     },
     "saveError": "Der Kilometerstand konnte nicht gespeichert werden."
   },

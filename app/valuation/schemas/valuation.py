@@ -44,7 +44,8 @@ class ValuationCreate(CamelModel):
     vehicle_trim: str | None = None
     vehicle_plate: str | None = None
     vehicle_first_registration: dt.date | None = None
-    mileage: int | None = None
+    # KAN-950: a mileage is whole kilometres from 0; a negative one is refused (422).
+    mileage: int | None = Field(default=None, ge=0)
     # C-F (KAN-10, FR-C-14): the `record`-mode configuration the car was
     # captured in. With it, the vehicle fields above default from the
     # configuration and **no vehicle-mdm record is created** (ADR-070,

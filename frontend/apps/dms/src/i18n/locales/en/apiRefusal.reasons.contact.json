@@ -17,5 +17,12 @@
   "customer_role_credit_blocked": "The customer role cannot be removed while a credit block stands. Lift the block first.",
   "customer_role_blocked": "The customer role cannot be removed while the contact is blocked. Lift the block first.",
   "contact_block_reason_required": "A reason is required to block a contact.",
-  "contact_role_exists": "The contact already holds a role in this change — it changed in the meantime. Reload it and try again."
+  "contact_role_exists": "The contact already holds a role in this change — it changed in the meantime. Reload it and try again.",
+  "contact_already_merged": "This contact has already been merged.",
+  "merge_conflict_on_survivor": "The merge conflicts with a record on the survivor. Reload both contacts and try again.",
+  "merge_into_self": "A contact cannot be merged into itself.",
+  "merge_target_merged": "The chosen survivor has itself been merged. Choose the contact it was merged into.",
+  "merge_vehicle_party_busy": "A vehicle of this contact is being changed right now. Send the merge again.",
+  "vehicle_party_exists": "This contact already holds this role on this vehicle from this date.",
+  "vehicle_party_future_holder": "{{contact}} is already recorded as {{role}} of this vehicle from {{date}} — use «End entry» on that entry first."
 }

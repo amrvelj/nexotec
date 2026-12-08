@@ -51,13 +51,5 @@
     "missing": {
       "check": "Bitte bestätigen Sie, dass Sie verstanden haben, dass dies endgültig ist."
     }
-  },
-  "refusals": {
-    "dealership_not_offboarded": "Ein Archivexport ist nur für einen beendeten Betrieb möglich; ein aktiver Betrieb exportiert selbst.",
-    "already_offboarded": "Dieser Betrieb ist bereits beendet.",
-    "export_not_acknowledged": "Die Geschäftsführung hat noch keinen Export bestätigt.",
-    "export_out_of_date": "Seit dem bestätigten Export wurden Daten geändert – die Geschäftsführung exportiert und bestätigt erneut.",
-    "offboarding_confirmation_required": "Bestätigen Sie, dass das Beenden endgültig ist.",
-    "user_last_manager_of_sister": "Ein Benutzer dieses Betriebs ist der letzte Geschäftsführer eines anderen Betriebs. Geben Sie jenem Betrieb zuerst eine weitere Geschäftsführung."
   }
 }

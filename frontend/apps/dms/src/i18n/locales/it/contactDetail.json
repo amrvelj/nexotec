@@ -278,9 +278,6 @@
     }
   },
   "linkVehicleRefused": {
-    "contactMerged": "Questo contatto è stato unito a un altro. Collega il veicolo al contatto in cui è stato unito.",
-    "roleAlreadyHeld": "Questo contatto ha già questo ruolo su questo veicolo a partire da questa data.",
-    "futureHolder": "{{contact}} è già registrato come {{role}} di questo veicolo dal {{date}} — usare prima «Termina voce» su questa voce.",
     "notFound": "Il veicolo o il contatto non esiste più. Ricarica la pagina e cerca di nuovo."
   },
   "merge": {
@@ -306,11 +303,6 @@
     }
   },
   "mergeRefused": {
-    "intoSelf": "Un contatto non può essere unito a sé stesso.",
-    "targetMerged": "Il contatto scelto è già stato unito a un altro. Scegli il contatto in cui è stato unito.",
-    "alreadyMerged": "Questo contatto è già stato unito.",
-    "survivorConflict": "L'unione è in conflitto con un record del contatto che resta. Ricarica entrambi i contatti e riprova.",
-    "vehiclePartyBusy": "Un veicolo di questo contatto è in fase di modifica. Invia di nuovo l'unione.",
     "staleVersion": "Questo contatto è stato modificato nel frattempo. Ricarica la pagina e riprova.",
     "customerRoleNotPermitted": "Un contatto con il ruolo cliente viene unito dalla vendita o dall’assistenza. Il vostro ruolo unisce solo contatti senza questo ruolo."
   }

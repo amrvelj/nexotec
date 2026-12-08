@@ -17,8 +17,7 @@ import { apiRefusalText } from '../../../../utils/apiRefusal'
 import { LIVE_QUERY } from '../../../../api/queryClient'
 
 // KAN-949: AutoScout24 is the one marketplace (Anto, 2026-11-15; KAN-72 «Wont Do»
-// struck Carmarket and Autolina). The API's channel enum still names them until
-// their backend retirement; the screen offers only what the product sells.
+// struck Carmarket and Autolina; KAN-1081 retired them from the API's channel enum).
 const CHANNELS = ['autoscout24'] as const satisfies readonly MarketplaceChannel[]
 type Channel = (typeof CHANNELS)[number]
 

@@ -1433,6 +1433,28 @@ def _stock_holding_on_vin_assigned(db_session, engine, monkeypatch):
     return message, _stock_holding_rows(item.id, VehicleStockHolding.vehicle_id)
 
 
+def _record_on_stock_purchase(db_session, engine, monkeypatch):
+    """KAN-949 — the bought car's record takes its mileage once (and its
+    configuration's link and variant, set-if-empty)."""
+
+    from app.vehicle.models.vehicle_history import VehicleOdometerReading
+
+    item = _stock_holding_item(db_session)
+    item.odometer_km = 48500
+    db_session.commit()
+    message = _message(db_session, "inventory.pipeline_vehicle.vin_assigned", item.id)
+    message.payload = {**message.payload, "odometerKm": 48500}
+    db_session.commit()
+    vehicle_id = item.vehicle_id
+
+    def readings(db: Session) -> int:
+        return db.scalar(
+            select(func.count()).select_from(VehicleOdometerReading).where(VehicleOdometerReading.vehicle_id == vehicle_id)
+        )
+
+    return message, readings
+
+
 def _stock_holding_on_sold(db_session, engine, monkeypatch):
     """KAN-667 — the car is sold (Finance's invoice): the projection records
     once that it left stock."""
@@ -1854,6 +1876,7 @@ _FIXTURES: dict[str, Fixture] = {
     ),
     "vehicle.stock_holding_on_vin_assigned": _stock_holding_on_vin_assigned,
     "vehicle.stock_holding_on_sold": _stock_holding_on_sold,
+    "vehicle.record_on_stock_purchase": _record_on_stock_purchase,
     "planning.starting_sets_on_module_granted": _starting_sets_on_module_granted,
     "parts.starting_units_on_module_granted": _starting_units_on_module_granted,
     "parts.unit_sample_names_on_dealership_updated": _unit_sample_names_on_dealership_updated,

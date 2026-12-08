@@ -132,20 +132,6 @@
       }
     }
   },
-  "refusals": {
-    "dealership_not_pending": "Cette entreprise est déjà active.",
-    "legal_acceptance_missing": "Acceptez d'abord la version actuelle des conditions d'utilisation et du contrat de sous-traitance.",
-    "legal_document_empty": "Un texte juridique a besoin d’un titre et d’un texte.",
-    "legal_document_not_current": "Seule la version actuelle d’un document peut être acceptée. Rechargez la page.",
-    "legal_document_version_exists": "Cette version existe déjà dans cette langue.",
-    "legal_document_version_invalid": "Une version comporte un à trois nombres séparés par un point, p. ex. 1.0.",
-    "legal_document_version_not_newer": "Une nouvelle version doit être supérieure à la plus récente publiée.",
-    "legal_documents_not_final": "L'activation attend les versions définitives des textes juridiques (version 1.0).",
-    "legal_documents_unavailable": "Les textes juridiques ne sont pas encore publiés.",
-    "manager_only": "C'est à un gérant de cette entreprise de le faire.",
-    "setup_checklist_incomplete": "La liste de contrôle n'est pas encore complète.",
-    "setup_checklist_item_missing": "Un point de la mise en service manque : « {{item}} ». Réglez-le dans Administration › Mise en service."
-  },
   "settingItem": {
     "description": "Le réglage a une valeur pour l'entreprise. La valeur d'un site ne la remplace pas."
   }

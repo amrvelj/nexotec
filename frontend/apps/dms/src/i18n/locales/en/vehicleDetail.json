@@ -64,7 +64,6 @@
     "current": "current",
     "none": "No plates recorded",
     "wechselschild": "Wechselschild",
-    "limitReached": "You have viewed many licence plates in a short time. Try again later.",
     "withheld": "Plate hidden – limit reached",
     "number": "Number",
     "recordTitle": "Record plate",
@@ -102,7 +101,8 @@
       "sale": "Sale",
       "valuation": "Valuation",
       "manual": "Manual",
-      "import": "Import"
+      "import": "Import",
+      "stock_purchase": "Stock purchase"
     },
     "saveError": "The reading could not be saved."
   },

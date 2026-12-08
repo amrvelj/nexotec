@@ -2,29 +2,49 @@
 // ./de/<namespace>.json; after adding or removing one of those files, run
 // `python3 scripts/split_locale_bundles.py index`.
 // The texts of the part `admin` (KAN-992, src/i18n/textParts.json), fetched as one file.
+import ns_aiPrompts from './de/aiPrompts.json'
 import ns_branding from './de/branding.json'
+import ns_business from './de/business.json'
+import ns_businessProfile from './de/businessProfile.json'
+import ns_dataExport from './de/dataExport.json'
+import ns_integrationsList from './de/integrationsList.json'
 import ns_labourRates from './de/labourRates.json'
 import ns_letterhead from './de/letterhead.json'
 import ns_locations from './de/locations.json'
+import ns_mail from './de/mail.json'
 import ns_numberRanges from './de/numberRanges.json'
+import ns_offboarding from './de/offboarding.json'
+import ns_onboarding from './de/onboarding.json'
 import ns_partsAdmin from './de/partsAdmin.json'
 import ns_plannerResources from './de/plannerResources.json'
+import ns_publishing from './de/publishing.json'
 import ns_referenceData from './de/referenceData.json'
 import ns_serviceCatalogue from './de/serviceCatalogue.json'
 import ns_standardTexts from './de/standardTexts.json'
+import ns_usersAdmin from './de/usersAdmin.json'
 import ns_workshopAdmin from './de/workshopAdmin.json'
 
 const bundle = {
+  aiPrompts: ns_aiPrompts,
   branding: ns_branding,
+  business: ns_business,
+  businessProfile: ns_businessProfile,
+  dataExport: ns_dataExport,
+  integrationsList: ns_integrationsList,
   labourRates: ns_labourRates,
   letterhead: ns_letterhead,
   locations: ns_locations,
+  mail: ns_mail,
   numberRanges: ns_numberRanges,
+  offboarding: ns_offboarding,
+  onboarding: ns_onboarding,
   partsAdmin: ns_partsAdmin,
   plannerResources: ns_plannerResources,
+  publishing: ns_publishing,
   referenceData: ns_referenceData,
   serviceCatalogue: ns_serviceCatalogue,
   standardTexts: ns_standardTexts,
+  usersAdmin: ns_usersAdmin,
   workshopAdmin: ns_workshopAdmin,
 }
 

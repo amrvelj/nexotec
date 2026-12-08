@@ -141,9 +141,9 @@ describe('ContractDetailPage — a pending contract can be completed (KAN-67)', 
 
     const edit = await screen.findByTestId('contract-edit')
     expect(within(edit).getByText(i18n.t('contractDetail.edit.title'))).toBeInTheDocument()
-    expect(within(edit).getByText(i18n.t('offerWorkspace.containers.vehicle'))).toBeInTheDocument()
-    expect(within(edit).getByText(i18n.t('offerWorkspace.containers.pricing'))).toBeInTheDocument()
-    expect(within(edit).getByText(i18n.t('offerWorkspace.containers.tradeIn'))).toBeInTheDocument()
+    expect(within(edit).getByText(i18n.t('offerContainers.vehicle'))).toBeInTheDocument()
+    expect(within(edit).getByText(i18n.t('offerContainers.pricing'))).toBeInTheDocument()
+    expect(within(edit).getByText(i18n.t('offerContainers.tradeIn'))).toBeInTheDocument()
     expect(within(edit).getByRole('button', { name: i18n.t('offerWorkspace.vehicle.search') })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: i18n.t('contractDetail.actions.confirm') })).toBeDisabled()
   })
@@ -195,7 +195,7 @@ describe('ContractDetailPage — a pending contract can be completed (KAN-67)', 
     await screen.findByRole('textbox', { name: i18n.t('offerWorkspace.pricing.discountType') })
     await pickOptionWithoutOpening(i18n.t('offerWorkspace.pricing.discountAmount'))
 
-    expect(await screen.findByText(i18n.t('contractDetail.errors.editRefused.notPending'))).toBeInTheDocument()
+    expect(await screen.findByText(i18n.t('apiRefusal.reasons.contract_not_pending'))).toBeInTheDocument()
     expect(screen.queryByText(/can no longer be edited/)).not.toBeInTheDocument()
   })
 
@@ -232,7 +232,7 @@ describe('ContractDetailPage — a pending contract can be completed (KAN-67)', 
     installFakeBackend(baseRoutes(() => ({ ...PRICED, vehicleSnapshotFrozenAt: null, manualBasePrice: null })))
     renderPage()
 
-    expect(await screen.findByText(i18n.t('contractDetail.edit.pricedWithoutInputs'))).toBeInTheDocument()
+    expect(await screen.findByText(i18n.t('apiRefusal.reasons.contract_priced_without_inputs'))).toBeInTheDocument()
     expect(screen.queryByTestId('contract-edit')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: i18n.t('contractDetail.actions.confirm') })).toBeEnabled()
   })
@@ -256,14 +256,14 @@ describe('ContractDetailPage — a pending contract can be completed (KAN-67)', 
 
     const section = await screen.findByTestId('contract-priced-without-inputs')
     expect(within(section).getByText(i18n.t('contractDetail.edit.pricedWithoutInputsNoBuyer'))).toBeInTheDocument()
-    expect(within(section).getByText(i18n.t('offerWorkspace.containers.contact'))).toBeInTheDocument()
+    expect(within(section).getByText(i18n.t('offerContainers.contact'))).toBeInTheDocument()
     expect(within(section).getByRole('button', { name: i18n.t('offerWorkspace.contact.search') })).toBeInTheDocument()
     expect(within(section).getByText(i18n.t('offerWorkspace.contact.emptyHintContract'))).toBeInTheDocument()
     expect(screen.queryByTestId('contract-edit')).not.toBeInTheDocument()
     // No vehicle, price or trade-in editor anywhere (the hero stat row says
     // "Eintauschfahrzeug" too, so the editors are asserted, not the titles).
     for (const title of ['vehicle', 'pricing', 'tradeIn'] as const) {
-      expect(within(section).queryByText(i18n.t(`offerWorkspace.containers.${title}`))).not.toBeInTheDocument()
+      expect(within(section).queryByText(i18n.t(`offerContainers.${title}`))).not.toBeInTheDocument()
     }
     expect(screen.queryByRole('button', { name: i18n.t('offerWorkspace.vehicle.search') })).not.toBeInTheDocument()
     expect(screen.queryByRole('textbox', { name: i18n.t('offerWorkspace.pricing.discountType') })).not.toBeInTheDocument()
@@ -311,7 +311,7 @@ describe('ContractDetailPage — a pending contract can be completed (KAN-67)', 
     expect(await screen.findByRole('button', { name: i18n.t('contractDetail.actions.confirm') })).toBeEnabled()
     const section = screen.getByTestId('contract-priced-without-inputs')
     expect(within(section).getByText('Ursula Vogt')).toBeInTheDocument()
-    expect(within(section).getByText(i18n.t('contractDetail.edit.pricedWithoutInputs'))).toBeInTheDocument()
+    expect(within(section).getByText(i18n.t('apiRefusal.reasons.contract_priced_without_inputs'))).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: i18n.t('offerWorkspace.contact.search') })).not.toBeInTheDocument()
   })
 

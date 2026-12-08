@@ -66,24 +66,6 @@
     "connected": "Das Postfach ist verbunden."
   },
   "refusals": {
-    "mail_provider_not_configured": "Nexotec hat diesen Anbieter noch nicht eingerichtet.",
-    "mailbox_already_connected": "Es ist bereits ein Postfach verbunden. Trennen Sie es zuerst.",
-    "link_expired": "Diese Anmeldung ist abgelaufen oder wurde schon verwendet. Bitte beginnen Sie neu.",
-    "provider_declined": "Die Anmeldung beim Anbieter wurde abgebrochen oder abgelehnt.",
-    "consent_incomplete": "Der Anbieter hat die Erlaubnis zum Senden nicht erteilt. Bitte stimmen Sie bei der Anmeldung allen Berechtigungen zu.",
-    "tenant_bound_elsewhere": "Die Organisation dieses Postfachs ist bereits mit einem Betrieb einer anderen Gruppe verbunden.",
-    "consent_not_granted": "Der Administrator hat die Zustimmung nicht erteilt.",
-    "provider_unavailable": "Der Anbieter ist im Moment nicht erreichbar. Bitte versuchen Sie es gleich nochmals.",
-    "no_mailbox_connected": "Es ist kein Postfach verbunden. Verbinden Sie Ihr eigenes unter «Mein Postfach», oder ein Manager verbindet das Postfach des Betriebs.",
-    "own_mailbox_in_error": "Ihr eigenes Postfach kann im Moment nicht senden. Verbinden Sie es unter «Mein Postfach» neu.",
-    "business_mailbox_in_error": "Das Postfach des Betriebs kann im Moment nicht senden. Ein Manager verbindet es neu.",
-    "no_recipient": "Die Mail hat keinen Empfänger.",
-    "already_disconnected": "Dieses Postfach ist bereits getrennt.",
-    "mail_provider_platform_only": "Diesen Anbieter richtet Nexotec ein. Ihr Postfach verbinden Sie unter Administration › Mails an Kontakte.",
-    "id_token_invalid": "Die Anmeldung beim Anbieter konnte nicht bestätigt werden. Bitte beginnen Sie neu.",
-    "not_a_business_account": "Bitte melden Sie sich mit dem Konto Ihrer Firma an, nicht mit einem privaten Konto.",
-    "not_an_administrator": "Das Postfach des Betriebs kann nur ein Administrator Ihrer Organisation verbinden.",
-    "mailbox_not_in_tenant": "Dieses Postfach gehört nicht zur Organisation, mit der Sie sich angemeldet haben.",
-    "delegation_not_granted": "Die domainweite Delegierung für Nexotec ist in der Google-Admin-Konsole noch nicht eingerichtet."
+    "provider_unavailable": "Der Anbieter ist im Moment nicht erreichbar. Bitte versuchen Sie es gleich nochmals."
   }
 }

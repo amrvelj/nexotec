@@ -264,3 +264,31 @@ def test_d2_the_total_is_every_order_that_leaves(client, db_session, betrieb, te
     one = _hand_over(client, betrieb, first, payment={"amount": _total(client, betrieb, first), "method": "card"})
     assert one.status_code == 409 and one.json()["error"]["details"]["total"] == str(both)
     _ok(_hand_over(client, betrieb, first, payment={"amount": str(both), "method": "card"}), 201)
+
+
+def test_kan1073_the_order_read_carries_the_total_of_every_order_that_leaves(client, db_session, betrieb, tech):
+    """KAN-1073: D12 shows what the payment must cover. With a Kreditsperre the stay's read carries
+    `handoverTotal`, the sum the refusal counts (every live order of the stay); none without one."""
+
+    contact = _person(db_session, betrieb, credit_block=True)
+    vehicle_id = make_vehicle(db_session)
+    first = _arrive(client, betrieb, _open_order(client, db_session, betrieb, contact=contact, vehicle_id=vehicle_id))
+    second = _open_order(client, db_session, betrieb, contact=contact, vehicle_id=vehicle_id)
+    _work_done_and_ready(client, betrieb, tech, first["id"])
+    second = _work_done_and_ready(client, betrieb, tech, second["id"])
+    first = _read(client, betrieb, first["id"])
+    both = Decimal(_total(client, betrieb, first)) + Decimal(_total(client, betrieb, second))
+
+    for order in (first, _read(client, betrieb, second["id"])):
+        assert order["stay"]["handoverNeedsPayment"] is True
+        assert Decimal(order["stay"]["handoverTotal"]) == both
+
+    # The total shown is the one the handover takes.
+    left = _ok(_hand_over(client, betrieb, first, payment={"amount": first["stay"]["handoverTotal"], "method": "card"}), 201)
+    assert left["stay"]["handoverTotal"] is None  # the car has left: nothing more to pay at the handover
+
+
+def test_kan1073_without_a_kreditsperre_the_read_carries_no_handover_total(client, db_session, betrieb, tech):
+    order = _ready_here(client, db_session, betrieb, tech)
+    stay = _read(client, betrieb, order["id"])["stay"]
+    assert stay["handoverNeedsPayment"] is False and stay["handoverTotal"] is None

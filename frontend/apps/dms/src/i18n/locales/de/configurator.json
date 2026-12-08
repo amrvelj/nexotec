@@ -249,7 +249,6 @@
     },
     "modelDescription": "Modellbezeichnung (optional)",
     "ask": "Übereinstimmung suchen",
-    "error": "Für diesen Typenschein und Neupreis wurde keine Übereinstimmung gefunden.",
     "proposal": "Vorschlag: {{label}}",
     "matchCode": {
       "1": "Eindeutige Übereinstimmung",

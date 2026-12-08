@@ -53,15 +53,5 @@
   "empty": {
     "title": "Ancora nessuna esportazione",
     "description": "Un'esportazione richiesta appare qui."
-  },
-  "refusals": {
-    "dealership_offboarded": "Questa azienda è chiusa. Una copia del suo archivio la prepara il supporto Nexotec.",
-    "export_requested": "L'esportazione è ancora in preparazione.",
-    "export_failed": "Questa esportazione non è riuscita – richiedetene una nuova.",
-    "export_expired": "Il download di questa esportazione è scaduto e il file è stato eliminato. Richiedete una nuova esportazione.",
-    "export_file_missing": "Il file di questa esportazione non c'è più. Richiedete una nuova esportazione.",
-    "export_not_own": "Si conferma solo l'esportazione propria dell'azienda.",
-    "export_already_acknowledged": "La ricezione di questa esportazione è già confermata.",
-    "staff_use_archive_export": "L'esportazione dell'azienda appartiene alla sua direzione. Nexotec prepara un'esportazione dall'archivio in Piattaforma › Chiudere l'azienda."
   }
 }

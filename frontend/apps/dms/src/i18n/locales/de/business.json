@@ -8,13 +8,6 @@
     "conflict": "Die Daten wurden inzwischen an anderer Stelle geändert. Laden Sie die Seite neu und erfassen Sie Ihre Änderung erneut.",
     "invalid": "Bitte prüfen Sie Ihre Eingaben.",
     "uidTaken": "Diese UID gehört bereits einem anderen Betrieb.",
-    "confirmationRequired": "Eine Änderung von Firma, UID oder MWST braucht Ihre Bestätigung.",
-    "vatRateOutOfRange": "Der MWST-Satz liegt zwischen 0 und unter 100 % und hat höchstens zwei Dezimalstellen, z. B. 8.10.",
-    "unknownReferenceCode": "Dieser Wert steht nicht in der Auswahlliste.",
-    "qrReferenceNeedsQrIban": "Die QR-Referenz braucht eine QR-IBAN. Erfassen Sie die QR-IBAN oder wählen Sie einen anderen Referenztyp.",
-    "qrIbanNeedsQrReference": "Eine QR-IBAN wird nur mit der QR-Referenz verwendet. Entfernen Sie die QR-IBAN oder wählen Sie die QR-Referenz.",
-    "creditorPrefixNeedsScor": "Ein Referenz-Präfix gilt nur für die strukturierte Gläubigerreferenz (SCOR).",
-    "defaultConflict": "Inzwischen wurde ein anderes Konto zum Rechnungskonto. Laden Sie die Seite neu und versuchen Sie es erneut.",
     "invalidField": "Bitte prüfen Sie das Feld «{{field}}».",
     "bankingManagerOnly": "Nur ein Manager dieses Betriebs ändert die Bankverbindungen."
   },
@@ -178,11 +171,7 @@
     "absolutePlaceholder": "Bis Mitternacht (Nexotec)",
     "minutes": "Minuten",
     "hours": "Stunden",
-    "appliesFromNextSignIn": "Die Regeln gelten für jede Anmeldung ab jetzt; laufende Sitzungen behalten ihre bisherigen Grenzen bis zur nächsten Anmeldung oder zum nächsten Betriebswechsel.",
-    "errors": {
-      "idleOutOfBounds": "Die Abmeldung bei Inaktivität muss zwischen 15 und 120 Minuten liegen.",
-      "absoluteOutOfBounds": "Die längste Sitzungsdauer muss zwischen 1 und 12 Stunden liegen."
-    }
+    "appliesFromNextSignIn": "Die Regeln gelten für jede Anmeldung ab jetzt; laufende Sitzungen behalten ihre bisherigen Grenzen bis zur nächsten Anmeldung oder zum nächsten Betriebswechsel."
   },
   "copyConfiguration": {
     "title": "Konfiguration übernehmen von …",
@@ -252,13 +241,6 @@
       "time_unit_differs": "Die Zeiten dieses Pakets sind in einer anderen Einheit erfasst, als dieser Betrieb sie erfasst.",
       "package_inactive_here": "Hier gibt es ein Paket dieses Namens, das inaktiv ist; es bleibt, wie es ist."
     }
-  },
-  "statusRefusals": {
-    "status_required": "Der Status eines Betriebs kann nicht leer sein.",
-    "status_not_patchable": "Der Status eines Betriebs wird hier nicht geändert: Aktivierung und Beenden sind eigene Abläufe.",
-    "use_activation_procedure": "Ein Betrieb wird über die Aktivierung aktiv geschaltet, nicht über diese Änderung.",
-    "use_offboarding_procedure": "Ein Betrieb wird über «Betrieb beenden» beendet, nicht über diese Änderung.",
-    "status_transition_not_allowed": "Dieser Statuswechsel ist hier nicht möglich."
   },
   "correspondence": {
     "title": "Korrespondenz",

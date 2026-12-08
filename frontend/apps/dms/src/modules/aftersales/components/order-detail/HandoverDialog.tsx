@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Alert, Checkbox, NumberInput, Radio, Stack, Text, TextInput } from '@mantine/core'
+import { Alert, Checkbox, Radio, Stack, Text, TextInput } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
 import { Wallet } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -8,6 +8,8 @@ import { api } from '../../../../api/client'
 import type { BillingRead, HandoverCreate, PaymentMethod, ServiceOrderRead, TakerKind } from '../../../../api/types'
 import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
+import { MileageField } from '../../../../shared/MileageField'
+import { useMileageCheck } from '../../../../shared/useMileageCheck'
 import { useMissingFields } from '../../../../shared/useMissingFields'
 import { formatCurrencyChf, formatNumber } from '../../../../utils/format'
 import { clockDateTime } from '../../phone/workshopTime'
@@ -28,10 +30,12 @@ function termsText(
  * D12 «Fahrzeug übergeben» (KAN-817; the slice page, table 3.4): the package's total and
  * terms as «Rechnungsbereit» made them, who takes the car — the order's contact («Auftraggeber»), the driver,
  * or another person by name (never a company: the server refuses it and says why) —, the key, the
- * mileage beside the car's last reading (a lower one is taken and flagged), and with a
+ * mileage beside the car's last reading (a lower one is taken once confirmed and flagged; a «-» or a
+ * decimal is refused at the field — KAN-950, `MileageField`), and with a
  * Kreditsperre the payment: the amount and how it was paid (KAN-1005; ruling 210, check 52 —
  * it replaced the tick «Zahlung erhalten» of ruling 63). Who took it and when are the server's. The car leaves with every
- * order of its stay (check 40); the gate is the server's.
+ * order of its stay (check 40); the gate is the server's. With a Kreditsperre and more than one order
+ * leaving, the total to pay over all of them and which orders it covers (KAN-1073).
  */
 export function HandoverDialog({
   opened,
@@ -52,7 +56,7 @@ export function HandoverDialog({
   const [takenBy, setTakenBy] = useState<TakerKind>('contact')
   const [otherName, setOtherName] = useState('')
   const [keyHandedOver, setKeyHandedOver] = useState(false)
-  const [mileage, setMileage] = useState<number | ''>('')
+  const [mileage, setMileage] = useState('')
   const [paymentAmountValue, setPaymentAmountValue] = useState<number | ''>('')
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cash')
   const [submitting, setSubmitting] = useState(false)
@@ -65,7 +69,7 @@ export function HandoverDialog({
   const firstTaker: TakerKind = contactOffered ? 'contact' : driverOffered ? 'driver' : 'other'
   const missing = useMissingFields({
     otherName: takenBy === 'other' && !otherName.trim() ? t('serviceOrder.handover.otherNameMissing') : undefined,
-    mileage: mileage === '' ? t('serviceOrder.handover.mileageMissing') : undefined,
+    mileage: mileage.trim() === '' ? t('serviceOrder.handover.mileageMissing') : undefined,
     // KAN-847: a confirmation tick not set is said beside it, and nothing is sent.
     key: keyHandedOver ? undefined : t('serviceOrder.handover.keyMissing'),
     payment:
@@ -80,6 +84,9 @@ export function HandoverDialog({
     enabled: opened,
   })
   const pkg = billingQuery.data?.package ?? null
+  const last = order.vehicleMileage ?? null
+  const mileageCheck = useMileageCheck(mileage, setMileage, last)
+  const resetMileageCheck = mileageCheck.reset
 
   useEffect(() => {
     if (opened) {
@@ -91,20 +98,24 @@ export function HandoverDialog({
       setPaymentMethod('cash')
       setError(null)
       missing.reset()
+      resetMileageCheck()
     }
-  }, [opened, firstTaker, missing.reset])
+  }, [opened, firstTaker, missing.reset, resetMileageCheck])
 
   if (!stay) return null
-  const last = order.vehicleMileage ?? null
-  const below = typeof mileage === 'number' && last !== null && mileage < last
   const others = stay.orders.filter((held) => held.id !== order.id && held.state !== 'cancelled')
 
   const submit = async () => {
-    if (!missing.guard() || mileage === '') return
+    // KAN-950: both say what stops them at once — a refused text or a lower value not confirmed
+    // is said at the mileage, beside whatever else is missing; nothing is sent.
+    const complete = missing.guard()
+    const mileageTaken = mileageCheck.guard()
+    const km = mileageCheck.km
+    if (!complete || !mileageTaken || km === null) return
     setSubmitting(true)
     setError(null)
     try {
-      const body: HandoverCreate = { takenBy, keyHandedOver, mileage }
+      const body: HandoverCreate = { takenBy, keyHandedOver, mileage: km }
       if (needsPayment && paymentAmountValue !== '') {
         body.payment = { amount: paymentAmount(paymentAmountValue), method: paymentMethod }
       }
@@ -147,6 +158,14 @@ export function HandoverDialog({
             {t('serviceOrder.handover.paymentTerms')} <b>{termsText(t, pkg.paymentTerms, pkg.paymentTermsDays)}</b>
           </Text>
         )}
+        {/* KAN-1073: with a Kreditsperre the payment covers every order that leaves (KAN-1005
+            D2 = A); the server counts the total, the same sum its refusal names. */}
+        {needsPayment && stay.handoverTotal != null && others.length > 0 && (
+          <Text size="sm" data-testid="handover-total-all-orders">
+            {t('serviceOrder.handover.totalAllOrders', { orders: stay.orders.filter((held) => held.state !== 'cancelled').map((held) => held.orderNumber).join(', ') })}{' '}
+            <b>{formatCurrencyChf(decimal(stay.handoverTotal))}</b>
+          </Text>
+        )}
         {others.length > 0 && (
           <Text size="sm" data-testid="handover-also-leaving">
             {t('serviceOrder.handover.alsoLeaving', { orders: others.map((held) => held.orderNumber).join(', ') })}
@@ -184,28 +203,15 @@ export function HandoverDialog({
           onChange={(e) => setKeyHandedOver(e.currentTarget.checked)}
           error={missing.error('key')}
         />
-        <NumberInput
+        <MileageField
           label={t('serviceOrder.handover.mileage')}
-          value={mileage}
-          onChange={(value) => setMileage(typeof value === 'number' ? value : value === '' ? '' : Number(value))}
-          min={0}
-          max={9_999_999}
-          clampBehavior="strict"
-          allowNegative={false}
-          allowDecimal={false}
-          thousandSeparator="'"
-          suffix=" km"
+          {...mileageCheck.field}
           required
           error={missing.error('mileage')}
         />
         <Text size="sm" c="dimmed" data-testid="handover-last-mileage">
           {last === null ? t('serviceOrder.handover.noLastMileage') : t('serviceOrder.handover.lastMileage', { km: formatNumber(last) })}
         </Text>
-        {below && (
-          <Text size="sm" c="orange" data-testid="handover-below-last">
-            {t('serviceOrder.handover.belowLast')}
-          </Text>
-        )}
         {needsPayment && (
           <Alert color="orange" icon={<Wallet size={18} />} data-testid="handover-credit-block">
             <Stack gap="xs">

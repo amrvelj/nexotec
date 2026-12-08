@@ -166,12 +166,24 @@ export function DealContactContainer<D extends SalesPricedDealRead>({
   )
 
   return (
-    <OverviewCard title={t('offerWorkspace.containers.contact')} badge={<RequirementBadge requirement={requirementOf(deal, 'contact', 'required')} />}>
+    <OverviewCard title={t('offerContainers.contact')} badge={<RequirementBadge requirement={requirementOf(deal, 'contact', 'required')} />}>
       {deal.contactId ? (
         <Stack gap={4}>
           <UnstyledButton onClick={onOpenContact}>
             <Text fw={600} c="purple">{deal.contactLabel}</Text>
           </UnstyledButton>
+          {/* KAN-948 — the buyer is changed or taken off again while the deal is
+              editable; the name stays a link to the record (ADR-059). */}
+          <LockedWhile readOnly={readOnly}>
+            <Group gap="xs">
+              <Button variant="default" size="xs" onClick={() => setPickerOpen(true)}>
+                {t('offerWorkspace.contact.change')}
+              </Button>
+              <Button variant="subtle" size="xs" onClick={() => void patch({ contactId: null }).catch(reportedByHost)}>
+                {t('offerWorkspace.contact.remove')}
+              </Button>
+            </Group>
+          </LockedWhile>
           {selectedContact?.creditBlock && (
             <Alert color="orange" title={t('offerWorkspace.contact.creditBlockTitle')} py="xs">
               {t('offerWorkspace.contact.creditBlockBody', { reason: selectedContact.creditBlockReason ?? '—' })}
@@ -287,24 +299,59 @@ export function DealVehicleContainer<D extends SalesPricedDealRead>({
   const stockNumber =
     deal.stockItemId && deal.stockItemLabel ? <InventoryNumberLink stockNumber={deal.stockItemLabel} onOpen={onOpenStockItem} /> : null
 
+  // KAN-948 — a chosen car is changed (the same two ways in as an empty
+  // container: stock search or configurator; picking one replaces the car) or
+  // taken off (`vehicleSource: null`, which clears the car and everything
+  // priced from it on the server, deal_editing._remove_vehicle).
+  const [changing, setChanging] = useState(false)
+  const hasVehicle = Boolean(deal.configurationId || deal.vehicleLabel)
+  useEffect(() => {
+    setChanging(false)
+    setVehicleMode('idle')
+  }, [deal.stockItemId, deal.configurationId, deal.vehicleLabel])
+  const vehicleActions = (
+    <LockedWhile readOnly={readOnly}>
+      <Group gap="xs">
+        <Button variant="default" size="xs" onClick={() => setChanging(true)}>
+          {t('offerWorkspace.vehicle.change')}
+        </Button>
+        <Button variant="subtle" size="xs" onClick={() => void patch({ vehicleSource: null }).catch(reportedByHost)}>
+          {t('offerWorkspace.vehicle.remove')}
+        </Button>
+      </Group>
+    </LockedWhile>
+  )
+  const cancelChange = changing ? (
+    <Button variant="subtle" size="xs" onClick={() => {
+      setChanging(false)
+      setVehicleMode('idle')
+    }}>
+      {t('common.cancel')}
+    </Button>
+  ) : null
+
   return (
     <OverviewCard
-      title={t('offerWorkspace.containers.vehicle')}
+      title={t('offerContainers.vehicle')}
       badge={<RequirementBadge requirement={requirementOf(deal, 'vehicle', 'required')} />}
     >
-      {deal.configurationId ? (
+      {hasVehicle && !changing && deal.configurationId ? (
         <Stack gap={4} data-testid="offer-vehicle-configured">
           <Text size="xs" c="dimmed">{t('offerWorkspace.vehicle.configured')}</Text>
           <LockedWhile readOnly={readOnly}>
             <HostConfigurationCard configurationId={deal.configurationId} onOpenConfigurator={openConfigurator} />
           </LockedWhile>
           {stockNumber}
+          {vehicleActions}
         </Stack>
-      ) : deal.vehicleLabel ? (
-        <Group gap="sm" align="baseline" wrap="wrap">
-          <Text fw={600}>{deal.vehicleLabel}</Text>
-          {stockNumber}
-        </Group>
+      ) : hasVehicle && !changing ? (
+        <Stack gap={4}>
+          <Group gap="sm" align="baseline" wrap="wrap">
+            <Text fw={600}>{deal.vehicleLabel}</Text>
+            {stockNumber}
+          </Group>
+          {vehicleActions}
+        </Stack>
       ) : vehicleMode === 'search' ? (
         <LockedWhile readOnly={readOnly}>
           <Picker
@@ -315,7 +362,10 @@ export function DealVehicleContainer<D extends SalesPricedDealRead>({
             onQueryChange={setVehicleQuery}
             onSelect={(row) =>
               void patch({ vehicleSource: 'stock', stockItemId: row.id, vehicleLabel: row.label })
-                .then(() => setVehicleMode('idle'))
+                .then(() => {
+                  setVehicleMode('idle')
+                  setChanging(false)
+                })
                 .catch(reportedByHost)
             }
             loading={vehicleSearch.isFetching}
@@ -323,6 +373,7 @@ export function DealVehicleContainer<D extends SalesPricedDealRead>({
             emptyLabel={t('common.noMatches')}
             promptLabel={t('common.typeToSearch')}
           />
+          {cancelChange}
         </LockedWhile>
       ) : (
         <LockedWhile readOnly={readOnly}>
@@ -335,6 +386,7 @@ export function DealVehicleContainer<D extends SalesPricedDealRead>({
               <Button variant="subtle" size="xs" onClick={() => openConfigurator()}>
                 {t('offerWorkspace.vehicle.configure')}
               </Button>
+              {cancelChange}
             </Group>
           </Stack>
         </LockedWhile>
@@ -361,7 +413,7 @@ export function DealPricingContainer<D extends SalesPricedDealRead>({
   const pricingStatus = (deal.containers ?? []).find((c) => c.id === 'pricing')?.status
   return (
     <OverviewCard
-      title={t('offerWorkspace.containers.pricing')}
+      title={t('offerContainers.pricing')}
       badge={<RequirementBadge requirement={requirementOf(deal, 'pricing', 'required')} />}
     >
       {pricingStatus === 'in_progress' && (
@@ -376,17 +428,20 @@ export function DealPricingContainer<D extends SalesPricedDealRead>({
           </Stack>
         </Alert>
       )}
-      <fieldset disabled={readOnly} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
-        <PriceBuildUp
-          deal={deal}
-          // The save itself, refusal included: the field handles both (KAN-442).
-          onDiscountChange={(change) => patch({ discountType: change.discountType, discountValue: change.discountValue })}
-          onManualBasePriceChange={(value) => patch({ manualBasePrice: value })}
-          onUnsavedChange={onUnsavedChange}
-          disabled={readOnly}
-        />
+      {/* The build-up disables its own inputs (`disabled`), so it sits outside
+          the fieldset: its internal-cost disclosure only shows and stays
+          openable on a read-only deal (KAN-948, KAN-501). */}
+      <PriceBuildUp
+        deal={deal}
+        // The save itself, refusal included: the field handles both (KAN-442).
+        onDiscountChange={(change) => patch({ discountType: change.discountType, discountValue: change.discountValue })}
+        onManualBasePriceChange={(value) => patch({ manualBasePrice: value })}
+        onUnsavedChange={onUnsavedChange}
+        disabled={readOnly}
+      />
+      <LockedWhile readOnly={readOnly}>
         <OfferAccessoriesAndOptions ownerType={ownerType} deal={deal} save={save} />
-      </fieldset>
+      </LockedWhile>
     </OverviewCard>
   )
 }
@@ -521,7 +576,7 @@ export function DealTradeInContainer<D extends SalesPricedDealRead>({
   }
 
   return (
-    <OverviewCard title={t('offerWorkspace.containers.tradeIn')} badge={<RequirementBadge requirement="optional" />}>
+    <OverviewCard title={t('offerContainers.tradeIn')} badge={<RequirementBadge requirement="optional" />}>
       {deal.tradeInVehicleId || deal.tradeInConfigurationId || deal.tradeInVin ? (
         <Stack gap={4}>
           <Text fw={600}>{deal.tradeInLabel}</Text>
@@ -586,9 +641,8 @@ export function DealTradeInContainer<D extends SalesPricedDealRead>({
         </Stack>
       ) : (
         <Stack gap="xs">
-          <Text size="sm" c="dimmed">
-            {deal.contactId ? t('offerWorkspace.tradeIn.readyHint') : t('offerWorkspace.tradeIn.emptyHint')}
-          </Text>
+          {/* KAN-948: no hint promising what is not built (the contact's own cars
+              suggested here) — the two ways in say what they do. */}
           {tradeInError && <Alert color="red" py="xs">{tradeInError}</Alert>}
           <Group gap="xs">
             <Button variant="default" size="xs" onClick={openTradeInConfigurator}>

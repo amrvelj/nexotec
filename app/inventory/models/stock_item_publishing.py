@@ -1,7 +1,8 @@
-"""Marketplace publishing (WP-7 PR-8, ADR-062). Three channels — never
-more, never generic: AutoScout24 (AS24i v34.0, a file/FTP interface with
-full-delivery semantics — an object no longer transmitted is DELETED at
-the marketplace, statistics and URL included), Carmarket, Autolina.
+"""Marketplace publishing (WP-7 PR-8, ADR-062). One channel, never
+generic: AutoScout24 (AS24i v34.0, a file/FTP interface with full-delivery
+semantics — an object no longer transmitted is DELETED at the marketplace,
+statistics and URL included). ADR-062 named Carmarket and Autolina too;
+KAN-72 struck them and KAN-1081 retired them (enum, routes, rows).
 """
 
 import datetime as dt
@@ -20,8 +21,6 @@ from app.db import Base
 
 class MarketplaceChannel(str, enum.Enum):
     AUTOSCOUT24 = "autoscout24"
-    CARMARKET = "carmarket"
-    AUTOLINA = "autolina"
 
 
 class PublishingState(str, enum.Enum):
@@ -53,8 +52,6 @@ class TransmissionStatus(str, enum.Enum):
 # UI shows, never a hard validation rule.
 TITLE_DISPLAY_LIMITS: dict[MarketplaceChannel, int] = {
     MarketplaceChannel.AUTOSCOUT24: 125,
-    MarketplaceChannel.CARMARKET: 80,
-    MarketplaceChannel.AUTOLINA: 100,
 }
 
 MAX_ADDITIONAL_MEDIA = 15  # + 1 main = 16 total

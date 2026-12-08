@@ -93,7 +93,7 @@ function renderWorkspace() {
 // The title text sits in the innermost label div, so two parentElement hops
 // reach the outer card that also contains the children (Alert, PriceBuildUp).
 const pricingCard = async () =>
-  (await screen.findByText(i18n.t('offerWorkspace.containers.pricing'))).parentElement!.parentElement!
+  (await screen.findByText(i18n.t('offerContainers.pricing'))).parentElement!.parentElement!
 
 describe('OfferWorkspace — Preisaufbau is flagged required exactly like Kunde/Fahrzeug (KAN-64)', () => {
   it('shows the Erforderlich badge and an honest no-price message when the vehicle has no usable price', async () => {
@@ -114,7 +114,7 @@ describe('OfferWorkspace — Preisaufbau is flagged required exactly like Kunde/
     expect(screen.getByRole('button', { name: i18n.t('offerWorkspace.continue') })).toBeDisabled()
     // The sticky footer's own missing-requirements line, not just the card's title.
     expect(
-      screen.getByText(new RegExp(`${i18n.t('offerWorkspace.missing')}.*${i18n.t('offerWorkspace.containers.pricing')}`)),
+      screen.getByText(new RegExp(`${i18n.t('offerWorkspace.missing')}.*${i18n.t('offerContainers.pricing')}`)),
     ).toBeInTheDocument()
   })
 

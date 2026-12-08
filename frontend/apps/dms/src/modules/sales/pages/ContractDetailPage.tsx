@@ -130,8 +130,8 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
     if (err instanceof ApiError && err.status === 409) {
       const details = (err.details ?? {}) as Record<string, unknown>
       if (details.currentVersion != null) return t('contractDetail.errors.editRefused.staleVersion')
-      if (details.reason === 'contract_not_pending') return t('contractDetail.errors.editRefused.notPending')
-      if (details.reason === 'contract_priced_without_inputs') return t('contractDetail.edit.pricedWithoutInputs')
+      if (details.reason === 'contract_not_pending') return t('apiRefusal.reasons.contract_not_pending')
+      if (details.reason === 'contract_priced_without_inputs') return t('apiRefusal.reasons.contract_priced_without_inputs')
     }
     // KAN-656: the buyer chosen was merged into another; the contact
     // container offers the survivor.
@@ -173,25 +173,25 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
     }
     switch (details.reason) {
       case 'missing_contact':
-        return t('contractDetail.errors.confirmRefused.missingContact')
+        return t('apiRefusal.reasons.missing_contact')
       case 'missing_address':
-        return t('contractDetail.errors.confirmRefused.missingAddress')
+        return t('apiRefusal.reasons.missing_address')
       case 'missing_vehicle':
         return t('contractDetail.errors.confirmRefused.missingVehicle')
       case 'missing_price':
         return t('contractDetail.errors.confirmRefused.missingPrice')
       case 'trade_in_valuation_expired':
-        return t('contractDetail.errors.confirmRefused.tradeInValuationExpired')
+        return t('apiRefusal.reasons.trade_in_valuation_expired')
       case 'vehicle_left_stock':
         return t('contractDetail.errors.confirmRefused.vehicleLeftStock')
       case 'do_not_contact':
-        return t('contractDetail.errors.confirmRefused.doNotContact')
+        return t('apiRefusal.reasons.do_not_contact')
       case 'credit_block':
-        return t('contractDetail.errors.confirmRefused.creditBlock', {
+        return t('apiRefusal.reasons.credit_block', {
           reason: String(details.creditBlockReason ?? '—'),
         })
       case 'bad_status':
-        return t('contractDetail.errors.confirmRefused.badStatus')
+        return t('apiRefusal.reasons.bad_status')
       default:
         return t('contractDetail.errors.confirmRefused.generic')
     }
@@ -308,9 +308,9 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
     : hasNoBuyer
       ? t('contractDetail.actions.confirmDisabledReasonNoBuyer')
       : buyerDoNotContact
-        ? t('contractDetail.errors.confirmRefused.doNotContact')
+        ? t('apiRefusal.reasons.do_not_contact')
         : buyerMissingAddress
-          ? t('contractDetail.errors.confirmRefused.missingAddress')
+          ? t('apiRefusal.reasons.missing_address')
           : isEmpty
           ? t('contractDetail.actions.confirmDisabledReasonEmpty')
           : isSaving
@@ -474,7 +474,7 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
       {isPending && pricedWithoutInputs && (
         <Stack gap="md" data-testid="contract-priced-without-inputs">
           <Alert color="gray">
-            {hasNoBuyer ? t('contractDetail.edit.pricedWithoutInputsNoBuyer') : t('contractDetail.edit.pricedWithoutInputs')}
+            {hasNoBuyer ? t('contractDetail.edit.pricedWithoutInputsNoBuyer') : t('apiRefusal.reasons.contract_priced_without_inputs')}
           </Alert>
           {editError && (
             <Alert color="red" withCloseButton closeButtonLabel={t('common.dismiss')} onClose={() => setEditError(null)}>

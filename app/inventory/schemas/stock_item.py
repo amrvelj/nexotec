@@ -39,7 +39,7 @@ class StockItemCreate(CamelModel):
     vehicle_label: str
     condition: StockItemCondition
     location_id: uuid.UUID | None = None
-    odometer_km: int | None = None
+    odometer_km: int | None = Field(default=None, ge=0)  # KAN-950: never negative
     list_price: DecimalStr | None = None
     effective_price: DecimalStr | None = None
     first_registration_date: dt.date | None = None
@@ -150,7 +150,7 @@ class StockItemUpdate(CamelModel):
         ),
     )
     location_id: uuid.UUID | None = None
-    odometer_km: int | None = None
+    odometer_km: int | None = Field(default=None, ge=0)  # KAN-950: never negative
     exterior_colour: str | None = None
     body_style: str | None = None
     list_price: DecimalStr | None = None

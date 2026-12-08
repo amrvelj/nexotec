@@ -66,24 +66,6 @@
     "connected": "La casella è collegata."
   },
   "refusals": {
-    "mail_provider_not_configured": "Nexotec non ha ancora configurato questo fornitore.",
-    "mailbox_already_connected": "È già collegata una casella. La scolleghi prima.",
-    "link_expired": "Questo accesso è scaduto o è già stato utilizzato. Ricominci, per favore.",
-    "provider_declined": "L'accesso presso il fornitore è stato interrotto o rifiutato.",
-    "consent_incomplete": "Il fornitore non ha concesso l'autorizzazione all'invio. Accetti tutte le autorizzazioni durante l'accesso.",
-    "tenant_bound_elsewhere": "L'organizzazione di questa casella è già collegata a un'azienda di un altro gruppo.",
-    "consent_not_granted": "L'amministratore non ha dato il consenso.",
-    "provider_unavailable": "Il fornitore non è raggiungibile al momento. Riprovi tra poco.",
-    "no_mailbox_connected": "Non è collegata nessuna casella. Colleghi la sua sotto «La mia casella», oppure un manager collega la casella dell'azienda.",
-    "own_mailbox_in_error": "La sua casella non può inviare al momento. La ricolleghi sotto «La mia casella».",
-    "business_mailbox_in_error": "La casella dell'azienda non può inviare al momento. Un manager la ricollega.",
-    "no_recipient": "L'e-mail non ha destinatari.",
-    "already_disconnected": "Questa casella è già scollegata.",
-    "mail_provider_platform_only": "Questo fornitore viene configurato da Nexotec. Colleghi la sua casella sotto Amministrazione › E-mail ai contatti.",
-    "id_token_invalid": "Non è stato possibile confermare l'accesso presso il fornitore. Ricominci, per favore.",
-    "not_a_business_account": "Acceda con l'account della sua azienda, non con un account privato.",
-    "not_an_administrator": "Solo un amministratore della sua organizzazione può collegare la casella dell'azienda.",
-    "mailbox_not_in_tenant": "Questa casella non appartiene all'organizzazione con cui ha effettuato l'accesso.",
-    "delegation_not_granted": "La delega a livello di dominio per Nexotec non è ancora configurata nella console di amministrazione Google."
+    "provider_unavailable": "Il fornitore non è raggiungibile al momento. Riprovi tra poco."
   }
 }

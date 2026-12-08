@@ -208,10 +208,6 @@
     "intro": "Was diese Person noch betreut, wird an einen Kollegen oder in die Warteschlange des Moduls übergeben — auch nach einer Deaktivierung, bei der ein Modul die Übergabe nicht abschliessen konnte.",
     "confirm": "Übergeben"
   },
-  "errors": {
-    "lastManager": "Ein Betrieb braucht immer mindestens einen aktiven Manager — der letzte kann weder deaktiviert noch zurückgestuft werden.",
-    "lastManagerElsewhere": "Diese Person ist der letzte aktive Manager eines anderen Betriebs, in dem sie Mitglied ist — erst wenn dieser Betrieb einen weiteren Manager hat, kann sie gesperrt oder deaktiviert werden."
-  },
   "failureReason": {
     "module_failed": "Modul konnte die Übergabe nicht abschliessen; Details im Protokoll",
     "colleague_cannot_act_there": "Kollege arbeitet nicht in jedem betroffenen Betrieb"

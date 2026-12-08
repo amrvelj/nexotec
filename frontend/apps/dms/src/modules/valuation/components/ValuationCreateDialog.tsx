@@ -25,6 +25,9 @@ import { formatCurrencyChf } from '../../../utils/format'
 import { vinRefusalKey } from '../../../utils/vin'
 import { useFieldHint } from '../../../hooks/useFieldHint'
 import { apiRefusalText } from '../../../utils/apiRefusal'
+import { MileageField } from '../../../shared/MileageField'
+import { useMileageCheck } from '../../../shared/useMileageCheck'
+import { useLastKnownMileage } from '../../../shared/useLastKnownMileage'
 import { useMissingFields } from '../../../shared/useMissingFields'
 
 export interface ValuationCreateDialogProps {
@@ -48,6 +51,8 @@ export interface ValuationCreateDialogProps {
 }
 
 export interface ValuationVehiclePrefill {
+  /** KAN-950: the car's vehicle record, when it has one — its readings are the mileage's last known value. */
+  vehicleId?: string | null
   vin: string
   firstRegistrationDate: string | null
   make: string | null
@@ -115,7 +120,17 @@ export function ValuationCreateDialog({
   // KAN-919 (Anto, 2026-12-03): «Ausstattung» is the trim only — the version stays in the summary card.
   const [trim, setTrim] = useState(c?.spec.trimName ?? vehicle?.trim ?? supersedes?.vehicleTrim ?? '')
   const [plate, setPlate] = useState(c?.licencePlate ?? supersedes?.vehiclePlate ?? '')
-  const [mileage, setMileage] = useState<number | ''>(c?.mileageKm ?? supersedes?.mileage ?? '')
+  // KAN-950 (Anto, 2026-12-03): typed into the shared mileage field — a «-» or a decimal refused
+  // there; below the valued car's last valuation («Neu bewerten») sent only once confirmed.
+  const [mileageText, setMileageText] = useState(String(c?.mileageKm ?? supersedes?.mileage ?? ''))
+  // KAN-950: the car's record readings when it has one (the prefill's, the configuration's or the
+  // replaced valuation's record), and the replaced valuation's mileage — the higher of them.
+  const lastKnownMileage = useLastKnownMileage(
+    vehicle?.vehicleId ?? c?.vehicleId ?? supersedes?.vehicleId ?? null,
+    supersedes?.mileage ?? null,
+  )
+  const mileageCheck = useMileageCheck(mileageText, setMileageText, lastKnownMileage)
+  const mileage = mileageCheck.km
   // KAN-353: a car first registered before 1981 may carry a chassis number in
   // the VIN field; the API accepts it only with that first registration.
   const [firstRegistration, setFirstRegistration] = useState(
@@ -170,7 +185,7 @@ export function ValuationCreateDialog({
   // on its own button — a missing figure there never blocks the valuation, nor the other way round.
   const quoteMissing = useMissingFields({
     firstRegistration: firstRegistration === '' ? t('valuationCreate.quote.missing.firstRegistration') : undefined,
-    mileage: mileage === '' ? t('valuationCreate.quote.missing.mileage') : undefined,
+    mileage: mileageCheck.empty ? t('valuationCreate.quote.missing.mileage') : undefined,
   })
   const deductionMissing = useMissingFields({
     label: newDeductionLabel.trim() ? undefined : t('valuationCreate.deductionMissing.label'),
@@ -178,12 +193,14 @@ export function ValuationCreateDialog({
   })
   const resetQuoteMissing = quoteMissing.reset
   const resetDeductionMissing = deductionMissing.reset
+  const resetMileageCheck = mileageCheck.reset
   useEffect(() => {
     if (!opened) return
     resetMissing()
     resetQuoteMissing()
     resetDeductionMissing()
-  }, [opened, resetMissing, resetQuoteMissing, resetDeductionMissing])
+    resetMileageCheck()
+  }, [opened, resetMissing, resetQuoteMissing, resetDeductionMissing, resetMileageCheck])
 
   // WP-6 PR-5 — a tenant with no auto-i-dat Bewertung capability (no
   // contract at all, or a declared restriction) still gets a fully usable
@@ -197,7 +214,7 @@ export function ValuationCreateDialog({
   // The button needs the option granted (read strictly: a connection never
   // tested is not granted) and a car the provider knows by its FzKey.
   const canQuote = Boolean(c?.catalogueVariantId) && bewertungCapability.data?.granted === true
-  const quoteInputsReady = firstRegistration !== '' && mileage !== ''
+  const quoteInputsReady = firstRegistration !== '' && mileage !== null
   // A quote values what the dialog showed when it was fetched; changed
   // figures need a new one (the API refuses the old one: provider_quote_stale).
   const quoteStale = quote != null && (quote.mileage !== mileage || quote.firstRegistration !== firstRegistration)
@@ -214,7 +231,8 @@ export function ValuationCreateDialog({
     activeQuote && (providerValue === '' || Number(providerValue) === Number(activeQuote.exchangePrice)) ? 'auto_i_dat' : 'manual'
 
   const fetchQuote = async () => {
-    if (!quoteMissing.guard() || !c || !quoteInputsReady) return
+    // A refused mileage text is said at the field and asks the provider nothing.
+    if (!quoteMissing.guard() || !c || !quoteInputsReady || mileage === null) return
     setQuoting(true)
     setQuoteError(null)
     try {
@@ -246,7 +264,9 @@ export function ValuationCreateDialog({
   const removeDeduction = (index: number) => setDeductions((prev) => prev.filter((_, i) => i !== index))
 
   const submit = async () => {
-    if (!missing.guard() || finalOffer === '') return
+    const complete = missing.guard()
+    const mileageTaken = mileageCheck.guard()
+    if (!complete || !mileageTaken || finalOffer === '') return
     setSubmitting(true)
     setError(null)
     setVinError(null)
@@ -257,7 +277,7 @@ export function ValuationCreateDialog({
         vehicleModel: model || null,
         vehicleTrim: trim || null,
         vehiclePlate: plate || null,
-        mileage: mileage === '' ? null : mileage,
+        mileage,
         contactId,
         // KAN-552: the server derives the source from the quote.
         providerQuoteId: activeQuote?.id ?? null,
@@ -325,12 +345,7 @@ export function ValuationCreateDialog({
                 }}
                 error={quoteMissing.error('firstRegistration')}
               />
-              <NumberInput
-                label={t('valuationCreate.mileage')}
-                value={mileage}
-                onChange={(v) => setMileage(v === '' ? '' : Number(v))}
-                error={quoteMissing.error('mileage')}
-              />
+              <MileageField label={t('valuationCreate.mileage')} {...mileageCheck.field} error={quoteMissing.error('mileage')} />
             </Group>
             <Group grow>
               <TextInput label={t('valuationCreate.make')} required value={make} onChange={(e) => setMake(e.currentTarget.value)} error={missing.error('make')} />

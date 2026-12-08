@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
-import { Alert, Badge, Button, Group, Loader, NumberInput, Select, Stack, Table, TextInput } from '@mantine/core'
+import { Alert, Badge, Button, Group, Loader, Select, Stack, Table, TextInput } from '@mantine/core'
 import { AlertTriangle, Plus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
 import { formatDateOnly, formatNumber } from '../../../../utils/format'
 import type { OdometerSource, VehicleOdometerReadingRead } from '../../../../api/types'
 import { apiRefusalText } from '../../../../utils/apiRefusal'
+import { MileageField } from '../../../../shared/MileageField'
+import { lastKnownReading } from '../../../../shared/mileage'
+import { useMileageCheck } from '../../../../shared/useMileageCheck'
 import { useMissingFields } from '../../../../shared/useMissingFields'
 
 interface OdometerTabProps {
@@ -25,12 +28,15 @@ const SOURCES: OdometerSource[] = ['service_visit', 'sale', 'valuation', 'manual
  * rejected and never hidden — the flag is visible on the reading itself,
  * with no toggle to hide it, matching the response boundary the backend
  * already guarantees (GET .../odometer-readings has no filter parameter
- * that could exclude one).
+ * that could exclude one). KAN-950 (Anto, 2026-12-03): the reading is typed
+ * into the shared `MileageField` — a «-» or a decimal refused there, a value
+ * below the car's current reading sent only once confirmed.
  */
 export function OdometerTab({ readings, loading, onAdd, focusRequested = false, onFocusHandled }: OdometerTabProps) {
   const { t, i18n } = useTranslation()
   const locale = toSwissLocale(i18n.language as SupportedLanguage)
-  const [value, setValue] = useState<number | ''>('')
+  const [value, setValue] = useState('')
+  const mileage = useMileageCheck(value, setValue, lastKnownReading(readings))
   const valueInput = useRef<HTMLInputElement>(null)
   useEffect(() => {
     if (!focusRequested) return
@@ -43,21 +49,25 @@ export function OdometerTab({ readings, loading, onAdd, focusRequested = false, 
   const [error, setError] = useState<string | null>(null)
   // KAN-868: «Erfassen» says what is missing beside the field and sends nothing.
   const missing = useMissingFields({
-    value: value === '' ? t('vehicleDetail.odometer.missing.value') : undefined,
+    value: mileage.empty ? t('vehicleDetail.odometer.missing.value') : undefined,
     date: date ? undefined : t('vehicleDetail.odometer.missing.date'),
   })
 
   // KAN-269 (ADR-035): a failed save says so and keeps what was typed, so
   // the retry — under the same Idempotency-Key — is one click away.
   const submit = async () => {
-    if (!missing.guard() || value === '') return
+    const complete = missing.guard()
+    const taken = mileage.guard()
+    const km = mileage.km
+    if (!complete || !taken || km === null) return
     setSubmitting(true)
     setError(null)
     try {
-      await onAdd(value, date, source)
+      await onAdd(km, date, source)
       setValue('')
       setDate('')
       missing.reset()
+      mileage.reset()
     } catch (err) {
       setError(apiRefusalText(t, err, 'vehicleDetail.odometer.saveError'))
     } finally {
@@ -68,7 +78,7 @@ export function OdometerTab({ readings, loading, onAdd, focusRequested = false, 
   return (
     <Stack gap="md">
       <Group align="flex-end">
-        <NumberInput ref={valueInput} label={t('vehicleDetail.odometer.value')} value={value} onChange={(v) => setValue(typeof v === 'number' ? v : '')} error={missing.error('value')} min={0} />
+        <MileageField ref={valueInput} label={t('vehicleDetail.odometer.value')} {...mileage.field} error={missing.error('value')} />
         <TextInput label={t('vehicleDetail.odometer.date')} type="date" value={date} onChange={(e) => setDate(e.currentTarget.value)} error={missing.error('date')} />
         <Select
           label={t('vehicleDetail.odometer.source')}

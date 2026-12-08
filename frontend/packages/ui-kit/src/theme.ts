@@ -14,6 +14,9 @@ import {
   type MantineColorsTuple,
 } from "@mantine/core";
 import { fontFamily, purple, radius, slate } from "./tokens";
+// KAN-946: focus.ring on every focusable element Mantine does not draw a focus
+// for — global, so it comes with the theme every app renders with.
+import "./focusRing.css";
 
 const INPUT_WRAPPER_ORDER: ("label" | "input" | "description" | "error")[] = ["label", "input", "description", "error"];
 

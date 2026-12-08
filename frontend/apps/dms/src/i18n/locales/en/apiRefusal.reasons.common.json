@@ -17,5 +17,18 @@
   "operator_not_allowed": "This condition does not apply to this field.",
   "invalid_filter_value": "The filter value is not valid.",
   "sort_malformed": "This sort order is not valid.",
-  "field_not_sortable": "This field cannot be sorted."
+  "field_not_sortable": "This field cannot be sorted.",
+  "ai_not_connected": "No AI provider is connected for this business.",
+  "contact_merged": "This contact has been merged into another. Link the vehicle to the contact it was merged into.",
+  "credit_block": "This contact has a credit block ({{reason}}). An offer is still possible; the contract needs the block cleared by accounting.",
+  "dealership_offboarded": "This business is offboarded. A copy of its archive is produced by Nexotec support.",
+  "do_not_contact": "This contact is marked do-not-contact. The contract cannot be confirmed.",
+  "export_failed": "This export failed – request a new one.",
+  "export_requested": "The export is still being produced.",
+  "messaging_not_connected": "No provider is connected for this channel. Connect one under Administration › Integrations.",
+  "missing_contact": "The contract has no contact yet. Choose the buyer first.",
+  "no_mailbox_connected": "No mailbox is connected. Connect your own under «My mailbox», or a manager connects the business mailbox.",
+  "outbox_drain_not_in_production": "In production the worker delivers the events itself.",
+  "own_mailbox_in_error": "Your own mailbox cannot send right now. Reconnect it under «My mailbox».",
+  "setup_checklist_item_missing": "A setup item is missing: “{{item}}”. Complete it under Administration › Setup."
 }

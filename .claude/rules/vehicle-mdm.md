@@ -110,6 +110,16 @@ the invariants. Last verified against main@ddd3bda (2026-12-07). -->
   service in `app/vehicle/services` has a production caller
   (`test_vehicle_write_services_have_a_caller.py`).
 
+## A bought stock car's record learns the car (KAN-949)
+- `vehicle.record_on_stock_purchase` consumes `inventory.pipeline_vehicle.vin_assigned` (payload since
+  KAN-949, additive: `configurationId`, `odometerKm`; `services/stock_purchase_record.py`): links the
+  item's configuration to the record (taking the record's VIN when it carries none; one linked to
+  another car or naming another VIN is left alone; audited `linked_on_stock_purchase`,
+  `configuration.updated`), fills the record's catalogue variant (`matched`) and first registration
+  **only where empty** (audited `update`, ADR-119's `summary_changed`), and records the mileage
+  (the item's, else the configuration's) as source `stock_purchase` — a source a hand-entered reading
+  may not claim (422). A fact from before KAN-949 names no configuration.
+
 ## Plate reads are audited and limited per user (ADR-085)
 - Only through `services/plate_read_guard.py::read_plate_history`, never
   `plate.list_plates_for_vehicle` directly; no read of `VehiclePlate` outside `plate.py` /
@@ -132,8 +142,9 @@ the invariants. Last verified against main@ddd3bda (2026-12-07). -->
   `vehicle.vehicle_mdm.summary_changed` in its own transaction whenever a field
   `vehicle.public.VehicleSummary` carries changes — and only then (a Stammnummer, a status, a first
   registration in the same year, a refused write publish nothing); payload `vehicleId`, `version`,
-  `changedFields` and the whole `summary`; `tenant_id` null (vehicle-mdm is global). Nothing writes a
-  record's `catalogue_variant_id` after creation yet. Any new writer of a summary field calls `publish_summary_changed_if_changed` with the
+  `changedFields` and the whole `summary`; `tenant_id` null (vehicle-mdm is global). After creation a
+  record's `catalogue_variant_id` is written only by KAN-949's
+  `vehicle.record_on_stock_purchase` (below). Any new writer of a summary field calls `publish_summary_changed_if_changed` with the
   summary read before its write. **Ruled exception:** a brand rename publishes nothing; contacts'
   Vehicles tabs catch up by the nightly label refresh (Anto;
   `test_a_brand_rename_reaches_the_vehicles_tab_the_next_morning`).

@@ -16,9 +16,9 @@ export function vehiclePartyRefusalMessage(t: TFunction, err: unknown, fallbackK
   if (err.status === 404) return t('contactDetail.linkVehicleRefused.notFound')
   switch (err.details?.reason) {
     case 'contact_merged':
-      return t('contactDetail.linkVehicleRefused.contactMerged')
+      return t('apiRefusal.reasons.contact_merged')
     case 'vehicle_party_exists':
-      return t('contactDetail.linkVehicleRefused.roleAlreadyHeld')
+      return t('apiRefusal.reasons.vehicle_party_exists')
     case 'vehicle_party_future_holder':
       // KAN-583: names the future holder and its start (apiRefusal's params).
       return apiRefusalText(t, err, fallbackKey)

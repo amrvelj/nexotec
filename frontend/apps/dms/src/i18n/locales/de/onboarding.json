@@ -71,7 +71,6 @@
     "invitationFailed": "Die Einladung an {{email}} konnte nicht zugestellt werden. Der Manager ist angelegt; senden Sie die Einladung in der Kontowiederherstellung erneut."
   },
   "errors": {
-    "generic": "Der Betrieb konnte nicht aufgenommen werden.",
-    "uidAlreadyOnboarded": "Ein Betrieb mit dieser UID ist bereits aufgenommen."
+    "generic": "Der Betrieb konnte nicht aufgenommen werden."
   }
 }

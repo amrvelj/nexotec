@@ -14552,7 +14552,7 @@ export interface components {
          * MarketplaceChannel
          * @enum {string}
          */
-        MarketplaceChannel: "autoscout24" | "carmarket" | "autolina";
+        MarketplaceChannel: "autoscout24";
         /**
          * MeRead
          * @description The caller's own record as My account shows it. The e-mail address is
@@ -15069,7 +15069,7 @@ export interface components {
          * OdometerSource
          * @enum {string}
          */
-        OdometerSource: "service_visit" | "sale" | "valuation" | "manual" | "import";
+        OdometerSource: "service_visit" | "sale" | "valuation" | "manual" | "import" | "stock_purchase";
         /** OffboardRequest */
         OffboardRequest: {
             /**
@@ -19533,6 +19533,8 @@ export interface components {
              * @default false
              */
             handoverNeedsPayment?: boolean;
+            /** Handovertotal */
+            handoverTotal?: string | null;
             /**
              * Id
              * Format: uuid

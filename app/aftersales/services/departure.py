@@ -433,9 +433,10 @@ def _refuse_invalid_amount(amount: Decimal) -> None:
         )
 
 
-def _leaving_total(db: Session, held: list[ServiceOrder]) -> Decimal:
+def leaving_total(db: Session, held: list[ServiceOrder]) -> Decimal:
     """What the orders that leave with the car cost the customer: the sum of their packages'
-    totals, as «Rechnungsbereit» made them (every live order of a handover is ready for billing)."""
+    totals, as «Rechnungsbereit» made them (every live order of a handover is ready for billing).
+    The one rule for both the refusal below and D12's total (KAN-1073)."""
 
     total = Decimal("0.00")
     for order in _live(held):
@@ -450,7 +451,7 @@ def _refuse_below_total(db: Session, *, held: list[ServiceOrder], amount: Decima
     full — the amount recorded is at least the total of the orders that leave. More is taken (the
     customer rounds up); less is refused, naming what is missing."""
 
-    total = _leaving_total(db, held)
+    total = leaving_total(db, held)
     if amount < total:
         raise ConflictError(
             f"The payment is CHF {amount}, the orders that leave come to CHF {total}: CHF {total - amount} "

@@ -181,7 +181,7 @@ describe('OfferGenerateReviewModal — a refusal in the UI language (KAN-437)', 
 
     await user.click(await buildButton())
     await user.click(await screen.findByRole('button', { name: i18n.t('offerWorkspace.generate.confirm') }))
-    expect(await screen.findByText(i18n.t('offerWorkspace.errors.saveRefused.offerHasContract', { contractNumber: 'V-000003' }))).toBeInTheDocument()
+    expect(await screen.findByText(i18n.t('apiRefusal.reasons.offer_has_contract', { contractNumber: 'V-000003' }))).toBeInTheDocument()
     expect(screen.queryByText(/edit the contract/)).not.toBeInTheDocument()
   })
 })

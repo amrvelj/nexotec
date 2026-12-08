@@ -221,13 +221,14 @@ def test_reconciliation_reports_a_feed_not_sent_fifteen_minutes_after_its_window
     tenant_id = uuid.uuid4()
     now = utcnow()
     record_change(db_session, tenant_id=tenant_id, channel=AS24, occurred_at=now - CAP - dt.timedelta(minutes=16))
-    record_change(db_session, tenant_id=tenant_id, channel=MarketplaceChannel.CARMARKET, occurred_at=now - CAP)
+    # Another Betrieb's feed, inside its window: not reported (KAN-1081: once another channel's).
+    record_change(db_session, tenant_id=uuid.uuid4(), channel=AS24, occurred_at=now - CAP)
     db_session.commit()
 
     (check,) = [
         c for c in reconciliation.CHECKS if getattr(c, "label", "").startswith("inventory_marketplace_feed_due not sent")
     ]
-    (overdue,) = [r for r in _rows(db_session) if r.channel == AS24]
+    (overdue,) = [r for r in _rows(db_session) if r.tenant_id == tenant_id]
     assert find_rows_in_state(db_session, check) == [(overdue.id, overdue.id)]
 
 

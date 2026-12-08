@@ -78,7 +78,7 @@ export function vinRefusalKey(err: unknown): string | null {
   // KAN-449: a valuation built from a configuration takes its VIN. The
   // dialog sends none beside a configuration; any other caller is told why.
   if (err instanceof ApiError && err.status === 422 && err.details?.reason === 'vin_differs_from_configuration') {
-    return 'valuationCreate.vinDiffersFromConfiguration'
+    return 'apiRefusal.reasons.vin_differs_from_configuration'
   }
   return isVinRefusal(err) ? 'common.invalidVin' : null
 }

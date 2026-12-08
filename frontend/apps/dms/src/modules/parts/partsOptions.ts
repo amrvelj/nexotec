@@ -1,4 +1,5 @@
 import type { FilterFieldDef, FilterPredicate } from '@nexotec/ui-kit'
+import { ApiError } from '../../api/client'
 import type { AreaSettingsRead, GridSchemaRead, PriceEntry } from '../../api/types'
 import { filterFieldsFromGridSchema, listQueryFilter } from '../../shared/gridSchema'
 import { formatCurrencyChf } from '../../utils/format'
@@ -29,6 +30,15 @@ export const articleHref = (id: string) => `${PARTS_PATH}/articles/${id}`
 export const supplierHref = (contactId: string) => `${PARTS_PATH}/suppliers/${contactId}`
 /** The contact itself, where his address and people are (T14's note). */
 export const contactHref = (contactId: string) => `/contacts/${contactId}`
+
+/** A list's read refused by the rights (403): said as the app's refusal, never as a failed load,
+ * and with no retry that would be refused again (KAN-1078). */
+export const isRefused = (error: unknown): boolean => error instanceof ApiError && error.status === 403
+
+/** A query's `retry`: a refusal is final, so it is said at once instead of after three tries with
+ * back-off (about seven seconds of loading rows for a technician on «Teile»); anything else is
+ * tried three times, as TanStack Query's default does (KAN-1078). */
+export const retryUnlessRefused = (failureCount: number, error: unknown): boolean => !isRefused(error) && failureCount < 3
 
 /** A price per unit as every CHF amount reads (ADR-076, `ui-formats.md`): `CHF 12'500.00`, as the
  * order's lines show theirs. The API keeps it to four decimals (`Numeric(12,4)`, ADR-261); whether

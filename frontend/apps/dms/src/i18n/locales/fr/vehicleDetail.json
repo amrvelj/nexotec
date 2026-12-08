@@ -64,7 +64,6 @@
     "current": "actuelle",
     "none": "Aucune plaque enregistrée",
     "wechselschild": "Plaque interchangeable",
-    "limitReached": "Vous avez consulté les plaques de nombreux véhicules en peu de temps. Veuillez réessayer plus tard.",
     "withheld": "Plaque masquée – limite atteinte",
     "number": "Numéro",
     "recordTitle": "Saisir une plaque",
@@ -102,7 +101,8 @@
       "sale": "Vente",
       "valuation": "Évaluation",
       "manual": "Manuel",
-      "import": "Importation"
+      "import": "Importation",
+      "stock_purchase": "Achat en stock"
     },
     "saveError": "Le relevé n'a pas pu être enregistré."
   },

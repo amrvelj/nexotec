@@ -18,7 +18,8 @@
     "leftStock": "This vehicle left stock on {{date}} (sold)."
   },
   "headline": {
-    "listPriceCaption": "List price – selling price not built yet"
+    "listPriceCaption": "List price – selling price not built yet",
+    "tradeInValueCaption": "Trade-in value"
   },
   "spec": {
     "firstRegistrationDate": "First registration",
@@ -26,7 +27,8 @@
     "stockNumber": "Stock number",
     "chassisNumber": "Chassis number",
     "vin": "VIN",
-    "daysInStock": "Days in stock"
+    "daysInStock": "Days in stock",
+    "fromTradeIn": "from the trade-in"
   },
   "commercial": {
     "title": "Commercial",

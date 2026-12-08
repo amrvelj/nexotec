@@ -133,8 +133,8 @@ export function OfferAccessoriesAndOptions<D extends SalesPricedDealRead>({
             ? t('contractDetail.errors.editRefused.staleVersion')
             : t('offerWorkspace.errors.saveRefused.staleVersion')
         )
-      } else if (details?.reason === 'contract_not_pending') setError(t('contractDetail.errors.editRefused.notPending'))
-      else if (details?.reason === 'contract_priced_without_inputs') setError(t('contractDetail.edit.pricedWithoutInputs'))
+      } else if (details?.reason === 'contract_not_pending') setError(t('apiRefusal.reasons.contract_not_pending'))
+      else if (details?.reason === 'contract_priced_without_inputs') setError(t('apiRefusal.reasons.contract_priced_without_inputs'))
       else setError(apiRefusalText(t, err, 'offerWorkspace.lineItems.error'))
       return false
     }

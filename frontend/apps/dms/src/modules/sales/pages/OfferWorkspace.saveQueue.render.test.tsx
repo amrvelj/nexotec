@@ -253,7 +253,7 @@ describe('OfferWorkspace — overlapping autosaves are sent one after the other 
 
     const alert = await screen.findByRole('alert', {}, { timeout: 3000 })
     expect(alert).toHaveTextContent(
-      i18n.t('offerWorkspace.errors.saveRefused.offerHasContract', { contractNumber: 'C-000007' })
+      i18n.t('apiRefusal.reasons.offer_has_contract', { contractNumber: 'C-000007' })
     )
   })
 })

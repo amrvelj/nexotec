@@ -8,8 +8,6 @@ import { apiRefusalText } from '../../../../utils/apiRefusal'
 
 const CHANNEL_LABEL_KEY: Record<MarketplaceChannel, string> = {
   autoscout24: 'AutoScout24',
-  carmarket: 'Carmarket',
-  autolina: 'Autolina',
 }
 
 interface ChannelPublishCardProps {

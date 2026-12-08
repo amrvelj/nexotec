@@ -43,6 +43,8 @@ const BEFORE_VIN = order({
   vehicleId: null,
   vehicleConfigurationId: 'config-1',
   vehicleLabel: 'ZH 862 002 · Volkswagen Golf 1.5 TSI Life',
+  // No record before the VIN, so no reading: the server sends none (`order_read.py`).
+  vehicleMileage: null,
 })
 
 const OTHERS: VinOtherOrderRead[] = [

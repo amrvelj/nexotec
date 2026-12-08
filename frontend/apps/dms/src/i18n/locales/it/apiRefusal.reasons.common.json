@@ -17,5 +17,18 @@
   "operator_not_allowed": "Questa condizione non vale per questo campo.",
   "invalid_filter_value": "Il valore del filtro non è valido.",
   "sort_malformed": "Questo ordinamento non è valido.",
-  "field_not_sortable": "Questo campo non può essere ordinato."
+  "field_not_sortable": "Questo campo non può essere ordinato.",
+  "ai_not_connected": "Per questa azienda non è collegato alcun fornitore IA.",
+  "contact_merged": "Questo contatto è stato unito a un altro. Collega il veicolo al contatto in cui è stato unito.",
+  "credit_block": "Questo contatto ha un blocco creditizio ({{reason}}). Un'offerta è comunque possibile; il contratto richiede lo sblocco del conto da parte della contabilità.",
+  "dealership_offboarded": "Questa azienda è chiusa. Una copia del suo archivio la prepara il supporto Nexotec.",
+  "do_not_contact": "Questo contatto è contrassegnato come «da non contattare». Il contratto non può essere confermato.",
+  "export_failed": "Questa esportazione non è riuscita – richiedetene una nuova.",
+  "export_requested": "L'esportazione è ancora in preparazione.",
+  "messaging_not_connected": "Nessun fornitore è collegato per questo canale. Collegane uno in Amministrazione › Integrazioni.",
+  "missing_contact": "Il contratto non ha ancora un contatto. Scegliere prima l’acquirente.",
+  "no_mailbox_connected": "Non è collegata nessuna casella. Colleghi la sua sotto «La mia casella», oppure un manager collega la casella dell'azienda.",
+  "outbox_drain_not_in_production": "In produzione il worker recapita gli eventi da sé.",
+  "own_mailbox_in_error": "La sua casella non può inviare al momento. La ricolleghi sotto «La mia casella».",
+  "setup_checklist_item_missing": "Manca un punto della configurazione: «{{item}}». Lo completi in Amministrazione › Configurazione."
 }

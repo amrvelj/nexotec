@@ -52,8 +52,7 @@
       "action": "Recapitare gli eventi",
       "result": "Recapitati: {{published}} · da riprovare: {{retried}} · scartati: {{dead}}",
       "resultMore": "Recapitati: {{published}} · da riprovare: {{retried}} · scartati: {{dead}} — ce ne sono altri, recapitare di nuovo.",
-      "failed": "Non è stato possibile recapitare gli eventi.",
-      "notInProduction": "In produzione il worker recapita gli eventi da sé."
+      "failed": "Non è stato possibile recapitare gli eventi."
     }
   },
   "sidebar": {
