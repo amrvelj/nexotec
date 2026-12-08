@@ -182,6 +182,10 @@ POST_WITHOUT_IF_MATCH = {
     "row) under his lock, keeping the replaced times; the order's version does not move",
     "/v1/service-orders/{order_id}/clocks/{clock_id}/corrections": "the desk's correction of a clock entry "
     "(an unversioned row) under the person's lock, keeping the replaced times; the order's version does not move",
+    # KAN-1005 (ruling 211, ADR-318): worked time added at the desk is a new clock entry, written like a start
+    # under the person's lock and refused on any overlap; the order's version does not move.
+    "/v1/service-orders/{order_id}/clocks": "the desk adds a stopped clock entry (an unversioned row) for a "
+    "technician under his lock, refused on an overlap with any clock of his; the order's version does not move",
 }
 
 # (method, path) -> (the model the route writes, why it takes no If-Match).
