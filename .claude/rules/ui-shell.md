@@ -74,7 +74,7 @@ of ui.md by KAN-615 (2026-11-13). Last verified against main@ddd3bda (2026-12-07
   in-app navigation the previous screen stays up until the next chunk arrives — never blank, no
   loader (React Router 7's `startTransition`; no render test pins it).
 - **The production build groups the start-up code by kind** (KAN-991, ADR-280): `react`, `icons`, `vendor`,
-  `locale`, `shared` (`chunkGroups.ts`, pinned by `src/architecture/chunk-groups.test.ts`); `experimental.chunkImportMap`
+  `shared`, no language (KAN-992) (`chunkGroups.ts`, pinned by `src/architecture/chunk-groups.test.ts`); `experimental.chunkImportMap`
   stays off — an edited start-up file renames the files importing it (`vite.config.ts`, KAN-1020, ADR-299).
 - **The technician's phone is the one exception to the 1280 × 720 minimum** (Anto, 2026-11-30; KAN-814 part 4b):
   `/workshop…` renders under the kit's `PhoneShell` (ADR-245; header with back and menu, one column ≤ 560 px, neutral —
