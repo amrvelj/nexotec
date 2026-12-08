@@ -19,6 +19,7 @@
   "editedOnly": "Modifiés uniquement",
   "count_one": "{{count, number}} clé",
   "count_other": "{{count, number}} clés",
+  "count_many": "{{count, number}} clés",
   "countEstimate": "Plus de {{count, number}} clés",
   "columns": {
     "key": "Clé",
@@ -84,6 +85,7 @@
     },
     "count_one": "{{count, number}} modèle",
     "count_other": "{{count, number}} modèles",
+    "count_many": "{{count, number}} modèles",
     "columns": {
       "code": "Code",
       "target": "Utilisation",

@@ -217,6 +217,7 @@
     "confirmNote": "Nulla viene salvato prima della conferma. La ripresa viene registrata.",
     "confirm_one": "Riprendi {{count, number}} modifica",
     "confirm_other": "Riprendi {{count, number}} modifiche",
+    "confirm_many": "Riprendi {{count, number}} modifiche",
     "done": "Ripreso da {{source}}: {{created, number}} nuovi, {{overwritten, number}} sovrascritti, {{skipped, number}} saltati.",
     "nothing": "L'azienda scelta non ha nulla da riprendere per questo.",
     "itemsLabel": "Cosa viene ripreso",

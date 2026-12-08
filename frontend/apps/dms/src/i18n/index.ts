@@ -36,10 +36,9 @@ function isSupported(language: string): language is SupportedLanguage {
 // the user's language, when a part of a language cannot be fetched, and when a
 // key turns out to be missing from the active language (see
 // `parseMissingKeyHandler` below) — then only the part that holds the key.
-// `localeKeyParity.test.ts` keeps the four languages on the same keys, so the
-// last case is a key no bundle has, or a plural form the active language needs
-// and lacks: French and Italian have no `_many` form, which their plural rules
-// ask for at exact millions, and English's `_other` then answers (KAN-1025).
+// `localeKeyParity.test.ts` keeps the four languages on the same keys, each
+// plural key with exactly the forms its language's plural rules use (French
+// and Italian `_many` too, KAN-1025), so the last case is a key no bundle has.
 // Until English is in, such a key shows the missing-key marker; Anto accepted
 // that on 2026-12-06 (ADR-293).
 //
