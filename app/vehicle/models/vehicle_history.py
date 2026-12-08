@@ -28,6 +28,8 @@ class OdometerSource(str, enum.Enum):
     VALUATION = "valuation"
     MANUAL = "manual"
     IMPORT = "import"
+    # KAN-949: the reading Stock held when it bought the car (`vin_assigned`).
+    STOCK_PURCHASE = "stock_purchase"
 
 
 class VehicleOdometerReading(PrimaryKeyMixin, TimestampMixin, Base):

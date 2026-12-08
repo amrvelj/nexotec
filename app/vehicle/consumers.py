@@ -44,6 +44,7 @@ from app.vehicle.services.merge import resolve_merged_id
 from app.vehicle.services.plate import PlateVersionRef
 from app.vehicle.services.plate_handover import record_plate_on_invoice_requested
 from app.vehicle.services.stock_holding import apply_stock_holding_message
+from app.vehicle.services.stock_purchase_record import apply_stock_purchase_message
 from app.vehicle.services.vehicle_history import record_odometer_reading
 
 
@@ -102,6 +103,17 @@ def handle_stock_holding_message(db: Session, message: OutboxMessage) -> None:
     (`services/stock_holding.py`), which the identity PATCH reads."""
 
     apply_stock_holding_message(db, message)
+
+
+def handle_stock_purchase_message(db: Session, message: OutboxMessage) -> None:
+    """KAN-949 — `inventory.pipeline_vehicle.vin_assigned` as
+    "vehicle.record_on_stock_purchase": the bought car's record takes its
+    configuration's catalogue variant and first registration where it has
+    none, the configuration is linked to it and the item's mileage becomes a
+    reading (`services/stock_purchase_record.py`). Flushes only; the harness
+    commits it with the processed-event row."""
+
+    apply_stock_purchase_message(db, message)
 
 
 def handle_stay_arrived_message(db: Session, message: OutboxMessage) -> None:

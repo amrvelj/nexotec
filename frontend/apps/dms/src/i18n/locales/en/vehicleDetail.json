@@ -101,7 +101,8 @@
       "sale": "Sale",
       "valuation": "Valuation",
       "manual": "Manual",
-      "import": "Import"
+      "import": "Import",
+      "stock_purchase": "Stock purchase"
     },
     "saveError": "The reading could not be saved."
   },

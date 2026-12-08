@@ -101,7 +101,8 @@
       "sale": "Vendita",
       "valuation": "Valutazione",
       "manual": "Manuale",
-      "import": "Importazione"
+      "import": "Importazione",
+      "stock_purchase": "Acquisto a magazzino"
     },
     "saveError": "Impossibile salvare la lettura."
   },

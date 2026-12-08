@@ -172,8 +172,9 @@ from app.vehicle.consumers import (
     handle_stay_departed_message,
     handle_stay_vehicle_identified_message,
     handle_stock_holding_message,
+    handle_stock_purchase_message,
 )
-from app.vehicle.public import STOCK_HOLDING_CONSUMERS
+from app.vehicle.public import STOCK_HOLDING_CONSUMERS, STOCK_PURCHASE_CONSUMER
 
 logger = logging.getLogger("app.worker")
 
@@ -434,6 +435,11 @@ def register_handlers(transport: InProcessTransport) -> None:
     # without asking Stock, and the Vehicle 360 links to «VIN korrigieren».
     for event_type, consumer_name in STOCK_HOLDING_CONSUMERS.items():
         transport.register(event_type, consumer_name=consumer_name, handler=handle_stock_holding_message)
+    # KAN-949 — the bought car's record learns its make, model, first
+    # registration, configuration and mileage from the same fact.
+    transport.register(
+        STOCK_PURCHASE_CONSUMER[0], consumer_name=STOCK_PURCHASE_CONSUMER[1], handler=handle_stock_purchase_message
+    )
     # KAN-216 (D-A-40, FR-A-49/50) — Web Push is a pointer to the inbox: the
     # title and link of a delivered notification, and one pointer per digest.
     transport.register(

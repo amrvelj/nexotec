@@ -15049,7 +15049,7 @@ export interface components {
          * OdometerSource
          * @enum {string}
          */
-        OdometerSource: "service_visit" | "sale" | "valuation" | "manual" | "import";
+        OdometerSource: "service_visit" | "sale" | "valuation" | "manual" | "import" | "stock_purchase";
         /** OffboardRequest */
         OffboardRequest: {
             /**
