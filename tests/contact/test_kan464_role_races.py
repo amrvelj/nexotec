@@ -31,7 +31,7 @@ from tests.contact.test_contact_vehicle_party_close_rule import (
     _run,
     _wait_until_a_backend_waits_on_a_lock,
 )
-from tests.race_support import hold_until_released
+from tests.race_support import hold_until_released, wait_until_paused
 
 
 def _contact(db_session, group_id: uuid.UUID, name: str, roles: tuple[ContactRole, ...]) -> Contact:
@@ -154,7 +154,7 @@ def test_a_role_patch_racing_a_merge_that_brings_the_same_role_sees_it(engine, d
 
     merge = _run("merge", errors, _merge)
     try:
-        assert reached.wait(timeout=10), "the merge never reached its pause"
+        wait_until_paused(reached, merge, errors, "the merge never reached its pause")
         patch = _run("patch", errors, _give_supplier)
         _wait_until_a_backend_waits_on_a_lock(engine)
         release.set()

@@ -23,7 +23,7 @@ from sqlalchemy.orm import Session
 
 import app.sales.services.trade_in as trade_in_module
 from app.sales.models.contract import ContractStatus, SalesContract
-from tests.race_support import hold_until_released
+from tests.race_support import LOCK_WAIT_SECONDS, hold_until_released
 from tests.sales.test_sales_contract_edit import (
     _contact_born_contract,
     _manual_car,
@@ -74,7 +74,7 @@ def test_a_trade_in_save_holds_the_contracts_row_lock_until_its_commit(client, d
         saver = threading.Thread(target=save_trade_in)
         saver.start()
         try:
-            assert in_lookup.wait(10), "the trade-in save never reached its vehicle lookup"
+            assert in_lookup.wait(LOCK_WAIT_SECONDS), "the trade-in save never reached its vehicle lookup"
             probe = Session(bind=engine)
             try:
                 with pytest.raises(OperationalError) as refused:

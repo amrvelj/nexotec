@@ -35,7 +35,7 @@ from app.parts.services import suppliers as suppliers_service
 from tests import parts_support as p
 from tests.contact.test_contact_vehicle_party_close_rule import _merge, _run
 from tests.postgres_only import ROW_LOCKS
-from tests.race_support import hold_until_released, wait_until_a_backend_waits_on_a_lock
+from tests.race_support import hold_until_released, wait_until_a_backend_waits_on_a_lock, wait_until_paused
 from tests.stock_support import supplier_contact
 from tests.token_support import dealer_group_of
 
@@ -115,7 +115,7 @@ def test_a_save_in_flight_during_the_merge_is_moved_to_the_survivor(engine, db_s
 
     saver = _run("saving", errors, saving)
     try:
-        assert reached.wait(timeout=10), "the save never read its contact"
+        wait_until_paused(reached, saver, errors, "the save never read its contact")
         with factory() as merging:
             _merge(merging, duplicate, survivor, group_id)  # commits; takes no Parts lock
         consumer = _run("consumer", errors, consuming)
@@ -152,7 +152,7 @@ def test_a_save_while_the_consumer_moves_the_row_waits_and_reads_the_contact_mer
 
     consumer = _run("consumer", errors, consuming)
     try:
-        assert reached.wait(timeout=10), "the consumer never ran"
+        wait_until_paused(reached, consumer, errors, "the consumer never ran")
         saver = _run("saving", errors, saving)
         wait_until_a_backend_waits_on_a_lock(engine)  # the save waits on the consumer's lock
         release.set()
@@ -185,7 +185,7 @@ def test_two_first_saves_for_one_contact_keep_one_row_and_tell_the_second_it_is_
 
     one = _run("first", errors, first)
     try:
-        assert reached.wait(timeout=10), "the first save never read its contact"
+        wait_until_paused(reached, one, errors, "the first save never read its contact")
         two = _run("second", errors, second)
         wait_until_a_backend_waits_on_a_lock(engine)  # the second waits on the contact's lock
         release.set()
@@ -226,7 +226,7 @@ def test_a_first_save_for_the_survivor_while_the_consumer_runs_waits_and_meets_t
 
     consumer = _run("consumer", errors, consuming)
     try:
-        assert reached.wait(timeout=10), "the consumer never read the survivor's name"
+        wait_until_paused(reached, consumer, errors, "the consumer never read the survivor's name")
         saver = _run("saving", errors, saving)
         wait_until_a_backend_waits_on_a_lock(engine)  # the save waits on the survivor's lock
         release.set()
@@ -266,7 +266,7 @@ def test_a_survivor_merged_on_while_the_consumer_waits_does_not_keep_the_row(eng
 
     consumer = _run("consumer", errors, consuming)
     try:
-        assert reached.wait(timeout=10), "the consumer never read where the chain ends"
+        wait_until_paused(reached, consumer, errors, "the consumer never read where the chain ends")
         with factory() as merging:
             _merge(merging, survivor, final, group_id)
         with factory() as session:

@@ -40,7 +40,7 @@ from app.core.base import utcnow
 from app.core.errors import ConflictError
 from app.core.outbox_model import OutboxMessage
 from app.vehicle.services.vehicle_mdm import create_vehicle_mdm
-from tests.race_support import hold_until_released, wait_until_a_backend_waits_on_a_lock
+from tests.race_support import hold_until_released, wait_until_a_backend_waits_on_a_lock, wait_until_paused
 
 OWNER = VehiclePartyRole.OWNER
 
@@ -491,7 +491,7 @@ def test_a_disconnect_racing_an_allocation_closes_the_row_once(engine, db_sessio
         stale = get_contact_vehicle_or_404(disconnect_session, contact_id=alice.id, party_id=alice_party.id)
         disconnect_session.commit()  # end the read; the row is still open in memory
         allocation = _run("allocation", errors, _allocation)
-        assert reached.wait(timeout=10), "the allocation never reached its insert"
+        wait_until_paused(reached, allocation, errors, "the allocation never reached its insert")
 
         def _disconnect():
             delete_contact_vehicle(disconnect_session, party=stale, actor_id=uuid.uuid4(), acting_dealership_id=None, group_id=group_id)
@@ -540,7 +540,7 @@ def test_a_reopen_racing_an_allocation_leaves_one_open_holder(engine, db_session
 
     allocation = _run("allocation", errors, _allocation)
     try:
-        assert reached.wait(timeout=10), "the allocation never reached its insert"
+        wait_until_paused(reached, allocation, errors, "the allocation never reached its insert")
         reopen = _run("reopen", errors, _reopen)
         _wait_until_a_backend_waits_on_a_lock(engine)  # the reopen waits on the allocation's advisory lock
         release.set()
@@ -598,7 +598,7 @@ def test_a_merge_racing_an_allocation_waits_for_it_and_closes_nothing_twice(engi
 
     allocation = _run("allocation", errors, _allocation)
     try:
-        assert reached.wait(timeout=10), "the allocation never reached its insert"
+        wait_until_paused(reached, allocation, errors, "the allocation never reached its insert")
         merge = _run("merge", errors, _merge)
         _wait_until_a_backend_waits_on_a_lock(engine)  # the merge waits on the allocation's advisory lock
         release.set()
@@ -766,7 +766,7 @@ def test_an_allocation_to_the_duplicate_racing_its_merge_lands_on_the_survivor(e
 
     allocation = _run("allocation", errors, _allocation)
     try:
-        assert reached.wait(timeout=10), "the allocation never reached its insert"
+        wait_until_paused(reached, allocation, errors, "the allocation never reached its insert")
         merge = _run("merge", errors, _merging)
         _wait_until_a_backend_waits_on_a_lock(engine)  # the merge waits on the duplicate's contact row
         release.set()
@@ -822,7 +822,7 @@ def test_an_allocation_to_the_duplicate_after_its_merge_locked_it_is_refused(eng
 
     merge = _run("merge", errors, _merging)
     try:
-        assert reached.wait(timeout=10), "the merge never re-pointed the parties"
+        wait_until_paused(reached, merge, errors, "the merge never re-pointed the parties")
         allocation = _run("allocation", errors, _allocation)
         _wait_until_a_backend_waits_on_a_lock(engine)  # the allocation waits on the duplicate's contact row
         release.set()
@@ -969,7 +969,7 @@ def test_a_history_create_racing_its_contacts_merge_is_refused(engine, db_sessio
 
     merge = _run("merge", errors, _merging)
     try:
-        assert reached.wait(timeout=10), "the merge never re-pointed the parties"
+        wait_until_paused(reached, merge, errors, "the merge never re-pointed the parties")
         history = _run("history", errors, _history)
         _wait_until_a_backend_waits_on_a_lock(engine)  # the create waits on the duplicate's contact row
         release.set()
@@ -1032,7 +1032,7 @@ def test_a_merge_into_a_contact_whose_own_merge_is_in_flight_is_refused(engine, 
 
     first = _run("merge-d-into-t", errors, _merge_d_into_t)
     try:
-        assert reached.wait(timeout=10), "merge D→T never re-pointed the parties"
+        wait_until_paused(reached, first, errors, "merge D→T never re-pointed the parties")
         second = _run("merge-x-into-d", errors, _merge_x_into_d)
         _wait_until_a_backend_waits_on_a_lock(engine)  # X→D waits on D's contact row
         release.set()
@@ -1098,7 +1098,7 @@ def test_two_merges_in_opposite_directions_never_both_commit(engine, db_session,
 
     first = _run("merge-a-into-b", errors, _merge_a_into_b)
     try:
-        assert reached.wait(timeout=10), "merge A→B never re-pointed the parties"
+        wait_until_paused(reached, first, errors, "merge A→B never re-pointed the parties")
         second = _run("merge-b-into-a", errors, _merge_b_into_a)
         _wait_until_a_backend_waits_on_a_lock(engine)
         release.set()
@@ -1191,7 +1191,7 @@ def test_a_merge_x_into_d_holding_d_first_ends_with_x_naming_t(engine, db_sessio
 
     first = _run("merge-x-into-d", errors, _merge_x_into_d)
     try:
-        assert reached.wait(timeout=10), "merge X→D never re-pointed the parties"
+        wait_until_paused(reached, first, errors, "merge X→D never re-pointed the parties")
         second = _run("merge-d-into-t", errors, _merge_d_into_t)
         _wait_until_a_backend_waits_on_a_lock(engine)  # D→T waits on D's contact row
         release.set()

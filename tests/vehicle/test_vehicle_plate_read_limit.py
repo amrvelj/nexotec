@@ -25,7 +25,7 @@ from app.vehicle.services.plate_read_guard import (
 )
 from app.vehicle.services.vehicle_mdm import create_vehicle_mdm
 from tests.plate_support import seed_plate
-from tests.race_support import hold_until_released
+from tests.race_support import LOCK_WAIT_SECONDS, hold_until_released
 from tests.token_support import dealer_group_of
 
 LIMIT = 3
@@ -297,7 +297,7 @@ def test_concurrent_reads_by_one_user_cannot_both_slip_under_the_limit(engine, d
     second = threading.Thread(target=_read, args=(vehicles[1].id,), name="second")
     first.start()
     try:
-        assert first_counted.wait(timeout=10)
+        assert first_counted.wait(timeout=LOCK_WAIT_SECONDS)
         second.start()
         second.join(timeout=1)
         assert second.is_alive()  # blocked behind the first read's lock

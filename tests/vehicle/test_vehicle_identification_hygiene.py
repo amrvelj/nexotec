@@ -175,7 +175,7 @@ def test_a_variant_another_session_is_storing_is_re_read_not_a_failure(db_sessio
     second = threading.Thread(target=_second, name="second")
     try:
         second.start()
-        assert backend_known.wait(timeout=10), "the second session never started"
+        assert backend_known.wait(timeout=LOCK_WAIT_SECONDS), "the second session never started"
         deadline = time.monotonic() + LOCK_WAIT_SECONDS
         while not _waits_on_a_lock(outcome.get("pid")) and time.monotonic() < deadline and second.is_alive():
             time.sleep(0.05)

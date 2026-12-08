@@ -34,7 +34,7 @@ from tests.contact.test_contact_fr17_fields import _bearer, _create_dealer, _cre
 from tests.contact.test_contact_vehicle_party_close_rule import _contact as _vp_contact
 from tests.contact.test_contact_vehicle_party_close_rule import _merge, _postgres_only, _run
 from tests.membership_support import platform_admin
-from tests.race_support import hold_until_released
+from tests.race_support import hold_until_released, wait_until_paused
 
 
 def _contact_with_advisor(client, dealer_id: str, advisor: dict) -> dict:
@@ -289,7 +289,7 @@ def test_the_job_racing_a_merge_that_repoints_earlier_merges_is_no_deadlock(engi
     errors: list[Exception] = []
     try:
         merge = _run("merge", errors, lambda: (_merge(merge_db, d_id, t_id, group_id), merge_db.commit()))
-        assert reached.wait(timeout=10), "the merge never reached its re-point of earlier merges"
+        wait_until_paused(reached, merge, errors, "the merge never reached its re-point of earlier merges")
         job = _run("job", errors, lambda: refresh_advisor_labels(job_db))
         job.join(timeout=10)
         assert not job.is_alive(), "the job waited on the merge's rows"

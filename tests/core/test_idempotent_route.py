@@ -37,6 +37,7 @@ from app.core.idempotent_route import (
     replay_stored_response,
 )
 from app.db import get_db
+from tests.race_support import LOCK_WAIT_SECONDS
 
 _postgres_only = pytest.mark.skipif(
     not os.environ.get("DMS_TEST_DATABASE_URL"),
@@ -90,7 +91,7 @@ def _build_app(backend: _Backend, engine) -> FastAPI:
     def create_slow_thing(body: Thing, principal: Principal = Depends(get_current_principal)):
         backend.calls.append(body.name)
         backend.started.set()
-        assert backend.proceed.wait(10)
+        assert backend.proceed.wait(LOCK_WAIT_SECONDS)
         return {"id": str(uuid.uuid4()), "name": body.name}
 
     def _managers_only(principal: Principal = Depends(get_current_principal)) -> Principal:
@@ -245,7 +246,7 @@ def test_a_concurrent_twin_gets_409_and_never_runs_the_route(test_client, backen
     )
     thread.start()
     try:
-        assert backend.started.wait(10)
+        assert backend.started.wait(LOCK_WAIT_SECONDS)
         [claim] = _records(db_session)
         assert claim.response_status is None
 

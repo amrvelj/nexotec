@@ -45,7 +45,7 @@ from tests.identity_support import (
     recover,
 )
 from tests.platform.test_identity_mfa import _enrol_totp
-from tests.race_support import hold_until_released
+from tests.race_support import hold_until_released, wait_until_paused
 
 
 def _race(engine, monkeypatch, *, owner, attribute: str, first, second, after: bool = False) -> dict[str, int]:
@@ -75,7 +75,7 @@ def _race(engine, monkeypatch, *, owner, attribute: str, first, second, after: b
     one = _run("first", errors, lambda: codes.__setitem__("first", first().status_code))
     two = None
     try:
-        assert reached.wait(timeout=10), f"the first request never reached {attribute}"
+        wait_until_paused(reached, one, errors, f"the first request never reached {attribute}")
         two = _run("second", errors, lambda: codes.__setitem__("second", second().status_code))
         _wait_until_a_backend_waits_on_a_lock(engine)
         release.set()

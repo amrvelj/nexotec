@@ -30,7 +30,7 @@ from tests.contact.test_contact_vehicle_party_close_rule import (
     _run,
     _wait_until_a_backend_waits_on_a_lock,
 )
-from tests.race_support import hold_until_released
+from tests.race_support import hold_until_released, wait_until_paused
 
 _CODES = frozenset({"fleet", "leasing"})
 
@@ -145,7 +145,7 @@ def test_a_contact_group_patch_racing_a_merge_that_brings_the_same_group_is_a_40
 
     merge = _run("merge-x-into-t", errors, _merge_x_into_t)
     try:
-        assert reached.wait(timeout=10), "the merge never reached its pause"
+        wait_until_paused(reached, merge, errors, "the merge never reached its pause")
         patch = _run("patch-t", errors, _patch_t)
         _wait_until_a_backend_waits_on_a_lock(engine)  # the PATCH waits on the merge
         release.set()

@@ -171,7 +171,7 @@ def test_a_confirmation_queued_behind_a_failing_one_commits_and_the_compensation
         # about never depends on which waiter Postgres wakes first.
         first_sessions.append(None)
         if len(first_sessions) >= 2:
-            assert second_holds_the_lock.wait(10), "the second confirmation never took the contract's lock"
+            assert second_holds_the_lock.wait(LOCK_WAIT_SECONDS), "the second confirmation never took the contract's lock"
         return factory()
 
     second: dict[str, object] = {}

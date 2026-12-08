@@ -36,7 +36,7 @@ from tests import identapi_fixtures as fix
 from tests import identapi_support as fx
 from tests.identapi_support import FakeAutoi
 from tests.postgres_only import NEEDS_ITS_OWN_CONNECTION
-from tests.race_support import hold_until_released
+from tests.race_support import LOCK_WAIT_SECONDS, hold_until_released
 from tests.vehicle.test_provider_code_map_seed import _seed_migration
 
 KIND_CODE = "01"
@@ -342,7 +342,7 @@ def test_two_opens_of_the_same_brand_at_once_send_one_request(db_session, engine
 
     first = threading.Thread(target=open_in, args=("first",))
     first.start()
-    assert fake.entered.wait(10), "the first open reached the provider"
+    assert fake.entered.wait(LOCK_WAIT_SECONDS), "the first open reached the provider"
 
     # KAN-1003: the first is released only once the second is seen polling
     # for its claim — observed, not a 0.5 s timer that a slow start outruns.
