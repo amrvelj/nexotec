@@ -12,6 +12,11 @@ order list reads, and is the projection's only writer
 `refresh` runs inside every write that changes an input: every change of
 the order goes through `service_order.record_order_change`, which calls it,
 and the creation of an order and the arrival of its car call it too.
+
+KAN-1039: `refresh` reads each of the order's tables once (`read_rows`) and works every input out
+of those rows (`counted_labour_of`, `labour_to_check_of`, `current_check`, `fail_positions_of`); a
+write that has read them itself hands them over (`rows=`), and gets them back with the inputs
+(`refresh_with`) for the order's read at its end. Nothing is kept beyond the request.
 """
 
 from __future__ import annotations
@@ -103,6 +108,104 @@ def stays_of(db: Session, order_id: uuid.UUID) -> list[ServiceStay]:
     )
 
 
+@dataclasses.dataclass(frozen=True)
+class OrderRows:
+    """What one request has read of an order's own tables (KAN-1039), handed to every rule that
+    needs them instead of each asking again. Current only while nothing is added to or deleted
+    from these tables after the read — a change of a row read here is seen (the rows are the
+    session's own objects). Never kept beyond the request. Read by `read_rows`, as the database
+    holds them."""
+
+    # Every job, removed ones included (ADR-278 (2)), by sort index.
+    every_job: list[ServiceOrderJob]
+    # The order's positions, by sort index.
+    positions: list[ServiceOrderPosition]
+    # Every answer of the order, oldest first.
+    answers: list[ServiceOrderJobAnswer]
+    # Every quality check of the order, newest first.
+    checks: list[ServiceOrderQualityCheck]
+    # The order's stays, latest arrival last.
+    stays: list[ServiceStay]
+
+    @property
+    def jobs(self) -> list[ServiceOrderJob]:
+        """The live jobs (`live_job()`)."""
+
+        return [job for job in self.every_job if job.removed_at is None]
+
+
+def _as_stored(db: Session, stmt):
+    # The rows as the database holds them, also those this request made or changed (a price typed
+    # «100.00» reads «100.0000», as the order's read showed it before KAN-1039 kept the rows). The
+    # session is flushed first, so nothing pending is overwritten.
+    return list(db.scalars(stmt.execution_options(populate_existing=True)))
+
+
+def jobs_of(db: Session, order: ServiceOrder) -> list[ServiceOrderJob]:
+    """Every job of the order, removed ones included, by sort index (`OrderRows.every_job`)."""
+
+    db.flush()
+    return _as_stored(
+        db,
+        select(ServiceOrderJob)
+        .where(ServiceOrderJob.service_order_id == order.id)
+        .order_by(ServiceOrderJob.sort_index, ServiceOrderJob.id),
+    )
+
+
+def positions_of(db: Session, order: ServiceOrder) -> list[ServiceOrderPosition]:
+    """The order's positions by sort index (`OrderRows.positions`)."""
+
+    db.flush()
+    return _as_stored(
+        db,
+        select(ServiceOrderPosition)
+        .where(ServiceOrderPosition.service_order_id == order.id)
+        .order_by(ServiceOrderPosition.sort_index, ServiceOrderPosition.id),
+    )
+
+
+def _answers(db: Session, order: ServiceOrder) -> list[ServiceOrderJobAnswer]:
+    return _as_stored(
+        db,
+        select(ServiceOrderJobAnswer)
+        .where(ServiceOrderJobAnswer.service_order_id == order.id)
+        .order_by(ServiceOrderJobAnswer.recorded_at, ServiceOrderJobAnswer.id),
+    )
+
+
+def read_rows(
+    db: Session,
+    order: ServiceOrder,
+    *,
+    every_job: list[ServiceOrderJob] | None = None,
+    positions: list[ServiceOrderPosition] | None = None,
+) -> OrderRows:
+    """The order's jobs, positions, answers, checks and stays, one read each, after a flush and
+    as the database holds them. `every_job`, `positions`: those the caller has read already
+    (`jobs_of`, `positions_of`) and that are still current — none added or deleted since."""
+
+    db.flush()
+    return OrderRows(
+        every_job=every_job if every_job is not None else jobs_of(db, order),
+        positions=positions if positions is not None else positions_of(db, order),
+        answers=_answers(db, order),
+        checks=_as_stored(
+            db,
+            select(ServiceOrderQualityCheck)
+            .where(ServiceOrderQualityCheck.service_order_id == order.id)
+            .order_by(ServiceOrderQualityCheck.checked_at.desc(), ServiceOrderQualityCheck.id.desc()),
+        ),
+        stays=_as_stored(
+            db,
+            select(ServiceStay)
+            .join(ServiceOrderStay, ServiceOrderStay.stay_id == ServiceStay.id)
+            .where(ServiceOrderStay.service_order_id == order.id)
+            .order_by(ServiceStay.arrived_at, ServiceStay.id),
+        ),
+    )
+
+
 def counted_labour(db: Session, order: ServiceOrder) -> list[ServiceOrderPosition]:
     """The labour that counts for «work done»: of the accepted jobs not stopped (decision
     50). A job the customer stopped («hours billed») stays accepted but its labour no longer
@@ -136,34 +239,35 @@ def counted_labour_of(
 
 
 def labour_to_check(db: Session, order: ServiceOrder, labour: list[ServiceOrderPosition]) -> list[ServiceOrderPosition]:
+    """`labour_to_check_of` for an order whose rows the caller has not read."""
+
+    jobs = [job for job in jobs_of(db, order) if job.removed_at is None]
+    return labour_to_check_of(jobs, positions_of(db, order), _answers(db, order), labour)
+
+
+def labour_to_check_of(
+    jobs: Iterable[ServiceOrderJob],
+    positions: Iterable[ServiceOrderPosition],
+    answers: Iterable[ServiceOrderJobAnswer],
+    labour: list[ServiceOrderPosition],
+) -> list[ServiceOrderPosition]:
     """The labour whose «Prüfung nötig» counts (section 3.6, «no position has check needed»):
     the counted labour, and labour **done** on a job that was accepted and now waits for the
     customer's answer again (ruling 30) — work done that needs the check does not stop needing
     it because its job's amount moved. Not a declined or stopped job's, not a job never
-    accepted (KAN-815 review)."""
+    accepted (KAN-815 review). `jobs`, `positions`, `answers`: the order's live jobs, its
+    positions and all of its answers, as the caller has read them (KAN-1039)."""
 
     counted = {p.id for p in labour}
-    ever_accepted = set(
-        db.scalars(
-            select(ServiceOrderJobAnswer.job_id).where(
-                ServiceOrderJobAnswer.service_order_id == order.id,
-                ServiceOrderJobAnswer.result == AnswerResult.ACCEPTED,
-            )
-        )
-    )
-    waiting_again = set(
-        db.scalars(
-            select(ServiceOrderJob.id).where(
-                ServiceOrderJob.service_order_id == order.id,
-                ServiceOrderJob.answer_state == JobAnswerState.WAITING,
-                ServiceOrderJob.stopped_at.is_(None),
-                live_job(),
-            )
-        )
-    ) & ever_accepted
+    ever_accepted = {a.job_id for a in answers if a.result is AnswerResult.ACCEPTED}
+    waiting_again = {
+        job.id
+        for job in jobs
+        if job.answer_state is JobAnswerState.WAITING and job.stopped_at is None and job.removed_at is None
+    } & ever_accepted
     done_waiting = [
         p
-        for p in db.scalars(select(ServiceOrderPosition).where(ServiceOrderPosition.service_order_id == order.id))
+        for p in positions
         if p.kind in _LABOUR and p.job_id in waiting_again and p.state is PositionState.DONE and p.id not in counted
     ]
     return list(labour) + done_waiting
@@ -189,36 +293,42 @@ def latest_check(
 def fail_positions(
     db: Session, order: ServiceOrder, *, checks: Sequence[ServiceOrderQualityCheck] | None = None
 ) -> list[ServiceOrderPosition]:
+    """`fail_positions_of` for an order whose rows the caller has not read."""
+
+    latest = latest_check(db, order, checks=checks)
+    if latest is None or latest.passed:
+        return []
+    return fail_positions_of(jobs_of(db, order), positions_of(db, order), [latest])
+
+
+def fail_positions_of(
+    every_job: Iterable[ServiceOrderJob],
+    positions: Iterable[ServiceOrderPosition],
+    checks: Sequence[ServiceOrderQualityCheck],
+) -> list[ServiceOrderPosition]:
     """The positions that hold a failed check open (Anto, 2026-12-01, KAN-891 Q3 option A): when
     the order's latest check failed, its labour carrying «Prüfung nötig» on a job that check judged
     (`judged_job_ids`) which the customer has neither declined nor stopped — whatever the job's
     answer state otherwise (a rework re-priced makes it wait again) and whether the position is
-    done or open again. Empty when no fail is open.
+    done or open again. Empty when no fail is open. `every_job`, `positions`, `checks`: the order's
+    jobs, its positions and its checks newest first, as the caller has read them (KAN-1039).
 
     The fail ends only with a pass, or with the customer's no or stop on the failed work, never by
     an edit at the desk: while it is open, «Prüfung nötig» on these positions is not unticked, and
     neither they nor their job are deleted (`positions.refuse_fail_held`)."""
 
-    latest = latest_check(db, order, checks=checks)
+    latest = checks[0] if checks else None
     if latest is None or latest.passed:
         return []
     judged = {uuid.UUID(job_id) for job_id in latest.judged_job_ids}
     if not judged:
         return []
-    return list(
-        db.scalars(
-            select(ServiceOrderPosition)
-            .join(ServiceOrderJob, ServiceOrderJob.id == ServiceOrderPosition.job_id)
-            .where(
-                ServiceOrderPosition.service_order_id == order.id,
-                ServiceOrderPosition.kind.in_(_LABOUR),
-                ServiceOrderPosition.check_needed.is_(True),
-                ServiceOrderJob.id.in_(judged),
-                ServiceOrderJob.answer_state != JobAnswerState.DECLINED,
-                ServiceOrderJob.stopped_at.is_(None),
-            )
-        )
-    )
+    open_jobs = {
+        job.id
+        for job in every_job
+        if job.id in judged and job.answer_state is not JobAnswerState.DECLINED and job.stopped_at is None
+    }
+    return [p for p in positions if p.kind in _LABOUR and p.check_needed and p.job_id in open_jobs]
 
 
 def quality_check_failed(db: Session, order: ServiceOrder) -> bool:
@@ -237,6 +347,7 @@ def current_check(
     *,
     labour: list[ServiceOrderPosition],
     checks: Sequence[ServiceOrderQualityCheck] | None = None,
+    answers: Iterable[ServiceOrderJobAnswer] | None = None,
 ) -> ServiceOrderQualityCheck | None:
     """The order's latest quality check while it still holds (KAN-815; decision 84; ADR-244).
     It no longer holds once, after it, a job was accepted (the recorded answers, never a job's
@@ -246,7 +357,8 @@ def current_check(
     and done once more). A **failed** check also ends with a stop or a no recorded after it on a
     job it judged (`judged_job_ids`: the jobs of `labour_to_check` when the check was made) — the
     customer refused the rework — and the car waits for a new check (otherwise a declined rework
-    would hold it «in work» for good). A no to any other job ends nothing. None: no check holds."""
+    would hold it «in work» for good). A no to any other job ends nothing. None: no check holds.
+    `answers`: every answer of the order when the caller has read them (KAN-1039)."""
 
     latest = latest_check(db, order, checks=checks)
     if latest is None:
@@ -254,12 +366,18 @@ def current_check(
     after = latest.checked_at
     if any(p.done_at is not None and p.done_at > after for p in labour):
         return None
-    answers_after = db.execute(
-        select(ServiceOrderJobAnswer.job_id, ServiceOrderJobAnswer.result).where(
-            ServiceOrderJobAnswer.service_order_id == order.id,
-            ServiceOrderJobAnswer.recorded_at > after,
-        )
-    ).all()
+    if answers is None:
+        answers_after = [
+            (job_id, result)
+            for job_id, result in db.execute(
+                select(ServiceOrderJobAnswer.job_id, ServiceOrderJobAnswer.result).where(
+                    ServiceOrderJobAnswer.service_order_id == order.id,
+                    ServiceOrderJobAnswer.recorded_at > after,
+                )
+            ).all()
+        ]
+    else:
+        answers_after = [(a.job_id, a.result) for a in answers if a.recorded_at > after]
     # A stop or a no ends a fail only on a job the check judged (its labour counted then): a no
     # to a recommendation, or to a job that waited for the answer again, ends nothing.
     judged = set() if latest.passed else set(latest.judged_job_ids)
@@ -277,30 +395,56 @@ def current_check(
     return None if accepted_after or clocked_after else latest
 
 
-def inputs_for(db: Session, order: ServiceOrder) -> StatusInputs:
-    stays = stays_of(db, order.id)
-    labour = counted_labour(db, order)
-    check = current_check(db, order, labour=labour)
+def inputs_for(db: Session, order: ServiceOrder, *, rows: OrderRows | None = None) -> StatusInputs:
+    """The status' inputs. `rows`: the order's rows when the caller has read them and they are
+    current (`OrderRows`); else read here. Either way the clocks are asked here: one EXISTS for a
+    running clock, one for a start after the latest check."""
+
+    if rows is None:
+        rows = read_rows(db, order)
+    jobs = rows.jobs
+    labour = counted_labour_of(jobs, rows.positions)
+    check = current_check(db, order, labour=labour, checks=rows.checks, answers=rows.answers)
     return StatusInputs(
         order_state=order.state,
-        car_here=any(stay.departed_at is None for stay in stays),
-        car_left=bool(stays) and all(stay.departed_at is not None for stay in stays),
+        car_here=any(stay.departed_at is None for stay in rows.stays),
+        car_left=bool(rows.stays) and all(stay.departed_at is not None for stay in rows.stays),
         clock_running=work_guard.clock_running_on_order(db, tenant_id=order.tenant_id, order_id=order.id),
         labour_count=len(labour),
         labour_done=sum(1 for p in labour if p.state is PositionState.DONE),
-        check_needed=any(p.check_needed for p in labour_to_check(db, order, labour)),
+        check_needed=any(p.check_needed for p in labour_to_check_of(jobs, rows.positions, rows.answers, labour)),
         check_passed=check is not None and check.passed,
         check_failed=check is not None and not check.passed,
-        fail_open=quality_check_failed(db, order),
+        fail_open=bool(fail_positions_of(rows.every_job, rows.positions, rows.checks)),
     )
 
 
-def refresh(db: Session, order: ServiceOrder) -> WorkshopStatus:
+@dataclasses.dataclass(frozen=True)
+class Refreshed:
+    """What `refresh_with` read and worked out, for the order's read at the end of the same write
+    (KAN-1039): current as long as the write adds or deletes no row of `rows` after it."""
+
+    status: WorkshopStatus
+    inputs: StatusInputs
+    rows: OrderRows
+
+
+def refresh(db: Session, order: ServiceOrder, *, rows: OrderRows | None = None) -> WorkshopStatus:
     """Works the status and the mark «Kontrolle nicht bestanden» out and writes them into the
-    projection. Inside the caller's transaction; flushes, does not commit."""
+    projection. Inside the caller's transaction; flushes, does not commit. `rows`: the order's
+    rows when the caller has read them and they are current (`OrderRows`); else read here,
+    after the flush."""
+
+    return refresh_with(db, order, rows=rows).status
+
+
+def refresh_with(db: Session, order: ServiceOrder, *, rows: OrderRows | None = None) -> Refreshed:
+    """`refresh`, answering the rows and the inputs it worked from as well."""
 
     db.flush()
-    inputs = inputs_for(db, order)
+    if rows is None:
+        rows = read_rows(db, order)
+    inputs = inputs_for(db, order, rows=rows)
     status = work_out(inputs)
     row = db.scalar(
         select(ServiceOrderWorkshopStatus).where(ServiceOrderWorkshopStatus.service_order_id == order.id)
@@ -317,4 +461,4 @@ def refresh(db: Session, order: ServiceOrder) -> WorkshopStatus:
         )
     elif row.status is not status or row.quality_check_failed != inputs.fail_open:
         row.status, row.quality_check_failed, row.refreshed_at = status, inputs.fail_open, utcnow()
-    return status
+    return Refreshed(status=status, inputs=inputs, rows=rows)

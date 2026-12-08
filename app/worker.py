@@ -93,6 +93,7 @@ from app.inventory.consumers import (
     handle_stock_item_listing_changed_message,
     handle_stock_item_published_message,
     handle_stock_item_unpublished_message,
+    send_due_marketplace_feeds,
 )
 from app.inventory.consumers import (
     handle_vehicle_merged_message as move_stock_items_on_vehicle_merged,
@@ -751,13 +752,11 @@ def run(*, max_iterations: int | None = None) -> None:
         finally:
             db.close()
 
-        daily_db = SessionLocal()
-        try:
+        with SessionLocal() as daily_db:
             ran = run_due_daily_jobs(daily_db)
-        finally:
-            daily_db.close()
         if ran:
             logger.info("daily jobs ran", extra={"jobs": ran})
+        send_due_marketplace_feeds(SessionLocal)  # KAN-1032 (ADR-307): feeds whose edits went quiet
 
         if result.claimed:
             logger.info(

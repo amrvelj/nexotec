@@ -20,11 +20,14 @@ from app.contact.public import contact_reference_check
 from app.core.base import utcnow
 from app.core.reconciliation import ReconciliationRun, ReferenceCheck, StateCheck, run_reconciliation
 from app.inventory.models.cancelled_contract import InventoryCancelledContract
+from app.inventory.models.marketplace_feed_due import MarketplaceFeedDue
 from app.inventory.models.sales_contract import InventorySalesContract
 from app.inventory.models.stock_item import StockItem
 from app.inventory.models.stock_item_ledger import StockItemLedger
 from app.inventory.models.stock_item_publishing import PublishingState, StockItemPublishing, TransmissionStatus
 from app.inventory.models.website_listing import StockItemWebsiteListing
+from app.inventory.services.feed_window import CAP as FEED_WINDOW_CAP
+from app.inventory.services.feed_window import OVERDUE as FEED_OVERDUE
 from app.platform.public import actor_reference_checks, dealership_reference_check, location_reference_check
 from app.sales.public import contract_differs_from_projection, contract_reference_check, unprojected_contract_check
 from app.valuation.public import valuation_final_offer_differs, valuation_reference_check
@@ -74,6 +77,22 @@ def _unpublished_listing_still_at_marketplace() -> StateCheck:
                 StockItemPublishing.updated_at < utcnow() - _OUTBOX_LAG_GRACE,
             ),
         ),
+    )
+
+
+def _marketplace_feed_overdue() -> StateCheck:
+    """KAN-1032 (rule 10): a feed the change consumers recorded as due that
+    has not gone out 15 minutes after its window closed at the latest (the
+    5-minute cap from the first change it holds). The worker is down, or the
+    channel keeps refusing the delivery (`last_error` says why; the pass backs
+    off up to an hour between attempts). Monitors, never repairs: the next
+    delivery that goes out clears it."""
+
+    return StateCheck(
+        label="inventory_marketplace_feed_due not sent 15 minutes after its window closed",
+        source_model=MarketplaceFeedDue,
+        source_row_id_column=MarketplaceFeedDue.id,
+        where=lambda: MarketplaceFeedDue.first_change_at < utcnow() - (FEED_WINDOW_CAP + FEED_OVERDUE),
     )
 
 
@@ -274,6 +293,13 @@ CHECKS: list[ReferenceCheck | StateCheck] = [
         source_fk_column=StockItem.reserved_by_contract_id,
         nullable=True,  # only set while reservation_state='reserved'
     ),
+    dealership_reference_check(
+        label="inventory_marketplace_feed_due.tenant_id -> dealership.id",
+        source_model=MarketplaceFeedDue,
+        source_row_id_column=MarketplaceFeedDue.id,
+        source_fk_column=MarketplaceFeedDue.tenant_id,
+    ),
+    _marketplace_feed_overdue(),
     dealership_reference_check(
         label="inventory_cancelled_contract.tenant_id -> dealership.id",
         source_model=InventoryCancelledContract,

@@ -9,6 +9,7 @@ from collections.abc import Mapping, Sequence
 
 from app.core.export import ExportedTable, TableExporter, table_of
 from app.inventory.models.cancelled_contract import InventoryCancelledContract
+from app.inventory.models.marketplace_feed_due import MarketplaceFeedDue
 from app.inventory.models.sales_contract import InventorySalesContract, InventorySalesContractBackfill
 from app.inventory.models.stock_item import StockItem, StockNumberSequence
 from app.inventory.models.stock_item_ledger import StockItemLedger
@@ -44,4 +45,9 @@ class InventoryExporter(TableExporter):
     def excluded_tables(self) -> Mapping[str, str]:
         return {
             InventorySalesContractBackfill.__tablename__: "A one-off migration's bookkeeping, no business's data.",
+            # KAN-1032 (ADR-307): the worker's queue of feeds still to send.
+            MarketplaceFeedDue.__tablename__: (
+                "The worker's queue of marketplace feeds still to send: delivery state emptied by the next "
+                "delivery, holding no record of the business's (the listings and their delivery status are exported)."
+            ),
         }
