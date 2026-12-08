@@ -18,7 +18,8 @@
     "service_order_billing_time_not_chosen": "Bei einer Position nach Zeit ist die Zeit zum Verrechnen nicht gewählt.",
     "service_order_billing_counted_above_offered": "Die angerechnete Zeit liegt über der offerierten Zeit.",
     "service_order_billing_above_cost_ceiling": "Das Total liegt über dem Kostendach des Auftrags.",
-    "service_order_billing_job_without_position": "Eine angenommene Gruppe hat keine Position."
+    "service_order_billing_job_without_position": "Eine angenommene Gruppe hat keine Position.",
+    "service_order_billing_recipient_without_address": "Der Rechnungsempfänger hat keine Adresse: Das Paket hält «keine Adresse» fest."
   },
   "time": {
     "title": "Zeit zum Verrechnen",
@@ -119,6 +120,16 @@
     "made": "{{when}}, {{by}}, {{total}}",
     "takenBackBadge": "Zurückgenommen",
     "invoiced": "Rechnung gestellt",
-    "takenBack": "Zurückgenommen von {{by}} am {{when}}: {{reason}}"
+    "takenBack": "Zurückgenommen von {{by}} am {{when}}: {{reason}}",
+    "workDate": "Datum der Arbeit: {{date}}",
+    "recipient": "Rechnungsempfänger: {{name}}, {{address}}",
+    "addressKind": {
+      "billing": "Rechnungsadresse",
+      "domicile": "Wohnadresse"
+    },
+    "noAddress": "keine Adresse",
+    "car": "Fahrzeug: {{plate}}, VIN {{vin}}, {{mileage}} km bei der Annahme",
+    "noPlate": "ohne Kontrollschild",
+    "notRecorded": "Datum, Adresse und Fahrzeug wurden in dieser Version noch nicht festgehalten."
   }
 }

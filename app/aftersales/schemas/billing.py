@@ -96,6 +96,19 @@ class PaymentTermsRead(CamelModel):
     order_code: OrderPaymentTerms | None
 
 
+class BillingAddressRead(CamelModel):
+    """The invoice recipient's postal address as the package kept it (KAN-964, D2 = A)."""
+
+    kind: str
+    street: str
+    house_number: str
+    line2: str | None
+    postal_code: str
+    locality: str
+    canton: str | None
+    country: str
+
+
 class BillingPackageRead(CamelModel):
     """The package as it was made; never changed."""
 
@@ -117,6 +130,17 @@ class BillingPackageRead(CamelModel):
     payment_terms: OrderPaymentTerms | None
     payment_terms_days: int | None
     payment_terms_source: PaymentTermsSource
+    # KAN-964 criterion 7 (ADR-278 (4), check 54): as it was at «Rechnungsbereit». A version made
+    # before has `contentsRecorded` false and the fields below null.
+    contents_recorded: bool
+    work_date: dt.date | None
+    # `billing` / `domicile` (D2 = A), or `none`: the package says «keine Adresse».
+    invoice_recipient_address_kind: str | None
+    invoice_recipient_address: BillingAddressRead | None
+    vehicle_id: uuid.UUID | None
+    vehicle_vin: str | None
+    vehicle_plate: str | None
+    vehicle_mileage: int | None
 
 
 class BillingTakenBackRead(CamelModel):
@@ -139,6 +163,14 @@ class BillingPackageVersionRead(CamelModel):
     rounded_total: Decimal
     taken_back: BillingTakenBackRead | None
     invoiced: bool
+    # KAN-964 criterion 7: what the version kept (null on a version made before).
+    work_date: dt.date | None
+    invoice_recipient_label: str
+    invoice_recipient_address_kind: str | None
+    invoice_recipient_address: BillingAddressRead | None
+    vehicle_vin: str | None
+    vehicle_plate: str | None
+    vehicle_mileage: int | None
 
 
 class BillingTakeBack(CamelModel):

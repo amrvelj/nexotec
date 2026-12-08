@@ -21,6 +21,9 @@ holding the supplier role — Parts' suppliers list.
 
 `contact_grid_schema` (KAN-461 PR-2) is the Contacts grid's served schema, for
 the type generator (scripts/generate_openapi_schema.py).
+
+`invoice_address` (KAN-964, D2 = A) is the address an invoice to a contact goes to: the
+billing address if usable, else the domicile, else none. SELECTs only.
 """
 
 from app.contact.models.contact import ContactLifecycleStatus
@@ -40,6 +43,7 @@ from app.contact.services.contact_refs import (
     list_vehicle_party_holders,
 )
 from app.contact.services.data_export import ContactExporter
+from app.contact.services.invoice_address import InvoiceAddress, invoice_address
 from app.contact.services.legal_basis import has_any_basis_for_group
 from app.contact.services.message_recipient import (
     MessageRecipient,
@@ -74,6 +78,7 @@ __all__ = [
     "ContactRef",
     "ContactSalesLabel",
     "ContactVehiclePage",
+    "InvoiceAddress",
     "MessageRecipient",
     "StockItemsFor",
     "SupplierBusiness",
@@ -94,6 +99,7 @@ __all__ = [
     "get_contact_sales_labels",
     "has_any_basis_for_group",
     "has_usable_domicile_address",
+    "invoice_address",
     "list_supplier_businesses",
     "list_vehicle_party_holders",
     "message_recipient",

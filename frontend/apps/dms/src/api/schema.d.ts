@@ -8497,6 +8497,28 @@ export interface components {
             requiresConfirmation: boolean;
         };
         /**
+         * BillingAddressRead
+         * @description The invoice recipient's postal address as the package kept it (KAN-964, D2 = A).
+         */
+        BillingAddressRead: {
+            /** Canton */
+            canton: string | null;
+            /** Country */
+            country: string;
+            /** Housenumber */
+            houseNumber: string;
+            /** Kind */
+            kind: string;
+            /** Line2 */
+            line2: string | null;
+            /** Locality */
+            locality: string;
+            /** Postalcode */
+            postalCode: string;
+            /** Street */
+            street: string;
+        };
+        /**
          * BillingCategory
          * @description Who pays a job (section 10). One value in this slice; warranty,
          *     goodwill, free service and internal come with the slice «payers».
@@ -8519,6 +8541,11 @@ export interface components {
          * @description The package as it was made; never changed.
          */
         BillingPackageRead: {
+            /** Contentsrecorded */
+            contentsRecorded: boolean;
+            invoiceRecipientAddress: components["schemas"]["BillingAddressRead"] | null;
+            /** Invoicerecipientaddresskind */
+            invoiceRecipientAddressKind: string | null;
             /**
              * Invoicerecipientcontactid
              * Format: uuid
@@ -8563,8 +8590,18 @@ export interface components {
             vat: string;
             /** Vatlines */
             vatLines: components["schemas"]["BillingVatLineRead"][];
+            /** Vehicleid */
+            vehicleId: string | null;
+            /** Vehiclemileage */
+            vehicleMileage: number | null;
+            /** Vehicleplate */
+            vehiclePlate: string | null;
+            /** Vehiclevin */
+            vehicleVin: string | null;
             /** Version */
             version: number;
+            /** Workdate */
+            workDate: string | null;
         };
         /**
          * BillingPackageVersionRead
@@ -8573,6 +8610,11 @@ export interface components {
          *     an invoice from it.
          */
         BillingPackageVersionRead: {
+            invoiceRecipientAddress: components["schemas"]["BillingAddressRead"] | null;
+            /** Invoicerecipientaddresskind */
+            invoiceRecipientAddressKind: string | null;
+            /** Invoicerecipientlabel */
+            invoiceRecipientLabel: string;
             /** Invoiced */
             invoiced: boolean;
             /**
@@ -8590,8 +8632,16 @@ export interface components {
             /** Roundedtotal */
             roundedTotal: string;
             takenBack: components["schemas"]["BillingTakenBackRead"] | null;
+            /** Vehiclemileage */
+            vehicleMileage: number | null;
+            /** Vehicleplate */
+            vehiclePlate: string | null;
+            /** Vehiclevin */
+            vehicleVin: string | null;
             /** Version */
             version: number;
+            /** Workdate */
+            workDate: string | null;
         };
         /**
          * BillingRead

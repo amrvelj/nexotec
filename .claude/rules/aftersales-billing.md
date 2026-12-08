@@ -53,3 +53,12 @@ Last verified against main@ddd3bda (2026-12-07). -->
   stated; also after the car left (no second handover). 409 `service_order_not_released_for_billing`,
   `service_order_billing_invoiced` once `aftersales.public.record_invoice_issued` (Finance's call down) wrote
   `service_order_billing_invoice`. Package, withdrawal and invoice refuse UPDATE/DELETE (ADR-276). `BillingRead.packageVersions`.
+- **The complete package** (KAN-964 criterion 7; ADR-278 (4), ADR-327; check 54; Anto D1 = A, D2 = A): each version keeps
+  `work_date` (the Europe/Zurich day of the latest «done» or clock end of the billed work, else the «Rechnungsbereit» day;
+  `billing.work_date_of`), the invoice recipient's address then (`contact.public.invoice_address`: billing if usable, else
+  domicile; neither → `invoice_recipient_address_kind = 'none'`, «keine Adresse», and the review warns
+  `…_billing_recipient_without_address`), the car (`vehicle_id`, `vehicle_vin`, `vehicle_plate` through
+  `vehicle.public.current_plate_for_billing_package` — audited `plate_read_in_house`/`billing_package`, uncounted, a caller of
+  `test_plate_in_house_read_callers.py` — and `vehicle_mileage`, the order's first stay's arrival reading), and per line
+  `quantity`/`unit`/`articleId`/`articleNumber`/`cost` (article and cost null until the article position). A version made
+  before reads `contents_recorded = false` with those fields null; nothing is filled in afterwards.

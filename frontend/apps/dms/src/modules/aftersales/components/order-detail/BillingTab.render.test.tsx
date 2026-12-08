@@ -194,13 +194,47 @@ describe('D11 «Rechnungsbereit» (KAN-816)', () => {
     vatLines: [{ rate: '8.10', net: '112.50', vat: '9.11' }], net: '112.50', vat: '9.11', total: '121.61',
     rounding: '-0.01', roundedTotal: '121.60', paymentTerms: null, paymentTermsDays: 30,
     paymentTermsSource: 'dealership_default' as const,
+    contentsRecorded: true, workDate: '2026-12-01', invoiceRecipientAddressKind: 'billing',
+    invoiceRecipientAddress: { kind: 'billing', street: 'Buchhaltungsweg', houseNumber: '7', line2: null,
+      postalCode: '3011', locality: 'Bern', canton: 'BE', country: 'CH' },
+    vehicleId: 'vehicle-1', vehicleVin: 'WVWZZZ1KZAW000001', vehiclePlate: 'ZH 123456', vehicleMileage: 42000,
   }
+  // Version 1 was made before KAN-964 criterion 7: its contents were not recorded.
+  const NOT_RECORDED = { workDate: null, invoiceRecipientLabel: 'Muster AG', invoiceRecipientAddressKind: null,
+    invoiceRecipientAddress: null, vehicleVin: null, vehiclePlate: null, vehicleMileage: null }
+  const RECORDED = { workDate: '2026-12-01', invoiceRecipientLabel: 'Muster AG', invoiceRecipientAddressKind: 'billing',
+    invoiceRecipientAddress: PACKAGE.invoiceRecipientAddress, vehicleVin: 'WVWZZZ1KZAW000001', vehiclePlate: 'ZH 123456',
+    vehicleMileage: 42000 }
   const VERSIONS = [
     { packageId: 'pkg-1', version: 1, madeAt: '2026-12-01T10:00:00Z', madeByLabel: 'Sandra Keller', roundedTotal: '98.30',
-      invoiced: false, takenBack: { reason: 'Wischerblätter dazu', takenBackAt: '2026-12-01T15:00:00Z', takenBackByLabel: 'Sandra Keller' } },
+      invoiced: false, takenBack: { reason: 'Wischerblätter dazu', takenBackAt: '2026-12-01T15:00:00Z', takenBackByLabel: 'Sandra Keller' },
+      ...NOT_RECORDED },
     { packageId: 'pkg-2', version: 2, madeAt: '2026-12-02T10:00:00Z', madeByLabel: 'Sandra Keller', roundedTotal: '121.60',
-      invoiced: false, takenBack: null },
+      invoiced: false, takenBack: null, ...RECORDED },
   ]
+
+  it('KAN-964 criterion 7: a version shows the date of the work, the address it kept and the car', async () => {
+    renderTab(billing({ version: 9, readyForBilling: true, package: PACKAGE, packageVersions: VERSIONS }))
+
+    const versions = await screen.findAllByTestId('billing-version')
+    expect(within(versions[0]).getByTestId('billing-version-not-recorded')).toHaveTextContent(
+      t('serviceOrderBilling.versions.notRecorded'))
+    const kept = within(versions[1]).getByTestId('billing-version-contents')
+    expect(kept).toHaveTextContent(t('serviceOrderBilling.versions.workDate', { date: '01.12.2026' }))
+    expect(kept).toHaveTextContent('Muster AG, Buchhaltungsweg 7, 3011 Bern')
+    expect(kept).toHaveTextContent(t('serviceOrderBilling.versions.addressKind.billing'))
+    expect(kept).toHaveTextContent('ZH 123456')
+    expect(kept).toHaveTextContent('WVWZZZ1KZAW000001')
+  })
+
+  it('KAN-964 criterion 7 (D2 = A): a version kept without an address says «keine Adresse»', async () => {
+    const none = { ...VERSIONS[1], invoiceRecipientAddressKind: 'none', invoiceRecipientAddress: null, vehiclePlate: null }
+    renderTab(billing({ version: 9, readyForBilling: true, package: PACKAGE, packageVersions: [none] }))
+
+    const kept = await screen.findByTestId('billing-version-contents')
+    expect(kept).toHaveTextContent(t('serviceOrderBilling.versions.noAddress'))
+    expect(kept).toHaveTextContent(t('serviceOrderBilling.versions.noPlate'))
+  })
 
   it('KAN-964: lists every version, the one taken back with who, when and why', async () => {
     renderTab(billing({ version: 9, readyForBilling: true, package: PACKAGE, packageVersions: VERSIONS }))

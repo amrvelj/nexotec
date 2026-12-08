@@ -18,7 +18,8 @@
     "service_order_billing_time_not_chosen": "Per una posizione a tempo il tempo da fatturare non è scelto.",
     "service_order_billing_counted_above_offered": "Il tempo computato supera il tempo offerto.",
     "service_order_billing_above_cost_ceiling": "Il totale supera il tetto dei costi dell'ordine.",
-    "service_order_billing_job_without_position": "Un gruppo accettato non ha alcuna posizione."
+    "service_order_billing_job_without_position": "Un gruppo accettato non ha alcuna posizione.",
+    "service_order_billing_recipient_without_address": "Il destinatario della fattura non ha un indirizzo: il pacchetto riporta «nessun indirizzo»."
   },
   "time": {
     "title": "Tempo da fatturare",
@@ -119,6 +120,16 @@
     "made": "{{when}}, {{by}}, {{total}}",
     "takenBackBadge": "Annullata",
     "invoiced": "Fatturata",
-    "takenBack": "Annullata da {{by}} il {{when}}: {{reason}}"
+    "takenBack": "Annullata da {{by}} il {{when}}: {{reason}}",
+    "workDate": "Data del lavoro: {{date}}",
+    "recipient": "Destinatario della fattura: {{name}}, {{address}}",
+    "addressKind": {
+      "billing": "indirizzo di fatturazione",
+      "domicile": "indirizzo di domicilio"
+    },
+    "noAddress": "nessun indirizzo",
+    "car": "Veicolo: {{plate}}, VIN {{vin}}, {{mileage}} km all'accettazione",
+    "noPlate": "senza targa",
+    "notRecorded": "Data, indirizzo e veicolo non erano ancora registrati in questa versione."
   }
 }

@@ -40,6 +40,14 @@ order to «accepted» with a reason, while no invoice exists; the version stays,
 names it. Finance's call down `record_invoice_issued` (`aftersales.public`) says an invoice was
 issued from a version; from then on taking back is refused and only a credit note corrects. Every
 package table refuses UPDATE and DELETE in the database (ADR-276).
+
+**The complete package** (KAN-964 criterion 7; ADR-278 (4), ADR-327; check 54, slice 2 check 135):
+each version also keeps the day the work was finished (`work_date_of`, D1 = A), the invoice
+recipient's address as it is then (billing if usable, else domicile, else «keine Adresse» — the
+review warns `…_recipient_without_address`; D2 = A), the car (its VIN, its current plate read once
+through Vehicle's audited read, the mileage read at the order's reception) and per line the
+quantity, its unit, the article and the cost (both null until the article position, criterion 1).
+Values, never links: changing the contact or the car afterwards changes no version.
 """
 
 from __future__ import annotations
@@ -51,8 +59,9 @@ import uuid
 from decimal import Decimal
 from fractions import Fraction
 from typing import Any
+from zoneinfo import ZoneInfo
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.aftersales.models.service_billing import (
@@ -66,6 +75,7 @@ from app.aftersales.models.service_billing import (
 from app.aftersales.models.service_clock import ServiceOrderClock
 from app.aftersales.models.service_order import (
     JobAnswerState,
+    LabourTimeUnit,
     OrderPaymentTerms,
     PositionKind,
     ServiceOrder,
@@ -79,7 +89,7 @@ from app.aftersales.services import order_money, workshop_status
 from app.aftersales.services.billing_settings import billing_step_minutes
 from app.aftersales.services.clocks import counted_minutes
 from app.aftersales.services.service_order import publish_order_fact, record_order_change, refuse_frozen
-from app.contact.public import contact_display_name, get_contact_or_404
+from app.contact.public import InvoiceAddress, contact_display_name, get_contact_or_404, invoice_address
 from app.core.base import utcnow
 from app.core.errors import ConflictError, NotFoundError, UnprocessableEntityError
 from app.core.money import MoneyLine, PayerTotal, PriceEntry, payer_totals, to_rappen
@@ -88,6 +98,7 @@ from app.platform.public import (
     get_dealership_cash_rounding,
     get_dealership_payment_terms_days,
 )
+from app.vehicle.public import current_plate_for_billing_package, get_vehicle_summaries
 
 READY_FOR_BILLING_EVENT = "aftersales.service_order.ready_for_billing"
 # KAN-964 (ruling 207; slice 2, section 6: «release taken back» with its reason, finding T9).
@@ -111,6 +122,8 @@ STOP_TIME_NOT_CHOSEN = "service_order_billing_time_not_chosen"
 WARN_COUNTED_ABOVE_OFFERED = "service_order_billing_counted_above_offered"
 WARN_ABOVE_COST_CEILING = "service_order_billing_above_cost_ceiling"
 WARN_JOB_WITHOUT_POSITION = "service_order_billing_job_without_position"
+# KAN-964 (D2 = A): the invoice recipient has neither a usable billing nor a domicile address.
+WARN_RECIPIENT_WITHOUT_ADDRESS = "service_order_billing_recipient_without_address"
 
 _SENTENCES = {
     STOP_VIN_MISSING: "The car's VIN is missing.",
@@ -125,6 +138,7 @@ _SENTENCES = {
     WARN_COUNTED_ABOVE_OFFERED: "The counted time is above the offered time.",
     WARN_ABOVE_COST_CEILING: "The customer's total is above the order's cost ceiling.",
     WARN_JOB_WITHOUT_POSITION: "An accepted job has no position.",
+    WARN_RECIPIENT_WITHOUT_ADDRESS: "The invoice recipient has no address: the package will say «keine Adresse».",
 }
 
 
@@ -190,6 +204,8 @@ class BillingFacts:
     review: Review
     step_minutes: int | None
     failed_check_at: dt.datetime | None
+    # KAN-964 (D2 = A): where an invoice would go now; None → «keine Adresse».
+    address: InvoiceAddress | None
 
 
 # --- the time to bill -------------------------------------------------------------------------
@@ -579,6 +595,7 @@ def _review(
     rows: workshop_status.OrderRows,
     times: list[TimeFacts],
     totals: PayerTotal | None,
+    address: InvoiceAddress | None,
 ) -> Review:
     """Every stop and warning at once (decision 72), from the order's rows as `facts_of` read them
     and the workshop status' own inputs worked out from those rows (KAN-1039: the review asked the
@@ -623,6 +640,8 @@ def _review(
     empty = [job.id for job in _billed_jobs(jobs) if job.id not in with_positions]
     if empty:
         warnings.append(_finding(WARN_JOB_WITHOUT_POSITION, jobs=empty))
+    if address is None:
+        warnings.append(_finding(WARN_RECIPIENT_WITHOUT_ADDRESS))
     return Review(stops=tuple(stops), warnings=tuple(warnings))
 
 
@@ -635,11 +654,12 @@ def facts_of(db: Session, *, order: ServiceOrder, group_id: uuid.UUID) -> Billin
     times = _time_facts(db, order, jobs, positions, step=step, failed_at=failed_at)
     lines = billed_lines(jobs, positions, times)
     totals = billing_totals(lines, cash_rounding=get_dealership_cash_rounding(db, order.tenant_id))
-    review = _review(db, order, rows, times, totals)
+    address = invoice_address(db, group_id=group_id, contact_id=order.invoice_recipient_contact_id)
+    review = _review(db, order, rows, times, totals, address)
     return BillingFacts(
         order=order, jobs=jobs, positions=positions, times=times, totals=totals,
         terms=payment_terms(db, order=order, group_id=group_id), review=review,
-        step_minutes=step, failed_check_at=failed_at,
+        step_minutes=step, failed_check_at=failed_at, address=address,
     )
 
 
@@ -659,6 +679,7 @@ def _package_lines(lines: list[BilledLine]) -> list[dict[str, Any]]:
     for billed in lines:
         position, line = billed.position, billed.line
         price = order_money.position_price(position)
+        quantity, unit = _billed_quantity(billed)
         out.append(
             {
                 "positionId": str(position.id),
@@ -667,6 +688,14 @@ def _package_lines(lines: list[BilledLine]) -> list[dict[str, Any]]:
                 "kind": position.kind.value,
                 "text": position.text,
                 "minutes": str(billed.minutes) if billed.minutes is not None else None,
+                # KAN-964 criterion 7 (check 135): the quantity billed in the line's unit
+                # (`piece` for a fixed price), the article and the cost per line. Labour and text
+                # have no article and no cost; both come with the article position (criterion 1).
+                "quantity": str(quantity) if quantity is not None else None,
+                "unit": unit,
+                "articleId": None,
+                "articleNumber": None,
+                "cost": None,
                 "unitPriceNet": str(price.shown(PriceEntry.NET)) if price else None,
                 "unitPriceGross": str(price.shown(PriceEntry.GROSS)) if price else None,
                 "vatRate": str(price.vat_rate) if price else None,
@@ -675,6 +704,59 @@ def _package_lines(lines: list[BilledLine]) -> list[dict[str, Any]]:
             }
         )
     return out
+
+
+_QUANTITY = Decimal("0.0001")
+
+
+def _billed_quantity(billed: BilledLine) -> tuple[Decimal | None, str | None]:
+    """The line's quantity as billed and its unit: a position by time in the unit it was entered
+    in (hours, or work units at its AW per hour), from the billed minutes; a fixed price is one
+    piece; a text has none."""
+
+    position = billed.position
+    if position.kind is PositionKind.LABOUR_FIXED:
+        return Decimal(1), "piece"
+    if position.kind is not PositionKind.LABOUR_TIME or billed.minutes is None or position.time_unit is None:
+        return None, None
+    hours = Fraction(billed.minutes) / 60
+    if position.time_unit is LabourTimeUnit.WORK_UNITS and position.work_units_per_hour is not None:
+        hours *= Fraction(position.work_units_per_hour)
+    return (Decimal(hours.numerator) / Decimal(hours.denominator)).quantize(_QUANTITY), position.time_unit.value
+
+
+_ZURICH = ZoneInfo("Europe/Zurich")
+
+
+def work_date_of(db: Session, *, order: ServiceOrder, jobs: list[ServiceOrderJob],
+                 positions: list[ServiceOrderPosition], now: dt.datetime) -> dt.date:
+    """D1 = A (Anto, 2026-12-08): «the date of the work» is the day the work was finished — the
+    latest «done» or clock end of the billed work, else the «Rechnungsbereit» day; the
+    Europe/Zurich calendar day."""
+
+    billed = {job.id for job in _billed_jobs(jobs)}
+    ends = [p.done_at for p in positions if p.job_id in billed and p.done_at is not None]
+    if billed:
+        clock_end = db.scalar(
+            select(func.max(ServiceOrderClock.stopped_at)).where(
+                ServiceOrderClock.service_order_id == order.id, ServiceOrderClock.job_id.in_(billed)
+            )
+        )
+        if clock_end is not None:
+            ends.append(clock_end)
+    finished = max(_aware(e) for e in ends) if ends else _aware(now)
+    return finished.astimezone(_ZURICH).date()
+
+
+def _aware(moment: dt.datetime) -> dt.datetime:
+    return moment if moment.tzinfo is not None else moment.replace(tzinfo=dt.UTC)
+
+
+def _arrival_mileage(db: Session, order: ServiceOrder) -> int | None:
+    """The mileage read when the car was received for the order (its first stay's arrival)."""
+
+    stays = workshop_status.read_rows(db, order).stays
+    return stays[0].arrival_mileage if stays else None
 
 
 def package_payload(package: ServiceOrderBillingPackage) -> dict[str, Any]:
@@ -701,6 +783,15 @@ def package_payload(package: ServiceOrderBillingPackage) -> dict[str, Any]:
         "paymentTerms": package.payment_terms.value if package.payment_terms else None,
         "paymentTermsDays": package.payment_terms_days,
         "paymentTermsSource": package.payment_terms_source.value,
+        # KAN-964 criterion 7: false on a version made before; its fields below are then null.
+        "contentsRecorded": package.contents_recorded,
+        "workDate": package.work_date.isoformat() if package.work_date else None,
+        "invoiceRecipientAddressKind": package.invoice_recipient_address_kind,
+        "invoiceRecipientAddress": package.invoice_recipient_address,
+        "vehicleId": str(package.vehicle_id) if package.vehicle_id else None,
+        "vehicleVin": package.vehicle_vin,
+        "vehiclePlate": package.vehicle_plate,
+        "vehicleMileage": package.vehicle_mileage,
     }
 
 
@@ -763,6 +854,15 @@ def make_ready_for_billing(
     zero = Decimal("0.00")
     now = utcnow()
     recipient = get_contact_or_404(db, group_id, order.invoice_recipient_contact_id)
+    # KAN-964 criterion 7 (ADR-278 (4)): the car as it is now. The VIN stop above guarantees the
+    # record; the plate is Vehicle's audited read (ADR-327), on Vehicle's own session.
+    vehicle_id = order.vehicle_id
+    if vehicle_id is None:  # pragma: no cover — the review's VIN stop refused above
+        raise ConflictError("The car's VIN is missing.", details={"reason": NOT_READY})
+    summary = get_vehicle_summaries(db, [vehicle_id]).get(vehicle_id)
+    plate = current_plate_for_billing_package(
+        db, actor_id=actor_id, tenant_id=order.tenant_id, group_id=group_id, vehicle_id=vehicle_id
+    )
     # KAN-964 (ADR-278 (5)): the next version; under the order's row lock (the route holds it).
     earlier = package_of(db, order.id)
     package = ServiceOrderBillingPackage(
@@ -786,6 +886,14 @@ def make_ready_for_billing(
         payment_terms=facts.terms.code,
         payment_terms_days=facts.terms.days,
         payment_terms_source=facts.terms.source,
+        contents_recorded=True,
+        work_date=work_date_of(db, order=order, jobs=facts.jobs, positions=facts.positions, now=now),
+        invoice_recipient_address_kind=facts.address.kind if facts.address else "none",
+        invoice_recipient_address=facts.address.as_dict() if facts.address else None,
+        vehicle_id=vehicle_id,
+        vehicle_vin=summary.vin if summary else None,
+        vehicle_plate=plate,
+        vehicle_mileage=_arrival_mileage(db, order),
         created_by=actor_id,
         updated_by=actor_id,
     )

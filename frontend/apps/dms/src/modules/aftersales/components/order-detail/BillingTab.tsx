@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { Badge, ChfInput, FormDialog, slate, typography } from '@nexotec/ui-kit'
 import { api } from '../../../../api/client'
 import type {
+  BillingAddressRead,
   BillingFindingRead,
   BillingPackageVersionRead,
   BillingRead,
@@ -19,7 +20,7 @@ import type {
 import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
 import { useMissingFields } from '../../../../shared/useMissingFields'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
-import { formatCurrencyChf } from '../../../../utils/format'
+import { formatCurrencyChf, formatDateOnly } from '../../../../utils/format'
 import { clockDateTime } from '../../phone/workshopTime'
 import { decimal, formatVatRate } from '../../serviceOrderOptions'
 import { RefusalAlert } from './RefusalAlert'
@@ -189,6 +190,50 @@ function TimeRow({
  * keeps, check 14), the cost ceiling «Kostendach» and the payment terms. «Rechnungsbereit»
  * asks once, naming the warnings; afterwards the package is shown as it was made.
  */
+/** A postal address on one line, as the package kept it: «Industriestrasse 12, 8304 Wallisellen». */
+function addressLine(address: BillingAddressRead): string {
+  const street = [address.street, address.houseNumber].filter(Boolean).join(' ')
+  return [street, address.line2, `${address.postalCode} ${address.locality}`].filter(Boolean).join(', ')
+}
+
+/**
+ * KAN-964 criterion 7 (ADR-278 (4), check 54): what a version kept at «Rechnungsbereit» — the date
+ * of the work, the invoice recipient with the address then (billing, else domicile, else «keine
+ * Adresse») and the car (plate, VIN, mileage at reception). A version made before says these were
+ * not recorded yet.
+ */
+function PackageContents({ version, locale }: { version: BillingPackageVersionRead; locale: string }) {
+  const { t } = useTranslation()
+  if (version.workDate == null) {
+    return (
+      <Text size="xs" c="dimmed" data-testid="billing-version-not-recorded">
+        {t('serviceOrderBilling.versions.notRecorded')}
+      </Text>
+    )
+  }
+  const address = version.invoiceRecipientAddress
+  return (
+    <Stack gap={0} data-testid="billing-version-contents">
+      <Text size="xs">{t('serviceOrderBilling.versions.workDate', { date: formatDateOnly(version.workDate, locale) })}</Text>
+      <Text size="xs">
+        {t('serviceOrderBilling.versions.recipient', {
+          name: version.invoiceRecipientLabel,
+          address: address
+            ? `${addressLine(address)} (${t(`serviceOrderBilling.versions.addressKind.${address.kind}`)})`
+            : t('serviceOrderBilling.versions.noAddress'),
+        })}
+      </Text>
+      <Text size="xs">
+        {t('serviceOrderBilling.versions.car', {
+          plate: version.vehiclePlate ?? t('serviceOrderBilling.versions.noPlate'),
+          vin: version.vehicleVin ?? '—',
+          mileage: version.vehicleMileage != null ? version.vehicleMileage.toLocaleString(locale) : '—',
+        })}
+      </Text>
+    </Stack>
+  )
+}
+
 /**
  * KAN-964 (ruling 207, check 53): every version of the package, oldest first — when and by whom it
  * was made, its total, and, for a version taken back, who took it back, when and why; a version
@@ -218,6 +263,7 @@ function PackageVersions({ versions, locale }: { versions: BillingPackageVersion
               {version.takenBack && <Badge tone="slate">{t('serviceOrderBilling.versions.takenBackBadge')}</Badge>}
               {version.invoiced && <Badge tone="success">{t('serviceOrderBilling.versions.invoiced')}</Badge>}
             </Group>
+            <PackageContents version={version} locale={locale} />
             {version.takenBack && (
               <Text size="xs" c="dimmed" data-testid="billing-version-taken-back">
                 {t('serviceOrderBilling.versions.takenBack', {
