@@ -65,14 +65,15 @@ from app.contact.services import projections as projections_service
 from app.contact.services import roles as roles_service
 from app.contact.services import vehicle_party as vehicle_party_service
 from app.contact.services import vehicle_party_reads as vehicle_party_reads_service
+from app.contact.services.contact_grid import CONTACT_COLUMNS, DEFAULT_CONTACT_SORT, contact_grid_schema
 from app.core.audit_schemas import AuditEventRead
 from app.core.auth import Principal, get_current_principal, require_access_role
 from app.core.concurrency import check_version, require_if_match
 from app.core.config import get_settings
 from app.core.idempotent_route import IdempotentRoute
-from app.core.pagination import SortPageParams
+from app.core.list_query import GridSchemaRead, parse_list_query
 from app.core.permissions import may_write, require_read, require_write
-from app.core.sorting import SortField, decode_cursor_for_sort, parse_sort
+from app.core.sorting import SortField
 from app.core.validators import CantonCode
 from app.db import get_db
 from app.platform.public import get_dealership_or_404
@@ -80,21 +81,10 @@ from app.platform.public import get_dealership_or_404
 router = APIRouter(tags=["contacts"], route_class=IdempotentRoute)
 settings = get_settings()
 
-# U-02/U-03: only columns with a supporting index are offered as sortable —
-# see alembic/versions/d2f7b0e9c453_customer_sort_indexes.py for last_name/
-# updated_at/created_at; contact_number and company_name were already
-# indexed (D-06). Keys are the API-facing (camelCase) field name, exactly
-# as the UI/UX doc's own saved-view example uses them
-# (`{"field": "lastName", "direction": "asc"}`).
-CONTACT_SORT_FIELDS: dict[str, object] = {
-    "contactNumber": Contact.contact_number,
-    "companyName": Contact.company_name,
-    "lastName": Contact.last_name,
-    "updatedAt": Contact.updated_at,
-    "createdAt": Contact.created_at,
-}
-# "Default sort: Declared per grid... For most grids: updatedAt:desc"
-# (UI/UX Core Principles FR-UI-01) — used when the client sends no `sort`.
+# KAN-461 PR-2: every column sorts and filters through the one registry
+# (services/contact_grid.py; app.core.list_query). The fixed default order,
+# as a hand-built SortField: «Default sort: declared per grid … for most grids
+# updatedAt:desc» (UI/UX Core Principles FR-UI-01).
 _DEFAULT_CONTACT_SORT = [
     SortField(api_name="updatedAt", column=Contact.updated_at, direction="desc", nullable=False)
 ]
@@ -175,6 +165,20 @@ def list_contact_advisor_options(
 
     rows = contact_service.list_advisor_options(db, dealership_id=principal.tenant_id)
     return ContactAdvisorOptionList(items=[ContactAdvisorOption.model_validate(row) for row in rows])
+
+
+@router.get(
+    "/contacts/grid-schema",
+    response_model=GridSchemaRead,
+    description=(
+        "KAN-461: the Contacts grid's column registry — every field, its type, the conditions `filter` takes on "
+        "it, whether it sorts, its label key, whether the grid shows it by default and (an enum) its options. "
+        "`advisor` and `contactGroups` take no `filter` condition: they filter through `advisorUserId`, "
+        "`advisorUserIdNot`, `unassigned`, `assigned`, `contactGroup` and `contactGroupNot`."
+    ),
+)
+def get_contact_grid_schema(principal: Principal = Depends(get_current_principal)):
+    return contact_grid_schema()
 
 
 @router.get("/contacts/{contact_id}", response_model=ContactRead)
@@ -281,6 +285,16 @@ def merge_contact(
 @router.get("/contacts", response_model=ContactPage)
 def list_contacts(
     q: str | None = None,
+    filter: list[str] | None = Query(
+        default=None,
+        description=(
+            "KAN-461: one predicate per parameter, `field:operator[:value]`, repeatable (ANDed with each other and "
+            "with the parameters below). Fields, operators and enum values come from `GET /v1/contacts/grid-schema`; "
+            "anything else is 422 (`details.reason`: unknown_field, operator_not_allowed, filter_malformed, "
+            "invalid_filter_value). `in` and `between` take comma-separated values; dates are YYYY-MM-DD, money CHF "
+            "with up to two decimals, day counts 0–36500; relative dates resolve in Europe/Zurich."
+        ),
+    ),
     lifecycle_status: ContactLifecycleStatus | None = None,
     # KAN-464 PR-3: renamed with the register, so camelCase from the start (CLAUDE.md, API conventions).
     contact_type: ContactType | None = Query(default=None, alias="contactType"),
@@ -356,15 +370,16 @@ def list_contacts(
     role_not: ContactRole | None = Query(
         default=None, alias="roleNot", description="KAN-464: contacts not holding this role today."
     ),
-    sort: str | None = Query(default=None, description="e.g. 'lastName:asc,updatedAt:desc'"),
+    sort: str | None = Query(
+        default=None, description="Any grid-schema field, e.g. 'lastName:asc,updatedAt:desc'"
+    ),
     limit: int = Query(default=settings.pagination_default_limit, ge=1, le=settings.pagination_max_limit),
     cursor: str | None = Query(default=None),
     principal: Principal = Depends(get_current_principal),
     db: Session = Depends(get_db),
 ):
-    sort_fields = parse_sort(sort, allowed=CONTACT_SORT_FIELDS) or _DEFAULT_CONTACT_SORT
-    params = SortPageParams(
-        limit=limit, cursor=decode_cursor_for_sort(cursor, sort_fields), sort_fields=sort_fields
+    query = parse_list_query(
+        CONTACT_COLUMNS, filters=filter, sort=sort, default_sort=DEFAULT_CONTACT_SORT, limit=limit, cursor=cursor
     )
     rows, next_cursor, total, total_is_estimate = contact_search_service.list_contacts(
         db,
@@ -378,7 +393,7 @@ def list_contacts(
         updated_more_than_days_ago=updated_more_than_days_ago,
         updated_in_last_days=updated_in_last_days,
         updated_since_start_of=updated_since_start_of,
-        params=params,
+        query=query,
         include_merged=include_merged,
         advisor_user_id=advisor_user_id,
         unassigned=unassigned,

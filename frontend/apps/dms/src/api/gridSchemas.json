@@ -1,4 +1,1005 @@
 {
+  "/v1/contacts": {
+    "fields": [
+      {
+        "defaultVisible": true,
+        "field": "contactNumber",
+        "labelKey": "contactsList.columns.contactNumber",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": true,
+        "field": "name",
+        "labelKey": "contactsList.columns.name",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": true,
+        "field": "contactType",
+        "labelKey": "contactsList.columns.type",
+        "operators": [
+          "is",
+          "isNot",
+          "in"
+        ],
+        "options": [
+          {
+            "labelKey": "contactEnums.contactType.individual",
+            "value": "individual"
+          },
+          {
+            "labelKey": "contactEnums.contactType.business",
+            "value": "business"
+          }
+        ],
+        "sortable": true,
+        "type": "enum"
+      },
+      {
+        "defaultVisible": true,
+        "field": "contact",
+        "labelKey": "contactsList.columns.contact",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": true,
+        "field": "language",
+        "labelKey": "contactsList.columns.language",
+        "operators": [
+          "is",
+          "isNot",
+          "in"
+        ],
+        "options": [
+          {
+            "labelKey": "contactEnums.language.de",
+            "value": "de"
+          },
+          {
+            "labelKey": "contactEnums.language.fr",
+            "value": "fr"
+          },
+          {
+            "labelKey": "contactEnums.language.it",
+            "value": "it"
+          },
+          {
+            "labelKey": "contactEnums.language.en",
+            "value": "en"
+          }
+        ],
+        "sortable": true,
+        "type": "enum"
+      },
+      {
+        "defaultVisible": true,
+        "field": "lifecycleStatus",
+        "labelKey": "contactsList.columns.status",
+        "operators": [
+          "is",
+          "isNot",
+          "in"
+        ],
+        "options": [
+          {
+            "labelKey": "contactEnums.lifecycleStatus.prospect",
+            "value": "prospect"
+          },
+          {
+            "labelKey": "contactEnums.lifecycleStatus.active",
+            "value": "active"
+          },
+          {
+            "labelKey": "contactEnums.lifecycleStatus.inactive",
+            "value": "inactive"
+          },
+          {
+            "labelKey": "contactEnums.lifecycleStatus.merged",
+            "value": "merged"
+          },
+          {
+            "labelKey": "contactEnums.lifecycleStatus.do_not_contact",
+            "value": "do_not_contact"
+          }
+        ],
+        "sortable": true,
+        "type": "enum"
+      },
+      {
+        "defaultVisible": true,
+        "field": "advisor",
+        "labelKey": "contactsList.columns.advisor",
+        "operators": [],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": true,
+        "field": "tags",
+        "labelKey": "contactsList.columns.tags",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": false,
+        "field": "roles",
+        "labelKey": "contactsList.columns.roles",
+        "operators": [
+          "is",
+          "isNot",
+          "in"
+        ],
+        "options": [
+          {
+            "labelKey": "contactEnums.role.customer",
+            "value": "customer"
+          },
+          {
+            "labelKey": "contactEnums.role.supplier",
+            "value": "supplier"
+          }
+        ],
+        "sortable": true,
+        "type": "enum"
+      },
+      {
+        "defaultVisible": false,
+        "field": "contactGroups",
+        "labelKey": "contactsList.columns.contactGroups",
+        "operators": [],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": false,
+        "field": "salutation",
+        "labelKey": "contactsList.columns.salutation",
+        "operators": [
+          "is",
+          "isNot",
+          "in"
+        ],
+        "options": [
+          {
+            "labelKey": "contactEnums.salutation.herr",
+            "value": "herr"
+          },
+          {
+            "labelKey": "contactEnums.salutation.frau",
+            "value": "frau"
+          },
+          {
+            "labelKey": "contactEnums.salutation.firma",
+            "value": "firma"
+          },
+          {
+            "labelKey": "contactEnums.salutation.neutral",
+            "value": "neutral"
+          }
+        ],
+        "sortable": true,
+        "type": "enum"
+      },
+      {
+        "defaultVisible": false,
+        "field": "contactTitle",
+        "labelKey": "contactsList.columns.contactTitle",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": false,
+        "field": "firstName",
+        "labelKey": "contactsList.columns.firstName",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": false,
+        "field": "lastName",
+        "labelKey": "contactsList.columns.lastName",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": false,
+        "field": "gender",
+        "labelKey": "contactsList.columns.gender",
+        "operators": [
+          "is",
+          "isNot",
+          "in"
+        ],
+        "options": [
+          {
+            "labelKey": "contactEnums.gender.female",
+            "value": "female"
+          },
+          {
+            "labelKey": "contactEnums.gender.male",
+            "value": "male"
+          },
+          {
+            "labelKey": "contactEnums.gender.other",
+            "value": "other"
+          },
+          {
+            "labelKey": "contactEnums.gender.unspecified",
+            "value": "unspecified"
+          }
+        ],
+        "sortable": true,
+        "type": "enum"
+      },
+      {
+        "defaultVisible": false,
+        "field": "companyName",
+        "labelKey": "contactsList.columns.companyName",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": false,
+        "field": "legalForm",
+        "labelKey": "contactsList.columns.legalForm",
+        "operators": [
+          "is",
+          "isNot",
+          "in"
+        ],
+        "options": [
+          {
+            "labelKey": "contactEnums.legalForm.ag",
+            "value": "ag"
+          },
+          {
+            "labelKey": "contactEnums.legalForm.gmbh",
+            "value": "gmbh"
+          },
+          {
+            "labelKey": "contactEnums.legalForm.einzelfirma",
+            "value": "einzelfirma"
+          },
+          {
+            "labelKey": "contactEnums.legalForm.verein",
+            "value": "verein"
+          },
+          {
+            "labelKey": "contactEnums.legalForm.genossenschaft",
+            "value": "genossenschaft"
+          },
+          {
+            "labelKey": "contactEnums.legalForm.weitere",
+            "value": "weitere"
+          }
+        ],
+        "sortable": true,
+        "type": "enum"
+      },
+      {
+        "defaultVisible": false,
+        "field": "website",
+        "labelKey": "contactsList.columns.website",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": false,
+        "field": "birthDate",
+        "labelKey": "contactsList.columns.birthDate",
+        "operators": [
+          "today",
+          "thisWeek",
+          "thisMonth",
+          "thisYear",
+          "inTheLastDays",
+          "moreThanDaysAgo",
+          "on",
+          "before",
+          "after"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "date"
+      },
+      {
+        "defaultVisible": false,
+        "field": "nationality",
+        "labelKey": "contactsList.columns.nationality",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": false,
+        "field": "phoneMobile",
+        "labelKey": "contactsList.columns.phoneMobile",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": false,
+        "field": "phoneLandline",
+        "labelKey": "contactsList.columns.phoneLandline",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": false,
+        "field": "phoneWork",
+        "labelKey": "contactsList.columns.phoneWork",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": false,
+        "field": "email",
+        "labelKey": "contactsList.columns.email",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": false,
+        "field": "emailSecondary",
+        "labelKey": "contactsList.columns.emailSecondary",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": false,
+        "field": "addressStreet",
+        "labelKey": "contactsList.columns.addressStreet",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": false,
+        "field": "addressHouseNumber",
+        "labelKey": "contactsList.columns.addressHouseNumber",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": false,
+        "field": "addressLine2",
+        "labelKey": "contactsList.columns.addressLine2",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": false,
+        "field": "addressPostalCode",
+        "labelKey": "contactsList.columns.addressPostalCode",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": false,
+        "field": "addressLocality",
+        "labelKey": "contactsList.columns.addressLocality",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": false,
+        "field": "addressCanton",
+        "labelKey": "contactsList.columns.canton",
+        "operators": [
+          "is",
+          "isNot",
+          "in"
+        ],
+        "options": [
+          {
+            "labelKey": "contactEnums.canton.AG",
+            "value": "AG"
+          },
+          {
+            "labelKey": "contactEnums.canton.AI",
+            "value": "AI"
+          },
+          {
+            "labelKey": "contactEnums.canton.AR",
+            "value": "AR"
+          },
+          {
+            "labelKey": "contactEnums.canton.BE",
+            "value": "BE"
+          },
+          {
+            "labelKey": "contactEnums.canton.BL",
+            "value": "BL"
+          },
+          {
+            "labelKey": "contactEnums.canton.BS",
+            "value": "BS"
+          },
+          {
+            "labelKey": "contactEnums.canton.FR",
+            "value": "FR"
+          },
+          {
+            "labelKey": "contactEnums.canton.GE",
+            "value": "GE"
+          },
+          {
+            "labelKey": "contactEnums.canton.GL",
+            "value": "GL"
+          },
+          {
+            "labelKey": "contactEnums.canton.GR",
+            "value": "GR"
+          },
+          {
+            "labelKey": "contactEnums.canton.JU",
+            "value": "JU"
+          },
+          {
+            "labelKey": "contactEnums.canton.LU",
+            "value": "LU"
+          },
+          {
+            "labelKey": "contactEnums.canton.NE",
+            "value": "NE"
+          },
+          {
+            "labelKey": "contactEnums.canton.NW",
+            "value": "NW"
+          },
+          {
+            "labelKey": "contactEnums.canton.OW",
+            "value": "OW"
+          },
+          {
+            "labelKey": "contactEnums.canton.SG",
+            "value": "SG"
+          },
+          {
+            "labelKey": "contactEnums.canton.SH",
+            "value": "SH"
+          },
+          {
+            "labelKey": "contactEnums.canton.SO",
+            "value": "SO"
+          },
+          {
+            "labelKey": "contactEnums.canton.SZ",
+            "value": "SZ"
+          },
+          {
+            "labelKey": "contactEnums.canton.TG",
+            "value": "TG"
+          },
+          {
+            "labelKey": "contactEnums.canton.TI",
+            "value": "TI"
+          },
+          {
+            "labelKey": "contactEnums.canton.UR",
+            "value": "UR"
+          },
+          {
+            "labelKey": "contactEnums.canton.VD",
+            "value": "VD"
+          },
+          {
+            "labelKey": "contactEnums.canton.VS",
+            "value": "VS"
+          },
+          {
+            "labelKey": "contactEnums.canton.ZG",
+            "value": "ZG"
+          },
+          {
+            "labelKey": "contactEnums.canton.ZH",
+            "value": "ZH"
+          }
+        ],
+        "sortable": true,
+        "type": "enum"
+      },
+      {
+        "defaultVisible": false,
+        "field": "addressCountry",
+        "labelKey": "contactsList.columns.country",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": false,
+        "field": "preferredChannel",
+        "labelKey": "contactsList.columns.preferredChannel",
+        "operators": [
+          "is",
+          "isNot",
+          "in"
+        ],
+        "options": [
+          {
+            "labelKey": "contactEnums.preferredChannel.email",
+            "value": "email"
+          },
+          {
+            "labelKey": "contactEnums.preferredChannel.phone",
+            "value": "phone"
+          },
+          {
+            "labelKey": "contactEnums.preferredChannel.post",
+            "value": "post"
+          },
+          {
+            "labelKey": "contactEnums.preferredChannel.whatsapp",
+            "value": "whatsapp"
+          },
+          {
+            "labelKey": "contactEnums.preferredChannel.message",
+            "value": "message"
+          }
+        ],
+        "sortable": true,
+        "type": "enum"
+      },
+      {
+        "defaultVisible": false,
+        "field": "source",
+        "labelKey": "contactsList.columns.source",
+        "operators": [
+          "is",
+          "isNot",
+          "in"
+        ],
+        "options": [
+          {
+            "labelKey": "contactEnums.source.walk_in",
+            "value": "walk_in"
+          },
+          {
+            "labelKey": "contactEnums.source.phone",
+            "value": "phone"
+          },
+          {
+            "labelKey": "contactEnums.source.web_lead",
+            "value": "web_lead"
+          },
+          {
+            "labelKey": "contactEnums.source.marketplace",
+            "value": "marketplace"
+          },
+          {
+            "labelKey": "contactEnums.source.other",
+            "value": "other"
+          }
+        ],
+        "sortable": true,
+        "type": "enum"
+      },
+      {
+        "defaultVisible": false,
+        "field": "sourceRef",
+        "labelKey": "contactsList.columns.sourceRef",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": false,
+        "field": "notes",
+        "labelKey": "contactsList.columns.notes",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": false,
+        "field": "marketingConsent",
+        "labelKey": "contactsList.columns.marketingConsent",
+        "operators": [
+          "is"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "boolean"
+      },
+      {
+        "defaultVisible": false,
+        "field": "newsletter",
+        "labelKey": "contactsList.columns.newsletter",
+        "operators": [
+          "is"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "boolean"
+      },
+      {
+        "defaultVisible": false,
+        "field": "paymentTerms",
+        "labelKey": "contactsList.columns.paymentTerms",
+        "operators": [
+          "is",
+          "isNot",
+          "in"
+        ],
+        "options": [
+          {
+            "labelKey": "contactEnums.paymentTerms.prepayment",
+            "value": "prepayment"
+          },
+          {
+            "labelKey": "contactEnums.paymentTerms.net_10",
+            "value": "net_10"
+          },
+          {
+            "labelKey": "contactEnums.paymentTerms.net_30",
+            "value": "net_30"
+          },
+          {
+            "labelKey": "contactEnums.paymentTerms.net_60",
+            "value": "net_60"
+          },
+          {
+            "labelKey": "contactEnums.paymentTerms.on_delivery",
+            "value": "on_delivery"
+          }
+        ],
+        "sortable": true,
+        "type": "enum"
+      },
+      {
+        "defaultVisible": false,
+        "field": "creditLimit",
+        "labelKey": "contactsList.columns.creditLimit",
+        "operators": [
+          "equals",
+          "greaterThan",
+          "lessThan",
+          "atLeast",
+          "atMost",
+          "between"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "money"
+      },
+      {
+        "defaultVisible": false,
+        "field": "iban",
+        "labelKey": "contactsList.columns.iban",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": false,
+        "field": "vatRegistered",
+        "labelKey": "contactsList.columns.vatRegistered",
+        "operators": [
+          "is"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "boolean"
+      },
+      {
+        "defaultVisible": false,
+        "field": "vatStatusConfirmed",
+        "labelKey": "contactsList.columns.vatStatusConfirmed",
+        "operators": [
+          "is"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "boolean"
+      },
+      {
+        "defaultVisible": false,
+        "field": "creditBlock",
+        "labelKey": "contactsList.columns.creditBlock",
+        "operators": [
+          "is"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "boolean"
+      },
+      {
+        "defaultVisible": false,
+        "field": "creditBlockReason",
+        "labelKey": "contactsList.columns.creditBlockReason",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": false,
+        "field": "creditBlockedAt",
+        "labelKey": "contactsList.columns.creditBlockedAt",
+        "operators": [
+          "today",
+          "thisWeek",
+          "thisMonth",
+          "thisYear",
+          "inTheLastDays",
+          "moreThanDaysAgo",
+          "on",
+          "before",
+          "after"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "datetime"
+      },
+      {
+        "defaultVisible": false,
+        "field": "blocked",
+        "labelKey": "contactsList.columns.blocked",
+        "operators": [
+          "is"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "boolean"
+      },
+      {
+        "defaultVisible": false,
+        "field": "blockedReason",
+        "labelKey": "contactsList.columns.blockedReason",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": false,
+        "field": "blockedAt",
+        "labelKey": "contactsList.columns.blockedAt",
+        "operators": [
+          "today",
+          "thisWeek",
+          "thisMonth",
+          "thisYear",
+          "inTheLastDays",
+          "moreThanDaysAgo",
+          "on",
+          "before",
+          "after"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "datetime"
+      },
+      {
+        "defaultVisible": false,
+        "field": "contactSince",
+        "labelKey": "contactsList.columns.contactSince",
+        "operators": [
+          "today",
+          "thisWeek",
+          "thisMonth",
+          "thisYear",
+          "inTheLastDays",
+          "moreThanDaysAgo",
+          "on",
+          "before",
+          "after"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "date"
+      },
+      {
+        "defaultVisible": false,
+        "field": "nextFollowUp",
+        "labelKey": "contactsList.columns.nextFollowUp",
+        "operators": [
+          "today",
+          "thisWeek",
+          "thisMonth",
+          "thisYear",
+          "inTheLastDays",
+          "moreThanDaysAgo",
+          "on",
+          "before",
+          "after"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "date"
+      },
+      {
+        "defaultVisible": false,
+        "field": "createdAt",
+        "labelKey": "contactsList.columns.created",
+        "operators": [
+          "today",
+          "thisWeek",
+          "thisMonth",
+          "thisYear",
+          "inTheLastDays",
+          "moreThanDaysAgo",
+          "on",
+          "before",
+          "after"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "datetime"
+      },
+      {
+        "defaultVisible": false,
+        "field": "updatedAt",
+        "labelKey": "contactsList.columns.changed",
+        "operators": [
+          "today",
+          "thisWeek",
+          "thisMonth",
+          "thisYear",
+          "inTheLastDays",
+          "moreThanDaysAgo",
+          "on",
+          "before",
+          "after"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "datetime"
+      }
+    ]
+  },
   "/v1/dealerships/{dealership_id}/parts/articles": {
     "fields": [
       {

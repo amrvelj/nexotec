@@ -37,14 +37,32 @@ import datetime as dt
 import enum
 import uuid
 from decimal import Decimal
+from typing import Any
 
-from sqlalchemy import DECIMAL, Boolean, Date, ForeignKey, Index, Integer, String, Text, UniqueConstraint, false, text
-from sqlalchemy.orm import Mapped, mapped_column, validates
+from sqlalchemy import (
+    DECIMAL,
+    Boolean,
+    Date,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    case,
+    false,
+    func,
+    null,
+    select,
+    text,
+    type_coerce,
+)
+from sqlalchemy.orm import Mapped, column_property, mapped_column, validates
 
 from app.core.base import PrimaryKeyMixin, TimestampMixin, VersionedMixin, utcnow
 from app.core.blind_index import uid_search_key
 from app.core.enum_type import StoredEnum
-from app.core.text_collation import IDENTIFIER_TEXT, text_sort_index_key
+from app.core.text_collation import IDENTIFIER_TEXT, TextSortKey, text_sort_index_key
 from app.core.types import GUID, EncryptedString, UTCDateTime
 from app.db import Base
 
@@ -749,3 +767,111 @@ class ContactRoleAssignment(PrimaryKeyMixin, TimestampMixin, Base):
     role: Mapped[ContactRole] = mapped_column(StoredEnum(ContactRole, length=16), nullable=False)
     valid_from: Mapped[dt.datetime] = mapped_column(UTCDateTime(), nullable=False, default=utcnow)
     valid_to: Mapped[dt.datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+
+
+# --- KAN-461 PR-2: the contact grid's worked-out columns -------------------------------------------
+#
+# The six ADR-067 projections, the contact's name and reach, and the first value of each
+# multi-valued field, as read-only SQL expressions on `Contact`, so the grid (services/
+# contact_grid.py) sorts and filters them in SQL and its keyset cursor reads the value a row was
+# ordered by. Never stored (ADR-067: never a flat column), deferred (no other read pays for them),
+# and named `grid_*` so `ContactRead`'s from-attributes validation never picks one up. Each
+# channel value follows `services/projections.py` exactly — among the usable rows of a type (not
+# closed, not «Nicht verwenden»), the flagged primary, else the oldest — and
+# `tests/contact/test_kan461_contact_grid.py` holds the two to the same rows.
+
+
+def _usable_channel_value(model: type, value_column: Any, type_column: Any, type_value: Any) -> Any:
+    return (
+        select(value_column)
+        .where(
+            model.contact_id == Contact.id,  # type: ignore[attr-defined]
+            type_column == type_value,
+            model.valid_to.is_(None),  # type: ignore[attr-defined]
+            model.do_not_use.is_(False),  # type: ignore[attr-defined]
+        )
+        .order_by(model.is_primary.desc(), model.created_at.asc(), model.id.asc())  # type: ignore[attr-defined]
+        .limit(1)
+        .correlate_except(model)
+        .scalar_subquery()
+    )
+
+
+def _phone(phone_type: PhoneType) -> Any:
+    return _usable_channel_value(ContactPhone, ContactPhone.phone_e164, ContactPhone.phone_type, phone_type)
+
+
+def _email(email_type: EmailType) -> Any:
+    return _usable_channel_value(ContactEmail, ContactEmail.email_address, ContactEmail.email_type, email_type)
+
+
+def _domicile(value_column: Any) -> Any:
+    return _usable_channel_value(ContactAddress, value_column, ContactAddress.address_type, AddressType.DOMICILE)
+
+
+_PHONE_MOBILE = _phone(PhoneType.MOBILE)
+_EMAIL_PERSONAL = _email(EmailType.PERSONAL)
+_EMAIL_WORK = _email(EmailType.WORK)
+# `email`: the personal address, else the work one; `emailSecondary`: the work address when
+# `email` is the personal one (FR-23 §3, as `compute_contact_projections_batch`).
+_EMAIL = func.coalesce(_EMAIL_PERSONAL, _EMAIL_WORK)
+_EMAIL_SECONDARY = case((_EMAIL_PERSONAL.is_not(None), _EMAIL_WORK), else_=null())
+
+_GRID_COLUMNS: dict[str, Any] = {
+    "grid_phone_mobile": _PHONE_MOBILE,
+    "grid_phone_landline": _phone(PhoneType.LANDLINE),
+    "grid_phone_work": _phone(PhoneType.WORK),
+    "grid_email": _EMAIL,
+    "grid_email_secondary": _EMAIL_SECONDARY,
+    "grid_address_street": _domicile(ContactAddress.address_street),
+    "grid_address_house_number": _domicile(ContactAddress.address_house_number),
+    "grid_address_line2": _domicile(ContactAddress.address_line2),
+    "grid_address_postal_code": _domicile(ContactAddress.address_postal_code),
+    "grid_address_locality": _domicile(ContactAddress.address_locality),
+    "grid_address_canton": _domicile(ContactAddress.address_canton),
+    "grid_address_country": _domicile(ContactAddress.address_country),
+    # The «Name» cell (`contactName` in the SPA): the company for a business, else first and
+    # last name. It sorts by `grid_name_sort` — the company, else last name then first name,
+    # the order the list had when «Name» sorted by `lastName`.
+    "grid_name": func.nullif(
+        case(
+            (Contact.contact_type == ContactType.BUSINESS, func.coalesce(Contact.company_name, "")),
+            else_=func.trim(func.concat_ws(" ", Contact.first_name, Contact.last_name)),
+        ),
+        "",
+    ),
+    "grid_name_sort": func.nullif(
+        case(
+            (Contact.contact_type == ContactType.BUSINESS, func.coalesce(Contact.company_name, "")),
+            else_=func.trim(func.concat_ws(" ", Contact.last_name, Contact.first_name)),
+        ),
+        "",
+    ),
+    # The «Kontakt» cell: the mobile number, else the e-mail address.
+    "grid_reach": func.coalesce(_PHONE_MOBILE, _EMAIL),
+    # A multi-valued field sorts by its first value in its own order: a tag under the text
+    # collation (ADR-190), a role or contact-group code in code order.
+    "grid_tags_sort": (
+        select(func.min(TextSortKey(ContactTag.tag)))
+        .where(ContactTag.contact_id == Contact.id)
+        .correlate_except(ContactTag)
+        .scalar_subquery()
+    ),
+    "grid_roles_sort": (
+        select(func.min(type_coerce(ContactRoleAssignment.role, String(16))))
+        .where(ContactRoleAssignment.contact_id == Contact.id, ContactRoleAssignment.valid_to.is_(None))
+        .correlate_except(ContactRoleAssignment)
+        .scalar_subquery()
+    ),
+    "grid_contact_groups_sort": (
+        select(func.min(ContactGroupAssignment.value_code))
+        .where(ContactGroupAssignment.contact_id == Contact.id)
+        .correlate_except(ContactGroupAssignment)
+        .scalar_subquery()
+    ),
+}
+
+for _name, _expression in _GRID_COLUMNS.items():
+    # Each a word column to the sort (`app.core.text_collation`): the grid orders it under the
+    # collation, as every text sort.
+    setattr(Contact, _name, column_property(type_coerce(_expression, String()).label(_name), deferred=True))

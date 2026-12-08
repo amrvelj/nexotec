@@ -25,9 +25,11 @@ from app.contact.schemas.contact import (
     CalendarPeriod,
 )
 from app.contact.services.contact_common import _DUPLICATE_CHECK_LIMIT, _MIN_PHONE_SEARCH_DIGITS, logger
+from app.contact.services.contact_grid import names_merged
 from app.contact.services.roles import CUSTOMER_LIFECYCLE_STATUSES, holds_role
 from app.core.blind_index import uid_search_key
 from app.core.config import get_settings
+from app.core.list_query import ListQuery, filter_clauses
 from app.core.pagination import SortPageParams, count_capped, paginate_query_sorted
 from app.core.relative_dates import start_of_current_period, start_of_day_days_ago
 from app.core.sorting import SortField, build_page_for_sort, decode_cursor_for_sort, sort_field_nullable
@@ -114,7 +116,7 @@ def list_contacts(
     language: Language | None = None,
     canton: str | None = None,
     updated_since,
-    params: SortPageParams,
+    query: ListQuery,
     include_merged: bool = False,
     advisor_user_id: uuid.UUID | None = None,
     unassigned: bool = False,
@@ -158,9 +160,16 @@ def list_contacts(
     that do not (KAN-464). Prospect / active / inactive and the advisor are
     the customer role's (Q1, `services/roles.py`): those lifecycle filters
     and the unassigned queue match only contacts holding it, and their «ist
-    nicht» keeps a contact without it, which has no such value (ADR-102)."""
+    nicht» keeps a contact without it, which has no such value (ADR-102).
 
-    stmt = select(Contact).where(Contact.group_id == group_id)
+    KAN-461 PR-2: `query` carries the grid's predicates and sort over the
+    column registry (`services/contact_grid.py`), ANDed with the parameters
+    above, which keep working unchanged for one release (Anto, 2026-11-20).
+    A merged contact stays hidden unless `include_merged`, the legacy
+    `lifecycle_status`, or a `lifecycleStatus` predicate names merged."""
+
+    scope = Contact.group_id == group_id
+    stmt = select(Contact).where(scope, *filter_clauses(query.filters))
     if advisor_user_id is not None:
         stmt = stmt.where(Contact.advisor_id == advisor_user_id)
     if unassigned:
@@ -172,7 +181,7 @@ def list_contacts(
         stmt = stmt.where(Contact.lifecycle_status == lifecycle_status)
         if lifecycle_status in CUSTOMER_LIFECYCLE_STATUSES:
             stmt = stmt.where(holds_role(ContactRole.CUSTOMER))
-    elif not include_merged:
+    elif not include_merged and not names_merged(query.filters):
         # A merged record is a tombstone pointing at its survivor. Showing it
         # in normal search results is how staff end up re-opening the record
         # they just merged away, so it is hidden unless explicitly asked for
@@ -247,6 +256,9 @@ def list_contacts(
     # Counted before pagination is applied (no ORDER BY/LIMIT/cursor yet) —
     # see count_capped for why this can never turn into a full table scan.
     total, total_is_estimate = count_capped(db, stmt, threshold=get_settings().count_exact_threshold)
+    params = SortPageParams(
+        limit=query.limit, cursor=decode_cursor_for_sort(query.cursor, query.sort_fields), sort_fields=query.sort_fields
+    )
     stmt = paginate_query_sorted(stmt, model=Contact, params=params)
     try:
         rows = list(db.scalars(stmt).all())

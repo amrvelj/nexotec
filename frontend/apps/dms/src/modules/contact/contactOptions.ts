@@ -1,4 +1,7 @@
-import type { DateCondition, FilterFieldDef, FilterPredicate } from '@nexotec/ui-kit'
+import type { FilterFieldDef, FilterPredicate } from '@nexotec/ui-kit'
+import { LANGUAGE_OPTIONS } from '../../i18n/languageEndonyms'
+import { CANTON_OPTIONS } from '../../shared/cantons'
+import { filterFieldsFromGridSchema, listQueryFilter } from '../../shared/gridSchema'
 import type {
   ConsentScope,
   ContactRole,
@@ -9,6 +12,7 @@ import type {
   ContactType,
   EmailType,
   Gender,
+  GridSchemaRead,
   LegalForm,
   PaymentTerms,
   PhoneType,
@@ -199,73 +203,72 @@ export function translatedEmailTypeOptions(t: Translate): { value: EmailType; la
  * a leaver's hand-over to nobody fills. */
 export const UNASSIGNED_ADVISOR = '__unassigned__'
 
-/** A date field's relative conditions go to their own parameters: the
- * field's `param` is the absolute lower bound for incremental sync. The
- * server resolves each against its own clock, in the session time zone
- * (U-09; KAN-458, KAN-474) — never the browser, whose «today» as a bare
- * date was bound as UTC midnight. */
-const RELATIVE_DATE_PARAMS: Record<
-  string,
-  { inTheLastDays: string; moreThanDaysAgo: string; sinceStartOf: string }
-> = {
-  updated_since: {
-    inTheLastDays: 'updated_in_last_days',
-    moreThanDaysAgo: 'updated_more_than_days_ago',
-    sinceStartOf: 'updated_since_start_of',
-  },
-}
+type FieldOption = { value: string; label: string }
 
-/** `updated_since_start_of`'s values: the current day, week, month or year. */
-const CALENDAR_PERIOD: Partial<Record<DateCondition, 'day' | 'week' | 'month' | 'year'>> = {
-  today: 'day',
-  thisWeek: 'week',
-  thisMonth: 'month',
-  thisYear: 'year',
+/** The Contacts grid's filter fields (KAN-461 PR-2): one per field the served
+ * schema gives conditions to (`shared/gridSchema.ts`), in schema order, sent
+ * as `filter` predicates. Two fields filter through their own parameters,
+ * because their values are no fixed code set the schema can serve: the
+ * advisor (a person, or «Nicht zugewiesen» — FR-A-37's queue) and the
+ * contact groups (the platform list's codes, KAN-466). They keep their
+ * place in the schema's order. */
+export function buildContactFilterFields(
+  t: Translate,
+  schema: GridSchemaRead | undefined,
+  advisorOptions: FieldOption[],
+  contactGroupOptions: FieldOption[],
+): FilterFieldDef[] {
+  if (!schema) return []
+  const own: Record<string, FilterFieldDef> = {
+    advisor: {
+      id: 'advisor',
+      label: t('contactsList.columns.advisor'),
+      type: 'select',
+      options: [{ value: UNASSIGNED_ADVISOR, label: t('contactsList.advisorFilter.unassigned') }, ...advisorOptions],
+      conditions: ['is', 'isNot'],
+    },
+    contactGroups: {
+      id: 'contactGroups',
+      label: t('contactsList.columns.contactGroups'),
+      type: 'select',
+      options: contactGroupOptions,
+      conditions: ['is', 'isNot'],
+    },
+  }
+  // Two option lists keep their one shared source, whatever the schema's label
+  // keys: the languages are named in themselves (KAN-343, `LANGUAGE_OPTIONS`),
+  // the cantons by the reference list every screen uses (`CANTON_OPTIONS`).
+  const optionsOf: Record<string, FieldOption[]> = { language: LANGUAGE_OPTIONS, addressCanton: CANTON_OPTIONS }
+  return filterFieldsFromGridSchema(schema, t)
+    .map((field) => own[field.id] ?? (optionsOf[field.id] ? { ...field, options: optionsOf[field.id] } : field))
+    .filter((field) => (field.conditions ?? []).length > 0)
 }
 
 /**
- * FilterPredicate[] → `/contacts` query params. `/contacts` accepts a
- * handful of fixed, independent parameters — no generic predicate engine
- * exists server-side — and each field's `param` comes from the same column
- * defs the filter builder is derived from (`meta.filter`, § ADR-058), so
- * there is no second hand-maintained map to drift.
+ * FilterPredicate[] → `/contacts` query params: a `filter` predicate per
+ * schema field (KAN-461 PR-2); the advisor as `advisorUserId` /
+ * `advisorUserIdNot`, its «Nicht zugewiesen» as `unassigned` / `assigned`
+ * (KAN-200, KAN-476); the contact groups as `contactGroup` /
+ * `contactGroupNot` (KAN-466).
  *
- * Every field and condition the columns offer is sent;
+ * Every field and condition `buildContactFilterFields` offers is sent;
  * `architecture/grid-filters-are-applied.test.ts` fails if one is not
  * (KAN-458). The page passes only offered predicates (`offeredPredicates`).
  */
 export function applyContactFilters(params: URLSearchParams, predicates: FilterPredicate[], fields: FilterFieldDef[]): void {
-  const fieldById = new Map(fields.map((f) => [f.id, f]))
   for (const predicate of predicates) {
-    const field = fieldById.get(predicate.fieldId)
-    const paramName = field ? (field.param ?? field.id) : undefined
-    if (paramName === undefined) {
-      // Not a field this grid offers — `offeredPredicates` never passes one.
-    } else if (predicate.type === 'date') {
-      const relative = RELATIVE_DATE_PARAMS[paramName]
-      const condition = predicate.condition as DateCondition
-      const period = CALENDAR_PERIOD[condition]
-      // A missing day count reads as 0, as the kit's `resolveRelativeDateRange` does.
-      if (!relative) {
-        // A date field without relative parameters — none on this grid today.
-      } else if (condition === 'inTheLastDays') params.set(relative.inTheLastDays, String(predicate.days ?? 0))
-      else if (condition === 'moreThanDaysAgo') params.set(relative.moreThanDaysAgo, String(predicate.days ?? 0))
-      else if (period) params.set(relative.sinceStartOf, period)
-    } else if (predicate.condition === 'is' && typeof predicate.value === 'string') {
-      if (paramName === 'advisorUserId' && predicate.value === UNASSIGNED_ADVISOR) params.set('unassigned', 'true')
-      else params.set(paramName, predicate.value)
-    } else if (predicate.condition === 'isNot' && typeof predicate.value === 'string') {
-      // KAN-476: the endpoint's exclusion — `advisorUserIdNot` beside the
-      // camelCase `advisorUserId`, `…_not` beside the snake_case ones; «ist
-      // nicht Nicht zugewiesen» is the contacts that have an advisor.
-      if (paramName === 'advisorUserId') {
-        if (predicate.value === UNASSIGNED_ADVISOR) params.set('assigned', 'true')
-        else params.set('advisorUserIdNot', predicate.value)
-      } else if (paramName === 'contactGroup' || paramName === 'role' || paramName === 'contactType') {
-        // KAN-466, KAN-464: camelCase like `advisorUserId` (`contactType` since
-        // KAN-464 PR-3 renamed it; the other legacy names keep `…_not`).
-        params.set(`${paramName}Not`, predicate.value)
-      } else params.set(`${paramName}_not`, predicate.value)
+    const value = typeof predicate.value === 'string' ? predicate.value : undefined
+    if (predicate.fieldId === 'advisor') {
+      if (predicate.condition === 'is' && value === UNASSIGNED_ADVISOR) params.set('unassigned', 'true')
+      else if (predicate.condition === 'is' && value !== undefined) params.set('advisorUserId', value)
+      else if (predicate.condition === 'isNot' && value === UNASSIGNED_ADVISOR) params.set('assigned', 'true')
+      else if (predicate.condition === 'isNot' && value !== undefined) params.set('advisorUserIdNot', value)
+    } else if (predicate.fieldId === 'contactGroups') {
+      if (predicate.condition === 'is' && value !== undefined) params.set('contactGroup', value)
+      else if (predicate.condition === 'isNot' && value !== undefined) params.set('contactGroupNot', value)
+    } else {
+      const filter = listQueryFilter(predicate, fields)
+      if (filter !== null) params.append('filter', filter)
     }
   }
 }

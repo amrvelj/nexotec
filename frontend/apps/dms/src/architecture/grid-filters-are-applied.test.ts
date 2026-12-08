@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 import { conditionsForField, type FilterFieldDef, type FilterPredicate } from '@nexotec/ui-kit'
 import { applyGroupStockFilters, applyStockFilters, buildGroupStockFilterFields, buildStockFilterFields } from '../modules/stock/stockOptions'
-import { applyContactFilters } from '../modules/contact/contactOptions'
+import { applyContactFilters, buildContactFilterFields } from '../modules/contact/contactOptions'
 import { applyServiceOrderFilters, buildServiceOrderFilterFields } from '../modules/aftersales/serviceOrderOptions'
 import { applyArticleFilters, buildArticleFilterFields } from '../modules/parts/partsOptions'
 import { applyCatalogueFilters, buildCatalogueFilterFields, CATALOGUE_FILTER_SCOPE, FACET_LIST_CODE } from '../modules/vehicle/catalogueOptions'
@@ -25,9 +25,10 @@ import gridSchemas from '../api/gridSchemas.json'
 //    and must set a query parameter that its list endpoint declares (read
 //    from the generated `schema.d.ts` — FastAPI ignores an unknown one, which
 //    is how the original defect would hide one layer down). The mapper is
-//    executed, not read, so a comment cannot satisfy it. Contacts' fields
-//    are its columns' `meta.filter` declarations, read from the page with the
-//    TypeScript compiler (they are built inside the component).
+//    executed, not read, so a comment cannot satisfy it. Since KAN-461 PR-2
+//    no grid declares a filter on a column (`meta.filter`, read from each
+//    page with the TypeScript compiler): its fields come from a served
+//    schema or its options module.
 // 2. Shape: no mapper contains a `continue` — the statement the original
 //    mappers dropped an offered predicate with.
 // 3. Coverage: every file that renders a filter control (`ViewsAndFilters`,
@@ -280,15 +281,35 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
     ).toEqual([])
   })
 
-  it('Contacts: every column filter declares its param and conditions, and every one is sent', () => {
-    const { fields, problems } = columnFilterFields(
-      'modules/contact/pages/ContactsListPage.tsx',
-      readFileSync(join(SRC_ROOT, 'modules/contact/pages/ContactsListPage.tsx'), 'utf8'),
+  it('Contacts: every field and condition of the served grid schema is offered and sent (KAN-461 PR-2)', () => {
+    const schema = (gridSchemas as Record<string, GridSchemaRead>)['/v1/contacts']
+    const fields = buildContactFilterFields(t, schema, [{ value: 'user-1', label: 'Zora' }], [{ value: 'privat', label: 'Privat' }])
+    // The advisor and contact groups take no `filter` condition: they are the
+    // grid's own selects, sent through their own parameters.
+    const ownSelects = ['advisor', 'contactGroups']
+    expect(fields.map((f) => f.id)).toEqual(
+      schema.fields.filter((f) => f.operators.length > 0 || ownSelects.includes(f.field)).map((f) => f.field),
     )
-    expect(problems).toEqual([])
-    expect(fields.length).toBeGreaterThan(0)
+    for (const field of schema.fields.filter((f) => f.operators.length > 0)) {
+      const offered = conditionsForField(fields.find((f) => f.id === field.field)!)
+      expect([...offered].sort(), field.field).toEqual(field.operators.filter((op) => op !== 'in').sort())
+    }
     const apply: Mapper = (params, predicates) => applyContactFilters(params, predicates, fields)
     expect(unmapped(fields, apply, queryParamsOf(MAPPERS.applyContactFilters.endpoint))).toEqual([])
+    // «Nicht zugewiesen» and its exclusion are sent too (KAN-200, KAN-476).
+    const advisor = fields.find((f) => f.id === 'advisor')!
+    for (const condition of ['is', 'isNot']) {
+      const params = new URLSearchParams()
+      applyContactFilters(params, [{ id: 'u', fieldId: 'advisor', type: 'select', condition, value: advisor.options![0].value }], fields)
+      expect([...params.keys()], condition).toEqual([condition === 'is' ? 'unassigned' : 'assigned'])
+    }
+  })
+
+  it('no grid declares a filter on a column by hand (KAN-461 PR-2)', () => {
+    for (const file of Object.keys(COVERED_GRIDS)) {
+      const { fields, problems } = columnFilterFields(file, readFileSync(join(SRC_ROOT, file), 'utf8'))
+      expect([...fields.map((f) => f.id), ...problems], file).toEqual([])
+    }
   })
 
   it('Workshop orders: every field and condition of the served grid schema is offered and sent (KAN-858)', () => {

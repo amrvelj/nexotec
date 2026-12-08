@@ -9,6 +9,7 @@ import json
 from pathlib import Path
 
 from app.aftersales.public import service_order_grid_schema
+from app.contact.public import contact_grid_schema
 from app.inventory.public import stock_item_grid_schema
 from app.main import app
 from app.parts.public import article_grid_schema
@@ -20,6 +21,8 @@ OUTPUT_PATH = Path(__file__).resolve().parent.parent / "frontend" / "apps" / "dm
 GRID_SCHEMAS_PATH = OUTPUT_PATH.parent / "src" / "api" / "gridSchemas.json"
 # Each through its context's `public` (ADR-047: a script reaches other contexts only there).
 GRID_SCHEMAS = {
+    # KAN-461 PR-2: the Contacts list.
+    "/v1/contacts": contact_grid_schema,
     "/v1/inventory/stock-items": stock_item_grid_schema,
     # KAN-848: the workshop order list.
     "/v1/service-orders": service_order_grid_schema,

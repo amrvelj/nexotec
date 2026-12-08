@@ -26,7 +26,7 @@ from sqlalchemy import text
 
 from app.contact.models.contact import Contact, ContactType, Language
 from app.contact.services import contact_search as contact_search_service
-from app.core.pagination import SortPageParams
+from app.core.list_query import ListQuery
 from app.core.sorting import SortField
 from tests.enum_test_support import drop_enum_checks
 from tests.postgres_only import POSTGRES_SQL
@@ -187,13 +187,13 @@ def test_list_contacts_omits_the_bad_row_but_returns_everyone_else_in_the_same_g
     )
     db_session.commit()
 
-    params = SortPageParams(
-        limit=50, cursor=None,
+    query = ListQuery(
+        filters=[], limit=50, cursor=None,
         sort_fields=[SortField(api_name="contactNumber", column=Contact.contact_number, direction="asc", nullable=False)],
     )
     items, _next_cursor, _total, _total_is_estimate = contact_search_service.list_contacts(
         db_session, group_id=group_id, q=None, lifecycle_status=None, contact_type=None, language=None,
-        canton=None, updated_since=None, params=params,
+        canton=None, updated_since=None, query=query,
     )
 
     assert [c.contact_number for c in items] == ["K-GOOD"]

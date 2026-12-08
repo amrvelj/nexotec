@@ -18,6 +18,9 @@ it names as the supplier: its label, whether it holds the supplier role, and
 the VAT-registration prefill. SELECTs only. Parts reads it too, and
 `list_supplier_businesses` (KAN-963, ADR-267): the group's business contacts
 holding the supplier role — Parts' suppliers list.
+
+`contact_grid_schema` (KAN-461 PR-2) is the Contacts grid's served schema, for
+the type generator (scripts/generate_openapi_schema.py).
 """
 
 from app.contact.models.contact import ContactLifecycleStatus
@@ -27,6 +30,7 @@ from app.contact.schemas.contact import ContactVehiclePage
 from app.contact.services.advisor_label import oldest_advisor_label_age_seconds, refresh_advisor_labels
 from app.contact.services.contact import has_usable_domicile_address
 from app.contact.services.contact_channels import channel_authorises_marketing
+from app.contact.services.contact_grid import contact_grid_schema
 from app.contact.services.contact_refs import (
     ContactRef,
     VehiclePartyRef,
@@ -81,6 +85,7 @@ __all__ = [
     "channel_authorises_marketing",
     "contact_display_name",
     "contact_exists",
+    "contact_grid_schema",
     "contact_in_group",
     "contact_is_merged",
     "contact_reference_check",

@@ -30,7 +30,7 @@ describe('ContactsListPage — grid state is the URL (ADR-056)', () => {
     ])
 
     // The filter field id is the column id (§ ADR-058 — filters and columns
-    // are one set); the API parameter it maps to is still `canton`.
+    // are one set), sent as a `filter` predicate (KAN-461 PR-2).
     const predicate = { id: 'p1', fieldId: 'addressCanton', type: 'select', condition: 'is', value: 'BE' }
     renderWithProviders(
       <>
@@ -38,14 +38,14 @@ describe('ContactsListPage — grid state is the URL (ADR-056)', () => {
         <ContactsListPage />
       </>,
       {
-        route: `/contacts?q=Muster&sort=lastName:asc&filters=${encodeURIComponent(JSON.stringify([predicate]))}`,
+        route: `/contacts?q=Muster&sort=name:asc&filters=${encodeURIComponent(JSON.stringify([predicate]))}`,
       },
     )
 
     // Search box is populated straight from the URL.
     expect(await screen.findByDisplayValue('Muster')).toBeInTheDocument()
 
-    // Sort indicator is on the name column (its sortField is `lastName`).
+    // Sort indicator is on the name column (KAN-461 PR-2: it sorts by `name`).
     const nameHeader = screen.getByRole('columnheader', { name: new RegExp(i18n.t('contactsList.columns.name'), 'i') })
     expect(nameHeader).toHaveAttribute('aria-sort', 'ascending')
 
@@ -57,8 +57,8 @@ describe('ContactsListPage — grid state is the URL (ADR-056)', () => {
     await waitFor(() => expect(backend.callsTo(/^\/contacts$/, 'GET').length).toBeGreaterThan(0))
     const call = backend.callsTo(/^\/contacts$/, 'GET').at(-1)!
     expect(call.params.get('q')).toBe('Muster')
-    expect(call.params.get('sort')).toBe('lastName:asc')
-    expect(call.params.get('canton')).toBe('BE')
+    expect(call.params.get('sort')).toBe('name:asc')
+    expect(call.params.getAll('filter')).toEqual(['addressCanton:is:BE'])
   })
 
   it('column layout and density never enter the URL, and changing density does not touch it', async () => {
