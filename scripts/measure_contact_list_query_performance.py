@@ -18,8 +18,6 @@ from decimal import Decimal
 
 from list_query_measure import Grid, main
 
-from app.contact.services.contact_grid import CONTACT_COLUMNS
-
 
 def _seed_contacts(session_factory, group_id: uuid.UUID, count: int, rng: random.Random) -> None:
     """`count` contacts of one dealer group with their child rows, inserted
@@ -130,8 +128,16 @@ def _seed_contacts(session_factory, group_id: uuid.UUID, count: int, rng: random
         flush(db)
 
 
+def _registry():
+    # Imported here, after the harness has pointed `DMS_DATABASE_URL` at the seeded database:
+    # a module-level import would build `app.db`'s engine for the default one.
+    from app.contact.services.contact_grid import CONTACT_COLUMNS
+
+    return CONTACT_COLUMNS
+
+
 CONTACT_GRID = Grid(
-    path="/v1/contacts", registry=CONTACT_COLUMNS, seed=_seed_contacts, items=50_000, other_tenants=3,
+    path="/v1/contacts", registry=_registry, seed=_seed_contacts, items=50_000, other_tenants=3,
     tables=("contact", "contact_phone", "contact_email", "contact_address", "contact_tag", "contact_role",
             "contact_group_assignment"),
     role="sales", scoped_by_group=True,

@@ -19,8 +19,6 @@ from decimal import Decimal
 
 from list_query_measure import Grid, main
 
-from app.inventory.services.stock_grid import STOCK_ITEM_COLUMNS
-
 
 def _seed(session_factory, tenant_id: uuid.UUID, count: int, rng: random.Random) -> None:
     from app.core.base import utcnow
@@ -93,8 +91,16 @@ def _seed(session_factory, tenant_id: uuid.UUID, count: int, rng: random.Random)
         db.commit()
 
 
+def _registry():
+    # Imported here, after the harness has pointed `DMS_DATABASE_URL` at the seeded database:
+    # a module-level import would build `app.db`'s engine for the default one.
+    from app.inventory.services.stock_grid import STOCK_ITEM_COLUMNS
+
+    return STOCK_ITEM_COLUMNS
+
+
 STOCK_GRID = Grid(
-    path="/v1/inventory/stock-items", registry=STOCK_ITEM_COLUMNS, seed=_seed, items=5000, other_tenants=19,
+    path="/v1/inventory/stock-items", registry=_registry, seed=_seed, items=5000, other_tenants=19,
     tables=("stock_item",), role="inventory",
 )
 

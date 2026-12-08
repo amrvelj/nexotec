@@ -46,7 +46,9 @@ class Grid:
     first) and the role that reads it."""
 
     path: str
-    registry: Sequence[Any]
+    # A function, called once the database is chosen: importing a context's registry imports
+    # `app`, whose engine is built from `DMS_DATABASE_URL` at that moment (KAN-461 review).
+    registry: Callable[[], Sequence[Any]]
     seed: Callable[[Any, uuid.UUID, int, random.Random], None]
     items: int
     other_tenants: int
@@ -122,13 +124,18 @@ def _cases(spec) -> list[tuple[str, dict]]:
 
 def _measure(grid: "Grid", args, url: str) -> int:
     from fastapi.testclient import TestClient
-    from sqlalchemy import create_engine, text
+    from sqlalchemy import create_engine, make_url, text
     from sqlalchemy.orm import sessionmaker
 
     from app.core.auth import AccessRole, create_access_token
+    from app.db import engine as app_engine
     from app.main import app
 
-    registry = grid.registry
+    # The API under test must read the seeded database, or every case times an empty scope
+    # and the run passes falsely.
+    if app_engine.url.database != make_url(url).database:
+        raise SystemExit(f"the API reads {app_engine.url.database}, not the seeded {make_url(url).database}")
+    registry = grid.registry()
     path = grid.path
 
     engine = create_engine(url)
@@ -153,6 +160,9 @@ def _measure(grid: "Grid", args, url: str) -> int:
     headers = {"Authorization": f"Bearer {token}"}
     results: list[tuple[str, float, float, float, dict]] = []
     with TestClient(app) as client:
+        first = client.get(path, params={"limit": 1}, headers=headers)
+        if first.status_code != 200 or not first.json()["items"]:
+            raise SystemExit(f"the measured scope reads no rows ({first.status_code}): not the seeded database")
         for spec in registry:
             for label, params in _cases(spec):
                 query = {**params, "limit": 50}

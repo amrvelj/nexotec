@@ -307,8 +307,8 @@ def test_the_sql_projections_are_the_read_models_projections(contacts, db_sessio
     rows = db_session.execute(
         select(
             Contact.id, Contact.grid_phone_mobile, Contact.grid_phone_landline, Contact.grid_phone_work,  # type: ignore[attr-defined]
-            Contact.grid_email, Contact.grid_email_secondary, Contact.grid_address_street,  # type: ignore[attr-defined]
-            Contact.grid_address_postal_code,  # type: ignore[attr-defined]
+            Contact.grid_email, Contact.grid_email_secondary,  # type: ignore[attr-defined]
+            *(getattr(Contact, grid_name) for grid_name in _ADDRESS_COLUMNS),
         ).where(Contact.id.in_(list(items)))
     ).all()
     assert len(rows) == ROWS
@@ -318,12 +318,23 @@ def test_the_sql_projections_are_the_read_models_projections(contacts, db_sessio
         assert (row.grid_phone_mobile, row.grid_phone_landline, row.grid_phone_work, row.grid_email,
                 row.grid_email_secondary) == (python["phone_mobile"], python["phone_landline"], python["phone_work"],
                                               python["email"], python["email_secondary"])
-        assert row.grid_address_street == (address.address_street if address else None)
-        assert row.grid_address_postal_code == (address.address_postal_code if address else None)
+        for grid_name, attribute in _ADDRESS_COLUMNS.items():
+            assert getattr(row, grid_name) == (getattr(address, attribute.key) if address else None), grid_name
         i = list(items).index(row.id)
         expected = _expected(i)
         assert (row.grid_phone_mobile, row.grid_email, row.grid_email_secondary) == (
             expected["phoneMobile"], expected["email"], expected["emailSecondary"])
+
+
+# Every part of the domicile address the grid shows, against the read model's address row.
+_ADDRESS_COLUMNS = {
+    f"grid_{attribute.key}": attribute
+    for attribute in (
+        ContactAddress.address_street, ContactAddress.address_house_number, ContactAddress.address_line2,
+        ContactAddress.address_postal_code, ContactAddress.address_locality, ContactAddress.address_canton,
+        ContactAddress.address_country,
+    )
+}
 
 
 def _key(spec, i: int, contact: Contact):

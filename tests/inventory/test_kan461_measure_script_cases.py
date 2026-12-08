@@ -7,6 +7,7 @@ script hands the harness that grid's own registry (Stock:
 `measure_contact_list_query_performance.py`). The scripts seed a throwaway
 database and are run by hand; their numbers are in the PRs and the PRDs."""
 
+import ast
 import importlib.util
 import sys
 from pathlib import Path
@@ -44,7 +45,7 @@ def test_every_measured_case_is_a_request_the_grid_accepts(monkeypatch, script, 
     module, harness = _script(script, monkeypatch)
     measured = getattr(module, grid)
     assert measured.path == path
-    assert measured.registry is registry
+    assert measured.registry() is registry
     cases = [case for spec in registry for case in harness._cases(spec)]
 
     assert len(cases) == sum(2 + len(spec.allowed_operators) for spec in registry)
@@ -57,3 +58,22 @@ def test_every_measured_case_is_a_request_the_grid_accepts(monkeypatch, script, 
             limit=50,
             cursor=None,
         )
+
+
+@pytest.mark.parametrize(
+    "script", ["list_query_measure", "measure_list_query_performance", "measure_contact_list_query_performance"]
+)
+def test_no_measurement_script_imports_the_app_before_the_database_is_chosen(script):
+    """`app.db` builds its engine from `DMS_DATABASE_URL` when first imported. The harness
+    points that variable at the seeded database after the scripts are loaded, so a
+    module-level `app` import would time the default database's empty scope and pass falsely
+    (KAN-461 review). Every `app` import is inside a function."""
+
+    tree = ast.parse((_SCRIPTS / f"{script}.py").read_text())
+    top_level = [
+        node.module if isinstance(node, ast.ImportFrom) else alias.name
+        for node in tree.body
+        if isinstance(node, (ast.Import, ast.ImportFrom))
+        for alias in (node.names if isinstance(node, ast.Import) else [None])
+    ]
+    assert not [name for name in top_level if name and (name == "app" or name.startswith("app."))]
