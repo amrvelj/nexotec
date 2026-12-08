@@ -15,7 +15,7 @@ from app.contact import reconciliation as contact_reconciliation
 from app.contact.models.contact import Contact, ContactType, Language
 from app.core import encrypted_drift
 from app.core.blind_index import uid_search_key
-from app.core.encrypted_drift import latest_encryption_drift_count, run_encryption_drift_check
+from app.core.encrypted_drift import latest_encryption_drift_count
 from app.core.reconciliation import ReconciliationAlarm
 from app.core.reconciliation_model import ReconciliationOrphan, ReconciliationRun
 from app.core.types import EncryptedString
