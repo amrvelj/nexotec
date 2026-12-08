@@ -33,7 +33,9 @@ import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
+import traceback
 
 ROOT = subprocess.run(["git", "rev-parse", "--show-toplevel"], stdout=subprocess.PIPE,
                       universal_newlines=True, check=True).stdout.strip()
@@ -103,7 +105,8 @@ def step(title, cmd, cwd=ROOT, env=None, count=None):
     its summary line is kept in COUNTS under that name."""
     print("\n--- " + title + "\n$ " + " ".join(cmd), flush=True)
     start = time.time()
-    if count is None:
+    # A lane running beside the others (KAN-999) sends its output to its own log: pipe it there.
+    if count is None and not (isinstance(sys.stdout, LaneOutput) and sys.stdout.sink()):
         rc = subprocess.run(cmd, cwd=cwd, env=env or ENV).returncode
     else:
         proc = subprocess.Popen(cmd, cwd=cwd, env=env or ENV, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
@@ -120,6 +123,98 @@ def step(title, cmd, cwd=ROOT, env=None, count=None):
             COUNTS.append("{} {}".format(count, found))
     print("--- {} ({}s)".format("ok" if rc == 0 else "FAILED (exit {})".format(rc), int(time.time() - start)), flush=True)
     return rc == 0
+
+
+class LaneOutput:
+    """sys.stdout while lanes run side by side (KAN-999): a thread that has a sink of its own (the
+    side lanes' log) writes there, every other thread to the terminal as before."""
+
+    def __init__(self, real):
+        self.real = real
+        self.local = threading.local()
+
+    def sink(self):
+        return getattr(self.local, "sink", None)
+
+    def write(self, text):
+        return (self.sink() or self.real).write(text)
+
+    def flush(self):
+        (self.sink() or self.real).flush()
+
+    def __getattr__(self, name):
+        return getattr(self.real, name)
+
+
+# KAN-999: api-types runs first, alone: it rewrites schema.d.ts, which the frontend lane
+# type-checks against and backend tests read (the VAT guard reads every .ts under src/), so no lane
+# reads it while it is being written. The frontend lane then runs in a thread of its own beside the
+# rest; it touches neither Postgres nor a file another lane writes.
+FIRST_LANES = ["api-types"]
+SIDE_LANES = ["frontend"]
+
+
+def run_lanes(lanes, runners, log_path):
+    """{lane: passed} for `lanes`. FIRST_LANES run before any other; then, when both a side lane and
+    another lane are chosen, the side lanes run in a thread beside the rest, their output into
+    `log_path`, replayed whole when they end; otherwise one after the other, as before. A lane that
+    raises counts as FAIL."""
+    results = {}
+
+    def run(lane):
+        try:
+            results[lane] = bool(runners[lane]())
+        except Exception:  # a crash in a lane is its FAIL, never a lost lane
+            traceback.print_exc(file=sys.stdout)
+            results[lane] = False
+
+    for lane in lanes:
+        if lane in FIRST_LANES:
+            run(lane)
+    lanes = [lane for lane in lanes if lane not in FIRST_LANES]
+    side = [lane for lane in lanes if lane in SIDE_LANES]
+    rest = [lane for lane in lanes if lane not in SIDE_LANES]
+    if not side or not rest:
+        for lane in lanes:
+            run(lane)
+        return results
+    out = LaneOutput(sys.stdout)
+
+    def run_side():
+        with open(log_path, "w", encoding="utf-8") as log:
+            out.local.sink = log
+            try:
+                for lane in side:
+                    run(lane)
+            finally:
+                out.local.sink = None
+
+    print("\n--- lanes {} run beside {} (KAN-999); their output goes to {} and is replayed when they end"
+          .format(", ".join(side), ", ".join(rest), log_path), flush=True)
+    sys.stdout = out
+    thread = threading.Thread(target=run_side, name="side-lanes")
+    thread.start()
+    try:
+        for lane in rest:
+            run(lane)
+    finally:
+        thread.join()
+        sys.stdout = out.real
+    print("\n==== output of {} (ran beside the others)".format(", ".join(side)))
+    with open(log_path, encoding="utf-8", errors="replace") as log:
+        sys.stdout.write(log.read())
+    print("==== end of {}".format(", ".join(side)), flush=True)
+    return results
+
+
+def ordered_counts():
+    """COUNTS in lane order, whichever thread finished first (KAN-999)."""
+    order = ["pytest", "pytest cross-tree", "ui-kit vitest", "dms vitest"]
+
+    def rank(count):  # the longest name it starts with: "pytest cross-tree …" is not "pytest …"
+        names = [name for name in order if count.startswith(name + " ")]
+        return order.index(max(names, key=len)) if names else len(order)
+    return sorted(COUNTS, key=rank)
 
 
 def changed_files():
@@ -334,7 +429,7 @@ def lane_config():
             ok &= step("valid JSON: " + path, [sys.executable, "-c", "import json,sys; json.load(open(sys.argv[1]))", path])
     ok &= step("hooks compile", [sys.executable, "-m", "py_compile", HOOKS])
     ok &= step("hooks selftest", [sys.executable, HOOKS, "cli", "selftest"])
-    for script in ("scripts/dev/bootstrap", "scripts/dev/gate", "scripts/dev/run-api"):
+    for script in ("scripts/dev/bootstrap", "scripts/dev/gate", "scripts/dev/run-api", "scripts/dev/cloud-postgres"):
         ok &= step("bash syntax: " + script, ["bash", "-n", script])
     # KAN-613: the usage report checks itself against a built transcript (no database, no network).
     ok &= step("usage-report selftest", [sys.executable, os.path.join(ROOT, "scripts", "dev", "usage-report"), "--selftest"])
@@ -573,14 +668,28 @@ def lane_api_types():
     return True
 
 
+_FRONTEND_INSTALLED = []  # the one result of frontend_install() for this run
+
+
+def frontend_install():
+    """`npm ci` when package-lock.json is newer than node_modules, once per run. main() calls it
+    before the lanes start (KAN-999): npm ci rewrites node_modules, which backend tests walk
+    (tests/architecture/test_no_mcp_server.py), so it never runs beside them."""
+    if not _FRONTEND_INSTALLED:
+        fe = os.path.join(ROOT, "frontend")
+        installed = os.path.join(fe, "node_modules", ".package-lock.json")
+        ok = True
+        if not os.path.exists(installed) or \
+                os.path.getmtime(installed) <= os.path.getmtime(os.path.join(fe, "package-lock.json")):
+            ok = step("npm ci (package-lock.json is newer than node_modules)",
+                      ["npm", "ci", "--no-audit", "--no-fund"], cwd=fe)
+        _FRONTEND_INSTALLED.append(ok)
+    return _FRONTEND_INSTALLED[0]
+
+
 def lane_frontend():
     fe = os.path.join(ROOT, "frontend")
-    ok = True
-    installed = os.path.join(fe, "node_modules", ".package-lock.json")
-    if not os.path.exists(installed) or \
-            os.path.getmtime(installed) <= os.path.getmtime(os.path.join(fe, "package-lock.json")):
-        ok &= step("npm ci (package-lock.json is newer than node_modules)", ["npm", "ci", "--no-audit", "--no-fund"],
-                   cwd=fe)
+    ok = frontend_install()
     kit, app = os.path.join(fe, "packages", "ui-kit"), os.path.join(fe, "apps", "dms")
     for title, cmd, cwd in (
         ("ui-kit oxlint", ["npx", "oxlint"], kit),
@@ -647,12 +756,14 @@ def main(argv):
     if outside:
         print("No local lane covers: {} - CI's other jobs (docker build, secret scan) still run on the PR."
               .format(", ".join(outside[:12]) + (" ..." if len(outside) > 12 else "")))
-    results = {}
     runners = {"config": lane_config, "deploy": lane_deploy, "backend": lambda: lane_backend(fast),
                "migrations": lane_migrations, "api-types": lane_api_types, "frontend": lane_frontend,
                "cross-tree": lane_cross_tree}
-    for lane in lanes:
-        results[lane] = runners[lane]()
+    log_path = os.path.join(git("rev-parse", "--absolute-git-dir") or tempfile.gettempdir(),
+                            "nexotec-check-side-lanes.log")
+    if "frontend" in lanes and len(lanes) > 1:
+        frontend_install()  # before any lane starts: never while backend tests walk frontend/ (KAN-999)
+    results = run_lanes(lanes, runners, log_path)
     tree_after = hooks_cli("fingerprint")
     print("\n==== Summary")
     for lane in lanes:
@@ -668,7 +779,7 @@ def main(argv):
     # KAN-625: beside the lanes, the lanes left out and the test counts - what the push hook
     # writes into the `nexotec/check` commit status.
     hooks_cli("stamp-checks", tree_after, "pass" if passed else "fail", *lanes,
-              "not-run=" + ",".join(l for l in FULL if l not in lanes), "counts=" + "; ".join(COUNTS))
+              "not-run=" + ",".join(l for l in FULL if l not in lanes), "counts=" + "; ".join(ordered_counts()))
     print("\nRecorded: {} for tree {}.".format("PASS" if passed else "FAIL", tree_after[:12]))
     if passed:
         print("The push gate will accept a commit whose tree is exactly this one (commit everything first).")
