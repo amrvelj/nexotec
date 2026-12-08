@@ -16,17 +16,17 @@ import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
 import { apiRefusalText } from '../../../../utils/apiRefusal'
 import { LIVE_QUERY } from '../../../../api/queryClient'
 
-const CHANNELS: MarketplaceChannel[] = ['autoscout24', 'carmarket', 'autolina']
+// KAN-949: AutoScout24 is the one marketplace (Anto, 2026-11-15; KAN-72 «Wont Do»
+// struck Carmarket and Autolina). The API's channel enum still names them until
+// their backend retirement; the screen offers only what the product sells.
+const CHANNELS = ['autoscout24'] as const satisfies readonly MarketplaceChannel[]
+type Channel = (typeof CHANNELS)[number]
 
 // § ADR-062 — per-channel title DISPLAY limits (the stored field itself
 // allows up to 500 characters; only this many render on the channel's
 // own results list).
-const TITLE_DISPLAY_LIMITS: Record<MarketplaceChannel, number> = { autoscout24: 125, carmarket: 80, autolina: 100 }
-const CHANNEL_LABELS: Record<MarketplaceChannel, string> = {
-  autoscout24: 'AutoScout24',
-  carmarket: 'Carmarket',
-  autolina: 'Autolina',
-}
+const TITLE_DISPLAY_LIMITS: Record<Channel, number> = { autoscout24: 125 }
+const CHANNEL_LABELS: Record<Channel, string> = { autoscout24: 'AutoScout24' }
 
 interface PublishingTabProps {
   stockItemId: string
@@ -62,7 +62,7 @@ function uniqueByField(conditions: BlockingCondition[]): BlockingCondition[] {
 export function PublishingTab({ stockItemId, locale, canPublish = true, identityAction }: PublishingTabProps) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
-  const [activeChannel, setActiveChannel] = useState<MarketplaceChannel>('autoscout24')
+  const [activeChannel, setActiveChannel] = useState<Channel>('autoscout24')
 
   // KAN-27 (PR 2/2) — the outbox worker processes a publish/unpublish
   // event out-of-process, typically within a second or two; polling only
@@ -72,31 +72,16 @@ export function PublishingTab({ stockItemId, locale, canPublish = true, identity
   const refetchWhilePending = (query: { state: { data?: PublishingRead } }) =>
     query.state.data?.transmissionStatus === 'pending' ? 1500 : false
 
-  // Three explicit calls, not a .map() over CHANNELS — a fixed count of
-  // hooks called in a fixed order, the safe form of "one query per
-  // channel" rather than relying on CHANNELS never changing shape.
+  // One explicit call per channel, not a .map() over CHANNELS — a fixed
+  // count of hooks called in a fixed order.
   const autoscout24Query = useQuery({
     queryKey: ['stock-item', stockItemId, 'publishing', 'autoscout24'],
     queryFn: () => api.get<PublishingRead>(`/inventory/stock-items/${stockItemId}/publishing/autoscout24`),
     refetchInterval: refetchWhilePending,
     ...LIVE_QUERY,
   })
-  const carmarketQuery = useQuery({
-    queryKey: ['stock-item', stockItemId, 'publishing', 'carmarket'],
-    queryFn: () => api.get<PublishingRead>(`/inventory/stock-items/${stockItemId}/publishing/carmarket`),
-    refetchInterval: refetchWhilePending,
-    ...LIVE_QUERY,
-  })
-  const autolinaQuery = useQuery({
-    queryKey: ['stock-item', stockItemId, 'publishing', 'autolina'],
-    queryFn: () => api.get<PublishingRead>(`/inventory/stock-items/${stockItemId}/publishing/autolina`),
-    refetchInterval: refetchWhilePending,
-    ...LIVE_QUERY,
-  })
-  const publishingByChannel: Partial<Record<MarketplaceChannel, PublishingRead>> = {
+  const publishingByChannel: Partial<Record<Channel, PublishingRead>> = {
     ...(autoscout24Query.data ? { autoscout24: autoscout24Query.data } : {}),
-    ...(carmarketQuery.data ? { carmarket: carmarketQuery.data } : {}),
-    ...(autolinaQuery.data ? { autolina: autolinaQuery.data } : {}),
   }
 
   const mediaQuery = useQuery({
@@ -108,7 +93,7 @@ export function PublishingTab({ stockItemId, locale, canPublish = true, identity
     queryFn: () => api.get<EquipmentRead>(`/inventory/stock-items/${stockItemId}/equipment`),
   })
 
-  const invalidatePublishing = (channel: MarketplaceChannel) =>
+  const invalidatePublishing = (channel: Channel) =>
     queryClient.invalidateQueries({ queryKey: ['stock-item', stockItemId, 'publishing', channel] })
   // KAN-266: one Idempotency-Key per submission — a retry after a failed
   // save reuses it; a different request (another channel, action, photo or
@@ -123,14 +108,12 @@ export function PublishingTab({ stockItemId, locale, canPublish = true, identity
   const invalidateMedia = () => queryClient.invalidateQueries({ queryKey: ['stock-item', stockItemId, 'media'] })
 
   const activePublishing = publishingByChannel[activeChannel]
-  const activePublishingQuery = { autoscout24: autoscout24Query, carmarket: carmarketQuery, autolina: autolinaQuery }[
-    activeChannel
-  ]
+  const activePublishingQuery = { autoscout24: autoscout24Query }[activeChannel]
   // KAN-925: blocking conditions are per channel — what any listing needs,
   // then what the channel's own file needs (AutoScout24 takes no
   // motorcycle). Each card is blocked by its own channel's list; the banner
   // names every condition of any loaded channel once.
-  const channelBlocked = (channel: MarketplaceChannel) =>
+  const channelBlocked = (channel: Channel) =>
     (publishingByChannel[channel]?.blockingConditions ?? []).length > 0
   const blockingConditions = uniqueByField(
     CHANNELS.flatMap((channel) => publishingByChannel[channel]?.blockingConditions ?? []),
@@ -143,26 +126,20 @@ export function PublishingTab({ stockItemId, locale, canPublish = true, identity
   // as the deal workspaces, KAN-314). A refused save is never resent: someone
   // else changed the text, so the tab says so and shows their version.
   const publishingKey = (channel: MarketplaceChannel) => ['stock-item', stockItemId, 'publishing', channel]
-  const cachedPublishing = (channel: MarketplaceChannel) => () =>
+  const cachedPublishing = (channel: Channel) => () =>
     queryClient.getQueryData<PublishingRead>(publishingKey(channel))
   const storePublishing = (row: PublishingRead) => queryClient.setQueryData(publishingKey(row.channel), row)
-  const listingTextQueues: Record<MarketplaceChannel, DealSaveQueue<PublishingRead>> = {
+  const listingTextQueues: Record<Channel, DealSaveQueue<PublishingRead>> = {
     autoscout24: useDealSaveQueue(cachedPublishing('autoscout24'), storePublishing),
-    carmarket: useDealSaveQueue(cachedPublishing('carmarket'), storePublishing),
-    autolina: useDealSaveQueue(cachedPublishing('autolina'), storePublishing),
   }
   const [listingTextError, setListingTextError] = useState<string | null>(null)
   // KAN-425: each field keeps a local draft and saves on a pause or when
   // left (useDebouncedTextField). After a refused save the channel's count
   // discards its drafts, once its current row has been fetched again, so
   // the tab shows the other person's version — never another channel's.
-  const [listingTextResync, setListingTextResync] = useState<Record<MarketplaceChannel, number>>({
-    autoscout24: 0,
-    carmarket: 0,
-    autolina: 0,
-  })
+  const [listingTextResync, setListingTextResync] = useState<Record<Channel, number>>({ autoscout24: 0 })
 
-  const saveListingText = async (channel: MarketplaceChannel, patch: ListingTextPatch) => {
+  const saveListingText = async (channel: Channel, patch: ListingTextPatch) => {
     setListingTextError(null)
     try {
       await listingTextQueues[channel].save((current) =>
@@ -181,14 +158,14 @@ export function PublishingTab({ stockItemId, locale, canPublish = true, identity
     }
   }
 
-  const publishChannel = async (channel: MarketplaceChannel) => {
+  const publishChannel = async (channel: Channel) => {
     const path = `/inventory/stock-items/${stockItemId}/publishing/${channel}/publish`
     await api.post(path, undefined, channelKey.headers([path]))
     channelKey.renew()
     void invalidatePublishing(channel)
   }
 
-  const unpublishChannel = async (channel: MarketplaceChannel) => {
+  const unpublishChannel = async (channel: Channel) => {
     const path = `/inventory/stock-items/${stockItemId}/publishing/${channel}/unpublish`
     const body = { confirm: true }
     await api.post(path, body, channelKey.headers([path, body]))
@@ -279,11 +256,14 @@ export function PublishingTab({ stockItemId, locale, canPublish = true, identity
 
       <OverviewCard title={t('stockDetail.publishing.listingTextTitle')}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.md }}>
-          <SegmentedControl
-            value={activeChannel}
-            onChange={(v) => setActiveChannel(v as MarketplaceChannel)}
-            data={CHANNELS.map((c) => ({ value: c, label: CHANNEL_LABELS[c] }))}
-          />
+          {/* A channel selector only where there is a choice (KAN-949: one marketplace). */}
+          {CHANNELS.length > 1 && (
+            <SegmentedControl
+              value={activeChannel}
+              onChange={(v) => setActiveChannel(v as Channel)}
+              data={CHANNELS.map((c) => ({ value: c, label: CHANNEL_LABELS[c] }))}
+            />
+          )}
           {listingTextError && canPublish && (
             <Alert color="red" role="alert">
               {listingTextError}
