@@ -42,6 +42,7 @@ _JOBS_BEFORE_THE_MOVE = [
     "aftersales.booking_releases",
     "aftersales.work_follows",
     "aftersales.work_ends",
+    "planning.merged_record_bookings.repair",  # KAN-1036
     "vehicle.plate_lookup_cache.purge",
     "core.idempotency_records.purge",
     "platform.user_expiry",
