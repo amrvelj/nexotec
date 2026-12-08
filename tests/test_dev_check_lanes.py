@@ -240,3 +240,99 @@ def test_a_backend_file_the_spa_tests_read_runs_the_frontend_lane(check):
     assert "tests/test_frontend_knows_backend_refusals.py" in read
     assert all((_CHECK.parents[2] / path).exists() for path in read), read
     assert "frontend" in check.lanes_for(["tests/test_frontend_knows_backend_refusals.py"])
+
+
+# KAN-999: api-types regenerates schema.d.ts first, alone - the frontend lane type-checks against it
+# and backend tests read it; then the frontend lane runs beside the others, its output replayed whole.
+def test_api_types_runs_first_then_the_frontend_lane_beside_the_others(check, tmp_path, capsys):
+    import threading
+
+    frontend_started = threading.Event()
+    order: list[str] = []
+
+    def backend():
+        order.append("backend")
+        print("backend says hello")
+        # waits for the frontend lane: one after the other, this would time out and fail
+        return frontend_started.wait(timeout=20)
+
+    def api_types():
+        order.append("api-types")
+        print("api-types regenerated")
+        return True
+
+    def frontend():
+        order.append("frontend")
+        frontend_started.set()
+        print("frontend checked")
+        return True
+
+    runners = {"backend": backend, "api-types": api_types, "frontend": frontend}
+    log = tmp_path / "side.log"
+    results = check.run_lanes(["backend", "api-types", "frontend"], runners, str(log))
+    assert results == {"backend": True, "api-types": True, "frontend": True}
+    assert order[0] == "api-types" and set(order[1:]) == {"backend", "frontend"}  # nothing reads it mid-write
+    out = capsys.readouterr().out
+    assert "backend says hello" not in log.read_text() and "frontend checked" in log.read_text()
+    assert out.index("api-types regenerated") < out.index("backend says hello") < \
+        out.index("==== output of frontend") < out.index("frontend checked")
+
+
+def test_npm_ci_runs_once_before_the_lanes_never_beside_them(check, monkeypatch, tmp_path):
+    """KAN-999: npm ci rewrites node_modules, which a backend test walks; it runs before the lanes
+    start, once, and the frontend lane reuses its result."""
+    fe = tmp_path / "frontend"
+    (fe / "node_modules").mkdir(parents=True)
+    (fe / "package-lock.json").write_text("{}")  # newer than the missing install marker
+    ran: list[str] = []
+    monkeypatch.setattr(check, "ROOT", str(tmp_path))
+    monkeypatch.setattr(check, "_FRONTEND_INSTALLED", [])
+    monkeypatch.setattr(check, "step", lambda title, cmd, **kw: ran.append(title) or True)
+    assert check.frontend_install() and check.frontend_install()
+    assert ran == ["npm ci (package-lock.json is newer than node_modules)"]
+    assert check.lane_frontend()
+    assert ran.count("npm ci (package-lock.json is newer than node_modules)") == 1 and "dms vitest" in ran
+    source = _CHECK.read_text()
+    main = source[source.index("def main(argv)"):]
+    assert main.index("frontend_install()") < main.index("results = run_lanes(")
+
+
+def test_a_side_lane_that_fails_or_crashes_is_a_fail(check, tmp_path, capsys):
+    def boom():
+        raise RuntimeError("lane crashed")
+
+    results = check.run_lanes(["backend", "api-types", "frontend"],
+                              {"backend": lambda: True, "api-types": lambda: False, "frontend": boom},
+                              str(tmp_path / "side.log"))
+    assert results == {"backend": True, "api-types": False, "frontend": False}
+    assert "RuntimeError: lane crashed" in capsys.readouterr().out
+
+
+def test_without_a_lane_to_run_beside_the_lanes_run_one_after_the_other(check, tmp_path):
+    log = tmp_path / "side.log"
+    assert check.run_lanes(["api-types", "frontend"], {"api-types": lambda: True, "frontend": lambda: True},
+                           str(log)) == {"api-types": True, "frontend": True}
+    assert not log.exists()
+
+
+def test_a_step_in_a_side_lane_pipes_its_command_into_the_lane_log(check, tmp_path, capsys):
+    out = check.LaneOutput(sys.stdout)
+    log = tmp_path / "side.log"
+    real = sys.stdout
+    with open(log, "w") as fh:
+        out.local.sink = fh
+        sys.stdout = out
+        try:
+            assert check.step("echo", [sys.executable, "-c", "print('from the command')"])
+        finally:
+            sys.stdout = real
+            out.local.sink = None
+    assert "from the command" in log.read_text()
+    assert "from the command" not in capsys.readouterr().out
+
+
+def test_the_counts_are_recorded_in_lane_order(check, monkeypatch):
+    monkeypatch.setattr(check, "COUNTS", ["dms vitest 9 passed", "pytest cross-tree 2 passed", "ui-kit vitest 3 passed",
+                                          "pytest 5 passed"])
+    assert check.ordered_counts() == ["pytest 5 passed", "pytest cross-tree 2 passed", "ui-kit vitest 3 passed",
+                                      "dms vitest 9 passed"]

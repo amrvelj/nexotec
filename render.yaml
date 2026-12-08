@@ -157,6 +157,7 @@ services:
       alembic upgrade heads &&
       (python scripts/seed_staging_demo.py || true) &&
       (python scripts/retire_staging_shared_demo_user.py --commit || true) &&
+      (python scripts/seed_test_betrieb.py || true) &&
       (python scripts/check_stored_objects.py || true) &&
       uvicorn app.main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /v1/healthz
@@ -192,6 +193,19 @@ services:
         sync: false
       # KAN-1056: the first staff user's address (header step 3), optional.
       - key: DMS_STAGING_PLATFORM_ADMIN_EMAIL
+        sync: false
+      # KAN-962 (ADR-310): Claude Code's test Betrieb «Claude Testgarage AG»,
+      # its own Betrieb beside the demo one, MFA off for its three users
+      # only. scripts/seed_test_betrieb.py sets each password from its
+      # variable on every deploy; all three or none (unset: nothing is
+      # written, the deploy goes on). The same three values are secrets of
+      # the Claude Code environment, for scripts/dev/staging-session. Pasted
+      # in this service's Environment tab, never in the repository.
+      - key: DMS_TEST_BETRIEB_MANAGER_PASSWORD
+        sync: false
+      - key: DMS_TEST_BETRIEB_SELLER_PASSWORD
+        sync: false
+      - key: DMS_TEST_BETRIEB_TECHNICIAN_PASSWORD
         sync: false
       # KAN-196: the SPA is served from this same origin, so the e-mail links
       # and the passkey relying party are this hostname (dms-staging.onrender.com

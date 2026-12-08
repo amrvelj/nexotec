@@ -145,6 +145,47 @@ local path.
   `DMS_SEED_DEMO_PASSWORD` from the Render service afterwards; it is not
   read any more.
 
+### The test Betrieb (KAN-962, ADR-310)
+
+Claude Code signs in to staging without Anto through a Betrieb of its own,
+**«Claude Testgarage AG»**, in its own group: nothing it creates appears in
+«Demo Garage AG», and its users cannot read the demo Betrieb's records
+(`tests/test_seed_test_betrieb.py`). Its three users sign in with a password
+and **no second factor** — this Betrieb only (Anto, 2026-12-03):
+
+| User | Address | Role |
+|---|---|---|
+| Geschäftsführer | `claude-geschaeftsfuehrer@testgarage.nexotec-staging.example` | Betriebs-Admin, sales, aftersales (the service advisor), inventory |
+| Seller | `claude-verkauf@testgarage.nexotec-staging.example` | sales, inventory |
+| Technician | `claude-werkstatt@testgarage.nexotec-staging.example` | technician (the phone screens) |
+
+- **Set up once (Anto):** choose three passwords (12 characters or more,
+  none naming the Betrieb or the user) and paste them as
+  `DMS_TEST_BETRIEB_MANAGER_PASSWORD`, `…_SELLER_PASSWORD` and
+  `…_TECHNICIAN_PASSWORD` into the Render service's Environment tab **and**
+  as secrets of the Claude Code environment. Never in the repository.
+- **Every deploy** runs `scripts/seed_test_betrieb.py`: it creates the
+  Betrieb and the users once, licenses every module, keeps MFA enforcement
+  off (switching it back, audited, if someone turned it on) and sets each
+  password from its variable, so a rotated secret takes effect on the next
+  deploy. All three variables or none: a missing one, or one the password
+  policy refuses, writes nothing and the deploy goes on. A password the change
+  itself refuses later (one reused) stops the seed there and names its
+  variable; what it wrote before stays. It refuses every environment but staging
+  and the local ones.
+- **Signing in from a session:** `scripts/dev/staging-session manager`
+  (or `seller`, `technician`) writes a Playwright storage state into the git
+  directory; `browser.new_context(storage_state=…)` opens staging signed in.
+  It refuses every base URL but staging's and a loopback address. A session
+  ends at midnight Europe/Zurich: run it again the next day.
+- **No auto-i-dat connection:** connections are per Betrieb (ADR-013) and
+  the test Betrieb holds none, so nothing it does calls the identAPI. It
+  still reads the global variant master data every Betrieb reads
+  (`vehicle-catalogue.md`). Connecting it waits on auto-i-dat's answer about
+  automated use of the test access.
+- Not yet (KAN-962 PR-2, PR-3): its complete set-up and sample records,
+  a reset, and «Ereignisse zustellen» for its Geschäftsführer.
+
 ## The demo provider's code map (KAN-649)
 
 The demo catalogue provider (`auto_i_dat_mock`) answers with auto-i's own

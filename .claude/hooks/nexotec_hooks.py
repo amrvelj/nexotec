@@ -2385,6 +2385,9 @@ def notion_tool(tool_name):
     return tool_name.split("__")[-1].lower()
 
 
+# The names the Notion server appears under (KAN-640): the claude.ai connector on the Mac and in the
+# desktop app, and the cloud session's. settings.json allows each, and the selftest holds it to that.
+NOTION_SERVERS = ("mcp__claude_ai_Notion", "mcp__Notion")
 NOTION_CREATED_MAX = 200  # pages a session created, kept for the replace_content rule (KAN-685)
 
 
@@ -4888,6 +4891,20 @@ def selftest():
     assert notion_decision({"tool_name": "mcp__claude_ai_Notion__notion-update-page"})[0] == "allow"
     assert notion_decision({"tool_name": "mcp__Notion__notion-move-pages"})[0] == "allow"
     assert notion_decision({"tool_name": "mcp__Notion__notion-update-page", "agent_type": "reviewer"})[0] == "deny"
+    # KAN-640: every name the Notion server appears under - the Mac (claude.ai connector) and a cloud session -
+    # gets its writes allowed by the hook, matched by settings.json's hook matcher and allowed by its rules
+    settings = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "settings.json")))
+    notion_matchers = [entry["matcher"] for entry in settings["hooks"]["PreToolUse"]
+                       if "otion" in entry.get("matcher", "")]
+    assert notion_matchers, "no PreToolUse hook matches the Notion tools"
+    for server in NOTION_SERVERS:
+        assert server in settings["permissions"]["allow"], server
+        for tool in ("notion-update-page", "notion-create-comment", "notion-create-pages", "notion-move-pages"):
+            name = "{}__{}".format(server, tool)
+            assert any(re.fullmatch(m, name) for m in notion_matchers), name
+            assert notion_decision({"tool_name": name})[0] == "allow", name
+            assert notion_decision({"tool_name": name, "agent_type": "reviewer"})[0] == "deny", name
+        assert notion_decision({"tool_name": server + "__notion-fetch"}) is None
     # KAN-685: replace_content only on the active ticket and on pages this session created
     gap, ticket_page, mine = "3b73e79334dd81cbb181f85d58471d52", "4173e79334dd818a889bf4ddf7a05669", "4" * 32
     notion_state = {"ticket": {"id": "KAN-685", "page_id": ticket_page},
