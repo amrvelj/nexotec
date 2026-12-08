@@ -169,9 +169,14 @@ if (typeof window !== 'undefined') {
 // installed its fake backend (the «in Italian» test awaits changeLanguage('it')
 // first) — «called fetch without a fake backend», charged to the wrong test.
 // So the drain also waits real zero-delay timers (taken at load, as above), each
-// followed by immediate rounds for the request's own follow-up: a request queued
-// during a test is sent, and answered, by that test's backend (KAN-172). A timer
-// with a delay, or a chain deeper than the rounds, can still leak.
+// followed by immediate rounds for the request's own follow-up. KAN-1059: that
+// still raced — under load the batch's timer did not always fire within the
+// rounds (KAN-1059, KAN-1071: one run in two to three). So after the drain the
+// harness sends whatever the batch still holds itself (`sendQueuedReferenceBatch`,
+// synchronous), before the test's fake backend is uninstalled: a reference read
+// queued during a test is sent to, and answered by, that test's backend
+// (KAN-172) whatever the load. Another component's timer with a delay, or a
+// chain deeper than the rounds, can still leak.
 const SCHEDULER_DRAIN_ROUNDS = 5
 const TIMER_DRAIN_ROUNDS = 2
 const realSetImmediate = globalThis.setImmediate
@@ -198,6 +203,8 @@ afterEach(async () => {
     const { cleanup } = await import('@testing-library/react')
     cleanup()
     await drainReactScheduler()
+    const { sendQueuedReferenceBatch } = await import('../hooks/referenceValuesBatch')
+    sendQueuedReferenceBatch()
   }
   vi.unstubAllGlobals()
   if (typeof document !== 'undefined') {

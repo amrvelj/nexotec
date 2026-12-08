@@ -41,6 +41,19 @@ export function loadReferenceList(listCode: string): Promise<ReferenceValueRead[
   })
 }
 
+/**
+ * KAN-1059 — sends the batch queued so far now, instead of on its timer (which
+ * then finds nothing to send). `api.get` calls `fetch` before its first await,
+ * so the request has left when this returns.
+ *
+ * For the test harness (`src/test/setup.ts`): a list asked for at the end of a
+ * render test is sent to that test's fake backend while it is still installed,
+ * however late the batch's own timer would fire under load.
+ */
+export function sendQueuedReferenceBatch(): void {
+  flush()
+}
+
 function flush() {
   const batch = pending
   pending = null
