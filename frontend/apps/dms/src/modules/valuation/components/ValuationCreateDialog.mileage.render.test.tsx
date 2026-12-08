@@ -17,6 +17,11 @@ const t = (key: string, options?: Record<string, unknown>) => i18n.t(key, option
 
 function install() {
   return installFakeBackend([
+    {
+      method: 'GET',
+      match: /^\/vehicle-mdm\/veh-1\/odometer-readings$/,
+      handler: () => [{ id: 'r1', value: 64000, readingDate: '2026-10-12', source: 'service_visit', implausible: false }],
+    },
     { method: 'GET', match: /^\/integrations\/capabilities\/valuation$/, handler: () => ({ capabilityCode: 'valuation', granted: false }) },
     { method: 'POST', match: /^\/valuations$/, handler: () => ({ __status: 201, body: { id: 'val-1' } }) },
   ])
@@ -77,5 +82,26 @@ describe('ValuationCreateDialog — the shared mileage field (KAN-950)', () => {
     await user.click(within(dialog).getByRole('button', { name: t('valuationCreate.submit') }))
     await waitFor(() => expect(backend.callsTo(/^\/valuations$/, 'POST')).toHaveLength(1))
     expect(backend.callsTo(/^\/valuations$/, 'POST')[0].body).toMatchObject({ mileage: 70000, supersedesValuationId: 'val-0' })
+  })
+
+  it("requested from a car's record, its last reading counts (review finding)", async () => {
+    const user = userEvent.setup()
+    const backend = install()
+    renderWithProviders(
+      <ValuationCreateDialog
+        opened
+        onClose={() => {}}
+        onCreated={() => {}}
+        vehicle={{ vehicleId: 'veh-1', vin: 'WVWZZZ1KZAW574099', firstRegistrationDate: '2021-04-01', make: 'VW', model: 'Golf', trim: null }}
+      />,
+    )
+    const dialog = await screen.findByRole('dialog', { name: t('valuationCreate.title') })
+    await waitFor(() => expect(backend.callsTo(/odometer-readings$/, 'GET')).toHaveLength(1))
+    await user.type(within(dialog).getByLabelText(t('valuationCreate.finalOffer'), { exact: false }), '12000')
+    const field = within(dialog).getByRole('textbox', { name: t('valuationCreate.mileage') })
+    await user.type(field, '60000')
+    expect(within(dialog).getByTestId('mileage-below-last')).toHaveTextContent(t('common.mileage.belowLast', { last: "64'000 km" }))
+    await user.click(within(dialog).getByRole('button', { name: t('valuationCreate.submit') }))
+    expect(backend.callsTo(/^\/valuations$/, 'POST')).toHaveLength(0)
   })
 })

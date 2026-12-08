@@ -39,6 +39,11 @@ const PIPELINE_TRADE_IN: StockItemRead = {
 
 function renderTab(item: StockItemRead) {
   const backend = installFakeBackend([
+    {
+      method: 'GET',
+      match: /^\/valuations\/v-1$/,
+      handler: () => ({ id: 'v-1', mileage: 88000, vehicleFirstRegistration: '2017-05-03' }),
+    },
     ...CODED_REFERENCE_ROUTES,
     { method: 'GET', match: /\/reference-data\//, handler: () => ({ items: [], nextCursor: null }) },
     {
@@ -93,5 +98,12 @@ describe('DetailsTab — a trade-in pipeline item before its purchase (KAN-1065)
   it('still says «Nicht gesetzt» on a car that is no trade-in and has no price', () => {
     renderTab({ ...PIPELINE_TRADE_IN, pipelineRef: null, tradeInVin: null, valuationRefAmount: null })
     expect(screen.getByTestId('stock-detail-headline')).toHaveTextContent(i18n.t('common.notSet'))
+  })
+
+  it('a trade-in confirmed without a configuration takes first registration and km from its valuation', async () => {
+    // Review finding: «from the configuration or the trade-in» — the trade-in's car is in its valuation.
+    renderTab({ ...PIPELINE_TRADE_IN, configurationId: null })
+    await waitFor(() => expect(specValue(i18n.t('stockDetail.spec.firstRegistrationDate'))).toHaveTextContent('03.05.2017'))
+    expect(specValue(i18n.t('stockDetail.spec.odometerKm'))).toHaveTextContent(/88.000 km/)
   })
 })

@@ -7,6 +7,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { testTheme } from '../../../../test/testTheme'
 import i18n from '../../../../i18n'
 import { TranslatedOverlayProvider } from '../../../../test/TranslatedOverlayProvider'
+import { installFakeBackend } from '../../../../test/fakeBackend'
 import { DetailsTab } from './DetailsTab'
 import type { StockItemRead } from '../../../../api/types'
 
@@ -28,12 +29,12 @@ const ITEM: StockItemRead = {
   valuationRefValuedAt: null, createdAt: NOW, updatedAt: NOW, version: 1,
 }
 
-function renderTab(onSaveField: (patch: Record<string, unknown>) => Promise<void>) {
+function renderTab(onSaveField: (patch: Record<string, unknown>) => Promise<void>, item: StockItemRead = ITEM) {
   render(
     <MantineProvider theme={testTheme} env="test">
       <QueryClientProvider client={new QueryClient()}>
         <TranslatedOverlayProvider>
-          <DetailsTab item={ITEM} locale="de-CH" onSaveField={onSaveField} onReload={vi.fn()} onRecordPurchase={vi.fn()} />
+          <DetailsTab item={item} locale="de-CH" onSaveField={onSaveField} onReload={vi.fn()} onRecordPurchase={vi.fn()} />
         </TranslatedOverlayProvider>
       </QueryClientProvider>
     </MantineProvider>,
@@ -72,5 +73,30 @@ describe('DetailsTab — the odometer takes the shared mileage field (KAN-950)',
     await user.click(screen.getByRole('checkbox', { name: t('common.mileage.confirmLower', { km: "12'000 km" }) }))
     await user.keyboard('{Enter}')
     await waitFor(() => expect(onSaveField).toHaveBeenCalledWith({ odometerKm: 12000 }))
+  })
+
+  it("a bought car's record readings count: below its last reading asks, though above the item's own", async () => {
+    // Review finding (KAN-950): the in-stock car's record holds a later reading than the item.
+    const backend = installFakeBackend([
+      {
+        method: 'GET',
+        match: /^\/vehicle-mdm\/v-1\/odometer-readings$/,
+        handler: () => [
+          { id: 'r1', value: 12500, readingDate: '2026-09-01', source: 'stock_purchase', implausible: false },
+          { id: 'r2', value: 13400, readingDate: '2026-11-20', source: 'service_visit', implausible: false },
+        ],
+      },
+    ])
+    const onSaveField = vi.fn(async () => {})
+    const user = userEvent.setup()
+    renderTab(onSaveField, { ...ITEM, vehicleId: 'v-1' })
+    await waitFor(() => expect(backend.callsTo(/odometer-readings$/, 'GET')).toHaveLength(1))
+    await user.click(screen.getAllByText("12'500 km")[1])
+    const field = screen.getByRole('textbox', { name: t('stockDetail.commercial.odometerKm') })
+    await user.clear(field)
+    await user.type(field, '13000')
+    expect(screen.getByTestId('mileage-below-last')).toHaveTextContent(t('common.mileage.belowLast', { last: "13'400 km" }))
+    await user.keyboard('{Enter}')
+    expect(onSaveField).not.toHaveBeenCalled()
   })
 })

@@ -10,6 +10,7 @@ import { isStaleVersion } from '../../../../utils/apiRefusal'
 import { formatCurrencyChf, formatDateOnly, formatKilometres, formatNumber } from '../../../../utils/format'
 import { isChassisNumber } from '../../../../utils/vin'
 import { MileageInlineEditor } from '../../../../shared/MileageField'
+import { useVehicleLastKnownMileage } from '../../../../shared/useVehicleLastKnownMileage'
 import { MileageRefused, parseMileage } from '../../../../shared/mileage'
 import { AgeingDot } from '../AgeingDot'
 import { AttachConfigurationButton } from './AttachConfigurationButton'
@@ -20,7 +21,7 @@ import { RecordPurchaseDialog } from './RecordPurchaseDialog'
 import { useStockConfigurationEditor } from './useStockConfigurationEditor'
 import { usePriceConfirmation } from './usePriceConfirmation'
 import { priceReference, type PriceReferenceKind } from '../../pricePlausibility'
-import type { ConfigurationRead, StockItemRead } from '../../../../api/types'
+import type { ConfigurationRead, StockItemRead, ValuationRead } from '../../../../api/types'
 
 export type DetailsTabAction = 'recordPurchase' | 'stornoPurchase' | 'attachConfiguration' | 'editConfiguration'
 
@@ -69,6 +70,11 @@ interface DetailsTabProps {
     vin?: string
     additionalCosts?: string
   }) => Promise<void>
+}
+
+/** KAN-1065: a trade-in's pipeline item — its contract's trade-in (`…:trade_in`) or its VIN. */
+function isTradeInItem(item: StockItemRead): boolean {
+  return item.pipelineRef?.endsWith(':trade_in') === true || item.tradeInVin != null
 }
 
 /** KAN-920: a price edit stopped on screen — its sentence is said at the field. */
@@ -198,10 +204,31 @@ export function DetailsTab({
     queryFn: () => api.get<ConfigurationRead>(`/configurations/${item.configurationId}`),
     enabled: item.configurationId != null && (item.firstRegistrationDate == null || item.odometerKm == null),
   })
-  const firstRegistrationDate = item.firstRegistrationDate ?? configurationQuery.data?.firstRegistrationDate ?? null
-  const odometerKm = item.odometerKm ?? configurationQuery.data?.mileageKm ?? null
+  // KAN-950: a bought car's record holds its readings; the stock odometer is checked against them too.
+  const lastKnownMileage = useVehicleLastKnownMileage(item.vehicleId, item.odometerKm)
+  // A trade-in confirmed without a configuration brings its car in its valuation (the item's
+  // `valuationRef`, ADR-074): that is where its first registration and km stand. A refused read
+  // (no valuation access) leaves «—».
+  const fromConfiguration = {
+    firstRegistrationDate: configurationQuery.data?.firstRegistrationDate ?? null,
+    mileageKm: configurationQuery.data?.mileageKm ?? null,
+  }
+  const valuationQuery = useQuery({
+    queryKey: ['valuation', item.valuationRefId],
+    queryFn: () => api.get<ValuationRead>(`/valuations/${item.valuationRefId}`),
+    enabled:
+      isTradeInItem(item) &&
+      item.valuationRefId != null &&
+      (item.configurationId == null || configurationQuery.isFetched) &&
+      ((item.firstRegistrationDate ?? fromConfiguration.firstRegistrationDate) == null ||
+        (item.odometerKm ?? fromConfiguration.mileageKm) == null),
+    retry: false,
+  })
+  const firstRegistrationDate =
+    item.firstRegistrationDate ?? fromConfiguration.firstRegistrationDate ?? valuationQuery.data?.vehicleFirstRegistration ?? null
+  const odometerKm = item.odometerKm ?? fromConfiguration.mileageKm ?? valuationQuery.data?.mileage ?? null
   const shownVin = item.vin ?? item.tradeInVin ?? null
-  const isTradeIn = item.pipelineRef?.endsWith(':trade_in') === true || item.tradeInVin != null
+  const isTradeIn = isTradeInItem(item)
   const headline: { kind: 'effective' | 'list' | 'tradeInValue'; amount: string } | null =
     item.effectivePrice != null
       ? { kind: 'effective', amount: item.effectivePrice }
@@ -325,7 +352,7 @@ export function DetailsTab({
               // KAN-950 (Anto, 2026-12-03): the shared mileage field — a «-» or a decimal refused in
               // place, below the item's current reading saved only once confirmed; empty clears it.
               renderEditor={(editor) => (
-                <MileageInlineEditor {...editor} lastKnown={item.odometerKm} ariaLabel={t('stockDetail.commercial.odometerKm')} />
+                <MileageInlineEditor {...editor} lastKnown={lastKnownMileage} ariaLabel={t('stockDetail.commercial.odometerKm')} />
               )}
               onSave={(v) => {
                 const parsed = parseMileage(v)

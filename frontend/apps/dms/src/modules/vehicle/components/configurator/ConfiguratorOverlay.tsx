@@ -59,6 +59,7 @@ import { isChassisNumber, normalisedVin, normalisedVinOrChassisNumber, vinRefusa
 import { useFieldHint } from '../../../../hooks/useFieldHint'
 import { MileageField } from '../../../../shared/MileageField'
 import { useMileageCheck } from '../../../../shared/useMileageCheck'
+import { useVehicleLastKnownMileage } from '../../../../shared/useVehicleLastKnownMileage'
 import { mileageKm } from '../../../../shared/mileage'
 import {
   CODED_FIELDS,
@@ -123,7 +124,9 @@ export function ConfiguratorOverlay({
   // was last saved with sent only once confirmed.
   const [savedMileage, setSavedMileage] = useState<number | null>(existing?.mileageKm ?? null)
   const setMileageText = useCallback((text: string) => setDraft((prev) => (prev ? { ...prev, mileageKm: text } : prev)), [])
-  const mileageCheck = useMileageCheck(draft?.mileageKm ?? '', setMileageText, savedMileage)
+  // A configuration linked to a vehicle record checks against the car's readings too.
+  const lastKnownMileage = useVehicleLastKnownMileage(existing?.vehicleId, savedMileage)
+  const mileageCheck = useMileageCheck(draft?.mileageKm ?? '', setMileageText, lastKnownMileage)
   // KAN-557: the VIN field's own refusal when the host owns the VIN.
   const [vinError, setVinError] = useState<string | null>(null)
   // KAN-266: the first save's POST carries one key per submission, so a

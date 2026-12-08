@@ -27,7 +27,7 @@ from app.vehicle.models.catalogue import Brand, ModelGroup, ModelVariant
 from app.vehicle.models.configuration import VehicleConfiguration
 from app.vehicle.models.vehicle_history import VehicleOdometerReading
 from app.vehicle.models.vehicle_mdm import VehicleMdm
-from app.vehicle.public import STOCK_PURCHASE_CONSUMER
+from app.vehicle.services.stock_purchase_record import CONSUMER_NAME, EVENT_TYPE
 from tests.inventory.test_inventory_purchase_configuration_vin import _configuration, _pipeline_item, _tenant_of
 from tests.inventory.test_inventory_purchase_promotes import _auth, _purchase, _token
 from tests.sales.test_sales_manual_configuration_link import _session_factory
@@ -76,8 +76,7 @@ def _deliver_vin_assigned(engine, db_session, stock_item_id: str) -> OutboxMessa
         )
     ).one()
     transport = InProcessTransport(_session_factory(engine))
-    event_type, consumer_name = STOCK_PURCHASE_CONSUMER
-    transport.register(event_type, consumer_name=consumer_name, handler=handle_stock_purchase_message)
+    transport.register(EVENT_TYPE, consumer_name=CONSUMER_NAME, handler=handle_stock_purchase_message)
     transport.deliver(message)
     return message
 
@@ -186,8 +185,7 @@ def test_a_redelivered_fact_records_nothing_twice(client, db_session, engine):
 
     message = _deliver_vin_assigned(engine, db_session, item["id"])
     transport = InProcessTransport(_session_factory(engine))
-    event_type, consumer_name = STOCK_PURCHASE_CONSUMER
-    transport.register(event_type, consumer_name=consumer_name, handler=handle_stock_purchase_message)
+    transport.register(EVENT_TYPE, consumer_name=CONSUMER_NAME, handler=handle_stock_purchase_message)
     transport.deliver(message)
 
     db_session.expire_all()

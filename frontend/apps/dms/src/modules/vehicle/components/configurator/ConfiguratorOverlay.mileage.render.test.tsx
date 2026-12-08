@@ -32,6 +32,12 @@ function install() {
   installFakeBackend([
     {
       method: 'GET',
+      match: /^\/vehicle-mdm\/veh-1\/odometer-readings$/,
+      handler: () => [{ id: 'r1', value: 41000, readingDate: '2026-11-02', source: 'service_visit', implausible: false }],
+    },
+    { method: 'GET', match: /^\/vehicle-mdm\/veh-1$/, handler: () => ({ id: 'veh-1', vehicleNumber: 'F-000001', vin: 'WVWZZZ1KZAW950001' }) },
+    {
+      method: 'GET',
       match: /\/catalogue\/variants\/v1\/specification$/,
       handler: () => ({
         hasCatalogueMatch: true, hasProviderConnection: true, packagesAvailable: true, imagesAvailable: false, details: detailsPresent,
@@ -52,11 +58,11 @@ function install() {
   return { saved: () => saved }
 }
 
-function renderOverlay(onCommitted = vi.fn()) {
+function renderOverlay(onCommitted = vi.fn(), linked = false) {
   renderWithProviders(
     <ConfiguratorOverlay
       allowedModes={['record']}
-      existing={configurationRead({ mode: 'record', mileageKm: 30000 })}
+      existing={configurationRead({ mode: 'record', mileageKm: 30000, ...(linked ? { vehicleId: 'veh-1', vehicleLabel: 'F-000001' } : {}) })}
       onCommitted={onCommitted}
       onClose={vi.fn()}
     />,
@@ -94,5 +100,20 @@ describe('ConfiguratorOverlay — the record mode mileage is the shared mileage 
     await user.click(screen.getByRole('button', { name: t('configurator.save') }))
     await waitFor(() => expect(ctx.saved()).toHaveLength(1))
     expect(ctx.saved()[0]).toMatchObject({ mileageKm: 25000 })
+  })
+
+  it("a configuration linked to a vehicle record checks against the car's readings (review finding)", async () => {
+    const user = userEvent.setup()
+    const ctx = install()
+    renderOverlay(vi.fn(), true)
+    const field = await screen.findByRole('textbox', { name: t('configurator.summary.mileage') })
+    await user.clear(field)
+    await user.type(field, '35000') // above the configuration's 30'000, below the car's 41'000
+    await waitFor(() =>
+      expect(screen.getByTestId('mileage-below-last')).toHaveTextContent(t('common.mileage.belowLast', { last: "41'000 km" })),
+    )
+    await user.click(screen.getByRole('button', { name: t('configurator.save') }))
+    expect(await screen.findByText(t('common.mileage.confirmMissing'))).toBeInTheDocument()
+    expect(ctx.saved()).toHaveLength(0)
   })
 })

@@ -64,8 +64,6 @@ from app.vehicle.services.record_writer_fence import (
 )
 from app.vehicle.services.stock_holding import CONSUMERS as STOCK_HOLDING_CONSUMERS
 from app.vehicle.services.stock_holding import apply_backfilled_holding
-from app.vehicle.services.stock_purchase_record import CONSUMER_NAME as _STOCK_PURCHASE_CONSUMER_NAME
-from app.vehicle.services.stock_purchase_record import EVENT_TYPE as _STOCK_PURCHASE_EVENT_TYPE
 from app.vehicle.services.vin_correction import VIN_CORRECTED_EVENT, CorrectedVehicleVin
 from app.vehicle.services.vin_correction import correct_vehicle_vin as _correct_vehicle_vin
 from app.vehicle.services.vin_correction import find_other_record_carrying as _find_other_record_carrying
@@ -673,16 +671,11 @@ def run_daily_plate_lookup_purge(db: Session) -> None:
         logger.info("plate-lookup cache purge", extra={"deleted": deleted})
 
 
-# KAN-949: (event type, consumer name) of Vehicle's consumer that carries a bought
-# stock car's configuration, first registration and mileage to its record.
-STOCK_PURCHASE_CONSUMER: tuple[str, str] = (_STOCK_PURCHASE_EVENT_TYPE, _STOCK_PURCHASE_CONSUMER_NAME)
-
 __all__ = [
     "CONFIGURATION_MODE_BUILD",
     "CONFIGURATION_MODE_RECORD",
     "SPEC_BLOCK_ALL_FIELDS",
     "STOCK_HOLDING_CONSUMERS",
-    "STOCK_PURCHASE_CONSUMER",
     "VEHICLE_MERGED_EVENT",
     "VIN_CORRECTED_EVENT",
     "ConfigurationLabel",

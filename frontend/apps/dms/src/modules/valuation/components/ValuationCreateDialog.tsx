@@ -27,6 +27,7 @@ import { useFieldHint } from '../../../hooks/useFieldHint'
 import { apiRefusalText } from '../../../utils/apiRefusal'
 import { MileageField } from '../../../shared/MileageField'
 import { useMileageCheck } from '../../../shared/useMileageCheck'
+import { useVehicleLastKnownMileage } from '../../../shared/useVehicleLastKnownMileage'
 import { useMissingFields } from '../../../shared/useMissingFields'
 
 export interface ValuationCreateDialogProps {
@@ -50,6 +51,8 @@ export interface ValuationCreateDialogProps {
 }
 
 export interface ValuationVehiclePrefill {
+  /** KAN-950: the car's vehicle record, when it has one — its readings are the mileage's last known value. */
+  vehicleId?: string | null
   vin: string
   firstRegistrationDate: string | null
   make: string | null
@@ -120,7 +123,9 @@ export function ValuationCreateDialog({
   // KAN-950 (Anto, 2026-12-03): typed into the shared mileage field — a «-» or a decimal refused
   // there; below the valued car's last valuation («Neu bewerten») sent only once confirmed.
   const [mileageText, setMileageText] = useState(String(c?.mileageKm ?? supersedes?.mileage ?? ''))
-  const mileageCheck = useMileageCheck(mileageText, setMileageText, supersedes?.mileage ?? null)
+  // KAN-950: the car's record readings when it has one, else the replaced valuation's mileage.
+  const lastKnownMileage = useVehicleLastKnownMileage(vehicle?.vehicleId ?? c?.vehicleId ?? null, supersedes?.mileage ?? null)
+  const mileageCheck = useMileageCheck(mileageText, setMileageText, lastKnownMileage)
   const mileage = mileageCheck.km
   // KAN-353: a car first registered before 1981 may carry a chassis number in
   // the VIN field; the API accepts it only with that first registration.

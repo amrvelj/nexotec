@@ -157,6 +157,7 @@ describe('«Einkauf stornieren» (KAN-146)', () => {
 
   it('stays visible but disabled, with the reason, on a car that has left stock', async () => {
     const user = userEvent.setup()
+    installFakeBackend([]) // KAN-950: the car's record readings (none here)
     renderTab({ ...BOUGHT, leftStockAt: NOW }, { onPurchaseStornoed: vi.fn() })
     await openPurchaseBlock(user)
 
@@ -167,6 +168,7 @@ describe('«Einkauf stornieren» (KAN-146)', () => {
 
   it('is not offered without a booked purchase, nor to a role that may not book one', async () => {
     const user = userEvent.setup()
+    installFakeBackend([]) // KAN-950: the car's record readings (none here)
     const { unmount } = renderTab(STORNOED, { onPurchaseStornoed: vi.fn() })
     await openPurchaseBlock(user)
     expect(screen.queryByRole('button', { name: i18n.t('stockDetail.purchase.storno.button') })).not.toBeInTheDocument()

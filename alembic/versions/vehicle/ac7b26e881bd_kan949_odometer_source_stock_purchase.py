@@ -20,7 +20,7 @@ from collections.abc import Sequence
 
 import sqlalchemy as sa
 
-from alembic import op
+from alembic import context, op
 
 revision: str = "ac7b26e881bd"
 down_revision: str | Sequence[str] | None = "3a9e5c1f7b24"
@@ -40,7 +40,11 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    held = op.get_bind().execute(sa.text(f"SELECT count(*) FROM {_TABLE} WHERE source = 'stock_purchase'")).scalar()
+    if context.is_offline_mode():
+        op.execute(f"-- KAN-949: the check for '{_TABLE}' rows with source 'stock_purchase' needs a live database")
+        held = 0
+    else:
+        held = op.get_bind().execute(sa.text(f"SELECT count(*) FROM {_TABLE} WHERE source = 'stock_purchase'")).scalar()
     if held:
         raise RuntimeError(
             f"{held} odometer reading(s) carry source 'stock_purchase'; the old CHECK cannot hold them. "
