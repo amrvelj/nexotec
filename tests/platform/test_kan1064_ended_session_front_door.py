@@ -95,6 +95,7 @@ def test_the_rest_of_the_front_door_ignores_an_ended_cookie(client, login, db_se
         ("/v1/auth/invitations/accept", {"token": "x" * 40, "password": "a-long-enough-password"}),
         ("/v1/auth/mfa/verify", {"challengeId": "x" * 40, "code": "123456"}),
         ("/v1/auth/mfa/passkey/options", {"challengeId": "x" * 40}),
+        ("/v1/auth/mfa/passkey/verify", {"challengeId": "x" * 40, "credential": {}}),
     ):
         response = client.post(path, json=body, headers=headers)
         # Each route's own answer to a bad token — never the guard's.

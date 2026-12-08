@@ -1048,17 +1048,10 @@ def test_a_staff_step_that_fails_on_the_first_run_cannot_lose_the_managers_claim
     def broken(*args, **kwargs):
         raise RuntimeError("database went away")
 
-    monkeypatch.setattr(seed_staging_demo, "_ensure_platform_admin", broken)
-    with pytest.raises(RuntimeError):
-        deployed_seed()
-    monkeypatch.undo()  # every patch, so the next run is a plain deploy again
-    monkeypatch.setattr(
-        seed_staging_demo,
-        "SessionLocal",
-        sessionmaker(bind=db_session.get_bind(), autoflush=False, autocommit=False, expire_on_commit=False),
-    )
-    monkeypatch.setattr(seed_staging_demo, "get_mailer", lambda: RecordingMailer(sent=mailbox))
-    monkeypatch.setenv(seed_staging_demo.PLATFORM_ADMIN_EMAIL_VAR, STAFF_EMAIL)
+    with monkeypatch.context() as first_run:  # only the first run's staff step fails
+        first_run.setattr(seed_staging_demo, "_ensure_platform_admin", broken)
+        with pytest.raises(RuntimeError):
+            deployed_seed()
 
     deployed_seed()
 

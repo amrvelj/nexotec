@@ -37,6 +37,10 @@ KAN-615 (2026-11-13). Last verified against main@ddd3bda (2026-12-07). -->
   stored response for as long as the HTTP record lives (at least 24 h). `reserve_for_contract()`
   and `release()` require their caller's key and keep their own records, never purged, for Sales and
   the orphan sweep; `reserve()` has no caller outside inventory.
+- **A retried confirmation cannot lose its car to the orphan sweep** (KAN-1062, ADR-313):
+  `reserve_for_contract`'s replay touches the item's `updated_at` (the sweep's one-hour margin; no
+  version bump), and the sweep's release locks the item and judges the reservation again on what is
+  committed then (`reservation_sweep._verdict_under_lock`: outbox, projection, `updated_at`).
 - **`scripts/backfill_manual_configuration_reservations.py`** repairs items created unreserved and
   cancellations not recorded before this: it learns which contracts are cancelled from the
   `sales.contract.cancelled` events in the outbox, never from Sales' tables; a contract confirmed

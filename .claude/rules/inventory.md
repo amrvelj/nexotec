@@ -110,8 +110,7 @@ inventory-screens.md. Last verified against main@ddd3bda (2026-12-07). -->
   `inventory.orphaned_reservations.release`, registered after `reconciliation.run_all`, releases a
   reservation whose contract is cancelled, missing or pending; confirmed and invoiced keep the car;
   a pending contract's reservation from the last hour waits (a confirmation commits the reservation
-  before the contract; a retried confirmation's replay touches the item, so the hour restarts). Each
-  release judges the reservation again under the item's lock on what is committed then (KAN-1062, ADR-313). Statuses come from Stock's contract projection — a contract with a fact not
+  before the contract). Statuses come from Stock's contract projection — a contract with a fact not
   yet applied keeps its car (`events-stock-sales.md`). One commit per orphan; a failed release logs
   ERROR and is retried the next night.
 - **Marketplaces are three** (ADR-062): AutoScout24 (AS24i v34.0, which drives the canonical field
