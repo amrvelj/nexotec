@@ -3,6 +3,7 @@ import type { PartsArticleLocationRead, PartsArticleRead, PartsArticleSummary } 
 export const DEALERSHIP = 'dealership-1'
 export const ARTICLES_PATH = new RegExp(`^/dealerships/${DEALERSHIP}/parts/articles$`)
 export const GRID_SCHEMA_PATH = new RegExp(`^/dealerships/${DEALERSHIP}/parts/articles/grid-schema$`)
+export const CHIP_COUNTS_PATH = new RegExp(`^/dealerships/${DEALERSHIP}/parts/articles/chip-counts$`)
 
 export function summary(over: Partial<PartsArticleSummary> = {}): PartsArticleSummary {
   return {

@@ -11,7 +11,8 @@ import type { ArticleRowMenuHandlers } from './articleRowMenu'
 /**
  * The articles' columns (KAN-963, T2): one definition for every grid of articles — T2 and T15's
  * «Artikel». A column's id is its field in the served grid schema (ADR-179), which also says
- * which columns sort on the server and which show by default.
+ * which columns sort on the server and which show by default. Each says what T2's export writes
+ * for it (KAN-1076, `exportValue`); no column carries a price, so no export does (check 152).
  */
 export function useArticleColumns(): GridColumnDef<PartsArticleSummary>[] {
   const { t, i18n } = useTranslation()
@@ -23,13 +24,13 @@ export function useArticleColumns(): GridColumnDef<PartsArticleSummary>[] {
         id: 'number',
         header: t('parts.articles.columns.number'),
         cell: ({ row }) => row.original.number,
-        meta: { pinned: 'left', mono: true, locked: true },
+        meta: { pinned: 'left', mono: true, locked: true, exportValue: (row) => row.number },
       },
       {
         id: 'name',
         header: t('parts.articles.columns.name'),
         // The marks of T2 beside the name: «Listenpreis alt», «Neu, nicht geprüft», «Inaktiv».
-        meta: { width: 360 },
+        meta: { width: 360, exportValue: (row) => row.name },
         cell: ({ row }) => (
           <Group gap={6} wrap="nowrap">
             <Text fz="sm" fw={600} truncate>
@@ -45,6 +46,7 @@ export function useArticleColumns(): GridColumnDef<PartsArticleSummary>[] {
         id: 'articleGroupName',
         header: t('parts.articles.columns.articleGroup'),
         cell: ({ row }) => row.original.articleGroupName ?? '',
+        meta: { exportValue: (row) => row.articleGroupName ?? '' },
       },
       {
         id: 'kind',
@@ -54,47 +56,75 @@ export function useArticleColumns(): GridColumnDef<PartsArticleSummary>[] {
             {t(`parts.article.kind.${row.original.kind}`)}
           </Badge>
         ),
+        meta: { exportValue: (row) => t(`parts.article.kind.${row.kind}`) },
       },
-      { id: 'unitName', header: t('parts.articles.columns.unit'), cell: ({ row }) => row.original.unitName ?? '' },
-      { id: 'manufacturer', header: t('parts.articles.columns.manufacturer'), cell: ({ row }) => row.original.manufacturer ?? '' },
+      {
+        id: 'unitName',
+        header: t('parts.articles.columns.unit'),
+        cell: ({ row }) => row.original.unitName ?? '',
+        meta: { exportValue: (row) => row.unitName ?? '' },
+      },
+      {
+        id: 'manufacturer',
+        header: t('parts.articles.columns.manufacturer'),
+        cell: ({ row }) => row.original.manufacturer ?? '',
+        meta: { exportValue: (row) => row.manufacturer ?? '' },
+      },
       {
         id: 'manufacturerNumber',
         header: t('parts.articles.columns.manufacturerNumber'),
         cell: ({ row }) => row.original.manufacturerNumber ?? '',
-        meta: { mono: true },
+        meta: { mono: true, exportValue: (row) => row.manufacturerNumber ?? '' },
       },
-      { id: 'isActive', header: t('parts.articles.columns.isActive'), cell: ({ row }) => yesNo(row.original.isActive) },
-      { id: 'isUnchecked', header: t('parts.articles.columns.isUnchecked'), cell: ({ row }) => yesNo(row.original.isUnchecked) },
-      { id: 'inHouse', header: t('parts.articles.columns.inHouse'), cell: ({ row }) => yesNo(row.original.inHouse) },
+      {
+        id: 'isActive',
+        header: t('parts.articles.columns.isActive'),
+        cell: ({ row }) => yesNo(row.original.isActive),
+        meta: { exportValue: (row) => yesNo(row.isActive) },
+      },
+      {
+        id: 'isUnchecked',
+        header: t('parts.articles.columns.isUnchecked'),
+        cell: ({ row }) => yesNo(row.original.isUnchecked),
+        meta: { exportValue: (row) => yesNo(row.isUnchecked) },
+      },
+      {
+        id: 'inHouse',
+        header: t('parts.articles.columns.inHouse'),
+        cell: ({ row }) => yesNo(row.original.inHouse),
+        meta: { exportValue: (row) => yesNo(row.inHouse) },
+      },
       {
         id: 'purchaseUnitName',
         header: t('parts.articles.columns.purchaseUnitName'),
         cell: ({ row }) => row.original.purchaseUnitName ?? '',
+        meta: { exportValue: (row) => row.purchaseUnitName ?? '' },
       },
       {
         id: 'purchaseUnitContent',
         header: t('parts.articles.columns.purchaseUnitContent'),
         cell: ({ row }) => (row.original.purchaseUnitContent ? formatNumber(Number(row.original.purchaseUnitContent)) : ''),
-        meta: { align: 'right' },
+        // The export keeps the raw decimal, like every other export value.
+        meta: { align: 'right', exportValue: (row) => row.purchaseUnitContent ?? '' },
       },
       {
         // Decision 121, check 196: the old number's row names its successor.
         id: 'replacedByNumber',
         header: t('parts.articles.columns.replacedByNumber'),
         cell: ({ row }) => row.original.replacedByNumber ?? '',
-        meta: { mono: true },
+        meta: { mono: true, exportValue: (row) => row.replacedByNumber ?? '' },
       },
       {
         id: 'createdAt',
         header: t('parts.articles.columns.createdAt'),
         cell: ({ row }) => formatDateTime(row.original.createdAt, locale),
-        meta: { align: 'right' },
+        meta: { align: 'right', exportValue: (row) => formatDateTime(row.createdAt, locale) },
       },
       {
         id: 'updatedAt',
         header: t('parts.articles.columns.updatedAt'),
         cell: ({ row }) => formatDateTime(row.original.updatedAt, locale),
-        meta: { align: 'right' },
+        meta: { align: 'right', exportValue: (row) => formatDateTime(row.updatedAt, locale) },
       },
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
