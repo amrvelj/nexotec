@@ -36,6 +36,7 @@ import uuid
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
+from app.core.base import utcnow
 from app.core.errors import ConflictError, NotFoundError
 from app.core.idempotency import find_cached_response, store_response
 from app.core.outbox import publish
@@ -157,6 +158,12 @@ def reserve_for_contract(
     # this one storing the same key a second time (a unique violation).
     cached = find_cached_response(db, tenant_id=tenant_id, key=idempotency_key, path=path, body=body)
     if item.reservation_state == ReservationState.RESERVED and item.reserved_by_contract_id == contract_id:
+        # KAN-1062 (ADR-313): a retried confirmation touches the reservation it
+        # finds, so the orphan sweep's one-hour margin (`updated_at` is its
+        # clock) restarts: an attempt is in progress, and the sweep must not
+        # free the car before its CONFIRMED commit. No version bump — nothing
+        # about the car changed.
+        item.updated_at = utcnow()
         db.commit()
         return {"reservationId": str(item.active_reservation_id), "stockItemId": str(item.id)}
     _refuse_if_left_stock(item)

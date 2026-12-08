@@ -10,7 +10,8 @@
   "overallDetail": {
     "ok": "Chaque point vérifié est en ordre.",
     "attention_one": "{{count, number}} point demande votre attention.",
-    "attention_other": "{{count, number}} points demandent votre attention."
+    "attention_other": "{{count, number}} points demandent votre attention.",
+    "attention_many": "{{count, number}} points demandent votre attention."
   },
   "itemsTitle": "Points vérifiés",
   "states": {
@@ -55,18 +56,21 @@
       "inSync": "{{location}} : Google affiche ce que Nexotec transmet.",
       "drift_one": "{{location}} : {{count, number}} champ diffère chez Google. La carte sous Intégrations l'indique.",
       "drift_other": "{{location}} : {{count, number}} champs diffèrent chez Google. La carte sous Intégrations les indique.",
+      "drift_many": "{{location}} : {{count, number}} champs diffèrent chez Google. La carte sous Intégrations les indique.",
       "checkFailed": "{{location}} : la comparaison nocturne n'a pas pu lire Google."
     },
     "googleBusinessProfilePhotos": {
       "failed": "{{location}} : les photos n'ont pas pu être transmises à Google. La prochaine modification des images réessaiera.",
       "refused_one": "{{location}} : Google a refusé {{count, number}} photo (taille ou format). Remplacez-la sous Publication.",
-      "refused_other": "{{location}} : Google a refusé {{count, number}} photos (taille ou format). Remplacez-les sous Publication."
+      "refused_other": "{{location}} : Google a refusé {{count, number}} photos (taille ou format). Remplacez-les sous Publication.",
+      "refused_many": "{{location}} : Google a refusé {{count, number}} photos (taille ou format). Remplacez-les sous Publication."
     }
   },
   "indicator": {
     "ok": "État : tout est au vert",
     "attention_one": "État : {{count, number}} point demande votre attention",
-    "attention_other": "État : {{count, number}} points demandent votre attention"
+    "attention_other": "État : {{count, number}} points demandent votre attention",
+    "attention_many": "État : {{count, number}} points demandent votre attention"
   },
   "platform": {
     "title": "État de Nexotec",

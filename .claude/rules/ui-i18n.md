@@ -26,7 +26,7 @@ KAN-343, KAN-398, KAN-750. Split out of ui.md by KAN-615 (2026-11-13). Last veri
 
 - **Bundles:** `frontend/apps/dms/src/i18n/locales/{de,en,fr,it}/<namespace>.json`, one file per
   top-level namespace. A new key goes into its screen's namespace file in all four languages at
-  once; a new file is four files plus `python3 scripts/split_locale_bundles.py index` (writes
+  once (a plural key: `_one`/`_other`, and in fr and it `_many` too — KAN-1025); a new file is four files plus `python3 scripts/split_locale_bundles.py index` (writes
   `locales/<language>.ts` and the parts the app fetches); put a new namespace in a part of
   `i18n/textParts.json` — `ui-i18n-runtime.md`. `localeKeyParity.test.ts` fails on a key or file a language lacks, a
   stale `<language>.ts`, or a file above 25'000 bytes (split: `<namespace>.<key>.json`; a flat child

@@ -113,6 +113,7 @@
     "openLocation": "Aprire la sede",
     "carsOnWebsite_one": "{{count, number}} veicolo è sul sito.",
     "carsOnWebsite_other": "{{count, number}} veicoli sono sul sito.",
+    "carsOnWebsite_many": "{{count, number}} veicoli sono sul sito.",
     "defaultNote": "I dati richiesti dal sito sono un'impostazione di Nexotec ancora da confermare."
   },
   "refusals": {
