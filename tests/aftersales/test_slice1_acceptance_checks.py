@@ -133,6 +133,12 @@ CHECKS: dict[int, list[str]] = {
          A + "test_kan1005_desk_finishes_for_a_technician.py::test_check_51_it_never_overlaps_another_clock_of_his",
          A + "test_kan1005_desk_finishes_for_a_technician.py::test_check_51_the_choice_of_the_time_to_bill_opens_again",
          F + "components/order-detail/DeskFinishDialogs.render.test.tsx::check 51: an added clock shows who added it"],
+    53: [A + "test_kan964_take_back.py::test_check_53_taken_back_the_order_is_accepted_again_and_version_1_stays_marked",
+         A + "test_kan964_take_back.py::test_check_53_the_next_rechnungsbereit_makes_version_2_and_both_stay_visible",
+         A + "test_kan964_take_back.py::test_check_53_always_with_a_reason_and_only_from_ready_for_billing",
+         A + "test_kan964_take_back.py::test_check_53_a_technician_cannot_take_it_back",
+         A + "test_kan964_take_back.py::test_check_53_once_finance_invoiced_the_version_it_is_refused_naming_the_credit_note",
+         F + "components/order-detail/BillingTab.render.test.tsx::KAN-964: «Rechnungsbereit zurücknehmen» asks for the reason"],
     52: [A + "test_kan1005_handover_payment.py::test_check_52_the_handover_records_amount_method_who_and_when",
          A + "test_kan1005_handover_payment.py::test_a_wrong_entry_is_corrected_by_a_new_entry_with_a_reason",
          A + "test_kan1005_handover_payment.py::test_the_database_refuses_a_change_of_a_payment",
@@ -153,9 +159,10 @@ def _tests_in(path: str) -> frozenset[str]:
 
 
 def test_every_check_of_section_7_has_its_tests():
-    # Checks 1 to 49 all have tests; of version 0.9's checks 50 to 54, those built so far (KAN-1005: 50, 51, 52).
+    # Checks 1 to 49 all have tests; of version 0.9's checks 50 to 54, those built so far (KAN-1005: 50, 51, 52;
+    # KAN-964: 53). Check 54 waits for KAN-964's complete package (criterion 7).
     assert set(range(1, 50)) <= set(CHECKS) <= set(range(1, 55))
-    assert {50, 51, 52} <= set(CHECKS)
+    assert {50, 51, 52, 53} <= set(CHECKS)
     assert all(CHECKS[n] for n in CHECKS)
 
 

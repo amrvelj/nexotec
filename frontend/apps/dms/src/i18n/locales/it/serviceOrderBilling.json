@@ -102,5 +102,23 @@
   },
   "position": {
     "toBill": "Da fatturare: {{time}}"
+  },
+  "takeBack": {
+    "button": "Annullare «Pronto per la fatturazione»",
+    "title": "Annullare «Pronto per la fatturazione»",
+    "body": "L'ordine torna accettato e può essere modificato. La versione {{version}} del pacchetto resta e viene segnata come annullata; il prossimo «Pronto per la fatturazione» crea la versione successiva. Una consegna già fatta resta.",
+    "reason": "Motivo",
+    "reasonMissing": "Perché viene annullato «Pronto per la fatturazione»?",
+    "submit": "Annullare",
+    "failed": "Non è stato possibile annullare «Pronto per la fatturazione»."
+  },
+  "versions": {
+    "title": "Versioni del pacchetto",
+    "current": "Versione {{version}}.",
+    "version": "Versione {{version}}",
+    "made": "{{when}}, {{by}}, {{total}}",
+    "takenBackBadge": "Annullata",
+    "invoiced": "Fatturata",
+    "takenBack": "Annullata da {{by}} il {{when}}: {{reason}}"
   }
 }

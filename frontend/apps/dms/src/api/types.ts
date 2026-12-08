@@ -681,6 +681,9 @@ export type QualityCheckRead = Schemas['QualityCheckRead']
 export type QualityCheckRefusal = Schemas['QualityCheckRefusal']
 // KAN-816 — D11 «Rechnungsbereit» on the tab «Verrechnung»
 export type BillingRead = Schemas['BillingRead']
+// KAN-964 (ruling 207): the package's versions, «Rechnungsbereit» taken back
+export type BillingPackageVersionRead = Schemas['BillingPackageVersionRead']
+export type BillingTakeBack = Schemas['BillingTakeBack']
 export type BillingFindingRead = Schemas['BillingFindingRead']
 export type TimeToBillRead = Schemas['TimeToBillRead']
 export type TimeToBillChoose = Schemas['TimeToBillChoose']

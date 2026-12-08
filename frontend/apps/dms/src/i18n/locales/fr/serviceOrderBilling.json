@@ -102,5 +102,23 @@
   },
   "position": {
     "toBill": "À facturer : {{time}}"
+  },
+  "takeBack": {
+    "button": "Annuler «Prêt à facturer»",
+    "title": "Annuler «Prêt à facturer»",
+    "body": "L'ordre redevient accepté et peut être modifié. La version {{version}} du paquet est conservée et marquée comme annulée ; le prochain «Prêt à facturer» crée la version suivante. Une remise déjà faite est conservée.",
+    "reason": "Motif",
+    "reasonMissing": "Pourquoi «Prêt à facturer» est-il annulé ?",
+    "submit": "Annuler",
+    "failed": "«Prêt à facturer» n'a pas pu être annulé."
+  },
+  "versions": {
+    "title": "Versions du paquet",
+    "current": "Version {{version}}.",
+    "version": "Version {{version}}",
+    "made": "{{when}}, {{by}}, {{total}}",
+    "takenBackBadge": "Annulée",
+    "invoiced": "Facturée",
+    "takenBack": "Annulée par {{by}} le {{when}} : {{reason}}"
   }
 }

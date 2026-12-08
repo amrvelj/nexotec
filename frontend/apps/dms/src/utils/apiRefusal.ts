@@ -586,6 +586,11 @@ const REASON_KEYS: Record<string, string> = {
       'service_order_technician_not_acting',
       'service_order_clock_added_reason_required',
       'service_order_position_reason_required',
+      // KAN-964 (ruling 207) — «Rechnungsbereit» taken back.
+      'service_order_not_released_for_billing',
+      'service_order_billing_invoiced',
+      'service_order_billing_take_back_reason_required',
+      'service_order_billing_taker_not_acting',
       // KAN-815 — the quality check at the desk (section 3.6, checks 33, 34).
       'service_order_check_failed_open',
       'service_order_check_not_needed',
@@ -744,6 +749,7 @@ const REASON_PARAMS: Record<string, (details: Details, t: TFunction) => Record<s
   planning_note_too_long: (d) => ({ maxLength: String(d.maxLength ?? '—') }),
   // KAN-814 part 3: the order of the other clock a correction would overlap.
   service_order_clock_overlap: (d) => ({ orderNumber: String(d.orderNumber ?? '—') }),
+  service_order_billing_invoiced: (d) => ({ version: String(d.version ?? '—') }),
   // KAN-1005 D2 = A: what was paid, what the orders cost, what is missing — in CHF.
   service_stay_payment_below_total: (d) => ({
     amount: chfText(d.amount),

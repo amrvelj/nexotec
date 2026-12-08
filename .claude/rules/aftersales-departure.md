@@ -23,4 +23,4 @@ Last verified against main@ddd3bda (2026-12-07). -->
   a cancelled order, no live order on the stay (409 `service_stay_held_by_other_order`), name and time ≥ arrival, ≤ now
   (check 41). The record is stored as shown (`departure_record`); `aftersales.service_stay.departed` carries the mileage to
   `vehicle`. `taken_by_contact_id` follows a contact merge (`order_references.py`) and is reconciled; its name stays as
-  shown. D1's `carStillHere` marks a cancelled order whose car is here. The checks of section 7 (1–49, and of 50–54 those built so far: 50, 51 and 52 by KAN-1005) and their tests: `test_slice1_acceptance_checks.py`.
+  shown. D1's `carStillHere` marks a cancelled order whose car is here. The checks of section 7 (1–49, and of 50–54 those built so far: 50, 51 and 52 by KAN-1005, 53 by KAN-964) and their tests: `test_slice1_acceptance_checks.py`.

@@ -7011,6 +7011,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/service-orders/{order_id}/ready-for-billing/take-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take Back Ready For Billing
+         * @description «Rechnungsbereit zurücknehmen» (KAN-964; ruling 207, check 53): the order is accepted again
+         *     and can be changed; the package stays as its version, marked taken back; the next
+         *     «Rechnungsbereit» makes the next version. Always with a `reason`. 409
+         *     `service_order_not_released_for_billing` when the order is not ready for billing,
+         *     `service_order_billing_invoiced` once Finance issued an invoice from the version (only a credit
+         *     note corrects then). Also after the car left: the handover stays. A technician has no row
+         *     (403). If-Match: the order's version.
+         */
+        post: operations["take_back_ready_for_billing_v1_service_orders__order_id__ready_for_billing_take_back_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/service-orders/{order_id}/vin": {
         parameters: {
             query?: never;
@@ -8497,6 +8523,35 @@ export interface components {
             vat: string;
             /** Vatlines */
             vatLines: components["schemas"]["BillingVatLineRead"][];
+            /** Version */
+            version: number;
+        };
+        /**
+         * BillingPackageVersionRead
+         * @description One version of the package as the order lists them (KAN-964, check 53): its number, when
+         *     and by whom it was made, its total, whether it was taken back and whether Finance issued
+         *     an invoice from it.
+         */
+        BillingPackageVersionRead: {
+            /** Invoiced */
+            invoiced: boolean;
+            /**
+             * Madeat
+             * Format: date-time
+             */
+            madeAt: string;
+            /** Madebylabel */
+            madeByLabel: string | null;
+            /**
+             * Packageid
+             * Format: uuid
+             */
+            packageId: string;
+            /** Roundedtotal */
+            roundedTotal: string;
+            takenBack: components["schemas"]["BillingTakenBackRead"] | null;
+            /** Version */
+            version: number;
         };
         /**
          * BillingRead
@@ -8513,6 +8568,8 @@ export interface components {
              */
             orderId: string;
             package: components["schemas"]["BillingPackageRead"] | null;
+            /** Packageversions */
+            packageVersions: components["schemas"]["BillingPackageVersionRead"][];
             paymentTerms: components["schemas"]["PaymentTermsRead"];
             /** Readyforbilling */
             readyForBilling: boolean;
@@ -8527,6 +8584,29 @@ export interface components {
             version: number;
             /** Warnings */
             warnings: components["schemas"]["BillingFindingRead"][];
+        };
+        /**
+         * BillingTakeBack
+         * @description «Rechnungsbereit zurücknehmen» (KAN-964, ruling 207): why — always.
+         */
+        BillingTakeBack: {
+            /** Reason */
+            reason: string;
+        };
+        /**
+         * BillingTakenBackRead
+         * @description A version taken back (KAN-964, ruling 207): who (the name as it stood), when and why.
+         */
+        BillingTakenBackRead: {
+            /** Reason */
+            reason: string;
+            /**
+             * Takenbackat
+             * Format: date-time
+             */
+            takenBackAt: string;
+            /** Takenbackbylabel */
+            takenBackByLabel: string;
         };
         /**
          * BillingTermsUpdate
@@ -39632,6 +39712,48 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    take_back_ready_for_billing_v1_service_orders__order_id__ready_for_billing_take_back_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                order_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BillingTakeBack"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
