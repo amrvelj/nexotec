@@ -181,7 +181,7 @@ export function ArticlesListPage() {
     enabled: gridSchema !== undefined,
   })
 
-  const { data: chipCounts } = useQuery({
+  const { data: chipCounts, refetch: refetchChipCounts } = useQuery({
     queryKey: ['parts-articles', dealershipId, 'chip-counts'],
     queryFn: () => api.get<PartsArticleChipCounts>(`${base}/chip-counts`),
     enabled: dealershipId !== '',
@@ -260,7 +260,11 @@ export function ArticlesListPage() {
               searchPlaceholder={t('parts.articles.searchPlaceholder')}
               density={density}
               onDensityChange={setDensity}
-              onRefresh={() => refetch()}
+              // A refresh reads the chips' counts again with the list (KAN-1076).
+              onRefresh={() => {
+                void refetch()
+                void refetchChipCounts()
+              }}
               refreshing={isRefetching}
               filterSlot={
                 <ViewsAndFilters

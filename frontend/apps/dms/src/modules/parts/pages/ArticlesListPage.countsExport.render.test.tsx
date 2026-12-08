@@ -82,6 +82,20 @@ describe('the articles list counts its chips and exports (KAN-1076, T2)', () => 
     expect(backend.callsTo(CHIP_COUNTS_PATH)).toHaveLength(1)
   })
 
+  it('a refresh reads the counts again with the list', async () => {
+    const backend = install()
+    const user = userEvent.setup()
+    renderWithProviders(<ArticlesListPage />, { route: '/parts/articles' })
+    await screen.findByText('OL-5W30-LL')
+    await waitFor(() => expect(backend.callsTo(CHIP_COUNTS_PATH)).toHaveLength(1))
+    const listReads = backend.callsTo(ARTICLES_PATH).length
+
+    await user.click(screen.getByRole('button', { name: i18n.t('common.refresh') }))
+
+    await waitFor(() => expect(backend.callsTo(CHIP_COUNTS_PATH)).toHaveLength(2))
+    expect(backend.callsTo(ARTICLES_PATH).length).toBeGreaterThan(listReads)
+  })
+
   it('exports and prints the selected rows in the columns shown, with no price', async () => {
     exportSpy.mockClear()
     printSpy.mockClear()
