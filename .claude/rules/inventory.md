@@ -114,9 +114,7 @@ inventory-screens.md. Last verified against main@ddd3bda (2026-12-07). -->
   yet applied keeps its car (`events-stock-sales.md`). One commit per orphan; a failed release logs
   ERROR and is retried the next night.
 - **AutoScout24 is the one marketplace** (KAN-72 struck Carmarket and Autolina; ADR-062 named three): AS24i
-  v34.0 drives the field mapping; the Publikation tab offers it alone (KAN-949), and the API's channel enum
-  names it alone (KAN-1081: a route for another channel is 422; inventory migration `5427890e6bf8` audited
-  and deleted the two channels' rows and narrowed the CHECKs). **Full delivery:** an object no longer transmitted is **deleted**
+  v34.0 drives the field mapping; the Publikation tab (KAN-949) and the channel enum (KAN-1081) name it alone. **Full delivery:** an object no longer transmitted is **deleted**
   there with its statistics and URL, so unpublishing is a confirmed destructive action.
   `at_marketplace` is what the last delivered feed holds; `transmission_status` only the last
   attempt — judge «still live there» by the former (ADR-062 as amended, `test_kan718_*`).
