@@ -267,7 +267,7 @@ def test_check_50_a_technician_cannot_do_it_and_a_frozen_order_refuses(client, d
                        .values(state=ServiceOrderState.CANCELLED))
     db_session.commit()
     frozen = _done_for(client, betrieb, order, marco)
-    assert frozen.status_code == 409
+    assert frozen.status_code == 409 and _reason(frozen) == "service_order_frozen"
 
 
 def test_the_database_keeps_who_recorded_it_with_the_reason():
@@ -334,8 +334,9 @@ def test_check_51_the_refusals_of_a_correction_hold(client, db_session, betrieb,
     backwards = _add(client, betrieb, order, marco, at(10), at(9))
     assert backwards.status_code == 422 and _reason(backwards) == "service_order_clock_end_before_start"
     before = _add(client, betrieb, order, marco, at(5, days=-1), at(7, days=-1))
-    assert before.status_code == 409 and _reason(before) == "service_order_clock_before_arrival"
-    no_reason = _add(client, betrieb, order, marco, at(9), at(10), reason=None)
+    assert before.status_code == 409 and _reason(before) == "service_order_clock_outside_stay"
+    assert _add(client, betrieb, order, marco, at(9), at(10), reason=None).status_code == 422  # required
+    no_reason = _add(client, betrieb, order, marco, at(9), at(10), reason="   ")
     assert no_reason.status_code == 422 and _reason(no_reason) == "service_order_clock_added_reason_required"
     stranger = _add(client, betrieb, order, uuid.uuid4(), at(9), at(10))
     assert stranger.status_code == 422 and _reason(stranger) == "service_order_technician_not_acting"
@@ -371,3 +372,54 @@ def test_the_database_holds_who_recorded_an_added_clock():
 
     constraint = next(c for c in ServiceOrderClock.__table__.constraints if c.name == "ck_service_order_clock_recorded")
     assert "added_at_desk" in str(constraint.sqltext)
+
+
+def test_check_51_an_added_clock_keeps_the_clocks_invariants(client, db_session, betrieb, order):
+    """ADR-318: not on a job that is not accepted (as no clock starts there), not on a stopped job,
+    not on a frozen order, and its end not after the car left."""
+
+    from app.aftersales.models.service_order import JobAnswerState, ServiceOrderJob
+
+    marco = _technician(client, betrieb)
+    job_id = uuid.UUID(order["jobs"][0]["id"])
+    db_session.execute(update(ServiceOrderJob).where(ServiceOrderJob.id == job_id)
+                       .values(answer_state=JobAnswerState.WAITING))
+    db_session.commit()
+    waiting = _add(client, betrieb, order, marco, at(9), at(10))
+    assert waiting.status_code == 409 and _reason(waiting) == "service_order_clock_job_not_accepted"
+
+    db_session.execute(update(ServiceOrderJob).where(ServiceOrderJob.id == job_id)
+                       .values(answer_state=JobAnswerState.ACCEPTED))
+    db_session.execute(update(ServiceStay).where(ServiceStay.tenant_id == betrieb.id).values(departed_at=at(12), departure_kind="handover"))
+    db_session.commit()
+    after_leaving = _add(client, betrieb, order, marco, at(11), at(13))
+    assert after_leaving.status_code == 409 and _reason(after_leaving) == "service_order_clock_outside_stay"
+    _ok(_add(client, betrieb, order, marco, at(10), at(11, 30)), 201)  # within the stay
+
+    db_session.execute(update(ServiceOrderJob).where(ServiceOrderJob.id == job_id)
+                       .values(stopped_at=at(12), stopped_by=marco, hours_billed=True))
+    db_session.commit()
+    stopped = _add(client, betrieb, order, marco, at(8), at(9))
+    assert stopped.status_code == 409 and _reason(stopped) == "service_order_job_stopped"
+
+    db_session.execute(update(ServiceOrder).where(ServiceOrder.id == uuid.UUID(order["id"]))
+                       .values(state=ServiceOrderState.CANCELLED))
+    db_session.commit()
+    frozen = _add(client, betrieb, order, marco, at(8), at(9))
+    assert frozen.status_code == 409 and _reason(frozen) == "service_order_frozen"
+
+
+def test_the_clocks_two_facts_share_one_payload_shape(client, db_session, betrieb, order):
+    """ADR-202: `…service_order_clock.corrected` and `…added` carry the same keys."""
+
+    marco = _technician(client, betrieb)
+    added = _ok(_add(client, betrieb, order, marco, at(9), at(10)), 201)
+    _ok(client.post(f"/v1/service-orders/{order['id']}/clocks/{added['id']}/corrections",
+                    json={"expectedStartedAt": at(9).isoformat(), "expectedStoppedAt": at(10).isoformat(),
+                          "startedAt": at(9).isoformat(), "stoppedAt": at(9, 45).isoformat(), "reason": "Pause"},
+                    headers=headers(betrieb)), 201)
+    (fact_added,) = _facts(db_session, "aftersales.service_order_clock.added")
+    (fact_corrected,) = _facts(db_session, "aftersales.service_order_clock.corrected")
+    assert set(fact_added.payload) == set(fact_corrected.payload)
+    assert fact_added.payload["correctionId"] is None and fact_corrected.payload["recordedBy"] is None
+    assert fact_corrected.payload["stoppedAt"] == fact_corrected.payload["newStoppedAt"]

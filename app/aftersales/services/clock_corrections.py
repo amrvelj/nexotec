@@ -45,7 +45,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.aftersales.models.service_clock import ClockStopCause, ServiceOrderClock, ServiceOrderClockCorrection
-from app.aftersales.models.service_order import ServiceOrder, ServiceOrderJob, ServiceOrderPosition
+from app.aftersales.models.service_order import JobAnswerState, ServiceOrder, ServiceOrderJob, ServiceOrderPosition
 from app.aftersales.services import billing, clocks, workshop_status
 from app.aftersales.services.answers import refuse_stopped
 from app.aftersales.services.service_order import ENTITY_TYPE, PRODUCER, refuse_frozen
@@ -129,6 +129,19 @@ def _refuse_before_arrival(db: Session, order: ServiceOrder, started_at: dt.date
     raise ConflictError(
         "The car was not received at that time; a clock cannot start before it was.",
         details={"reason": "service_order_clock_before_arrival"},
+    )
+
+
+def _refuse_outside_a_stay(db: Session, order: ServiceOrder, new: NewTimes) -> None:
+    """An added clock lies within one of the car's stays for this order, its end included: no work
+    before the car was received (check 26) nor after it left."""
+
+    for stay in workshop_status.stays_of(db, order.id):
+        if stay.arrived_at <= new.started_at and (stay.departed_at is None or new.stopped_at <= stay.departed_at):
+            return
+    raise ConflictError(
+        "The car was not here for all of that time; worked time lies between its arrival and its departure.",
+        details={"reason": "service_order_clock_outside_stay"},
     )
 
 
@@ -278,24 +291,19 @@ def _publish_corrected(
             # The clock is the entity of this fact (ADR-202: one payload shape per entity).
             aggregate_type=CLOCK_ENTITY_TYPE,
             aggregate_id=clock.id,
-            payload={
-                "correctionId": str(correction.id),
-                "clockId": str(clock.id),
-                "serviceOrderId": str(order.id),
-                "orderNumber": order.order_number,
-                "jobId": str(job.id),
-                "jobName": job.name,
-                "positionId": str(position.id),
-                "positionText": position.text,
-                "person": str(clock.user_id),
-                "byDesk": correction.by_desk,
-                "correctedBy": str(correction.corrected_by),
-                "correctedByLabel": correction.corrected_by_label,
-                "oldStartedAt": correction.old_started_at.isoformat(),
-                "oldStoppedAt": correction.old_stopped_at.isoformat(),
-                "newStartedAt": correction.new_started_at.isoformat(),
-                "newStoppedAt": correction.new_stopped_at.isoformat(),
-            },
+            payload=_clock_payload(
+                order=order, job=job, position=position, clock=clock, by_desk=correction.by_desk,
+                started_at=correction.new_started_at, stopped_at=correction.new_stopped_at,
+                correction={
+                    "correctionId": str(correction.id),
+                    "correctedBy": str(correction.corrected_by),
+                    "correctedByLabel": correction.corrected_by_label,
+                    "oldStartedAt": correction.old_started_at.isoformat(),
+                    "oldStoppedAt": correction.old_stopped_at.isoformat(),
+                    "newStartedAt": correction.new_started_at.isoformat(),
+                    "newStoppedAt": correction.new_stopped_at.isoformat(),
+                },
+            ),
         ),
     )
 
@@ -423,7 +431,7 @@ def add_at_desk(
         expected_started_at=started_at, expected_stopped_at=stopped_at,
         started_at=started_at, stopped_at=stopped_at, reason=reason,
     )
-    if new.reason is None:
+    if new.reason is None:  # sent blank: the schema refuses an empty one
         raise UnprocessableEntityError(
             "Say why the time is added.", details={"reason": "service_order_clock_added_reason_required"}
         )
@@ -436,10 +444,17 @@ def add_at_desk(
     assert job is not None  # a foreign key
     refuse_frozen(order)
     refuse_stopped(job)
+    # As for every clock (`clocks._refuse_start`): no work is clocked on a job not accepted
+    # (ADR-318: an added clock keeps the clock's invariants, not only a correction's refusals).
+    if job.answer_state is not JobAnswerState.ACCEPTED:
+        raise ConflictError(
+            f"Job «{job.name}» has not been accepted, so no work is clocked on it.",
+            details={"reason": "service_order_clock_job_not_accepted", "answerState": job.answer_state.value},
+        )
     clocks.refuse_not_labour(position)
     now = utcnow()
     _refuse_times(new, now=now)
-    _refuse_before_arrival(db, order, new.started_at)
+    _refuse_outside_a_stay(db, order, new)
     _refuse_overlap_of(
         db, tenant_id=tenant_id, user_id=technician_id, user_label=person.label, new=new, except_clock_id=None
     )
@@ -489,8 +504,8 @@ def _publish_added(
     clock: ServiceOrderClock,
 ) -> None:
     """Ruling 211: «he is told» of worked time the desk added for him — a fact in the entry's own
-    transaction; platform's consumer raises `assignment.workshop_clock_added` (ADR-172). The keys
-    it shares with `corrected` mean the same (ADR-202)."""
+    transaction; platform's consumer raises `assignment.workshop_clock_added` (ADR-172). The
+    clock's one payload shape (ADR-202, `_clock_payload`)."""
 
     assert clock.stopped_at is not None and clock.recorded_by is not None
     publish(
@@ -501,20 +516,43 @@ def _publish_added(
             producer=PRODUCER,
             aggregate_type=CLOCK_ENTITY_TYPE,
             aggregate_id=clock.id,
-            payload={
-                "clockId": str(clock.id),
-                "serviceOrderId": str(order.id),
-                "orderNumber": order.order_number,
-                "jobId": str(job.id),
-                "jobName": job.name,
-                "positionId": str(position.id),
-                "positionText": position.text,
-                "person": str(clock.user_id),
-                "byDesk": True,
-                "recordedBy": str(clock.recorded_by),
-                "recordedByLabel": clock.recorded_by_label,
-                "startedAt": clock.started_at.isoformat(),
-                "stoppedAt": clock.stopped_at.isoformat(),
-            },
+            payload=_clock_payload(
+                order=order, job=job, position=position, clock=clock, by_desk=True,
+                started_at=clock.started_at, stopped_at=clock.stopped_at,
+                recorded={"recordedBy": str(clock.recorded_by), "recordedByLabel": clock.recorded_by_label},
+            ),
         ),
     )
+
+
+_CORRECTION_KEYS = ("correctionId", "correctedBy", "correctedByLabel", "oldStartedAt", "oldStoppedAt",
+                    "newStartedAt", "newStoppedAt")
+_RECORDED_KEYS = ("recordedBy", "recordedByLabel")
+
+
+def _clock_payload(
+    *, order: ServiceOrder, job: ServiceOrderJob, position: ServiceOrderPosition, clock: ServiceOrderClock,
+    by_desk: bool, started_at: dt.datetime, stopped_at: dt.datetime,
+    correction: dict[str, str] | None = None, recorded: dict[str, str | None] | None = None,
+) -> dict[str, object]:
+    """One payload shape for every fact of the clock (ADR-202): `…corrected` and `…added` (KAN-1005)
+    carry the same keys; the correction's keys are null on an added clock, `recordedBy`/`…Label`
+    null on a correction. `startedAt`/`stoppedAt` are the clock's times after the fact."""
+
+    return {
+        "clockId": str(clock.id),
+        "serviceOrderId": str(order.id),
+        "orderNumber": order.order_number,
+        "jobId": str(job.id),
+        "jobName": job.name,
+        "positionId": str(position.id),
+        "positionText": position.text,
+        "person": str(clock.user_id),
+        "byDesk": by_desk,
+        "startedAt": started_at.isoformat(),
+        "stoppedAt": stopped_at.isoformat(),
+        **{key: None for key in _CORRECTION_KEYS},
+        **(correction or {}),
+        **{key: None for key in _RECORDED_KEYS},
+        **(recorded or {}),
+    }

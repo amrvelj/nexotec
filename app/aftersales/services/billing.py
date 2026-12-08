@@ -684,6 +684,8 @@ def package_payload(package: ServiceOrderBillingPackage) -> dict[str, Any]:
         "packageId": str(package.id),
         # KAN-964: the version within the order (Finance's «released for billing» names it).
         "version": package.version_number,
+        # KAN-964: set on `…ready_for_billing_taken_back` only (reason, when, who); null otherwise.
+        "takenBack": None,
         "payer": package.payer,
         "madeAt": package.made_at.isoformat(),
         "madeBy": str(package.made_by),

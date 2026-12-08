@@ -76,7 +76,7 @@ class ClockAdded(CamelModel):
     user_id: uuid.UUID
     started_at: AwareDatetime
     stopped_at: AwareDatetime
-    reason: str | None = Field(default=None, max_length=REASON_LENGTH)
+    reason: str = Field(min_length=1, max_length=REASON_LENGTH)
 
 
 class ClockCorrectionRead(CamelModel):

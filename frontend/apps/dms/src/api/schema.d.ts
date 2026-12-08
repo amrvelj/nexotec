@@ -9637,7 +9637,7 @@ export interface components {
              */
             positionId: string;
             /** Reason */
-            reason?: string | null;
+            reason: string;
             /**
              * Startedat
              * Format: date-time

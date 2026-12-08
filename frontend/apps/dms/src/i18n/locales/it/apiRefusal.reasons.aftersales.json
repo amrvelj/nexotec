@@ -128,5 +128,7 @@
   "service_order_not_released_for_billing": "L'ordine non è pronto per la fatturazione; non c'è nulla da annullare.",
   "service_order_billing_invoiced": "Dalla versione {{version}} del pacchetto è stata emessa una fattura; ora corregge solo una nota di credito.",
   "service_order_billing_take_back_reason_required": "Indichi perché viene annullato «Pronto per la fatturazione».",
-  "service_order_billing_taker_not_acting": "Lei non lavora in questa azienda, quindi non può annullare «Pronto per la fatturazione» qui."
+  "service_order_billing_taker_not_acting": "Lei non lavora in questa azienda, quindi non può annullare «Pronto per la fatturazione» qui.",
+  "service_order_desk_user_not_acting": "Lei non lavora in questa azienda, quindi non può registrarlo qui.",
+  "service_order_clock_outside_stay": "Il veicolo non era qui per tutto quel tempo; il tempo di lavoro si colloca tra la sua accettazione e la sua consegna."
 }

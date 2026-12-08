@@ -584,6 +584,8 @@ const REASON_KEYS: Record<string, string> = {
       'service_order_position_not_labour',
       // KAN-1005 (ruling 211) — the desk finishes for a technician: «Erledigt für», «Zeit nachtragen».
       'service_order_technician_not_acting',
+      'service_order_desk_user_not_acting',
+      'service_order_clock_outside_stay',
       'service_order_clock_added_reason_required',
       'service_order_position_reason_required',
       // KAN-964 (ruling 207) — «Rechnungsbereit» taken back.

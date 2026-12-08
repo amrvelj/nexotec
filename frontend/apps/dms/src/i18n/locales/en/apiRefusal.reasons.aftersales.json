@@ -128,5 +128,7 @@
   "service_order_not_released_for_billing": "The order is not ready for billing; there is nothing to take back.",
   "service_order_billing_invoiced": "An invoice was issued from version {{version}} of the package; only a credit note corrects it now.",
   "service_order_billing_take_back_reason_required": "Please say why «Ready for billing» is taken back.",
-  "service_order_billing_taker_not_acting": "You do not work in this business, so you cannot take «Ready for billing» back here."
+  "service_order_billing_taker_not_acting": "You do not work in this business, so you cannot take «Ready for billing» back here.",
+  "service_order_desk_user_not_acting": "You do not work in this business, so you cannot record this here.",
+  "service_order_clock_outside_stay": "The car was not here for all of that time; worked time lies between its arrival and its departure."
 }

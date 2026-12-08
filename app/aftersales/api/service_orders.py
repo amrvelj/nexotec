@@ -752,7 +752,7 @@ def mark_position_done_for(
     if recorder is None:
         raise ConflictError(
             "You do not work in this business, so you cannot record this here.",
-            details={"reason": "service_order_clock_corrector_not_acting"},
+            details={"reason": "service_order_desk_user_not_acting"},
         )
     order = _locked(db, principal, order_id, if_match)
     outcome = clocks.mark_done(
