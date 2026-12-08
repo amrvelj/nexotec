@@ -186,3 +186,26 @@ def test_every_encrypted_column_is_checked_by_its_context():
     assert len(_ENCRYPTION_DRIFT_JOBS) == 3
     assert all(column.value.class_.__tablename__ == column.table for module in (
         contact_reconciliation, platform_reconciliation, integration_reconciliation) for column in module.ENCRYPTED_COLUMNS)
+
+
+def test_the_heartbeat_helper_sets_the_drift_gauge_beside_the_age(db_session, monkeypatch):
+    """`app/worker.py`'s heartbeat calls `record_reconciliation_gauges`: the
+    reconciliation's age and the drift count, from the latest runs."""
+
+    from app.core import reconciliation_gauges
+
+    recorded: dict[str, object] = {}
+    monkeypatch.setattr(reconciliation_gauges, "record_reconciliation_age_seconds", lambda s: recorded.__setitem__("age", s))
+    monkeypatch.setattr(reconciliation_gauges, "record_encryption_drift_count", lambda n: recorded.__setitem__("drift", n))
+
+    assert reconciliation_gauges.record_reconciliation_gauges(db_session) is None
+    assert recorded == {"age": None, "drift": None}, "no run yet: both gauges unset, never a reassuring 0"
+
+    bad = _contact(db_session, "K-1")
+    _store_raw(db_session, bad.id, tax_id="not a token")
+    with pytest.raises(ReconciliationAlarm):
+        contact_reconciliation.run_encryption_drift(db_session)
+
+    age = reconciliation_gauges.record_reconciliation_gauges(db_session)
+    assert age is not None and recorded["age"] == age
+    assert recorded["drift"] == 1

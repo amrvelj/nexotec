@@ -49,22 +49,19 @@ from app.contact.public import (
 from app.contact.services.vehicle_merge import handle_vehicle_merged_message
 from app.core.daily_scheduler import run_due_daily_jobs
 from app.core.deployment_environment import require_valid_deployment_environment
-from app.core.encrypted_drift import latest_encryption_drift_count
 from app.core.observability import (
     configure_logging,
     configure_sentry,
     configure_tracing,
     record_consumer_lag_seconds,
     record_dead_letter_count,
-    record_encryption_drift_count,
     record_label_age_seconds,
     record_outbox_lag_seconds,
-    record_reconciliation_age_seconds,
 )
 from app.core.outbox import consumer_lag_seconds, dead_letter_count, oldest_pending_age_seconds
 from app.core.outbox_transport import InProcessTransport
 from app.core.outbox_worker import poll_once
-from app.core.reconciliation import seconds_since_last_reconciliation
+from app.core.reconciliation_gauges import record_reconciliation_gauges
 from app.daily_job_registry import register_daily_jobs
 from app.db import SessionLocal
 from app.export_registry import register_exporters
@@ -633,10 +630,7 @@ def _heartbeat(db, transport: InProcessTransport) -> None:
         consumer_lags[consumer_name] = consumer_lag
         record_consumer_lag_seconds(consumer_name, consumer_lag)
 
-    reconciliation_age = seconds_since_last_reconciliation(db)
-    record_reconciliation_age_seconds(reconciliation_age)
-    # KAN-828 PR-1: the encrypted values the nightly drift check found unreadable.
-    record_encryption_drift_count(latest_encryption_drift_count(db))
+    reconciliation_age = record_reconciliation_gauges(db)  # and the drift count (KAN-828)
 
     vehicle_party_label_age = oldest_vehicle_party_label_age_seconds(db)
     record_label_age_seconds("vehicle_party.vehicle", vehicle_party_label_age)
