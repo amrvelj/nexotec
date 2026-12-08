@@ -4,7 +4,7 @@ decisions 77, 318; ruling 63; checks 38-42).
 
 | What happens | In state | Result | Refused when |
 | --- | --- | --- | --- |
-| Handover: who takes the car (the customer, the driver, or another person by name), the key, the mileage | Here | Left. Every order of the stay that is ready for billing counts as handed over. | An order of the stay is not ready for billing (decision 77, check 39). The time lies before the arrival (decision 318). With a Kreditsperre: the payment is not recorded — amount and method (ruling 63; since KAN-1005 ruling 210, checks 38 and 52). |
+| Handover: who takes the car (the customer, the driver, or another person by name), the key, the mileage | Here | Left. Every order of the stay that is ready for billing counts as handed over. | An order of the stay is not ready for billing (decision 77, check 39). The time lies before the arrival (decision 318). With a Kreditsperre: the payment is not recorded — amount and method (ruling 63; since KAN-1005 ruling 210, checks 38 and 52) — or is less than the total of the orders that leave (KAN-1005 D2 = A). |
 | «Fahrzeug geht: festhalten» on a cancelled order: who took the car, and when | Here, and no live order holds the stay | Left | Another order holds the stay. The time lies before the arrival (check 41). |
 
 **Every departure passes `_gate`, and `_depart` is the one writer of a stay's end**
@@ -382,6 +382,7 @@ def hand_over(
         )
     if data.payment is not None:
         _refuse_invalid_amount(data.payment.amount)
+        _refuse_below_total(db, held=held, amount=data.payment.amount)
         taker_label = _payment_taker_label(db, tenant_id=tenant_id, user_id=actor_id)
     contact_id, name = _taker(db, group_id=group_id, order=order, kind=data.taken_by, name=data.taken_by_name)
     # KAN-862: a car before its VIN has no record and no mileage of its own yet.
@@ -429,6 +430,37 @@ def _refuse_invalid_amount(amount: Decimal) -> None:
         raise UnprocessableEntityError(
             "An amount is more than CHF 0.00, in francs and Rappen.",
             details={"reason": "service_stay_payment_amount_invalid"},
+        )
+
+
+def _leaving_total(db: Session, held: list[ServiceOrder]) -> Decimal:
+    """What the orders that leave with the car cost the customer: the sum of their packages'
+    totals, as «Rechnungsbereit» made them (every live order of a handover is ready for billing)."""
+
+    total = Decimal("0.00")
+    for order in _live(held):
+        package = billing.package_of(db, order.id)
+        if package is not None:
+            total += package.rounded_total
+    return total
+
+
+def _refuse_below_total(db: Session, *, held: list[ServiceOrder], amount: Decimal) -> None:
+    """KAN-1005 D2 = A (Anto, 2026-12-07): with a Kreditsperre the car leaves only once paid in
+    full — the amount recorded is at least the total of the orders that leave. More is taken (the
+    customer rounds up); less is refused, naming what is missing."""
+
+    total = _leaving_total(db, held)
+    if amount < total:
+        raise ConflictError(
+            f"The payment is CHF {amount}, the orders that leave come to CHF {total}: CHF {total - amount} "
+            "is missing. With a credit block the car leaves only once paid in full.",
+            details={
+                "reason": "service_stay_payment_below_total",
+                "amount": str(amount),
+                "total": str(total),
+                "missing": str(total - amount),
+            },
         )
 
 

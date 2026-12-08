@@ -49,12 +49,14 @@ from app.vehicle.schemas.catalogue import (
 from app.vehicle.schemas.spec_block import VehicleSpecBlockRead
 from app.vehicle.schemas.vehicle_mdm import (
     CatalogueColourRead,
+    CatalogueDetailStateRead,
     CatalogueDetailStatesRead,
     CatalogueImageRead,
     CatalogueOptionRead,
     CatalogueOptionRelationRead,
     CatalogueSpecificationRead,
     CatalogueTyreSpecRead,
+    EnergyLabelFetchRead,
 )
 from app.vehicle.services import catalogue_browse, catalogue_details, catalogue_entitlements, catalogue_tree
 from app.vehicle.services.catalogue_browse import (
@@ -65,6 +67,8 @@ from app.vehicle.services.catalogue_browse import (
     BrowseSort,
     VariantFilters,
 )
+from app.vehicle.services.energy_rating import get_energy_rating_for_year
+from app.vehicle.services.plate import swiss_today
 
 router = APIRouter(route_class=IdempotentRoute, tags=["catalogue"])
 
@@ -466,3 +470,48 @@ def reload_variant_details(
         load_on_open=False,
     )
     return specification_read(result)
+
+
+@router.post(
+    "/catalogue/variants/{model_variant_id}/details/energy-label/reload",
+    response_model=EnergyLabelFetchRead,
+    status_code=200,
+)
+def reload_variant_energy_label(
+    model_variant_id: uuid.UUID,
+    principal: Principal = Depends(get_current_principal),
+    db: Session = Depends(get_db),
+):
+    """«Energieetikette abrufen» (KAN-927, FR-I-18; Anto, 2026-12-07, D4 = A: the identAPI's label
+    is the Energieetikette): one fresh energy-label request for the car's Typenschein, nothing else
+    asked. A year the provider sends that is not held yet is stored for every Betrieb (ADR-042). The
+    answer says whether a request was sent, the label's state (with the specification read's notes:
+    `type_approval_required`, `provider_connection_required`), and the class held for the current
+    Swiss year, or none. The same gate as «Neu laden»: the dealer manager or platform staff, audited.
+    No `If-Match`, as there."""
+
+    if not (principal.is_dealer_manager or AccessRole.PLATFORM_ADMIN in principal.roles):
+        raise ForbiddenError("Only a dealer manager may fetch a car's Energieetikette again.")
+    variant = db.get(ModelVariant, model_variant_id)
+    if variant is None:
+        raise NotFoundError(f"Catalogue variant {model_variant_id} was not found.")
+    fetch = catalogue_details.reload_energy_label(
+        db, tenant_id=principal.tenant_id, variant=variant, actor_id=principal.user_id
+    )
+    # The state as the specification read words it (its notes derived on read, KAN-982, KAN-1013).
+    result = catalogue_entitlements.get_catalogue_specification(
+        db,
+        tenant_id=principal.tenant_id,
+        model_variant_id=model_variant_id,
+        actor_id=principal.user_id,
+        load_on_open=False,
+    )
+    year = swiss_today().year
+    rating = get_energy_rating_for_year(db, model_variant_id=model_variant_id, rating_year=year)
+    return EnergyLabelFetchRead(
+        asked=fetch.asked,
+        not_asked_reason=fetch.not_asked_reason,
+        state=CatalogueDetailStateRead.model_validate(result.details.energy_label, from_attributes=True),
+        year=year,
+        category=rating.energy_efficiency_category if rating is not None else None,
+    )

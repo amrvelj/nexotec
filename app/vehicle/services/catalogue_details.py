@@ -142,6 +142,8 @@ ENERGY_LABEL_AMBIGUOUS: Final = "energy_label_ambiguous"  # gearboxes disagree o
 # KAN-982: on `notLoaded` only, never stored — a tyre or energy-label detail
 # with no state row whose car has no Typenschein: nothing can be asked (ADR-251).
 TYPE_APPROVAL_REQUIRED: Final = "type_approval_required"
+# KAN-927: «Energieetikette abrufen» asked nothing because the provider knows no key for the variant.
+NO_PROVIDER_KEY: Final = "no_provider_key"
 # KAN-1013 (Anto, 2026-12-05): on `notLoaded` only, never stored — a tyre or
 # energy-label detail with no state row at a Betrieb with no enabled
 # vehicle-data connection: they come with an auto-i-dat connection, and a
@@ -778,9 +780,12 @@ def load_on_open(
     actor_id: uuid.UUID | None,
     purpose: str = "catalogue_details_on_open",
     force: bool = False,
+    only: frozenset[CatalogueDetail] | None = None,
 ) -> DetailStates:
     """Loads every detail this Betrieb has not stored — or, with `force`,
-    every detail afresh (`reload_details`) — and returns the states. Each
+    every detail afresh (`reload_details`) — and returns the states. `only`
+    narrows it to those details (KAN-927: «Energieetikette abrufen» asks the
+    energy label alone). Each
     detail is its own gateway block, savepoint and commit; a refused or
     failed one ends in its state and the loop goes on. Without a connection,
     or for a variant unknown at the provider, nothing is asked and nothing is
@@ -795,13 +800,16 @@ def load_on_open(
     fz_key = provider_key_of(db, variant=variant, provider_code=provider_code)
     if fz_key is None:
         return states
-    if not _wanted(db, connection=connection, states=states, force=force, variant=variant):
+    wanted = _wanted(db, connection=connection, states=states, force=force, variant=variant)
+    if not (wanted if only is None else [d for d in wanted if d in only]):
         return states
     rows = states.rows
     # Every detail in order, each judged again before it is asked: the colour
     # request refreshes the master data and may bring the Typenschein the tyre
     # and energy-label requests need (KAN-918).
     for detail in DETAILS:
+        if only is not None and detail not in only:
+            continue
         if detail not in _wanted(db, connection=connection, states=states, force=force, variant=variant):
             continue
         if not _lock_for_detail(db, tenant_id=tenant_id, variant_id=variant.id):
@@ -919,4 +927,58 @@ def reload_details(
     db.commit()
     return load_on_open(
         db, tenant_id=tenant_id, variant=variant, actor_id=actor_id, purpose="catalogue_details_reload", force=True
+    )
+
+
+@dataclass(frozen=True)
+class EnergyLabelFetch:
+    """What «Energieetikette abrufen» ended in: whether a request was sent, why not, and the states."""
+
+    asked: bool
+    states: DetailStates
+    # Why nothing was asked: PROVIDER_CONNECTION_REQUIRED, NO_PROVIDER_KEY or TYPE_APPROVAL_REQUIRED.
+    not_asked_reason: str | None = None
+
+
+def reload_energy_label(
+    db: Session, *, tenant_id: uuid.UUID, variant: ModelVariant, actor_id: uuid.UUID
+) -> EnergyLabelFetch:
+    """KAN-927 (FR-I-18; Anto, 2026-12-07, D4 = A): «Energieetikette abrufen» —
+    the identAPI's label is the Energieetikette. One fresh `energylabel_info`
+    request for the car's Typenschein, nothing else asked; what it brings is
+    stored as every load stores it (a year not held yet is added, a held one
+    kept, ADR-042), so this year's label arrives without touching the rest.
+    Audited before the request leaves, like «Neu laden». Nothing is asked or
+    recorded without a connection, without a provider key or without a
+    Typenschein (the label is asked by it, ADR-251): `asked` is then false and
+    the state says why. Unlike «Neu laden» the colour request, which may link a
+    Typenschein first (KAN-918), is not sent: «Neu laden» beside it does that."""
+
+    states = detail_states(db, tenant_id=tenant_id, model_variant_id=variant.id)
+    found = find_enabled_vehicle_data_connection(db, tenant_id=tenant_id)
+    if found is None:
+        return EnergyLabelFetch(asked=False, states=states, not_asked_reason=PROVIDER_CONNECTION_REQUIRED)
+    if provider_key_of(db, variant=variant, provider_code=found[1]) is None:
+        return EnergyLabelFetch(asked=False, states=states, not_asked_reason=NO_PROVIDER_KEY)
+    if _type_approval_number(db, variant) is None:
+        return EnergyLabelFetch(asked=False, states=states, not_asked_reason=TYPE_APPROVAL_REQUIRED)
+    row = states.state_of(CatalogueDetail.ENERGY_LABEL)
+    record_audit_event(
+        db,
+        entity_type="vehicle_variant_details",
+        entity_id=variant.id,
+        tenant_id=tenant_id,
+        action="reload_energy_label",
+        actor_id=actor_id,
+        before={CatalogueDetail.ENERGY_LABEL.value: (row.state.value, row.loaded_at.isoformat()) if row else None},
+        after=None,
+        reason="KAN-927: «Energieetikette abrufen» on the stock car's technical data",
+    )
+    db.commit()
+    return EnergyLabelFetch(
+        asked=True,
+        states=load_on_open(
+            db, tenant_id=tenant_id, variant=variant, actor_id=actor_id, purpose="catalogue_energy_label_reload",
+            force=True, only=frozenset({CatalogueDetail.ENERGY_LABEL}),
+        ),
     )

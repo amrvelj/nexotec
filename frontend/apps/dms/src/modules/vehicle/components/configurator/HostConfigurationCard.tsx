@@ -1,8 +1,9 @@
-import { Alert, Loader, Stack } from '@mantine/core'
+import { Alert, Group, Loader, Stack } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api } from '../../../../api/client'
 import { CatalogueDetailsReload } from './CatalogueDetailsReload'
+import { EnergyLabelFetch } from './EnergyLabelFetch'
 import { ConfigurationSummaryCard } from './ConfigurationSummaryCard'
 import type { ConfigurationRead } from '../../../../api/types'
 
@@ -54,7 +55,11 @@ export function HostConfigurationCard({
         technicalDataColumns={technicalDataColumns}
       />
       {canReloadCatalogueDetails && configuration.catalogueVariantId && (
-        <CatalogueDetailsReload catalogueVariantId={configuration.catalogueVariantId} configurationId={configurationId} />
+        <Group align="flex-start" gap="lg">
+          <CatalogueDetailsReload catalogueVariantId={configuration.catalogueVariantId} configurationId={configurationId} />
+          {/* KAN-927 (FR-I-18, D4 = A): the Energieetikette alone, again. */}
+          <EnergyLabelFetch catalogueVariantId={configuration.catalogueVariantId} configurationId={configurationId} />
+        </Group>
       )}
     </Stack>
   )

@@ -120,5 +120,6 @@
   "service_stay_payment_amount_invalid": "The amount must be more than CHF 0.00, in francs and centimes.",
   "service_stay_payment_taker_not_acting": "You do not work in this business, so you cannot take a payment here.",
   "service_stay_payment_correction_reason_required": "Enter the reason for the correction.",
-  "service_stay_payment_already_corrected": "This entry was corrected already. Correct the latest entry."
+  "service_stay_payment_already_corrected": "This entry was corrected already. Correct the latest entry.",
+  "service_stay_payment_below_total": "The payment is {{amount}}, the orders come to {{total}}: {{missing}} is missing. With a credit block the car leaves only once paid in full."
 }
