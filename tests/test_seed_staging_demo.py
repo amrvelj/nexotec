@@ -989,15 +989,86 @@ def test_without_the_variable_or_the_platform_tenant_no_staff_user_is_invited(
     assert [mail.to for mail in mailbox] == [MANAGER_EMAIL]
 
 
-def test_an_invalid_staff_address_exits_1_and_writes_nothing(deployed_seed, staff_env, client, db_session, mailbox):
+def test_an_invalid_staff_address_skips_only_the_staff_step_and_exits_1_at_the_end(
+    deployed_seed, staff_env, client, db_session, mailbox, capsys
+):
+    """KAN-1061 (decided there): the staff address is optional, so a typo in it
+    must not keep the first manager from being invited, nor the demo Betrieb's
+    MFA enforcement from being restored. The refusal is printed, no staff user
+    is written, the rest of the run goes on, and the run still exits 1 — the
+    deploy log shows a variable to fix."""
+
     ensure_platform_tenant(client)
     staff_env("not-an-address")
-    before = _all_counts(db_session)
-    db_session.rollback()
 
     with pytest.raises(SystemExit) as exited:
         deployed_seed()
 
     assert exited.value.code == 1
-    assert _all_counts(db_session) == before
-    assert mailbox == []
+    assert "The staff user's variables are not valid (email)" in capsys.readouterr().out
+    assert _staff(db_session) == []
+    assert [mail.to for mail in mailbox] == [MANAGER_EMAIL]
+    dealership = _demo_dealership(db_session)
+    assert _mfa_enforced(db_session, dealership) is True
+    manager = db_session.scalar(select(User).where(User.email == MANAGER_EMAIL))
+    assert manager is not None and manager.created_by == manager.id  # claimed (KAN-318/345)
+    assert dealership.created_by == manager.id
+
+
+def test_an_invalid_staff_address_still_restores_mfa_enforcement(
+    deployed_seed, staff_env, client, db_session, mailbox
+):
+    ensure_platform_tenant(client)
+    deployed_seed()
+    dealership = _demo_dealership(db_session)
+    config = db_session.scalar(select(DealershipAuthConfig).where(DealershipAuthConfig.dealership_id == dealership.id))
+    config.mfa_enforced = False  # switched off by hand meanwhile
+    db_session.commit()
+
+    staff_env("not-an-address")
+    with pytest.raises(SystemExit):
+        deployed_seed()
+
+    db_session.expire_all()
+    assert _mfa_enforced(db_session, dealership) is True
+
+
+def test_a_staff_step_that_fails_on_the_first_run_cannot_lose_the_managers_claim(
+    deployed_seed, staff_env, client, db_session, mailbox, monkeypatch
+):
+    """KAN-1061: the staff step ran between the first manager's commit and
+    `_finish`. Had it raised on the run that invited the first manager, the
+    next run found the manager already there (`manager_created` False) and the
+    Betrieb not new, so the claim of the Betrieb's rows and of the manager's
+    own row never happened. The staff step now runs after `_finish`."""
+
+    ensure_platform_tenant(client)
+    staff_env(STAFF_EMAIL)
+
+    def broken(*args, **kwargs):
+        raise RuntimeError("database went away")
+
+    monkeypatch.setattr(seed_staging_demo, "_ensure_platform_admin", broken)
+    with pytest.raises(RuntimeError):
+        deployed_seed()
+    monkeypatch.undo()  # every patch, so the next run is a plain deploy again
+    monkeypatch.setattr(
+        seed_staging_demo,
+        "SessionLocal",
+        sessionmaker(bind=db_session.get_bind(), autoflush=False, autocommit=False, expire_on_commit=False),
+    )
+    monkeypatch.setattr(seed_staging_demo, "get_mailer", lambda: RecordingMailer(sent=mailbox))
+    monkeypatch.setenv(seed_staging_demo.PLATFORM_ADMIN_EMAIL_VAR, STAFF_EMAIL)
+
+    deployed_seed()
+
+    db_session.expire_all()
+    dealership = _demo_dealership(db_session)
+    manager = db_session.scalar(select(User).where(User.email == MANAGER_EMAIL))
+    assert manager is not None
+    assert (manager.created_by, manager.updated_by) == (manager.id, manager.id)
+    assert (dealership.created_by, dealership.updated_by) == (manager.id, manager.id)
+    location = db_session.scalar(select(Location).where(Location.tenant_id == dealership.id))
+    assert location is not None and location.created_by == manager.id
+    assert [u.email for u in _staff(db_session)] == [STAFF_EMAIL]  # the retry invites the staff user
+    assert platform_reconciliation.run(db_session).orphans_found == 0

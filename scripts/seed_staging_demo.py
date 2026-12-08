@@ -7,7 +7,8 @@ compose's on every local `make up` (both piped through `|| true`, so a
 missing variable never blocks app startup — Render's free tier has no Shell
 to run anything by hand, see the render.yaml header comment). A missing or
 invalid variable exits 1 with no side effects; once it is right, the next
-deploy seeds.
+deploy seeds. The one exception is the optional staff address (KAN-1061):
+invalid, it skips only the staff step, and the run exits 1 at its end.
 
 Two paths, chosen by `DMS_ENVIRONMENT` (KAN-551); any other name — production
 included — is refused (exit 1, nothing written): no demo Betrieb is ever
@@ -488,10 +489,15 @@ def _main_deployed() -> None:
     if isinstance(data, str):
         print(data)
         sys.exit(1)
+    # KAN-1061: the staff address is optional, so a typo in it skips the staff
+    # step only. The first manager and the Betrieb's MFA enforcement still run
+    # — a typo must not leave MFA switched off — and the run exits 1 at the end,
+    # so the deploy log still names a variable to fix.
     staff = _platform_admin_data()
-    if isinstance(staff, str):
-        print(staff)
-        sys.exit(1)
+    staff_refusal = staff if isinstance(staff, str) else None
+    if staff_refusal is not None:
+        print(staff_refusal)
+        staff = None
     if os.environ.get("DMS_SEED_DEMO_PASSWORD"):
         print("DMS_SEED_DEMO_PASSWORD is set but not read on staging (KAN-551); delete it.")
     mailer = get_mailer()
@@ -501,23 +507,30 @@ def _main_deployed() -> None:
         dealership, dealership_created = _ensure_dealership(db)
         _enforce_mfa(db, dealership=dealership)
         manager, manager_created = _ensure_first_manager(db, mailer, dealership=dealership, data=data)
-        if staff is not None:
-            _ensure_platform_admin(db, mailer, data=staff)
         if manager is None:
             print(
                 "No first manager in the demo business: entitlements wait for one, and the business's rows stay "
                 "system writes until the run that invites one."
             )
-            return
-        # The Betrieb's own rows are claimed when this run created it, or
-        # invited its first manager into a Betrieb an earlier run of this seed
-        # created as a system write (one that found no manager to invite).
-        claim = dealership_created or (manager_created and _seed_created(db, dealership))
-        created = _created_with(db, dealership) if claim else ()
-        _finish(db, dealership=dealership, actor=manager, created=created + ((manager,) if manager_created else ()))
-        print("Sign-in: the first manager accepts the mailed invitation and enrols a second factor.")
+        else:
+            # The Betrieb's own rows are claimed when this run created it, or
+            # invited its first manager into a Betrieb an earlier run of this seed
+            # created as a system write (one that found no manager to invite).
+            # Nothing may run between the manager's commit and `_finish`: a run
+            # that failed there would leave the claim undone for good, because the
+            # next run finds the manager already invited (KAN-1061).
+            claim = dealership_created or (manager_created and _seed_created(db, dealership))
+            created = _created_with(db, dealership) if claim else ()
+            _finish(db, dealership=dealership, actor=manager, created=created + ((manager,) if manager_created else ()))
+            print("Sign-in: the first manager accepts the mailed invitation and enrols a second factor.")
+        # KAN-1061: the staff user last — independent of the demo Betrieb, and a
+        # failure here can no longer cost the Betrieb its claim.
+        if staff is not None:
+            _ensure_platform_admin(db, mailer, data=staff)
     finally:
         db.close()
+    if staff_refusal is not None:
+        sys.exit(1)
 
 
 # --- the local path ----------------------------------------------------------------------------
