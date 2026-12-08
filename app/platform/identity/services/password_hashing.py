@@ -8,9 +8,20 @@ the library's constant-time compare — never `==`.
 `DUMMY_HASH` is a real argon2id hash of a random secret, verified when the
 presented e-mail names no account (FR-AU-07): the login then does the same
 work whether or not the account exists, so its timing says nothing.
+
+`log_verify_timing` (KAN-384) times a few verifies of a throwaway hash on
+the machine it runs on and logs the figure once — the web service calls it
+at each start, so the instance a deploy lands on reports what a login costs
+there (target about 250 ms) in its own logs, where a session that can only
+read the host's logs finds it. No password, hash or salt is logged.
 """
 
+import logging
+import os
 import secrets
+import statistics
+import threading
+import time
 
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
@@ -18,6 +29,7 @@ from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatc
 from app.core.config import get_settings
 
 _settings = get_settings()
+logger = logging.getLogger("app.platform.password_hashing")
 
 _hasher = PasswordHasher(
     time_cost=_settings.argon2_time_cost,
@@ -56,3 +68,48 @@ def burn_verify() -> None:
     """The work of a verify, for a login that names no account."""
 
     verify_password(DUMMY_HASH, "not-the-dummy-secret")
+
+
+TIMING_ROUNDS = 5
+
+
+def log_verify_timing(rounds: int = TIMING_ROUNDS) -> dict[str, float | int | None]:
+    """Times `rounds` verifies with the configured parameters, logs one INFO
+    line `argon2id verify timing` with the parameters and the median, minimum
+    and maximum in milliseconds, and returns the same figures. Never raises:
+    a failure is logged and the start goes on."""
+
+    try:
+        samples = []
+        for _ in range(rounds):
+            started = time.perf_counter()
+            burn_verify()
+            samples.append((time.perf_counter() - started) * 1000)
+        figures: dict[str, float | int | None] = {
+            "argon2TimeCost": _settings.argon2_time_cost,
+            "argon2MemoryKib": _settings.argon2_memory_kib,
+            "argon2Parallelism": _settings.argon2_parallelism,
+            "verifyMedianMs": round(statistics.median(samples), 1),
+            "verifyMinMs": round(min(samples), 1),
+            "verifyMaxMs": round(max(samples), 1),
+            "rounds": rounds,
+            "cpuCount": os.cpu_count(),
+        }
+    except Exception:
+        logger.exception("argon2id verify timing could not run")
+        return {}
+    logger.info(
+        "argon2id verify timing: median %.0f ms (t=%d, m=%d KiB, p=%d; %d rounds)",
+        figures["verifyMedianMs"], _settings.argon2_time_cost, _settings.argon2_memory_kib,
+        _settings.argon2_parallelism, rounds, extra=figures,
+    )
+    return figures
+
+
+def start_verify_timing() -> threading.Thread:
+    """Runs `log_verify_timing` once in a daemon thread, so a start (and the
+    host's health check) never waits for the few verifies it times."""
+
+    thread = threading.Thread(target=log_verify_timing, name="argon2-verify-timing", daemon=True)
+    thread.start()
+    return thread

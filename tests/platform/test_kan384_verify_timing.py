@@ -1,0 +1,83 @@
+"""KAN-384: each start of the web service logs what one argon2id verify costs
+on the instance it runs on, with the parameters it ran under — so the tuning
+against the ~250 ms target is read from the host's own logs, not guessed.
+The line never carries a password, a hash or a salt, and a failure never
+stops the start."""
+
+import asyncio
+import logging
+
+from app import main
+from app.platform.identity.services import password_hashing
+from app.platform.identity.services.password_hashing import DUMMY_HASH, log_verify_timing
+
+
+def test_it_logs_the_parameters_and_the_median_once(caplog):
+    caplog.set_level(logging.INFO, logger="app.platform.password_hashing")
+
+    figures = log_verify_timing(rounds=3)
+
+    records = [r for r in caplog.records if r.name == "app.platform.password_hashing"]
+    assert len(records) == 1
+    record = records[0]
+    assert record.levelno == logging.INFO
+    assert record.getMessage().startswith("argon2id verify timing: median ")
+    settings = password_hashing.get_settings()
+    assert (record.argon2TimeCost, record.argon2MemoryKib, record.argon2Parallelism) == (
+        settings.argon2_time_cost, settings.argon2_memory_kib, settings.argon2_parallelism,
+    )
+    assert record.rounds == 3
+    assert 0 < record.verifyMinMs <= record.verifyMedianMs <= record.verifyMaxMs
+    assert figures["verifyMedianMs"] == record.verifyMedianMs
+
+
+def test_the_line_names_no_secret(caplog):
+    caplog.set_level(logging.DEBUG, logger="app.platform.password_hashing")
+
+    log_verify_timing(rounds=1)
+
+    text = " ".join(f"{r.getMessage()} {r.__dict__}" for r in caplog.records)
+    assert "$argon2" not in text
+    assert DUMMY_HASH not in text
+    assert "not-the-dummy-secret" not in text
+
+
+def test_a_failure_is_logged_and_never_raised(caplog, monkeypatch):
+    def broken() -> None:
+        raise RuntimeError("no memory for the hash")
+
+    monkeypatch.setattr(password_hashing, "burn_verify", broken)
+    caplog.set_level(logging.INFO, logger="app.platform.password_hashing")
+
+    assert log_verify_timing(rounds=2) == {}
+    assert [r.levelno for r in caplog.records if r.name == "app.platform.password_hashing"] == [logging.ERROR]
+
+
+def test_the_web_service_starts_it_without_waiting(monkeypatch):
+    """The lifespan starts the timing in a daemon thread beside the runners
+    and goes on — the start does not wait for the verifies."""
+
+    started: list[str] = []
+    monkeypatch.setattr(main.data_export_runner, "start", lambda _factory: started.append("export"))
+    monkeypatch.setattr(main.data_export_runner, "stop", lambda: None)
+    monkeypatch.setattr(main, "start_business_profile_photo_runner", lambda _factory: started.append("photos"))
+    monkeypatch.setattr(main, "stop_business_profile_photo_runner", lambda: None)
+    monkeypatch.setattr(main, "start_verify_timing", lambda: started.append("verify timing"))
+
+    async def run() -> None:
+        async with main.lifespan(main.app):
+            assert "verify timing" in started
+
+    asyncio.run(run())
+    assert started == ["export", "photos", "verify timing"]
+
+
+def test_the_timing_runs_in_a_daemon_thread(monkeypatch):
+    ran: list[bool] = []
+    monkeypatch.setattr(password_hashing, "log_verify_timing", lambda: ran.append(True) or {})
+
+    thread = password_hashing.start_verify_timing()
+    thread.join(timeout=5)
+
+    assert thread.daemon and thread.name == "argon2-verify-timing"
+    assert ran == [True]
