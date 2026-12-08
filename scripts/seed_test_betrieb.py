@@ -1,0 +1,348 @@
+"""The test Betrieb for Claude Code (KAN-962, ADR-310): «Claude Testgarage AG», a Betrieb of its
+own, and three users who sign in with a password and no second factor, so a session with nobody
+present can run the end-to-end flows on staging without Anto's sign-in.
+
+Anto's rulings (2026-12-03, 2026-12-05): its own Betrieb, apart from «Demo Garage AG», so the
+demonstration data stays clean; sign-in without a second factor for this Betrieb's users only; the
+passwords are secrets of the Claude Code environment and of Render's `dms-staging`, never in the
+repository (it is public for now); three users - a Geschäftsführer with the Betriebs-Admin flag
+(also the service advisor), a seller without it, a technician for the phone screens.
+
+Idempotent; render.yaml's startCommand runs it on every staging deploy beside the demo seed,
+through `|| true`, and docker compose's may run it locally. What it does:
+
+- refuses every `DMS_ENVIRONMENT` but staging and the local ones (development, test): nothing is
+  written in production, ever;
+- reads `DMS_TEST_BETRIEB_MANAGER_PASSWORD`, `…_SELLER_PASSWORD` and `…_TECHNICIAN_PASSWORD`, and
+  checks all three against the platform password policy before anything is written: a missing one,
+  or one the policy refuses, writes nothing and exits 1. A password the change itself refuses later
+  (one reused, say) exits 1 naming its variable, and what the run wrote before it stays: the
+  Betrieb, the users, and any password already set;
+- creates the Betrieb as a system write (KAN-345) with its group, its first location and its number
+  ranges (`create_dealership`), licenses every module, sets it trading, and keeps
+  `dealership_auth_config.mfa_enforced` off - a deploy that finds it on switches it back, audited;
+- creates the three users active, without an invitation, and sets each password from its variable
+  through `identity.set_password` (the policy-checked path a user's own reset takes), reconciled on
+  every run so a rotated secret takes effect at the next deploy. This widens FR-AU-10's one bootstrap
+  exception (a seed sets a password) from the local demo account to these three users on staging
+  (ADR-310); nobody else's password is ever set.
+
+The Betrieb holds no auto-i-dat (identAPI) connection - connections are per Betrieb (ADR-013) - so
+nothing it does can call the identAPI until Anto has cleared automated calls with auto-i-dat and a
+connection is configured for it.
+
+Not here yet (KAN-962 PR-2 and PR-3): the complete set-up and sample records, the reset, and drain
+on demand by its Geschäftsführer. Signing in: `scripts/dev/staging-session`.
+"""
+
+import os
+import sys
+from dataclasses import dataclass
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.core.audit import list_audit_events, record_audit_event
+from app.core.auth import AccessRole
+from app.core.config import get_settings
+from app.core.errors import BadRequestError, UnprocessableEntityError
+from app.core.permissions import ModuleCode
+from app.db import SessionLocal
+from app.platform.identity.models.auth_event import AuthEventKind
+from app.platform.identity.models.credential import Credential
+from app.platform.identity.models.dealership_auth_config import DealershipAuthConfig
+from app.platform.identity.models.user import User, UserRole, UserStatus
+from app.platform.identity.schemas.user import UserCreate
+from app.platform.identity.services import identity, password_hashing
+from app.platform.identity.services import user as user_service
+from app.platform.identity.services.password_policy import validate_new_password
+from app.platform.organisation.models.dealership import (
+    DealerGroup,
+    Dealership,
+    DealershipStatus,
+    FranchiseType,
+    Location,
+)
+from app.platform.organisation.models.dealership_settings import DealershipSettings
+from app.platform.organisation.models.number_range import NumberRange
+from app.platform.organisation.schemas.dealership import DealershipAddress, DealershipCreate
+from app.platform.organisation.services import dealership as dealership_service
+from app.platform.organisation.services import entitlement as entitlement_service
+from app.platform.organisation.services.dealer_dealerships import dealer_dealerships_only
+
+LEGAL_NAME = "Claude Testgarage AG"
+# A valid Swiss UID (check digit 6) that names no real company: the register gives no UID 999.999.99x.
+UID = "CHE-999.999.996"
+AUDIT_REASON = "seed_test_betrieb"
+LOCAL_ENVIRONMENTS = frozenset({"development", "test"})
+STAGING_ENVIRONMENT = "staging"
+EMAIL_DOMAIN = "testgarage.nexotec-staging.example"  # .example: no mail can ever reach anybody
+
+_ActorRow = DealerGroup | Dealership | User | DealershipSettings | Location | NumberRange
+
+
+@dataclass(frozen=True)
+class TestUser:
+    key: str  # MANAGER, SELLER, TECHNICIAN: names the password variable
+    email: str
+    first_name: str
+    last_name: str
+    role: UserRole
+    access_roles: tuple[AccessRole, ...]
+    is_dealer_manager: bool
+
+    @property
+    def password_var(self) -> str:
+        return f"DMS_TEST_BETRIEB_{self.key}_PASSWORD"
+
+
+USERS = (
+    # The Geschäftsführer runs the Betrieb (the Betriebs-Admin flag) and is its service advisor too
+    # (Anto: in a garage of about ten people, the Geschäftsführer takes the cars in).
+    TestUser(
+        "MANAGER",
+        "claude-geschaeftsfuehrer@" + EMAIL_DOMAIN,
+        "Claude",
+        "Geschäftsführer",
+        UserRole.GM,
+        (AccessRole.SALES, AccessRole.AFTERSALES, AccessRole.INVENTORY),
+        True,
+    ),
+    TestUser(
+        "SELLER",
+        "claude-verkauf@" + EMAIL_DOMAIN,
+        "Claude",
+        "Verkauf",
+        UserRole.SALES,
+        (AccessRole.SALES, AccessRole.INVENTORY),
+        False,
+    ),
+    TestUser(
+        "TECHNICIAN",
+        "claude-werkstatt@" + EMAIL_DOMAIN,
+        "Claude",
+        "Werkstatt",
+        UserRole.TECHNICIAN,
+        (AccessRole.TECHNICIAN,),
+        False,
+    ),
+)
+
+
+def _environment() -> str:
+    return get_settings().environment
+
+
+def _passwords() -> dict[str, str] | str:
+    """Each user's password from the environment, policy-checked before anything is written; a
+    string is the refusal to print (it never contains a password)."""
+    found: dict[str, str] = {}
+    for user in USERS:
+        password = os.environ.get(user.password_var) or ""
+        if not password:
+            return f"{user.password_var} is not set; nothing was written (KAN-962: all three passwords, or none)."
+        try:
+            validate_new_password(
+                password,
+                dealership_names=(LEGAL_NAME,),
+                first_name=user.first_name,
+                last_name=user.last_name,
+                email=user.email,
+            )
+        except UnprocessableEntityError as exc:
+            return f"{user.password_var} fails the password policy: {exc.message}; nothing was written."
+        found[user.key] = password
+    return found
+
+
+def _ensure_dealership(db: Session) -> tuple[Dealership, bool]:
+    # A dealer Betrieb only (KAN-221): the platform tenant is never this one, whatever its name.
+    dealership = db.scalar(
+        select(Dealership).where(Dealership.legal_name == LEGAL_NAME, dealer_dealerships_only())
+    )
+    if dealership is not None:
+        return dealership, False
+    dealership = dealership_service.create_dealership(
+        db,
+        data=DealershipCreate(
+            legal_name=LEGAL_NAME,
+            franchise_type=FranchiseType.INDEPENDENT,
+            address=DealershipAddress(
+                street="Teststrasse", house_number="1", postal_code="3011", locality="Bern", canton="BE"
+            ),
+            phone="+41310000000",
+            uid=UID,
+        ),
+        actor_id=None,
+        system_reason=AUDIT_REASON,
+    )
+    print(f"Created the test business '{LEGAL_NAME}' (id={dealership.id}).")
+    return dealership, True
+
+
+def _keep_mfa_off(db: Session, dealership: Dealership) -> None:
+    """The test Betrieb's users sign in without a second factor (Anto, 2026-12-03): kept off on every
+    run, audited when a run switches it back."""
+    config = db.scalar(select(DealershipAuthConfig).where(DealershipAuthConfig.dealership_id == dealership.id))
+    if config is None:
+        db.add(DealershipAuthConfig(dealership_id=dealership.id, mfa_enforced=False))
+        db.commit()
+        print("Created the test business's auth config with MFA not enforced.")
+        return
+    if not config.mfa_enforced:
+        return
+    record_audit_event(
+        db,
+        entity_type="dealership",
+        entity_id=dealership.id,
+        tenant_id=dealership.id,
+        action="auth_config_set",
+        actor_id=None,
+        before={"mfa_enforced": True},
+        after={"mfa_enforced": False},
+        reason=AUDIT_REASON,
+    )
+    config.mfa_enforced = False
+    config.updated_by = None
+    config.version += 1
+    db.commit()
+    print("Switched MFA enforcement off for the test business again (it was on).")
+
+
+def _ensure_user(db: Session, dealership: Dealership, spec: TestUser) -> tuple[User, bool] | str:
+    """The user, active, and whether this run created them; a string refuses (an address another
+    Betrieb's user holds is never taken over)."""
+    existing = identity.find_user_by_email(db, spec.email)
+    if existing is not None:
+        if existing.tenant_id != dealership.id:
+            return f"{spec.email} belongs to a user of another business; nothing was changed for them."
+        return existing, False
+    user = user_service.create_user(
+        db,
+        dealership_id=dealership.id,
+        data=UserCreate(
+            first_name=spec.first_name,
+            last_name=spec.last_name,
+            email=spec.email,
+            role=spec.role,
+            access_roles=list(spec.access_roles),
+            is_dealer_manager=spec.is_dealer_manager,
+        ),
+        actor_id=None,
+        actor_roles=frozenset({AccessRole.PLATFORM_ADMIN}),
+        system_reason=AUDIT_REASON,
+    )
+    # No invitation: nobody reads this address. The seed activates the user in the invitation's
+    # place, on the row, as the local demo account's seed does (FR-AU-10's bootstrap exception,
+    # ADR-310), audited like the status change the acceptance would have made.
+    record_audit_event(
+        db,
+        entity_type="user",
+        entity_id=user.id,
+        tenant_id=user.tenant_id,
+        action="update",
+        actor_id=None,
+        before={"status": user.status.value},
+        after={"status": UserStatus.ACTIVE.value},
+        reason=AUDIT_REASON,
+    )
+    user.status = UserStatus.ACTIVE
+    user.updated_by = None
+    user.version += 1
+    db.commit()
+    db.refresh(user)
+    print(f"Created the test user {spec.email} (id={user.id}).")
+    return user, True
+
+
+def _reconcile_password(db: Session, user: User, password: str) -> str | None:
+    """The variable is the source of truth: a rotated secret takes effect on the next run. None when
+    done; else why not (never the password)."""
+    credential = db.scalar(select(Credential).where(Credential.user_id == user.id))
+    if credential is not None and password_hashing.verify_password(credential.password_hash, password):
+        return None
+    try:
+        identity.set_password(
+            db, user=user, password=password, actor_id=user.id, ip_address="", event=AuthEventKind.PASSWORD_SET
+        )
+    except (BadRequestError, UnprocessableEntityError) as exc:  # reused; the Betrieb's name added since
+        db.rollback()
+        return exc.message
+    db.commit()
+    print(f"Set {user.email}'s password from its variable.")
+    return None
+
+
+def _seed_created(db: Session, dealership: Dealership) -> bool:
+    """Whether this seed created the Betrieb as a system write (KAN-345): only then are the nulls on
+    its rows the seed's own to hand to the Geschäftsführer."""
+    return any(
+        event.action == "create" and event.actor_id is None and event.reason == AUDIT_REASON
+        for event in list_audit_events(db, entity_type="dealership", entity_id=dealership.id, tenant_id=dealership.id)
+    )
+
+
+def _finish(db: Session, dealership: Dealership, manager: User, new_users: list[User]) -> None:
+    """Every module licensed, the Betrieb trading, and the Geschäftsführer as the actor of the rows
+    this seed wrote as system writes (KAN-318, KAN-345) - also after a run that stopped halfway."""
+    if not entitlement_service.list_active_modules(db, dealership.id):
+        entitlement_service.set_entitlements(db, dealership=dealership, modules=set(ModuleCode), actor_id=manager.id)
+        print("Licensed the test business for every module.")
+    if dealership.status == DealershipStatus.PENDING_ONBOARDING:
+        dealership.status = DealershipStatus.ACTIVE
+        db.flush()
+        print("Set the test business active (trading).")
+    rows: list[_ActorRow] = list(new_users)
+    if _seed_created(db, dealership):
+        group = db.get(DealerGroup, dealership.dealer_group_id)
+        assert group is not None, "create_dealership always creates or names a dealer group"
+        rows += [group, dealership]
+        rows += db.scalars(select(DealershipSettings).where(DealershipSettings.dealership_id == dealership.id)).all()
+        rows += db.scalars(select(Location).where(Location.tenant_id == dealership.id)).all()
+        rows += db.scalars(select(NumberRange).where(NumberRange.tenant_id == dealership.id)).all()
+        rows += db.scalars(select(User).where(User.tenant_id == dealership.id)).all()
+    for row in rows:
+        for column in ("created_by", "updated_by"):
+            if getattr(row, column) is None:
+                setattr(row, column, manager.id)
+    db.commit()
+
+
+def main() -> None:
+    environment = _environment()
+    if environment not in LOCAL_ENVIRONMENTS and environment != STAGING_ENVIRONMENT:
+        print(
+            f"DMS_ENVIRONMENT={environment}: the test business exists on staging and local environments only; "
+            "nothing written."
+        )
+        sys.exit(1)
+    passwords = _passwords()
+    if isinstance(passwords, str):
+        print(passwords)
+        sys.exit(1)
+    db = SessionLocal()
+    try:
+        dealership, _ = _ensure_dealership(db)
+        _keep_mfa_off(db, dealership)
+        users: dict[str, User] = {}
+        new_users: list[User] = []
+        for spec in USERS:
+            outcome = _ensure_user(db, dealership, spec)
+            if isinstance(outcome, str):
+                print(outcome)
+                sys.exit(1)
+            users[spec.key], was_created = outcome
+            if was_created:
+                new_users.append(users[spec.key])
+            refusal = _reconcile_password(db, users[spec.key], passwords[spec.key])
+            if refusal:
+                print(f"{spec.password_var} was not applied: {refusal}")
+                sys.exit(1)
+        _finish(db, dealership, users["MANAGER"], new_users)
+        print("The test business is ready: sign in with scripts/dev/staging-session.")
+    finally:
+        db.close()
+
+
+if __name__ == "__main__":
+    main()
