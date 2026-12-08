@@ -31,3 +31,9 @@ paths:
   it calls `await i18n.loadLanguages(lng)` first. Tests never start the runtime translations
   (no network); `runtimeTranslations.render.test.tsx` does, and resets them. Keys:
   `localeKeyParity.test.ts`.
+- **Layout lane (KAN-986):** shell behaviour that depends on real layout (sticky sidebar headings,
+  scrolling into view) is tested in Chromium, not jsdom: `frontend/apps/dms/e2e-layout/*.layout.ts`
+  (Playwright against the Vite dev server, `/v1/*` answered in the page by `e2e-layout/fixtures.ts`),
+  run by `npm run test:layout --prefix frontend/apps/dms`. Run it after any change to
+  `ui-kit/src/shell/` or `src/layout/`: neither `scripts/dev/check` nor bootstrap knows it yet
+  (KAN-986, attended). A new layout test is proved red by breaking the layout it guards.
