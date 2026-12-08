@@ -43,12 +43,19 @@ contract reads as pending; freeing the car then would leave a signed
 contract on a car another contract can take (the KAN-114 end state). The
 stock item's `updated_at` is the clock: reserving writes the row, and any
 later edit only moves it forward, which can delay a release but never
-hasten one. Not covered: a confirmation retried on an already-orphaned
-pending contract in the instant between steps 2 and 3 — reserve and release
-semantics are KAN-114's. The confirmed-contract-without-reservation state
-that would leave is reported by Sales' nightly reconciliation check
-`sales_contract.reservation_id -> stock_item.active_reservation_id`
-(KAN-145, app/sales/reconciliation.py).
+hasten one — and a confirmation retried on a reservation it already holds
+touches it too (`reserve_for_contract`'s replay, KAN-1062), so the margin
+restarts with every attempt.
+
+A confirmation retried between steps 2 and 3 (KAN-1062, ADR-313): step 3
+judges the reservation again inside its own transaction, after the item's
+row lock (`_verdict_under_lock`), on the outbox, the projection and the
+item's `updated_at` as committed then. The retry has either committed its
+fact (kept), or touched the item with its replay (kept as recent), or waits
+on the lock and then finds the car free and reserves it again. Sales'
+nightly check `sales_contract.reservation_id -> stock_item.active_reservation_id`
+(KAN-145, app/sales/reconciliation.py) still reports a signed contract
+without its reservation, should one ever arise.
 
 Not reconciliation: app.core.reconciliation detects and never repairs (P-10,
 ADR-079). This is the repair ADR-047 gives the nightly run: a daily job of
@@ -146,20 +153,80 @@ def release_orphaned_reservations(db: Session, *, now: dt.datetime | None = None
 
         for reservation in tenant_reservations:
             status = statuses.get(reservation.contract_id) if reservation.contract_id is not None else None
-            if status == ProjectedContractStatus.CANCELLED:
-                _release_one(bind, reservation, result)
-            elif reservation.contract_id in in_flight:
-                result.kept_unsynced += 1
-            elif status in _SIGNED:
-                result.kept_signed += 1
-            elif status == ProjectedContractStatus.PENDING and now - reservation.reserved_at < PENDING_MARGIN:
-                result.kept_recent += 1
-            elif status is None and reservation.contract_id is not None and not backfilled:
-                result.kept_unsynced += 1
+            verdict = _verdict(
+                reservation,
+                status=status,
+                in_flight=reservation.contract_id in in_flight,
+                reserved_at=reservation.reserved_at,
+                now=now,
+                backfilled=backfilled,
+            )
+            if verdict == _RELEASE:
+                _release_one(bind, reservation, result, now=now, backfilled=backfilled)
             else:
-                _release_one(bind, reservation, result)
+                _count_kept(result, verdict)
 
     return result
+
+
+_RELEASE = "release"
+
+
+def _verdict(
+    reservation: _Reservation,
+    *,
+    status: ProjectedContractStatus | None,
+    in_flight: bool,
+    reserved_at: dt.datetime,
+    now: dt.datetime,
+    backfilled: bool,
+) -> str:
+    """`_RELEASE`, or the SweepResult counter that keeps the car. Judged at
+    step 2 on what was read then, and again in step 3 under the item's lock
+    on what is committed then (KAN-1062)."""
+
+    if status == ProjectedContractStatus.CANCELLED:
+        return _RELEASE
+    if in_flight:
+        return "kept_unsynced"
+    if status in _SIGNED:
+        return "kept_signed"
+    if status == ProjectedContractStatus.PENDING and now - reserved_at < PENDING_MARGIN:
+        return "kept_recent"
+    if status is None and reservation.contract_id is not None and not backfilled:
+        return "kept_unsynced"
+    return _RELEASE
+
+
+def _count_kept(result: SweepResult, verdict: str) -> None:
+    setattr(result, verdict, getattr(result, verdict) + 1)
+
+
+def _verdict_under_lock(
+    db: Session, reservation: _Reservation, *, item: StockItem, now: dt.datetime, backfilled: bool
+) -> str:
+    """KAN-1062: step 2's verdict again, inside the release's transaction and
+    after the item's row lock — so on the contract's state as committed now,
+    not as it was when step 2 read it. A confirmation retried in between
+    either committed its fact (in flight, or signed in the projection: kept),
+    or its reservation replay touched the item (`updated_at`, the margin's
+    clock, read here under the lock: kept as recent), or it waits on this lock
+    and finds the car free (`reserve_for_contract` reserves it again). Outbox
+    before projection, as in step 2."""
+
+    if reservation.contract_id is None:
+        return _RELEASE
+    ids = [reservation.contract_id]
+    in_flight = contracts_with_unapplied_facts(db, tenant_id=reservation.tenant_id, contract_ids=ids)
+    status = contract_statuses(db, tenant_id=reservation.tenant_id, contract_ids=ids).get(reservation.contract_id)
+    return _verdict(
+        reservation,
+        status=status,
+        in_flight=reservation.contract_id in in_flight,
+        reserved_at=item.updated_at,
+        now=now,
+        backfilled=backfilled,
+    )
 
 
 def _list_reservations(db: Session) -> list[_Reservation]:
@@ -189,9 +256,26 @@ def _list_reservations(db: Session) -> list[_Reservation]:
     ]
 
 
-def _release_one(bind: Engine | Connection, reservation: _Reservation, result: SweepResult) -> None:
+def _release_one(
+    bind: Engine | Connection, reservation: _Reservation, result: SweepResult, *, now: dt.datetime, backfilled: bool
+) -> None:
     with Session(bind=bind, autoflush=False, expire_on_commit=False) as release_db:
         try:
+            item = release_db.scalar(
+                select(StockItem)
+                .where(
+                    StockItem.tenant_id == reservation.tenant_id,
+                    StockItem.active_reservation_id == reservation.reservation_id,
+                )
+                .with_for_update()
+            )
+            if item is None:
+                raise NotFoundError(f"Reservation {reservation.reservation_id} was not found.")
+            verdict = _verdict_under_lock(release_db, reservation, item=item, now=now, backfilled=backfilled)
+            if verdict != _RELEASE:
+                release_db.rollback()
+                _count_kept(result, verdict)
+                return
             release(
                 release_db,
                 tenant_id=reservation.tenant_id,

@@ -98,7 +98,7 @@ def is_background_request(request: Request) -> bool:
 # an offboarded Betrieb) would otherwise lock that browser out of signing in
 # again — the login answered «your session has ended», which the login screen
 # can only show as «wrong e-mail or password», and `GET /login` rendered the
-# raw JSON error. The sign-in replaces the cookie; logout clears it.
+# raw JSON error. The sign-in replaces the cookie; logout clears it (ADR-312).
 _FRONT_DOOR_PATHS = frozenset(
     {
         "/v1/auth/login",
