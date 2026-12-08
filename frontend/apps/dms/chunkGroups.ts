@@ -50,6 +50,9 @@ import type { Rolldown } from 'vite'
 //     download again; without any grouping: 2 files);
 //   - a catch-all for the modules screens share: 45 of 71 screens fetched
 //     more, some by 100 kB.
+// Taking the UI kit's grids out of the start-up files was measured too and
+// left (KAN-994, ADR-311): fewer bytes before sign-in, but the first screen
+// after it slower by as much (vite.config.ts, by DOOR).
 //
 // What still renames most files. A file name carries a hash of the file's
 // content, and a file names the files it imports. So a change inside
