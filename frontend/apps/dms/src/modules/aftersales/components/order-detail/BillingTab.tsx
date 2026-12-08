@@ -199,8 +199,8 @@ function addressLine(address: BillingAddressRead): string {
 /**
  * KAN-964 criterion 7 (ADR-278 (4), check 54): what a version kept at «Rechnungsbereit» — the date
  * of the work, the invoice recipient with the address then (billing, else domicile, else «keine
- * Adresse») and the car (plate, VIN, mileage at reception). A version made before says these were
- * not recorded yet.
+ * Adresse») and the car (VIN, the order's latest mileage reading then; the plate waits for Anto's
+ * decision, KAN-964 D4). A version made before says these were not recorded yet.
  */
 function PackageContents({ version, locale }: { version: BillingPackageVersionRead; locale: string }) {
   const { t } = useTranslation()
@@ -225,7 +225,6 @@ function PackageContents({ version, locale }: { version: BillingPackageVersionRe
       </Text>
       <Text size="xs">
         {t('serviceOrderBilling.versions.car', {
-          plate: version.vehiclePlate ?? t('serviceOrderBilling.versions.noPlate'),
           vin: version.vehicleVin ?? '—',
           mileage: version.vehicleMileage != null ? version.vehicleMileage.toLocaleString(locale) : '—',
         })}

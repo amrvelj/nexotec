@@ -128,8 +128,7 @@
       "domicile": "home address"
     },
     "noAddress": "no address",
-    "car": "Car: {{plate}}, VIN {{vin}}, {{mileage}} km at reception",
-    "noPlate": "no plate",
+    "car": "Car: VIN {{vin}}, mileage {{mileage}} km",
     "notRecorded": "Date, address and car were not yet recorded in this version."
   }
 }

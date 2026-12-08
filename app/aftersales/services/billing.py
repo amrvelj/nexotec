@@ -44,8 +44,9 @@ package table refuses UPDATE and DELETE in the database (ADR-276).
 **The complete package** (KAN-964 criterion 7; ADR-278 (4), ADR-327; check 54, slice 2 check 135):
 each version also keeps the day the work was finished (`work_date_of`, D1 = A), the invoice
 recipient's address as it is then (billing if usable, else domicile, else «keine Adresse» — the
-review warns `…_recipient_without_address`; D2 = A), the car (its VIN, its current plate read once
-through Vehicle's audited read, the mileage read at the order's reception) and per line the
+review warns `…_recipient_without_address`; D2 = A), the car (its record and VIN, and the order's latest mileage
+reading then: the latest stay's departure reading, else its arrival reading; the plate waits for
+Anto's decision on ADR-085, KAN-964 D4) and per line the
 quantity, its unit, the article and the cost (both null until the article position, criterion 1).
 Values, never links: changing the contact or the car afterwards changes no version.
 """
@@ -85,6 +86,7 @@ from app.aftersales.models.service_order import (
     ServiceOrderState,
     live_job,
 )
+from app.aftersales.models.service_stay import ServiceStay
 from app.aftersales.services import order_money, workshop_status
 from app.aftersales.services.billing_settings import billing_step_minutes
 from app.aftersales.services.clocks import counted_minutes
@@ -98,12 +100,14 @@ from app.platform.public import (
     get_dealership_cash_rounding,
     get_dealership_payment_terms_days,
 )
-from app.vehicle.public import current_plate_for_billing_package, get_vehicle_summaries
+from app.vehicle.public import get_vehicle_summaries
 
 READY_FOR_BILLING_EVENT = "aftersales.service_order.ready_for_billing"
 # KAN-964 (ruling 207; slice 2, section 6: «release taken back» with its reason, finding T9).
 TAKEN_BACK_EVENT = "aftersales.service_order.ready_for_billing_taken_back"
 NOT_READY = "service_order_not_ready_for_billing"
+# KAN-964: the order names a vehicle record Vehicle cannot read (a dangling reference).
+VEHICLE_RECORD_MISSING = "service_order_billing_vehicle_record_missing"
 PAYER = "customer"
 _MINUTES = Decimal("0.01")
 _MAX_TYPED_MINUTES = Decimal(100000)
@@ -752,11 +756,15 @@ def _aware(moment: dt.datetime) -> dt.datetime:
     return moment if moment.tzinfo is not None else moment.replace(tzinfo=dt.UTC)
 
 
-def _arrival_mileage(db: Session, order: ServiceOrder) -> int | None:
-    """The mileage read when the car was received for the order (its first stay's arrival)."""
+def mileage_of(stays: list[ServiceStay]) -> int | None:
+    """Check 54, «the car with its mileage as it was at that moment»: the order's latest reading at
+    «Rechnungsbereit» — its latest stay's departure reading when the car has left, else that
+    stay's arrival reading. `stays`: the order's stays, latest arrival last."""
 
-    stays = workshop_status.read_rows(db, order).stays
-    return stays[0].arrival_mileage if stays else None
+    if not stays:
+        return None
+    latest = stays[-1]
+    return latest.departure_mileage if latest.departure_mileage is not None else latest.arrival_mileage
 
 
 def package_payload(package: ServiceOrderBillingPackage) -> dict[str, Any]:
@@ -790,7 +798,6 @@ def package_payload(package: ServiceOrderBillingPackage) -> dict[str, Any]:
         "invoiceRecipientAddress": package.invoice_recipient_address,
         "vehicleId": str(package.vehicle_id) if package.vehicle_id else None,
         "vehicleVin": package.vehicle_vin,
-        "vehiclePlate": package.vehicle_plate,
         "vehicleMileage": package.vehicle_mileage,
     }
 
@@ -854,15 +861,15 @@ def make_ready_for_billing(
     zero = Decimal("0.00")
     now = utcnow()
     recipient = get_contact_or_404(db, group_id, order.invoice_recipient_contact_id)
-    # KAN-964 criterion 7 (ADR-278 (4)): the car as it is now. The VIN stop above guarantees the
-    # record; the plate is Vehicle's audited read (ADR-327), on Vehicle's own session.
+    # KAN-964 criterion 7 (ADR-278 (4)): the car as it is now. The VIN stop above guarantees a
+    # vehicle id; a record Vehicle no longer has (a dangling reference) is refused, never a 500.
     vehicle_id = order.vehicle_id
-    if vehicle_id is None:  # pragma: no cover — the review's VIN stop refused above
-        raise ConflictError("The car's VIN is missing.", details={"reason": NOT_READY})
-    summary = get_vehicle_summaries(db, [vehicle_id]).get(vehicle_id)
-    plate = current_plate_for_billing_package(
-        db, actor_id=actor_id, tenant_id=order.tenant_id, group_id=group_id, vehicle_id=vehicle_id
-    )
+    summary = get_vehicle_summaries(db, [vehicle_id]).get(vehicle_id) if vehicle_id is not None else None
+    if vehicle_id is None or summary is None:
+        raise ConflictError(
+            "The car's record cannot be read: the package cannot name it.",
+            details={"reason": VEHICLE_RECORD_MISSING},
+        )
     # KAN-964 (ADR-278 (5)): the next version; under the order's row lock (the route holds it).
     earlier = package_of(db, order.id)
     package = ServiceOrderBillingPackage(
@@ -891,9 +898,8 @@ def make_ready_for_billing(
         invoice_recipient_address_kind=facts.address.kind if facts.address else "none",
         invoice_recipient_address=facts.address.as_dict() if facts.address else None,
         vehicle_id=vehicle_id,
-        vehicle_vin=summary.vin if summary else None,
-        vehicle_plate=plate,
-        vehicle_mileage=_arrival_mileage(db, order),
+        vehicle_vin=summary.vin,
+        vehicle_mileage=mileage_of(workshop_status.read_rows(db, order).stays),
         created_by=actor_id,
         updated_by=actor_id,
     )

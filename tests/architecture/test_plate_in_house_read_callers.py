@@ -13,7 +13,7 @@ import ast
 from pathlib import Path
 
 _ROOT = Path(__file__).resolve().parent.parent.parent
-_UNCOUNTED_READS = {"current_plates_in_house", "current_plate_for_billing_package", "read_current_plates_in_house"}
+_UNCOUNTED_READS = {"current_plates_in_house", "read_current_plates_in_house"}
 _CALLERS = {
     # Vehicle's door, which hands the guard's read out.
     "app/vehicle/public.py",
@@ -21,8 +21,6 @@ _CALLERS = {
     "app/aftersales/services/technician_day.py",
     # The technician's phone: P2, the job (`job_read(with_plate=True)`).
     "app/aftersales/services/workshop_read.py",
-    # KAN-964 (ADR-327, amending ADR-085): the billing package names its order's one car's plate.
-    "app/aftersales/services/billing.py",
 }
 
 

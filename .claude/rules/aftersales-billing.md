@@ -57,8 +57,8 @@ Last verified against main@ddd3bda (2026-12-07). -->
   `work_date` (the Europe/Zurich day of the latest «done» or clock end of the billed work, else the «Rechnungsbereit» day;
   `billing.work_date_of`), the invoice recipient's address then (`contact.public.invoice_address`: billing if usable, else
   domicile; neither → `invoice_recipient_address_kind = 'none'`, «keine Adresse», and the review warns
-  `…_billing_recipient_without_address`), the car (`vehicle_id`, `vehicle_vin`, `vehicle_plate` through
-  `vehicle.public.current_plate_for_billing_package` — audited `plate_read_in_house`/`billing_package`, uncounted, a caller of
-  `test_plate_in_house_read_callers.py` — and `vehicle_mileage`, the order's first stay's arrival reading), and per line
+  `…_billing_recipient_without_address`), the car (`vehicle_id`, `vehicle_vin`; a record Vehicle cannot read is 409
+  `…_billing_vehicle_record_missing`; `vehicle_mileage` = `billing.mileage_of`, the latest stay's departure reading, else
+  its arrival reading — **no plate yet**: it waits for Anto's decision on ADR-085, KAN-964 D4), and per line
   `quantity`/`unit`/`articleId`/`articleNumber`/`cost` (article and cost null until the article position). A version made
   before reads `contents_recorded = false` with those fields null; nothing is filled in afterwards.

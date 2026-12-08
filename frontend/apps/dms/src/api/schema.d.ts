@@ -8507,8 +8507,11 @@ export interface components {
             country: string;
             /** Housenumber */
             houseNumber: string;
-            /** Kind */
-            kind: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "billing" | "domicile";
             /** Line2 */
             line2: string | null;
             /** Locality */
@@ -8545,7 +8548,7 @@ export interface components {
             contentsRecorded: boolean;
             invoiceRecipientAddress: components["schemas"]["BillingAddressRead"] | null;
             /** Invoicerecipientaddresskind */
-            invoiceRecipientAddressKind: string | null;
+            invoiceRecipientAddressKind: ("billing" | "domicile" | "none") | null;
             /**
              * Invoicerecipientcontactid
              * Format: uuid
@@ -8594,8 +8597,6 @@ export interface components {
             vehicleId: string | null;
             /** Vehiclemileage */
             vehicleMileage: number | null;
-            /** Vehicleplate */
-            vehiclePlate: string | null;
             /** Vehiclevin */
             vehicleVin: string | null;
             /** Version */
@@ -8612,7 +8613,7 @@ export interface components {
         BillingPackageVersionRead: {
             invoiceRecipientAddress: components["schemas"]["BillingAddressRead"] | null;
             /** Invoicerecipientaddresskind */
-            invoiceRecipientAddressKind: string | null;
+            invoiceRecipientAddressKind: ("billing" | "domicile" | "none") | null;
             /** Invoicerecipientlabel */
             invoiceRecipientLabel: string;
             /** Invoiced */
@@ -8634,8 +8635,6 @@ export interface components {
             takenBack: components["schemas"]["BillingTakenBackRead"] | null;
             /** Vehiclemileage */
             vehicleMileage: number | null;
-            /** Vehicleplate */
-            vehiclePlate: string | null;
             /** Vehiclevin */
             vehicleVin: string | null;
             /** Version */

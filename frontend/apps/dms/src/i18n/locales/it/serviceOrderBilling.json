@@ -128,8 +128,7 @@
       "domicile": "indirizzo di domicilio"
     },
     "noAddress": "nessun indirizzo",
-    "car": "Veicolo: {{plate}}, VIN {{vin}}, {{mileage}} km all'accettazione",
-    "noPlate": "senza targa",
+    "car": "Veicolo: VIN {{vin}}, chilometraggio {{mileage}} km",
     "notRecorded": "Data, indirizzo e veicolo non erano ancora registrati in questa versione."
   }
 }

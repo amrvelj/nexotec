@@ -6,7 +6,7 @@ from __future__ import annotations
 import datetime as dt
 import uuid
 from decimal import Decimal
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import Field
 
@@ -96,10 +96,14 @@ class PaymentTermsRead(CamelModel):
     order_code: OrderPaymentTerms | None
 
 
+# KAN-964 (D2 = A): which of the recipient's addresses the package kept; `none` → «keine Adresse».
+AddressKind = Literal["billing", "domicile", "none"]
+
+
 class BillingAddressRead(CamelModel):
     """The invoice recipient's postal address as the package kept it (KAN-964, D2 = A)."""
 
-    kind: str
+    kind: Literal["billing", "domicile"]
     street: str
     house_number: str
     line2: str | None
@@ -135,11 +139,10 @@ class BillingPackageRead(CamelModel):
     contents_recorded: bool
     work_date: dt.date | None
     # `billing` / `domicile` (D2 = A), or `none`: the package says «keine Adresse».
-    invoice_recipient_address_kind: str | None
+    invoice_recipient_address_kind: AddressKind | None
     invoice_recipient_address: BillingAddressRead | None
     vehicle_id: uuid.UUID | None
     vehicle_vin: str | None
-    vehicle_plate: str | None
     vehicle_mileage: int | None
 
 
@@ -166,10 +169,9 @@ class BillingPackageVersionRead(CamelModel):
     # KAN-964 criterion 7: what the version kept (null on a version made before).
     work_date: dt.date | None
     invoice_recipient_label: str
-    invoice_recipient_address_kind: str | None
+    invoice_recipient_address_kind: AddressKind | None
     invoice_recipient_address: BillingAddressRead | None
     vehicle_vin: str | None
-    vehicle_plate: str | None
     vehicle_mileage: int | None
 
 

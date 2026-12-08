@@ -467,34 +467,6 @@ def current_plates_in_house(
     )
 
 
-def current_plate_for_billing_package(
-    db: Session,
-    *,
-    actor_id: uuid.UUID,
-    tenant_id: uuid.UUID,
-    group_id: uuid.UUID,
-    vehicle_id: uuid.UUID,
-) -> str | None:
-    """KAN-964 (ADR-278 (4); ADR-085 amended by ADR-327): the current plate of the one car a
-    workshop order of the caller's Betrieb names, read once when «Rechnungsbereit» makes the
-    order's package — the car the Betrieb received for that order. Audited like the phone's read
-    (`plate_read_in_house`, reason `billing_package`), never counted toward the per-user limit:
-    the caller names one car of its own order, nobody browses. None when the car has no current
-    plate. Commits its audit row on Vehicle's own session, never the caller's (ADR-047). A caller
-    of the closed list in `test_plate_in_house_read_callers.py`."""
-
-    from app.vehicle.services.plate_read_guard import read_current_plates_in_house
-
-    return read_current_plates_in_house(
-        db,
-        actor_id=actor_id,
-        tenant_id=tenant_id,
-        group_id=group_id,
-        vehicle_ids=[vehicle_id],
-        purpose="billing_package",
-    ).get(vehicle_id)
-
-
 def check_plate_handover(
     db: Session,
     *,
@@ -735,7 +707,6 @@ __all__ = [
     "copy_configuration_for_host",
     "correct_vehicle_vin",
     "create_or_get_vehicle_mdm",
-    "current_plate_for_billing_package",
     "current_plates_in_house",
     "discard_configuration_copy",
     "find_merged_vehicle_ids",

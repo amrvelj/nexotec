@@ -5,7 +5,8 @@ the work was finished; D2 = A: the billing address if usable, else the domicile)
 
 `service_order_billing_package` gains what Finance needs without reading today's data:
 `contents_recorded`, `work_date`, `invoice_recipient_address_kind` / `_address`, `vehicle_id`,
-`vehicle_vin`, `vehicle_plate`, `vehicle_mileage`. No backfill: a version made before this
+`vehicle_vin`, `vehicle_mileage`. The plate is not kept yet: it waits for Anto's decision on
+ADR-085 (KAN-964 D4). No backfill: a version made before this
 revision did not keep them, and the table is append-only (ADR-276) — it reads
 `contents_recorded = false` and its fields stay empty. Adding a column fires no row trigger, so
 the refusal of UPDATE and DELETE stays in place throughout.
@@ -44,7 +45,6 @@ def upgrade() -> None:
         comment='Owned by the vehicle context (VehicleMdm.id). No DB-level FK.',
     ))
     op.add_column(_TABLE, sa.Column('vehicle_vin', sa.String(length=32), nullable=True))
-    op.add_column(_TABLE, sa.Column('vehicle_plate', sa.String(length=32), nullable=True))
     op.add_column(_TABLE, sa.Column('vehicle_mileage', sa.Integer(), nullable=True))
     op.create_check_constraint(
         'ck_service_order_billing_package_address_kind', _TABLE,
@@ -68,7 +68,7 @@ def downgrade() -> None:
     op.drop_constraint('ck_service_order_billing_package_address', _TABLE, type_='check')
     op.drop_constraint('ck_service_order_billing_package_address_kind', _TABLE, type_='check')
     for column in (
-        'vehicle_mileage', 'vehicle_plate', 'vehicle_vin', 'vehicle_id', 'invoice_recipient_address',
+        'vehicle_mileage', 'vehicle_vin', 'vehicle_id', 'invoice_recipient_address',
         'invoice_recipient_address_kind', 'work_date', 'contents_recorded',
     ):
         op.drop_column(_TABLE, column)

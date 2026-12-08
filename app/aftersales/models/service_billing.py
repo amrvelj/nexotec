@@ -142,12 +142,12 @@ class ServiceOrderBillingPackage(PrimaryKeyMixin, TenantScopedMixin, TimestampMi
     # when he had neither (the package says «keine Adresse»).
     invoice_recipient_address_kind: Mapped[str | None] = mapped_column(String(16), nullable=True)
     invoice_recipient_address: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True), nullable=True)
-    # The car then: VIN, current plate (None when it had none) and the mileage read at arrival.
+    # The car then: its record, VIN and the order's latest mileage reading. The plate waits for
+    # Anto's decision on ADR-085 (KAN-964 D4).
     vehicle_id: Mapped[uuid.UUID | None] = mapped_column(
         GUID(), nullable=True, comment="Owned by the vehicle context (VehicleMdm.id). No DB-level FK."
     )
     vehicle_vin: Mapped[str | None] = mapped_column(String(32), nullable=True)
-    vehicle_plate: Mapped[str | None] = mapped_column(String(32), nullable=True)
     vehicle_mileage: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     __table_args__ = (
