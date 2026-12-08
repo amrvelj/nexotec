@@ -24,7 +24,14 @@ the group, it does not end) is the caller's fallback, as before.
 
 Generic on purpose (`app/core` imports no context): the caller hands in how
 its context locks a record and how the owner resolves the chain's end.
-Parts' `_locked_end_of_the_chain` (KAN-963 PR 5) is the same walk.
+
+A caller whose writers take several of its locks in a fixed order (Parts: the
+supplier contacts, sorted — an article save naming both contacts takes them so)
+cannot hold the duplicate's lock and then ask for the end's: that end may sort
+first. Such a caller takes both locks in its own order in `lock` and hands in
+`release`, which gives back what `lock` took when the end has moved; the walk
+then never asks for a lock while holding one that sorts after it (KAN-1035;
+`app/parts/consumers.py`).
 """
 
 import uuid
@@ -36,13 +43,18 @@ def locked_end_of_chain(
     *,
     resolve_end: Callable[[uuid.UUID], uuid.UUID],
     lock: Callable[[uuid.UUID], None],
+    release: Callable[[uuid.UUID], None] | None = None,
 ) -> uuid.UUID:
     """The record `start_id`'s merge chain ends at, with `lock` held on it.
 
     `resolve_end(start_id)` must read the owner's committed state afresh on
     each call (a READ COMMITTED statement) and return `start_id` itself, or
     the caller's fallback, when the chain's end cannot be read. `lock` must be
-    re-entrant within the caller's transaction (an advisory xact lock is)."""
+    re-entrant within the caller's transaction (an advisory xact lock is).
+
+    `release(end_id)`, when given, is called with an end that moved while it
+    was being locked, before the next end is locked: it gives back what
+    `lock(end_id)` took. Without it every lock taken is kept, down the chain."""
 
     end_id = resolve_end(start_id)
     while True:
@@ -50,4 +62,6 @@ def locked_end_of_chain(
         again = resolve_end(start_id)
         if again == end_id:
             return end_id
+        if release is not None:
+            release(end_id)
         end_id = again
