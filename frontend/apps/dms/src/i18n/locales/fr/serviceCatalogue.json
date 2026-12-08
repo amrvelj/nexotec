@@ -16,6 +16,7 @@
   "checkBadge": "Contrôle requis",
   "positionCount_one": "{{count, number}} position ({{labour, number}} travail)",
   "positionCount_other": "{{count, number}} positions ({{labour, number}} travail)",
+  "positionCount_many": "{{count, number}} positions ({{labour, number}} travail)",
   "columns": {
     "name": "Forfait",
     "positions": "Positions",

@@ -16,7 +16,7 @@ import uuid
 
 import pytest
 from sqlalchemy import event, select
-from sqlalchemy.orm import sessionmaker
+from sqlalchemy.orm import Session, sessionmaker
 
 from app import worker
 from app.core.base import utcnow
@@ -563,3 +563,103 @@ def test_the_projection_is_read_in_chunks(db_session, engine, monkeypatch):
         c.id: ProjectedContractStatus.CONFIRMED for c in contracts
     }
     assert projection.contracts_with_unapplied_facts(db_session, tenant_id=tenant_id, contract_ids=ids) == set()
+
+
+# --- KAN-1062: a confirmation retried between the sweep's read and its release ------------
+
+
+def _orphaned_pending(db_session, tenant_id):
+    """A pending contract whose first confirmation reserved the car more than
+    the margin ago and then failed its commit and its compensation."""
+
+    item = _item(db_session, tenant_id)
+    group_id = uuid.uuid4()
+    contract = _contract_for(db_session, tenant_id, item, group_id)
+    reserve_for_contract(
+        db_session, tenant_id=tenant_id, stock_item_id=item.id, contract_id=contract.id,
+        idempotency_key=f"sales.contract.confirm:{contract.id}",
+    )
+    held = get_stock_item_or_404(db_session, tenant_id, item.id)
+    held.updated_at = utcnow() - PENDING_MARGIN - dt.timedelta(minutes=5)
+    db_session.commit()
+    feed_projection(db_session)  # the projection says pending
+    return item, contract, group_id
+
+
+def _between_read_and_release(monkeypatch, step):
+    """Runs `step` once, after the sweep's step-2 reads and before its first release."""
+
+    real = reservation_sweep.contract_statuses
+    done = []
+
+    def statuses_then_step(db, **kwargs):
+        answer = real(db, **kwargs)
+        if not done:
+            done.append(True)
+            step()
+        return answer
+
+    monkeypatch.setattr(reservation_sweep, "contract_statuses", statuses_then_step)
+    return done
+
+
+def test_a_confirmation_retried_after_the_sweeps_read_keeps_its_car(db_session, engine, monkeypatch, backfilled):
+    """KAN-1062: the sweep read PENDING past the margin; the seller's retry
+    then confirmed (its reservation replayed, CONFIRMED and its fact
+    committed). Releasing the reservation id step 1 read would leave a signed
+    contract without its car. The release judges again under the item lock."""
+
+    tenant_id = uuid.uuid4()
+    item, contract, group_id = _orphaned_pending(db_session, tenant_id)
+
+    def seller_retries():
+        with Session(bind=engine, autoflush=False, expire_on_commit=False) as sales_db:
+            retried = sales_db.get(type(contract), contract.id)
+            _confirm(sales_db, engine, retried, group_id)
+
+    ran = _between_read_and_release(monkeypatch, seller_retries)
+    result = release_orphaned_reservations(db_session)
+
+    assert ran == [True]
+    assert result.released == [] and result.kept_unsynced == 1
+    assert _state(db_session, tenant_id, item.id) == ReservationState.RESERVED
+    db_session.expire_all()
+    assert get_stock_item_or_404(db_session, tenant_id, item.id).reserved_by_contract_id == contract.id
+
+
+def test_a_replayed_reservation_restarts_the_margin_before_the_contract_commits(
+    db_session, engine, monkeypatch, backfilled
+):
+    """KAN-1062: the narrower window — the retry's reservation replay has
+    committed, its CONFIRMED commit has not. Nothing about the contract has
+    changed yet; the replay touching the item (the margin's clock) is what
+    keeps the car until the contract commits."""
+
+    tenant_id = uuid.uuid4()
+    item, contract, _ = _orphaned_pending(db_session, tenant_id)
+
+    def replay_only():
+        with Session(bind=engine, autoflush=False, expire_on_commit=False) as sales_db:
+            reserve_for_contract(
+                sales_db, tenant_id=tenant_id, stock_item_id=item.id, contract_id=contract.id,
+                idempotency_key=f"sales.contract.confirm:{contract.id}",
+            )
+
+    ran = _between_read_and_release(monkeypatch, replay_only)
+    result = release_orphaned_reservations(db_session)
+
+    assert ran == [True]
+    assert result.released == [] and result.kept_recent == 1
+    assert _state(db_session, tenant_id, item.id) == ReservationState.RESERVED
+
+
+def test_an_orphan_nobody_retried_is_still_released_after_the_recheck(db_session, monkeypatch, backfilled):
+    """The re-check under the lock changes nothing for a real orphan."""
+
+    tenant_id = uuid.uuid4()
+    item, _, _ = _orphaned_pending(db_session, tenant_id)
+
+    result = release_orphaned_reservations(db_session)
+
+    assert result.released == [item.id]
+    assert _state(db_session, tenant_id, item.id) == ReservationState.NONE

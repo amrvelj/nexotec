@@ -80,10 +80,13 @@
     "photos": {
       "uploaded_one": "{{count, number}} trasferita",
       "uploaded_other": "{{count, number}} trasferite",
+      "uploaded_many": "{{count, number}} trasferite",
       "refused_one": "{{count, number}} rifiutata",
       "refused_other": "{{count, number}} rifiutate",
+      "refused_many": "{{count, number}} rifiutate",
       "waiting_one": "{{count, number}} in attesa di trasferimento",
       "waiting_other": "{{count, number}} in attesa di trasferimento",
+      "waiting_many": "{{count, number}} in attesa di trasferimento",
       "none": "Ancora nessuna immagine – le caricate in Pubblicazione.",
       "stopped": "Il trasferimento è interrotto. La pagina Stato ne indica il motivo; la prossima modifica della sede lo riavvia.",
       "refusedHint": "Google non accetta un’immagine rifiutata per le sue dimensioni o il suo formato. Sostituitela in Pubblicazione."

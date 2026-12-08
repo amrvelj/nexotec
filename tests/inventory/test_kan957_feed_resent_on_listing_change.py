@@ -8,23 +8,32 @@ states a fact in its own transaction (`inventory.stock_item.listing_changed`
 for texts and photos; the existing `inventory.stock_item.commercial_changed`
 for the price), and the marketplace consumers re-send the channel's full
 feed — once for a burst of edits, never twice for one redelivered fact.
+
+KAN-1032 (ADR-307): the consumers record that the feed is due and the
+worker's pass (`feed_window.send_due`) sends it once the edits have gone
+quiet, so these tests deliver the fact, then run the pass after the window
+(`_send_after_window`). The window itself: test_kan1032_feed_window.py.
 """
 
+import datetime as dt
 import uuid
 from decimal import Decimal
 
-import pytest
 from sqlalchemy import select
+from sqlalchemy.orm import sessionmaker
 
+from app.core.base import utcnow
 from app.core.consumer import consume_once
 from app.core.outbox_model import OutboxMessage
 from app.inventory.consumers import (
     handle_stock_item_commercial_changed_for_feed_message,
     handle_stock_item_listing_changed_message,
 )
+from app.inventory.models.marketplace_feed_due import MarketplaceFeedDue
 from app.inventory.models.stock_item_publishing import MarketplaceChannel, StockItemPublishing, TransmissionStatus
 from app.inventory.schemas.publishing import ListingTextUpdate
 from app.inventory.schemas.stock_item import StockItemUpdate
+from app.inventory.services.feed_window import QUIET, send_due
 from app.inventory.services.marketplace_transmission import assemble_and_transmit
 from app.inventory.services.publishing import (
     LISTING_CHANGED_EVENT,
@@ -79,7 +88,15 @@ def _deliver(db, message: OutboxMessage, handler) -> None:
     db.commit()
 
 
-def test_a_text_edit_on_a_published_car_resends_the_feed_with_the_new_text(db_session, monkeypatch):
+def _send_after_window(engine) -> int:
+    """The worker's pass, run once the window of every change so far has ended."""
+
+    return send_due(
+        sessionmaker(bind=engine, expire_on_commit=False), now=utcnow() + QUIET + dt.timedelta(seconds=1)
+    )
+
+
+def test_a_text_edit_on_a_published_car_resends_the_feed_with_the_new_text(db_session, engine, monkeypatch):
     item, adapter = _published_and_delivered(db_session, monkeypatch)
 
     update_listing_text(
@@ -91,13 +108,17 @@ def test_a_text_edit_on_a_published_car_resends_the_feed_with_the_new_text(db_se
     assert message.payload["channel"] == "autoscout24"
     assert message.payload["stockItemId"] == str(item.id)
     _deliver(db_session, message, handle_stock_item_listing_changed_message)
+    assert adapter.transmitted == []  # due, not sent: the window waits for quiet
 
+    _send_after_window(engine)
     assert len(adapter.transmitted) == 1
     (listing,) = adapter.transmitted[0]
     assert listing.title == "Neu: Winterräder"
 
 
-def test_each_photo_write_on_a_published_car_resends_the_feed_once(db_session, monkeypatch):
+def test_each_photo_write_on_a_published_car_states_a_fact_and_the_feed_goes_out_once(
+    db_session, engine, monkeypatch
+):
     item, adapter = _published_and_delivered(db_session, monkeypatch)
 
     def deliver_latest() -> None:
@@ -114,10 +135,12 @@ def test_each_photo_write_on_a_published_car_resends_the_feed_once(db_session, m
     deliver_latest()
 
     assert len(_messages(db_session, LISTING_CHANGED_EVENT, item.id)) == 3
-    assert len(adapter.transmitted) == 3
+    assert adapter.transmitted == []
+    _send_after_window(engine)
+    assert len(adapter.transmitted) == 1  # three writes inside one window: one delivery (KAN-1032)
 
 
-def test_a_price_change_on_a_published_car_resends_the_feed_with_the_new_price(db_session, monkeypatch):
+def test_a_price_change_on_a_published_car_resends_the_feed_with_the_new_price(db_session, engine, monkeypatch):
     item, adapter = _published_and_delivered(db_session, monkeypatch)
 
     update_stock_item(
@@ -128,12 +151,13 @@ def test_a_price_change_on_a_published_car_resends_the_feed_with_the_new_price(d
     assert "effectivePrice" in message.payload["changedFields"]
     _deliver(db_session, message, handle_stock_item_commercial_changed_for_feed_message)
 
+    _send_after_window(engine)
     assert len(adapter.transmitted) == 1
     (listing,) = adapter.transmitted[0]
     assert listing.price == Decimal("18500.00")
 
 
-def test_a_burst_of_edits_leads_to_one_delivery(db_session, monkeypatch):
+def test_a_burst_of_edits_leads_to_one_delivery(db_session, engine, monkeypatch):
     item, adapter = _published_and_delivered(db_session, monkeypatch)
 
     for title in ("Eins", "Zwei", "Drei"):
@@ -147,11 +171,12 @@ def test_a_burst_of_edits_leads_to_one_delivery(db_session, monkeypatch):
     for message in messages:
         _deliver(db_session, message, handle_stock_item_listing_changed_message)
 
+    _send_after_window(engine)
     assert len(adapter.transmitted) == 1
     assert adapter.transmitted[0][0].title == "Drei"
 
 
-def test_a_redelivered_fact_sends_nothing_twice(db_session, monkeypatch):
+def test_a_redelivered_fact_sends_nothing_twice(db_session, engine, monkeypatch):
     item, adapter = _published_and_delivered(db_session, monkeypatch)
     update_listing_text(
         db_session, item=item, channel=AS24, data=ListingTextUpdate(bemerkungen="Service neu"), actor_id=uuid.uuid4()
@@ -163,28 +188,34 @@ def test_a_redelivered_fact_sends_nothing_twice(db_session, monkeypatch):
             db_session, message=message, consumer_name="inventory.marketplace_transmission_on_listing_changed",
             handler=handle_stock_item_listing_changed_message,
         )
+    (due,) = db_session.scalars(select(MarketplaceFeedDue)).all()
+    assert due.changes == 1  # the redelivery recorded nothing
+    _send_after_window(engine)
     assert len(adapter.transmitted) == 1
 
 
-def test_a_feed_the_connection_refused_is_sent_on_the_retry(db_session, monkeypatch):
-    """A failed attempt is no delivery: the outbox's retry of the same fact
-    still sends the feed (coalescing counts TRANSMITTED feeds only)."""
+def test_a_feed_the_connection_refused_is_sent_on_the_retry(db_session, engine, monkeypatch):
+    """A failed attempt is no delivery: the pass tries the due feed again
+    after its backoff (KAN-1032; before, the outbox's retry of the fact did)."""
 
     item, _ = _published_and_delivered(db_session, monkeypatch)
     update_listing_text(
         db_session, item=item, channel=AS24, data=ListingTextUpdate(zusatztitel="Neu"), actor_id=uuid.uuid4()
     )
     (message,) = _messages(db_session, LISTING_CHANGED_EVENT, item.id)
+    _deliver(db_session, message, handle_stock_item_listing_changed_message)
 
     _register_fake(monkeypatch, FakeMarketplaceAdapter(to_error=True))
-    with pytest.raises(Exception, match="FTP connection refused"):
-        handle_stock_item_listing_changed_message(db_session, message)
-    db_session.rollback()
+    _send_after_window(engine)
+    (due,) = db_session.scalars(select(MarketplaceFeedDue).execution_options(populate_existing=True)).all()
+    assert due.attempts == 1
+    assert "FTP connection refused" in due.last_error
 
     adapter = FakeMarketplaceAdapter()
     _register_fake(monkeypatch, adapter)
-    _deliver(db_session, message, handle_stock_item_listing_changed_message)
+    send_due(sessionmaker(bind=engine, expire_on_commit=False), now=due.due_at)
     assert len(adapter.transmitted) == 1
+    assert db_session.scalars(select(MarketplaceFeedDue).execution_options(populate_existing=True)).all() == []
 
 
 def test_an_edit_on_a_car_not_published_states_nothing(db_session, monkeypatch):

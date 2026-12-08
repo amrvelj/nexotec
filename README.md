@@ -127,7 +127,9 @@ local path.
   `…_LAST_NAME`) to an address no other user holds — a Gmail «+» alias of
   your own reaches the same inbox. The account is `platform_admin`, homed in
   the platform tenant, and enrols a second factor at its first sign-in. It
-  is the only account that sees «Ereignisse zustellen» (KAN-952).
+  is the only account that sees «Ereignisse zustellen» (KAN-952). An invalid
+  address skips only this step: the deploy log prints the refusal and the
+  seed exits 1 after the first manager and MFA steps have run (KAN-1061).
 - **A demo viewer** (a colleague, a reviewer — never a prospective customer
   or another third party while the identAPI test access is connected) is
   invited by a manager from Dealer Administration › Users › «Benutzer

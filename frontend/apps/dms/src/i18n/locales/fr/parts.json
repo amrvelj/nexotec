@@ -235,6 +235,7 @@
     "oldPartsReturnDays": "Délai pour les pièces usagées (jours)",
     "days_one": "{{count, number}} jour",
     "days_other": "{{count, number}} jours",
+    "days_many": "{{count, number}} jours",
     "partsTitle": "Pièces",
     "edit": "Modifier",
     "editTitle": "{{name}} : modifier les données pièces",

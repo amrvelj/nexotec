@@ -80,6 +80,9 @@ _CAPABILITY = MARKETPLACE_PUBLISH_CAPABILITY
 # every currently-published row FAILED rather than propagating and
 # crashing the outbox consumer.
 _GATEWAY_REFUSAL_ERRORS = (ProviderGatewayError, CircuitOpenError)
+# What `assemble_and_transmit` re-raises: the connection refused a feed that validated (KAN-1032:
+# the feed window's pass catches exactly these and tries again later).
+DELIVERY_REFUSED_ERRORS = (*_GATEWAY_REFUSAL_ERRORS, MarketplaceTransmissionError)
 
 
 def _resolve_price(item: StockItem) -> Decimal:
@@ -266,7 +269,7 @@ def assemble_and_transmit(db: Session, *, tenant_id: uuid.UUID, channel: Marketp
     try:
         with call_capability(db, connection=connection, capability=_CAPABILITY) as resolved_adapter:
             cast(MarketplaceAdapter, resolved_adapter).transmit_feed(listings)
-    except (*_GATEWAY_REFUSAL_ERRORS, MarketplaceTransmissionError) as exc:
+    except DELIVERY_REFUSED_ERRORS as exc:
         # Mark FAILED for visibility (a dealer/support seeing the row
         # mid-retry should not see it as still PENDING), then RE-RAISE —
         # unlike a validation refusal (permanent until a human fixes the
@@ -274,10 +277,10 @@ def assemble_and_transmit(db: Session, *, tenant_id: uuid.UUID, channel: Marketp
         # configured), everything reaching this except clause is by
         # definition about the CONNECTION, at a moment every listing had
         # already validated cleanly. That is exactly the kind of transient
-        # failure the outbox's own retry/backoff/dead-letter mechanism
-        # (app/core/outbox_worker.py, MAX_ATTEMPTS=5) exists for — catching
-        # it here and returning normally would tell consume_once nothing
-        # went wrong, permanently skipping any retry.
+        # failure a retry exists for: the outbox's (app/core/outbox_worker.py,
+        # MAX_ATTEMPTS=5) for the publish/unpublish consumers, the feed
+        # window's backoff for a change's feed (KAN-1032) — catching it here
+        # and returning normally would tell either nothing went wrong.
         _mark([*rows, *withdrawn], status=TransmissionStatus.FAILED, error=str(exc), now=now)
         db.commit()
         raise

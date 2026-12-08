@@ -227,6 +227,13 @@ def _category_label(db: Session, order: ServiceOrder, category_id: uuid.UUID) ->
 
 def propose_rate(db: Session, *, order: ServiceOrder, category_id: uuid.UUID) -> RateProposal:
     _category_label(db, order, category_id)
+    return _proposal(db, order=order, category_id=category_id, vat_rate=_vat_rate(db, order))
+
+
+def _proposal(db: Session, *, order: ServiceOrder, category_id: uuid.UUID, vat_rate: Decimal | None) -> RateProposal:
+    """`propose_rate` for a category the caller has checked, with the Betrieb's VAT rate it has
+    read (KAN-1039: adding a position asked both twice)."""
+
     answer = labour_rate_for(
         db,
         dealership_id=order.tenant_id,
@@ -236,7 +243,7 @@ def propose_rate(db: Session, *, order: ServiceOrder, category_id: uuid.UUID) ->
         invoice_recipient_contact_id=order.invoice_recipient_contact_id,
     )
     if not answer.found or answer.source is None:
-        return RateProposal(category_id, False, None, None, None, None, None, _vat_rate(db, order))
+        return RateProposal(category_id, False, None, None, None, None, None, vat_rate)
     return RateProposal(
         category_id=category_id,
         found=True,
@@ -245,7 +252,7 @@ def propose_rate(db: Session, *, order: ServiceOrder, category_id: uuid.UUID) ->
         valid_from=answer.valid_from,
         amount=answer.amount,
         entered=answer.entered,
-        vat_rate=_vat_rate(db, order),
+        vat_rate=vat_rate,
     )
 
 
@@ -381,10 +388,12 @@ def _apply_time(db: Session, order: ServiceOrder, position: ServiceOrderPosition
 
 
 def _apply_price(
-    db: Session, order: ServiceOrder, position: ServiceOrderPosition, data: PositionInput, *, actor_id: uuid.UUID
+    db: Session, order: ServiceOrder, position: ServiceOrderPosition, data: PositionInput, *, actor_id: uuid.UUID,
+    category_checked: bool = False,
 ) -> None:
     """The typed price leads (check 12); without one, labour by time takes the rate
-    which applies here and names its source (check 11)."""
+    which applies here and names its source (check 11). `category_checked`: the caller has
+    just read the position's category as one of this Betrieb's (`_category_label`)."""
 
     if position.kind is PositionKind.TEXT:
         position.unit_price = position.price_entered = position.vat_rate = None
@@ -402,7 +411,9 @@ def _apply_price(
         position.rate_source, position.labour_rate_id, position.rate_valid_from = RateSource.TYPED, None, None
     else:
         assert position.labour_category_id is not None
-        proposal = propose_rate(db, order=order, category_id=position.labour_category_id)
+        if not category_checked:
+            _category_label(db, order, position.labour_category_id)
+        proposal = _proposal(db, order=order, category_id=position.labour_category_id, vat_rate=vat_rate)
         if not proposal.found or proposal.amount is None:
             raise ConflictError(
                 "No labour rate applies to this category at this location on the order's day — type the price.",
@@ -425,8 +436,12 @@ def add_position(
     kind: PositionKind,
     data: PositionInput,
     confirmed: bool = False,
-) -> ServiceOrderPosition:
-    """`confirmed`: the advisor confirmed a change while somebody is clocked on the job (check 6)."""
+) -> tuple[ServiceOrderPosition, workshop_status.Refreshed]:
+    """`confirmed`: the advisor confirmed a change while somebody is clocked on the job (check 6).
+    Commits. KAN-1039: the order's rows are read once, after the position is in; the amount the
+    job follows and the workshop status work from them (only the job and the order change after
+    that read). Answers the position and what the refresh read and worked out, for the order's
+    read."""
 
     refuse_frozen(order)
     answers.refuse_stopped(job)
@@ -456,13 +471,18 @@ def add_position(
         position.labour_category_label_refreshed_at = utcnow()
         _apply_time(db, order, position, data)
         position.check_needed = bool(data.check_needed)
-    _apply_price(db, order, position, data, actor_id=actor_id)
+    _apply_price(db, order, position, data, actor_id=actor_id, category_checked=kind in _LABOUR)
     db.add(position)
     db.flush()
-    record_order_change(db, order, action="service_order_position_added", actor_id=actor_id, after=_snapshot(position))
-    answers.follow_amount(db, order=order, job=job, actor_id=actor_id)
+    # The history row keeps the position as entered (KAN-1039 review): taken before `read_rows`,
+    # which reloads the rows as stored («100.0000» for a typed «100»).
+    after = _snapshot(position)
+    rows = workshop_status.read_rows(db, order)
+    record_order_change(db, order, action="service_order_position_added", actor_id=actor_id, after=after, refresh=False)
+    answers.follow_amount(db, order=order, job=job, actor_id=actor_id, rows=rows, refresh=False)
+    refreshed = workshop_status.refresh_with(db, order, rows=rows)
     db.commit()
-    return position
+    return position, refreshed
 
 
 def _price_facts(position: ServiceOrderPosition) -> tuple[Any, ...]:
@@ -565,7 +585,10 @@ def change_position(
             _apply_time(db, order, position, PositionInput(time=data.time, time_unit=data.time_unit))
         if data.price_set or (category_changed and position.rate_source is not RateSource.TYPED):
             priced = (_price_facts(position), position.priced_at, position.priced_by, position.vat_rate)
-            _apply_price(db, order, position, PositionInput(unit_price=price, price_entered=entered), actor_id=actor_id)
+            _apply_price(
+                db, order, position, PositionInput(unit_price=price, price_entered=entered), actor_id=actor_id,
+                category_checked=category_changed,
+            )
             if _price_facts(position) == priced[0]:
                 # The same price sent again is no new price: who priced it, and when, stay.
                 position.priced_at, position.priced_by, position.vat_rate = priced[1], priced[2], priced[3]

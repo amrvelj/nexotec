@@ -1,0 +1,215 @@
+"""KAN-1039: a service order's writes and its billing read share what one request has read —
+recording the desk's answers, adding a position and reading «Verrechnung» ask each table once, however many jobs and positions the order
+holds, and no SELECT is sent twice in one request. Counted with a statement counter on the
+engine (Postgres lane), as KAN-996's test does for the order's read."""
+
+from __future__ import annotations
+
+import collections
+import re
+
+import pytest
+from sqlalchemy import event
+
+from tests.aftersales.service_order_support import (
+    add_job,
+    add_position,
+    headers,
+    labour_by_time,
+    make_betrieb,
+    new_order,
+)
+
+SMALL = (1, 1)
+LARGE = (3, 3)
+
+# The SELECTs of `POST …/answers` on main after KAN-1039: the session guard (2), the order under
+# its lock, its jobs, positions, answers, checks and stays (once, before the first answer), the
+# running clock and the projection row (the workshop status, once after the last answer), then
+# the order's read: the order's status, time to bill, cash rounding, the answers' lines, the
+# group's user labels (2), the clocked jobs, the no-show refusal (2), the mileage, the bookings,
+# the no-show history. A new read on the path raises this deliberately, never per job or position.
+ANSWERS_SELECT_CEILING = 22
+# What each answered job writes, on its own because the history row flushes (`app/core/audit.py`,
+# preserved): the order's version step, the job's state, its answer, the answer's lines and its
+# history row. One row set per job is the answer itself, not a repeated read.
+WRITES_PER_ANSWERED_JOB = 5
+# The SELECTs of `POST …/jobs/{jobId}/positions` (an accepted job that waits again) after KAN-1039:
+# the session guard (2), the order under its lock, the job, its running clocks (check 6), the last
+# sort index, the category, the time unit, the Betrieb's VAT rate, the rate (category, agreement,
+# rate), the order's rows once after the position is in (jobs, positions, answers, checks, stays),
+# the running clock and the projection row, then the order's read (as above, with the running
+# clocks of the waiting jobs).
+POSITION_SELECT_CEILING = 32
+# The statements of `GET …/billing` after KAN-1039 (all SELECTs): the session guard (2), the order,
+# its rows once (jobs, positions, answers, checks, stays), the billing step, the clocks and the
+# chosen times of its labour by time, the cash rounding, the running clock, the payment terms
+# (the invoice recipient, the Betrieb's default) and the package. A check on the order adds one
+# (a clock started after it).
+BILLING_CEILING = 16
+
+
+def _order(client, db, *, jobs: int, positions: int):
+    betrieb = make_betrieb(client, db)
+    order = new_order(client, db, betrieb)
+    for index in range(jobs):
+        order = add_job(client, betrieb, order, name=f"Arbeit {index}")
+        job_id = order["jobs"][-1]["id"]
+        for _ in range(positions):
+            response = add_position(client, betrieb, order, job_id, **labour_by_time(betrieb, "1", checkNeeded=True))
+            assert response.status_code == 201, response.text
+            order = response.json()
+    return betrieb, order
+
+
+def _answer(client, betrieb, order):
+    return client.post(
+        f"/v1/service-orders/{order['id']}/answers",
+        json={"channel": "phone", "jobs": [{"jobId": job["id"], "result": "accepted"} for job in order["jobs"]]},
+        headers=headers(betrieb, if_match=order["version"]),
+    )
+
+
+def _counted(engine, call):
+    statements: list[str] = []
+
+    def record(_conn, _cursor, statement, *_args) -> None:
+        statements.append(re.sub(r"\s+", " ", statement).strip())
+
+    event.listen(engine, "before_cursor_execute", record)
+    try:
+        response = call()
+    finally:
+        event.remove(engine, "before_cursor_execute", record)
+    return statements, response
+
+
+def _selects(statements: list[str]) -> list[str]:
+    return [s for s in statements if s.startswith("SELECT")]
+
+
+def _repeated_selects(statements: list[str]) -> dict[str, int]:
+    return {text: n for text, n in collections.Counter(_selects(statements)).items() if n > 1}
+
+
+def _record_answers(client, db, engine, size) -> list[str]:
+    jobs, positions = size
+    betrieb, order = _order(client, db, jobs=jobs, positions=positions)
+    statements, response = _counted(engine, lambda: _answer(client, betrieb, order))
+    assert response.status_code == 201, response.text
+    assert [job["answerState"] for job in response.json()["jobs"]] == ["accepted"] * jobs
+    return statements
+
+
+def test_recording_answers_reads_each_table_once_however_many_jobs_and_positions(client, db_session, engine):
+    few = _record_answers(client, db_session, engine, SMALL)
+    many = _record_answers(client, db_session, engine, LARGE)
+
+    assert len(_selects(many)) == len(_selects(few)), "\n".join(_selects(many))
+    assert len(_selects(many)) <= ANSWERS_SELECT_CEILING, "\n".join(_selects(many))
+    writes_few, writes_many = len(few) - len(_selects(few)), len(many) - len(_selects(many))
+    assert writes_many - writes_few == (LARGE[0] - SMALL[0]) * WRITES_PER_ANSWERED_JOB, "\n".join(many)
+
+
+def test_recording_answers_asks_no_select_twice(client, db_session, engine):
+    statements = _record_answers(client, db_session, engine, LARGE)
+
+    assert _repeated_selects(statements) == {}
+
+
+# --- POST …/jobs/{jobId}/positions ------------------------------------------------------------------
+
+
+def _add_position(client, db, engine, size, *, accepted: bool) -> list[str]:
+    jobs, positions = size
+    betrieb, order = _order(client, db, jobs=jobs, positions=positions)
+    if accepted:
+        # The job was accepted at its price: the new position moves the amount and it waits again
+        # (check 5) — the path's longest road, two changes of the order in one write.
+        response = _answer(client, betrieb, order)
+        assert response.status_code == 201, response.text
+        order = response.json()
+    job_id = order["jobs"][-1]["id"]
+    statements, response = _counted(
+        engine,
+        lambda: add_position(client, betrieb, order, job_id, **labour_by_time(betrieb, "1", checkNeeded=True)),
+    )
+    assert response.status_code == 201, response.text
+    job = response.json()["jobs"][-1]
+    assert len(job["positions"]) == positions + 1
+    assert job["answerState"] == ("waiting" if accepted else "draft")
+    return statements
+
+
+
+@pytest.mark.parametrize("accepted", [False, True], ids=["draft_job", "accepted_job_waits_again"])
+def test_adding_a_position_reads_each_table_once_however_many_jobs_and_positions(
+    client, db_session, engine, accepted
+):
+    few = _add_position(client, db_session, engine, SMALL, accepted=accepted)
+    many = _add_position(client, db_session, engine, LARGE, accepted=accepted)
+
+    assert len(many) == len(few), "\n".join(many)
+    assert len(_selects(many)) <= POSITION_SELECT_CEILING, "\n".join(_selects(many))
+
+
+@pytest.mark.parametrize("accepted", [False, True], ids=["draft_job", "accepted_job_waits_again"])
+def test_adding_a_position_asks_no_select_twice(client, db_session, engine, accepted):
+    statements = _add_position(client, db_session, engine, LARGE, accepted=accepted)
+
+    assert _repeated_selects(statements) == {}
+
+
+# --- GET …/billing --------------------------------------------------------------------------------
+
+
+def _read_billing(client, db, engine, size) -> list[str]:
+    jobs, positions = size
+    betrieb, order = _order(client, db, jobs=jobs, positions=positions)
+    response = _answer(client, betrieb, order)
+    assert response.status_code == 201, response.text
+    statements, response = _counted(
+        engine, lambda: client.get(f"/v1/service-orders/{order['id']}/billing", headers=headers(betrieb))
+    )
+    assert response.status_code == 200, response.text
+    assert len(response.json()["times"]) == jobs * positions
+    return statements
+
+
+def test_the_billing_read_reads_each_table_once_however_many_jobs_and_positions(client, db_session, engine):
+    few = _read_billing(client, db_session, engine, SMALL)
+    many = _read_billing(client, db_session, engine, LARGE)
+
+    assert len(many) == len(few), "\n".join(many)
+    assert len(many) <= BILLING_CEILING, "\n".join(many)
+
+
+def test_the_billing_read_asks_no_select_twice(client, db_session, engine):
+    statements = _read_billing(client, db_session, engine, LARGE)
+
+    assert _repeated_selects(statements) == {}
+
+
+def test_the_history_of_an_added_position_keeps_it_as_entered(client, db_session):
+    """Sharing the order's rows must not change what the history says (KAN-1039 review): the
+    «position added» row holds the values as entered, as before KAN-1039."""
+
+    import uuid
+
+    from sqlalchemy import select
+
+    from app.core.audit_model import AuditEvent
+
+    betrieb, order = _order(client, db_session, jobs=1, positions=0)
+    response = add_position(
+        client, betrieb, order, order["jobs"][0]["id"],
+        **labour_by_time(betrieb, "1", checkNeeded=True),
+    )
+    assert response.status_code == 201, response.text
+    (event,) = db_session.scalars(
+        select(AuditEvent).where(
+            AuditEvent.entity_id == uuid.UUID(order["id"]), AuditEvent.action == "service_order_position_added"
+        )
+    ).all()
+    # As before KAN-1039 (measured on 642e45dc): the time as typed, the proposed rate as proposed.
+    assert (event.after["time"], event.after["unitPrice"]) == ("1", "150.0000")

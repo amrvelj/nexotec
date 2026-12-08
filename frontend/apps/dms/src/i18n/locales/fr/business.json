@@ -217,6 +217,7 @@
     "confirmNote": "Rien n'est enregistré avant votre confirmation. La reprise est journalisée.",
     "confirm_one": "Reprendre {{count, number}} modification",
     "confirm_other": "Reprendre {{count, number}} modifications",
+    "confirm_many": "Reprendre {{count, number}} modifications",
     "done": "Repris depuis {{source}} : {{created, number}} nouveaux, {{overwritten, number}} écrasés, {{skipped, number}} ignorés.",
     "nothing": "L'entreprise choisie n'a rien à reprendre pour cela.",
     "itemsLabel": "Éléments repris",

@@ -67,6 +67,27 @@ def jobs_with_time_clocked(db: Session, *, tenant_id: uuid.UUID, job_ids: Collec
     )
 
 
+def jobs_with_clock_running(
+    db: Session, *, tenant_id: uuid.UUID, job_ids: Collection[uuid.UUID]
+) -> set[uuid.UUID]:
+    """Of these jobs, those on which a clock runs now — `people_clocked_on_job` asked for several
+    jobs in one read (KAN-1039: «Arbeit ohne Antwort» asked it once per waiting job)."""
+
+    if not job_ids:
+        return set()
+    return set(
+        db.scalars(
+            select(ServiceOrderClock.job_id)
+            .where(
+                ServiceOrderClock.tenant_id == tenant_id,
+                ServiceOrderClock.job_id.in_(list(job_ids)),
+                ServiceOrderClock.stopped_at.is_(None),
+            )
+            .distinct()
+        )
+    )
+
+
 def time_clocked_on_position(db: Session, *, tenant_id: uuid.UUID, position_id: uuid.UUID) -> bool:
     """A clock entry exists on the position."""
 

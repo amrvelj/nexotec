@@ -235,6 +235,7 @@
     "oldPartsReturnDays": "Termine per i pezzi usati (giorni)",
     "days_one": "{{count, number}} giorno",
     "days_other": "{{count, number}} giorni",
+    "days_many": "{{count, number}} giorni",
     "partsTitle": "Ricambi",
     "edit": "Modificare",
     "editTitle": "{{name}}: modificare i dati ricambi",

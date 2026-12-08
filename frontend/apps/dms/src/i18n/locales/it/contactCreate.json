@@ -52,6 +52,7 @@
   "duplicates": {
     "heading_one": "Possibile contatto esistente",
     "heading_other": "{{count, number}} possibili contatti esistenti",
+    "heading_many": "{{count, number}} possibili contatti esistenti",
     "exactMatch": "Corrispondenza esatta",
     "openInstead": "Apri invece"
   },
