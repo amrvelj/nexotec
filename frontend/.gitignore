@@ -31,3 +31,4 @@ apps/dms/openapi.json
 
 # KAN-986: the layout lane's failure output (playwright.layout.config.ts).
 apps/dms/e2e-layout/results
+apps/dms/test-results
