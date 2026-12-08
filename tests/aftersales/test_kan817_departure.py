@@ -239,7 +239,7 @@ def test_check_38_with_a_kreditsperre_the_handover_needs_payment_received(client
     ticked = _hand_over(client, betrieb, order, paymentReceived=True)
     assert ticked.status_code == 409 and _reason(ticked) == "service_stay_payment_not_recorded"
 
-    after = _ok(_hand_over(client, betrieb, order, payment={"amount": "129.25", "method": "cash"}), 201)
+    after = _ok(_hand_over(client, betrieb, order, payment={"amount": "500.00", "method": "cash"}), 201)
     assert after["stay"]["paymentReceived"] is True
     assert _stay(db_session, after).departure_record["creditBlock"] is True
 

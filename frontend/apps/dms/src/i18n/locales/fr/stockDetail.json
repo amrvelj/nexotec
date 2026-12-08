@@ -250,7 +250,13 @@
     "reloadDetails": "Recharger",
     "reloadDetailsHint": "Redemande à auto-i-dat les options, couleurs, données de pneus, images et l'étiquette-énergie et remplace les données enregistrées de cette entreprise.",
     "reloadDetailsError": "Les données du catalogue n'ont pas pu être rechargées.",
-    "reloadDetailsDone": "Rechargé le {{date}}"
+    "reloadDetailsDone": "Rechargé le {{date}}",
+    "energyLabelFetch": "Obtenir l'étiquette-énergie",
+    "energyLabelFetchHint": "Demande à nouveau à auto-i-dat uniquement l'étiquette-énergie de ce véhicule. Une nouvelle année est reprise, une année enregistrée reste.",
+    "energyLabelFound": "Étiquette-énergie {{year}} : classe {{category}}",
+    "energyLabelNone": "Aucune étiquette-énergie disponible pour {{year}}.",
+    "energyLabelFetchError": "L'étiquette-énergie n'a pas pu être obtenue.",
+    "energyLabelNotAsked": "Rien n'a été demandé : auto-i-dat ne connaît pas de clé pour ce véhicule."
   },
   "rowMenu": {
     "changeCondition": "Modifier l'état",

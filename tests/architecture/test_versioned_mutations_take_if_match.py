@@ -55,6 +55,10 @@ POST_WITHOUT_IF_MATCH = {
     "the calling Betrieb's detail rows, replaced wholesale, and they carry no version; the shared variant row is "
     "only ever filled where it is NULL (KAN-83, a bump no client holds a version for) — one fresh request per "
     "detail, audited",
+    "/v1/catalogue/variants/{model_variant_id}/details/energy-label/reload": "KAN-927 (FR-I-18, D4 = A), "
+    "«Energieetikette abrufen»: «Neu laden» for the energy label alone — what changes is the calling Betrieb's "
+    "unversioned detail state and the shared rating and label rows, only ever filled where a year is absent "
+    "(ADR-042), so no client holds a version for them; one request, audited",
     "/v1/dealerships/{dealership_id}/users": _NEW_ROW,
     # KAN-215: starting a shared-mailbox link is a new, unversioned link-state
     # row; the mailbox itself is created by the callback.
