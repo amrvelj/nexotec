@@ -255,6 +255,15 @@ describe("Sidebar — collapsed, every icon link carries its name (KAN-946)", ()
     expect(link).toHaveAttribute("aria-current", "page");
   });
 
+  it("a «soon» entry, collapsed, is a disabled link that still carries its name", () => {
+    renderSidebar({
+      collapsed: true,
+      groups: [{ label: "group-master", items: [{ label: "item-finance", href: "/finance", icon: Users, status: "soon" }] }],
+      activeHref: "/contacts",
+    });
+    expect(screen.getByRole("link", { name: "item-finance" })).toHaveAttribute("aria-disabled", "true");
+  });
+
   it("wide, the link adds no label of its own beside its text", () => {
     renderSidebar({ collapsed: false, groups: groups({ admin: false, staff: false }), activeHref: "/contacts" });
     expect(screen.getByRole("link", { name: "item-contacts" })).not.toHaveAttribute("aria-label");

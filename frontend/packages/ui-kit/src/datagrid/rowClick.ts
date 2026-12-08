@@ -31,4 +31,3 @@ export function forwardRowClickToLink(event: ReactMouseEvent<HTMLDivElement>) {
     }),
   );
 }
-
