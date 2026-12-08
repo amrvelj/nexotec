@@ -307,10 +307,10 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
           <Stack gap="lg">
             <DealTradeInContainer {...containerProps} />
 
-            {/* Leasing — S-D03: a refused calculator, free-text only */}
+            {/* Leasing — S-D03: a refused calculator, free-text only. No hint
+                line: the decision behind it is not the seller's text (KAN-948). */}
             <OverviewCard title={t('offerContainers.leasing')} badge={<RequirementBadge requirement="optional" />}>
               <Stack gap="xs">
-                <Text size="sm" c="dimmed">{t('offerWorkspace.leasing.hint')}</Text>
                 <Group grow>
                   <ChfInput
                     label={t('offerWorkspace.leasing.downPayment')}

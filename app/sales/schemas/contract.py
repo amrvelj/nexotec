@@ -73,6 +73,7 @@ class ContractUpdate(CamelModel):
     """
 
     contact_id: uuid.UUID | None = None
+    # KAN-948: an explicit null takes the car off the deal (deal_editing._remove_vehicle).
     vehicle_source: Literal["stock", "manual"] | None = None
     stock_item_id: uuid.UUID | None = None
     vehicle_label: str | None = Field(default=None, max_length=200)
