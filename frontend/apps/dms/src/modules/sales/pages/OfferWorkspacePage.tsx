@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, Button, Group, Loader, NumberInput, Stack, Text, Title } from '@mantine/core'
+import { Alert, Button, Group, Loader, Stack, Text, Title } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
-import { ChfInput, OverviewCard, RowMenu, StickyActionFooter, useOverlay, useSetBreadcrumb } from '@nexotec/ui-kit'
+import { RowMenu, StickyActionFooter, useOverlay, useSetBreadcrumb } from '@nexotec/ui-kit'
 import { api, ApiError } from '../../../api/client'
 import { OfferGenerateReviewModal } from '../components/OfferGenerateReviewModal'
 import {
@@ -11,14 +11,13 @@ import {
   DealPricingContainer,
   DealTradeInContainer,
   DealVehicleContainer,
-  RequirementBadge,
   useDealContact,
 } from '../components/deal-workspace/DealWorkspaceContainers'
 import { DealOwnerSelect } from '../components/deal-workspace/DealOwnerSelect'
 import { buildDealRowActions, useCancelOffer, useCreateContractRowMenu, useTakeOverDeal } from '../components/dealRowMenu'
 import { useCanWrite } from '../../../auth/useCanWrite'
 import { LockedWhile } from '../components/deal-workspace/LockedWhile'
-import { numberFieldError, useDebouncedNumberField } from '../../../hooks/useDebouncedNumberField'
+import { DealLeasingContainer } from '../components/deal-workspace/DealLeasingContainer'
 import { useDealSaveQueue } from '../../../shared/useSaveQueue'
 import { ContactDetailContent } from '../../contact'
 import { StockDetailContent } from '../../stock'
@@ -88,6 +87,9 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
   // the reviewed document must be what was entered (ADR-063). The contract
   // page waits for the same state (pricingUnsaved, KAN-288).
   const [pricingUnsaved, setPricingUnsaved] = useState(false)
+  // KAN-344 — a leasing value inside its debounce is not yet a save either,
+  // so Continue waits for it as it does for a price (KAN-327).
+  const [leasingUnsaved, setLeasingUnsaved] = useState(false)
 
   // KAN-314 — every container autosaves on its own, and since KAN-311 the
   // server takes the offer's row lock and checks If-Match on each save, so
@@ -136,44 +138,6 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
       throw err
     }
   }
-  // The leasing fields commit from an effect; the refusal is already on
-  // screen (above). The field takes the save, refusal included, and handles
-  // both (KAN-442).
-  const commitLeasing = (patch: Record<string, unknown>) => patchOffer(patch)
-
-  // KAN-8 — same fix as PriceBuildUp.tsx's own fields, same root cause:
-  // a NumberInput bound straight to a per-keystroke autosave PATCH races
-  // itself and drops digits. Called unconditionally (rules of hooks),
-  // safe during the loading state below since `offerQuery.data` is
-  // simply undefined until it resolves — see the hook's own docstring.
-  const [leasingDownPayment, setLeasingDownPayment, leasingDownPaymentUnsaved, leasingDownPaymentInvalid, onLeasingDownPaymentBlur] = useDebouncedNumberField(
-    offerQuery.data?.leasingDownPayment != null ? Number(offerQuery.data.leasingDownPayment) : null,
-    offerQuery.data?.id,
-    // A decimal string, never a JSON number (KAN-827).
-    (value) => commitLeasing({ leasingDownPayment: value == null ? null : String(value) }),
-    undefined,
-    offerQuery.data?.version,
-    true // KAN-493: never negative (the API's ge=0, KAN-482)
-  )
-  const [leasingTermMonths, setLeasingTermMonths, leasingTermMonthsUnsaved, leasingTermMonthsInvalid, onLeasingTermMonthsBlur] = useDebouncedNumberField(
-    offerQuery.data?.leasingTermMonths ?? null,
-    offerQuery.data?.id,
-    (value) => commitLeasing({ leasingTermMonths: value }),
-    undefined,
-    offerQuery.data?.version,
-    true // KAN-493: never negative (the API's ge=0, KAN-482)
-  )
-  const [leasingKmPerYear, setLeasingKmPerYear, leasingKmPerYearUnsaved, leasingKmPerYearInvalid, onLeasingKmPerYearBlur] = useDebouncedNumberField(
-    offerQuery.data?.leasingKmPerYear ?? null,
-    offerQuery.data?.id,
-    (value) => commitLeasing({ leasingKmPerYear: value }),
-    undefined,
-    offerQuery.data?.version,
-    true // KAN-493: never negative (the API's ge=0, KAN-482)
-  )
-  // KAN-344 — a leasing value inside its debounce is not yet a save either,
-  // so Continue waits for it as it does for a price (KAN-327).
-  const leasingUnsaved = leasingDownPaymentUnsaved || leasingTermMonthsUnsaved || leasingKmPerYearUnsaved
 
   if (offerQuery.isLoading) return <Loader />
   if (offerQuery.isError || !offerQuery.data) {
@@ -307,41 +271,8 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
           <Stack gap="lg">
             <DealTradeInContainer {...containerProps} />
 
-            {/* Leasing — S-D03: a refused calculator, free-text only. No hint
-                line: the decision behind it is not the seller's text (KAN-948). */}
-            <OverviewCard title={t('offerContainers.leasing')} badge={<RequirementBadge requirement="optional" />}>
-              <Stack gap="xs">
-                <Group grow>
-                  <ChfInput
-                    label={t('offerWorkspace.leasing.downPayment')}
-                    disabled={readOnly}
-                    hideControls={readOnly}
-                    value={leasingDownPayment}
-                    error={numberFieldError(t, leasingDownPaymentInvalid)}
-                    onChange={setLeasingDownPayment}
-                    onBlur={onLeasingDownPaymentBlur}
-                  />
-                  <NumberInput
-                    label={t('offerWorkspace.leasing.termMonths')}
-                    disabled={readOnly}
-                    hideControls={readOnly}
-                    value={leasingTermMonths}
-                    error={numberFieldError(t, leasingTermMonthsInvalid)}
-                    onChange={setLeasingTermMonths}
-                    onBlur={onLeasingTermMonthsBlur}
-                  />
-                  <NumberInput
-                    label={t('offerWorkspace.leasing.kmPerYear')}
-                    disabled={readOnly}
-                    hideControls={readOnly}
-                    value={leasingKmPerYear}
-                    error={numberFieldError(t, leasingKmPerYearInvalid)}
-                    onChange={setLeasingKmPerYear}
-                    onBlur={onLeasingKmPerYearBlur}
-                  />
-                </Group>
-              </Stack>
-            </OverviewCard>
+            {/* Leasing — S-D03 (KAN-943: the container the pending contract shares). */}
+            <DealLeasingContainer deal={offer} patch={patchOffer} onUnsavedChange={setLeasingUnsaved} readOnly={readOnly} />
           </Stack>
         </LockedWhile>
       </Stack>

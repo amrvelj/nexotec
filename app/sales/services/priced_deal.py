@@ -171,7 +171,9 @@ def compute_containers(deal: PricedDeal) -> list[OfferContainerState]:
     reference prototype); everything else is derived from what has
     actually been filled in so far. KAN-67: a contract shows the same
     containers minus Leasing, which is an offer-workspace placeholder
-    (the contract carries `financing` instead).
+    (the contract carries `financing` instead; since KAN-943 also the
+    offer's leasing figures, shown in the same container on screen, which
+    is optional and has no status of its own to report here).
     """
 
     vehicle = has_vehicle(deal)

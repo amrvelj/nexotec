@@ -24,7 +24,7 @@ import uuid
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import DECIMAL, JSON, Date, String, exists
+from sqlalchemy import DECIMAL, JSON, Date, Integer, String, exists
 from sqlalchemy.orm import Mapped, column_property, declared_attr, mapped_column
 
 from app.core.base import PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, VersionedMixin
@@ -189,6 +189,14 @@ class SalesContract(PrimaryKeyMixin, TenantScopedMixin, VersionedMixin, Timestam
     financing: Mapped[FinancingKind | None] = mapped_column(
         StoredEnum(FinancingKind, length=16), nullable=True
     )
+    # KAN-943 — the offer's three leasing figures (SalesOffer's columns, same
+    # names and meaning), copied at creation, edited while pending through
+    # deal_editing (ADR-083) and frozen at confirmation. `financing` follows
+    # them: a deal with a leasing term is a leasing deal
+    # (deal_editing.financing_of).
+    leasing_down_payment: Mapped[Decimal | None] = mapped_column(DECIMAL(12, 2), nullable=True)
+    leasing_term_months: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    leasing_km_per_year: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     # WP-8 PR-6 (ADR-047, Pattern B) — set by confirm_contract's own
     # reserve_for_contract() call; opaque, matches app.inventory's own

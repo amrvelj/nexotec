@@ -11617,6 +11617,12 @@ export interface components {
             isInvoiceable: boolean;
             /** Islegacy */
             isLegacy: boolean;
+            /** Leasingdownpayment */
+            leasingDownPayment?: string | null;
+            /** Leasingkmperyear */
+            leasingKmPerYear?: number | null;
+            /** Leasingtermmonths */
+            leasingTermMonths?: number | null;
             /** Listprice */
             listPrice?: string | null;
             /** Manualbaseprice */
@@ -11702,6 +11708,9 @@ export interface components {
          *     offer workspace does it — a contract started from a stock car gets its
          *     buyer here. Confirmation refuses a contract without one
          *     (`missing_contact`).
+         *
+         *     KAN-943: the three leasing figures, with the offer's own bounds
+         *     (LeasingFiguresUpdate); `financing` follows the term.
          */
         ContractUpdate: {
             /** Configurationid */
@@ -11712,6 +11721,12 @@ export interface components {
             discountType?: ("percent" | "amount") | null;
             /** Discountvalue */
             discountValue?: string | null;
+            /** Leasingdownpayment */
+            leasingDownPayment?: string | null;
+            /** Leasingkmperyear */
+            leasingKmPerYear?: number | null;
+            /** Leasingtermmonths */
+            leasingTermMonths?: number | null;
             /** Manualbaseprice */
             manualBasePrice?: string | null;
             /** Manualvehiclecondition */

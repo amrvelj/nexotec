@@ -33,7 +33,7 @@ from app.sales.services.configuration_reference import publish_held_configuratio
 from app.sales.services.contact_attach_lock import lock_contact_for_attach
 from app.sales.services.contract_compensation import ConfirmationIds, compensate_confirmation
 from app.sales.services.contract_completeness import is_priced_without_inputs, require_complete
-from app.sales.services.deal_editing import apply_vehicle_and_pricing_changes
+from app.sales.services.deal_editing import apply_vehicle_and_pricing_changes, financing_of
 from app.sales.services.deal_projection import upsert_deal_projection
 from app.sales.services.invoice_handover import HandoverPlate, handover_payload, swiss_today
 from app.sales.services.numbering import allocate_contract_number
@@ -221,9 +221,12 @@ def create_contract(
         trade_in_value=offer.trade_in_value if offer is not None else None,
         trade_in_purchase_price=offer.trade_in_purchase_price if offer is not None else None,
         payable=offer.payable if offer is not None else None,
-        financing=(
-            FinancingKind.LEASING if offer is not None and offer.leasing_term_months is not None else FinancingKind.CASH
-        ),
+        # KAN-943: the offer's leasing figures travel with it, and the
+        # contract's financing follows them (deal_editing.financing_of).
+        leasing_down_payment=offer.leasing_down_payment if offer is not None else None,
+        leasing_term_months=offer.leasing_term_months if offer is not None else None,
+        leasing_km_per_year=offer.leasing_km_per_year if offer is not None else None,
+        financing=financing_of(offer) if offer is not None else FinancingKind.CASH,
         created_by=actor_id,
         updated_by=actor_id,
         # KAN-200: the responsible seller travels from the offer while they

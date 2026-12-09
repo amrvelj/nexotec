@@ -70,7 +70,18 @@ class AttachValuationRequest(CamelModel):
     valuation_id: uuid.UUID
 
 
-class OfferUpdate(CamelModel):
+class LeasingFiguresUpdate(CamelModel):
+    """KAN-943 — the three leasing figures and their bounds, one declaration
+    for both hosts that edit them: the offer's autosave PATCH and the pending
+    contract's (ADR-083, never a second copy of a rule). Never negative
+    (KAN-482); free inputs, never computed (S-D03)."""
+
+    leasing_down_payment: DecimalStr | None = Field(default=None, ge=0, max_digits=12, decimal_places=2)
+    leasing_term_months: int | None = Field(default=None, ge=0)
+    leasing_km_per_year: int | None = Field(default=None, ge=0)
+
+
+class OfferUpdate(LeasingFiguresUpdate):
     """The container workspace's own autosave PATCH (FR-S-05) — every
     field optional, applied incrementally as the seller fills in whichever
     container they touch, in any order (S-D03/FR-S-05's "non-linear"
@@ -86,14 +97,11 @@ class OfferUpdate(CamelModel):
     # KAN-482 (Anto, 2026-10-28: no negatives): every pricing figure the
     # contract shares with the offer takes the contract's bounds
     # (ContractUpdate) — one pricing code, one rule (ADR-083); the
-    # leasing figures, offer only, are never negative either.
+    # leasing figures come from LeasingFiguresUpdate, shared too (KAN-943).
     manual_base_price: DecimalStr | None = Field(default=None, ge=0, max_digits=12, decimal_places=2)
     # C-F (KAN-10, FR-C-12): Path B's configuration, `build` mode only.
     # Setting it makes the container a configuration; null detaches it.
     configuration_id: uuid.UUID | None = None
-    leasing_down_payment: DecimalStr | None = Field(default=None, ge=0, max_digits=12, decimal_places=2)
-    leasing_term_months: int | None = Field(default=None, ge=0)
-    leasing_km_per_year: int | None = Field(default=None, ge=0)
     # WP-8 PR-3 — the seller's own input into pricing.build_up(); every
     # other pricing field is derived and not client-settable.
     discount_type: Literal["percent", "amount"] | None = None
