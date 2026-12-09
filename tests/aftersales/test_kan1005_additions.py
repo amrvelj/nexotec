@@ -467,3 +467,97 @@ def test_check_6_with_a_real_clock_the_change_asks_first_and_the_work_goes_on_wh
     waits_again(db_session, job_id)
     order = _ok(client.get(f"/v1/service-orders/{order['id']}", headers=headers(betrieb)))
     assert (_job(order, job_id)["workWithoutAnswer"], order["workWithoutAnswer"]) == (True, True)
+
+
+# --- the review's paths (KAN-1005 PR-6, D4 follow-up A) ---------------------------------------------
+
+
+def test_check_143_a_text_or_check_edit_of_the_line_keeps_the_open_copy_and_carries_over(client, db_session, betrieb):
+    order, job_id, position_id = _accepted(client, db_session, betrieb)
+    order = _ok(_patch(client, betrieb, order, position_id, unitPrice="180.00", priceEntered="net"))
+
+    order = _ok(_patch(client, betrieb, order, position_id, text="Bremsen vorne, korrigiert", checkNeeded=True))
+
+    line = _job(order, job_id)["positions"][0]
+    assert (line["text"], line["checkNeeded"], line["unitPrice"]["amount"]) == ("Bremsen vorne, korrigiert", True, "150.0000")
+    copy = _copy(order, job_id)
+    assert (copy["text"], copy["checkNeeded"], copy["unitPrice"]["amount"]) == ("Bremsen vorne, korrigiert", True, "180.0000")
+
+
+def test_check_143_an_addition_taken_over_cannot_be_declined_afterwards(client, db_session, betrieb):
+    order, job_id, position_id = _accepted(client, db_session, betrieb)
+    order = _ok(_patch(client, betrieb, order, position_id, unitPrice="180.00", priceEntered="net"))
+    (addition,) = _additions(order, job_id)
+    order = _ok(_answer(client, betrieb, order, {"jobId": addition["id"], "result": "accepted"}))
+
+    refused = _answer(client, betrieb, order, {"jobId": addition["id"], "result": "declined", "note": "Doch nicht"})
+
+    assert (refused.status_code, _reason(refused)) == (409, "service_order_addition_taken_over")
+    assert _job(_ok(client.get(f"/v1/service-orders/{order['id']}", headers=headers(betrieb))), job_id)[
+        "positions"][0]["unitPrice"]["amount"] == "180.0000"
+
+
+def test_check_143_a_yes_in_the_same_answer_as_its_jobs_stop_changes_no_line_of_the_stopped_job(
+    client, db_session, betrieb
+):
+    """Decision 54: a stopped job is never changed — also when the yes to its «Ergänzung» comes in the
+    very answer that stops it."""
+
+    order, job_id, position_id = _accepted(client, db_session, betrieb)
+    order = _ok(client.post(f"/v1/service-orders/{order['id']}/arrival", json={"mileage": 42_000},
+                            headers=headers(betrieb, if_match=order["version"])), 201)
+    tech = uuid.UUID(create_user(client, str(betrieb.id), firstName="Marco", lastName="Mechaniker",
+                                 role="technician", accessRoles=["technician"], isDealerManager=False)["id"])
+    _ok(client.post(f"/v1/technician/positions/{position_id}/clock", json={},
+                    headers=headers(betrieb, AccessRole.TECHNICIAN, user_id=tech)), 201)
+    order = _ok(client.get(f"/v1/service-orders/{order['id']}", headers=headers(betrieb)))
+    order = _ok(_patch(client, betrieb, order, position_id, unitPrice="180.00", priceEntered="net",
+                       confirmWhileClocked=True))
+    (addition,) = _additions(order, job_id)
+
+    order = _ok(_answer(client, betrieb, order,
+                        {"jobId": job_id, "result": "declined", "note": "Abbruch", "hoursBilled": True},
+                        {"jobId": addition["id"], "result": "accepted"}))
+
+    line = _job(order, job_id)["positions"][0]
+    assert (_job(order, job_id)["stopped"], line["unitPrice"]["amount"]) == (True, "150.0000")
+    assert [p for job in _additions(order, job_id) for p in job["positions"]] == []
+
+
+def test_check_143_a_yes_reopens_a_chosen_time_to_bill_on_the_line(client, db_session, betrieb):
+    """Decision 81's rule for a correction holds for a take-over too: the agreed time changed."""
+
+    order, job_id, position_id = _accepted(client, db_session, betrieb)
+    order = _ok(client.post(f"/v1/service-orders/{order['id']}/arrival", json={"mileage": 42_000},
+                            headers=headers(betrieb, if_match=order["version"])), 201)
+    tech = uuid.UUID(create_user(client, str(betrieb.id), firstName="Marco", lastName="Mechaniker",
+                                 role="technician", accessRoles=["technician"], isDealerManager=False)["id"])
+    started = _ok(client.post(f"/v1/technician/positions/{position_id}/clock", json={},
+                              headers=headers(betrieb, AccessRole.TECHNICIAN, user_id=tech)), 201)
+    _ok(client.post(f"/v1/technician/clocks/{started['clock']['id']}/stop", json={},
+                    headers=headers(betrieb, AccessRole.TECHNICIAN, user_id=tech)))
+    billing = _ok(client.get(f"/v1/service-orders/{order['id']}/billing", headers=headers(betrieb)))
+    _ok(client.put(f"/v1/service-orders/{order['id']}/positions/{position_id}/time-to-bill",
+                   json={"choice": "offered"}, headers=headers(betrieb, if_match=billing["version"])))
+    order = _ok(client.get(f"/v1/service-orders/{order['id']}", headers=headers(betrieb)))
+    assert _job(order, job_id)["positions"][0]["timeToBillMinutes"] is not None
+    order = _ok(_patch(client, betrieb, order, position_id, unitPrice="180.00", priceEntered="net"))
+    (addition,) = _additions(order, job_id)
+
+    order = _ok(_answer(client, betrieb, order, {"jobId": addition["id"], "result": "accepted"}))
+
+    line = _job(order, job_id)["positions"][0]
+    assert (line["unitPrice"]["amount"], line["timeToBillMinutes"]) == ("180.0000", None)
+
+
+def test_check_143_the_addition_is_asked_and_counted_open_for_what_it_costs_more(client, db_session, betrieb):
+    """Anto's D4 follow-up A: «+CHF x more than accepted» — in the answer and in «Noch offen»."""
+
+    order, job_id, position_id = _accepted(client, db_session, betrieb)
+
+    order = _ok(_patch(client, betrieb, order, position_id, unitPrice="180.00", priceEntered="net"))
+
+    (addition,) = _additions(order, job_id)
+    assert addition["additionMore"] == {"net": "30.00", "gross": "32.43"}
+    assert order["totals"]["open"][0]["net"] == "30.00"
+    assert _accepted_total(order) == "150.00"

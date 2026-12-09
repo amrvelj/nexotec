@@ -120,7 +120,13 @@ export function AnswerDialog({
   }
 
   const amountLine = (job: ServiceOrderJobRead) =>
-    job.amount
+    // KAN-1005 PR-6 (Anto's D4 follow-up A): an «Ergänzung» is asked for what it costs more.
+    job.additionMore
+      ? t('serviceOrder.addition.more', {
+          net: formatCurrencyChf(decimal(job.additionMore.net)),
+          gross: formatCurrencyChf(decimal(job.additionMore.gross)),
+        })
+      : job.amount
       ? t('serviceOrder.answer.amount', {
           net: formatCurrencyChf(decimal(job.amount.net)),
           gross: formatCurrencyChf(decimal(job.amount.gross)),

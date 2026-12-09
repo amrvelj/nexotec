@@ -489,6 +489,7 @@
   "addition": {
     "title": "Ergänzung {{number}}: {{name}}",
     "replaces": "Ersetzt «{{text}}» ({{before}}): {{more}} mehr als angenommen. Bei Zusage gilt diese Position, bei Absage bleibt die angenommene.",
-    "takenOver": "Angenommen und in «{{name}}» übernommen."
+    "takenOver": "Angenommen und in «{{name}}» übernommen.",
+    "more": "+{{net}} · +{{gross}} inkl. MWST mehr als angenommen"
   }
 }

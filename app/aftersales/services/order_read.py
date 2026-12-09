@@ -431,6 +431,7 @@ def order_read(
             work_without_answer=job.id in without_answer,
             addition_of_job_id=job.addition_of_job_id,
             addition_number=job.addition_number,
+            addition_more=_amount(more.net, more.gross) if (more := order_money.addition_more(job, positions)) else None,
         )
 
     db.refresh(order, ["workshop_status", "quality_check_failed"])

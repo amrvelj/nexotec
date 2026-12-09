@@ -365,6 +365,9 @@ class JobRead(CamelModel):
     # to, and n (per order). The screens show «Ergänzung n: <name>».
     addition_of_job_id: uuid.UUID | None = None
     addition_number: int | None = None
+    # What the «Ergänzung» costs more than what was accepted: its lines less the accepted lines its
+    # copies would replace (D4 follow-up A, «+CHF x mehr als angenommen»). Null for another job.
+    addition_more: AmountRead | None = None
 
 
 class VatLineRead(CamelModel):

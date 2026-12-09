@@ -48,7 +48,7 @@ from app.aftersales.models.service_order import (
     ServiceOrderJobAnswerLine,
     ServiceOrderPosition,
 )
-from app.aftersales.services import order_money
+from app.aftersales.services import billing, order_money
 from app.aftersales.services.service_order import ENTITY_TYPE as ORDER_ENTITY_TYPE
 from app.core.audit import record_audit_event
 from app.core.base import utcnow
@@ -59,6 +59,11 @@ LINE_FIELDS = (
     "time_quantity", "time_unit", "work_units_per_hour", "unit_price", "price_entered", "vat_rate",
     "rate_source", "labour_rate_id", "rate_valid_from", "priced_at", "priced_by", "check_needed",
 )
+
+
+# What moves the line's total: a change of only the text or «Prüfung nötig» asks nothing.
+MONEY_FIELDS = ("labour_category_id", "time_quantity", "time_unit", "work_units_per_hour", "unit_price",
+                "price_entered", "vat_rate")
 
 
 def line_state(position: ServiceOrderPosition) -> dict[str, Any]:
@@ -328,6 +333,12 @@ def settle_change(
     acceptance = acceptance_that_asks(db, job)
     if acceptance is None:
         return Settled()
+    existing = open_replacement(db, position.id)
+    if all(before[name] == getattr(position, name) for name in MONEY_FIELDS):
+        # Only the text or «Prüfung nötig»: nothing is asked or withdrawn; an open copy follows.
+        if existing is not None:
+            existing.text, existing.check_needed, existing.updated_by = position.text, position.check_needed, actor_id
+        return Settled()
     payer = job.billing_category.value
     agreed = agreed_lines(db, acceptance=acceptance)
     if agreed is None or position.id not in agreed:
@@ -338,7 +349,6 @@ def settle_change(
         put_state(position, now_state)
         agreed = {**(agreed or {}), position.id: measure}
     found = additions_of([position], agreed, payer=payer)
-    existing = open_replacement(db, position.id)
     if not found:
         if existing is not None:
             _withdraw(db, order=order, copies=[existing], actor_id=actor_id, why="changed back")
@@ -371,13 +381,16 @@ def settle_change(
 
 def take_over_on_yes(
     db: Session, *, order: ServiceOrder, accepted_job_ids: set[uuid.UUID], positions: list[ServiceOrderPosition],
-    actor_id: uuid.UUID,
+    jobs: dict[uuid.UUID, ServiceOrderJob], actor_id: uuid.UUID,
 ) -> set[uuid.UUID]:
     """A yes to an «Ergänzung»: each copy in it moves its figures onto the line it replaces, in
     place — the line keeps its clocks, «done» and time to bill — and the copy goes. The answer
     already kept the copy as answered (with the line it replaces), so what was agreed stays
-    readable. A copy whose line is gone stays as a line of its own. Call after the answer's lines
-    are kept; does not commit. Answers the ids of the copies taken over (deleted)."""
+    readable. A copy whose line is gone stays as a line of its own. A line whose job is no longer
+    accepted, or was stopped (decision 54) — also in this same answer — is not changed: its copy
+    is withdrawn. A chosen time to bill on the line is reopened, as a clock correction does
+    (decision 81): the agreed time changed. Call after the answer's lines are kept; does not
+    commit. Answers the ids of the copies taken over or withdrawn (deleted)."""
 
     taken: set[uuid.UUID] = set()
     by_id = {p.id: p for p in positions}
@@ -386,6 +399,12 @@ def take_over_on_yes(
         if line is None:
             copy.replaces_position_id = None
             continue
+        owner = jobs.get(line.job_id)
+        if owner is None or owner.answer_state is not JobAnswerState.ACCEPTED or owner.stopped_at is not None:
+            _withdraw(db, order=order, copies=[copy], actor_id=actor_id, why="job declined or stopped")
+            taken.add(copy.id)
+            continue
+        reopened = billing.reopen_after_correction(db, position_id=line.id)
         before = {"text": line.text, "time": str(line.time_quantity) if line.time_quantity is not None else None,
                   "unitPrice": str(line.unit_price) if line.unit_price is not None else None}
         put_state(line, line_state(copy))
@@ -395,7 +414,8 @@ def take_over_on_yes(
             action="service_order_change_taken", actor_id=actor_id, before=before,
             after={"positionId": str(line.id), "fromPositionId": str(copy.id), "text": line.text,
                    "time": str(line.time_quantity) if line.time_quantity is not None else None,
-                   "unitPrice": str(line.unit_price) if line.unit_price is not None else None},
+                   "unitPrice": str(line.unit_price) if line.unit_price is not None else None,
+                   "timeToBillReopened": reopened},
         )
         taken.add(copy.id)
         db.delete(copy)

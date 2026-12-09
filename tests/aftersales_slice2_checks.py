@@ -282,6 +282,11 @@ PROOFS: dict[tuple[str, int], tuple[str, ...]] = {
         "tests/aftersales/test_kan1005_additions.py::test_check_143_a_gross_price_is_compared_by_its_total",
         "tests/aftersales/test_kan1005_additions.py::test_check_143_a_job_stopped_with_the_hours_billed_withdraws_its_open_copy_and_can_be_billed",
         "tests/aftersales/test_kan1005_additions.py::test_check_143_a_declined_job_withdraws_its_open_copy",
+        "tests/aftersales/test_kan1005_additions.py::test_check_143_a_text_or_check_edit_of_the_line_keeps_the_open_copy_and_carries_over",
+        "tests/aftersales/test_kan1005_additions.py::test_check_143_an_addition_taken_over_cannot_be_declined_afterwards",
+        "tests/aftersales/test_kan1005_additions.py::test_check_143_a_yes_in_the_same_answer_as_its_jobs_stop_changes_no_line_of_the_stopped_job",
+        "tests/aftersales/test_kan1005_additions.py::test_check_143_a_yes_reopens_a_chosen_time_to_bill_on_the_line",
+        "tests/aftersales/test_kan1005_additions.py::test_check_143_the_addition_is_asked_and_counted_open_for_what_it_costs_more",
         "frontend/apps/dms/src/modules/aftersales/components/order-detail/Additions.render.test.tsx::shows the changed line on the «Ergänzung» with the line it replaces and what it costs more",
     ),
     # KAN-1005 PR-6: a job accepted before it had a price takes positions without a new answer.

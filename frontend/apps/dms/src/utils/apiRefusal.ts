@@ -548,6 +548,8 @@ const REASON_KEYS: Record<string, string> = {
       'service_order_answer_note_too_long',
       'service_order_job_clocked_confirm',
       'service_order_job_stopped',
+      // KAN-1005 PR-6 — a no on an «Ergänzung» already taken over.
+      'service_order_addition_taken_over',
       // KAN-862 — a car before its VIN (ADR-242).
       'service_order_car_twice',
       'service_order_configuration_has_vin',

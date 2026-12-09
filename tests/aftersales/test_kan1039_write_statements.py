@@ -29,12 +29,11 @@ LARGE = (3, 3)
 # the order's read: the order's status, time to bill, cash rounding, the answers' lines, the
 # group's user labels (2), the clocked jobs, the no-show refusal (2), the mileage, the bookings,
 # the no-show history. A new read on the path raises this deliberately, never per job or position.
-# KAN-1005 PR-6 adds one: the order's price changes with what became of them, in one statement.
-ANSWERS_SELECT_CEILING = 23
+ANSWERS_SELECT_CEILING = 22
 # KAN-1072: the same write when the answers decline — the above and the order's bookings in the
 # planner (`planning.public.bookings_of_reference`), read once for every declined job. Before, each
 # declined job read them twice, and the clocked jobs were asked twice: 25 SELECTs at one job, 29 at three.
-# KAN-1005 PR-6 adds one: the open copies asking a change of a declined job's lines, withdrawn in one read.
+# KAN-1005 PR-6 adds one: the open copies asking a change of the declined jobs' lines, withdrawn in one read.
 DECLINES_SELECT_CEILING = ANSWERS_SELECT_CEILING + 2
 # What each answered job writes, on its own because the history row flushes (`app/core/audit.py`,
 # preserved): the order's version step, the job's state, its answer, the answer's lines and its
@@ -47,19 +46,18 @@ WRITES_PER_ANSWERED_JOB = 5
 # rate), the order's rows once after the position is in (jobs, positions, answers, checks, stays),
 # the running clock and the projection row, then the order's read (as above, with the running
 # clocks of the waiting jobs).
-# KAN-1005 PR-6 raises it by seven on this road: the job's last yes, the lines kept with it and
-# the price changes accepted since (what the customer agreed to), its open «Ergänzung», the
-# order's highest addition number and job sort index (the new job), and the order's price
-# changes in the read — each once, never per job or position.
-POSITION_SELECT_CEILING = 39
+# KAN-1005 PR-6 raises it by six on this road: the job's last yes, the lines kept with it and the
+# changed lines accepted since (what the customer agreed to), its open «Ergänzung», the order's
+# highest addition number and next job sort index (the new «Ergänzung») — each once, never per
+# job or position.
+POSITION_SELECT_CEILING = 38
 # The statements of `GET …/billing` after KAN-1039 (all SELECTs): the session guard (2), the order,
 # its rows once (jobs, positions, answers, checks, stays), the billing step, the clocks and the
 # chosen times of its labour by time, the cash rounding, the running clock, the payment terms
 # (the invoice recipient, the Betrieb's default) and the package. A check on the order adds one
 # (a clock started after it). KAN-964 criterion 7 adds one: the invoice recipient's addresses
-# (D2 = A, the «keine Adresse» warning), read once whatever the order holds. KAN-1005 PR-6 adds
-# one: the order's price changes (the stop `…_price_change_open`), in one statement.
-BILLING_CEILING = 18
+# (D2 = A, the «keine Adresse» warning), read once whatever the order holds.
+BILLING_CEILING = 17
 
 
 def _order(client, db, *, jobs: int, positions: int):

@@ -493,6 +493,7 @@
   "addition": {
     "title": "Complément {{number}} : {{name}}",
     "replaces": "Remplace «{{text}}» ({{before}}) : {{more}} de plus que ce qui a été accepté. En cas d’accord, cette position s’applique ; en cas de refus, celle acceptée reste.",
-    "takenOver": "Accepté et repris dans «{{name}}»."
+    "takenOver": "Accepté et repris dans «{{name}}».",
+    "more": "+{{net}} · +{{gross}} TVA incluse de plus que ce qui a été accepté"
   }
 }

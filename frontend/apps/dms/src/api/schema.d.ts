@@ -13314,6 +13314,7 @@ export interface components {
         /** JobRead */
         JobRead: {
             acceptedBefore?: components["schemas"]["AmountRead"] | null;
+            additionMore?: components["schemas"]["AmountRead"] | null;
             /** Additionnumber */
             additionNumber?: number | null;
             /** Additionofjobid */
