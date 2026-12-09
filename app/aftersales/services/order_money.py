@@ -31,6 +31,7 @@ from app.aftersales.models.service_order import (
     LabourTimeUnit,
     PositionKind,
     ServiceOrderJob,
+    ServiceOrderJobAnswerLine,
     ServiceOrderPosition,
 )
 from app.core.money import MoneyLine, PayerTotal, Price, PriceEntry, labour_hours, payer_totals, to_rappen
@@ -81,6 +82,24 @@ def position_line(
             return None
         return MoneyLine(quantity=hours, price=price, payer=payer)
     return MoneyLine(quantity=1, price=price, payer=payer)
+
+
+def kept_line(line: ServiceOrderJobAnswerLine, *, payer: str) -> MoneyLine | None:
+    """A line kept with an answer (ADR-278 (1)) as the exact money line it was, from its figures as
+    typed — what `position_line` made of the position then (KAN-1005 PR-6: what was agreed, summed
+    by the one money calculation, never from the kept line's rounded figures)."""
+
+    if line.kind is PositionKind.TEXT or line.unit_price is None or line.price_entered is None or line.vat_rate is None:
+        return None
+    price = Price(amount=line.unit_price, entered=line.price_entered, vat_rate=line.vat_rate)
+    if line.kind is not PositionKind.LABOUR_TIME:
+        return MoneyLine(quantity=1, price=price, payer=payer)
+    if line.quantity is None or line.time_unit is None:
+        return None
+    if line.time_unit is LabourTimeUnit.WORK_UNITS:
+        assert line.work_units_per_hour is not None, "a time in work units keeps its work units per hour"
+        return MoneyLine(quantity=labour_hours(line.quantity, line.work_units_per_hour), price=price, payer=payer)
+    return MoneyLine(quantity=Fraction(line.quantity), price=price, payer=payer)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -138,7 +157,9 @@ def order_totals(
     payer_of = {job.id: job.billing_category.value for job in job_list}
     accepted: list[MoneyLine] = []
     still_open: list[MoneyLine] = []
-    for position in positions:
+    position_list = list(positions)
+    by_id = {position.id: position for position in position_list}
+    for position in position_list:
         line = position_line(position, payer=payer_of[position.job_id], billed_minutes=billed_minutes.get(position.id))
         if line is None:
             continue
@@ -147,6 +168,16 @@ def order_totals(
             accepted.append(line)
         elif state in _OPEN:
             still_open.append(line)
+            # KAN-1005 PR-6: a copy asking a change of an accepted line adds only what it costs
+            # more — on a yes it replaces that line, so the line's own amount is taken off here.
+            # The order's own arithmetic: on a yes the line goes from what it counts now (a chosen
+            # time to bill included) to the copy at its offered figures (the yes reopens that time).
+            replaced = by_id.get(position.replaces_position_id) if position.replaces_position_id else None
+            if replaced is not None and state_of.get(replaced.job_id) in _ACCEPTED:
+                was = position_line(replaced, payer=payer_of[replaced.job_id],
+                                    billed_minutes=billed_minutes.get(replaced.id))
+                if was is not None:
+                    still_open.append(dataclasses.replace(was, quantity=-Fraction(was.quantity)))
     return OrderTotals(
         accepted=tuple(payer_totals(accepted, cash_rounding=cash_rounding).values()),
         open=tuple(payer_totals(still_open, cash_rounding=cash_rounding).values()),

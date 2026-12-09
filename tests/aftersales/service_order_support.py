@@ -10,6 +10,7 @@ from decimal import Decimal
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
+from app.aftersales.models.service_order import JobAnswerState, ServiceOrderJob
 from app.contact.models.contact import AddressType, Contact, ContactAddress, ContactLifecycleStatus
 from app.core.auth import AccessRole, create_access_token
 from app.core.money import PriceEntry
@@ -231,3 +232,16 @@ def make_car_before_vin(db: Session, betrieb: Betrieb, *, plate: str | None = "Z
     )
     db.commit()
     return configuration.id
+
+
+def waits_again(db: Session, job_id: str | uuid.UUID) -> None:
+    """Puts an accepted job back to «wartet auf Antwort» in the database, as slice 1's reset did
+    (ruling 30, check 5) before KAN-1005 PR-6 replaced it: orders recorded before then still hold
+    such jobs, so the rules that read a waiting job (with work done or running on it) are still
+    proven on that state. The API no longer makes it (an addition is its own job, check 136)."""
+
+    db.execute(
+        update(ServiceOrderJob).where(ServiceOrderJob.id == uuid.UUID(str(job_id)))
+        .values(answer_state=JobAnswerState.WAITING)
+    )
+    db.commit()

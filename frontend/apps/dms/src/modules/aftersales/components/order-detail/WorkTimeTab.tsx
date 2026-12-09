@@ -11,6 +11,7 @@ import { formatLabourTime } from '../../serviceOrderOptions'
 import { zurichDateTime } from '../../../planning'
 import { CorrectClockDialog } from '../CorrectClockDialog'
 import { AddTimeDialog, DoneForDialog } from './DeskFinishDialogs'
+import { jobTitle } from './jobTitle'
 import { clockDuration, clockTime } from '../../phone/workshopTime'
 import { wallClock } from '../../../planning'
 
@@ -102,7 +103,7 @@ export function WorkTimeTab({
             const clocked = own.reduce((sum, clock) => sum + Number(clock.clockedMinutes), 0)
             const counted = own.reduce((sum, clock) => sum + Number(clock.countedMinutes), 0)
             const summary = [
-              job.name,
+              jobTitle(t, job),
               position.time
                 ? t('workshop.job.offered', {
                     time: formatLabourTime(t, position.time.quantity, position.time.unit),

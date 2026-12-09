@@ -16,6 +16,8 @@ import { clockDateTime } from '../../phone/workshopTime'
 import { decimal, formatLabourTime } from '../../serviceOrderOptions'
 import { ConfirmDeleteDialog, JobNameDialog } from './OrderDialogs'
 import { AnsweredLines } from './AnsweredLines'
+import { jobTitle } from './jobTitle'
+import { ReplacesNote, TakenOverNote } from './Additions'
 import { RemovedJobs } from './RemovedJobs'
 import { OrderTotalsCard } from './OrderTotalsCard'
 import { PositionDialog } from './PositionDialog'
@@ -124,7 +126,7 @@ export function PositionsTab({ order, canWrite, frozen, onOrder, onReload, onAdd
     <Paper key={job.id} withBorder radius="md" data-testid={`job-${job.id}`}>
       <Group justify="space-between" p="md" wrap="nowrap">
         <Stack gap={2}>
-          <Text fw={600}>{job.name}</Text>
+          <Text fw={600}>{jobTitle(t, job)}</Text>
           {lastAnswer(job) && (
             <Text size="xs" c="dimmed" data-testid={`last-answer-${job.id}`}>
               {lastAnswer(job)}
@@ -183,10 +185,16 @@ export function PositionsTab({ order, canWrite, frozen, onOrder, onReload, onAdd
         </Group>
       </Group>
       {job.positions.length === 0 ? (
-        <Text size="sm" c="dimmed" px="md" pb="md">
-          {t('serviceOrder.jobs.noPositions')}
-        </Text>
+        job.additionNumber != null && job.answerState === 'accepted' ? (
+          <TakenOverNote job={job} of={order.jobs.find((other) => other.id === job.additionOfJobId)} />
+        ) : (
+          <Text size="sm" c="dimmed" px="md" pb="md">
+            {t('serviceOrder.jobs.noPositions')}
+          </Text>
+        )
       ) : (
+        <>
+        <TakenOverNote job={job} of={order.jobs.find((other) => other.id === job.additionOfJobId)} />
         <Table verticalSpacing="xs" horizontalSpacing="md" withTableBorder={false}>
           <Table.Thead>
             <Table.Tr>
@@ -228,6 +236,7 @@ export function PositionsTab({ order, canWrite, frozen, onOrder, onReload, onAdd
                       {pricedBy(position)}
                     </Text>
                   )}
+                  <ReplacesNote position={position} />
                 </Table.Td>
                 <Table.Td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                   {quantity(position)}
@@ -264,6 +273,7 @@ export function PositionsTab({ order, canWrite, frozen, onOrder, onReload, onAdd
             ))}
           </Table.Tbody>
         </Table>
+        </>
       )}
       <AnsweredLines job={job} locale={locale} />
     </Paper>
@@ -311,7 +321,7 @@ export function PositionsTab({ order, canWrite, frozen, onOrder, onReload, onAdd
           pending?.kind === 'deleteJob'
             ? // KAN-1005 (ADR-278 (2)): a job with an answer is removed, kept under «Entfernte Gruppen».
               t((pending.job.answers ?? []).length > 0 ? 'serviceOrder.jobs.deleteBodyKept' : 'serviceOrder.jobs.deleteBody', {
-                name: pending.job.name,
+                name: jobTitle(t, pending.job),
               })
             : ''
         }

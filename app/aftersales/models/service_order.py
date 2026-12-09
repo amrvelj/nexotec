@@ -62,6 +62,7 @@ from sqlalchemy import (
     false,
     func,
     select,
+    text,
 )
 from sqlalchemy.orm import Mapped, column_property, mapped_column
 from sqlalchemy.sql.elements import ColumnElement
@@ -305,6 +306,17 @@ ServiceOrder.workshop_status = column_property(  # type: ignore[attr-defined]
 
 class ServiceOrderJob(PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, Base):
     __tablename__ = "service_order_job"
+    __table_args__ = (
+        CheckConstraint(
+            "(addition_of_job_id IS NULL) = (addition_number IS NULL)",
+            name="ck_service_order_job_addition",
+        ),
+        Index(
+            "uq_service_order_job_addition_number", "service_order_id", "addition_number", unique=True,
+            postgresql_where=text("addition_number IS NOT NULL"),
+            sqlite_where=text("addition_number IS NOT NULL"),
+        ),
+    )
 
     service_order_id: Mapped[uuid.UUID] = mapped_column(
         GUID(), ForeignKey("service_order.id"), nullable=False, index=True
@@ -337,6 +349,16 @@ class ServiceOrderJob(PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, Base):
     removed_by: Mapped[uuid.UUID | None] = mapped_column(
         GUID(), nullable=True, comment="Owned by the platform context (User.id). No DB-level FK."
     )
+
+    # «Ergänzung n» (KAN-1005 PR-6; ruling 188, D3 = A, check 136; ADR-332): a job opened by an
+    # asked addition to an accepted job — the extra quantity of a line, or a new line, moves here
+    # and only this job waits for the customer's answer. `addition_number` is n, counted per
+    # order over every job ever opened so (removed ones too), so a number is never reused. The
+    # screens show «Ergänzung n: <name>» in the user's language; `name` stays the accepted job's.
+    addition_of_job_id: Mapped[uuid.UUID | None] = mapped_column(
+        GUID(), ForeignKey("service_order_job.id"), nullable=True, index=True
+    )
+    addition_number: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
 
 def live_job() -> ColumnElement[bool]:
@@ -399,6 +421,11 @@ class ServiceOrderJobAnswerLine(PrimaryKeyMixin, TenantScopedMixin, TimestampMix
     position_id: Mapped[uuid.UUID] = mapped_column(
         GUID(), nullable=False, comment="The service_order_position copied (same context); no FK: the position may go."
     )
+    # KAN-1005 PR-6 (D4 follow-up A): the copy answered was a changed line asked as a whole; a yes
+    # made it replace this line, so what the customer agreed to for that line is this line's figures.
+    replaces_position_id: Mapped[uuid.UUID | None] = mapped_column(
+        GUID(), nullable=True, comment="The service_order_position it replaced (same context); no FK: the position may go."
+    )
     sort_index: Mapped[int] = mapped_column(Integer, nullable=False)
     kind: Mapped[PositionKind] = mapped_column(StoredEnum(PositionKind, length=16), nullable=False)
     text: Mapped[str] = mapped_column(String(1000), nullable=False)
@@ -446,6 +473,12 @@ class ServiceOrderPosition(PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, B
     job_id: Mapped[uuid.UUID] = mapped_column(GUID(), ForeignKey("service_order_job.id"), nullable=False, index=True)
     sort_index: Mapped[int] = mapped_column(Integer, nullable=False)
     kind: Mapped[PositionKind] = mapped_column(StoredEnum(PositionKind, length=16), nullable=False)
+    # KAN-1005 PR-6 (D4 follow-up A, ADR-332): a copy on an «Ergänzung» asking a change of an
+    # accepted line as a whole; a yes moves its figures onto that line and the copy goes.
+    replaces_position_id: Mapped[uuid.UUID | None] = mapped_column(
+        GUID(), nullable=True, index=True,
+        comment="The service_order_position this copy would replace (same context); no FK: the line may go.",
+    )
     state: Mapped[PositionState] = mapped_column(
         StoredEnum(PositionState, length=16), nullable=False, default=PositionState.OPEN
     )

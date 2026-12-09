@@ -13222,6 +13222,8 @@ export interface components {
             positionId: string;
             /** Quantity */
             quantity: string | null;
+            /** Replacespositionid */
+            replacesPositionId?: string | null;
             /** Text */
             text: string;
             timeUnit: components["schemas"]["LabourTimeUnit"] | null;
@@ -13314,6 +13316,11 @@ export interface components {
         /** JobRead */
         JobRead: {
             acceptedBefore?: components["schemas"]["AmountRead"] | null;
+            additionMore?: components["schemas"]["AmountRead"] | null;
+            /** Additionnumber */
+            additionNumber?: number | null;
+            /** Additionofjobid */
+            additionOfJobId?: string | null;
             amount?: components["schemas"]["AmountRead"] | null;
             answerState: components["schemas"]["JobAnswerState"];
             /** Answeredat */
@@ -17289,6 +17296,14 @@ export interface components {
             rateSource: components["schemas"]["RateSource"] | null;
             /** Ratevalidfrom */
             rateValidFrom: string | null;
+            /** Replaceslinegross */
+            replacesLineGross?: string | null;
+            /** Replacesmoregross */
+            replacesMoreGross?: string | null;
+            /** Replacespositionid */
+            replacesPositionId?: string | null;
+            /** Replacestext */
+            replacesText?: string | null;
             /** Sortindex */
             sortIndex: number;
             state: components["schemas"]["PositionState"];
@@ -18328,6 +18343,8 @@ export interface components {
          *     the customer answered them. Never changed again.
          */
         RemovedJobRead: {
+            /** Additionnumber */
+            additionNumber?: number | null;
             /** Answers */
             answers: components["schemas"]["JobAnswerRead"][];
             billingCategory: components["schemas"]["BillingCategory"];

@@ -657,7 +657,9 @@ def _review(
     if order.cost_ceiling is not None and totals is not None and totals.rounded_total > order.cost_ceiling:
         warnings.append(_finding(WARN_ABOVE_COST_CEILING))
     with_positions = {p.job_id for p in positions}
-    empty = [job.id for job in _billed_jobs(jobs) if job.id not in with_positions]
+    # KAN-1005 PR-6: an «Ergänzung» whose changed lines were taken over into its job on the yes
+    # holds nothing by design — not an accepted job without a position.
+    empty = [job.id for job in _billed_jobs(jobs) if job.id not in with_positions and job.addition_number is None]
     if empty:
         warnings.append(_finding(WARN_JOB_WITHOUT_POSITION, jobs=empty))
     if address is None:

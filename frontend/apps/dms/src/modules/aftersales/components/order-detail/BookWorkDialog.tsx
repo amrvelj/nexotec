@@ -7,6 +7,7 @@ import type { PlannerWarningConfirmation, ServiceOrderJobRead, ServiceOrderRead,
 import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
 import { unconfirmedWarnings, wallClock, zurichInstant, zurichToday } from '../../../planning'
 import { PlannerWarnings } from './PlannerWarnings'
+import { jobTitle } from './jobTitle'
 import { RefusalAlert } from './RefusalAlert'
 import { usePlannerResources } from './usePlannerResources'
 
@@ -100,7 +101,7 @@ export function BookWorkDialog({
     <FormDialog
       opened={opened}
       onClose={onClose}
-      title={t('serviceOrder.planning.bookTitle', { job: job.name })}
+      title={t('serviceOrder.planning.bookTitle', { job: jobTitle(t, job) })}
       onSubmit={submit}
       submitLabel={warnings ? t('planner.booking.saveAnyway') : t('serviceOrder.planning.book')}
       cancelLabel={t('common.cancel')}

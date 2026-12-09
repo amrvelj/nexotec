@@ -27,6 +27,7 @@ from tests.aftersales.service_order_support import (
     labour_by_time,
     make_betrieb,
     new_order,
+    waits_again,
 )
 from tests.identity_support import create_user
 from tests.postgres_only import POSTGRES_SQL
@@ -430,7 +431,9 @@ def test_a_no_to_a_job_that_waited_again_at_the_fail_does_not_end_it(client, db_
     job_id = order["jobs"][1]["id"]
     order = _ok(add_position(client, betrieb, order, job_id, **labour_by_time(betrieb, "0.5", text="Licht")), 201)
     order = _accept(client, betrieb, order, job_id)
-    # Its amount moves: it waits for the customer's answer again (ruling 30).
+    # It waits for the customer's answer again (slice 1's reset, still in older orders).
+    waits_again(db_session, job_id)
+    order = _read(client, betrieb, order)
     order = _ok(add_position(client, betrieb, order, job_id, **labour_by_time(betrieb, "0.2", text="Birne")), 201)
     assert order["jobs"][1]["answerState"] == "waiting"
     failed = _ok(_check(client, betrieb, order, passed=False, note="Pedal weich"), 201)
@@ -445,8 +448,9 @@ def test_a_no_to_a_job_that_waited_again_at_the_fail_does_not_end_it(client, db_
 def test_a_fail_holds_the_car_in_work_while_its_job_waits_for_the_answer_to_a_priced_rework(
     client, db_session, betrieb, worked
 ):
-    """S1 of the full review: a priced rework position makes the failed job wait (ruling 30);
-    the fail still holds, so the car stays «in work», never «checked»."""
+    """S1 of the full review: a priced rework position waits for the customer's answer (its
+    «Ergänzung», KAN-1005 PR-6; or the failed job waiting again in an older order); the fail still
+    holds, so the car stays «in work», never «checked»."""
 
     order, tech = worked
     order, _job_b = _second_job_worked(client, betrieb, order, tech)
@@ -454,6 +458,14 @@ def test_a_fail_holds_the_car_in_work_while_its_job_waits_for_the_answer_to_a_pr
     job_a = failed["jobs"][0]["id"]
     order = _ok(add_position(client, betrieb, failed, job_a, **labour_by_time(betrieb, "0.5", text="Entlüften")),
                 201)
+    # KAN-1005 PR-6: the priced rework is an asked addition — its «Ergänzung» waits, job A stays accepted.
+    (addition,) = [job for job in order["jobs"] if job["additionOfJobId"] == job_a]
+    assert (order["jobs"][0]["answerState"], addition["answerState"]) == ("accepted", "waiting")
+    assert _status(db_session, order) is WorkshopStatus.IN_WORK
+    assert order["qualityCheckFailed"] is True
+    # The same on a job that waits again (slice 1's reset, still in older orders).
+    waits_again(db_session, job_a)
+    order = _read(client, betrieb, order)
     assert order["jobs"][0]["answerState"] == "waiting"
     assert _status(db_session, order) is WorkshopStatus.IN_WORK
     assert order["qualityCheckFailed"] is True
@@ -468,7 +480,9 @@ def test_done_work_needing_the_check_still_needs_it_while_its_job_waits_again(cl
     assert _status(db_session, order) is WorkshopStatus.WORK_DONE
     job_a = order["jobs"][0]["id"]
     order = _read(client, betrieb, order)
-    # Its amount moves: a priced labour position on job A, never worked.
+    # It waits again (slice 1's reset, still in older orders), and gets a priced labour position, never worked.
+    waits_again(db_session, job_a)
+    order = _read(client, betrieb, order)
     order = _ok(add_position(client, betrieb, order, job_a, **labour_by_time(betrieb, "0.2", text="Nachziehen")), 201)
     assert order["jobs"][0]["answerState"] == "waiting"
     assert _status(db_session, order) is WorkshopStatus.WORK_DONE
@@ -487,11 +501,12 @@ def test_no_check_while_a_clock_runs_on_the_order(client, db_session, betrieb, w
     order = _accept(client, betrieb, order, job_id)
     position = next(p["id"] for p in order["jobs"][1]["positions"] if p["kind"] == "labour_time")
     _ok(client.post(f"/v1/technician/positions/{position}/clock", json={}, headers=_tech(betrieb, tech)), 201)
-    # A confirmed change makes the job wait; the work goes on (check 6).
+    # A confirmed change opens the job's «Ergänzung», which waits; the work goes on (check 6, check 136).
     order = _read(client, betrieb, order)
     order = _ok(add_position(client, betrieb, order, job_id, confirmWhileClocked=True,
                              **labour_by_time(betrieb, "0.2", text="Birne")), 201)
-    assert order["jobs"][1]["answerState"] == "waiting"
+    assert order["jobs"][1]["answerState"] == "accepted"
+    assert [job["answerState"] for job in order["jobs"] if job["additionOfJobId"] == job_id] == ["waiting"]
     assert order["qualityCheckRefusal"] == "service_order_check_work_not_done"
     refused = _check(client, betrieb, order, passed=True)
     assert refused.status_code == 409 and _reason(refused) == "service_order_check_work_not_done"
@@ -626,7 +641,10 @@ def test_kan891_a_position_needing_the_check_cannot_be_deleted_while_a_fail_is_o
     order, _tech_id = worked
     failed = _ok(_check(client, betrieb, order, passed=False, note="Pedal weich"), 201)
     job_id = failed["jobs"][0]["id"]
-    order = _ok(add_position(client, betrieb, failed, job_id,
+    # On the judged job itself: it waits again (slice 1's reset, still in older orders). On an
+    # accepted job the rework would be an «Ergänzung», which the check did not judge.
+    waits_again(db_session, job_id)
+    order = _ok(add_position(client, betrieb, _read(client, betrieb, failed), job_id,
                              **labour_by_time(betrieb, "0.5", text="Nacharbeit", checkNeeded=True)), 201)
     rework = next(p["id"] for p in _labour(order) if p["text"] == "Nacharbeit")
     refused = client.delete(f"/v1/service-orders/{order['id']}/positions/{rework}",
@@ -658,8 +676,9 @@ def test_kan891_the_mark_is_the_projections_and_its_one_writer_is_refresh(client
 
 
 def test_kan891_a_rework_re_priced_keeps_the_mark_and_the_tick_until_a_pass(client, db_session, betrieb, worked):
-    """Reopening the failed work and pricing a rework makes its job wait for the customer again:
-    the fail stays open — the mark, and «Prüfung nötig» on the judged work (KAN-891 review)."""
+    """Reopening the failed work and pricing a rework (an «Ergänzung» since KAN-1005 PR-6, or the
+    job waiting again in an older order): the fail stays open — the mark, and «Prüfung nötig» on
+    the judged work (KAN-891 review)."""
 
     order, tech = worked
     failed = _ok(_check(client, betrieb, order, passed=False, note="Pedal weich"), 201)
@@ -669,7 +688,13 @@ def test_kan891_a_rework_re_priced_keeps_the_mark_and_the_tick_until_a_pass(clie
     order = _read(client, betrieb, failed)
     job_id = order["jobs"][0]["id"]
     order = _ok(add_position(client, betrieb, order, job_id, **labour_by_time(betrieb, "0.5", text="Nacharbeit")), 201)
-    assert order["jobs"][0]["answerState"] == "waiting"
+    # KAN-1005 PR-6: the rework is an «Ergänzung»; the judged job stays accepted, the fail open.
+    assert order["jobs"][0]["answerState"] == "accepted"
+    assert order["qualityCheckFailed"] is True
+    assert _labour(order)[0]["holdsFailedCheck"] is True
+    # The same on the judged job waiting again (slice 1's reset, still in older orders).
+    waits_again(db_session, job_id)
+    order = _read(client, betrieb, order)
     assert order["qualityCheckFailed"] is True
     assert _labour(order)[0]["holdsFailedCheck"] is True
     refused = client.patch(f"/v1/service-orders/{order['id']}/positions/{position}", json={"checkNeeded": False},
@@ -691,7 +716,10 @@ def test_kan891_a_job_holding_the_fail_cannot_be_deleted(client, db_session, bet
                     headers=_tech(betrieb, tech, if_match=_read(client, betrieb, order)["version"])))
     failed = _ok(_check(client, betrieb, _read(client, betrieb, order), passed=False, note="Pedal weich"), 201)
     job_id = failed["jobs"][0]["id"]
-    order = _ok(add_position(client, betrieb, failed, job_id, **labour_by_time(betrieb, "0.5", text="Nacharbeit")), 201)
+    # It waits again (slice 1's reset, still in older orders): a waiting job could be deleted.
+    waits_again(db_session, job_id)
+    order = _ok(add_position(client, betrieb, _read(client, betrieb, failed), job_id,
+                             **labour_by_time(betrieb, "0.5", text="Nacharbeit")), 201)
     assert order["jobs"][0]["answerState"] == "waiting"
     refused = client.delete(f"/v1/service-orders/{order['id']}/jobs/{job_id}",
                             headers=headers(betrieb, if_match=order["version"]))
