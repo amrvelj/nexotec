@@ -1,5 +1,6 @@
 import { QueryClient, type Query } from '@tanstack/react-query'
 import { onApiWrite } from './client'
+import { retryUnlessRefused } from '../shared/refusal'
 
 /**
  * KAN-993 (ADR in the Target Architecture): how long an answer counts as fresh.
@@ -60,9 +61,16 @@ export function staleOnWrite(client: QueryClient): () => void {
 }
 
 /** The app's one QueryClient (main.tsx). It lives as long as the page, so its
- * write subscription is never ended. */
+ * write subscription is never ended.
+ *
+ * KAN-1084 (ADR-334): no query retries a refusal (403) or a list past
+ * `fetchEveryPage`'s page limit — each is final and said at once; anything
+ * else is tried three times, as TanStack Query's own default. A query that
+ * names its own `retry` (a 404 that means «none», a plate-read limit) keeps it. */
 export function createQueryClient(): QueryClient {
-  const client = new QueryClient({ defaultOptions: { queries: { staleTime: DEFAULT_STALE_TIME_MS } } })
+  const client = new QueryClient({
+    defaultOptions: { queries: { staleTime: DEFAULT_STALE_TIME_MS, retry: retryUnlessRefused } },
+  })
   staleOnWrite(client)
   return client
 }

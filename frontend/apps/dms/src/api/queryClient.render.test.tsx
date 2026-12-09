@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { QueryClientProvider, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { describe, expect, it, vi } from 'vitest'
 import { createQueryClient } from './queryClient'
-import { api } from './client'
+import { ApiError, api } from './client'
 import { installFakeBackend } from '../test/fakeBackend'
 
 /**
@@ -147,5 +147,44 @@ describe('the app QueryClient (KAN-993)', () => {
       const load = await remountAfter(() => api.post('/dealerships/d1/standard-text-previews', preview))
       expect(load).toHaveBeenCalledTimes(2)
     })
+  })
+})
+
+/**
+ * KAN-1084 (ADR-334): the app QueryClient retries no refusal. A 403 is said at
+ * once — before, every list without its own `retry` tried it three times with
+ * back-off (about seven seconds of loading rows) — while any other failure is
+ * still tried again.
+ */
+describe('the app QueryClient and a refusal (KAN-1084)', () => {
+  function Read({ load }: { load: () => Promise<string> }) {
+    const query = useQuery({ queryKey: ['kan1084', load], queryFn: load })
+    if (query.isError) return <p>failed</p>
+    return <p>{query.data ?? 'loading'}</p>
+  }
+
+  it('asks a refused read once and says it at once', async () => {
+    const load = vi.fn(async (): Promise<string> => {
+      throw new ApiError(403, 'forbidden', 'no', null)
+    })
+    mount(<Read load={load} />, createQueryClient())
+
+    expect(await screen.findByText('failed', undefined, { timeout: 500 })).toBeInTheDocument()
+    expect(load).toHaveBeenCalledTimes(1)
+  })
+
+  it('still tries another failure again', async () => {
+    let calls = 0
+    const load = vi.fn(async (): Promise<string> => {
+      calls += 1
+      if (calls === 1) throw new ApiError(503, 'unavailable', 'later', null)
+      return 'answered'
+    })
+    const client = createQueryClient()
+    client.setDefaultOptions({ queries: { ...client.getDefaultOptions().queries, retryDelay: 0 } })
+    mount(<Read load={load} />, client)
+
+    expect(await screen.findByText('answered')).toBeInTheDocument()
+    expect(load).toHaveBeenCalledTimes(2)
   })
 })

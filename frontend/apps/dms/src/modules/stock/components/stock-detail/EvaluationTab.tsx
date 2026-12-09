@@ -4,7 +4,8 @@ import { Alert, Anchor, Button, Group, Loader } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { OverviewCard, ValuationStatusBadge, slate, spacing } from '@nexotec/ui-kit'
-import { ApiError, api } from '../../../../api/client'
+import { api } from '../../../../api/client'
+import { isRefused } from '../../../../shared/refusal'
 import type { StockItemValuationList, StockItemValuationRead, ValuationRead } from '../../../../api/types'
 import { useCanWrite } from '../../../../auth/useCanWrite'
 import { formatCurrencyChf, formatDateTime, formatNumber, formatSignedCurrencyChf } from '../../../../utils/format'
@@ -44,7 +45,6 @@ export function EvaluationTab({ stockItemId, locale, vin, vehicleId, firstRegist
   const query = useQuery({
     queryKey,
     queryFn: () => api.get<StockItemValuationList>(`/inventory/stock-items/${stockItemId}/valuations`),
-    retry: (failureCount, error) => !(error instanceof ApiError && error.status === 403) && failureCount < 3,
   })
   const current = query.data?.items[0] ?? null
   // «Neue Bewertung» on a valued car is a revaluation of the current one:
@@ -57,7 +57,7 @@ export function EvaluationTab({ stockItemId, locale, vin, vehicleId, firstRegist
 
   if (query.isLoading) return <Loader />
   if (query.isError) {
-    const refused = query.error instanceof ApiError && query.error.status === 403
+    const refused = isRefused(query.error)
     return (
       <Alert color={refused ? 'yellow' : 'red'} role="alert">
         {t(refused ? 'stockDetail.evaluation.notPermitted' : 'stockDetail.evaluation.failedToLoad')}

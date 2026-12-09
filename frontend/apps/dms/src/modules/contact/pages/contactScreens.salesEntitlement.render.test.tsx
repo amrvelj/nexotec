@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest'
 import { Route, Routes } from 'react-router-dom'
-import { QueryClient } from '@tanstack/react-query'
+import type { QueryClient } from '@tanstack/react-query'
+import { createQueryClient } from '../../../api/queryClient'
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
@@ -142,9 +143,11 @@ describe('Contact detail for a role that may not read sales (KAN-869)', () => {
       { match: /^\/sales\/offers$/, handler: forbidden },
       { match: /^\/sales\/contracts$/, handler: forbidden },
     ])
-    // The app's own client retries a failed read three times with backoff (main.tsx); a refusal is
-    // not retried, so the sentence shows at once rather than after some seven seconds.
-    renderDetail('/contacts/c1', new QueryClient({ defaultOptions: { queries: { gcTime: 0 } } }))
+    // The app's own client (api/queryClient.ts) retries a failed read three times with backoff; a
+    // refusal is not retried (KAN-1084), so the sentence shows at once rather than after some seven seconds.
+    const queryClient = createQueryClient()
+    queryClient.setDefaultOptions({ queries: { ...queryClient.getDefaultOptions().queries, gcTime: 0 } })
+    renderDetail('/contacts/c1', queryClient)
 
     await user.click(await screen.findByRole('tab', { name: new RegExp(offersTab()) }))
     expect(await screen.findByText(i18n.t('contactDetail.errors.offersContractsNotPermitted'))).toBeInTheDocument()

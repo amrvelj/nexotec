@@ -8,8 +8,9 @@ import { Alert, Loader } from '@mantine/core'
 import { Warehouse } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Badge, DetailHeader, DetailTabs, StockConditionBadge, StockLifecycleBadge, StockReservationBadge, useSetBreadcrumb, type DetailTab } from '@nexotec/ui-kit'
-import { ApiError, api } from '../../../../api/client'
-import { fetchEveryPage, TooManyPagesError } from '../../../../api/fetchEveryPage'
+import { api } from '../../../../api/client'
+import { fetchEveryPage } from '../../../../api/fetchEveryPage'
+import { isRefused } from '../../../../shared/refusal'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
 import { translatedStockConditionLabel, translatedStockLifecycleLabel, translatedStockReservationLabel } from '../../stockOptions'
 import { DetailsTab, type DetailsTabAction } from './DetailsTab'
@@ -307,13 +308,11 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
     // KAN-953: every page, so no deal is cut off.
     queryFn: () => fetchEveryPage<SalesOfferRead>(`/sales/offers?stockItemId=${id}`),
     enabled: Boolean(id) && salesEntitled,
-    retry: retryUnlessRefused,
   })
   const contractsQuery = useQuery({
     queryKey: ['stock-item', id, 'contracts'],
     queryFn: () => fetchEveryPage<SalesContractRead>(`/sales/contracts?stockItemId=${id}`),
     enabled: Boolean(id) && salesEntitled,
-    retry: retryUnlessRefused,
   })
   const dealCount =
     offersQuery.data && contractsQuery.data ? toContactDealRows(offersQuery.data.items, contractsQuery.data.items).length : undefined
@@ -434,7 +433,7 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
           contracts={contractsQuery.data?.items ?? []}
           loading={offersQuery.isLoading || contractsQuery.isLoading}
           error={
-            [offersQuery.error, contractsQuery.error].some(isRefusal)
+            [offersQuery.error, contractsQuery.error].some(isRefused)
               ? t('stockDetail.errors.offersContractsNotPermitted')
               : offersQuery.isError || contractsQuery.isError
                 ? t('stockDetail.errors.failedToLoadOffersContracts')
@@ -453,11 +452,4 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
       )}
     </div>
   )
-}
-
-const isRefusal = (error: unknown) => error instanceof ApiError && error.status === 403
-
-function retryUnlessRefused(failureCount: number, error: unknown) {
-  // KAN-953: a list past fetchEveryPage's page limit is final too.
-  return !isRefusal(error) && !(error instanceof TooManyPagesError) && failureCount < 3
 }
