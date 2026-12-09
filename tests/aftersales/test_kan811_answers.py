@@ -138,6 +138,19 @@ def test_correcting_the_text_changes_nothing(client, db_session, betrieb):
     assert [job for job in order["jobs"] if job["additionOfJobId"]] == []
 
 
+def test_a_job_that_waited_again_before_kan1005_pr6_still_reads_accepted_before_with_its_figure(
+    client, db_session, betrieb
+):
+    """«Accepted before: CHF x» (ruling 30) stays readable on the jobs slice 1's reset left waiting."""
+
+    order, job_id = _accepted(client, db_session, betrieb)
+    waits_again(db_session, job_id)
+
+    job = _job(_ok(client.get(f"/v1/service-orders/{order['id']}", headers=headers(betrieb))), job_id)
+
+    assert (job["answerState"], job["acceptedBefore"]) == ("waiting", {"net": "150.00", "gross": "162.15"})
+
+
 # --- declined; the refusals of table 3.2 ---------------------------------------------------------------
 
 

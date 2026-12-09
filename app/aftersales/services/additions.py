@@ -352,13 +352,20 @@ class Settled:
 
     addition_position: ServiceOrderPosition | None
     price_change: ServiceOrderPriceChange | None
+    # An open «Preisänderung» of the line was withdrawn (its price typed again, or lower).
+    withdrew: bool = False
 
 
 def settle_change(
     db: Session, *, order: ServiceOrder, job: ServiceOrderJob, position: ServiceOrderPosition,
-    before_hours: Fraction | None, before_price: PriceFacts, actor_id: uuid.UUID,
+    before_hours: Fraction | None, before_price: PriceFacts, actor_id: uuid.UUID, price_sent: bool = False,
 ) -> Settled:
-    """After a line of `job` was changed in place (not yet flushed): when the change is asked, the
+    """`price_sent`: the change typed a price, whatever it is. A price typed at or below the
+    agreed one withdraws the line's open «Preisänderung» even when the line's own price does not
+    move (the advisor takes back a raise typed by mistake); the same raised price typed again
+    keeps the open item as it is.
+
+    After a line of `job` was changed in place (not yet flushed): when the change is asked, the
     one function measures the line against what the customer agreed to — the hours of his last
     yes, the price of that yes or of a «Preisänderung» he accepted since — never against the
     line's last figure. The extra quantity moves to the «Ergänzung» (the line keeps the answered
@@ -369,11 +376,19 @@ def settle_change(
 
     new_price = PriceFacts.of(position)
     price_moved = new_price != before_price
-    if price_moved:
+    still_open = _open_change(db, order=order, position_id=position.id)
+    withdrew = False
+    if still_open is not None and _same_price(new_price, still_open):
+        # The raise typed again: the open item stands; the line stays at the agreed price.
+        before_price.put_on(position)
+        new_price, price_moved = before_price, False
+    elif still_open is not None and (price_moved or price_sent):
+        withdrew = True
+    if withdrew:
         withdraw_open(db, order=order, position_id=position.id, actor_id=actor_id)
     acceptance = acceptance_that_asks(db, job)
     if acceptance is None:
-        return Settled(addition_position=None, price_change=None)
+        return Settled(addition_position=None, price_change=None, withdrew=withdrew)
     agreed = agreed_lines(db, acceptance=acceptance, job=job)
     # A yes recorded before the lines were kept: the line as it stood just before the change.
     measure = (agreed or {}).get(position.id) or Answered(hours=before_hours, price=before_price.price())
@@ -390,7 +405,27 @@ def settle_change(
         agreed_facts = PriceFacts.agreed(measure, before=before_price, actor_id=actor_id)
         change = _raise(db, order=order, job=job, position=position, old=agreed_facts, new=new_price, actor_id=actor_id)
         agreed_facts.put_on(position)
-    return Settled(addition_position=moved, price_change=change)
+    return Settled(addition_position=moved, price_change=change, withdrew=withdrew)
+
+
+def _open_change(db: Session, *, order: ServiceOrder, position_id: uuid.UUID) -> ServiceOrderPriceChange | None:
+    answered = select(ServiceOrderPriceChangeAnswer.price_change_id)
+    return db.scalar(
+        select(ServiceOrderPriceChange)
+        .where(
+            ServiceOrderPriceChange.service_order_id == order.id,
+            ServiceOrderPriceChange.position_id == position_id,
+            ServiceOrderPriceChange.id.not_in(answered),
+        )
+        .order_by(ServiceOrderPriceChange.raised_at.desc(), ServiceOrderPriceChange.id.desc())
+        .limit(1)
+    )
+
+
+def _same_price(facts: PriceFacts, change: ServiceOrderPriceChange) -> bool:
+    return (facts.unit_price, facts.price_entered, facts.vat_rate) == (
+        change.new_unit_price, change.new_price_entered, change.new_vat_rate,
+    )
 
 
 def _split_off(

@@ -37,6 +37,7 @@ from tests.aftersales.service_order_support import (
 )
 from tests.append_only_support import assert_delete_refused, assert_update_refused
 from tests.identity_support import create_user
+from tests.postgres_only import POSTGRES_SQL
 
 
 @pytest.fixture()
@@ -350,6 +351,38 @@ def test_check_143_a_raise_that_leaves_the_line_as_it_was_moves_the_orders_versi
     assert "service_order_position_changed" in {item["action"] for item in history}
 
 
+def test_check_143_typing_the_agreed_price_again_takes_back_a_raise_typed_by_mistake(client, db_session, betrieb):
+    """The advisor typed 180 by mistake: typing the agreed 150 again withdraws the open item (the
+    line did not move, the order did), and «Rechnungsbereit» is no longer held by it. The accepted
+    price was typed, so the retyped one is the very same price, source and all."""
+
+    order = add_job(client, betrieb, new_order(client, db_session, betrieb), "Bremsen vorne")
+    job_id = order["jobs"][0]["id"]
+    order = _ok(add_position(client, betrieb, order, job_id,
+                             **labour_by_time(betrieb, "1", unitPrice="150.00", priceEntered="net")))
+    position_id = order["jobs"][0]["positions"][0]["id"]
+    order = _ok(_answer(client, betrieb, order, {"jobId": job_id, "result": "accepted"}))
+    order = _ok(_patch(client, betrieb, order, position_id, unitPrice="180.00", priceEntered="net"))
+    raised_version = order["version"]
+
+    order = _ok(_patch(client, betrieb, order, position_id, unitPrice="150.00", priceEntered="net"))
+
+    line = _job(order, job_id)["positions"][0]
+    assert (line["unitPrice"]["amount"], [c["state"] for c in line["priceChanges"]]) == ("150.0000", ["withdrawn"])
+    assert order["version"] > raised_version
+    assert "service_order_billing_price_change_open" not in _billing_stops(client, betrieb, order)
+
+
+def test_check_143_the_raised_price_typed_again_keeps_the_open_item_as_it_is(client, db_session, betrieb):
+    order, job_id, position_id = _accepted(client, db_session, betrieb)
+    order = _ok(_patch(client, betrieb, order, position_id, unitPrice="180.00", priceEntered="net"))
+
+    order = _ok(_patch(client, betrieb, order, position_id, unitPrice="180.00", priceEntered="net"))
+
+    line = _job(order, job_id)["positions"][0]
+    assert (line["unitPrice"]["amount"], [c["state"] for c in line["priceChanges"]]) == ("150.0000", ["open"])
+
+
 def test_check_143_a_gross_price_is_compared_by_its_net_figure(client, db_session, betrieb):
     order, job_id, position_id = _accepted(client, db_session, betrieb)
 
@@ -392,6 +425,7 @@ def test_a_price_change_is_another_betriebs_404_and_needs_if_match(client, db_se
     assert technician.status_code == 403
 
 
+@POSTGRES_SQL
 def test_a_price_change_and_its_answer_cannot_be_changed_directly_in_the_database(
     client, db_session, betrieb, engine
 ):

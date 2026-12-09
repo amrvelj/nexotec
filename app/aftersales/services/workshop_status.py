@@ -253,8 +253,8 @@ def labour_to_check_of(
 ) -> list[ServiceOrderPosition]:
     """The labour whose «Prüfung nötig» counts (section 3.6, «no position has check needed»):
     the counted labour, and labour **done** on a job that was accepted and now waits for the
-    customer's answer again (ruling 30) — work done that needs the check does not stop needing
-    it because its job's amount moved. Not a declined or stopped job's, not a job never
+    customer's answer again (ruling 30; since KAN-1005 PR-6 only in orders from before it) — work
+    done that needs the check does not stop needing it because its job's amount moved. Not a declined or stopped job's, not a job never
     accepted (KAN-815 review). `jobs`, `positions`, `answers`: the order's live jobs, its
     positions and all of its answers, as the caller has read them (KAN-1039)."""
 
@@ -309,7 +309,7 @@ def fail_positions_of(
     """The positions that hold a failed check open (Anto, 2026-12-01, KAN-891 Q3 option A): when
     the order's latest check failed, its labour carrying «Prüfung nötig» on a job that check judged
     (`judged_job_ids`) which the customer has neither declined nor stopped — whatever the job's
-    answer state otherwise (a rework re-priced makes it wait again) and whether the position is
+    answer state otherwise (in orders from before KAN-1005 PR-6, a rework re-priced made it wait again) and whether the position is
     done or open again. Empty when no fail is open. `every_job`, `positions`, `checks`: the order's
     jobs, its positions and its checks newest first, as the caller has read them (KAN-1039).
 

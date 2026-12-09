@@ -618,17 +618,19 @@ def change_position(
             position.check_needed = data.check_needed
     position.updated_by = actor_id
     settled = None
-    if _snapshot(position) != before:
+    if _snapshot(position) != before or data.price_set:
         # KAN-1005 PR-6: the extra quantity moves to the «Ergänzung», a higher price becomes a
         # «Preisänderung», anything lower is applied as typed — the job stays accepted.
         settled = additions.settle_change(
             db, order=order, job=job, position=position, before_hours=before_hours, before_price=before_price,
-            actor_id=actor_id,
+            actor_id=actor_id, price_sent=data.price_set,
         )
     after = _snapshot(position)
     # A raise that leaves the line as it was still changes the order (its item, its stop): the
     # version moves and the history says so (ADR-224).
-    if after != before or (settled is not None and (settled.price_change or settled.addition_position)):
+    if after != before or (
+        settled is not None and (settled.price_change or settled.addition_position or settled.withdrew)
+    ):
         record_order_change(
             db, order, action="service_order_position_changed", actor_id=actor_id, before=before, after=after
         )
