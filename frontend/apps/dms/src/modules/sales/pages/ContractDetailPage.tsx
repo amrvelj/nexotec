@@ -24,6 +24,7 @@ import {
 import { SalesDocumentsSection } from '../components/SalesDocumentsSection'
 import { RequestInvoiceDialog, type RequestInvoiceBody } from '../components/contract-detail/RequestInvoiceDialog'
 import { DealOwnerSelect } from '../components/deal-workspace/DealOwnerSelect'
+import { DealLeasingContainer } from '../components/deal-workspace/DealLeasingContainer'
 import { InventoryNumberLink } from '../components/deal-workspace/InventoryNumberLink'
 import { buildDealTakeOverAction } from '../components/dealRowMenu'
 import { useAuth } from '../../../auth/AuthContext'
@@ -87,6 +88,8 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
   // and drop the typed one (the edit section unmounts on confirm), so the
   // primary action waits for both.
   const [pricingUnsaved, setPricingUnsaved] = useState(false)
+  // KAN-943 — a leasing figure waiting out its debounce holds it too.
+  const [leasingUnsaved, setLeasingUnsaved] = useState(false)
   const overlay = useOverlay()
 
   const contractQuery = useQuery({
@@ -220,7 +223,7 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
 
   const confirm = async () => {
     const contract = contractQuery.data
-    if (!contract || pricingUnsaved || saves.pending > 0) return
+    if (!contract || pricingUnsaved || leasingUnsaved || saves.pending > 0) return
     setConfirmError(null)
     try {
       const path = `/sales/contracts/${id}/confirm`
@@ -302,7 +305,7 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
   // contract_priced_without_inputs) — say so instead of offering editors;
   // only its buyer can still be picked, when it has none (KAN-315).
   const pricedWithoutInputs = contract.vehicleSnapshotFrozenAt == null && contract.grossPrice != null
-  const isSaving = pricingUnsaved || saves.pending > 0
+  const isSaving = pricingUnsaved || leasingUnsaved || saves.pending > 0
   const confirmDisabledReason = !isPending
     ? t('contractDetail.actions.confirmDisabledReason')
     : hasNoBuyer
@@ -517,7 +520,14 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
           <DealVehicleContainer {...containerProps} onOpenStockItem={openStockItemOverlay} />
           <DealPricingContainer {...containerProps} onOpenStockItem={openStockItemOverlay} onUnsavedChange={setPricingUnsaved} />
           <DealTradeInContainer {...containerProps} />
+          {/* KAN-943 — the offer's leasing figures, edited here while pending. */}
+          <DealLeasingContainer deal={contract} patch={patchContract} onUnsavedChange={setLeasingUnsaved} />
         </Stack>
+      )}
+
+      {/* KAN-943 — a contract past editing shows the figures it was signed with. */}
+      {!(isPending && !pricedWithoutInputs) && contract.financing === 'leasing' && (
+        <DealLeasingContainer deal={contract} patch={patchContract} readOnly />
       )}
 
       <SalesDocumentsSection ownerType="contract" ownerId={id} />

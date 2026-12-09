@@ -23,6 +23,7 @@ def record_odometer_reading(
     source: OdometerSource,
     recording_tenant_id: uuid.UUID,
     commit: bool = True,
+    plausible_as_of_reading_date: bool = False,
 ) -> VehicleOdometerReading:
     """A lower reading is accepted and flagged, never rejected (amended
     FR-V-07) — implausible is decided once, here, against whatever the
@@ -32,9 +33,16 @@ def record_odometer_reading(
 
     `commit=False` flushes only: a consumer's harness commits the reading
     with its processed-event row (KAN-813).
+
+    `plausible_as_of_reading_date` (KAN-1089): a reading recorded late for
+    a day in the past is judged against the reading the car had on that
+    day — the latest dated on or before it — not against one taken since,
+    which a genuine older reading is naturally lower than.
     """
 
-    current = current_mileage(db, vehicle_id=vehicle_id)
+    current = current_mileage(
+        db, vehicle_id=vehicle_id, on_or_before=reading_date if plausible_as_of_reading_date else None
+    )
     implausible = current is not None and value < current.value
 
     reading = VehicleOdometerReading(
@@ -54,17 +62,20 @@ def record_odometer_reading(
     return reading
 
 
-def current_mileage(db: Session, *, vehicle_id: uuid.UUID) -> VehicleOdometerReading | None:
+def current_mileage(
+    db: Session, *, vehicle_id: uuid.UUID, on_or_before: dt.date | None = None
+) -> VehicleOdometerReading | None:
     """Most recent reading BY READING DATE, not insert date — an implausible
     (lower) reading never displaces a genuinely later, higher one just
     because it was entered afterwards; ties broken by insert order via id.
+    `on_or_before` asks what was current on that day (KAN-1089).
     """
 
+    stmt = select(VehicleOdometerReading).where(VehicleOdometerReading.vehicle_id == vehicle_id)
+    if on_or_before is not None:
+        stmt = stmt.where(VehicleOdometerReading.reading_date <= on_or_before)
     return db.scalar(
-        select(VehicleOdometerReading)
-        .where(VehicleOdometerReading.vehicle_id == vehicle_id)
-        .order_by(VehicleOdometerReading.reading_date.desc(), VehicleOdometerReading.id.desc())
-        .limit(1)
+        stmt.order_by(VehicleOdometerReading.reading_date.desc(), VehicleOdometerReading.id.desc()).limit(1)
     )
 
 

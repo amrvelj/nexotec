@@ -164,6 +164,14 @@ class ConfigurationTyreSpecRead(CamelModel):
     is_standard: bool | None
 
 
+class ConfigurationVehicleLinkRead(CamelModel):
+    """KAN-1090 — the vehicle-mdm record a configuration carrying this VIN is linked to on its
+    save: its id (for the record's readings) and its vehicle number. Never a plate (ADR-085)."""
+
+    vehicle_id: uuid.UUID
+    vehicle_number: str
+
+
 class ConfigurationRead(CamelModel):
     id: uuid.UUID
     tenant_id: uuid.UUID

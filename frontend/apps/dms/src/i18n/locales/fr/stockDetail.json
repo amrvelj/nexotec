@@ -32,7 +32,6 @@
   },
   "commercial": {
     "title": "Commercial",
-    "odometerKm": "Kilométrage",
     "listPrice": "Prix catalogue",
     "effectivePrice": "Prix effectif"
   },
@@ -40,7 +39,8 @@
     "title": "Véhicule",
     "vehicleLabel": "Désignation",
     "vehicleLabelFollowsConfiguration": "La désignation suit la configuration du véhicule.",
-    "vehicleId": "ID véhicule"
+    "vehicleNumber": "N° véhicule",
+    "openVehicle": "Ouvrir la fiche du véhicule"
   },
   "errors": {
     "failedToLoad": "Échec du chargement",
@@ -137,7 +137,9 @@
     }
   },
   "publishing": {
-    "blockingBannerTitle": "{{count, number}} point(s) empêchent la publication",
+    "blockingBannerTitle_one": "{{count, number}} point empêche la publication",
+    "blockingBannerTitle_many": "{{count, number}} points empêchent la publication",
+    "blockingBannerTitle_other": "{{count, number}} points empêchent la publication",
     "blockingCondition": {
       "Lagerstatus": "Une commande d'usine n'est pas encore en stock.",
       "Bilder": "Aucune photo propre disponible.",
@@ -232,6 +234,8 @@
   "evaluation": {
     "title": "Évaluation",
     "empty": "Ce véhicule n’a pas encore d’évaluation.",
+    "emptyCanCreate": "Avec «Nouvelle évaluation», vous évaluez ce véhicule ici ; l’évaluation apparaît ensuite dans cette liste.",
+    "emptyCannotCreate": "Une évaluation est créée par une personne autorisée à écrire dans le module Évaluations ; elle apparaît ensuite ici.",
     "hint": "Les évaluations appartiennent au module Évaluations : une évaluation plus ancienne reste telle quelle et s’ouvre là-bas.",
     "newValuation": "Nouvelle évaluation",
     "current": "Actuelle",
@@ -249,7 +253,7 @@
     "edit": "Modifier la configuration",
     "editContract": "Modifier le contrat",
     "reservedByContract": "Un contrat réserve ce véhicule. Tant qu'il le réserve, la configuration reste inchangée : elle ne peut être modifiée qu'une fois le contrat annulé.",
-    "reloadDetails": "Recharger",
+    "reloadDetails": "Recharger les données du catalogue",
     "reloadDetailsHint": "Redemande à auto-i-dat les options, couleurs, données de pneus, images et l'étiquette-énergie et remplace les données enregistrées de cette entreprise.",
     "reloadDetailsError": "Les données du catalogue n'ont pas pu être rechargées.",
     "reloadDetailsDone": "Rechargé le {{date}}",

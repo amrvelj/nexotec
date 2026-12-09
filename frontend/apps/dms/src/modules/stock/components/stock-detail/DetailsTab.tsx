@@ -21,7 +21,7 @@ import { RecordPurchaseDialog } from './RecordPurchaseDialog'
 import { useStockConfigurationEditor } from './useStockConfigurationEditor'
 import { usePriceConfirmation } from './usePriceConfirmation'
 import { priceReference, type PriceReferenceKind } from '../../pricePlausibility'
-import type { ConfigurationRead, StockItemRead, ValuationRead } from '../../../../api/types'
+import type { ConfigurationRead, StockItemRead, ValuationRead, VehicleMdmDetailRead } from '../../../../api/types'
 
 export type DetailsTabAction = 'recordPurchase' | 'stornoPurchase' | 'attachConfiguration' | 'editConfiguration'
 
@@ -227,6 +227,14 @@ export function DetailsTab({
   const firstRegistrationDate =
     item.firstRegistrationDate ?? fromConfiguration.firstRegistrationDate ?? valuationQuery.data?.vehicleFirstRegistration ?? null
   const odometerKm = item.odometerKm ?? fromConfiguration.mileageKm ?? valuationQuery.data?.mileage ?? null
+  // KAN-949: the car's vehicle record is named by its number (F-000004) and opens it — never its
+  // raw id. Vehicle's own read, the Vehicle 360's cache key; a refused or failed read still links.
+  const vehicleQuery = useQuery({
+    queryKey: ['vehicle-mdm', item.vehicleId],
+    queryFn: () => api.get<VehicleMdmDetailRead>(`/vehicle-mdm/${item.vehicleId}`),
+    enabled: item.vehicleId != null,
+    retry: false,
+  })
   const shownVin = item.vin ?? item.tradeInVin ?? null
   const isTradeIn = isTradeInItem(item)
   const headline: { kind: 'effective' | 'list' | 'tradeInValue'; amount: string } | null =
@@ -270,7 +278,35 @@ export function DetailsTab({
         columns={4}
         items={[
           { label: t('stockDetail.spec.firstRegistrationDate'), value: firstRegistrationDate ? formatDateOnly(firstRegistrationDate, locale) : '—' },
-          { label: t('stockDetail.spec.odometerKm'), value: odometerKm != null ? formatKilometres(odometerKm) : '—' },
+          // KAN-949: the mileage is said once on the page — here, where it is edited (it was in
+          // the hero, again in the commercial card and a third time on the configuration card).
+          // It shows what the car is known to have done (the item's own reading, else its
+          // configuration's or trade-in valuation's); a save writes the item's own.
+          {
+            label: t('stockDetail.spec.odometerKm'),
+            value: (
+              <InlineEditField
+                value={odometerKm != null ? formatKilometres(odometerKm) : ''}
+                editValue={odometerKm != null ? String(odometerKm) : ''}
+                isEmpty={odometerKm == null}
+                emptyLabel={t('common.notSet')}
+                // KAN-950 (Anto, 2026-12-03): the shared mileage field — a «-» or a decimal refused in
+                // place, below the item's current reading saved only once confirmed; empty clears it.
+                renderEditor={(editor) => (
+                  <MileageInlineEditor {...editor} lastKnown={lastKnownMileage} ariaLabel={t('stockDetail.spec.odometerKm')} />
+                )}
+                onSave={(v) => {
+                  const parsed = parseMileage(v)
+                  if (parsed.kind === 'invalid' || parsed.kind === 'tooHigh') return Promise.reject(new MileageRefused())
+                  return onSaveField({ odometerKm: parsed.kind === 'km' ? parsed.km : null })
+                }}
+                describeError={(err) => (err instanceof MileageRefused ? t('common.mileage.invalid') : describeError(err))}
+                isConflict={isStaleVersion}
+                onReload={onReload}
+                reloadLabel={reloadLabel}
+              />
+            ),
+          },
           // KAN-1055 (PRD-Stock FR-I-14): the days on the lot, on the grid and here, with the
           // ageing colour; «—» for a pipeline car, which has not arrived.
           {
@@ -317,6 +353,10 @@ export function DetailsTab({
             onOpenConfigurator={mayEditConfiguration ? (configuration) => editConfiguration(configuration) : undefined}
             openConfiguratorLabel={t('stockDetail.configuration.edit')}
             canReloadCatalogueDetails={canReloadCatalogueDetails}
+            // KAN-949: the hero above says the first registration and the mileage; the card
+            // does not repeat them (it named the date «Erstinverkehrsetzung» beside the
+            // hero's «Erstzulassung»).
+            hostShowsRegistrationAndMileage
           />
           {/* An action, not a field: its reason is said (ADR-061). */}
           {canEditConfiguration && onStock && reservedByContract && (
@@ -343,28 +383,6 @@ export function DetailsTab({
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 16 }}>
         <OverviewCard title={t('stockDetail.commercial.title')}>
-          <KeyValueRow label={t('stockDetail.commercial.odometerKm')}>
-            <InlineEditField
-              value={item.odometerKm != null ? formatKilometres(item.odometerKm) : ''}
-              editValue={item.odometerKm != null ? String(item.odometerKm) : ''}
-              isEmpty={item.odometerKm == null}
-              emptyLabel={t('common.notSet')}
-              // KAN-950 (Anto, 2026-12-03): the shared mileage field — a «-» or a decimal refused in
-              // place, below the item's current reading saved only once confirmed; empty clears it.
-              renderEditor={(editor) => (
-                <MileageInlineEditor {...editor} lastKnown={lastKnownMileage} ariaLabel={t('stockDetail.commercial.odometerKm')} />
-              )}
-              onSave={(v) => {
-                const parsed = parseMileage(v)
-                if (parsed.kind === 'invalid' || parsed.kind === 'tooHigh') return Promise.reject(new MileageRefused())
-                return onSaveField({ odometerKm: parsed.kind === 'km' ? parsed.km : null })
-              }}
-              describeError={(err) => (err instanceof MileageRefused ? t('common.mileage.invalid') : describeError(err))}
-              isConflict={isStaleVersion}
-              onReload={onReload}
-              reloadLabel={reloadLabel}
-            />
-          </KeyValueRow>
           <KeyValueRow label={t('stockDetail.commercial.listPrice')}>
             <InlineEditField
               value={item.listPrice != null ? formatCurrencyChf(Number(item.listPrice)) : ''}
@@ -418,8 +436,14 @@ export function DetailsTab({
               />
             )}
           </KeyValueRow>
-          <KeyValueRow label={t('stockDetail.identity.vehicleId')}>
-            <span style={{ fontFamily: 'monospace', fontSize: 12 }}>{item.vehicleId ?? t('common.notSet')}</span>
+          <KeyValueRow label={t('stockDetail.identity.vehicleNumber')}>
+            {item.vehicleId ? (
+              <Anchor component={Link} to={`/vehicles/${item.vehicleId}`} fz="sm" data-testid="stock-detail-vehicle-link">
+                {vehicleQuery.data?.vehicleNumber ?? t('stockDetail.identity.openVehicle')}
+              </Anchor>
+            ) : (
+              t('common.notSet')
+            )}
           </KeyValueRow>
         </OverviewCard>
       </div>

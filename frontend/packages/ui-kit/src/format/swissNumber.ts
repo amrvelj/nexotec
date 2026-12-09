@@ -84,3 +84,15 @@ export function formatCurrencyChf(value: number | string): string {
   const sign = negative ? "− " : ""; // real minus sign U+2212, matching format_currency_chf
   return `${sign}CHF ${formatSwiss(BigInt(francs))}${DECIMAL}${rappen}`;
 }
+
+// KAN-949: a change to an amount (a Wagenbuch entry's effect on the result, a valuation's
+// delta) reads with its sign in front, spaced as formatCurrencyChf spaces a negative amount:
+// «+ CHF 800.00», «− CHF 1'500.00» (the real minus sign, U+2212), «CHF 0.00» for no change. One
+// spelling, so a negative row and the negative total beside it read the same — never a sign
+// glued onto formatCurrencyChf(Math.abs(…)), which wrote «−CHF 21'000.00».
+export function formatSignedCurrencyChf(value: number | string): string {
+  const rounded = roundHalfUpToRappen(value);
+  const shown = formatCurrencyChf(value);
+  if (rounded === null || rounded.negative || /^0*$/.test(`${rounded.francs}${rounded.rappen}`)) return shown;
+  return `+ ${shown}`;
+}

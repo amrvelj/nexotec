@@ -606,6 +606,35 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/configurations/vehicle-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Configuration Vehicle Link
+         * @description KAN-1090 — the record a configuration carrying `vin` would be linked to on its save
+         *     (`configuration_service.vehicle_linked_by_vin`, the save's own rule), asked by the
+         *     configurator before the save so a `record` mileage is checked against that car's readings.
+         *     Whoever saves a configuration may ask it (the save would tell them by its link anyway).
+         *
+         *     The VIN is normalised as a typed one is (FR-V-15); a value that is no VIN — a pre-1981
+         *     chassis number included, which never links a record — or one naming no record is 404, a
+         *     read never 422. Names **no plate**: not a plate read, so nothing counts against the user's
+         *     plate-read limit (ADR-085), unlike `GET /vehicle-mdm/search` or the shared lookup. Vehicle
+         *     identity is global (ADR-043), so the answer is the same for every Betrieb.
+         */
+        get: operations["get_configuration_vehicle_link_v1_configurations_vehicle_link_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/configurations/{configuration_id}": {
         parameters: {
             query?: never;
@@ -10464,6 +10493,20 @@ export interface components {
             wheelsSurcharge?: string | null;
         };
         /**
+         * ConfigurationVehicleLinkRead
+         * @description KAN-1090 — the vehicle-mdm record a configuration carrying this VIN is linked to on its
+         *     save: its id (for the record's readings) and its vehicle number. Never a plate (ADR-085).
+         */
+        ConfigurationVehicleLinkRead: {
+            /**
+             * Vehicleid
+             * Format: uuid
+             */
+            vehicleId: string;
+            /** Vehiclenumber */
+            vehicleNumber: string;
+        };
+        /**
          * ConfirmedWarningWrite
          * @description A warning the page showed and the user books against, exactly as the
          *     422 `planning_warnings_unconfirmed` listed it.
@@ -11687,6 +11730,12 @@ export interface components {
             isInvoiceable: boolean;
             /** Islegacy */
             isLegacy: boolean;
+            /** Leasingdownpayment */
+            leasingDownPayment?: string | null;
+            /** Leasingkmperyear */
+            leasingKmPerYear?: number | null;
+            /** Leasingtermmonths */
+            leasingTermMonths?: number | null;
             /** Listprice */
             listPrice?: string | null;
             /** Manualbaseprice */
@@ -11772,6 +11821,9 @@ export interface components {
          *     offer workspace does it — a contract started from a stock car gets its
          *     buyer here. Confirmation refuses a contract without one
          *     (`missing_contact`).
+         *
+         *     KAN-943: the three leasing figures, with the offer's own bounds
+         *     (LeasingFiguresUpdate); `financing` follows the term.
          */
         ContractUpdate: {
             /** Configurationid */
@@ -11782,6 +11834,12 @@ export interface components {
             discountType?: ("percent" | "amount") | null;
             /** Discountvalue */
             discountValue?: string | null;
+            /** Leasingdownpayment */
+            leasingDownPayment?: string | null;
+            /** Leasingkmperyear */
+            leasingKmPerYear?: number | null;
+            /** Leasingtermmonths */
+            leasingTermMonths?: number | null;
             /** Manualbaseprice */
             manualBasePrice?: string | null;
             /** Manualvehiclecondition */
@@ -21321,8 +21379,12 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Make */
+            make?: string | null;
             /** Mergedintovehicleid */
             mergedIntoVehicleId: string | null;
+            /** Model */
+            model?: string | null;
             /** Stammnummer */
             stammnummer: string | null;
             stockItem: components["schemas"]["VehicleStockItemLink"] | null;
@@ -21384,8 +21446,12 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Make */
+            make?: string | null;
             /** Mergedintovehicleid */
             mergedIntoVehicleId: string | null;
+            /** Model */
+            model?: string | null;
             /** Stammnummer */
             stammnummer: string | null;
             /** Typeapprovalnumber */
@@ -21643,8 +21709,12 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Make */
+            make?: string | null;
             /** Mergedintovehicleid */
             mergedIntoVehicleId: string | null;
+            /** Model */
+            model?: string | null;
             /** Stammnummer */
             stammnummer: string | null;
             /** Typeapprovalnumber */
@@ -23245,6 +23315,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConfigurationRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_configuration_vehicle_link_v1_configurations_vehicle_link_get: {
+        parameters: {
+            query: {
+                vin: string;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigurationVehicleLinkRead"];
                 };
             };
             /** @description Validation Error */

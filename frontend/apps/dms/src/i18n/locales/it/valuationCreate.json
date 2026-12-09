@@ -44,7 +44,8 @@
     "missing": {
       "firstRegistration": "Inserite la prima immatricolazione.",
       "mileage": "Inserite il chilometraggio."
-    }
+    },
+    "mileageAboveLimit": "Al massimo {{limit}} per la valutazione auto-i-dat."
   },
   "deductionMissing": {
     "label": "Inserite la denominazione.",

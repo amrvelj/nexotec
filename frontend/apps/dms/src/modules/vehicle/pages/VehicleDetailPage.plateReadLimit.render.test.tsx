@@ -49,7 +49,7 @@ describe('VehicleDetailPage — plate-read limit (KAN-231)', () => {
   })
 
   it.each([
-    ['de', 'Sie haben in kurzer Zeit die Kennzeichen vieler Fahrzeuge angesehen. Bitte versuchen Sie es später erneut.'],
+    ['de', 'Sie haben in kurzer Zeit die Kontrollschilder vieler Fahrzeuge angesehen. Bitte versuchen Sie es später erneut.'],
     ['en', 'You have viewed many licence plates in a short time. Try again later.'],
   ])('opens the car and explains the refusal on the Plates tab (%s)', async (language, message) => {
     await i18n.changeLanguage(language)

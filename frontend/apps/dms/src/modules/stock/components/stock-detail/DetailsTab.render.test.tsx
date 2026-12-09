@@ -48,13 +48,13 @@ describe('DetailsTab commercial card', () => {
       </MantineProvider>,
     )
 
-    // KAN-924: the spec grid and the commercial card both carry the unit.
+    // KAN-924: the mileage carries the unit; KAN-949: it is said once, in the hero, edited there.
     const mileages = screen.getAllByText("12'500 km")
-    expect(mileages).toHaveLength(2)
+    expect(mileages).toHaveLength(1)
     expect(screen.getAllByText("CHF 42'500.00").length).toBeGreaterThan(0)
     expect(screen.getAllByText("CHF 41'900.50").length).toBeGreaterThan(0)
 
-    await user.click(mileages[1]) // the commercial card's inline edit
+    await user.click(mileages[0])
     expect(screen.getByDisplayValue('12500')).toBeInTheDocument()
   })
 })

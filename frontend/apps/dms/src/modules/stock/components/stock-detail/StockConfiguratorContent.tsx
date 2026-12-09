@@ -76,6 +76,9 @@ export function StockConfiguratorContent({
         allowedModes={[configuration.mode]}
         existing={configuration}
         hostOwnsVin={hostOwnsVin}
+        // KAN-1090: the stock car's record — its readings are the mileage's last known value,
+        // whether or not the configuration is linked to it yet.
+        knownVehicleId={item?.vehicleId ?? null}
         onCommitted={onCommitted}
         onClose={onClose}
       />

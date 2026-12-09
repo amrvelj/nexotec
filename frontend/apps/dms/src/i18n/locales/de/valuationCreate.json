@@ -44,7 +44,8 @@
     "missing": {
       "firstRegistration": "Geben Sie die Erstinverkehrsetzung ein.",
       "mileage": "Geben Sie den Kilometerstand ein."
-    }
+    },
+    "mileageAboveLimit": "Für die auto-i-dat-Bewertung höchstens {{limit}}."
   },
   "deductionMissing": {
     "label": "Geben Sie die Bezeichnung ein.",

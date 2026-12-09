@@ -7,7 +7,7 @@ import { OverviewCard, ValuationStatusBadge, slate, spacing } from '@nexotec/ui-
 import { ApiError, api } from '../../../../api/client'
 import type { StockItemValuationList, StockItemValuationRead, ValuationRead } from '../../../../api/types'
 import { useCanWrite } from '../../../../auth/useCanWrite'
-import { formatCurrencyChf, formatDateTime, formatNumber } from '../../../../utils/format'
+import { formatCurrencyChf, formatDateTime, formatNumber, formatSignedCurrencyChf } from '../../../../utils/format'
 import { ValuationCreateDialog, ValuationSourceMarker, translatedValuationStatusLabel } from '../../../valuation'
 
 interface EvaluationTabProps {
@@ -19,11 +19,6 @@ interface EvaluationTabProps {
   /** KAN-950: the car's vehicle record — its readings check the valuation's mileage. */
   vehicleId?: string | null
   firstRegistrationDate?: string | null
-}
-
-/** «−CHF 1'500.00» / «+CHF 800.00»: one sign, then the amount. */
-function signedChf(amount: number): string {
-  return `${amount >= 0 ? '+' : '−'}${formatCurrencyChf(Math.abs(amount))}`
 }
 
 function signedPercent(percent: number): string {
@@ -84,7 +79,14 @@ export function EvaluationTab({ stockItemId, locale, vin, vehicleId, firstRegist
         </Group>
       )}
       {items.length === 0 ? (
-        <span style={{ fontSize: 13, color: slate[5] }}>{t('stockDetail.evaluation.empty')}</span>
+        // KAN-949 (E2E 2026-12-03): the empty tab said nothing a user could do. It names the
+        // way: «Neue Bewertung» above for a role that may write valuations, else who can.
+        <div data-testid="stock-evaluation-empty" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <span style={{ fontSize: 14, fontWeight: 600, color: slate[7] }}>{t('stockDetail.evaluation.empty')}</span>
+          <span style={{ fontSize: 13, color: slate[5] }}>
+            {t(canWriteValuations ? 'stockDetail.evaluation.emptyCanCreate' : 'stockDetail.evaluation.emptyCannotCreate')}
+          </span>
+        </div>
       ) : (
         <ul aria-label={t('stockDetail.evaluation.listLabel')} style={{ listStyle: 'none', margin: 0, padding: 0 }}>
           {items.map((row) => (
@@ -153,7 +155,7 @@ function ValuationLine({
         <div style={{ fontWeight: 600 }}>{formatCurrencyChf(Number(row.finalOffer))}</div>
         {delta && (
           <div style={{ fontSize: 12, color: slate[6] }} aria-label={t('stockDetail.evaluation.deltaLabel')}>
-            {signedChf(Number(delta.amount))}
+            {formatSignedCurrencyChf(delta.amount)}
             {delta.percent != null && ` (${signedPercent(Number(delta.percent))})`}
           </div>
         )}

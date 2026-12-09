@@ -10,7 +10,7 @@ from pydantic import Field, model_validator
 from app.core.schemas import CamelModel
 from app.core.validators import DecimalStr
 from app.sales.models.contract import ContractStatus, FinancingKind
-from app.sales.schemas.offer import OfferContainerState
+from app.sales.schemas.offer import LeasingFiguresUpdate, OfferContainerState
 
 
 class ContractCreate(CamelModel):
@@ -56,7 +56,7 @@ class ContractCreate(CamelModel):
         return self
 
 
-class ContractUpdate(CamelModel):
+class ContractUpdate(LeasingFiguresUpdate):
     """KAN-67 (ADR-083) — completes or adjusts a PENDING contract: its
     vehicle (FR-S-05 Path A: a stock item; Path B: a `build` configuration;
     or a manually described car) and the seller's own pricing inputs. Every
@@ -70,6 +70,9 @@ class ContractUpdate(CamelModel):
     offer workspace does it — a contract started from a stock car gets its
     buyer here. Confirmation refuses a contract without one
     (`missing_contact`).
+
+    KAN-943: the three leasing figures, with the offer's own bounds
+    (LeasingFiguresUpdate); `financing` follows the term.
     """
 
     contact_id: uuid.UUID | None = None
@@ -137,6 +140,10 @@ class ContractRead(CamelModel):
     trade_in_purchase_price: Decimal | None
     payable: Decimal | None
     financing: FinancingKind | None
+    # KAN-943 — the leasing figures, as on OfferRead.
+    leasing_down_payment: Decimal | None = None
+    leasing_term_months: int | None = None
+    leasing_km_per_year: int | None = None
     reservation_id: uuid.UUID | None
     signed_at: dt.datetime | None
     delivery_date: dt.date | None

@@ -36,6 +36,9 @@ export interface ConfigurationSummaryCardProps {
    * block 2) in a spec grid of this many columns (the spec caps it at four).
    * Omit for the compact summary (configurator overlay, valuation dialog). */
   technicalDataColumns?: 1 | 2 | 3 | 4
+  /** KAN-949 — the host's own facts already say the first registration and the mileage (the
+   * stock detail's hero), so the card leaves them out: one fact once on a page, under one name. */
+  hostShowsRegistrationAndMileage?: boolean
 }
 
 /** A label that already names the unit — "Anhängelast (kg)" — drops it
@@ -67,7 +70,13 @@ function formatSpecValue(field: SpecFieldDef, value: unknown): string {
  * (KAN-459) it reads the spec block's reference lists the same way; it
  * fetches nothing else.
  */
-export function ConfigurationSummaryCard({ configuration, onOpenConfigurator, openConfiguratorLabel, technicalDataColumns }: ConfigurationSummaryCardProps) {
+export function ConfigurationSummaryCard({
+  configuration,
+  onOpenConfigurator,
+  openConfiguratorLabel,
+  technicalDataColumns,
+  hostShowsRegistrationAndMileage = false,
+}: ConfigurationSummaryCardProps) {
   const { t, i18n } = useTranslation()
   // KAN-927 (PRD-Stock FR-I-23): under PresentMode the customer is reading —
   // the advisor's note, the catalogue-match and mode badges and the way into
@@ -111,8 +120,9 @@ export function ConfigurationSummaryCard({ configuration, onOpenConfigurator, op
           { label: t('catalogueBrowse.columns.displacementCcm'), value: s.displacementCcm != null ? formatNumber(s.displacementCcm) : '—' },
         ]),
     // KAN-1042: under PresentMode the host's own hero facts already show
-    // the first registration and the mileage — once on the customer's screen.
-    ...(presenting
+    // the first registration and the mileage — once on the customer's screen;
+    // KAN-949: on the advisor's too, where the host says it shows them.
+    ...(presenting || hostShowsRegistrationAndMileage
       ? []
       : [
           { label: t('configurator.summary.firstRegistration'), value: c.firstRegistrationDate ? formatDateOnly(c.firstRegistrationDate, locale) : '—' },
