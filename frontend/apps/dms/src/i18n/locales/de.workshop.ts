@@ -3,6 +3,7 @@
 // `python3 scripts/split_locale_bundles.py index`.
 // The texts of the part `workshop` (KAN-992, src/i18n/textParts.json), fetched as one file.
 import ns_planner from './de/planner.json'
+import ns_serviceOrder__history from './de/serviceOrder.history.json'
 import ns_serviceOrder from './de/serviceOrder.json'
 import ns_serviceOrderBilling from './de/serviceOrderBilling.json'
 import ns_serviceOrders from './de/serviceOrders.json'
@@ -10,7 +11,7 @@ import ns_workshop from './de/workshop.json'
 
 const bundle = {
   planner: ns_planner,
-  serviceOrder: ns_serviceOrder,
+  serviceOrder: { ...ns_serviceOrder, history: ns_serviceOrder__history },
   serviceOrderBilling: ns_serviceOrderBilling,
   serviceOrders: ns_serviceOrders,
   workshop: ns_workshop,

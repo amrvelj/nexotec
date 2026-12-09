@@ -182,86 +182,6 @@
     "bannerBody": "{{who}} ha annullato questo ordine il {{when}}. Motivo: {{reason}}",
     "reasonMissing": "Inserite un motivo."
   },
-  "history": {
-    "title": "Cronologia",
-    "empty": "Ancora nessuna voce.",
-    "loadError": "Non è stato possibile caricare la cronologia.",
-    "system": "Sistema",
-    "unknownUser": "Utente sconosciuto",
-    "otherAction": "Modifica",
-    "withSubject": "{{action}}: {{subject}}",
-    "reason": "Motivo: {{reason}}",
-    "actions": {
-      "service_order_created": "Ordine registrato",
-      "service_order_cancelled": "Ordine annullato",
-      "service_order_parties_changed": "Partecipanti modificati",
-      "service_order_job_added": "Gruppo aggiunto",
-      "service_order_job_changed": "Gruppo modificato",
-      "service_order_job_deleted": "Gruppo eliminato",
-      "service_order_job_accepted": "Gruppo accettato",
-      "service_order_position_added": "Posizione aggiunta",
-      "service_order_position_changed": "Posizione modificata",
-      "service_order_position_deleted": "Posizione eliminata",
-      "service_order_job_answered": "Risposta registrata",
-      "service_order_job_waits_again": "Il gruppo attende la risposta",
-      "service_order_car_arrived": "Veicolo arrivato",
-      "service_order_joined_stay": "Ordine associato al soggiorno",
-      "service_order_appointment_set": "Appuntamento fissato",
-      "service_order_slot_followed": "Appuntamento ripreso dal planner",
-      "service_order_work_booked": "Pianificato",
-      "service_order_no_show_marked": "Non presentato",
-      "service_order_no_show_ended": "«Non presentato» terminato",
-      "service_order_advisor_handover": "Consulente di servizio trasferito",
-      "service_order_clock_corrected": "Timbratura corretta",
-      "service_order_clock_added": "Tempo aggiunto",
-      "service_order_position_done": "Posizione completata",
-      "service_order_position_reopened": "Posizione riaperta",
-      "service_order_quality_checked": "Controllo qualità",
-      "service_order_bill_time_chosen": "Tempo da fatturare scelto",
-      "service_order_bill_time_reopened": "Scelta del tempo da fatturare riaperta",
-      "service_order_billing_terms_set": "Tetto dei costi o condizioni di pagamento modificati",
-      "service_order_ready_for_billing": "Pronto per la fatturazione",
-      "service_order_billing_taken_back": "«Pronto per la fatturazione» annullato",
-      "service_order_handed_over": "Veicolo consegnato",
-      "service_stay_payment_corrected": "Pagamento corretto",
-      "service_order_car_left": "Partenza del veicolo registrata",
-      "service_order_vin_entered": "VIN inserito",
-      "service_order_left_stay": "Staccato dal soggiorno"
-    },
-    "fields": {
-      "contactLabel": "Committente",
-      "invoiceRecipientLabel": "Fattura a",
-      "driverLabel": "Conducente",
-      "vehicleLabel": "Veicolo",
-      "state": "Stato dell'ordine",
-      "name": "Denominazione",
-      "answerState": "Risposta",
-      "text": "Denominazione",
-      "time": "Quantità",
-      "unitPrice": "Prezzo",
-      "priceEntered": "Prezzo inserito",
-      "rateSource": "Origine del prezzo",
-      "advisorLabel": "Consulente di servizio"
-    },
-    "priceEntered": {
-      "net": "netto",
-      "gross": "IVA incl."
-    },
-    "planning": {
-      "time": "{{kind}}: {{from}} → {{to}}",
-      "work": "{{from}} – {{to}} · {{resources}}",
-      "missed": "Appuntamento di accettazione mancato: {{at}}",
-      "ended": "Terminato da {{reason}}"
-    },
-    "clock": {
-      "times": "{{person}}: {{from}} → {{to}}",
-      "ended": "Timbratura fermata: {{people}}"
-    },
-    "vin": {
-      "enteredOn": "VIN inserito sull'ordine {{order}}",
-      "toldApart": "Un altro veicolo rispetto all'ordine {{order}}, dove è stato inserito il VIN"
-    }
-  },
   "answer": {
     "title": "Registrare la risposta",
     "channelLabel": "Risposta ricevuta",
@@ -569,5 +489,12 @@
     "amountMissing": "Inserisca l'importo corretto.",
     "noReceipt": "Non viene stampata alcuna ricevuta; la ricevuta numerata arriverà con la contabilità.",
     "correctError": "Non è stato possibile registrare la correzione."
+  },
+  "addition": {
+    "title": "Integrazione {{number}}: {{name}}",
+    "replaces": "Sostituisce «{{text}}» ({{before}}): {{more}} in più rispetto a quanto accettato. Con il consenso vale questa posizione, con il rifiuto resta quella accettata.",
+    "takenOver": "Accettata e ripresa in «{{name}}».",
+    "takenOverPart": "Le modifiche accettate sono riprese in «{{name}}»; un no o un'interruzione riguarda solo le posizioni qui.",
+    "more": "+{{net}} · +{{gross}} IVA inclusa in più rispetto a quanto accettato"
   }
 }

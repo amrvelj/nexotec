@@ -72,7 +72,7 @@ from app.aftersales.models.service_package import (
     ServicePackage,
     ServicePackagePosition,
 )
-from app.aftersales.services import answers
+from app.aftersales.services import additions, answers
 from app.aftersales.services.positions import _snapshot as position_snapshot
 from app.aftersales.services.positions import propose_rate
 from app.aftersales.services.service_order import ENTITY_TYPE as ORDER_ENTITY_TYPE
@@ -503,7 +503,7 @@ def copy_package_onto_job(
     """Copies an active package's positions into the job, after its own
     (section 3.10). From then on they are positions like typed ones: nothing
     names the package (check 45). Refused on a stopped job; an accepted job
-    follows the customer's answer like a typed position (KAN-811). Commits."""
+    takes it as an asked addition, onto its «Ergänzung» (KAN-1005 PR-6, check 136). Commits."""
 
     refuse_frozen(order)
     answers.refuse_stopped(job)
@@ -571,8 +571,16 @@ def copy_package_onto_job(
             position.rate_valid_from = proposal.valid_from
             position.vat_rate = vat_rate
             position.priced_at, position.priced_by = now, actor_id
-        db.add(position)
         copied.append(position)
+    # KAN-1005 PR-6 (check 136): priced lines copied onto a job accepted with a price are an asked
+    # addition (the one function, `additions.additions_of`) — the package lands whole on the
+    # job's «Ergänzung», which alone waits for the answer.
+    target = additions.target_job(db, order=order, job=job, new_lines=copied, actor_id=actor_id)
+    if target is not job:
+        first = db.scalar(select(func.max(ServiceOrderPosition.sort_index)).where(ServiceOrderPosition.job_id == target.id))
+        for offset, position in enumerate(copied, start=1):
+            position.job_id, position.sort_index = target.id, (first or 0) + offset
+    db.add_all(copied)
     db.flush()
     # The history says which package the positions came from; the positions do not (check 45).
     # One request, one change of the order: its version moves once; each position gets its row.
@@ -585,7 +593,6 @@ def copy_package_onto_job(
                 db, entity_type=ORDER_ENTITY_TYPE, entity_id=order.id, tenant_id=order.tenant_id,
                 action="service_order_position_added", actor_id=actor_id, after=after,
             )
-    answers.follow_amount(db, order=order, job=job, actor_id=actor_id)
     db.commit()
     return copied
 

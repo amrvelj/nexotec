@@ -182,86 +182,6 @@
     "bannerBody": "{{who}} cancelled this order on {{when}}. Reason: {{reason}}",
     "reasonMissing": "Enter a reason."
   },
-  "history": {
-    "title": "History",
-    "empty": "No entry yet.",
-    "loadError": "The history could not be loaded.",
-    "system": "System",
-    "unknownUser": "Unknown user",
-    "otherAction": "Change",
-    "withSubject": "{{action}}: {{subject}}",
-    "reason": "Reason: {{reason}}",
-    "actions": {
-      "service_order_created": "Order created",
-      "service_order_cancelled": "Order cancelled",
-      "service_order_parties_changed": "Parties changed",
-      "service_order_job_added": "Group added",
-      "service_order_job_changed": "Group changed",
-      "service_order_job_deleted": "Group deleted",
-      "service_order_job_accepted": "Group accepted",
-      "service_order_position_added": "Position added",
-      "service_order_position_changed": "Position changed",
-      "service_order_position_deleted": "Position deleted",
-      "service_order_job_answered": "Answer recorded",
-      "service_order_job_waits_again": "Group waits for the answer",
-      "service_order_car_arrived": "Car is here",
-      "service_order_joined_stay": "Order joined the stay",
-      "service_order_appointment_set": "Time set",
-      "service_order_slot_followed": "Time taken over from the planner",
-      "service_order_work_booked": "Planned",
-      "service_order_no_show_marked": "No-show",
-      "service_order_no_show_ended": "«No-show» ended",
-      "service_order_advisor_handover": "Service advisor handed over",
-      "service_order_clock_corrected": "Clock entry corrected",
-      "service_order_clock_added": "Worked time added",
-      "service_order_position_done": "Position done",
-      "service_order_position_reopened": "Position opened again",
-      "service_order_quality_checked": "Quality check",
-      "service_order_bill_time_chosen": "Time to bill chosen",
-      "service_order_bill_time_reopened": "Choice of the time to bill reopened",
-      "service_order_billing_terms_set": "Cost ceiling or payment terms changed",
-      "service_order_ready_for_billing": "Ready for billing",
-      "service_order_billing_taken_back": "«Ready for billing» taken back",
-      "service_order_handed_over": "Car handed over",
-      "service_stay_payment_corrected": "Payment corrected",
-      "service_order_car_left": "Car left (recorded)",
-      "service_order_vin_entered": "VIN entered",
-      "service_order_left_stay": "Left the stay"
-    },
-    "fields": {
-      "contactLabel": "Ordering party",
-      "invoiceRecipientLabel": "Invoice to",
-      "driverLabel": "Driver",
-      "vehicleLabel": "Vehicle",
-      "state": "Order status",
-      "name": "Name",
-      "answerState": "Answer",
-      "text": "Description",
-      "time": "Quantity",
-      "unitPrice": "Price",
-      "priceEntered": "Price entered",
-      "rateSource": "Price source",
-      "advisorLabel": "Service advisor"
-    },
-    "priceEntered": {
-      "net": "net",
-      "gross": "incl. VAT"
-    },
-    "planning": {
-      "time": "{{kind}}: {{from}} → {{to}}",
-      "work": "{{from}} – {{to}} · {{resources}}",
-      "missed": "Missed drop-off: {{at}}",
-      "ended": "Ended by {{reason}}"
-    },
-    "clock": {
-      "times": "{{person}}: {{from}} → {{to}}",
-      "ended": "Clock stopped: {{people}}"
-    },
-    "vin": {
-      "enteredOn": "VIN entered on order {{order}}",
-      "toldApart": "Another car than on order {{order}}, where the VIN was entered"
-    }
-  },
   "answer": {
     "title": "Record answer",
     "channelLabel": "Answer came",
@@ -565,5 +485,12 @@
     "amountMissing": "Enter the correct amount.",
     "noReceipt": "No receipt is printed; the numbered receipt comes with accounting.",
     "correctError": "The correction could not be recorded."
+  },
+  "addition": {
+    "title": "Addition {{number}}: {{name}}",
+    "replaces": "Replaces “{{text}}” ({{before}}): {{more}} more than accepted. On a yes this line applies; on a no the accepted one stays.",
+    "takenOver": "Accepted and taken over into “{{name}}”.",
+    "takenOverPart": "The accepted changes are taken over into “{{name}}”; a no or a stop concerns only the lines here.",
+    "more": "+{{net}} · +{{gross}} incl. VAT more than accepted"
   }
 }

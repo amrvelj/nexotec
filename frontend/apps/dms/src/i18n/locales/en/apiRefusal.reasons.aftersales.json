@@ -131,5 +131,7 @@
   "service_order_billing_taker_not_acting": "You do not work in this business, so you cannot take «Ready for billing» back here.",
   "service_order_desk_user_not_acting": "You do not work in this business, so you cannot record this here.",
   "service_order_clock_outside_stay": "The car was not here for all of that time; worked time lies between its arrival and its departure.",
-  "service_order_billing_vehicle_record_missing": "The order's vehicle record cannot be read: the package cannot name the car. Please tell support."
+  "service_order_billing_vehicle_record_missing": "The order's vehicle record cannot be read: the package cannot name the car. Please tell support.",
+  "service_order_addition_taken_over": "The accepted changes of this addition are already taken over into the group. Change its lines there.",
+  "service_order_addition_not_more": "This line asks a change of an accepted line. If it costs no more than accepted, change the accepted line itself."
 }

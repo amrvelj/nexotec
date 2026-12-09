@@ -38,18 +38,24 @@ ANSWERS_SELECT_CEILING = 22
 # KAN-1072: the same write when the answers decline — the above and the order's bookings in the
 # planner (`planning.public.bookings_of_reference`), read once for every declined job. Before, each
 # declined job read them twice, and the clocked jobs were asked twice: 25 SELECTs at one job, 29 at three.
-DECLINES_SELECT_CEILING = ANSWERS_SELECT_CEILING + 1
+# KAN-1005 PR-6 adds one: the open copies asking a change of the declined jobs' lines, withdrawn in one read.
+DECLINES_SELECT_CEILING = ANSWERS_SELECT_CEILING + 2
 # What each answered job writes, on its own because the history row flushes (`app/core/audit.py`,
 # preserved): the order's version step, the job's state, its answer, the answer's lines and its
 # history row. One row set per job is the answer itself, not a repeated read.
 WRITES_PER_ANSWERED_JOB = 5
-# The SELECTs of `POST …/jobs/{jobId}/positions` (an accepted job that waits again) after KAN-1039:
+# The SELECTs of `POST …/jobs/{jobId}/positions` (an accepted job: since KAN-1005 PR-6 its last yes,
+# its open «Ergänzung» and the order's highest addition number are read too) after KAN-1039:
 # the session guard (2), the order under its lock, the job, its running clocks (check 6), the last
 # sort index, the category, the time unit, the Betrieb's VAT rate, the rate (category, agreement,
 # rate), the order's rows once after the position is in (jobs, positions, answers, checks, stays),
 # the running clock and the projection row, then the order's read (as above, with the running
 # clocks of the waiting jobs).
-POSITION_SELECT_CEILING = 32
+# KAN-1005 PR-6 raises it by six on this road: the job's last yes, the lines kept with it and the
+# changed lines accepted since (what the customer agreed to), its open «Ergänzung», the order's
+# highest addition number and next job sort index (the new «Ergänzung») — each once, never per
+# job or position.
+POSITION_SELECT_CEILING = 38
 # The statements of `GET …/billing` after KAN-1039 (all SELECTs): the session guard (2), the order,
 # its rows once (jobs, positions, answers, checks, stays), the billing step, the clocks and the
 # chosen times of its labour by time, the cash rounding, the running clock, the payment terms
@@ -177,8 +183,8 @@ def _add_position(client, db, engine, size, *, accepted: bool) -> list[str]:
     jobs, positions = size
     betrieb, order = _order(client, db, jobs=jobs, positions=positions)
     if accepted:
-        # The job was accepted at its price: the new position moves the amount and it waits again
-        # (check 5) — the path's longest road, two changes of the order in one write.
+        # The job was accepted at its price: the new position is an asked addition and opens the
+        # job's «Ergänzung 1» (KAN-1005 PR-6, check 136) — the path's longest road.
         response = _answer(client, betrieb, order)
         assert response.status_code == 201, response.text
         order = response.json()
@@ -189,13 +195,16 @@ def _add_position(client, db, engine, size, *, accepted: bool) -> list[str]:
     )
     assert response.status_code == 201, response.text
     job = response.json()["jobs"][-1]
-    assert len(job["positions"]) == positions + 1
-    assert job["answerState"] == ("waiting" if accepted else "draft")
+    if accepted:
+        assert (job["additionOfJobId"], job["additionNumber"]) == (job_id, 1)
+        assert (len(job["positions"]), job["answerState"]) == (1, "waiting")
+    else:
+        assert (len(job["positions"]), job["answerState"]) == (positions + 1, "draft")
     return statements
 
 
 
-@pytest.mark.parametrize("accepted", [False, True], ids=["draft_job", "accepted_job_waits_again"])
+@pytest.mark.parametrize("accepted", [False, True], ids=["draft_job", "accepted_job_gets_an_addition"])
 def test_adding_a_position_reads_each_table_once_however_many_jobs_and_positions(
     client, db_session, engine, accepted
 ):
@@ -206,7 +215,7 @@ def test_adding_a_position_reads_each_table_once_however_many_jobs_and_positions
     assert len(_selects(many)) <= POSITION_SELECT_CEILING, "\n".join(_selects(many))
 
 
-@pytest.mark.parametrize("accepted", [False, True], ids=["draft_job", "accepted_job_waits_again"])
+@pytest.mark.parametrize("accepted", [False, True], ids=["draft_job", "accepted_job_gets_an_addition"])
 def test_adding_a_position_asks_no_select_twice(client, db_session, engine, accepted):
     statements = _add_position(client, db_session, engine, LARGE, accepted=accepted)
 

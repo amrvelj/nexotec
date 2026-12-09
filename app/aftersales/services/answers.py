@@ -7,7 +7,7 @@ rulings 30, 48, 49, 167, 172; decisions 31, 54, 64; checks 3 to 8).
 | Record «declined» | Draft, waits | Declined | The note is missing; stopped |
 | Record «declined» on a job with clocked time | Any (an accepted job, or one waiting again with work running) | The clocks stop, the people are named in the fact `aftersales.service_order_job.stopped`, and the advisor's choice decides — «hours billed» keeps it accepted and stopped, «not billed» declines and stops it (ruling 48, decision 54) | The choice is missing |
 | Record «declined» on an accepted job without clocked time | Accepted | Declined: nothing was done, so nothing stops | – |
-| The amount of a job accepted with a price changes | Accepted | Waits for the answer; keeps «accepted before: CHF x» (ruling 30). A text alone changes nothing (decision 31) | – |
+| A job accepted with a price gets a new line, or a line that costs more | Accepted | Stays accepted: a new line, or the changed line as a whole, goes onto its own job «Ergänzung n», which waits; a line costing no more than agreed is applied as typed (KAN-1005 PR-6; ruling 188, Anto's D4; checks 136, 142, 143; `additions`). Slice 1's reset (ruling 30, check 5) is gone; «accepted before: CHF x» is read only for a job that waited again before it | – |
 | An accepted job is changed while somebody is clocked on it | Accepted | Asks first, naming the person (ruling 49) | Not confirmed |
 | A stopped job is changed, answered or clocked | Stopped | – | Always (decision 54) |
 
@@ -54,7 +54,7 @@ from app.aftersales.models.service_order import (
     ServiceOrderJobAnswerLine,
     ServiceOrderPosition,
 )
-from app.aftersales.services import booking_releases, order_money, work_guard, workshop_status
+from app.aftersales.services import additions, booking_releases, order_money, work_guard, workshop_status
 from app.aftersales.services.service_order import (
     PRODUCER,
     order_follows_accepted_job,
@@ -153,6 +153,7 @@ def _keep_lines(
                 service_order_id=answer.service_order_id,
                 job_id=job.id,
                 position_id=position.id,
+                replaces_position_id=position.replaces_position_id,
                 sort_index=position.sort_index,
                 kind=position.kind,
                 text=position.text,
@@ -215,40 +216,6 @@ def work_without_answer(db: Session, *, order: ServiceOrder, jobs: list[ServiceO
 
     waiting = [job.id for job in jobs if job.answer_state is JobAnswerState.WAITING]
     return work_guard.jobs_with_clock_running(db, tenant_id=order.tenant_id, job_ids=waiting)
-
-
-def follow_amount(
-    db: Session, *, order: ServiceOrder, job: ServiceOrderJob, actor_id: uuid.UUID,
-    rows: workshop_status.OrderRows | None = None, refresh: bool = True,
-) -> None:
-    """Ruling 30, decision 31, check 5: after a change of the job's positions, a job that
-    had a price when it was accepted and whose amount is no longer that amount waits for
-    the answer again. A job accepted without a price never does (ruling 172). Call after
-    the change is flushed; does not commit. `rows`: the order's rows read after the change
-    (`workshop_status.read_rows`), so its answers and the job's positions are not asked again;
-    `refresh` as for `record_order_change` (KAN-1039)."""
-
-    if job.answer_state is not JobAnswerState.ACCEPTED or job.stopped_at is not None:
-        return
-    db.flush()
-    last = last_acceptance(rows.answers if rows is not None else answers_of(db, order_id=order.id), job.id)
-    if last is None or last.amount_net is None:
-        return
-    amount = order_money.job_amount(job, rows.positions if rows is not None else _job_positions(db, job))
-    now = (amount.net, amount.gross) if amount else (None, None)
-    if now == (last.amount_net, last.amount_gross):
-        return
-    job.answer_state = JobAnswerState.WAITING
-    job.updated_by = actor_id
-    record_order_change(
-        db, order, action="service_order_job_waits_again", actor_id=actor_id,
-        before={"jobId": str(job.id), "answerState": JobAnswerState.ACCEPTED.value,
-                "acceptedNet": str(last.amount_net), "acceptedGross": str(last.amount_gross)},
-        after={"jobId": str(job.id), "answerState": JobAnswerState.WAITING.value,
-               "net": str(now[0]) if now[0] is not None else None,
-               "gross": str(now[1]) if now[1] is not None else None},
-        refresh=refresh,
-    )
 
 
 def _publish_stopped(
@@ -342,6 +309,26 @@ def _answer(
             raise ConflictError(
                 f"Job «{job.name}» already has the answer «declined».",
                 details={"reason": "service_order_job_already_answered", "answerState": job.answer_state.value},
+            )
+        # KAN-1005 PR-6: the changed lines an «Ergänzung»'s yes took over are its job's lines now and
+        # stay as they are; a no or a stop acts on the lines the «Ergänzung» still holds (ruling 48).
+        # With none left there is nothing it could decline or stop: refused, never silently empty.
+        if (
+            job.addition_number is not None
+            and job.answer_state is JobAnswerState.ACCEPTED
+            and not positions
+            and db.scalar(
+                select(ServiceOrderJobAnswerLine.id)
+                .where(
+                    ServiceOrderJobAnswerLine.job_id == job.id,
+                    ServiceOrderJobAnswerLine.replaces_position_id.is_not(None),
+                )
+                .limit(1)
+            )
+        ):
+            raise ConflictError(
+                f"«{job.name}»: the changes said yes to are part of the job now — change its lines instead.",
+                details={"reason": "service_order_addition_taken_over", "jobId": str(job.id)},
             )
         # Ruling 48 whatever the job's state: a job that waits again while work runs on it
         # («Arbeit ohne Antwort», check 6) has clocked time just as an accepted one does.
@@ -463,6 +450,24 @@ def record_answers(
             positions=[p for p in positions if p.job_id == job.id], time_clocked=job.id in clocked,
             bookings=bookings,
         )
+    # KAN-1005 PR-6: a declined or stopped job is asked nothing more — open copies asking a change
+    # of its lines are withdrawn, in one read for every such job (else an «Ergänzung» would wait for
+    # ever). A yes to an «Ergänzung» moves each of its copies onto the line it replaces.
+    ended = {data.job_id for data in answers
+             if jobs[data.job_id].answer_state is JobAnswerState.DECLINED or jobs[data.job_id].stopped_at is not None}
+    gone: set[uuid.UUID] = set()
+    if ended:
+        gone |= additions.withdraw_for_lines(
+            db, order=order, position_ids=[p.id for p in positions if p.job_id in ended], actor_id=actor_id,
+            why="job declined or stopped",
+        )
+    taken_over = {data.job_id for data in answers
+                  if data.result is AnswerResult.ACCEPTED and jobs[data.job_id].addition_number is not None}
+    if taken_over:
+        gone |= additions.take_over_on_yes(
+            db, order=order, accepted_job_ids=taken_over, positions=positions, jobs=jobs, actor_id=actor_id
+        )
+    positions = [p for p in positions if p.id not in gone]
     refreshed = replace(
         workshop_status.refresh_with(
             db, order, rows=workshop_status.read_rows(db, order, every_job=every_job, positions=positions)

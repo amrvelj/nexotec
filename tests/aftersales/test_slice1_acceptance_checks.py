@@ -22,10 +22,9 @@ P = "tests/planning/"
 PL = "tests/platform/"
 F = "frontend/apps/dms/src/modules/aftersales/"
 
-# Checks the slice cannot yet prove in full, with the ticket that closes them. Check 35's eighth
-# reason, «VIN fehlt» (ruling 185), is built by KAN-862; its seven other reasons are tested.
+# Checks the slice cannot yet prove in full, with the ticket that closes them. (Check 35's eighth
+# reason, «VIN fehlt», came with KAN-862: no longer open, KAN-1005 PR-6.)
 OPEN: dict[int, str] = {
-    35: "KAN-862 (the eighth reason, «VIN fehlt», ruling 185)",
 }
 
 CHECKS: dict[int, list[str]] = {
@@ -34,9 +33,14 @@ CHECKS: dict[int, list[str]] = {
     2: [A + "test_kan810_service_order.py::test_check_2_a_blocked_contact_or_invoice_recipient_is_refused_with_the_reason"],
     3: [A + "test_kan811_answers.py::test_check_3_a_job_accepted_without_a_price_keeps_its_yes_however_many_positions_follow"],
     4: [A + "test_kan811_answers.py::test_check_4_the_first_accepted_job_accepts_the_order_and_the_answer_says_who_how_when"],
-    5: [A + "test_kan811_answers.py::test_check_5_a_changed_amount_makes_the_job_wait_and_keeps_accepted_before",
-        A + "test_kan811_answers.py::test_check_5_correcting_the_text_changes_nothing"],
-    6: [A + "test_kan811_answers.py::test_check_6_changing_an_accepted_job_while_a_clock_runs_asks_first_and_names_the_person"],
+    # Check 5 (the reset) is replaced by slice 2's checks 136, 142 and 143 (ruling 188; KAN-1005 PR-6):
+    # their proofs stand here for it; a text alone still changes nothing (decision 31).
+    5: [A + "test_kan1005_additions.py::test_check_136_a_line_costing_more_than_accepted_is_asked_as_a_whole_and_only_its_addition_waits",
+        A + "test_kan1005_additions.py::test_check_142_paying_less_never_resets_and_back_up_to_the_agreed_total_is_no_addition",
+        A + "test_kan1005_additions.py::test_check_143_a_higher_price_is_asked_as_a_whole_and_the_line_is_billed_as_accepted_until_the_yes",
+        A + "test_kan811_answers.py::test_correcting_the_text_changes_nothing"],
+    6: [A + "test_kan811_answers.py::test_check_6_changing_an_accepted_job_while_a_clock_runs_asks_first_and_names_the_person",
+        A + "test_kan1005_additions.py::test_check_6_with_a_real_clock_the_change_asks_first_and_the_work_goes_on_while_the_addition_waits"],
     7: [A + "test_kan811_answers.py::test_check_7_a_job_with_clocked_time_cannot_be_deleted_but_can_be_declined"],
     8: [A + "test_kan811_answers.py::test_check_8_declining_an_accepted_job_with_clocked_time_asks_hours_billed_and_stops_its_clocks",
         A + "test_kan811_answers.py::test_check_8_a_stopped_job_is_not_changed_or_answered_again"],
@@ -95,7 +99,8 @@ CHECKS: dict[int, list[str]] = {
          A + "test_kan816_ready_for_billing.py::test_refused_while_the_car_is_not_received",
          A + "test_kan816_ready_for_billing.py::test_refused_while_work_is_not_done",
          A + "test_kan816_ready_for_billing.py::test_refused_while_the_check_is_open",
-         A + "test_kan816_ready_for_billing.py::test_refused_while_a_position_by_time_has_no_chosen_time"],
+         A + "test_kan816_ready_for_billing.py::test_refused_while_a_position_by_time_has_no_chosen_time",
+         A + "test_kan862_order_without_vin.py::test_rechnungsbereit_is_stopped_while_the_vin_is_missing"],
     36: [A + "test_kan816_ready_for_billing.py::test_counted_time_above_the_offered_time_warns_and_does_not_stop"],
     37: [A + "test_kan816_ready_for_billing.py::test_ready_for_billing_makes_the_package_freezes_the_order_and_states_the_fact"],
     38: [A + "test_kan816_ready_for_billing.py::test_with_a_kreditsperre_the_terms_are_at_pick_up_and_locked",
@@ -178,7 +183,6 @@ def test_the_checks_still_open_are_named_with_their_ticket():
     """Never rounded up: a check the slice cannot prove in full yet is listed with what closes it."""
 
     assert OPEN == {
-        35: "KAN-862 (the eighth reason, «VIN fehlt», ruling 185)",
     }
 
 

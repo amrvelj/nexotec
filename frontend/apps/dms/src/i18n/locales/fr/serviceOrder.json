@@ -182,86 +182,6 @@
     "bannerBody": "{{who}} a annulé cet ordre le {{when}}. Motif : {{reason}}",
     "reasonMissing": "Saisissez un motif."
   },
-  "history": {
-    "title": "Historique",
-    "empty": "Aucune entrée pour l'instant.",
-    "loadError": "L'historique n'a pas pu être chargé.",
-    "system": "Système",
-    "unknownUser": "Utilisateur inconnu",
-    "otherAction": "Modification",
-    "withSubject": "{{action}} : {{subject}}",
-    "reason": "Motif : {{reason}}",
-    "actions": {
-      "service_order_created": "Ordre saisi",
-      "service_order_cancelled": "Ordre annulé",
-      "service_order_parties_changed": "Intervenants modifiés",
-      "service_order_job_added": "Groupe ajouté",
-      "service_order_job_changed": "Groupe modifié",
-      "service_order_job_deleted": "Groupe supprimé",
-      "service_order_job_accepted": "Groupe accepté",
-      "service_order_position_added": "Position ajoutée",
-      "service_order_position_changed": "Position modifiée",
-      "service_order_position_deleted": "Position supprimée",
-      "service_order_job_answered": "Réponse saisie",
-      "service_order_job_waits_again": "Le groupe attend la réponse",
-      "service_order_car_arrived": "Véhicule arrivé",
-      "service_order_joined_stay": "Ordre rattaché au séjour",
-      "service_order_appointment_set": "Rendez-vous fixé",
-      "service_order_slot_followed": "Rendez-vous repris du planning",
-      "service_order_work_booked": "Planifié",
-      "service_order_no_show_marked": "Ne s’est pas présenté",
-      "service_order_no_show_ended": "« Ne s’est pas présenté » terminé",
-      "service_order_advisor_handover": "Conseiller de service transmis",
-      "service_order_clock_corrected": "Pointage corrigé",
-      "service_order_clock_added": "Temps ajouté",
-      "service_order_position_done": "Position terminée",
-      "service_order_position_reopened": "Position rouverte",
-      "service_order_quality_checked": "Contrôle qualité",
-      "service_order_bill_time_chosen": "Temps à facturer choisi",
-      "service_order_bill_time_reopened": "Choix du temps à facturer rouvert",
-      "service_order_billing_terms_set": "Plafond de coûts ou conditions de paiement modifiés",
-      "service_order_ready_for_billing": "Prêt à facturer",
-      "service_order_billing_taken_back": "«Prêt à facturer» annulé",
-      "service_order_handed_over": "Véhicule remis",
-      "service_stay_payment_corrected": "Paiement corrigé",
-      "service_order_car_left": "Départ du véhicule enregistré",
-      "service_order_vin_entered": "VIN saisi",
-      "service_order_left_stay": "Détaché du séjour"
-    },
-    "fields": {
-      "contactLabel": "Donneur d'ordre",
-      "invoiceRecipientLabel": "Facture à",
-      "driverLabel": "Conducteur",
-      "vehicleLabel": "Véhicule",
-      "state": "Statut de l'ordre",
-      "name": "Désignation",
-      "answerState": "Réponse",
-      "text": "Désignation",
-      "time": "Quantité",
-      "unitPrice": "Prix",
-      "priceEntered": "Prix saisi",
-      "rateSource": "Origine du prix",
-      "advisorLabel": "Conseiller de service"
-    },
-    "priceEntered": {
-      "net": "net",
-      "gross": "TVA incl."
-    },
-    "planning": {
-      "time": "{{kind}} : {{from}} → {{to}}",
-      "work": "{{from}} – {{to}} · {{resources}}",
-      "missed": "Rendez-vous de réception manqué : {{at}}",
-      "ended": "Terminé par {{reason}}"
-    },
-    "clock": {
-      "times": "{{person}} : {{from}} → {{to}}",
-      "ended": "Pointage arrêté : {{people}}"
-    },
-    "vin": {
-      "enteredOn": "VIN saisi sur l'ordre {{order}}",
-      "toldApart": "Un autre véhicule que celui de l'ordre {{order}}, où le VIN a été saisi"
-    }
-  },
   "answer": {
     "title": "Saisir la réponse",
     "channelLabel": "Réponse reçue",
@@ -569,5 +489,12 @@
     "amountMissing": "Saisissez le montant correct.",
     "noReceipt": "Aucune quittance n'est imprimée ; la quittance numérotée viendra avec la comptabilité.",
     "correctError": "La correction n'a pas pu être enregistrée."
+  },
+  "addition": {
+    "title": "Complément {{number}} : {{name}}",
+    "replaces": "Remplace «{{text}}» ({{before}}) : {{more}} de plus que ce qui a été accepté. En cas d’accord, cette position s’applique ; en cas de refus, celle acceptée reste.",
+    "takenOver": "Accepté et repris dans «{{name}}».",
+    "takenOverPart": "Les modifications acceptées sont reprises dans «{{name}}»; un refus ou un arrêt ne concerne que les positions ici.",
+    "more": "+{{net}} · +{{gross}} TVA incluse de plus que ce qui a été accepté"
   }
 }

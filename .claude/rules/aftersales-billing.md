@@ -29,7 +29,8 @@ Last verified against main@ddd3bda (2026-12-07). -->
   counted ones rounded up to **O17** `aftersales.billing_step_minutes` (quiet: exact; `billing_settings.py`, check 43).
   A choice locks the position's time (`refuse_time_locked` in `positions.change_position`, 409
   `service_order_position_time_to_bill_chosen`) until reopened (`DELETE …/time-to-bill`); a clock correction reopens it
-  in its own transaction (decision 81, `reopen_after_correction`, named in the correction's history row). The choice
+  in its own transaction (decision 81, `reopen_after_correction`, named in the correction's history row), and so does a
+  yes taking over a changed line's figures (KAN-1005, `additions.take_over_on_yes`, `timeToBillReopened` in its history row). The choice
   moves the order's version and writes history; it never changes the position's offered time or the job's amount for
   the answer (ruling 30). An open position with nothing clocked has no time to bill yet (409
   `service_order_time_to_bill_nothing_clocked`; table 3.3 «done, or open with time clocked»); a done one may choose,

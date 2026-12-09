@@ -61,8 +61,8 @@ from app.aftersales.schemas.service_order import (
     UnitPriceRead,
     VatLineRead,
 )
-from app.aftersales.services import answers as answer_service
 from app.aftersales.services import (
+    additions,
     appointment,
     billing,
     departure,
@@ -73,11 +73,12 @@ from app.aftersales.services import (
     work_guard,
     workshop_status,
 )
+from app.aftersales.services import answers as answer_service
 from app.aftersales.services.positions import RateProposal, TimeUnitInForce
 from app.aftersales.services.service_order import ENTITY_TYPE, waiting_for_answer_ids
 from app.core.audit import list_audit_events
 from app.core.base import utcnow
-from app.core.money import PayerTotal, Price
+from app.core.money import MoneyLine, PayerTotal, Price
 from app.platform.public import get_dealership_cash_rounding, get_group_display_labels
 from app.vehicle.public import current_mileage
 
@@ -103,7 +104,7 @@ def _answer_line(line: ServiceOrderJobAnswerLine) -> JobAnswerLineRead:
     return JobAnswerLineRead(
         id=line.id, position_id=line.position_id, kind=line.kind, text=line.text, quantity=line.quantity,
         time_unit=line.time_unit, work_units_per_hour=line.work_units_per_hour, unit_price=unit_price,
-        line_net=line.line_net, line_gross=line.line_gross,
+        line_net=line.line_net, line_gross=line.line_gross, replaces_position_id=line.replaces_position_id,
     )
 
 
@@ -113,6 +114,8 @@ def _position(
     users: dict | None = None,
     held: frozenset[uuid.UUID] = frozenset(),
     billed_minutes: Decimal | None = None,
+    replaced: ServiceOrderPosition | None = None,
+    replaced_agreed: MoneyLine | None = None,
 ) -> PositionRead:
     hours = order_money.position_hours(position)
     time = None
@@ -124,6 +127,9 @@ def _position(
             work_units_per_hour=position.work_units_per_hour, hours=shown,
         )
     line = order_money.line_figures(order_money.position_line(position, payer=payer, billed_minutes=billed_minutes))
+    # KAN-1005 PR-6 (D4 follow-up A): «+CHF x mehr als angenommen» — against what was agreed.
+    agreed = order_money.line_figures(replaced_agreed) if replaced is not None else None
+    agreed_gross = agreed.gross if agreed is not None else None
     return PositionRead(
         id=position.id,
         job_id=position.job_id,
@@ -140,6 +146,10 @@ def _position(
         line_net=line.net if line else None,
         line_gross=line.gross if line else None,
         time_to_bill_minutes=billed_minutes,
+        replaces_position_id=position.replaces_position_id,
+        replaces_text=replaced.text if replaced is not None else None,
+        replaces_line_gross=agreed_gross,
+        replaces_more_gross=line.gross - agreed_gross if line and agreed_gross is not None else None,
         rate_source=position.rate_source,
         labour_rate_id=position.labour_rate_id,
         rate_valid_from=position.rate_valid_from,
@@ -366,6 +376,7 @@ def order_read(
         | {a.recorded_by for a in answers if a.recorded_by}
         | {job.removed_by for job in removed if job.removed_by},
     )
+    position_by_id = {p.id: p for p in positions}
     without_answer = answer_service.work_without_answer(db, order=order, jobs=jobs)
     checks = rows.checks
     held = frozenset(p.id for p in workshop_status.fail_positions_of(every_job, positions, checks))
@@ -374,6 +385,14 @@ def order_read(
         if refreshed is not None and refreshed.clocked_jobs is not None
         else work_guard.jobs_with_time_clocked(db, tenant_id=order.tenant_id, job_ids=[job.id for job in jobs])
     )
+
+    job_by_id = {job.id: job for job in every_job}
+
+    def agreed_of(replaced: ServiceOrderPosition) -> MoneyLine | None:
+        return additions.agreed_line(
+            replaced, job=job_by_id[replaced.job_id], answers=answers, lines_by_answer=answer_lines,
+            payer=job_by_id[replaced.job_id].billing_category.value,
+        )
 
     def answers_read(job: ServiceOrderJob) -> list[JobAnswerRead]:
         return [
@@ -393,7 +412,7 @@ def order_read(
         return RemovedJobRead(
             id=job.id, name=job.name, billing_category=job.billing_category, removed_at=job.removed_at,
             removed_by=job.removed_by, removed_by_label=users.get(job.removed_by) if job.removed_by else None,
-            answers=answers_read(job),
+            answers=answers_read(job), addition_number=job.addition_number,
         )
 
     def job_read(job: ServiceOrderJob) -> JobRead:
@@ -408,7 +427,11 @@ def order_read(
             answered_at=job.answered_at,
             answered_by=job.answered_by,
             positions=[
-                _position(p, payer_of[job.id], users, held, billed.get(p.id)) for p in positions if p.job_id == job.id
+                _position(p, payer_of[job.id], users, held, billed.get(p.id), replaced,
+                          agreed_of(replaced) if replaced is not None else None)
+                for p in positions
+                if p.job_id == job.id
+                for replaced in [position_by_id.get(p.replaces_position_id) if p.replaces_position_id else None]
             ],
             amount=_amount(amount.net, amount.gross) if amount else None,
             accepted_before=_amount(before.amount_net, before.amount_gross) if before else None,
@@ -417,6 +440,9 @@ def order_read(
             hours_billed=job.hours_billed,
             time_clocked=job.id in clocked_jobs,
             work_without_answer=job.id in without_answer,
+            addition_of_job_id=job.addition_of_job_id,
+            addition_number=job.addition_number,
+            addition_more=_amount(*more) if (more := additions.addition_more(job, positions, agreed_of)) else None,
         )
 
     db.refresh(order, ["workshop_status", "quality_check_failed"])
