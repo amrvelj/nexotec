@@ -2,7 +2,7 @@
 consumer on this side of the codebase (mirrors app.inventory.consumers'
 own first-consumer status from WP-7 PR-2).
 
-Registered in app.worker.register_handlers: `inventory.stock_item.purchased`
+Registered in app/consumer_registry.py (KAN-1083): `inventory.stock_item.purchased`
 as "sales.stock_item_purchased", since KAN-144 `inventory.stock_item.added`
 as "sales.stock_item_added", since KAN-146 `inventory.stock_item.storno`
 as "sales.stock_item_storno", and since KAN-185 `contact.merged` as

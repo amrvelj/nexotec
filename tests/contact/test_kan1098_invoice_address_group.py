@@ -1,6 +1,6 @@
 """KAN-1098: `contact.public.invoice_address` hands out a postal address, so it checks the group
-itself (rule 7) — the way `message_recipient._contact_in_group` does, on the row the caller already
-read — instead of relying on its caller's order of reads. Another group's contact, or none, is 404
+itself (rule 7): it reads the contact through `contact_common.get_contact_or_404` in the caller's
+group, instead of relying on its caller's order of reads. Another group's contact, or none, is 404
 (never 403, never «keine Adresse»)."""
 
 from __future__ import annotations

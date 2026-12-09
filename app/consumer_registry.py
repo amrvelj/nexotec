@@ -8,7 +8,7 @@ file keeps the process (polling, heartbeat, gauges) and this one the wiring.
 **One function per consuming context**, named after it; each `consumer_name` is a string literal
 here or in the context module that defines it (`<context>.consumers`), never built at run time —
 redelivery fixtures and dead-letter replays are found by grepping the name
-(`tests/test_kan1083_consumer_registry.py`).
+(`tests/cross_context/test_kan1083_consumer_registry.py`).
 
 **Order.** The transport runs one event type's consumers in registration order, each in its own
 committed transaction. Only one order is load-bearing: contact's booking record of a stock
