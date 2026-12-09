@@ -16,7 +16,7 @@
   "parts_article_supplier_unknown": "Questo fornitore non esiste (più). Ricaricate l'articolo e scegliete di nuovo il fornitore.",
   "parts_date_in_the_past": "Questa data è nel passato.",
   "parts_date_too_far_ahead": "Questa data è più lontana di quanto l'azienda ammette (al più tardi il {{latest}}).",
-  "parts_in_house_stock_article": "Un articolo a magazzino non può essere «in casa, non si ordina». Togliete la spunta o gestite l'articolo senza magazzino.",
+  "parts_in_house_stock_article": "Un articolo a magazzino non può essere «interno, non si ordina». Togliete la spunta o gestite l'articolo senza magazzino.",
   "parts_level_below_zero": "La scorta minima e la scorta obiettivo non sono mai inferiori a zero.",
   "parts_list_entry_in_use": "Almeno un articolo usa questa voce. Si può eliminare solo quando nessun articolo la usa più.",
   "parts_list_entry_name_taken": "L'elenco contiene già una voce con questo nome.",

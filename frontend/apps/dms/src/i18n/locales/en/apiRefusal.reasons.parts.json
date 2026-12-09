@@ -16,7 +16,7 @@
   "parts_article_supplier_unknown": "This supplier does not exist (any more). Reload the article and choose the supplier again.",
   "parts_date_in_the_past": "This date lies in the past.",
   "parts_date_too_far_ahead": "This date lies further ahead than the business allows ({{latest}} at the latest).",
-  "parts_in_house_stock_article": "A stock article cannot be «in the house, not ordered». Remove the tick or keep the article without stock.",
+  "parts_in_house_stock_article": "A stock article cannot be «in-house, not ordered». Remove the tick or keep the article without stock.",
   "parts_level_below_zero": "Minimum and target stock are never below zero.",
   "parts_list_entry_in_use": "At least one article uses this entry. It can be deleted once no article uses it.",
   "parts_list_entry_name_taken": "The list already has an entry of this name.",

@@ -15,7 +15,7 @@
     "deleteTitle": "Eliminare il gruppo di articoli",
     "noMarkup": "Nessun ricarico",
     "markupValue": "{{percent}} %",
-    "withoutAsking": "Senza richiesta",
+    "withoutAsking": "Senza conferma",
     "pairwise": "A coppie",
     "defaultBadge": "Predefinito",
     "makeDefault": "Impostare come predefinito",
@@ -68,12 +68,12 @@
       "deleteTitle": "Eliminare il motivo di chiusura di un resto"
     },
     "write_off": {
-      "title": "Motivi di uno scarico a perdita",
+      "title": "Motivi di uno scarico per perdita",
       "add": "Aggiungere un motivo",
       "empty": "Nessun motivo inserito: il motivo viene digitato.",
-      "createTitle": "Aggiungere un motivo di scarico a perdita",
-      "editTitle": "Modificare il motivo di scarico a perdita",
-      "deleteTitle": "Eliminare il motivo di scarico a perdita"
+      "createTitle": "Aggiungere un motivo di scarico per perdita",
+      "editTitle": "Modificare il motivo di scarico per perdita",
+      "deleteTitle": "Eliminare il motivo di scarico per perdita"
     }
   },
   "entryDialog": {
@@ -99,7 +99,7 @@
   "columns": {
     "name": "Nome",
     "markup": "Ricarico",
-    "withoutAsking": "Senza richiesta",
+    "withoutAsking": "Senza conferma",
     "pairwise": "A coppie",
     "takesDecimals": "Quantità",
     "actions": "Azioni"

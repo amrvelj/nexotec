@@ -12,7 +12,7 @@
       "all": "Tous",
       "without_stock": "Sans gestion de stock",
       "unchecked": "Nouveau, non vérifié",
-      "list_price_old": "Prix catalogue ancien",
+      "list_price_old": "Prix catalogue périmé",
       "inactive": "Inactif"
     },
     "selection": {
@@ -39,7 +39,7 @@
       "updatedAt": "Modifié le"
     },
     "marks": {
-      "listPriceOld": "Prix catalogue ancien",
+      "listPriceOld": "Prix catalogue périmé",
       "unchecked": "Nouveau, non vérifié",
       "inactive": "Inactif"
     },
@@ -157,11 +157,11 @@
     "choose": "Veuillez choisir",
     "required": "Veuillez remplir.",
     "salesPrice": "Prix de vente : {{value}}",
-    "salesPriceAfterSave": "Prix de vente : déterminé à l'enregistrement – le prix manuel, sinon le prix catalogue, sinon le prix d'achat majoré.",
+    "salesPriceAfterSave": "Prix de vente : déterminé à l'enregistrement – le prix manuel, sinon le prix catalogue, sinon le prix d'achat avec majoration.",
     "storedOtherBasis": "Un prix enregistré a été saisi {{stored}} ; un prix saisi maintenant compte {{entered}}.",
-    "notKeptHere": "Pas en stock à ce site.",
+    "notKeptHere": "Pas en stock sur ce site.",
     "shelfNeedsParts": "Le stock se modifie avec le module Pièces.",
-    "shelfNotSaved": "Les données de l'article sont enregistrées, son stock à ce site ne l'est pas :",
+    "shelfNotSaved": "Les données de l'article sont enregistrées, son stock sur ce site ne l'est pas :",
     "salesPriceFrom": "Prix de vente : {{amount}} {{entered}}, {{source}} du {{date}}.",
     "salesSource": {
       "manual": "prix fixé manuellement",
