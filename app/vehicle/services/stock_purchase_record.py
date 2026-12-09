@@ -31,22 +31,27 @@ so a redelivery writes nothing twice):
 
 ADR-070 holds: no configurator path writes vehicle-mdm — here Vehicle writes its
 own record from a host's fact. A fact published before KAN-949 carries no
-`configurationId`; it records only the mileage it names, if any (none did).
+`configurationId`; it records only the mileage it names, if any (none did). Those
+cars are given the same by `backfill_from_stock_purchase` (KAN-1089), which
+`scripts/backfill_vehicle_record_from_stock_purchase.py` runs once per
+environment from what Stock's items name now.
 """
 
 from __future__ import annotations
 
+import dataclasses
 import datetime as dt
 import uuid
 from zoneinfo import ZoneInfo
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.audit import record_audit_event
 from app.core.base import utcnow
 from app.core.outbox_model import OutboxMessage
 from app.vehicle.models.configuration import VehicleConfiguration
-from app.vehicle.models.vehicle_history import OdometerSource
+from app.vehicle.models.vehicle_history import OdometerSource, VehicleOdometerReading
 from app.vehicle.models.vehicle_mdm import CatalogueMatchStatus, VehicleMdm
 from app.vehicle.services.configuration import _ENTITY_TYPE as _CONFIGURATION_ENTITY_TYPE
 from app.vehicle.services.configuration import _publish as _publish_configuration
@@ -60,6 +65,20 @@ EVENT_TYPE = "inventory.pipeline_vehicle.vin_assigned"
 _SWISS = ZoneInfo("Europe/Zurich")
 
 
+@dataclasses.dataclass(frozen=True)
+class StockPurchaseLearned:
+    """What one stock purchase taught the record (KAN-1089: the backfill's report)."""
+
+    vehicle_found: bool = False
+    configuration_linked: bool = False
+    record_filled: bool = False
+    reading_recorded: bool = False
+
+    @property
+    def changed(self) -> bool:
+        return self.configuration_linked or self.record_filled or self.reading_recorded
+
+
 def apply_stock_purchase_message(db: Session, message: OutboxMessage) -> None:
     """The consumer's body (see the module docstring). Flushes only."""
 
@@ -68,40 +87,124 @@ def apply_stock_purchase_message(db: Session, message: OutboxMessage) -> None:
     payload = message.payload or {}
     if not payload.get("vehicleId"):
         return
-    vehicle = db.get(VehicleMdm, resolve_merged_id(db, uuid.UUID(payload["vehicleId"])))
+    learn_from_stock_purchase(
+        db,
+        tenant_id=message.tenant_id,
+        vehicle_id=uuid.UUID(payload["vehicleId"]),
+        configuration_id=uuid.UUID(payload["configurationId"]) if payload.get("configurationId") else None,
+        odometer_km=payload.get("odometerKm"),
+        occurred_at=message.occurred_at or utcnow(),
+    )
+
+
+def backfill_from_stock_purchase(
+    db: Session,
+    *,
+    tenant_id: uuid.UUID,
+    vehicle_id: uuid.UUID,
+    configuration_id: uuid.UUID | None,
+    odometer_km: int | None,
+    occurred_at: dt.datetime,
+) -> StockPurchaseLearned:
+    """KAN-1089 — the consumer's write for a car bought before KAN-949, whose
+    `vin_assigned` fact carried no `configurationId` nor `odometerKm`: Stock's
+    item now names them (`scripts/backfill_vehicle_record_from_stock_purchase.py`
+    reads them through `inventory.public` and calls this; Vehicle never calls
+    Stock, ADR-131). The same three steps, set-if-empty as the consumer's, with
+    two differences a late run needs:
+
+    - **One stock-purchase reading per record.** A record that holds one (the
+      consumer's, or a run before this one) gets none, so a second run, or a
+      car the consumer already served, records nothing twice.
+    - **The reading is dated the day the car came into stock** and judged
+      plausible against the reading the car had on that day, not against a
+      later one (a workshop's, recorded since): a lower reading than an
+      *earlier* one is what FR-V-07 flags.
+
+    Flushes only; the caller commits."""
+
+    return learn_from_stock_purchase(
+        db,
+        tenant_id=tenant_id,
+        vehicle_id=vehicle_id,
+        configuration_id=configuration_id,
+        odometer_km=odometer_km,
+        occurred_at=occurred_at,
+        backfill=True,
+    )
+
+
+def learn_from_stock_purchase(
+    db: Session,
+    *,
+    tenant_id: uuid.UUID,
+    vehicle_id: uuid.UUID,
+    configuration_id: uuid.UUID | None,
+    odometer_km: int | None,
+    occurred_at: dt.datetime,
+    backfill: bool = False,
+) -> StockPurchaseLearned:
+    """The one write the consumer and the KAN-1089 backfill share (the module
+    docstring's three steps). Flushes only."""
+
+    vehicle = db.get(VehicleMdm, resolve_merged_id(db, vehicle_id))
     if vehicle is None:
-        return
+        return StockPurchaseLearned()
 
     configuration = None
-    if payload.get("configurationId"):
-        configuration = db.get(VehicleConfiguration, uuid.UUID(payload["configurationId"]))
-        if configuration is None or configuration.tenant_id != message.tenant_id:
+    if configuration_id is not None:
+        configuration = db.get(VehicleConfiguration, configuration_id)
+        if configuration is None or configuration.tenant_id != tenant_id:
             configuration = None  # gone, or not this Betrieb's (rule 7): nothing to learn from
+    reason = _BACKFILL_REASON if backfill else _CONSUMER_REASON
+    linked = filled = recorded = False
     if configuration is not None:
-        _link_configuration(db, configuration, vehicle)
-        _fill_record_from_configuration(db, vehicle, configuration)
+        linked = _link_configuration(db, configuration, vehicle, reason=_BACKFILL_REASON if backfill else None)
+        filled = _fill_record_from_configuration(db, vehicle, configuration, reason=reason)
 
-    mileage = payload.get("odometerKm")
+    mileage = odometer_km
     if mileage is None and configuration is not None:
         mileage = configuration.mileage_km
-    if mileage is not None and int(mileage) >= 0:
-        occurred = message.occurred_at or utcnow()
+    if mileage is not None and int(mileage) >= 0 and not (backfill and _holds_stock_purchase_reading(db, vehicle.id)):
         record_odometer_reading(
             db,
             vehicle_id=vehicle.id,
             value=int(mileage),
-            reading_date=occurred.astimezone(_SWISS).date(),
+            reading_date=occurred_at.astimezone(_SWISS).date(),
             source=OdometerSource.STOCK_PURCHASE,
-            recording_tenant_id=message.tenant_id,
+            recording_tenant_id=tenant_id,
             commit=False,
+            plausible_as_of_reading_date=backfill,
         )
+        recorded = True
+    return StockPurchaseLearned(
+        vehicle_found=True, configuration_linked=linked, record_filled=filled, reading_recorded=recorded
+    )
 
 
-def _link_configuration(db: Session, configuration: VehicleConfiguration, vehicle: VehicleMdm) -> None:
+def _holds_stock_purchase_reading(db: Session, vehicle_id: uuid.UUID) -> bool:
+    return (
+        db.scalar(
+            select(VehicleOdometerReading.id)
+            .where(
+                VehicleOdometerReading.vehicle_id == vehicle_id,
+                VehicleOdometerReading.source == OdometerSource.STOCK_PURCHASE,
+            )
+            .limit(1)
+        )
+        is not None
+    )
+
+
+_CONSUMER_REASON = "stock_purchase"
+_BACKFILL_REASON = "stock_purchase_backfill"
+
+
+def _link_configuration(db: Session, configuration: VehicleConfiguration, vehicle: VehicleMdm, *, reason: str | None) -> bool:
     if configuration.vehicle_id is not None and resolve_merged_id(db, configuration.vehicle_id) != vehicle.id:
-        return  # linked to another car: the configuration is not this record's to take
+        return False  # linked to another car: the configuration is not this record's to take
     if configuration.vin is not None and configuration.vin != vehicle.vin:
-        return  # names another car (the booking refuses that; a later edit may not)
+        return False  # names another car (the booking refuses that; a later edit may not)
     before = {
         "vin": configuration.vin,
         "vehicleId": str(configuration.vehicle_id) if configuration.vehicle_id else None,
@@ -112,7 +215,7 @@ def _link_configuration(db: Session, configuration: VehicleConfiguration, vehicl
     configuration.vehicle_label_refreshed_at = utcnow()
     after = {"vin": configuration.vin, "vehicleId": str(vehicle.id)}
     if before == after:
-        return
+        return False
     configuration.version += 1
     db.flush()
     record_audit_event(
@@ -124,18 +227,22 @@ def _link_configuration(db: Session, configuration: VehicleConfiguration, vehicl
         actor_id=None,
         before=before,
         after=after,
+        reason=reason,
     )
     _publish_configuration(db, configuration, "configuration.updated")
+    return True
 
 
-def _fill_record_from_configuration(db: Session, vehicle: VehicleMdm, configuration: VehicleConfiguration) -> None:
+def _fill_record_from_configuration(
+    db: Session, vehicle: VehicleMdm, configuration: VehicleConfiguration, *, reason: str
+) -> bool:
     changes: dict[str, object] = {}
     if vehicle.catalogue_variant_id is None and configuration.catalogue_variant_id is not None:
         changes["catalogue_variant_id"] = configuration.catalogue_variant_id
     if vehicle.first_registration_date is None and configuration.first_registration_date is not None:
         changes["first_registration_date"] = configuration.first_registration_date
     if not changes:
-        return
+        return False
     summary_before = summary_fields(vehicle)
     before = {_AUDIT_NAMES[field]: _audit_value(getattr(vehicle, field)) for field in changes}
     for field, value in changes.items():
@@ -155,9 +262,10 @@ def _fill_record_from_configuration(db: Session, vehicle: VehicleMdm, configurat
         actor_id=None,
         before=before,
         after={_AUDIT_NAMES[field]: _audit_value(value) for field, value in changes.items()},
-        reason="stock_purchase",
+        reason=reason,
     )
     publish_summary_changed_if_changed(db, vehicle=vehicle, before=summary_before)
+    return True
 
 
 _AUDIT_NAMES = {"catalogue_variant_id": "catalogueVariantId", "first_registration_date": "firstRegistrationDate"}
