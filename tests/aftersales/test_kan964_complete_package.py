@@ -308,7 +308,31 @@ def test_d4_a_car_without_a_current_plate_is_kept_without_one(client, db_session
     _, billing = _release(client, db_session, betrieb, tech)
 
     assert billing["package"]["vehiclePlate"] is None
+    assert billing["package"]["vehiclePlateRecorded"] is True
     assert billing["packageVersions"][0]["vehiclePlate"] is None
+    assert billing["packageVersions"][0]["vehiclePlateRecorded"] is True
+
+
+def test_d4_a_version_of_pr_2_reads_its_plate_as_not_recorded(client, db_session, betrieb, tech):  # noqa: F811
+    """A version made between PR-2 and PR-3 kept its contents but was never asked the plate:
+    `vehiclePlateRecorded` false, so the screen says «nicht festgehalten», not «ohne Kontrollschild»."""
+
+    order = _worked(client, db_session, betrieb, tech)
+    row = _order_row(db_session, order["id"])
+    vin = get_vehicle_summaries(db_session, [row.vehicle_id])[row.vehicle_id].vin
+    db_session.add(ServiceOrderBillingPackage(
+        tenant_id=row.tenant_id, service_order_id=row.id, version_number=1, made_at=T0, made_by=uuid.uuid4(),
+        payer="customer", invoice_recipient_contact_id=row.invoice_recipient_contact_id,
+        invoice_recipient_label="Muster AG", lines=[], vat_lines=[], net=Decimal("0.00"), vat=Decimal("0.00"),
+        total=Decimal("0.00"), rounding=Decimal("0.00"), rounded_total=Decimal("0.00"), payment_terms_days=30,
+        payment_terms_source=PaymentTermsSource.DEALERSHIP_DEFAULT, contents_recorded=True,
+        work_date=dt.date(2026, 12, 8), invoice_recipient_address_kind="none", vehicle_id=row.vehicle_id,
+        vehicle_vin=vin, vehicle_mileage=42_000,
+    ))
+    db_session.commit()
+
+    listed = _billing(client, betrieb, order["id"])["packageVersions"][0]
+    assert (listed["vehicleVin"], listed["vehiclePlate"], listed["vehiclePlateRecorded"]) == (vin, None, False)
 
 
 def test_d4_after_the_car_left_a_new_version_still_keeps_the_plate(client, db_session, betrieb, tech):  # noqa: F811

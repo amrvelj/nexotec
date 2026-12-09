@@ -149,6 +149,8 @@ CHECKS: dict[int, list[str]] = {
          A + "test_kan964_complete_package.py::test_check_54_changing_the_contact_or_the_car_afterwards_changes_no_version",
          A + "test_kan964_complete_package.py::test_d1_the_latest_done_or_clock_end_else_the_rechnungsbereit_day",
          A + "test_kan964_complete_package.py::test_d2_without_any_address_it_warns_and_the_package_says_no_address",
+         A + "test_kan964_complete_package.py::test_d4_the_plate_read_is_logged_as_the_billing_packages_and_not_counted",
+         A + "test_kan964_complete_package.py::test_d4_after_the_car_left_a_new_version_still_keeps_the_plate",
          A + "test_kan964_take_back.py::test_check_54_a_version_and_its_withdrawal_cannot_be_changed_in_the_database",
          F + "components/order-detail/BillingTab.render.test.tsx::KAN-964 criterion 7: a version shows the date"],
 }

@@ -130,6 +130,7 @@
     "noAddress": "no address",
     "car": "Car: {{plate}}, VIN {{vin}}, mileage {{mileage}}",
     "notRecorded": "Date, address and car were not yet recorded in this version.",
-    "noPlate": "no plate"
+    "noPlate": "no plate",
+    "plateNotRecorded": "plate not recorded"
   }
 }

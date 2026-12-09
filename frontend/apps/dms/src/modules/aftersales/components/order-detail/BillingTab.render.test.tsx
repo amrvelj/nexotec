@@ -164,7 +164,7 @@ describe('D11 «Rechnungsbereit» (KAN-816)', () => {
         rounding: '-0.01', roundedTotal: '121.60', paymentTerms: 'on_delivery', paymentTermsDays: null,
         paymentTermsSource: 'credit_block',
         contentsRecorded: false, workDate: null, invoiceRecipientAddressKind: null, invoiceRecipientAddress: null,
-        vehicleId: null, vehicleVin: null, vehiclePlate: null, vehicleMileage: null,
+        vehicleId: null, vehicleVin: null, vehiclePlate: null, vehiclePlateRecorded: false, vehicleMileage: null,
       },
     })
     const backend = renderTab(
@@ -199,13 +199,13 @@ describe('D11 «Rechnungsbereit» (KAN-816)', () => {
     contentsRecorded: true, workDate: '2026-12-01', invoiceRecipientAddressKind: 'billing' as const,
     invoiceRecipientAddress: { kind: 'billing' as const, street: 'Buchhaltungsweg', houseNumber: '7', line2: null,
       postalCode: '3011', locality: 'Bern', canton: 'BE', country: 'CH' },
-    vehicleId: 'vehicle-1', vehicleVin: 'WVWZZZ1KZAW000001', vehiclePlate: 'ZH 123456', vehicleMileage: 42000,
+    vehicleId: 'vehicle-1', vehicleVin: 'WVWZZZ1KZAW000001', vehiclePlate: 'ZH 123456', vehiclePlateRecorded: true, vehicleMileage: 42000,
   }
   // Version 1 was made before KAN-964 criterion 7: its contents were not recorded.
   const NOT_RECORDED = { workDate: null, invoiceRecipientLabel: 'Muster AG', invoiceRecipientAddressKind: null,
-    invoiceRecipientAddress: null, vehicleVin: null, vehiclePlate: null, vehicleMileage: null }
+    invoiceRecipientAddress: null, vehicleVin: null, vehiclePlate: null, vehiclePlateRecorded: false, vehicleMileage: null }
   const RECORDED = { workDate: '2026-12-01', invoiceRecipientLabel: 'Muster AG', invoiceRecipientAddressKind: 'billing' as const,
-    invoiceRecipientAddress: PACKAGE.invoiceRecipientAddress, vehicleVin: 'WVWZZZ1KZAW000001', vehiclePlate: 'ZH 123456',
+    invoiceRecipientAddress: PACKAGE.invoiceRecipientAddress, vehicleVin: 'WVWZZZ1KZAW000001', vehiclePlate: 'ZH 123456', vehiclePlateRecorded: true,
     vehicleMileage: 42000 }
   const VERSIONS = [
     { packageId: 'pkg-1', version: 1, madeAt: '2026-12-01T10:00:00Z', madeByLabel: 'Sandra Keller', roundedTotal: '98.30',
@@ -228,6 +228,15 @@ describe('D11 «Rechnungsbereit» (KAN-816)', () => {
     expect(kept).toHaveTextContent('WVWZZZ1KZAW000001')
     expect(kept).toHaveTextContent('ZH 123456')
     expect(kept).toHaveTextContent("42'000 km")
+  })
+
+  it('KAN-964 D4: a version made before the plate was asked says «nicht festgehalten», not «ohne Kontrollschild»', async () => {
+    const before = { ...VERSIONS[1], vehiclePlate: null, vehiclePlateRecorded: false }
+    renderTab(billing({ version: 9, readyForBilling: true, package: PACKAGE, packageVersions: [before] }))
+
+    const kept = await screen.findByTestId('billing-version-contents')
+    expect(kept).toHaveTextContent(t('serviceOrderBilling.versions.plateNotRecorded'))
+    expect(kept).not.toHaveTextContent(t('serviceOrderBilling.versions.noPlate'))
   })
 
   it('KAN-964 criterion 7 (D2 = A): a version kept without an address says «keine Adresse»', async () => {

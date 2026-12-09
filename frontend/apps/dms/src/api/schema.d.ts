@@ -8628,6 +8628,8 @@ export interface components {
             vehicleMileage: number | null;
             /** Vehicleplate */
             vehiclePlate: string | null;
+            /** Vehicleplaterecorded */
+            vehiclePlateRecorded: boolean;
             /** Vehiclevin */
             vehicleVin: string | null;
             /** Version */
@@ -8668,6 +8670,8 @@ export interface components {
             vehicleMileage: number | null;
             /** Vehicleplate */
             vehiclePlate: string | null;
+            /** Vehicleplaterecorded */
+            vehiclePlateRecorded: boolean;
             /** Vehiclevin */
             vehicleVin: string | null;
             /** Version */

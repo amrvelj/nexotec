@@ -18,15 +18,19 @@ from pathlib import Path
 
 _ROOT = Path(__file__).resolve().parent.parent.parent
 _UNCOUNTED_READS = {"current_plates_in_house", "current_plate_for_billing_package", "read_current_plates_in_house"}
-_CALLERS = {
+_PHONE = frozenset({"current_plates_in_house"})
+_BILLING = frozenset({"current_plate_for_billing_package"})
+# Each caller and the uncounted reads it may name — per name, so a caller admitted for one read
+# cannot take up another (the phone's multi-car read is not the package's one car, and back).
+_CALLERS: dict[str, frozenset[str]] = {
     # Vehicle's door, which hands the guard's read out.
-    "app/vehicle/public.py",
+    "app/vehicle/public.py": frozenset(_UNCOUNTED_READS),
     # The technician's phone: P1 and the search over the cars in the house.
-    "app/aftersales/services/technician_day.py",
+    "app/aftersales/services/technician_day.py": _PHONE,
     # The technician's phone: P2, the job (`job_read(with_plate=True)`).
-    "app/aftersales/services/workshop_read.py",
+    "app/aftersales/services/workshop_read.py": _PHONE,
     # KAN-964 D4 = A (Anto, 2026-12-09; ADR-327): the billing package names its order's one car's plate.
-    "app/aftersales/services/billing.py",
+    "app/aftersales/services/billing.py": _BILLING,
 }
 
 
@@ -42,17 +46,27 @@ def _names_used(tree: ast.AST) -> set[str]:
     return names
 
 
-def _callers(root: Path) -> set[str]:
-    found: set[str] = set()
+def _callers(root: Path) -> dict[str, set[str]]:
+    """Each module naming an uncounted read, with the reads it names."""
+
+    found: dict[str, set[str]] = {}
     for top in ("app", "scripts"):
         for path in sorted((root / top).rglob("*.py")):
-            if _UNCOUNTED_READS & _names_used(ast.parse(path.read_text(encoding="utf-8"), filename=str(path))):
-                found.add(path.relative_to(root).as_posix())
+            named = _UNCOUNTED_READS & _names_used(ast.parse(path.read_text(encoding="utf-8"), filename=str(path)))
+            if named:
+                found[path.relative_to(root).as_posix()] = named
     return found
 
 
+def _outside_the_list(found: dict[str, set[str]]) -> dict[str, set[str]]:
+    return {path: names - _CALLERS.get(path, frozenset()) for path, names in found.items()
+            if names - _CALLERS.get(path, frozenset())}
+
+
 def test_only_the_workshops_reads_name_plates_uncounted() -> None:
-    assert _callers(_ROOT) == _CALLERS
+    found = _callers(_ROOT)
+    assert set(found) == set(_CALLERS)
+    assert _outside_the_list(found) == {}
 
 
 def test_self_test_a_new_caller_is_reported(tmp_path: Path) -> None:
@@ -61,7 +75,21 @@ def test_self_test_a_new_caller_is_reported(tmp_path: Path) -> None:
         "app/vehicle/api/plates.py": "from app.vehicle.services import plate_read_guard\nplate_read_guard.read_current_plates_in_house\n",
         "scripts/export.py": "import app.vehicle.public as v\nv.current_plates_in_house\n",
         "app/vehicle/services/plate_read_guard.py": "def read_current_plates_in_house(): ...\n",
+        "app/sales/invoice.py": "from app.vehicle.public import current_plate_for_billing_package\n",
+        # A listed caller naming a read it is not admitted for (KAN-964 review: per name, not per file).
+        "app/aftersales/services/billing.py": "from app.vehicle.public import current_plates_in_house\n",
+        "app/aftersales/services/workshop_read.py": "import app.vehicle.public as v\nv.current_plate_for_billing_package\n",
     }.items():
         (tmp_path / where).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / where).write_text(text, encoding="utf-8")
-    assert _callers(tmp_path) == {"app/sales/browse.py", "app/vehicle/api/plates.py", "scripts/export.py"}
+    found = _callers(tmp_path)
+    assert set(found) == {"app/sales/browse.py", "app/vehicle/api/plates.py", "scripts/export.py", "app/sales/invoice.py",
+                          "app/aftersales/services/billing.py", "app/aftersales/services/workshop_read.py"}
+    assert _outside_the_list(found) == {
+        "app/sales/browse.py": {"current_plates_in_house"},
+        "app/vehicle/api/plates.py": {"read_current_plates_in_house"},
+        "scripts/export.py": {"current_plates_in_house"},
+        "app/sales/invoice.py": {"current_plate_for_billing_package"},
+        "app/aftersales/services/billing.py": {"current_plates_in_house"},
+        "app/aftersales/services/workshop_read.py": {"current_plate_for_billing_package"},
+    }

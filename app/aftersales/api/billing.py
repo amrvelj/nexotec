@@ -120,7 +120,8 @@ def _read(db: Session, principal: Principal, order_id: uuid.UUID) -> BillingRead
                 invoice_recipient_address_kind=cast(AddressKind | None, v.invoice_recipient_address_kind),
                 invoice_recipient_address=None if v.invoice_recipient_address is None
                 else BillingAddressRead.model_validate(v.invoice_recipient_address),
-                vehicle_vin=v.vehicle_vin, vehicle_plate=v.vehicle_plate, vehicle_mileage=v.vehicle_mileage,
+                vehicle_vin=v.vehicle_vin, vehicle_plate=v.vehicle_plate,
+                vehicle_plate_recorded=v.vehicle_plate_recorded, vehicle_mileage=v.vehicle_mileage,
                 taken_back=None if v.id not in withdrawals else BillingTakenBackRead(
                     reason=withdrawals[v.id].reason, taken_back_at=withdrawals[v.id].withdrawn_at,
                     taken_back_by_label=withdrawals[v.id].withdrawn_by_label,

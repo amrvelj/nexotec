@@ -224,7 +224,9 @@ function PackageContents({ version, locale }: { version: BillingPackageVersionRe
       </Text>
       <Text size="xs">
         {t('serviceOrderBilling.versions.car', {
-          plate: version.vehiclePlate ?? t('serviceOrderBilling.versions.noPlate'),
+          plate: !version.vehiclePlateRecorded
+            ? t('serviceOrderBilling.versions.plateNotRecorded')
+            : (version.vehiclePlate ?? t('serviceOrderBilling.versions.noPlate')),
           vin: version.vehicleVin ?? '—',
           mileage: version.vehicleMileage != null ? formatKilometres(version.vehicleMileage) : '—',
         })}

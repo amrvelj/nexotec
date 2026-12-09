@@ -130,6 +130,7 @@
     "noAddress": "nessun indirizzo",
     "car": "Veicolo: {{plate}}, VIN {{vin}}, chilometraggio {{mileage}}",
     "notRecorded": "Data, indirizzo e veicolo non erano ancora registrati in questa versione.",
-    "noPlate": "senza targa"
+    "noPlate": "senza targa",
+    "plateNotRecorded": "targa non registrata"
   }
 }

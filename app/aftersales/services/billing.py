@@ -742,6 +742,7 @@ def package_payload(package: ServiceOrderBillingPackage) -> dict[str, Any]:
         "vehicleVin": package.vehicle_vin,
         # KAN-964 D4 = A: null when the car had no current plate, or on a version made before PR-3.
         "vehiclePlate": package.vehicle_plate,
+        "vehiclePlateRecorded": package.vehicle_plate_recorded,
         "vehicleMileage": package.vehicle_mileage,
     }
 
@@ -852,6 +853,7 @@ def make_ready_for_billing(
         vehicle_id=vehicle_id,
         vehicle_vin=summary.vin,
         vehicle_plate=plate,
+        vehicle_plate_recorded=True,
         vehicle_mileage=mileage_of(workshop_status.read_rows(db, order).stays),
         created_by=actor_id,
         updated_by=actor_id,
