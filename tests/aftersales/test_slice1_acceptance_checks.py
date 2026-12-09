@@ -25,8 +25,6 @@ F = "frontend/apps/dms/src/modules/aftersales/"
 # Checks the slice cannot yet prove in full, with the ticket that closes them. (Check 35's eighth
 # reason, «VIN fehlt», came with KAN-862: no longer open, KAN-1005 PR-6.)
 OPEN: dict[int, str] = {
-    # The package keeps date, recipient and address, payer, VIN and mileage; the plate waits for Anto (ADR-085).
-    54: "KAN-964 D4 (the plate in the package)",
 }
 
 CHECKS: dict[int, list[str]] = {
@@ -156,6 +154,8 @@ CHECKS: dict[int, list[str]] = {
          A + "test_kan964_complete_package.py::test_check_54_changing_the_contact_or_the_car_afterwards_changes_no_version",
          A + "test_kan964_complete_package.py::test_d1_the_latest_done_or_clock_end_else_the_rechnungsbereit_day",
          A + "test_kan964_complete_package.py::test_d2_without_any_address_it_warns_and_the_package_says_no_address",
+         A + "test_kan964_complete_package.py::test_d4_the_plate_read_is_logged_as_the_billing_packages_and_not_counted",
+         A + "test_kan964_complete_package.py::test_d4_after_the_car_left_a_new_version_still_keeps_the_plate",
          A + "test_kan964_take_back.py::test_check_54_a_version_and_its_withdrawal_cannot_be_changed_in_the_database",
          F + "components/order-detail/BillingTab.render.test.tsx::KAN-964 criterion 7: a version shows the date"],
 }
@@ -183,7 +183,6 @@ def test_the_checks_still_open_are_named_with_their_ticket():
     """Never rounded up: a check the slice cannot prove in full yet is listed with what closes it."""
 
     assert OPEN == {
-        54: "KAN-964 D4 (the plate in the package)",
     }
 
 

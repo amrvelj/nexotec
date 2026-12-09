@@ -15,7 +15,7 @@ Downgrade: the columns go. An «Ergänzung» job reads as an ordinary job after 
 open copy as a line of its own on it.
 
 Revision ID: c4f8a2d6e913
-Revises: b7e3c9a1d452
+Revises: a4d8e2c61f37
 Create Date: 2026-12-09 08:00:00.000000
 
 """
@@ -28,7 +28,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = 'c4f8a2d6e913'
-down_revision: str | Sequence[str] | None = 'b7e3c9a1d452'
+down_revision: str | Sequence[str] | None = 'a4d8e2c61f37'
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

@@ -59,6 +59,10 @@ Last verified against main@ddd3bda (2026-12-07). -->
   domicile; neither → `invoice_recipient_address_kind = 'none'`, «keine Adresse», and the review warns
   `…_billing_recipient_without_address`), the car (`vehicle_id`, `vehicle_vin`; a record Vehicle cannot read is 409
   `…_billing_vehicle_record_missing`; `vehicle_mileage` = `billing_package.mileage_of`, the latest stay's departure reading, else
-  its arrival reading — **no plate yet**: it waits for Anto's decision on ADR-085, KAN-964 D4), and per line
+  its arrival reading; `vehicle_plate` through `vehicle.public.current_plate_for_billing_package` — the guard's read,
+  audited `plate_read_in_house`/`billing_package`, not counted, also after the car left: Anto's D4 = A, ADR-085 amended,
+  ADR-327; a caller of `test_plate_in_house_read_callers.py`; `vehicle_plate_recorded` false on a version made before the
+  plate was asked — «nicht festgehalten», not «ohne Kontrollschild». The plate value then travels in the package's facts
+  (`…ready_for_billing`, `…_taken_back`) and the Betrieb's data export, as the copy shown on the order), and per line
   `quantity`/`unit`/`articleId`/`articleNumber`/`cost` (article and cost null until the article position). A version made
   before reads `contents_recorded = false` with those fields null; nothing is filled in afterwards.

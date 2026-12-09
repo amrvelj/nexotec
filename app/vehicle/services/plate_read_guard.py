@@ -31,6 +31,13 @@ whose plate matches are read out. Which cars a search names is the workshop's
 callers are a closed list (`test_plate_in_house_read_callers.py`). Runs on
 Vehicle's own session.
 
+**The billing package's car** (ADR-085 amended, Anto, 2026-12-09, KAN-964 D4 = A): the
+same read names the one car of a workshop order when «Rechnungsbereit» makes its package,
+also after the car has left (reason `billing_package`, through
+`vehicle.public.current_plate_for_billing_package`). The action keeps its name
+`plate_read_in_house` (historical: the phone's read came first); the reason tells the two
+apart.
+
 This is the only module that may call `plate.list_plates_for_vehicle`
 (`tests/architecture/test_plate_lookup_is_not_enumerable.py`).
 """
@@ -53,7 +60,8 @@ from app.vehicle.services.plate import list_plates_for_vehicle, swiss_today
 PLATE_READ_ENTITY_TYPE = "vehicle_plate_history"
 ACTION_PLATE_READ = "plate_read"
 ACTION_PLATE_READ_REFUSED = "plate_read_refused"
-# ADR-085 amended (KAN-814 part 4): a car in the house read for the technician's phone —
+# ADR-085 amended (KAN-814 part 4; KAN-964 D4 = A): a car in the house read for the technician's
+# phone, or the one car of a billing package (reason `billing_package`, also after it left) —
 # audited, never counted toward the limit (the count reads `ACTION_PLATE_READ` only).
 ACTION_PLATE_READ_IN_HOUSE = "plate_read_in_house"
 REFUSAL_REASON = "plate_read_limit_reached"
@@ -94,8 +102,9 @@ def read_current_plates_in_house(
     matching: str | None = None,
     purpose: str,
 ) -> dict[uuid.UUID, str]:
-    """The current plate («VD 498605») of each car the caller names as in the house at its
-    Betrieb, in the caller's group's register — a car without a current plate is absent.
+    """The current plate («VD 498605») of each car the caller names as its own — in the house at
+    its Betrieb (the phone), or the car of its order (the billing package, KAN-964) — in the
+    caller's group's register; a car without a current plate is absent.
     With `matching`, only the cars whose current plate contains it (spaces and case
     ignored) are returned. Each car returned is audited (`plate_read_in_house`, `purpose`
     as the reason), never counted toward the limit (ADR-085 amended).
