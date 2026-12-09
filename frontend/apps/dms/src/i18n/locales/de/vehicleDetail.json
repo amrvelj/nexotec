@@ -17,7 +17,7 @@
   },
   "tabs": {
     "identity": "Identität",
-    "plates": "Kennzeichen",
+    "plates": "Kontrollschilder",
     "odometer": "Kilometerstand",
     "accessories": "Zubehör",
     "specification": "Spezifikation"
@@ -57,14 +57,14 @@
     "entryMenu": "Aktionen zum Eintrag"
   },
   "plates": {
-    "plate": "Kennzeichen",
+    "plate": "Kontrollschild",
     "canton": "Kanton",
     "validFrom": "Gültig ab",
     "validTo": "Gültig bis",
     "current": "aktuell",
-    "none": "Keine Kennzeichen erfasst",
+    "none": "Keine Kontrollschilder erfasst",
     "wechselschild": "Wechselschild",
-    "withheld": "Kennzeichen ausgeblendet – Limite erreicht",
+    "withheld": "Kontrollschild ausgeblendet – Limite erreicht",
     "number": "Nummer",
     "recordTitle": "Kontrollschild erfassen",
     "recordSubmit": "Erfassen",

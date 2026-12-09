@@ -21179,8 +21179,12 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Make */
+            make?: string | null;
             /** Mergedintovehicleid */
             mergedIntoVehicleId: string | null;
+            /** Model */
+            model?: string | null;
             /** Stammnummer */
             stammnummer: string | null;
             stockItem: components["schemas"]["VehicleStockItemLink"] | null;
@@ -21242,8 +21246,12 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Make */
+            make?: string | null;
             /** Mergedintovehicleid */
             mergedIntoVehicleId: string | null;
+            /** Model */
+            model?: string | null;
             /** Stammnummer */
             stammnummer: string | null;
             /** Typeapprovalnumber */
@@ -21501,8 +21509,12 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Make */
+            make?: string | null;
             /** Mergedintovehicleid */
             mergedIntoVehicleId: string | null;
+            /** Model */
+            model?: string | null;
             /** Stammnummer */
             stammnummer: string | null;
             /** Typeapprovalnumber */

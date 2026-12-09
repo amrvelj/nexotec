@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatCurrencyChf, formatNumber } from "./swissNumber";
+import { formatCurrencyChf, formatNumber, formatSignedCurrencyChf } from "./swissNumber";
 
 // KAN-160: the kit holds the one implementation, so the kit's own suite pins
 // it — apps/dms's format.test.ts covers the same functions through the
@@ -81,3 +81,21 @@ describe("formatCurrencyChf rounds half-up to the Rappen, as the backend", () =>
   });
 });
 
+
+// KAN-949: the Wagenbuch wrote «− CHF 21'000.00» in its result and «−CHF 21'000.00» in the row —
+// a sign glued onto the absolute amount. A change reads with its sign spaced as a negative amount.
+describe("formatSignedCurrencyChf", () => {
+  it("writes a negative change exactly as formatCurrencyChf writes the negative amount", () => {
+    expect(formatSignedCurrencyChf(-21000)).toBe("− CHF 21'000.00");
+    expect(formatSignedCurrencyChf(-21000)).toBe(formatCurrencyChf(-21000));
+    expect(formatSignedCurrencyChf("-1500.00")).toBe("− CHF 1'500.00");
+  });
+
+  it("puts a spaced plus before a positive change and no sign before none", () => {
+    expect(formatSignedCurrencyChf(800)).toBe("+ CHF 800.00");
+    expect(formatSignedCurrencyChf("24500.00")).toBe("+ CHF 24'500.00");
+    expect(formatSignedCurrencyChf(0)).toBe("CHF 0.00");
+    expect(formatSignedCurrencyChf(-0.004)).toBe("CHF 0.00");
+    expect(formatSignedCurrencyChf(Number.NaN)).toBe("CHF NaN");
+  });
+});

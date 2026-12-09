@@ -91,7 +91,8 @@ describe('EvaluationTab — the car’s valuations (KAN-927 PR-2, FR-I-16)', () 
 
     const rows = within(await screen.findByRole('list')).getAllByRole('listitem')
     const delta = within(rows[0]).getByLabelText(i18n.t('stockDetail.evaluation.deltaLabel'))
-    expect(delta).toHaveTextContent("−CHF 1'500.00 (−7.5 %)")
+    // KAN-949: the delta's sign is spaced as every negative amount is.
+    expect(delta).toHaveTextContent("− CHF 1'500.00 (−7.5 %)")
     // Only the current one carries a delta.
     expect(within(rows[1]).queryByLabelText(i18n.t('stockDetail.evaluation.deltaLabel'))).toBeNull()
   })
@@ -111,6 +112,24 @@ describe('EvaluationTab — the car’s valuations (KAN-927 PR-2, FR-I-16)', () 
 
     expect(await screen.findByText(i18n.t('stockDetail.evaluation.empty'))).toBeInTheDocument()
     expect(screen.queryByRole('list')).toBeNull()
+  })
+
+  // KAN-949 (E2E 2026-12-03): the empty tab offered nothing to do.
+  it('the empty state names «Neue Bewertung» as the way, and offers it', async () => {
+    renderTab({ items: [], currentDelta: null })
+
+    const empty = await screen.findByTestId('stock-evaluation-empty')
+    expect(empty).toHaveTextContent(i18n.t('stockDetail.evaluation.emptyCanCreate'))
+    expect(empty).toHaveTextContent(i18n.t('stockDetail.evaluation.newValuation'))
+    expect(screen.getByRole('button', { name: i18n.t('stockDetail.evaluation.newValuation') })).toBeInTheDocument()
+  })
+
+  it('the empty state tells a role that may not write valuations who can (ADR-104)', async () => {
+    renderTab({ items: [], currentDelta: null }, [])
+
+    const empty = await screen.findByTestId('stock-evaluation-empty')
+    expect(empty).toHaveTextContent(i18n.t('stockDetail.evaluation.emptyCannotCreate'))
+    expect(screen.queryByRole('button', { name: i18n.t('stockDetail.evaluation.newValuation') })).toBeNull()
   })
 
   it('«Neue Bewertung» opens the valuation dialog, prefilled from the current valuation', async () => {
