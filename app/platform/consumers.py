@@ -1,7 +1,7 @@
 """The platform context's outbox consumers (KAN-216). They run wherever the
 outbox worker (`python -m app.worker`) runs — not on staging (ADR-081), so
-staging delivers the inbox but never a push. `app/worker.py::
-register_handlers` lists them:
+staging delivers the inbox but never a push. `app/consumer_registry.py`
+(KAN-1083) lists them:
 
 - `platform.notification.delivered` -> `platform.web_push_on_notification`
   (`handle_notification_delivered_message`): the notification's title and

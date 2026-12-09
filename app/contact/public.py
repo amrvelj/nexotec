@@ -23,7 +23,9 @@ holding the supplier role — Parts' suppliers list.
 the type generator (scripts/generate_openapi_schema.py).
 
 `invoice_address` (KAN-964, D2 = A) is the address an invoice to a contact goes to: the
-billing address if usable, else the domicile, else none. SELECTs only.
+billing address if usable, else the domicile, else none. SELECTs only. It takes the caller's
+group and 404s a contact of another (KAN-1098); `invoice_recipient` returns the contact's
+`ContactRef` beside it, on one read of the contact (KAN-1099).
 """
 
 from app.contact.models.contact import ContactLifecycleStatus
@@ -43,7 +45,7 @@ from app.contact.services.contact_refs import (
     list_vehicle_party_holders,
 )
 from app.contact.services.data_export import ContactExporter
-from app.contact.services.invoice_address import InvoiceAddress, invoice_address
+from app.contact.services.invoice_address import InvoiceAddress, InvoiceRecipient, invoice_address, invoice_recipient
 from app.contact.services.legal_basis import has_any_basis_for_group
 from app.contact.services.message_recipient import (
     MessageRecipient,
@@ -79,6 +81,7 @@ __all__ = [
     "ContactSalesLabel",
     "ContactVehiclePage",
     "InvoiceAddress",
+    "InvoiceRecipient",
     "MessageRecipient",
     "StockItemsFor",
     "SupplierBusiness",
@@ -100,6 +103,7 @@ __all__ = [
     "has_any_basis_for_group",
     "has_usable_domicile_address",
     "invoice_address",
+    "invoice_recipient",
     "list_supplier_businesses",
     "list_vehicle_party_holders",
     "message_recipient",

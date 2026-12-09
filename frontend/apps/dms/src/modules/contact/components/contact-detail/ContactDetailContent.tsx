@@ -17,8 +17,9 @@ import {
   useSetBreadcrumb,
   type DetailTab,
 } from '@nexotec/ui-kit'
-import { ApiError, api } from '../../../../api/client'
-import { fetchEveryPage, TooManyPagesError } from '../../../../api/fetchEveryPage'
+import { api } from '../../../../api/client'
+import { fetchEveryPage } from '../../../../api/fetchEveryPage'
+import { isRefused } from '../../../../shared/refusal'
 import { useAuth } from '../../../../auth/AuthContext'
 import { useCanWrite } from '../../../../auth/useCanWrite'
 import { holdsNowOrLater } from '../../../../shared/partyPeriod'
@@ -195,13 +196,11 @@ export function ContactDetailContent({ contactId: id, embedded = false }: Contac
     // KAN-953: every page, so no deal is cut off.
     queryFn: () => fetchEveryPage<SalesOfferRead>(`/sales/offers?contactId=${id}`),
     enabled: Boolean(id) && salesEntitled,
-    retry: retryUnlessRefused,
   })
   const contractsQuery = useQuery({
     queryKey: ['contact', id, 'contracts'],
     queryFn: () => fetchEveryPage<SalesContractRead>(`/sales/contracts?contactId=${id}`),
     enabled: Boolean(id) && salesEntitled,
-    retry: retryUnlessRefused,
   })
   const externalIdsQuery = useQuery({
     queryKey: ['contact', id, 'external-ids'],
@@ -605,7 +604,7 @@ export function ContactDetailContent({ contactId: id, embedded = false }: Contac
           loading={offersQuery.isLoading || contractsQuery.isLoading}
           error={
             // KAN-869: a role that may not read sales (the technician) is told so, not «failed to load».
-            [offersQuery.error, contractsQuery.error].some(isRefusal)
+            [offersQuery.error, contractsQuery.error].some(isRefused)
               ? t('contactDetail.errors.offersContractsNotPermitted')
               : offersQuery.isError || contractsQuery.isError
                 ? t('contactDetail.errors.failedToLoadOffersContracts')
@@ -715,11 +714,4 @@ export function ContactDetailContent({ contactId: id, embedded = false }: Contac
       />
     </div>
   )
-}
-
-const isRefusal = (error: unknown) => error instanceof ApiError && error.status === 403
-
-function retryUnlessRefused(failureCount: number, error: unknown) {
-  // KAN-953: a list past fetchEveryPage's page limit is final too.
-  return !isRefusal(error) && !(error instanceof TooManyPagesError) && failureCount < 3
 }

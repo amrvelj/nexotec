@@ -7,10 +7,14 @@ from __future__ import annotations
 
 import collections
 import re
+import uuid
 
 import pytest
 from sqlalchemy import event
 
+from app.aftersales.models.service_order import ServiceOrder
+from app.aftersales.services import billing
+from app.core.auth import AccessRole
 from tests.aftersales.service_order_support import (
     add_job,
     add_position,
@@ -19,6 +23,7 @@ from tests.aftersales.service_order_support import (
     make_betrieb,
     new_order,
 )
+from tests.identity_support import create_user
 
 SMALL = (1, 1)
 LARGE = (3, 3)
@@ -261,3 +266,96 @@ def test_the_history_of_an_added_position_keeps_it_as_entered(client, db_session
     ).all()
     # As before KAN-1039 (measured on 642e45dc): the time as typed, the proposed rate as proposed.
     assert (event.after["time"], event.after["unitPrice"]) == ("1", "150.0000")
+
+
+# --- POST …/ready-for-billing (KAN-1099) -----------------------------------------------------------
+
+# The SELECTs of `POST …/ready-for-billing` after KAN-1099 (42, whatever the order holds): the
+# session guard (2) and the order under its lock; «Rechnungsbereit» itself (19) — the order's rows
+# once (jobs, positions, answers, checks, stays), the billing step, the clocks and chosen times of
+# its labour by time, the cash rounding, the invoice recipient and its addresses (one read,
+# KAN-1098), the Betrieb's default terms, the two clock questions of the workshop status, the car's
+# summary, its current plate (KAN-964 PR-3, D4 = A; the in-house read on Vehicle's own session), the
+# earlier package, the clocks' latest end for the work date and the status row; then
+# the route's answer, the billing read of the frozen order after the commit (20): the order and its review again
+# (the order now frozen), the package versions, their withdrawals and invoices, and the people's
+# names. Before KAN-1099: 48 — the order's rows read again for the stays' mileage, again for the
+# status refresh, and the invoice recipient again for the package's label.
+READY_FOR_BILLING_CEILING = 42
+
+
+def _ready_order(client, db, *, jobs: int, positions: int):
+    """An order of `jobs` × `positions` labour positions by time, accepted, the car here, each
+    position clocked and done by the technician, the check passed and each offered time chosen to bill."""
+
+    betrieb, order = _order(client, db, jobs=jobs, positions=positions)
+    response = _answer(client, betrieb, order)
+    assert response.status_code == 201, response.text
+    order = response.json()
+    response = client.post(f"/v1/service-orders/{order['id']}/arrival", json={"mileage": 42_000},
+                           headers=headers(betrieb, if_match=order["version"]))
+    assert response.status_code == 201, response.text
+    tech = create_user(client, str(betrieb.id), firstName="Marco", lastName="Mechaniker", role="technician",
+                       accessRoles=["technician"], isDealerManager=False)["id"]
+    position_ids = [p["id"] for job in order["jobs"] for p in job["positions"]]
+    for position_id in position_ids:
+        tech_headers = headers(betrieb, AccessRole.TECHNICIAN, user_id=uuid.UUID(tech))
+        response = client.post(f"/v1/technician/positions/{position_id}/clock", json={}, headers=tech_headers)
+        assert response.status_code == 201, response.text
+        version = client.get(f"/v1/service-orders/{order['id']}", headers=headers(betrieb)).json()["version"]
+        response = client.post(f"/v1/technician/positions/{position_id}/done", json={},
+                               headers=headers(betrieb, AccessRole.TECHNICIAN, user_id=uuid.UUID(tech), if_match=version))
+        assert response.status_code == 200, response.text
+    # The positions need a check (`_order`): the advisor, who clocked nothing, passes it.
+    version = client.get(f"/v1/service-orders/{order['id']}", headers=headers(betrieb)).json()["version"]
+    response = client.post(f"/v1/service-orders/{order['id']}/quality-checks", json={"passed": True},
+                           headers=headers(betrieb, if_match=version))
+    assert response.status_code == 201, response.text
+    for position_id in position_ids:
+        version = client.get(f"/v1/service-orders/{order['id']}/billing", headers=headers(betrieb)).json()["version"]
+        response = client.put(f"/v1/service-orders/{order['id']}/positions/{position_id}/time-to-bill",
+                              json={"choice": "offered"}, headers=headers(betrieb, if_match=version))
+        assert response.status_code == 200, response.text
+    return betrieb, order
+
+
+def _make_ready(client, db, engine, size) -> list[str]:
+    jobs, positions = size
+    betrieb, order = _ready_order(client, db, jobs=jobs, positions=positions)
+    billing = client.get(f"/v1/service-orders/{order['id']}/billing", headers=headers(betrieb)).json()
+    assert billing["stops"] == [], billing["stops"]
+    statements, response = _counted(
+        engine,
+        lambda: client.post(f"/v1/service-orders/{order['id']}/ready-for-billing", json={},
+                            headers=headers(betrieb, if_match=billing["version"])),
+    )
+    assert response.status_code == 201, response.text
+    assert response.json()["package"]["vehicleMileage"] == 42_000
+    return statements
+
+
+def test_ready_for_billing_reads_each_table_once_however_many_jobs_and_positions(client, db_session, engine):
+    few = _make_ready(client, db_session, engine, SMALL)
+    many = _make_ready(client, db_session, engine, LARGE)
+
+    assert len(_selects(many)) == len(_selects(few)), "\n".join(_selects(many))
+    assert len(_selects(many)) <= READY_FOR_BILLING_CEILING, "\n".join(_selects(many))
+
+
+def test_making_ready_for_billing_reads_no_row_twice(client, db_session, engine):
+    """KAN-1099: `make_ready_for_billing` itself — the review's rows, the invoice recipient and the
+    stays — reads each once. (The route then answers with the billing read of the frozen order,
+    its own read after the commit, which `READY_FOR_BILLING_CEILING` counts.)"""
+
+    betrieb, order = _ready_order(client, db_session, jobs=LARGE[0], positions=LARGE[1])
+    db_session.expire_all()
+    row = db_session.get(ServiceOrder, uuid.UUID(order["id"]))
+    assert row is not None
+    statements, package = _counted(
+        engine,
+        lambda: billing.make_ready_for_billing(db_session, order=row, group_id=betrieb.group_id, actor_id=betrieb.user_id),
+    )
+
+    assert package.vehicle_mileage == 42_000
+    assert package.invoice_recipient_label == "Muster AG"
+    assert _repeated_selects(statements) == {}, "\n".join(_selects(statements))

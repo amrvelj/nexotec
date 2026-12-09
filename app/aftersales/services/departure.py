@@ -42,7 +42,7 @@ from app.aftersales.models.service_billing import PaymentTermsSource
 from app.aftersales.models.service_order import ServiceOrder, ServiceOrderState
 from app.aftersales.models.service_stay import DepartureKind, ServiceOrderStay, ServiceStay, TakerKind
 from app.aftersales.models.stay_payment import CORRECTION_REASON_LENGTH, PaymentMethod, ServiceStayPayment
-from app.aftersales.services import billing, stays
+from app.aftersales.services import billing_package, stays
 from app.aftersales.services import service_order as orders
 from app.contact.public import contact_display_name, get_contact_or_404
 from app.core.base import utcnow
@@ -286,7 +286,7 @@ def credit_blocked(db: Session, *, group_id: uuid.UUID, held: list[ServiceOrder]
     its package says so, or its invoice recipient has one now."""
 
     for order in _live(held):
-        package = billing.package_of(db, order.id)
+        package = billing_package.package_of(db, order.id)
         if package is not None and package.payment_terms_source is PaymentTermsSource.CREDIT_BLOCK:
             return True
         if get_contact_or_404(db, group_id, order.invoice_recipient_contact_id).credit_block:
@@ -295,7 +295,7 @@ def credit_blocked(db: Session, *, group_id: uuid.UUID, held: list[ServiceOrder]
 
 
 def _order_line(db: Session, order: ServiceOrder) -> dict[str, Any]:
-    package = billing.package_of(db, order.id)
+    package = billing_package.package_of(db, order.id)
     return {
         "orderId": str(order.id),
         "orderNumber": order.order_number,
@@ -440,7 +440,7 @@ def leaving_total(db: Session, held: list[ServiceOrder]) -> Decimal:
 
     total = Decimal("0.00")
     for order in _live(held):
-        package = billing.package_of(db, order.id)
+        package = billing_package.package_of(db, order.id)
         if package is not None:
             total += package.rounded_total
     return total

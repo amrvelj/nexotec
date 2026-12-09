@@ -246,8 +246,9 @@ with a suggested alert; consumer lag is a dashboard signal, KAN-286):
 | `dms.encryption.drift_count` | Sampled encrypted values (`contact.tax_id`, `integration_call_payload.payload`, `mfa_totp.secret`, `push_subscription.p256dh`/`.auth`) that the configured key no longer opens, plus contacts whose `tax_id_search_key` does not match their decrypted UID, in the latest nightly drift runs (KAN-828 PR-1, `app/core/encrypted_drift.py`; the rows are in `reconciliation_orphan` under the context `<context>.encryption`). Unset until it has run once | fires if > 0 |
 | `dms.reconciliation.age_seconds` | Seconds since the nightly reconciliation (`reconciliation.run_all`) last completed a run; unset until it has run once | fires if > 93600s (26h), or if absent once the worker has run a day |
 
-Consumers are registered in `app/worker.py::register_handlers` — that
-function is the current list, one `transport.register(...)` per consumer.
+Consumers are registered in `app/consumer_registry.py` (KAN-1083, ADR-333), which
+`app/worker.py::register_handlers` calls — the current list, one function per
+consuming context, one `transport.register(...)` per consumer.
 On every heartbeat the worker reports `dms.consumer.lag_seconds` for each
 registered consumer that has processed at least one event (one that never
 has leaves its gauge unset rather than reporting a sentinel). It is a

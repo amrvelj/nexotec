@@ -1,4 +1,4 @@
-"""The Parts context's outbox consumers, registered in `app/worker.py::register_handlers`:
+"""The Parts context's outbox consumers, registered in `app/consumer_registry.py` (KAN-1083):
 
 - `platform.module_entitlement.granted` -> `parts.starting_units_on_module_granted`
   (`handle_module_entitlement_granted_message`, KAN-963; rulings 196, 213 and 219; checks 201

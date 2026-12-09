@@ -1,5 +1,5 @@
 """The planning context's outbox consumers, registered in
-`app/worker.py::register_handlers`:
+`app/consumer_registry.py` (KAN-1083):
 
 - `platform.module_entitlement.granted` ->
   `planning.starting_sets_on_module_granted`
@@ -20,7 +20,7 @@
   alone, so a redelivery or an older fact arriving late renames nothing wrong.
 
 - the workshop's `aftersales.service_order.vehicle_identified` (the event name handed in by the
-  composition root, `app/worker.py`; planning names no context above it) ->
+  composition root, `app/consumer_registry.py`; planning names no context above it) ->
   `planning.order_bookings_on_vehicle_identified` (`handle_order_vehicle_identified_message`,
   KAN-862, ADR-242 T3): the order's bookings that carry the car the order left (`fromCarId`,
   KAN-939) move to the car's record, with its label

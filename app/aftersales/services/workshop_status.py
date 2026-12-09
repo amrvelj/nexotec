@@ -432,22 +432,31 @@ class Refreshed:
     clocked_jobs: frozenset[uuid.UUID] | None = None
 
 
-def refresh(db: Session, order: ServiceOrder, *, rows: OrderRows | None = None) -> WorkshopStatus:
+def refresh(
+    db: Session, order: ServiceOrder, *, rows: OrderRows | None = None, inputs: StatusInputs | None = None
+) -> WorkshopStatus:
     """Works the status and the mark «Kontrolle nicht bestanden» out and writes them into the
     projection. Inside the caller's transaction; flushes, does not commit. `rows`: the order's
     rows when the caller has read them and they are current (`OrderRows`); else read here,
-    after the flush."""
+    after the flush. `inputs` (KAN-1099): the inputs the caller worked out in this write, under
+    the order's row lock, when nothing they were worked from changed since but the order's state
+    — which is taken from the order here; else worked out from `rows`."""
 
-    return refresh_with(db, order, rows=rows).status
+    return refresh_with(db, order, rows=rows, inputs=inputs).status
 
 
-def refresh_with(db: Session, order: ServiceOrder, *, rows: OrderRows | None = None) -> Refreshed:
+def refresh_with(
+    db: Session, order: ServiceOrder, *, rows: OrderRows | None = None, inputs: StatusInputs | None = None
+) -> Refreshed:
     """`refresh`, answering the rows and the inputs it worked from as well."""
 
     db.flush()
     if rows is None:
         rows = read_rows(db, order)
-    inputs = inputs_for(db, order, rows=rows)
+    if inputs is None:
+        inputs = inputs_for(db, order, rows=rows)
+    else:
+        inputs = dataclasses.replace(inputs, order_state=order.state)
     status = work_out(inputs)
     row = db.scalar(
         select(ServiceOrderWorkshopStatus).where(ServiceOrderWorkshopStatus.service_order_id == order.id)

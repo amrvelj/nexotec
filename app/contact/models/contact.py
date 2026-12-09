@@ -831,8 +831,8 @@ _GRID_COLUMNS: dict[str, Any] = {
     "grid_address_canton": _domicile(ContactAddress.address_canton),
     "grid_address_country": _domicile(ContactAddress.address_country),
     # The «Name» cell (`contactName` in the SPA): the company for a business, else first and
-    # last name. It sorts by `grid_name_sort` — the company, else last name then first name,
-    # the order the list had when «Name» sorted by `lastName`.
+    # last name. It sorts by `grid_name_sort`: a business by its company name, a person by last
+    # name then first name (ADR-321; Anto, 2026-12-08, KAN-461 option 1).
     "grid_name": func.nullif(
         case(
             (Contact.contact_type == ContactType.BUSINESS, func.coalesce(Contact.company_name, "")),

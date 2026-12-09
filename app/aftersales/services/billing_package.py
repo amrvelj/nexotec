@@ -1,7 +1,9 @@
 """What the billing package keeps beside its money (KAN-964 criterion 7; ADR-278 (4), ADR-327;
 slice 1 check 54): each line's quantity in its unit, the date of the work (Anto's D1 = A) and the
 car's mileage at «Rechnungsbereit». Split from `billing.py` (KAN-617's size ratchet); `billing`
-builds the package with these.
+builds the package with these. Also the package's shape as the event and the read carry it, and
+the reads of its versions, withdrawals and invoices (moved from `billing.py` with KAN-1099, when
+the merge with KAN-964 PR-3 took `billing.py` past the ratchet).
 """
 
 from __future__ import annotations
@@ -10,11 +12,17 @@ import datetime as dt
 import uuid
 from decimal import Decimal
 from fractions import Fraction
+from typing import Any
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.aftersales.models.service_billing import (
+    ServiceOrderBillingInvoice,
+    ServiceOrderBillingPackage,
+    ServiceOrderBillingWithdrawal,
+)
 from app.aftersales.models.service_clock import ServiceOrderClock
 from app.aftersales.models.service_order import LabourTimeUnit, PositionKind, ServiceOrder, ServiceOrderPosition
 from app.aftersales.models.service_stay import ServiceStay
@@ -73,3 +81,82 @@ def mileage_of(stays: list[ServiceStay]) -> int | None:
         return None
     latest = stays[-1]
     return latest.departure_mileage if latest.departure_mileage is not None else latest.arrival_mileage
+
+
+def package_payload(package: ServiceOrderBillingPackage) -> dict[str, Any]:
+    """The package as the event and the read carry it."""
+
+    return {
+        "packageId": str(package.id),
+        # KAN-964: the version within the order (Finance's «released for billing» names it).
+        "version": package.version_number,
+        # KAN-964: set on `…ready_for_billing_taken_back` only (reason, when, who); null otherwise.
+        "takenBack": None,
+        "payer": package.payer,
+        "madeAt": package.made_at.isoformat(),
+        "madeBy": str(package.made_by),
+        "invoiceRecipientContactId": str(package.invoice_recipient_contact_id),
+        "invoiceRecipientLabel": package.invoice_recipient_label,
+        "lines": package.lines,
+        "vatLines": package.vat_lines,
+        "net": str(package.net),
+        "vat": str(package.vat),
+        "total": str(package.total),
+        "rounding": str(package.rounding),
+        "roundedTotal": str(package.rounded_total),
+        "paymentTerms": package.payment_terms.value if package.payment_terms else None,
+        "paymentTermsDays": package.payment_terms_days,
+        "paymentTermsSource": package.payment_terms_source.value,
+        # KAN-964 criterion 7: false on a version made before; its fields below are then null.
+        "contentsRecorded": package.contents_recorded,
+        "workDate": package.work_date.isoformat() if package.work_date else None,
+        "invoiceRecipientAddressKind": package.invoice_recipient_address_kind,
+        "invoiceRecipientAddress": package.invoice_recipient_address,
+        "vehicleId": str(package.vehicle_id) if package.vehicle_id else None,
+        "vehicleVin": package.vehicle_vin,
+        # KAN-964 D4 = A: null when the car had no current plate, or on a version made before PR-3.
+        "vehiclePlate": package.vehicle_plate,
+        "vehiclePlateRecorded": package.vehicle_plate_recorded,
+        "vehicleMileage": package.vehicle_mileage,
+    }
+
+
+def packages_of(db: Session, order_id: uuid.UUID) -> list[ServiceOrderBillingPackage]:
+    """Every version of the order's package, oldest first (KAN-964: earlier ones stay visible)."""
+
+    return list(
+        db.scalars(
+            select(ServiceOrderBillingPackage)
+            .where(ServiceOrderBillingPackage.service_order_id == order_id)
+            .order_by(ServiceOrderBillingPackage.version_number)
+        )
+    )
+
+
+def package_of(db: Session, order_id: uuid.UUID) -> ServiceOrderBillingPackage | None:
+    """The latest version, or None before the first «Rechnungsbereit»."""
+
+    versions = packages_of(db, order_id)
+    return versions[-1] if versions else None
+
+
+def withdrawals_of(db: Session, order_id: uuid.UUID) -> dict[uuid.UUID, ServiceOrderBillingWithdrawal]:
+    """Each version taken back, by its package id (KAN-964)."""
+
+    return {
+        row.package_id: row
+        for row in db.scalars(
+            select(ServiceOrderBillingWithdrawal).where(ServiceOrderBillingWithdrawal.service_order_id == order_id)
+        )
+    }
+
+
+def invoices_of(db: Session, order_id: uuid.UUID) -> dict[uuid.UUID, ServiceOrderBillingInvoice]:
+    """Each version Finance issued an invoice from, by its package id (KAN-964, ADR-278 (6))."""
+
+    return {
+        row.package_id: row
+        for row in db.scalars(
+            select(ServiceOrderBillingInvoice).where(ServiceOrderBillingInvoice.service_order_id == order_id)
+        )
+    }

@@ -9,6 +9,12 @@ rule has one home.
 «Usable» is the projections' definition (`_is_usable_row`: not closed, not «do not use»); of a
 type, the primary row, else the oldest usable one — as the contact's `address` projection picks
 its domicile row. Handed out as plain values (ADR-162), never the mapped row. SELECTs only.
+
+It hands out personal data, so it checks the group itself (KAN-1098, rule 7): the contact is read
+through `contact_common.get_contact_or_404` in the caller's group, and another group's contact, or
+none, is 404 (never 403, never «keine Adresse») — whatever order a caller reads things in.
+`invoice_recipient` hands the caller that same read as a `ContactRef` beside the address, so a
+caller that needs both (the workshop's «Rechnungsbereit») reads the contact once (KAN-1099).
 """
 
 from __future__ import annotations
@@ -20,7 +26,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.contact.models.contact import AddressType, ContactAddress
+from app.contact.services import contact_common
 from app.contact.services.contact_common import _is_usable_row
+from app.contact.services.contact_refs import ContactRef, _contact_ref
 
 # The order of preference (D2 = A): the billing address, then the domicile.
 _PREFERENCE = (AddressType.BILLING, AddressType.DOMICILE)
@@ -52,13 +60,30 @@ class InvoiceAddress:
         }
 
 
-def invoice_address(db: Session, *, contact_id: uuid.UUID) -> InvoiceAddress | None:
-    """The contact's billing address if usable, else his domicile address, else None (D2 = A).
+@dataclasses.dataclass(frozen=True)
+class InvoiceRecipient:
+    """The invoice recipient as read in the caller's group, and where an invoice to it goes."""
 
-    Like `has_usable_domicile_address`, it takes the contact the caller has already resolved in
-    its own group (the workshop order's invoice recipient, read with `get_contact_or_404`); it adds
-    no group filter of its own (the one group read is `app.core.tenancy`'s, rule 7)."""
+    contact: ContactRef
+    address: InvoiceAddress | None
 
+
+def invoice_recipient(db: Session, *, group_id: uuid.UUID, contact_id: uuid.UUID) -> InvoiceRecipient:
+    """The contact in `group_id` (404 otherwise, rule 7) and its invoice address (D2 = A), on one
+    read of the contact."""
+
+    contact = contact_common.get_contact_or_404(db, group_id, contact_id)
+    return InvoiceRecipient(contact=_contact_ref(contact), address=_address_of(db, contact.id))
+
+
+def invoice_address(db: Session, *, group_id: uuid.UUID, contact_id: uuid.UUID) -> InvoiceAddress | None:
+    """The contact's billing address if usable, else his domicile address, else None (D2 = A);
+    a contact not of `group_id`, or none, is 404."""
+
+    return invoice_recipient(db, group_id=group_id, contact_id=contact_id).address
+
+
+def _address_of(db: Session, contact_id: uuid.UUID) -> InvoiceAddress | None:
     rows = [
         row
         for row in db.scalars(

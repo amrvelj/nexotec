@@ -48,7 +48,8 @@ import { sortableFieldsOf } from '../../../shared/gridSchema'
 import { apiRefusalText } from '../../../utils/apiRefusal'
 import { formatNumber, todayLocalIsoDate } from '../../../utils/format'
 import { exportRowsToCsv, printRows, type ExportColumn } from '../../../utils/gridExport'
-import { ARTICLE_CHIPS, type ArticleChip, applyArticleFilters, articleHref, buildArticleFilterFields, isRefused, retryUnlessRefused } from '../partsOptions'
+import { ARTICLE_CHIPS, type ArticleChip, applyArticleFilters, articleHref, buildArticleFilterFields } from '../partsOptions'
+import { isRefused } from '../../../shared/refusal'
 
 const GRID_KEY = 'parts.articles'
 
@@ -116,7 +117,6 @@ export function ArticlesListPage() {
     queryKey: ['grid-schema', 'parts-articles', dealershipId],
     queryFn: () => api.get<GridSchemaRead>(`${base}/grid-schema`),
     staleTime: Infinity,
-    retry: retryUnlessRefused,
     enabled: dealershipId !== '',
   })
   const sortableFields = useMemo(() => sortableFieldsOf(gridSchema), [gridSchema])
@@ -169,7 +169,6 @@ export function ArticlesListPage() {
   const sortParam = sortSpecToQueryParam(sort)
   const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading, isError, error, refetch, isRefetching } = useInfiniteQuery({
     queryKey: ['parts-articles', dealershipId, GRID_KEY, debouncedQuery, sortParam, predicates, chip],
-    retry: retryUnlessRefused,
     queryFn: async ({ pageParam }: { pageParam: string | null }) => {
       const params = new URLSearchParams()
       if (chip) params.set('chip', chip)

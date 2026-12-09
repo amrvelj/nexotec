@@ -1,5 +1,5 @@
 """The reporting context's outbox consumers, registered in
-`app/worker.py::register_handlers`:
+`app/consumer_registry.py` (KAN-1083):
 
 - `inventory.stock_item.website_listing_changed` ->
   `reporting.public_stock_listing` (`handle_website_listing_changed_message`,
