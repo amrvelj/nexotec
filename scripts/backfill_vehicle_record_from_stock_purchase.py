@@ -34,7 +34,9 @@ is rolled back alone and listed. Re-runnable: a second --commit run writes
 nothing.
 
 Run it once per environment after the deploy, once the worker runs KAN-949's
-consumer (README «One-time backfills after a deploy»).
+consumer (README «One-time backfills after a deploy»). --commit refuses to write
+while any `vin_assigned` fact is not yet applied by that consumer: such a fact
+would give its record a second purchase reading (drain the outbox first).
 
 Exit status: 0 on --commit with no failure, or on a dry run with nothing to
 write; 1 otherwise.
@@ -55,7 +57,7 @@ from sqlalchemy.orm import Session
 
 from app.db import SessionLocal
 from app.inventory.public import PromotedStockItem, list_promoted_stock_items
-from app.vehicle.public import backfill_from_stock_purchase
+from app.vehicle.public import backfill_from_stock_purchase, count_unapplied_stock_purchase_facts
 
 _PAGE = 500
 
@@ -68,6 +70,7 @@ class Report:
     records_filled: int = 0
     readings_recorded: int = 0
     no_record: int = 0
+    unapplied_facts: int = 0
     failed: list[tuple[uuid.UUID, str]] = field(default_factory=list)
 
 
@@ -93,6 +96,12 @@ def _refuse_commit(session: Session) -> None:
 
 def backfill(*, commit: bool, session_factory: Callable[[], Session] = SessionLocal) -> Report:
     report = Report()
+    with session_factory() as probe:
+        report.unapplied_facts = count_unapplied_stock_purchase_facts(probe)
+    if commit and report.unapplied_facts:
+        # A fact still in flight would give its record a second reading once the
+        # consumer applies it: drain the outbox first (README), then run again.
+        return report
     items = _read_all_items(session_factory)
 
     db = session_factory()
@@ -145,6 +154,12 @@ def render(report: Report, *, committed: bool) -> str:
         f"items naming no vehicle record: {report.no_record}",
         f"items that failed (rolled back alone): {len(report.failed)}",
     ]
+    if report.unapplied_facts:
+        lines.insert(
+            2,
+            f"{report.unapplied_facts} vin_assigned fact(s) not yet applied by vehicle.record_on_stock_purchase: "
+            "--commit writes nothing until the worker or the outbox drain has applied them",
+        )
     lines.extend(f"  {stock_item_id}: {reason}" for stock_item_id, reason in report.failed)
     return "\n".join(lines)
 
@@ -156,8 +171,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
     report = backfill(commit=args.commit)
-    print(render(report, committed=args.commit))
-    if report.failed:
+    refused = args.commit and bool(report.unapplied_facts)
+    print(render(report, committed=args.commit and not refused))
+    if report.failed or (args.commit and report.unapplied_facts):
         return 1
     if args.commit:
         return 0

@@ -119,6 +119,14 @@ the invariants. Last verified against main@ddd3bda (2026-12-07). -->
   **only where empty** (audited `update`, ADR-119's `summary_changed`), and records the mileage
   (the item's, else the configuration's) as source `stock_purchase` — a source a hand-entered reading
   may not claim (422). A fact from before KAN-949 names no configuration.
+- **Cars bought before KAN-949** (KAN-1089): `scripts/backfill_vehicle_record_from_stock_purchase.py`,
+  once per environment (README), reads `inventory.public.list_promoted_stock_items` and writes through
+  `vehicle.public.backfill_from_stock_purchase` — the consumer's own write (`learn_from_stock_purchase`),
+  audited `stock_purchase_backfill`. It records a `stock_purchase` reading only on a record that has none,
+  dated the day the car came into stock and judged plausible against the readings of that day
+  (`record_odometer_reading(plausible_as_of_reading_date=True)`; every other caller judges against
+  today's). `--commit` writes nothing while a `vin_assigned` fact is unapplied
+  (`count_unapplied_stock_purchase_facts`): the consumer would add a second reading.
 
 ## Plate reads are audited and limited per user (ADR-085)
 - Only through `services/plate_read_guard.py::read_plate_history`, never
@@ -144,7 +152,7 @@ the invariants. Last verified against main@ddd3bda (2026-12-07). -->
   registration in the same year, a refused write publish nothing); payload `vehicleId`, `version`,
   `changedFields` and the whole `summary`; `tenant_id` null (vehicle-mdm is global). After creation a
   record's `catalogue_variant_id` is written only by KAN-949's
-  `vehicle.record_on_stock_purchase` (below). Any new writer of a summary field calls `publish_summary_changed_if_changed` with the
+  `vehicle.record_on_stock_purchase` and KAN-1089's backfill through the same write (below). Any new writer of a summary field calls `publish_summary_changed_if_changed` with the
   summary read before its write. **Ruled exception:** a brand rename publishes nothing; contacts'
   Vehicles tabs catch up by the nightly label refresh (Anto;
   `test_a_brand_rename_reaches_the_vehicles_tab_the_next_morning`).

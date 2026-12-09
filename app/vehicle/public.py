@@ -68,7 +68,11 @@ from app.vehicle.services.record_writer_fence import (
 )
 from app.vehicle.services.stock_holding import CONSUMERS as STOCK_HOLDING_CONSUMERS
 from app.vehicle.services.stock_holding import apply_backfilled_holding
-from app.vehicle.services.stock_purchase_record import StockPurchaseLearned, backfill_from_stock_purchase
+from app.vehicle.services.stock_purchase_record import (
+    StockPurchaseLearned,
+    backfill_from_stock_purchase,
+    count_unapplied_stock_purchase_facts,
+)
 from app.vehicle.services.vin_correction import VIN_CORRECTED_EVENT, CorrectedVehicleVin
 from app.vehicle.services.vin_correction import correct_vehicle_vin as _correct_vehicle_vin
 from app.vehicle.services.vin_correction import find_other_record_carrying as _find_other_record_carrying
@@ -713,6 +717,7 @@ __all__ = [
     "configuration_vin_distinct_from",
     "copy_configuration_for_host",
     "correct_vehicle_vin",
+    "count_unapplied_stock_purchase_facts",
     "create_or_get_vehicle_mdm",
     "current_plates_in_house",
     "discard_configuration_copy",

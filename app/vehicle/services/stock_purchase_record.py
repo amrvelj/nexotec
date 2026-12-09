@@ -44,12 +44,13 @@ import datetime as dt
 import uuid
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.audit import record_audit_event
 from app.core.base import utcnow
-from app.core.outbox_model import OutboxMessage
+from app.core.outbox_model import OutboxMessage, OutboxStatus
+from app.core.processed_event_model import ProcessedEvent
 from app.vehicle.models.configuration import VehicleConfiguration
 from app.vehicle.models.vehicle_history import OdometerSource, VehicleOdometerReading
 from app.vehicle.models.vehicle_mdm import CatalogueMatchStatus, VehicleMdm
@@ -277,3 +278,29 @@ def _audit_value(value: object) -> object:
     if isinstance(value, uuid.UUID):
         return str(value)
     return value
+
+
+def count_unapplied_stock_purchase_facts(db: Session) -> int:
+    """KAN-1089: Stock's `vin_assigned` facts this consumer has not applied yet.
+
+    The backfill records a `stock_purchase` reading only for a record that has
+    none, and the consumer records one without asking (a car bought again has a
+    second stay). A fact still in flight while the backfill runs would therefore
+    give the record two readings for one purchase: the backfill refuses to write
+    while this count is not zero. A fact is in flight while its message is not
+    published and this consumer has not recorded it as processed.
+    """
+
+    processed = select(ProcessedEvent.event_id).where(ProcessedEvent.consumer_name == CONSUMER_NAME)
+    return int(
+        db.scalar(
+            select(func.count())
+            .select_from(OutboxMessage)
+            .where(
+                OutboxMessage.event_type == EVENT_TYPE,
+                OutboxMessage.status != OutboxStatus.PUBLISHED,
+                OutboxMessage.id.not_in(processed),
+            )
+        )
+        or 0
+    )

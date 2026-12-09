@@ -142,7 +142,8 @@ describe('a CHF amount is never typed into a bare NumberInput (KAN-168)', () => 
         'modules/stock/components/stock-detail/RecordCostDialog.tsx',
         'modules/stock/components/stock-detail/RecordPurchaseDialog.tsx',
         'modules/valuation/components/ValuationCreateDialog.tsx',
-        'modules/sales/pages/OfferWorkspacePage.tsx',
+        // KAN-943: the leasing down payment, moved out of OfferWorkspacePage to serve the contract too.
+        'modules/sales/components/deal-workspace/DealLeasingContainer.tsx',
         // KAN-810: a position's price, net and incl. VAT (D13).
         'modules/aftersales/components/order-detail/PositionDialog.tsx',
         // KAN-963: an article's purchase price, list price and price set by hand (T4).

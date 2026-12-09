@@ -234,3 +234,28 @@ def test_a_dry_run_refuses_a_commit_on_the_way_and_writes_nothing(client, db_ses
     ]
     assert _readings(db_session, vehicle_id) == []
     assert _summary_changed(db_session, vehicle_id) == 0
+
+
+def test_a_commit_waits_while_a_purchase_fact_is_still_in_flight(client, db_session, engine, factory):
+    """Review of KAN-1089: the consumer records a stock_purchase reading without
+    asking, so a backfill that wrote while a fact was still in flight would leave
+    the record two readings for one purchase. The commit refuses until it is applied."""
+
+    token = _token(client)
+    item = _configured_stock_car(client, db_session, token, vin=None)
+    bought = _purchase(client, token, item, vin=VIN)
+    vehicle_id = uuid.UUID(bought.json()["vehicleId"])
+    in_flight = _vin_assigned(db_session, item["id"])  # today's fact, not yet delivered
+
+    refused = backfill_script.backfill(commit=True, session_factory=factory)
+
+    assert refused.unapplied_facts == 1
+    assert refused.items_read == 0
+    assert _readings(db_session, vehicle_id) == []
+
+    _deliver(engine, in_flight)
+    applied = backfill_script.backfill(commit=True, session_factory=factory)
+
+    assert applied.unapplied_facts == 0
+    assert applied.failed == []
+    assert len(_readings(db_session, vehicle_id)) == 1
