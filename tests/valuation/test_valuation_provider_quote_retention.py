@@ -40,7 +40,7 @@ from app.valuation.services.provider_quote_retention import (
 )
 from app.worker import register_daily_jobs
 from tests.postgres_only import ROW_LOCKS
-from tests.race_support import wait_until_a_backend_waits_on_a_lock
+from tests.race_support import LOCK_WAIT_SECONDS, wait_until_a_backend_waits_on_a_lock
 from tests.valuation.test_valuation_provider_quote import (
     _connected,
     _fresh_breakers,  # noqa: F401 - autouse fixture, reset after each test here too
@@ -293,7 +293,7 @@ def test_a_valuation_created_on_a_quote_the_purge_is_deleting_is_refused_not_a_5
         creator.start()
         wait_until_a_backend_waits_on_a_lock(engine, "the valuation create never waited for the purge's lock")
         job_db.commit()
-        creator.join(timeout=15)
+        creator.join(timeout=LOCK_WAIT_SECONDS)
         assert not creator.is_alive(), "the valuation create hung"
     finally:
         job_db.rollback()

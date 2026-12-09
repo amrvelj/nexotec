@@ -54,7 +54,7 @@ function ListScreen({ onNew, onEdit }: { onNew: () => void; onEdit: () => void }
         <span role="gridcell" tabIndex={0}>
           K-000002
         </span>
-        <RowMenu ariaLabel="Aktionen" groups={{ edit: [{ label: "Bearbeiten", icon: <Pencil />, onClick: onEdit }] }} />
+        <RowMenu ariaLabel="Aktionen" groups={{ edit: [{ label: "Bearbeiten", icon: <Pencil />, onClick: onEdit, shortcut: "edit" }] }} />
       </div>
       <TextInput label="Notiz" />
     </MantineProvider>
@@ -77,22 +77,23 @@ describe("the global shortcuts (§ Keyboard)", () => {
     expect(screen.getByRole("button", { name: "Neuer Kontakt" }).querySelector("svg.lucide-plus")).not.toBeNull();
   });
 
-  it("«N» triggers a record header's primary action", () => {
+  // The review of KAN-946: a record header's filled action is a business step (on a contract it
+  // confirms the sale). A single key does not fire it — only a «New …» PrimaryActionButton answers N.
+  it("«N» leaves a record header's primary action alone", () => {
     const onPrimary = vi.fn();
     render(
       <MantineProvider theme={testTheme}>
         <DetailHeader
-          entityMark="K"
-          title="Erika Muster"
-          businessKey="K-000002"
-          primaryAction={{ label: "Offerte erstellen", onClick: onPrimary }}
-          alternativeAction={{ label: "E-Mail senden", onClick: () => {} }}
+          entityMark="V"
+          title="Vertrag C-000002"
+          businessKey="C-000002"
+          primaryAction={{ label: "Vertrag bestätigen", onClick: onPrimary }}
           labels={{ moreActions: "Weitere Aktionen" }}
         />
       </MantineProvider>
     );
     fireEvent.keyDown(document.body, { key: "N" });
-    expect(onPrimary).toHaveBeenCalledTimes(1);
+    expect(onPrimary).not.toHaveBeenCalled();
   });
 
   it("«E» runs the focused row's edit action", () => {
@@ -112,7 +113,7 @@ describe("the global shortcuts (§ Keyboard)", () => {
           entityMark="K"
           title="Erika Muster"
           businessKey="K-000002"
-          overflowActions={{ edit: [{ label: "Bearbeiten", icon: <Pencil />, onClick: onEdit }] }}
+          overflowActions={{ edit: [{ label: "Bearbeiten", icon: <Pencil />, onClick: onEdit, shortcut: "edit" }] }}
           labels={{ moreActions: "Weitere Aktionen" }}
         />
       </MantineProvider>
@@ -129,7 +130,11 @@ describe("the global shortcuts (§ Keyboard)", () => {
           <button type="button">K-000002</button>
           <RowMenu
             ariaLabel="Aktionen"
-            groups={{ edit: [{ label: "Bearbeiten", icon: <Pencil />, onClick: onEdit, disabled: true, disabledReason: "Gesperrt" }] }}
+            groups={{
+              edit: [
+                { label: "Bearbeiten", icon: <Pencil />, onClick: onEdit, disabled: true, disabledReason: "Gesperrt", shortcut: "edit" },
+              ],
+            }}
           />
         </div>
       </MantineProvider>
@@ -138,6 +143,24 @@ describe("the global shortcuts (§ Keyboard)", () => {
     cell.focus();
     fireEvent.keyDown(cell, { key: "e" });
     expect(onEdit).not.toHaveBeenCalled();
+  });
+
+  // The review of KAN-946: the `edit` group also holds changes («Übernehmen», «Aktivieren»); E runs
+  // only an action marked as the entity's edit.
+  it("«E» never runs an edit-group action that is not marked as the edit", () => {
+    const onTakeOver = vi.fn();
+    render(
+      <MantineProvider theme={testTheme}>
+        <div role="row">
+          <button type="button">O-000021</button>
+          <RowMenu ariaLabel="Aktionen" groups={{ edit: [{ label: "Übernehmen", icon: <Pencil />, onClick: onTakeOver }] }} />
+        </div>
+      </MantineProvider>
+    );
+    const cell = screen.getByRole("button", { name: "O-000021" });
+    cell.focus();
+    fireEvent.keyDown(cell, { key: "e" });
+    expect(onTakeOver).not.toHaveBeenCalled();
   });
 
   it("«?» opens the sheet, «[» toggles the sidebar", () => {

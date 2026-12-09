@@ -31,7 +31,7 @@ from app.inventory.services.stock_item import create_stock_item, get_stock_item_
 from app.inventory.services.supplier_lock import lock_supplier_contact
 from tests.contact.test_contact_vehicle_party_close_rule import _merge, _run, _wait_until_a_backend_waits_on_a_lock
 from tests.inventory.test_inventory_purchase import _make_dealership
-from tests.race_support import hold_until_released, wait_until_paused
+from tests.race_support import LOCK_WAIT_SECONDS, hold_until_released, wait_until_paused
 from tests.stock_support import supplier_contact
 
 
@@ -116,8 +116,8 @@ def test_a_booking_in_flight_during_the_merge_is_moved_to_the_survivor(_postgres
         consumer = _run("consumer", errors, consuming)
         _wait_until_a_backend_waits_on_a_lock(engine)  # the consumer waits on the booking's lock
         release.set()
-        booker.join(timeout=10)
-        consumer.join(timeout=10)
+        booker.join(timeout=LOCK_WAIT_SECONDS)
+        consumer.join(timeout=LOCK_WAIT_SECONDS)
     finally:
         release.set()
 
@@ -152,8 +152,8 @@ def test_a_booking_while_the_consumer_moves_the_duplicates_items_waits_and_is_re
         booker = _run("booking", errors, booking)
         _wait_until_a_backend_waits_on_a_lock(engine)  # the booking waits on the consumer's lock
         release.set()
-        consumer.join(timeout=10)
-        booker.join(timeout=10)
+        consumer.join(timeout=LOCK_WAIT_SECONDS)
+        booker.join(timeout=LOCK_WAIT_SECONDS)
     finally:
         release.set()
 

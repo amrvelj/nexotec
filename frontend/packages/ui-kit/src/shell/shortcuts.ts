@@ -8,10 +8,13 @@
  *
  * The kit ships no screen, so a screen names its targets with one attribute,
  * `data-shortcut`: `search` on the screen's search box (the grid's ActionBar sets it),
- * `primary` on the screen's one primary action (`PrimaryActionButton`, DetailHeader's
- * primary). «Edit» is the row menu's `edit` group (ADR-061: the row menu is the single
+ * `primary` on the screen's one «New …» action (`PrimaryActionButton`). A detail header's filled
+ * action is not marked: there it is a business step (confirm a contract, create one), which a
+ * single key must not fire unasked (KAN-946 review; the question is Anto's).
+ *
+ * «Edit» is the row menu's `edit` group (ADR-061: the row menu is the single
  * definition of what can be done to an entity): `E` asks the focused row's row menu, else
- * the record's header overflow, for its first edit action.
+ * the record's header overflow, for its action marked `shortcut: "edit"`.
  *
  * «Single-letter shortcuts are suppressed whenever focus is inside a text input.» They are
  * also left alone while a dialog or a menu is open — they would act on the screen behind it —

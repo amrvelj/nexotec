@@ -92,15 +92,15 @@
     "globalSearch": "Aprire la ricerca globale",
     "screenSearch": "Passare alla ricerca di questa schermata",
     "sidebar": "Comprimere o espandere la barra laterale",
-    "primary": "Eseguire l'azione principale della schermata",
+    "primary": "Creare una nuova voce («Nuovo …» dell'elenco)",
     "edit": "Modificare la riga o la scheda selezionata",
-    "escape": "Svuotare la ricerca → annullare la selezione → chiudere il pannello → chiudere la finestra",
-    "rows": "Spostare il focus nella griglia",
+    "escape": "Svuotare la ricerca o chiudere la finestra",
     "open": "Aprire la riga selezionata",
-    "openNewTab": "Aprire la riga selezionata in una nuova scheda",
-    "select": "Selezionare o deselezionare la riga",
-    "submit": "Inviare il modulo",
     "sheet": "Mostrare tutte le scorciatoie",
-    "inFormKey": "(in un modulo)"
+    "keys": {
+      "ctrlK": "Ctrl+K",
+      "enter": "Invio",
+      "escape": "Esc"
+    }
   }
 }

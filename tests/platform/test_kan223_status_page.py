@@ -46,7 +46,7 @@ from tests.contact.test_contact_vehicle_party_close_rule import (
     _wait_until_a_backend_waits_on_a_lock,
 )
 from tests.identity_support import platform_admin_headers
-from tests.race_support import hold_until_released, wait_until_paused
+from tests.race_support import LOCK_WAIT_SECONDS, hold_until_released, wait_until_paused
 from tests.token_support import dealer_group_of
 
 NOW = dt.datetime(2026, 11, 15, 10, 0, tzinfo=dt.UTC)
@@ -553,8 +553,8 @@ def test_two_concurrent_runs_for_one_betrieb_notify_once(engine, client, db_sess
         second = _run("status-second", errors, _check)
         _wait_until_a_backend_waits_on_a_lock(engine)  # the second waits on the Betrieb's lock
         release.set()
-        first.join(timeout=10)
-        second.join(timeout=10)
+        first.join(timeout=LOCK_WAIT_SECONDS)
+        second.join(timeout=LOCK_WAIT_SECONDS)
     finally:
         release.set()
     assert errors == []

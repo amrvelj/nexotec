@@ -355,7 +355,7 @@ def test_two_opens_of_the_same_brand_at_once_send_one_request(db_session, engine
     monkeypatch.setattr(catalogue_tree, "time", SimpleNamespace(monotonic=time.monotonic, sleep=poll_sleep))
     open_in("second")  # waits on the first one's claim, polling the row
     assert polled, "the second open never waited on the first one's claim"
-    first.join(10)
+    first.join(LOCK_WAIT_SECONDS)
 
     assert outcomes["first"].state is CatalogueBrowseState.OK and outcomes["first"].snapshot_id is not None
     assert outcomes["second"] == outcomes["first"], "the second open serves the first one's tree"

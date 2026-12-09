@@ -87,7 +87,7 @@ def test_a_trade_in_save_holds_the_contracts_row_lock_until_its_commit(client, d
                 probe.close()
         finally:
             probed.set()
-            saver.join(10)
+            saver.join(LOCK_WAIT_SECONDS)
 
     assert not saver.is_alive()
     response = outcome["response"]

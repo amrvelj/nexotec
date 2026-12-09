@@ -27,7 +27,7 @@ from tests.contact.test_contact_vehicle_party_close_rule import (
 )
 from tests.platform.test_dealership import _create_dealership
 from tests.platform.test_kan204_locations import _create, _list
-from tests.race_support import hold_until_released, wait_until_paused
+from tests.race_support import LOCK_WAIT_SECONDS, hold_until_released, wait_until_paused
 
 _FIRST = "deactivate-first"
 
@@ -77,8 +77,8 @@ def test_two_concurrent_deactivations_of_the_last_two_active_locations_cannot_bo
         second = _run("deactivate-second", errors, _second)
         _wait_until_a_backend_waits_on_a_lock(engine)  # the second waits on the dealership row
         release.set()
-        first.join(timeout=10)
-        second.join(timeout=10)
+        first.join(timeout=LOCK_WAIT_SECONDS)
+        second.join(timeout=LOCK_WAIT_SECONDS)
     finally:
         release.set()
 

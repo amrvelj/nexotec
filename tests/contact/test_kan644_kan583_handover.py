@@ -31,6 +31,7 @@ from tests.contact.test_contact_vehicle_party_future_holder import (  # noqa: F4
     _never_inverted,
     _vehicle,
 )
+from tests.race_support import LOCK_WAIT_SECONDS
 
 
 def _sales_headers(group_id: uuid.UUID) -> dict[str, str]:
@@ -456,7 +457,7 @@ def test_a_cancel_or_a_moved_start_never_deadlocks_against_the_label_refresh(eng
         except Exception as exc:  # noqa: BLE001
             errors.append(exc)
             refresh.rollback()
-        writer.join(timeout=30)
+        writer.join(timeout=LOCK_WAIT_SECONDS)
 
     assert not writer.is_alive()
     assert errors == []
@@ -567,7 +568,7 @@ def test_the_nightly_label_refresh_takes_a_batchs_rows_in_id_order_before_it_wri
             probe.execute(text("SELECT 1 FROM vehicle_party WHERE id = :id FOR UPDATE NOWAIT"), {"id": newer.id})
             probe.rollback()
         holder.commit()
-        nightly.join(timeout=30)
+        nightly.join(timeout=LOCK_WAIT_SECONDS)
     assert not nightly.is_alive()
     assert errors == []
 

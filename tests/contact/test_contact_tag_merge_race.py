@@ -27,7 +27,7 @@ from tests.contact.test_contact_vehicle_party_close_rule import (
     _run,
     _wait_until_a_backend_waits_on_a_lock,
 )
-from tests.race_support import hold_until_released, wait_until_paused
+from tests.race_support import LOCK_WAIT_SECONDS, hold_until_released, wait_until_paused
 
 
 def _contact(db_session, group_id: uuid.UUID, first_name: str, tags: tuple[str, ...] = ()) -> Contact:
@@ -130,8 +130,8 @@ def test_a_tag_patch_racing_a_merge_that_brings_the_same_tag_is_a_409_never_a_50
         patch = _run("patch-t", errors, _patch_t)
         _wait_until_a_backend_waits_on_a_lock(engine)  # the PATCH waits on the merge
         release.set()
-        merge.join(timeout=10)
-        patch.join(timeout=10)
+        merge.join(timeout=LOCK_WAIT_SECONDS)
+        patch.join(timeout=LOCK_WAIT_SECONDS)
     finally:
         release.set()
 

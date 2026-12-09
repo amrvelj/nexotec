@@ -92,15 +92,15 @@
     "globalSearch": "Ouvrir la recherche globale",
     "screenSearch": "Aller dans la recherche de cet écran",
     "sidebar": "Replier ou déplier la barre latérale",
-    "primary": "Lancer l'action principale de l'écran",
+    "primary": "Créer une nouvelle entrée («Nouveau …» de la liste)",
     "edit": "Modifier la ligne ou la fiche sélectionnée",
-    "escape": "Vider la recherche → annuler la sélection → fermer le panneau → fermer la boîte de dialogue",
-    "rows": "Déplacer le focus dans la grille",
+    "escape": "Vider la recherche ou fermer la boîte de dialogue",
     "open": "Ouvrir la ligne sélectionnée",
-    "openNewTab": "Ouvrir la ligne sélectionnée dans un nouvel onglet",
-    "select": "Sélectionner ou désélectionner la ligne",
-    "submit": "Envoyer le formulaire",
     "sheet": "Afficher tous les raccourcis",
-    "inFormKey": "(dans un formulaire)"
+    "keys": {
+      "ctrlK": "Ctrl+K",
+      "enter": "Entrée",
+      "escape": "Échap"
+    }
   }
 }

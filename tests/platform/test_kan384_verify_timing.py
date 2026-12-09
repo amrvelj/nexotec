@@ -10,6 +10,7 @@ import logging
 from app import main
 from app.platform.identity.services import password_hashing
 from app.platform.identity.services.password_hashing import DUMMY_HASH, log_verify_timing
+from tests.race_support import LOCK_WAIT_SECONDS
 
 
 def test_it_logs_the_parameters_and_the_median_once(caplog):
@@ -77,7 +78,7 @@ def test_the_timing_runs_in_a_daemon_thread(monkeypatch):
     monkeypatch.setattr(password_hashing, "log_verify_timing", lambda: ran.append(True) or {})
 
     thread = password_hashing.start_verify_timing()
-    thread.join(timeout=5)
+    thread.join(timeout=LOCK_WAIT_SECONDS)
 
     assert thread.daemon and thread.name == "argon2-verify-timing"
     assert ran == [True]

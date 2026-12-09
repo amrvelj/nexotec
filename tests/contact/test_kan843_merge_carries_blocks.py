@@ -24,7 +24,7 @@ from tests.contact.test_contact_vehicle_party_close_rule import (
     _run,
     _wait_until_a_backend_waits_on_a_lock,
 )
-from tests.race_support import hold_until_released, wait_until_paused
+from tests.race_support import LOCK_WAIT_SECONDS, hold_until_released, wait_until_paused
 
 
 def _customer(db, group_id: uuid.UUID, first_name: str) -> Contact:
@@ -251,8 +251,8 @@ def test_two_merges_into_one_survivor_both_carrying_a_block_never_deadlock(engin
         second = _run("merge-y-into-t", errors, _merge_in(y_id))
         _wait_until_a_backend_waits_on_a_lock(engine)  # Y→T waits on X
         release.set()
-        first.join(timeout=10)
-        second.join(timeout=10)
+        first.join(timeout=LOCK_WAIT_SECONDS)
+        second.join(timeout=LOCK_WAIT_SECONDS)
     finally:
         release.set()
 

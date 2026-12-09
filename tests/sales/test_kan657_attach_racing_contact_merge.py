@@ -33,7 +33,7 @@ from tests.contact.test_contact_vehicle_party_close_rule import (
     _run,
     _wait_until_a_backend_waits_on_a_lock,
 )
-from tests.race_support import hold_until_released, wait_until_paused
+from tests.race_support import LOCK_WAIT_SECONDS, hold_until_released, wait_until_paused
 from tests.sales.test_sales_lifecycle_reservation import _dealership
 
 
@@ -114,8 +114,8 @@ def test_an_attach_in_flight_during_the_merge_is_moved_to_the_survivor(_postgres
         consumer = _run("consumer", errors, _consuming)
         _wait_until_a_backend_waits_on_a_lock(engine)  # the consumer waits on the attach's lock
         release.set()
-        attach.join(timeout=10)
-        consumer.join(timeout=10)
+        attach.join(timeout=LOCK_WAIT_SECONDS)
+        consumer.join(timeout=LOCK_WAIT_SECONDS)
     finally:
         release.set()
 
@@ -163,8 +163,8 @@ def test_an_attach_while_the_consumer_moves_the_duplicates_deals_waits_and_is_re
         attach = _run("attach", errors, _attaching)
         _wait_until_a_backend_waits_on_a_lock(engine)  # the attach waits on the consumer's lock
         release.set()
-        consumer.join(timeout=10)
-        attach.join(timeout=10)
+        consumer.join(timeout=LOCK_WAIT_SECONDS)
+        attach.join(timeout=LOCK_WAIT_SECONDS)
     finally:
         release.set()
 
@@ -202,8 +202,8 @@ def test_the_consumer_never_overwrites_a_buyer_changed_while_it_waited(_postgres
         consumer = _run("consumer", errors, _consuming)
         _wait_until_a_backend_waits_on_a_lock(engine)  # the consumer waits on the offer's row
         release.set()
-        attach.join(timeout=10)
-        consumer.join(timeout=10)
+        attach.join(timeout=LOCK_WAIT_SECONDS)
+        consumer.join(timeout=LOCK_WAIT_SECONDS)
     finally:
         release.set()
 
@@ -254,8 +254,8 @@ def test_an_offer_copy_in_flight_during_the_merge_is_moved_to_the_survivor(_post
         consumer = _run("consumer", errors, _consuming)
         _wait_until_a_backend_waits_on_a_lock(engine)  # the consumer waits on the copy's lock
         release.set()
-        copy.join(timeout=10)
-        consumer.join(timeout=10)
+        copy.join(timeout=LOCK_WAIT_SECONDS)
+        consumer.join(timeout=LOCK_WAIT_SECONDS)
     finally:
         release.set()
 

@@ -3,7 +3,7 @@ import { ActionIcon, Button, Group, Tooltip } from "@mantine/core";
 import { MoreHorizontal } from "lucide-react";
 import { purple, radius, shadow, slate, spacing, typography, white } from "../tokens";
 import { RowMenu, type RowMenuGroups } from "../components/RowMenu";
-import { RECORD_HEADER_ATTRIBUTE, SHORTCUT_ATTRIBUTE } from "../shell/shortcuts";
+import { RECORD_HEADER_ATTRIBUTE } from "../shell/shortcuts";
 
 export interface DetailHeaderAction {
   label: string;
@@ -135,7 +135,6 @@ function HeaderActionButton({ action, variant }: { action: DetailHeaderAction; v
       leftSection={action.icon}
       onClick={action.onClick}
       disabled={action.disabled}
-      {...(variant === "filled" ? { [SHORTCUT_ATTRIBUTE]: "primary" } : {})}
     >
       {action.label}
     </Button>

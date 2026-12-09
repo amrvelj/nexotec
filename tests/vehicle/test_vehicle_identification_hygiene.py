@@ -184,11 +184,11 @@ def test_a_variant_another_session_is_storing_is_re_read_not_a_failure(db_sessio
         )
         assert "variant_id" not in outcome, "the second session answered before the first committed"
         holder.commit()
-        second.join(timeout=20)
+        second.join(timeout=LOCK_WAIT_SECONDS)
     finally:
         holder.rollback()  # a no-op after the commit; releases the lock if the assertion failed
         holder.close()
-        second.join(timeout=20)
+        second.join(timeout=LOCK_WAIT_SECONDS)
 
     assert "error" not in outcome, outcome.get("error")
     assert outcome["variant_id"] == held.id

@@ -92,15 +92,15 @@
     "globalSearch": "Suche über alles öffnen",
     "screenSearch": "In die Suche dieser Ansicht springen",
     "sidebar": "Seitenleiste ein- und ausklappen",
-    "primary": "Hauptaktion der Ansicht ausführen",
+    "primary": "Neuen Eintrag anlegen («Neu …» der Liste)",
     "edit": "Markierte Zeile oder Datensatz bearbeiten",
-    "escape": "Suche leeren → Auswahl aufheben → Bereich schliessen → Dialog schliessen",
-    "rows": "Zeilenfokus im Raster bewegen",
+    "escape": "Suche leeren oder Dialog schliessen",
     "open": "Markierte Zeile öffnen",
-    "openNewTab": "Markierte Zeile in neuem Tab öffnen",
-    "select": "Markierte Zeile aus- oder abwählen",
-    "submit": "Formular absenden",
     "sheet": "Alle Tastenkürzel anzeigen",
-    "inFormKey": "(im Formular)"
+    "keys": {
+      "ctrlK": "Strg+K",
+      "enter": "Enter",
+      "escape": "Esc"
+    }
   }
 }

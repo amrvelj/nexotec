@@ -92,15 +92,15 @@
     "globalSearch": "Open the global search",
     "screenSearch": "Focus the search box on this screen",
     "sidebar": "Toggle the sidebar",
-    "primary": "Trigger the screen's primary action",
+    "primary": "Create a new entry (the list's «New …»)",
     "edit": "Edit the focused row or record",
-    "escape": "Clear search → clear selection → close panel → close dialog",
-    "rows": "Move row focus in a grid",
+    "escape": "Clear the search or close the dialog",
     "open": "Open the focused row",
-    "openNewTab": "Open the focused row in a new tab",
-    "select": "Toggle selection of the focused row",
-    "submit": "Submit the form",
     "sheet": "Show all shortcuts",
-    "inFormKey": "(in a form)"
+    "keys": {
+      "ctrlK": "Ctrl+K",
+      "enter": "Enter",
+      "escape": "Esc"
+    }
   }
 }

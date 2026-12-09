@@ -40,7 +40,12 @@ from app.core.base import utcnow
 from app.core.errors import ConflictError
 from app.core.outbox_model import OutboxMessage
 from app.vehicle.services.vehicle_mdm import create_vehicle_mdm
-from tests.race_support import hold_until_released, wait_until_a_backend_waits_on_a_lock, wait_until_paused
+from tests.race_support import (
+    LOCK_WAIT_SECONDS,
+    hold_until_released,
+    wait_until_a_backend_waits_on_a_lock,
+    wait_until_paused,
+)
 
 OWNER = VehiclePartyRole.OWNER
 
@@ -500,8 +505,8 @@ def test_a_disconnect_racing_an_allocation_closes_the_row_once(engine, db_sessio
         disconnect = _run("disconnect", errors, _disconnect)
         _wait_until_a_backend_waits_on_a_lock(engine)  # the Disconnect waits on the allocation's row lock
         release.set()
-        allocation.join(timeout=10)
-        disconnect.join(timeout=10)
+        allocation.join(timeout=LOCK_WAIT_SECONDS)
+        disconnect.join(timeout=LOCK_WAIT_SECONDS)
     finally:
         release.set()
         disconnect_session.close()
@@ -544,8 +549,8 @@ def test_a_reopen_racing_an_allocation_leaves_one_open_holder(engine, db_session
         reopen = _run("reopen", errors, _reopen)
         _wait_until_a_backend_waits_on_a_lock(engine)  # the reopen waits on the allocation's advisory lock
         release.set()
-        allocation.join(timeout=10)
-        reopen.join(timeout=10)
+        allocation.join(timeout=LOCK_WAIT_SECONDS)
+        reopen.join(timeout=LOCK_WAIT_SECONDS)
     finally:
         release.set()
 
@@ -602,8 +607,8 @@ def test_a_merge_racing_an_allocation_waits_for_it_and_closes_nothing_twice(engi
         merge = _run("merge", errors, _merge)
         _wait_until_a_backend_waits_on_a_lock(engine)  # the merge waits on the allocation's advisory lock
         release.set()
-        allocation.join(timeout=10)
-        merge.join(timeout=10)
+        allocation.join(timeout=LOCK_WAIT_SECONDS)
+        merge.join(timeout=LOCK_WAIT_SECONDS)
     finally:
         release.set()
 
@@ -770,8 +775,8 @@ def test_an_allocation_to_the_duplicate_racing_its_merge_lands_on_the_survivor(e
         merge = _run("merge", errors, _merging)
         _wait_until_a_backend_waits_on_a_lock(engine)  # the merge waits on the duplicate's contact row
         release.set()
-        allocation.join(timeout=10)
-        merge.join(timeout=10)
+        allocation.join(timeout=LOCK_WAIT_SECONDS)
+        merge.join(timeout=LOCK_WAIT_SECONDS)
     finally:
         release.set()
 
@@ -826,8 +831,8 @@ def test_an_allocation_to_the_duplicate_after_its_merge_locked_it_is_refused(eng
         allocation = _run("allocation", errors, _allocation)
         _wait_until_a_backend_waits_on_a_lock(engine)  # the allocation waits on the duplicate's contact row
         release.set()
-        merge.join(timeout=10)
-        allocation.join(timeout=10)
+        merge.join(timeout=LOCK_WAIT_SECONDS)
+        allocation.join(timeout=LOCK_WAIT_SECONDS)
     finally:
         release.set()
 
@@ -973,8 +978,8 @@ def test_a_history_create_racing_its_contacts_merge_is_refused(engine, db_sessio
         history = _run("history", errors, _history)
         _wait_until_a_backend_waits_on_a_lock(engine)  # the create waits on the duplicate's contact row
         release.set()
-        merge.join(timeout=10)
-        history.join(timeout=10)
+        merge.join(timeout=LOCK_WAIT_SECONDS)
+        history.join(timeout=LOCK_WAIT_SECONDS)
     finally:
         release.set()
 
@@ -1036,8 +1041,8 @@ def test_a_merge_into_a_contact_whose_own_merge_is_in_flight_is_refused(engine, 
         second = _run("merge-x-into-d", errors, _merge_x_into_d)
         _wait_until_a_backend_waits_on_a_lock(engine)  # X→D waits on D's contact row
         release.set()
-        first.join(timeout=10)
-        second.join(timeout=10)
+        first.join(timeout=LOCK_WAIT_SECONDS)
+        second.join(timeout=LOCK_WAIT_SECONDS)
     finally:
         release.set()
 
@@ -1102,8 +1107,8 @@ def test_two_merges_in_opposite_directions_never_both_commit(engine, db_session,
         second = _run("merge-b-into-a", errors, _merge_b_into_a)
         _wait_until_a_backend_waits_on_a_lock(engine)
         release.set()
-        first.join(timeout=10)
-        second.join(timeout=10)
+        first.join(timeout=LOCK_WAIT_SECONDS)
+        second.join(timeout=LOCK_WAIT_SECONDS)
     finally:
         release.set()
 
@@ -1195,8 +1200,8 @@ def test_a_merge_x_into_d_holding_d_first_ends_with_x_naming_t(engine, db_sessio
         second = _run("merge-d-into-t", errors, _merge_d_into_t)
         _wait_until_a_backend_waits_on_a_lock(engine)  # D→T waits on D's contact row
         release.set()
-        first.join(timeout=10)
-        second.join(timeout=10)
+        first.join(timeout=LOCK_WAIT_SECONDS)
+        second.join(timeout=LOCK_WAIT_SECONDS)
     finally:
         release.set()
 

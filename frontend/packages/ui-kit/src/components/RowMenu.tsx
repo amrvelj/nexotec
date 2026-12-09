@@ -12,6 +12,10 @@ export interface RowMenuAction {
    * menu). A disabled item with no reason is a defect, not a shortcut. */
   disabled?: boolean;
   disabledReason?: string;
+  /** § Keyboard, `E` (KAN-946): this action edits the entity — the shortcut runs it. Set only on
+   * a real edit (opens the entity's editor); the `edit` group also holds changes such as «Übernehmen»
+   * or «Aktivieren», which a single key must never fire. */
+  shortcut?: "edit";
 }
 
 /**
@@ -48,9 +52,9 @@ export function RowMenu({ groups, ariaLabel, trigger }: RowMenuProps) {
     (section) => section.actions.length > 0
   );
 
-  // § Keyboard, `E` (KAN-946): «edit the focused row / record» is this menu's first enabled
-  // edit action — the shell asks the focused row's menu, else the record header's.
-  const firstEdit = groups.edit?.find((action) => !action.disabled);
+  // § Keyboard, `E` (KAN-946): «edit the focused row / record» is this menu's action marked
+  // `shortcut: "edit"`, when enabled — the shell asks the focused row's menu, else the record header's.
+  const firstEdit = groups.edit?.find((action) => action.shortcut === "edit" && !action.disabled);
   const hasEdit = firstEdit !== undefined;
   const editRef = useRef<HTMLSpanElement>(null);
   const runEdit = useRef<(() => void) | undefined>(undefined);

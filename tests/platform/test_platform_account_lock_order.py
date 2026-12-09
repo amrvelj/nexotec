@@ -45,7 +45,7 @@ from tests.identity_support import (
     recover,
 )
 from tests.platform.test_identity_mfa import _enrol_totp
-from tests.race_support import hold_until_released, wait_until_paused
+from tests.race_support import LOCK_WAIT_SECONDS, hold_until_released, wait_until_paused
 
 
 def _race(engine, monkeypatch, *, owner, attribute: str, first, second, after: bool = False) -> dict[str, int]:
@@ -79,8 +79,8 @@ def _race(engine, monkeypatch, *, owner, attribute: str, first, second, after: b
         two = _run("second", errors, lambda: codes.__setitem__("second", second().status_code))
         _wait_until_a_backend_waits_on_a_lock(engine)
         release.set()
-        one.join(timeout=20)
-        two.join(timeout=20)
+        one.join(timeout=LOCK_WAIT_SECONDS)
+        two.join(timeout=LOCK_WAIT_SECONDS)
     finally:
         release.set()
     assert two is not None and not one.is_alive() and not two.is_alive()

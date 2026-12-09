@@ -303,9 +303,9 @@ def test_concurrent_reads_by_one_user_cannot_both_slip_under_the_limit(engine, d
         assert second.is_alive()  # blocked behind the first read's lock
     finally:
         release.set()
-        first.join(timeout=10)
+        first.join(timeout=LOCK_WAIT_SECONDS)
         if second.ident is not None:
-            second.join(timeout=10)
+            second.join(timeout=LOCK_WAIT_SECONDS)
         monkeypatch.undo()
 
     assert errors == []

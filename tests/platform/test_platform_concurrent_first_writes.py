@@ -54,7 +54,7 @@ from tests.identity_support import (
     token_in,
 )
 from tests.platform.test_identity_mfa import _enrol_totp
-from tests.race_support import hold_until_released, wait_until_paused
+from tests.race_support import LOCK_WAIT_SECONDS, hold_until_released, wait_until_paused
 
 
 def _held(engine) -> Session:
@@ -73,7 +73,7 @@ def _while_held(engine, held: Session, send):
         held.commit()
     finally:
         held.close()
-        thread.join(timeout=15)
+        thread.join(timeout=LOCK_WAIT_SECONDS)
     assert not thread.is_alive()
     assert errors == []
     (response,) = responses
@@ -279,8 +279,8 @@ def test_an_acceptance_racing_an_email_change_is_refused_never_a_deadlock(engine
         accept = _run("acceptance", errors, _accept)
         _wait_until_a_backend_waits_on_a_lock(engine)
         release.set()
-        patch.join(timeout=15)
-        accept.join(timeout=15)
+        patch.join(timeout=LOCK_WAIT_SECONDS)
+        accept.join(timeout=LOCK_WAIT_SECONDS)
     finally:
         release.set()
     assert not patch.is_alive() and not accept.is_alive()
@@ -343,8 +343,8 @@ def test_a_login_racing_a_reset_confirm_waits_for_it_and_meets_the_new_password(
         login = _run("login", errors, _login)
         _wait_until_a_backend_waits_on_a_lock(engine)
         release.set()
-        reset.join(timeout=20)
-        login.join(timeout=20)
+        reset.join(timeout=LOCK_WAIT_SECONDS)
+        login.join(timeout=LOCK_WAIT_SECONDS)
     finally:
         release.set()
     assert login is not None and not login.is_alive() and not reset.is_alive()
@@ -458,8 +458,8 @@ def test_the_mfa_step_takes_the_user_row_before_its_challenge(engine, client, ma
         other = _run(competitor, errors, _competitor)
         _wait_until_a_backend_waits_on_a_lock(engine)
         release.set()
-        verify.join(timeout=20)
-        other.join(timeout=20)
+        verify.join(timeout=LOCK_WAIT_SECONDS)
+        other.join(timeout=LOCK_WAIT_SECONDS)
     finally:
         release.set()
     assert other is not None and not other.is_alive() and not verify.is_alive()
@@ -510,8 +510,8 @@ def test_a_re_sent_invitation_racing_the_acceptance_of_the_previous_one_ends_it(
         accept = _run("accept", errors, _accept)
         _wait_until_a_backend_waits_on_a_lock(engine)
         release.set()
-        resend.join(timeout=20)
-        accept.join(timeout=20)
+        resend.join(timeout=LOCK_WAIT_SECONDS)
+        accept.join(timeout=LOCK_WAIT_SECONDS)
     finally:
         release.set()
     assert accept is not None and not accept.is_alive() and not resend.is_alive()

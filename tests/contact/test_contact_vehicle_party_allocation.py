@@ -423,9 +423,9 @@ def test_concurrent_allocations_leave_exactly_one_open_holder(engine, db_session
         # Always let the paused first allocation finish, so a failed
         # assertion above is reported as itself, not as a teardown error.
         release.set()
-        first.join(timeout=10)
+        first.join(timeout=LOCK_WAIT_SECONDS)
         if second.ident is not None:  # started
-            second.join(timeout=10)
+            second.join(timeout=LOCK_WAIT_SECONDS)
         monkeypatch.undo()
 
     assert errors == []

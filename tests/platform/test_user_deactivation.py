@@ -29,6 +29,7 @@ from tests.contact.test_contact_vehicle_party_close_rule import (
 )
 from tests.identity_support import PasswordLogin, create_dealership, create_user, deactivate, platform_admin_headers
 from tests.platform_tenant_support import create_legacy_staff
+from tests.race_support import LOCK_WAIT_SECONDS
 from tests.token_support import dealer_group_of
 
 
@@ -572,7 +573,7 @@ def test_a_patch_between_the_expiry_jobs_re_read_and_its_write_waits_and_is_refu
 
     monkeypatch.setattr(daily_jobs.user_service, "is_due_for_expiry", _paused_is_due)
     run_daily_user_expiry(db_session, session_factory=sessionmaker(bind=engine))
-    started[0].join(timeout=15)
+    started[0].join(timeout=LOCK_WAIT_SECONDS)
 
     assert errors == []
     assert [r.status_code for r in responses] == [409]

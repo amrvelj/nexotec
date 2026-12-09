@@ -253,7 +253,7 @@ def test_a_concurrent_twin_gets_409_and_never_runs_the_route(test_client, backen
         twin = test_client.post("/v1/slow-things", json={"name": "a"}, headers=_headers(key=key))
     finally:
         backend.proceed.set()
-        thread.join(10)
+        thread.join(LOCK_WAIT_SECONDS)
 
     assert twin.status_code == 409
     assert "still being processed" in twin.json()["error"]["message"]

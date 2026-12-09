@@ -160,3 +160,26 @@ def test_no_asserted_wait_keeps_a_bound_shorter_than_the_shared_one():
                 ):
                     found.append(f"{name}:{node.lineno} {ast.unparse(node.test)}")
     assert found == [], "an asserted wait with its own short bound:\n" + "\n".join(found)
+
+
+def test_no_join_waits_a_fixed_bound_shorter_than_the_shared_one():
+    """KAN-1091 (review): `thread.join(timeout=20)` then `assert not thread.is_alive()` fails a
+    loaded machine for timing alone, as the reach-the-pause wait did. A join waiting for a thread
+    to finish is bounded by LOCK_WAIT_SECONDS; a probe of a second or less that the thread is
+    still blocked (`join(timeout=1)` then `assert thread.is_alive()`) stays short on purpose."""
+
+    found = []
+    for name, tree in _modules():
+        for node in ast.walk(tree):
+            if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "join"):
+                continue
+            bounds = [*node.args[:1], *(k.value for k in node.keywords if k.arg == "timeout")]
+            for bound in bounds:
+                if (
+                    isinstance(bound, ast.Constant)
+                    and isinstance(bound.value, (int, float))
+                    and not isinstance(bound.value, bool)
+                    and 1 < bound.value < race_support.LOCK_WAIT_SECONDS
+                ):
+                    found.append(f"{name}:{node.lineno} {ast.unparse(node)}")
+    assert found == [], "a join with its own short bound:\n" + "\n".join(found)

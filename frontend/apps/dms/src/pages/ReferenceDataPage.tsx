@@ -228,7 +228,7 @@ export function ReferenceDataPage() {
   // ADR-061: the one definition of what can be done to a value — its labels,
   // for platform staff (KAN-430: a reader is offered no action, so no menu).
   const rowMenu = (value: ReferenceValueRead): RowMenuGroups => ({
-    edit: [{ label: t('referenceData.edit.action'), icon: <Pencil size={16} />, onClick: () => setDialogValue(value) }],
+    edit: [{ label: t('referenceData.edit.action'), icon: <Pencil size={16} />, onClick: () => setDialogValue(value), shortcut: 'edit' }],
   })
 
   return (

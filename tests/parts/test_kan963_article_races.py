@@ -49,7 +49,7 @@ from tests.membership_support import create_dealership
 from tests.parts import article_support as a
 from tests.parts.test_kan963_supplier_races import _consume, _pause
 from tests.postgres_only import ROW_LOCKS
-from tests.race_support import wait_until_a_backend_waits_on_a_lock, wait_until_paused
+from tests.race_support import LOCK_WAIT_SECONDS, wait_until_a_backend_waits_on_a_lock, wait_until_paused
 from tests.stock_support import supplier_contact
 from tests.token_support import dealer_group_of
 
@@ -118,8 +118,8 @@ def test_two_creates_of_one_number_keep_one_and_tell_the_second_it_is_taken(engi
         two = _run("second", errors, lambda: _create(factory, shop, "bbv 1182"))
         wait_until_a_backend_waits_on_a_lock(engine)  # the second waits on the Betrieb's lock
         release.set()
-        one.join(timeout=10)
-        two.join(timeout=10)
+        one.join(timeout=LOCK_WAIT_SECONDS)
+        two.join(timeout=LOCK_WAIT_SECONDS)
     finally:
         release.set()
 
@@ -154,8 +154,8 @@ def test_a_unit_deleted_while_an_article_names_it_waits_and_is_told_it_is_in_use
         deleter = _run("deleting", errors, deleting)
         wait_until_a_backend_waits_on_a_lock(engine)  # the delete waits on the Betrieb's lock
         release.set()
-        creator.join(timeout=10)
-        deleter.join(timeout=10)
+        creator.join(timeout=LOCK_WAIT_SECONDS)
+        deleter.join(timeout=LOCK_WAIT_SECONDS)
     finally:
         release.set()
 
@@ -188,8 +188,8 @@ def test_an_article_naming_a_supplier_during_his_merge_is_moved_to_the_survivor(
         consumer = _run("consumer", errors, consuming)
         wait_until_a_backend_waits_on_a_lock(engine)  # the consumer waits on the create's lock
         release.set()
-        creator.join(timeout=10)
-        consumer.join(timeout=10)
+        creator.join(timeout=LOCK_WAIT_SECONDS)
+        consumer.join(timeout=LOCK_WAIT_SECONDS)
     finally:
         release.set()
 
@@ -221,8 +221,8 @@ def test_an_article_naming_a_supplier_while_the_consumer_runs_waits_and_reads_hi
         creator = _run("creating", errors, creating)
         wait_until_a_backend_waits_on_a_lock(engine)  # the create waits on the consumer's lock
         release.set()
-        consumer.join(timeout=10)
-        creator.join(timeout=10)
+        consumer.join(timeout=LOCK_WAIT_SECONDS)
+        creator.join(timeout=LOCK_WAIT_SECONDS)
     finally:
         release.set()
 
@@ -280,8 +280,8 @@ def test_a_save_taking_numbers_away_and_the_fold_of_two_suppliers_do_not_wait_on
         consumer = _run("consumer", errors, consuming)
         wait_until_a_backend_waits_on_a_lock(engine)  # the consumer waits on the article's row
         release.set()
-        saver.join(timeout=10)
-        consumer.join(timeout=10)
+        saver.join(timeout=LOCK_WAIT_SECONDS)
+        consumer.join(timeout=LOCK_WAIT_SECONDS)
     finally:
         release.set()
 
@@ -345,8 +345,8 @@ def test_a_save_naming_both_suppliers_and_the_consumer_of_their_merge_take_the_l
         consumer = _run("consumer", errors, consuming)
         wait_until_a_backend_waits_on_a_lock(engine)  # the consumer waits on the save's first lock
         release.set()
-        saver.join(timeout=20)
-        consumer.join(timeout=20)
+        saver.join(timeout=LOCK_WAIT_SECONDS)
+        consumer.join(timeout=LOCK_WAIT_SECONDS)
     finally:
         release.set()
 
@@ -439,8 +439,8 @@ def test_the_consumers_of_two_merges_take_the_articles_of_every_betrieb_in_one_o
         second = _run("second", errors, consuming(three))
         wait_until_a_backend_waits_on_a_lock(engine)  # the second waits for an article the first holds
         release.set()
-        first.join(timeout=20)
-        second.join(timeout=20)
+        first.join(timeout=LOCK_WAIT_SECONDS)
+        second.join(timeout=LOCK_WAIT_SECONDS)
     finally:
         release.set()
 
@@ -581,8 +581,8 @@ def test_an_article_merge_moving_a_suppliers_number_and_his_contact_merge_wait_i
         consumer = _run("consumer", errors, consuming)
         wait_until_a_backend_waits_on_a_lock(engine)  # the consumer waits on the article merge's lock
         release.set()
-        merger.join(timeout=10)
-        consumer.join(timeout=10)
+        merger.join(timeout=LOCK_WAIT_SECONDS)
+        consumer.join(timeout=LOCK_WAIT_SECONDS)
     finally:
         release.set()
 
