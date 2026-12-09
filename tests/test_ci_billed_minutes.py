@@ -309,7 +309,7 @@ def test_every_nightly_job_has_a_timeout():
 
 
 def test_a_red_fast_lane_says_how_it_is_proved_fixed():
-    """KAN-1092 (ADR-288): a red lane reports on its own issue, so that issue says it - not the alert."""
+    """KAN-1092 (ADR-337): a red lane reports on its own issue, so that issue says it - not the alert."""
 
     steps = _nightly_jobs()["sqlite-fast-lane"]["steps"]
     report = next(step for step in steps if step.get("name") == "report a red SQLite lane on its own issue")

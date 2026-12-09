@@ -113,7 +113,7 @@ jobs:
             echo "skip=false" >> "$GITHUB_OUTPUT"
           fi
           echo "previous=$previous" >> "$GITHUB_OUTPUT"
-      # KAN-1092 (ADR-288): GitHub creates a scheduled run late, or not at all, when Actions is busy
+      # KAN-1092 (ADR-337): GitHub creates a scheduled run late, or not at all, when Actions is busy
       # (measured 2026-11-11 to 12-09: created 7 to 13 hours after 02:17 UTC on 26 of 27 nights, no
       # run on 2 and 3 Dec; a run's created_at equals its run_started_at, so the delay is GitHub's
       # scheduler, not a queue in this workflow). Every scheduled run says how late it started, and
@@ -157,7 +157,7 @@ jobs:
           title="Nightly run missed: ${missed} night(s) between ${last} and ${tonight}"
           body="GitHub created no scheduled run of test.yml on \`${BRANCH}\` for ${missed} night(s) between the run for ${last} (created ${previous}) and tonight's (${RUN_URL}).
 
-          GitHub drops scheduled runs when Actions is busy (KAN-1092, ADR-288). Tonight's run covers main's head as it is now; if a merge landed in the gap and you need its own proof, dispatch test.yml on main. Close this issue when you have read it."
+          GitHub drops scheduled runs when Actions is busy (KAN-1092, ADR-337). Tonight's run covers main's head as it is now; if a merge landed in the gap and you need its own proof, dispatch test.yml on main. Close this issue when you have read it."
           gh api "repos/${REPO}/labels" -f name=nightly-missed -f color=FBCA04 \
             -f description="GitHub created no nightly run for a night (KAN-1092)" >/dev/null 2>&1 || true
           open=$(gh api "repos/${REPO}/issues?labels=nightly-missed&state=open&per_page=1" --jq '.[0].number // empty')
@@ -604,7 +604,7 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends
           libglib2.0-0 libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz0b libfontconfig1 fonts-dejavu-core
       - run: pip install -e ".[dev]"
-      # KAN-1092 (ADR-288): a red lane no longer turns the night red - six of twenty nights were red
+      # KAN-1092 (ADR-337): a red lane no longer turns the night red - six of twenty nights were red
       # for this lane alone, which teaches everyone to ignore a red night. It is reported on its own
       # instead: the step's failure opens (or comments on) the issue labelled `sqlite-lane-red`, the
       # job shows a warning, and `nightly-red` stays for the lanes that verify (ADR-011).
@@ -717,7 +717,7 @@ jobs:
   # KAN-908 step 3: a job that hits its `timeout-minutes` ends `cancelled`, which `failure()`
   # does not see - so a cancelled job raises the alert too, named as timed out. A run someone
   # cancelled by hand (`cancelled()`) raises nothing.
-  # KAN-1092 (ADR-288): `sqlite-fast-lane` stays in `needs` (the alert waits for the whole night) but
+  # KAN-1092 (ADR-337): `sqlite-fast-lane` stays in `needs` (the alert waits for the whole night) but
   # never opens `nightly-red`: it never verifies (ADR-011) and reports on its own issue.
   alert:
     name: open an issue when the nightly run is red

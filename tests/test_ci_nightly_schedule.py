@@ -1,4 +1,4 @@
-"""KAN-1092 (ADR-288): the nightly run says how late GitHub started it, a night GitHub skipped is
+"""KAN-1092 (ADR-337): the nightly run says how late GitHub started it, a night GitHub skipped is
 reported on its own issue, and the SQLite fast lane no longer turns a night red.
 
 Measured 2026-11-11 to 12-09: GitHub created the scheduled run 7 to 13 hours after 02:17 UTC on

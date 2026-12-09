@@ -1,6 +1,6 @@
 """KAN-661: the nightly workflow (test.yml) runs the full SQLite fast lane without a test
 database URL. A red fast lane reports on its own `sqlite-lane-red` issue and no longer turns
-the night red (KAN-1092, ADR-288; tests/test_ci_nightly_schedule.py). It never
+the night red (KAN-1092, ADR-337; tests/test_ci_nightly_schedule.py). It never
 gates a merge (ADR-011): no pull-request or push workflow runs it. Pinned so a workflow
 edit cannot drop it silently.
 
