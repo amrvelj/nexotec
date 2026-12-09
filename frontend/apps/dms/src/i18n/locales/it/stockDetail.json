@@ -32,7 +32,6 @@
   },
   "commercial": {
     "title": "Commerciale",
-    "odometerKm": "Chilometraggio",
     "listPrice": "Prezzo di listino",
     "effectivePrice": "Prezzo effettivo"
   },
@@ -40,7 +39,8 @@
     "title": "Veicolo",
     "vehicleLabel": "Denominazione",
     "vehicleLabelFollowsConfiguration": "La denominazione segue la configurazione del veicolo.",
-    "vehicleId": "ID veicolo"
+    "vehicleNumber": "N. veicolo",
+    "openVehicle": "Aprire la scheda del veicolo"
   },
   "errors": {
     "failedToLoad": "Caricamento non riuscito",
@@ -137,7 +137,9 @@
     }
   },
   "publishing": {
-    "blockingBannerTitle": "{{count, number}} punto/i impediscono la pubblicazione",
+    "blockingBannerTitle_one": "{{count, number}} punto impedisce la pubblicazione",
+    "blockingBannerTitle_many": "{{count, number}} punti impediscono la pubblicazione",
+    "blockingBannerTitle_other": "{{count, number}} punti impediscono la pubblicazione",
     "blockingCondition": {
       "Lagerstatus": "Un ordine di fabbrica non è ancora in stock.",
       "Bilder": "Nessuna foto propria disponibile.",
@@ -232,6 +234,8 @@
   "evaluation": {
     "title": "Valutazione",
     "empty": "Questo veicolo non ha ancora una valutazione.",
+    "emptyCanCreate": "Con «Nuova valutazione» valutate qui questo veicolo; la valutazione compare poi in questo elenco.",
+    "emptyCannotCreate": "Una valutazione la crea chi può scrivere nel modulo Valutazioni; compare poi qui.",
     "hint": "Le valutazioni appartengono al modulo Valutazioni: una valutazione precedente resta com’era e si apre lì.",
     "newValuation": "Nuova valutazione",
     "current": "Attuale",
@@ -249,7 +253,7 @@
     "edit": "Modifica configurazione",
     "editContract": "Modifica contratto",
     "reservedByContract": "Un contratto riserva questo veicolo. Finché lo riserva, la configurazione resta invariata: può essere modificata solo dopo l'annullamento del contratto.",
-    "reloadDetails": "Ricarica",
+    "reloadDetails": "Ricaricare i dati del catalogo",
     "reloadDetailsHint": "Richiede di nuovo ad auto-i-dat opzioni, colori, dati pneumatici, immagini ed etichetta energia e sostituisce i dati salvati di questa azienda.",
     "reloadDetailsError": "I dati del catalogo non sono stati ricaricati.",
     "reloadDetailsDone": "Ricaricato il {{date}}",

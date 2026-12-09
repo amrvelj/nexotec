@@ -3,10 +3,11 @@ anfordern»: the plate a sold car leaves with is recorded on that record
 (the VIN's, Anto 2026-11-01). A plain dict, never an ORM row, as
 `get_stock_item_pricing` (the caller must not hold an inventory object)."""
 
+import datetime as dt
 import uuid
 from dataclasses import dataclass
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.inventory.models.stock_item import StockItem
@@ -54,6 +55,63 @@ def list_held_vehicle_records(db: Session, *, after: uuid.UUID | None, limit: in
     return [
         HeldVehicleRecord(
             tenant_id=row.tenant_id, stock_item_id=row.id, stock_number=row.stock_number, vehicle_id=row.vehicle_id
+        )
+        for row in db.execute(stmt).all()
+    ]
+
+
+@dataclass(frozen=True)
+class PromotedStockItem:
+    """KAN-1089 — one stock item promoted to a vehicle-mdm record, with what
+    its `inventory.pipeline_vehicle.vin_assigned` fact carries since KAN-949:
+    the item's configuration and mileage, and the moment it came into stock
+    (the fact's). Plain data."""
+
+    tenant_id: uuid.UUID
+    stock_item_id: uuid.UUID
+    vehicle_id: uuid.UUID
+    configuration_id: uuid.UUID | None
+    odometer_km: int | None
+    in_stock_at: dt.datetime
+
+
+def list_promoted_stock_items(db: Session, *, after: uuid.UUID | None, limit: int) -> list[PromotedStockItem]:
+    """Every Betrieb's stock items that were promoted to a record and name a
+    configuration or a mileage — in stock or gone — by id, a page of `limit`
+    after `after`: for the backfill of what Vehicle's record learns from the
+    purchase (scripts/backfill_vehicle_record_from_stock_purchase.py), the
+    composition code that joins the two contexts. A SELECT only.
+
+    `in_stock_at` is the promotion's moment; an item older than that column
+    answers its creation."""
+
+    stmt = (
+        select(
+            StockItem.id,
+            StockItem.tenant_id,
+            StockItem.vehicle_id,
+            StockItem.configuration_id,
+            StockItem.odometer_km,
+            StockItem.in_stock_at,
+            StockItem.created_at,
+        )
+        .where(
+            StockItem.vehicle_id.is_not(None),
+            or_(StockItem.configuration_id.is_not(None), StockItem.odometer_km.is_not(None)),
+        )
+        .order_by(StockItem.id)
+        .limit(limit)
+    )
+    if after is not None:
+        stmt = stmt.where(StockItem.id > after)
+    return [
+        PromotedStockItem(
+            tenant_id=row.tenant_id,
+            stock_item_id=row.id,
+            vehicle_id=row.vehicle_id,
+            configuration_id=row.configuration_id,
+            odometer_km=row.odometer_km,
+            in_stock_at=row.in_stock_at or row.created_at,
         )
         for row in db.execute(stmt).all()
     ]

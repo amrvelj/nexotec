@@ -44,7 +44,8 @@
     "missing": {
       "firstRegistration": "Saisissez la première mise en circulation.",
       "mileage": "Saisissez le kilométrage."
-    }
+    },
+    "mileageAboveLimit": "Au maximum {{limit}} pour l’évaluation auto-i-dat."
   },
   "deductionMissing": {
     "label": "Saisissez la désignation.",

@@ -32,7 +32,6 @@
   },
   "commercial": {
     "title": "Kommerziell",
-    "odometerKm": "Kilometerstand",
     "listPrice": "Listenpreis",
     "effectivePrice": "Effektivpreis"
   },
@@ -40,7 +39,8 @@
     "title": "Fahrzeug",
     "vehicleLabel": "Bezeichnung",
     "vehicleLabelFollowsConfiguration": "Die Bezeichnung folgt der Konfiguration des Fahrzeugs.",
-    "vehicleId": "Fahrzeug-ID"
+    "vehicleNumber": "Fahrzeugnr.",
+    "openVehicle": "Fahrzeugstamm öffnen"
   },
   "errors": {
     "failedToLoad": "Laden fehlgeschlagen",
@@ -137,7 +137,8 @@
     }
   },
   "publishing": {
-    "blockingBannerTitle": "{{count, number}} Punkt(e) verhindern die Publikation",
+    "blockingBannerTitle_one": "{{count, number}} Punkt verhindert die Publikation",
+    "blockingBannerTitle_other": "{{count, number}} Punkte verhindern die Publikation",
     "blockingCondition": {
       "Lagerstatus": "Eine Werksbestellung steht noch nicht am Lager.",
       "Bilder": "Keine eigenen Fotografien vorhanden.",
@@ -232,6 +233,8 @@
   "evaluation": {
     "title": "Bewertung",
     "empty": "Für dieses Fahrzeug gibt es noch keine Bewertung.",
+    "emptyCanCreate": "Mit «Neue Bewertung» bewerten Sie dieses Fahrzeug hier; die Bewertung erscheint dann in dieser Liste.",
+    "emptyCannotCreate": "Eine Bewertung erstellt, wer im Modul Bewertungen schreiben darf; sie erscheint dann hier.",
     "hint": "Bewertungen gehören dem Modul Bewertungen: eine ältere bleibt, wie sie war, und öffnet sich dort.",
     "newValuation": "Neue Bewertung",
     "current": "Aktuell",
@@ -249,7 +252,7 @@
     "edit": "Konfiguration bearbeiten",
     "editContract": "Vertrag bearbeiten",
     "reservedByContract": "Ein Vertrag reserviert dieses Fahrzeug. Solange er es reserviert, bleibt die Konfiguration unverändert: Sie lässt sich erst ändern, wenn der Vertrag storniert ist.",
-    "reloadDetails": "Neu laden",
+    "reloadDetails": "Katalogdaten neu laden",
     "reloadDetailsHint": "Fragt Optionen, Farben, Reifendaten, Bilder und Energieetikette bei auto-i-dat neu ab und ersetzt die gespeicherten Daten dieses Betriebs.",
     "reloadDetailsError": "Die Katalogdaten konnten nicht neu geladen werden.",
     "reloadDetailsDone": "Neu geladen am {{date}}",

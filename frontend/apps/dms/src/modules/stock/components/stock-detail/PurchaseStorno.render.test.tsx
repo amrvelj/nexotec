@@ -4,6 +4,7 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MantineProvider } from '@mantine/core'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter } from 'react-router-dom'
 import { testTheme } from '../../../../test/testTheme'
 import i18n from '../../../../i18n'
 import { installFakeBackend, status } from '../../../../test/fakeBackend'
@@ -42,13 +43,16 @@ const STORNOED: StockItemRead = {
 
 function renderTab(item: StockItemRead, props: Partial<Parameters<typeof DetailsTab>[0]> = {}) {
   return render(
-    <MantineProvider theme={testTheme} env="test">
-      <QueryClientProvider client={new QueryClient()}>
-        <TranslatedOverlayProvider>
-          <DetailsTab item={item} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} onRecordPurchase={vi.fn()} {...props} />
-        </TranslatedOverlayProvider>
-      </QueryClientProvider>
-    </MantineProvider>,
+    // KAN-949: the tab links the car's vehicle record.
+    <MemoryRouter>
+      <MantineProvider theme={testTheme} env="test">
+        <QueryClientProvider client={new QueryClient()}>
+          <TranslatedOverlayProvider>
+            <DetailsTab item={item} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} onRecordPurchase={vi.fn()} {...props} />
+          </TranslatedOverlayProvider>
+        </QueryClientProvider>
+      </MantineProvider>
+    </MemoryRouter>,
   )
 }
 
@@ -257,7 +261,7 @@ describe('«Einkauf stornieren» on a trade-in (KAN-572)', () => {
 // KAN-146 — the storno's counter-entry carries the negated Einstandspreis.
 // The Wagenbuch put its own «−» before every cost, so it read «−-CHF 24'500.00».
 describe('Wagenbuch — a counter-entry reads as one signed amount (KAN-146)', () => {
-  it('shows the purchase as −CHF and its storno as +CHF, netting to CHF 0.00', () => {
+  it('shows the purchase as − CHF and its storno as + CHF, netting to CHF 0.00', () => {
     const entry = (id: string, amount: string): LedgerEntryRead => ({
       id, stockItemId: 's1', category: 'einstandspreis', direction: 'cost', amount,
       occurredAt: NOW, sourceRef: `purchase:${id}`, isAuto: true, createdAt: NOW,
@@ -269,9 +273,30 @@ describe('Wagenbuch — a counter-entry reads as one signed amount (KAN-146)', (
     )
 
     const cells = screen.getAllByRole('cell').map((c) => c.textContent ?? '')
-    expect(cells).toContain("+CHF 24'500.00")
-    expect(cells).toContain("−CHF 24'500.00")
+    expect(cells).toContain("+ CHF 24'500.00")
+    expect(cells).toContain("− CHF 24'500.00")
     expect(cells.some((text) => /[−-]\s*-/.test(text))).toBe(false)
     expect(screen.getByText('CHF 0.00')).toBeInTheDocument()
+  })
+})
+
+// KAN-949 (E2E 2026-12-03): the result read «− CHF 21'000.00» and the row «−CHF 21'000.00» — the
+// row glued its own sign onto the absolute amount. Both come from the one money formatter now.
+describe('Wagenbuch — a row and the result write a negative amount alike (KAN-949)', () => {
+  it('writes the one cost and the result it leaves as the same text', () => {
+    const cost: LedgerEntryRead = {
+      id: 'e1', stockItemId: 's1', category: 'einstandspreis', direction: 'cost', amount: '21000.00',
+      occurredAt: NOW, sourceRef: 'purchase:e1', isAuto: true, createdAt: NOW,
+    }
+    render(
+      <MantineProvider theme={testTheme} env="test">
+        <WagenbuchTab entries={[cost]} locale="de-CH" onRecordCost={vi.fn()} />
+      </MantineProvider>,
+    )
+
+    const row = screen.getAllByRole('cell').map((c) => c.textContent ?? '')
+    expect(row).toContain("− CHF 21'000.00")
+    expect(screen.getAllByText("− CHF 21'000.00")).toHaveLength(2) // the row and the result
+    expect(screen.queryByText(/−CHF/)).toBeNull()
   })
 })

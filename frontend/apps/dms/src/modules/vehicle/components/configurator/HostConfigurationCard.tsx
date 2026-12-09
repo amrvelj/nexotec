@@ -22,6 +22,9 @@ export interface HostConfigurationCardProps {
    * platform staff; every other host leaves it out (the ticket's ruling:
    * the refresh lives on the stock car's technical data only). */
   canReloadCatalogueDetails?: boolean
+  /** KAN-949 — the host's own facts say the first registration and the mileage; the card
+   * leaves them out (`ConfigurationSummaryCard.hostShowsRegistrationAndMileage`). */
+  hostShowsRegistrationAndMileage?: boolean
 }
 
 /**
@@ -37,6 +40,7 @@ export function HostConfigurationCard({
   openConfiguratorLabel,
   technicalDataColumns = 2,
   canReloadCatalogueDetails = false,
+  hostShowsRegistrationAndMileage = false,
 }: HostConfigurationCardProps) {
   const { t } = useTranslation()
   const query = useQuery({
@@ -53,6 +57,7 @@ export function HostConfigurationCard({
         onOpenConfigurator={onOpenConfigurator ? () => onOpenConfigurator(configuration) : undefined}
         openConfiguratorLabel={openConfiguratorLabel}
         technicalDataColumns={technicalDataColumns}
+        hostShowsRegistrationAndMileage={hostShowsRegistrationAndMileage}
       />
       {canReloadCatalogueDetails && configuration.catalogueVariantId && (
         <Group align="flex-start" gap="lg">

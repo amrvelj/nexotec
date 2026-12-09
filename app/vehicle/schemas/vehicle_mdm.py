@@ -64,6 +64,11 @@ class VehicleMdmRead(CamelModel):
     catalogue_match_status: CatalogueMatchStatus
     vehicle_status: VehicleStatus
     merged_into_vehicle_id: uuid.UUID | None
+    # KAN-949: the car's name for the Vehicle 360 header and the Vehicles list — the catalogue
+    # match's brand and model group (`VehicleMdm.make`/`.model`, as `VehicleSummary` carries them);
+    # both null until the record is matched. Read-only, never written through this schema.
+    make: str | None = None
+    model: str | None = None
     version: int
     created_at: dt.datetime
     updated_at: dt.datetime

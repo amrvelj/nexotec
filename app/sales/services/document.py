@@ -54,7 +54,7 @@ from sqlalchemy.orm import Session
 
 from app.core.base import utcnow
 from app.core.errors import ConflictError
-from app.core.i18n import SwissLanguage, format_date_ch
+from app.core.i18n import SwissLanguage, format_currency_chf, format_date_ch, format_number_ch
 from app.core.money import included_vat
 from app.platform.public import (
     Addressee,
@@ -79,7 +79,7 @@ from app.platform.public import (
     render_standard_text,
 )
 from app.sales.i18n import t
-from app.sales.models.contract import SalesContract
+from app.sales.models.contract import FinancingKind, SalesContract
 from app.sales.models.document import DocumentOwnerType, SalesDocument
 from app.sales.models.line_item import LineItemKind, SalesLineItem
 from app.sales.models.offer import OfferStatus, SalesOffer
@@ -286,6 +286,7 @@ def build_contract_content(
                     language=language,
                 )
             ),
+            *_leasing_blocks(contract, language=language),
             # KAN-206: the buyer signs by hand; the seller's line carries the
             # responsible seller's signature image at print time (Q2 A).
             SignatureBlock(
@@ -294,6 +295,37 @@ def build_contract_content(
             ),
         ],
     )
+
+
+def _leasing_blocks(contract: SalesContract, *, language: SwissLanguage) -> list[KeyValueBlock]:
+    """KAN-943 — a leasing contract prints the leasing figures it holds, under
+    the price, in the contact's language; a cash sale prints none. The figures
+    are free inputs (S-D03): they sit beside the price, never in it."""
+
+    if contract.financing != FinancingKind.LEASING:
+        return []
+    rows = []
+    if contract.leasing_down_payment is not None:
+        rows.append(
+            KeyValueRow(
+                label=t(language, "leasing.downPayment"), value=format_currency_chf(contract.leasing_down_payment)
+            )
+        )
+    if contract.leasing_term_months is not None:
+        rows.append(
+            KeyValueRow(
+                label=t(language, "leasing.term"),
+                value=t(language, "leasing.termValue", months=format_number_ch(contract.leasing_term_months)),
+            )
+        )
+    if contract.leasing_km_per_year is not None:
+        rows.append(
+            KeyValueRow(
+                label=t(language, "leasing.kmPerYear"),
+                value=t(language, "leasing.kmPerYearValue", km=format_number_ch(contract.leasing_km_per_year)),
+            )
+        )
+    return [KeyValueBlock(heading=t(language, "leasing.heading"), boxed=True, rows=rows)] if rows else []
 
 
 def _next_version(db: Session, *, tenant_id: uuid.UUID, owner_type: DocumentOwnerType, owner_id: uuid.UUID) -> int:

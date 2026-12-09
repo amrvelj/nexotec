@@ -84,6 +84,12 @@ class ValuationCreate(CamelModel):
     supersedes_valuation_id: uuid.UUID | None = None
 
 
+# The highest mileage auto-i-dat's valuation is asked for (KAN-552). The SPA says it at the
+# mileage field before asking (KAN-1090, `providerQuoteMileage.ts`, held equal by
+# `tests/test_kan1090_mileage_bounds_shared.py`); a valuation itself takes a higher one.
+PROVIDER_QUOTE_MAX_MILEAGE = 2_000_000
+
+
 class ProviderQuoteRequest(CamelModel):
     """KAN-552 — «Bewertung von auto-i-dat holen»: one valuation and one
     residual table for the configured car. The first registration and the
@@ -94,7 +100,7 @@ class ProviderQuoteRequest(CamelModel):
 
     configuration_id: uuid.UUID
     first_registration: dt.date | None = None
-    mileage: int | None = Field(default=None, ge=0, le=2_000_000)
+    mileage: int | None = Field(default=None, ge=0, le=PROVIDER_QUOTE_MAX_MILEAGE)
 
 
 class ProviderMessageRead(CamelModel):

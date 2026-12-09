@@ -82,7 +82,7 @@ export function formatLongDateOnly(isoDate: string, locale = 'de-CH'): string {
 // swissNumber.ts, which explains why they take no locale and pin both
 // separators), because the kit's DataGrid needs them too; this module
 // re-exports them so every screen keeps importing its formatting from here.
-export { formatCurrencyChf, formatNumber } from '@nexotec/ui-kit'
+export { formatCurrencyChf, formatNumber, formatSignedCurrencyChf } from '@nexotec/ui-kit'
 
 // KAN-919 — a Swiss Stammnummer is nine digits, written 123.456.789 (as on
 // the Fahrzeugausweis); anything else is shown as stored.

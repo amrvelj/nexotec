@@ -1,8 +1,8 @@
 """The vehicle-and-price edit an offer draft and a pending contract share
 (KAN-67, ADR-083): FR-S-05's Path A (a stock item), Path B (the
 configurator, `build` mode only) and a manually described vehicle, the
-seller's base price and discount — then the snapshot freeze and the price
-build-up, re-run on every touch. `update_offer` and `update_contract` each
+seller's base price and discount, the leasing figures (KAN-943) — then the
+snapshot freeze and the price build-up, re-run on every touch. `update_offer` and `update_contract` each
 check their own host's rules (editable state, contact) and hand the rest
 to this one function, so the two can never price the same input
 differently.
@@ -15,6 +15,7 @@ from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
 from app.core.base import utcnow
+from app.sales.models.contract import FinancingKind, SalesContract
 from app.sales.models.line_item import LineItemKind, SalesLineItem
 from app.sales.services.configuration_reference import SLOT_VEHICLE, publish_configuration_attached
 from app.sales.services.priced_deal import PricedDeal, line_item_owner_clause
@@ -52,6 +53,9 @@ def apply_vehicle_and_pricing_changes(
 
     for field, value in changes.items():
         setattr(deal, field, value)
+    if isinstance(deal, SalesContract) and not _LEASING_FIELDS.isdisjoint(changes):
+        # KAN-943: the contract states its financing; it follows the figures.
+        deal.financing = financing_of(deal)
     if deal.stock_item_id != stock_item_before:
         # KAN-157: the stock number names the car it was copied for; the
         # freeze below copies the new car's.
@@ -72,6 +76,19 @@ def apply_vehicle_and_pricing_changes(
         apply_build_up(db, deal=deal)
         db.flush()
 
+
+def financing_of(deal: PricedDeal) -> FinancingKind:
+    """KAN-943 — how a deal is financed, from its leasing figures: a deal with
+    a leasing term is a leasing deal, any other a cash sale. One rule for a
+    contract made from an offer (`create_contract`) and a pending contract's
+    edit. Leasing figures are free inputs (S-D03): they never touch the price
+    build-up."""
+
+    return FinancingKind.LEASING if deal.leasing_term_months is not None else FinancingKind.CASH
+
+
+# KAN-943: the leasing figures, columns of both hosts (LeasingFiguresUpdate).
+_LEASING_FIELDS = frozenset({"leasing_down_payment", "leasing_term_months", "leasing_km_per_year"})
 
 _VEHICLE_FIELDS = ("vehicle_source", "stock_item_id", "vehicle_label", "manual_vehicle_condition")
 

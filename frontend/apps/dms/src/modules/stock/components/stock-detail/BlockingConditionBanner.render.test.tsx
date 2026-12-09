@@ -49,3 +49,31 @@ describe('BlockingConditionBanner — the way out (KAN-934)', () => {
     expect(screen.getAllByRole('listitem')).toHaveLength(3)
   })
 })
+
+// KAN-949 (E2E 2026-12-03): the title read «4 Punkt(e) verhindern die Publikation» — a plural
+// key in every language, never «(e)».
+describe('BlockingConditionBanner — the title counts in words (KAN-949)', () => {
+  beforeEach(() => {
+    installFakeBackend([])
+  })
+
+  it('says one point in the singular and several in the plural', () => {
+    const { unmount } = renderWithProviders(<BlockingConditionBanner conditions={CONDITIONS.slice(0, 1)} />)
+    expect(screen.getByText('1 Punkt verhindert die Publikation')).toBeInTheDocument()
+    unmount()
+
+    renderWithProviders(<BlockingConditionBanner conditions={CONDITIONS} />)
+    expect(screen.getByText('3 Punkte verhindern die Publikation')).toBeInTheDocument()
+    expect(screen.queryByText(/\(e\)/)).toBeNull()
+  })
+
+  it('has no «(s)», «(e)» or «/i» form in any language', async () => {
+    for (const lng of ['de', 'en', 'fr', 'it']) {
+      await i18n.loadLanguages(lng)
+      const fixed = i18n.getFixedT(lng)
+      for (const count of [1, 4]) {
+        expect(fixed('stockDetail.publishing.blockingBannerTitle', { count })).not.toMatch(/\((e|s)\)|\/i\b/)
+      }
+    }
+  })
+})
