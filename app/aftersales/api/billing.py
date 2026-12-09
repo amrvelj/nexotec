@@ -8,6 +8,7 @@ order is the aggregate, ADR-224); the read carries the version to send.
 from __future__ import annotations
 
 import uuid
+from typing import cast
 
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
@@ -15,6 +16,8 @@ from sqlalchemy.orm import Session
 from app.aftersales.models.service_billing import TimeToBillChoice
 from app.aftersales.models.service_order import ServiceOrderState
 from app.aftersales.schemas.billing import (
+    AddressKind,
+    BillingAddressRead,
     BillingFindingRead,
     BillingPackageRead,
     BillingPackageVersionRead,
@@ -113,6 +116,11 @@ def _read(db: Session, principal: Principal, order_id: uuid.UUID) -> BillingRead
             BillingPackageVersionRead(
                 package_id=v.id, version=v.version_number, made_at=v.made_at, made_by_label=made_by.get(v.made_by),
                 rounded_total=v.rounded_total, invoiced=v.id in invoices,
+                work_date=v.work_date, invoice_recipient_label=v.invoice_recipient_label,
+                invoice_recipient_address_kind=cast(AddressKind | None, v.invoice_recipient_address_kind),
+                invoice_recipient_address=None if v.invoice_recipient_address is None
+                else BillingAddressRead.model_validate(v.invoice_recipient_address),
+                vehicle_vin=v.vehicle_vin, vehicle_mileage=v.vehicle_mileage,
                 taken_back=None if v.id not in withdrawals else BillingTakenBackRead(
                     reason=withdrawals[v.id].reason, taken_back_at=withdrawals[v.id].withdrawn_at,
                     taken_back_by_label=withdrawals[v.id].withdrawn_by_label,

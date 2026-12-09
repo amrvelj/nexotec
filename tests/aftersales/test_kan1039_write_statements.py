@@ -49,8 +49,9 @@ POSITION_SELECT_CEILING = 32
 # its rows once (jobs, positions, answers, checks, stays), the billing step, the clocks and the
 # chosen times of its labour by time, the cash rounding, the running clock, the payment terms
 # (the invoice recipient, the Betrieb's default) and the package. A check on the order adds one
-# (a clock started after it).
-BILLING_CEILING = 16
+# (a clock started after it). KAN-964 criterion 7 adds one: the invoice recipient's addresses
+# (D2 = A, the «keine Adresse» warning), read once whatever the order holds.
+BILLING_CEILING = 17
 
 
 def _order(client, db, *, jobs: int, positions: int):

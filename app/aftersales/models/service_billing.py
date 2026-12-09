@@ -27,7 +27,19 @@ import uuid
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import JSON, CheckConstraint, ForeignKey, Index, Integer, Numeric, String, UniqueConstraint
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    CheckConstraint,
+    Date,
+    ForeignKey,
+    Index,
+    Integer,
+    Numeric,
+    String,
+    UniqueConstraint,
+    false,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.aftersales.models.service_order import LABEL_LENGTH, OrderPaymentTerms
@@ -117,8 +129,43 @@ class ServiceOrderBillingPackage(PrimaryKeyMixin, TenantScopedMixin, TimestampMi
     payment_terms_source: Mapped[PaymentTermsSource] = mapped_column(
         StoredEnum(PaymentTermsSource, length=24), nullable=False
     )
+    # KAN-964 criterion 7 (ADR-278 (4), check 54; Anto D1 = A, D2 = A): what Finance needs without
+    # reading today's data, as it was at «Rechnungsbereit». All null on a version made before
+    # (`contents_recorded` false): those were not kept then and are never filled in afterwards.
+    contents_recorded: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
+    # The day the work was finished (D1 = A): the latest «done» or clock end of the billed work,
+    # else the «Rechnungsbereit» day — the Europe/Zurich calendar day.
+    work_date: Mapped[dt.date | None] = mapped_column(Date(), nullable=True)
+    # The invoice recipient's address then (D2 = A): billing if usable, else domicile; `none`
+    # when he had neither (the package says «keine Adresse»).
+    invoice_recipient_address_kind: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    invoice_recipient_address: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True), nullable=True)
+    # The car then: its record, VIN and the order's latest mileage reading. The plate waits for
+    # Anto's decision on ADR-085 (KAN-964 D4).
+    vehicle_id: Mapped[uuid.UUID | None] = mapped_column(
+        GUID(), nullable=True, comment="Owned by the vehicle context (VehicleMdm.id). No DB-level FK."
+    )
+    vehicle_vin: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    vehicle_mileage: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     __table_args__ = (
+        CheckConstraint(
+            "invoice_recipient_address_kind IS NULL"
+            " OR invoice_recipient_address_kind IN ('billing', 'domicile', 'none')",
+            name="ck_service_order_billing_package_address_kind",
+        ),
+        CheckConstraint(
+            "(invoice_recipient_address IS NULL)"
+            " = (invoice_recipient_address_kind IS NULL OR invoice_recipient_address_kind = 'none')",
+            name="ck_service_order_billing_package_address",
+        ),
+        CheckConstraint(
+            "NOT contents_recorded OR (work_date IS NOT NULL AND invoice_recipient_address_kind IS NOT NULL"
+            " AND vehicle_id IS NOT NULL AND vehicle_vin IS NOT NULL)",
+            name="ck_service_order_billing_package_contents",
+        ),
         CheckConstraint(
             "(payment_terms IS NOT NULL) <> (payment_terms_days IS NOT NULL)",
             name="ck_service_order_billing_package_terms",
