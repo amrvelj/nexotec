@@ -1,11 +1,15 @@
-"""KAN-814 part 4a (ADR-085 amended, Anto, 2026-11-30): the one plate read not counted toward
-the per-user limit, `vehicle.public.current_plates_in_house`, has a closed list of callers.
+"""KAN-814 part 4a (ADR-085 amended, Anto, 2026-11-30) and KAN-964 (amended again, Anto,
+2026-12-09, D4 = A): the plate reads not counted toward the per-user limit —
+`vehicle.public.current_plates_in_house` (the workshop's phone) and
+`vehicle.public.current_plate_for_billing_package` (the one car of an order, at «Rechnungsbereit») —
+have a closed list of callers.
 
-It trusts its caller that the cars it names are in the caller's house; the limit (ADR-085:
-nobody browses the Kontrollschild register) holds only while no other module names cars to
-it. What this proves, by reading the source (`ast`, no database): no module under `app/` or
-`scripts/` names `current_plates_in_house` (or Vehicle's `read_current_plates_in_house`)
-except Vehicle's own door (`public.py`) and the workshop's phone reads below. A new caller is an
+They trust their caller that the cars they name are the caller's own (in its house, or the car
+of its order); the limit (ADR-085: nobody browses the Kontrollschild register) holds only while
+no other module names cars to them. What this proves, by reading the source (`ast`, no
+database): no module under `app/` or `scripts/` names them (or Vehicle's
+`read_current_plates_in_house`) except Vehicle's own door (`public.py`) and the workshop's
+reads below. A new caller is an
 amendment of ADR-085, then an entry here — never an entry alone.
 """
 
@@ -13,7 +17,7 @@ import ast
 from pathlib import Path
 
 _ROOT = Path(__file__).resolve().parent.parent.parent
-_UNCOUNTED_READS = {"current_plates_in_house", "read_current_plates_in_house"}
+_UNCOUNTED_READS = {"current_plates_in_house", "current_plate_for_billing_package", "read_current_plates_in_house"}
 _CALLERS = {
     # Vehicle's door, which hands the guard's read out.
     "app/vehicle/public.py",
@@ -21,6 +25,8 @@ _CALLERS = {
     "app/aftersales/services/technician_day.py",
     # The technician's phone: P2, the job (`job_read(with_plate=True)`).
     "app/aftersales/services/workshop_read.py",
+    # KAN-964 D4 = A (Anto, 2026-12-09; ADR-327): the billing package names its order's one car's plate.
+    "app/aftersales/services/billing.py",
 }
 
 
@@ -45,7 +51,7 @@ def _callers(root: Path) -> set[str]:
     return found
 
 
-def test_only_the_workshops_phone_reads_plates_uncounted() -> None:
+def test_only_the_workshops_reads_name_plates_uncounted() -> None:
     assert _callers(_ROOT) == _CALLERS
 
 

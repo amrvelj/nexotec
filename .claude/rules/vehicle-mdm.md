@@ -128,11 +128,13 @@ the invariants. Last verified against main@ddd3bda (2026-12-07). -->
   `plate.list_plates_for_vehicle` directly; no read of `VehiclePlate` outside `plate.py` /
   `plate_read_guard.py` except the named uses that hand out no plate
   (`test_plate_lookup_is_not_enumerable.py`). Every read and refusal writes an `audit_event`, never
-  the plate values. **The one read not counted** (ADR-085 amended, Anto, 2026-11-30): the workshop's
-  plates of the cars in its house, `vehicle.public.current_plates_in_house` → `read_current_plates_in_house`
-  (Vehicle's own session), audited `plate_read_in_house` per car; with `matching` only the matching plates.
-  It trusts its caller, so its callers are a closed list (`test_plate_in_house_read_callers.py`): a new one
-  amends ADR-085 first.
+  the plate values. **The two reads not counted** (ADR-085 amended, Anto, 2026-11-30 and 2026-12-09): the
+  workshop's plates of the cars in its house, `vehicle.public.current_plates_in_house`, and the one car of a
+  workshop order when «Rechnungsbereit» makes its package (KAN-964 D4 = A, ADR-327),
+  `vehicle.public.current_plate_for_billing_package` (reason `billing_package`) — both through
+  `read_current_plates_in_house` (Vehicle's own session), audited `plate_read_in_house` per car; with
+  `matching` only the matching plates. They trust their caller, so their callers are a closed list
+  (`test_plate_in_house_read_callers.py`): a new one amends ADR-085 first.
 - Past `plate_read_limit` distinct cars per `plate_read_window_seconds` (`app/core/config.py`;
   platform-wide by design, **never** a Betrieb setting) the Plates tab is 403
   `plate_read_limit_reached`, a search hit `currentPlateWithheld`; the car page still opens. The

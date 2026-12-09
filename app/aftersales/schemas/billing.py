@@ -143,6 +143,8 @@ class BillingPackageRead(CamelModel):
     invoice_recipient_address: BillingAddressRead | None
     vehicle_id: uuid.UUID | None
     vehicle_vin: str | None
+    # KAN-964 D4 = A: the car's current plate at «Rechnungsbereit»; null when it had none.
+    vehicle_plate: str | None
     vehicle_mileage: int | None
 
 
@@ -172,6 +174,8 @@ class BillingPackageVersionRead(CamelModel):
     invoice_recipient_address_kind: AddressKind | None
     invoice_recipient_address: BillingAddressRead | None
     vehicle_vin: str | None
+    # KAN-964 D4 = A: the car's current plate at «Rechnungsbereit»; null when it had none.
+    vehicle_plate: str | None
     vehicle_mileage: int | None
 
 

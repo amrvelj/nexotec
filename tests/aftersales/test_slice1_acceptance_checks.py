@@ -26,8 +26,6 @@ F = "frontend/apps/dms/src/modules/aftersales/"
 # reason, «VIN fehlt» (ruling 185), is built by KAN-862; its seven other reasons are tested.
 OPEN: dict[int, str] = {
     35: "KAN-862 (the eighth reason, «VIN fehlt», ruling 185)",
-    # The package keeps date, recipient and address, payer, VIN and mileage; the plate waits for Anto (ADR-085).
-    54: "KAN-964 D4 (the plate in the package)",
 }
 
 CHECKS: dict[int, list[str]] = {
@@ -179,7 +177,6 @@ def test_the_checks_still_open_are_named_with_their_ticket():
 
     assert OPEN == {
         35: "KAN-862 (the eighth reason, «VIN fehlt», ruling 185)",
-        54: "KAN-964 D4 (the plate in the package)",
     }
 
 

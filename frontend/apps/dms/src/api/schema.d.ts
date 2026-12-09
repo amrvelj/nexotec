@@ -8626,6 +8626,8 @@ export interface components {
             vehicleId: string | null;
             /** Vehiclemileage */
             vehicleMileage: number | null;
+            /** Vehicleplate */
+            vehiclePlate: string | null;
             /** Vehiclevin */
             vehicleVin: string | null;
             /** Version */
@@ -8664,6 +8666,8 @@ export interface components {
             takenBack: components["schemas"]["BillingTakenBackRead"] | null;
             /** Vehiclemileage */
             vehicleMileage: number | null;
+            /** Vehicleplate */
+            vehiclePlate: string | null;
             /** Vehiclevin */
             vehicleVin: string | null;
             /** Version */
