@@ -145,6 +145,9 @@ def test_a_merged_contact_is_refused(db_session):
         (ContactType.BUSINESS, True, True, True),
         (ContactType.BUSINESS, False, True, False),
         (ContactType.BUSINESS, False, False, None),
+        # KAN-1066: an unconfirmed «yes» is never a default, so it prefills.
+        (ContactType.BUSINESS, True, False, True),
+        (ContactType.INDIVIDUAL, True, False, True),
         (ContactType.INDIVIDUAL, False, False, False),
         (ContactType.INDIVIDUAL, True, True, True),
     ],
@@ -165,6 +168,22 @@ def test_a_booking_against_the_contacts_confirmed_vat_status_is_audited_as_an_ov
     (row,) = _audits(db_session, item.id, "supplier_vat_status_overridden")
     assert row.before == {"supplierContactId": str(contact_id), "supplierIsVatRegistered": True}
     assert row.after == {"supplierContactId": str(contact_id), "supplierIsVatRegistered": False}
+
+
+def test_kan1066_an_unconfirmed_yes_prefills_and_a_booking_against_it_is_audited(db_session):
+    """KAN-1066 (Anto, 2026-12-09, option 1): a supplier created as VAT-liable but not
+    confirmed prefills «Lieferant ist MWST-pflichtig»; booking it unticked is an override."""
+
+    dealership = _make_dealership(db_session)
+    item = _item(db_session, dealership)
+    contact_id = supplier_contact(
+        db_session, tenant_id=dealership.id, name="Test Lieferant AG", business=True, vat_registered=True
+    )
+
+    _book(db_session, item, contact_id, vat_registered=False)
+
+    (row,) = _audits(db_session, item.id, "supplier_vat_status_overridden")
+    assert row.before == {"supplierContactId": str(contact_id), "supplierIsVatRegistered": True}
 
 
 @pytest.mark.parametrize(("business", "vat_registered"), [(False, False), (True, True), (True, False)])

@@ -75,6 +75,7 @@
       "roleFailed": "The «Supplier» role could not be given to the contact. Please try again.",
       "vatUnknown": "This contact's VAT status is not confirmed — please check.",
       "vatFromContact": "Taken from the contact.",
+      "vatFromContactUnconfirmed": "Taken from the contact — its VAT status is not confirmed, please check.",
       "vatOverridden": "Differs from the contact — this is logged."
     },
     "notionalInputTax": "Notional input tax deduction",

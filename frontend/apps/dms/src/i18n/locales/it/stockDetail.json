@@ -75,6 +75,7 @@
       "roleFailed": "Non è stato possibile assegnare il ruolo «Fornitore» al contatto. Riprovate.",
       "vatUnknown": "Lo stato IVA di questo contatto non è confermato — verificate.",
       "vatFromContact": "Ripreso dal contatto.",
+      "vatFromContactUnconfirmed": "Ripreso dal contatto — lo stato IVA non è confermato, verificate.",
       "vatOverridden": "Diverso dal contatto — viene registrato."
     },
     "notionalInputTax": "Deduzione fittizia dell'imposta precedente",

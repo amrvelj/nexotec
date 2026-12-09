@@ -75,6 +75,7 @@
       "roleFailed": "Le rôle «Fournisseur» n'a pas pu être attribué au contact. Veuillez réessayer.",
       "vatUnknown": "Le statut TVA de ce contact n'est pas confirmé — veuillez vérifier.",
       "vatFromContact": "Repris du contact.",
+      "vatFromContactUnconfirmed": "Repris du contact — le statut TVA n'est pas confirmé, veuillez vérifier.",
       "vatOverridden": "Diffère du contact — ceci est journalisé."
     },
     "notionalInputTax": "Déduction fictive de l'impôt préalable",

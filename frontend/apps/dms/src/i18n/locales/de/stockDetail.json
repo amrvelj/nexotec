@@ -75,6 +75,7 @@
       "roleFailed": "Die Rolle «Lieferant» konnte dem Kontakt nicht gegeben werden. Bitte erneut versuchen.",
       "vatUnknown": "Der MWST-Status dieses Kontakts ist nicht bestätigt — bitte prüfen.",
       "vatFromContact": "Vom Kontakt übernommen.",
+      "vatFromContactUnconfirmed": "Vom Kontakt übernommen — der MWST-Status ist nicht bestätigt, bitte prüfen.",
       "vatOverridden": "Abweichend vom Kontakt — wird protokolliert."
     },
     "notionalInputTax": "Fiktiver Vorsteuerabzug",
