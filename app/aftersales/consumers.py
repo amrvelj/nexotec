@@ -1,4 +1,4 @@
-"""Aftersales' consumers (KAN-837), registered in `app/worker.py::register_handlers`.
+"""Aftersales' consumers (KAN-837), registered in `app/consumer_registry.py` (KAN-1083).
 
 - `contact.merged` → `aftersales.contact_merged`: the orders naming the
   duplicate as customer, invoice recipient or driver move to the survivor.

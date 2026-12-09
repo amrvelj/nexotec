@@ -1,6 +1,7 @@
 ---
 paths:
   - "app/worker.py"
+  - "app/consumer_registry.py"
   - "app/outbox_drain.py"
   - "app/daily_job_registry.py"
   - "app/reconciliation_runner.py"
@@ -31,7 +32,7 @@ small; ADR-047 addendum, ADR-081, ADR-105, ADR-107. Last verified against main@d
 
 # The worker, daily jobs and label refreshes
 
-- **Registration:** consumers in `app/worker.py::register_handlers` (event type +
+- **Registration:** consumers in `app/consumer_registry.py` (KAN-1083, ADR-332: one function per consuming context, every `consumer_name` a literal; `app/worker.py::register_handlers` delegates; per event type the registration order is the run order) (event type +
   `consumer_name`), daily jobs in `app/daily_job_registry.py::register_daily_jobs` (KAN-865), run in registration order by
   `app/core/daily_scheduler.py`. A repair is registered after `reconciliation.run_all`;
   Vehicle's configuration purge is last (retention, not a repair).

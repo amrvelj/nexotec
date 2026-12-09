@@ -1,5 +1,5 @@
 """The planning context's outbox consumers, registered in
-`app/worker.py::register_handlers`:
+`app/consumer_registry.py` (KAN-1083):
 
 - `platform.module_entitlement.granted` ->
   `planning.starting_sets_on_module_granted`

@@ -28,7 +28,7 @@ the reasoning). Contexts that share a rank ("beside") are peers and import
 each other in neither direction. The composition roots directly under `app/`
 (`app/api`, `app/main.py`, `app/worker.py`, `app/model_registry.py`,
 `app/reconciliation_runner.py`, `app/ownership_registry.py`, the other
-`*_registry.py` modules and `app/daily_job_registry.py`) are above every
+`*_registry.py` modules — `app/daily_job_registry.py`, `app/consumer_registry.py` among them) are above every
 context: they may import any context, and no context may import them.
 `app/core` is below every context and imports none (`app/db.py` counts as
 core). What a lower context needs to know about a higher one arrives as an
@@ -119,6 +119,9 @@ _TOP_LEVEL: dict[str, int] = {
     # KAN-865: names every context's daily job for app.core.daily_scheduler's
     # registry, in order; left app/worker.py along that seam.
     "daily_job_registry": _COMPOSITION_ROOT_RANK,
+    # KAN-1083 (ADR-332): names every context's outbox consumers for app/worker.py, one function
+    # per consuming context; left app/worker.py along that seam, as daily_job_registry did.
+    "consumer_registry": _COMPOSITION_ROOT_RANK,
     # KAN-862: names every context's configuration reader for Vehicle's purge and for the fence
     # around a user who writes `record` configurations only; left daily_job_registry for it.
     "configuration_host_registry": _COMPOSITION_ROOT_RANK,
