@@ -431,6 +431,12 @@ def _pricing_snapshot(contract: SalesContract) -> dict:
         "grossPrice": _money(contract.gross_price),
         "tradeInValue": _money(contract.trade_in_value),
         "payable": _money(contract.payable),
+        # KAN-943 (Anto, 2026-12-09, 1A): a leasing deal is signed with its down payment,
+        # term and kilometres per year, so they freeze with the price (additive; null on a
+        # cash sale). Free inputs (S-D03): no price is computed from them. No leasing partner.
+        "leasingDownPayment": _money(contract.leasing_down_payment),
+        "leasingTermMonths": contract.leasing_term_months,
+        "leasingKmPerYear": contract.leasing_km_per_year,
     }
 
 
