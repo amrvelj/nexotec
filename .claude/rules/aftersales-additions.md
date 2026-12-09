@@ -28,6 +28,7 @@ Split out of aftersales.md (its byte budget). Last verified against this branch,
   read bills it, check 14) and writes `service_order_price_change`; what became of it is
   `service_order_price_change_answer` (accepted · declined · withdrawn), both append-only (ADR-276). `POST
   /service-orders/{id}/price-changes/{pcId}/answer` (If-Match; result, channel, note — required on a no). A yes
-  copies the new price; a price changed again, the line deleted, or its job declined, stopped or removed withdraws an
-  open item. An open item on a live, accepted, unstopped job stops «Rechnungsbereit» (`…_billing_price_change_open`).
+  copies the new price; a price typed again at or below the agreed one, another raise, the line deleted, or its job
+  declined, stopped or removed withdraws an open item; the same raise typed again keeps it (an extra quantity in that
+  edit is asked at the typed price). An open item on a live, accepted, unstopped job stops «Rechnungsbereit» (`…_billing_price_change_open`).
   A raise moves the order's version even when the line is left as it was (ADR-224).

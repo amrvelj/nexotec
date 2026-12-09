@@ -283,6 +283,7 @@ PROOFS: dict[tuple[str, int], tuple[str, ...]] = {
         "tests/aftersales/test_kan1005_additions.py::test_check_143_the_agreed_price_put_back_keeps_the_source_of_the_price_change_that_set_it",
         "tests/aftersales/test_kan1005_additions.py::test_check_143_typing_the_agreed_price_again_takes_back_a_raise_typed_by_mistake",
         "tests/aftersales/test_kan1005_additions.py::test_check_143_the_raised_price_typed_again_keeps_the_open_item_as_it_is",
+        "tests/aftersales/test_kan1005_additions.py::test_check_143_the_raised_price_typed_again_with_more_quantity_asks_the_extra_at_that_price",
         "tests/aftersales/test_kan1005_additions.py::test_quantity_and_price_raised_together_become_both",
         "frontend/apps/dms/src/modules/aftersales/components/order-detail/Additions.render.test.tsx::shows an open «Preisänderung» under its line and records the answer",
     ),

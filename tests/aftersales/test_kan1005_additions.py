@@ -383,6 +383,25 @@ def test_check_143_the_raised_price_typed_again_keeps_the_open_item_as_it_is(cli
     assert (line["unitPrice"]["amount"], [c["state"] for c in line["priceChanges"]]) == ("150.0000", ["open"])
 
 
+def test_check_143_the_raised_price_typed_again_with_more_quantity_asks_the_extra_at_that_price(
+    client, db_session, betrieb
+):
+    """Quantity and price raised together become both, also while the raise is already open: the
+    extra hour is asked at the price typed, the open item stays on the answered hour."""
+
+    order, job_id, position_id = _accepted(client, db_session, betrieb)
+    order = _ok(_patch(client, betrieb, order, position_id, unitPrice="180.00", priceEntered="net"))
+
+    order = _ok(_patch(client, betrieb, order, position_id, time="2", unitPrice="180.00", priceEntered="net"))
+
+    line = _job(order, job_id)["positions"][0]
+    assert (line["time"]["quantity"], line["unitPrice"]["amount"]) == ("1.00", "150.0000")
+    assert [c["state"] for c in line["priceChanges"]] == ["open"]
+    (addition,) = _additions(order, job_id)
+    (extra,) = addition["positions"]
+    assert (extra["time"]["quantity"], extra["unitPrice"]["amount"]) == ("1.00", "180.0000")
+
+
 def test_check_143_a_gross_price_is_compared_by_its_net_figure(client, db_session, betrieb):
     order, job_id, position_id = _accepted(client, db_session, betrieb)
 

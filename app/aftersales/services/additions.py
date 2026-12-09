@@ -378,16 +378,17 @@ def settle_change(
     price_moved = new_price != before_price
     still_open = _open_change(db, order=order, position_id=position.id)
     withdrew = False
-    if still_open is not None and _same_price(new_price, still_open):
-        # The raise typed again: the open item stands; the line stays at the agreed price.
-        before_price.put_on(position)
-        new_price, price_moved = before_price, False
-    elif still_open is not None and (price_moved or price_sent):
+    # The raise typed again: the open item stands, and the line goes back to the agreed price
+    # once an extra quantity (asked at the price typed) has been split off below.
+    keep_open = still_open is not None and _same_price(new_price, still_open)
+    if still_open is not None and not keep_open and (price_moved or price_sent):
         withdrew = True
     if withdrew:
         withdraw_open(db, order=order, position_id=position.id, actor_id=actor_id)
     acceptance = acceptance_that_asks(db, job)
     if acceptance is None:
+        if keep_open:
+            before_price.put_on(position)
         return Settled(addition_position=None, price_change=None, withdrew=withdrew)
     agreed = agreed_lines(db, acceptance=acceptance, job=job)
     # A yes recorded before the lines were kept: the line as it stood just before the change.
@@ -401,7 +402,9 @@ def settle_change(
         moved = _split_off(db, order=order, target=target, position=position, extra_hours=addition.extra_hours,
                            answered_hours=measure.hours, actor_id=actor_id)
     change = None
-    if addition is not None and addition.price_raised and price_moved:
+    if keep_open:
+        before_price.put_on(position)
+    elif addition is not None and addition.price_raised and price_moved:
         agreed_facts = PriceFacts.agreed(measure, before=before_price, actor_id=actor_id)
         change = _raise(db, order=order, job=job, position=position, old=agreed_facts, new=new_price, actor_id=actor_id)
         agreed_facts.put_on(position)
