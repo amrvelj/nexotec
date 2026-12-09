@@ -421,6 +421,8 @@ def _pricing_snapshot(contract: SalesContract) -> dict:
     def _money(value: object) -> str | None:
         return str(value) if value is not None else None
 
+    leasing = contract.financing == FinancingKind.LEASING
+
     return {
         "currency": "CHF",
         "basePrice": _money(contract.base_price),
@@ -432,11 +434,13 @@ def _pricing_snapshot(contract: SalesContract) -> dict:
         "tradeInValue": _money(contract.trade_in_value),
         "payable": _money(contract.payable),
         # KAN-943 (Anto, 2026-12-09, 1A): a leasing deal is signed with its down payment,
-        # term and kilometres per year, so they freeze with the price (additive; null on a
-        # cash sale). Free inputs (S-D03): no price is computed from them. No leasing partner.
-        "leasingDownPayment": _money(contract.leasing_down_payment),
-        "leasingTermMonths": contract.leasing_term_months,
-        "leasingKmPerYear": contract.leasing_km_per_year,
+        # term and kilometres per year, so they freeze with the price (additive). Only a
+        # leasing contract carries them, as only its document prints them: a cash contract
+        # whose term was removed may still hold the other two, which nobody signed.
+        # Free inputs (S-D03): no price is computed from them. No leasing partner (2A).
+        "leasingDownPayment": _money(contract.leasing_down_payment) if leasing else None,
+        "leasingTermMonths": contract.leasing_term_months if leasing else None,
+        "leasingKmPerYear": contract.leasing_km_per_year if leasing else None,
     }
 
 

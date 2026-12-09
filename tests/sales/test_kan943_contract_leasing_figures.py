@@ -172,13 +172,21 @@ def test_a_confirmed_contract_freezes_its_leasing_figures(client):
 
 
 @pytest.mark.usefixtures("app_sessions_on_the_test_engine")
-@pytest.mark.parametrize("leasing", [True, False])
+@pytest.mark.parametrize("leasing", ["leasing", "cash", "cash_with_figures"])
 def test_the_confirmed_snapshot_carries_the_leasing_figures(client, db_session, leasing):
     """KAN-943 (Anto, 2026-12-09, 1A): the figures freeze into the confirmed
-    contract's pricing snapshot; a cash sale carries the keys as null."""
+    contract's pricing snapshot; a cash sale carries the keys as null — also one
+    that still holds a down payment and kilometres without a term, which its
+    document does not print and nobody signed (review of KAN-943)."""
 
     token = _sales_token(client)
-    offer = _leasing_offer(client, token) if leasing else _leasing_offer(client, token, leasingTermMonths=None)
+    offer = {
+        "leasing": lambda: _leasing_offer(client, token),
+        "cash": lambda: _leasing_offer(client, token, leasingTermMonths=None),
+        "cash_with_figures": lambda: _leasing_offer(
+            client, token, leasingDownPayment="5000.00", leasingKmPerYear=15000, leasingTermMonths=None
+        ),
+    }[leasing]()
     contract = _contract_from(client, token, offer)
     confirmed = client.post(
         f"/v1/sales/contracts/{contract['id']}/confirm",
@@ -194,7 +202,7 @@ def test_the_confirmed_snapshot_carries_the_leasing_figures(client, db_session, 
     ).one()
     snapshot = message.payload["pricingSnapshot"]
     figures = {key: snapshot[key] for key in ("leasingDownPayment", "leasingTermMonths", "leasingKmPerYear")}
-    if leasing:
+    if leasing == "leasing":
         assert figures == {"leasingDownPayment": "5000.00", "leasingTermMonths": 48, "leasingKmPerYear": 15000}
     else:
         assert figures == {"leasingDownPayment": None, "leasingTermMonths": None, "leasingKmPerYear": None}

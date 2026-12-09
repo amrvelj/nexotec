@@ -365,9 +365,9 @@ export function RecordPurchaseDialog({
                   ? t('stockDetail.purchase.supplier.vatUnknown')
                   : supplierIsVatRegistered !== vatPrefill
                     ? t('stockDetail.purchase.supplier.vatOverridden')
-                    : supplier.vatStatusConfirmed
-                      ? t('stockDetail.purchase.supplier.vatFromContact')
-                      : t('stockDetail.purchase.supplier.vatFromContactUnconfirmed')}
+                    : !supplier.vatStatusConfirmed && supplier.vatRegistered
+                      ? t('stockDetail.purchase.supplier.vatFromContactUnconfirmed')
+                      : t('stockDetail.purchase.supplier.vatFromContact')}
               </Text>
             )}
           </Stack>

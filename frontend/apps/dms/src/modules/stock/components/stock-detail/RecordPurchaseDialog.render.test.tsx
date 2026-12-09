@@ -464,6 +464,18 @@ describe('RecordPurchaseDialog — the supplier is a contact picked by search (K
     expect(screen.getByText(i18n.t('stockDetail.purchase.supplier.vatOverridden'))).toBeInTheDocument()
   })
 
+  it('keeps the plain note for an unconfirmed private person, who is not VAT-registered (KAN-1066)', async () => {
+    const person = { ...SUPPLIER, id: 'c-person', contactNumber: 'K-0006', contactType: 'individual' as const, vatRegistered: false, vatStatusConfirmed: false }
+    installFakeBackend([supplierSearchRoute([person])])
+    renderWithProviders(<RecordPurchaseDialog opened onClose={() => {}} onSubmit={async () => {}} />)
+
+    await pickSupplier(person)
+
+    expect(vatBox().checked).toBe(false)
+    expect(screen.getByText(i18n.t('stockDetail.purchase.supplier.vatFromContact'))).toBeInTheDocument()
+    expect(screen.queryByText(i18n.t('stockDetail.purchase.supplier.vatFromContactUnconfirmed'))).toBeNull()
+  })
+
   it("offers the trade-in's contact with one click, never preselected", async () => {
     installFakeBackend([{ method: 'GET', match: /^\/contacts\/c-trade$/, handler: () => ({ ...SUPPLIER, id: 'c-trade', firstName: 'Anna', lastName: 'Keller' }) }])
     renderWithProviders(<RecordPurchaseDialog opened tradeInContactId="c-trade" onClose={() => {}} onSubmit={async () => {}} />)

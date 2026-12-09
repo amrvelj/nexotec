@@ -354,8 +354,7 @@ export function DetailsTab({
             openConfiguratorLabel={t('stockDetail.configuration.edit')}
             canReloadCatalogueDetails={canReloadCatalogueDetails}
             // KAN-949: the hero above says the first registration and the mileage; the card
-            // does not repeat them (it named the date «Erstinverkehrsetzung» beside the
-            // hero's «Erstinverkehrsetzung»).
+            // does not repeat them (it showed the date a second time, under another name).
             hostShowsRegistrationAndMileage
           />
           {/* An action, not a field: its reason is said (ADR-061). */}
