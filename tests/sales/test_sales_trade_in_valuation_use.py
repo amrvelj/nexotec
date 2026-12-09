@@ -39,6 +39,7 @@ from app.valuation.models.valuation import Valuation, ValuationSource
 from app.valuation.public import consume_valuation_for_contract
 from app.valuation.schemas.valuation import ValuationCreate
 from app.valuation.services.valuation import create_valuation, derive_status, get_valuation_or_404, mark_used
+from tests.race_support import LOCK_WAIT_SECONDS
 from tests.sales.test_sales_lifecycle_reservation import _contact, _dealership, _session_factory
 
 _TRADE_IN_VIN = "WVWZZZ1KZAW654321"
@@ -463,7 +464,7 @@ def test_two_simultaneous_consumptions_serialise_on_the_row_lock(db_session, eng
     blocked = thread.is_alive()
     mark_used(holder, valuation=held, actor_id=None)  # the first one commits, releasing the lock
     holder.close()
-    thread.join(10)
+    thread.join(LOCK_WAIT_SECONDS)
 
     assert blocked
     assert result["newly_used"] is False

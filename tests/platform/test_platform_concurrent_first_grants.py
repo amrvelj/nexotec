@@ -29,7 +29,7 @@ from tests.contact.test_contact_vehicle_party_close_rule import (
     _wait_until_a_backend_waits_on_a_lock,
 )
 from tests.membership_support import create_dealership, create_user, grant, if_match, platform_admin
-from tests.race_support import hold_until_released
+from tests.race_support import LOCK_WAIT_SECONDS, hold_until_released, wait_until_paused
 
 
 def _pause_the_first_audit_row(monkeypatch, module):
@@ -62,12 +62,12 @@ def _race(engine, monkeypatch, module, send, then=None):
     second_send = then or send
     first = _run("first-grant", errors, lambda: codes.append(send().status_code))
     try:
-        assert reached.wait(timeout=10), "the first grant never reached its audit row"
+        wait_until_paused(reached, first, errors, "the first grant never reached its audit row")
         second = _run("second-grant", errors, lambda: codes.append(second_send().status_code))
         _wait_until_a_backend_waits_on_a_lock(engine)
         release.set()
-        first.join(timeout=10)
-        second.join(timeout=10)
+        first.join(timeout=LOCK_WAIT_SECONDS)
+        second.join(timeout=LOCK_WAIT_SECONDS)
     finally:
         release.set()
     assert not first.is_alive() and not second.is_alive()

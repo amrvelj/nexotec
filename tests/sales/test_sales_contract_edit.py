@@ -46,6 +46,7 @@ from app.valuation.models.valuation import ValuationSource
 from app.valuation.schemas.valuation import ValuationCreate
 from app.valuation.services.valuation import create_valuation
 from tests.cross_context.test_configurator_hosts import _build_configuration, _record_configuration
+from tests.race_support import LOCK_WAIT_SECONDS
 from tests.sales.test_sales_lifecycle_reservation import _contact, _dealership, _session_factory
 from tests.sales.test_sales_offer_refinements import _offer_with_vehicle, _stock_item
 
@@ -978,7 +979,7 @@ def test_a_changing_route_waits_for_a_change_in_progress_and_is_refused(client, 
         time.sleep(0.8)
         blocked_while_held = sender.is_alive()
         holder_action(holding, held)
-        sender.join(10)
+        sender.join(LOCK_WAIT_SECONDS)
     finally:
         holding.close()
 

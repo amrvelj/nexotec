@@ -14,6 +14,7 @@ from app.inventory.models.stock_item import LifecycleStatus, ReservationState, S
 from app.inventory.schemas.stock_item import StockItemCreate
 from app.inventory.services.reservation import release, reserve, reserve_for_contract
 from app.inventory.services.stock_item import create_stock_item
+from tests.race_support import LOCK_WAIT_SECONDS
 
 
 def _make_item(db_session, tenant_id, **overrides):
@@ -304,7 +305,7 @@ def test_reserve_for_contract_reads_the_key_under_the_row_lock(db_session, engin
             )
     finally:
         session_b.close()
-        thread.join(timeout=10.0)
+        thread.join(timeout=LOCK_WAIT_SECONDS)
 
     assert not thread.is_alive()
     assert errors == []

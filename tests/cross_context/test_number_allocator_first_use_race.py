@@ -89,7 +89,7 @@ def test_first_allocation_for_a_fresh_key_survives_a_concurrent_caller(engine, n
             assert _wait_for_a_blocked_lock(engine), "the second allocation never blocked on the first's insert"
         finally:
             first_session.commit()
-            second.join(timeout=10)
+            second.join(timeout=LOCK_WAIT_SECONDS)
 
     assert not second.is_alive()
     assert second_errors == []

@@ -22,6 +22,7 @@ from app.inventory.models.stock_item_publishing import MarketplaceChannel, Stock
 from app.inventory.schemas.stock_item import StockItemCreate
 from app.inventory.services import publishing as publishing_service
 from app.inventory.services import stock_item as stock_item_service
+from tests.race_support import LOCK_WAIT_SECONDS
 from tests.sales.test_sales_contract_edit import _postgres_only_row_locks
 
 
@@ -62,7 +63,7 @@ def _race(engine, tenant_id, item, send) -> tuple[bool, dict, uuid.UUID, int]:
         time.sleep(0.8)
         blocked_while_held = sender.is_alive()
         holding.commit()
-        sender.join(10)
+        sender.join(LOCK_WAIT_SECONDS)
     finally:
         holding.close()
     return blocked_while_held, result, held_id, first_version

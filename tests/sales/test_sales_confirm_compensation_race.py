@@ -116,7 +116,7 @@ def test_a_failed_confirmations_compensation_never_releases_what_a_concurrent_on
                 confirm_contract(
                     first, contract=held, group_id=group_id, actor_id=uuid.uuid4(), session_factory=session_factory,
                 )
-            other.join(10)
+            other.join(LOCK_WAIT_SECONDS)
     finally:
         first.close()
 
@@ -171,7 +171,7 @@ def test_a_confirmation_queued_behind_a_failing_one_commits_and_the_compensation
         # about never depends on which waiter Postgres wakes first.
         first_sessions.append(None)
         if len(first_sessions) >= 2:
-            assert second_holds_the_lock.wait(10), "the second confirmation never took the contract's lock"
+            assert second_holds_the_lock.wait(LOCK_WAIT_SECONDS), "the second confirmation never took the contract's lock"
         return factory()
 
     second: dict[str, object] = {}
@@ -218,7 +218,7 @@ def test_a_confirmation_queued_behind_a_failing_one_commits_and_the_compensation
                     first, contract=held, group_id=group_id, actor_id=uuid.uuid4(),
                     session_factory=first_session_factory,
                 )
-            other.join(10)
+            other.join(LOCK_WAIT_SECONDS)
     finally:
         second_holds_the_lock.set()
         first.close()
@@ -257,7 +257,7 @@ def test_a_refused_reservation_through_the_route_answers_at_once(client, db_sess
     with patch.object(contract_module, "reserve_for_contract", side_effect=refused):
         sender = threading.Thread(target=confirm, daemon=True)
         sender.start()
-        sender.join(10)
+        sender.join(LOCK_WAIT_SECONDS)
 
     assert not sender.is_alive(), "the confirmation hung on its own contract lock"
     response = result["response"]
@@ -307,9 +307,9 @@ def test_two_confirmations_of_a_car_held_elsewhere_are_both_refused_promptly(cli
     with patch.object(contract_module, "reserve_for_contract", side_effect=reserve_once_the_second_is_queued):
         first = threading.Thread(target=confirm, args=("first",), daemon=True)
         first.start()
-        first.join(15)
+        first.join(LOCK_WAIT_SECONDS)
         if second.ident is not None:
-            second.join(15)
+            second.join(LOCK_WAIT_SECONDS)
 
     assert seen == ["blocked"]  # the second request was queued on the contract's lock
     assert not first.is_alive() and not second.is_alive(), "the two confirmations hung on each other"

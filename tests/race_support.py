@@ -63,3 +63,28 @@ def wait_until_a_backend_waits_on_a_lock(
             conn.rollback()
             time.sleep(0.02)
     raise AssertionError(message)
+
+
+def wait_until_paused(
+    reached: threading.Event, thread: threading.Thread, errors: list[Exception], message: str
+) -> None:
+    """Return once the thread under test has reached its pause (KAN-1091).
+
+    The sites used to assert `reached.wait(timeout=10)`: on a loaded machine (the full suite
+    beside another) the thread could need longer than that to get there, and the test failed
+    for timing alone; and a thread that had died on the way failed with the same words, its own
+    error left unread in `errors`. Here a thread that ends without reaching fails at once with
+    its error; one still on its way after LOCK_WAIT_SECONDS — a safety net, never a timing
+    assumption — fails saying so."""
+
+    deadline = time.monotonic() + LOCK_WAIT_SECONDS
+    while not reached.wait(timeout=0.05):
+        if not thread.is_alive():
+            if reached.is_set():
+                return
+            raise AssertionError(f"{message}: the thread {thread.name!r} ended first, with {errors!r}")
+        if time.monotonic() > deadline:
+            raise AssertionError(
+                f"{message}: the thread {thread.name!r} was still on its way after "
+                f"{LOCK_WAIT_SECONDS:.0f} s ({errors!r})"
+            )

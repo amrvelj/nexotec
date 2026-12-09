@@ -423,7 +423,7 @@ def test_a_cancellation_consumed_while_the_confirmation_is_in_flight_still_relea
         assert _waits_on_an_advisory_lock(engine), "the cancellation did not wait for the in-flight confirmation"
         assert not done.is_set()
         confirming.commit()
-        worker.join(timeout=10)
+        worker.join(timeout=LOCK_WAIT_SECONDS)
         assert done.is_set() and not errors, errors
     finally:
         confirming.close()
@@ -455,7 +455,7 @@ def test_a_confirmation_consumed_while_the_cancellation_is_in_flight_creates_the
         assert _waits_on_an_advisory_lock(engine), "the confirmation did not wait for the in-flight cancellation"
         assert not done.is_set()
         cancelling.commit()
-        worker.join(timeout=10)
+        worker.join(timeout=LOCK_WAIT_SECONDS)
         assert done.is_set() and not errors, errors
     finally:
         cancelling.close()

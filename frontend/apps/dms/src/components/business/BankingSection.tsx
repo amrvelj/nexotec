@@ -107,7 +107,7 @@ export function BankingSection({ dealershipId }: { dealershipId: string }) {
                       ariaLabel={t('common.rowActionsLabel')}
                       groups={{
                         edit: [
-                          { label: t('business.banking.edit'), icon: <Pencil size={16} />, onClick: () => setDialog({ account: a }) },
+                          { label: t('business.banking.edit'), icon: <Pencil size={16} />, onClick: () => setDialog({ account: a }), shortcut: 'edit' },
                           {
                             label: t('business.banking.makeDefault'),
                             icon: <Star size={16} />,

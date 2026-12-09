@@ -32,7 +32,7 @@ from app.platform.organisation.services.setting_declarations import (
 from tests import setting_store_support as s
 from tests.identity_support import create_dealership
 from tests.postgres_only import ROW_LOCKS
-from tests.race_support import wait_until_a_backend_waits_on_a_lock
+from tests.race_support import LOCK_WAIT_SECONDS, wait_until_a_backend_waits_on_a_lock
 
 
 @pytest.fixture()
@@ -408,7 +408,7 @@ def test_two_first_writes_at_once_are_one_change_and_one_conflict(engine, betrie
         first.commit()
     finally:
         first.close()
-    thread.join(timeout=30)
+    thread.join(timeout=LOCK_WAIT_SECONDS)
 
     assert outcome == ["conflict"]
     with factory() as session:
