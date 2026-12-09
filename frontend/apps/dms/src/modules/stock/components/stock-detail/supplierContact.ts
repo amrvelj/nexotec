@@ -10,12 +10,15 @@ export function supplierLabel(contact: Pick<ContactRead, 'companyName' | 'firstN
 /** KAN-465 (PRD-Stock, fiktiver Vorsteuerabzug): whether the supplier is
  * VAT-registered, read from the contact — the rule the booking audits an
  * override against (`app/contact/services/supplier_contact.py`): a confirmed
- * VAT status says it; an unconfirmed private individual is not registered;
- * an unconfirmed business is unknown (null), so the user decides. */
+ * VAT status says it; an unconfirmed «yes» is taken too (KAN-1066, Anto
+ * 2026-12-09: it is never a default, and a wrong tick only skips the notional
+ * deduction); else an unconfirmed private individual is not registered and an
+ * unconfirmed business is unknown (null), so the user decides. */
 export function supplierVatPrefill(
   contact: Pick<ContactRead, 'contactType' | 'vatRegistered' | 'vatStatusConfirmed'>,
 ): boolean | null {
   if (contact.vatStatusConfirmed) return contact.vatRegistered
+  if (contact.vatRegistered) return true
   if (contact.contactType === 'individual') return false
   return null
 }
