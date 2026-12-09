@@ -494,6 +494,7 @@
     "title": "Integrazione {{number}}: {{name}}",
     "replaces": "Sostituisce «{{text}}» ({{before}}): {{more}} in più rispetto a quanto accettato. Con il consenso vale questa posizione, con il rifiuto resta quella accettata.",
     "takenOver": "Accettata e ripresa in «{{name}}».",
+    "takenOverPart": "Le modifiche accettate sono riprese in «{{name}}»; un no o un'interruzione riguarda solo le posizioni qui.",
     "more": "+{{net}} · +{{gross}} IVA inclusa in più rispetto a quanto accettato"
   }
 }

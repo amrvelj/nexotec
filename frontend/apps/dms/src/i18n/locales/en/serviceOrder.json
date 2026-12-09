@@ -490,6 +490,7 @@
     "title": "Addition {{number}}: {{name}}",
     "replaces": "Replaces “{{text}}” ({{before}}): {{more}} more than accepted. On a yes this line applies; on a no the accepted one stays.",
     "takenOver": "Accepted and taken over into “{{name}}”.",
+    "takenOverPart": "The accepted changes are taken over into “{{name}}”; a no or a stop concerns only the lines here.",
     "more": "+{{net}} · +{{gross}} incl. VAT more than accepted"
   }
 }

@@ -193,6 +193,8 @@ export function PositionsTab({ order, canWrite, frozen, onOrder, onReload, onAdd
           </Text>
         )
       ) : (
+        <>
+        <TakenOverNote job={job} of={order.jobs.find((other) => other.id === job.additionOfJobId)} />
         <Table verticalSpacing="xs" horizontalSpacing="md" withTableBorder={false}>
           <Table.Thead>
             <Table.Tr>
@@ -271,6 +273,7 @@ export function PositionsTab({ order, canWrite, frozen, onOrder, onReload, onAdd
             ))}
           </Table.Tbody>
         </Table>
+        </>
       )}
       <AnsweredLines job={job} locale={locale} />
     </Paper>

@@ -28,6 +28,8 @@ https://app.notion.com/p/42b3e79334dd81feb743de0899e0f593; ruling 188 (D3 = A), 
   that «Ergänzung» acts on its own lines (ruling 48), with none left it is refused (`…_addition_taken_over`); the copy
   edited to no more than its line is refused (`…_addition_not_more`). Only a money field moves a line onto the «Ergänzung»; a text or «Prüfung
   nötig» edit follows on the open copy. Changed back to no more than agreed, the line deleted, or its job
-  declined, stopped or removed withdraws an open copy. The SPA composes «Ergänzung n: <name>» and «+CHF x mehr als
-  angenommen» from `replacesMoreGross` (`Additions.tsx`). A change asked moves the order's version (ADR-224).
+  declined, stopped or removed withdraws an open copy. «+CHF x mehr als angenommen» (`replacesMoreGross`,
+  `additionMore`) and the copy's refusal measure against what was agreed (`agreed_figures` from the answers the read
+  holds); «Noch offen» against the line as it stands (what the yes changes). The SPA composes «Ergänzung n: <name>»
+  (`jobTitle.ts`, `Additions.tsx`). A change asked moves the order's version (ADR-224).
 - **Paying less never resets** (check 142); a job accepted without a price takes positions directly (check 150).

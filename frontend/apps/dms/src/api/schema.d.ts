@@ -13222,6 +13222,8 @@ export interface components {
             positionId: string;
             /** Quantity */
             quantity: string | null;
+            /** Replacespositionid */
+            replacesPositionId?: string | null;
             /** Text */
             text: string;
             timeUnit: components["schemas"]["LabourTimeUnit"] | null;

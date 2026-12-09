@@ -27,13 +27,21 @@ export function ReplacesNote({ position }: { position: ServiceOrderPositionRead 
   )
 }
 
-/** An «Ergänzung» answered yes whose changed lines were taken over into its job holds nothing. */
+/**
+ * An «Ergänzung» answered yes whose changed lines were taken over into its job: holding nothing
+ * more, it says so; still holding lines of its own, it says a no or a stop concerns only those.
+ */
 export function TakenOverNote({ job, of }: { job: ServiceOrderJobRead; of: ServiceOrderJobRead | undefined }) {
   const { t } = useTranslation()
-  if (job.additionNumber == null || job.answerState !== 'accepted' || job.positions.length > 0) return null
+  if (job.additionNumber == null || job.answerState !== 'accepted') return null
+  const tookOver = (job.answers ?? []).some(
+    (answer) => answer.result === 'accepted' && (answer.lines ?? []).some((line) => line.replacesPositionId != null),
+  )
+  if (job.positions.length > 0 && !tookOver) return null
+  const name = of ? jobTitle(t, of) : job.name
   return (
     <Text size="sm" c="dimmed" px="md" pb="md" data-testid={`taken-over-${job.id}`}>
-      {t('serviceOrder.addition.takenOver', { name: of ? jobTitle(t, of) : job.name })}
+      {job.positions.length > 0 ? t('serviceOrder.addition.takenOverPart', { name }) : t('serviceOrder.addition.takenOver', { name })}
     </Text>
   )
 }

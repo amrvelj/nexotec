@@ -320,7 +320,7 @@ def test_check_143_after_a_yes_the_agreed_total_is_the_taken_over_line(client, d
     assert [job for job in _additions(order, job_id) if job["answerState"] == "waiting"] == []
     order = _ok(_patch(client, betrieb, order, position_id, unitPrice="190.00", priceEntered="net"))
     copy = _copy(order, job_id)
-    assert (copy["replacesLineGross"], copy["replacesMoreGross"]) == ("183.77", "21.62")
+    assert (copy["replacesLineGross"], copy["replacesMoreGross"]) == ("194.58", "10.81")
 
 
 def test_check_143_a_change_asked_moves_the_orders_version(client, db_session, betrieb):
@@ -608,3 +608,25 @@ def test_check_143_a_copy_edited_on_its_addition_to_no_more_than_its_line_is_ref
     (addition,) = _additions(order, job_id)
     assert addition["additionMore"]["net"] == "40.00"
     assert order["totals"]["open"][0]["net"] == "40.00"
+
+
+def test_check_143_lowered_then_raised_the_change_is_measured_against_what_was_agreed(client, db_session, betrieb):
+    """D4: the agreed total decides, never the line's last figure. Accepted at CHF 150, lowered to 120
+    (applied), raised to 160: asked for CHF 10 more than accepted; «Noch offen» adds what the yes
+    changes on the order (CHF 40). The copy taken down to 140 would ask nothing: refused."""
+
+    order, job_id, position_id = _accepted(client, db_session, betrieb)
+    order = _ok(_patch(client, betrieb, order, position_id, unitPrice="120.00", priceEntered="net"))
+    assert _additions(order, job_id) == []
+
+    order = _ok(_patch(client, betrieb, order, position_id, unitPrice="160.00", priceEntered="net"))
+
+    assert _job(order, job_id)["positions"][0]["unitPrice"]["amount"] == "120.0000"
+    copy = _copy(order, job_id)
+    assert (copy["replacesLineGross"], copy["replacesMoreGross"]) == ("162.15", "10.81")
+    (addition,) = _additions(order, job_id)
+    assert addition["additionMore"] == {"net": "10.00", "gross": "10.81"}
+    assert order["totals"]["open"][0]["net"] == "40.00"
+
+    refused = _patch(client, betrieb, order, copy["id"], unitPrice="140.00", priceEntered="net")
+    assert (refused.status_code, _reason(refused)) == (409, "service_order_addition_not_more")

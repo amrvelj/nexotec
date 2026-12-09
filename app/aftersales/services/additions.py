@@ -31,6 +31,7 @@ stood just before the change (nothing else is known of them; ADR-332).
 from __future__ import annotations
 
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any
@@ -139,6 +140,64 @@ def agreed_lines(db: Session, *, acceptance: ServiceOrderJobAnswer) -> dict[uuid
         assert line.replaces_position_id is not None
         agreed[line.replaces_position_id] = line.line_net
     return agreed
+
+
+def agreed_figures(
+    replaced: ServiceOrderPosition, *, job: ServiceOrderJob, answers: list[ServiceOrderJobAnswer],
+    lines_by_answer: dict[uuid.UUID, list[ServiceOrderJobAnswerLine]], payer: str,
+) -> tuple[Decimal, Decimal] | None:
+    """`agreed_lines` for one line, from the answers the read holds already (no query): the line's
+    total net and gross the customer agreed to — kept with the job's last yes, or a copy of it he
+    accepted since. A yes that kept no lines (before KAN-1005 PR-1): the line as it stands, which a
+    change asked leaves as it was. None for a text or an unpriced line."""
+
+    accepted = sorted(
+        (a for a in answers if a.result is AnswerResult.ACCEPTED), key=lambda a: (a.recorded_at, a.id)
+    )
+    of_job = [a for a in accepted if a.job_id == job.id]
+    kept = {line.position_id: line for line in lines_by_answer.get(of_job[-1].id, [])} if of_job else {}
+    if replaced.id in kept:
+        agreed = kept[replaced.id]
+        since = of_job[-1].recorded_at
+        for answer in accepted:
+            if answer.recorded_at < since:
+                continue
+            for line in lines_by_answer.get(answer.id, []):
+                if line.replaces_position_id == replaced.id:
+                    agreed = line
+        if agreed.line_net is not None and agreed.line_gross is not None:
+            return agreed.line_net, agreed.line_gross
+    figures = order_money.line_figures(order_money.position_line(replaced, payer=payer))
+    return (figures.net, figures.gross) if figures else None
+
+
+def addition_more(
+    job: ServiceOrderJob, positions: list[ServiceOrderPosition],
+    agreed_of: Callable[[ServiceOrderPosition], tuple[Decimal, Decimal] | None],
+) -> tuple[Decimal, Decimal] | None:
+    """Anto's D4 follow-up A: what an «Ergänzung» costs more than accepted, net and gross — a new
+    line in full, a copy less what was agreed for the line it replaces (`agreed_of`, by line, as
+    the screen shows them). None for another job or an «Ergänzung» without a priced line."""
+
+    if job.addition_number is None:
+        return None
+    by_id = {position.id: position for position in positions}
+    payer = job.billing_category.value
+    net = gross = Decimal(0)
+    priced = False
+    for position in positions:
+        if position.job_id != job.id:
+            continue
+        figures = order_money.line_figures(order_money.position_line(position, payer=payer))
+        if figures is None:
+            continue
+        priced = True
+        net, gross = net + figures.net, gross + figures.gross
+        replaced = by_id.get(position.replaces_position_id) if position.replaces_position_id else None
+        was = agreed_of(replaced) if replaced is not None else None
+        if was is not None:
+            net, gross = net - was[0], gross - was[1]
+    return (net, gross) if priced else None
 
 
 def additions_of(
@@ -322,8 +381,8 @@ def withdraw_for_lines(
 
 
 def _refuse_copy_not_more(db: Session, *, copy: ServiceOrderPosition, before: dict[str, Any]) -> None:
-    """A copy edited on its «Ergänzung» still asks a change that costs more than the accepted line
-    it replaces; taken down to it or below, it would ask nothing — the line itself is changed back
+    """A copy edited on its «Ergänzung» still asks a change that costs more than what was agreed
+    for the line it replaces (`agreed_lines`, as `additions_of` measures it); taken down to it or below, it would ask nothing — the line itself is changed back
     instead, which withdraws the copy."""
 
     if all(before[name] == getattr(copy, name) for name in MONEY_FIELDS):
@@ -333,7 +392,14 @@ def _refuse_copy_not_more(db: Session, *, copy: ServiceOrderPosition, before: di
     if replaced is None or replaced_job is None:
         return
     payer = replaced_job.billing_category.value
-    now, agreed = line_net(copy, payer), line_net(replaced, payer)
+    acceptance = acceptance_that_asks(db, replaced_job)
+    agreed_by_line = agreed_lines(db, acceptance=acceptance) if acceptance is not None else None
+    agreed = (
+        agreed_by_line[replaced.id]
+        if agreed_by_line is not None and replaced.id in agreed_by_line
+        else line_net(replaced, payer)
+    )
+    now = line_net(copy, payer)
     if now is not None and agreed is not None and now <= agreed:
         raise ConflictError(
             "This line asks a change of an accepted line; at no more than that line it asks nothing — "

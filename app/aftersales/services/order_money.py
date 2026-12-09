@@ -151,8 +151,8 @@ def order_totals(
             still_open.append(line)
             # KAN-1005 PR-6: a copy asking a change of an accepted line adds only what it costs
             # more — on a yes it replaces that line, so the line's own amount is taken off here.
-            # Both at their offered figures, as `additions_of` and `addition_more` measure them (a
-            # time to bill chosen on the line is reopened by the yes).
+            # Both at their offered figures, the order's own arithmetic: on a
+            # yes the line goes from what it is now to the copy (a chosen time to bill is reopened).
             replaced = by_id.get(position.replaces_position_id) if position.replaces_position_id else None
             if replaced is not None and state_of.get(replaced.job_id) in _ACCEPTED:
                 was = position_line(replaced, payer=payer_of[replaced.job_id])
@@ -183,35 +183,6 @@ def job_amount(job: ServiceOrderJob, positions: Iterable[ServiceOrderPosition]) 
         if position.job_id == job.id
         and (line := position_line(position, payer=job.billing_category.value)) is not None
     ]
-    if not lines:
-        return None
-    (total,) = payer_totals(lines, cash_rounding=Decimal("0.01")).values()
-    return JobAmount(net=total.net, gross=total.total)
-
-
-def addition_more(
-    job: ServiceOrderJob, positions: Iterable[ServiceOrderPosition]
-) -> JobAmount | None:
-    """KAN-1005 PR-6 (Anto's D4 follow-up A): what an «Ergänzung» costs more than what was
-    accepted — its lines, less the accepted lines its copies would replace. None for another job."""
-
-    if job.addition_number is None:
-        return None
-    position_list = list(positions)
-    by_id = {position.id: position for position in position_list}
-    payer = job.billing_category.value
-    lines: list[MoneyLine] = []
-    for position in position_list:
-        if position.job_id != job.id:
-            continue
-        line = position_line(position, payer=payer)
-        if line is None:
-            continue
-        lines.append(line)
-        replaced = by_id.get(position.replaces_position_id) if position.replaces_position_id else None
-        was = position_line(replaced, payer=payer) if replaced is not None else None
-        if was is not None:
-            lines.append(dataclasses.replace(was, quantity=-Fraction(was.quantity)))
     if not lines:
         return None
     (total,) = payer_totals(lines, cash_rounding=Decimal("0.01")).values()

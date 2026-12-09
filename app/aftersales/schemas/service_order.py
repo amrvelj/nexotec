@@ -304,6 +304,8 @@ class JobAnswerLineRead(CamelModel):
     unit_price: UnitPriceRead | None
     line_net: Decimal | None
     line_gross: Decimal | None
+    # KAN-1005 PR-6: on an «Ergänzung», the accepted line this one asked to change as a whole.
+    replaces_position_id: uuid.UUID | None = None
 
 
 class JobAnswerRead(CamelModel):

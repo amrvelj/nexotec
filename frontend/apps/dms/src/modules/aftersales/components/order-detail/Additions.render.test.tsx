@@ -104,6 +104,28 @@ describe('«Ergänzung» (KAN-1005 PR-6, checks 136 and 143)', () => {
     expect(note).toHaveTextContent(`Angenommen und in «${job.name}» übernommen.`)
   })
 
+  it('an «Ergänzung» still holding lines of its own after its take-over says a no or stop concerns only those', async () => {
+    const base = order()
+    const [job] = base.jobs
+    const [line] = job.positions
+    const yes = {
+      ...job.answers![0], id: 'answer-addition',
+      lines: [{
+        id: 'kept-1', positionId: 'copy-1', replacesPositionId: line.id, kind: line.kind, text: line.text,
+        quantity: null, timeUnit: null, workUnitsPerHour: null, unitPrice: null, lineNet: null, lineGross: null,
+      }],
+    }
+    const addition: ServiceOrderJobRead = {
+      ...job, id: 'job-addition', sortIndex: 2, additionOfJobId: JOB_ID, additionNumber: 1,
+      positions: [{ ...line, id: 'own-1', jobId: 'job-addition' }], answers: [yes],
+    }
+    install(order({ jobs: [job, addition] }))
+    renderOrder()
+
+    const note = await screen.findByTestId('taken-over-job-addition')
+    expect(note).toHaveTextContent(t('serviceOrder.addition.takenOverPart', { name: job.name }))
+  })
+
   it('reads the same in every language: the number and the name stay, the words are the language’s', async () => {
     for (const [language, title] of [['fr', 'Complément 1 : X'], ['it', 'Integrazione 1: X'], ['en', 'Addition 1: X']] as const) {
       await i18n.changeLanguage(language)
