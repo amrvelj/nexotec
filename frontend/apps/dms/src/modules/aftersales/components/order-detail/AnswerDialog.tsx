@@ -15,7 +15,7 @@ import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
 import { formatCurrencyChf } from '../../../../utils/format'
 import { decimal } from '../../serviceOrderOptions'
 import { RefusalAlert } from './RefusalAlert'
-import { jobTitle } from './Additions'
+import { jobTitle } from './jobTitle'
 
 const CHANNELS: AnswerChannel[] = ['desk', 'phone', 'message']
 

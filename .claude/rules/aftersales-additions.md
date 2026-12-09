@@ -24,8 +24,9 @@ https://app.notion.com/p/42b3e79334dd81feb743de0899e0f593; ruling 188 (D3 = A), 
   agreed (more hours, a higher price, or both, check 143) is asked **as a whole**: the line goes back to what it was,
   a copy with the new figures (`service_order_position.replaces_position_id`) waits there; a second change updates
   the copy. A yes moves the copy's figures onto the line in place (clocks and «done» stay, a chosen time to bill is
-  reopened) and the copy goes (`take_over_on_yes`); a no leaves the line, and a no after that yes is refused
-  (`service_order_addition_taken_over`). Only a money field moves a line onto the «Ergänzung»; a text or «Prüfung
+  reopened) and the copy goes (`take_over_on_yes`); a no leaves the line. Taken over, the change is the line's: a later no or stop of
+  that «Ergänzung» acts on its own lines (ruling 48), with none left it is refused (`…_addition_taken_over`); the copy
+  edited to no more than its line is refused (`…_addition_not_more`). Only a money field moves a line onto the «Ergänzung»; a text or «Prüfung
   nötig» edit follows on the open copy. Changed back to no more than agreed, the line deleted, or its job
   declined, stopped or removed withdraws an open copy. The SPA composes «Ergänzung n: <name>» and «+CHF x mehr als
   angenommen» from `replacesMoreGross` (`Additions.tsx`). A change asked moves the order's version (ADR-224).

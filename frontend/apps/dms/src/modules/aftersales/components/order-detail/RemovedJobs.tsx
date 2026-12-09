@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import type { ServiceOrderRead } from '../../../../api/types'
 import { clockDateTime } from '../../phone/workshopTime'
 import { AnsweredLinesTable } from './AnsweredLines'
-import { jobTitle } from './Additions'
+import { jobTitle } from './jobTitle'
 
 type RemovedJob = NonNullable<ServiceOrderRead['removedJobs']>[number]
 

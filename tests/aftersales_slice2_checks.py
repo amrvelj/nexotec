@@ -287,6 +287,8 @@ PROOFS: dict[tuple[str, int], tuple[str, ...]] = {
         "tests/aftersales/test_kan1005_additions.py::test_check_143_a_yes_in_the_same_answer_as_its_jobs_stop_changes_no_line_of_the_stopped_job",
         "tests/aftersales/test_kan1005_additions.py::test_check_143_a_yes_reopens_a_chosen_time_to_bill_on_the_line",
         "tests/aftersales/test_kan1005_additions.py::test_check_143_the_addition_is_asked_and_counted_open_for_what_it_costs_more",
+        "tests/aftersales/test_kan1005_additions.py::test_check_143_an_addition_with_lines_of_its_own_can_still_be_stopped_after_its_take_over",
+        "tests/aftersales/test_kan1005_additions.py::test_check_143_a_copy_edited_on_its_addition_to_no_more_than_its_line_is_refused",
         "frontend/apps/dms/src/modules/aftersales/components/order-detail/Additions.render.test.tsx::shows the changed line on the «Ergänzung» with the line it replaces and what it costs more",
     ),
     # KAN-1005 PR-6: a job accepted before it had a price takes positions without a new answer.

@@ -151,10 +151,11 @@ def order_totals(
             still_open.append(line)
             # KAN-1005 PR-6: a copy asking a change of an accepted line adds only what it costs
             # more — on a yes it replaces that line, so the line's own amount is taken off here.
+            # Both at their offered figures, as `additions_of` and `addition_more` measure them (a
+            # time to bill chosen on the line is reopened by the yes).
             replaced = by_id.get(position.replaces_position_id) if position.replaces_position_id else None
             if replaced is not None and state_of.get(replaced.job_id) in _ACCEPTED:
-                was = position_line(replaced, payer=payer_of[replaced.job_id],
-                                    billed_minutes=billed_minutes.get(replaced.id))
+                was = position_line(replaced, payer=payer_of[replaced.job_id])
                 if was is not None:
                     still_open.append(dataclasses.replace(was, quantity=-Fraction(was.quantity)))
     return OrderTotals(

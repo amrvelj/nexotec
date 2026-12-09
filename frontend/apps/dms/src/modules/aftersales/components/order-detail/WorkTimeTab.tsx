@@ -11,7 +11,7 @@ import { formatLabourTime } from '../../serviceOrderOptions'
 import { zurichDateTime } from '../../../planning'
 import { CorrectClockDialog } from '../CorrectClockDialog'
 import { AddTimeDialog, DoneForDialog } from './DeskFinishDialogs'
-import { jobTitle } from './Additions'
+import { jobTitle } from './jobTitle'
 import { clockDuration, clockTime } from '../../phone/workshopTime'
 import { wallClock } from '../../../planning'
 

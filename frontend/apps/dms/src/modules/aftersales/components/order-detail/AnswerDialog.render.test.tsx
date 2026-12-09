@@ -94,6 +94,22 @@ describe('D8 — the customer\'s answer (KAN-811)', () => {
     expect(call.headers.get('If-Match')).toBe('3')
   })
 
+  it('an «Ergänzung» is asked for what it costs more than accepted (KAN-1005, D4 follow-up A)', async () => {
+    install(order({
+      jobs: [order().jobs[0], waitingJob({
+        name: 'Bremsen vorne', additionNumber: 1, additionOfJobId: order().jobs[0].id,
+        amount: { net: '255.00', gross: '275.66' }, additionMore: { net: '105.00', gross: '113.51' },
+      })],
+    }))
+    renderPage('?dialog=answer')
+
+    const dialog = await screen.findByRole('dialog')
+    const addition = within(dialog).getByTestId('answer-job-job-2')
+    expect(within(addition).getByText(t('serviceOrder.addition.more', { net: "CHF 105.00", gross: "CHF 113.51" })))
+      .toBeInTheDocument()
+    expect(within(addition).queryByText(/255\.00/)).toBeNull()
+  })
+
   it('a decline needs its note before anything is sent', async () => {
     const backend = install(order({ jobs: [waitingJob()] }))
     const user = userEvent.setup()

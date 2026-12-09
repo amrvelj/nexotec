@@ -52,6 +52,7 @@ from app.aftersales.services import billing, order_money
 from app.aftersales.services.service_order import ENTITY_TYPE as ORDER_ENTITY_TYPE
 from app.core.audit import record_audit_event
 from app.core.base import utcnow
+from app.core.errors import ConflictError
 
 # What a change of a position may touch, and what a replacement carries over (KAN-810's fields).
 LINE_FIELDS = (
@@ -320,6 +321,27 @@ def withdraw_for_lines(
     return {copy.id for copy in copies}
 
 
+def _refuse_copy_not_more(db: Session, *, copy: ServiceOrderPosition, before: dict[str, Any]) -> None:
+    """A copy edited on its «Ergänzung» still asks a change that costs more than the accepted line
+    it replaces; taken down to it or below, it would ask nothing — the line itself is changed back
+    instead, which withdraws the copy."""
+
+    if all(before[name] == getattr(copy, name) for name in MONEY_FIELDS):
+        return
+    replaced = db.get(ServiceOrderPosition, copy.replaces_position_id)
+    replaced_job = db.get(ServiceOrderJob, replaced.job_id) if replaced is not None else None
+    if replaced is None or replaced_job is None:
+        return
+    payer = replaced_job.billing_category.value
+    now, agreed = line_net(copy, payer), line_net(replaced, payer)
+    if now is not None and agreed is not None and now <= agreed:
+        raise ConflictError(
+            "This line asks a change of an accepted line; at no more than that line it asks nothing — "
+            "change the accepted line instead.",
+            details={"reason": "service_order_addition_not_more", "positionId": str(copy.id)},
+        )
+
+
 def settle_change(
     db: Session, *, order: ServiceOrder, job: ServiceOrderJob, position: ServiceOrderPosition,
     before: dict[str, Any], actor_id: uuid.UUID,
@@ -330,6 +352,8 @@ def settle_change(
     (a second change updates that copy). At or below the agreed total it is applied as typed, and
     an open copy is withdrawn. Does not commit."""
 
+    if position.replaces_position_id is not None:
+        _refuse_copy_not_more(db, copy=position, before=before)
     acceptance = acceptance_that_asks(db, job)
     if acceptance is None:
         return Settled()

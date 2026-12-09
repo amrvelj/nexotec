@@ -561,3 +561,50 @@ def test_check_143_the_addition_is_asked_and_counted_open_for_what_it_costs_more
     assert addition["additionMore"] == {"net": "30.00", "gross": "32.43"}
     assert order["totals"]["open"][0]["net"] == "30.00"
     assert _accepted_total(order) == "150.00"
+
+
+def test_check_143_an_addition_with_lines_of_its_own_can_still_be_stopped_after_its_take_over(
+    client, db_session, betrieb
+):
+    """Ruling 48: the customer can always stop work. The take-over stays with its job's line; the stop
+    acts on the line the «Ergänzung» still holds."""
+
+    order, job_id, position_id = _accepted(client, db_session, betrieb)
+    order = _ok(_patch(client, betrieb, order, position_id, unitPrice="180.00", priceEntered="net"))
+    order = _ok(add_position(client, betrieb, order, job_id, **labour_by_time(betrieb, "0.5")))
+    (addition,) = _additions(order, job_id)
+    assert len(addition["positions"]) == 2
+    order = _ok(_answer(client, betrieb, order, {"jobId": addition["id"], "result": "accepted"}))
+    (own_line,) = _job(order, addition["id"])["positions"]
+    order = _ok(client.post(f"/v1/service-orders/{order['id']}/arrival", json={"mileage": 42_000},
+                            headers=headers(betrieb, if_match=order["version"])), 201)
+    tech = uuid.UUID(create_user(client, str(betrieb.id), firstName="Marco", lastName="Mechaniker",
+                                 role="technician", accessRoles=["technician"], isDealerManager=False)["id"])
+    _ok(client.post(f"/v1/technician/positions/{own_line['id']}/clock", json={},
+                    headers=headers(betrieb, AccessRole.TECHNICIAN, user_id=tech)), 201)
+    order = _ok(client.get(f"/v1/service-orders/{order['id']}", headers=headers(betrieb)))
+
+    order = _ok(_answer(client, betrieb, order,
+                        {"jobId": addition["id"], "result": "declined", "note": "Abbruch", "hoursBilled": True}))
+
+    assert _job(order, addition["id"])["stopped"] is True
+    assert _job(order, job_id)["positions"][0]["unitPrice"]["amount"] == "180.0000"
+    db_session.expire_all()
+    assert db_session.scalars(select(ServiceOrderClock).where(ServiceOrderClock.stopped_at.is_(None))).all() == []
+
+
+def test_check_143_a_copy_edited_on_its_addition_to_no_more_than_its_line_is_refused(client, db_session, betrieb):
+    """It would ask «+CHF 0» or less: the accepted line itself is changed back instead."""
+
+    order, job_id, position_id = _accepted(client, db_session, betrieb)
+    order = _ok(_patch(client, betrieb, order, position_id, unitPrice="180.00", priceEntered="net"))
+    copy = _copy(order, job_id)
+
+    refused = _patch(client, betrieb, order, copy["id"], unitPrice="140.00", priceEntered="net")
+    assert (refused.status_code, _reason(refused)) == (409, "service_order_addition_not_more")
+
+    order = _ok(_patch(client, betrieb, order, copy["id"], unitPrice="190.00", priceEntered="net"))
+    assert _copy(order, job_id)["unitPrice"]["amount"] == "190.0000"
+    (addition,) = _additions(order, job_id)
+    assert addition["additionMore"]["net"] == "40.00"
+    assert order["totals"]["open"][0]["net"] == "40.00"

@@ -310,12 +310,21 @@ def _answer(
                 f"Job «{job.name}» already has the answer «declined».",
                 details={"reason": "service_order_job_already_answered", "answerState": job.answer_state.value},
             )
-        # KAN-1005 PR-6: an «Ergänzung» whose changed lines were taken over into its job on the yes
-        # is part of those lines now; a no would leave them at the figures said yes to.
-        if job.addition_number is not None and job.answer_state is JobAnswerState.ACCEPTED and db.scalar(
-            select(ServiceOrderJobAnswerLine.id).where(
-                ServiceOrderJobAnswerLine.job_id == job.id, ServiceOrderJobAnswerLine.replaces_position_id.is_not(None)
-            ).limit(1)
+        # KAN-1005 PR-6: the changed lines an «Ergänzung»'s yes took over are its job's lines now and
+        # stay as they are; a no or a stop acts on the lines the «Ergänzung» still holds (ruling 48).
+        # With none left there is nothing it could decline or stop: refused, never silently empty.
+        if (
+            job.addition_number is not None
+            and job.answer_state is JobAnswerState.ACCEPTED
+            and not positions
+            and db.scalar(
+                select(ServiceOrderJobAnswerLine.id)
+                .where(
+                    ServiceOrderJobAnswerLine.job_id == job.id,
+                    ServiceOrderJobAnswerLine.replaces_position_id.is_not(None),
+                )
+                .limit(1)
+            )
         ):
             raise ConflictError(
                 f"«{job.name}»: the changes said yes to are part of the job now — change its lines instead.",
