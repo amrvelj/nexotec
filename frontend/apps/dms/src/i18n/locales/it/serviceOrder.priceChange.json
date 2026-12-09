@@ -10,7 +10,7 @@
   "answered": "{{channel}} · {{who}} · {{when}}",
   "answer": "Registrare la risposta",
   "summary": "Il prezzo accettato era {{old}} IVA inclusa per unità, quello nuovo è {{new}}: {{difference}} in più per unità. Fino al consenso si fattura il vecchio prezzo. In caso di rifiuto resta, e la differenza è a carico dell’azienda.",
-  "resultLabel": "Risposta del cliente",
+  "resultLabel": "Risposta",
   "resultRequired": "Scegliete la risposta.",
   "note": "Nota",
   "noteRequired": "Un rifiuto richiede una nota."
