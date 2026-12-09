@@ -75,6 +75,7 @@ import type {
   CatalogueSpecificationRead,
   CatalogueVariantRead,
   ConfigurationRead,
+  ConfigurationVehicleLinkRead,
   VehicleMdmRead,
   VehicleSpecBlockRead,
 } from '../../../../api/types'
@@ -125,8 +126,34 @@ export function ConfiguratorOverlay({
   // was last saved with sent only once confirmed.
   const [savedMileage, setSavedMileage] = useState<number | null>(existing?.mileageKm ?? null)
   const setMileageText = useCallback((text: string) => setDraft((prev) => (prev ? { ...prev, mileageKm: text } : prev)), [])
-  // A configuration linked to a vehicle record checks against the car's readings too.
-  const lastKnownMileage = useLastKnownMileage(existing?.vehicleId ?? knownVehicleId, savedMileage)
+  // The VIN the server holds for this configuration (KAN-338, see save()).
+  const [savedVin, setSavedVin] = useState<string | null>(existing?.vin ?? null)
+  // KAN-340: the vehicle-mdm record the saved configuration is linked to —
+  // the server's answer, which follows the VIN (KAN-326). It is named as its
+  // own detail header names it: the vehicle number (`vehicleLabel`, rule 2's
+  // label) and its VIN, read from the record itself.
+  const [linkedVehicle, setLinkedVehicle] = useState<{ id: string; label: string | null } | null>(
+    existing?.vehicleId ? { id: existing.vehicleId, label: existing.vehicleLabel } : null,
+  )
+  // KAN-1090: the record the save will link is known before the save. A VIN the save sends
+  // (a new configuration's, or one typed over the stored one) links the record the server's own
+  // rule names for it — asked here (`GET /configurations/vehicle-link`, which names no plate, so
+  // no plate read counts against the user's limit, ADR-085). A VIN the save leaves as stored, or
+  // hands to its host (KAN-557: a correction of the same car), keeps the link the server gave.
+  const hostKeepsVin = hostOwnsVin != null && configurationId !== null
+  const typedVin = draft ? normalisedVin(draft.vin) : null
+  const vinUnchanged = draft === null || draft.vin === (savedVin ?? '') || (typedVin !== null && typedVin === savedVin)
+  const linkFollowsTypedVin = !hostKeepsVin && !vinUnchanged
+  const typedVinRecord = useQuery({
+    queryKey: ['configuration-vehicle-link', typedVin],
+    queryFn: () => api.get<ConfigurationVehicleLinkRead>(`/configurations/vehicle-link?vin=${encodeURIComponent(typedVin!)}`),
+    // Only where a mileage is checked, and only when the host does not name the record itself.
+    enabled: mode === 'record' && knownVehicleId == null && linkFollowsTypedVin && typedVin !== null,
+    retry: false, // a 404 is «no record carries it», not a failure
+  })
+  const recordToSave = linkFollowsTypedVin ? (typedVin !== null ? (typedVinRecord.data?.vehicleId ?? null) : null) : (linkedVehicle?.id ?? null)
+  // A host that names the car's record (KAN-950) wins: the configuration is about that car.
+  const lastKnownMileage = useLastKnownMileage(knownVehicleId ?? recordToSave, savedMileage)
   const mileageCheck = useMileageCheck(draft?.mileageKm ?? '', setMileageText, lastKnownMileage)
   // KAN-557: the VIN field's own refusal when the host owns the VIN.
   const [vinError, setVinError] = useState<string | null>(null)
@@ -493,15 +520,6 @@ export function ConfiguratorOverlay({
   }
 
   const [currentVersion, setCurrentVersion] = useState(existing?.version ?? 0)
-  // The VIN the server holds for this configuration (KAN-338, see save()).
-  const [savedVin, setSavedVin] = useState<string | null>(existing?.vin ?? null)
-  // KAN-340: the vehicle-mdm record the saved configuration is linked to —
-  // the server's answer, which follows the VIN (KAN-326). It is named as its
-  // own detail header names it: the vehicle number (`vehicleLabel`, rule 2's
-  // label) and its VIN, read from the record itself.
-  const [linkedVehicle, setLinkedVehicle] = useState<{ id: string; label: string | null } | null>(
-    existing?.vehicleId ? { id: existing.vehicleId, label: existing.vehicleLabel } : null,
-  )
   const linkedVehicleQuery = useQuery({
     queryKey: ['vehicle-mdm', linkedVehicle?.id],
     queryFn: () => api.get<VehicleMdmRead>(`/vehicle-mdm/${linkedVehicle?.id}`),

@@ -221,3 +221,46 @@ describe('ProviderQuoteCard (KAN-552)', () => {
     expect(screen.queryByRole('table')).toBeNull()
   })
 })
+
+// KAN-1090 — the field takes an odometer's seven digits; auto-i-dat's quote is asked up to its own
+// bound only. Above it the quote's bound is said at the field before the provider is asked (never
+// refused by the server after the click), and the valuation itself still takes the mileage.
+describe('ValuationCreateDialog — the quote has its own mileage bound (KAN-1090)', () => {
+  async function typeMileage(user: ReturnType<typeof userEvent.setup>, dialog: HTMLElement, text: string) {
+    const mileage = within(dialog).getByLabelText(i18n.t('valuationCreate.mileage'), { exact: false })
+    await user.clear(mileage)
+    await user.type(mileage, text)
+  }
+
+  it("above the quote's bound it names the bound at the field, asks nothing, and the valuation still saves", async () => {
+    const user = userEvent.setup()
+    const backend = install()
+    const dialog = await openDialog()
+    const button = await within(dialog).findByRole('button', { name: i18n.t('valuationCreate.quote.fetch') })
+    await typeMileage(user, dialog, '2500000')
+
+    await user.click(button)
+
+    expect(
+      await within(dialog).findByText(i18n.t('valuationCreate.quote.mileageAboveLimit', { limit: "2'000'000 km" })),
+    ).toBeInTheDocument()
+    expect(backend.callsTo(/^\/valuations\/provider-quotes$/, 'POST')).toHaveLength(0)
+
+    await submitWithOffer(user, dialog)
+    await waitFor(() => expect(backend.callsTo(/^\/valuations$/, 'POST')).toHaveLength(1))
+    expect((backend.callsTo(/^\/valuations$/, 'POST')[0].body as Record<string, unknown>).mileage).toBe(2500000)
+  })
+
+  it('at the bound the quote is asked', async () => {
+    const user = userEvent.setup()
+    const backend = install({ quote: () => ({ __status: 201, body: quoteRead({ mileage: 2000000 }) }) })
+    const dialog = await openDialog()
+    const button = await within(dialog).findByRole('button', { name: i18n.t('valuationCreate.quote.fetch') })
+    await typeMileage(user, dialog, '2000000')
+
+    await user.click(button)
+
+    await waitFor(() => expect(backend.callsTo(/^\/valuations\/provider-quotes$/, 'POST')).toHaveLength(1))
+    expect(within(dialog).queryByText(i18n.t('valuationCreate.quote.mileageAboveLimit', { limit: "2'000'000 km" }))).toBeNull()
+  })
+})

@@ -44,7 +44,8 @@
     "missing": {
       "firstRegistration": "Enter the first registration.",
       "mileage": "Enter the mileage."
-    }
+    },
+    "mileageAboveLimit": "At most {{limit}} for the auto-i-dat valuation."
   },
   "deductionMissing": {
     "label": "Enter the label.",
