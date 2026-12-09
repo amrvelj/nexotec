@@ -45,6 +45,13 @@ _STRINGS: dict[SwissLanguage, DocumentStrings] = {
         # {rate} is the dealership's own dealer_settings.vat_rate,
         # formatted by the caller — never a second source of truth for it.
         "priceBuildUp.includedVat": "Enthaltene MWST ({rate}%)",
+        # KAN-943: the leasing figures, printed on a leasing contract only.
+        "leasing.heading": "Leasing",
+        "leasing.downPayment": "Anzahlung",
+        "leasing.term": "Laufzeit",
+        "leasing.termValue": "{months} Monate",
+        "leasing.kmPerYear": "Kilometer pro Jahr",
+        "leasing.kmPerYearValue": "{km} km",
     },
     SwissLanguage.FR: {
         "offer.title": "Offre {number}",
@@ -63,6 +70,13 @@ _STRINGS: dict[SwissLanguage, DocumentStrings] = {
         "priceBuildUp.tradeInValue": "Véhicule de reprise",
         "priceBuildUp.payable": "Montant à payer",
         "priceBuildUp.includedVat": "TVA incluse ({rate}%)",
+        # KAN-943: the leasing figures, printed on a leasing contract only.
+        "leasing.heading": "Leasing",
+        "leasing.downPayment": "Acompte",
+        "leasing.term": "Durée",
+        "leasing.termValue": "{months} mois",
+        "leasing.kmPerYear": "Kilomètres par an",
+        "leasing.kmPerYearValue": "{km} km",
     },
     SwissLanguage.IT: {
         "offer.title": "Offerta {number}",
@@ -81,6 +95,13 @@ _STRINGS: dict[SwissLanguage, DocumentStrings] = {
         "priceBuildUp.tradeInValue": "Veicolo permutato",
         "priceBuildUp.payable": "Importo da pagare",
         "priceBuildUp.includedVat": "IVA inclusa ({rate}%)",
+        # KAN-943: the leasing figures, printed on a leasing contract only.
+        "leasing.heading": "Leasing",
+        "leasing.downPayment": "Acconto",
+        "leasing.term": "Durata",
+        "leasing.termValue": "{months} mesi",
+        "leasing.kmPerYear": "Chilometri all'anno",
+        "leasing.kmPerYearValue": "{km} km",
     },
     SwissLanguage.EN: {
         "offer.title": "Offer {number}",
@@ -99,6 +120,13 @@ _STRINGS: dict[SwissLanguage, DocumentStrings] = {
         "priceBuildUp.tradeInValue": "Trade-in vehicle",
         "priceBuildUp.payable": "Amount payable",
         "priceBuildUp.includedVat": "VAT included ({rate}%)",
+        # KAN-943: the leasing figures, printed on a leasing contract only.
+        "leasing.heading": "Leasing",
+        "leasing.downPayment": "Down payment",
+        "leasing.term": "Term",
+        "leasing.termValue": "{months} months",
+        "leasing.kmPerYear": "Kilometres per year",
+        "leasing.kmPerYearValue": "{km} km",
     },
 }
 
