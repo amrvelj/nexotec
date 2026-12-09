@@ -89,7 +89,7 @@ from app.aftersales.services.billing_package import billed_quantity, mileage_of,
 from app.aftersales.services.billing_settings import billing_step_minutes
 from app.aftersales.services.clocks import counted_minutes
 from app.aftersales.services.service_order import publish_order_fact, record_order_change, refuse_frozen
-from app.contact.public import InvoiceAddress, contact_display_name, get_contact_or_404, invoice_address
+from app.contact.public import ContactRef, InvoiceAddress, contact_display_name, get_contact_or_404, invoice_recipient
 from app.core.base import utcnow
 from app.core.errors import ConflictError, NotFoundError, UnprocessableEntityError
 from app.core.money import MoneyLine, PayerTotal, PriceEntry, payer_totals, to_rappen
@@ -208,6 +208,11 @@ class BillingFacts:
     failed_check_at: dt.datetime | None
     # KAN-964 (D2 = A): where an invoice would go now; None → «keine Adresse».
     address: InvoiceAddress | None
+    # KAN-1099: the invoice recipient (the package's label), the order's rows (its stays: the mileage)
+    # and the workshop status' inputs, read once and handed on to «Rechnungsbereit», never read again.
+    recipient: ContactRef
+    rows: workshop_status.OrderRows
+    status_inputs: workshop_status.StatusInputs
 
 
 # --- the time to bill -------------------------------------------------------------------------
@@ -531,8 +536,12 @@ def billing_totals(lines: list[BilledLine], *, cash_rounding: Decimal) -> PayerT
     return payer_totals(money, cash_rounding=cash_rounding)[PAYER]
 
 
-def payment_terms(db: Session, *, order: ServiceOrder, group_id: uuid.UUID) -> PaymentTerms:
-    recipient = get_contact_or_404(db, group_id, order.invoice_recipient_contact_id)
+def payment_terms(
+    db: Session, *, order: ServiceOrder, group_id: uuid.UUID, recipient: ContactRef | None = None
+) -> PaymentTerms:
+    """Decision 74. `recipient`: the invoice recipient, when the caller read it in `group_id` (KAN-1099)."""
+    if recipient is None:
+        recipient = get_contact_or_404(db, group_id, order.invoice_recipient_contact_id)
     contact_code = OrderPaymentTerms(recipient.payment_terms) if recipient.payment_terms else None
     common = {"contact_code": contact_code, "order_code": order.payment_terms}
     if recipient.credit_block:
@@ -595,6 +604,7 @@ def _review(
     db: Session,
     order: ServiceOrder,
     rows: workshop_status.OrderRows,
+    inputs: workshop_status.StatusInputs,
     times: list[TimeFacts],
     totals: PayerTotal | None,
     address: InvoiceAddress | None,
@@ -604,7 +614,6 @@ def _review(
     jobs, the positions, the check and the running clock again)."""
 
     jobs, positions = rows.jobs, rows.positions
-    inputs = workshop_status.inputs_for(db, order, rows=rows)
     stops: list[Finding] = []
     warnings: list[Finding] = []
     # KAN-862 (ADR-242 (5), ruling 185): no order is billed for a car without its VIN.
@@ -656,12 +665,17 @@ def facts_of(db: Session, *, order: ServiceOrder, group_id: uuid.UUID) -> Billin
     times = _time_facts(db, order, jobs, positions, step=step, failed_at=failed_at)
     lines = billed_lines(jobs, positions, times)
     totals = billing_totals(lines, cash_rounding=get_dealership_cash_rounding(db, order.tenant_id))
-    address = invoice_address(db, contact_id=order.invoice_recipient_contact_id)
-    review = _review(db, order, rows, times, totals, address)
+    # The invoice recipient once, in the caller's group (rule 7, KAN-1098): terms and address (KAN-1099).
+    recipient = invoice_recipient(db, group_id=group_id, contact_id=order.invoice_recipient_contact_id)
+    terms = payment_terms(db, order=order, group_id=group_id, recipient=recipient.contact)
+    address = recipient.address
+    inputs = workshop_status.inputs_for(db, order, rows=rows)
+    review = _review(db, order, rows, inputs, times, totals, address)
     return BillingFacts(
         order=order, jobs=jobs, positions=positions, times=times, totals=totals,
-        terms=payment_terms(db, order=order, group_id=group_id), review=review,
+        terms=terms, review=review,
         step_minutes=step, failed_check_at=failed_at, address=address,
+        recipient=recipient.contact, rows=rows, status_inputs=inputs,
     )
 
 
@@ -801,7 +815,6 @@ def make_ready_for_billing(
     totals = facts.totals or payer_totals([], cash_rounding=get_dealership_cash_rounding(db, order.tenant_id)).get(PAYER)
     zero = Decimal("0.00")
     now = utcnow()
-    recipient = get_contact_or_404(db, group_id, order.invoice_recipient_contact_id)
     # KAN-964 criterion 7 (ADR-278 (4)): the car as it is now. The VIN stop above guarantees a
     # vehicle id; a record Vehicle no longer has (a dangling reference) is refused, never a 500.
     vehicle_id = order.vehicle_id
@@ -821,7 +834,7 @@ def make_ready_for_billing(
         made_by=actor_id,
         payer=PAYER,
         invoice_recipient_contact_id=order.invoice_recipient_contact_id,
-        invoice_recipient_label=contact_display_name(recipient)[:200],
+        invoice_recipient_label=contact_display_name(facts.recipient)[:200],
         lines=_package_lines(lines),
         vat_lines=[
             {"rate": str(v.rate), "net": str(v.net), "vat": str(v.vat)} for v in (totals.vat_lines if totals else ())
@@ -841,7 +854,7 @@ def make_ready_for_billing(
         invoice_recipient_address=facts.address.as_dict() if facts.address else None,
         vehicle_id=vehicle_id,
         vehicle_vin=summary.vin,
-        vehicle_mileage=mileage_of(workshop_status.read_rows(db, order).stays),
+        vehicle_mileage=mileage_of(facts.rows.stays),
         created_by=actor_id,
         updated_by=actor_id,
     )
@@ -856,7 +869,11 @@ def make_ready_for_billing(
         before={"state": before_state},
         after={"state": order.state.value, "roundedTotal": payload["roundedTotal"],
                "warnings": [f.code for f in facts.review.warnings], "packageVersion": package.version_number},
+        refresh=False,
     )
+    # KAN-1099: the status for the new state, from the review's rows and inputs — nothing they were worked
+    # from changed but the state, and the route holds the order's row lock a clock start takes too.
+    workshop_status.refresh(db, order, rows=facts.rows, inputs=facts.status_inputs)
     publish_order_fact(db, order, READY_FOR_BILLING_EVENT, payload)
     db.commit()
     return package

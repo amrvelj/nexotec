@@ -22,7 +22,7 @@ from types import SimpleNamespace
 from sqlalchemy import select, update
 
 from app.aftersales.models.service_billing import PaymentTermsSource, ServiceOrderBillingPackage
-from app.aftersales.models.service_order import JobAnswerState, ServiceOrder, ServiceOrderPosition
+from app.aftersales.models.service_order import JobAnswerState, ServiceOrder, ServiceOrderJob, ServiceOrderPosition
 from app.aftersales.models.service_stay import ServiceOrderStay, ServiceStay
 from app.aftersales.public import SERVICE_ORDER_READY_FOR_BILLING_EVENT
 from app.aftersales.services import billing as billing_service
@@ -32,10 +32,14 @@ from app.contact.models.contact import AddressType, Contact, ContactAddress
 from app.core.outbox_model import OutboxMessage
 from app.vehicle.models.vehicle_mdm import VehicleMdm
 from app.vehicle.public import get_vehicle_summaries
+from tests.aftersales.service_order_support import add_job, add_position, labour_by_time
 from tests.aftersales.test_kan816_ready_for_billing import (  # noqa: F401 — the fixtures, by name
     T0,
+    _accept,
     _billing,
     _choose,
+    _clock,
+    _done,
     _labour,
     _ok,
     _order_read,
@@ -251,6 +255,40 @@ def test_d1_the_latest_done_or_clock_end_else_the_rechnungsbereit_day(client, db
     db_session.expire_all()
     rows = read_rows(db_session, row)
     assert work_date_of(db_session, order=row, billed_job_ids=set(), positions=rows.positions, now=now) == dt.date(2026, 12, 9)
+
+
+def test_a_declined_jobs_later_done_or_clock_end_is_left_out_of_the_work_date(client, db_session, betrieb, tech):  # noqa: F811
+    """KAN-1099 (D1 = A through `_billed_jobs`): only billed work dates the package. A job whose
+    work was done and clocked later but that the customer declined is not billed, so its «done» and
+    its clock end leave the work date alone."""
+
+    order = _worked(client, db_session, betrieb, tech)
+    billed_position = _labour(order)[0]["id"]
+    # Job B: accepted, clocked and done by Marco — then its later dates, and the customer's «no».
+    order = add_job(client, betrieb, _order_read(client, betrieb, order["id"]), name="Scheibenwischer")
+    job_b = order["jobs"][-1]["id"]
+    order = _ok(add_position(client, betrieb, order, job_b, **labour_by_time(betrieb, "0.5")), 201)
+    order = _accept(client, betrieb, order, job_b)
+    declined_position = _labour(order, job=1)[0]["id"]
+    _clock(client, betrieb, tech, declined_position)
+    _done(client, betrieb, tech, order["id"], declined_position)
+    later = dt.datetime(2027, 1, 5, 10, 0, tzinfo=dt.UTC)
+    _set_clocks(db_session, declined_position, (later - dt.timedelta(minutes=20), later))
+    db_session.execute(update(ServiceOrderPosition).where(ServiceOrderPosition.id == uuid.UUID(declined_position))
+                       .values(done_at=later))
+    # «done» of the billed work at 23:30 UTC on 30.11. is 1.12. in Zurich.
+    db_session.execute(update(ServiceOrderPosition).where(ServiceOrderPosition.id == uuid.UUID(billed_position))
+                       .values(done_at=dt.datetime(2026, 11, 30, 23, 30, tzinfo=dt.UTC)))
+    db_session.execute(update(ServiceOrderJob).where(ServiceOrderJob.id == uuid.UUID(job_b))
+                       .values(answer_state=JobAnswerState.DECLINED))
+    db_session.commit()
+    _ok(_choose(client, betrieb, order["id"], billed_position, "counted"))
+
+    _ok(_ready(client, betrieb, order["id"]), 201)
+
+    package = _billing(client, betrieb, order["id"])["package"]
+    assert job_b not in {line["jobId"] for line in package["lines"]}  # declined: not billed
+    assert package["workDate"] == "2026-12-01"  # with job B billed it would be 2027-01-05
 
 
 def test_a_version_made_before_reads_its_contents_as_not_recorded(client, db_session, betrieb, tech):  # noqa: F811
