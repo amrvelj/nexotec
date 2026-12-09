@@ -183,7 +183,9 @@ def delete_job(
         db, order=order, cause=ReleaseCause.JOB_DELETED, actor_id=actor_id, job_id=job.id, not_started_only=True
     )
     kept = booking_releases.kept_started(db, order=order, job_id=job.id)
-    for position in db.scalars(select(ServiceOrderPosition).where(ServiceOrderPosition.job_id == job.id)):
+    job_positions = list(db.scalars(select(ServiceOrderPosition).where(ServiceOrderPosition.job_id == job.id)))
+    additions.withdraw_open_of_job(db, order=order, positions=job_positions, actor_id=actor_id)
+    for position in job_positions:
         db.delete(position)
     answered = db.scalar(select(ServiceOrderJobAnswer.id).where(ServiceOrderJobAnswer.job_id == job.id).limit(1))
     # KAN-1005 PR-6: an «Ergänzung» job is kept as removed too, so its number is never given again.

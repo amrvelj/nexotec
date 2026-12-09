@@ -34,7 +34,8 @@ ANSWERS_SELECT_CEILING = 23
 # KAN-1072: the same write when the answers decline — the above and the order's bookings in the
 # planner (`planning.public.bookings_of_reference`), read once for every declined job. Before, each
 # declined job read them twice, and the clocked jobs were asked twice: 25 SELECTs at one job, 29 at three.
-DECLINES_SELECT_CEILING = ANSWERS_SELECT_CEILING + 1
+# KAN-1005 PR-6 adds one: the open «Preisänderung» items of every declined job, withdrawn in one read.
+DECLINES_SELECT_CEILING = ANSWERS_SELECT_CEILING + 2
 # What each answered job writes, on its own because the history row flushes (`app/core/audit.py`,
 # preserved): the order's version step, the job's state, its answer, the answer's lines and its
 # history row. One row set per job is the answer itself, not a repeated read.

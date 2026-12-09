@@ -410,6 +410,59 @@ def test_a_price_change_and_its_answer_cannot_be_changed_directly_in_the_databas
     assert_delete_refused(engine, ServiceOrderPriceChangeAnswer.__tablename__, answer_id)
 
 
+def test_check_143_a_job_stopped_with_the_hours_billed_withdraws_its_open_price_change_and_can_be_billed(
+    client, db_session, betrieb
+):
+    """Decision 54: a stopped job is asked nothing more — its open «Preisänderung» is withdrawn, so it
+    never holds «Rechnungsbereit»."""
+
+    order, job_id, position_id = _accepted(client, db_session, betrieb)
+    order = _ok(client.post(f"/v1/service-orders/{order['id']}/arrival", json={"mileage": 42_000},
+                            headers=headers(betrieb, if_match=order["version"])), 201)
+    order = _ok(_patch(client, betrieb, order, position_id, unitPrice="180.00", priceEntered="net"))
+    tech = uuid.UUID(create_user(client, str(betrieb.id), firstName="Marco", lastName="Mechaniker",
+                                 role="technician", accessRoles=["technician"], isDealerManager=False)["id"])
+    _ok(client.post(f"/v1/technician/positions/{position_id}/clock", json={},
+                    headers=headers(betrieb, AccessRole.TECHNICIAN, user_id=tech)), 201)
+    order = _ok(client.get(f"/v1/service-orders/{order['id']}", headers=headers(betrieb)))
+    assert "service_order_billing_price_change_open" in _billing_stops(client, betrieb, order)
+
+    order = _ok(_answer(client, betrieb, order,
+                        {"jobId": job_id, "result": "declined", "note": "Kommt nicht wieder", "hoursBilled": True}))
+
+    job = _job(order, job_id)
+    assert (job["answerState"], job["stopped"]) == ("accepted", True)
+    assert [c["state"] for c in job["positions"][0]["priceChanges"]] == ["withdrawn"]
+    assert "service_order_billing_price_change_open" not in _billing_stops(client, betrieb, order)
+
+
+def test_check_143_a_declined_job_withdraws_its_open_price_change_and_a_yes_is_refused(client, db_session, betrieb):
+    order, job_id, position_id = _accepted(client, db_session, betrieb)
+    order = _ok(_patch(client, betrieb, order, position_id, unitPrice="180.00", priceEntered="net"))
+    change_id = _job(order, job_id)["positions"][0]["priceChanges"][0]["id"]
+
+    order = _ok(_answer(client, betrieb, order, {"jobId": job_id, "result": "declined", "note": "Doch nicht"}))
+
+    assert [c["state"] for c in _job(order, job_id)["positions"][0]["priceChanges"]] == ["withdrawn"]
+    refused = client.post(f"/v1/service-orders/{order['id']}/price-changes/{change_id}/answer",
+                          json={"result": "accepted", "channel": "desk"}, headers=headers(betrieb, if_match=order["version"]))
+    assert (refused.status_code, _reason(refused)) == (409, "service_order_price_change_already_answered")
+
+
+def test_check_143_the_agreed_price_put_back_is_priced_now_by_whoever_raised_it(client, db_session, betrieb):
+    """Section 3.2: the line says who entered its price and when — the agreed price put back after a
+    lowering is a new pricing, by the user who raised it."""
+
+    order, job_id, position_id = _accepted(client, db_session, betrieb)
+    first = _job(order, job_id)["positions"][0]["pricedAt"]
+    order = _ok(_patch(client, betrieb, order, position_id, unitPrice="120.00", priceEntered="net"))
+    order = _ok(_patch(client, betrieb, order, position_id, unitPrice="180.00", priceEntered="net"))
+
+    line = _job(order, job_id)["positions"][0]
+    assert (line["unitPrice"]["amount"], line["rateSource"], line["pricedByLabel"]) == ("150.0000", "typed", "Sandra Kundendienst")
+    assert line["pricedAt"] > first
+
+
 # --- check 150: accepted before it had a price --------------------------------------------------
 
 

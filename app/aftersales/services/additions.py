@@ -83,6 +83,9 @@ class Answered:
 
     hours: Fraction | None
     price: Price | None
+    # Where the price came from when a «Preisänderung» set it (its rate source, rate row and
+    # valid-from); None for the price of the yes itself, whose answer line keeps no source.
+    source: tuple[RateSource, uuid.UUID | None, Any] | None = None
 
 
 @dataclass(frozen=True)
@@ -165,6 +168,7 @@ def agreed_lines(
             kept[change.position_id] = Answered(
                 hours=kept[change.position_id].hours,
                 price=Price(amount=change.new_unit_price, entered=change.new_price_entered, vat_rate=change.new_vat_rate),
+                source=(change.new_rate_source, change.new_labour_rate_id, change.new_rate_valid_from),
             )
     return kept
 
@@ -310,16 +314,21 @@ class PriceFacts:
         )
 
     @classmethod
-    def agreed(cls, price: Price, *, before: PriceFacts) -> PriceFacts:
-        """The agreed price as the line goes back to it: the price itself, with the source and
-        who-priced-it of the line before the change when that was the same price, else typed."""
+    def agreed(cls, measure: Answered, *, before: PriceFacts, actor_id: uuid.UUID) -> PriceFacts:
+        """The agreed price as the line goes back to it. The line's previous facts when that was
+        the same price; else the agreed price priced now by the actor (section 3.2: who entered
+        the price, and when), with the source of the «Preisänderung» that set it — or «typed» for
+        the price of the yes itself, whose answer line keeps no source (ADR-332)."""
 
+        price = measure.price
+        assert price is not None
         if before.price() == price:
             return before
+        source, rate_id, valid_from = measure.source or (RateSource.TYPED, None, None)
         return cls(
             unit_price=price.amount, price_entered=price.entered, vat_rate=price.vat_rate,
-            rate_source=RateSource.TYPED, labour_rate_id=None, rate_valid_from=None,
-            priced_at=before.priced_at, priced_by=before.priced_by,
+            rate_source=source, labour_rate_id=rate_id, rate_valid_from=valid_from,
+            priced_at=utcnow(), priced_by=actor_id,
         )
 
     def price(self) -> Price | None:
@@ -378,8 +387,7 @@ def settle_change(
                            answered_hours=measure.hours, actor_id=actor_id)
     change = None
     if addition is not None and addition.price_raised and price_moved:
-        assert measure.price is not None
-        agreed_facts = PriceFacts.agreed(measure.price, before=before_price)
+        agreed_facts = PriceFacts.agreed(measure, before=before_price, actor_id=actor_id)
         change = _raise(db, order=order, job=job, position=position, old=agreed_facts, new=new_price, actor_id=actor_id)
         agreed_facts.put_on(position)
     return Settled(addition_position=moved, price_change=change)
@@ -509,11 +517,19 @@ def withdraw_open(db: Session, *, order: ServiceOrder, position_id: uuid.UUID, a
     """The line's price changed again, or the line went, before an answer: its open price
     change is withdrawn — nobody is asked about a price no longer meant."""
 
+    _withdraw(db, order=order, position_ids=[position_id], actor_id=actor_id)
+
+
+def _withdraw(db: Session, *, order: ServiceOrder, position_ids: list[uuid.UUID], actor_id: uuid.UUID) -> None:
+    """One read for all the lines named, then one answer «withdrawn» per open item."""
+
+    if not position_ids:
+        return
     answered = select(ServiceOrderPriceChangeAnswer.price_change_id)
     for change in db.scalars(
         select(ServiceOrderPriceChange).where(
             ServiceOrderPriceChange.service_order_id == order.id,
-            ServiceOrderPriceChange.position_id == position_id,
+            ServiceOrderPriceChange.position_id.in_(position_ids),
             ServiceOrderPriceChange.id.not_in(answered),
         )
     ):
@@ -531,6 +547,15 @@ def withdraw_open(db: Session, *, order: ServiceOrder, position_id: uuid.UUID, a
         )
 
 
+def withdraw_open_of_job(
+    db: Session, *, order: ServiceOrder, positions: list[ServiceOrderPosition], actor_id: uuid.UUID
+) -> None:
+    """A job declined, stopped or removed: its lines' open price changes are withdrawn — nothing
+    on it is asked any more (decision 54), so nothing may wait for an answer."""
+
+    _withdraw(db, order=order, position_ids=[position.id for position in positions], actor_id=actor_id)
+
+
 def open_changes(
     changes: list[tuple[ServiceOrderPriceChange, ServiceOrderPriceChangeAnswer | None]],
     jobs: list[ServiceOrderJob], positions: list[ServiceOrderPosition],
@@ -538,7 +563,12 @@ def open_changes(
     """The price changes still waiting for the answer on a line of a live accepted job — what
     stops «Rechnungsbereit» (`service_order_billing_price_change_open`)."""
 
-    accepted = {job.id for job in jobs if job.answer_state is JobAnswerState.ACCEPTED and job.removed_at is None}
+    # A stopped job is never changed or answered again (decision 54): what it held is withdrawn
+    # when it stops; one stopped before that is not waited for either.
+    accepted = {
+        job.id for job in jobs
+        if job.answer_state is JobAnswerState.ACCEPTED and job.removed_at is None and job.stopped_at is None
+    }
     present = {p.id for p in positions if p.job_id in accepted}
     return [c for c, answer in changes if answer is None and c.position_id in present]
 
@@ -578,6 +608,11 @@ def answer_price_change(
         raise ConflictError(
             f"Job «{job.name}» was stopped and can no longer be changed — further work is a new job.",
             details={"reason": "service_order_job_stopped"},
+        )
+    if job.answer_state is not JobAnswerState.ACCEPTED:
+        raise ConflictError(
+            f"Job «{job.name}» is no longer accepted, so its price change is not asked any more.",
+            details={"reason": "service_order_price_change_job_not_accepted"},
         )
     text = (note or "").strip() or None
     if text is not None and len(text) > PRICE_CHANGE_NOTE_LENGTH:

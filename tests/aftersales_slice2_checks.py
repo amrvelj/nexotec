@@ -275,6 +275,12 @@ PROOFS: dict[tuple[str, int], tuple[str, ...]] = {
         "tests/aftersales/test_kan1005_additions.py::test_check_143_after_a_no_the_old_price_stays_and_the_difference_is_kept",
         "tests/aftersales/test_kan1005_additions.py::test_check_143_a_price_changed_again_before_the_answer_withdraws_the_open_item",
         "tests/aftersales/test_kan1005_additions.py::test_check_143_a_gross_price_is_compared_by_its_net_figure",
+        "tests/aftersales/test_kan1005_additions.py::test_check_143_the_price_is_measured_against_the_agreed_one_never_the_last_figure",
+        "tests/aftersales/test_kan1005_additions.py::test_check_143_a_raise_that_leaves_the_line_as_it_was_moves_the_orders_version",
+        "tests/aftersales/test_kan1005_additions.py::test_check_143_a_job_stopped_with_the_hours_billed_withdraws_its_open_price_change_and_can_be_billed",
+        "tests/aftersales/test_kan1005_additions.py::test_check_143_a_declined_job_withdraws_its_open_price_change_and_a_yes_is_refused",
+        "tests/aftersales/test_kan1005_additions.py::test_check_143_the_agreed_price_put_back_is_priced_now_by_whoever_raised_it",
+        "tests/aftersales/test_kan1005_additions.py::test_quantity_and_price_raised_together_become_both",
         "frontend/apps/dms/src/modules/aftersales/components/order-detail/Additions.render.test.tsx::shows an open «Preisänderung» under its line and records the answer",
     ),
     # KAN-1005 PR-6: a job accepted before it had a price takes positions without a new answer.

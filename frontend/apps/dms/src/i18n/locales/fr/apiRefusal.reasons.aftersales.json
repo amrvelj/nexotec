@@ -133,5 +133,6 @@
   "service_order_clock_outside_stay": "Le véhicule n'était pas là pendant tout ce temps ; le temps de travail se situe entre sa réception et sa remise.",
   "service_order_billing_vehicle_record_missing": "La fiche du véhicule de l'ordre ne peut pas être lue : le paquet ne peut pas nommer le véhicule. Veuillez informer le support.",
   "service_order_price_change_note_required": "Un changement de prix refusé nécessite une note.",
-  "service_order_price_change_already_answered": "La réponse à ce changement de prix est déjà saisie."
+  "service_order_price_change_already_answered": "La réponse à ce changement de prix est déjà saisie.",
+  "service_order_price_change_job_not_accepted": "Ce groupe n’est plus accepté : le changement de prix n’est plus demandé."
 }

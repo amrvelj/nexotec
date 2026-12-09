@@ -54,7 +54,7 @@ from app.aftersales.models.service_order import (
     ServiceOrderJobAnswerLine,
     ServiceOrderPosition,
 )
-from app.aftersales.services import booking_releases, order_money, work_guard, workshop_status
+from app.aftersales.services import additions, booking_releases, order_money, work_guard, workshop_status
 from app.aftersales.services.service_order import (
     PRODUCER,
     order_follows_accepted_job,
@@ -428,6 +428,15 @@ def record_answers(
             db, order=order, job=job, data=data, channel=channel, actor_id=actor_id, now=now,
             positions=[p for p in positions if p.job_id == job.id], time_clocked=job.id in clocked,
             bookings=bookings,
+        )
+    # KAN-1005 PR-6: a declined or stopped job is asked nothing more — its lines' open
+    # «Preisänderung» items are withdrawn, in one read for every such job (else one would hold
+    # «Rechnungsbereit» for ever).
+    ended = {data.job_id for data in answers
+             if jobs[data.job_id].answer_state is JobAnswerState.DECLINED or jobs[data.job_id].stopped_at is not None}
+    if ended:
+        additions.withdraw_open_of_job(
+            db, order=order, positions=[p for p in positions if p.job_id in ended], actor_id=actor_id
         )
     refreshed = replace(
         workshop_status.refresh_with(

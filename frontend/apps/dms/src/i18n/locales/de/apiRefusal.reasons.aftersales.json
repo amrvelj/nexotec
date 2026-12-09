@@ -133,5 +133,6 @@
   "service_order_clock_outside_stay": "Das Fahrzeug war nicht während der ganzen Zeit hier; Arbeitszeit liegt zwischen Annahme und Abgabe.",
   "service_order_billing_vehicle_record_missing": "Der Fahrzeugdatensatz des Auftrags kann nicht gelesen werden: Das Paket kann das Fahrzeug nicht benennen. Bitte den Support informieren.",
   "service_order_price_change_note_required": "Eine abgelehnte Preisänderung braucht eine Notiz.",
-  "service_order_price_change_already_answered": "Zu dieser Preisänderung ist die Antwort bereits erfasst."
+  "service_order_price_change_already_answered": "Zu dieser Preisänderung ist die Antwort bereits erfasst.",
+  "service_order_price_change_job_not_accepted": "Diese Gruppe ist nicht mehr angenommen, die Preisänderung wird nicht mehr gefragt."
 }
