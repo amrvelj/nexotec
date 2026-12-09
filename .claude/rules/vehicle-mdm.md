@@ -119,14 +119,9 @@ the invariants. Last verified against main@ddd3bda (2026-12-07). -->
   **only where empty** (audited `update`, ADR-119's `summary_changed`), and records the mileage
   (the item's, else the configuration's) as source `stock_purchase` — a source a hand-entered reading
   may not claim (422). A fact from before KAN-949 names no configuration.
-- **Cars bought before KAN-949** (KAN-1089): `scripts/backfill_vehicle_record_from_stock_purchase.py`,
-  once per environment (README), reads `inventory.public.list_promoted_stock_items` and writes through
-  `vehicle.public.backfill_from_stock_purchase` — the consumer's own write (`learn_from_stock_purchase`),
-  audited `stock_purchase_backfill`. It records a `stock_purchase` reading only on a record that has none,
-  dated the day the car came into stock and judged plausible against the readings of that day
-  (`record_odometer_reading(plausible_as_of_reading_date=True)`; every other caller judges against
-  today's). `--commit` writes nothing while a `vin_assigned` fact is unapplied
-  (`count_unapplied_stock_purchase_facts`): the consumer would add a second reading.
+- Cars bought before (KAN-1089, ADR-328): `scripts/backfill_vehicle_record_from_stock_purchase.py`
+  through the consumer's own write; one reading at most, judged as of its date; `--commit` waits
+  for unapplied `vin_assigned` facts.
 
 ## Plate reads are audited and limited per user (ADR-085)
 - Only through `services/plate_read_guard.py::read_plate_history`, never
