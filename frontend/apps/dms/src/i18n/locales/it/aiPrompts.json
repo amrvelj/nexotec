@@ -1,6 +1,6 @@
 {
   "title": "Testi IA",
-  "subtitle": "Quale fornitore IA della vostra azienda propone testi e con quali istruzioni. Collegate il vostro fornitore in Integrazioni; vi fattura direttamente.",
+  "subtitle": "Quale fornitore IA della sua azienda propone testi e con quali istruzioni. Colleghi il suo fornitore in Integrazioni; Le fattura direttamente.",
   "loadError": "Non è stato possibile caricare le impostazioni IA.",
   "saveError": "Non è stato possibile salvare il prompt.",
   "placeholders": "Segnaposto: {{list}}",
@@ -29,7 +29,7 @@
   },
   "seedChanged": {
     "title": "Il predefinito è cambiato",
-    "body": "Nexotec ha modificato il predefinito di questo prompt. Verificate la vostra versione; il nuovo predefinito è:",
+    "body": "Nexotec ha modificato il predefinito di questo prompt. Verifichi la sua versione; il nuovo predefinito è:",
     "markReviewed": "Segna come verificato"
   },
   "actions": {

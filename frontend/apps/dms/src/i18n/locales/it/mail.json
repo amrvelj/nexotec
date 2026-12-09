@@ -21,8 +21,8 @@
     "addressPlaceholder": "info@la-sua-azienda.ch",
     "connect": "Collega",
     "missing": {
-      "provider": "Scegliete un fornitore.",
-      "address": "Inserite l'indirizzo della casella."
+      "provider": "Scelga un fornitore.",
+      "address": "Inserisca l'indirizzo della casella."
     },
     "connectHint": "Acceda poi presso il fornitore come amministratore della sua organizzazione.",
     "disconnect": "Scollega",

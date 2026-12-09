@@ -8,8 +8,8 @@
   "liveContract": "Questa offerta ha il contratto {{contractNumber}} – i documenti si generano nel contratto.",
   "offerCancelled": "Questa offerta è annullata – non si generano più documenti. Quelli precedenti restano elencati qui.",
   "errors": {
-    "missingVehicle": "Senza veicolo non è possibile generare un documento di contratto. Registrare prima un veicolo.",
-    "missingPrice": "Senza prezzo non è possibile generare un documento di contratto. Completare prima la composizione del prezzo.",
+    "missingVehicle": "Senza veicolo non è possibile generare un documento di contratto. Registri prima un veicolo.",
+    "missingPrice": "Senza prezzo non è possibile generare un documento di contratto. Completi prima la composizione del prezzo.",
     "generic": "Non è stato possibile generare il documento."
   },
   "send": {
@@ -20,7 +20,7 @@
     "textFixed": "WhatsApp invia il modello approvato così com’è; il testo non può essere modificato qui.",
     "noChannel": "Nessun canale è collegato. Colleghi la sua casella in «La mia casella», oppure un manager collega quella dell’azienda o un fornitore SMS o WhatsApp in Amministrazione › Integrazioni.",
     "chooseChannel": "Scelga un canale.",
-    "textMissing": "Inserite il testo del messaggio.",
+    "textMissing": "Inserisca il testo del messaggio.",
     "submit": "Invia",
     "cancel": "Annulla",
     "channel": {

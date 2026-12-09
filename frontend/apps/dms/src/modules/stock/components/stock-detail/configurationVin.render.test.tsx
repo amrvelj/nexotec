@@ -183,7 +183,7 @@ describe('RecordPurchaseDialog — a VIN naming a merged record says the way out
   it.each([
     ['de', 'Korrigieren Sie die VIN mit «Konfiguration bearbeiten».'],
     ['fr', 'Corrigez le VIN via « Modifier la configuration ».'],
-    ['it', 'Correggere il VIN tramite «Modifica configurazione».'],
+    ['it', 'Corregga il VIN tramite «Modifica configurazione».'],
     ['en', 'Correct the VIN with «Edit configuration».'],
   ])('ends with «Konfiguration bearbeiten» in %s and offers it on the configuration', async (lng, wayOut) => {
     const user = userEvent.setup()

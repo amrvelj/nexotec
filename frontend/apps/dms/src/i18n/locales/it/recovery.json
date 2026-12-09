@@ -1,6 +1,6 @@
 {
   "title": "Recupero account",
-  "intro": "Riservato ai collaboratori di Nexotec. Cercate l'account richiesto tramite l'indirizzo e-mail esatto o l'azienda, poi scegliete l'azione nel menu della riga. Ogni azione richiede un motivo: viene registrato con il vostro nome nel registro degli accessi dell'azienda, a cui il suo manager ha accesso. Qui nessuno imposta né vede una password.",
+  "intro": "Riservato ai collaboratori di Nexotec. Cerchi l'account richiesto tramite l'indirizzo e-mail esatto o l'azienda, poi scelga l'azione nel menu della riga. Ogni azione richiede un motivo: viene registrato con il suo nome nel registro degli accessi dell'azienda, a cui il suo manager ha accesso. Qui nessuno imposta né vede una password.",
   "forbidden": {
     "title": "Non disponibile",
     "body": "Il recupero account è riservato ai collaboratori di Nexotec connessi con un secondo fattore."
@@ -25,52 +25,52 @@
   "loadError": "Non è stato possibile caricare gli account.",
   "empty": {
     "title": "Nessun account trovato",
-    "description": "L'indirizzo e-mail deve corrispondere esattamente. Provate invece tramite l'azienda."
+    "description": "L'indirizzo e-mail deve corrispondere esattamente. Provi invece tramite l'azienda."
   },
   "search": {
     "email": "Indirizzo e-mail",
     "emailPlaceholder": "nome@azienda.ch",
     "betrieb": "Azienda",
-    "betriebPlaceholder": "Scegliere un'azienda",
+    "betriebPlaceholder": "Scelga un'azienda",
     "noBetrieb": "Nessuna azienda trovata",
     "submit": "Cerca",
-    "criteriaMissing": "Inserite un indirizzo e-mail o scegliete un'azienda."
+    "criteriaMissing": "Inserisca un indirizzo e-mail o scelga un'azienda."
   },
   "rowMenu": {
-    "selfDisabled": "Il vostro account si gestisce in Il mio account.",
+    "selfDisabled": "Il suo account si gestisce in Il mio account.",
     "deactivatedDisabled": "L'utente è disattivato — l'azienda lo riattiva prima.",
     "notLocked": "L'account non è bloccato.",
     "alreadyManager": "Già manager dell'azienda.",
     "managerNeedsActive": "Solo un utente attivo può diventare manager."
   },
   "dialog": {
-    "notice": "La notifica all'utente non è ancora disponibile — informatelo voi. L'azione, il vostro nome e il motivo sono registrati nel registro degli accessi dell'azienda, a cui il suo manager ha accesso.",
-    "noticeByMail": "L'invito arriva all'utente per e-mail. L'azione, il vostro nome e il motivo sono registrati nel registro degli accessi dell'azienda, a cui il suo manager ha accesso.",
+    "notice": "La notifica all'utente non è ancora disponibile — lo informi Lei. L'azione, il suo nome e il motivo sono registrati nel registro degli accessi dell'azienda, a cui il suo manager ha accesso.",
+    "noticeByMail": "L'invito arriva all'utente per e-mail. L'azione, il suo nome e il motivo sono registrati nel registro degli accessi dell'azienda, a cui il suo manager ha accesso.",
     "reason": "Motivo",
     "reasonHint": "Chi l'ha chiesto e perché — per esempio chi ha chiamato e il numero del ticket.",
-    "noticeChangeEmail": "Il vecchio indirizzo viene informato per e-mail. L'azione, il vostro nome e il motivo sono registrati nel registro degli accessi dell'azienda, a cui il suo manager ha accesso.",
+    "noticeChangeEmail": "Il vecchio indirizzo viene informato per e-mail. L'azione, il suo nome e il motivo sono registrati nel registro degli accessi dell'azienda, a cui il suo manager ha accesso.",
     "newEmail": "Nuovo indirizzo e-mail",
     "missing": {
-      "reason": "Inserite una motivazione.",
-      "email": "Inserite il nuovo indirizzo e-mail."
+      "reason": "Inserisca una motivazione.",
+      "email": "Inserisca il nuovo indirizzo e-mail."
     }
   },
   "errors": {
     "not_locked": "L'account non è bloccato — non c'è nulla da sbloccare.",
     "already_manager": "Questo utente è già manager dell'azienda.",
     "reason_required": "Un'azione di recupero richiede un motivo.",
-    "search_criteria": "Cercate tramite indirizzo e-mail o azienda.",
+    "search_criteria": "Cerchi tramite indirizzo e-mail o azienda.",
     "generic": "L'azione è stata rifiutata.",
     "forbidden": "Questa azione richiede una sessione Nexotec con un secondo fattore.",
-    "self": "Il vostro account si gestisce in Il mio account, non qui.",
+    "self": "Il suo account si gestisce in Il mio account, non qui.",
     "deactivated": "L'utente è disattivato — l'azienda lo riattiva prima.",
     "not_active": "Solo un utente attivo può diventare manager.",
     "same_email": "Questo è già l'indirizzo e-mail dell'utente.",
     "email_taken": "Un altro utente accede già con questo indirizzo.",
-    "notFound": "L'account non esiste più — cercate di nuovo.",
-    "conflict": "L'account è stato modificato nel frattempo — cercate di nuovo e ripetete l'azione.",
+    "notFound": "L'account non esiste più — cerchi di nuovo.",
+    "conflict": "L'account è stato modificato nel frattempo — cerchi di nuovo e ripeta l'azione.",
     "invalid_email": "Questo indirizzo e-mail non è valido.",
-    "invalid": "I dati non sono validi — controllate i campi."
+    "invalid": "I dati non sono validi — controlli i campi."
   },
   "actions": {
     "reissue-invitation": {

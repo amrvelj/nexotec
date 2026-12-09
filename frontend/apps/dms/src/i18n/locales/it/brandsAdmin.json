@@ -5,7 +5,7 @@
   "editTitle": "Modifica marca",
   "searchPlaceholder": "Cerca marca o codice …",
   "loadError": "Non è stato possibile caricare le marche.",
-  "saveFailed": "Non è stato possibile salvare la marca. Riprova.",
+  "saveFailed": "Non è stato possibile salvare la marca. Riprovi.",
   "columns": {
     "displayName": "Marca",
     "code": "Codice",
@@ -26,7 +26,7 @@
     "action": "Cancella ricerca"
   },
   "missing": {
-    "code": "Inserite il codice.",
-    "displayName": "Inserite il nome."
+    "code": "Inserisca il codice.",
+    "displayName": "Inserisca il nome."
   }
 }

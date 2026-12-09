@@ -1,5 +1,5 @@
 {
-  "readOnly": "Solo la direzione modifica queste voci; potete consultarle.",
+  "readOnly": "Solo la direzione modifica queste voci; può consultarle.",
   "loadError": "Non è stato possibile caricare le voci.",
   "saveError": "Non è stato possibile salvare la modifica.",
   "settings": {
@@ -9,7 +9,7 @@
     "title": "Gruppi di articoli",
     "note": "Ogni articolo appartiene a un gruppo di articoli. Un nuovo articolo propone il gruppo contrassegnato come «Predefinito». Senza un gruppo di articoli non è possibile inserire articoli.",
     "add": "Aggiungere un gruppo di articoli",
-    "empty": "Ancora nessun gruppo di articoli. Inserite il primo per poter inserire articoli.",
+    "empty": "Ancora nessun gruppo di articoli. Inserisca il primo per poter inserire articoli.",
     "createTitle": "Aggiungere un gruppo di articoli",
     "editTitle": "Modificare il gruppo di articoli",
     "deleteTitle": "Eliminare il gruppo di articoli",
@@ -26,7 +26,7 @@
     "badge": "Modello",
     "confirm": "Confermare",
     "confirmNamed": "Confermare: {{name}}",
-    "note": "Le voci «Modello» provengono dal set iniziale di Nexotec. Confermatele o adattatele.",
+    "note": "Le voci «Modello» provengono dal set iniziale di Nexotec. Le confermi o le adatti.",
     "confirmError": "Non è stato possibile confermare la voce."
   },
   "units": {
@@ -78,7 +78,7 @@
   },
   "entryDialog": {
     "name": "Nome",
-    "nameHint": "Il nome si applica in ogni lingua per cui non inserite una traduzione.",
+    "nameHint": "Il nome si applica in ogni lingua per cui non inserisce una traduzione.",
     "translation": "Nome in {{language}}",
     "markup": "Ricarico in percento",
     "markupHint": "Il ricarico sul prezzo d'acquisto, da 0 a 9999.99 %. Serve a proporre un prezzo di vendita solo se l'articolo non ha né un prezzo fissato a mano né un prezzo di listino. Vuoto: dal prezzo d'acquisto non viene proposto alcun prezzo.",
@@ -112,6 +112,6 @@
     "deleteBody": "«{{name}}» sarà eliminato. L'operazione non può essere annullata."
   },
   "missing": {
-    "name": "Inserite un nome."
+    "name": "Inserisca un nome."
   }
 }

@@ -26,36 +26,36 @@
   "finalOffer": "Offerta di permuta",
   "finalOfferHint": "Può differire dal valore netto — è la trattativa.",
   "note": "Nota",
-  "noProviderCapability": "La valutazione auto-i-dat non è disponibile per questa azienda — inserire manualmente il valore di permuta qui sotto.",
+  "noProviderCapability": "La valutazione auto-i-dat non è disponibile per questa azienda — inserisca manualmente il valore di permuta qui sotto.",
   "configurator": {
     "skip": "Rilevare a mano senza configuratore"
   },
-  "vehicleNotLoaded": "Non è stato possibile caricare il veicolo. Inseritelo qui voi stessi.",
+  "vehicleNotLoaded": "Non è stato possibile caricare il veicolo. Lo inserisca qui Lei stesso.",
   "quote": {
     "fetch": "Ottieni la valutazione auto-i-dat",
     "refetch": "Ottieni di nuovo",
-    "needsInputs": "Inserire la prima immatricolazione e il chilometraggio per ottenere la valutazione.",
-    "stale": "Prima immatricolazione o chilometraggio modificati — questa valutazione auto-i-dat non è più valida. Ottenerla di nuovo.",
+    "needsInputs": "Inserisca la prima immatricolazione e il chilometraggio per ottenere la valutazione.",
+    "stale": "Prima immatricolazione o chilometraggio modificati — questa valutazione auto-i-dat non è più valida. La ottenga di nuovo.",
     "notInContract": "Valutazione non compresa nel contratto con auto-i-dat.",
     "noConnection": "Nessun fornitore di dati veicolo collegato.",
-    "unavailable": "La valutazione auto-i-dat non è al momento disponibile. Riprovare più tardi.",
+    "unavailable": "La valutazione auto-i-dat non è al momento disponibile. Riprovi più tardi.",
     "noCatalogueVariant": "auto-i-dat non può valutare un veicolo senza variante di catalogo.",
     "failed": "Non è stato possibile ottenere la valutazione auto-i-dat.",
     "missing": {
-      "firstRegistration": "Inserite la prima immatricolazione.",
-      "mileage": "Inserite il chilometraggio."
+      "firstRegistration": "Inserisca la prima immatricolazione.",
+      "mileage": "Inserisca il chilometraggio."
     },
     "mileageAboveLimit": "Al massimo {{limit}} per la valutazione auto-i-dat."
   },
   "deductionMissing": {
-    "label": "Inserite la denominazione.",
-    "amount": "Inserite l’importo."
+    "label": "Inserisca la denominazione.",
+    "amount": "Inserisca l’importo."
   },
   "missing": {
-    "vin": "Inserite il VIN.",
-    "make": "Inserite la marca.",
-    "model": "Inserite il modello.",
-    "finalOffer": "Inserite l'offerta di permuta.",
-    "vinFromConfiguration": "La configurazione non indica alcun VIN. Inseritelo prima nella configurazione."
+    "vin": "Inserisca il VIN.",
+    "make": "Inserisca la marca.",
+    "model": "Inserisca il modello.",
+    "finalOffer": "Inserisca l'offerta di permuta.",
+    "vinFromConfiguration": "La configurazione non indica alcun VIN. Lo inserisca prima nella configurazione."
   }
 }

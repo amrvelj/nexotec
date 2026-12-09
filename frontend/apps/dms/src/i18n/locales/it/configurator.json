@@ -16,7 +16,7 @@
     "title": "Trova il veicolo",
     "idLabel": "Identificare il veicolo",
     "idHint": "VIN, targa, numero di matricola, approvazione del tipo o codice di fabbrica — un solo campo, il sistema riconosce quale.",
-    "idMissing": "Inserite ciò che si cerca: VIN, targa, numero di matricola, approvazione del tipo o codice di fabbrica.",
+    "idMissing": "Inserisca ciò che si cerca: VIN, targa, numero di matricola, approvazione del tipo o codice di fabbrica.",
     "manual": "Configura manualmente",
     "browse": "Sfoglia il catalogo",
     "unverifiedNote": "Configurazione manuale — contrassegnata come «non verificata» finché non è associata a una voce di catalogo. Nessuna valutazione, nessuna pubblicazione fino ad allora."
@@ -73,9 +73,9 @@
       "drivetrain": "Trazione",
       "energyLabel": "Etichetta energetica"
     },
-    "retired": "Non più disponibile — scegli un valore attuale",
-    "yearMonthInvalid": "Inserire il mese come MM.AAAA, p. es. 04.2026.",
-    "retiredSaveError": "Non più disponibile: {{fields}}. Scegli un valore attuale prima di salvare.",
+    "retired": "Non più disponibile — scelga un valore attuale",
+    "yearMonthInvalid": "Inserisca il mese come MM.AAAA, p. es. 04.2026.",
+    "retiredSaveError": "Non più disponibile: {{fields}}. Scelga un valore attuale prima di salvare.",
     "codedRequiredSaveError": "Da scegliere prima di salvare: {{fields}}.",
     "codedLocked": "Ripreso dal catalogo — non modificabile.",
     "listUnavailable": "Impossibile caricare l'elenco",
@@ -155,7 +155,7 @@
     "unavailable": {
       "title": "Immagini non disponibili",
       "body": "Le immagini non sono disponibili per questo account.",
-      "uploadNote": "La vostra azienda potrà aggiungere qui le proprie foto non appena il caricamento manuale sarà disponibile."
+      "uploadNote": "La sua azienda potrà aggiungere qui le proprie foto non appena il caricamento manuale sarà disponibile."
     },
     "empty": "Questa variante non ha immagini nello specchio del catalogo.",
     "bildArt": {
@@ -201,7 +201,7 @@
     "existingVehicle": {
       "title": "Veicolo già noto — {{number}}",
       "reuse": "Riprendere la sua configurazione",
-      "noVariant": "Nessuna voce di catalogo — sfogliare il catalogo o configurare manualmente."
+      "noVariant": "Nessuna voce di catalogo — sfogli il catalogo o configuri manualmente."
     },
     "reuseModeMismatch": "Questa configurazione è in modalità «{{mode}}» e non può essere usata qui.",
     "variantsTitle": "Di quale variante si tratta?",
@@ -212,33 +212,33 @@
       "firstRegistration": "Prima immatricolazione {{value}}"
     },
     "plateRecords": {
-      "wechselschild": "Targa intercambiabile — la targa è attribuita a più veicoli. Scegliere quello presente.",
-      "conflict": "Il registro segnala dati contraddittori per questa targa. Scegliere il veicolo giusto; la contraddizione è stata segnalata.",
-      "several": "Diverse ricerche precedenti citano questo numero di matricola. Scegliere il veicolo presente."
+      "wechselschild": "Targa intercambiabile — la targa è attribuita a più veicoli. Scelga quello presente.",
+      "conflict": "Il registro segnala dati contraddittori per questa targa. Scelga il veicolo giusto; la contraddizione è stata segnalata.",
+      "several": "Diverse ricerche precedenti citano questo numero di matricola. Scelga il veicolo presente."
     },
-    "none": "Nessuna corrispondenza. Sfogliare il catalogo qui sotto o configurare manualmente.",
+    "none": "Nessuna corrispondenza. Sfogli il catalogo qui sotto o configuri manualmente.",
     "pickerEmpty": "Nessun candidato",
     "productionYears": "{{from}}–{{to}}",
     "inProduction": "dal {{from}}",
     "listPriceOfYear": "Prezzo di listino {{year}}: {{price}}",
     "notFittingRegistration": "non corrisponde alla 1ª immatricolazione {{year}}",
     "notes": {
-      "vin_decode_not_entitled": "Interrogazione VIN non compresa nel contratto – identificare il veicolo tramite targa, numero di matricola o approvazione del tipo.",
-      "no_provider_connection": "Nessun fornitore di dati veicolo collegato — sfogliare il catalogo o configurare manualmente.",
+      "vin_decode_not_entitled": "Interrogazione VIN non compresa nel contratto – identifichi il veicolo tramite targa, numero di matricola o approvazione del tipo.",
+      "no_provider_connection": "Nessun fornitore di dati veicolo collegato — sfogli il catalogo o configuri manualmente.",
       "plate_lookup_not_entitled": "La ricerca per targa non è abilitata per questo account.",
-      "plate_lookup_failed": "La ricerca per targa presso il fornitore non è riuscita. Riprovare più tardi.",
+      "plate_lookup_failed": "La ricerca per targa presso il fornitore non è riuscita. Riprovi più tardi.",
       "plate_cache_hit": "Da una ricerca precedente (non fatturata di nuovo).",
       "plate_not_found": "Nessun veicolo è registrato per questa targa.",
-      "provider_not_entitled": "L'identificazione dei veicoli non è attivata per questo conto — cercare nel catalogo o configurare manualmente.",
-      "provider_unavailable": "Il fornitore di dati veicolo non è raggiungibile. I veicoli noti vengono comunque trovati; riprovare più tardi."
+      "provider_not_entitled": "L'identificazione dei veicoli non è attivata per questo conto — cerchi nel catalogo o configuri manualmente.",
+      "provider_unavailable": "Il fornitore di dati veicolo non è raggiungibile. I veicoli noti vengono comunque trovati; riprovi più tardi."
     }
   },
   "bestMatch": {
     "title": "Migliore corrispondenza",
     "hint": "Richiede il prezzo a nuovo per l'anno modello di questo veicolo. Il risultato è una proposta da confermare.",
     "missing": {
-      "newPrice": "Inserite il prezzo a nuovo.",
-      "source": "Scegliete la fonte del prezzo a nuovo."
+      "newPrice": "Inserisca il prezzo a nuovo.",
+      "source": "Scelga la fonte del prezzo a nuovo."
     },
     "newPrice": "Prezzo a nuovo (CHF)",
     "source": {
@@ -252,7 +252,7 @@
     "proposal": "Proposta: {{label}}",
     "matchCode": {
       "1": "Corrispondenza univoca",
-      "2": "Migliore corrispondenza possibile — verificare prima di confermare"
+      "2": "Migliore corrispondenza possibile — verifichi prima di confermare"
     },
     "fields": {
       "typeApprovalNumber": "Approvazione del tipo",
@@ -274,15 +274,15 @@
     "field": "Campo",
     "current": "Configurazione",
     "catalogue": "Catalogo",
-    "overridden": "modificato da voi",
+    "overridden": "modificato da Lei",
     "apply": "Applicare la selezione",
-    "noneChosen": "Scegliete almeno un campo da applicare.",
+    "noneChosen": "Scelga almeno un campo da applicare.",
     "error": "L'aggiornamento non è riuscito."
   },
   "details": {
     "notInContract": {
-      "title": "Non nel vostro contratto",
-      "body": "auto-i-dat non fornisce questi dati per il vostro accesso: l'opzione non è in licenza. Non appena un test della connessione rileva l'opzione come in licenza, vengono caricati alla prossima apertura."
+      "title": "Non nel suo contratto",
+      "body": "auto-i-dat non fornisce questi dati per il suo accesso: l'opzione non è in licenza. Non appena un test della connessione rileva l'opzione come in licenza, vengono caricati alla prossima apertura."
     },
     "unavailable": {
       "title": "Al momento non disponibile presso il fornitore",
@@ -309,7 +309,7 @@
     },
     "state": {
       "present": "Caricato",
-      "notInContract": "Non nel vostro contratto",
+      "notInContract": "Non nel suo contratto",
       "unavailable": "Non disponibile",
       "notLoaded": "Non ancora caricato"
     },

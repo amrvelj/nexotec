@@ -20,7 +20,7 @@
     "existing": "Gruppo esistente",
     "newName": "Nome del gruppo",
     "pick": "Scegliere il gruppo",
-    "searchPlaceholder": "Digitare un nome per cercare",
+    "searchPlaceholder": "Digiti un nome per cercare",
     "change": "Scegliere un altro gruppo"
   },
   "legal": {
@@ -45,22 +45,22 @@
     "nothingCommercial": "L'azienda parte «in integrazione». Aliquota IVA, conto bancario e condizioni restano vuoti finché il responsabile non li inserisce nell'amministrazione."
   },
   "missing": {
-    "newGroupName": "Inserite il nome del gruppo.",
-    "group": "Scegliete un gruppo.",
-    "legalName": "Inserite la ragione sociale.",
-    "franchiseType": "Scegliete il legame di marca.",
-    "uid": "Inserite l'IDI.",
-    "phone": "Inserite il numero di telefono.",
-    "street": "Inserite la via.",
-    "houseNumber": "Inserite il numero civico.",
-    "postalCode": "Inserite l'NPA.",
-    "locality": "Inserite la località.",
-    "canton": "Scegliete il cantone.",
-    "firstName": "Inserite il nome.",
-    "lastName": "Inserite il cognome.",
-    "email": "Inserite l'indirizzo e-mail.",
-    "role": "Scegliete la funzione.",
-    "accessRoles": "Scegliete almeno un ruolo principale."
+    "newGroupName": "Inserisca il nome del gruppo.",
+    "group": "Scelga un gruppo.",
+    "legalName": "Inserisca la ragione sociale.",
+    "franchiseType": "Scelga il legame di marca.",
+    "uid": "Inserisca l'IDI.",
+    "phone": "Inserisca il numero di telefono.",
+    "street": "Inserisca la via.",
+    "houseNumber": "Inserisca il numero civico.",
+    "postalCode": "Inserisca l'NPA.",
+    "locality": "Inserisca la località.",
+    "canton": "Scelga il cantone.",
+    "firstName": "Inserisca il nome.",
+    "lastName": "Inserisca il cognome.",
+    "email": "Inserisca l'indirizzo e-mail.",
+    "role": "Scelga la funzione.",
+    "accessRoles": "Scelga almeno un ruolo principale."
   },
   "success": {
     "title": "{{name}} è integrata",
@@ -68,7 +68,7 @@
     "invited": "L'invito a {{email}} è stato inviato; il responsabile è invitato.",
     "nextSteps": "Il responsabile configura IVA, banca, testi e intervalli di numeri nell'amministrazione.",
     "another": "Integrare un'altra azienda",
-    "invitationFailed": "L'invito a {{email}} non ha potuto essere recapitato. Il responsabile è creato; inviate di nuovo l'invito dal ripristino dell'account."
+    "invitationFailed": "L'invito a {{email}} non ha potuto essere recapitato. Il responsabile è creato; invii di nuovo l'invito dal ripristino dell'account."
   },
   "errors": {
     "generic": "Non è stato possibile integrare l'azienda."

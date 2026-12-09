@@ -86,9 +86,9 @@
       "done": "L'invito a {{email}} è stato inviato.",
       "error": "Non è stato possibile concedere l'accesso.",
       "missing": {
-        "firstName": "Inserite il nome.",
-        "lastName": "Inserite il cognome.",
-        "email": "Inserite l'indirizzo e-mail."
+        "firstName": "Inserisca il nome.",
+        "lastName": "Inserisca il cognome.",
+        "email": "Inserisca l'indirizzo e-mail."
       }
     },
     "revokeDialog": {
@@ -101,7 +101,7 @@
       "done": "{{name}} non ha più accesso alla piattaforma.",
       "error": "Non è stato possibile revocare l'accesso.",
       "missing": {
-        "reason": "Inserite un motivo."
+        "reason": "Inserisca un motivo."
       }
     },
     "sessionsOf": "Sessioni di supporto di {{name}}",

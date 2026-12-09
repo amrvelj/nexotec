@@ -64,11 +64,11 @@
   },
   "emptyState": {
     "title": "Nessun contatto ancora",
-    "description": "Crea il tuo primo contatto per iniziare."
+    "description": "Crei il suo primo contatto per iniziare."
   },
   "emptyFilteredState": {
     "title": "Nessun risultato",
-    "description": "Prova un termine di ricerca o un filtro diverso.",
+    "description": "Provi un termine di ricerca o un filtro diverso.",
     "action": "Cancella ricerca e filtri"
   },
   "filters": {
@@ -86,9 +86,9 @@
     "export": "Esporta",
     "print": "Stampa"
   },
-  "createOfferError": "Non è stato possibile creare l’offerta. Riprovare.",
-  "createContractError": "Non è stato possibile creare il contratto. Riprovare.",
-  "doNotContactError": "Non è stato possibile salvare «non contattare». Riprovare.",
+  "createOfferError": "Non è stato possibile creare l’offerta. Riprovi.",
+  "createContractError": "Non è stato possibile creare il contratto. Riprovi.",
+  "doNotContactError": "Non è stato possibile salvare «non contattare». Riprovi.",
   "advisorFilter": {
     "unassigned": "Non assegnato"
   }

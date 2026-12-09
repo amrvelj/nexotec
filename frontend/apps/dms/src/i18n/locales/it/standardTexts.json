@@ -58,10 +58,10 @@
     "seedChanged": "Modello modificato — da verificare"
   },
   "missing": {
-    "appliesTo": "Scegliete per che cosa viene usato il testo.",
-    "slot": "Scegliete la posizione nel documento.",
-    "title": "Inserite una denominazione.",
-    "body": "Inserite il testo.",
+    "appliesTo": "Scelga per che cosa viene usato il testo.",
+    "slot": "Scelga la posizione nel documento.",
+    "title": "Inserisca una denominazione.",
+    "body": "Inserisca il testo.",
     "unchanged": "Il testo è invariato — non c’è nulla da salvare."
   },
   "fields": {

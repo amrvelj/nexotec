@@ -80,9 +80,9 @@
   "photo": {
     "title": "Foto",
     "choose": "Scegli foto",
-    "hint": "PNG o JPEG, al massimo 5 MB. Il tuo manager la vede nell'elenco utenti.",
+    "hint": "PNG o JPEG, al massimo 5 MB. Il suo manager la vede nell'elenco utenti.",
     "upload": "Carica",
     "remove": "Rimuovi",
-    "failed": "Non è stato possibile salvare la foto. Riprova."
+    "failed": "Non è stato possibile salvare la foto. Riprovi."
   }
 }

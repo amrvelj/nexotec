@@ -8,6 +8,6 @@
   "setSubmit": "Applica blocco creditizio",
   "clearSubmit": "Rimuovi blocco creditizio",
   "cancel": "Annulla",
-  "conflict": "Questo contatto è cambiato dopo l’apertura. Ricarica e riprova.",
+  "conflict": "Questo contatto è cambiato dopo l’apertura. Ricarichi e riprovi.",
   "failed": "Impossibile aggiornare il blocco creditizio."
 }
