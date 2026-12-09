@@ -64,11 +64,14 @@ describe('the global shortcuts through the shell (KAN-946)', () => {
   it('«/» focuses the list search', async () => {
     renderContacts()
     const placeholder = i18n.t('contactsList.searchPlaceholder')
-    await screen.findByPlaceholderText(placeholder)
-    const button = await screen.findByRole('button', { name: i18n.t('contactsList.newContact') })
-    // The search takes the focus on load (§ Action Bar), once its data is in: wait for that, or under
-    // load it lands after the move below and the assertion sees the input (KAN-1109). Then start elsewhere.
+    await screen.findByRole('button', { name: i18n.t('contactsList.newContact') })
+    // The search takes the focus on each mount of its action bar (§ Action Bar). The page mounts twice:
+    // once before the session's user is known and again inside the shell (DmsShell), so a button found
+    // early can belong to the first, discarded mount, and focusing it does nothing (KAN-1109). Wait for
+    // the settled tree's search to hold the focus, then take the primary action from that tree.
     await waitFor(() => expect(document.activeElement).toBe(screen.getByPlaceholderText(placeholder)))
+    const button = document.querySelector<HTMLElement>('[data-shortcut="primary"]')!
+    expect(button.isConnected).toBe(true)
     button.focus()
     expect(document.activeElement).toBe(button)
     fireEvent.keyDown(button, { key: '/' })
