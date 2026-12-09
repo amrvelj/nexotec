@@ -22,7 +22,7 @@
     "tradeInValueCaption": "Eintauschwert"
   },
   "spec": {
-    "firstRegistrationDate": "Erstzulassung",
+    "firstRegistrationDate": "Erstinverkehrsetzung",
     "odometerKm": "Kilometerstand",
     "stockNumber": "Lagernummer",
     "chassisNumber": "Chassisnummer",
@@ -147,7 +147,7 @@
       "Aussenfarbe": "Keine Farbe hinterlegt.",
       "Aufbau": "Keine Karosserieform hinterlegt.",
       "Kilometer": "Kein Kilometerstand hinterlegt.",
-      "InvSetzJahr": "Keine Erstzulassung hinterlegt.",
+      "InvSetzJahr": "Keine Erstinverkehrsetzung hinterlegt.",
       "Energieetikette": "Energieetikette fehlt für Neuwagen unter 2'000 km.",
       "Marke": "Keine Marke hinterlegt.",
       "Typ": "Kein Modell hinterlegt.",

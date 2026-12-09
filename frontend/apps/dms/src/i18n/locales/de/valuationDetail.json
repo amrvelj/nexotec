@@ -24,7 +24,7 @@
     "createOfferUsed": "Nicht möglich: Die Bewertung ist bereits als verwendet markiert.",
     "createOfferNoSales": "Nicht möglich: Dieser Betrieb hat das Modul Verkauf nicht.",
     "createOfferNoVin": "Nicht möglich: Die Bewertung nennt kein Fahrzeug mit VIN, das als Eintausch übernommen werden kann.",
-    "createOfferChassisNeedsConfiguration": "Nicht möglich: Die Bewertung nennt eine Fahrgestellnummer, aber keine Konfiguration. Ein Eintausch mit Fahrgestellnummer braucht die Konfiguration mit Marke und Erstzulassung.",
+    "createOfferChassisNeedsConfiguration": "Nicht möglich: Die Bewertung nennt eine Fahrgestellnummer, aber keine Konfiguration. Ein Eintausch mit Fahrgestellnummer braucht die Konfiguration mit Marke und Erstinverkehrsetzung.",
     "attachContact": "Kontakt zuordnen",
     "attachContactUsed": "Nicht möglich: Die Bewertung ist verwendet; ihr Kontakt kommt vom unterzeichneten Vertrag.",
     "attachContactOpenContract": "Nicht möglich: Ein offener Vertrag führt diese Bewertung als Eintausch; ihr Kontakt kommt bei der Unterzeichnung von diesem Vertrag."
@@ -45,7 +45,7 @@
     "vin": "VIN",
     "plate": "Kontrollschild",
     "mileage": "Kilometerstand",
-    "firstRegistration": "Erstzulassung",
+    "firstRegistration": "Erstinverkehrsetzung",
     "contact": "Kontakt"
   },
   "noteCard": {

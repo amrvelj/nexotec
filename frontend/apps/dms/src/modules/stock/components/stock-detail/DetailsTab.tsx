@@ -355,7 +355,7 @@ export function DetailsTab({
             canReloadCatalogueDetails={canReloadCatalogueDetails}
             // KAN-949: the hero above says the first registration and the mileage; the card
             // does not repeat them (it named the date «Erstinverkehrsetzung» beside the
-            // hero's «Erstzulassung»).
+            // hero's «Erstinverkehrsetzung»).
             hostShowsRegistrationAndMileage
           />
           {/* An action, not a field: its reason is said (ADR-061). */}
