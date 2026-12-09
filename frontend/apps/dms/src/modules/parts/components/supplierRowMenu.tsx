@@ -23,6 +23,7 @@ export function buildSupplierRowMenu(t: Translate, supplier: { isSupplier: boole
       label: t('parts.supplier.edit'),
       icon: <Pencil size={16} />,
       onClick: handlers.onEdit,
+      shortcut: 'edit',
       disabled: !supplier.isSupplier,
       disabledReason: supplier.isSupplier ? undefined : t('parts.supplier.notSupplier'),
     })

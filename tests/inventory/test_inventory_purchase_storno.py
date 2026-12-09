@@ -31,6 +31,7 @@ from app.sales.consumers import handle_stock_item_purchased_message, handle_stoc
 from app.sales.models.stock_item_purchase import SalesStockItemPurchase
 from app.sales.services.contract import cancel_contract, confirm_contract, request_invoice
 from tests.inventory.test_inventory_purchase_promotes import VIN, _auth, _create, _events, _purchase, _token
+from tests.race_support import LOCK_WAIT_SECONDS
 from tests.sales.test_sales_contract_edit import _postgres_only_row_locks
 from tests.sales.test_sales_invoiceable_replica import (
     _contract_on,
@@ -644,7 +645,7 @@ def test_a_publish_racing_a_storno_waits_for_it_and_is_then_refused(client, db_s
         time.sleep(0.8)
         blocked_while_held = sender.is_alive()
         holding.commit()
-        sender.join(10)
+        sender.join(LOCK_WAIT_SECONDS)
     finally:
         holding.close()
 

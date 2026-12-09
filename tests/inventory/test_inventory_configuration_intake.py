@@ -26,6 +26,7 @@ from app.inventory.services.stock_item import create_stock_item
 from app.vehicle.models.configuration import ConfigurationMode
 from app.vehicle.services import configuration as configuration_service
 from tests.configuration_test_support import stock_configuration_id
+from tests.race_support import LOCK_WAIT_SECONDS
 from tests.sales.test_sales_contract_edit import _postgres_only_row_locks
 from tests.token_support import dealer_group_of
 
@@ -392,7 +393,7 @@ def test_an_attach_waits_for_a_create_linking_the_same_configuration_and_is_then
         time.sleep(0.8)
         blocked_while_held = sender.is_alive()
         holding.commit()
-        sender.join(10)
+        sender.join(LOCK_WAIT_SECONDS)
     finally:
         holding.close()
 

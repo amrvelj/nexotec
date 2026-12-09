@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Button, Group, Stack, Title } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Cog, Download, Plus, Printer } from 'lucide-react'
+import { Cog, Download, Printer } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
   ActionBar,
@@ -22,6 +22,7 @@ import {
   sortSpecFromQueryParam,
   sortSpecToQueryParam,
   ViewsAndFilters,
+  PrimaryActionButton,
 } from '@nexotec/ui-kit'
 import { api } from '../../../api/client'
 import type {
@@ -224,9 +225,7 @@ export function ArticlesListPage() {
 
   // An action the role may not write is hidden (ADR-104).
   const newArticleButton = canWrite ? (
-    <Button leftSection={<Plus size={16} />} onClick={() => setCreateOpen(true)}>
-      {t('parts.articles.newArticle')}
-    </Button>
+    <PrimaryActionButton onClick={() => setCreateOpen(true)}>{t('parts.articles.newArticle')}</PrimaryActionButton>
   ) : undefined
 
   return (

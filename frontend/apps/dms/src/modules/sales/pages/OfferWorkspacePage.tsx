@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Alert, Button, Group, Loader, NumberInput, Stack, Text, Title } from '@mantine/core'
+import { CircleAlert } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { ChfInput, OverviewCard, RowMenu, StickyActionFooter, useOverlay, useSetBreadcrumb } from '@nexotec/ui-kit'
 import { api, ApiError } from '../../../api/client'
@@ -82,6 +83,7 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
   }
 
   const [generateOpen, setGenerateOpen] = useState(false)
+  const [missingShown, setMissingShown] = useState(false)
   // KAN-327 — a price typed inside useDebouncedNumberField's 500 ms window is
   // not yet a save (the field does not flush on blur), so `saves.pending`
   // alone would let Continue open Generate on the offer without it — and
@@ -349,21 +351,34 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
       <StickyActionFooter
         primaryDisabledReason={continueDisabledReason}
         missingLabel={
-          missing.length > 0
-            ? `${t('offerWorkspace.missing')}: ${missing.map((m) => t(`offerContainers.${m.id === 'trade_in' ? 'tradeIn' : m.id}`)).join(', ')}`
-            : null
+          missing.length > 0 ? (
+            // KAN-948: a click with something missing says so here, as an alert (§ Forms: «Let
+            // the user submit and show them what is wrong»).
+            <Text
+              component="span"
+              role={missingShown ? 'alert' : undefined}
+              c={missingShown ? 'red' : undefined}
+              fw={missingShown ? 600 : undefined}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+            >
+              {missingShown && <CircleAlert size={16} aria-hidden />}
+              {`${t('offerWorkspace.missing')}: ${missing.map((m) => t(`offerContainers.${m.id === 'trade_in' ? 'tradeIn' : m.id}`)).join(', ')}`}
+            </Text>
+          ) : null
         }
         primaryAction={
+          // § Forms: disabled only while a request is in flight (a save still pending), or where
+          // the deal refuses it (a live contract, a do-not-contact contact) — never because a
+          // section is incomplete (KAN-948).
           <Button
             disabled={
               readOnly ||
-              missing.length > 0 ||
               selectedContact?.lifecycleStatus === 'do_not_contact' ||
               pricingUnsaved ||
               leasingUnsaved ||
               saves.pending > 0
             }
-            onClick={() => setGenerateOpen(true)}
+            onClick={() => (missing.length > 0 ? setMissingShown(true) : setGenerateOpen(true))}
           >
             {t('offerWorkspace.continue')}
           </Button>

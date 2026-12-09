@@ -34,6 +34,7 @@ from tests.aftersales.service_order_support import (
 from tests.identity_support import create_user
 from tests.money_search import models_in, money_fields
 from tests.postgres_only import ROW_LOCKS
+from tests.race_support import LOCK_WAIT_SECONDS
 from tests.route_walk import api_routes
 
 
@@ -611,7 +612,7 @@ def test_two_people_starting_on_each_others_orders_at_once_both_finish(client, d
     for thread in threads:
         thread.start()
     for thread in threads:
-        thread.join(timeout=30)
+        thread.join(timeout=LOCK_WAIT_SECONDS)
     assert not errors, errors
     db_session.expire_all()
     running = {c.user_id: c.service_order_id for c in db_session.scalars(

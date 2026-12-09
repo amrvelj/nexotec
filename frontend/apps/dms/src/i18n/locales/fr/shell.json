@@ -84,5 +84,23 @@
     "title": "Cette page est réservée à l'administrateur de l'entreprise",
     "body": "L'administration de l'entreprise est configurée par son administrateur. Si vous avez besoin d'une modification ici, adressez-vous à l'administrateur de votre entreprise.",
     "toDashboard": "Vers le tableau de bord"
+  },
+  "shortcuts": {
+    "title": "Raccourcis clavier",
+    "keyColumn": "Touche",
+    "actionColumn": "Effet",
+    "globalSearch": "Ouvrir la recherche globale",
+    "screenSearch": "Aller dans la recherche de cet écran",
+    "sidebar": "Replier ou déplier la barre latérale",
+    "primary": "Créer une nouvelle entrée («Nouveau …» de la liste)",
+    "edit": "Modifier la ligne ou la fiche sélectionnée",
+    "escape": "Vider la recherche ou fermer la boîte de dialogue",
+    "open": "Ouvrir la ligne sélectionnée",
+    "sheet": "Afficher tous les raccourcis",
+    "keys": {
+      "ctrlK": "Ctrl+K",
+      "enter": "Entrée",
+      "escape": "Échap"
+    }
   }
 }

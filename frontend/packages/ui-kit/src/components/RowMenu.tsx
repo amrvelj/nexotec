@@ -1,7 +1,8 @@
-import { forwardRef, Fragment, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { forwardRef, Fragment, useEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { Menu } from "@mantine/core";
 import { MoreHorizontal } from "lucide-react";
 import { radius, semantic, slate } from "../tokens";
+import { EDIT_SHORTCUT_ATTRIBUTE, EDIT_SHORTCUT_EVENT } from "../shell/shortcuts";
 
 export interface RowMenuAction {
   label: string;
@@ -11,6 +12,10 @@ export interface RowMenuAction {
    * menu). A disabled item with no reason is a defect, not a shortcut. */
   disabled?: boolean;
   disabledReason?: string;
+  /** § Keyboard, `E` (KAN-946): this action edits the entity — the shortcut runs it. Set only on
+   * a real edit (opens the entity's editor); the `edit` group also holds changes such as «Übernehmen»
+   * or «Aktivieren», which a single key must never fire. */
+  shortcut?: "edit";
 }
 
 /**
@@ -47,8 +52,25 @@ export function RowMenu({ groups, ariaLabel, trigger }: RowMenuProps) {
     (section) => section.actions.length > 0
   );
 
+  // § Keyboard, `E` (KAN-946): «edit the focused row / record» is this menu's action marked
+  // `shortcut: "edit"`, when enabled — the shell asks the focused row's menu, else the record header's.
+  const markedEdit = groups.edit?.find((action) => action.shortcut === "edit" && !action.disabled);
+  const hasEdit = markedEdit !== undefined;
+  const editRef = useRef<HTMLSpanElement>(null);
+  const runEdit = useRef<(() => void) | undefined>(undefined);
+  runEdit.current = markedEdit?.onClick;
+  useEffect(() => {
+    const element = editRef.current;
+    if (!element) return;
+    const listener = () => runEdit.current?.();
+    element.addEventListener(EDIT_SHORTCUT_EVENT, listener);
+    return () => element.removeEventListener(EDIT_SHORTCUT_EVENT, listener);
+  }, [hasEdit]);
+
   return (
-    <Menu shadow="md" width={220} position="bottom-end" withinPortal>
+    <>
+      {hasEdit && <span ref={editRef} hidden {...{ [EDIT_SHORTCUT_ATTRIBUTE]: "" }} />}
+      <Menu shadow="md" width={220} position="bottom-end" withinPortal>
       <Menu.Target>{trigger ?? <DefaultTrigger ariaLabel={ariaLabel} />}</Menu.Target>
       {/* React events bubble through the portal: an item's click, Enter or
           Space must not also reach a row that activates on them (KAN-252). */}
@@ -80,7 +102,8 @@ export function RowMenu({ groups, ariaLabel, trigger }: RowMenuProps) {
           </Fragment>
         ))}
       </Menu.Dropdown>
-    </Menu>
+      </Menu>
+    </>
   );
 }
 

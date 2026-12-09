@@ -32,6 +32,7 @@ from tests.contact.test_contact_vehicle_party_future_holder import (  # noqa: F4
     _never_inverted,
     _vehicle,
 )
+from tests.race_support import LOCK_WAIT_SECONDS
 
 LOCK_ROW = "SELECT 1 FROM vehicle_party WHERE id = :id FOR NO KEY UPDATE"
 
@@ -69,7 +70,7 @@ def _race(engine, *, older_id, newer_id, write) -> None:
         except Exception as exc:  # noqa: BLE001
             errors.append(exc)
             refresh.rollback()
-        writer.join(timeout=30)
+        writer.join(timeout=LOCK_WAIT_SECONDS)
 
     assert not writer.is_alive()
     assert errors == []

@@ -31,6 +31,7 @@ from app.inventory.schemas.stock_item import StockItemCreate
 from app.inventory.services import publishing as publishing_service
 from app.inventory.services import stock_item as stock_item_service
 from tests.integration.test_integration_gateway import _make_provider
+from tests.race_support import LOCK_WAIT_SECONDS
 from tests.sales.test_sales_contract_edit import _postgres_only_row_locks
 
 
@@ -178,7 +179,7 @@ def test_a_save_with_the_same_if_match_waits_for_the_one_in_progress_and_is_refu
         time.sleep(0.8)
         blocked_while_held = sender.is_alive()
         holding.commit()
-        sender.join(10)
+        sender.join(LOCK_WAIT_SECONDS)
     finally:
         holding.close()
 

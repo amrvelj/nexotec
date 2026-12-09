@@ -579,6 +579,24 @@ function DmsShellInner({ children }: { children: ReactNode }) {
   })
 
   if (!user) return <>{children}</>
+  // KAN-946: only the shortcuts that work (the review); the grid's ↑ ↓, ⌘↵ and Space, a form's
+  // ⌘↵ and the whole Esc chain are KAN-1101's.
+  const k = (key: string) => t(`shell.shortcuts.${key}`)
+  const shortcutSheet = {
+    title: k('title'),
+    keyColumn: k('keyColumn'),
+    actionColumn: k('actionColumn'),
+    rows: [
+      { keys: ['⌘K', k('keys.ctrlK')], action: k('globalSearch') },
+      { keys: ['/'], action: k('screenSearch') },
+      { keys: ['['], action: k('sidebar') },
+      { keys: ['N'], action: k('primary') },
+      { keys: ['E'], action: k('edit') },
+      { keys: [k('keys.enter')], action: k('open') },
+      { keys: [k('keys.escape')], action: k('escape') },
+      { keys: ['?'], action: k('sheet') },
+    ],
+  }
 
   return (
     <AppShell
@@ -586,6 +604,8 @@ function DmsShellInner({ children }: { children: ReactNode }) {
       onToggleCollapsed={() => setSidebarCollapsed(!sidebarCollapsed)}
       // KAN-924: the browser tab names the screen and «Nexotec».
       documentTitle={(page) => formatDocumentTitle(t, page)}
+      // KAN-946: the sheet `?` opens (§ Keyboard).
+      shortcutSheet={shortcutSheet}
       sidebar={{
         brand: <BrandMark />,
         productName: 'Nexotec',

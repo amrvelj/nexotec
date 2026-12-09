@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Button, Group, Stack, Title } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Plus, Wrench } from 'lucide-react'
+import { Wrench } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
   ActionBar,
@@ -22,6 +22,7 @@ import {
   sortSpecToQueryParam,
   useSetBreadcrumb,
   ViewsAndFilters,
+  PrimaryActionButton,
 } from '@nexotec/ui-kit'
 import { api } from '../../../api/client'
 import type { GridSchemaRead, ServiceOrderPage, ServiceOrderSummary } from '../../../api/types'
@@ -330,9 +331,7 @@ export function ServiceOrdersListPage() {
   }
 
   const newOrderButton = canWrite ? (
-    <Button leftSection={<Plus size={16} />} onClick={() => setCreateOpen(true)}>
-      {t('serviceOrders.newOrder')}
-    </Button>
+    <PrimaryActionButton onClick={() => setCreateOpen(true)}>{t('serviceOrders.newOrder')}</PrimaryActionButton>
   ) : undefined
 
   return (
