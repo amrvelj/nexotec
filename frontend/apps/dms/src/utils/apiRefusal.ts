@@ -593,6 +593,8 @@ const REASON_KEYS: Record<string, string> = {
       'service_order_billing_invoiced',
       'service_order_billing_take_back_reason_required',
       'service_order_billing_taker_not_acting',
+      // KAN-964 criterion 7 — the package cannot name the car (a dangling vehicle record).
+      'service_order_billing_vehicle_record_missing',
       // KAN-815 — the quality check at the desk (section 3.6, checks 33, 34).
       'service_order_check_failed_open',
       'service_order_check_not_needed',
