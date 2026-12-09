@@ -1,7 +1,7 @@
 {
   "title": "Fahrzeuge",
   "newVehicle": "Neues Fahrzeug",
-  "searchPlaceholder": "VIN, Fahrzeugnummer, Stammnummer oder Kennzeichen suchen…",
+  "searchPlaceholder": "VIN, Fahrzeugnummer, Stammnummer oder Kontrollschild suchen…",
   "loadError": "Fahrzeuge konnten nicht geladen werden.",
   "columns": {
     "vehicleNumber": "Fahrzeugnr.",
@@ -26,7 +26,7 @@
   },
   "picker": {
     "wechselschildTitle": "Mehrere Fahrzeuge teilen dieses Wechselschild — bitte wählen",
-    "conflictTitle": "Dieses Kennzeichen passt zu mehreren Fahrzeugen ohne gemeinsame Zuordnung — bitte das richtige wählen",
+    "conflictTitle": "Dieses Kontrollschild passt zu mehreren Fahrzeugen ohne gemeinsame Zuordnung — bitte das richtige wählen",
     "empty": "Keine Kandidaten gefunden"
   },
   "emptyState": {

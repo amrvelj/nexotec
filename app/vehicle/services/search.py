@@ -8,13 +8,14 @@ import uuid
 from dataclasses import dataclass
 
 from sqlalchemy import or_, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.core.config import get_settings
 from app.core.own_session import own_session
 from app.core.pagination import SortPageParams, count_capped, paginate_query_sorted
 from app.core.sorting import build_page_for_sort
 from app.core.validators import is_valid_vin, normalise_vin
+from app.vehicle.models.catalogue import ModelGroup, ModelVariant
 from app.vehicle.models.configuration import VehicleConfiguration
 from app.vehicle.models.vehicle_mdm import VehicleIdentifierKind, VehicleMdm
 from app.vehicle.schemas.vehicle_mdm import VehiclePickerCandidate
@@ -207,6 +208,13 @@ def filter_vehicles(
         stmt = stmt.where(or_(VehicleMdm.vin.ilike(like), VehicleMdm.vehicle_number.ilike(like)))
     total, total_is_estimate = count_capped(db, stmt, threshold=get_settings().count_exact_threshold)
     stmt = paginate_query_sorted(stmt, model=VehicleMdm, params=params)
+    # KAN-949: each row names its make and model (`VehicleMdmRead`) — the catalogue chain is
+    # loaded with the page, never lazily per row.
+    stmt = stmt.options(
+        joinedload(VehicleMdm.catalogue_variant).options(
+            joinedload(ModelVariant.model_group).options(joinedload(ModelGroup.brand))
+        )
+    )
     rows = list(db.scalars(stmt).all())
     page, next_cursor = build_page_for_sort(rows, params)
     return page, next_cursor, total, total_is_estimate

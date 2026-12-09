@@ -68,12 +68,12 @@ describe('StockDetailPage — one term per field, in every language (KAN-924)', 
 
       const tabs = await screen.findAllByRole('tab')
       expect(tabs.map((tab) => tab.textContent?.replace(/\d+$/, '').trim())).toEqual(EXPECTED[lng].tabs)
-      // The hero's spec grid and the commercial card say the same word as
-      // the configuration card (configurator.summary.mileage), and the
-      // figure carries its unit.
+      // The hero's spec grid says the same word as the configuration card
+      // (configurator.summary.mileage), and the figure carries its unit.
+      // KAN-949: the page says the mileage once (the hero's, edited there).
       expect(i18n.t('configurator.summary.mileage')).toBe(EXPECTED[lng].mileage)
       const labels = screen.getAllByText(EXPECTED[lng].mileage)
-      expect(labels.length).toBeGreaterThanOrEqual(2)
+      expect(labels).toHaveLength(1)
       expect(within(labels[0].parentElement as HTMLElement).getByText("48'500 km")).toBeInTheDocument()
       for (const stale of ['Odometer', 'Evaluation', 'Inventory', 'Inventaire']) {
         expect(screen.queryByText(stale)).not.toBeInTheDocument()

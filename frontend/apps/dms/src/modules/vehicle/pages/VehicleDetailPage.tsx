@@ -18,6 +18,7 @@ import { SpecificationTab } from '../components/vehicle-detail/SpecificationTab'
 import { OdometerTab } from '../components/vehicle-detail/OdometerTab'
 import { AccessoriesTab } from '../components/vehicle-detail/AccessoriesTab'
 import { useIdempotencyKey } from '../../../hooks/useIdempotencyKey'
+import { vehicleLabel } from '../vehicleLabels'
 import type {
   ContactPage,
   OdometerSource,
@@ -118,15 +119,19 @@ export function VehicleDetailPage() {
   })
 
   const vehicle = vehicleQuery.data
+  // KAN-949: the car is named by its make and model (the record's catalogue match); the
+  // vehicle number stays the business key beside the VIN, and names a record not yet matched.
+  const carName = vehicle ? vehicleLabel([vehicle.make, vehicle.model]) : ''
+  const title = vehicle ? carName || vehicle.vehicleNumber : null
 
   // KAN-63 — the breadcrumb must show the same human-readable label the
-  // header's own <DetailHeader title> already renders (vehicleNumber),
-  // never the raw route param — that used to leak the UUIDv7 primary key
-  // into the most prominent chrome on the page.
+  // header's own <DetailHeader title> already renders, never the raw route
+  // param — that used to leak the UUIDv7 primary key into the most
+  // prominent chrome on the page.
   useSetBreadcrumb([
     t('shell.nav.masterData'),
     { label: t('shell.nav.vehicles'), href: '/vehicles' },
-    vehicle?.vehicleNumber ?? t('vehicleDetail.header.vehicleFallback'),
+    title ?? t('vehicleDetail.header.vehicleFallback'),
   ])
 
   // KAN-266: one Idempotency-Key per submission of each create — a retry
@@ -315,8 +320,8 @@ export function VehicleDetailPage() {
       <DetailHeader
         labels={{ moreActions: t('common.moreActions') }}
         entityMark={<Car size={24} />}
-        title={vehicle.vehicleNumber}
-        businessKey={vehicle.vin}
+        title={title ?? vehicle.vehicleNumber}
+        businessKey={carName ? `${vehicle.vehicleNumber} · ${vehicle.vin}` : vehicle.vin}
         badges={
           <>
             <Badge variant="light">{t(`vehiclesList.status.${vehicle.vehicleStatus}`)}</Badge>

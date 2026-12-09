@@ -2,7 +2,7 @@ import { useId, useState } from 'react'
 import { Button } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { radius, semantic, slate, spacing } from '@nexotec/ui-kit'
-import { formatCurrencyChf, formatDate } from '../../../../utils/format'
+import { formatCurrencyChf, formatDate, formatSignedCurrencyChf } from '../../../../utils/format'
 import { translatedLedgerCategoryLabel } from '../../stockOptions'
 import { RecordCostDialog } from './RecordCostDialog'
 import type { LedgerCategory, LedgerEntryRead } from '../../../../api/types'
@@ -27,12 +27,6 @@ interface WagenbuchTabProps {
 function effectOnResult(entry: LedgerEntryRead): number {
   const amount = Number(entry.amount)
   return entry.direction === 'revenue' ? amount : -amount
-}
-
-/** One sign, then the amount: «+CHF 24'500.00», «−CHF 480.00» — never the
- * number's own minus after ours (KAN-146: «−-CHF 24'500.00»). */
-function signedChf(effect: number): string {
-  return `${effect >= 0 ? '+' : '−'}${formatCurrencyChf(Math.abs(effect))}`
 }
 
 /**
@@ -109,7 +103,9 @@ export function WagenbuchTab({ entries, locale, onRecordCost, leftStockDate = nu
                       color: effectOnResult(entry) > 0 ? semantic.success.text : slate[9],
                     }}
                   >
-                    {signedChf(effectOnResult(entry))}
+                    {/* KAN-949: one sign, spaced as the result's negative amount: «+ CHF 24'500.00»,
+                        «− CHF 480.00» (KAN-146: never «−-CHF …»). */}
+                    {formatSignedCurrencyChf(effectOnResult(entry))}
                   </td>
                   <td style={{ padding: spacing.sm, color: slate[5] }}>
                     {entry.isAuto ? t('stockDetail.wagenbuch.auto') : t('stockDetail.wagenbuch.manual')}

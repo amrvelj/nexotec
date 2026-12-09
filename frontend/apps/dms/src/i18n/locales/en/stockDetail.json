@@ -32,7 +32,6 @@
   },
   "commercial": {
     "title": "Commercial",
-    "odometerKm": "Mileage",
     "listPrice": "List price",
     "effectivePrice": "Effective price"
   },
@@ -40,7 +39,8 @@
     "title": "Vehicle",
     "vehicleLabel": "Label",
     "vehicleLabelFollowsConfiguration": "The label follows the vehicle's configuration.",
-    "vehicleId": "Vehicle ID"
+    "vehicleNumber": "Vehicle no.",
+    "openVehicle": "Open vehicle record"
   },
   "errors": {
     "failedToLoad": "Failed to load",
@@ -137,7 +137,8 @@
     }
   },
   "publishing": {
-    "blockingBannerTitle": "{{count, number}} item(s) are blocking publication",
+    "blockingBannerTitle_one": "{{count, number}} item is blocking publication",
+    "blockingBannerTitle_other": "{{count, number}} items are blocking publication",
     "blockingCondition": {
       "Lagerstatus": "A factory order is not in stock yet.",
       "Bilder": "No photos of your own yet.",
@@ -232,6 +233,8 @@
   "evaluation": {
     "title": "Valuation",
     "empty": "This vehicle has no valuation yet.",
+    "emptyCanCreate": "Use «New valuation» to value this vehicle here; the valuation then appears in this list.",
+    "emptyCannotCreate": "A valuation is created by someone allowed to write in the Valuations module; it then appears here.",
     "hint": "Valuations belong to the Valuations module: an older one stays as it was and opens there.",
     "newValuation": "New valuation",
     "current": "Current",
@@ -249,7 +252,7 @@
     "edit": "Edit configuration",
     "editContract": "Edit contract",
     "reservedByContract": "A contract reserves this car. While it does, the configuration stays as it is: it can be changed only once that contract is cancelled.",
-    "reloadDetails": "Reload",
+    "reloadDetails": "Reload catalogue data",
     "reloadDetailsHint": "Asks auto-i-dat again for options, colours, tyre data, images and the energy label and replaces the data stored for this business.",
     "reloadDetailsError": "The catalogue data could not be reloaded.",
     "reloadDetailsDone": "Reloaded on {{date}}",

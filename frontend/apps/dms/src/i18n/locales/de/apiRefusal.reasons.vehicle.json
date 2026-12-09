@@ -44,5 +44,5 @@
   "configuration_plate_required": "Ein Fahrzeug ohne VIN wird in der Werkstatt über sein Kontrollschild geführt; das Schild kann nicht geleert werden.",
   "vin_invalid": "Eine VIN hat 17 Buchstaben und Ziffern, ohne I, O und Q; ein Fahrzeug mit erster Inverkehrsetzung vor 1981 kann eine Fahrgestellnummer aus 1 bis 17 Buchstaben und Ziffern haben.",
   "no_best_match": "Für diesen Typenschein und Neupreis wurde keine Übereinstimmung gefunden.",
-  "plate_read_limit_reached": "Sie haben in kurzer Zeit die Kennzeichen vieler Fahrzeuge angesehen. Bitte versuchen Sie es später erneut."
+  "plate_read_limit_reached": "Sie haben in kurzer Zeit die Kontrollschilder vieler Fahrzeuge angesehen. Bitte versuchen Sie es später erneut."
 }

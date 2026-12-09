@@ -269,7 +269,7 @@
   "linkVehicle": {
     "title": "Fahrzeug verknüpfen",
     "search": "Fahrzeug suchen",
-    "searchPlaceholder": "VIN, Fahrzeugnummer, Kennzeichen…",
+    "searchPlaceholder": "VIN, Fahrzeugnummer, Kontrollschild…",
     "role": "Rolle",
     "confirm": "Verknüpfen",
     "error": "Das Fahrzeug konnte nicht verknüpft werden.",
