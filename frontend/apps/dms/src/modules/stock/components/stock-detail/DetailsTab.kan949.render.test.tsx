@@ -10,7 +10,7 @@ import type { StockItemRead } from '../../../../api/types'
 
 // KAN-949 (E2E 2026-12-03, S-000004 / F-000004): the stock detail showed «Fahrzeug-ID» as a raw
 // UUID; the mileage three times (hero, commercial card, configuration card); one date as
-// «Erstzulassung» in the hero and «Erstinverkehrsetzung» on the configuration card; and a
+// two names for one date (hero and configuration card); and a
 // button «Neu laden» under «Farben» that did not say what it reloads.
 
 afterEach(async () => {
@@ -78,14 +78,16 @@ describe('Stock detail — each fact once, under one name (KAN-949)', () => {
     expect(screen.queryByText('48500')).toBeNull()
   })
 
-  it('names the first registration once, with the hero’s word, never also «Erstinverkehrsetzung»', async () => {
+  it('names the first registration once, in the hero, and the configuration card leaves it out', async () => {
     installFakeBackend(ROUTES)
     renderTab()
 
-    await screen.findByTestId('configuration-technical-data')
+    const card = await screen.findByTestId('configuration-technical-data')
     expect(screen.getAllByText('02.09.2020')).toHaveLength(1)
     expect(screen.getAllByText(i18n.t('stockDetail.spec.firstRegistrationDate'))).toHaveLength(1)
-    expect(screen.queryByText(i18n.t('configurator.summary.firstRegistration'))).toBeNull()
+    expect(within(card).queryByText(i18n.t('configurator.summary.firstRegistration'))).toBeNull()
+    // Anto, 2026-12-09 (1A): one German word for it everywhere.
+    expect(i18n.t('stockDetail.spec.firstRegistrationDate')).toBe('Erstinverkehrsetzung')
   })
 
   it('«Neu laden» under the configuration says what it reloads, in every language', async () => {

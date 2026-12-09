@@ -28,7 +28,7 @@
     "vehicleNumber": "Fahrzeugnr.",
     "stammnummer": "Stammnummer",
     "typeApprovalNumber": "Typengenehmigungsnr.",
-    "firstRegistrationDate": "Erstzulassung",
+    "firstRegistrationDate": "Erstinverkehrsetzung",
     "matchStatus": "Katalogabgleich",
     "vinHeldInStock": "Dieses Fahrzeug steht im Lager Ihres Betriebs. Seine VIN wird am Lagerfahrzeug mit «VIN korrigieren» geändert, damit Lagerfahrzeug, Fahrzeugstamm und Konfiguration dieselbe VIN tragen.",
     "correctVinInStock": "VIN am Lagerfahrzeug {{stockNumber}} korrigieren",

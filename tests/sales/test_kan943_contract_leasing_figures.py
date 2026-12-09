@@ -4,9 +4,8 @@ pending contract through the one `deal_editing` code (ADR-083) and are frozen
 once it is confirmed; the contract document prints them in the contact's
 language.
 
-Not covered here, on purpose: whether `sales.contract.confirmed`'s pricing
-snapshot carries them is a business question open with Anto (KAN-943), so
-that payload is left exactly as it was."""
+`sales.contract.confirmed`'s pricing snapshot carries them too (Anto,
+2026-12-09, 1A); there is no leasing partner on the contract (2A)."""
 
 import importlib.util
 import uuid
@@ -14,10 +13,11 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
-from sqlalchemy import update
+from sqlalchemy import select, update
 
 from app.core.auth import AccessRole
 from app.core.i18n import SwissLanguage
+from app.core.outbox_model import OutboxMessage
 from app.platform.public import KeyValueBlock
 from app.sales.i18n import t
 from app.sales.models.contract import FinancingKind, SalesContract
@@ -169,6 +169,43 @@ def test_a_confirmed_contract_freezes_its_leasing_figures(client):
     assert refused.json()["error"]["details"]["reason"] == "contract_not_pending"
     after = client.get(f"/v1/sales/contracts/{contract['id']}", headers=_bearer(token)).json()
     assert after["leasingTermMonths"] == 48
+
+
+@pytest.mark.usefixtures("app_sessions_on_the_test_engine")
+@pytest.mark.parametrize("leasing", ["leasing", "cash", "cash_with_figures"])
+def test_the_confirmed_snapshot_carries_the_leasing_figures(client, db_session, leasing):
+    """KAN-943 (Anto, 2026-12-09, 1A): the figures freeze into the confirmed
+    contract's pricing snapshot; a cash sale carries the keys as null — also one
+    that still holds a down payment and kilometres without a term, which its
+    document does not print and nobody signed (review of KAN-943)."""
+
+    token = _sales_token(client)
+    offer = {
+        "leasing": lambda: _leasing_offer(client, token),
+        "cash": lambda: _leasing_offer(client, token, leasingTermMonths=None),
+        "cash_with_figures": lambda: _leasing_offer(
+            client, token, leasingDownPayment="5000.00", leasingKmPerYear=15000, leasingTermMonths=None
+        ),
+    }[leasing]()
+    contract = _contract_from(client, token, offer)
+    confirmed = client.post(
+        f"/v1/sales/contracts/{contract['id']}/confirm",
+        headers={**_bearer(token), "If-Match": str(contract["version"])},
+    )
+    assert confirmed.status_code == 200, confirmed.text
+
+    message = db_session.scalars(
+        select(OutboxMessage).where(
+            OutboxMessage.aggregate_id == uuid.UUID(contract["id"]),
+            OutboxMessage.event_type == "sales.contract.confirmed",
+        )
+    ).one()
+    snapshot = message.payload["pricingSnapshot"]
+    figures = {key: snapshot[key] for key in ("leasingDownPayment", "leasingTermMonths", "leasingKmPerYear")}
+    if leasing == "leasing":
+        assert figures == {"leasingDownPayment": "5000.00", "leasingTermMonths": 48, "leasingKmPerYear": 15000}
+    else:
+        assert figures == {"leasingDownPayment": None, "leasingTermMonths": None, "leasingKmPerYear": None}
 
 
 # --- the contract document ---------------------------------------------------

@@ -7,8 +7,9 @@ this context's tables: it calls `supplier_contact` (contact.public), which
 answers with plain values.
 
 The VAT-registration prefill (PRD-Stock, fiktiver Vorsteuerabzug): a contact
-whose VAT status someone confirmed (KAN-295) says it; an unconfirmed private
-individual is not VAT-registered; an unconfirmed business is unknown (None),
+whose VAT status someone confirmed (KAN-295) says it; an unconfirmed «yes» is
+taken too (KAN-1066: it is never a default); otherwise an unconfirmed private
+individual is not VAT-registered and an unconfirmed business is unknown (None),
 so the booking user decides. The purchase dialog applies the same rule to the
 contact it shows (`supplierVatPrefill`, frontend), and the booking audits a
 departure from it.
@@ -65,6 +66,12 @@ class SupplierBusinessPage:
 def vat_registered_prefill(*, contact_type: ContactType, vat_registered: bool, vat_status_confirmed: bool) -> bool | None:
     if vat_status_confirmed:
         return vat_registered
+    # KAN-1066 (Anto, 2026-12-09, option 1): «MwSt-pflichtig = yes» is never a default, so
+    # someone stated it: it prefills even unconfirmed. A wrong tick only skips the notional
+    # input tax deduction (Art. 28a MWSTG), the safe direction. An unconfirmed «no» is the
+    # default and says nothing.
+    if vat_registered:
+        return True
     if contact_type == ContactType.INDIVIDUAL:
         return False
     return None

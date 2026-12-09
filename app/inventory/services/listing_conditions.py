@@ -44,7 +44,7 @@ def compute_blocking_conditions(db: Session, item: StockItem) -> list[BlockingCo
     # been registered yet — so this only blocks a used/demo/Tageszulassung
     # item, which the spec's own wording requires a real date for.
     if item.condition != StockItemCondition.NEW and item.first_registration_date is None:
-        conditions.append(BlockingCondition(field="InvSetzJahr", message="Keine Erstzulassung hinterlegt."))
+        conditions.append(BlockingCondition(field="InvSetzJahr", message="Keine Erstinverkehrsetzung hinterlegt."))
 
     if (
         item.condition == StockItemCondition.NEW
