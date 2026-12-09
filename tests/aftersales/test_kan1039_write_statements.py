@@ -46,10 +46,11 @@ WRITES_PER_ANSWERED_JOB = 5
 # rate), the order's rows once after the position is in (jobs, positions, answers, checks, stays),
 # the running clock and the projection row, then the order's read (as above, with the running
 # clocks of the waiting jobs).
-# KAN-1005 PR-6 raises it by five on this road: the job's last yes, its open «Ergänzung», the
+# KAN-1005 PR-6 raises it by seven on this road: the job's last yes, the lines kept with it and
+# the price changes accepted since (what the customer agreed to), its open «Ergänzung», the
 # order's highest addition number and job sort index (the new job), and the order's price
 # changes in the read — each once, never per job or position.
-POSITION_SELECT_CEILING = 37
+POSITION_SELECT_CEILING = 39
 # The statements of `GET …/billing` after KAN-1039 (all SELECTs): the session guard (2), the order,
 # its rows once (jobs, positions, answers, checks, stays), the billing step, the clocks and the
 # chosen times of its labour by time, the cash rounding, the running clock, the payment terms

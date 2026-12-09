@@ -55,6 +55,7 @@ from app.aftersales.models.service_order import (
     JobAnswerState,
     LabourTimeUnit,
     PositionKind,
+    RateSource,
     ServiceOrder,
     ServiceOrderJob,
     ServiceOrderJobAnswer,
@@ -137,6 +138,35 @@ def answered_lines(db: Session, acceptance: ServiceOrderJobAnswer) -> dict[uuid.
     if not lines:
         return None
     return {line.position_id: Answered(hours=_line_hours(line), price=_line_price(line)) for line in lines}
+
+
+def agreed_lines(
+    db: Session, *, acceptance: ServiceOrderJobAnswer, job: ServiceOrderJob
+) -> dict[uuid.UUID, Answered] | None:
+    """What the customer agreed to per line: the lines kept with his last yes, each with the
+    price of a «Preisänderung» he accepted since, if any (the newest). None for a yes recorded
+    before KAN-1005 PR-1, which kept no lines."""
+
+    kept = answered_lines(db, acceptance)
+    if kept is None:
+        return None
+    accepted = db.execute(
+        select(ServiceOrderPriceChange)
+        .join(ServiceOrderPriceChangeAnswer, ServiceOrderPriceChangeAnswer.price_change_id == ServiceOrderPriceChange.id)
+        .where(
+            ServiceOrderPriceChange.job_id == job.id,
+            ServiceOrderPriceChangeAnswer.result == PriceChangeResult.ACCEPTED,
+            ServiceOrderPriceChange.raised_at >= acceptance.recorded_at,
+        )
+        .order_by(ServiceOrderPriceChange.raised_at, ServiceOrderPriceChange.id)
+    ).scalars()
+    for change in accepted:
+        if change.position_id in kept:
+            kept[change.position_id] = Answered(
+                hours=kept[change.position_id].hours,
+                price=Price(amount=change.new_unit_price, entered=change.new_price_entered, vat_rate=change.new_vat_rate),
+            )
+    return kept
 
 
 def _higher(new: Price | None, old: Price | None) -> bool:
@@ -230,12 +260,20 @@ def addition_job(db: Session, *, order: ServiceOrder, job: ServiceOrderJob, acto
     return new
 
 
-def target_job(db: Session, *, order: ServiceOrder, job: ServiceOrderJob, actor_id: uuid.UUID) -> ServiceOrderJob:
-    """Where a new priced line for `job` goes: onto its «Ergänzung» when a change of the job is
-    asked (check 136), else onto the job itself (a draft or waiting job; a job accepted before
-    it had a price, check 150)."""
+def target_job(
+    db: Session, *, order: ServiceOrder, job: ServiceOrderJob, new_lines: list[ServiceOrderPosition],
+    actor_id: uuid.UUID,
+) -> ServiceOrderJob:
+    """Where new lines for `job` go (built, not yet added): when the one function finds a new
+    line that counts (a priced one) on a job whose change is asked, onto its «Ergänzung» (check
+    136); else onto the job itself (a draft or waiting job; a job accepted before it had a price,
+    check 150; a text)."""
 
-    if acceptance_that_asks(db, job) is None:
+    acceptance = acceptance_that_asks(db, job)
+    if acceptance is None:
+        return job
+    answered = agreed_lines(db, acceptance=acceptance, job=job) or {}
+    if not any(addition.new_line for addition in additions_of(new_lines, answered)):
         return job
     return addition_job(db, order=order, job=job, actor_id=actor_id)
 
@@ -271,6 +309,19 @@ class PriceFacts:
             rate_valid_from=position.rate_valid_from, priced_at=position.priced_at, priced_by=position.priced_by,
         )
 
+    @classmethod
+    def agreed(cls, price: Price, *, before: PriceFacts) -> PriceFacts:
+        """The agreed price as the line goes back to it: the price itself, with the source and
+        who-priced-it of the line before the change when that was the same price, else typed."""
+
+        if before.price() == price:
+            return before
+        return cls(
+            unit_price=price.amount, price_entered=price.entered, vat_rate=price.vat_rate,
+            rate_source=RateSource.TYPED, labour_rate_id=None, rate_valid_from=None,
+            priced_at=before.priced_at, priced_by=before.priced_by,
+        )
+
     def price(self) -> Price | None:
         if self.unit_price is None or self.price_entered is None or self.vat_rate is None:
             return None
@@ -298,38 +349,39 @@ def settle_change(
     db: Session, *, order: ServiceOrder, job: ServiceOrderJob, position: ServiceOrderPosition,
     before_hours: Fraction | None, before_price: PriceFacts, actor_id: uuid.UUID,
 ) -> Settled:
-    """After a line of `job` was changed in place (not yet flushed): when the change is asked,
-    the extra quantity moves to the «Ergänzung» (the line keeps the answered quantity, check
-    136), a higher price becomes a «Preisänderung» (the line keeps the accepted price, check
-    143), and anything lower is applied as typed (check 142). An open price change of the line
-    is withdrawn when its price changes again. Does not commit."""
+    """After a line of `job` was changed in place (not yet flushed): when the change is asked, the
+    one function measures the line against what the customer agreed to — the hours of his last
+    yes, the price of that yes or of a «Preisänderung» he accepted since — never against the
+    line's last figure. The extra quantity moves to the «Ergänzung» (the line keeps the answered
+    quantity, check 136); a price above the agreed one becomes a «Preisänderung» and the line
+    goes back to the agreed price (check 143); anything at or below it is applied as typed
+    (check 142). An open price change of the line is withdrawn when its price changes again.
+    Does not commit."""
 
     new_price = PriceFacts.of(position)
     price_moved = new_price != before_price
-    acceptance = acceptance_that_asks(db, job)
-    if acceptance is None:
-        if price_moved:
-            withdraw_open(db, order=order, position_id=position.id, actor_id=actor_id)
-        return Settled(addition_position=None, price_change=None)
-    kept = answered_lines(db, acceptance)
-    answered = (kept or {}).get(position.id) or Answered(hours=before_hours, price=before_price.price())
     if price_moved:
         withdraw_open(db, order=order, position_id=position.id, actor_id=actor_id)
-    raised = price_moved and _higher(new_price.price(), before_price.price())
-    hours = order_money.position_hours(position)
-    extra_hours = (
-        hours - answered.hours if hours is not None and answered.hours is not None and hours > answered.hours else None
-    )
+    acceptance = acceptance_that_asks(db, job)
+    if acceptance is None:
+        return Settled(addition_position=None, price_change=None)
+    agreed = agreed_lines(db, acceptance=acceptance, job=job)
+    # A yes recorded before the lines were kept: the line as it stood just before the change.
+    measure = (agreed or {}).get(position.id) or Answered(hours=before_hours, price=before_price.price())
+    found = additions_of([position], {position.id: measure})
+    addition = found[0] if found else None
     moved = None
-    if extra_hours is not None:
-        assert answered.hours is not None
+    if addition is not None and addition.extra_hours is not None:
+        assert measure.hours is not None
         target = addition_job(db, order=order, job=job, actor_id=actor_id)
-        moved = _split_off(db, order=order, target=target, position=position, extra_hours=extra_hours,
-                           answered_hours=answered.hours, actor_id=actor_id)
+        moved = _split_off(db, order=order, target=target, position=position, extra_hours=addition.extra_hours,
+                           answered_hours=measure.hours, actor_id=actor_id)
     change = None
-    if raised:
-        change = _raise(db, order=order, job=job, position=position, old=before_price, new=new_price, actor_id=actor_id)
-        before_price.put_on(position)
+    if addition is not None and addition.price_raised and price_moved:
+        assert measure.price is not None
+        agreed_facts = PriceFacts.agreed(measure.price, before=before_price)
+        change = _raise(db, order=order, job=job, position=position, old=agreed_facts, new=new_price, actor_id=actor_id)
+        agreed_facts.put_on(position)
     return Settled(addition_position=moved, price_change=change)
 
 

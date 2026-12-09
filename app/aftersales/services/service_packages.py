@@ -540,10 +540,6 @@ def copy_package_onto_job(
             )
         proposals[category_id] = proposal
 
-    # KAN-1005 PR-6 (check 136): priced lines copied onto a job accepted with a price are an asked
-    # addition — the package lands whole on the job's «Ergänzung», which alone waits for the answer.
-    if categories:
-        job = additions.target_job(db, order=order, job=job, actor_id=actor_id)
     last = db.scalar(select(func.max(ServiceOrderPosition.sort_index)).where(ServiceOrderPosition.job_id == job.id))
     now = utcnow()
     copied: list[ServiceOrderPosition] = []
@@ -575,8 +571,16 @@ def copy_package_onto_job(
             position.rate_valid_from = proposal.valid_from
             position.vat_rate = vat_rate
             position.priced_at, position.priced_by = now, actor_id
-        db.add(position)
         copied.append(position)
+    # KAN-1005 PR-6 (check 136): priced lines copied onto a job accepted with a price are an asked
+    # addition (the one function, `additions.additions_of`) — the package lands whole on the
+    # job's «Ergänzung», which alone waits for the answer.
+    target = additions.target_job(db, order=order, job=job, new_lines=copied, actor_id=actor_id)
+    if target is not job:
+        first = db.scalar(select(func.max(ServiceOrderPosition.sort_index)).where(ServiceOrderPosition.job_id == target.id))
+        for offset, position in enumerate(copied, start=1):
+            position.job_id, position.sort_index = target.id, (first or 0) + offset
+    db.add_all(copied)
     db.flush()
     # The history says which package the positions came from; the positions do not (check 45).
     # One request, one change of the order: its version moves once; each position gets its row.

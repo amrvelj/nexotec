@@ -11,8 +11,9 @@ KAN-814 and KAN-816):
 
 A change of an accepted job's positions follows the customer's answer
 (KAN-811, `answers.py`): it asks first while somebody is clocked on the job
-(ruling 49), and a changed amount makes the job wait for the answer again
-(ruling 30).
+(ruling 49); since KAN-1005 PR-6 an addition to a job accepted with a price is
+its own job «Ergänzung n» and a higher price a «Preisänderung» (`additions.py`,
+ruling 188) — the reset of ruling 30 is gone.
 
 A job (table 3.2) gets a name and the billing category; it is deleted only
 while draft, waiting or declined, and never with clocked time. Recording the
@@ -465,17 +466,10 @@ def add_position(
         raise UnprocessableEntityError(
             "A position needs its text.", details={"reason": "service_order_position_incomplete", "field": "text"}
         )
-    # KAN-1005 PR-6 (D3 = A, check 136): a priced line added to a job accepted with a price is an
-    # asked addition — it goes onto the job's «Ergänzung», which alone waits for the answer. A
-    # text moves no amount (decision 31) and stays on the job.
-    if kind is not PositionKind.TEXT:
-        job = additions.target_job(db, order=order, job=job, actor_id=actor_id)
-    last = db.scalar(select(func.max(ServiceOrderPosition.sort_index)).where(ServiceOrderPosition.job_id == job.id))
     position = ServiceOrderPosition(
         tenant_id=order.tenant_id,
         service_order_id=order.id,
         job_id=job.id,
-        sort_index=(last or 0) + 1,
         kind=kind,
         text=text,
         created_by=actor_id,
@@ -489,6 +483,12 @@ def add_position(
         _apply_time(db, order, position, data)
         position.check_needed = bool(data.check_needed)
     _apply_price(db, order, position, data, actor_id=actor_id, category_checked=kind in _LABOUR)
+    # KAN-1005 PR-6 (D3 = A, check 136): a new priced line on a job accepted with a price is an
+    # asked addition (the one function, `additions.additions_of`) — it goes onto the job's
+    # «Ergänzung», which alone waits for the answer. A text moves no amount (decision 31).
+    target = additions.target_job(db, order=order, job=job, new_lines=[position], actor_id=actor_id)
+    last = db.scalar(select(func.max(ServiceOrderPosition.sort_index)).where(ServiceOrderPosition.job_id == target.id))
+    position.job_id, position.sort_index = target.id, (last or 0) + 1
     db.add(position)
     db.flush()
     # The history row keeps the position as entered (KAN-1039 review): taken before `read_rows`,
@@ -557,8 +557,9 @@ def change_position(
       which applies now. A category changed takes that category's rate for a proposed
       price and keeps a typed one.
     - `pricedAt`/`pricedBy` move only when the price itself changes (section 3.2).
-    - An accepted job whose amount moves waits for the answer again (check 5); a text
-      alone moves nothing.
+    - On a job accepted with a price (KAN-1005 PR-6): the quantity above the answered one goes
+      onto its «Ergänzung», a higher price is a «Preisänderung», anything lower is applied —
+      the job stays accepted (checks 136, 142, 143); a text alone moves nothing.
     - A done position is not changed (table 3.3, KAN-814).
     """
 
@@ -614,15 +615,18 @@ def change_position(
             # KAN-815: «Prüfung nötig» moves no amount, so the job's answer stays.
             position.check_needed = data.check_needed
     position.updated_by = actor_id
+    settled = None
     if _snapshot(position) != before:
         # KAN-1005 PR-6: the extra quantity moves to the «Ergänzung», a higher price becomes a
         # «Preisänderung», anything lower is applied as typed — the job stays accepted.
-        additions.settle_change(
+        settled = additions.settle_change(
             db, order=order, job=job, position=position, before_hours=before_hours, before_price=before_price,
             actor_id=actor_id,
         )
     after = _snapshot(position)
-    if after != before:
+    # A raise that leaves the line as it was still changes the order (its item, its stop): the
+    # version moves and the history says so (ADR-224).
+    if after != before or (settled is not None and (settled.price_change or settled.addition_position)):
         record_order_change(
             db, order, action="service_order_position_changed", actor_id=actor_id, before=before, after=after
         )

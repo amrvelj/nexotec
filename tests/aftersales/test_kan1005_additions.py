@@ -33,6 +33,7 @@ from tests.aftersales.service_order_support import (
     labour_by_time,
     make_betrieb,
     new_order,
+    waits_again,
 )
 from tests.append_only_support import assert_delete_refused, assert_update_refused
 from tests.identity_support import create_user
@@ -306,6 +307,49 @@ def test_check_143_a_price_changed_again_before_the_answer_withdraws_the_open_it
     assert "service_order_billing_price_change_open" not in _billing_stops(client, betrieb, order)
 
 
+def test_check_143_the_price_is_measured_against_the_agreed_one_never_the_last_figure(client, db_session, betrieb):
+    """The price analogue of check 142: down and back up to the accepted price asks nothing; a
+    raise after a lowering asks from the accepted price, and the line goes back to it until the yes."""
+
+    order, job_id, position_id = _accepted(client, db_session, betrieb)
+    order = _ok(_patch(client, betrieb, order, position_id, unitPrice="120.00", priceEntered="net"))
+    order = _ok(_patch(client, betrieb, order, position_id, unitPrice="150.00", priceEntered="net"))
+    line = _job(order, job_id)["positions"][0]
+    assert (line["unitPrice"]["amount"], line["priceChanges"]) == ("150.0000", [])
+
+    order = _ok(_patch(client, betrieb, order, position_id, unitPrice="120.00", priceEntered="net"))
+    order = _ok(_patch(client, betrieb, order, position_id, unitPrice="180.00", priceEntered="net"))
+    line = _job(order, job_id)["positions"][0]
+    assert line["unitPrice"]["amount"] == "150.0000"
+    (change,) = line["priceChanges"]
+    assert (change["oldNet"], change["newNet"], change["diffNet"]) == ("150.0000", "180.0000", "30.0000")
+
+    # Accepted: the agreed price is now 180, and a later raise is measured from it.
+    order = _ok(client.post(f"/v1/service-orders/{order['id']}/price-changes/{change['id']}/answer",
+                            json={"result": "accepted", "channel": "desk"},
+                            headers=headers(betrieb, if_match=order["version"])))
+    order = _ok(_patch(client, betrieb, order, position_id, unitPrice="180.00", priceEntered="net"))
+    order = _ok(_patch(client, betrieb, order, position_id, unitPrice="190.00", priceEntered="net"))
+    latest = _job(order, job_id)["positions"][0]["priceChanges"][-1]
+    assert (latest["state"], latest["oldNet"], latest["diffNet"]) == ("open", "180.0000", "10.0000")
+
+
+def test_check_143_a_raise_that_leaves_the_line_as_it_was_moves_the_orders_version(client, db_session, betrieb):
+    """ADR-224: the order is the aggregate — a new item and a new stop are a change of it, so a
+    write still holding the version read before is refused."""
+
+    order, _job_id, position_id = _accepted(client, db_session, betrieb)
+    before = order["version"]
+
+    raised = _ok(_patch(client, betrieb, order, position_id, unitPrice="180.00", priceEntered="net"))
+
+    assert raised["version"] > before
+    stale = _patch(client, betrieb, order, position_id, text="Arbeit, korrigiert")
+    assert stale.status_code == 409
+    history = client.get(f"/v1/service-orders/{order['id']}/history", headers=headers(betrieb)).json()["items"]
+    assert "service_order_position_changed" in {item["action"] for item in history}
+
+
 def test_check_143_a_gross_price_is_compared_by_its_net_figure(client, db_session, betrieb):
     order, job_id, position_id = _accepted(client, db_session, betrieb)
 
@@ -360,7 +404,7 @@ def test_a_price_change_and_its_answer_cannot_be_changed_directly_in_the_databas
         select(ServiceOrderPriceChangeAnswer.id).where(ServiceOrderPriceChangeAnswer.price_change_id == change_id)
     )
 
-    assert_update_refused(engine, ServiceOrderPriceChange.__tablename__, change_id, "diff_net", Decimal("1"))
+    assert_update_refused(engine, ServiceOrderPriceChange.__tablename__, change_id, "diff_net", Decimal(1))
     assert_delete_refused(engine, ServiceOrderPriceChange.__tablename__, change_id)
     assert_update_refused(engine, ServiceOrderPriceChangeAnswer.__tablename__, answer_id, "result", "declined")
     assert_delete_refused(engine, ServiceOrderPriceChangeAnswer.__tablename__, answer_id)
@@ -441,3 +485,9 @@ def test_check_6_with_a_real_clock_the_change_asks_first_and_the_work_goes_on_wh
     db_session.expire_all()
     running = db_session.scalars(select(ServiceOrderClock).where(ServiceOrderClock.stopped_at.is_(None))).all()
     assert [clock.position_id for clock in running] == [uuid.UUID(position_id)]
+
+    # «Arbeit ohne Antwort» keeps its rule, with the real clock: a job that waits (slice 1's reset
+    # left such jobs in older orders) while somebody is clocked on it.
+    waits_again(db_session, job_id)
+    order = _ok(client.get(f"/v1/service-orders/{order['id']}", headers=headers(betrieb)))
+    assert (_job(order, job_id)["workWithoutAnswer"], order["workWithoutAnswer"]) == (True, True)

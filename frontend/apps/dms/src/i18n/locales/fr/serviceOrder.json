@@ -141,7 +141,7 @@
       "price": "Saisissez un prix.",
       "package": "Choisissez un forfait."
     },
-    "unitMoved": "Cette position a été saisie en {{entry}} ; l'entreprise compte désormais en {{now}}. Un temps modifié est saisi en {{now}}.",
+    "unitMoved": "Cette position a été saisie en {{entry}} ; l’entreprise compte désormais en {{now}}. Un temps modifié est saisi en {{now}}.",
     "grossPreview": "Calculé à partir de l’autre prix, pour affichage seulement ; le prix saisi en dernier est celui enregistré.",
     "package": "Forfait",
     "packagesError": "La liste des forfaits n'a pas pu être chargée.",
@@ -380,7 +380,7 @@
     "timeRequired": "Indiquez la date et l’heure.",
     "slotNeedsResource": "Choisissez au moins une personne ou un poste pour le créneau.",
     "slotResources": "Créneau au planning pour",
-    "slotNote": "Le créneau au planning porte la même heure et dure ce que l'entreprise a réglé pour un créneau.",
+    "slotNote": "Le créneau au planning porte la même heure et dure ce que l’entreprise a réglé pour un créneau.",
     "bookTitle": "Planifier : {{job}}",
     "detachedTitle": "Groupes supprimés",
     "detachedNote": "Travail d’un groupe supprimé ; ce qui avait déjà commencé reste au planning."
