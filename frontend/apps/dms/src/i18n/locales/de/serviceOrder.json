@@ -487,6 +487,8 @@
     "correctError": "Die Korrektur konnte nicht erfasst werden."
   },
   "addition": {
-    "title": "Ergänzung {{number}}: {{name}}"
+    "title": "Ergänzung {{number}}: {{name}}",
+    "replaces": "Ersetzt «{{text}}» ({{before}}): {{more}} mehr als angenommen. Bei Zusage gilt diese Position, bei Absage bleibt die angenommene.",
+    "takenOver": "Angenommen und in «{{name}}» übernommen."
   }
 }

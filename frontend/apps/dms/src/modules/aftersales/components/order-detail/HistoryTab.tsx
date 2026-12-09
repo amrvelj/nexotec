@@ -33,13 +33,12 @@ const KNOWN_ACTIONS = new Set([
   // KAN-811 (answers.py): an answer recorded; an accepted job waiting again after its amount moved.
   'service_order_job_answered',
   'service_order_job_waits_again',
-  // KAN-1005 PR-6 (additions.py): an «Ergänzung» opened, an extra quantity moved onto it, a
-  // «Preisänderung» raised, withdrawn or answered.
+  // KAN-1005 PR-6 (additions.py): an «Ergänzung» opened; a changed line asked on it as a whole,
+  // taken over on the yes, or withdrawn.
   'service_order_addition_opened',
-  'service_order_position_addition',
-  'service_order_price_raised',
-  'service_order_price_withdrawn',
-  'service_order_price_answered',
+  'service_order_change_asked',
+  'service_order_change_taken',
+  'service_order_change_withdrawn',
   // KAN-813 (stays.py, service_order.py): the car arrived; an order joined the running stay.
   'service_order_car_arrived',
   'service_order_joined_stay',

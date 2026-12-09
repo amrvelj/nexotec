@@ -16,8 +16,7 @@ import { clockDateTime } from '../../phone/workshopTime'
 import { decimal, formatLabourTime } from '../../serviceOrderOptions'
 import { ConfirmDeleteDialog, JobNameDialog } from './OrderDialogs'
 import { AnsweredLines } from './AnsweredLines'
-import { jobTitle, PriceChangeAnswerDialog, type PriceChangeRead } from './Additions'
-import { PriceChanges } from './PriceChanges'
+import { jobTitle, ReplacesNote, TakenOverNote } from './Additions'
 import { RemovedJobs } from './RemovedJobs'
 import { OrderTotalsCard } from './OrderTotalsCard'
 import { PositionDialog } from './PositionDialog'
@@ -76,8 +75,6 @@ export function PositionsTab({ order, canWrite, frozen, onOrder, onReload, onAdd
   const { t, i18n } = useTranslation()
   const locale = toSwissLocale(i18n.language as SupportedLanguage)
   const [pending, setPending] = useState<Pending | null>(null)
-  // KAN-1005 PR-6 (check 143): the «Preisänderung» whose answer is being recorded.
-  const [answering, setAnswering] = useState<PriceChangeRead | null>(null)
   const frozenReason = frozen ? t('serviceOrder.actions.frozen') : null
   const ifMatch = { 'If-Match': String(order.version) }
 
@@ -187,9 +184,13 @@ export function PositionsTab({ order, canWrite, frozen, onOrder, onReload, onAdd
         </Group>
       </Group>
       {job.positions.length === 0 ? (
-        <Text size="sm" c="dimmed" px="md" pb="md">
-          {t('serviceOrder.jobs.noPositions')}
-        </Text>
+        job.additionNumber != null && job.answerState === 'accepted' ? (
+          <TakenOverNote job={job} of={order.jobs.find((other) => other.id === job.additionOfJobId)} />
+        ) : (
+          <Text size="sm" c="dimmed" px="md" pb="md">
+            {t('serviceOrder.jobs.noPositions')}
+          </Text>
+        )
       ) : (
         <Table verticalSpacing="xs" horizontalSpacing="md" withTableBorder={false}>
           <Table.Thead>
@@ -232,13 +233,7 @@ export function PositionsTab({ order, canWrite, frozen, onOrder, onReload, onAdd
                       {pricedBy(position)}
                     </Text>
                   )}
-                  <PriceChanges
-                    position={position}
-                    locale={locale}
-                    canAnswer={canWrite}
-                    disabledReason={reasonFor(job)}
-                    onAnswer={setAnswering}
-                  />
+                  <ReplacesNote position={position} />
                 </Table.Td>
                 <Table.Td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                   {quantity(position)}
@@ -342,16 +337,6 @@ export function PositionsTab({ order, canWrite, frozen, onOrder, onReload, onAdd
           if (pending?.kind !== 'deletePosition') return
           const confirm = confirmed ? '?confirmWhileClocked=true' : ''
           done(await api.delete<ServiceOrderRead>(`/service-orders/${order.id}/positions/${pending.position.id}${confirm}`, ifMatch))
-        }}
-        onReload={onReload}
-      />
-      <PriceChangeAnswerDialog
-        order={order}
-        change={answering}
-        onClose={() => setAnswering(null)}
-        onSaved={(updated) => {
-          onOrder(updated)
-          setAnswering(null)
         }}
         onReload={onReload}
       />

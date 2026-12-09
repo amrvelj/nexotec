@@ -491,6 +491,8 @@
     "correctError": "Non è stato possibile registrare la correzione."
   },
   "addition": {
-    "title": "Integrazione {{number}}: {{name}}"
+    "title": "Integrazione {{number}}: {{name}}",
+    "replaces": "Sostituisce «{{text}}» ({{before}}): {{more}} in più rispetto a quanto accettato. Con il consenso vale questa posizione, con il rifiuto resta quella accettata.",
+    "takenOver": "Accettata e ripresa in «{{name}}»."
   }
 }

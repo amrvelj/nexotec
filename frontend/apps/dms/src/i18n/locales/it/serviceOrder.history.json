@@ -44,10 +44,9 @@
     "service_order_vin_entered": "VIN inserito",
     "service_order_left_stay": "Staccato dal soggiorno",
     "service_order_addition_opened": "Integrazione aperta",
-    "service_order_position_addition": "Quantità supplementare registrata come integrazione",
-    "service_order_price_raised": "Variazione di prezzo registrata",
-    "service_order_price_withdrawn": "Variazione di prezzo ritirata",
-    "service_order_price_answered": "Risposta alla variazione di prezzo registrata"
+    "service_order_change_asked": "Modifica chiesta come integrazione",
+    "service_order_change_taken": "Modifica accettata e ripresa",
+    "service_order_change_withdrawn": "Modifica chiesta ritirata"
   },
   "fields": {
     "contactLabel": "Committente",

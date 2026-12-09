@@ -18,7 +18,6 @@ from app.aftersales.models.order_planning import (
     ServiceOrderWorkEnd,
     ServiceOrderWorkFollow,
 )
-from app.aftersales.models.price_change import ServiceOrderPriceChange, ServiceOrderPriceChangeAnswer
 from app.aftersales.models.service_billing import (
     ServiceOrderBillingInvoice,
     ServiceOrderBillingPackage,
@@ -66,9 +65,6 @@ class AftersalesExporter(TableExporter):
             _tenant(ServiceOrderClock),
             _tenant(ServiceOrderClockCorrection),
             _tenant(ServiceOrderQualityCheck),
-            # KAN-1005 PR-6: «Preisänderung» and what became of it.
-            _tenant(ServiceOrderPriceChange),
-            _tenant(ServiceOrderPriceChangeAnswer),
             # KAN-1005: the payment recorded at the handover.
             _tenant(ServiceStayPayment),
             _tenant(ServiceOrderWorkFollow),

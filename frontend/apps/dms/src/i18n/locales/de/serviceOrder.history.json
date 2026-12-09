@@ -44,10 +44,9 @@
     "service_order_vin_entered": "VIN eingetragen",
     "service_order_left_stay": "Vom Aufenthalt gelöst",
     "service_order_addition_opened": "Ergänzung eröffnet",
-    "service_order_position_addition": "Mehrmenge als Ergänzung erfasst",
-    "service_order_price_raised": "Preisänderung erfasst",
-    "service_order_price_withdrawn": "Preisänderung zurückgezogen",
-    "service_order_price_answered": "Antwort zur Preisänderung erfasst"
+    "service_order_change_asked": "Änderung als Ergänzung gefragt",
+    "service_order_change_taken": "Änderung angenommen und übernommen",
+    "service_order_change_withdrawn": "Gefragte Änderung zurückgezogen"
   },
   "fields": {
     "contactLabel": "Auftraggeber",

@@ -44,10 +44,9 @@
     "service_order_vin_entered": "VIN entered",
     "service_order_left_stay": "Left the stay",
     "service_order_addition_opened": "Addition opened",
-    "service_order_position_addition": "Extra quantity recorded as an addition",
-    "service_order_price_raised": "Price change recorded",
-    "service_order_price_withdrawn": "Price change withdrawn",
-    "service_order_price_answered": "Price change answered"
+    "service_order_change_asked": "Change asked as an addition",
+    "service_order_change_taken": "Change accepted and taken over",
+    "service_order_change_withdrawn": "Asked change withdrawn"
   },
   "fields": {
     "contactLabel": "Ordering party",

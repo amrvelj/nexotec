@@ -19,7 +19,7 @@ Last verified against main@ddd3bda (2026-12-07). -->
   `service_order_not_ready_for_billing`, `details.stops`: each `reason`, sentence, `jobIds`, `positionIds`). Stops
   (decision 72): `…_billing_no_job_accepted`, `_job_waits_for_answer`, `_stopped_hours_not_decided`, `_clock_running`,
   `_car_not_received`, `_work_not_done`, `_check_open` (the workshop status' own inputs, `workshop_status.inputs_for`),
-  `_time_not_chosen`, `_price_change_open` (KAN-1005 PR-6), and first `…_billing_vin_missing` (ruling 185, KAN-862: the order names no vehicle record yet). An invoice
+  `_time_not_chosen`, and first `…_billing_vin_missing` (ruling 185, KAN-862: the order names no vehicle record yet). An invoice
   recipient without terms never stops (ruling 186). Warnings (check 36): `_counted_above_offered`,
   `_above_cost_ceiling`, `_job_without_position`. The SPA says a stop or warning by
   `serviceOrderBilling.reasons.<code>`.

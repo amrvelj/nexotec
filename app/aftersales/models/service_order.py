@@ -421,6 +421,11 @@ class ServiceOrderJobAnswerLine(PrimaryKeyMixin, TenantScopedMixin, TimestampMix
     position_id: Mapped[uuid.UUID] = mapped_column(
         GUID(), nullable=False, comment="The service_order_position copied (same context); no FK: the position may go."
     )
+    # KAN-1005 PR-6 (D4 follow-up A): the copy answered was a changed line asked as a whole; a yes
+    # made it replace this line, so what the customer agreed to for that line is this line's figures.
+    replaces_position_id: Mapped[uuid.UUID | None] = mapped_column(
+        GUID(), nullable=True, comment="The service_order_position it replaced (same context); no FK: the position may go."
+    )
     sort_index: Mapped[int] = mapped_column(Integer, nullable=False)
     kind: Mapped[PositionKind] = mapped_column(StoredEnum(PositionKind, length=16), nullable=False)
     text: Mapped[str] = mapped_column(String(1000), nullable=False)
@@ -468,6 +473,12 @@ class ServiceOrderPosition(PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, B
     job_id: Mapped[uuid.UUID] = mapped_column(GUID(), ForeignKey("service_order_job.id"), nullable=False, index=True)
     sort_index: Mapped[int] = mapped_column(Integer, nullable=False)
     kind: Mapped[PositionKind] = mapped_column(StoredEnum(PositionKind, length=16), nullable=False)
+    # KAN-1005 PR-6 (D4 follow-up A, ADR-332): a copy on an «Ergänzung» asking a change of an
+    # accepted line as a whole; a yes moves its figures onto that line and the copy goes.
+    replaces_position_id: Mapped[uuid.UUID | None] = mapped_column(
+        GUID(), nullable=True, index=True,
+        comment="The service_order_position this copy would replace (same context); no FK: the line may go.",
+    )
     state: Mapped[PositionState] = mapped_column(
         StoredEnum(PositionState, length=16), nullable=False, default=PositionState.OPEN
     )

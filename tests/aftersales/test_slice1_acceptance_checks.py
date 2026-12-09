@@ -37,9 +37,9 @@ CHECKS: dict[int, list[str]] = {
     4: [A + "test_kan811_answers.py::test_check_4_the_first_accepted_job_accepts_the_order_and_the_answer_says_who_how_when"],
     # Check 5 (the reset) is replaced by slice 2's checks 136, 142 and 143 (ruling 188; KAN-1005 PR-6):
     # their proofs stand here for it; a text alone still changes nothing (decision 31).
-    5: [A + "test_kan1005_additions.py::test_check_136_more_quantity_on_an_accepted_line_goes_to_its_own_job_and_only_that_waits",
-        A + "test_kan1005_additions.py::test_check_142_paying_less_never_resets_and_down_then_up_to_the_answered_figure_is_no_addition",
-        A + "test_kan1005_additions.py::test_check_143_a_higher_price_is_its_own_item_and_the_line_is_billed_at_the_old_price_until_the_yes",
+    5: [A + "test_kan1005_additions.py::test_check_136_a_line_costing_more_than_accepted_is_asked_as_a_whole_and_only_its_addition_waits",
+        A + "test_kan1005_additions.py::test_check_142_paying_less_never_resets_and_back_up_to_the_agreed_total_is_no_addition",
+        A + "test_kan1005_additions.py::test_check_143_a_higher_price_is_asked_as_a_whole_and_the_line_is_billed_as_accepted_until_the_yes",
         A + "test_kan811_answers.py::test_correcting_the_text_changes_nothing"],
     6: [A + "test_kan811_answers.py::test_check_6_changing_an_accepted_job_while_a_clock_runs_asks_first_and_names_the_person",
         A + "test_kan1005_additions.py::test_check_6_with_a_real_clock_the_change_asks_first_and_the_work_goes_on_while_the_addition_waits"],

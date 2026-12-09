@@ -1,25 +1,10 @@
-import { useEffect, useState } from 'react'
-import { Group, Radio, Select, Stack, Text, TextInput } from '@mantine/core'
+import { Text } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
-import { FormDialog } from '@nexotec/ui-kit'
-import { api } from '../../../../api/client'
-import type {
-  AnswerChannel,
-  AnswerResult,
-  ServiceOrderPositionRead,
-  ServiceOrderRead,
-} from '../../../../api/types'
-import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
+import type { ServiceOrderJobRead, ServiceOrderPositionRead } from '../../../../api/types'
 import { formatCurrencyChf } from '../../../../utils/format'
 import { decimal } from '../../serviceOrderOptions'
-import { RefusalAlert } from './RefusalAlert'
 
 type Translate = (key: string, options?: Record<string, unknown>) => string
-
-export type PriceChangeRead = NonNullable<ServiceOrderPositionRead['priceChanges']>[number]
-
-const CHANNELS: AnswerChannel[] = ['desk', 'phone', 'message']
-
 
 /**
  * KAN-1005 PR-6 (D3 = A, check 136): a job opened by an asked addition reads «Ergänzung n: <name>»
@@ -31,118 +16,35 @@ export function jobTitle(t: Translate, job: { name: string; additionNumber?: num
     : job.name
 }
 
-export const chf = (value: string) => formatCurrencyChf(decimal(value))
-
 /**
- * The answer to a «Preisänderung» (check 143), with the job answer's fields: the answer, how it
- * came, and the note — required on a decline (the server's rule, said at the field).
+ * KAN-1005 PR-6 (Anto's D4 follow-up A, check 143): a line on an «Ergänzung» that asks a change of
+ * an accepted line as a whole says which line it would replace, and what it costs more than that
+ * line now («+CHF x mehr als angenommen», incl. VAT, as the line's figure beside it). A yes moves
+ * its figures onto that line; a no leaves the line as it is.
  */
-export function PriceChangeAnswerDialog({
-  order,
-  change,
-  onClose,
-  onSaved,
-  onReload,
-}: {
-  order: ServiceOrderRead
-  change: PriceChangeRead | null
-  onClose: () => void
-  onSaved: (order: ServiceOrderRead) => void
-  onReload: () => void
-}) {
+export function ReplacesNote({ position }: { position: ServiceOrderPositionRead }) {
   const { t } = useTranslation()
-  const idempotency = useIdempotencyKey()
-  const [result, setResult] = useState<AnswerResult | null>(null)
-  const [channel, setChannel] = useState<AnswerChannel>('desk')
-  const [note, setNote] = useState('')
-  const [showMissing, setShowMissing] = useState(false)
-  const [submitting, setSubmitting] = useState(false)
-  const [error, setError] = useState<unknown>(null)
-
-  useEffect(() => {
-    if (change) {
-      setResult(null)
-      setChannel('desk')
-      setNote('')
-      setShowMissing(false)
-      setError(null)
-    }
-  }, [change])
-
-  const noteMissing = result === 'declined' && note.trim() === ''
-
-  const submit = async () => {
-    if (!change) return
-    if (result === null || noteMissing) {
-      setShowMissing(true)
-      return
-    }
-    setSubmitting(true)
-    setError(null)
-    try {
-      const body: { result: AnswerResult; channel: AnswerChannel; note?: string } = { result, channel }
-      if (note.trim() !== '') body.note = note.trim()
-      const path = `/service-orders/${order.id}/price-changes/${change.id}/answer`
-      const updated = await api.post<ServiceOrderRead>(path, body, {
-        'If-Match': String(order.version),
-        ...idempotency.headers([path, body]),
-      })
-      idempotency.renew()
-      onSaved(updated)
-    } catch (err) {
-      setError(err)
-    } finally {
-      setSubmitting(false)
-    }
-  }
-
+  if (!position.replacesPositionId) return null
+  const before = position.replacesLineGross
+  const more = position.replacesMoreGross
   return (
-    <FormDialog
-      opened={change !== null}
-      onClose={onClose}
-      title={change ? t('serviceOrder.priceChange.title', { text: change.text }) : ''}
-      onSubmit={submit}
-      submitLabel={t('serviceOrder.answer.save')}
-      cancelLabel={t('common.cancel')}
-      submitting={submitting}
-    >
-      {change && (
-        <Stack gap="md">
-          <Text size="sm">
-            {t('serviceOrder.priceChange.summary', {
-              old: chf(change.oldGross),
-              new: chf(change.newGross),
-              difference: chf(change.diffGross),
-            })}
-          </Text>
-          <Select
-            label={t('serviceOrder.answer.channelLabel')}
-            data={CHANNELS.map((value) => ({ value, label: t(`serviceOrder.answer.channel.${value}`) }))}
-            value={channel}
-            onChange={(value) => value && setChannel(value as AnswerChannel)}
-            allowDeselect={false}
-          />
-          <Radio.Group
-            label={t('serviceOrder.priceChange.resultLabel')}
-            value={result ?? ''}
-            onChange={(value) => setResult(value as AnswerResult)}
-            error={showMissing && result === null ? t('serviceOrder.priceChange.resultRequired') : undefined}
-          >
-            <Group gap="md" mt={4}>
-              <Radio value="accepted" label={t('serviceOrder.answer.result.accepted')} />
-              <Radio value="declined" label={t('serviceOrder.answer.result.declined')} />
-            </Group>
-          </Radio.Group>
-          <TextInput
-            label={t('serviceOrder.priceChange.note')}
-            value={note}
-            onChange={(event) => setNote(event.currentTarget.value)}
-            maxLength={1000}
-            error={showMissing && noteMissing ? t('serviceOrder.priceChange.noteRequired') : undefined}
-          />
-          {error !== null && <RefusalAlert error={error} fallbackKey="serviceOrder.saveError" onReload={onReload} />}
-        </Stack>
-      )}
-    </FormDialog>
+    <Text size="xs" fw={600} data-testid={`replaces-${position.id}`}>
+      {t('serviceOrder.addition.replaces', {
+        text: position.replacesText ?? '',
+        before: before != null ? formatCurrencyChf(decimal(before)) : '—',
+        more: more != null ? formatCurrencyChf(decimal(more)) : '—',
+      })}
+    </Text>
+  )
+}
+
+/** An «Ergänzung» answered yes whose changed lines were taken over into its job holds nothing. */
+export function TakenOverNote({ job, of }: { job: ServiceOrderJobRead; of: ServiceOrderJobRead | undefined }) {
+  const { t } = useTranslation()
+  if (job.additionNumber == null || job.answerState !== 'accepted' || job.positions.length > 0) return null
+  return (
+    <Text size="sm" c="dimmed" px="md" pb="md" data-testid={`taken-over-${job.id}`}>
+      {t('serviceOrder.addition.takenOver', { name: of ? jobTitle(t, of) : job.name })}
+    </Text>
   )
 }

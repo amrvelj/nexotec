@@ -44,10 +44,9 @@
     "service_order_vin_entered": "VIN saisi",
     "service_order_left_stay": "Détaché du séjour",
     "service_order_addition_opened": "Complément ouvert",
-    "service_order_position_addition": "Quantité supplémentaire saisie en complément",
-    "service_order_price_raised": "Changement de prix saisi",
-    "service_order_price_withdrawn": "Changement de prix retiré",
-    "service_order_price_answered": "Réponse au changement de prix saisie"
+    "service_order_change_asked": "Modification demandée en complément",
+    "service_order_change_taken": "Modification acceptée et reprise",
+    "service_order_change_withdrawn": "Modification demandée retirée"
   },
   "fields": {
     "contactLabel": "Donneur d'ordre",

@@ -12,7 +12,7 @@ KAN-814 and KAN-816):
 A change of an accepted job's positions follows the customer's answer
 (KAN-811, `answers.py`): it asks first while somebody is clocked on the job
 (ruling 49); since KAN-1005 PR-6 an addition to a job accepted with a price is
-its own job «Ergänzung n» and a higher price a «Preisänderung» (`additions.py`,
+its own job «Ergänzung n», and a line costing more is asked there as a whole (`additions.py`,
 ruling 188) — the reset of ruling 30 is gone.
 
 A job (table 3.2) gets a name and the billing category; it is deleted only
@@ -61,7 +61,6 @@ from app.aftersales.services import (
     answers,
     billing,
     booking_releases,
-    order_money,
     work_ends,
     work_guard,
     workshop_status,
@@ -184,7 +183,10 @@ def delete_job(
     )
     kept = booking_releases.kept_started(db, order=order, job_id=job.id)
     job_positions = list(db.scalars(select(ServiceOrderPosition).where(ServiceOrderPosition.job_id == job.id)))
-    additions.withdraw_open_of_job(db, order=order, positions=job_positions, actor_id=actor_id)
+    # KAN-1005 PR-6: a removed job's lines are asked nothing more — open copies replacing them go.
+    additions.withdraw_for_lines(
+        db, order=order, position_ids=[p.id for p in job_positions], actor_id=actor_id, why="job removed"
+    )
     for position in job_positions:
         db.delete(position)
     answered = db.scalar(select(ServiceOrderJobAnswer.id).where(ServiceOrderJobAnswer.job_id == job.id).limit(1))
@@ -560,7 +562,7 @@ def change_position(
       price and keeps a typed one.
     - `pricedAt`/`pricedBy` move only when the price itself changes (section 3.2).
     - On a job accepted with a price (KAN-1005 PR-6): the quantity above the answered one goes
-      onto its «Ergänzung», a higher price is a «Preisänderung», anything lower is applied —
+      onto its «Ergänzung» as a whole when the line now costs more than agreed, else it is applied —
       the job stays accepted (checks 136, 142, 143); a text alone moves nothing.
     - A done position is not changed (table 3.3, KAN-814).
     """
@@ -574,8 +576,8 @@ def change_position(
     if data.check_needed is False:
         refuse_fail_held(db, order=order, position=position)
     before = _snapshot(position)
-    # KAN-1005 PR-6: what the line was before the change, for the addition (checks 136, 142, 143).
-    before_hours, before_price = order_money.position_hours(position), additions.PriceFacts.of(position)
+    # KAN-1005 PR-6: the line before the change — what it goes back to when the change is asked.
+    before_line = additions.line_state(position)
     if data.text is not None:
         text = data.text.strip()
         if not text:
@@ -618,19 +620,16 @@ def change_position(
             position.check_needed = data.check_needed
     position.updated_by = actor_id
     settled = None
-    if _snapshot(position) != before or data.price_set:
-        # KAN-1005 PR-6: the extra quantity moves to the «Ergänzung», a higher price becomes a
-        # «Preisänderung», anything lower is applied as typed — the job stays accepted.
+    if _snapshot(position) != before:
+        # KAN-1005 PR-6 (D4): a line that now costs more than agreed is asked as a whole on the
+        # «Ergänzung» and goes back to what it was; anything else is applied — the job stays accepted.
         settled = additions.settle_change(
-            db, order=order, job=job, position=position, before_hours=before_hours, before_price=before_price,
-            actor_id=actor_id, price_sent=data.price_set,
+            db, order=order, job=job, position=position, before=before_line, actor_id=actor_id,
         )
     after = _snapshot(position)
-    # A raise that leaves the line as it was still changes the order (its item, its stop): the
+    # A change asked on the «Ergänzung» leaves the line as it was, yet changes the order: the
     # version moves and the history says so (ADR-224).
-    if after != before or (
-        settled is not None and (settled.price_change or settled.addition_position or settled.withdrew)
-    ):
+    if after != before or (settled is not None and (settled.replacement is not None or settled.withdrew)):
         record_order_change(
             db, order, action="service_order_position_changed", actor_id=actor_id, before=before, after=after
         )
@@ -687,8 +686,13 @@ def delete_position(
     open_labour, position_id = position.kind in work_ends.LABOUR_KINDS, position.id
     db.delete(position)
     # KAN-1005 PR-6: a removed line is paying less (check 142) — the job stays accepted; an open
-    # price change of the line is withdrawn.
-    additions.withdraw_open(db, order=order, position_id=position_id, actor_id=actor_id)
+    # copy asking a change of it is withdrawn.
+    additions.withdraw_for_lines(db, order=order, position_ids=[position_id], actor_id=actor_id, why="line removed")
+    # An «Ergänzung» left with nothing to ask is removed (never deleted: its number stays taken).
+    if job.addition_number is not None and job.answer_state in (JobAnswerState.DRAFT, JobAnswerState.WAITING):
+        db.flush()
+        if db.scalar(select(func.count()).where(ServiceOrderPosition.job_id == job.id)) == 0:
+            job.removed_at, job.removed_by, job.updated_by = utcnow(), actor_id, actor_id
     record_order_change(db, order, action="service_order_position_deleted", actor_id=actor_id, before=before)
     work_end = (
         work_ends.decide_on_delete(db, order=order, job=job, position_id=position_id, at=utcnow(), actor_id=actor_id)

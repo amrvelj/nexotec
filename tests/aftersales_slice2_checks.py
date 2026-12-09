@@ -255,37 +255,34 @@ PROOFS: dict[tuple[str, int], tuple[str, ...]] = {
         "tests/aftersales/test_kan1005_answer_keeps_its_lines.py::test_check_213_deleting_a_declined_job_marks_it_removed_with_its_answers",
         "tests/aftersales/test_kan1005_answer_keeps_its_lines.py::test_check_213_an_answer_and_its_lines_cannot_be_changed_directly_in_the_database",
     ),
-    # KAN-1005 PR-6: an asked addition is its own job «Ergänzung n» (D3 = A).
+    # KAN-1005 PR-6: an asked addition is its own job «Ergänzung n» (D3 = A); a line costing more is
+    # asked there as a whole (Anto's D4 = B and follow-up A).
     ("KAN-1005", 136): (
-        "tests/aftersales/test_kan1005_additions.py::test_check_136_more_quantity_on_an_accepted_line_goes_to_its_own_job_and_only_that_waits",
-        "tests/aftersales/test_kan1005_additions.py::test_check_136_a_no_to_the_addition_bills_only_the_answered_quantity",
+        "tests/aftersales/test_kan1005_additions.py::test_check_136_a_line_costing_more_than_accepted_is_asked_as_a_whole_and_only_its_addition_waits",
+        "tests/aftersales/test_kan1005_additions.py::test_check_136_a_yes_takes_the_change_over_into_the_line_in_place",
+        "tests/aftersales/test_kan1005_additions.py::test_check_136_a_no_leaves_the_accepted_line",
         "tests/aftersales/test_kan1005_additions.py::test_check_136_a_new_line_joins_the_open_addition_and_a_later_one_opens_the_next_number",
         "tests/aftersales/test_kan1005_additions.py::test_check_136_a_number_is_never_reused_after_its_job_was_deleted",
         "tests/aftersales/test_kan1005_additions.py::test_check_136_a_package_onto_an_accepted_job_lands_on_its_addition",
         "frontend/apps/dms/src/modules/aftersales/components/order-detail/Additions.render.test.tsx::shows an «Ergänzung» job by its number and the job it adds to",
+        "frontend/apps/dms/src/modules/aftersales/components/order-detail/Additions.render.test.tsx::an «Ergänzung» answered yes whose changed lines were taken over says so",
     ),
-    # KAN-1005 PR-6: paying less never resets.
+    # KAN-1005 PR-6: paying less never resets; the line's total decides (D4 = B).
     ("KAN-1005", 142): (
-        "tests/aftersales/test_kan1005_additions.py::test_check_142_paying_less_never_resets_and_down_then_up_to_the_answered_figure_is_no_addition",
-        "tests/aftersales/test_kan1005_additions.py::test_check_142_above_the_answered_figure_only_the_part_above_is_asked",
+        "tests/aftersales/test_kan1005_additions.py::test_check_142_paying_less_never_resets_and_back_up_to_the_agreed_total_is_no_addition",
+        "tests/aftersales/test_kan1005_additions.py::test_check_142_d4_the_lines_total_decides_never_quantity_or_unit_price_alone",
     ),
-    # KAN-1005 PR-6: «Preisänderung».
+    # KAN-1005 PR-6: a higher price on an accepted line, asked as a whole (D4 follow-up A).
     ("KAN-1005", 143): (
-        "tests/aftersales/test_kan1005_additions.py::test_check_143_a_higher_price_is_its_own_item_and_the_line_is_billed_at_the_old_price_until_the_yes",
-        "tests/aftersales/test_kan1005_additions.py::test_check_143_after_a_no_the_old_price_stays_and_the_difference_is_kept",
-        "tests/aftersales/test_kan1005_additions.py::test_check_143_a_price_changed_again_before_the_answer_withdraws_the_open_item",
-        "tests/aftersales/test_kan1005_additions.py::test_check_143_a_gross_price_is_compared_by_its_net_figure",
-        "tests/aftersales/test_kan1005_additions.py::test_check_143_the_price_is_measured_against_the_agreed_one_never_the_last_figure",
-        "tests/aftersales/test_kan1005_additions.py::test_check_143_a_raise_that_leaves_the_line_as_it_was_moves_the_orders_version",
-        "tests/aftersales/test_kan1005_additions.py::test_check_143_a_job_stopped_with_the_hours_billed_withdraws_its_open_price_change_and_can_be_billed",
-        "tests/aftersales/test_kan1005_additions.py::test_check_143_a_declined_job_withdraws_its_open_price_change_and_a_yes_is_refused",
-        "tests/aftersales/test_kan1005_additions.py::test_check_143_the_agreed_price_put_back_is_priced_now_by_whoever_raised_it",
-        "tests/aftersales/test_kan1005_additions.py::test_check_143_the_agreed_price_put_back_keeps_the_source_of_the_price_change_that_set_it",
-        "tests/aftersales/test_kan1005_additions.py::test_check_143_typing_the_agreed_price_again_takes_back_a_raise_typed_by_mistake",
-        "tests/aftersales/test_kan1005_additions.py::test_check_143_the_raised_price_typed_again_keeps_the_open_item_as_it_is",
-        "tests/aftersales/test_kan1005_additions.py::test_check_143_the_raised_price_typed_again_with_more_quantity_asks_the_extra_at_that_price",
-        "tests/aftersales/test_kan1005_additions.py::test_quantity_and_price_raised_together_become_both",
-        "frontend/apps/dms/src/modules/aftersales/components/order-detail/Additions.render.test.tsx::shows an open «Preisänderung» under its line and records the answer",
+        "tests/aftersales/test_kan1005_additions.py::test_check_143_a_higher_price_is_asked_as_a_whole_and_the_line_is_billed_as_accepted_until_the_yes",
+        "tests/aftersales/test_kan1005_additions.py::test_check_143_a_second_change_updates_the_open_copy",
+        "tests/aftersales/test_kan1005_additions.py::test_check_143_changed_back_the_copy_is_withdrawn_and_the_empty_addition_removed",
+        "tests/aftersales/test_kan1005_additions.py::test_check_143_after_a_yes_the_agreed_total_is_the_taken_over_line",
+        "tests/aftersales/test_kan1005_additions.py::test_check_143_a_change_asked_moves_the_orders_version",
+        "tests/aftersales/test_kan1005_additions.py::test_check_143_a_gross_price_is_compared_by_its_total",
+        "tests/aftersales/test_kan1005_additions.py::test_check_143_a_job_stopped_with_the_hours_billed_withdraws_its_open_copy_and_can_be_billed",
+        "tests/aftersales/test_kan1005_additions.py::test_check_143_a_declined_job_withdraws_its_open_copy",
+        "frontend/apps/dms/src/modules/aftersales/components/order-detail/Additions.render.test.tsx::shows the changed line on the «Ergänzung» with the line it replaces and what it costs more",
     ),
     # KAN-1005 PR-6: a job accepted before it had a price takes positions without a new answer.
     ("KAN-1005", 150): (

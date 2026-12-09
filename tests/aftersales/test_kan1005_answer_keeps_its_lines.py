@@ -104,13 +104,13 @@ def test_check_213_the_order_still_shows_what_was_answered_after_quantity_and_pr
     ))
     order = _ok(client.get(f"/v1/service-orders/{order['id']}", headers=headers(betrieb)))
 
-    # KAN-1005 PR-6: the line keeps what was answered; the extra hour is an «Ergänzung» and the
-    # higher price a «Preisänderung» (checks 136, 143).
+    # KAN-1005 PR-6 (D4 follow-up A): the line costs more than answered, so it stays as answered
+    # and the changed line is asked as a whole on its «Ergänzung» (checks 136, 143).
     labour_now = next(p for p in _job(order, job_id)["positions"] if p["id"] == labour_id)
     assert (labour_now["time"]["quantity"], labour_now["lineNet"]) == ("2.00", "300.00")
-    assert [c["newNet"] for c in labour_now["priceChanges"]] == ["170.0000"]
     (addition,) = [job for job in order["jobs"] if job["additionOfJobId"] == job_id]
-    assert addition["positions"][0]["time"]["quantity"] == "1.00"
+    (copy,) = addition["positions"]
+    assert (copy["time"]["quantity"], copy["lineNet"], copy["replacesPositionId"]) == ("3.00", "510.00", labour_id)
     answered = next(line for line in _job(order, job_id)["answers"][0]["lines"] if line["positionId"] == labour_id)
     assert (answered["quantity"], answered["unitPrice"]["amount"], answered["lineNet"]) == ("2.00", "150.0000", "300.00")
 

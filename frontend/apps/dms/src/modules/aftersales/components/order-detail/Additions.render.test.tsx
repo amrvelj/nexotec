@@ -1,22 +1,20 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
 import { Route, Routes } from 'react-router-dom'
-import { screen, waitFor, within } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { screen, within } from '@testing-library/react'
 import i18n from '../../../../i18n'
 import { renderWithProviders } from '../../../../test/renderWithProviders'
 import { ALL_ENTITLEMENTS, ALL_GATED_CAPABILITIES, installFakeBackend, type FakeRoute } from '../../../../test/fakeBackend'
 import type { ServiceOrderJobRead, ServiceOrderRead } from '../../../../api/types'
 import { ServiceOrderDetailPage } from '../../pages/ServiceOrderDetailPage'
 import { HISTORY, JOB_ID, LABOUR_BY_TIME, ORDER_ID, order } from '../../test/serviceOrderFixtures'
-import type { PriceChangeRead } from './Additions'
 
-// KAN-1005 PR-6 (slice 2, section 3.7; checks 136 and 143): D3 «Positionen» — an asked addition is
-// its own job, read «Ergänzung n: <name>»; a higher price on an accepted line is its own item
-// «Preisänderung» under the line, answered at the desk with the job answer's fields.
+// KAN-1005 PR-6 (slice 2, section 3.7; checks 136 and 143; Anto's D4 = B, follow-up A): D3
+// «Positionen» — an asked addition is its own job, read «Ergänzung n: <name>»; a changed line that
+// costs more than accepted is asked there as a whole, naming the line it replaces and the difference;
+// an «Ergänzung» answered yes whose lines were taken over says so.
 
 const t = (key: string, options?: Record<string, unknown>) => i18n.t(key, options)
-const ANSWER_PATH = new RegExp(`^/service-orders/${ORDER_ID}/price-changes/pc-1/answer$`)
 
 const me: FakeRoute = {
   method: 'GET',
@@ -34,26 +32,11 @@ const me: FakeRoute = {
   }),
 }
 
-const OPEN_CHANGE: PriceChangeRead = {
-  id: 'pc-1', positionId: LABOUR_BY_TIME.id, text: LABOUR_BY_TIME.text,
-  oldNet: '100.0000', oldGross: '108.1000', newNet: '120.0000', newGross: '129.7200', diffNet: '20.0000', diffGross: '21.6200',
-  raisedAt: '2026-12-09T08:00:00Z', raisedByLabel: 'Sandra Keller', state: 'open',
-}
-
-function withChange(change: PriceChangeRead): ServiceOrderRead {
-  const base = order()
-  const [job] = base.jobs
-  return order({
-    jobs: [{ ...job, positions: job.positions.map((p) => (p.id === LABOUR_BY_TIME.id ? { ...p, priceChanges: [change] } : p)) }],
-  })
-}
-
-function install(current: ServiceOrderRead, answered?: ServiceOrderRead) {
+function install(current: ServiceOrderRead) {
   return installFakeBackend([
     me,
     { method: 'GET', match: new RegExp(`^/service-orders/${ORDER_ID}$`), handler: () => current },
     { method: 'GET', match: /\/history$/, handler: () => HISTORY },
-    { method: 'POST', match: ANSWER_PATH, handler: () => answered ?? current },
   ])
 }
 
@@ -66,7 +49,7 @@ function renderOrder() {
   )
 }
 
-describe('«Ergänzung» and «Preisänderung» (KAN-1005 PR-6, checks 136 and 143)', () => {
+describe('«Ergänzung» (KAN-1005 PR-6, checks 136 and 143)', () => {
   it('shows an «Ergänzung» job by its number and the job it adds to', async () => {
     const base = order()
     const [job] = base.jobs
@@ -87,39 +70,38 @@ describe('«Ergänzung» and «Preisänderung» (KAN-1005 PR-6, checks 136 and 1
     expect(within(accepted).getByText(t('serviceOrder.answerState.accepted'))).toBeInTheDocument()
   })
 
-  it('shows an open «Preisänderung» under its line and records the answer', async () => {
-    const user = userEvent.setup()
-    const answered = withChange({
-      ...OPEN_CHANGE, state: 'accepted', channel: 'phone', answeredAt: '2026-12-09T09:00:00Z', answeredByLabel: 'Sandra Keller',
-    })
-    const backend = install(withChange(OPEN_CHANGE), { ...answered, version: answered.version + 1 })
+  it('shows the changed line on the «Ergänzung» with the line it replaces and what it costs more', async () => {
+    const base = order()
+    const [job] = base.jobs
+    const addition: ServiceOrderJobRead = {
+      ...job, id: 'job-addition', sortIndex: 2, answerState: 'waiting', answers: [], answeredAt: null, answeredBy: null,
+      positions: [{
+        ...LABOUR_BY_TIME, id: 'pos-copy', jobId: 'job-addition', lineGross: '216.20',
+        replacesPositionId: LABOUR_BY_TIME.id, replacesText: LABOUR_BY_TIME.text, replacesLineGross: '162.15',
+        replacesMoreGross: '54.05',
+      }],
+      additionOfJobId: JOB_ID, additionNumber: 1,
+    }
+    install(order({ jobs: [job, addition] }))
     renderOrder()
 
-    const item = await screen.findByTestId('price-change-pc-1')
-    expect(within(item).getByText(`Preisänderung «${LABOUR_BY_TIME.text}»`)).toBeInTheDocument()
-    expect(within(item).getByText(t('serviceOrder.priceChange.state.open'))).toBeInTheDocument()
-    expect(within(item).getByText("+CHF 20.00 je Einheit")).toBeInTheDocument()
+    const note = await screen.findByTestId('replaces-pos-copy')
+    expect(note).toHaveTextContent(`Ersetzt «${LABOUR_BY_TIME.text}» (CHF 162.15): CHF 54.05 mehr als angenommen.`)
+    // The accepted line itself carries no such note.
+    expect(screen.queryByTestId(`replaces-${LABOUR_BY_TIME.id}`)).not.toBeInTheDocument()
+  })
 
-    await user.click(within(item).getByRole('button', { name: t('serviceOrder.priceChange.answer') }))
-    const dialog = await screen.findByRole('dialog')
-    // Nothing refused yet: no alert when the dialog opens.
-    expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument()
-    // A decline without a note is said at the field, and nothing is sent.
-    await user.click(within(dialog).getByRole('radio', { name: t('serviceOrder.answer.result.declined') }))
-    await user.click(within(dialog).getByRole('button', { name: t('serviceOrder.answer.save') }))
-    expect(await within(dialog).findByText(t('serviceOrder.priceChange.noteRequired'))).toBeInTheDocument()
-    expect(backend.callsTo(ANSWER_PATH, 'POST')).toHaveLength(0)
+  it('an «Ergänzung» answered yes whose changed lines were taken over says so', async () => {
+    const base = order()
+    const [job] = base.jobs
+    const addition: ServiceOrderJobRead = {
+      ...job, id: 'job-addition', sortIndex: 2, positions: [], additionOfJobId: JOB_ID, additionNumber: 1,
+    }
+    install(order({ jobs: [job, addition] }))
+    renderOrder()
 
-    await user.click(within(dialog).getByRole('radio', { name: t('serviceOrder.answer.result.accepted') }))
-    await user.click(within(dialog).getByRole('button', { name: t('serviceOrder.answer.save') }))
-
-    await waitFor(() => expect(backend.callsTo(ANSWER_PATH, 'POST')).toHaveLength(1))
-    const [call] = backend.callsTo(ANSWER_PATH, 'POST')
-    expect(call.body).toEqual({ result: 'accepted', channel: 'desk' })
-    expect(call.headers.get('If-Match')).toBe(String(order().version))
-    const after = await screen.findByTestId('price-change-pc-1')
-    await waitFor(() => expect(within(after).getByText(t('serviceOrder.priceChange.state.accepted'))).toBeInTheDocument())
-    expect(within(after).queryByRole('button', { name: t('serviceOrder.priceChange.answer') })).not.toBeInTheDocument()
+    const note = await screen.findByTestId('taken-over-job-addition')
+    expect(note).toHaveTextContent(`Angenommen und in «${job.name}» übernommen.`)
   })
 
   it('reads the same in every language: the number and the name stay, the words are the language’s', async () => {

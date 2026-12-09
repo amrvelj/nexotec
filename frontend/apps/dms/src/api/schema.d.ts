@@ -7037,27 +7037,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/service-orders/{order_id}/price-changes/{price_change_id}/answer": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Answer Price Change
-         * @description KAN-1005 PR-6 (check 143): the customer's answer to a «Preisänderung», at the desk. Yes: the
-         *     line takes the new price. No: the old price stays, and the difference is the Betrieb's cost.
-         */
-        post: operations["answer_price_change_v1_service_orders__order_id__price_changes__price_change_id__answer_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/service-orders/{order_id}/quality-checks": {
         parameters: {
             query?: never;
@@ -17297,8 +17276,6 @@ export interface components {
             lineGross: string | null;
             /** Linenet */
             lineNet: string | null;
-            /** Pricechanges */
-            priceChanges?: components["schemas"]["PriceChangeRead"][];
             /** Pricedat */
             pricedAt: string | null;
             /** Pricedby */
@@ -17308,6 +17285,14 @@ export interface components {
             rateSource: components["schemas"]["RateSource"] | null;
             /** Ratevalidfrom */
             rateValidFrom: string | null;
+            /** Replaceslinegross */
+            replacesLineGross?: string | null;
+            /** Replacesmoregross */
+            replacesMoreGross?: string | null;
+            /** Replacespositionid */
+            replacesPositionId?: string | null;
+            /** Replacestext */
+            replacesText?: string | null;
             /** Sortindex */
             sortIndex: number;
             state: components["schemas"]["PositionState"];
@@ -17372,70 +17357,6 @@ export interface components {
          * @enum {string}
          */
         PreviewDocument: "offer" | "invoice";
-        /**
-         * PriceChangeAnswerCreate
-         * @description The customer's answer to a «Preisänderung» (KAN-1005 PR-6, check 143): the job answer's
-         *     fields. `note` is required for «declined».
-         */
-        PriceChangeAnswerCreate: {
-            channel: components["schemas"]["AnswerChannel"];
-            /** Note */
-            note?: string | null;
-            result: components["schemas"]["AnswerResult"];
-        };
-        /**
-         * PriceChangeRead
-         * @description A «Preisänderung» on the line (KAN-1005 PR-6, check 143): the price the customer accepted
-         *     and the new one, per unit as shown, the difference per unit, and what became of it —
-         *     `open` (waits for the answer; the line is billed at the old price), `accepted`, `declined`
-         *     (the old price stays, the difference is the Betrieb's cost) or `withdrawn` (the price
-         *     changed again, or the line went, before an answer).
-         */
-        PriceChangeRead: {
-            /** Answeredat */
-            answeredAt?: string | null;
-            /** Answeredbylabel */
-            answeredByLabel?: string | null;
-            channel?: components["schemas"]["AnswerChannel"] | null;
-            /** Diffgross */
-            diffGross: string;
-            /** Diffnet */
-            diffNet: string;
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Newgross */
-            newGross: string;
-            /** Newnet */
-            newNet: string;
-            /** Note */
-            note?: string | null;
-            /** Oldgross */
-            oldGross: string;
-            /** Oldnet */
-            oldNet: string;
-            /**
-             * Positionid
-             * Format: uuid
-             */
-            positionId: string;
-            /**
-             * Raisedat
-             * Format: date-time
-             */
-            raisedAt: string;
-            /** Raisedbylabel */
-            raisedByLabel: string | null;
-            /**
-             * State
-             * @enum {string}
-             */
-            state: "open" | "accepted" | "declined" | "withdrawn";
-            /** Text */
-            text: string;
-        };
         /**
          * PriceEntry
          * @description Which figure the user typed; the other one follows.
@@ -40020,49 +39941,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BillingRead"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    answer_price_change_v1_service_orders__order_id__price_changes__price_change_id__answer_post: {
-        parameters: {
-            query?: never;
-            header?: {
-                authorization?: string | null;
-                "If-Match"?: string | null;
-                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
-                "Idempotency-Key"?: string | null;
-            };
-            path: {
-                order_id: string;
-                price_change_id: string;
-            };
-            cookie?: {
-                dms_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PriceChangeAnswerCreate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ServiceOrderRead"];
                 };
             };
             /** @description Validation Error */

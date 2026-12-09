@@ -7,7 +7,6 @@ import datetime as dt
 import enum
 import uuid
 from decimal import Decimal
-from typing import Literal
 
 from pydantic import Field
 
@@ -118,15 +117,6 @@ class JobAnswerEntry(CamelModel):
     result: AnswerResult
     note: str | None = Field(default=None, max_length=1000)
     hours_billed: bool | None = None
-
-
-class PriceChangeAnswerCreate(CamelModel):
-    """The customer's answer to a «Preisänderung» (KAN-1005 PR-6, check 143): the job answer's
-    fields. `note` is required for «declined»."""
-
-    result: AnswerResult
-    channel: AnswerChannel
-    note: str | None = Field(default=None, max_length=1000)
 
 
 class ServiceOrderAnswersCreate(CamelModel):
@@ -244,31 +234,6 @@ class LabourTimeRead(CamelModel):
     hours: Decimal
 
 
-class PriceChangeRead(CamelModel):
-    """A «Preisänderung» on the line (KAN-1005 PR-6, check 143): the price the customer accepted
-    and the new one, per unit as shown, the difference per unit, and what became of it —
-    `open` (waits for the answer; the line is billed at the old price), `accepted`, `declined`
-    (the old price stays, the difference is the Betrieb's cost) or `withdrawn` (the price
-    changed again, or the line went, before an answer)."""
-
-    id: uuid.UUID
-    position_id: uuid.UUID
-    text: str
-    old_net: Decimal
-    old_gross: Decimal
-    new_net: Decimal
-    new_gross: Decimal
-    diff_net: Decimal
-    diff_gross: Decimal
-    raised_at: dt.datetime
-    raised_by_label: str | None
-    state: Literal["open", "accepted", "declined", "withdrawn"]
-    channel: AnswerChannel | None = None
-    note: str | None = None
-    answered_at: dt.datetime | None = None
-    answered_by_label: str | None = None
-
-
 class PositionRead(CamelModel):
     id: uuid.UUID
     job_id: uuid.UUID
@@ -289,8 +254,14 @@ class PositionRead(CamelModel):
     # The line, net and gross, to the Rappen (ADR-212: both shown in one line).
     line_net: Decimal | None
     line_gross: Decimal | None
-    # KAN-1005 PR-6: the line's «Preisänderung» items, oldest first (check 143).
-    price_changes: list[PriceChangeRead] = Field(default_factory=list)
+    # KAN-1005 PR-6 (D4 follow-up A, check 143): this line on an «Ergänzung» asks a change of an
+    # accepted line as a whole — the line it would replace, and that line's figures now (the
+    # difference is «+CHF x more than accepted»). A yes moves this line's figures onto it.
+    replaces_position_id: uuid.UUID | None = None
+    replaces_text: str | None = None
+    replaces_line_gross: Decimal | None = None
+    # This line's figure incl. VAT minus that line's, to the Rappen: «+CHF x mehr als angenommen».
+    replaces_more_gross: Decimal | None = None
     # KAN-816: the chosen time to bill, in minutes; the line's figures and the order's total then
     # count it instead of the offered `time` (check 14). Null: not chosen.
     time_to_bill_minutes: Decimal | None = None
