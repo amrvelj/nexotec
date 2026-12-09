@@ -176,7 +176,7 @@ def test_refused_while_no_job_is_accepted(client, db_session, betrieb):
 def test_refused_while_a_job_waits_for_the_answer(client, db_session, betrieb, tech):
     order = _worked(client, db_session, betrieb, tech)
     job_id = order["jobs"][0]["id"]
-    # A position added to an accepted job with a price moves its amount: it waits for the answer (ruling 30).
+    # A position added to an accepted job with a price is an asked addition: its «Ergänzung» waits (check 136).
     _ok(add_position(client, betrieb, _order_read(client, betrieb, order["id"]), job_id,
                      kind="labour_fixed", text="Zusatz", labourCategoryId=str(betrieb.category_id), unitPrice="50.00",
                      priceEntered="net"), 201)

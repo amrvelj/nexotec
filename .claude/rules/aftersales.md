@@ -26,6 +26,12 @@ Last verified against main@ddd3bda (2026-12-07). -->
   (`service_order_job_answer_line`); answer and lines are refused UPDATE/DELETE by a Postgres trigger
   (`app/core/append_only.py`). Deleting a job with an answer marks it removed (`removed_at`/`removed_by`; its
   positions go); every read of jobs carries `live_job()`; D3 lists it under «Entfernte Gruppen» (`removedJobs`).
+- **The addition replaces slice 1's reset** (KAN-1005 PR-6; ruling 188, D3 = A; ADR-332; `services/additions.py`): a change to a
+  job accepted **with a price** never resets it. A new priced line, or the quantity above the answered one, goes onto the job's
+  «Ergänzung n» (`addition_of_job_id`/`addition_number`, per order, never reused — deleting one marks it removed), which alone
+  waits (check 136); a higher unit price is a «Preisänderung» (`service_order_price_change` + `_answer`, append-only): the line
+  keeps the accepted price until `POST …/price-changes/{id}/answer` says yes (check 143); anything lower is applied as typed (142);
+  a job accepted without a price takes positions directly (150). `follow_amount` is gone; old waiting jobs still read as before.
 - **Money (ADR-212, ADR-215).** A workshop order shows **net and gross per position and one VAT line
   per payer** (Anto's ruling 4) — ADR-057's gross-only rule is for vehicle sales. Totals come from the
   one money calculation in `app/core` (KAN-807): per payer the net sum, VAT once on the sum, rounded to

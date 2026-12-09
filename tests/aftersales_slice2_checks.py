@@ -247,6 +247,40 @@ PROOFS: dict[tuple[str, int], tuple[str, ...]] = {
         # KAN-963 PR 15: T15's articles grid shows no price to anyone.
         "frontend/apps/dms/src/modules/parts/pages/SupplierDetailPage.render.test.tsx::«Artikel» lists his articles, each opening its page, the tab in the URL",
     ),
+    # KAN-1005 PR-1: the answer keeps its lines; a job with an answer is removed, never deleted;
+    # the database refuses a change.
+    ("KAN-1005", 213): (
+        "tests/aftersales/test_kan1005_answer_keeps_its_lines.py::test_check_213_the_answer_keeps_every_line_of_the_job_as_it_stood",
+        "tests/aftersales/test_kan1005_answer_keeps_its_lines.py::test_check_213_the_order_still_shows_what_was_answered_after_quantity_and_price_changed",
+        "tests/aftersales/test_kan1005_answer_keeps_its_lines.py::test_check_213_deleting_a_declined_job_marks_it_removed_with_its_answers",
+        "tests/aftersales/test_kan1005_answer_keeps_its_lines.py::test_check_213_an_answer_and_its_lines_cannot_be_changed_directly_in_the_database",
+    ),
+    # KAN-1005 PR-6: an asked addition is its own job «Ergänzung n» (D3 = A).
+    ("KAN-1005", 136): (
+        "tests/aftersales/test_kan1005_additions.py::test_check_136_more_quantity_on_an_accepted_line_goes_to_its_own_job_and_only_that_waits",
+        "tests/aftersales/test_kan1005_additions.py::test_check_136_a_no_to_the_addition_bills_only_the_answered_quantity",
+        "tests/aftersales/test_kan1005_additions.py::test_check_136_a_new_line_joins_the_open_addition_and_a_later_one_opens_the_next_number",
+        "tests/aftersales/test_kan1005_additions.py::test_check_136_a_number_is_never_reused_after_its_job_was_deleted",
+        "tests/aftersales/test_kan1005_additions.py::test_check_136_a_package_onto_an_accepted_job_lands_on_its_addition",
+        "frontend/apps/dms/src/modules/aftersales/components/order-detail/Additions.render.test.tsx::shows an «Ergänzung» job by its number and the job it adds to",
+    ),
+    # KAN-1005 PR-6: paying less never resets.
+    ("KAN-1005", 142): (
+        "tests/aftersales/test_kan1005_additions.py::test_check_142_paying_less_never_resets_and_down_then_up_to_the_answered_figure_is_no_addition",
+        "tests/aftersales/test_kan1005_additions.py::test_check_142_above_the_answered_figure_only_the_part_above_is_asked",
+    ),
+    # KAN-1005 PR-6: «Preisänderung».
+    ("KAN-1005", 143): (
+        "tests/aftersales/test_kan1005_additions.py::test_check_143_a_higher_price_is_its_own_item_and_the_line_is_billed_at_the_old_price_until_the_yes",
+        "tests/aftersales/test_kan1005_additions.py::test_check_143_after_a_no_the_old_price_stays_and_the_difference_is_kept",
+        "tests/aftersales/test_kan1005_additions.py::test_check_143_a_price_changed_again_before_the_answer_withdraws_the_open_item",
+        "tests/aftersales/test_kan1005_additions.py::test_check_143_a_gross_price_is_compared_by_its_net_figure",
+        "frontend/apps/dms/src/modules/aftersales/components/order-detail/Additions.render.test.tsx::shows an open «Preisänderung» under its line and records the answer",
+    ),
+    # KAN-1005 PR-6: a job accepted before it had a price takes positions without a new answer.
+    ("KAN-1005", 150): (
+        "tests/aftersales/test_kan1005_additions.py::test_check_150_a_job_accepted_without_a_price_takes_positions_without_a_new_answer",
+    ),
 }
 
 # (ticket, check) -> why this ticket has nothing to prove for a check of `EVERY_SCREEN`.

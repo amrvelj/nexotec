@@ -224,7 +224,12 @@
       "service_stay_payment_corrected": "Pagamento corretto",
       "service_order_car_left": "Partenza del veicolo registrata",
       "service_order_vin_entered": "VIN inserito",
-      "service_order_left_stay": "Staccato dal soggiorno"
+      "service_order_left_stay": "Staccato dal soggiorno",
+      "service_order_addition_opened": "Integrazione aperta",
+      "service_order_position_addition": "Quantità supplementare registrata come integrazione",
+      "service_order_price_raised": "Variazione di prezzo registrata",
+      "service_order_price_withdrawn": "Variazione di prezzo ritirata",
+      "service_order_price_answered": "Risposta alla variazione di prezzo registrata"
     },
     "fields": {
       "contactLabel": "Committente",
@@ -567,5 +572,8 @@
     "amountMissing": "Inserisca l'importo corretto.",
     "noReceipt": "Non viene stampata alcuna ricevuta; la ricevuta numerata arriverà con la contabilità.",
     "correctError": "Non è stato possibile registrare la correzione."
+  },
+  "addition": {
+    "title": "Integrazione {{number}}: {{name}}"
   }
 }

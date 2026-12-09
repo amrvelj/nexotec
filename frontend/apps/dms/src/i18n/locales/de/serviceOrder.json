@@ -224,7 +224,12 @@
       "service_stay_payment_corrected": "Zahlung korrigiert",
       "service_order_car_left": "Fahrzeug gegangen (festgehalten)",
       "service_order_vin_entered": "VIN eingetragen",
-      "service_order_left_stay": "Vom Aufenthalt gelöst"
+      "service_order_left_stay": "Vom Aufenthalt gelöst",
+      "service_order_addition_opened": "Ergänzung eröffnet",
+      "service_order_position_addition": "Mehrmenge als Ergänzung erfasst",
+      "service_order_price_raised": "Preisänderung erfasst",
+      "service_order_price_withdrawn": "Preisänderung zurückgezogen",
+      "service_order_price_answered": "Antwort zur Preisänderung erfasst"
     },
     "fields": {
       "contactLabel": "Auftraggeber",
@@ -563,5 +568,8 @@
     "amountMissing": "Geben Sie den richtigen Betrag ein.",
     "noReceipt": "Es wird keine Quittung gedruckt; die nummerierte Quittung kommt mit der Buchhaltung.",
     "correctError": "Die Korrektur konnte nicht erfasst werden."
+  },
+  "addition": {
+    "title": "Ergänzung {{number}}: {{name}}"
   }
 }

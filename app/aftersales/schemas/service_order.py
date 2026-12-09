@@ -7,6 +7,7 @@ import datetime as dt
 import enum
 import uuid
 from decimal import Decimal
+from typing import Literal
 
 from pydantic import Field
 
@@ -117,6 +118,15 @@ class JobAnswerEntry(CamelModel):
     result: AnswerResult
     note: str | None = Field(default=None, max_length=1000)
     hours_billed: bool | None = None
+
+
+class PriceChangeAnswerCreate(CamelModel):
+    """The customer's answer to a «Preisänderung» (KAN-1005 PR-6, check 143): the job answer's
+    fields. `note` is required for «declined»."""
+
+    result: AnswerResult
+    channel: AnswerChannel
+    note: str | None = Field(default=None, max_length=1000)
 
 
 class ServiceOrderAnswersCreate(CamelModel):
@@ -234,6 +244,31 @@ class LabourTimeRead(CamelModel):
     hours: Decimal
 
 
+class PriceChangeRead(CamelModel):
+    """A «Preisänderung» on the line (KAN-1005 PR-6, check 143): the price the customer accepted
+    and the new one, per unit as shown, the difference per unit, and what became of it —
+    `open` (waits for the answer; the line is billed at the old price), `accepted`, `declined`
+    (the old price stays, the difference is the Betrieb's cost) or `withdrawn` (the price
+    changed again, or the line went, before an answer)."""
+
+    id: uuid.UUID
+    position_id: uuid.UUID
+    text: str
+    old_net: Decimal
+    old_gross: Decimal
+    new_net: Decimal
+    new_gross: Decimal
+    diff_net: Decimal
+    diff_gross: Decimal
+    raised_at: dt.datetime
+    raised_by_label: str | None
+    state: Literal["open", "accepted", "declined", "withdrawn"]
+    channel: AnswerChannel | None = None
+    note: str | None = None
+    answered_at: dt.datetime | None = None
+    answered_by_label: str | None = None
+
+
 class PositionRead(CamelModel):
     id: uuid.UUID
     job_id: uuid.UUID
@@ -254,6 +289,8 @@ class PositionRead(CamelModel):
     # The line, net and gross, to the Rappen (ADR-212: both shown in one line).
     line_net: Decimal | None
     line_gross: Decimal | None
+    # KAN-1005 PR-6: the line's «Preisänderung» items, oldest first (check 143).
+    price_changes: list[PriceChangeRead] = Field(default_factory=list)
     # KAN-816: the chosen time to bill, in minutes; the line's figures and the order's total then
     # count it instead of the offered `time` (check 14). Null: not chosen.
     time_to_bill_minutes: Decimal | None = None
@@ -327,6 +364,8 @@ class RemovedJobRead(CamelModel):
     removed_by: uuid.UUID | None
     removed_by_label: str | None
     answers: list[JobAnswerRead]
+    # KAN-1005 PR-6: a removed «Ergänzung n» says its n.
+    addition_number: int | None = None
 
 
 class JobRead(CamelModel):
@@ -351,6 +390,10 @@ class JobRead(CamelModel):
     time_clocked: bool = False
     # «Arbeit ohne Antwort» (ruling 49): waits for the answer while somebody is clocked on it.
     work_without_answer: bool = False
+    # KAN-1005 PR-6 (D3 = A, check 136): «Ergänzung n» — the accepted job an asked addition belongs
+    # to, and n (per order). The screens show «Ergänzung n: <name>».
+    addition_of_job_id: uuid.UUID | None = None
+    addition_number: int | None = None
 
 
 class VatLineRead(CamelModel):

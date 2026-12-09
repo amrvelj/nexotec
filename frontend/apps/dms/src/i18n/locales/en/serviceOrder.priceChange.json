@@ -1,0 +1,17 @@
+{
+  "title": "Price change “{{text}}”",
+  "difference": "+{{amount}} per unit",
+  "state": {
+    "open": "waiting for the answer",
+    "accepted": "accepted",
+    "declined": "declined",
+    "withdrawn": "withdrawn"
+  },
+  "answered": "{{channel}} · {{who}} · {{when}}",
+  "answer": "Record the answer",
+  "summary": "The accepted price was {{old}} incl. VAT per unit; the new one is {{new}}: {{difference}} more per unit. Until the customer agrees, the old price is billed. If the customer declines, it stays, and the business bears the difference.",
+  "resultLabel": "The customer's answer",
+  "resultRequired": "Choose the answer.",
+  "note": "Note",
+  "noteRequired": "A decline needs a note."
+}

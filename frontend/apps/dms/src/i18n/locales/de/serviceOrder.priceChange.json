@@ -1,0 +1,17 @@
+{
+  "title": "Preisänderung «{{text}}»",
+  "difference": "+{{amount}} je Einheit",
+  "state": {
+    "open": "wartet auf Antwort",
+    "accepted": "angenommen",
+    "declined": "abgelehnt",
+    "withdrawn": "zurückgezogen"
+  },
+  "answered": "{{channel}} · {{who}} · {{when}}",
+  "answer": "Antwort erfassen",
+  "summary": "Angenommen war {{old}} inkl. MWST je Einheit, neu sind es {{new}}: {{difference}} mehr je Einheit. Bis zur Zusage wird der alte Preis verrechnet. Bei einer Absage bleibt er, und die Differenz trägt der Betrieb.",
+  "resultLabel": "Antwort des Kunden",
+  "resultRequired": "Wählen Sie die Antwort.",
+  "note": "Notiz",
+  "noteRequired": "Eine Absage braucht eine Notiz."
+}

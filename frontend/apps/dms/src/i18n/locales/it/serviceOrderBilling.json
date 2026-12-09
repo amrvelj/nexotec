@@ -19,7 +19,8 @@
     "service_order_billing_counted_above_offered": "Il tempo computato supera il tempo offerto.",
     "service_order_billing_above_cost_ceiling": "Il totale supera il tetto dei costi dell'ordine.",
     "service_order_billing_job_without_position": "Un gruppo accettato non ha alcuna posizione.",
-    "service_order_billing_recipient_without_address": "Il destinatario della fattura non ha un indirizzo: il pacchetto riporta «nessun indirizzo»."
+    "service_order_billing_recipient_without_address": "Il destinatario della fattura non ha un indirizzo: il pacchetto riporta «nessun indirizzo».",
+    "service_order_billing_price_change_open": "Una variazione di prezzo attende la risposta del cliente."
   },
   "time": {
     "title": "Tempo da fatturare",

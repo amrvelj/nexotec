@@ -224,7 +224,12 @@
       "service_stay_payment_corrected": "Payment corrected",
       "service_order_car_left": "Car left (recorded)",
       "service_order_vin_entered": "VIN entered",
-      "service_order_left_stay": "Left the stay"
+      "service_order_left_stay": "Left the stay",
+      "service_order_addition_opened": "Addition opened",
+      "service_order_position_addition": "Extra quantity recorded as an addition",
+      "service_order_price_raised": "Price change recorded",
+      "service_order_price_withdrawn": "Price change withdrawn",
+      "service_order_price_answered": "Price change answered"
     },
     "fields": {
       "contactLabel": "Ordering party",
@@ -563,5 +568,8 @@
     "amountMissing": "Enter the correct amount.",
     "noReceipt": "No receipt is printed; the numbered receipt comes with accounting.",
     "correctError": "The correction could not be recorded."
+  },
+  "addition": {
+    "title": "Addition {{number}}: {{name}}"
   }
 }

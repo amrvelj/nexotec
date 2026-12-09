@@ -33,6 +33,7 @@ from app.aftersales.schemas.service_order import (
     PaymentCorrectionCreate,
     PositionCreate,
     PositionUpdate,
+    PriceChangeAnswerCreate,
     QualityCheckCreate,
     ServiceOrderAnswersCreate,
     ServiceOrderCancel,
@@ -48,6 +49,7 @@ from app.aftersales.schemas.service_order import (
 from app.aftersales.schemas.service_package import JobPackageCopy
 from app.aftersales.schemas.workshop import PositionDoneFor
 from app.aftersales.services import (
+    additions,
     answers,
     appointment,
     clocks,
@@ -332,6 +334,31 @@ def record_answers(
         session_factory=session_factory,
     )
     return _read_after(db, principal, order, refreshed)
+
+
+@router.post(
+    "/service-orders/{order_id}/price-changes/{price_change_id}/answer",
+    response_model=ServiceOrderRead,
+    status_code=201,
+)
+def answer_price_change(
+    order_id: uuid.UUID,
+    price_change_id: uuid.UUID,
+    body: PriceChangeAnswerCreate,
+    if_match: int = Depends(require_if_match),
+    principal: Principal = Depends(require_write(_READ)),
+    db: Session = Depends(get_db),
+):
+    """KAN-1005 PR-6 (check 143): the customer's answer to a «Preisänderung», at the desk. Yes: the
+    line takes the new price. No: the old price stays, and the difference is the Betrieb's cost."""
+
+    order = _locked(db, principal, order_id, if_match)
+    additions.answer_price_change(
+        db, order=order, price_change_id=price_change_id, actor_id=principal.user_id,
+        result=body.result, channel=body.channel, note=body.note,
+    )
+    db.commit()
+    return order_read.order_read(db, order=order, group_id=principal.group_id)
 
 
 # --- the stay of the car (KAN-813) ---------------------------------------------------------------

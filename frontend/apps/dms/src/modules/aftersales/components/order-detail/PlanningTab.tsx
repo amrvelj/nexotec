@@ -14,6 +14,7 @@ import type {
 import { formatNumber } from '../../../../utils/format'
 import { wallClock, zurichDateTime, zurichToday } from '../../../planning'
 import type { AppointmentKind } from './AppointmentDialog'
+import { jobTitle } from './Additions'
 
 
 function span(booking: OrderBookingRead): string {
@@ -184,7 +185,7 @@ export function PlanningTab({
           <Paper withBorder radius="md" p="md" key={job.id} data-testid={`planning-job-${job.id}`}>
             <Group justify="space-between" mb="sm" wrap="wrap">
               <Stack gap={2}>
-                <Text fw={600}>{job.name}</Text>
+                <Text fw={600}>{jobTitle(t, job)}</Text>
                 <Text size="sm" c={slate[5]} data-testid="planning-job-figures">
                   {t('serviceOrder.planning.figures', {
                     sold: row.hoursSold === null || row.hoursSold === undefined ? dash : hours(row.hoursSold),

@@ -24,6 +24,7 @@ from tests.aftersales.service_order_support import (
     labour_by_time,
     make_betrieb,
     new_order,
+    waits_again,
 )
 from tests.append_only_support import assert_delete_refused, assert_update_refused
 from tests.postgres_only import POSTGRES_SQL
@@ -103,8 +104,13 @@ def test_check_213_the_order_still_shows_what_was_answered_after_quantity_and_pr
     ))
     order = _ok(client.get(f"/v1/service-orders/{order['id']}", headers=headers(betrieb)))
 
+    # KAN-1005 PR-6: the line keeps what was answered; the extra hour is an «Ergänzung» and the
+    # higher price a «Preisänderung» (checks 136, 143).
     labour_now = next(p for p in _job(order, job_id)["positions"] if p["id"] == labour_id)
-    assert (labour_now["time"]["quantity"], labour_now["lineNet"]) == ("3.00", "510.00")
+    assert (labour_now["time"]["quantity"], labour_now["lineNet"]) == ("2.00", "300.00")
+    assert [c["newNet"] for c in labour_now["priceChanges"]] == ["170.0000"]
+    (addition,) = [job for job in order["jobs"] if job["additionOfJobId"] == job_id]
+    assert addition["positions"][0]["time"]["quantity"] == "1.00"
     answered = next(line for line in _job(order, job_id)["answers"][0]["lines"] if line["positionId"] == labour_id)
     assert (answered["quantity"], answered["unitPrice"]["amount"], answered["lineNet"]) == ("2.00", "150.0000", "300.00")
 
@@ -172,16 +178,13 @@ def test_check_213_deleting_a_declined_job_marks_it_removed_with_its_answers(cli
 
 
 def test_a_removed_job_that_waited_again_no_longer_makes_the_order_wait(client, db_session, betrieb):
-    """A job accepted, then put back to waiting by slice 1's rule (until AS2-11's later PR
-    replaces it), then deleted: it has answers, so it is removed — and no longer counts."""
+    """A job accepted, then put back to waiting by slice 1's rule (replaced by KAN-1005 PR-6; such
+    jobs stay in older orders), then deleted: it has answers, so it is removed — and no longer counts."""
 
     order, job_id = _three_lines(client, db_session, betrieb)
     order = _answer(client, betrieb, order, job_id)
-    labour_id = next(p["id"] for p in _job(order, job_id)["positions"] if p["text"] == "Arbeit")
-    order = _ok(client.patch(
-        f"/v1/service-orders/{order['id']}/positions/{labour_id}", json={"time": "3"},
-        headers=headers(betrieb, if_match=order["version"]),
-    ))
+    waits_again(db_session, job_id)
+    order = _ok(client.get(f"/v1/service-orders/{order['id']}", headers=headers(betrieb)))
     assert _job(order, job_id)["answerState"] == "waiting"
     assert waiting_for_answer_ids(db_session, [uuid.UUID(order["id"])]) == {uuid.UUID(order["id"])}
 

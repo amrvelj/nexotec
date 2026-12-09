@@ -20,6 +20,7 @@ from app.aftersales.models.order_planning import (
     ServiceOrderBooking,
     ServiceOrderNoShow,
 )
+from app.aftersales.models.price_change import ServiceOrderPriceChange, ServiceOrderPriceChangeAnswer
 from app.aftersales.models.service_order import (
     JobAnswerState,
     ServiceOrder,
@@ -50,6 +51,7 @@ from app.aftersales.schemas.service_order import (
     PartyRead,
     PayerTotalRead,
     PositionRead,
+    PriceChangeRead,
     QualityCheckRead,
     QualityCheckRefusal,
     RemovedJobRead,
@@ -61,8 +63,8 @@ from app.aftersales.schemas.service_order import (
     UnitPriceRead,
     VatLineRead,
 )
-from app.aftersales.services import answers as answer_service
 from app.aftersales.services import (
+    additions,
     appointment,
     billing,
     departure,
@@ -73,6 +75,7 @@ from app.aftersales.services import (
     work_guard,
     workshop_status,
 )
+from app.aftersales.services import answers as answer_service
 from app.aftersales.services.positions import RateProposal, TimeUnitInForce
 from app.aftersales.services.service_order import ENTITY_TYPE, waiting_for_answer_ids
 from app.core.audit import list_audit_events
@@ -113,6 +116,7 @@ def _position(
     users: dict | None = None,
     held: frozenset[uuid.UUID] = frozenset(),
     billed_minutes: Decimal | None = None,
+    price_changes: list[PriceChangeRead] | None = None,
 ) -> PositionRead:
     hours = order_money.position_hours(position)
     time = None
@@ -140,6 +144,7 @@ def _position(
         line_net=line.net if line else None,
         line_gross=line.gross if line else None,
         time_to_bill_minutes=billed_minutes,
+        price_changes=price_changes or [],
         rate_source=position.rate_source,
         labour_rate_id=position.labour_rate_id,
         rate_valid_from=position.rate_valid_from,
@@ -151,6 +156,22 @@ def _position(
         done_by_label=(users or {}).get(position.done_by) if position.done_by else None,
         done_recorded_by_label=position.done_recorded_by_label,
         done_reason=position.done_reason,
+    )
+
+
+def _price_change(
+    change: ServiceOrderPriceChange, answer: ServiceOrderPriceChangeAnswer | None, users: dict
+) -> PriceChangeRead:
+    return PriceChangeRead(
+        id=change.id, position_id=change.position_id, text=change.position_text,
+        old_net=change.old_net, old_gross=change.old_gross, new_net=change.new_net, new_gross=change.new_gross,
+        diff_net=change.diff_net, diff_gross=change.diff_gross, raised_at=change.raised_at,
+        raised_by_label=users.get(change.raised_by) if change.raised_by else None,
+        state="open" if answer is None else answer.result.value,  # type: ignore[arg-type]
+        channel=answer.channel if answer else None,
+        note=answer.note if answer else None,
+        answered_at=answer.recorded_at if answer else None,
+        answered_by_label=users.get(answer.recorded_by) if answer and answer.recorded_by else None,
     )
 
 
@@ -360,12 +381,18 @@ def order_read(
         )
     answers = rows.answers
     answer_lines = answer_service.lines_of(db, order_id=order.id)
+    price_changes = additions.changes_of(db, order_id=order.id)
     users = _user_labels(
         db, order=order, group_id=group_id,
         user_ids={p.priced_by for p in positions if p.priced_by} | {p.done_by for p in positions if p.done_by}
         | {a.recorded_by for a in answers if a.recorded_by}
-        | {job.removed_by for job in removed if job.removed_by},
+        | {job.removed_by for job in removed if job.removed_by}
+        | {c.raised_by for c, _ in price_changes if c.raised_by}
+        | {a.recorded_by for _, a in price_changes if a is not None and a.recorded_by},
     )
+    changes_by_position: dict[uuid.UUID, list[PriceChangeRead]] = {}
+    for change, change_answer in price_changes:
+        changes_by_position.setdefault(change.position_id, []).append(_price_change(change, change_answer, users))
     without_answer = answer_service.work_without_answer(db, order=order, jobs=jobs)
     checks = rows.checks
     held = frozenset(p.id for p in workshop_status.fail_positions_of(every_job, positions, checks))
@@ -393,7 +420,7 @@ def order_read(
         return RemovedJobRead(
             id=job.id, name=job.name, billing_category=job.billing_category, removed_at=job.removed_at,
             removed_by=job.removed_by, removed_by_label=users.get(job.removed_by) if job.removed_by else None,
-            answers=answers_read(job),
+            answers=answers_read(job), addition_number=job.addition_number,
         )
 
     def job_read(job: ServiceOrderJob) -> JobRead:
@@ -408,7 +435,9 @@ def order_read(
             answered_at=job.answered_at,
             answered_by=job.answered_by,
             positions=[
-                _position(p, payer_of[job.id], users, held, billed.get(p.id)) for p in positions if p.job_id == job.id
+                _position(p, payer_of[job.id], users, held, billed.get(p.id), changes_by_position.get(p.id))
+                for p in positions
+                if p.job_id == job.id
             ],
             amount=_amount(amount.net, amount.gross) if amount else None,
             accepted_before=_amount(before.amount_net, before.amount_gross) if before else None,
@@ -417,6 +446,8 @@ def order_read(
             hours_billed=job.hours_billed,
             time_clocked=job.id in clocked_jobs,
             work_without_answer=job.id in without_answer,
+            addition_of_job_id=job.addition_of_job_id,
+            addition_number=job.addition_number,
         )
 
     db.refresh(order, ["workshop_status", "quality_check_failed"])

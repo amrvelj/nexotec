@@ -19,7 +19,8 @@
     "service_order_billing_counted_above_offered": "The counted time is above the offered time.",
     "service_order_billing_above_cost_ceiling": "The total is above the order's cost ceiling.",
     "service_order_billing_job_without_position": "An accepted job has no position.",
-    "service_order_billing_recipient_without_address": "The invoice recipient has no address: the package records «no address»."
+    "service_order_billing_recipient_without_address": "The invoice recipient has no address: the package records «no address».",
+    "service_order_billing_price_change_open": "A price change is waiting for the customer's answer."
   },
   "time": {
     "title": "Time to bill",

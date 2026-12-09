@@ -1,0 +1,17 @@
+{
+  "title": "Changement de prix «{{text}}»",
+  "difference": "+{{amount}} par unité",
+  "state": {
+    "open": "attend la réponse",
+    "accepted": "accepté",
+    "declined": "refusé",
+    "withdrawn": "retiré"
+  },
+  "answered": "{{channel}} · {{who}} · {{when}}",
+  "answer": "Saisir la réponse",
+  "summary": "Le prix accepté était de {{old}} TVA incluse par unité, le nouveau est de {{new}} : {{difference}} de plus par unité. Jusqu'à l’accord, l'ancien prix est facturé. En cas de refus, il reste, et l’entreprise prend la différence à sa charge.",
+  "resultLabel": "Réponse du client",
+  "resultRequired": "Choisissez la réponse.",
+  "note": "Note",
+  "noteRequired": "Un refus nécessite une note."
+}

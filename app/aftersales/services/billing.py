@@ -84,7 +84,7 @@ from app.aftersales.models.service_order import (
     ServiceOrderState,
     live_job,
 )
-from app.aftersales.services import order_money, workshop_status
+from app.aftersales.services import additions, order_money, workshop_status
 from app.aftersales.services.billing_package import billed_quantity, mileage_of, work_date_of
 from app.aftersales.services.billing_settings import billing_step_minutes
 from app.aftersales.services.clocks import counted_minutes
@@ -114,6 +114,8 @@ _MAX_TYPED_MINUTES = Decimal(100000)
 STOP_VIN_MISSING = "service_order_billing_vin_missing"
 STOP_NO_JOB_ACCEPTED = "service_order_billing_no_job_accepted"
 STOP_JOB_WAITS = "service_order_billing_job_waits_for_answer"
+# KAN-1005 PR-6 (check 143): a «Preisänderung» still waits for the customer's answer.
+STOP_PRICE_CHANGE_OPEN = "service_order_billing_price_change_open"
 STOP_STOPPED_HOURS_OPEN = "service_order_billing_stopped_hours_not_decided"
 STOP_CLOCK_RUNS = "service_order_billing_clock_running"
 STOP_CAR_NOT_RECEIVED = "service_order_billing_car_not_received"
@@ -131,6 +133,7 @@ _SENTENCES = {
     STOP_VIN_MISSING: "The car's VIN is missing.",
     STOP_NO_JOB_ACCEPTED: "No job of the order is accepted.",
     STOP_JOB_WAITS: "A job waits for the customer's answer.",
+    STOP_PRICE_CHANGE_OPEN: "A price change waits for the customer's answer.",
     STOP_STOPPED_HOURS_OPEN: "Whether the hours of a stopped job are billed is not decided.",
     STOP_CLOCK_RUNS: "A clock is running on the order.",
     STOP_CAR_NOT_RECEIVED: "The car has not been received.",
@@ -615,6 +618,10 @@ def _review(
     waiting = [job.id for job in jobs if job.answer_state is JobAnswerState.WAITING]
     if waiting:
         stops.append(_finding(STOP_JOB_WAITS, jobs=waiting))
+    # KAN-1005 PR-6: until the yes the line is billed at the old price — so nothing is billed while asked.
+    open_changes = additions.open_changes(additions.changes_of(db, order_id=order.id), jobs, positions)
+    if open_changes:
+        stops.append(_finding(STOP_PRICE_CHANGE_OPEN, positions=[c.position_id for c in open_changes]))
     undecided = [job.id for job in jobs if job.stopped_at is not None and job.hours_billed is None]
     if undecided:
         stops.append(_finding(STOP_STOPPED_HOURS_OPEN, jobs=undecided))

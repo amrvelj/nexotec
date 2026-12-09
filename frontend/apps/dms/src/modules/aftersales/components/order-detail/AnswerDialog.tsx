@@ -15,6 +15,7 @@ import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
 import { formatCurrencyChf } from '../../../../utils/format'
 import { decimal } from '../../serviceOrderOptions'
 import { RefusalAlert } from './RefusalAlert'
+import { jobTitle } from './Additions'
 
 const CHANNELS: AnswerChannel[] = ['desk', 'phone', 'message']
 
@@ -166,14 +167,14 @@ export function AnswerDialog({
               <Group justify="space-between" wrap="nowrap" align="flex-start">
                 <div>
                   <Text size="sm" fw={600}>
-                    {job.name}
+                    {jobTitle(t, job)}
                   </Text>
                   <Text size="xs" c="dimmed">
                     {amountLine(job)}
                   </Text>
                 </div>
                 <Select
-                  aria-label={t('serviceOrder.answer.resultFor', { name: job.name })}
+                  aria-label={t('serviceOrder.answer.resultFor', { name: jobTitle(t, job) })}
                   w={200}
                   data={choices.map((value) => ({
                     value,
@@ -187,7 +188,7 @@ export function AnswerDialog({
               </Group>
               {choices.length > 1 && (
                 <TextInput
-                  aria-label={t('serviceOrder.answer.noteFor', { name: job.name })}
+                  aria-label={t('serviceOrder.answer.noteFor', { name: jobTitle(t, job) })}
                   placeholder={t('serviceOrder.answer.notePlaceholder')}
                   value={draft.note}
                   onChange={(e) => update(job.id, { note: e.currentTarget.value })}

@@ -55,7 +55,16 @@ from app.aftersales.models.service_order import (
     ServiceOrderPosition,
     live_job,
 )
-from app.aftersales.services import answers, billing, booking_releases, work_ends, work_guard, workshop_status
+from app.aftersales.services import (
+    additions,
+    answers,
+    billing,
+    booking_releases,
+    order_money,
+    work_ends,
+    work_guard,
+    workshop_status,
+)
 from app.aftersales.services.service_order import record_order_change, refuse_frozen
 from app.core.base import utcnow
 from app.core.errors import ConflictError, NotFoundError, UnprocessableEntityError
@@ -151,7 +160,8 @@ def delete_job(
     while it holds a failed check open (KAN-891: declining it ends the fail, deleting does not).
     ADR-278 (2), check 213 (KAN-1005): a job that has an answer is never deleted — it is marked
     removed, and stays with its answers, their lines and its history; its positions go (what
-    the customer answered is kept in the answer's lines). A job without an answer is deleted.
+    the customer answered is kept in the answer's lines). A job without an answer is deleted —
+    unless it is an «Ergänzung» (KAN-1005 PR-6): removed too, so its number is never reused.
     KAN-812 (decision 18, check 20): its work that has not started is released in the planner
     after the commit, each on a session of its own; what has started is kept."""
 
@@ -175,8 +185,10 @@ def delete_job(
     for position in db.scalars(select(ServiceOrderPosition).where(ServiceOrderPosition.job_id == job.id)):
         db.delete(position)
     answered = db.scalar(select(ServiceOrderJobAnswer.id).where(ServiceOrderJobAnswer.job_id == job.id).limit(1))
+    # KAN-1005 PR-6: an «Ergänzung» job is kept as removed too, so its number is never given again.
+    keep = answered is not None or job.addition_number is not None
     db.flush()
-    if answered is None:
+    if not keep:
         db.delete(job)
     else:
         job.removed_at, job.removed_by, job.updated_by = utcnow(), actor_id, actor_id
@@ -185,7 +197,7 @@ def delete_job(
         after={"bookingsReleased": [str(row.booking_id) for row in decided],
                "bookingsKept": [str(record.id) for record in kept],
                # ADR-278 (2): kept, marked removed, with its answers.
-               "removed": answered is not None},
+               "removed": keep},
     )
     db.commit()
     booking_releases.carry_out(session_factory, [row.id for row in decided])
@@ -453,6 +465,11 @@ def add_position(
         raise UnprocessableEntityError(
             "A position needs its text.", details={"reason": "service_order_position_incomplete", "field": "text"}
         )
+    # KAN-1005 PR-6 (D3 = A, check 136): a priced line added to a job accepted with a price is an
+    # asked addition — it goes onto the job's «Ergänzung», which alone waits for the answer. A
+    # text moves no amount (decision 31) and stays on the job.
+    if kind is not PositionKind.TEXT:
+        job = additions.target_job(db, order=order, job=job, actor_id=actor_id)
     last = db.scalar(select(func.max(ServiceOrderPosition.sort_index)).where(ServiceOrderPosition.job_id == job.id))
     position = ServiceOrderPosition(
         tenant_id=order.tenant_id,
@@ -479,7 +496,6 @@ def add_position(
     after = _snapshot(position)
     rows = workshop_status.read_rows(db, order)
     record_order_change(db, order, action="service_order_position_added", actor_id=actor_id, after=after, refresh=False)
-    answers.follow_amount(db, order=order, job=job, actor_id=actor_id, rows=rows, refresh=False)
     refreshed = workshop_status.refresh_with(db, order, rows=rows)
     db.commit()
     return position, refreshed
@@ -555,6 +571,8 @@ def change_position(
     if data.check_needed is False:
         refuse_fail_held(db, order=order, position=position)
     before = _snapshot(position)
+    # KAN-1005 PR-6: what the line was before the change, for the addition (checks 136, 142, 143).
+    before_hours, before_price = order_money.position_hours(position), additions.PriceFacts.of(position)
     if data.text is not None:
         text = data.text.strip()
         if not text:
@@ -596,12 +614,18 @@ def change_position(
             # KAN-815: «Prüfung nötig» moves no amount, so the job's answer stays.
             position.check_needed = data.check_needed
     position.updated_by = actor_id
+    if _snapshot(position) != before:
+        # KAN-1005 PR-6: the extra quantity moves to the «Ergänzung», a higher price becomes a
+        # «Preisänderung», anything lower is applied as typed — the job stays accepted.
+        additions.settle_change(
+            db, order=order, job=job, position=position, before_hours=before_hours, before_price=before_price,
+            actor_id=actor_id,
+        )
     after = _snapshot(position)
     if after != before:
         record_order_change(
             db, order, action="service_order_position_changed", actor_id=actor_id, before=before, after=after
         )
-        answers.follow_amount(db, order=order, job=job, actor_id=actor_id)
     db.commit()
     return position
 
@@ -654,8 +678,10 @@ def delete_position(
     before = _snapshot(position)
     open_labour, position_id = position.kind in work_ends.LABOUR_KINDS, position.id
     db.delete(position)
+    # KAN-1005 PR-6: a removed line is paying less (check 142) — the job stays accepted; an open
+    # price change of the line is withdrawn.
+    additions.withdraw_open(db, order=order, position_id=position_id, actor_id=actor_id)
     record_order_change(db, order, action="service_order_position_deleted", actor_id=actor_id, before=before)
-    answers.follow_amount(db, order=order, job=job, actor_id=actor_id)
     work_end = (
         work_ends.decide_on_delete(db, order=order, job=job, position_id=position_id, at=utcnow(), actor_id=actor_id)
         if open_labour

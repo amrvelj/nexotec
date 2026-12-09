@@ -29,6 +29,7 @@ from tests.aftersales.service_order_support import (
     labour_by_time,
     make_betrieb,
     new_order,
+    waits_again,
 )
 from tests.identity_support import create_user
 from tests.money_search import models_in, money_fields
@@ -374,9 +375,11 @@ def test_check_6_changing_an_accepted_job_while_a_clock_runs_asks_first_and_name
     assert asked.json()["error"]["details"]["people"] == [{"userId": str(tech), "label": "Marco Mechaniker"}]
     changed = _ok(add_position(client, betrieb, order, job_id, confirmWhileClocked=True,
                                **labour_by_time(betrieb, "2.0")), 201)
-    # The amount moved: the job waits for the answer while work runs — «Arbeit ohne Antwort».
-    assert changed["jobs"][0]["answerState"] == "waiting"
-    assert changed["jobs"][0]["workWithoutAnswer"] is True
+    # KAN-1005 PR-6 (check 136): the addition is its own job and waits; the accepted job and its
+    # work go on — no «Arbeit ohne Antwort».
+    assert (changed["jobs"][0]["answerState"], changed["jobs"][0]["workWithoutAnswer"]) == ("accepted", False)
+    (addition,) = [job for job in changed["jobs"] if job["additionOfJobId"] == job_id]
+    assert addition["answerState"] == "waiting"
 
 
 def test_check_7_a_job_with_clocked_time_cannot_be_deleted_but_can_be_declined(client, db_session, betrieb):
@@ -387,9 +390,13 @@ def test_check_7_a_job_with_clocked_time_cannot_be_deleted_but_can_be_declined(c
     order = _read(client, betrieb, order)
     job_id = order["jobs"][0]["id"]
     assert order["jobs"][0]["timeClocked"] is True
-    # An accepted job is never deleted; one that waits again (its amount moved) is — unless
-    # time was clocked on it (decision 64).
-    order = _ok(add_position(client, betrieb, order, job_id, **labour_by_time(betrieb, "2.0")), 201)
+    # An accepted job is never deleted; one that waits again (slice 1's reset, still in older
+    # orders) is — unless time was clocked on it (decision 64).
+    refused = client.delete(f"/v1/service-orders/{order['id']}/jobs/{job_id}",
+                            headers=headers(betrieb, if_match=order["version"]))
+    assert (refused.status_code, _reason(refused)) == (409, "service_order_job_accepted")
+    waits_again(db_session, job_id)
+    order = _read(client, betrieb, order)
     assert order["jobs"][0]["answerState"] == "waiting"
     deleted = client.delete(f"/v1/service-orders/{order['id']}/jobs/{job_id}",
                             headers=headers(betrieb, if_match=order["version"]))

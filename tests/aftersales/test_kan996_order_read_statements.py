@@ -23,7 +23,7 @@ from tests.aftersales.service_order_support import (
 # the mileage, the bookings and the no-show history; KAN-1005: the lines kept with the answers
 # (one read for the whole order). A new read on the path raises this deliberately, never per
 # job or position.
-CEILING = 20
+CEILING = 21  # KAN-1005 PR-6: + the order's price changes, in one statement
 
 
 def _order(client, db, *, jobs: int, positions: int):

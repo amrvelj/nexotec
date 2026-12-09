@@ -7,7 +7,7 @@ rulings 30, 48, 49, 167, 172; decisions 31, 54, 64; checks 3 to 8).
 | Record «declined» | Draft, waits | Declined | The note is missing; stopped |
 | Record «declined» on a job with clocked time | Any (an accepted job, or one waiting again with work running) | The clocks stop, the people are named in the fact `aftersales.service_order_job.stopped`, and the advisor's choice decides — «hours billed» keeps it accepted and stopped, «not billed» declines and stops it (ruling 48, decision 54) | The choice is missing |
 | Record «declined» on an accepted job without clocked time | Accepted | Declined: nothing was done, so nothing stops | – |
-| The amount of a job accepted with a price changes | Accepted | Waits for the answer; keeps «accepted before: CHF x» (ruling 30). A text alone changes nothing (decision 31) | – |
+| A job accepted with a price gets more, a new line or a higher price | Accepted | Stays accepted: the extra goes onto its own job «Ergänzung n», a higher price is a «Preisänderung»; paying less is applied as typed (KAN-1005 PR-6, ruling 188, checks 136, 142, 143; `additions`). Slice 1's reset (ruling 30, check 5) is gone; «accepted before: CHF x» is read only for a job that waited again before it | – |
 | An accepted job is changed while somebody is clocked on it | Accepted | Asks first, naming the person (ruling 49) | Not confirmed |
 | A stopped job is changed, answered or clocked | Stopped | – | Always (decision 54) |
 
@@ -215,40 +215,6 @@ def work_without_answer(db: Session, *, order: ServiceOrder, jobs: list[ServiceO
 
     waiting = [job.id for job in jobs if job.answer_state is JobAnswerState.WAITING]
     return work_guard.jobs_with_clock_running(db, tenant_id=order.tenant_id, job_ids=waiting)
-
-
-def follow_amount(
-    db: Session, *, order: ServiceOrder, job: ServiceOrderJob, actor_id: uuid.UUID,
-    rows: workshop_status.OrderRows | None = None, refresh: bool = True,
-) -> None:
-    """Ruling 30, decision 31, check 5: after a change of the job's positions, a job that
-    had a price when it was accepted and whose amount is no longer that amount waits for
-    the answer again. A job accepted without a price never does (ruling 172). Call after
-    the change is flushed; does not commit. `rows`: the order's rows read after the change
-    (`workshop_status.read_rows`), so its answers and the job's positions are not asked again;
-    `refresh` as for `record_order_change` (KAN-1039)."""
-
-    if job.answer_state is not JobAnswerState.ACCEPTED or job.stopped_at is not None:
-        return
-    db.flush()
-    last = last_acceptance(rows.answers if rows is not None else answers_of(db, order_id=order.id), job.id)
-    if last is None or last.amount_net is None:
-        return
-    amount = order_money.job_amount(job, rows.positions if rows is not None else _job_positions(db, job))
-    now = (amount.net, amount.gross) if amount else (None, None)
-    if now == (last.amount_net, last.amount_gross):
-        return
-    job.answer_state = JobAnswerState.WAITING
-    job.updated_by = actor_id
-    record_order_change(
-        db, order, action="service_order_job_waits_again", actor_id=actor_id,
-        before={"jobId": str(job.id), "answerState": JobAnswerState.ACCEPTED.value,
-                "acceptedNet": str(last.amount_net), "acceptedGross": str(last.amount_gross)},
-        after={"jobId": str(job.id), "answerState": JobAnswerState.WAITING.value,
-               "net": str(now[0]) if now[0] is not None else None,
-               "gross": str(now[1]) if now[1] is not None else None},
-        refresh=refresh,
-    )
 
 
 def _publish_stopped(

@@ -13,6 +13,7 @@ import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
 import { apiRefusalText } from '../../../utils/apiRefusal'
 import { clockDateTime } from '../phone/workshopTime'
 import { CancelServiceOrderDialog } from '../components/CancelServiceOrderDialog'
+import { jobTitle } from '../components/order-detail/Additions'
 import { AnswerDialog } from '../components/order-detail/AnswerDialog'
 import { AppointmentDialog, type AppointmentKind } from '../components/order-detail/AppointmentDialog'
 import { ArrivalDialog } from '../components/order-detail/ArrivalDialog'
@@ -292,7 +293,7 @@ export function ServiceOrderDetailPage() {
       {order.workWithoutAnswer && (
         <Alert color="orange" icon={<AlertTriangle size={18} />} title={t('serviceOrder.answer.workWithoutAnswerTitle')} data-testid="work-without-answer">
           {t('serviceOrder.answer.workWithoutAnswerBody', {
-            jobs: order.jobs.filter((job) => job.workWithoutAnswer).map((job) => job.name).join(', '),
+            jobs: order.jobs.filter((job) => job.workWithoutAnswer).map((job) => jobTitle(t, job)).join(', '),
           })}
         </Alert>
       )}

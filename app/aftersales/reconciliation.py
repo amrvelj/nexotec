@@ -51,6 +51,7 @@ from app.aftersales.models.order_planning import (
     ServiceOrderWorkEnd,
     ServiceOrderWorkFollow,
 )
+from app.aftersales.models.price_change import ServiceOrderPriceChange, ServiceOrderPriceChangeAnswer
 from app.aftersales.models.service_billing import (
     ServiceOrderBillingInvoice,
     ServiceOrderBillingPackage,
@@ -98,7 +99,8 @@ ACTOR_TABLES = (ServiceOrder, ServiceOrderJob, ServiceOrderJobAnswer, ServiceOrd
                 ServiceOrderBookingRelease, ServiceOrderClock, ServiceOrderWorkFollow,
                 ServiceOrderWorkEnd, ServiceOrderClockCorrection, ServiceOrderQualityCheck,
                 ServiceOrderTimeToBill, ServiceOrderBillingPackage, ServiceStayPayment,
-                ServiceOrderBillingWithdrawal, ServiceOrderBillingInvoice)
+                ServiceOrderBillingWithdrawal, ServiceOrderBillingInvoice, ServiceOrderPriceChange,
+                ServiceOrderPriceChangeAnswer)
 
 # A release decision still pending after this is a finding (the repair runs daily).
 _RELEASE_GRACE = dt.timedelta(days=1)
@@ -379,6 +381,19 @@ CHECKS: list[ReferenceCheck | StateCheck] = [
         source_model=ServiceOrderQualityCheck,
         source_row_id_column=ServiceOrderQualityCheck.id,
         source_fk_column=ServiceOrderQualityCheck.checked_by,
+    ),
+    # KAN-1005 PR-6: who raised a «Preisänderung», who recorded what became of it.
+    user_reference_check(
+        label="service_order_price_change.raised_by -> user.id",
+        source_model=ServiceOrderPriceChange,
+        source_row_id_column=ServiceOrderPriceChange.id,
+        source_fk_column=ServiceOrderPriceChange.raised_by,
+    ),
+    user_reference_check(
+        label="service_order_price_change_answer.recorded_by -> user.id",
+        source_model=ServiceOrderPriceChangeAnswer,
+        source_row_id_column=ServiceOrderPriceChangeAnswer.id,
+        source_fk_column=ServiceOrderPriceChangeAnswer.recorded_by,
     ),
     # KAN-1005: who took a payment at the handover.
     user_reference_check(

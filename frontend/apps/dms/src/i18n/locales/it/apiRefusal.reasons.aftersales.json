@@ -131,5 +131,7 @@
   "service_order_billing_taker_not_acting": "Lei non lavora in questa azienda, quindi non può annullare «Pronto per la fatturazione» qui.",
   "service_order_desk_user_not_acting": "Lei non lavora in questa azienda, quindi non può registrarlo qui.",
   "service_order_clock_outside_stay": "Il veicolo non era qui per tutto quel tempo; il tempo di lavoro si colloca tra la sua accettazione e la sua consegna.",
-  "service_order_billing_vehicle_record_missing": "La scheda del veicolo dell'ordine non può essere letta: il pacchetto non può indicare il veicolo. Informare il supporto."
+  "service_order_billing_vehicle_record_missing": "La scheda del veicolo dell'ordine non può essere letta: il pacchetto non può indicare il veicolo. Informare il supporto.",
+  "service_order_price_change_note_required": "Una variazione di prezzo rifiutata richiede una nota.",
+  "service_order_price_change_already_answered": "La risposta a questa variazione di prezzo è già registrata."
 }

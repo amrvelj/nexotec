@@ -17,6 +17,7 @@ from tests.aftersales.service_order_support import (
     labour_by_time,
     make_betrieb,
     new_order,
+    waits_again,
 )
 
 
@@ -120,30 +121,12 @@ def test_check_3_a_job_accepted_without_a_price_keeps_its_yes_however_many_posit
         assert position["pricedAt"]
 
 
-# --- check 5: the reset when the amount changes; a text alone changes nothing ------------------------
+# --- a text alone changes nothing (decision 31) ------------------------------------------------------
+# Slice 1's check 5 (the reset when the amount changes) is replaced by checks 136, 142 and 143
+# (KAN-1005 PR-6, ruling 188): `test_kan1005_additions.py`.
 
 
-def test_check_5_a_changed_amount_makes_the_job_wait_and_keeps_accepted_before(client, db_session, betrieb):
-    order, job_id = _accepted(client, db_session, betrieb)
-    position_id = _job(order, job_id)["positions"][0]["id"]
-
-    order = _ok(client.patch(f"/v1/service-orders/{order['id']}/positions/{position_id}", json={"time": "2"},
-                             headers=headers(betrieb, if_match=order["version"])))
-
-    job = _job(order, job_id)
-    assert job["answerState"] == "waiting"
-    assert job["acceptedBefore"] == {"net": "150.00", "gross": "162.15"}
-    assert job["amount"] == {"net": "300.00", "gross": "324.30"}
-    assert order["waitingForAnswer"] is True
-
-    # Accepted again: the new amount is the one said yes to; «accepted before» is gone.
-    order = _ok(_answer(client, betrieb, order, {"jobId": job_id, "result": "accepted"}))
-    job = _job(order, job_id)
-    assert (job["answerState"], job["acceptedBefore"]) == ("accepted", None)
-    assert job["answers"][-1]["amount"] == {"net": "300.00", "gross": "324.30"}
-
-
-def test_check_5_correcting_the_text_changes_nothing(client, db_session, betrieb):
+def test_correcting_the_text_changes_nothing(client, db_session, betrieb):
     order, job_id = _accepted(client, db_session, betrieb)
     position_id = _job(order, job_id)["positions"][0]["id"]
 
@@ -152,19 +135,7 @@ def test_check_5_correcting_the_text_changes_nothing(client, db_session, betrieb
     order = _ok(add_position(client, betrieb, order, job_id, kind="text", text="Hinweis"))
 
     assert _job(order, job_id)["answerState"] == "accepted"
-
-
-def test_check_5_adding_or_deleting_a_priced_position_resets_too(client, db_session, betrieb):
-    order, job_id = _accepted(client, db_session, betrieb)
-    order = _ok(add_position(client, betrieb, order, job_id, **labour_by_time(betrieb, "1")))
-    assert _job(order, job_id)["answerState"] == "waiting"
-
-    order = _ok(_answer(client, betrieb, order, {"jobId": job_id, "result": "accepted"}))
-    position_id = _job(order, job_id)["positions"][-1]["id"]
-    order = _ok(client.delete(f"/v1/service-orders/{order['id']}/positions/{position_id}",
-                              headers=headers(betrieb, if_match=order["version"])))
-    assert _job(order, job_id)["answerState"] == "waiting"
-    assert _job(order, job_id)["acceptedBefore"] == {"net": "300.00", "gross": "324.30"}
+    assert [job for job in order["jobs"] if job["additionOfJobId"]] == []
 
 
 # --- declined; the refusals of table 3.2 ---------------------------------------------------------------
@@ -291,9 +262,9 @@ def test_check_8_a_job_waiting_again_with_work_running_is_stopped_when_declined(
     on an accepted job (ruling 48) — the clocks stop and the hours question is asked."""
 
     order, job_id = _accepted(client, db_session, betrieb)
-    position_id = _job(order, job_id)["positions"][0]["id"]
-    order = _ok(client.patch(f"/v1/service-orders/{order['id']}/positions/{position_id}", json={"time": "2"},
-                             headers=headers(betrieb, if_match=order["version"])))
+    # It waits again (slice 1's reset, still in older orders; KAN-1005 PR-6 no longer makes it).
+    waits_again(db_session, job_id)
+    order = _ok(client.get(f"/v1/service-orders/{order['id']}", headers=headers(betrieb)))
     assert _job(order, job_id)["answerState"] == "waiting"
     stopped: list = []
     _clocked(monkeypatch, stopped=stopped)
@@ -383,12 +354,20 @@ def test_check_6_changing_an_accepted_job_while_a_clock_runs_asks_first_and_name
 
     order = _ok(client.patch(url, json={"time": "2", "confirmWhileClocked": True},
                              headers=headers(betrieb, if_match=order["version"])))
+    # KAN-1005 PR-6 (check 136): the extra hour waits on the job's «Ergänzung»; the accepted job
+    # keeps its answer, so its work has one — no «Arbeit ohne Antwort» on it.
     job = _job(order, job_id)
-    assert (job["answerState"], job["workWithoutAnswer"], order["workWithoutAnswer"]) == ("waiting", True, True)
+    assert (job["answerState"], job["workWithoutAnswer"]) == ("accepted", False)
+    (addition,) = [j for j in order["jobs"] if j["additionOfJobId"] == job_id]
+    assert addition["answerState"] == "waiting"
 
-    # Recorded, the work has its answer again.
+    # «Arbeit ohne Antwort» is still worked out for a job that waits while somebody is clocked on
+    # it — slice 1's reset left such jobs in older orders.
+    waits_again(db_session, job_id)
+    order = _ok(client.get(f"/v1/service-orders/{order['id']}", headers=headers(betrieb)))
+    assert (_job(order, job_id)["workWithoutAnswer"], order["workWithoutAnswer"]) == (True, True)
     order = _ok(_answer(client, betrieb, order, {"jobId": job_id, "result": "accepted"}))
-    assert (_job(order, job_id)["workWithoutAnswer"], order["workWithoutAnswer"]) == (False, False)
+    assert _job(order, job_id)["workWithoutAnswer"] is False
 
 
 def test_check_6_a_draft_job_is_changed_without_asking(client, db_session, betrieb, monkeypatch):

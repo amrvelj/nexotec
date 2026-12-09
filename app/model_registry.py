@@ -11,6 +11,7 @@ from app.aftersales.models.order_planning import (
     ServiceOrderWorkEnd,
     ServiceOrderWorkFollow,
 )
+from app.aftersales.models.price_change import ServiceOrderPriceChange, ServiceOrderPriceChangeAnswer
 from app.aftersales.models.service_billing import (
     ServiceOrderBillingInvoice,
     ServiceOrderBillingPackage,
@@ -302,6 +303,8 @@ __all__ = [
     "ServiceOrderJobAnswerLine",
     "ServiceOrderNoShow",
     "ServiceOrderPosition",
+    "ServiceOrderPriceChange",
+    "ServiceOrderPriceChangeAnswer",
     "ServiceOrderQualityCheck",
     "ServiceOrderStay",
     "ServiceOrderTimeToBill",
