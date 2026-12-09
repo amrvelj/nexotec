@@ -202,7 +202,7 @@ export function StandardTextSeedsPanel() {
   const rowMenu = (group: StandardTextSeedGroup): RowMenuGroups => ({
     edit: [
       canWrite
-        ? { label: t('translations.open'), icon: <Pencil size={16} />, onClick: () => updateUrl({ code: group.code }) }
+        ? { label: t('translations.open'), icon: <Pencil size={16} />, onClick: () => updateUrl({ code: group.code }), shortcut: 'edit' as const }
         : { label: t('translations.view'), icon: <Eye size={16} />, onClick: () => updateUrl({ code: group.code }) },
     ],
   })

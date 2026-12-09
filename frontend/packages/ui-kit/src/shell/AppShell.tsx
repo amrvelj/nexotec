@@ -3,6 +3,8 @@ import { slate, spacing } from "../tokens";
 import { BreadcrumbProvider, type BreadcrumbSegment } from "./BreadcrumbContext";
 import { Sidebar, type SidebarProps } from "./Sidebar";
 import { Topbar, type TopbarProps } from "./Topbar";
+import { handleShortcutKey } from "./shortcuts";
+import { ShortcutSheet, type ShortcutSheetLabels } from "./ShortcutSheet";
 
 const AUTO_COLLAPSE_BREAKPOINT = 1280;
 
@@ -27,6 +29,9 @@ export interface AppShellProps {
    * breadcrumb root's label) into its text («Lagerbestand · Nexotec»). The kit
    * ships no string, so without it the document title is left alone. */
   documentTitle?: (page: string) => string;
+  /** KAN-946 — the texts of the sheet `?` opens (§ Keyboard: «A discoverability sheet opens
+   * with `?`»); the kit ships no string, so without them `?` does nothing. */
+  shortcutSheet?: ShortcutSheetLabels;
   children: ReactNode;
 }
 
@@ -49,7 +54,17 @@ export function screenName(segments: BreadcrumbSegment[], rootLabel: string | un
  * OverviewShellRegion's sticky region — can subtract it and keep filling
  * <main> exactly, with no residual scroll.
  */
-export function AppShell({ sidebar, topbar, collapsed, onToggleCollapsed, notice, documentTitle, children }: AppShellProps) {
+export function AppShell({
+  sidebar,
+  topbar,
+  collapsed,
+  onToggleCollapsed,
+  notice,
+  documentTitle,
+  shortcutSheet,
+  children,
+}: AppShellProps) {
+  const [sheetOpen, setSheetOpen] = useState(false);
   const [breadcrumb, setBreadcrumb] = useState<BreadcrumbSegment[]>([]);
   const page = screenName(breadcrumb, topbar.breadcrumbRoot?.label);
   useEffect(() => {
@@ -87,16 +102,16 @@ export function AppShell({ sidebar, topbar, collapsed, onToggleCollapsed, notice
   }, [hasNotice]);
 
   useEffect(() => {
+    // § Keyboard (KAN-946): `[`, `/`, `N`, `E`, `?` — shortcuts.ts says what each does and when not.
     const handleKeydown = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement | null;
-      const isTyping = target?.tagName === "INPUT" || target?.tagName === "TEXTAREA" || target?.isContentEditable;
-      if (event.key === "[" && !isTyping) {
-        onToggleCollapsed();
-      }
+      handleShortcutKey(event, {
+        onToggleSidebar: onToggleCollapsed,
+        onShowSheet: shortcutSheet ? () => setSheetOpen(true) : undefined,
+      });
     };
     window.addEventListener("keydown", handleKeydown);
     return () => window.removeEventListener("keydown", handleKeydown);
-  }, [onToggleCollapsed]);
+  }, [onToggleCollapsed, shortcutSheet]);
 
   return (
     <BreadcrumbProvider value={setBreadcrumb}>
@@ -126,6 +141,7 @@ export function AppShell({ sidebar, topbar, collapsed, onToggleCollapsed, notice
           >
             {children}
           </main>
+          {shortcutSheet && <ShortcutSheet opened={sheetOpen} onClose={() => setSheetOpen(false)} labels={shortcutSheet} />}
         </div>
       </div>
     </BreadcrumbProvider>

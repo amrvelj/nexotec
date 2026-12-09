@@ -190,7 +190,7 @@ export function StandardTextsPage() {
   const rowMenu = (entry: TextEntry): RowMenuGroups => ({
     edit: [
       categoryWritable
-        ? { label: t('standardTexts.edit'), icon: <Pencil size={16} />, onClick: () => setEditing({ code: entry.code }) }
+        ? { label: t('standardTexts.edit'), icon: <Pencil size={16} />, onClick: () => setEditing({ code: entry.code }), shortcut: 'edit' as const }
         : { label: t('standardTexts.view'), icon: <Eye size={16} />, onClick: () => setEditing({ code: entry.code }) },
     ],
   })

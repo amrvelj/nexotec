@@ -23,7 +23,7 @@ from app.core.errors import NotFoundError
 from app.core.outbox_model import OutboxMessage
 from app.vehicle.models.catalogue import Brand, ModelGroup, ModelVariant
 from app.vehicle.services.vehicle_mdm import create_vehicle_mdm
-from tests.race_support import hold_until_released
+from tests.race_support import LOCK_WAIT_SECONDS, hold_until_released
 
 GROUP_ID = uuid.uuid4()
 
@@ -415,7 +415,7 @@ def test_concurrent_allocations_leave_exactly_one_open_holder(engine, db_session
     second = threading.Thread(target=_allocate, args=(zoe.id,), name="second")
     first.start()
     try:
-        assert first_inserted.wait(timeout=10)
+        assert first_inserted.wait(timeout=LOCK_WAIT_SECONDS)
         second.start()
         second.join(timeout=1)
         assert second.is_alive()  # blocked behind the first allocation's lock
@@ -423,9 +423,9 @@ def test_concurrent_allocations_leave_exactly_one_open_holder(engine, db_session
         # Always let the paused first allocation finish, so a failed
         # assertion above is reported as itself, not as a teardown error.
         release.set()
-        first.join(timeout=10)
+        first.join(timeout=LOCK_WAIT_SECONDS)
         if second.ident is not None:  # started
-            second.join(timeout=10)
+            second.join(timeout=LOCK_WAIT_SECONDS)
         monkeypatch.undo()
 
     assert errors == []

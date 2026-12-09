@@ -15,6 +15,7 @@ import {
   sortSpecFromQueryParam,
   sortSpecToQueryParam,
   useSetBreadcrumb,
+  PrimaryActionButton,
 } from '@nexotec/ui-kit'
 import { useUiPreferencesContext } from '../../../hooks/UiPreferencesContext'
 import { useAuth } from '../../../auth/AuthContext'
@@ -171,7 +172,7 @@ export function VehiclesListPage() {
     <Stack gap="md">
       <Group justify="space-between">
         <Title order={2}>{t('vehiclesList.title')}</Title>
-        <Button onClick={() => setCreateOpen(true)}>{t('vehiclesList.newVehicle')}</Button>
+        <PrimaryActionButton onClick={() => setCreateOpen(true)}>{t('vehiclesList.newVehicle')}</PrimaryActionButton>
       </Group>
 
       <ActionBar

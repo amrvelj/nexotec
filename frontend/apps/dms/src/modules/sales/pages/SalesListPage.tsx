@@ -22,6 +22,7 @@ import {
   sortSpecToQueryParam,
   useSetBreadcrumb,
   ViewsAndFilters,
+  PrimaryActionButton,
 } from '@nexotec/ui-kit'
 import { useUiPreferencesContext } from '../../../hooks/UiPreferencesContext'
 import { useGridPreferences } from '../../../hooks/useGridPreferences'
@@ -267,9 +268,9 @@ export function SalesListPage() {
       <Group justify="space-between">
         <Title order={2}>{t('salesList.title')}</Title>
         {canCreateOffer && (
-          <Button component={Link} to="/sales/offers/new">
+          <PrimaryActionButton component={Link} to="/sales/offers/new">
             {t('salesList.newOffer')}
-          </Button>
+          </PrimaryActionButton>
         )}
       </Group>
 

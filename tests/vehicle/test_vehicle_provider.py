@@ -15,6 +15,7 @@ from app.vehicle.models.provider import MappingGap, ProviderCodeMap
 from app.vehicle.services import catalogue_admin
 from app.vehicle.services import provider as provider_service
 from app.vehicle.services.provider import resolve_mapping_gap, resolve_provider_code
+from tests.race_support import LOCK_WAIT_SECONDS
 
 # The active values of the seeded `fuel_type` list (platform seed c9654d846ac9).
 FUEL_TYPES = ("petrol", "diesel", "electric", "hybrid", "plugin_hybrid", "hydrogen")
@@ -371,7 +372,7 @@ def test_two_overlapping_resolves_of_the_same_gap_write_one_resolve(db_session, 
         assert thread_b.is_alive(), "B must wait for A's transaction, not resolve over it"
 
         session_a.commit()
-        thread_b.join(timeout=10.0)
+        thread_b.join(timeout=LOCK_WAIT_SECONDS)
         assert not thread_b.is_alive()
         assert not errors, errors
     finally:
@@ -423,7 +424,7 @@ def test_a_sync_lookup_racing_a_resolve_sees_the_mapping_the_resolve_wrote(db_se
         assert sync.is_alive(), "the sync's gap bump must wait for the resolve holding the gap row"
 
         session_admin.commit()
-        sync.join(timeout=10.0)
+        sync.join(timeout=LOCK_WAIT_SECONDS)
         assert not sync.is_alive()
         assert not errors, errors
     finally:

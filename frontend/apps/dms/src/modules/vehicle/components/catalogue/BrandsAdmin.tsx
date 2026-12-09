@@ -21,7 +21,7 @@ const QUERY_KEY = ['vehicle-mdm', 'brands', 'admin']
 /** ADR-061: the one definition of what can be done to a brand. Brands have
  * no detail screen, so the grid's row menu is its only surface. */
 export function brandRowMenu(t: (key: string) => string, onEdit: () => void): RowMenuGroups {
-  return { edit: [{ label: t('brandsAdmin.edit'), icon: <Pencil size={16} />, onClick: onEdit }] }
+  return { edit: [{ label: t('brandsAdmin.edit'), icon: <Pencil size={16} />, onClick: onEdit, shortcut: 'edit' }] }
 }
 
 /**

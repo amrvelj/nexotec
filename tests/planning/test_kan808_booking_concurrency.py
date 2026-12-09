@@ -15,7 +15,7 @@ from app.planning.models.booking import Booking
 from app.planning.services import bookings
 from tests import planning_support as p
 from tests.postgres_only import ROW_LOCKS
-from tests.race_support import wait_until_a_backend_waits_on_a_lock
+from tests.race_support import LOCK_WAIT_SECONDS, PAUSE_SECONDS, wait_until_a_backend_waits_on_a_lock
 
 
 @ROW_LOCKS
@@ -32,7 +32,7 @@ def test_two_cars_booked_onto_one_workplace_at_once_are_one_booking_and_one_conf
         # The first write has judged and written, not yet committed: it holds the lock.
         if threading.current_thread().name == "first":
             first_holds_the_lock.set()
-            assert release_the_first.wait(30)
+            assert release_the_first.wait(PAUSE_SECONDS)
         return finish(db, **kwargs)
 
     monkeypatch.setattr(bookings, "_finish", held_finish)
@@ -53,14 +53,14 @@ def test_two_cars_booked_onto_one_workplace_at_once_are_one_booking_and_one_conf
     second = threading.Thread(target=book, args=("second",), name="second")
     first.start()
     try:
-        assert first_holds_the_lock.wait(30)
+        assert first_holds_the_lock.wait(LOCK_WAIT_SECONDS)
         second.start()
         wait_until_a_backend_waits_on_a_lock(engine, "the second booking never waited for the first one's lock")
     finally:
         release_the_first.set()
-        first.join(timeout=30)
+        first.join(timeout=LOCK_WAIT_SECONDS)
         if second.ident is not None:
-            second.join(timeout=30)
+            second.join(timeout=LOCK_WAIT_SECONDS)
 
     assert sorted(outcome) == ["booked", "planning_workplace_taken"]
     with factory() as session:

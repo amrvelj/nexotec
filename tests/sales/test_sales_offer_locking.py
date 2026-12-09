@@ -20,6 +20,7 @@ from app.sales.models.offer import OfferStatus, SalesOffer
 from app.sales.services.contract import cancel_contract, create_contract, get_contract_or_404
 from app.sales.services.deal_projection import upsert_deal_projection
 from app.sales.services.offer import cancel_offer, get_offer_or_404
+from tests.race_support import LOCK_WAIT_SECONDS
 from tests.sales.test_sales_contract_edit import (  # noqa: F401 - the fixture is used by name
     _postgres_only_row_locks,
     _token,
@@ -79,7 +80,7 @@ def test_a_changing_offer_route_waits_for_a_change_in_progress_and_is_refused(cl
         time.sleep(0.8)
         blocked_while_held = sender.is_alive()
         cancel_offer(holding, offer=held, reason="Kunde tritt zurück", actor_id=uuid.uuid4())
-        sender.join(10)
+        sender.join(LOCK_WAIT_SECONDS)
     finally:
         holding.close()
 
@@ -126,7 +127,7 @@ def test_a_document_generated_during_an_offer_save_projects_the_saved_offer(clie
         time.sleep(0.8)
         blocked_while_held = sender.is_alive()
         holding.commit()
-        sender.join(10)
+        sender.join(LOCK_WAIT_SECONDS)
     finally:
         holding.close()
 
@@ -168,7 +169,7 @@ def test_a_document_generated_during_a_contract_cancellation_leaves_the_row_to_t
         time.sleep(0.8)
         blocked_while_held = sender.is_alive()
         cancel_contract(holding, contract=held, reason="Kunde tritt zurück", actor_id=uuid.uuid4())
-        sender.join(10)
+        sender.join(LOCK_WAIT_SECONDS)
     finally:
         holding.close()
 

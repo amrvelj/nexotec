@@ -95,6 +95,7 @@ export function ActionBar({
         <Search size={16} color={slate[4]} style={{ position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)" }} />
         <input
           ref={searchRef}
+          data-shortcut="search"
           value={searchValue}
           onChange={(e) => onSearchChange(e.target.value)}
           onKeyDown={(e) => {

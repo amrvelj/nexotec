@@ -204,7 +204,7 @@ export function UiStringsPanel() {
   const rowMenu = (item: UiTranslationKeyRead): RowMenuGroups => ({
     edit: [
       canWrite
-        ? { label: t('translations.open'), icon: <Pencil size={16} />, onClick: () => updateUrl({ key: keyPath(item) }) }
+        ? { label: t('translations.open'), icon: <Pencil size={16} />, onClick: () => updateUrl({ key: keyPath(item) }), shortcut: 'edit' as const }
         : { label: t('translations.view'), icon: <Eye size={16} />, onClick: () => updateUrl({ key: keyPath(item) }) },
     ],
   })

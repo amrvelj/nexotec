@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useState } from 'react'
 import { Anchor, Checkbox, Group, NumberInput, SegmentedControl, Select, SimpleGrid, Stack, Text, TextInput } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
 import { ChfInput, FormDialog } from '@nexotec/ui-kit'
 import { api } from '../../../../api/client'
 import type {
@@ -394,8 +395,12 @@ export function PositionDialog({ opened, order, jobId, position, onClose, onSave
             data-autofocus
           />
           {packages.isSuccess && packageOptions.length === 0 && (
+            // KAN-950: the message names where to fix it, as the planner does («Planer-Ressourcen»).
             <Text size="xs" c="dimmed">
-              {t('serviceOrder.positionDialog.noPackages')}
+              {t('serviceOrder.positionDialog.noPackages')}{' '}
+              <Anchor component={Link} to="/administration/workshop/service-catalogue" size="xs">
+                {t('serviceOrder.positionDialog.openServiceCatalogue')}
+              </Anchor>
             </Text>
           )}
           {chosenPackage && (
@@ -453,8 +458,12 @@ export function PositionDialog({ opened, order, jobId, position, onClose, onSave
             error={categories.isError ? t('serviceOrder.positionDialog.categoriesError') : missingText('category')}
           />
           {categories.isSuccess && categoryOptions.length === 0 && (
+            // KAN-950: labour categories are kept under «Stundenansätze».
             <Text size="xs" c="dimmed">
-              {t('serviceOrder.positionDialog.noCategories')}
+              {t('serviceOrder.positionDialog.noCategories')}{' '}
+              <Anchor component={Link} to="/administration/workshop/labour-rates" size="xs">
+                {t('serviceOrder.positionDialog.openLabourRates')}
+              </Anchor>
             </Text>
           )}
           <Checkbox

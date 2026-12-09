@@ -94,7 +94,7 @@ def _hold_the_offer_lock_while(other: threading.Thread, engine, blocked: list[bo
 
 def _join(other: threading.Thread) -> None:
     if other.ident is not None:
-        other.join(timeout=10.0)
+        other.join(timeout=LOCK_WAIT_SECONDS)
 
 
 def test_two_concurrent_creations_from_one_offer_make_one_contract(db_session, engine):

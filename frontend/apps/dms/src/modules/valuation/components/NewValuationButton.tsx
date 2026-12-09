@@ -1,7 +1,6 @@
-import { Button } from '@mantine/core'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { useOverlay } from '@nexotec/ui-kit'
+import { useOverlay, PrimaryActionButton } from '@nexotec/ui-kit'
 import { ConfiguratorOverlay } from '../../vehicle'
 
 /**
@@ -30,5 +29,5 @@ export function NewValuationButton() {
       ),
     })
 
-  return <Button onClick={open}>{t('valuationsList.newValuation')}</Button>
+  return <PrimaryActionButton onClick={open}>{t('valuationsList.newValuation')}</PrimaryActionButton>
 }
