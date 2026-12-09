@@ -213,7 +213,7 @@ export function PriceChangeAnswerDialog({
             maxLength={1000}
             error={showMissing && noteMissing ? t('serviceOrder.priceChange.noteRequired') : undefined}
           />
-          <RefusalAlert error={error} fallbackKey="serviceOrder.saveError" onReload={onReload} />
+          {error !== null && <RefusalAlert error={error} fallbackKey="serviceOrder.saveError" onReload={onReload} />}
         </Stack>
       )}
     </FormDialog>

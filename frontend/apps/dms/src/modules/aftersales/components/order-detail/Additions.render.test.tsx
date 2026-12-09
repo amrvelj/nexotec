@@ -102,6 +102,8 @@ describe('«Ergänzung» and «Preisänderung» (KAN-1005 PR-6, checks 136 and 1
 
     await user.click(within(item).getByRole('button', { name: t('serviceOrder.priceChange.answer') }))
     const dialog = await screen.findByRole('dialog')
+    // Nothing refused yet: no alert when the dialog opens.
+    expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument()
     // A decline without a note is said at the field, and nothing is sent.
     await user.click(within(dialog).getByRole('radio', { name: t('serviceOrder.answer.result.declined') }))
     await user.click(within(dialog).getByRole('button', { name: t('serviceOrder.answer.save') }))
