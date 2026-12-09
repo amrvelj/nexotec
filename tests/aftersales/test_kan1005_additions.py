@@ -646,3 +646,33 @@ def test_check_143_what_an_addition_costs_more_comes_from_the_one_money_calculat
     (addition,) = _additions(order, job_id)
     assert len(addition["positions"]) == 3
     assert addition["additionMore"] == {"net": "30.15", "gross": "32.59"}
+
+
+def test_check_143_noch_offen_is_what_the_yes_changes_with_a_time_to_bill_chosen_on_the_line(
+    client, db_session, betrieb
+):
+    """The line counts 30 minutes billed (CHF 75); the yes reopens that time and the line becomes the
+    copy's 1 h at CHF 180: «Noch offen» is CHF 105 — while the customer is asked CHF 30 more than accepted."""
+
+    order, job_id, position_id = _accepted(client, db_session, betrieb)
+    order = _ok(client.post(f"/v1/service-orders/{order['id']}/arrival", json={"mileage": 42_000},
+                            headers=headers(betrieb, if_match=order["version"])), 201)
+    tech = uuid.UUID(create_user(client, str(betrieb.id), firstName="Marco", lastName="Mechaniker",
+                                 role="technician", accessRoles=["technician"], isDealerManager=False)["id"])
+    started = _ok(client.post(f"/v1/technician/positions/{position_id}/clock", json={},
+                              headers=headers(betrieb, AccessRole.TECHNICIAN, user_id=tech)), 201)
+    _ok(client.post(f"/v1/technician/clocks/{started['clock']['id']}/stop", json={},
+                    headers=headers(betrieb, AccessRole.TECHNICIAN, user_id=tech)))
+    billing = _ok(client.get(f"/v1/service-orders/{order['id']}/billing", headers=headers(betrieb)))
+    _ok(client.put(f"/v1/service-orders/{order['id']}/positions/{position_id}/time-to-bill",
+                   json={"choice": "typed", "minutes": "30"}, headers=headers(betrieb, if_match=billing["version"])))
+    order = _ok(client.get(f"/v1/service-orders/{order['id']}", headers=headers(betrieb)))
+    assert _accepted_total(order) == "75.00"
+
+    order = _ok(_patch(client, betrieb, order, position_id, unitPrice="180.00", priceEntered="net"))
+
+    (addition,) = _additions(order, job_id)
+    assert addition["additionMore"]["net"] == "30.00"
+    assert order["totals"]["open"][0]["net"] == "105.00"
+    order = _ok(_answer(client, betrieb, order, {"jobId": addition["id"], "result": "accepted"}))
+    assert (_accepted_total(order), order["totals"]["open"]) == ("180.00", [])

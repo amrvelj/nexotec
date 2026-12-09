@@ -291,6 +291,7 @@ PROOFS: dict[tuple[str, int], tuple[str, ...]] = {
         "tests/aftersales/test_kan1005_additions.py::test_check_143_a_copy_edited_on_its_addition_to_no_more_than_its_line_is_refused",
         "tests/aftersales/test_kan1005_additions.py::test_check_143_lowered_then_raised_the_change_is_measured_against_what_was_agreed",
         "tests/aftersales/test_kan1005_additions.py::test_check_143_what_an_addition_costs_more_comes_from_the_one_money_calculation",
+        "tests/aftersales/test_kan1005_additions.py::test_check_143_noch_offen_is_what_the_yes_changes_with_a_time_to_bill_chosen_on_the_line",
         "frontend/apps/dms/src/modules/aftersales/components/order-detail/Additions.render.test.tsx::shows the changed line on the «Ergänzung» with the line it replaces and what it costs more",
     ),
     # KAN-1005 PR-6: a job accepted before it had a price takes positions without a new answer.
