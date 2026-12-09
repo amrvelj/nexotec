@@ -66,8 +66,10 @@ describe('the global shortcuts through the shell (KAN-946)', () => {
     const placeholder = i18n.t('contactsList.searchPlaceholder')
     await screen.findByPlaceholderText(placeholder)
     const button = await screen.findByRole('button', { name: i18n.t('contactsList.newContact') })
-    await waitFor(() => expect(screen.getByPlaceholderText(placeholder)).toBeInTheDocument())
-    button.focus() // the search takes the focus on load (§ Action Bar); start elsewhere
+    // The search takes the focus on load (§ Action Bar), once its data is in: wait for that, or under
+    // load it lands after the move below and the assertion sees the input (KAN-1109). Then start elsewhere.
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByPlaceholderText(placeholder)))
+    button.focus()
     expect(document.activeElement).toBe(button)
     fireEvent.keyDown(button, { key: '/' })
     expect(document.activeElement).toBe(screen.getByPlaceholderText(placeholder))
