@@ -55,6 +55,11 @@ jobs:
     runs-on: ubuntu-latest
     # KAN-908: a hung job would bill up to 360 minutes.
     timeout-minutes: 5
+    # KAN-1092: the schedule watch below opens the `nightly-missed` issue.
+    permissions:
+      contents: read
+      actions: read
+      issues: write
     outputs:
       skip: ${{ steps.look.outputs.skip }}
       previous: ${{ steps.look.outputs.previous }}
@@ -108,6 +113,63 @@ jobs:
             echo "skip=false" >> "$GITHUB_OUTPUT"
           fi
           echo "previous=$previous" >> "$GITHUB_OUTPUT"
+      # KAN-1092 (ADR-288): GitHub creates a scheduled run late, or not at all, when Actions is busy
+      # (measured 2026-11-11 to 12-09: created 7 to 13 hours after 02:17 UTC on 26 of 27 nights, no
+      # run on 2 and 3 Dec; a run's created_at equals its run_started_at, so the delay is GitHub's
+      # scheduler, not a queue in this workflow). Every scheduled run says how late it started, and
+      # a night with no run opens (or comments on) the issue labelled `nightly-missed`. It cannot
+      # make a night red or stop the run: the look-up and the issue are best effort.
+      - name: report a late start and a night with no run
+        if: ${{ github.event_name == 'schedule' }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BRANCH: ${{ github.ref_name }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          # The night a moment belongs to: the date of the 02:17 UTC it was planned for, so a run
+          # GitHub starts at 15:00 still counts for that morning's night.
+          night_of() {
+            local s
+            s=$(date -u -d "$1" +%s)
+            date -u -d "@$((s - 8220))" +%F
+          }
+          now=${NOW:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}
+          tonight=$(night_of "$now")
+          late=$(( ($(date -u -d "$now" +%s) - $(date -u -d "${tonight}T02:17:00Z" +%s)) / 60 ))
+          echo "Planned for ${tonight} 02:17 UTC; started ${late} minutes late." | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
+          if [ "$late" -gt 60 ]; then
+            echo "::warning::The nightly run started ${late} minutes after 02:17 UTC (GitHub's scheduler, KAN-1092)."
+          fi
+          previous=$(gh api "repos/${REPO}/actions/workflows/test.yml/runs?event=schedule&branch=${BRANCH}&per_page=10" \
+            --jq "[.workflow_runs[] | select(.id != ${RUN_ID}) | .created_at][0] // empty") || {
+            echo "::warning::Could not look up the previous scheduled run; a missed night is not checked tonight."
+            exit 0
+          }
+          [ -n "$previous" ] || exit 0
+          last=$(night_of "$previous")
+          missed=$(( ($(date -u -d "$tonight" +%s) - $(date -u -d "$last" +%s)) / 86400 - 1 ))
+          echo "missed=${missed}"
+          [ "$missed" -gt 0 ] || exit 0
+          title="Nightly run missed: ${missed} night(s) between ${last} and ${tonight}"
+          body="GitHub created no scheduled run of test.yml on \`${BRANCH}\` for ${missed} night(s) between the run for ${last} (created ${previous}) and tonight's (${RUN_URL}).
+
+          GitHub drops scheduled runs when Actions is busy (KAN-1092, ADR-288). Tonight's run covers main's head as it is now; if a merge landed in the gap and you need its own proof, dispatch test.yml on main. Close this issue when you have read it."
+          gh api "repos/${REPO}/labels" -f name=nightly-missed -f color=FBCA04 \
+            -f description="GitHub created no nightly run for a night (KAN-1092)" >/dev/null 2>&1 || true
+          open=$(gh api "repos/${REPO}/issues?labels=nightly-missed&state=open&per_page=1" --jq '.[0].number // empty')
+          if [ -n "$open" ]; then
+            gh api "repos/${REPO}/issues/${open}/comments" -f body="**${title}**
+
+          ${body}" >/dev/null
+            echo "Commented on the open issue #${open}."
+          else
+            gh api "repos/${REPO}/issues" -f title="$title" -f body="$body" -f "labels[]=nightly-missed" >/dev/null
+            echo "Opened an issue: ${title}"
+          fi
 
   # KAN-908: the light checks share one job, as in pr.yml's pr-light - five jobs each billed
   # at a whole minute cost five minutes a night; one costs about three. Every step runs even
@@ -510,7 +572,7 @@ jobs:
   # works on Postgres and carries no reasoned mark of tests/postgres_only.py turns
   # a night red instead of quietly turning the local fast lane red for everyone.
   # It is NEVER verification and gates nothing (ADR-011): no PR runs it, no
-  # session's check counts it; a failure here only opens the nightly-red issue.
+  # session's check counts it; a failure here opens its own `sqlite-lane-red` issue (KAN-1092).
   # No DMS_TEST_DATABASE_URL and no Postgres service: tests/conftest.py then
   # runs every test on in-memory SQLite: the tests of `scripts/dev/check --fast`'s
   # pytest step, spread over one worker per core.
@@ -520,13 +582,16 @@ jobs:
   # cron entry, even when that head is already green, a dispatch with `sqlite_fast_lane`, or the
   # first night after a week in which it did not run (ADR-256).
   # A red lane stays red until it runs again: the nights between skip it, so a fix is proved
-  # by a dispatch with `sqlite_fast_lane`, not by a green night (the alert says so).
+  # by a dispatch with `sqlite_fast_lane`, not by a green night (its issue says so).
   sqlite-fast-lane:
     name: pytest (sqlite fast lane — never verification, ADR-011)
     needs: freshness
     if: ${{ needs.freshness.outputs.sqlite == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    permissions:
+      contents: read
+      issues: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -539,8 +604,37 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends
           libglib2.0-0 libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz0b libfontconfig1 fonts-dejavu-core
       - run: pip install -e ".[dev]"
+      # KAN-1092 (ADR-288): a red lane no longer turns the night red - six of twenty nights were red
+      # for this lane alone, which teaches everyone to ignore a red night. It is reported on its own
+      # instead: the step's failure opens (or comments on) the issue labelled `sqlite-lane-red`, the
+      # job shows a warning, and `nightly-red` stays for the lanes that verify (ADR-011).
       - name: pytest on SQLite (fails on any failure)
+        id: lane
+        continue-on-error: true
         run: env -u DMS_TEST_DATABASE_URL python -m pytest -n auto
+      - name: report a red SQLite lane on its own issue
+        if: ${{ steps.lane.outcome == 'failure' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          echo "::warning::The SQLite fast lane is red. It never verifies (ADR-011); it is reported on the sqlite-lane-red issue, not as a red night."
+          title="SQLite fast lane red $(date -u +%F) on ${GITHUB_REF_NAME}"
+          body="The SQLite fast lane failed on \`${GITHUB_REF_NAME}\` at ${GITHUB_SHA}: ${RUN_URL}
+
+          It never verifies and gates nothing (ADR-011); it finds a Postgres-only test without its mark of tests/postgres_only.py, or a SQLite-only fault in \`scripts/dev/check --fast\`. File a ticket naming the failing tests, fix it on a branch, and prove the fix with a dispatch of test.yml with \`sqlite_fast_lane\` ticked (the lane runs once a week, KAN-908) before closing this issue."
+          gh api "repos/${REPO}/labels" -f name=sqlite-lane-red -f color=D4C5F9 \
+            -f description="The weekly SQLite fast lane is red - never verification, ADR-011 (KAN-1092)" >/dev/null 2>&1 || true
+          open=$(gh api "repos/${REPO}/issues?labels=sqlite-lane-red&state=open&per_page=1" --jq '.[0].number // empty')
+          if [ -n "$open" ]; then
+            gh api "repos/${REPO}/issues/${open}/comments" -f body="**${title}**
+
+          ${body}" >/dev/null
+          else
+            gh api "repos/${REPO}/issues" -f title="$title" -f body="$body" -f "labels[]=sqlite-lane-red" >/dev/null
+          fi
 
   # KAN-35 — frontend/apps/dms/src/api/schema.d.ts is generated from
   # app.openapi() and checked in; this job regenerates it and fails on any
@@ -623,6 +717,8 @@ jobs:
   # KAN-908 step 3: a job that hits its `timeout-minutes` ends `cancelled`, which `failure()`
   # does not see - so a cancelled job raises the alert too, named as timed out. A run someone
   # cancelled by hand (`cancelled()`) raises nothing.
+  # KAN-1092 (ADR-288): `sqlite-fast-lane` stays in `needs` (the alert waits for the whole night) but
+  # never opens `nightly-red`: it never verifies (ADR-011) and reports on its own issue.
   alert:
     name: open an issue when the nightly run is red
     needs: [freshness, static, frontend, postgres-smoke, postgres, sqlite-fast-lane, frontend-openapi-drift]
@@ -639,7 +735,11 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
-          failed=$(jq -r '[to_entries[] | select(.value.result == "failure" or .value.result == "cancelled") | .key + (if .value.result == "cancelled" then " (timed out)" else "" end)] | join(", ")' <<<"$NEEDS")
+          failed=$(jq -r '[to_entries[] | select(.key != "sqlite-fast-lane") | select(.value.result == "failure" or .value.result == "cancelled") | .key + (if .value.result == "cancelled" then " (timed out)" else "" end)] | join(", ")' <<<"$NEEDS")
+          if [ -z "$failed" ]; then
+            echo "Only the SQLite fast lane is red: it reports on its own issue (sqlite-lane-red, KAN-1092), not as a red night."
+            exit 0
+          fi
           day=$(date -u +%F)
           where=""
           [ "$GITHUB_REF_NAME" = "main" ] || where=" (${GITHUB_REF_NAME}, dispatched)"
@@ -648,7 +748,7 @@ jobs:
 
           Run: ${RUN_URL}
 
-          Route B (KAN-610): main is only fully tested at night, so this break may have landed with any merge since the last green nightly run. File a Bug ticket on the Kanban board naming the failing job, fix it on a branch, and close this issue once a nightly run is green again. A red \`sqlite-fast-lane\` runs only once a week (Sunday's night, KAN-908): the nights between skip it, so prove its fix with a dispatch of test.yml with \`sqlite_fast_lane\` ticked, not with a green night."
+          Route B (KAN-610): main is only fully tested at night, so this break may have landed with any merge since the last green nightly run. File a Bug ticket on the Kanban board naming the failing job, fix it on a branch, and close this issue once a nightly run is green again."
           gh api "repos/${REPO}/labels" -f name=nightly-red -f color=B60205 \
             -f description="The nightly full CI run on main is red (KAN-624)" >/dev/null 2>&1 || true
           open=$(gh api "repos/${REPO}/issues?labels=nightly-red&state=open&per_page=1" --jq '.[0].number // empty')
