@@ -21,7 +21,8 @@ import type {
   ValuationCreate,
   ValuationRead,
 } from '../../../api/types'
-import { formatCurrencyChf } from '../../../utils/format'
+import { formatCurrencyChf, formatKilometres } from '../../../utils/format'
+import { PROVIDER_QUOTE_MAX_MILEAGE_KM } from '../providerQuoteMileage'
 import { vinRefusalKey } from '../../../utils/vin'
 import { useFieldHint } from '../../../hooks/useFieldHint'
 import { apiRefusalText } from '../../../utils/apiRefusal'
@@ -185,7 +186,13 @@ export function ValuationCreateDialog({
   // on its own button — a missing figure there never blocks the valuation, nor the other way round.
   const quoteMissing = useMissingFields({
     firstRegistration: firstRegistration === '' ? t('valuationCreate.quote.missing.firstRegistration') : undefined,
-    mileage: mileageCheck.empty ? t('valuationCreate.quote.missing.mileage') : undefined,
+    // KAN-1090: above the quote's own bound the provider is not asked — said here, at the field;
+    // the valuation itself still takes the mileage.
+    mileage: mileageCheck.empty
+      ? t('valuationCreate.quote.missing.mileage')
+      : mileage !== null && mileage > PROVIDER_QUOTE_MAX_MILEAGE_KM
+        ? t('valuationCreate.quote.mileageAboveLimit', { limit: formatKilometres(PROVIDER_QUOTE_MAX_MILEAGE_KM) })
+        : undefined,
   })
   const deductionMissing = useMissingFields({
     label: newDeductionLabel.trim() ? undefined : t('valuationCreate.deductionMissing.label'),

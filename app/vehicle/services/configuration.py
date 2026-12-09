@@ -51,6 +51,7 @@ from app.vehicle.models.configuration import (
     VehicleConfigurationOptionFeature,
 )
 from app.vehicle.models.spec_block import SPEC_BLOCK_FIELDS
+from app.vehicle.models.vehicle_mdm import VehicleMdm
 from app.vehicle.schemas.configuration import (
     ConfigurationCreate,
     ConfigurationOptionInput,
@@ -282,6 +283,18 @@ def _check_coded_field_patch(configuration: VehicleConfiguration, data: Configur
     return changed
 
 
+def vehicle_linked_by_vin(db: Session, vin: str | None) -> VehicleMdm | None:
+    """The vehicle-mdm record a configuration carrying `vin` is linked to — the one
+    rule both the save (`_link_vehicle_if_vin_resolves`) and the configurator's read before it
+    (KAN-1090, `GET /configurations/vehicle-link`) follow, so the record a mileage is checked
+    against is the record the save then links. A read: never creates a record (ADR-070)."""
+
+    # KAN-353: a pre-1981 chassis number never finds a vehicle-mdm record.
+    vehicle = get_vehicle_mdm_by_vin(db, vin) if vin and not is_chassis_number(vin) else None
+    # KAN-723 (ADR-160): a merged duplicate's VIN links the car it lives on.
+    return live_vehicle_mdm(db, vehicle) if vehicle is not None else None
+
+
 def _link_vehicle_if_vin_resolves(db: Session, config: VehicleConfiguration) -> None:
     """The vehicle link follows the VIN (Anto, 2026-10-12, KAN-326, option A):
     a VIN that resolves to an existing `vehicle_mdm` row links the
@@ -293,10 +306,7 @@ def _link_vehicle_if_vin_resolves(db: Session, config: VehicleConfiguration) -> 
     KAN-247). The link is derived from the VIN, so the audit records the VIN
     change and not the link (KAN-319)."""
 
-    # KAN-353: a pre-1981 chassis number never finds a vehicle-mdm record.
-    vehicle = get_vehicle_mdm_by_vin(db, config.vin) if config.vin and not is_chassis_number(config.vin) else None
-    # KAN-723 (ADR-160): a merged duplicate's VIN links the car it lives on.
-    vehicle = live_vehicle_mdm(db, vehicle) if vehicle is not None else None
+    vehicle = vehicle_linked_by_vin(db, config.vin)
     if vehicle is None:
         config.vehicle_id = None
         config.vehicle_label = None

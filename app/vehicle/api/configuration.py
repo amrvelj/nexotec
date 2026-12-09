@@ -20,6 +20,7 @@ from app.core.concurrency import check_version, require_if_match
 from app.core.errors import ConflictError, ForbiddenError, NotFoundError, UnprocessableEntityError
 from app.core.idempotent_route import IdempotentRoute
 from app.core.permissions import ModuleCode, may_write, require_any_entitlement, require_write
+from app.core.validators import normalise_vin
 from app.db import get_db
 from app.vehicle.models.configuration import ConfigurationMode
 from app.vehicle.schemas.configuration import (
@@ -31,6 +32,7 @@ from app.vehicle.schemas.configuration import (
     ConfigurationRead,
     ConfigurationTyreSpecRead,
     ConfigurationUpdate,
+    ConfigurationVehicleLinkRead,
     ResyncFieldRead,
     ResyncRequest,
 )
@@ -209,6 +211,30 @@ def create_configuration(
         db, tenant_id=principal.tenant_id, actor_id=principal.user_id, data=body
     )
     return _read(config, db)
+
+
+# Declared before `/configurations/{configuration_id}`, which would otherwise take the path.
+@router.get("/configurations/vehicle-link", response_model=ConfigurationVehicleLinkRead)
+def get_configuration_vehicle_link(
+    vin: str,
+    principal: Principal = Depends(require_write(_RECORD_WRITE)),
+    db: Session = Depends(get_db),
+):
+    """KAN-1090 — the record a configuration carrying `vin` would be linked to on its save
+    (`configuration_service.vehicle_linked_by_vin`, the save's own rule), asked by the
+    configurator before the save so a `record` mileage is checked against that car's readings.
+    Whoever saves a configuration may ask it (the save would tell them by its link anyway).
+
+    The VIN is normalised as a typed one is (FR-V-15); a value that is no VIN — a pre-1981
+    chassis number included, which never links a record — or one naming no record is 404, a
+    read never 422. Names **no plate**: not a plate read, so nothing counts against the user's
+    plate-read limit (ADR-085), unlike `GET /vehicle-mdm/search` or the shared lookup. Vehicle
+    identity is global (ADR-043), so the answer is the same for every Betrieb."""
+
+    vehicle = configuration_service.vehicle_linked_by_vin(db, normalise_vin(vin))
+    if vehicle is None:
+        raise NotFoundError("No vehicle record carries this VIN.")
+    return ConfigurationVehicleLinkRead(vehicle_id=vehicle.id, vehicle_number=vehicle.vehicle_number)
 
 
 @router.get("/configurations/{configuration_id}", response_model=ConfigurationRead)
