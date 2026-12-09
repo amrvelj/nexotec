@@ -1,0 +1,103 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
+import i18n from '../i18n'
+import { renderWithProviders } from '../test/renderWithProviders'
+import { ALL_ENTITLEMENTS, installFakeBackend } from '../test/fakeBackend'
+import { contactPage } from '../test/fixtures'
+import { ContactsListPage } from '../modules/contact/pages/ContactsListPage'
+import { DmsShell } from './DmsShell'
+
+// KAN-946 (3) — E2E 2026-12-03 on Contacts: ⌘K and «[» worked; «/», «?» and «N» did nothing.
+// Through the real shell and the real list: «/» lands in the list's search, «N» opens «Neuer
+// Kontakt», «?» opens the sheet of every shortcut in the UI language.
+
+vi.mock('@tanstack/react-virtual', () => ({
+  useVirtualizer: ({ count, estimateSize }: { count: number; estimateSize: () => number }) => {
+    const size = estimateSize()
+    return {
+      getVirtualItems: () => Array.from({ length: count }, (_, index) => ({ index, key: index, start: index * size, size })),
+      getTotalSize: () => count * size,
+      measure: () => {},
+    }
+  },
+}))
+
+function renderContacts() {
+  Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 1920 })
+  installFakeBackend([
+    {
+      method: 'GET',
+      match: /\/me\/preferences\/ui$/,
+      handler: () => ({ payload: { schemaVersion: 1, sidebarCollapsed: false, uiLanguage: 'de', density: 'default' } }),
+    },
+    {
+      method: 'GET',
+      match: /\/auth\/me$/,
+      handler: () => ({
+        user: {
+          id: 'user-1', dealershipId: 'd-1', firstName: 'Test', lastName: 'Advisor', email: 'advisor@example.ch',
+          phone: null, role: 'sales', accessRoles: ['sales', 'inventory'], isDealerManager: false, employmentStatus: 'active',
+          authIdentityId: 'auth-1', status: 'active', version: 1,
+          createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z',
+        },
+        activeDealership: { id: 'd-1', legalName: 'Garage Nord AG' },
+        memberships: [{ id: 'd-1', legalName: 'Garage Nord AG' }],
+        entitlements: ALL_ENTITLEMENTS,
+      }),
+    },
+    { match: /^\/contacts$/, handler: () => contactPage([]) },
+  ])
+  return renderWithProviders(
+    <DmsShell>
+      <ContactsListPage />
+    </DmsShell>,
+    { route: '/contacts' },
+  )
+}
+
+afterEach(async () => {
+  await i18n.changeLanguage('de')
+})
+
+describe('the global shortcuts through the shell (KAN-946)', () => {
+  it('«/» focuses the list search', async () => {
+    renderContacts()
+    const placeholder = i18n.t('contactsList.searchPlaceholder')
+    await screen.findByPlaceholderText(placeholder)
+    const button = await screen.findByRole('button', { name: i18n.t('contactsList.newContact') })
+    await waitFor(() => expect(screen.getByPlaceholderText(placeholder)).toBeInTheDocument())
+    button.focus() // the search takes the focus on load (§ Action Bar); start elsewhere
+    expect(document.activeElement).toBe(button)
+    fireEvent.keyDown(button, { key: '/' })
+    expect(document.activeElement).toBe(screen.getByPlaceholderText(placeholder))
+  })
+
+  it('«N» opens «Neuer Kontakt»', async () => {
+    renderContacts()
+    const button = await screen.findByRole('button', { name: i18n.t('contactsList.newContact') })
+    await screen.findByPlaceholderText(i18n.t('contactsList.searchPlaceholder'))
+    // The search holds the focus on load, where «n» is typed (§ Keyboard: suppressed in a text
+    // input); the user has left it.
+    const typedInSearch = fireEvent.keyDown(document.activeElement ?? document.body, { key: 'n' })
+    expect(typedInSearch).toBe(true)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    button.blur()
+    fireEvent.keyDown(document.body, { key: 'n' })
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+  })
+
+  it('«?» opens the sheet of every shortcut', async () => {
+    renderContacts()
+    await screen.findByPlaceholderText(i18n.t('contactsList.searchPlaceholder'))
+    ;(document.activeElement as HTMLElement | null)?.blur()
+    // The shell mounts again once the user's preferences arrive; press until the settled shell answers.
+    await waitFor(() => {
+      fireEvent.keyDown(document.body, { key: '?' })
+      expect(screen.getByRole('dialog', { name: 'Tastenkürzel' })).toBeInTheDocument()
+    })
+    const sheet = screen.getByRole('dialog', { name: 'Tastenkürzel' })
+    await waitFor(() => expect(sheet).toHaveTextContent('Hauptaktion der Ansicht ausführen'))
+    expect(sheet).toHaveTextContent('Markierte Zeile oder Datensatz bearbeiten')
+  })
+})

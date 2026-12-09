@@ -84,5 +84,23 @@
     "title": "This page belongs to the business admin",
     "body": "The business's administration is set up by its business admin. If you need a change here, please ask them.",
     "toDashboard": "Go to the dashboard"
+  },
+  "shortcuts": {
+    "title": "Keyboard shortcuts",
+    "keyColumn": "Key",
+    "actionColumn": "Action",
+    "globalSearch": "Open the global search",
+    "screenSearch": "Focus the search box on this screen",
+    "sidebar": "Toggle the sidebar",
+    "primary": "Trigger the screen's primary action",
+    "edit": "Edit the focused row or record",
+    "escape": "Clear search → clear selection → close panel → close dialog",
+    "rows": "Move row focus in a grid",
+    "open": "Open the focused row",
+    "openNewTab": "Open the focused row in a new tab",
+    "select": "Toggle selection of the focused row",
+    "submit": "Submit the form",
+    "sheet": "Show all shortcuts",
+    "inFormKey": "(in a form)"
   }
 }

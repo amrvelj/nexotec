@@ -490,6 +490,7 @@ export function DmsShell({ children }: { children: ReactNode }) {
   const { user } = useAuth()
   if (!user) return <>{children}</>
 
+
   return (
     <UiPreferencesProvider>
       <DmsShellInner>{children}</DmsShellInner>
@@ -579,6 +580,26 @@ function DmsShellInner({ children }: { children: ReactNode }) {
   })
 
   if (!user) return <>{children}</>
+  const k = (key: string) => t(`shell.shortcuts.${key}`)
+  const shortcutSheet = {
+    title: k('title'),
+    keyColumn: k('keyColumn'),
+    actionColumn: k('actionColumn'),
+    rows: [
+      { keys: ['⌘K', 'Ctrl+K'], action: k('globalSearch') },
+      { keys: ['/'], action: k('screenSearch') },
+      { keys: ['['], action: k('sidebar') },
+      { keys: ['N'], action: k('primary') },
+      { keys: ['E'], action: k('edit') },
+      { keys: ['Esc'], action: k('escape') },
+      { keys: ['↑', '↓'], action: k('rows') },
+      { keys: ['↵'], action: k('open') },
+      { keys: ['⌘↵'], action: k('openNewTab') },
+      { keys: ['Space'], action: k('select') },
+      { keys: ['⌘↵'], action: `${k('submit')} ${k('inFormKey')}` },
+      { keys: ['?'], action: k('sheet') },
+    ],
+  }
 
   return (
     <AppShell
@@ -586,6 +607,8 @@ function DmsShellInner({ children }: { children: ReactNode }) {
       onToggleCollapsed={() => setSidebarCollapsed(!sidebarCollapsed)}
       // KAN-924: the browser tab names the screen and «Nexotec».
       documentTitle={(page) => formatDocumentTitle(t, page)}
+      // KAN-946: the sheet `?` opens (§ Keyboard).
+      shortcutSheet={shortcutSheet}
       sidebar={{
         brand: <BrandMark />,
         productName: 'Nexotec',

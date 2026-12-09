@@ -84,5 +84,23 @@
     "title": "Questa pagina è riservata all'amministratore dell'azienda",
     "body": "L'amministrazione dell'azienda viene configurata dal suo amministratore. Se le serve una modifica qui, si rivolga all'amministratore della sua azienda.",
     "toDashboard": "Alla dashboard"
+  },
+  "shortcuts": {
+    "title": "Scorciatoie da tastiera",
+    "keyColumn": "Tasto",
+    "actionColumn": "Effetto",
+    "globalSearch": "Aprire la ricerca globale",
+    "screenSearch": "Passare alla ricerca di questa schermata",
+    "sidebar": "Comprimere o espandere la barra laterale",
+    "primary": "Eseguire l'azione principale della schermata",
+    "edit": "Modificare la riga o la scheda selezionata",
+    "escape": "Svuotare la ricerca → annullare la selezione → chiudere il pannello → chiudere la finestra",
+    "rows": "Spostare il focus nella griglia",
+    "open": "Aprire la riga selezionata",
+    "openNewTab": "Aprire la riga selezionata in una nuova scheda",
+    "select": "Selezionare o deselezionare la riga",
+    "submit": "Inviare il modulo",
+    "sheet": "Mostrare tutte le scorciatoie",
+    "inFormKey": "(in un modulo)"
   }
 }

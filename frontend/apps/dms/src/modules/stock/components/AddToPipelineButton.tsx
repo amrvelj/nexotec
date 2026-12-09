@@ -1,8 +1,6 @@
-import { Button } from '@mantine/core'
-import { Workflow } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { useOverlay } from '@nexotec/ui-kit'
+import { useOverlay, PrimaryActionButton } from '@nexotec/ui-kit'
 import { api } from '../../../api/client'
 import { ConfiguratorOverlay, HostCommitError } from '../../vehicle'
 import { useIdempotencyKey } from '../../../hooks/useIdempotencyKey'
@@ -64,8 +62,6 @@ export function AddToPipelineButton() {
   }
 
   return (
-    <Button leftSection={<Workflow size={16} />} onClick={open}>
-      {t('stockList.newStockItem')}
-    </Button>
+    <PrimaryActionButton onClick={open}>{t('stockList.newStockItem')}</PrimaryActionButton>
   )
 }

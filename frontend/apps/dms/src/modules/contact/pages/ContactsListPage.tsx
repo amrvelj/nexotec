@@ -27,6 +27,7 @@ import {
   sortSpecToQueryParam,
   useSetBreadcrumb,
   ViewsAndFilters,
+  PrimaryActionButton,
 } from '@nexotec/ui-kit'
 import { useUiPreferencesContext } from '../../../hooks/UiPreferencesContext'
 import { useGridPreferences } from '../../../hooks/useGridPreferences'
@@ -687,7 +688,7 @@ export function ContactsListPage() {
     <Stack gap="md">
       <Group justify="space-between">
         <Title order={2}>{t('contactsList.title')}</Title>
-        <Button onClick={() => setCreateOpen(true)}>{t('contactsList.newContact')}</Button>
+        <PrimaryActionButton onClick={() => setCreateOpen(true)}>{t('contactsList.newContact')}</PrimaryActionButton>
       </Group>
 
       {actionError && (

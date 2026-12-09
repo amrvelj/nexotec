@@ -84,5 +84,23 @@
     "title": "Diese Seite gehört dem Betriebs-Admin",
     "body": "Die Verwaltung des Betriebs richtet der Betriebs-Admin ein. Brauchen Sie hier eine Änderung, wenden Sie sich an den Betriebs-Admin Ihres Betriebs.",
     "toDashboard": "Zum Dashboard"
+  },
+  "shortcuts": {
+    "title": "Tastenkürzel",
+    "keyColumn": "Taste",
+    "actionColumn": "Wirkung",
+    "globalSearch": "Suche über alles öffnen",
+    "screenSearch": "In die Suche dieser Ansicht springen",
+    "sidebar": "Seitenleiste ein- und ausklappen",
+    "primary": "Hauptaktion der Ansicht ausführen",
+    "edit": "Markierte Zeile oder Datensatz bearbeiten",
+    "escape": "Suche leeren → Auswahl aufheben → Bereich schliessen → Dialog schliessen",
+    "rows": "Zeilenfokus im Raster bewegen",
+    "open": "Markierte Zeile öffnen",
+    "openNewTab": "Markierte Zeile in neuem Tab öffnen",
+    "select": "Markierte Zeile aus- oder abwählen",
+    "submit": "Formular absenden",
+    "sheet": "Alle Tastenkürzel anzeigen",
+    "inFormKey": "(im Formular)"
   }
 }
