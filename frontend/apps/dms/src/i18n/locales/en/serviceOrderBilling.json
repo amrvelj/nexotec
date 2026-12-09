@@ -18,7 +18,8 @@
     "service_order_billing_time_not_chosen": "A position by time has no chosen time to bill.",
     "service_order_billing_counted_above_offered": "The counted time is above the offered time.",
     "service_order_billing_above_cost_ceiling": "The total is above the order's cost ceiling.",
-    "service_order_billing_job_without_position": "An accepted job has no position."
+    "service_order_billing_job_without_position": "An accepted job has no position.",
+    "service_order_billing_recipient_without_address": "The invoice recipient has no address: the package records «no address»."
   },
   "time": {
     "title": "Time to bill",
@@ -119,6 +120,15 @@
     "made": "{{when}}, {{by}}, {{total}}",
     "takenBackBadge": "Taken back",
     "invoiced": "Invoiced",
-    "takenBack": "Taken back by {{by}} on {{when}}: {{reason}}"
+    "takenBack": "Taken back by {{by}} on {{when}}: {{reason}}",
+    "workDate": "Date of the work: {{date}}",
+    "recipient": "Invoice recipient: {{name}}, {{address}}",
+    "addressKind": {
+      "billing": "billing address",
+      "domicile": "home address"
+    },
+    "noAddress": "no address",
+    "car": "Car: VIN {{vin}}, mileage {{mileage}}",
+    "notRecorded": "Date, address and car were not yet recorded in this version."
   }
 }

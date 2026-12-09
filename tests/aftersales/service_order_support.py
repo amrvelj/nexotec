@@ -10,7 +10,7 @@ from decimal import Decimal
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from app.contact.models.contact import Contact, ContactLifecycleStatus
+from app.contact.models.contact import AddressType, Contact, ContactAddress, ContactLifecycleStatus
 from app.core.auth import AccessRole, create_access_token
 from app.core.money import PriceEntry
 from app.core.permissions import ModuleCode
@@ -101,9 +101,10 @@ def make_betrieb(client, db: Session, *, rate: str | None = "150.00", entered: P
 def make_contact(db: Session, betrieb: Betrieb, *, name: str = "Muster AG", blocked_reason: str | None = None,
                  credit_block_reason: str | None = None,
                  status: ContactLifecycleStatus = ContactLifecycleStatus.ACTIVE,
-                 group_id: uuid.UUID | None = None) -> Contact:
+                 group_id: uuid.UUID | None = None, with_address: bool = True) -> Contact:
     """`blocked_reason` makes the contact «Gesperrt» (KAN-810 Q1); `credit_block_reason` gives it a
-    credit block, which does not refuse an order."""
+    credit block, which does not refuse an order. `with_address` (KAN-964): a domicile address, as
+    a customer of a workshop has one — without it «Rechnungsbereit» warns «keine Adresse»."""
     contact = Contact(
         group_id=group_id or betrieb.group_id,
         contact_number=f"K-{uuid.uuid4().hex[:10]}",
@@ -117,6 +118,13 @@ def make_contact(db: Session, betrieb: Betrieb, *, name: str = "Muster AG", bloc
         credit_block_reason=credit_block_reason,
     )
     db.add(contact)
+    db.flush()
+    if with_address:
+        db.add(ContactAddress(
+            group_id=contact.group_id, contact_id=contact.id, address_type=AddressType.DOMICILE, is_primary=True,
+            address_street="Industriestrasse", address_house_number="12", address_postal_code="8304",
+            address_locality="Wallisellen", address_canton="ZH", address_country="CH",
+        ))
     db.commit()
     return contact
 

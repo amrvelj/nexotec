@@ -130,5 +130,6 @@
   "service_order_billing_take_back_reason_required": "Bitte geben Sie an, warum «Rechnungsbereit» zurückgenommen wird.",
   "service_order_billing_taker_not_acting": "Sie arbeiten nicht in diesem Betrieb, darum können Sie «Rechnungsbereit» hier nicht zurücknehmen.",
   "service_order_desk_user_not_acting": "Sie arbeiten nicht in diesem Betrieb, darum können Sie das hier nicht erfassen.",
-  "service_order_clock_outside_stay": "Das Fahrzeug war nicht während der ganzen Zeit hier; Arbeitszeit liegt zwischen Annahme und Abgabe."
+  "service_order_clock_outside_stay": "Das Fahrzeug war nicht während der ganzen Zeit hier; Arbeitszeit liegt zwischen Annahme und Abgabe.",
+  "service_order_billing_vehicle_record_missing": "Der Fahrzeugdatensatz des Auftrags kann nicht gelesen werden: Das Paket kann das Fahrzeug nicht benennen. Bitte den Support informieren."
 }

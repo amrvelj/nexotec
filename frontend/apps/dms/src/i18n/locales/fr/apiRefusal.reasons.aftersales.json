@@ -130,5 +130,6 @@
   "service_order_billing_take_back_reason_required": "Veuillez indiquer pourquoi «Prêt à facturer» est annulé.",
   "service_order_billing_taker_not_acting": "Vous ne travaillez pas dans cette entreprise ; vous ne pouvez pas annuler «Prêt à facturer» ici.",
   "service_order_desk_user_not_acting": "Vous ne travaillez pas dans cette entreprise ; vous ne pouvez pas l'enregistrer ici.",
-  "service_order_clock_outside_stay": "Le véhicule n'était pas là pendant tout ce temps ; le temps de travail se situe entre sa réception et sa remise."
+  "service_order_clock_outside_stay": "Le véhicule n'était pas là pendant tout ce temps ; le temps de travail se situe entre sa réception et sa remise.",
+  "service_order_billing_vehicle_record_missing": "La fiche du véhicule de l'ordre ne peut pas être lue : le paquet ne peut pas nommer le véhicule. Veuillez informer le support."
 }

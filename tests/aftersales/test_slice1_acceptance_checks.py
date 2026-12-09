@@ -24,7 +24,11 @@ F = "frontend/apps/dms/src/modules/aftersales/"
 
 # Checks the slice cannot yet prove in full, with the ticket that closes them. Check 35's eighth
 # reason, «VIN fehlt» (ruling 185), is built by KAN-862; its seven other reasons are tested.
-OPEN: dict[int, str] = {35: "KAN-862 (the eighth reason, «VIN fehlt», ruling 185)"}
+OPEN: dict[int, str] = {
+    35: "KAN-862 (the eighth reason, «VIN fehlt», ruling 185)",
+    # The package keeps date, recipient and address, payer, VIN and mileage; the plate waits for Anto (ADR-085).
+    54: "KAN-964 D4 (the plate in the package)",
+}
 
 CHECKS: dict[int, list[str]] = {
     # Order and answer
@@ -143,6 +147,12 @@ CHECKS: dict[int, list[str]] = {
          A + "test_kan1005_handover_payment.py::test_a_wrong_entry_is_corrected_by_a_new_entry_with_a_reason",
          A + "test_kan1005_handover_payment.py::test_the_database_refuses_a_change_of_a_payment",
          A + "test_kan1005_handover_payment.py::test_a_stay_ticked_before_reads_as_amount_not_known"],
+    54: [A + "test_kan964_complete_package.py::test_check_54_the_package_keeps_the_date_the_address_the_payer_and_the_car",
+         A + "test_kan964_complete_package.py::test_check_54_changing_the_contact_or_the_car_afterwards_changes_no_version",
+         A + "test_kan964_complete_package.py::test_d1_the_latest_done_or_clock_end_else_the_rechnungsbereit_day",
+         A + "test_kan964_complete_package.py::test_d2_without_any_address_it_warns_and_the_package_says_no_address",
+         A + "test_kan964_take_back.py::test_check_54_a_version_and_its_withdrawal_cannot_be_changed_in_the_database",
+         F + "components/order-detail/BillingTab.render.test.tsx::KAN-964 criterion 7: a version shows the date"],
 }
 
 
@@ -159,17 +169,18 @@ def _tests_in(path: str) -> frozenset[str]:
 
 
 def test_every_check_of_section_7_has_its_tests():
-    # Checks 1 to 49 all have tests; of version 0.9's checks 50 to 54, those built so far (KAN-1005: 50, 51, 52;
-    # KAN-964: 53). Check 54 waits for KAN-964's complete package (criterion 7).
-    assert set(range(1, 50)) <= set(CHECKS) <= set(range(1, 55))
-    assert {50, 51, 52, 53} <= set(CHECKS)
+    # Checks 1 to 49 all have tests, and version 0.9's checks 50 to 54 (KAN-1005: 50, 51, 52; KAN-964: 53, 54).
+    assert set(range(1, 55)) == set(CHECKS)
     assert all(CHECKS[n] for n in CHECKS)
 
 
 def test_the_checks_still_open_are_named_with_their_ticket():
     """Never rounded up: a check the slice cannot prove in full yet is listed with what closes it."""
 
-    assert OPEN == {35: "KAN-862 (the eighth reason, «VIN fehlt», ruling 185)"}
+    assert OPEN == {
+        35: "KAN-862 (the eighth reason, «VIN fehlt», ruling 185)",
+        54: "KAN-964 D4 (the plate in the package)",
+    }
 
 
 def test_every_named_test_exists():

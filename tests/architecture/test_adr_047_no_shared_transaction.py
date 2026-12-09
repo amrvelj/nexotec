@@ -383,6 +383,8 @@ _READS = {
     # KAN-963: Parts' suppliers list — the group's business contacts holding the role, one SELECT.
     "app.contact.public.list_supplier_businesses",
     "app.contact.public.has_usable_domicile_address",
+    # KAN-964 criterion 7: the address an invoice goes to (billing, else domicile); a SELECT only.
+    "app.contact.public.invoice_address",
     # KAN-185: Sales' contact.merged consumer follows the survivor's merge chain; a SELECT only.
     "app.contact.public.resolve_live_contact_id",
     "app.integration.public.get_enabled_connection",
