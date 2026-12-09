@@ -8,7 +8,8 @@ section 3.8 and check 135; Anto's answers of 2026-12-08, D1 = A and D2 = A).
   the quantity, its unit, the article and the cost (article and cost null until the article
   position, criterion 1).
 - Check 54: changing the contact or the car afterwards changes no version.
-- The plate is not kept yet: it waits for Anto's decision on ADR-085 (KAN-964 D4).
+- The plate (Anto's D4 = A, ADR-085 amended): the car's current plate, read once through Vehicle's
+  guard, logged as `billing_package` and not counted; also after the car left.
 - A vehicle record Vehicle cannot read is refused with 409, never a 500.
 """
 
@@ -23,15 +24,17 @@ from sqlalchemy import select, update
 
 from app.aftersales.models.service_billing import PaymentTermsSource, ServiceOrderBillingPackage
 from app.aftersales.models.service_order import JobAnswerState, ServiceOrder, ServiceOrderJob, ServiceOrderPosition
-from app.aftersales.models.service_stay import ServiceOrderStay, ServiceStay
+from app.aftersales.models.service_stay import DepartureKind, ServiceOrderStay, ServiceStay
 from app.aftersales.public import SERVICE_ORDER_READY_FOR_BILLING_EVENT
 from app.aftersales.services import billing as billing_service
 from app.aftersales.services.billing_package import mileage_of, work_date_of
 from app.aftersales.services.workshop_status import read_rows
 from app.contact.models.contact import AddressType, Contact, ContactAddress
+from app.core.audit_model import AuditEvent
 from app.core.outbox_model import OutboxMessage
 from app.vehicle.models.vehicle_mdm import VehicleMdm
 from app.vehicle.public import get_vehicle_summaries
+from app.vehicle.services.plate_read_guard import ACTION_PLATE_READ_IN_HOUSE, PLATE_READ_ENTITY_TYPE
 from tests.aftersales.service_order_support import add_job, add_position, labour_by_time
 from tests.aftersales.test_kan816_ready_for_billing import (  # noqa: F401 — the fixtures, by name
     T0,
@@ -49,6 +52,8 @@ from tests.aftersales.test_kan816_ready_for_billing import (  # noqa: F401 — t
     betrieb,
     tech,
 )
+from tests.aftersales.test_kan964_take_back import _take_back
+from tests.plate_support import seed_plate
 from tests.vin_support import unique_vin
 
 WARN_NO_ADDRESS = "service_order_billing_recipient_without_address"
@@ -89,6 +94,7 @@ def test_check_54_the_package_keeps_the_date_the_address_the_payer_and_the_car(c
 
     def before(row: ServiceOrder) -> None:
         seen["vehicle_id"], seen["recipient_id"] = row.vehicle_id, row.invoice_recipient_contact_id
+        seed_plate(db_session, vehicle_id=row.vehicle_id, group_id=betrieb.group_id, plate="ZH 123456")
         # The billing address leads the domicile one (D2 = A).
         _address(db_session, row.invoice_recipient_contact_id, AddressType.BILLING, street="Buchhaltungsweg")
         # D1 = A: «done» at 23:30 UTC on 30.11. is 1.12. in Zurich, after the clock's end at T0 + 37 min.
@@ -111,7 +117,7 @@ def test_check_54_the_package_keeps_the_date_the_address_the_payer_and_the_car(c
     assert package["invoiceRecipientAddress"]["postalCode"] == "3011"
     assert package["vehicleId"] == str(seen["vehicle_id"])
     assert (package["vehicleVin"], package["vehicleMileage"]) == (vin, 42_000)
-    assert "vehiclePlate" not in package
+    assert package["vehiclePlate"] == "ZH 123456"
     # The versions list shows what the version kept.
     listed = billing["packageVersions"][0]
     assert (listed["workDate"], listed["vehicleVin"], listed["invoiceRecipientAddressKind"]) == (
@@ -144,6 +150,7 @@ def test_check_54_changing_the_contact_or_the_car_afterwards_changes_no_version(
 
     def before(row: ServiceOrder) -> None:
         seen["row"] = row
+        seed_plate(db_session, vehicle_id=row.vehicle_id, group_id=betrieb.group_id, plate="ZH 123456")
 
     _, billing = _release(client, db_session, betrieb, tech, before=before)
     kept = billing["package"]
@@ -159,11 +166,15 @@ def test_check_54_changing_the_contact_or_the_car_afterwards_changes_no_version(
         select(ServiceOrderStay.stay_id).where(ServiceOrderStay.service_order_id == row.id))).values(arrival_mileage=99_999))
     db_session.commit()
     _address(db_session, row.invoice_recipient_contact_id, AddressType.DOMICILE, street="Neue Strasse", primary=False)
+    # The car gets a new plate from 1.12.
+    seed_plate(db_session, vehicle_id=row.vehicle_id, group_id=betrieb.group_id, plate="BE 999",
+               valid_from=dt.date(2026, 12, 1))
 
     again = _billing(client, betrieb, str(row.id))["package"]
     assert again == kept
     assert again["invoiceRecipientAddress"]["street"] == "Industriestrasse"
     assert again["vehicleMileage"] == 42_000
+    assert again["vehiclePlate"] == "ZH 123456"
     assert again["invoiceRecipientLabel"] == "Muster AG" and again["vehicleVin"] == kept["vehicleVin"]
 
 
@@ -312,3 +323,75 @@ def test_a_version_made_before_reads_its_contents_as_not_recorded(client, db_ses
             listed[0]["vehicleVin"], listed[0]["vehicleMileage"]) == (None, None, None, None, None)
     db_session.expire_all()
     assert db_session.scalars(select(ServiceOrderBillingPackage)).one().contents_recorded is False
+
+
+def test_d4_the_plate_read_is_logged_as_the_billing_packages_and_not_counted(client, db_session, betrieb, tech):  # noqa: F811
+    """D4 = A: one guarded read per «Rechnungsbereit», audited `plate_read_in_house` with the reason
+    `billing_package`; never the counted `plate_read` the per-user limit reads."""
+
+    seen: dict = {}
+
+    def before(row: ServiceOrder) -> None:
+        seen["vehicle_id"] = row.vehicle_id
+        seed_plate(db_session, vehicle_id=row.vehicle_id, group_id=betrieb.group_id, plate="ZH 123456")
+
+    _release(client, db_session, betrieb, tech, before=before)
+    db_session.expire_all()
+    rows = db_session.scalars(select(AuditEvent).where(AuditEvent.entity_id == seen["vehicle_id"],
+                                                       AuditEvent.entity_type == PLATE_READ_ENTITY_TYPE)).all()
+    assert [(r.action, r.reason) for r in rows] == [(ACTION_PLATE_READ_IN_HOUSE, "billing_package")]
+
+
+def test_d4_a_car_without_a_current_plate_is_kept_without_one(client, db_session, betrieb, tech):  # noqa: F811
+    _, billing = _release(client, db_session, betrieb, tech)
+
+    assert billing["package"]["vehiclePlate"] is None
+    assert billing["package"]["vehiclePlateRecorded"] is True
+    assert billing["packageVersions"][0]["vehiclePlate"] is None
+    assert billing["packageVersions"][0]["vehiclePlateRecorded"] is True
+
+
+def test_d4_a_version_of_pr_2_reads_its_plate_as_not_recorded(client, db_session, betrieb, tech):  # noqa: F811
+    """A version made between PR-2 and PR-3 kept its contents but was never asked the plate:
+    `vehiclePlateRecorded` false, so the screen says «nicht festgehalten», not «ohne Kontrollschild»."""
+
+    order = _worked(client, db_session, betrieb, tech)
+    row = _order_row(db_session, order["id"])
+    vin = get_vehicle_summaries(db_session, [row.vehicle_id])[row.vehicle_id].vin
+    db_session.add(ServiceOrderBillingPackage(
+        tenant_id=row.tenant_id, service_order_id=row.id, version_number=1, made_at=T0, made_by=uuid.uuid4(),
+        payer="customer", invoice_recipient_contact_id=row.invoice_recipient_contact_id,
+        invoice_recipient_label="Muster AG", lines=[], vat_lines=[], net=Decimal("0.00"), vat=Decimal("0.00"),
+        total=Decimal("0.00"), rounding=Decimal("0.00"), rounded_total=Decimal("0.00"), payment_terms_days=30,
+        payment_terms_source=PaymentTermsSource.DEALERSHIP_DEFAULT, contents_recorded=True,
+        work_date=dt.date(2026, 12, 8), invoice_recipient_address_kind="none", vehicle_id=row.vehicle_id,
+        vehicle_vin=vin, vehicle_mileage=42_000,
+    ))
+    db_session.commit()
+
+    listed = _billing(client, betrieb, order["id"])["packageVersions"][0]
+    assert (listed["vehicleVin"], listed["vehiclePlate"], listed["vehiclePlateRecorded"]) == (vin, None, False)
+
+
+def test_d4_after_the_car_left_a_new_version_still_keeps_the_plate(client, db_session, betrieb, tech):  # noqa: F811
+    """Taken back after the car left (ruling 207) and released again: the new version reads the
+    plate once more (D4 = A covers it), while the car is no longer in the house."""
+
+    seen: dict = {}
+
+    def before(row: ServiceOrder) -> None:
+        seen["row"] = row
+        seed_plate(db_session, vehicle_id=row.vehicle_id, group_id=betrieb.group_id, plate="ZH 123456")
+
+    _release(client, db_session, betrieb, tech, before=before)
+    row = seen["row"]
+    db_session.execute(update(ServiceStay).where(ServiceStay.id.in_(
+        select(ServiceOrderStay.stay_id).where(ServiceOrderStay.service_order_id == row.id))).values(
+        departed_at=dt.datetime.now(dt.UTC), departure_kind=DepartureKind.HANDOVER, departure_mileage=42_015))
+    db_session.commit()
+    _ok(_take_back(client, betrieb, str(row.id), "Kunde wünscht eine andere Adresse"))
+    _ok(_ready(client, betrieb, str(row.id)), 201)
+
+    versions = _billing(client, betrieb, str(row.id))["packageVersions"]
+    assert [(v["version"], v["vehiclePlate"], v["vehicleMileage"]) for v in versions] == [
+        (1, "ZH 123456", 42_000), (2, "ZH 123456", 42_015)]

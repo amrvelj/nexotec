@@ -270,17 +270,18 @@ def test_the_history_of_an_added_position_keeps_it_as_entered(client, db_session
 
 # --- POST …/ready-for-billing (KAN-1099) -----------------------------------------------------------
 
-# The SELECTs of `POST …/ready-for-billing` after KAN-1099 (41, whatever the order holds): the
-# session guard (2) and the order under its lock; «Rechnungsbereit» itself (18) — the order's rows
+# The SELECTs of `POST …/ready-for-billing` after KAN-1099 (42, whatever the order holds): the
+# session guard (2) and the order under its lock; «Rechnungsbereit» itself (19) — the order's rows
 # once (jobs, positions, answers, checks, stays), the billing step, the clocks and chosen times of
 # its labour by time, the cash rounding, the invoice recipient and its addresses (one read,
 # KAN-1098), the Betrieb's default terms, the two clock questions of the workshop status, the car's
-# summary, the earlier package, the clocks' latest end for the work date and the status row; then
+# summary, its current plate (KAN-964 PR-3, D4 = A; the in-house read on Vehicle's own session), the
+# earlier package, the clocks' latest end for the work date and the status row; then
 # the route's answer, the billing read of the frozen order after the commit (20): the order and its review again
 # (the order now frozen), the package versions, their withdrawals and invoices, and the people's
 # names. Before KAN-1099: 48 — the order's rows read again for the stays' mileage, again for the
 # status refresh, and the invoice recipient again for the package's label.
-READY_FOR_BILLING_CEILING = 41
+READY_FOR_BILLING_CEILING = 42
 
 
 def _ready_order(client, db, *, jobs: int, positions: int):

@@ -45,8 +45,9 @@ package table refuses UPDATE and DELETE in the database (ADR-276).
 each version also keeps the day the work was finished (`work_date_of`, D1 = A), the invoice
 recipient's address as it is then (billing if usable, else domicile, else «keine Adresse» — the
 review warns `…_recipient_without_address`; D2 = A), the car (its record and VIN, and the order's latest mileage
-reading then: the latest stay's departure reading, else its arrival reading; the plate waits for
-Anto's decision on ADR-085, KAN-964 D4) and per line the
+reading then: the latest stay's departure reading, else its arrival reading; its current plate
+through Vehicle's guard, read once, logged and not counted — Anto's D4 = A, ADR-085 amended) and
+per line the
 quantity, its unit, the article and the cost (both null until the article position, criterion 1).
 Values, never links: changing the contact or the car afterwards changes no version.
 """
@@ -85,7 +86,15 @@ from app.aftersales.models.service_order import (
     live_job,
 )
 from app.aftersales.services import order_money, workshop_status
-from app.aftersales.services.billing_package import billed_quantity, mileage_of, work_date_of
+from app.aftersales.services.billing_package import (
+    billed_quantity,
+    invoices_of,
+    mileage_of,
+    package_of,
+    package_payload,
+    withdrawals_of,
+    work_date_of,
+)
 from app.aftersales.services.billing_settings import billing_step_minutes
 from app.aftersales.services.clocks import counted_minutes
 from app.aftersales.services.service_order import publish_order_fact, record_order_change, refuse_frozen
@@ -98,7 +107,7 @@ from app.platform.public import (
     get_dealership_cash_rounding,
     get_dealership_payment_terms_days,
 )
-from app.vehicle.public import get_vehicle_summaries
+from app.vehicle.public import current_plate_for_billing_package, get_vehicle_summaries
 
 READY_FOR_BILLING_EVENT = "aftersales.service_order.ready_for_billing"
 # KAN-964 (ruling 207; slice 2, section 6: «release taken back» with its reason, finding T9).
@@ -722,82 +731,6 @@ def _package_lines(lines: list[BilledLine]) -> list[dict[str, Any]]:
     return out
 
 
-def package_payload(package: ServiceOrderBillingPackage) -> dict[str, Any]:
-    """The package as the event and the read carry it."""
-
-    return {
-        "packageId": str(package.id),
-        # KAN-964: the version within the order (Finance's «released for billing» names it).
-        "version": package.version_number,
-        # KAN-964: set on `…ready_for_billing_taken_back` only (reason, when, who); null otherwise.
-        "takenBack": None,
-        "payer": package.payer,
-        "madeAt": package.made_at.isoformat(),
-        "madeBy": str(package.made_by),
-        "invoiceRecipientContactId": str(package.invoice_recipient_contact_id),
-        "invoiceRecipientLabel": package.invoice_recipient_label,
-        "lines": package.lines,
-        "vatLines": package.vat_lines,
-        "net": str(package.net),
-        "vat": str(package.vat),
-        "total": str(package.total),
-        "rounding": str(package.rounding),
-        "roundedTotal": str(package.rounded_total),
-        "paymentTerms": package.payment_terms.value if package.payment_terms else None,
-        "paymentTermsDays": package.payment_terms_days,
-        "paymentTermsSource": package.payment_terms_source.value,
-        # KAN-964 criterion 7: false on a version made before; its fields below are then null.
-        "contentsRecorded": package.contents_recorded,
-        "workDate": package.work_date.isoformat() if package.work_date else None,
-        "invoiceRecipientAddressKind": package.invoice_recipient_address_kind,
-        "invoiceRecipientAddress": package.invoice_recipient_address,
-        "vehicleId": str(package.vehicle_id) if package.vehicle_id else None,
-        "vehicleVin": package.vehicle_vin,
-        "vehicleMileage": package.vehicle_mileage,
-    }
-
-
-def packages_of(db: Session, order_id: uuid.UUID) -> list[ServiceOrderBillingPackage]:
-    """Every version of the order's package, oldest first (KAN-964: earlier ones stay visible)."""
-
-    return list(
-        db.scalars(
-            select(ServiceOrderBillingPackage)
-            .where(ServiceOrderBillingPackage.service_order_id == order_id)
-            .order_by(ServiceOrderBillingPackage.version_number)
-        )
-    )
-
-
-def package_of(db: Session, order_id: uuid.UUID) -> ServiceOrderBillingPackage | None:
-    """The latest version, or None before the first «Rechnungsbereit»."""
-
-    versions = packages_of(db, order_id)
-    return versions[-1] if versions else None
-
-
-def withdrawals_of(db: Session, order_id: uuid.UUID) -> dict[uuid.UUID, ServiceOrderBillingWithdrawal]:
-    """Each version taken back, by its package id (KAN-964)."""
-
-    return {
-        row.package_id: row
-        for row in db.scalars(
-            select(ServiceOrderBillingWithdrawal).where(ServiceOrderBillingWithdrawal.service_order_id == order_id)
-        )
-    }
-
-
-def invoices_of(db: Session, order_id: uuid.UUID) -> dict[uuid.UUID, ServiceOrderBillingInvoice]:
-    """Each version Finance issued an invoice from, by its package id (KAN-964, ADR-278 (6))."""
-
-    return {
-        row.package_id: row
-        for row in db.scalars(
-            select(ServiceOrderBillingInvoice).where(ServiceOrderBillingInvoice.service_order_id == order_id)
-        )
-    }
-
-
 def make_ready_for_billing(
     db: Session, *, order: ServiceOrder, group_id: uuid.UUID, actor_id: uuid.UUID
 ) -> ServiceOrderBillingPackage:
@@ -824,6 +757,13 @@ def make_ready_for_billing(
             "The car's record cannot be read: the package cannot name it.",
             details={"reason": VEHICLE_RECORD_MISSING},
         )
+    # KAN-964 D4 = A (Anto, 2026-12-09; ADR-085 amended, ADR-327): the car's current plate, read
+    # once through Vehicle's guard — logged as `billing_package`, not counted — on Vehicle's own
+    # session (its audit row commits even if this release then fails: an over-record, never an
+    # unlogged read).
+    plate = current_plate_for_billing_package(
+        db, actor_id=actor_id, tenant_id=order.tenant_id, group_id=group_id, vehicle_id=vehicle_id
+    )
     # KAN-964 (ADR-278 (5)): the next version; under the order's row lock (the route holds it).
     earlier = package_of(db, order.id)
     package = ServiceOrderBillingPackage(
@@ -854,6 +794,8 @@ def make_ready_for_billing(
         invoice_recipient_address=facts.address.as_dict() if facts.address else None,
         vehicle_id=vehicle_id,
         vehicle_vin=summary.vin,
+        vehicle_plate=plate,
+        vehicle_plate_recorded=True,
         vehicle_mileage=mileage_of(facts.rows.stays),
         created_by=actor_id,
         updated_by=actor_id,
