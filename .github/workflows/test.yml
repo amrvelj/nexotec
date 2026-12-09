@@ -114,7 +114,7 @@ jobs:
           fi
           echo "previous=$previous" >> "$GITHUB_OUTPUT"
       # KAN-1092 (ADR-337): GitHub creates a scheduled run late, or not at all, when Actions is busy
-      # (measured 2026-11-11 to 12-09: created 7 to 13 hours after 02:17 UTC on 26 of 27 nights, no
+      # (measured 2026-11-11 to 12-09: created 6¾ to 17 hours after 02:17 UTC on 26 of 27 nights, no
       # run on 2 and 3 Dec; a run's created_at equals its run_started_at, so the delay is GitHub's
       # scheduler, not a queue in this workflow). Every scheduled run says how late it started, and
       # a night with no run opens (or comments on) the issue labelled `nightly-missed`. It cannot
@@ -122,6 +122,8 @@ jobs:
       - name: report a late start and a night with no run
         if: ${{ github.event_name == 'schedule' }}
         continue-on-error: true
+        # Inside the job's 5 minutes: a hung look-up ends this step, never the job.
+        timeout-minutes: 2
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -611,9 +613,12 @@ jobs:
       - name: pytest on SQLite (fails on any failure)
         id: lane
         continue-on-error: true
+        # Inside the job's 45 minutes: a hang ends as a failed step, which is reported below.
+        timeout-minutes: 38
         run: env -u DMS_TEST_DATABASE_URL python -m pytest -n auto
       - name: report a red SQLite lane on its own issue
-        if: ${{ steps.lane.outcome == 'failure' }}
+        # Any outcome but success: a failed or hung pytest, or a setup step that failed first.
+        if: ${{ !cancelled() && steps.lane.outcome != 'success' }}
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -717,8 +722,9 @@ jobs:
   # KAN-908 step 3: a job that hits its `timeout-minutes` ends `cancelled`, which `failure()`
   # does not see - so a cancelled job raises the alert too, named as timed out. A run someone
   # cancelled by hand (`cancelled()`) raises nothing.
-  # KAN-1092 (ADR-337): `sqlite-fast-lane` stays in `needs` (the alert waits for the whole night) but
-  # never opens `nightly-red`: it never verifies (ADR-011) and reports on its own issue.
+  # KAN-1092 (ADR-337): `sqlite-fast-lane` stays in `needs` (the alert waits for the whole night). A red
+  # lane has reported on its own issue and opens no `nightly-red` (it never verifies, ADR-011); a lane
+  # cancelled by its job timeout never reached that report, so it is named here rather than lost.
   alert:
     name: open an issue when the nightly run is red
     needs: [freshness, static, frontend, postgres-smoke, postgres, sqlite-fast-lane, frontend-openapi-drift]
@@ -735,7 +741,7 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
-          failed=$(jq -r '[to_entries[] | select(.key != "sqlite-fast-lane") | select(.value.result == "failure" or .value.result == "cancelled") | .key + (if .value.result == "cancelled" then " (timed out)" else "" end)] | join(", ")' <<<"$NEEDS")
+          failed=$(jq -r '[to_entries[] | select(.key != "sqlite-fast-lane" or .value.result == "cancelled") | select(.value.result == "failure" or .value.result == "cancelled") | .key + (if .value.result == "cancelled" then " (timed out)" else "" end)] | join(", ")' <<<"$NEEDS")
           if [ -z "$failed" ]; then
             echo "Only the SQLite fast lane is red: it reports on its own issue (sqlite-lane-red, KAN-1092), not as a red night."
             exit 0

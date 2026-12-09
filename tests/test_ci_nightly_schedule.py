@@ -1,8 +1,8 @@
 """KAN-1092 (ADR-337): the nightly run says how late GitHub started it, a night GitHub skipped is
 reported on its own issue, and the SQLite fast lane no longer turns a night red.
 
-Measured 2026-11-11 to 12-09: GitHub created the scheduled run 7 to 13 hours after 02:17 UTC on
-26 of 27 nights and created none for 2 and 3 Dec; six of twenty nights were red for the SQLite
+Measured 2026-11-11 to 12-09: GitHub created the scheduled run between 6¾ and 17 hours after
+02:17 UTC on 26 of 27 nights and created none for 2 and 3 Dec; six of twenty nights were red for the SQLite
 lane alone, which never verifies (ADR-011). These tests run the workflow's own shell against a
 fake `gh`, as tests/test_ci_billed_minutes.py does.
 """
@@ -11,7 +11,6 @@ import os
 import subprocess
 from pathlib import Path
 
-import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -56,7 +55,7 @@ def _run_watch(tmp_path: Path, *, now: str, previous: str | None, fails: bool = 
         "PATH": f"{bin_dir}:{os.environ['PATH']}", "NOW": now, "REPO": "owner/repo", "BRANCH": "main",
         "RUN_ID": "999", "RUN_URL": "https://example.invalid/run/999", "GITHUB_STEP_SUMMARY": str(tmp_path / "summary"),
     }
-    result = subprocess.run(["bash", "-c", _watch()["run"]], env=env, capture_output=True, text=True)
+    result = subprocess.run(["bash", "-c", _watch()["run"]], env=env, capture_output=True, text=True, check=False)
     calls_file = tmp_path / "gh-calls"
     calls = calls_file.read_text(encoding="utf-8").splitlines() if calls_file.exists() else []
     return result, calls
@@ -70,6 +69,8 @@ def test_the_watch_runs_on_scheduled_nights_only_and_never_fails_the_night():
     watch = _watch()
     assert watch["if"] == "${{ github.event_name == 'schedule' }}"
     assert watch["continue-on-error"] is True
+    # A hung look-up ends the step, not the job (whose own timeout would cancel the night).
+    assert watch["timeout-minutes"] < _jobs()["freshness"]["timeout-minutes"]
     # It comes after the look-up whose outputs every other job reads.
     assert _jobs()["freshness"]["steps"][0]["id"] == "look"
     assert _jobs()["freshness"]["permissions"]["issues"] == "write"
@@ -150,9 +151,12 @@ def test_a_red_sqlite_lane_reports_on_its_own_issue_and_does_not_fail_its_job():
     lane = _step("sqlite-fast-lane", "pytest on SQLite (fails on any failure)")
     assert lane["id"] == "lane"
     assert lane["continue-on-error"] is True
+    # A hang ends as a failed step, which is reported, not as a cancelled job, which is not.
+    assert lane["timeout-minutes"] < _jobs()["sqlite-fast-lane"]["timeout-minutes"]
 
     report = _step("sqlite-fast-lane", "report a red SQLite lane on its own issue")
-    assert report["if"] == "${{ steps.lane.outcome == 'failure' }}"
+    # Any outcome but success - a failed pytest, or a setup step that failed so pytest was skipped.
+    assert report["if"] == "${{ !cancelled() && steps.lane.outcome != 'success' }}"
     assert "labels[]=sqlite-lane-red" in report["run"]
     assert "::warning::" in report["run"]
     # How a fix is proved, since the lane runs once a week (KAN-908).
@@ -172,18 +176,26 @@ def _alert_decision(tmp_path: Path, needs: str) -> subprocess.CompletedProcess:
     env = {"PATH": f"{bin_dir}:{os.environ['PATH']}", "NEEDS": needs, "GITHUB_REF_NAME": "main",
            "GITHUB_SHA": "abc", "RUN_URL": "u", "REPO": "owner/repo"}
     return subprocess.run(["bash", "-euo", "pipefail", "-c", head + '\necho "FAILED=$failed"'],
-                          env=env, capture_output=True, text=True)
+                          env=env, capture_output=True, text=True, check=False)
 
 
-@pytest.mark.parametrize("result", ["failure", "cancelled"])
-def test_a_night_red_only_for_the_sqlite_lane_opens_no_nightly_red_issue(tmp_path, result):
-    needs = '{"postgres": {"result": "success"}, "sqlite-fast-lane": {"result": "%s"}}' % result
+def test_a_night_red_only_for_the_sqlite_lane_opens_no_nightly_red_issue(tmp_path):
+    """A failed lane has reported on its own issue (its report step runs on any outcome but a cancel)."""
 
-    out = _alert_decision(tmp_path, needs)
+    out = _alert_decision(tmp_path, '{"postgres": {"result": "success"}, "sqlite-fast-lane": {"result": "failure"}}')
 
     assert out.returncode == 0, out.stderr
     assert "Only the SQLite fast lane is red" in out.stdout
     assert "FAILED=" not in out.stdout
+
+
+def test_a_timed_out_sqlite_lane_is_not_silent(tmp_path):
+    """A lane cancelled by its job timeout never reached its report step: nightly-red names it."""
+
+    out = _alert_decision(tmp_path, '{"postgres": {"result": "success"}, "sqlite-fast-lane": {"result": "cancelled"}}')
+
+    assert out.returncode == 0, out.stderr
+    assert "FAILED=sqlite-fast-lane (timed out)" in out.stdout
 
 
 def test_a_verifying_lane_still_opens_the_nightly_red_issue(tmp_path):

@@ -42,7 +42,8 @@ def _not_cancelled(step: dict) -> bool:
 
 
 def test_the_alert_waits_for_every_job_of_the_night():
-    """A red job of any kind opens the nightly-red issue: none is left out of `alert`'s needs."""
+    """The alert waits for every job: none is left out of `alert`'s needs (a red SQLite lane reports on
+    its own issue instead, KAN-1092 - tests/test_ci_nightly_schedule.py)."""
 
     jobs = _nightly_jobs()
     assert set(jobs["alert"]["needs"]) == set(jobs) - {"alert"}

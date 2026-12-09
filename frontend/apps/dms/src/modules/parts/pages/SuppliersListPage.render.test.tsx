@@ -235,4 +235,3 @@ describe('the suppliers (KAN-963, T14)', () => {
     expect(screen.getByRole('button', { name: new RegExp(t('parts.suppliers.allView')) })).toBeTruthy()
   })
 })
-
