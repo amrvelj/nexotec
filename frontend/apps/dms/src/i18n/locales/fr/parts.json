@@ -228,7 +228,8 @@
       "name": "Fournisseur"
     },
     "noneHint": "Le rôle «Fournisseur» se donne à un contact entreprise dans les contacts.",
-    "searchPlaceholder": "Rechercher fournisseur, numéro ou «commander jusqu'à» …"
+    "searchPlaceholder": "Rechercher fournisseur, numéro ou «commander jusqu'à» …",
+    "allView": "Tous les fournisseurs"
   },
   "supplier": {
     "accountNumber": "Notre numéro client",
@@ -267,6 +268,7 @@
     },
     "openInParts": "Ouvrir dans Pièces",
     "sectionLoadError": "Les données pièces du fournisseur n'ont pas pu être chargées.",
-    "sectionLoadErrorHint": "Réessayez ou ouvrez le fournisseur sous Pièces › Fournisseurs."
+    "sectionLoadErrorHint": "Réessayez ou ouvrez le fournisseur sous Pièces › Fournisseurs.",
+    "allArticlesView": "Tous les articles"
   }
 }

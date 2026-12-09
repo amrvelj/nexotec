@@ -228,7 +228,8 @@
       "name": "Supplier"
     },
     "noneHint": "The role «Supplier» is given to a business contact in Contacts.",
-    "searchPlaceholder": "Search supplier, number or «order by» …"
+    "searchPlaceholder": "Search supplier, number or «order by» …",
+    "allView": "All suppliers"
   },
   "supplier": {
     "accountNumber": "Our customer number",
@@ -266,6 +267,7 @@
     },
     "openInParts": "Open in Parts",
     "sectionLoadError": "The supplier's parts data could not be loaded.",
-    "sectionLoadErrorHint": "Try again, or open the supplier under Parts › Suppliers."
+    "sectionLoadErrorHint": "Try again, or open the supplier under Parts › Suppliers.",
+    "allArticlesView": "All articles"
   }
 }

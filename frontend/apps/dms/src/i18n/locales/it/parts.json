@@ -228,7 +228,8 @@
       "name": "Fornitore"
     },
     "noneHint": "Il ruolo «Fornitore» si assegna a un contatto aziendale nei contatti.",
-    "searchPlaceholder": "Cercare fornitore, numero o «ordinare entro» …"
+    "searchPlaceholder": "Cercare fornitore, numero o «ordinare entro» …",
+    "allView": "Tutti i fornitori"
   },
   "supplier": {
     "accountNumber": "Il nostro numero cliente",
@@ -267,6 +268,7 @@
     },
     "openInParts": "Aprire in Ricambi",
     "sectionLoadError": "Non è stato possibile caricare i dati ricambi del fornitore.",
-    "sectionLoadErrorHint": "Riprovi oppure apra il fornitore in Ricambi › Fornitori."
+    "sectionLoadErrorHint": "Riprovi oppure apra il fornitore in Ricambi › Fornitori.",
+    "allArticlesView": "Tutti gli articoli"
   }
 }

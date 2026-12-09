@@ -228,7 +228,8 @@
       "name": "Lieferant"
     },
     "noneHint": "Die Rolle «Lieferant» geben Sie einem Geschäftskontakt in den Kontakten.",
-    "searchPlaceholder": "Lieferant, Nummer oder «Bestellen bis» suchen …"
+    "searchPlaceholder": "Lieferant, Nummer oder «Bestellen bis» suchen …",
+    "allView": "Alle Lieferanten"
   },
   "supplier": {
     "accountNumber": "Unsere Kundennummer",
@@ -266,6 +267,7 @@
     },
     "openInParts": "Im Bereich Teile öffnen",
     "sectionLoadError": "Die Teiledaten des Lieferanten konnten nicht geladen werden.",
-    "sectionLoadErrorHint": "Versuchen Sie es erneut oder öffnen Sie den Lieferanten unter Teile › Lieferanten."
+    "sectionLoadErrorHint": "Versuchen Sie es erneut oder öffnen Sie den Lieferanten unter Teile › Lieferanten.",
+    "allArticlesView": "Alle Artikel"
   }
 }

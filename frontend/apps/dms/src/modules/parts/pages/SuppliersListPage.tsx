@@ -4,7 +4,19 @@ import { useQuery } from '@tanstack/react-query'
 import { Building2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link, useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router-dom'
-import { ActionBar, ColumnConfigPanel, DataGrid, defaultColumnLayout, type GridColumnDef, sortRowsInBrowser, type SortSpec } from '@nexotec/ui-kit'
+import {
+  ActionBar,
+  ColumnConfigPanel,
+  DataGrid,
+  defaultColumnLayout,
+  type FilterPredicate,
+  type GridColumnDef,
+  offeredPredicates,
+  type SavedView,
+  sortRowsInBrowser,
+  type SortSpec,
+  ViewsAndFilters,
+} from '@nexotec/ui-kit'
 import { fetchEveryPage } from '../../../api/fetchEveryPage'
 import type { PartsSupplierRead } from '../../../api/types'
 import { useAuth } from '../../../auth/AuthContext'
@@ -13,13 +25,15 @@ import { useActionBarLabels } from '../../../hooks/useActionBarLabels'
 import { useColumnPanelLabels } from '../../../hooks/useColumnPanelLabels'
 import { useDataGridLabels } from '../../../hooks/useDataGridLabels'
 import { useGridPreferences } from '../../../hooks/useGridPreferences'
+import { useSavedViews } from '../../../hooks/useSavedViews'
 import { useSortInUrl } from '../../../hooks/useSortInUrl'
 import { useUiPreferencesContext } from '../../../hooks/UiPreferencesContext'
+import { useViewsAndFiltersLabels } from '../../../hooks/useViewsAndFiltersLabels'
 import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
 import { apiRefusalText } from '../../../utils/apiRefusal'
 import { columnRegistryOf } from '../../../utils/columnRegistry'
 import { buildSupplierRowMenu } from '../components/supplierRowMenu'
-import { contactHref, supplierHref } from '../partsOptions'
+import { buildSupplierFilterFields, contactHref, filterSuppliers, parseFiltersParam, supplierHref } from '../partsOptions'
 import { isRefused } from '../../../shared/refusal'
 
 const GRID_KEY = 'parts.suppliers'
@@ -30,7 +44,9 @@ const DEFAULT_SORT: SortSpec[] = [{ field: 'name', direction: 'asc' }]
  * holding the role «supplier» and what Parts keeps about each. A Betrieb's suppliers are a short
  * list: read whole and sorted in the browser (ADR-158), the sort in the URL (ADR-056), every field
  * a column (ADR-060), our customer number and «order by» shown by default, the row menu T15's
- * (ADR-061). A contact that lost the role leaves the list (T15 still reads it). The open purchase
+ * (ADR-061). A contact that lost the role leaves the list (T15 still reads it). Every column is
+ * filterable (KAN-1070): filters and saved views in the one control (ADR-058), the filters in the URL,
+ * applied in the browser where the list is sorted (ADR-338). The open purchase
  * orders and returns the design shows come with them (KAN-966, KAN-967).
  */
 export function SuppliersListPage() {
@@ -43,6 +59,9 @@ export function SuppliersListPage() {
   const labels = useDataGridLabels()
   const actionBarLabels = useActionBarLabels()
   const columnPanelLabels = useColumnPanelLabels()
+  const viewsAndFiltersLabels = useViewsAndFiltersLabels()
+  const savedViews = useSavedViews(GRID_KEY)
+  const [appliedViewId, setAppliedViewId] = useState<string | null>(null)
   const { density, setDensity } = useUiPreferencesContext()
   // The search lives in the URL (ADR-056); a short list is searched where it is sorted, in the
   // browser. The box keeps its own copy: react-router commits a navigation as a transition, and a
@@ -70,6 +89,27 @@ export function SuppliersListPage() {
   }
   const gridPrefs = useGridPreferences(GRID_KEY, { sort: DEFAULT_SORT })
   const [sort, setSort] = useSortInUrl(gridPrefs, 'sort')
+  const filterFields = useMemo(() => buildSupplierFilterFields(t), [t])
+  // A predicate from the URL or a saved view that this grid does not apply is neither applied nor shown (ADR-102).
+  const filtersParam = searchParams.get('filters')
+  const predicates = useMemo(() => offeredPredicates(parseFiltersParam(filtersParam), filterFields), [filtersParam, filterFields])
+  const setPredicates = (next: FilterPredicate[]) =>
+    setSearchParams(
+      (prev) => {
+        const params = new URLSearchParams(prev)
+        if (next.length > 0) params.set('filters', JSON.stringify(next))
+        else params.delete('filters')
+        return params
+      },
+      { replace: true },
+    )
+  const applyView = (view: SavedView) => {
+    setAppliedViewId(view.id)
+    if (view.snapshot.sort) setSort(view.snapshot.sort)
+    if (view.snapshot.columnLayout) gridPrefs.setColumnLayout(view.snapshot.columnLayout)
+    setPredicates(view.snapshot.filters ?? [])
+  }
+  const currentViewName = (appliedViewId && savedViews.views.find((v) => v.id === appliedViewId)?.name) || t('parts.suppliers.allView')
 
   const suppliers = useQuery({
     queryKey: ['parts-suppliers', dealershipId, 'list'],
@@ -154,8 +194,8 @@ export function SuppliersListPage() {
           (value ?? '').toLocaleLowerCase(locale).includes(needle),
         ),
     )
-    return sortRowsInBrowser(found, sort, columns, locale)
-  }, [suppliers.data, query, sort, columns, locale])
+    return sortRowsInBrowser(filterSuppliers(found, predicates, filterFields, locale), sort, columns, locale)
+  }, [suppliers.data, query, sort, columns, locale, predicates, filterFields])
 
   return (
     <Stack gap="md">
@@ -174,6 +214,28 @@ export function SuppliersListPage() {
         onDensityChange={setDensity}
         onRefresh={() => void suppliers.refetch()}
         refreshing={suppliers.isRefetching}
+        filterSlot={
+          <ViewsAndFilters
+            labels={viewsAndFiltersLabels}
+            currentViewName={currentViewName}
+            views={savedViews.views}
+            onApplyView={applyView}
+            onSaveCurrentAsView={(name) => savedViews.saveView(name, { sort, columnLayout: gridPrefs.columnLayout ?? undefined, filters: predicates })}
+            onDeleteView={savedViews.deleteView}
+            onSetDefaultView={savedViews.setDefaultView}
+            fields={filterFields}
+            narrowPredicates={(stored) => offeredPredicates(stored, filterFields)}
+            predicates={predicates}
+            onPredicatesChange={(next) => {
+              setPredicates(next)
+              setAppliedViewId(null)
+            }}
+            onResetFilters={() => {
+              setPredicates([])
+              setAppliedViewId(null)
+            }}
+          />
+        }
         columnsSlot={
           <ColumnConfigPanel registry={columnRegistry} layout={columnLayout} onLayoutChange={gridPrefs.setColumnLayout} labels={columnPanelLabels} />
         }
@@ -205,7 +267,7 @@ export function SuppliersListPage() {
         onLoadMore={() => {}}
         total={rows.length}
         totalIsEstimate={false}
-        isFiltered={query.trim() !== ''}
+        isFiltered={query.trim() !== '' || predicates.length > 0}
         labels={labels}
         emptyState={{ icon: <Building2 size={24} />, title: t('parts.suppliers.none'), description: t('parts.suppliers.noneHint') }}
         columnLayout={columnLayout}
