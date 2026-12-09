@@ -54,11 +54,11 @@ export function RowMenu({ groups, ariaLabel, trigger }: RowMenuProps) {
 
   // § Keyboard, `E` (KAN-946): «edit the focused row / record» is this menu's action marked
   // `shortcut: "edit"`, when enabled — the shell asks the focused row's menu, else the record header's.
-  const firstEdit = groups.edit?.find((action) => action.shortcut === "edit" && !action.disabled);
-  const hasEdit = firstEdit !== undefined;
+  const markedEdit = groups.edit?.find((action) => action.shortcut === "edit" && !action.disabled);
+  const hasEdit = markedEdit !== undefined;
   const editRef = useRef<HTMLSpanElement>(null);
   const runEdit = useRef<(() => void) | undefined>(undefined);
-  runEdit.current = firstEdit?.onClick;
+  runEdit.current = markedEdit?.onClick;
   useEffect(() => {
     const element = editRef.current;
     if (!element) return;

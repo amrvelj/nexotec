@@ -53,7 +53,7 @@ export function buildArticleRowMenu(t: Translate, article: ArticleMenuFacts, han
     groups.navigate = [{ label: t('parts.articles.actions.open'), icon: <ExternalLink size={16} />, onClick: handlers.onOpen }]
   }
   const edit: RowMenuAction[] = []
-  if (handlers.onEdit) edit.push(change(t('parts.articles.actions.edit'), <Pencil size={16} />, handlers.onEdit))
+  if (handlers.onEdit) edit.push({ ...change(t('parts.articles.actions.edit'), <Pencil size={16} />, handlers.onEdit), shortcut: 'edit' })
   if (handlers.onSuccessor) edit.push(change(t('parts.articles.actions.successor'), <Replace size={16} />, handlers.onSuccessor))
   if (handlers.onAlternative) edit.push(change(t('parts.articles.actions.alternative'), <GitFork size={16} />, handlers.onAlternative))
   if (handlers.onCheck && article.isUnchecked) edit.push(change(t('parts.articles.actions.check'), <BadgeCheck size={16} />, handlers.onCheck))

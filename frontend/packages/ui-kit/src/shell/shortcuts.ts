@@ -24,7 +24,7 @@
 export const SHORTCUT_ATTRIBUTE = "data-shortcut";
 export type ShortcutTarget = "search" | "primary";
 
-/** The event a row menu listens for: its first enabled edit action runs. */
+/** The event a row menu listens for: its enabled action marked `shortcut: "edit"` runs. */
 export const EDIT_SHORTCUT_EVENT = "kit-shortcut-edit";
 /** Marks a row menu's listener element (RowMenu.tsx). */
 export const EDIT_SHORTCUT_ATTRIBUTE = "data-shortcut-edit";
