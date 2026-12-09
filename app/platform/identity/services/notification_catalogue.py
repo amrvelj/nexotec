@@ -346,7 +346,7 @@ CATALOGUE: tuple[NotificationEventSpec, ...] = (
         {
             "de": "Ihre Stempelung wurde korrigiert",
             "fr": "Votre pointage a été corrigé",
-            "it": "La Sua timbratura è stata corretta",
+            "it": "La sua timbratura è stata corretta",
             "en": "Your clock was corrected",
         },
     ),
@@ -356,7 +356,7 @@ CATALOGUE: tuple[NotificationEventSpec, ...] = (
         {
             "de": "Eine Position wurde für Sie als erledigt erfasst",
             "fr": "Une position a été enregistrée terminée pour vous",
-            "it": "Una posizione è stata registrata come terminata per Lei",
+            "it": "Una posizione è stata registrata come terminata per lei",
             "en": "A position was recorded as done for you",
         },
     ),
@@ -366,7 +366,7 @@ CATALOGUE: tuple[NotificationEventSpec, ...] = (
         {
             "de": "Für Sie wurde Arbeitszeit nachgetragen",
             "fr": "Du temps de travail a été ajouté pour vous",
-            "it": "È stato aggiunto tempo di lavoro per Lei",
+            "it": "È stato aggiunto tempo di lavoro per lei",
             "en": "Worked time was added for you",
         },
     ),
