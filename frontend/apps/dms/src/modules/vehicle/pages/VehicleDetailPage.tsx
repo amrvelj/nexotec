@@ -86,8 +86,8 @@ export function VehicleDetailPage() {
     queryKey: ['vehicle-mdm', id, 'plates'],
     queryFn: () => api.get<VehiclePlateRead[]>(`/vehicle-mdm/${id}/plates`),
     // KAN-231: a refusal past the plate-read limit is final for now and is
-    // audited server-side on every attempt — never retry it.
-    retry: (failureCount, error) => !isPlateReadLimitError(error) && failureCount < 3,
+    // audited server-side on every attempt — never retried: it is a 403, and
+    // the app QueryClient retries no refusal (KAN-1084, shared/refusal.ts).
     // Every fetch is an audited plate read; a window refocus is not a new look.
     refetchOnWindowFocus: false,
     enabled: Boolean(id),

@@ -56,7 +56,7 @@ Last verified against main@ddd3bda (2026-12-07). -->
   `service_order_billing_invoice`. Package, withdrawal and invoice refuse UPDATE/DELETE (ADR-276). `BillingRead.packageVersions`.
 - **The complete package** (KAN-964 criterion 7; ADR-278 (4), ADR-327; check 54; Anto D1 = A, D2 = A): each version keeps
   `work_date` (the Europe/Zurich day of the latest «done» or clock end of the billed work, else the «Rechnungsbereit» day;
-  `billing_package.work_date_of`), the invoice recipient's address then (`contact.public.invoice_address`: billing if usable, else
+  `billing_package.work_date_of`), the invoice recipient's address then (`contact.public.invoice_recipient`, one group-checked read of the contact, KAN-1098/1099: billing if usable, else
   domicile; neither → `invoice_recipient_address_kind = 'none'`, «keine Adresse», and the review warns
   `…_billing_recipient_without_address`), the car (`vehicle_id`, `vehicle_vin`; a record Vehicle cannot read is 409
   `…_billing_vehicle_record_missing`; `vehicle_mileage` = `billing_package.mileage_of`, the latest stay's departure reading, else

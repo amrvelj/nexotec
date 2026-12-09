@@ -9,7 +9,7 @@ through `vehicle.public.resolve_merged_vehicle_id` and hands Planning the move. 
 unordered: X→D delivered after D→T resolves D to T, so a booking never lands on a merged record.
 
 `move_planner_bookings_on_vehicle_merged` is the consumer `planning.bookings_on_vehicle_merged`,
-registered by the worker (`app/worker.py`), idempotent by `eventId` (the harness) and by itself (a
+registered by the worker (`app/consumer_registry.py`), idempotent by `eventId` (the harness) and by itself (a
 redelivery finds nothing left on the merged record).
 
 `repair_bookings_left_on_merged_records` is the nightly repair `planning.merged_record_bookings.repair`

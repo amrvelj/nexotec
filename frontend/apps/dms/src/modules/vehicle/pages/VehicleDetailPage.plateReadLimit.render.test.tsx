@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { Route, Routes } from 'react-router-dom'
 import { cleanup, screen } from '@testing-library/react'
-import { QueryClient } from '@tanstack/react-query'
+import { createQueryClient } from '../../../api/queryClient'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import { installFakeBackend } from '../../../test/fakeBackend'
@@ -59,10 +59,10 @@ describe('VehicleDetailPage — plate-read limit (KAN-231)', () => {
       <Routes>
         <Route path="/vehicles/:id" element={<VehicleDetailPage />} />
       </Routes>,
-      // The app's own client (main.tsx: `new QueryClient()`, retry 3), not
-      // the test default of retry: false — otherwise the no-retry check
-      // below could not fail.
-      { route: `/vehicles/${ID}?tab=plates`, queryClient: new QueryClient() },
+      // The app's own client (api/queryClient.ts: a refusal is not retried,
+      // anything else three times — KAN-1084), not the test default of
+      // retry: false — otherwise the no-retry check below could not fail.
+      { route: `/vehicles/${ID}?tab=plates`, queryClient: createQueryClient() },
     )
 
     expect(await screen.findByText(message)).toBeTruthy()

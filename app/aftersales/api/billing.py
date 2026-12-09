@@ -32,7 +32,7 @@ from app.aftersales.schemas.billing import (
     TimeToBillChosenRead,
     TimeToBillRead,
 )
-from app.aftersales.services import billing
+from app.aftersales.services import billing, billing_package
 from app.aftersales.services.service_order import get_order_or_404
 from app.core.auth import Principal
 from app.core.concurrency import check_version, require_if_match
@@ -57,9 +57,9 @@ def _finding(f: billing.Finding) -> BillingFindingRead:
 def _read(db: Session, principal: Principal, order_id: uuid.UUID) -> BillingRead:
     order = get_order_or_404(db, tenant_id=principal.tenant_id, order_id=order_id)
     facts = billing.facts_of(db, order=order, group_id=principal.group_id)
-    versions = billing.packages_of(db, order.id)
-    withdrawals = billing.withdrawals_of(db, order.id) if versions else {}
-    invoices = billing.invoices_of(db, order.id) if versions else {}
+    versions = billing_package.packages_of(db, order.id)
+    withdrawals = billing_package.withdrawals_of(db, order.id) if versions else {}
+    invoices = billing_package.invoices_of(db, order.id) if versions else {}
     # KAN-964: the package shown is the one in force — the latest, while the order is ready for
     # billing; a version taken back is listed among `packageVersions` only.
     ready = order.state is ServiceOrderState.READY_FOR_BILLING
@@ -111,7 +111,7 @@ def _read(db: Session, principal: Principal, order_id: uuid.UUID) -> BillingRead
             code=terms.code, days=terms.days, source=terms.source, locked=terms.locked,
             contact_code=terms.contact_code, order_code=terms.order_code,
         ),
-        package=None if package is None else BillingPackageRead.model_validate(billing.package_payload(package)),
+        package=None if package is None else BillingPackageRead.model_validate(billing_package.package_payload(package)),
         package_versions=[
             BillingPackageVersionRead(
                 package_id=v.id, version=v.version_number, made_at=v.made_at, made_by_label=made_by.get(v.made_by),

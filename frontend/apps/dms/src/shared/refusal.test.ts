@@ -1,0 +1,26 @@
+import { describe, expect, it } from 'vitest'
+import { ApiError } from '../api/client'
+import { TooManyPagesError } from '../api/fetchEveryPage'
+import { isRefused, retryUnlessRefused } from './refusal'
+
+const apiError = (status: number) => new ApiError(status, 'code', 'message', null)
+
+describe('a refusal is final (KAN-1084)', () => {
+  it('names a 403 as a refusal, and nothing else', () => {
+    expect(isRefused(apiError(403))).toBe(true)
+    for (const status of [400, 401, 404, 409, 422, 500, 503]) expect(isRefused(apiError(status))).toBe(false)
+    expect(isRefused(new Error('network'))).toBe(false)
+    expect(isRefused(undefined)).toBe(false)
+  })
+
+  it('never retries a refusal or a list past the page limit', () => {
+    expect(retryUnlessRefused(0, apiError(403))).toBe(false)
+    expect(retryUnlessRefused(0, new TooManyPagesError())).toBe(false)
+  })
+
+  it('tries anything else three times, as TanStack Query does by default', () => {
+    for (const error of [apiError(500), apiError(404), new Error('network')]) {
+      expect([0, 1, 2, 3].map((failureCount) => retryUnlessRefused(failureCount, error))).toEqual([true, true, true, false])
+    }
+  })
+})

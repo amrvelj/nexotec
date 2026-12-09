@@ -1,6 +1,6 @@
 """The integration context's outbox consumers (KAN-218). They run wherever
-the outbox worker (`python -m app.worker`) runs; `app/worker.py::
-register_handlers` lists them with the event type and `consumer_name`:
+the outbox worker (`python -m app.worker`) runs; `app/consumer_registry.py`
+(KAN-1083) lists them with the event type and `consumer_name`:
 
 - `platform.dealership.offboarded` -> `integration.connections_disabled_on_offboarded`
   (`handle_dealership_offboarded_message`; Anto, 2026-11-14, Q3 A): every
