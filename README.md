@@ -394,7 +394,8 @@ ships it (moved here from the rule files by KAN-615; the script's docstring is t
   in stock (KAN-667, ADR-160); run it once the old worker has stopped.
 - `scripts/backfill_vehicle_record_from_stock_purchase.py` — the record of a car bought before KAN-949
   takes its stock item's configuration link, catalogue variant, first registration and mileage, as the
-  consumer `vehicle.record_on_stock_purchase` gives a car bought since (KAN-1089; re-runnable).
+  consumer `vehicle.record_on_stock_purchase` gives a car bought since (KAN-1089; re-runnable). `--commit`
+  refuses while a `vin_assigned` fact is not yet applied: drain the outbox and replay its dead letters first.
 - `scripts/backfill_trade_in_seller_on_stock_items.py` — the trade-in seller on stock items created
   before KAN-632, so their events carry it (KAN-674). Run it before the first production worker: the
   worker's Sales fallback is retired, so an event without the seller dead-letters.

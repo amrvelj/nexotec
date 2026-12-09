@@ -96,13 +96,16 @@ def _refuse_commit(session: Session) -> None:
 
 def backfill(*, commit: bool, session_factory: Callable[[], Session] = SessionLocal) -> Report:
     report = Report()
+    # Items first, then the count: every listed item's fact is then either applied
+    # (its reading visible to the write) or counted. Counted first, a purchase booked
+    # between the two would be listed with a fact nobody counted.
+    items = _read_all_items(session_factory)
     with session_factory() as probe:
         report.unapplied_facts = count_unapplied_stock_purchase_facts(probe)
     if commit and report.unapplied_facts:
         # A fact still in flight would give its record a second reading once the
         # consumer applies it: drain the outbox first (README), then run again.
         return report
-    items = _read_all_items(session_factory)
 
     db = session_factory()
     if not commit:

@@ -120,8 +120,8 @@ the invariants. Last verified against main@ddd3bda (2026-12-07). -->
   (the item's, else the configuration's) as source `stock_purchase` — a source a hand-entered reading
   may not claim (422). A fact from before KAN-949 names no configuration.
 - Cars bought before (KAN-1089, ADR-328): `scripts/backfill_vehicle_record_from_stock_purchase.py`
-  through the consumer's own write; one reading at most, judged as of its date; `--commit` waits
-  for unapplied `vin_assigned` facts.
+  through the consumer's own write; one reading at most, judged as of its date; `--commit` refuses
+  while a `vin_assigned` fact is unapplied.
 
 ## Plate reads are audited and limited per user (ADR-085)
 - Only through `services/plate_read_guard.py::read_plate_history`, never

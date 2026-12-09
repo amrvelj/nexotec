@@ -21,7 +21,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm.attributes import flag_modified
 
 from app.core.audit_model import AuditEvent
-from app.core.outbox_model import OutboxMessage
+from app.core.outbox_model import OutboxMessage, OutboxStatus
 from app.core.outbox_transport import InProcessTransport
 from app.inventory.models.stock_item import StockItem
 from app.vehicle.consumers import handle_stock_purchase_message
@@ -259,3 +259,33 @@ def test_a_commit_waits_while_a_purchase_fact_is_still_in_flight(client, db_sess
     assert applied.unapplied_facts == 0
     assert applied.failed == []
     assert len(_readings(db_session, vehicle_id)) == 1
+
+
+def test_a_purchase_booked_while_the_items_are_read_is_counted_before_any_write(
+    client, db_session, engine, factory, monkeypatch
+):
+    """Second review of KAN-1089: the count follows the read, so a car booked while
+    the run reads Stock is either not listed or counted: never listed uncounted."""
+
+    token = _token(client)
+    _bought_before_kan949(client, db_session, engine, token)
+    read = backfill_script._read_all_items
+    booked: dict[str, uuid.UUID] = {}
+
+    def read_then_book(session_factory):
+        items = read(session_factory)
+        late = _configured_stock_car(client, db_session, token, vin=None)
+        bought = _purchase(client, token, late, vin="WVWZZZCDZMW862041")
+        assert bought.status_code == 200, bought.text
+        booked["vehicle_id"] = uuid.UUID(bought.json()["vehicleId"])
+        late_fact = _vin_assigned(db_session, late["id"])
+        assert late_fact.status != OutboxStatus.PUBLISHED  # in flight
+        return items
+
+    monkeypatch.setattr(backfill_script, "_read_all_items", read_then_book)
+
+    report = backfill_script.backfill(commit=True, session_factory=factory)
+
+    assert report.unapplied_facts == 1
+    assert report.records_changed == 0
+    assert _readings(db_session, booked["vehicle_id"]) == []
