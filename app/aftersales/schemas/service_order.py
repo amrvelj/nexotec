@@ -255,12 +255,13 @@ class PositionRead(CamelModel):
     line_net: Decimal | None
     line_gross: Decimal | None
     # KAN-1005 PR-6 (D4 follow-up A, check 143): this line on an «Ergänzung» asks a change of an
-    # accepted line as a whole — the line it would replace, and that line's figures now (the
-    # difference is «+CHF x more than accepted»). A yes moves this line's figures onto it.
+    # accepted line as a whole — the line it would replace, and what the customer agreed to for it
+    # (`additions.agreed_line`; the difference is «+CHF x more than accepted»). A yes moves this
+    # line's figures onto it.
     replaces_position_id: uuid.UUID | None = None
     replaces_text: str | None = None
     replaces_line_gross: Decimal | None = None
-    # This line's figure incl. VAT minus that line's, to the Rappen: «+CHF x mehr als angenommen».
+    # This line's figure incl. VAT minus the agreed one, to the Rappen: «+CHF x mehr als angenommen».
     replaces_more_gross: Decimal | None = None
     # KAN-816: the chosen time to bill, in minutes; the line's figures and the order's total then
     # count it instead of the offered `time` (check 14). Null: not chosen.

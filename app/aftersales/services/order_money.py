@@ -31,6 +31,7 @@ from app.aftersales.models.service_order import (
     LabourTimeUnit,
     PositionKind,
     ServiceOrderJob,
+    ServiceOrderJobAnswerLine,
     ServiceOrderPosition,
 )
 from app.core.money import MoneyLine, PayerTotal, Price, PriceEntry, labour_hours, payer_totals, to_rappen
@@ -81,6 +82,24 @@ def position_line(
             return None
         return MoneyLine(quantity=hours, price=price, payer=payer)
     return MoneyLine(quantity=1, price=price, payer=payer)
+
+
+def kept_line(line: ServiceOrderJobAnswerLine, *, payer: str) -> MoneyLine | None:
+    """A line kept with an answer (ADR-278 (1)) as the exact money line it was, from its figures as
+    typed — what `position_line` made of the position then (KAN-1005 PR-6: what was agreed, summed
+    by the one money calculation, never from the kept line's rounded figures)."""
+
+    if line.kind is PositionKind.TEXT or line.unit_price is None or line.price_entered is None or line.vat_rate is None:
+        return None
+    price = Price(amount=line.unit_price, entered=line.price_entered, vat_rate=line.vat_rate)
+    if line.kind is not PositionKind.LABOUR_TIME:
+        return MoneyLine(quantity=1, price=price, payer=payer)
+    if line.quantity is None or line.time_unit is None:
+        return None
+    if line.time_unit is LabourTimeUnit.WORK_UNITS:
+        assert line.work_units_per_hour is not None, "a time in work units keeps its work units per hour"
+        return MoneyLine(quantity=labour_hours(line.quantity, line.work_units_per_hour), price=price, payer=payer)
+    return MoneyLine(quantity=Fraction(line.quantity), price=price, payer=payer)
 
 
 @dataclasses.dataclass(frozen=True)

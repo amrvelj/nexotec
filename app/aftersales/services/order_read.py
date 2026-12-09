@@ -78,7 +78,7 @@ from app.aftersales.services.positions import RateProposal, TimeUnitInForce
 from app.aftersales.services.service_order import ENTITY_TYPE, waiting_for_answer_ids
 from app.core.audit import list_audit_events
 from app.core.base import utcnow
-from app.core.money import PayerTotal, Price
+from app.core.money import MoneyLine, PayerTotal, Price
 from app.platform.public import get_dealership_cash_rounding, get_group_display_labels
 from app.vehicle.public import current_mileage
 
@@ -115,7 +115,7 @@ def _position(
     held: frozenset[uuid.UUID] = frozenset(),
     billed_minutes: Decimal | None = None,
     replaced: ServiceOrderPosition | None = None,
-    replaced_agreed: tuple[Decimal, Decimal] | None = None,
+    replaced_agreed: MoneyLine | None = None,
 ) -> PositionRead:
     hours = order_money.position_hours(position)
     time = None
@@ -128,7 +128,8 @@ def _position(
         )
     line = order_money.line_figures(order_money.position_line(position, payer=payer, billed_minutes=billed_minutes))
     # KAN-1005 PR-6 (D4 follow-up A): «+CHF x mehr als angenommen» — against what was agreed.
-    agreed_gross = replaced_agreed[1] if replaced is not None and replaced_agreed is not None else None
+    agreed = order_money.line_figures(replaced_agreed) if replaced is not None else None
+    agreed_gross = agreed.gross if agreed is not None else None
     return PositionRead(
         id=position.id,
         job_id=position.job_id,
@@ -387,8 +388,8 @@ def order_read(
 
     job_by_id = {job.id: job for job in every_job}
 
-    def agreed_of(replaced: ServiceOrderPosition) -> tuple[Decimal, Decimal] | None:
-        return additions.agreed_figures(
+    def agreed_of(replaced: ServiceOrderPosition) -> MoneyLine | None:
+        return additions.agreed_line(
             replaced, job=job_by_id[replaced.job_id], answers=answers, lines_by_answer=answer_lines,
             payer=job_by_id[replaced.job_id].billing_category.value,
         )

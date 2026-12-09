@@ -7,8 +7,8 @@ import { jobTitle } from './jobTitle'
 
 /**
  * KAN-1005 PR-6 (Anto's D4 follow-up A, check 143): a line on an «Ergänzung» that asks a change of
- * an accepted line as a whole says which line it would replace, and what it costs more than that
- * line now («+CHF x mehr als angenommen», incl. VAT, as the line's figure beside it). A yes moves
+ * an accepted line as a whole says which line it would replace, and what it costs more than the
+ * customer agreed to for it («+CHF x mehr als angenommen», incl. VAT, the agreed figure beside it). A yes moves
  * its figures onto that line; a no leaves the line as it is.
  */
 export function ReplacesNote({ position }: { position: ServiceOrderPositionRead }) {

@@ -630,3 +630,19 @@ def test_check_143_lowered_then_raised_the_change_is_measured_against_what_was_a
 
     refused = _patch(client, betrieb, order, copy["id"], unitPrice="140.00", priceEntered="net")
     assert (refused.status_code, _reason(refused)) == (409, "service_order_addition_not_more")
+
+
+def test_check_143_what_an_addition_costs_more_comes_from_the_one_money_calculation(client, db_session, betrieb):
+    """Net summed, VAT once on the sum (aftersales.md, KAN-807) — never the lines' rounded figures
+    added up: CHF 160.05 for the agreed 150.00, and two new lines of CHF 10.05, cost CHF 30.15 net
+    more, CHF 32.59 with VAT (the lines' own figures would add up to 32.58)."""
+
+    order, job_id, position_id = _accepted(client, db_session, betrieb)
+    order = _ok(_patch(client, betrieb, order, position_id, unitPrice="160.05", priceEntered="net"))
+    for _ in range(2):
+        order = _ok(add_position(client, betrieb, order, job_id,
+                                 **labour_by_time(betrieb, "1", unitPrice="10.05", priceEntered="net")))
+
+    (addition,) = _additions(order, job_id)
+    assert len(addition["positions"]) == 3
+    assert addition["additionMore"] == {"net": "30.15", "gross": "32.59"}

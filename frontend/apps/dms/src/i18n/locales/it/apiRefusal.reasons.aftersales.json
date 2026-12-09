@@ -133,5 +133,5 @@
   "service_order_clock_outside_stay": "Il veicolo non era qui per tutto quel tempo; il tempo di lavoro si colloca tra la sua accettazione e la sua consegna.",
   "service_order_billing_vehicle_record_missing": "La scheda del veicolo dell'ordine non può essere letta: il pacchetto non può indicare il veicolo. Informare il supporto.",
   "service_order_addition_taken_over": "Le modifiche accettate di questa integrazione sono già riprese nel gruppo. Modificate lì le posizioni.",
-  "service_order_addition_not_more": "Questa posizione chiede una modifica di una posizione accettata. Se non costa più di quella, modificate direttamente la posizione accettata."
+  "service_order_addition_not_more": "Questa posizione chiede una modifica di una posizione accettata. Se non costa più di quanto accettato, modificate direttamente la posizione accettata."
 }
