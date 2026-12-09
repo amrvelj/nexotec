@@ -1,4 +1,4 @@
-"""Every context's outbox consumers, registered on the worker's transport (KAN-1083, ADR-332).
+"""Every context's outbox consumers, registered on the worker's transport (KAN-1083, ADR-333).
 
 A composition root, like `app/daily_job_registry.py`: it names every context's consumer for
 `app/worker.py::register_handlers`, which calls `register_consumers` once at start-up (and

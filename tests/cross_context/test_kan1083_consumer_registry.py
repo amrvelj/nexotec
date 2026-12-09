@@ -1,4 +1,4 @@
-"""KAN-1083 (ADR-332): the worker's consumers are registered in `app/consumer_registry.py`, one
+"""KAN-1083 (ADR-333): the worker's consumers are registered in `app/consumer_registry.py`, one
 function per consuming context, and `app/worker.py::register_handlers` delegates to it.
 
 - Every registered `consumer_name` is a string literal somewhere in `app/` — in the registry or in

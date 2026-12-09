@@ -119,7 +119,7 @@ _TOP_LEVEL: dict[str, int] = {
     # KAN-865: names every context's daily job for app.core.daily_scheduler's
     # registry, in order; left app/worker.py along that seam.
     "daily_job_registry": _COMPOSITION_ROOT_RANK,
-    # KAN-1083 (ADR-332): names every context's outbox consumers for app/worker.py, one function
+    # KAN-1083 (ADR-333): names every context's outbox consumers for app/worker.py, one function
     # per consuming context; left app/worker.py along that seam, as daily_job_registry did.
     "consumer_registry": _COMPOSITION_ROOT_RANK,
     # KAN-862: names every context's configuration reader for Vehicle's purge and for the fence

@@ -99,7 +99,7 @@ def configure_observability() -> None:
 
 
 def register_handlers(transport: InProcessTransport) -> None:
-    """Every context's consumers, composed in `app/consumer_registry.py` (KAN-1083, ADR-332), and
+    """Every context's consumers, composed in `app/consumer_registry.py` (KAN-1083, ADR-333), and
     the CI smoke test's probe when its variable is set."""
 
     register_consumers(transport)
