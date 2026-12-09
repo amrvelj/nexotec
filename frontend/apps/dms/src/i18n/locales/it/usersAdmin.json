@@ -10,7 +10,7 @@
   },
   "forbidden": {
     "title": "Solo per manager",
-    "body": "Solo un manager di questa azienda amministra i suoi utenti. Si rivolga al suo manager se Le serve una modifica."
+    "body": "Solo un manager di questa azienda amministra i suoi utenti. Si rivolga al suo manager se le serve una modifica."
   },
   "status": {
     "invited": "Invitato",
@@ -107,7 +107,7 @@
     "selfDisabled": "Non per il proprio account",
     "handOver": "Trasferire le pratiche aperte",
     "suspendDisabledNotActive": "Solo un utente attivo può essere sospeso",
-    "editDisabledDeactivated": "Un utente disattivato non si modifica — prima riattivarlo"
+    "editDisabledDeactivated": "Un utente disattivato non si modifica — prima lo riattivi"
   },
   "actions": {
     "resendFailed": "Impossibile inviare l'invito.",
@@ -225,7 +225,7 @@
     "grantAsManager": "Come manager",
     "grant": "Concedi accesso",
     "none": "Nessun accesso a un'altra azienda.",
-    "noneYouManage": "Qui figurano solo le aziende di cui Lei stesso è manager. Gli accessi ad altre aziende non Le vengono mostrati.",
+    "noneYouManage": "Qui figurano solo le aziende di cui lei stesso è manager. Gli accessi ad altre aziende non le vengono mostrati.",
     "notYours": "Non è manager di questa azienda: non può modificarne l'accesso.",
     "failed": "Non è stato possibile modificare l'accesso. Riprovi.",
     "targetMissing": "Scelga l'azienda a cui concedere l'accesso."

@@ -20,7 +20,7 @@
     "failedToLoadExternalIds": "Impossibile caricare gli ID esterni.",
     "createOfferFailed": "Non è stato possibile creare l’offerta. Riprovi.",
     "createContractFailed": "Non è stato possibile creare il contratto. Riprovi.",
-    "offersContractsNotPermitted": "Offerte e contratti non sono visibili per il Suo ruolo."
+    "offersContractsNotPermitted": "Offerte e contratti non sono visibili per il suo ruolo."
   },
   "overview": {
     "cards": {
@@ -194,7 +194,7 @@
       "title": "Nessuna cronologia ancora",
       "description": "Le modifiche a questo contatto appariranno qui."
     },
-    "you": "Tu",
+    "you": "Lei",
     "system": "Sistema",
     "unknownReference": "record sconosciuto",
     "unknownUser": "Utente sconosciuto",

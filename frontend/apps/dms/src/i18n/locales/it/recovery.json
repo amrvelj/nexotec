@@ -1,6 +1,6 @@
 {
   "title": "Recupero account",
-  "intro": "Riservato ai collaboratori di Nexotec. Cerchi l'account richiesto tramite l'indirizzo e-mail esatto o l'azienda, poi scelga l'azione nel menu della riga. Ogni azione richiede un motivo: viene registrato con il suo nome nel registro degli accessi dell'azienda, a cui il suo manager ha accesso. Qui nessuno imposta né vede una password.",
+  "intro": "Riservato ai collaboratori di Nexotec. Cerchi l'account richiesto tramite l'indirizzo e-mail esatto o l'azienda, poi scelga l'azione nel menu della riga. Ogni azione richiede un motivo: viene registrato con il suo nome nel registro degli accessi dell'azienda, a cui ha accesso il manager dell'azienda. Qui nessuno imposta né vede una password.",
   "forbidden": {
     "title": "Non disponibile",
     "body": "Il recupero account è riservato ai collaboratori di Nexotec connessi con un secondo fattore."
@@ -44,11 +44,11 @@
     "managerNeedsActive": "Solo un utente attivo può diventare manager."
   },
   "dialog": {
-    "notice": "La notifica all'utente non è ancora disponibile — lo informi Lei. L'azione, il suo nome e il motivo sono registrati nel registro degli accessi dell'azienda, a cui il suo manager ha accesso.",
-    "noticeByMail": "L'invito arriva all'utente per e-mail. L'azione, il suo nome e il motivo sono registrati nel registro degli accessi dell'azienda, a cui il suo manager ha accesso.",
+    "notice": "La notifica all'utente non è ancora disponibile — lo informi lei. L'azione, il suo nome e il motivo sono registrati nel registro degli accessi dell'azienda, a cui ha accesso il manager dell'azienda.",
+    "noticeByMail": "L'invito arriva all'utente per e-mail. L'azione, il suo nome e il motivo sono registrati nel registro degli accessi dell'azienda, a cui ha accesso il manager dell'azienda.",
     "reason": "Motivo",
     "reasonHint": "Chi l'ha chiesto e perché — per esempio chi ha chiamato e il numero del ticket.",
-    "noticeChangeEmail": "Il vecchio indirizzo viene informato per e-mail. L'azione, il suo nome e il motivo sono registrati nel registro degli accessi dell'azienda, a cui il suo manager ha accesso.",
+    "noticeChangeEmail": "Il vecchio indirizzo viene informato per e-mail. L'azione, il suo nome e il motivo sono registrati nel registro degli accessi dell'azienda, a cui ha accesso il manager dell'azienda.",
     "newEmail": "Nuovo indirizzo e-mail",
     "missing": {
       "reason": "Inserisca una motivazione.",

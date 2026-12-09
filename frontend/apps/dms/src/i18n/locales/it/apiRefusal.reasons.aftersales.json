@@ -19,7 +19,7 @@
   "service_order_clock_job_not_accepted": "Questo gruppo non è stato accettato. Nessun lavoro inizia senza consenso.",
   "service_order_clock_not_running": "Questa timbratura non è più in corso.",
   "service_order_clock_overlap": "Questi orari si sovrappongono a un'altra timbratura della stessa persona sull'ordine {{orderNumber}}.",
-  "service_order_clock_person_not_acting": "Lei non lavora in questa azienda, quindi per Lei non può iniziare nessuna timbratura.",
+  "service_order_clock_person_not_acting": "Lei non lavora in questa azienda, quindi per lei non può iniziare nessuna timbratura.",
   "service_order_clock_position_done": "Questa posizione è terminata. La riapra prima di timbrarci sopra.",
   "service_order_clock_reason_required": "Indichi il motivo della correzione.",
   "service_order_clock_running": "Una timbratura in corso non viene corretta. La fermi prima.",

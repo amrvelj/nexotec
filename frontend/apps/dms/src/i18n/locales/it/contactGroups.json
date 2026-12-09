@@ -1,6 +1,6 @@
 {
   "title": "Gruppi di contatti",
-  "subtitle": "I gruppi con cui la sua azienda classifica i contatti. Nexotec gestisce l’elenco; Lei attiva i gruppi che usa.",
+  "subtitle": "I gruppi con cui la sua azienda classifica i contatti. Nexotec gestisce l’elenco; lei attiva i gruppi che usa.",
   "offNotice": "Un gruppo disattivato resta sui contatti che lo hanno già. Non viene più proposto e qui non può più essere tolto.",
   "readOnly": "Solo la direzione può attivare e disattivare i gruppi di contatti.",
   "loadError": "Non è stato possibile caricare i gruppi di contatti.",

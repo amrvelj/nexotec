@@ -48,7 +48,7 @@
     "createOfferFailed": "Non è stato possibile creare l’offerta. Riprovi.",
     "createContractFailed": "Non è stato possibile creare il contratto. Riprovi.",
     "failedToLoadOffersContracts": "Impossibile caricare offerte e contratti.",
-    "offersContractsNotPermitted": "Offerte e contratti non sono visibili per il Suo ruolo."
+    "offersContractsNotPermitted": "Offerte e contratti non sono visibili per il suo ruolo."
   },
   "purchase": {
     "title": "Acquisto",
@@ -214,7 +214,7 @@
     "suggestion": {
       "open": "Proponi testo",
       "title": "Proponi descrizione",
-      "intro": "Il suo fornitore IA scrive una proposta dai dati di questo veicolo. La verifica e modifica prima di riprenderla; non viene pubblicato nulla.",
+      "intro": "Il suo fornitore IA scrive una proposta dai dati di questo veicolo. La verifichi e la modifichi prima di riprenderla; non viene pubblicato nulla.",
       "language": "Lingua dell'annuncio",
       "generate": "Crea proposta",
       "again": "Nuova proposta",

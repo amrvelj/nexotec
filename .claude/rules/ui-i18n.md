@@ -63,9 +63,10 @@ KAN-343, KAN-398, KAN-750. Split out of ui.md by KAN-615 (2026-11-13). Last veri
   existing-record notice, both built from `t(...)`).
 - **One form of address per language** (Anto, 2026-12-09, KAN-1077): German «Sie», French «vous», Italian
   «Lei» — every full sentence or instruction that addresses the user («Ricarichi la pagina», «Scelga …»,
-  possessive «suo»; «tu» too is gone); buttons, menu items, column headers and action titles keep a short
+  possessive «suo»; «tu» too is gone; the courtesy forms in lower case inside a sentence — «lei», «le», «suo» —
+  and where «suo» could mean someone else, that one is named: «il manager dell'azienda»); buttons, menu items, column headers and action titles keep a short
   form («Salvare», «Modificare l'articolo») — which one (they still mix the infinitive and «Accedi», «Cerca …»)
-  is KAN-1108. Never «voi» or «tu», never an infinitive sentence telling the user what to do; a yes/no question
+  is KAN-1108, with the search and select placeholders («Cerca …», «Cerchi …», «Scelga»). Never «voi» or «tu», never an infinitive sentence telling the user what to do; a yes/no question
   («Eliminare «…»?») may stay in the infinitive.
 - **DE, FR and IT person nouns use the generic masculine** (Anto, KAN-171; the spec's i18n row):
   "Verkaufsberater", "Conseiller de vente" — no slash, pair, parenthesis or point-médian form.

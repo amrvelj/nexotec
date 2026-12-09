@@ -16,8 +16,8 @@
   },
   "today": {
     "heading": "Oggi",
-    "none": "Oggi non c'è niente di pianificato per Lei. Cerchi sopra un veicolo in officina.",
-    "loadError": "Non è stato possibile caricare i Suoi lavori."
+    "none": "Oggi non c'è niente di pianificato per lei. Cerchi sopra un veicolo in officina.",
+    "loadError": "Non è stato possibile caricare i suoi lavori."
   },
   "running": {
     "banner": "Timbratura in corso dalle {{time}}: {{subject}}",
@@ -32,8 +32,8 @@
   },
   "job": {
     "loadError": "Non è stato possibile caricare il gruppo.",
-    "elsewhere": "La Sua timbratura è in corso dalle {{time}} su {{order}} · {{position}}.",
-    "stoppedElsewhere": "La Sua timbratura su {{order}} · {{position}} è stata fermata.",
+    "elsewhere": "La sua timbratura è in corso dalle {{time}} su {{order}} · {{position}}.",
+    "stoppedElsewhere": "La sua timbratura su {{order}} · {{position}} è stata fermata.",
     "checkFailed": "Controllo non superato",
     "checkFailedBy": "{{who}} · {{when}}",
     "offered": "Previsto {{time}}",

@@ -1,7 +1,7 @@
 {
   "staleVersion": "Questo record è stato modificato nel frattempo. Lo ricarichi e riprovi.",
   "forbidden": "Il suo ruolo non consente questa azione.",
-  "notFound": "Questo record non esiste più o non è disponibile per Lei.",
+  "notFound": "Questo record non esiste più o non è disponibile per lei.",
   "invalid": "Alcuni dati non sono validi. Li controlli e riprovi.",
   "fields": {
     "iban": "IBAN: inserisca un IBAN valido – codice del paese, due cifre di controllo e numero di conto, p. es. CH93 0076 2011 6238 5295 7 (un IBAN svizzero ha 21 caratteri).",

@@ -30,7 +30,7 @@
   "configurator": {
     "skip": "Rilevare a mano senza configuratore"
   },
-  "vehicleNotLoaded": "Non è stato possibile caricare il veicolo. Lo inserisca qui Lei stesso.",
+  "vehicleNotLoaded": "Non è stato possibile caricare il veicolo. Lo inserisca qui lei stesso.",
   "quote": {
     "fetch": "Ottieni la valutazione auto-i-dat",
     "refetch": "Ottieni di nuovo",
