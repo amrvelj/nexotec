@@ -106,16 +106,27 @@ describe('OfferWorkspace — Preisaufbau is flagged required exactly like Kunde/
     expect(within(card).getByText(i18n.t('offerWorkspace.pricing.noPriceBody'))).toBeInTheDocument()
   })
 
-  it('disables "Offerte generieren" while pricing is unresolved, and names it in the missing list', async () => {
+  // KAN-948 (E2E 2026-12-03): the button was disabled while a section was missing. § Forms: a
+  // submit button is disabled only while a request is in flight — let the seller click and show
+  // what is missing. The footer's «Es fehlt noch» line stays; the click makes it an alert and
+  // opens no review.
+  it('keeps "Offerte generieren" clickable while pricing is unresolved; a click says what is missing', async () => {
+    const user = userEvent.setup()
     installBackend(baseOffer())
     renderWorkspace()
 
     await pricingCard()
-    expect(screen.getByRole('button', { name: i18n.t('offerWorkspace.continue') })).toBeDisabled()
+    const missingLine = new RegExp(`${i18n.t('offerWorkspace.missing')}.*${i18n.t('offerContainers.pricing')}`)
     // The sticky footer's own missing-requirements line, not just the card's title.
-    expect(
-      screen.getByText(new RegExp(`${i18n.t('offerWorkspace.missing')}.*${i18n.t('offerContainers.pricing')}`)),
-    ).toBeInTheDocument()
+    expect(screen.getByText(missingLine)).toBeInTheDocument()
+    expect(screen.queryAllByRole('alert').some((alert) => missingLine.test(alert.textContent ?? ''))).toBe(false)
+
+    const button = screen.getByRole('button', { name: i18n.t('offerWorkspace.continue') })
+    expect(button).not.toBeDisabled()
+    await user.click(button)
+
+    expect(screen.getAllByRole('alert').some((alert) => missingLine.test(alert.textContent ?? ''))).toBe(true)
+    expect(screen.queryByRole('dialog', { name: i18n.t('offerWorkspace.generate.title') })).not.toBeInTheDocument()
   })
 
   it('offers a link to the stock record, which opens it as an overlay (ADR-059)', async () => {
