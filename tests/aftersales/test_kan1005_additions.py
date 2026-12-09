@@ -451,16 +451,54 @@ def test_check_143_a_declined_job_withdraws_its_open_price_change_and_a_yes_is_r
 
 def test_check_143_the_agreed_price_put_back_is_priced_now_by_whoever_raised_it(client, db_session, betrieb):
     """Section 3.2: the line says who entered its price and when — the agreed price put back after a
-    lowering is a new pricing, by the user who raised it."""
+    lowering is a new pricing, by the user who raised it (not the one who lowered it)."""
 
     order, job_id, position_id = _accepted(client, db_session, betrieb)
-    first = _job(order, job_id)["positions"][0]["pricedAt"]
+    order = _ok(_patch(client, betrieb, order, position_id, unitPrice="120.00", priceEntered="net"))
+    lowered_at = _job(order, job_id)["positions"][0]["pricedAt"]
+    colleague = uuid.UUID(create_user(client, str(betrieb.id), firstName="Lea", lastName="Leiterin",
+                                      role="service_advisor", accessRoles=["aftersales"], isDealerManager=False)["id"])
+
+    raised = client.patch(f"/v1/service-orders/{order['id']}/positions/{position_id}",
+                          json={"unitPrice": "180.00", "priceEntered": "net"},
+                          headers=headers(betrieb, user_id=colleague, if_match=order["version"]))
+    order = _ok(raised)
+
+    line = _job(order, job_id)["positions"][0]
+    assert (line["unitPrice"]["amount"], line["rateSource"], line["pricedByLabel"]) == ("150.0000", "typed", "Lea Leiterin")
+    assert line["pricedAt"] > lowered_at
+
+
+def test_check_143_the_agreed_price_put_back_keeps_the_source_of_the_price_change_that_set_it(
+    client, db_session, betrieb
+):
+    """Check 11: a price says where it came from. Accepted at a typed CHF 100, the line takes the
+    category rate (CHF 150) as a «Preisänderung» the customer accepts; lowered and raised again, the
+    agreed CHF 150 goes back with that source and rate row, never as «typed»."""
+
+    order = add_job(client, betrieb, new_order(client, db_session, betrieb), "Bremsen vorne")
+    job_id = order["jobs"][0]["id"]
+    order = _ok(add_position(client, betrieb, order, job_id,
+                             **labour_by_time(betrieb, "1", unitPrice="100.00", priceEntered="net")))
+    position_id = order["jobs"][0]["positions"][0]["id"]
+    order = _ok(_answer(client, betrieb, order, {"jobId": job_id, "result": "accepted"}))
+    # «unitPrice: null» takes the rate which applies here: a raise from 100 to the category's 150.
+    order = _ok(_patch(client, betrieb, order, position_id, unitPrice=None))
+    (change,) = _job(order, job_id)["positions"][0]["priceChanges"]
+    order = _ok(client.post(f"/v1/service-orders/{order['id']}/price-changes/{change['id']}/answer",
+                            json={"result": "accepted", "channel": "desk"},
+                            headers=headers(betrieb, if_match=order["version"])))
+    accepted = _job(order, job_id)["positions"][0]
+    assert (accepted["unitPrice"]["amount"], accepted["rateSource"]) == ("150.0000", "category_rate")
+
     order = _ok(_patch(client, betrieb, order, position_id, unitPrice="120.00", priceEntered="net"))
     order = _ok(_patch(client, betrieb, order, position_id, unitPrice="180.00", priceEntered="net"))
 
     line = _job(order, job_id)["positions"][0]
-    assert (line["unitPrice"]["amount"], line["rateSource"], line["pricedByLabel"]) == ("150.0000", "typed", "Sandra Kundendienst")
-    assert line["pricedAt"] > first
+    assert (line["unitPrice"]["amount"], line["rateSource"], line["labourRateId"]) == (
+        "150.0000", "category_rate", accepted["labourRateId"],
+    )
+    assert line["priceChanges"][-1]["oldNet"] == "150.0000"
 
 
 # --- check 150: accepted before it had a price --------------------------------------------------

@@ -532,6 +532,7 @@ def _withdraw(db: Session, *, order: ServiceOrder, position_ids: list[uuid.UUID]
             ServiceOrderPriceChange.position_id.in_(position_ids),
             ServiceOrderPriceChange.id.not_in(answered),
         )
+        .order_by(ServiceOrderPriceChange.raised_at, ServiceOrderPriceChange.id)
     ):
         db.add(
             ServiceOrderPriceChangeAnswer(

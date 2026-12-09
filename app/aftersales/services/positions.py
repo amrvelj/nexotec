@@ -453,9 +453,9 @@ def add_position(
     confirmed: bool = False,
 ) -> tuple[ServiceOrderPosition, workshop_status.Refreshed]:
     """`confirmed`: the advisor confirmed a change while somebody is clocked on the job (check 6).
-    Commits. KAN-1039: the order's rows are read once, after the position is in; the amount the
-    job follows and the workshop status work from them (only the job and the order change after
-    that read). Answers the position and what the refresh read and worked out, for the order's
+    Commits. KAN-1039: the order's rows are read once, after the position is in; the workshop
+    status works from them (only the job and the order change after that read). KAN-1005 PR-6:
+    a new priced line on a job accepted with a price lands on its «Ergänzung». Answers the position and what the refresh read and worked out, for the order's
     read."""
 
     refuse_frozen(order)

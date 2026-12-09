@@ -280,6 +280,7 @@ PROOFS: dict[tuple[str, int], tuple[str, ...]] = {
         "tests/aftersales/test_kan1005_additions.py::test_check_143_a_job_stopped_with_the_hours_billed_withdraws_its_open_price_change_and_can_be_billed",
         "tests/aftersales/test_kan1005_additions.py::test_check_143_a_declined_job_withdraws_its_open_price_change_and_a_yes_is_refused",
         "tests/aftersales/test_kan1005_additions.py::test_check_143_the_agreed_price_put_back_is_priced_now_by_whoever_raised_it",
+        "tests/aftersales/test_kan1005_additions.py::test_check_143_the_agreed_price_put_back_keeps_the_source_of_the_price_change_that_set_it",
         "tests/aftersales/test_kan1005_additions.py::test_quantity_and_price_raised_together_become_both",
         "frontend/apps/dms/src/modules/aftersales/components/order-detail/Additions.render.test.tsx::shows an open «Preisänderung» under its line and records the answer",
     ),
