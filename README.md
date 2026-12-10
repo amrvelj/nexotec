@@ -185,8 +185,11 @@ and **no second factor** — this Betrieb only (Anto, 2026-12-03):
     sign-in time): what the setup checklist misses, three labour categories
     with rates, two service packages, six people in the planner with working
     hours, five workplaces. It completes a list while every entry is its own
-    and leaves a list the Betrieb changed as it is. A request the application
-    refuses stops the seed there, naming the step; the deploy goes on.
+    and leaves a list the Betrieb changed as it is; an entry switched off counts
+    as there. One of its own entries removed from a list that holds only its own
+    comes back, since a removed entry cannot be told from one not yet written.
+    A request the application refuses stops the seed there, naming the step;
+    the deploy goes on.
   - Nexotec's starting sets (article groups, units, technician and workplace
     types) arrive with the next delivery of events, as for every Betrieb; the
     seed delivers none, because a delivery delivers every Betrieb's events.

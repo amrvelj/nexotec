@@ -47,9 +47,10 @@ through `|| true`, and docker compose's may run it locally. What it does:
   each list (labour categories, service packages, people in the planner, workplaces) only while
   every entry in it is one the seed writes, so a run that stopped halfway is finished by the next;
   an entry of the Betrieb's own (added, or one of the seed's renamed) makes the list the Betrieb's,
-  left as it is (one of the seed's removed from a list that holds only the seed's comes back: a
-  removed entry cannot be told from one not yet written). It never changes what exists. Nexotec's starting sets (article groups, units,
-  technician and workplace types) arrive, as for every Betrieb, with the next delivery of events:
+  left as it is, and one switched off counts as there (one of the seed's removed from a list that
+  holds only the seed's comes back: a removed entry cannot be told from one not yet written). It
+  never changes what exists. Nexotec's starting sets (article groups, units, technician and
+  workplace types) arrive, as for every Betrieb, with the next delivery of events:
   the seed delivers none, because a delivery delivers every Betrieb's events, not this one's
   (KAN-952). A request the application refuses stops the run (exit 1), naming the step; what was
   written before it stays.
@@ -715,7 +716,9 @@ def _service_packages(api: _Api, category_ids: dict[str, str]) -> None:
 
 def _planner(api: _Api, location_id: str, technicians: list[User]) -> None:
     """The technicians as people in the planner, each with working hours, and the workplaces."""
-    resources = api.get("Reading the planner", "/planning/resources")["items"]
+    # Inactive ones too: one the Betrieb switched off is still its entry, and the application keeps
+    # its name and its person taken, so adding it again would be refused.
+    resources = api.get("Reading the planner", "/planning/resources?includeInactive=true")["items"]
     people = {resource["userId"]: resource for resource in resources if resource["kind"] == "person"}
     if people.keys() <= {str(user.id) for user in technicians}:
         for user in technicians:

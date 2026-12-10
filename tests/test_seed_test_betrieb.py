@@ -646,6 +646,26 @@ def test_a_list_the_betrieb_changed_is_its_own_and_is_not_written_again(seed, db
     assert len(after) == len(seed_test_betrieb.WORKPLACES)
 
 
+@pytest.mark.parametrize("kind", ["workplace", "person"])
+def test_an_entry_the_betrieb_switched_off_stays_off_and_the_next_run_goes_through(seed, db_session, client, kind):
+    seed()
+    betrieb, headers = _manager(client, db_session)
+    entries = [r for r in _get(client, betrieb + "/planning/resources", headers)["items"] if r["kind"] == kind]
+    off = client.patch(
+        f"{betrieb}/planning/resources/{entries[-1]['id']}",
+        json={"isActive": False},
+        headers={**headers, "If-Match": str(entries[-1]["version"])},
+    )
+    assert off.status_code == 200, off.text
+
+    seed()  # exits 1 if it tries to add the entry again: the application refuses a second one
+
+    after = _get(client, betrieb + "/planning/resources?includeInactive=true", headers)["items"]
+    after = [r for r in after if r["kind"] == kind]
+    assert len(after) == len(entries)
+    assert [r["isActive"] for r in after if r["id"] == entries[-1]["id"]] == [False]
+
+
 def test_a_list_a_run_left_half_written_is_finished_by_the_next_run(seed, db_session, client, monkeypatch):
     # The first run writes only the first entry of each list, as a run that stopped halfway would.
     with monkeypatch.context() as halfway:
