@@ -86,7 +86,7 @@ def test_the_timing_runs_in_a_daemon_thread(monkeypatch):
 
 def test_every_deployed_web_service_sets_its_argon2_parameters():
     """KAN-384: a deployment does not run on the library defaults — render.yaml
-    names the parameters tuned on its instance (about 250 ms a verify there),
+    names the parameters tuned on its instance (aiming at about 250 ms a verify there),
     as plain values the settings accept and never below OWASP's argon2id floor
     (19 MiB with t=2, the weakest of its equivalent sets)."""
 

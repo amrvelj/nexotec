@@ -215,8 +215,10 @@ services:
         value: https://dms-staging-tb9w.onrender.com
       # KAN-384: argon2id for about 250 ms a verify on this instance. At the
       # defaults (t=3, 64 MiB, p=4) staging logged a median of 497–700 ms over
-      # ten starts (2026-12-08…10, «argon2id verify timing»); t=2 with 46 MiB
-      # is 0.49 of that work (measured side by side), so about 250 ms here.
+      # ten starts (2026-12-08…10, «argon2id verify timing»), in two groups:
+      # ~500 ms, then ~700 ms (the free plan's CPU share varies). t=2 with 46 MiB
+      # is 0.49 of that work (measured side by side), so about 245 or 345 ms
+      # here (ADR-342: revisited if the log after deploy is outside 200–350 ms).
       # Each start logs the figure again; a hash written under other values is
       # rehashed at its next login. Production is measured on its own size at
       # go-live (Anto, option C).

@@ -55,10 +55,11 @@ jobs:
     # read-only. A job's token is the job's, not a step's, so the job keeps it from everything else:
     # checkout does not leave it in .git/config (`persist-credentials: false`), no `run:` step but
     # the evidence step is given it, and the secret scan runs TruffleHog's image with nothing passed
-    # in rather than its action. That keeps it out of reach of anything that only reads files or
-    # the environment. It is not a wall: on a hosted runner, code the job runs as root (the runner
-    # user has sudo), the PR's own code and its dependencies' install hooks included, can still
-    # read it from the runner's memory and post a status. ADR-341 accepts that residual.
+    # in rather than its action; GitHub's own actions and Docker's build actions below are handed
+    # it, as every job's are. That keeps it from anything that only reads files or the environment.
+    # It is not a wall: the runner user may use sudo, so any code the job runs (the PR's own and
+    # its dependencies' install hooks included) could read it from the runner's memory and post a
+    # status. ADR-341 accepts that residual.
     permissions:
       contents: read
       statuses: write
