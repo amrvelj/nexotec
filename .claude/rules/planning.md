@@ -106,7 +106,7 @@ Last verified against main@ddd3bda (2026-12-07). -->
 - **It owns:** resources (people, workplaces, bookable cars) with their types, qualifications and
   working hours; bookings and blocks; the overlap rule; the record of an overruled warning.
 - **It owns no order, car or customer.** A caller's reference is the three-column pattern (id, label,
-  `labelRefreshedAt`), passed in by the caller — the car of a work booking too. The job of a work booking may carry its owner's addition number beside the label (`LabelledJob.addition_number`, column `job_addition_number`, KAN-1104, ADR-XXX1104): the planner composes «Ergänzung n: <label>», never stored; a plain `LabelledId` keeps the idempotency body as before. The car moves on facts only, as a
+  `labelRefreshedAt`), passed in by the caller — the car of a work booking too. The job of a work booking may carry its owner's addition number beside the label (`LabelledJob.addition_number`, column `job_addition_number`, KAN-1104, ADR-345): the planner composes «Ergänzung n: <label>», never stored; a plain `LabelledId` keeps the idempotency body as before. The car moves on facts only, as a
   reference move (no version, fact or history): `planning.order_bookings_on_vehicle_identified` (KAN-862) and
   `planning.bookings_on_vehicle_merged` (`move_bookings_of_merged_vehicle`, composed in `app/planning_vehicle_merge.py`,
   KAN-939) — and, for a booking written after that fact was delivered, the nightly repair

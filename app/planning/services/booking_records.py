@@ -47,7 +47,7 @@ class LabelledId:
 @dataclass(frozen=True)
 class LabelledJob(LabelledId):
     """The job of a work booking: its id and plain label, and — for an addition job
-    «Ergänzung n» (ADR-332) — n as its owner holds it (KAN-1104, ADR-XXX1104). The planner
+    «Ergänzung n» (ADR-332) — n as its owner holds it (KAN-1104, ADR-345). The planner
     composes «Ergänzung n: <label>» in the viewer's language; the composed text is never stored."""
 
     addition_number: int | None = None

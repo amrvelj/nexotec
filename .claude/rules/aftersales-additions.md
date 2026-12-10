@@ -34,5 +34,5 @@ https://app.notion.com/p/42b3e79334dd81feb743de0899e0f593; ruling 188 (D3 = A), 
   (`modules/aftersales/jobTitle.ts`, `Additions.tsx`) — on the phone (P1's card, P2, the running banner) and «Verrechnung» too,
   from `jobAdditionNumber` beside `jobName` (KAN-1104); the package's lines keep `jobAdditionNumber` beside `jobName`, never a
   composed text (a version made before has no such key). The planner's work booking keeps n as `job_addition_number` beside
-  its plain label (`planning.public.LabelledJob`, ADR-XXX1104); the planner composes `planner.booking.additionJob`. A change asked moves the order's version (ADR-224).
+  its plain label (`planning.public.LabelledJob`, ADR-345); the planner composes `planner.booking.additionJob`. A change asked moves the order's version (ADR-224).
 - **Paying less never resets** (check 142); a job accepted without a price takes positions directly (check 150).

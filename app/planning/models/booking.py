@@ -191,7 +191,7 @@ class Booking(PrimaryKeyMixin, PlanningTenantMixin, VersionedMixin, TimestampMix
     )
     job_label: Mapped[str | None] = mapped_column(String(LABEL_LENGTH), nullable=True)
     job_label_refreshed_at: Mapped[dt.datetime | None] = mapped_column(UTCDateTime(), nullable=True)
-    # KAN-1104 (ADR-XXX1104): the number n of an addition job «Ergänzung n», as its owner holds it,
+    # KAN-1104 (ADR-345): the number n of an addition job «Ergänzung n», as its owner holds it,
     # beside the plain label; the planner composes «Ergänzung n: <label>» in the viewer's
     # language. Never the composed text (ADR-332). Null for every other job.
     job_addition_number: Mapped[int | None] = mapped_column(Integer, nullable=True)

@@ -2,7 +2,7 @@
 
 A work booking for an addition job «Ergänzung n» (KAN-1005 PR-6, ADR-332)
 keeps n beside the plain job label, so the planner can compose
-«Ergänzung n: <label>» in the viewer's language (ADR-XXX1104). Nullable, no
+«Ergänzung n: <label>» in the viewer's language (ADR-345). Nullable, no
 backfill: planning cannot read Aftersales, so a booking written before keeps
 the plain label (additions exist since 2026-12-09); every booking written from
 now on carries the number. The composed text is never stored.
