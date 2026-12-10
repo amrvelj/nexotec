@@ -8806,7 +8806,8 @@ export interface components {
          * BookedJobRead
          * @description The job of a work booking. `additionNumber`: n of an addition job «Ergänzung n»
          *     (ADR-332), else null; the planner composes «Ergänzung n: <label>» in the user's language
-         *     (KAN-1104). Null too for a booking written before 2026-12-10.
+         *     (KAN-1104, ADR-345). Null too for a booking written before 2026-12-10 (no backfill;
+         *     additions exist since 2026-12-09).
          */
         BookedJobRead: {
             /** Additionnumber */
