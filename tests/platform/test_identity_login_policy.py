@@ -289,6 +289,34 @@ def test_a_login_rehashes_a_credential_stored_below_the_current_policy(client, l
     assert len(_events(db_session, AuthEventKind.CREDENTIAL_REHASHED)) == 1
 
 
+def test_a_login_rehashes_a_credential_stored_above_the_current_policy(client, login, db_session):
+    """KAN-384 (ADR-342): a deployment that lowers its parameters (staging, to about 250 ms) brings
+    every stored hash down to them at its next login, so a real account's refusal stops taking
+    longer than an unknown address's."""
+
+    dealership = create_dealership(client)
+    anna = create_user(client, dealership)
+    login.accept_invitation(anna)
+    policy = get_settings()
+    stronger = PasswordHasher(
+        time_cost=policy.argon2_time_cost + 1,
+        memory_cost=policy.argon2_memory_kib,
+        parallelism=policy.argon2_parallelism,
+    ).hash(STRONG_PASSWORD)
+    credential = db_session.scalar(select(Credential).where(Credential.user_id == anna["id"]))
+    credential.password_hash = stronger
+    db_session.commit()
+
+    assert _attempt(client, anna["email"], STRONG_PASSWORD).status_code == 200
+
+    db_session.expire_all()
+    credential = db_session.scalar(select(Credential).where(Credential.user_id == anna["id"]))
+    assert f"m={policy.argon2_memory_kib},t={policy.argon2_time_cost},p={policy.argon2_parallelism}" in (
+        credential.password_hash
+    )
+    assert len(_events(db_session, AuthEventKind.CREDENTIAL_REHASHED)) == 1
+
+
 def test_an_address_signs_in_whatever_its_case(client, login, mailbox):
     """Stored lower-cased, resolved case-insensitively: the address a user
     types in any case is the one the invitation went to."""
