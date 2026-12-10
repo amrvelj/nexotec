@@ -36,7 +36,7 @@
   },
   "identifierKind": {
     "vin": "VIN",
-    "chassis_number": "Chassis number"
+    "chassis_number": "Chassis number (pre-1981)"
   },
   "resolved": {
     "title": "Match found",

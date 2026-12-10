@@ -24,7 +24,7 @@ from app.core.text_collation import TextSortKey, is_identifier_text, is_plain_te
 # to build under the collation — the sort runs over the Betrieb's rows — so each is named here
 # with why that is acceptable. A new one fails until someone decides.
 _VEHICLE_GRID_REASON = (
-    "KAN-461 PR-3: {what}, worked out from `{table}` and never stored on the record; it sorts as a word under the "
+    "KAN-461 PR-3: {what}, worked out from {source} and never stored on the record; it sorts as a word under the "
     "collation. The whole register's live records are sorted (vehicle-mdm is global, ADR-043); no index serves it. "
     "At 200'000 records the worked-out columns take 760–2'560 ms p95, over the 250 ms budget — KAN-1112 decides the "
     "list's scope and the read model that indexes them"
@@ -97,25 +97,25 @@ _DERIVED_WORD_SORTS: dict[tuple[str, str], str] = {
         what="the first contact-group code", table="contact_group_assignment"
     ),
     ("app.vehicle.services.vehicle_grid.VEHICLE_COLUMNS", "grid_make"): _VEHICLE_GRID_REASON.format(
-        what="the catalogue match's brand name", table="vehicle_brand"
+        what="the catalogue match's brand name", source="`vehicle_brand`"
     ),
     ("app.vehicle.services.vehicle_grid.VEHICLE_COLUMNS", "grid_model"): _VEHICLE_GRID_REASON.format(
-        what="the catalogue match's model group name", table="vehicle_model_group"
+        what="the catalogue match's model group name", source="`vehicle_model_group`"
     ),
     ("app.vehicle.services.vehicle_grid.VEHICLE_COLUMNS", "grid_variant"): _VEHICLE_GRID_REASON.format(
-        what="the catalogue match's variant name", table="vehicle_model_variant"
+        what="the catalogue match's variant name", source="`vehicle_model_variant`"
     ),
     ("app.vehicle.services.vehicle_grid.VEHICLE_COLUMNS", "grid_ausstattung_codes_sort"): _VEHICLE_GRID_REASON.format(
-        what="the first equipment code in collation order", table="vehicle_mdm.ausstattung_codes` (JSON"
+        what="the first equipment code in collation order", source="the JSON list `vehicle_mdm.ausstattung_codes`"
     ),
     ("app.vehicle.services.vehicle_grid.VEHICLE_COLUMNS", "grid_extras_sort"): _VEHICLE_GRID_REASON.format(
-        what="the first extra in collation order", table="vehicle_mdm.extras` (JSON"
+        what="the first extra in collation order", source="the JSON list `vehicle_mdm.extras`"
     ),
     ("app.vehicle.services.vehicle_grid.VEHICLE_COLUMNS", "grid_eigenschaften_sort"): _VEHICLE_GRID_REASON.format(
-        what="the first Eigenschaft in collation order", table="vehicle_mdm.eigenschaften` (JSON"
+        what="the first Eigenschaft in collation order", source="the JSON list `vehicle_mdm.eigenschaften`"
     ),
     ("app.vehicle.services.vehicle_grid.VEHICLE_COLUMNS", "grid_provider_ausstattung_sort"): _VEHICLE_GRID_REASON.format(
-        what="the provider's equipment text, first in collation order", table="vehicle_mdm.provider_ausstattung` (JSON"
+        what="the provider's equipment text, first in collation order", source="the JSON list `vehicle_mdm.provider_ausstattung`"
     ),
     ("app.contact.services.contact_grid.CONTACT_COLUMNS", "grid_name_sort"): (
         "KAN-461 PR-2: «Name» — the company, else last name then first name — an expression over the contact's own "

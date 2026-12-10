@@ -36,7 +36,7 @@
   },
   "identifierKind": {
     "vin": "VIN",
-    "chassis_number": "Chassisnummer"
+    "chassis_number": "Chassisnummer (vor 1981)"
   },
   "resolved": {
     "title": "Treffer gefunden",

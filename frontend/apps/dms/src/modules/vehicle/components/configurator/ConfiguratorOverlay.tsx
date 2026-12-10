@@ -15,7 +15,7 @@ import {
 import { useQuery } from '@tanstack/react-query'
 import { Info } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { ChfInput, DetailTabs, StickyActionFooter } from '@nexotec/ui-kit'
+import { ChfInput, DetailTabs, StickyActionFooter, VISUALLY_HIDDEN } from '@nexotec/ui-kit'
 import { api } from '../../../../api/client'
 import { ConfigurationSummaryCard } from './ConfigurationSummaryCard'
 import { OptionsTab } from './OptionsTab'
@@ -874,10 +874,15 @@ function specFieldInputPropsEqual(prev: SpecFieldInputProps, next: SpecFieldInpu
 
 /** KAN-923 — the unit sits inside the field at its right edge, never in the
  * label (a label with «(kWh)» wrapped in a narrow column); as the shared
- * mileage field shows «km». */
+ * mileage field shows «km». The field's description says it too, visually
+ * hidden, so a screen reader still says «Leergewicht … kg» now the label no
+ * longer does; the unit on screen is hidden from it, so it is said once. */
 function unitSection(unit: string | undefined) {
   if (!unit) return {}
   return {
+    description: unit,
+    // The whole description element is hidden, so it takes no line under the label.
+    descriptionProps: { style: VISUALLY_HIDDEN },
     rightSection: (
       <Text size="sm" c="dimmed" aria-hidden="true" data-spec-unit="" style={{ whiteSpace: 'nowrap' }}>
         {unit}

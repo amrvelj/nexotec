@@ -128,7 +128,10 @@ describe('The configurator\'s spec sheet (KAN-923)', () => {
     ] as const) {
       const [input] = controlsLabelled(label)
       expect(input.parentElement!.querySelector('[data-spec-unit]'), label).toHaveTextContent(unitText)
+      // A screen reader hears the unit too: the label no longer says it, the description does.
+      expect(input, label).toHaveAccessibleDescription(unitText)
     }
+    expect(displacement).toHaveAccessibleDescription('cm³')
   })
 
   it('folds a section away and back, keeping what its fields hold', async () => {

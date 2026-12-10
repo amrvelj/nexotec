@@ -36,7 +36,7 @@
   },
   "identifierKind": {
     "vin": "VIN",
-    "chassis_number": "Numero di telaio"
+    "chassis_number": "Numero di telaio (prima del 1981)"
   },
   "resolved": {
     "title": "Corrispondenza trovata",
