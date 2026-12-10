@@ -62,6 +62,8 @@ const KNOWN_ACTIONS = new Set([
   // KAN-816 (billing.py): the time to bill chosen and reopened, the cost ceiling and terms, «Rechnungsbereit».
   'service_order_bill_time_chosen',
   'service_order_bill_time_reopened',
+  // KAN-895 (bill_time_reopen.py): more time clocked set a chosen time to bill aside (ruling 233).
+  'service_order_bill_time_clocked',
   'service_order_billing_terms_set',
   'service_order_ready_for_billing',
   // KAN-964 (billing.py): «Rechnungsbereit» taken back (ruling 207).
@@ -87,7 +89,9 @@ function billingLines(t: Translate, entry: ServiceOrderHistoryEntryRead): string
       time: formatBillMinutes(t, String(side.minutes ?? '0')),
     })
   if (entry.action === 'service_order_bill_time_chosen') lines.push(time(after))
-  if (entry.action === 'service_order_bill_time_reopened') lines.push(time(before))
+  if (entry.action === 'service_order_bill_time_reopened' || entry.action === 'service_order_bill_time_clocked') {
+    lines.push(time(before))
+  }
   if (entry.action === 'service_order_billing_terms_set') {
     const money = (raw: unknown) => (typeof raw === 'string' ? formatCurrencyChf(Number(raw)) : '—')
     const terms = (raw: unknown) =>

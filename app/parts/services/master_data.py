@@ -36,7 +36,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import Integer, and_, cast, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -46,6 +46,7 @@ from app.core.errors import ConflictError, NotFoundError
 from app.core.text_collation import TextSortKey
 from app.core.text_fold import fold_name
 from app.parts.models.article import Article
+from app.parts.models.article_location import ArticleLocation
 from app.parts.models.master_data import ArticleGroup, PartsReasonKind, Reason, Unit
 from app.parts.services.locks import lock_master_data
 
@@ -278,6 +279,8 @@ def change_entry(
     entry = get_entry_or_404(db, spec, dealership_id=dealership_id, entry_id=entry_id, lock=True)
     check_version(entry.version, expected_version, entity_name="List entry")
     before = _audit(spec, entry)
+    if spec is UNITS and changes.get("takes_decimals") is False and entry.takes_decimals:
+        _refuse_whole_while_fractions(db, entry)
     for field, value in changes.items():
         if field == "name":
             if value is None:
@@ -313,6 +316,40 @@ def change_entry(
         after=_audit(spec, entry),
     )
     return entry
+
+
+def _refuse_whole_while_fractions(db: Session, unit: Unit) -> None:
+    """Ruling 235 (KAN-1018): «takes decimals» is turned off only while nothing in the unit holds
+    a fraction — otherwise 409 `parts_unit_fractions_held` with how many articles hold one, to be
+    corrected first. An article holds one in its purchase unit's content or in a shelf row's
+    minimum or target. A merged article is left out: it is unchangeable, and its shelf rows moved
+    to the survivor. (Stock on the shelf joins the count with KAN-965.)"""
+
+    def fraction(column: Any) -> Any:
+        return and_(column.is_not(None), cast(column, Integer) != column)
+
+    on_a_shelf = (
+        select(ArticleLocation.id)
+        .where(
+            ArticleLocation.article_id == Article.id,
+            ArticleLocation.tenant_id == Article.tenant_id,
+            or_(fraction(ArticleLocation.minimum), fraction(ArticleLocation.target)),
+        )
+        .exists()
+    )
+    held = db.scalar(
+        select(func.count(Article.id)).where(
+            Article.tenant_id == unit.tenant_id,
+            Article.unit_id == unit.id,
+            Article.merged_into_article_id.is_(None),
+            or_(fraction(Article.purchase_unit_content), on_a_shelf),
+        )
+    )
+    if held:
+        raise ConflictError(
+            "Articles in this unit hold a fraction; correct them before the unit takes whole numbers only.",
+            details={"reason": "parts_unit_fractions_held", "field": "takesDecimals", "articles": int(held)},
+        )
 
 
 def confirm_entry(

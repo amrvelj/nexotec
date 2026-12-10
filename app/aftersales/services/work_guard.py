@@ -139,6 +139,14 @@ def stop_clocks_on_job(
     return _people(running)
 
 
+def positions_with_running_clock(db: Session, *, tenant_id: uuid.UUID, job_id: uuid.UUID) -> list[uuid.UUID]:
+    """The job's positions a clock runs on now (KAN-895: the customer's stop is about to end
+    them). A start waits for the order's row, which the caller holds, so none appears before
+    `stop_clocks_on_job` ends them."""
+
+    return sorted({clock.position_id for clock in _running_on_job(db, tenant_id=tenant_id, job_id=job_id, lock=False)})
+
+
 def clock_running_on_order(db: Session, *, tenant_id: uuid.UUID, order_id: uuid.UUID) -> bool:
     """A clock runs on a position of the order now (KAN-813: «in work», section 3.9)."""
 

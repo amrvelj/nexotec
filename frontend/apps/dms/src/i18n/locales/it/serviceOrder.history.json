@@ -35,6 +35,7 @@
     "service_order_quality_checked": "Controllo qualità",
     "service_order_bill_time_chosen": "Tempo da fatturare scelto",
     "service_order_bill_time_reopened": "Scelta del tempo da fatturare riaperta",
+    "service_order_bill_time_clocked": "Tempo conteggiato di nuovo aperto — si è continuato a timbrare",
     "service_order_billing_terms_set": "Tetto dei costi o condizioni di pagamento modificati",
     "service_order_ready_for_billing": "Pronto per la fatturazione",
     "service_order_billing_taken_back": "«Pronto per la fatturazione» annullato",

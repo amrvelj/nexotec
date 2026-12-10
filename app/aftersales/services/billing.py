@@ -16,7 +16,8 @@ the refusal says.
 time, the counted time without what came after the latest failed check, the offered time, or a
 typed time; the two counted proposals are rounded up to O17's step where it is set (ruling 179,
 check 43). While chosen, the position's time is locked (`refuse_time_locked`); a clock corrected
-on the position reopens the choice (decision 81, `reopen_after_correction`).
+on the position reopens the choice (decision 81, `reopen_after_correction`), and so does more
+time clocked on it (KAN-895, ruling 233: `bill_time_reopen.reopen_after_clock`).
 
 **The money** (`billing_totals`): the billed jobs are the accepted ones (a job stopped «hours
 billed» stays accepted with what was done); a position by time counts its chosen time, else —
