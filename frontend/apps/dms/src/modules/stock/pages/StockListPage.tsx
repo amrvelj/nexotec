@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { Anchor, Button, Group, Stack, Title } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
@@ -52,6 +52,7 @@ import type { GridSchemaRead, StockItemPage, StockItemRead } from '../../../api/
 import { sortableFieldsOf } from '../../../shared/gridSchema'
 import { useActionBarLabels } from '../../../hooks/useActionBarLabels'
 import { useDataGridLabels } from '../../../hooks/useDataGridLabels'
+import { useSearchParamsPatch } from '../../../shared/useSearchParamsPatch'
 
 const GRID_KEY = 'inventory.stock.list'
 const DEFAULT_SORT: SortSpec[] = [{ field: 'updatedAt', direction: 'desc' }]
@@ -65,7 +66,8 @@ export function StockListPage() {
   const { density, setDensity } = useUiPreferencesContext()
   const gridPrefs = useGridPreferences(GRID_KEY, { sort: DEFAULT_SORT })
   const savedViews = useSavedViews(GRID_KEY)
-  const [searchParams, setSearchParams] = useSearchParams()
+  // KAN-1107: every URL write patches the params; several in one handler compose.
+  const [searchParams, updateUrl] = useSearchParamsPatch()
   // § ADR-056 — search, filters, sort AND scope live in the URL, so a group-
   // scope list can be bookmarked, shared and reloaded (KAN-152). Own scope
   // is the default and leaves no parameter.
@@ -92,19 +94,6 @@ export function StockListPage() {
   )
   const predicates = offeredPredicates(storedFilters, filterFields)
 
-  const updateUrl = (patch: Record<string, string | null>) => {
-    setSearchParams(
-      (prev) => {
-        const next = new URLSearchParams(prev)
-        for (const [key, value] of Object.entries(patch)) {
-          if (value === null) next.delete(key)
-          else next.set(key, value)
-        }
-        return next
-      },
-      { replace: true }
-    )
-  }
 
   const setSort = (next: SortSpec[]) => {
     gridPrefs.setSort(next)

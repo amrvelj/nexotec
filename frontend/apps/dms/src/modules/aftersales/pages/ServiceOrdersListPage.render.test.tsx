@@ -2,8 +2,10 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { Route, Routes, useParams } from 'react-router-dom'
 import { screen, waitFor } from '@testing-library/react'
+import type { FilterPredicate } from '@nexotec/ui-kit'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
+import { SavedViewUrlProbe, applySavedView, expectViewInUrl, seedSavedView } from '../../../test/savedViewUrl'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import { ALL_ENTITLEMENTS, ALL_GATED_CAPABILITIES, installFakeBackend, status } from '../../../test/fakeBackend'
 import { ServiceOrdersListPage } from './ServiceOrdersListPage'
@@ -346,5 +348,24 @@ describe('the order list reads its times in Zurich (KAN-902)', () => {
     expect(screen.getByText('27.11.2026, 07:30')).toBeInTheDocument()
     expect(screen.getByText('26.11.2026, 10:30')).toBeInTheDocument()
     expect(screen.queryByText(/03:10/)).not.toBeInTheDocument()
+  })
+})
+
+// KAN-1107: a saved view's sort and filters both reach the URL, over a sort it already held.
+describe('the workshop order list — applying a saved view (KAN-1107)', () => {
+  it('puts both the view’s sort and its filters into the URL', async () => {
+    const predicate: FilterPredicate = { id: 'p1', fieldId: 'state', type: 'select', condition: 'is', value: 'open' }
+    seedSavedView('serviceOrders.list', { id: 'v1', name: 'Offene', snapshot: { sort: [{ field: 'orderNumber', direction: 'desc' }], filters: [predicate] } })
+    install()
+    renderWithProviders(
+      <>
+        <SavedViewUrlProbe />
+        <ServiceOrdersListPage />
+      </>,
+      { route: '/aftersales?sort=createdAt:asc' },
+    )
+
+    await applySavedView(userEvent.setup(), i18n.t('serviceOrders.allView'), 'Offene')
+    await expectViewInUrl('orderNumber:desc', [predicate])
   })
 })

@@ -407,6 +407,38 @@ describe('PlannerDayPage (KAN-809)', () => {
     expect(screen.queryByRole('group', { name: /Hauptsitz/ })).not.toBeInTheDocument()
   })
 
+  // KAN-950: «Ressource blockieren» was disabled without a word (E2E 2026-12-03).
+  it('a disabled «Ressource blockieren» says why: nothing set up at this location', async () => {
+    install({ resources: [], bookings: [] })
+    render()
+
+    const reason = i18n.t('planner.blockDisabled.nothing')
+    const blockButton = () => screen.getByRole('button', { name: i18n.t('planner.blockResource') })
+    await waitFor(() => expect(blockButton()).toHaveAccessibleDescription(reason))
+    const button = blockButton()
+    expect(button).toBeDisabled()
+    await userEvent.setup().hover(button.parentElement!)
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(reason)
+  })
+
+  it('a disabled «Ressource blockieren» says why: no active location', async () => {
+    install({ extra: [{ match: new RegExp(`${BASE}/locations$`), handler: () => ({ items: [] }) }] })
+    render()
+
+    const blockButton = () => screen.getByRole('button', { name: i18n.t('planner.blockResource') })
+    await waitFor(() => expect(blockButton()).toHaveAccessibleDescription(i18n.t('planner.blockDisabled.noLocation')))
+    expect(blockButton()).toBeDisabled()
+  })
+
+  it('an enabled «Ressource blockieren» carries no reason', async () => {
+    install()
+    render()
+
+    const button = await screen.findByRole('button', { name: i18n.t('planner.blockResource') })
+    await waitFor(() => expect(button).toBeEnabled())
+    expect(button).not.toHaveAccessibleDescription()
+  })
+
   it.each(['fr', 'it', 'en'])('speaks %s: the day, the rows, the types and a refusal', async (language) => {
     await i18n.changeLanguage(language)
     try {

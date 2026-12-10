@@ -2,8 +2,10 @@
 import { describe, expect, it, vi } from 'vitest'
 import { Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { screen, waitFor } from '@testing-library/react'
+import type { FilterPredicate } from '@nexotec/ui-kit'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
+import { SavedViewUrlProbe, applySavedView, expectViewInUrl, seedSavedView } from '../../../test/savedViewUrl'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import { ALL_ENTITLEMENTS, installFakeBackend, status } from '../../../test/fakeBackend'
 import gridSchemas from '../../../api/gridSchemas.json'
@@ -214,5 +216,24 @@ describe('the articles list (KAN-963, T2)', () => {
     await user.click(menuButton)
     await user.click(await screen.findByRole('menuitem', { name: new RegExp(i18n.t('parts.articles.actions.merge')) }))
     expect(await screen.findByText('article page article-1?dialog=merge')).toBeTruthy()
+  })
+})
+
+// KAN-1107: a saved view's sort and filters both reach the URL, over a sort it already held.
+describe('the articles list — applying a saved view (KAN-1107)', () => {
+  it('puts both the view’s sort and its filters into the URL', async () => {
+    const predicate: FilterPredicate = { id: 'p1', fieldId: 'kind', type: 'select', condition: 'is', value: 'with_stock' }
+    seedSavedView('parts.articles', { id: 'v1', name: 'Meine Lagerartikel', snapshot: { sort: [{ field: 'name', direction: 'desc' }], filters: [predicate] } })
+    install()
+    renderWithProviders(
+      <>
+        <SavedViewUrlProbe />
+        <ArticlesListPage />
+      </>,
+      { route: '/parts/articles?sort=number:asc' },
+    )
+
+    await applySavedView(userEvent.setup(), i18n.t('parts.articles.allView'), 'Meine Lagerartikel')
+    await expectViewInUrl('name:desc', [predicate])
   })
 })

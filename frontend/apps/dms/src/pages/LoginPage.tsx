@@ -102,7 +102,20 @@ export function LoginPage() {
     const offersPasskey = step.factors.includes('passkey') && passkeysSupported()
     const offersTotp = step.factors.includes('totp')
     return (
-      <AuthScreen title={t('auth.login.mfaTitle')} hint={t('auth.login.mfaHint')}>
+      // KAN-946: the hint names only what this screen offers — a passkey only when the account
+      // holds one and the browser can use it; a recovery code always (the server lists it).
+      <AuthScreen
+        title={t('auth.login.mfaTitle')}
+        hint={t(
+          offersTotp && offersPasskey
+            ? 'auth.login.mfaHint'
+            : offersTotp
+              ? 'auth.login.mfaHintTotp'
+              : offersPasskey
+                ? 'auth.login.mfaHintPasskey'
+                : 'auth.login.mfaHintRecovery',
+        )}
+      >
         <form onSubmit={submitCode} noValidate>
           <Stack gap="md">
             <TextInput

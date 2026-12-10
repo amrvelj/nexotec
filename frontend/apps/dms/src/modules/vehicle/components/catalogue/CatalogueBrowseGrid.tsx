@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
 import { Alert, Chip, Group, Select, Stack, Switch } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
@@ -51,6 +50,7 @@ import type {
 import { useActionBarLabels } from '../../../../hooks/useActionBarLabels'
 import { useDataGridLabels } from '../../../../hooks/useDataGridLabels'
 import { vehicleLabel } from '../../vehicleLabels'
+import { useSearchParamsPatch } from '../../../../shared/useSearchParamsPatch'
 
 const GRID_KEY = 'mdm.catalogue.variants'
 // The server's default order (model, then version — KAN-892); a column sorts server-side.
@@ -180,7 +180,8 @@ export function CatalogueBrowseGrid({ mode, onSelectVariant }: CatalogueBrowseGr
   const { density, setDensity } = useUiPreferencesContext()
   const gridPrefs = useGridPreferences(GRID_KEY, { sort: DEFAULT_SORT })
   const savedViews = useSavedViews(GRID_KEY)
-  const [searchParams, setSearchParams] = useSearchParams()
+  // KAN-1107: every URL write patches the params; several in one handler compose.
+  const [searchParams, updateUrl] = useSearchParamsPatch()
   const { labelFor, activeValuesOf, labelsLoaded, labelsFailed } = useReferenceLabels()
 
   const vehicleKind = searchParams.get('kind') || DEFAULT_VEHICLE_KIND
@@ -200,19 +201,6 @@ export function CatalogueBrowseGrid({ mode, onSelectVariant }: CatalogueBrowseGr
   // not offer is neither sent nor shown as an active filter.
   const predicates = narrowCataloguePredicates(searchParams.get('filters') ? parseFiltersParam(searchParams.get('filters')!) : [])
 
-  const updateUrl = (patch: Record<string, string | null>) => {
-    setSearchParams(
-      (prev) => {
-        const next = new URLSearchParams(prev)
-        for (const [key, value] of Object.entries(patch)) {
-          if (value === null) next.delete(key)
-          else next.set(key, value)
-        }
-        return next
-      },
-      { replace: true },
-    )
-  }
 
   const setSort = (next: SortSpec[]) => {
     gridPrefs.setSort(next)

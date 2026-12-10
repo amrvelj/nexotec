@@ -2,6 +2,10 @@
   "title": "Planning",
   "subtitle": "Une journée d’un site : personnes et postes de travail",
   "blockResource": "Bloquer une ressource",
+  "blockDisabled": {
+    "noLocation": "Il n'existe aucun site actif sur lequel une ressource pourrait être bloquée.",
+    "nothing": "Aucune personne ni aucun poste de travail n'est saisi sur ce site : rien ne peut être bloqué."
+  },
   "previousDay": "Jour précédent",
   "nextDay": "Jour suivant",
   "today": "Aujourd’hui",

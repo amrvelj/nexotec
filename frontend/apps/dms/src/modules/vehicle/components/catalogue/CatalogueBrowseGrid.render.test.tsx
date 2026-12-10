@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import type { FilterPredicate } from '@nexotec/ui-kit'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../../i18n'
+import { SavedViewUrlProbe, applySavedView, expectViewInUrl, seedSavedView } from '../../../../test/savedViewUrl'
 import { renderWithProviders } from '../../../../test/renderWithProviders'
 import { installFakeBackend, status, type FakeRequest, type FakeRoute } from '../../../../test/fakeBackend'
 import { CatalogueBrowseGrid } from './CatalogueBrowseGrid'
@@ -875,5 +877,30 @@ describe('CatalogueBrowseGrid — the row label names the model once (KAN-1004)'
     const expected = i18n.t('common.selectRowLabel', { label: 'Volkswagen Golf GTI' })
     expect(await screen.findByRole('checkbox', { name: expected })).toBeInTheDocument()
     expect(screen.queryByRole('checkbox', { name: /Golf Golf/ })).not.toBeInTheDocument()
+  })
+})
+
+// KAN-1107: a saved view's sort and filters both reach the URL, over a sort it already held.
+describe('CatalogueBrowseGrid — applying a saved view (KAN-1107)', () => {
+  it('puts both the view’s sort and its filters into the URL', async () => {
+    const predicate: FilterPredicate = { id: 'p1', fieldId: 'kw', type: 'number', condition: 'gte', value: 100 }
+    seedSavedView('mdm.catalogue.variants', { id: 'v1', name: 'Stark', snapshot: { sort: [{ field: 'kw', direction: 'desc' }], filters: [predicate] } })
+    installFakeBackend([
+      { method: 'GET', match: /\/catalogue\/brands$/, handler: () => BRANDS },
+      { method: 'GET', match: /\/catalogue\/model-groups$/, handler: () => MODEL_GROUPS },
+      { method: 'GET', match: /\/catalogue\/facets$/, handler: () => FACETS },
+      { method: 'GET', match: /\/catalogue\/variants$/, handler: () => PAGE() },
+      { method: 'GET', match: /\/reference-data\//, handler: () => ({ items: [], nextCursor: null }) },
+    ])
+    renderWithProviders(
+      <>
+        <SavedViewUrlProbe />
+        <CatalogueBrowseGrid mode="build" />
+      </>,
+      { route: `${SCOPED}&sort=doors:asc` },
+    )
+
+    await applySavedView(userEvent.setup(), i18n.t('catalogueBrowse.allVariantsView'), 'Stark')
+    await expectViewInUrl('kw:desc', [predicate])
   })
 })
