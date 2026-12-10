@@ -235,7 +235,7 @@
       "whatsapp_approval_reset": "Le modèle WhatsApp doit être soumis à nouveau pour approbation.",
       "other": "Cet élément ne peut pas être repris.",
       "contact_group_inactive": "Nexotec a retiré ce groupe de contacts.",
-      "setting_value_stale": "La valeur ne correspond plus à ce réglage et y est considérée comme non définie.",
+      "setting_value_stale": "La valeur ne correspond plus à ce réglage et y est considérée comme non renseignée.",
       "labour_category_missing": "Cette entreprise n'a pas de catégorie de travail active portant le nom d'une catégorie de ce forfait.",
       "module_not_held": "L'une des deux entreprises n'a pas le module Après-vente.",
       "subset_not_available": "Ce domaine ne peut pas être repris pour l'instant.",

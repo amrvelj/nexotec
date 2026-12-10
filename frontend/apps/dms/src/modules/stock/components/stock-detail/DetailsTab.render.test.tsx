@@ -130,10 +130,13 @@ describe('DetailsTab — the headline before a selling price is built (KAN-359)'
     const { container } = renderItem(ITEM)
 
     expect(screen.queryByText(i18n.t('stockDetail.headline.listPriceCaption'))).toBeNull()
-    // The headline leads with the built selling price; the list price
-    // follows it struck through.
+    // The headline leads with the built selling price under its label
+    // (KAN-923: «Prix effectif : CHF 41'900.50»); the list price follows it
+    // struck through.
     const headline = container.querySelector('div > div') as HTMLElement
-    expect(headline.textContent?.startsWith("CHF 41'900.50")).toBe(true)
+    const label = i18n.t('stockDetail.headline.label', { label: i18n.t('stockDetail.commercial.effectivePrice') })
+    expect(label).toBe('Prix effectif :')
+    expect(headline.textContent?.startsWith(`${label} CHF 41'900.50`)).toBe(true)
   })
 })
 

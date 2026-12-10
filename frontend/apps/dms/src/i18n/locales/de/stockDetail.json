@@ -18,8 +18,9 @@
     "leftStock": "Dieses Fahrzeug hat den Bestand am {{date}} verlassen (verkauft)."
   },
   "headline": {
-    "listPriceCaption": "Listenpreis – Verkaufspreis noch nicht aufgebaut",
-    "tradeInValueCaption": "Eintauschwert"
+    "listPriceCaption": "Verkaufspreis noch nicht aufgebaut",
+    "tradeInValueCaption": "Eintauschwert",
+    "label": "{{label}}:"
   },
   "spec": {
     "firstRegistrationDate": "Erstinverkehrsetzung",
@@ -28,12 +29,14 @@
     "chassisNumber": "Chassisnummer",
     "vin": "VIN",
     "daysInStock": "Standtage",
-    "fromTradeIn": "aus dem Eintausch"
+    "fromTradeIn": "aus dem Eintausch",
+    "enterOdometer": "Kilometerstand erfassen"
   },
   "commercial": {
     "title": "Kommerziell",
     "listPrice": "Listenpreis",
-    "effectivePrice": "Effektivpreis"
+    "effectivePrice": "Effektivpreis",
+    "enterPrice": "Preis erfassen"
   },
   "identity": {
     "title": "Fahrzeug",

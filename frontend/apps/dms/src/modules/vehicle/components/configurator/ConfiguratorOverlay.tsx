@@ -1,4 +1,4 @@
-import { memo, useCallback, useMemo, useState } from 'react'
+import { memo, useCallback, useMemo, useState, type ReactNode } from 'react'
 import {
   Alert,
   Button,
@@ -26,7 +26,8 @@ import type { IdentifiedStart } from './IdentificationPanel'
 import { vehicleLabel } from '../../vehicleLabels'
 import { ConfigurationResyncPanel } from './ConfigurationResyncPanel'
 import { ConfiguratorFindPhase } from './ConfiguratorFindPhase'
-import { CodedSelect, ProviderCodedFields } from './ConfiguratorCodedFields'
+import { CodedSelect, ProviderCodedField } from './ConfiguratorCodedFields'
+import { FullRowCell, SpecSheet, type SpecSheetContent } from './SpecSheet'
 import { HostCommitError } from './hostCommitError'
 import {
   draftFromRead,
@@ -49,7 +50,6 @@ import {
   specRefRetiredOf,
   specRefWillBeSent,
   type RefLabelRows,
-  type SpecFieldGroupDef,
 } from './configuratorFieldRules'
 import type { ConfiguratorOverlayProps } from './configuratorOverlayProps'
 import { useCodedFieldValues, useReferenceLabels } from './useConfiguratorReferenceData'
@@ -62,13 +62,16 @@ import { useMileageCheck } from '../../../../shared/useMileageCheck'
 import { useLastKnownMileage } from '../../../../shared/useLastKnownMileage'
 import { mileageKm } from '../../../../shared/mileage'
 import {
+  ALL_SPEC_FIELDS,
   CODED_FIELDS,
-  SPEC_FIELD_GROUPS,
+  SPEC_SECTIONS,
   formatYearMonth,
   parseYearMonth,
   specFieldLabelKey,
   type CodedFieldKey,
   type ConfiguratorMode,
+  type SpecFieldDef,
+  type SpecSheetField,
 } from '../../configurationOptions'
 import type {
   CatalogueOptionRead,
@@ -84,7 +87,7 @@ export type { ConfiguratorOverlayProps, HostOwnedVin } from './configuratorOverl
 
 // KAN-245 — the spec block's reference fields (engine cycle, vehicle class,
 // valuation classification, emission standard, consumption norm).
-const SPEC_REF_FIELDS = SPEC_FIELD_GROUPS.flatMap((g) => g.fields).filter((f) => f.kind === 'ref')
+const SPEC_REF_FIELDS = ALL_SPEC_FIELDS.filter((f) => f.kind === 'ref')
 
 const ALL_MODES: ConfiguratorMode[] = ['build', 'record']
 
@@ -558,8 +561,157 @@ export function ConfiguratorOverlay({
 
   // -- Phase 2 -----------------------------------------------------------
   const hostVin = hostOwnsVin && configurationId !== null ? hostOwnsVin : null
+
+  // KAN-923 — every field of the form in its section of the one registry
+  // (`SPEC_SECTIONS`); a field this configuration does not offer (a provider
+  // configuration's names, a `build` car's mileage) has no cell.
+  const sheetCell = (field: SpecSheetField): ReactNode => {
+    if (field.source === 'spec') {
+      const key = field.def.key as string
+      return (
+        <SpecFieldInput
+          key={key}
+          field={field.def}
+          value={draft.spec[field.def.key]}
+          marked={draft.overridden.has(key)}
+          source={draft.source}
+          refLabels={refLabels.data}
+          onSpecChange={setSpecField}
+        />
+      )
+    }
+    if (field.source === 'coded') {
+      const def = CODED_FIELDS.find((f) => f.key === field.key)!
+      return draft.source === 'manual' ? (
+        <CodedSelect
+          key={def.key}
+          field={def}
+          value={draft.coded[def.key]}
+          codedValues={codedValues.data}
+          labelField={codedLabelField}
+          onPick={setCodedField}
+        />
+      ) : (
+        <ProviderCodedField key={def.key} field={def} code={draft.coded[def.key]} />
+      )
+    }
+    switch (field.key) {
+      case 'brandDisplayName':
+      case 'modelGroupName':
+      case 'variantName': {
+        if (draft.source !== 'manual') return null
+        const labelKey = {
+          brandDisplayName: 'catalogueBrowse.columns.brand',
+          modelGroupName: 'catalogueBrowse.columns.modelGroup',
+          variantName: 'catalogueBrowse.columns.variant',
+        }[field.key]
+        const nameKey = field.key
+        return (
+          <TextInput
+            key={nameKey}
+            label={t(labelKey)}
+            value={draft[nameKey] ?? ''}
+            onChange={(e) => setDraft({ ...draft, [nameKey]: e.currentTarget.value })}
+          />
+        )
+      }
+      case 'vin':
+        // KAN-340 (FR-C-11, FR-C-16): the VIN is the advisor's to correct or
+        // clear. A cleared VIN goes out as null (KAN-247) and, on a saved
+        // configuration, drops the vehicle link with it (KAN-326).
+        return [
+          <TextInput
+            key="vin"
+            {...hint(
+              t('configurator.vehicleLink.vin'),
+              hostVin ? (hostVin.readOnlyReason ?? hostVin.hint) : t('configurator.vehicleLink.vinHint'),
+            )}
+            value={draft.vin}
+            readOnly={Boolean(hostVin?.readOnlyReason)}
+            error={vinError}
+            onChange={(e) => {
+              setDraft({ ...draft, vin: e.currentTarget.value })
+              if (vinError) setVinError(null)
+            }}
+            rightSection={
+              // A VIN the host owns is never cleared here (KAN-557).
+              draft.vin !== '' && !hostVin ? (
+                <CloseButton
+                  size="sm"
+                  aria-label={t('configurator.vehicleLink.clearVin')}
+                  onClick={() => setDraft({ ...draft, vin: '' })}
+                />
+              ) : null
+            }
+          />,
+          configurationId !== null ? (
+            <Stack key="linked-vehicle" gap={2} data-testid="configurator-linked-vehicle">
+              <Text size="sm" fw={500}>
+                {t('configurator.vehicleLink.linkedVehicle')}
+              </Text>
+              {linkedVehicle ? (
+                <>
+                  {/* UI/UX Specification, Typography: mono is mandatory for identifiers. */}
+                  {linkedVehicleQuery.data?.vehicleNumber ?? linkedVehicle.label ? (
+                    <Text size="sm" ff="monospace">
+                      {linkedVehicleQuery.data?.vehicleNumber ?? linkedVehicle.label}
+                    </Text>
+                  ) : (
+                    <Text size="sm" c="dimmed">
+                      {t('configurator.vehicleLink.unknownVehicle')}
+                    </Text>
+                  )}
+                  {linkedVehicleQuery.data?.vin && (
+                    <Text size="xs" c="dimmed" ff="monospace">
+                      {linkedVehicleQuery.data.vin}
+                    </Text>
+                  )}
+                </>
+              ) : (
+                <Text size="sm" c="dimmed">
+                  {t('configurator.vehicleLink.noVehicle')}
+                </Text>
+              )}
+            </Stack>
+          ) : null,
+        ]
+      case 'firstRegistrationDate':
+        return mode === 'record' ? (
+          <TextInput
+            key="firstRegistrationDate"
+            type="date"
+            label={t('configurator.summary.firstRegistration')}
+            value={draft.firstRegistrationDate}
+            onChange={(e) => setDraft({ ...draft, firstRegistrationDate: e.currentTarget.value })}
+          />
+        ) : null
+      case 'mileageKm':
+        return mode === 'record' ? (
+          <MileageField key="mileageKm" label={t('configurator.summary.mileage')} {...mileageCheck.field} />
+        ) : null
+    }
+  }
+  const specSheetSections: SpecSheetContent[] = SPEC_SECTIONS.map((section) => {
+    const cells = section.fields.flatMap((field) => {
+      const cell = sheetCell(field)
+      return (Array.isArray(cell) ? cell : [cell]).filter((c) => c != null)
+    })
+    // A provider configuration's coded values are the catalogue's (Anto,
+    // 2026-10-12): said once, at the head of the section that shows them.
+    if (section.id === 'vehicleType' && draft.source === 'provider') {
+      cells.unshift(
+        <FullRowCell key="coded-locked">
+          <Text size="xs" c="dimmed">
+            {t('configurator.spec.codedLocked')}
+          </Text>
+        </FullRowCell>,
+      )
+    }
+    return { id: section.id, cells }
+  })
+
   return (
-    <Stack gap="md" p="xl" maw={900} mx="auto" pb={96}>
+    <Stack gap="md" p="xl" pb={96}>
       <Group justify="space-between">
         <Title order={3}>
           {/* KAN-917: the configuration's own label — brand, model, variant — as the saved car is named;
@@ -610,134 +762,14 @@ export function ConfiguratorOverlay({
 
       {section === 'specification' && (
         <Stack gap="lg">
-          {/* KAN-340 (FR-C-11, FR-C-16): the VIN is the advisor's to correct or
-              clear. A cleared VIN goes out as null (KAN-247) and, on a saved
-              configuration, drops the vehicle link with it (KAN-326). */}
-          <Group grow align="flex-start">
-            <TextInput
-              {...hint(
-                t('configurator.vehicleLink.vin'),
-                hostVin ? (hostVin.readOnlyReason ?? hostVin.hint) : t('configurator.vehicleLink.vinHint'),
-              )}
-              value={draft.vin}
-              readOnly={Boolean(hostVin?.readOnlyReason)}
-              error={vinError}
-              onChange={(e) => {
-                setDraft({ ...draft, vin: e.currentTarget.value })
-                if (vinError) setVinError(null)
-              }}
-              rightSection={
-                // A VIN the host owns is never cleared here (KAN-557).
-                draft.vin !== '' && !hostVin ? (
-                  <CloseButton
-                    size="sm"
-                    aria-label={t('configurator.vehicleLink.clearVin')}
-                    onClick={() => setDraft({ ...draft, vin: '' })}
-                  />
-                ) : null
-              }
-            />
-            {configurationId !== null && (
-              <Stack gap={2} data-testid="configurator-linked-vehicle">
-                <Text size="sm" fw={500}>
-                  {t('configurator.vehicleLink.linkedVehicle')}
-                </Text>
-                {linkedVehicle ? (
-                  <>
-                    {/* UI/UX Specification, Typography: mono is mandatory for identifiers. */}
-                    {linkedVehicleQuery.data?.vehicleNumber ?? linkedVehicle.label ? (
-                      <Text size="sm" ff="monospace">
-                        {linkedVehicleQuery.data?.vehicleNumber ?? linkedVehicle.label}
-                      </Text>
-                    ) : (
-                      <Text size="sm" c="dimmed">
-                        {t('configurator.vehicleLink.unknownVehicle')}
-                      </Text>
-                    )}
-                    {linkedVehicleQuery.data?.vin && (
-                      <Text size="xs" c="dimmed" ff="monospace">
-                        {linkedVehicleQuery.data.vin}
-                      </Text>
-                    )}
-                  </>
-                ) : (
-                  <Text size="sm" c="dimmed">
-                    {t('configurator.vehicleLink.noVehicle')}
-                  </Text>
-                )}
-              </Stack>
-            )}
-          </Group>
-          {mode === 'record' && (
-            <Group grow align="flex-start">
-              <TextInput
-                type="date"
-                label={t('configurator.summary.firstRegistration')}
-                value={draft.firstRegistrationDate}
-                onChange={(e) => setDraft({ ...draft, firstRegistrationDate: e.currentTarget.value })}
-              />
-              <MileageField label={t('configurator.summary.mileage')} {...mileageCheck.field} />
-            </Group>
-          )}
-          {draft.source === 'manual' && (
-            <Group grow>
-              <TextInput
-                label={t('catalogueBrowse.columns.brand')}
-                value={draft.brandDisplayName ?? ''}
-                onChange={(e) => setDraft({ ...draft, brandDisplayName: e.currentTarget.value })}
-              />
-              <TextInput
-                label={t('catalogueBrowse.columns.modelGroup')}
-                value={draft.modelGroupName ?? ''}
-                onChange={(e) => setDraft({ ...draft, modelGroupName: e.currentTarget.value })}
-              />
-              <TextInput
-                label={t('catalogueBrowse.columns.variant')}
-                value={draft.variantName ?? ''}
-                onChange={(e) => setDraft({ ...draft, variantName: e.currentTarget.value })}
-              />
-            </Group>
-          )}
-
           {draft.source === 'manual' && (
             <Alert color="gray" icon={<Info size={16} />}>
               {t('configurator.find.unverifiedNote')}
             </Alert>
           )}
-
-          {draft.source === 'manual' && (
-            <Stack gap="xs">
-              <Text fw={600} size="sm">
-                {t('configurator.spec.groups.vehicleType')}
-              </Text>
-              <Group grow align="flex-start" wrap="wrap">
-                {CODED_FIELDS.map((f) => (
-                  <CodedSelect
-                    key={f.key}
-                    field={f}
-                    value={draft.coded[f.key]}
-                    codedValues={codedValues.data}
-                    labelField={codedLabelField}
-                    onPick={setCodedField}
-                  />
-                ))}
-              </Group>
-            </Stack>
-          )}
-
-          {draft.source === 'provider' && <ProviderCodedFields coded={draft.coded} />}
-
-          {SPEC_FIELD_GROUPS.map((group) => (
-            <SpecFieldGroup
-              key={group.titleKey}
-              group={group}
-              spec={draft.spec}
-              overridden={draft.overridden}
-              source={draft.source}
-              refLabels={refLabels.data}
-              onSpecChange={setSpecField}
-            />
-          ))}
+          {/* KAN-923 (Anto, 2026-12-08, option 1): the spec sheet in its six named,
+              foldable sections — the same component the stock page reads it in. */}
+          <SpecSheet sections={specSheetSections} testId="configurator-spec-sheet" />
         </Stack>
       )}
 
@@ -817,32 +849,44 @@ export function ConfiguratorOverlay({
 // select (`ConfiguratorOverlay.renderCount.render.test.tsx`). What is shown,
 // validated and saved is unchanged.
 
-interface SpecFieldGroupProps {
-  group: SpecFieldGroupDef
-  spec: VehicleSpecBlockRead
-  overridden: Set<string>
+interface SpecFieldInputProps {
+  field: SpecFieldDef
+  value: VehicleSpecBlockRead[keyof VehicleSpecBlockRead] | undefined
+  marked: boolean
   source: Draft['source']
   refLabels: RefLabelRows | undefined
   onSpecChange: (key: keyof VehicleSpecBlockRead, value: number | string | null) => void
 }
 
-/** Equal when nothing this group shows changed: its own fields' values and
- * override marks, the lists it labels from, the setter. Another group's
- * keystroke leaves all of these as they were. */
-function specFieldGroupPropsEqual(prev: SpecFieldGroupProps, next: SpecFieldGroupProps): boolean {
-  if (
-    prev.group !== next.group ||
-    prev.source !== next.source ||
-    prev.refLabels !== next.refLabels ||
-    prev.onSpecChange !== next.onSpecChange
-  ) {
-    return false
-  }
-  return prev.group.fields.every(
-    (f) =>
-      prev.spec[f.key] === next.spec[f.key] &&
-      prev.overridden.has(f.key as string) === next.overridden.has(f.key as string),
+/** Equal when nothing this field shows changed: its value and override
+ * mark, the lists it labels from, the setter. Another field's keystroke
+ * leaves all of these as they were. */
+function specFieldInputPropsEqual(prev: SpecFieldInputProps, next: SpecFieldInputProps): boolean {
+  return (
+    prev.field === next.field &&
+    prev.value === next.value &&
+    prev.marked === next.marked &&
+    prev.source === next.source &&
+    prev.refLabels === next.refLabels &&
+    prev.onSpecChange === next.onSpecChange
   )
+}
+
+/** KAN-923 — the unit sits inside the field at its right edge, never in the
+ * label (a label with «(kWh)» wrapped in a narrow column); as the shared
+ * mileage field shows «km». */
+function unitSection(unit: string | undefined) {
+  if (!unit) return {}
+  return {
+    rightSection: (
+      <Text size="sm" c="dimmed" aria-hidden="true" data-spec-unit="" style={{ whiteSpace: 'nowrap' }}>
+        {unit}
+      </Text>
+    ),
+    // Wide enough for «l/100 km»; a short unit keeps the default.
+    rightSectionWidth: Math.max(36, unit.length * 8 + 16),
+    rightSectionPointerEvents: 'none' as const,
+  }
 }
 
 /** KAN-917: a `YYYYMM` production month entered and shown as `MM.JJJJ` —
@@ -889,99 +933,67 @@ function YearMonthInput({
         if (parsed !== value) onChange(parsed)
       }}
       error={invalid ? t('configurator.spec.yearMonthInvalid') : undefined}
-      w={200}
     />
   )
 }
 
-const SpecFieldGroup = memo(function SpecFieldGroup({
-  group,
-  spec,
-  overridden,
+const SpecFieldInput = memo(function SpecFieldInput({
+  field: f,
+  value: stored,
+  marked,
   source,
   refLabels,
   onSpecChange,
-}: SpecFieldGroupProps) {
+}: SpecFieldInputProps) {
   const { t } = useTranslation()
+  const label = t(specFieldLabelKey(f.key as string))
+  const value = (stored ?? '') as string | number
+  const withMark = marked ? `${label} • ${t('configurator.spec.overridden')}` : label
+  if (f.kind === 'ref') {
+    const current = (stored as string | null | undefined) ?? null
+    return (
+      <Select
+        label={withMark}
+        data={specRefOptionsOf(refLabels, f.listCode!, current)}
+        value={current}
+        onChange={(v) => onSpecChange(f.key, v)}
+        error={
+          refLabels?.[f.listCode!] === null
+            ? t('configurator.spec.listUnavailable')
+            : specRefWillBeSent(source, marked ? new Set([f.key as string]) : new Set(), f.key as string) &&
+                specRefRetiredOf(refLabels, f.listCode!, current)
+              ? t('configurator.spec.retired')
+              : undefined
+        }
+        clearable
+      />
+    )
+  }
+  if (f.kind === 'text') {
+    return <TextInput label={withMark} value={value as string} onChange={(e) => onSpecChange(f.key, e.currentTarget.value)} />
+  }
+  if (f.kind === 'chf') {
+    return (
+      <ChfInput
+        label={withMark}
+        value={value === '' ? '' : Number(value)}
+        // A decimal string, never a JSON number: a number passes through a float (KAN-827).
+        onChange={(v) => onSpecChange(f.key, v === '' ? null : String(v))}
+      />
+    )
+  }
+  if (f.display === 'yearMonth') {
+    return <YearMonthInput label={withMark} value={value === '' ? null : Number(value)} onChange={(v) => onSpecChange(f.key, v)} />
+  }
   return (
-    <Stack gap="xs">
-      <Text fw={600} size="sm">
-        {t(group.titleKey)}
-      </Text>
-      <Group grow align="flex-start" wrap="wrap">
-        {group.fields.map((f) => {
-          const label = t(specFieldLabelKey(f.key as string))
-          const marked = overridden.has(f.key as string)
-          const value = (spec[f.key] ?? '') as string | number
-          const withMark = marked ? `${label} • ${t('configurator.spec.overridden')}` : label
-          if (f.kind === 'ref') {
-            const current = (spec[f.key] as string) ?? null
-            return (
-              <Select
-                key={f.key as string}
-                label={withMark}
-                data={specRefOptionsOf(refLabels, f.listCode!, current)}
-                value={current}
-                onChange={(v) => onSpecChange(f.key, v)}
-                error={
-                  refLabels?.[f.listCode!] === null
-                    ? t('configurator.spec.listUnavailable')
-                    : specRefWillBeSent(source, overridden, f.key as string) &&
-                        specRefRetiredOf(refLabels, f.listCode!, current)
-                      ? t('configurator.spec.retired')
-                      : undefined
-                }
-                clearable
-                w={200}
-              />
-            )
-          }
-          if (f.kind === 'text') {
-            return (
-              <TextInput
-                key={f.key as string}
-                label={withMark}
-                value={value as string}
-                onChange={(e) => onSpecChange(f.key, e.currentTarget.value)}
-                w={200}
-              />
-            )
-          }
-          if (f.kind === 'chf') {
-            return (
-              <ChfInput
-                key={f.key as string}
-                label={withMark}
-                value={value === '' ? '' : Number(value)}
-                // A decimal string, never a JSON number: a number passes through a float (KAN-827).
-                onChange={(v) => onSpecChange(f.key, v === '' ? null : String(v))}
-                w={200}
-              />
-            )
-          }
-          if (f.display === 'yearMonth') {
-            return (
-              <YearMonthInput
-                key={f.key as string}
-                label={withMark}
-                value={value === '' ? null : Number(value)}
-                onChange={(v) => onSpecChange(f.key, v)}
-              />
-            )
-          }
-          return (
-            <NumberInput
-              key={f.key as string}
-              label={withMark}
-              value={value === '' ? '' : Number(value)}
-              // A decimal field goes out as a decimal string (KAN-827); a whole number as a number.
-              onChange={(v) => onSpecChange(f.key, v === '' ? null : f.kind === 'decimal' ? String(v) : Number(v))}
-              decimalScale={f.kind === 'decimal' ? 1 : 0}
-              w={200}
-            />
-          )
-        })}
-      </Group>
-    </Stack>
+    <NumberInput
+      label={withMark}
+      value={value === '' ? '' : Number(value)}
+      // A decimal field goes out as a decimal string (KAN-827); a whole number as a number.
+      onChange={(v) => onSpecChange(f.key, v === '' ? null : f.kind === 'decimal' ? String(v) : Number(v))}
+      decimalScale={f.kind === 'decimal' ? 1 : 0}
+      {...(f.unit ? { hideControls: true } : {})}
+      {...unitSection(f.unit)}
+    />
   )
-}, specFieldGroupPropsEqual)
+}, specFieldInputPropsEqual)

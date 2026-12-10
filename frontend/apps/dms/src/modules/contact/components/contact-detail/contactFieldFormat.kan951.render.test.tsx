@@ -59,7 +59,7 @@ describe('Contact 360 — a refused value says its field and format (KAN-951)', 
       render()
       await screen.findAllByText(i18n.t('contactDetail.overview.fields.iban'))
       const row = rowOf(i18n.t('contactDetail.overview.fields.iban'))
-      await user.click(within(row).getByText(i18n.t('contactDetail.overview.notSet')))
+      await user.click(within(row).getByText(i18n.t('common.notSet')))
       await user.type(within(row).getByRole('textbox'), 'CH00 1234{Enter}')
 
       const alert = await within(row).findByRole('alert')

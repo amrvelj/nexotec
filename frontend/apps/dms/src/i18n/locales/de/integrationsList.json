@@ -61,7 +61,7 @@
     "hint": "Geben Sie nur für die zu ersetzenden Felder einen neuen Wert ein — eine Erneuerung ersetzt, sie liest den aktuellen Wert nie.",
     "savedBeforeRefusal": "Bereits erneuert: {{slots}}. Abgelehnt bei «{{refused}}»:",
     "titleSet": "Secrets setzen — {{name}}",
-    "notSet": "nicht gesetzt"
+    "notSet": "nicht angegeben"
   },
   "columns": {
     "dealership": "Betrieb",

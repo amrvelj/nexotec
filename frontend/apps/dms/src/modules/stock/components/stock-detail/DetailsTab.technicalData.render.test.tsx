@@ -15,7 +15,8 @@ import type { StockItemRead } from '../../../../api/types'
 // KAN-459 — a salesperson on a stock vehicle could not answer «what is the
 // towing capacity?»: the stock detail showed only a summary (PS, ccm, first
 // registration, mileage, colour). PRD-Stock FR-I-07 block 2 is the full
-// technical data, read-only, absent values «Nicht gesetzt» in italic. The
+// technical data, read-only, absent values «Nicht angegeben» in italic (KAN-923:
+// one wording for an empty value everywhere). The
 // same section, through the same card, shows on Vehicle 360 and the offer.
 
 afterEach(async () => {
@@ -120,16 +121,16 @@ describe('Stock detail — technical data (KAN-459, PRD-Stock FR-I-07 block 2)',
     expect(cell(block, i18n.t('configurator.spec.fields.energyLabel'))).toHaveTextContent('B (2021)')
   })
 
-  it('renders an absent value as italic «Nicht gesetzt», never zero or blank', async () => {
+  it('renders an absent value as italic «Nicht angegeben», never zero or blank', async () => {
     backend()
     renderWithProviders(
       <DetailsTab item={ITEM} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} onRecordPurchase={vi.fn()} />,
     )
 
     const block = await screen.findByTestId('configuration-technical-data')
-    const empty = within(cell(block, 'Leergewicht')).getByText('Nicht gesetzt')
+    const empty = within(cell(block, 'Leergewicht')).getByText('Nicht angegeben')
     expect(empty).toHaveStyle({ fontStyle: 'italic' })
-    expect(within(cell(block, i18n.t('configurator.colour.interior'))).getByText('Nicht gesetzt')).toBeInTheDocument()
+    expect(within(cell(block, i18n.t('configurator.colour.interior'))).getByText('Nicht angegeben')).toBeInTheDocument()
   })
 
   it('keeps the commercial price group out of the technical block', async () => {
@@ -164,7 +165,7 @@ describe('Stock detail — technical data (KAN-459, PRD-Stock FR-I-07 block 2)',
 
     const block = await screen.findByTestId('configuration-technical-data')
     expect(within(block).getByText('Données techniques')).toBeInTheDocument()
-    expect(within(cell(block, 'Poids à vide')).getByText('Non défini')).toBeInTheDocument()
+    expect(within(cell(block, 'Poids à vide')).getByText('Non renseigné')).toBeInTheDocument()
   })
 })
 

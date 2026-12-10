@@ -3,7 +3,7 @@ import { Checkbox, Group, Select, SimpleGrid, Stack, TagsInput, Text, Textarea, 
 import { Info } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
-import { InlineEditField, KeyValueRow, OverviewCard, chfInlineEditor, purple, radius, slate, white } from '@nexotec/ui-kit'
+import { InlineEditDisplay, InlineEditField, KeyValueRow, OverviewCard, chfInlineEditor, purple, radius, slate, white } from '@nexotec/ui-kit'
 import { BlockingFactsStrip } from './BlockingFactsStrip'
 import {
   translatedEmailTypeOptions,
@@ -247,9 +247,10 @@ function WebsiteField({
           </button>
         </Group>
       ) : (
-        <span onClick={() => { setDraft(''); setEditing(true) }} style={{ cursor: 'pointer', fontStyle: 'italic', color: slate[3] }}>
-          {emptyLabel}
-        </span>
+        // KAN-923: the kit's look of an editable value — the pencil at rest.
+        <InlineEditDisplay isEmpty emptyLabel={emptyLabel} onStartEdit={() => { setDraft(''); setEditing(true) }}>
+          {null}
+        </InlineEditDisplay>
       )}
     </KeyValueRow>
   )
@@ -316,15 +317,17 @@ function NotesField({
           }}
         />
       ) : (
-        <span
-          onClick={() => {
+        // KAN-923: the kit's look of an editable value — the pencil at rest.
+        <InlineEditDisplay
+          isEmpty={!value}
+          emptyLabel={emptyLabel}
+          onStartEdit={() => {
             setDraft(value ?? '')
             setEditing(true)
           }}
-          style={{ cursor: 'pointer', whiteSpace: 'pre-wrap', fontStyle: value ? undefined : 'italic', color: value ? undefined : slate[3] }}
         >
-          {value || emptyLabel}
-        </span>
+          <span style={{ whiteSpace: 'pre-wrap' }}>{value}</span>
+        </InlineEditDisplay>
       )}
     </KeyValueRow>
   )
@@ -492,9 +495,15 @@ function AddressField({
     : ''
   return (
     <KeyValueRow label={t('contactDetail.overview.fields.address')}>
-      <span onClick={startEdit} style={{ cursor: 'pointer', fontStyle: addr ? undefined : 'italic', color: addr ? undefined : slate[3] }}>
-        {addr ? line : t('contactDetail.overview.notSet')}
-      </span>
+      {/* KAN-923: the kit's look of an editable value — the pencil at rest, «Adresse erfassen» when empty. */}
+      <InlineEditDisplay
+        isEmpty={!addr}
+        emptyLabel={t('common.notSet')}
+        emptyAction={t('contactDetail.overview.enterAddress')}
+        onStartEdit={startEdit}
+      >
+        {line}
+      </InlineEditDisplay>
     </KeyValueRow>
   )
 }
@@ -518,7 +527,7 @@ export function OverviewTab({
 }: OverviewTabProps) {
   const { t } = useTranslation()
   const { describeError, reloadLabel } = useInlineEditRefusal()
-  const fieldProps: FieldProps = { onSaveField, isConflict, onReload, describeError, reloadLabel, locale, emptyLabel: t('contactDetail.overview.notSet') }
+  const fieldProps: FieldProps = { onSaveField, isConflict, onReload, describeError, reloadLabel, locale, emptyLabel: t('common.notSet') }
   const f = t('contactDetail.overview.fields', { returnObjects: true }) as Record<string, string>
   // KAN-50 / D-24 — everyone who may advise in the acting Betrieb (its
   // active users and its active members, KAN-410), for the advisor picker.
@@ -692,7 +701,7 @@ export function OverviewTab({
             waiting to be filled in (KAN-30). */}
         <KeyValueRow label={f.cantonDerived}>
           <span style={{ fontStyle: contact.address?.addressCanton ? undefined : 'italic', color: contact.address?.addressCanton ? undefined : slate[3] }}>
-            {contact.address?.addressCanton ?? t('contactDetail.overview.notSet')}
+            {contact.address?.addressCanton ?? t('common.notSet')}
           </span>
         </KeyValueRow>
       </OverviewCard>
