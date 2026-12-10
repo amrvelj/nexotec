@@ -57,6 +57,8 @@ class TimeToBillRead(CamelModel):
     position_id: uuid.UUID
     job_id: uuid.UUID
     job_name: str
+    # KAN-1104: n of an addition job «Ergänzung n» (ADR-332), else null.
+    job_addition_number: int | None
     text: str
     done: bool
     time_unit: LabourTimeUnit | None

@@ -8,6 +8,7 @@ import { api, ApiError } from '../../../api/client'
 import type { BookingOutcomeRead, BookingRead, ConfirmedWarningWrite, ResourceList } from '../../../api/types'
 import { apiRefusalText, isStaleVersion } from '../../../utils/apiRefusal'
 import { wallClock, zurichDateTime, zurichInstant } from '../plannerTime'
+import { bookedJobTitle } from '../bookedJob'
 import { unconfirmedWarnings, warningText } from '../warningText'
 
 export interface PlannerOption {
@@ -173,7 +174,7 @@ export function BookingDialog({ booking, planningPath, dealershipId, people, wor
 
   const facts = [
     booking.reference && `${t('planner.booking.order')}: ${booking.reference.label}`,
-    booking.job && `${t('planner.booking.job')}: ${booking.job.label}`,
+    booking.job && `${t('planner.booking.job')}: ${bookedJobTitle(t, booking.job)}`,
     booking.vehicle && `${t('planner.booking.vehicle')}: ${booking.vehicle.label}`,
   ].filter(Boolean) as string[]
 

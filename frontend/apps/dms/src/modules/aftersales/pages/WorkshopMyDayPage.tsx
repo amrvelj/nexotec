@@ -8,6 +8,7 @@ import { PhoneShell, radius, semantic } from '@nexotec/ui-kit'
 import { api } from '../../../api/client'
 import type { MyDayRead, WorkshopJobCardRead } from '../../../api/types'
 import { useAuth } from '../../../auth/AuthContext'
+import { jobTitleOf } from '../jobTitle'
 import { JobCard } from '../phone/JobCard'
 import { PhoneMenu } from '../phone/PhoneMenu'
 import { clockTime, MIN_SEARCH, workshopKeys } from '../phone/workshopTime'
@@ -94,7 +95,7 @@ export function WorkshopMyDayPage() {
               <Text size="sm">
                 {t('workshop.running.banner', {
                   time: clockTime(running.startedAt),
-                  subject: [runningCard?.plate ?? running.orderNumber, running.jobName, running.positionText]
+                  subject: [runningCard?.plate ?? running.orderNumber, jobTitleOf(t, running), running.positionText]
                     .filter(Boolean)
                     .join(' · '),
                 })}

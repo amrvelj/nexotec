@@ -59,6 +59,7 @@
     "blockTitle": "Blockierung ändern",
     "order": "Auftrag",
     "job": "Gruppe",
+    "additionJob": "Ergänzung {{number}}: {{name}}",
     "vehicle": "Fahrzeug",
     "replanSince": "Neu einplanen seit {{since}}: {{cause}}",
     "causes": {

@@ -2,6 +2,8 @@
   "confirmed_concurrently": "sales/services/contract.py: a log line's extra",
   "factor_enrolled": "platform/identity/session_guard.py: session_revoked event",
   "inactive": "platform/identity/services/identity.py: login_failed event (the 401 is uniform)",
+  "legal_system_acceptance_reason_invalid": "platform/identity/services/legal_documents.py: the test Betrieb seed's system path (KAN-962 D4); no route takes it, no SPA request reaches it",
+  "legal_system_acceptance_refused": "platform/identity/services/legal_documents.py: the test Betrieb seed's system path (KAN-962 D4); no route takes it, no SPA request reaches it",
   "logout": "platform/identity/api/auth.py: session_revoked event",
   "mfa_removed": "platform/identity/api/auth.py: session_revoked event",
   "no_credential": "platform/identity/services/identity.py: login_failed event",

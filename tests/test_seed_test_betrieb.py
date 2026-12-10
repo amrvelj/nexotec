@@ -2,8 +2,10 @@
 Testgarage AG» and its three users, who sign in with a password and no second factor. The tests run
 the real main() against the test database, as tests/test_seed_staging_demo.py does for the demo
 seed: create, no-op, reconcile, refuse; then the boundary between the test Betrieb and the demo one.
+KAN-962 D4 (Anto, 2026-12-10): the seed accepts the current legal texts as a system entry.
 """
 
+import datetime as dt
 import pathlib
 import uuid
 
@@ -24,10 +26,14 @@ from app.platform import reconciliation as platform_reconciliation
 from app.platform.identity.models.auth_event import AuthEvent
 from app.platform.identity.models.credential import Credential
 from app.platform.identity.models.dealership_auth_config import DealershipAuthConfig
+from app.platform.identity.models.legal import LegalAcceptance, LegalDocumentType
 from app.platform.identity.models.user import User, UserRole, UserStatus
+from app.platform.identity.services import legal_documents
 from app.platform.organisation.models.dealership import Dealership, DealershipStatus, Location
 from app.platform.organisation.models.module_entitlement import ModuleEntitlement
 from scripts import seed_staging_demo, seed_test_betrieb
+from tests import setup_checklist_support as checklist
+from tests.identity_support import create_dealership
 from tests.vin_support import unique_vin
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -179,6 +185,83 @@ def test_the_seeds_creates_are_system_writes_and_its_rows_name_the_geschaeftsfue
     for key in PASSWORDS:
         assert _user(db_session, key).created_by == manager.id
     assert platform_reconciliation.run(db_session).orphans_found == 0
+
+
+# --- the legal texts (KAN-962 D4) --------------------------------------------------------------
+
+
+def _acceptances(db_session, dealership: Dealership) -> set[tuple]:
+    rows = db_session.scalars(select(LegalAcceptance).where(LegalAcceptance.dealership_id == dealership.id)).all()
+    return {(row.document_type, row.version, row.user_id, row.system_reason) for row in rows}
+
+
+def test_the_seed_accepts_the_current_legal_texts_as_a_system_entry(seed, db_session, client):
+    checklist.publish_both(db_session, "0.9", effective_date=dt.date(2026, 1, 1))
+
+    seed()
+
+    dealership = _betrieb(db_session)
+    reason = seed_test_betrieb.LEGAL_ACCEPTANCE_REASON
+    assert _acceptances(db_session, dealership) == {(kind, "0.9", None, reason) for kind in LegalDocumentType}
+    assert not legal_documents.acceptance_state(db_session, dealership).is_due
+    # Its Geschäftsführer signs in to no prompt, and nothing was done in his name.
+    signed_in = _login(client, SPECS["MANAGER"].email, PASSWORDS["MANAGER"])
+    assert signed_in.status_code == 200, signed_in.text
+    assert signed_in.json()["session"]["legalAcceptanceDue"] is None
+    manager = _user(db_session, "MANAGER")
+    accepts = db_session.scalars(select(AuditEvent).where(AuditEvent.entity_type == "legal_acceptance")).all()
+    assert len(accepts) == 2
+    assert all(event.actor_id is None and event.reason == reason for event in accepts)
+    assert all(event.actor_id != manager.id for event in accepts)
+
+
+def test_a_version_published_later_is_accepted_by_the_next_run(seed, db_session):
+    checklist.publish_both(db_session, "0.9", effective_date=dt.date(2026, 1, 1))
+    seed()
+    checklist.publish_document(db_session, LegalDocumentType.DPA, "1.0", effective_date=dt.date(2026, 2, 1))
+    dealership = _betrieb(db_session)
+    assert legal_documents.acceptance_state(db_session, dealership).is_due
+
+    seed()
+
+    assert (LegalDocumentType.DPA, "1.0", None, seed_test_betrieb.LEGAL_ACCEPTANCE_REASON) in _acceptances(
+        db_session, dealership
+    )
+    assert not legal_documents.acceptance_state(db_session, dealership).is_due
+
+
+def test_a_betrieb_that_only_shares_the_name_is_never_touched(seed, db_session, client):
+    """KAN-962 D4 «never for another Betrieb»: the seed finds its Betrieb by the UID, not the name."""
+    checklist.publish_both(db_session, "0.9", effective_date=dt.date(2026, 1, 1))
+    namesake_id = uuid.UUID(create_dealership(client, legalName=seed_test_betrieb.LEGAL_NAME, mfa_enforced=True))
+    auth_config = select(DealershipAuthConfig).where(DealershipAuthConfig.dealership_id == namesake_id)
+    assert db_session.scalar(auth_config) is None  # the platform default holds: MFA on
+    namesake = db_session.get(Dealership, namesake_id)
+    assert namesake is not None
+
+    seed()
+
+    own = db_session.scalar(select(Dealership).where(Dealership.uid == seed_test_betrieb.UID))
+    assert own is not None and own.id != namesake_id
+    assert _acceptances(db_session, namesake) == set()
+    assert legal_documents.acceptance_state(db_session, namesake).is_due
+    assert db_session.scalar(auth_config) is None  # the seed switched nothing off there
+    assert db_session.scalar(select(func.count()).select_from(User).where(User.tenant_id == namesake_id)) == 0
+
+
+def test_a_betrieb_holding_the_uid_that_the_seed_did_not_create_stops_the_run(seed, db_session, client, capsys):
+    checklist.publish_both(db_session, "0.9", effective_date=dt.date(2026, 1, 1))
+    other_id = uuid.UUID(create_dealership(client, legalName="Andere Garage AG", uid=seed_test_betrieb.UID))
+    before = _counts(db_session)
+
+    with pytest.raises(SystemExit) as stopped:
+        seed()
+
+    assert stopped.value.code == 1
+    assert "was not created by this seed; nothing written" in capsys.readouterr().out
+    assert _counts(db_session) == before
+    assert db_session.scalar(select(func.count()).select_from(LegalAcceptance)) == 0
+    assert db_session.get(Dealership, other_id) is not None
 
 
 # --- later runs -------------------------------------------------------------------------------

@@ -66,15 +66,8 @@ def _require_manager_of(dealership_id: uuid.UUID, principal: Principal) -> None:
 
 
 def _acceptance_read(row: LegalAcceptance) -> LegalAcceptanceRead:
-    return LegalAcceptanceRead(
-        id=row.id,
-        legal_document_id=row.legal_document_id,
-        document_type=row.document_type,
-        version=row.version,
-        language=row.language,
-        user_id=row.user_id,
-        accepted_at=row.accepted_at,
-    )
+    # The record as it stands, a system acceptance's reason included (KAN-962 D4).
+    return LegalAcceptanceRead.model_validate(row)
 
 
 def _ui_language(request: Request) -> str | None:
@@ -176,11 +169,11 @@ def accept_legal_document(
     _require_manager_of(dealership_id, principal)
     dealership = get_dealer_dealership_or_404(db, dealership_id)
     document = legal_documents.get_document_or_404(db, body.legal_document_id)
-    row = legal_documents.accept(
+    row = legal_documents.accept_legal_document(
         db,
         dealership=dealership,
         document=document,
-        user_id=principal.user_id,
+        actor_id=principal.user_id,
         ip_address=client_ip(request) or None,
         user_agent=request.headers.get("user-agent") or None,
     )

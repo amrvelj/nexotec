@@ -20,13 +20,19 @@ at the acceptance screen, colleagues keep working (Q1 A: 30 days).
 when, from which address and browser. **Append-only**: no service updates or
 deletes a row, and the ORM refuses it (`_refuse_change` below) — the record
 is the evidence of the legal basis for support access (A-1).
+
+A row names either the manager who accepted (`user_id`) or, instead of a
+person, why the system accepted (`system_reason`) — exactly one of the two
+(`ck_legal_acceptance_person_or_system`). The one system acceptance is
+Nexotec's own test Betrieb on staging (KAN-962 D4, Anto, 2026-12-10): its seed
+accepts each current version so no click is made in a person's name.
 """
 
 import datetime as dt
 import enum
 import uuid
 
-from sqlalchemy import Date, ForeignKey, Index, Integer, String, Text, UniqueConstraint, event
+from sqlalchemy import CheckConstraint, Date, ForeignKey, Index, Integer, String, Text, UniqueConstraint, event
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.base import PrimaryKeyMixin, utcnow
@@ -66,7 +72,10 @@ class LegalDocument(PrimaryKeyMixin, Base):
 
 class LegalAcceptance(PrimaryKeyMixin, Base):
     __tablename__ = "legal_acceptance"
-    __table_args__ = (Index("ix_legal_acceptance_dealership_id_document_type", "dealership_id", "document_type"),)
+    __table_args__ = (
+        Index("ix_legal_acceptance_dealership_id_document_type", "dealership_id", "document_type"),
+        CheckConstraint("(user_id IS NULL) <> (system_reason IS NULL)", name="ck_legal_acceptance_person_or_system"),
+    )
 
     dealership_id: Mapped[uuid.UUID] = mapped_column(GUID(), ForeignKey("dealership.id"), nullable=False)
     legal_document_id: Mapped[uuid.UUID] = mapped_column(GUID(), ForeignKey("legal_document.id"), nullable=False)
@@ -76,7 +85,14 @@ class LegalAcceptance(PrimaryKeyMixin, Base):
     document_type: Mapped[LegalDocumentType] = mapped_column(StoredEnum(LegalDocumentType, length=8), nullable=False)
     version: Mapped[str] = mapped_column(String(16), nullable=False)
     language: Mapped[SwissLanguage] = mapped_column(StoredEnum(SwissLanguage, length=8), nullable=False)
-    user_id: Mapped[uuid.UUID] = mapped_column(GUID(), nullable=False, comment="The accepting manager (platform user).")
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        GUID(), nullable=True, comment="The accepting manager (platform user); NULL for a system acceptance."
+    )
+    system_reason: Mapped[str | None] = mapped_column(
+        String(64),
+        nullable=True,
+        comment="Why the system accepted instead of a person (KAN-962 D4); NULL when a manager accepted.",
+    )
     accepted_at: Mapped[dt.datetime] = mapped_column(UTCDateTime(), nullable=False, default=utcnow)
     ip_address: Mapped[str | None] = mapped_column(String(45), nullable=True)
     user_agent: Mapped[str | None] = mapped_column(String(512), nullable=True)

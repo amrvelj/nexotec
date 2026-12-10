@@ -9,9 +9,16 @@ FR-A-39, D-A-34; Anto, 2026-11-13: Q1 A, Q3 A).
   has come (Swiss calendar day). Every language of a version shares it: a
   Betrieb accepts the version, in the language it read.
 - **Acceptance** — the manager accepts the current version of each type for
-  the Betrieb (`accept`): one append-only `legal_acceptance` row with the
+  the Betrieb (`accept_legal_document`): one append-only `legal_acceptance` row with the
   user, the time, the address and the browser. Activation needs both
   current versions accepted (`services/activation.py`).
+- **A system acceptance** (KAN-962 D4, Anto, 2026-12-10) — Nexotec's own test
+  Betrieb accepts by its seed: `accept_legal_document` with `actor_id=None`
+  and a `system_reason`, KAN-345's system path. The row names the reason
+  instead of a person, and its audit entry has no actor. Refused in
+  production; no route takes it (`test_system_actor_only_from_scripts.py`) and
+  `scripts/seed_test_betrieb.py` is its one caller
+  (`tests/architecture/test_system_legal_acceptance_has_one_caller.py`).
 - **A new version** (`acceptance_state`): a Betrieb that has not accepted a
   current version is *due*; it is prompted at every login of its managers
   until `effective_date + acceptance_grace_days` (30 by default, Q1 A), and
@@ -41,6 +48,7 @@ from app.core.errors import ConflictError, NotFoundError, UnprocessableEntityErr
 from app.core.i18n import SwissLanguage
 from app.platform.identity.models.legal import LegalAcceptance, LegalDocument, LegalDocumentType
 from app.platform.organisation.models.dealership import Dealership, DealershipStatus
+from app.platform.reference.services.system_writes import system_write_reason
 
 _VERSION = re.compile(r"^\d{1,3}(\.\d{1,3}){0,2}$")
 # The first version counsel's text carries (Q3 A); below it a text is a draft.
@@ -231,21 +239,41 @@ def accepted_versions(db: Session, dealership_id: uuid.UUID) -> dict[LegalDocume
     return accepted
 
 
-def accept(
+def accept_legal_document(
     db: Session,
     *,
     dealership: Dealership,
     document: LegalDocument,
-    user_id: uuid.UUID,
+    actor_id: uuid.UUID | None,
     ip_address: str | None,
     user_agent: str | None,
+    system_reason: str | None = None,
     today: dt.date | None = None,
 ) -> LegalAcceptance:
-    """The manager accepts `document` for the Betrieb. Only the current
-    version of its type can be accepted (409 `legal_document_not_current`);
-    accepting it again records nothing new and returns the first record.
-    Audited. Never commits."""
+    """The manager accepts `document` for the Betrieb (`actor_id`, the address
+    and the browser are recorded). Only the current version of its type can
+    be accepted (409 `legal_document_not_current`); accepting it again
+    records nothing new and returns the first record. Audited. Never commits.
 
+    The system path (KAN-345; KAN-962 D4, Anto, 2026-12-10): `actor_id=None`
+    with a `system_reason` records an acceptance that names no person, for
+    Nexotec's own test Betrieb, from its seed alone. It is refused in
+    production, whatever the Betrieb (409
+    `legal_system_acceptance_refused`); development, test and staging allow
+    it. No route takes it: a route passes the principal's id."""
+
+    audit_reason = system_write_reason(actor_id, system_reason)
+    if audit_reason is not None:
+        if current_deployment_environment() == DeploymentEnvironment.PRODUCTION:
+            raise ConflictError(
+                "A legal text is accepted by the system only outside production, for Nexotec's own test business.",
+                details={"reason": "legal_system_acceptance_refused"},
+            )
+        if len(audit_reason.strip()) > 64:
+            raise UnprocessableEntityError(
+                "A system acceptance names its reason in at most 64 characters.",
+                details={"reason": "legal_system_acceptance_reason_invalid", "field": "systemReason"},
+            )
     current = current_versions(db, today=today).get(document.document_type)
     if current is None or version_key(current.version) != version_key(document.version):
         raise ConflictError(
@@ -264,15 +292,17 @@ def accept(
     )
     if existing is not None:
         return existing
+    system = audit_reason is not None  # the address and the browser are a person's (A-1): none here
     row = LegalAcceptance(
         dealership_id=dealership.id,
         legal_document_id=document.id,
         document_type=document.document_type,
         version=document.version,
         language=document.language,
-        user_id=user_id,
-        ip_address=(ip_address or None) and ip_address[:45],
-        user_agent=(user_agent or None) and user_agent[:512],
+        user_id=actor_id,
+        system_reason=audit_reason.strip() if audit_reason is not None else None,
+        ip_address=None if system else (ip_address or None) and ip_address[:45],
+        user_agent=None if system else (user_agent or None) and user_agent[:512],
     )
     db.add(row)
     db.flush()
@@ -282,12 +312,13 @@ def accept(
         entity_id=row.id,
         tenant_id=dealership.id,
         action="accept",
-        actor_id=user_id,
+        actor_id=actor_id,
         after={
             "documentType": document.document_type.value,
             "version": document.version,
             "language": document.language.value,
         },
+        reason=row.system_reason,
     )
     return row
 
