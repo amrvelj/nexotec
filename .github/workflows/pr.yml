@@ -51,7 +51,12 @@ jobs:
     name: pr-light
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    # `statuses: write` for the evidence step alone (KAN-909): the workflow's default stays read-only.
+    # `statuses: write` for the evidence step alone (KAN-909, ADR-341): the workflow's default stays
+    # read-only. A job's token is the job's, not a step's, so the job keeps it from everything else:
+    # checkout does not leave it in .git/config (`persist-credentials: false`), no `run:` step but
+    # the evidence step is given it, and the secret scan runs TruffleHog's image with nothing passed
+    # in rather than its action. What can still read it: GitHub's own actions and Docker's build
+    # actions below, which every job's token reaches anyway.
     permissions:
       contents: read
       statuses: write
@@ -61,6 +66,7 @@ jobs:
           # TruffleHog scans the PR's commits (base..head), so it needs the history; the
           # evidence step reads the head commit and its parent from it too.
           fetch-depth: 0
+          persist-credentials: false
       - name: post nexotec/check from a cloud session's evidence commit (KAN-647, KAN-909)
         if: github.event.pull_request.head.repo.full_name == github.repository
         env:
@@ -82,10 +88,17 @@ jobs:
             -f state="$state" -f context="nexotec/check" -f description="$description" >/dev/null
       # Every check below runs even when an earlier one failed (`!cancelled()`), so
       # one red run shows every problem; the job is red if any step is.
+      # The PR's commits (base..head), verified findings only; `--fail` turns a finding red. The
+      # image gets the checkout read-only and no token (see the job's permissions above).
       - name: secret scan (TruffleHog, verified findings only)
-        uses: trufflesecurity/trufflehog@main
-        with:
-          extra_args: --only-verified
+        if: ${{ !cancelled() }}
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          docker run --rm -v "$PWD:/repo:ro" trufflesecurity/trufflehog:latest \
+            git file:///repo --since-commit "$BASE_SHA" --branch "$HEAD_SHA" \
+            --only-verified --fail --no-update
       - uses: actions/setup-python@v5
         if: ${{ !cancelled() }}
         with:

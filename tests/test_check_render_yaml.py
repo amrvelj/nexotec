@@ -2,7 +2,7 @@
 
 scripts/dev/check chose lanes by path and nothing covered render.yaml, so a change
 to it recorded a PASS without running anything. These tests pin the validator that
-the `deploy` lane and CI's mypy job run: the checked-in file passes, a plan Render
+the `deploy` lane, pr-light and the nightly `static` job run: the checked-in file passes, a plan Render
 does not know fails and names the field, a misspelt service key is named rather
 than drowned in "not valid under any of the given schemas", an unknown top-level
 key is still reported, a file that is not YAML fails with a message that says so,
