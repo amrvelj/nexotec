@@ -377,6 +377,11 @@
     "note": "Osservazione",
     "noteMissing": "Per «Non superato» serve un'osservazione: che cosa non va?",
     "none": "Ancora nessun controllo qualità.",
+    "selfCheck": "Autocontrollo",
+    "selfCheckReason": "Motivo dell'autocontrollo",
+    "selfCheckReasonMissing": "Ha lavorato su questo ordine: indichi perché lo controlla personalmente.",
+    "selfCheckNotice": "Ha lavorato su questo ordine. Con un motivo lo controlla personalmente; il controllo è indicato come «Autocontrollo», con il motivo, il suo nome e l'ora.",
+    "selfCheckLine": "Autocontrollo: {{reason}}",
     "refusal": {
       "service_order_frozen": "L'ordine è chiuso; un controllo non è più possibile.",
       "service_order_check_work_not_done": "Il controllo è possibile non appena tutto il lavoro è terminato.",

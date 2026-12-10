@@ -127,10 +127,13 @@ class ServiceOrderAnswersCreate(CamelModel):
 
 
 class QualityCheckCreate(CamelModel):
-    """D10 «Qualitätskontrolle» (KAN-815): passed or not; a fail needs its note."""
+    """D10 «Qualitätskontrolle» (KAN-815): passed or not; a fail needs its note. Somebody who
+    clocked on the order gives `selfCheckReason` and the check is a «Selbstkontrolle» (ruling
+    227, KAN-1103); optional, so no client breaks."""
 
     passed: bool
     note: str | None = Field(default=None, max_length=1000)
+    self_check_reason: str | None = Field(default=None, max_length=1000)
 
 
 class ArrivalCreate(CamelModel):
@@ -457,7 +460,7 @@ class ServiceOrderSummary(CamelModel):
 class QualityCheckRefusal(str, enum.Enum):
     """Why D10 offers no check now (KAN-815): the order is frozen, the work is not done,
     no position needs the check, or a pass still holds (KAN-880). Whether the reader clocked on the order (check 33) is
-    the server's answer to the POST, not the order's."""
+    `qualityCheckSelf` (ruling 227), not a refusal: he checks with a reason."""
 
     SERVICE_ORDER_FROZEN = "service_order_frozen"
     WORK_NOT_DONE = "service_order_check_work_not_done"
@@ -466,7 +469,8 @@ class QualityCheckRefusal(str, enum.Enum):
 
 
 class QualityCheckRead(CamelModel):
-    """One quality check (KAN-815, check 34): who, when, passed or not, the note."""
+    """One quality check (KAN-815, check 34): who, when, passed or not, the note; a
+    «Selbstkontrolle» with its reason (ruling 227, KAN-1103)."""
 
     id: uuid.UUID
     passed: bool
@@ -474,6 +478,8 @@ class QualityCheckRead(CamelModel):
     checked_by: uuid.UUID
     checked_by_label: str
     checked_at: dt.datetime
+    self_check: bool = False
+    self_check_reason: str | None = None
 
 
 class StayOrderRead(CamelModel):
@@ -714,6 +720,9 @@ class ServiceOrderRead(ServiceOrderSummary):
     quality_checks: list[QualityCheckRead] = Field(default_factory=list)
     # KAN-815 (D10): whether a check can be recorded now, or why not (null: it can).
     quality_check_refusal: QualityCheckRefusal | None = None
+    # Ruling 227 (KAN-1103): the reader clocked on this order — his check is a «Selbstkontrolle»
+    # and D10 asks him for the reason. False when the read names no reader.
+    quality_check_self: bool = False
     updated_at: dt.datetime
 
 

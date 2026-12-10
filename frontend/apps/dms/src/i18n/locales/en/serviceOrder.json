@@ -373,6 +373,11 @@
     "note": "Note",
     "noteMissing": "A failed check needs a note: what is not right?",
     "none": "No quality check yet.",
+    "selfCheck": "Self-check",
+    "selfCheckReason": "Reason for the self-check",
+    "selfCheckReasonMissing": "You worked on this order: say why you check it yourself.",
+    "selfCheckNotice": "You worked on this order. With a reason you check it yourself; the check is shown as «Self-check», with the reason, your name and the time.",
+    "selfCheckLine": "Self-check: {{reason}}",
     "refusal": {
       "service_order_frozen": "The order is closed; it can no longer be checked.",
       "service_order_check_work_not_done": "The check is possible once all work is done.",

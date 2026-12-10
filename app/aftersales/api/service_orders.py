@@ -106,7 +106,7 @@ def _locked(db: Session, principal: Principal, order_id: uuid.UUID, if_match: in
 
 def _read(db: Session, principal: Principal, order_id: uuid.UUID) -> ServiceOrderRead:
     order = service.get_order_or_404(db, tenant_id=principal.tenant_id, order_id=order_id)
-    return order_read.order_read(db, order=order, group_id=principal.group_id)
+    return order_read.order_read(db, order=order, group_id=principal.group_id, reader_id=principal.user_id)
 
 
 def _read_after(
@@ -115,7 +115,9 @@ def _read_after(
     """The order a write answers (KAN-1039): the order it locked and what its last refresh read
     and worked out — the write added or deleted none of those rows after it."""
 
-    return order_read.order_read(db, order=order, group_id=principal.group_id, refreshed=refreshed)
+    return order_read.order_read(
+        db, order=order, group_id=principal.group_id, refreshed=refreshed, reader_id=principal.user_id
+    )
 
 
 @router.get(
@@ -192,7 +194,7 @@ def create_service_order(
         vehicle_id=body.vehicle_id,
         vehicle_configuration_id=body.vehicle_configuration_id,
     )
-    return order_read.order_read(db, order=order, group_id=principal.group_id)
+    return order_read.order_read(db, order=order, group_id=principal.group_id, reader_id=principal.user_id)
 
 
 @router.get(
@@ -498,10 +500,14 @@ def record_quality_check(
     db: Session = Depends(get_db),
 ):
     """D10 «Qualitätskontrolle» (section 3.6, checks 32-34): passed, or not passed with a
-    note. Refused for somebody who clocked on the order (ruling 43, check 33)."""
+    note. Somebody who clocked on the order checks it only with a reason, as a «Selbstkontrolle»
+    (ruling 43 as amended by ruling 227, check 33)."""
 
     order = _locked(db, principal, order_id, if_match)
-    quality_checks.record_check(db, order=order, actor_id=principal.user_id, passed=body.passed, note=body.note)
+    quality_checks.record_check(
+        db, order=order, actor_id=principal.user_id, passed=body.passed, note=body.note,
+        self_check_reason=body.self_check_reason,
+    )
     return _read(db, principal, order_id)
 
 
