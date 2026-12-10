@@ -197,7 +197,7 @@ export function WorkTab({ order, onCheck }: { order: ServiceOrderRead; onCheck?:
             <div
               key={check.id}
               data-testid="quality-check-entry"
-              style={{ display: 'grid', gridTemplateColumns: '150px auto 1fr auto', gap: 16, padding: '8px 0', borderBottom: `1px solid ${slate[1]}` }}
+              style={{ display: 'grid', gridTemplateColumns: '150px auto 1fr auto', alignItems: 'start', gap: 16, padding: '8px 0', borderBottom: `1px solid ${slate[1]}` }}
             >
               <Text size="sm" ff="monospace" c="dimmed">
                 {clockDateTime(check.checkedAt, locale)}

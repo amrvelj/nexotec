@@ -380,7 +380,7 @@
     "selfCheck": "Autocontrôle",
     "selfCheckReason": "Motif de l'autocontrôle",
     "selfCheckReasonMissing": "Vous avez travaillé sur cet ordre : indiquez pourquoi vous le contrôlez vous-même.",
-    "selfCheckNotice": "Vous avez travaillé sur cet ordre. Avec un motif, vous le contrôlez vous-même ; le contrôle est affiché comme «Autocontrôle», avec le motif, votre nom et l'heure.",
+    "selfCheckNotice": "Vous avez travaillé sur cet ordre. Avec un motif, vous le contrôlez vous-même ; le contrôle est affiché comme « Autocontrôle », avec le motif, votre nom et l'heure.",
     "selfCheckLine": "Autocontrôle : {{reason}}",
     "refusal": {
       "service_order_frozen": "L'ordre est clos ; un contrôle n'est plus possible.",

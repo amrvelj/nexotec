@@ -2,6 +2,11 @@
 paths:
   - "app/aftersales/services/quality_checks.py"
   - "app/aftersales/services/workshop_status.py"
+  - "app/aftersales/services/order_read.py"
+  - "app/aftersales/api/service_orders.py"
+  - "alembic/versions/aftersales/*kan815*"
+  - "alembic/versions/aftersales/*kan1103*"
+  - "frontend/apps/dms/src/modules/aftersales/components/order-detail/HistoryTab*"
   - "tests/aftersales/test_kan815_quality_check.py"
   - "tests/aftersales/test_kan1103_self_check.py"
   - "frontend/apps/dms/src/modules/aftersales/components/order-detail/WorkTab*"

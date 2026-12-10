@@ -21,8 +21,9 @@ from tests.aftersales.service_order_support import (
 # its jobs, positions, time to bill, cash rounding, answers, the group's user labels (2), the
 # quality checks, the clocked jobs, the workshop status, the no-show refusal (2), the stays,
 # the mileage, the bookings and the no-show history; KAN-1005: the lines kept with the answers
-# (one read for the whole order). A new read on the path raises this deliberately, never per
-# job or position.
+# (one read for the whole order). KAN-1103: while a check is offered, whether the reader clocked
+# (`qualityCheckSelf`) — one read, not reached here (the work is not done). A new read on the
+# path raises this deliberately, never per job or position.
 CEILING = 20
 
 

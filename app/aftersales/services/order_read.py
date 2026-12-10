@@ -350,7 +350,9 @@ def order_read(
 
     # KAN-996: every table of the order is read once here and handed to the parts that need it —
     # the stays, the quality checks, the no-show refusal, the clocked jobs — so the read's
-    # statement count stays the same however many jobs and positions the order holds.
+    # statement count stays the same however many jobs and positions the order holds. One
+    # exception, constant per order: while a check is offered, whether the reader clocked on the
+    # order is asked once more of the clocks (`qualityCheckSelf`, ruling 227, KAN-1103).
     now = utcnow()
     rows = refreshed.rows if refreshed is not None else workshop_status.read_rows(db, order)
     # KAN-1005 (D1 = A): the removed jobs come with the same read, kept apart from the live ones —
