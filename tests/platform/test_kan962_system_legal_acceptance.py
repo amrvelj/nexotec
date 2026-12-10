@@ -25,7 +25,13 @@ REASON = "nexotec_test_betrieb_seed"
 
 def _by_system(db_session, dealership, document, reason: str = REASON):
     return legal_documents.accept_legal_document(
-        db_session, dealership=dealership, document=document, actor_id=None, system_reason=reason
+        db_session,
+        dealership=dealership,
+        document=document,
+        actor_id=None,
+        ip_address=None,
+        user_agent=None,
+        system_reason=reason,
     )
 
 
@@ -56,7 +62,6 @@ def test_the_system_accepts_without_naming_a_person_and_the_audit_entry_has_no_a
     ).all()
     assert len(audits) == 2
     assert all(event.actor_id is None and event.reason == REASON for event in audits)
-    assert all(event.after["acceptedBy"] == "system" for event in audits)
     assert not legal_documents.acceptance_state(db_session, dealership).is_due
 
 
@@ -112,7 +117,13 @@ def test_an_actor_with_a_system_reason_is_refused(client, db_session):
 
     with pytest.raises(ValueError):
         legal_documents.accept_legal_document(
-            db_session, dealership=dealership, document=document, actor_id=uuid.UUID(boss["id"]), system_reason=REASON
+            db_session,
+            dealership=dealership,
+            document=document,
+            actor_id=uuid.UUID(boss["id"]),
+            ip_address=None,
+            user_agent=None,
+            system_reason=REASON,
         )
 
 

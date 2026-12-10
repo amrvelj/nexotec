@@ -331,7 +331,13 @@ def _accept_legal_texts(db: Session, dealership: Dealership) -> str | None:
         document = current.in_language(SwissLanguage.DE)
         try:
             legal_documents.accept_legal_document(
-                db, dealership=dealership, document=document, actor_id=None, system_reason=LEGAL_ACCEPTANCE_REASON
+                db,
+                dealership=dealership,
+                document=document,
+                actor_id=None,
+                ip_address=None,
+                user_agent=None,
+                system_reason=LEGAL_ACCEPTANCE_REASON,
             )
         except ConflictError as exc:
             db.rollback()

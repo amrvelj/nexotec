@@ -9,7 +9,7 @@ FR-A-39, D-A-34; Anto, 2026-11-13: Q1 A, Q3 A).
   has come (Swiss calendar day). Every language of a version shares it: a
   Betrieb accepts the version, in the language it read.
 - **Acceptance** — the manager accepts the current version of each type for
-  the Betrieb (`accept`): one append-only `legal_acceptance` row with the
+  the Betrieb (`accept_legal_document`): one append-only `legal_acceptance` row with the
   user, the time, the address and the browser. Activation needs both
   current versions accepted (`services/activation.py`).
 - **A system acceptance** (KAN-962 D4, Anto, 2026-12-10) — Nexotec's own test
@@ -245,9 +245,9 @@ def accept_legal_document(
     dealership: Dealership,
     document: LegalDocument,
     actor_id: uuid.UUID | None,
+    ip_address: str | None,
+    user_agent: str | None,
     system_reason: str | None = None,
-    ip_address: str | None = None,
-    user_agent: str | None = None,
     today: dt.date | None = None,
 ) -> LegalAcceptance:
     """The manager accepts `document` for the Betrieb (`actor_id`, the address
@@ -292,7 +292,7 @@ def accept_legal_document(
     )
     if existing is not None:
         return existing
-    system = audit_reason is not None
+    system = audit_reason is not None  # the address and the browser are a person's (A-1): none here
     row = LegalAcceptance(
         dealership_id=dealership.id,
         legal_document_id=document.id,
@@ -306,13 +306,6 @@ def accept_legal_document(
     )
     db.add(row)
     db.flush()
-    after = {
-        "documentType": document.document_type.value,
-        "version": document.version,
-        "language": document.language.value,
-    }
-    if system:
-        after["acceptedBy"] = "system"
     record_audit_event(
         db,
         entity_type="legal_acceptance",
@@ -320,7 +313,11 @@ def accept_legal_document(
         tenant_id=dealership.id,
         action="accept",
         actor_id=actor_id,
-        after=after,
+        after={
+            "documentType": document.document_type.value,
+            "version": document.version,
+            "language": document.language.value,
+        },
         reason=row.system_reason,
     )
     return row
