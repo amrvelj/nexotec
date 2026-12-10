@@ -59,6 +59,7 @@
     "blockTitle": "Change block",
     "order": "Order",
     "job": "Group",
+    "additionJob": "Addition {{number}}: {{name}}",
     "vehicle": "Vehicle",
     "replanSince": "Reschedule since {{since}}: {{cause}}",
     "causes": {

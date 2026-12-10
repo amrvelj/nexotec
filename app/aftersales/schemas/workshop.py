@@ -30,6 +30,9 @@ class ClockRead(CamelModel):
     order_number: str
     job_id: uuid.UUID
     job_name: str
+    # KAN-1104: n of an addition job «Ergänzung n» (ADR-332), else null; the phone composes
+    # «Ergänzung n: <jobName>» in the user's language. The job keeps its plain name.
+    job_addition_number: int | None
     position_id: uuid.UUID
     position_text: str
     user_id: uuid.UUID
@@ -166,6 +169,9 @@ class WorkshopJobRead(CamelModel):
     car_here: bool
     job_id: uuid.UUID
     job_name: str
+    # KAN-1104: n of an addition job «Ergänzung n» (ADR-332), else null; the phone composes
+    # «Ergänzung n: <jobName>» in the user's language. The job keeps its plain name.
+    job_addition_number: int | None
     answer_state: JobAnswerState
     stopped: bool
     positions: list[WorkshopPositionRead]
@@ -217,6 +223,9 @@ class WorkshopJobCardRead(CamelModel):
 
     job_id: uuid.UUID
     job_name: str
+    # KAN-1104: n of an addition job «Ergänzung n» (ADR-332), else null; the phone composes
+    # «Ergänzung n: <jobName>» in the user's language. The job keeps its plain name.
+    job_addition_number: int | None
     service_order_id: uuid.UUID
     order_number: str
     order_state: ServiceOrderState

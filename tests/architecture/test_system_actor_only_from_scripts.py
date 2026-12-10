@@ -6,9 +6,13 @@ into a create service is for seeds and scripts only.
 the rows and the `create` audit row then carry no actor, and the reason names
 the system that wrote them. An API call must never take that path — a request
 always has a person behind it, and the audit row names them. So nothing in
-`app/` passes `system_reason=` (the helper's own definition and the two
-services' parameters aside), and the two routes that create pass the
+`app/` passes `system_reason=` (the helper's own definition and the
+services' parameters aside), and the routes that create pass the
 principal's id. `scripts/` may.
+
+KAN-962 D4 (Anto, 2026-12-10): `accept_legal_document` is the third service on
+this path — the test Betrieb's seed accepts the legal texts without naming a
+person; the manager's route passes the principal's id.
 """
 
 import ast
@@ -17,9 +21,13 @@ from pathlib import Path
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _APP_ROOT = _REPO_ROOT / "app"
 
-_SYSTEM_PATH_SERVICES = {"create_dealership", "create_user"}
-# Where the two services live: only there may a call hand the reason on.
-_SERVICE_FILES = {"app/platform/organisation/services/dealership.py", "app/platform/identity/services/user.py"}
+_SYSTEM_PATH_SERVICES = {"create_dealership", "create_user", "accept_legal_document"}
+# Where the services live: only there may a call hand the reason on.
+_SERVICE_FILES = {
+    "app/platform/organisation/services/dealership.py",
+    "app/platform/identity/services/user.py",
+    "app/platform/identity/services/legal_documents.py",
+}
 
 
 def _calls(tree: ast.AST):
@@ -89,6 +97,18 @@ def test_the_create_routes_pass_the_principals_id():
     assert actors == ["principal.user_id", "principal.user_id"]
 
 
+def test_the_legal_acceptance_route_passes_the_principals_id():
+    source = (_APP_ROOT / "platform" / "administration" / "api" / "setup.py").read_text()
+    actors = [
+        ast.unparse(kw.value)
+        for name, call in _calls(ast.parse(source))
+        if name == "accept_legal_document"
+        for kw in call.keywords
+        if kw.arg == "actor_id"
+    ]
+    assert actors == ["principal.user_id"]
+
+
 def test_matches_the_shapes_it_exists_to_stop():
     assert _offences("svc.create_user(db, actor_id=None, system_reason='x')") == [
         "1: create_user(system_reason=…)",
@@ -108,6 +128,16 @@ def test_matches_the_shapes_it_exists_to_stop():
     assert _offences("def other():\n    f(system_reason='x')") == ["2: f(system_reason=…)"]
     assert _offences("create_user(db, actor_id=principal.user_id, **{'system_reason': 'x'})") == [
         "1: create_user(**…) cannot be judged"
+    ]
+
+
+def test_the_test_betriebs_seed_takes_it_for_its_betrieb_its_users_and_the_legal_texts():
+    source = (_REPO_ROOT / "scripts" / "seed_test_betrieb.py").read_text()
+    taken = sorted(o.split(": ", 1)[1] for o in _offences(source) if "system_reason" in o)
+    assert taken == [
+        "accept_legal_document(system_reason=…)",
+        "create_dealership(system_reason=…)",
+        "create_user(system_reason=…)",
     ]
 
 

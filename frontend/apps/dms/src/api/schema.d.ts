@@ -8803,6 +8803,24 @@ export interface components {
             /** Message */
             message: string;
         };
+        /**
+         * BookedJobRead
+         * @description The job of a work booking. `additionNumber`: n of an addition job «Ergänzung n»
+         *     (ADR-332), else null; the planner composes «Ergänzung n: <label>» in the user's language
+         *     (KAN-1104, ADR-345). Null too for a booking written before this change was deployed (no
+         *     backfill; additions exist since 2026-12-09).
+         */
+        BookedJobRead: {
+            /** Additionnumber */
+            additionNumber: number | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Label */
+            label: string;
+        };
         /** BookedResourceRead */
         BookedResourceRead: {
             kind: components["schemas"]["ResourceKind"];
@@ -8865,7 +8883,7 @@ export interface components {
              * Format: uuid
              */
             id: string;
-            job: components["schemas"]["LabelledIdRead"] | null;
+            job: components["schemas"]["BookedJobRead"] | null;
             kind: components["schemas"]["BookingKind"];
             /** Note */
             note: string | null;
@@ -9869,6 +9887,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Jobadditionnumber */
+            jobAdditionNumber: number | null;
             /**
              * Jobid
              * Format: uuid
@@ -11899,6 +11919,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Jobadditionnumber */
+            jobAdditionNumber: number | null;
             /**
              * Jobid
              * Format: uuid
@@ -13831,10 +13853,15 @@ export interface components {
              */
             legalDocumentId: string;
             /**
-             * Userid
-             * Format: uuid
+             * Systemreason
+             * @description Why the system accepted instead of a person (Nexotec's own test business, KAN-962 D4).
              */
-            userId: string;
+            systemReason?: string | null;
+            /**
+             * Userid
+             * @description The manager who accepted; null when the system accepted.
+             */
+            userId: string | null;
             /** Version */
             version: string;
         };
@@ -15696,6 +15723,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Jobadditionnumber */
+            jobAdditionNumber: number | null;
             /**
              * Jobid
              * Format: uuid
@@ -20386,6 +20415,8 @@ export interface components {
             countedMinutes: string;
             /** Done */
             done: boolean;
+            /** Jobadditionnumber */
+            jobAdditionNumber: number | null;
             /**
              * Jobid
              * Format: uuid
@@ -22139,6 +22170,8 @@ export interface components {
             answerState: components["schemas"]["JobAnswerState"];
             /** Carhere */
             carHere: boolean;
+            /** Jobadditionnumber */
+            jobAdditionNumber: number | null;
             /**
              * Jobid
              * Format: uuid
@@ -22180,6 +22213,8 @@ export interface components {
             /** Carhere */
             carHere: boolean;
             failedCheck: components["schemas"]["WorkshopFailedCheckRead"] | null;
+            /** Jobadditionnumber */
+            jobAdditionNumber: number | null;
             /**
              * Jobid
              * Format: uuid

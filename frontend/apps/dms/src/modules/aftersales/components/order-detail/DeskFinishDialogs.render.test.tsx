@@ -58,7 +58,7 @@ const DONE_FOR = {
 }
 
 const ADDED: OrderClockRead = {
-  id: 'clock-added', serviceOrderId: ORDER_ID, orderNumber: 'WA-2026-0406', jobId: JOB_ID, jobName: 'Jahresservice Flotte',
+  id: 'clock-added', serviceOrderId: ORDER_ID, orderNumber: 'WA-2026-0406', jobId: JOB_ID, jobName: 'Jahresservice Flotte', jobAdditionNumber: null,
   positionId: LABOUR_BY_TIME.id, positionText: LABOUR_BY_TIME.text, userId: 'user-marco', userLabel: 'Marco Mechaniker',
   startedAt: at('09:00'), stoppedAt: at('10:30'), stopCause: 'added_at_desk', clockedMinutes: '90.00', countedMinutes: '90.00',
   countedTimeFactor: null, corrections: [], recordedByLabel: 'Sandra Keller', recordedAt: at('16:00'),

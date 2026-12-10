@@ -78,6 +78,7 @@ def _read(db: Session, principal: Principal, order_id: uuid.UUID) -> BillingRead
                 position_id=t.position.id,
                 job_id=t.job.id,
                 job_name=t.job.name,
+                job_addition_number=t.job.addition_number,
                 text=t.position.text,
                 done=t.position.done_at is not None,
                 time_unit=t.position.time_unit,

@@ -14,7 +14,7 @@ import type {
 import { formatNumber } from '../../../../utils/format'
 import { wallClock, zurichDateTime, zurichToday } from '../../../planning'
 import type { AppointmentKind } from './AppointmentDialog'
-import { jobTitle } from './jobTitle'
+import { jobTitle } from '../../jobTitle'
 
 
 function span(booking: OrderBookingRead): string {

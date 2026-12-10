@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import type { ServiceOrderJobRead, ServiceOrderPositionRead } from '../../../../api/types'
 import { formatCurrencyChf } from '../../../../utils/format'
 import { decimal } from '../../serviceOrderOptions'
-import { jobTitle } from './jobTitle'
+import { jobTitle } from '../../jobTitle'
 
 /**
  * KAN-1005 PR-6 (Anto's D4 follow-up A, check 143): a line on an «Ergänzung» that asks a change of

@@ -36,7 +36,7 @@ const booking = (id: string, extra: Record<string, unknown>) => ({
     { resourceId: 'r-lea', kind: 'person', label: 'Lea Meier' },
   ],
   reference: { type: 'aftersales.order', id: 'o-1', label: 'Auftrag 1001' },
-  job: { id: 'j-1', label: 'Jahresservice' },
+  job: { id: 'j-1', label: 'Jahresservice', additionNumber: null },
   vehicle: { id: 'v-1', label: 'VW Golf ZH 123456' },
   note: null, replan: null, overruledWarnings: [], version: 2, ...extra,
 })
@@ -44,7 +44,7 @@ const WORK = booking('b-1', {})
 const MARKED = booking('b-2', {
   startsAt: '2027-03-01T12:00:00Z', endsAt: '2027-03-01T13:00:00Z',
   resources: [{ resourceId: 'r-lift', kind: 'workplace', label: 'Bühne 1' }],
-  reference: { type: 'aftersales.order', id: 'o-2', label: 'Auftrag 1002' }, job: { id: 'j-2', label: 'Bremsen' },
+  reference: { type: 'aftersales.order', id: 'o-2', label: 'Auftrag 1002' }, job: { id: 'j-2', label: 'Bremsen', additionNumber: null },
   replan: { cause: 'blocked', since: '2027-02-28T10:00:00Z', causedByBookingId: 'b-3', causedByResourceId: null },
   overruledWarnings: [{
     code: 'outside_working_hours', resourceId: 'r-lea', againstBookingId: null, change: 'booked',
@@ -182,6 +182,27 @@ describe('PlannerDayPage (KAN-809)', () => {
     const sent = backend.callsTo(/\/bookings\/b-1$/, 'PATCH')
     expect(sent).toHaveLength(2)
     expect((sent[1].body as { confirmedWarnings: unknown[] }).confirmedWarnings).toEqual([shown])
+  })
+
+  it('KAN-1104: names an addition job «Ergänzung n: <label>» on the grid and in the booking dialog', async () => {
+    const user = userEvent.setup()
+    const addition = booking('b-9', {
+      startsAt: '2027-03-01T13:30:00Z', endsAt: '2027-03-01T14:00:00Z',
+      resources: [{ resourceId: 'r-lea', kind: 'person', label: 'Lea Meier' }],
+      reference: { type: 'aftersales.order', id: 'o-9', label: 'Auftrag 1009' },
+      job: { id: 'j-9', label: 'Jahresservice', additionNumber: 2 },
+    })
+    install({ bookings: [WORK, addition] })
+    render()
+
+    const title = i18n.t('planner.booking.additionJob', { number: 2, name: 'Jahresservice' })
+    const grid = await screen.findByRole('group', { name: /Montag, 1\. März 2027, Hauptsitz/ })
+    expect(within(grid).getByRole('button', { name: new RegExp(`Auftrag 1009 · ${title}, 14:30 bis 15:00`) })).toBeInTheDocument()
+    expect(within(grid).getAllByRole('button', { name: /Auftrag 1001 · Jahresservice, 09:00 bis 10:30/ })).toHaveLength(2)
+
+    await user.click(await itemNamed('Auftrag 1009'))
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog).toHaveTextContent(`${i18n.t('planner.booking.job')}: ${title}`)
   })
 
   it('an overruled warning on a booking is shown with the name and the time, and the cause of «neu einplanen»', async () => {
