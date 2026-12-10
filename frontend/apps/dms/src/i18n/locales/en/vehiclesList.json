@@ -3,12 +3,26 @@
   "newVehicle": "New vehicle",
   "searchPlaceholder": "Search VIN, vehicle number, Stammnummer or plate…",
   "loadError": "Failed to load vehicles.",
+  "allVehiclesView": "All vehicles",
   "columns": {
     "vehicleNumber": "Vehicle no.",
     "vin": "VIN",
+    "make": "Brand",
+    "model": "Model",
+    "variant": "Variant",
+    "firstRegistrationDate": "First registration",
+    "mileage": "Mileage",
+    "status": "Status",
     "stammnummer": "Stammnummer",
+    "typeApprovalNumber": "Type approval no.",
     "matchStatus": "Catalogue match",
-    "status": "Status"
+    "identifierKind": "Identification",
+    "ausstattungCodes": "Equipment codes",
+    "extras": "Extras",
+    "eigenschaften": "Properties",
+    "providerAusstattung": "Equipment (provider)",
+    "createdAt": "Created",
+    "updatedAt": "Changed"
   },
   "matchStatus": {
     "matched": "Matched",
@@ -19,6 +33,10 @@
     "exported": "Exported",
     "scrapped": "Scrapped",
     "stolen": "Stolen"
+  },
+  "identifierKind": {
+    "vin": "VIN",
+    "chassis_number": "Chassis number"
   },
   "resolved": {
     "title": "Match found",
@@ -35,8 +53,8 @@
   },
   "emptyFilteredState": {
     "title": "No matching vehicles",
-    "description": "No vehicle matches your search.",
-    "action": "Clear search"
+    "description": "No vehicle matches your search or filters.",
+    "action": "Clear search and filters"
   },
   "selection": {
     "count": "{{count, number}} selected",

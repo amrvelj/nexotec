@@ -3,12 +3,26 @@
   "newVehicle": "Neues Fahrzeug",
   "searchPlaceholder": "VIN, Fahrzeugnummer, Stammnummer oder Kontrollschild suchen…",
   "loadError": "Fahrzeuge konnten nicht geladen werden.",
+  "allVehiclesView": "Alle Fahrzeuge",
   "columns": {
     "vehicleNumber": "Fahrzeugnr.",
     "vin": "VIN",
+    "make": "Marke",
+    "model": "Modell",
+    "variant": "Variante",
+    "firstRegistrationDate": "Erstinverkehrsetzung",
+    "mileage": "Kilometerstand",
+    "status": "Status",
     "stammnummer": "Stammnummer",
+    "typeApprovalNumber": "Typengenehmigungsnr.",
     "matchStatus": "Katalogabgleich",
-    "status": "Status"
+    "identifierKind": "Identifikation",
+    "ausstattungCodes": "Ausstattungscodes",
+    "extras": "Extras",
+    "eigenschaften": "Eigenschaften",
+    "providerAusstattung": "Ausstattung (Anbieter)",
+    "createdAt": "Erstellt",
+    "updatedAt": "Geändert"
   },
   "matchStatus": {
     "matched": "Zugeordnet",
@@ -19,6 +33,10 @@
     "exported": "Exportiert",
     "scrapped": "Verschrottet",
     "stolen": "Gestohlen"
+  },
+  "identifierKind": {
+    "vin": "VIN",
+    "chassis_number": "Chassisnummer"
   },
   "resolved": {
     "title": "Treffer gefunden",
@@ -35,8 +53,8 @@
   },
   "emptyFilteredState": {
     "title": "Keine passenden Fahrzeuge",
-    "description": "Kein Fahrzeug entspricht Ihrer Suche.",
-    "action": "Suche löschen"
+    "description": "Kein Fahrzeug entspricht Ihrer Suche oder Ihren Filtern.",
+    "action": "Suche und Filter zurücksetzen"
   },
   "selection": {
     "count": "{{count, number}} ausgewählt",
