@@ -174,7 +174,22 @@ and **no second factor** — this Betrieb only (Anto, 2026-12-03):
   policy refuses, writes nothing and the deploy goes on. A password the change
   itself refuses later (one reused) stops the seed there and names its
   variable; what it wrote before stays. It refuses every environment but staging
-  and the local ones.
+  and the local ones. Then, on every deploy as well:
+  - it accepts each current version of the terms of use and the DPA for the
+    Betrieb as a system entry, naming nobody (KAN-962 D4, Anto, 2026-12-10);
+  - it creates seven more staff (five technicians, parts, accounting) once, left
+    invited, never mailed and without a password: they cannot sign in;
+  - it sets the Betrieb up as its Geschäftsführer would in Dealer
+    Administration, through the application's own API in its process, signed
+    in as him (each deploy so writes his sign-in and sign-out and his last
+    sign-in time): what the setup checklist misses, three labour categories
+    with rates, two service packages, six people in the planner with working
+    hours, five workplaces. It completes a list while every entry is its own
+    and leaves a list the Betrieb changed as it is. A request the application
+    refuses stops the seed there, naming the step; the deploy goes on.
+  - Nexotec's starting sets (article groups, units, technician and workplace
+    types) arrive with the next delivery of events, as for every Betrieb; the
+    seed delivers none, because a delivery delivers every Betrieb's events.
 - **Signing in from a session:** `scripts/dev/staging-session manager`
   (or `seller`, `technician`) writes a Playwright storage state into the git
   directory; `browser.new_context(storage_state=…)` opens staging signed in.
@@ -185,8 +200,9 @@ and **no second factor** — this Betrieb only (Anto, 2026-12-03):
   still reads the global variant master data every Betrieb reads
   (`vehicle-catalogue.md`). Connecting it waits on auto-i-dat's answer about
   automated use of the test access.
-- Not yet (KAN-962 PR-2, PR-3): its complete set-up and sample records,
-  a reset, and «Ereignisse zustellen» for its Geschäftsführer.
+- Not yet (KAN-962 PR-4, PR-5): sample records; a reset, «Ereignisse
+  zustellen» for its Geschäftsführer, and its activation through the procedure
+  (until then the setup checklist does not judge it).
 
 ## The demo provider's code map (KAN-649)
 
