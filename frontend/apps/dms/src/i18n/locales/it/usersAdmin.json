@@ -10,7 +10,7 @@
   },
   "forbidden": {
     "title": "Solo per manager",
-    "body": "Solo un manager di questa azienda amministra i suoi utenti. Rivolgiti al tuo manager se ti serve una modifica."
+    "body": "Solo un manager di questa azienda amministra i suoi utenti. Si rivolga al suo manager se le serve una modifica."
   },
   "status": {
     "invited": "Invitato",
@@ -89,7 +89,7 @@
   },
   "emptyState": {
     "title": "Ancora nessun utente",
-    "description": "Invita il primo collega: sceglie da sé la password tramite l'invito."
+    "description": "Inviti il primo collega: sceglie da sé la password tramite l'invito."
   },
   "emptyFilteredState": {
     "title": "Nessun risultato",
@@ -107,20 +107,20 @@
     "selfDisabled": "Non per il proprio account",
     "handOver": "Trasferire le pratiche aperte",
     "suspendDisabledNotActive": "Solo un utente attivo può essere sospeso",
-    "editDisabledDeactivated": "Un utente disattivato non si modifica — prima riattivarlo"
+    "editDisabledDeactivated": "Un utente disattivato non si modifica — prima lo riattivi"
   },
   "actions": {
     "resendFailed": "Impossibile inviare l'invito.",
     "statusFailed": "Impossibile modificare lo stato.",
     "handOverFailed": "Non tutto è stato trasferito — {{groups}}. Queste pratiche restano per ora a questa persona; «Trasferire le pratiche aperte» riprova.",
     "handOverFailedAfterDeactivation": "Disattivato, ma non tutto è stato trasferito — {{groups}}. Queste pratiche restano per ora a questa persona; «Trasferire le pratiche aperte» nel menu di riga riprova.",
-    "validToCleared": "{{name}} è di nuovo attivo. La fine dell'accesso scaduta ({{date}}) è stata rimossa — se necessario, impostarne una nuova in «Modifica»."
+    "validToCleared": "{{name}} è di nuovo attivo. La fine dell'accesso scaduta ({{date}}) è stata rimossa — se necessario, ne imposti una nuova in «Modifica»."
   },
   "form": {
     "inviteTitle": "Invita utente",
     "editTitle": "Modifica {{name}}",
     "invite": "Invia l'invito",
-    "conflict": "Questo utente è stato modificato nel frattempo. Chiudi la finestra e riaprila.",
+    "conflict": "Questo utente è stato modificato nel frattempo. Chiuda la finestra e la riapra.",
     "sections": {
       "identity": "Identità",
       "organisation": "Organizzazione",
@@ -152,7 +152,7 @@
     "alsoHasAccessTo": "Ha accesso anche a",
     "isDealerManager": "Manager di questa azienda",
     "managerHint": "Amministra utenti, impostazioni e integrazioni. L'azienda mantiene sempre almeno un manager attivo.",
-    "managerSelfHint": "Il tuo contrassegno di manager viene modificato da un altro manager.",
+    "managerSelfHint": "Il suo contrassegno di manager viene modificato da un altro manager.",
     "delegations": "Può modificare i testi standard per",
     "delegationsHint": "Delega per categoria; il manager può sempre modificarli.",
     "validFrom": "Accesso dal",
@@ -193,12 +193,12 @@
       "not_owned": "{{what}}: questa persona non li segue (più).",
       "self": "{{what}}: la persona non può rilevare le proprie pratiche.",
       "colleague_not_active": "{{what}}: il collega scelto non è un utente attivo di questa azienda.",
-      "colleague_cannot_act_there": "{{what}}: {{count, number}} di queste appartengono a un'altra azienda in cui il collega scelto non lavora — scegliere «Non assegnare» (quell'azienda le trasferisce dalla propria coda) oppure un collega che vi è membro.",
-      "other": "{{what}}: questo gruppo non può essere trasferito così: scegli di nuovo."
+      "colleague_cannot_act_there": "{{what}}: {{count, number}} di queste appartengono a un'altra azienda in cui il collega scelto non lavora — scelga «Non assegnare» (quell'azienda le trasferisce dalla propria coda) oppure un collega che vi è membro.",
+      "other": "{{what}}: questo gruppo non può essere trasferito così: scelga di nuovo."
     },
     "missing": {
-      "reason": "Inserite un motivo.",
-      "decision": "Scegliete un collega o «Non assegnare».",
+      "reason": "Inserisca un motivo.",
+      "decision": "Scelga un collega o «Non assegnare».",
       "ownership": "Le pratiche di questo utente non sono ancora caricate.",
       "nothing": "Non c'è nulla da trasferire."
     }
@@ -225,9 +225,9 @@
     "grantAsManager": "Come manager",
     "grant": "Concedi accesso",
     "none": "Nessun accesso a un'altra azienda.",
-    "noneYouManage": "Qui figurano solo le aziende di cui sei tu stesso manager. Gli accessi ad altre aziende non ti vengono mostrati.",
-    "notYours": "Non sei manager di questa azienda: non puoi modificarne l'accesso.",
-    "failed": "Non è stato possibile modificare l'accesso. Riprova.",
-    "targetMissing": "Scegliete l'azienda a cui concedere l'accesso."
+    "noneYouManage": "Qui figurano solo le aziende di cui lei stesso è manager. Gli accessi ad altre aziende non le vengono mostrati.",
+    "notYours": "Non è manager di questa azienda: non può modificarne l'accesso.",
+    "failed": "Non è stato possibile modificare l'accesso. Riprovi.",
+    "targetMissing": "Scelga l'azienda a cui concedere l'accesso."
   }
 }

@@ -26,7 +26,7 @@
   },
   "emptyState": {
     "title": "Nessuna valutazione",
-    "description": "Crea una valutazione — con o senza contatto, offerta o veicolo registrato."
+    "description": "Crei una valutazione — con o senza contatto, offerta o veicolo registrato."
   },
   "emptyFilteredState": {
     "title": "Nessun risultato",
@@ -36,5 +36,5 @@
   "rowActions": {
     "open": "Apri"
   },
-  "markUsedError": "Non è stato possibile contrassegnare la valutazione come utilizzata. Riprovare."
+  "markUsedError": "Non è stato possibile contrassegnare la valutazione come utilizzata. Riprovi."
 }

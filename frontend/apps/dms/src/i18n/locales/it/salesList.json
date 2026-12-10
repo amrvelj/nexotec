@@ -26,11 +26,11 @@
   },
   "emptyState": {
     "title": "Nessuna offerta o contratto",
-    "description": "Crea un'offerta per iniziare."
+    "description": "Crei un'offerta per iniziare."
   },
   "emptyFilteredState": {
     "title": "Nessun risultato",
-    "description": "Modifica la ricerca.",
+    "description": "Modifichi la ricerca.",
     "action": "Reimposta ricerca"
   },
   "rowActions": {

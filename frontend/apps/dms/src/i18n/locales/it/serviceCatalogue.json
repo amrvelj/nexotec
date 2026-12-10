@@ -8,7 +8,7 @@
   "activateNamed": "Attivare {{name}}",
   "deactivate": "Disattivare",
   "deactivateNamed": "Disattivare {{name}}",
-  "empty": "Ancora nessun pacchetto. Nexotec non fornisce pacchetti: inserite i vostri.",
+  "empty": "Ancora nessun pacchetto. Nexotec non fornisce pacchetti: inserisca i suoi.",
   "readOnly": "Solo la direzione modifica il catalogo dei servizi.",
   "loadError": "Non è stato possibile caricare il catalogo dei servizi.",
   "saveError": "Non è stato possibile salvare il pacchetto.",
@@ -76,9 +76,9 @@
     "addText": "Aggiungere un testo"
   },
   "missing": {
-    "name": "Inserite un nome.",
-    "text": "Inserite il testo.",
-    "category": "Scegliete una categoria di lavoro.",
-    "time": "Inserite il tempo."
+    "name": "Inserisca un nome.",
+    "text": "Inserisca il testo.",
+    "category": "Scelga una categoria di lavoro.",
+    "time": "Inserisca il tempo."
   }
 }

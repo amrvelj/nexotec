@@ -1,14 +1,14 @@
 {
   "title": "Azienda",
-  "subtitle": "I dati anagrafici della vostra azienda: identità giuridica, indirizzi, coordinate bancarie, impostazioni commerciali, autorizzazioni e affiliazioni. Compaiono su contratti, fatture e QR-fattura.",
+  "subtitle": "I dati anagrafici della sua azienda: identità giuridica, indirizzi, coordinate bancarie, impostazioni commerciali, autorizzazioni e affiliazioni. Compaiono su contratti, fatture e QR-fattura.",
   "loadError": "I dati dell'azienda non sono stati caricati.",
   "saved": "Salvato.",
   "errors": {
     "managerOnly": "Solo un manager di questa azienda modifica i suoi dati anagrafici.",
-    "conflict": "I dati sono stati modificati altrove nel frattempo. Ricaricate la pagina e inserite di nuovo la modifica.",
-    "invalid": "Verificate i dati inseriti.",
+    "conflict": "I dati sono stati modificati altrove nel frattempo. Ricarichi la pagina e inserisca di nuovo la modifica.",
+    "invalid": "Verifichi i dati inseriti.",
     "uidTaken": "Questo IDI appartiene già a un'altra azienda.",
-    "invalidField": "Verificate il campo «{{field}}».",
+    "invalidField": "Verifichi il campo «{{field}}».",
     "bankingManagerOnly": "Solo un manager di questa azienda modifica le coordinate bancarie."
   },
   "legal": {
@@ -32,9 +32,9 @@
     "hrNumber": "Numero del registro di commercio",
     "hrNumberHint": "Compare nel piè di pagina dei documenti.",
     "confirmTitle": "Modifica dell'identità giuridica",
-    "confirmHint": "Ragione sociale, IDI e IVA compaiono su ogni contratto e ogni fattura. La modifica viene registrata a vostro nome.",
+    "confirmHint": "Ragione sociale, IDI e IVA compaiono su ogni contratto e ogni fattura. La modifica viene registrata a suo nome.",
     "confirmLabel": "Confermo che questi dati corrispondono al registro di commercio.",
-    "confirmFirst": "Confermate la modifica dell'identità giuridica.",
+    "confirmFirst": "Confermi la modifica dell'identità giuridica.",
     "auditNote": "Motivo (facoltativo)",
     "auditNotePlaceholder": "p. es. cambio di ragione sociale iscritto al RC il 1° ottobre"
   },
@@ -71,7 +71,7 @@
     "isAlreadyDefault": "È già il conto di fatturazione",
     "default": "Conto di fatturazione",
     "noneYet": "Nessuna coordinata bancaria. Senza conto di fatturazione non si può emettere alcuna fattura.",
-    "noDefault": "Nessun conto è impostato come conto di fatturazione. Scegliete quello che comparirà su fatture e QR-fattura.",
+    "noDefault": "Nessun conto è impostato come conto di fatturazione. Scelga quello che comparirà su fatture e QR-fattura.",
     "columns": {
       "label": "Denominazione",
       "holder": "Titolare",
@@ -88,13 +88,13 @@
       "qrReferenceType": "Riferimento sulla QR-fattura",
       "qrReferenceTypeHint": "Il riferimento QR richiede un QR-IBAN; riferimento creditore e «senza» usano l'IBAN ordinario.",
       "qrIban": "QR-IBAN",
-      "qrIbanHint": "Il QR-IBAN della vostra banca (numero d'istituto 30000–31999).",
+      "qrIbanHint": "Il QR-IBAN della sua banca (numero d'istituto 30000–31999).",
       "creditorReferencePrefix": "Prefisso del riferimento creditore",
       "creditorReferencePrefixHint": "Per abbinare automaticamente i pagamenti in entrata (camt.054).",
       "label": "Denominazione",
       "labelPlaceholder": "p. es. Officina, Acquisto veicoli",
       "isDefault": "Conto di fatturazione",
-      "isDefaultHint": "Compare su fatture e QR-fattura. Al massimo uno – lo scegliete esplicitamente."
+      "isDefaultHint": "Compare su fatture e QR-fattura. Al massimo uno – lo sceglie esplicitamente."
     },
     "qrTypes": {
       "non": "Senza riferimento",
@@ -147,7 +147,7 @@
   "licences": {
     "title": "Autorizzazioni e affiliazioni",
     "haendlerschild": "Targhe professionali (licenza di circolazione collettiva)",
-    "haendlerschildHint": "Le targhe U della vostra azienda con cantone emittente e scadenza della licenza – per prove e trasferimenti.",
+    "haendlerschildHint": "Le targhe U della sua azienda con cantone emittente e scadenza della licenza – per prove e trasferimenti.",
     "plate": "Targa",
     "canton": "Cantone",
     "expiresOn": "Valida fino al",
@@ -164,7 +164,7 @@
     "mfaEnforced": "Richiedere un secondo fattore a tutti gli utenti",
     "mfaEnforcedHint": "Ogni utente di questa azienda deve accedere, oltre che con la password, con un'app di autenticazione o una passkey. Per il personale Nexotec vale sempre.",
     "idleMinutes": "Disconnessione dopo un'inattività di",
-    "idleMinutesHint": "Tra {{min, number}} e {{max, number}} minuti. Lasciare vuoto per il valore di Nexotec.",
+    "idleMinutesHint": "Tra {{min, number}} e {{max, number}} minuti. Lasci vuoto per il valore di Nexotec.",
     "idlePlaceholder": "{{minutes, number}} minuti (Nexotec)",
     "absoluteHours": "Durata massima della sessione",
     "absoluteHoursHint": "Tra {{min, number}} e {{max, number}} ore dall'accesso. Ogni sessione termina al più tardi a mezzanotte.",
@@ -177,11 +177,11 @@
     "title": "Riprendi la configurazione da …",
     "intro": "Riprenda una sola volta i testi standard, le intestazioni del modello di documento, i modelli degli intervalli di numerazione, i gruppi di contatti e le impostazioni da un'altra azienda che gestisce anche lei. Le copie appartengono poi a questa azienda; le modifiche successive nell'altra azienda non hanno effetto qui.",
     "source": "Azienda di origine",
-    "sourcePlaceholder": "Scegliere un'azienda",
+    "sourcePlaceholder": "Scelga un'azienda",
     "subsets": "Cosa viene ripreso",
     "missing": {
-      "source": "Scegliete l'azienda da cui riprendere.",
-      "subsets": "Scegliete almeno un ambito."
+      "source": "Scelga l'azienda da cui riprendere.",
+      "subsets": "Scelga almeno un ambito."
     },
     "subset": {
       "standard_texts": "Testi standard",

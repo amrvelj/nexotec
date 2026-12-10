@@ -11,8 +11,12 @@ import {
   type ColumnRegistryEntry,
   DataGrid,
   defaultColumnLayout,
+  type FilterPredicate,
+  offeredPredicates,
+  type SavedView,
   type SortSpec,
   sortSpecToQueryParam,
+  ViewsAndFilters,
 } from '@nexotec/ui-kit'
 import { api } from '../../../api/client'
 import type { GridSchemaRead, PartsArticlePage, PartsArticleSummary } from '../../../api/types'
@@ -22,10 +26,12 @@ import { useActionBarLabels } from '../../../hooks/useActionBarLabels'
 import { useColumnPanelLabels } from '../../../hooks/useColumnPanelLabels'
 import { useDataGridLabels } from '../../../hooks/useDataGridLabels'
 import { useGridPreferences } from '../../../hooks/useGridPreferences'
+import { useSavedViews } from '../../../hooks/useSavedViews'
 import { useSortInUrl } from '../../../hooks/useSortInUrl'
 import { useUiPreferencesContext } from '../../../hooks/UiPreferencesContext'
+import { useViewsAndFiltersLabels } from '../../../hooks/useViewsAndFiltersLabels'
 import { sortableFieldsOf } from '../../../shared/gridSchema'
-import { articleHref } from '../partsOptions'
+import { applyArticleFilters, articleHref, buildArticleFilterFields, parseFiltersParam } from '../partsOptions'
 import { articleChangesOnItsPage, articleColumnRegistry, useArticleColumns } from './articleColumns'
 import { buildArticleRowMenu } from './articleRowMenu'
 
@@ -37,8 +43,9 @@ const DEFAULT_SORT: SortSpec[] = [{ field: 'number', direction: 'asc' }]
  * tab is the same data grid as a list (UI/UX Specification, «Overviews — The Data Grid»): T2's
  * columns and Columns panel, the server's search, sorted on the server over the served grid schema
  * (ADR-179), read page by page, search and sort in the URL (ADR-056), layout and density the
- * user's; each row opens its article, its row menu is T2's (ADR-061). Filters on collection tabs
- * are a ticket of their own.
+ * user's; each row opens its article, its row menu is T2's (ADR-061). Its filters are T2's, from the
+ * same served schema and sent the same way (KAN-1070), with saved views in the one control
+ * (ADR-058); the filters sit in the URL as `articlesFilters`, beside the tab's search and sort.
  */
 export function SupplierArticlesGrid({ contactId }: { contactId: string }) {
   const { t } = useTranslation()
@@ -51,6 +58,9 @@ export function SupplierArticlesGrid({ contactId }: { contactId: string }) {
   const labels = useDataGridLabels()
   const actionBarLabels = useActionBarLabels()
   const columnPanelLabels = useColumnPanelLabels()
+  const viewsAndFiltersLabels = useViewsAndFiltersLabels()
+  const savedViews = useSavedViews(GRID_KEY)
+  const [appliedViewId, setAppliedViewId] = useState<string | null>(null)
   const { density, setDensity } = useUiPreferencesContext()
   // The search is the server's (decision 141), in the URL beside the tab (ADR-056).
   const [searchParams, setSearchParams] = useSearchParams()
@@ -80,17 +90,39 @@ export function SupplierArticlesGrid({ contactId }: { contactId: string }) {
   const sortableFields = useMemo(() => sortableFieldsOf(gridSchema), [gridSchema])
   // A sort the schema does not offer is narrowed away, never sent.
   const sort = urlSort.filter((s) => sortableFields.has(s.field))
+  const filterFields = useMemo(() => buildArticleFilterFields(t, gridSchema), [t, gridSchema])
+  // A predicate from the URL or a saved view that this grid does not send is neither sent nor shown (ADR-102).
+  const filtersParam = searchParams.get('articlesFilters')
+  const predicates = useMemo(() => offeredPredicates(parseFiltersParam(filtersParam), filterFields), [filtersParam, filterFields])
+  const setPredicates = (next: FilterPredicate[]) =>
+    setSearchParams(
+      (prev) => {
+        const params = new URLSearchParams(prev)
+        if (next.length > 0) params.set('articlesFilters', JSON.stringify(next))
+        else params.delete('articlesFilters')
+        return params
+      },
+      { replace: true },
+    )
+  const applyView = (view: SavedView) => {
+    setAppliedViewId(view.id)
+    if (view.snapshot.sort) setSort(view.snapshot.sort)
+    if (view.snapshot.columnLayout) gridPrefs.setColumnLayout(view.snapshot.columnLayout)
+    setPredicates(view.snapshot.filters ?? [])
+  }
+  const currentViewName = (appliedViewId && savedViews.views.find((v) => v.id === appliedViewId)?.name) || t('parts.supplier.allArticlesView')
   const columns = useArticleColumns()
   const columnRegistry: ColumnRegistryEntry[] = useMemo(() => articleColumnRegistry(columns, gridSchema), [columns, gridSchema])
   const columnLayout = useMemo(() => gridPrefs.columnLayout ?? defaultColumnLayout(columnRegistry), [gridPrefs.columnLayout, columnRegistry])
 
   const sortParam = sortSpecToQueryParam(sort)
   const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading, isError, refetch, isRefetching } = useInfiniteQuery({
-    queryKey: ['parts-articles', dealershipId, GRID_KEY, contactId, sortParam, debouncedQuery],
+    queryKey: ['parts-articles', dealershipId, GRID_KEY, contactId, sortParam, debouncedQuery, predicates],
     queryFn: ({ pageParam }: { pageParam: string | null }) => {
       const params = new URLSearchParams({ supplierContactId: contactId, limit: '50' })
       if (sortParam) params.set('sort', sortParam)
       if (debouncedQuery) params.set('q', debouncedQuery)
+      applyArticleFilters(params, predicates, filterFields)
       if (pageParam) params.set('cursor', pageParam)
       return api.get<PartsArticlePage>(`${base}?${params.toString()}`)
     },
@@ -111,6 +143,28 @@ export function SupplierArticlesGrid({ contactId }: { contactId: string }) {
         onDensityChange={setDensity}
         onRefresh={() => void refetch()}
         refreshing={isRefetching}
+        filterSlot={
+          <ViewsAndFilters
+            labels={viewsAndFiltersLabels}
+            currentViewName={currentViewName}
+            views={savedViews.views}
+            onApplyView={applyView}
+            onSaveCurrentAsView={(name) => savedViews.saveView(name, { sort, columnLayout: gridPrefs.columnLayout ?? undefined, filters: predicates })}
+            onDeleteView={savedViews.deleteView}
+            onSetDefaultView={savedViews.setDefaultView}
+            fields={filterFields}
+            narrowPredicates={(stored) => offeredPredicates(stored, filterFields)}
+            predicates={predicates}
+            onPredicatesChange={(next) => {
+              setPredicates(next)
+              setAppliedViewId(null)
+            }}
+            onResetFilters={() => {
+              setPredicates([])
+              setAppliedViewId(null)
+            }}
+          />
+        }
         columnsSlot={
           <ColumnConfigPanel registry={columnRegistry} layout={columnLayout} onLayoutChange={gridPrefs.setColumnLayout} labels={columnPanelLabels} />
         }
@@ -141,7 +195,7 @@ export function SupplierArticlesGrid({ contactId }: { contactId: string }) {
         onRetry={() => (schemaFailed ? void refetchSchema() : void refetch())}
         total={data?.pages[0]?.total ?? null}
         totalIsEstimate={data?.pages[0]?.totalIsEstimate ?? false}
-        isFiltered={debouncedQuery !== ''}
+        isFiltered={debouncedQuery !== '' || predicates.length > 0}
         columnLayout={columnLayout}
         onColumnLayoutChange={gridPrefs.setColumnLayout}
         labels={labels}

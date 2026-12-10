@@ -38,7 +38,7 @@
     "title": "Connetti {{provider}}",
     "testAccessHint": "Sandbox è l'ambiente di test di auto-i-dat: solo con l'account di servizio (Client-ID e Client-Secret), mai con il token personale, e solo in ambienti di test. Sul server di produzione Nexotec rifiuta una connessione Sandbox.",
     "secretFailed": "Connessione creata, non è stato possibile salvare il secret: {{reason}}",
-    "secretFailedRepair": "Impostare il secret sulla scheda della connessione con «Imposta secret».",
+    "secretFailedRepair": "Imposti il secret sulla scheda della connessione con «Imposta secret».",
     "secretFailedFallback": "La richiesta non è stata eseguita.",
     "toConnection": "Alla connessione"
   },
@@ -58,7 +58,7 @@
   },
   "rotateModal": {
     "title": "Rinnova secret — {{name}}",
-    "hint": "Inserire un nuovo valore solo per i campi da sostituire — il rinnovo sostituisce, non legge mai il valore attuale.",
+    "hint": "Inserisca un nuovo valore solo per i campi da sostituire — il rinnovo sostituisce, non legge mai il valore attuale.",
     "savedBeforeRefusal": "Già rinnovati: {{slots}}. Rifiutato per «{{refused}}»:",
     "titleSet": "Imposta secret — {{name}}",
     "notSet": "non impostato"
@@ -77,7 +77,7 @@
   },
   "emptyFilteredState": {
     "title": "Nessuna connessione corrispondente",
-    "description": "Prova una ricerca diversa."
+    "description": "Provi una ricerca diversa."
   },
   "deleteModal": {
     "title": "Elimina connessione — {{name}}",

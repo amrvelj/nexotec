@@ -1,6 +1,6 @@
 {
   "title": "Testi standard",
-  "subtitle": "Le formulazioni dei Suoi documenti e messaggi — in quattro lingue, con segnaposto.",
+  "subtitle": "Le formulazioni dei suoi documenti e messaggi — in quattro lingue, con segnaposto.",
   "disclaimer": "I testi forniti sono modelli redatti secondo l'uso svizzero, non una consulenza legale. La preghiamo di verificarli prima di utilizzarli.",
   "newText": "Nuovo testo",
   "loadError": "Non è stato possibile caricare i testi standard.",
@@ -58,10 +58,10 @@
     "seedChanged": "Modello modificato — da verificare"
   },
   "missing": {
-    "appliesTo": "Scegliete per che cosa viene usato il testo.",
-    "slot": "Scegliete la posizione nel documento.",
-    "title": "Inserite una denominazione.",
-    "body": "Inserite il testo.",
+    "appliesTo": "Scelga per che cosa viene usato il testo.",
+    "slot": "Scelga la posizione nel documento.",
+    "title": "Inserisca una denominazione.",
+    "body": "Inserisca il testo.",
     "unchanged": "Il testo è invariato — non c’è nulla da salvare."
   },
   "fields": {
@@ -84,13 +84,13 @@
     "missingLanguage": "mancante",
     "templateHint": "Questo è il modello fornito. Lo salvi per adottarlo come testo proprio; il modello stesso resta invariato.",
     "templateHintReadOnly": "Questo è il modello fornito.",
-    "seedChangedTitle": "Il modello è stato modificato — verifichi il Suo testo",
-    "seedChangedHint": "Il Suo testo resta invariato. Il modello attuale è il seguente:",
+    "seedChangedTitle": "Il modello è stato modificato — verifichi il suo testo",
+    "seedChangedHint": "Il suo testo resta invariato. Il modello attuale è il seguente:",
     "currentTemplate": "Modello attuale",
     "markReviewed": "Segna come verificato",
     "placeholders": "Inserisci segnaposto",
     "preview": "Anteprima",
-    "previewHint": "Con dati di esempio; nome e telefono della Sua azienda sono reali.",
+    "previewHint": "Con dati di esempio; nome e telefono della sua azienda sono reali.",
     "previewEmpty": "Nessun testo.",
     "previewFailed": "Questo testo non può essere stampato così:",
     "resetToTemplate": "Ripristina il modello",

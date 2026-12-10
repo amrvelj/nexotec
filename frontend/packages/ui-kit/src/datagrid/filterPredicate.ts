@@ -331,3 +331,78 @@ function formatNumberValue(value: number, format: NonNullable<FilterFieldDef["nu
   if (format === "ungrouped") return String(value);
   return formatNumber(value);
 }
+
+/** A row's value for one filter field, as a grid that filters in the browser reads it. */
+export type BrowserFilterValue = string | number | boolean | null | undefined;
+
+function browserMatch(
+  predicate: FilterPredicate,
+  raw: BrowserFilterValue,
+  collator: Intl.Collator,
+  locale: string | undefined
+): boolean {
+  const empty = raw === null || raw === undefined || raw === "";
+  switch (predicate.type) {
+    case "text": {
+      const wanted = String(predicate.value ?? "");
+      if (predicate.condition === "notEquals") return empty || collator.compare(String(raw), wanted) !== 0;
+      if (empty) return false;
+      if (predicate.condition === "equals") return collator.compare(String(raw), wanted) === 0;
+      if (predicate.condition === "contains") {
+        return String(raw).toLocaleLowerCase(locale).includes(wanted.toLocaleLowerCase(locale));
+      }
+      break;
+    }
+    case "select":
+      if (predicate.condition === "is") return !empty && String(raw) === String(predicate.value);
+      if (predicate.condition === "isNot") return empty || String(raw) !== String(predicate.value);
+      break;
+    case "boolean":
+      if (predicate.condition === "is") return raw === (predicate.value ?? true);
+      break;
+    case "number": {
+      if (empty) return false;
+      const n = Number(raw);
+      const v = Number(predicate.value);
+      switch (predicate.condition) {
+        case "equals":
+          return n === v;
+        case "greaterThan":
+          return n > v;
+        case "lessThan":
+          return n < v;
+        case "atLeast":
+          return n >= v;
+        case "atMost":
+          return n <= v;
+        case "between":
+          return n >= v && n <= Number(predicate.valueTo);
+      }
+      break;
+    }
+    case "date":
+      break;
+  }
+  throw new Error(`filterRowsInBrowser cannot apply ${predicate.type}:${predicate.condition}`);
+}
+
+/**
+ * KAN-1070 (ADR-338): the filters of a grid that reads its rows whole and sorts them in the browser
+ * (a short list, ADR-158 — a Betrieb's suppliers), applied where it sorts. Pass the predicates
+ * already narrowed by `offeredPredicates`, and `valueOf` the row's value for a field id. Text is
+ * compared as the browser sort compares it (case and accents ignored, `contains` ignores case);
+ * a number compares as a number. A row without a value fails every condition except the
+ * exclusions («ist nicht», «ist ungleich»), which keep it — as the list endpoints do (ADR-102).
+ * A date condition is not applied in the browser: a field that offers one throws, never filters
+ * quietly wrong.
+ */
+export function filterRowsInBrowser<T>(
+  rows: readonly T[],
+  predicates: readonly FilterPredicate[],
+  valueOf: (row: T, fieldId: string) => BrowserFilterValue,
+  locale?: string
+): T[] {
+  if (predicates.length === 0) return [...rows];
+  const collator = new Intl.Collator(locale, { sensitivity: "base" });
+  return rows.filter((row) => predicates.every((p) => browserMatch(p, valueOf(row, p.fieldId), collator, locale)));
+}

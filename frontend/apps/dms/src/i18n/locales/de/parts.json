@@ -203,7 +203,7 @@
     "inHouse": "Ein Artikel «im Haus, wird nicht bestellt» wird nicht am Lager geführt.",
     "takeOffTitle": "Aus dem Lager nehmen",
     "everywhere": "An allen Standorten",
-    "takeOffText": "{{number}} · {{name}} wird an {{location}} nicht mehr am Lager geführt; der Lagerplatz {{place}}, Minimum, Sollbestand und bevorzugter Lieferant dort entfallen.",
+    "takeOffText": "{{number}} · {{name}} wird bei {{location}} nicht mehr am Lager geführt; der Lagerplatz {{place}}, Minimum, Sollbestand und bevorzugter Lieferant dort entfallen.",
     "takeOffAllText": "{{number}} · {{name}} wird an keinem Standort mehr am Lager geführt; Lagerplätze, Minimum, Sollbestand und bevorzugte Lieferanten entfallen.",
     "withoutStockAfter": "Danach ist er ein Artikel ohne Lagerführung.",
     "takeOffError": "Der Artikel konnte nicht aus dem Lager genommen werden.",
@@ -228,7 +228,8 @@
       "name": "Lieferant"
     },
     "noneHint": "Die Rolle «Lieferant» geben Sie einem Geschäftskontakt in den Kontakten.",
-    "searchPlaceholder": "Lieferant, Nummer oder «Bestellen bis» suchen …"
+    "searchPlaceholder": "Lieferant, Nummer oder «Bestellen bis» suchen …",
+    "allView": "Alle Lieferanten"
   },
   "supplier": {
     "accountNumber": "Unsere Kundennummer",
@@ -266,6 +267,7 @@
     },
     "openInParts": "Im Bereich Teile öffnen",
     "sectionLoadError": "Die Teiledaten des Lieferanten konnten nicht geladen werden.",
-    "sectionLoadErrorHint": "Versuchen Sie es erneut oder öffnen Sie den Lieferanten unter Teile › Lieferanten."
+    "sectionLoadErrorHint": "Versuchen Sie es erneut oder öffnen Sie den Lieferanten unter Teile › Lieferanten.",
+    "allArticlesView": "Alle Artikel"
   }
 }

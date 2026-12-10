@@ -1,6 +1,6 @@
 {
   "subtitle": "Le persone e le postazioni di lavoro che la pianificazione prenota, per sede, i loro tipi e qualifiche, e la griglia della pianificazione.",
-  "readOnly": "Solo la direzione modifica le risorse della pianificazione; potete consultare le voci.",
+  "readOnly": "Solo la direzione modifica le risorse della pianificazione; può consultare le voci.",
   "loadError": "Non è stato possibile caricare le risorse della pianificazione.",
   "saveError": "Non è stato possibile salvare la modifica.",
   "settings": {
@@ -10,7 +10,7 @@
     "badge": "Modello",
     "confirm": "Confermare",
     "confirmNamed": "Confermare: {{name}}",
-    "note": "Le voci «Modello» provengono dal set iniziale di Nexotec. Confermatele o adattatele."
+    "note": "Le voci «Modello» provengono dal set iniziale di Nexotec. Le confermi o le adatti."
   },
   "workplaceTypes": {
     "title": "Tipi di postazione",
@@ -40,10 +40,10 @@
   },
   "entryDialog": {
     "name": "Nome",
-    "nameHint": "Il nome si applica in ogni lingua per cui non inserite una traduzione.",
+    "nameHint": "Il nome si applica in ogni lingua per cui non inserisce una traduzione.",
     "translation": "Nome in {{language}}",
     "rank": "Rango",
-    "rankHint": "Un numero intero da 1 a 99. Lasciate vuoto se non vale alcun rango.",
+    "rankHint": "Un numero intero da 1 a 99. Lasci vuoto se non vale alcun rango.",
     "rankInvalid": "Un rango è un numero intero da 1 a 99.",
     "factor": "Fattore del tempo computato",
     "factorHint": "Tempo computato = tempo timbrato × fattore, da 0.01 a 9.99. Vuoto: conta il tempo timbrato.",
@@ -82,7 +82,7 @@
     "editNamed": "Modificare: {{name}}",
     "delete": "Eliminare",
     "deleteNamed": "Eliminare: {{name}}",
-    "deleteInUse": "Una risorsa utilizza questa voce. Modificate prima la risorsa.",
+    "deleteInUse": "Una risorsa utilizza questa voce. Modifichi prima la risorsa.",
     "deleteBody": "«{{name}}» sarà eliminato. L'operazione non può essere annullata.",
     "deactivate": "Disattivare",
     "deactivateNamed": "Disattivare: {{name}}",
@@ -109,7 +109,7 @@
     "allLocations": "Tutte le sedi",
     "addPerson": "Aggiungere una persona",
     "addWorkplace": "Aggiungere una postazione",
-    "empty": "Ancora nessuna risorsa. Aggiungete persone e postazioni di lavoro affinché la pianificazione possa prenotarle.",
+    "empty": "Ancora nessuna risorsa. Aggiunga persone e postazioni di lavoro affinché la pianificazione possa prenotarle.",
     "emptyAtLocation": "Questa sede non ha ancora risorse.",
     "locationInactive": "Sede inattiva",
     "tableLabel": "Risorse della sede {{location}}"
@@ -145,10 +145,10 @@
     "invalid": "Gli orari di {{day}} non concordano: ogni fascia termina dopo il suo inizio e la seconda inizia dopo la fine della prima."
   },
   "missing": {
-    "name": "Inserite un nome.",
-    "person": "Scegliete una persona.",
-    "workplaceName": "Inserite il nome della postazione.",
-    "location": "Scegliete una sede.",
+    "name": "Inserisca un nome.",
+    "person": "Scelga una persona.",
+    "workplaceName": "Inserisca il nome della postazione.",
+    "location": "Scelga una sede.",
     "sortOrderInvalid": "L'ordine è un numero intero da 0 a 9999."
   }
 }

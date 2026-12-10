@@ -1,5 +1,5 @@
-import type { FilterFieldDef, FilterPredicate } from '@nexotec/ui-kit'
-import type { AreaSettingsRead, GridSchemaRead, PriceEntry } from '../../api/types'
+import { type BrowserFilterValue, type FilterFieldDef, type FilterPredicate, filterRowsInBrowser } from '@nexotec/ui-kit'
+import type { AreaSettingsRead, GridSchemaRead, PartsSupplierRead, PriceEntry } from '../../api/types'
 import { filterFieldsFromGridSchema, listQueryFilter } from '../../shared/gridSchema'
 import { formatCurrencyChf } from '../../utils/format'
 
@@ -86,4 +86,61 @@ export function pricesEnteredAt(area: AreaSettingsRead | undefined, locationId: 
   const slot = own && own.isSet && own.fitsDeclaration ? own : setting.dealership
   const choice = slot.isSet && slot.fitsDeclaration ? slot.value?.choice : null
   return choice === 'net' || choice === 'gross' ? choice : null
+}
+
+/** T14's text fields (KAN-1070): every column but the two day counts, labelled as the columns are. */
+const SUPPLIER_TEXT_FIELDS = [
+  ['name', 'parts.suppliers.columns.name'],
+  ['accountNumber', 'parts.supplier.accountNumber'],
+  ['orderCutoff', 'parts.supplier.orderCutoff'],
+  ['deliveryTimes', 'parts.supplier.deliveryTimes'],
+  ['shopUrl', 'parts.supplier.shopUrl'],
+  ['orderEmail', 'parts.supplier.orderEmail'],
+] as const
+const SUPPLIER_DAY_FIELDS = [
+  ['returnDays', 'parts.supplier.returnDays'],
+  ['oldPartsReturnDays', 'parts.supplier.oldPartsReturnDays'],
+] as const
+
+/** T14 «Lieferanten»'s filter fields (KAN-1070; every column filterable, Anto 2026-10-26): one per
+ * column, keyed by the column id, with only the conditions `filterSuppliers` applies. */
+export function buildSupplierFilterFields(t: Translate): FilterFieldDef[] {
+  return [
+    ...SUPPLIER_TEXT_FIELDS.map(([id, key]): FilterFieldDef => ({ id, label: t(key), type: 'text', conditions: ['contains', 'equals', 'notEquals'] })),
+    ...SUPPLIER_DAY_FIELDS.map(([id, key]): FilterFieldDef => ({
+      id,
+      label: t(key),
+      type: 'number',
+      numberFormat: 'ungrouped',
+      conditions: ['equals', 'atLeast', 'atMost'],
+    })),
+  ]
+}
+
+/** T14 reads its suppliers whole and sorts them in the browser (ADR-158), so it filters them there
+ * too (ADR-338): the predicates `offeredPredicates` kept, applied to the rows by the kit's
+ * `filterRowsInBrowser`. `architecture/grid-filters-are-applied.test.ts` runs every offered field
+ * and condition through it. */
+export function filterSuppliers(
+  rows: readonly PartsSupplierRead[],
+  predicates: FilterPredicate[],
+  fields: FilterFieldDef[],
+  locale?: string,
+): PartsSupplierRead[] {
+  const offered = new Set(fields.map((field) => field.id))
+  const valueOf = (row: PartsSupplierRead, fieldId: string): BrowserFilterValue =>
+    offered.has(fieldId) ? (row[fieldId as keyof PartsSupplierRead] as BrowserFilterValue) : undefined
+  return filterRowsInBrowser(rows, predicates, valueOf, locale)
+}
+
+/** A grid's filters as its URL carries them (ADR-056): the predicates as JSON. A hand-edited or
+ * truncated URL opens with no filters rather than failing. */
+export function parseFiltersParam(raw: string | null): FilterPredicate[] {
+  if (!raw) return []
+  try {
+    const parsed: unknown = JSON.parse(raw)
+    return Array.isArray(parsed) ? (parsed as FilterPredicate[]) : []
+  } catch {
+    return []
+  }
 }

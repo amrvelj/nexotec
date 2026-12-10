@@ -1,5 +1,5 @@
 {
-  "readOnly": "Solo la direzione modifica queste voci; potete consultarle.",
+  "readOnly": "Solo la direzione modifica queste voci; può consultarle.",
   "loadError": "Non è stato possibile caricare le voci.",
   "saveError": "Non è stato possibile salvare la modifica.",
   "settings": {
@@ -9,13 +9,13 @@
     "title": "Gruppi di articoli",
     "note": "Ogni articolo appartiene a un gruppo di articoli. Un nuovo articolo propone il gruppo contrassegnato come «Predefinito». Senza un gruppo di articoli non è possibile inserire articoli.",
     "add": "Aggiungere un gruppo di articoli",
-    "empty": "Ancora nessun gruppo di articoli. Inserite il primo per poter inserire articoli.",
+    "empty": "Ancora nessun gruppo di articoli. Inserisca il primo per poter inserire articoli.",
     "createTitle": "Aggiungere un gruppo di articoli",
     "editTitle": "Modificare il gruppo di articoli",
     "deleteTitle": "Eliminare il gruppo di articoli",
     "noMarkup": "Nessun ricarico",
     "markupValue": "{{percent}} %",
-    "withoutAsking": "Senza richiesta",
+    "withoutAsking": "Senza conferma",
     "pairwise": "A coppie",
     "defaultBadge": "Predefinito",
     "makeDefault": "Impostare come predefinito",
@@ -26,7 +26,7 @@
     "badge": "Modello",
     "confirm": "Confermare",
     "confirmNamed": "Confermare: {{name}}",
-    "note": "Le voci «Modello» provengono dal set iniziale di Nexotec. Confermatele o adattatele.",
+    "note": "Le voci «Modello» provengono dal set iniziale di Nexotec. Le confermi o le adatti.",
     "confirmError": "Non è stato possibile confermare la voce."
   },
   "units": {
@@ -68,23 +68,23 @@
       "deleteTitle": "Eliminare il motivo di chiusura di un resto"
     },
     "write_off": {
-      "title": "Motivi di uno scarico a perdita",
+      "title": "Motivi di uno scarico per perdita",
       "add": "Aggiungere un motivo",
       "empty": "Nessun motivo inserito: il motivo viene digitato.",
-      "createTitle": "Aggiungere un motivo di scarico a perdita",
-      "editTitle": "Modificare il motivo di scarico a perdita",
-      "deleteTitle": "Eliminare il motivo di scarico a perdita"
+      "createTitle": "Aggiungere un motivo di scarico per perdita",
+      "editTitle": "Modificare il motivo di scarico per perdita",
+      "deleteTitle": "Eliminare il motivo di scarico per perdita"
     }
   },
   "entryDialog": {
     "name": "Nome",
-    "nameHint": "Il nome si applica in ogni lingua per cui non inserite una traduzione.",
+    "nameHint": "Il nome si applica in ogni lingua per cui non inserisce una traduzione.",
     "translation": "Nome in {{language}}",
     "markup": "Ricarico in percento",
     "markupHint": "Il ricarico sul prezzo d'acquisto, da 0 a 9999.99 %. Serve a proporre un prezzo di vendita solo se l'articolo non ha né un prezzo fissato a mano né un prezzo di listino. Vuoto: dal prezzo d'acquisto non viene proposto alcun prezzo.",
     "markupInvalid": "Il ricarico è compreso tra 0 e 9999.99 %.",
-    "withoutAsking": "Può essere aggiunto senza richiesta",
-    "withoutAskingHint": "Gli articoli a magazzino di questo gruppo possono essere aggiunti a un ordine accettato senza chiedere, finché il limite basta. La posizione è contrassegnata «Aggiunto senza richiesta».",
+    "withoutAsking": "Può essere aggiunto senza conferma",
+    "withoutAskingHint": "Gli articoli a magazzino di questo gruppo possono essere aggiunti a un ordine accettato senza chiedere, finché il limite basta. La posizione è contrassegnata «Aggiunto senza conferma».",
     "pairwise": "A coppie",
     "pairwiseHint": "Gli articoli di questo gruppo si montano a coppie. Se c'è un solo pezzo e non arriva altro, Nexotec chiede: dividere, oppure rendere ciò che è arrivato e ordinare tutto di nuovo.",
     "takesDecimals": "Accetta decimali",
@@ -99,7 +99,7 @@
   "columns": {
     "name": "Nome",
     "markup": "Ricarico",
-    "withoutAsking": "Senza richiesta",
+    "withoutAsking": "Senza conferma",
     "pairwise": "A coppie",
     "takesDecimals": "Quantità",
     "actions": "Azioni"
@@ -112,6 +112,6 @@
     "deleteBody": "«{{name}}» sarà eliminato. L'operazione non può essere annullata."
   },
   "missing": {
-    "name": "Inserite un nome."
+    "name": "Inserisca un nome."
   }
 }

@@ -73,7 +73,7 @@
     "error": "Non è stato possibile attivare l'azienda.",
     "documentsError": "Non è stato possibile caricare i documenti.",
     "missing": {
-      "accept": "Confermate di aver letto e di accettare «{{title}}».",
+      "accept": "Confermi di aver letto e di accettare «{{title}}».",
       "documents": "I documenti non sono ancora caricati."
     }
   },
@@ -125,10 +125,10 @@
       "submit": "Pubblicare",
       "error": "Non è stato possibile pubblicare la versione.",
       "missing": {
-        "version": "Inserite una versione.",
-        "effectiveDate": "Inserite la data «Valido dal».",
-        "title": "Inserite un titolo.",
-        "body": "Inserite il testo."
+        "version": "Inserisca una versione.",
+        "effectiveDate": "Inserisca la data «Valido dal».",
+        "title": "Inserisca un titolo.",
+        "body": "Inserisca il testo."
       }
     }
   },

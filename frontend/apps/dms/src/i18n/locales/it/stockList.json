@@ -49,12 +49,12 @@
   },
   "emptyState": {
     "title": "Nessun veicolo a magazzino",
-    "description": "Aggiungi un veicolo al magazzino per iniziare.",
+    "description": "Aggiunga un veicolo al magazzino per iniziare.",
     "descriptionReadOnly": "I veicoli appaiono qui non appena l'azienda li aggiunge al magazzino."
   },
   "emptyFilteredState": {
     "title": "Nessun risultato",
-    "description": "Modifica la ricerca o i filtri.",
+    "description": "Modifichi la ricerca o i filtri.",
     "action": "Reimposta filtri"
   },
   "rowActions": {

@@ -208,4 +208,30 @@ describe('the suppliers (KAN-963, T14)', () => {
     expect(await screen.findByText('Teile Muster AG')).toBeTruthy()
     expect(screen.getByTestId('where').textContent).toBe('/parts/suppliers')
   })
+
+  it('a filter in the URL narrows the list in the browser, every column filterable (KAN-1070)', async () => {
+    installFakeBackend([
+      {
+        method: 'GET',
+        match: SUPPLIERS,
+        handler: () => ({
+          items: [supplier(), supplier({ contactId: 'contact-8', name: 'Beispiel Autoteile AG', returnDays: 30 })],
+          nextCursor: null,
+          total: 2,
+          totalIsEstimate: false,
+        }),
+      },
+    ])
+    const filters = encodeURIComponent(JSON.stringify([{ id: 'f1', fieldId: 'returnDays', type: 'number', condition: 'atLeast', value: 20 }]))
+    renderWithProviders(
+      <Routes>
+        <Route path="/parts/suppliers" element={<SuppliersListPage />} />
+      </Routes>,
+      { route: `/parts/suppliers?filters=${filters}` },
+    )
+    expect(await screen.findByText('Beispiel Autoteile AG')).toBeTruthy()
+    // «Teile Muster AG» has no return period: «mindestens 20 Tage» drops it.
+    expect(screen.queryByText('Teile Muster AG')).toBeNull()
+    expect(screen.getByRole('button', { name: new RegExp(t('parts.suppliers.allView')) })).toBeTruthy()
+  })
 })

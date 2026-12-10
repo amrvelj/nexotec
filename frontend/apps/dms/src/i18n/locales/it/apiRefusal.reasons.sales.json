@@ -1,16 +1,16 @@
 {
-  "discount_suppressed_on_used_vehicle": "Su un veicolo d’occasione lo sconto per riga è soppresso per impostazione predefinita. Per concederlo comunque, indica un motivo.",
+  "discount_suppressed_on_used_vehicle": "Su un veicolo d’occasione lo sconto per riga è soppresso per impostazione predefinita. Per concederlo comunque, indichi un motivo.",
   "legacy_sale": "Questo contratto è stato ripreso dal sistema precedente, che lo ha gestito: non può essere modificato qui.",
   "missing_containers": "L’offerta non è ancora completa. Manca: {{containers}}.",
-  "missing_price": "Questo contratto non ha ancora un prezzo. Completa prima la composizione del prezzo.",
-  "missing_vehicle": "Questo contratto non ha ancora un veicolo. Aggiungi prima un veicolo.",
+  "missing_price": "Questo contratto non ha ancora un prezzo. Completi prima la composizione del prezzo.",
+  "missing_vehicle": "Questo contratto non ha ancora un veicolo. Aggiunga prima un veicolo.",
   "offer_already_contracted": "Questa offerta ha già un contratto; solo un contratto annullato libera un’offerta.",
   "offer_cancelled": "Questa offerta è annullata – non è più possibile crearne un contratto.",
   "vehicle_not_purchased": "Il veicolo di questo contratto non è ancora stato acquistato: potrà essere fatturato non appena lo stock avrà registrato l’acquisto.",
   "invoice_already_requested": "La fattura di questo contratto è già stata richiesta il {{date}}.",
   "invoice_plate_vehicle_unknown": "Il veicolo di questo contratto non ha una scheda veicolo su cui registrare una targa. Richieda la fattura senza targa e registri poi la targa sul veicolo.",
   "trade_in_valuation_names_no_car": "Questa valutazione non indica un veicolo con VIN che possa essere ritirato in permuta.",
-  "trade_in_chassis_number_requires_configuration": "Un veicolo con numero di telaio invece del VIN viene ritirato in permuta con la sua configurazione: valutatelo tramite «Identificare e valutare», che registra il numero di telaio, la marca e la prima immatricolazione.",
+  "trade_in_chassis_number_requires_configuration": "Un veicolo con numero di telaio invece del VIN viene ritirato in permuta con la sua configurazione: lo valuti tramite «Identificare e valutare», che registra il numero di telaio, la marca e la prima immatricolazione.",
   "vehicle_not_changed": "Il veicolo in stock non è stato modificato dal calcolo del prezzo.",
   "document_has_no_contact": "Questo documento non indica alcun contatto a cui inviarlo.",
   "whatsapp_text_fixed": "Su WhatsApp il modello approvato viene inviato così com'è; il suo testo non può essere modificato qui.",
@@ -20,7 +20,7 @@
   "bad_status": "Questo contratto non può più essere confermato dal suo stato attuale.",
   "contract_not_pending": "Il contratto non è più aperto e non può più essere modificato.",
   "contract_priced_without_inputs": "Questo contratto è stato prezzato prima che i contratti conservassero le basi di prezzo. Può essere confermato o annullato così com'è, ma non più modificato.",
-  "missing_address": "Per questo contatto non è registrato alcun indirizzo. Aggiungi un indirizzo di domicilio attuale alla scheda contatto prima di poter confermare il contratto.",
-  "offer_has_contract": "Questa offerta ha il contratto {{contractNumber}} – apportare le modifiche nel contratto.",
-  "trade_in_valuation_expired": "La valutazione della permuta di questo contratto è scaduta, quindi il contratto non può essere confermato. Annullalo e crea un nuovo contratto da un'offerta con una valutazione aggiornata."
+  "missing_address": "Per questo contatto non è registrato alcun indirizzo. Aggiunga un indirizzo di domicilio attuale alla scheda contatto prima di poter confermare il contratto.",
+  "offer_has_contract": "Questa offerta ha il contratto {{contractNumber}} – apporti le modifiche nel contratto.",
+  "trade_in_valuation_expired": "La valutazione della permuta di questo contratto è scaduta, quindi il contratto non può essere confermato. Lo annulli e crei un nuovo contratto da un'offerta con una valutazione aggiornata."
 }

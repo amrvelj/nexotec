@@ -33,7 +33,7 @@
   },
   "emptyFilteredState": {
     "title": "Nessun ordine corrisponde",
-    "description": "Modificate la ricerca o il filtro.",
+    "description": "Modifichi la ricerca o il filtro.",
     "action": "Reimposta ricerca e filtro"
   },
   "create": {
@@ -41,7 +41,7 @@
     "searchLabel": "Targa, contatto o VIN",
     "searchPlaceholder": "p. es. VD 929696 o Croci",
     "noMatches": "Nessun veicolo e nessun contatto trovato.",
-    "typeToSearch": "Inserite una targa, un VIN o un nome.",
+    "typeToSearch": "Inserisca una targa, un VIN o un nome.",
     "vehicleRow": "Veicolo {{vehicleNumber}}",
     "contactRow": "Contatto {{contactNumber}}",
     "vehicle": "Veicolo",
@@ -50,25 +50,25 @@
     "noContactVehicles": "Nessun veicolo è assegnato a questo contatto.",
     "createVehicle": "Registra un veicolo",
     "holderProposed": "Detentore proposto come committente",
-    "noHolder": "Per questo veicolo non è registrato alcun detentore. Scegliete il committente.",
-    "holdersLoadError": "Non è stato possibile leggere il detentore. Scegliete il committente.",
+    "noHolder": "Per questo veicolo non è registrato alcun detentore. Scelga il committente.",
+    "holdersLoadError": "Non è stato possibile leggere il detentore. Scelga il committente.",
     "location": "Sede",
     "noLocation": "Per questa azienda non è registrata alcuna sede attiva.",
     "submit": "Crea l'ordine",
     "error": "Non è stato possibile creare l'ordine.",
     "searchError": "La ricerca non è riuscita.",
     "missing": {
-      "vehicle": "Scegliete un veicolo.",
-      "contact": "Scegliete il committente.",
-      "location": "Scegliete la sede.",
-      "plate": "Inserite la targa.",
-      "inHouseAnswer": "Indicate se si tratta del veicolo in officina."
+      "vehicle": "Scelga un veicolo.",
+      "contact": "Scelga il committente.",
+      "location": "Scelga la sede.",
+      "plate": "Inserisca la targa.",
+      "inHouseAnswer": "Indichi se si tratta del veicolo in officina."
     },
     "unnamedContact": "Contatto senza nome",
     "withoutVin": "Veicolo senza VIN",
     "inHouseRow": "In officina senza VIN · ordine {{orders}}",
     "beforeVin": {
-      "hasVin": "Questo veicolo ha un VIN. Cercatelo o registratelo tra i veicoli.",
+      "hasVin": "Questo veicolo ha un VIN. Lo cerchi o lo registri tra i veicoli.",
       "plate": "Targa",
       "plateHint": "Un veicolo senza VIN è seguito tramite la targa; essa apre il nome del veicolo."
     },

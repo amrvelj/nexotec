@@ -8,7 +8,7 @@
   "done": "L'azienda è chiusa. Tutti gli utenti sono disattivati.",
   "offboardError": "Non è stato possibile chiudere l'azienda.",
   "betrieb": "Azienda",
-  "betriebPlaceholder": "Scegliere l'azienda",
+  "betriebPlaceholder": "Scelga l'azienda",
   "noBetrieb": "Nessuna azienda trovata",
   "status": {
     "pending_onboarding": "In allestimento",
@@ -31,14 +31,14 @@
   },
   "archive": {
     "title": "Esportazione dall'archivio",
-    "intro": "Dopo la chiusura non c'è più alcun accesso. Se la direzione precedente chiede una copia, create qui un'esportazione dall'archivio – con motivo, registrata.",
+    "intro": "Dopo la chiusura non c'è più alcun accesso. Se la direzione precedente chiede una copia, crei qui un'esportazione dall'archivio – con motivo, registrata.",
     "reason": "Motivo",
     "reasonPlaceholder": "Chi ha chiesto la copia, e quando?",
     "request": "Crea l'esportazione dall'archivio",
     "requested": "L'esportazione dall'archivio è in preparazione.",
     "error": "Non è stato possibile richiedere l'esportazione dall'archivio.",
     "missing": {
-      "reason": "Inserite una motivazione di almeno tre caratteri."
+      "reason": "Inserisca una motivazione di almeno tre caratteri."
     }
   },
   "exportsLabel": "Esportazioni dell'azienda",
@@ -49,7 +49,7 @@
     "check": "Ho capito che è definitivo.",
     "submit": "Chiudere definitivamente",
     "missing": {
-      "check": "Confermate di aver capito che è definitivo."
+      "check": "Confermi di aver capito che è definitivo."
     }
   }
 }

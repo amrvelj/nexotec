@@ -33,9 +33,9 @@
     "remove": "Rimuovi veicolo"
   },
   "pricing": {
-    "emptyHint": "La struttura prezzo inizia dal veicolo — sceglietene prima uno.",
+    "emptyHint": "La struttura prezzo inizia dal veicolo — ne scelga prima uno.",
     "noPriceTitle": "Nessun prezzo impostato",
-    "noPriceBody": "Per questo veicolo non è ancora stato impostato alcun prezzo — impostatene uno prima nella scheda di magazzino.",
+    "noPriceBody": "Per questo veicolo non è ancora stato impostato alcun prezzo — ne imposti uno prima nella scheda di magazzino.",
     "noPriceLink": "Apri la scheda di magazzino",
     "manualBasePrice": "Prezzo base",
     "basePrice": "Prezzo base",
@@ -57,17 +57,17 @@
     "fromExistingValuation": "Ripreso da una valutazione esistente",
     "vinLabel": "VIN",
     "vinPlaceholder": "es. WVWZZZ1KZAW123456",
-    "vinOrChassisNeedsConfiguration": "VIN non valido. Se il veicolo ha un numero di telaio invece del VIN (prima immatricolazione prima del 1981), registratelo tramite «Identificare e valutare».",
+    "vinOrChassisNeedsConfiguration": "VIN non valido. Se il veicolo ha un numero di telaio invece del VIN (prima immatricolazione prima del 1981), lo registri tramite «Identificare e valutare».",
     "labelLabel": "Descrizione del veicolo",
     "add": "Aggiungi veicolo permuta",
     "valueWithConfigurator": "Identificare e valutare",
     "attachError": "Non è stato possibile riprendere la valutazione.",
     "saveError": "Non è stato possibile salvare il veicolo in permuta.",
-    "contactMerged": "Il contatto è stato unito a un altro contatto. Scegli il contatto a cui è stato unito, poi registra di nuovo il veicolo in permuta.",
-    "contactMergedInto": "Il contatto è stato unito a {{name}} ({{contactNumber}}). Scegli {{name}} come contatto, poi registra di nuovo il veicolo in permuta.",
+    "contactMerged": "Il contatto è stato unito a un altro contatto. Scelga il contatto a cui è stato unito, poi registri di nuovo il veicolo in permuta.",
+    "contactMergedInto": "Il contatto è stato unito a {{name}} ({{contactNumber}}). Scelga {{name}} come contatto, poi registri di nuovo il veicolo in permuta.",
     "missing": {
-      "vin": "Inserite il VIN.",
-      "label": "Inserite la descrizione del veicolo."
+      "vin": "Inserisca il VIN.",
+      "label": "Inserisca la descrizione del veicolo."
     }
   },
   "leasing": {
@@ -106,12 +106,12 @@
     "suppressedReasonHint": "Su un veicolo usato uno sconto di riga è bloccato di default — un motivo annulla il blocco.",
     "error": "Impossibile salvare la modifica.",
     "noPackagesCapability": "Mostrate come elenco semplice — il raggruppamento in pacchetti non è disponibile per questa azienda.",
-    "accessoryLabelMissing": "Inserite una descrizione.",
-    "accessoryPriceMissing": "Inserite un prezzo."
+    "accessoryLabelMissing": "Inserisca una descrizione.",
+    "accessoryPriceMissing": "Inserisca un prezzo."
   },
   "errors": {
     "saveRefused": {
-      "staleVersion": "L'offerta è stata modificata nel frattempo. È stata caricata la versione attuale – ripetere la modifica.",
+      "staleVersion": "L'offerta è stata modificata nel frattempo. È stata caricata la versione attuale – ripeta la modifica.",
       "generic": "Non è stato possibile salvare la modifica.",
       "dismiss": "Chiudi messaggio"
     }
